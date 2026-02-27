@@ -1,0 +1,369 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>TBMT Hardware Records</title>
+    <style>
+      :root {
+        --bg-top: #f7fbff;
+        --bg-bottom: #e6efe8;
+        --panel: #ffffff;
+        --ink: #1b2630;
+        --muted: #5f707c;
+        --line: #d6dde2;
+        --accent: #007a62;
+        --accent-soft: #e0f4ef;
+        --danger: #b3323f;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        font-family: "Trebuchet MS", "Segoe UI", "Noto Sans", sans-serif;
+        color: var(--ink);
+        background: linear-gradient(160deg, var(--bg-top), var(--bg-bottom));
+        min-height: 100vh;
+      }
+      .page {
+        max-width: 1200px;
+        margin: 0 auto;
+        padding: 28px 18px 40px;
+      }
+      .hero {
+        background: linear-gradient(135deg, #0a664f, #0f8b6d);
+        color: #f8fdfb;
+        border-radius: 18px;
+        padding: 20px 22px;
+        box-shadow: 0 12px 26px rgba(12, 71, 58, 0.22);
+        animation: rise 0.45s ease;
+      }
+      @keyframes rise {
+        from {
+          opacity: 0;
+          transform: translateY(8px);
+        }
+        to {
+          opacity: 1;
+          transform: translateY(0);
+        }
+      }
+      .hero h1 {
+        margin: 0;
+        font-size: 1.45rem;
+        letter-spacing: 0.2px;
+      }
+      .hero p {
+        margin: 8px 0 0;
+        color: #d2f5ea;
+      }
+      .panel {
+        background: var(--panel);
+        margin-top: 16px;
+        border: 1px solid var(--line);
+        border-radius: 16px;
+        padding: 16px;
+        box-shadow: 0 10px 24px rgba(18, 36, 48, 0.06);
+      }
+      form.filters {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(120px, 1fr));
+        gap: 10px;
+      }
+      input,
+      select,
+      button {
+        border-radius: 10px;
+        border: 1px solid var(--line);
+        padding: 9px 10px;
+        font: inherit;
+      }
+      input:focus,
+      select:focus {
+        outline: 2px solid #8fd4c4;
+        border-color: #7dbeb0;
+      }
+      button.primary {
+        background: var(--accent);
+        color: #fff;
+        border-color: var(--accent);
+        cursor: pointer;
+      }
+      button.secondary {
+        background: var(--accent-soft);
+        color: #115344;
+        border-color: #b6dfd3;
+        cursor: pointer;
+      }
+      .meta {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 12px;
+        margin: 12px 2px 8px;
+        color: var(--muted);
+      }
+      .table-wrap {
+        overflow: auto;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+      }
+      table {
+        width: 100%;
+        min-width: 980px;
+        border-collapse: collapse;
+        background: #fff;
+      }
+      th,
+      td {
+        text-align: left;
+        padding: 10px 12px;
+        border-bottom: 1px solid #edf1f4;
+        vertical-align: top;
+        font-size: 0.93rem;
+      }
+      th {
+        background: #f6faf8;
+        color: #2d5f55;
+        position: sticky;
+        top: 0;
+      }
+      td .spec {
+        max-width: 360px;
+        white-space: pre-wrap;
+      }
+      details summary {
+        cursor: pointer;
+        color: #1f6f5d;
+      }
+      a.link {
+        color: #1166cc;
+      }
+      .status.error {
+        color: var(--danger);
+      }
+      .pager {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      @media (max-width: 900px) {
+        form.filters {
+          grid-template-columns: repeat(2, minmax(120px, 1fr));
+        }
+      }
+      @media (max-width: 620px) {
+        .hero h1 {
+          font-size: 1.2rem;
+        }
+        .meta {
+          flex-direction: column;
+          align-items: flex-start;
+        }
+        form.filters {
+          grid-template-columns: 1fr;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main class="page">
+      <section class="hero">
+        <h1>TBMT Hardware Data Explorer</h1>
+        <p>Filter records, inspect technical specs, and open datasheet links.</p>
+      </section>
+
+      <section class="panel">
+        <form id="filters" class="filters">
+          <input id="ma_tbmt" placeholder="ma_tbmt" />
+          <input id="product_type" placeholder="product_type" />
+          <input id="matched_product_name" placeholder="matched_product_name" />
+          <select id="sort_dir">
+            <option value="desc" selected>created_at desc</option>
+            <option value="asc">created_at asc</option>
+          </select>
+          <input id="from_date" type="date" />
+          <input id="to_date" type="date" />
+          <select id="page_size">
+            <option value="10">10</option>
+            <option value="20" selected>20</option>
+            <option value="50">50</option>
+            <option value="100">100</option>
+          </select>
+          <div style="display:flex; gap:8px;">
+            <button class="primary" type="submit">Search</button>
+            <button class="secondary" type="button" id="resetBtn">Reset</button>
+          </div>
+        </form>
+
+        <div class="meta">
+          <div id="summary">Ready</div>
+          <div class="pager">
+            <button type="button" id="prevBtn" class="secondary">Prev</button>
+            <span id="pageInfo">Page 1</span>
+            <button type="button" id="nextBtn" class="secondary">Next</button>
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>ma_tbmt</th>
+                <th>title</th>
+                <th>product_type</th>
+                <th>matched_product_name</th>
+                <th>technical_spec_text</th>
+                <th>datasheet_url</th>
+                <th>created_at</th>
+              </tr>
+            </thead>
+            <tbody id="rows"></tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+
+    <script>
+      const state = {
+        page: 1,
+        totalPages: 0,
+        totalItems: 0,
+        pageSize: Number("__DEFAULT_PAGE_SIZE__"),
+      };
+
+      const filtersForm = document.getElementById("filters");
+      const summary = document.getElementById("summary");
+      const rows = document.getElementById("rows");
+      const pageInfo = document.getElementById("pageInfo");
+      const prevBtn = document.getElementById("prevBtn");
+      const nextBtn = document.getElementById("nextBtn");
+      const resetBtn = document.getElementById("resetBtn");
+
+      document.getElementById("page_size").value = String(state.pageSize);
+
+      function escapeHtml(value) {
+        return (value || "")
+          .replaceAll("&", "&amp;")
+          .replaceAll("<", "&lt;")
+          .replaceAll(">", "&gt;")
+          .replaceAll('"', "&quot;");
+      }
+
+      function specCell(spec) {
+        const text = spec || "";
+        if (text.length <= 180) {
+          return `<div class="spec">${escapeHtml(text)}</div>`;
+        }
+        const preview = `${escapeHtml(text.slice(0, 180))}...`;
+        return `
+          <details>
+            <summary>${preview}</summary>
+            <pre class="spec">${escapeHtml(text)}</pre>
+          </details>
+        `;
+      }
+
+      function getFilterParams() {
+        const params = new URLSearchParams();
+        const fields = [
+          "ma_tbmt",
+          "product_type",
+          "matched_product_name",
+          "from_date",
+          "to_date",
+          "sort_dir",
+        ];
+        for (const field of fields) {
+          const value = document.getElementById(field).value.trim();
+          if (value) {
+            params.set(field, value);
+          }
+        }
+        state.pageSize = Number(document.getElementById("page_size").value || state.pageSize);
+        params.set("page", String(state.page));
+        params.set("page_size", String(state.pageSize));
+        return params;
+      }
+
+      async function fetchRows() {
+        try {
+          summary.textContent = "Loading...";
+          summary.className = "";
+          const params = getFilterParams();
+          const res = await fetch(`/tbmt?${params.toString()}`);
+          if (!res.ok) {
+            throw new Error(`Request failed (${res.status})`);
+          }
+          const data = await res.json();
+          state.totalPages = data.total_pages || 0;
+          state.totalItems = data.total_items || 0;
+          renderRows(data.items || []);
+          pageInfo.textContent = `Page ${state.page} / ${state.totalPages || 1}`;
+          summary.textContent = `Total: ${state.totalItems} records`;
+        } catch (error) {
+          rows.innerHTML = "";
+          summary.textContent = `Error: ${error.message}`;
+          summary.className = "status error";
+          pageInfo.textContent = `Page ${state.page}`;
+        }
+      }
+
+      function renderRows(items) {
+        if (!items.length) {
+          rows.innerHTML = `<tr><td colspan="8">No records found.</td></tr>`;
+          return;
+        }
+        rows.innerHTML = items
+          .map((item) => {
+            const datasheet = item.datasheet_url
+              ? `<a class="link" href="${escapeHtml(item.datasheet_url)}" target="_blank" rel="noreferrer noopener">Open</a>`
+              : "";
+            return `
+              <tr>
+                <td>${item.id}</td>
+                <td>${escapeHtml(item.ma_tbmt)}</td>
+                <td>${escapeHtml(item.title || "")}</td>
+                <td>${escapeHtml(item.product_type || "")}</td>
+                <td>${escapeHtml(item.matched_product_name || "")}</td>
+                <td>${specCell(item.technical_spec_text)}</td>
+                <td>${datasheet}</td>
+                <td>${escapeHtml(item.created_at || "")}</td>
+              </tr>
+            `;
+          })
+          .join("");
+      }
+
+      filtersForm.addEventListener("submit", (event) => {
+        event.preventDefault();
+        state.page = 1;
+        fetchRows();
+      });
+
+      prevBtn.addEventListener("click", () => {
+        if (state.page <= 1) return;
+        state.page -= 1;
+        fetchRows();
+      });
+
+      nextBtn.addEventListener("click", () => {
+        if (state.totalPages > 0 && state.page >= state.totalPages) return;
+        state.page += 1;
+        fetchRows();
+      });
+
+      resetBtn.addEventListener("click", () => {
+        filtersForm.reset();
+        document.getElementById("page_size").value = String(state.pageSize);
+        document.getElementById("sort_dir").value = "desc";
+        state.page = 1;
+        fetchRows();
+      });
+
+      fetchRows();
+    </script>
+  </body>
+</html>
