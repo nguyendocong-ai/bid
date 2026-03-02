@@ -11,14 +11,16 @@ from src.ai.classifier import (
     NON_HARDWARE_PROCUREMENT,
     HardwareClassifier,
 )
+from src.ai.device_matcher import DeviceMatch, TbmtDeviceMatcher
 from src.ai.product_matcher import ProductMatcher
 from src.ai.spec_extractor import TechnicalSpecExtractor
+from src.ai.vector_index import SimpleVectorIndexer
 from src.config import Settings
 from src.crawler.detail import TbmtDetailCrawler
 from src.crawler.guard import CrawlBlockedError
 from src.crawler.popup import PopupCloseError
 from src.crawler.search import SearchResult, TbmtSearchCrawler
-from src.db.repository import TbmtHardwareRepository, TbmtInsertData
+from src.db.repository import ProductVectorInsertData, TbmtHardwareRepository, TbmtInsertData
 from src.files.downloader import FileDownloadError, FileDownloader
 from src.files.extractor import DocumentTextExtractor, UnsupportedFormatError
 from src.crawler.anti_detection import random_delay_ms
@@ -64,11 +66,34 @@ class TbmtPipeline:
             max_file_size_bytes=self._settings.max_attachment_size_bytes,
             timeout_seconds=max(5, self._settings.timeout_ms // 1000),
             logger=self._logger,
+            origin_url=self._settings.base_url,
+            referer_url=f"{self._settings.base_url.rstrip('/')}/",
+            download_proxy_base_url=self._settings.download_proxy_base_url,
+        )
+        self._datasheet_downloader = FileDownloader(
+            target_dir=self._settings.download_dir,
+            max_file_size_bytes=self._settings.max_attachment_size_bytes,
+            timeout_seconds=max(5, self._settings.timeout_ms // 1000),
+            logger=self._logger,
         )
         self._extractor = DocumentTextExtractor(logger=self._logger, enable_ocr_fallback=True)
         self._classifier = HardwareClassifier()
         self._spec_extractor = TechnicalSpecExtractor()
-        self._product_matcher = ProductMatcher(enable_web_search=self._settings.web_search_enabled, logger=self._logger)
+        self._product_matcher = ProductMatcher(
+            enable_web_search=self._settings.web_search_enabled,
+            supplier_site_search_enabled=self._settings.supplier_site_search_enabled,
+            supplier_site_search_headless=self._settings.headless,
+            supplier_site_search_timeout_ms=self._settings.timeout_ms,
+            supplier_site_search_max_result_links=self._settings.supplier_site_max_result_links,
+            logger=self._logger,
+            search_providers=self._settings.web_search_providers,
+            search_result_limit=self._settings.web_search_result_limit,
+        )
+        self._device_matcher = TbmtDeviceMatcher(
+            spec_extractor=self._spec_extractor,
+            product_matcher=self._product_matcher,
+        )
+        self._vector_indexer = SimpleVectorIndexer(dimensions=self._settings.vector_embedding_dimensions)
 
     async def run(self, keyword: str | None = None) -> RunMetrics:
         metrics = RunMetrics.start()
@@ -207,7 +232,17 @@ class TbmtPipeline:
             if text.strip():
                 text_chunks.append(text)
 
-        self._cleanup_temporary_files(temporary_files)
+        if self._settings.keep_downloaded_files:
+            self._logger.info(
+                "temporary_files_kept",
+                extra={
+                    "event": "temporary_files_kept",
+                    "ma_tbmt": result.ma_tbmt,
+                    "count": len(temporary_files),
+                },
+            )
+        else:
+            self._cleanup_temporary_files(temporary_files)
 
         if not text_chunks:
             metrics.skipped_no_technical_spec += 1
@@ -252,19 +287,44 @@ class TbmtPipeline:
             )
             return
 
-        product_match = self._product_matcher.match(
-            product_type=spec_result.product_type,
+        device_blocks = self._device_matcher.extract_device_blocks(
             technical_spec_text=spec_result.technical_spec_text,
+            fallback_product_type=spec_result.product_type,
+        )
+        product_type_summary = TbmtDeviceMatcher.summarize_product_types(
+            [item.product_type for item in device_blocks],
+            fallback_product_type=spec_result.product_type,
+        )
+        suppliers = TbmtDeviceMatcher.format_suppliers_by_product_type(
+            [item.product_type for item in device_blocks]
+        )
+        vector_count = self._upsert_product_vectors(
+            ma_tbmt=result.ma_tbmt,
+            device_blocks=device_blocks,
+        )
+        device_matches = self._retrieve_vector_matches(device_blocks)
+        matched_product_name = TbmtDeviceMatcher.format_matched_product_names(device_matches)
+        datasheet_url = TbmtDeviceMatcher.format_datasheet_urls(device_matches)
+        self._logger.info(
+            "device_matching_completed",
+            extra={
+                "event": "device_matching_completed",
+                "ma_tbmt": result.ma_tbmt,
+                "device_count": len(device_matches),
+                "matched_count": sum(1 for item in device_matches if item.matched_product_name),
+                "datasheet_count": sum(1 for item in device_matches if item.datasheet_url),
+            },
         )
 
         inserted = self._repository.insert_record(
             TbmtInsertData(
                 ma_tbmt=result.ma_tbmt,
                 title=result.title,
-                product_type=spec_result.product_type,
+                product_type=product_type_summary,
                 technical_spec_text=spec_result.technical_spec_text,
-                matched_product_name=product_match.matched_product_name,
-                datasheet_url=product_match.datasheet_url,
+                matched_product_name=matched_product_name,
+                datasheet_url=datasheet_url,
+                suppliers=suppliers,
                 source_url=result.detail_url,
             )
         )
@@ -275,8 +335,9 @@ class TbmtPipeline:
                 extra={
                     "event": "tbmt_processed_success",
                     "ma_tbmt": result.ma_tbmt,
-                    "product_type": spec_result.product_type,
-                    "matched_product_name": product_match.matched_product_name,
+                    "product_type": product_type_summary,
+                    "matched_product_name": matched_product_name,
+                    "vector_indexed_count": vector_count,
                 },
             )
         else:
@@ -296,3 +357,174 @@ class TbmtPipeline:
                     "cleanup_failed",
                     extra={"event": "cleanup_failed", "file_path": str(file_path)},
                 )
+
+    def _upsert_product_vectors(self, ma_tbmt: str, device_blocks) -> int:
+        if not self._settings.vector_index_enabled:
+            return 0
+        unique_product_types: list[str] = []
+        seen: set[str] = set()
+        for block in device_blocks:
+            product_type = (block.product_type or "").strip()
+            if not product_type or product_type in seen:
+                continue
+            seen.add(product_type)
+            unique_product_types.append(product_type)
+
+        vector_rows: list[ProductVectorInsertData] = []
+        for index, product_type in enumerate(unique_product_types, start=1):
+            supplier_hints = self._product_matcher.supplier_hints_for_product_type(product_type)
+            datasheet_url = self._product_matcher.search_datasheet_by_product_type(
+                product_type=product_type,
+                supplier_hints=supplier_hints,
+            )
+            if not datasheet_url:
+                continue
+            datasheet_text = self._extract_datasheet_text(
+                ma_tbmt=ma_tbmt,
+                product_type=product_type,
+                datasheet_url=datasheet_url,
+            )
+            if not datasheet_text:
+                continue
+            profile = self._product_matcher.build_product_profile(
+                product_type=product_type,
+                matched_product_name=None,
+                datasheet_url=datasheet_url,
+                datasheet_text=datasheet_text,
+                supplier_hints=supplier_hints,
+            )
+            document = self._vector_indexer.build_document(
+                ma_tbmt=ma_tbmt,
+                device_index=index,
+                device_label=product_type,
+                product_type=profile.product_type,
+                supplier=profile.supplier,
+                product_name=profile.product_name,
+                datasheet_url=profile.datasheet_url,
+                product_profile_text=profile.summary_text,
+            )
+            vector_rows.append(
+                ProductVectorInsertData(
+                    vector_key=document.vector_key,
+                    ma_tbmt=ma_tbmt,
+                    device_index=document.device_index,
+                    product_type=document.product_type,
+                    supplier=document.supplier,
+                    product_name=document.product_name,
+                    datasheet_url=document.datasheet_url,
+                    content=document.content,
+                    embedding=document.embedding_json,
+                )
+            )
+
+        if not vector_rows:
+            return 0
+        upserted_count = self._repository.upsert_product_vectors(vector_rows)
+        self._logger.info(
+            "product_vector_indexed",
+            extra={
+                "event": "product_vector_indexed",
+                "ma_tbmt": ma_tbmt,
+                "rows": upserted_count,
+            },
+        )
+        return upserted_count
+
+    def _retrieve_vector_matches(self, device_blocks) -> list[DeviceMatch]:
+        output: list[DeviceMatch] = []
+        for block in device_blocks:
+            query_embedding = self._vector_indexer.embed_text(block.text)
+            matched = self._repository.find_best_product_vector_match(
+                query_embedding=query_embedding,
+                product_type=block.product_type,
+                min_score=0.12,
+                fallback_without_product_type=True,
+            )
+            if matched is not None and not self._is_retrieval_product_type_match(
+                expected_product_type=block.product_type,
+                matched_product_type=matched.product_type,
+            ):
+                self._logger.info(
+                    "vector_match_rejected_product_type_mismatch",
+                    extra={
+                        "event": "vector_match_rejected_product_type_mismatch",
+                        "device_product_type": block.product_type,
+                        "matched_product_type": matched.product_type,
+                        "vector_key": matched.vector_key,
+                    },
+                )
+                matched = None
+            output.append(
+                DeviceMatch(
+                    index=block.index,
+                    label=block.label,
+                    product_type=block.product_type,
+                    matched_product_name=matched.product_name if matched is not None else None,
+                    datasheet_url=matched.datasheet_url if matched is not None else None,
+                )
+            )
+        return output
+
+    @staticmethod
+    def _is_retrieval_product_type_match(
+        *,
+        expected_product_type: str | None,
+        matched_product_type: str | None,
+    ) -> bool:
+        expected = " ".join((expected_product_type or "").split()).strip().lower()
+        matched = " ".join((matched_product_type or "").split()).strip().lower()
+        return bool(expected and matched and expected == matched)
+
+    def _extract_datasheet_text(self, *, ma_tbmt: str, product_type: str, datasheet_url: str) -> str | None:
+        downloaded_path: Path | None = None
+        try:
+            downloaded = self._datasheet_downloader.download(datasheet_url)
+            downloaded_path = downloaded.path
+        except FileDownloadError as exc:
+            self._logger.info(
+                "datasheet_download_failed",
+                extra={
+                    "event": "datasheet_download_failed",
+                    "ma_tbmt": ma_tbmt,
+                    "product_type": product_type,
+                    "datasheet_url": datasheet_url,
+                    "error": str(exc),
+                },
+            )
+            return None
+
+        try:
+            text = self._extractor.extract_text(downloaded.path)
+        except UnsupportedFormatError:
+            self._logger.info(
+                "datasheet_unsupported_format",
+                extra={
+                    "event": "datasheet_unsupported_format",
+                    "ma_tbmt": ma_tbmt,
+                    "product_type": product_type,
+                    "datasheet_url": datasheet_url,
+                },
+            )
+            return None
+        except Exception as exc:
+            self._logger.warning(
+                "datasheet_text_extraction_failed",
+                extra={
+                    "event": "datasheet_text_extraction_failed",
+                    "ma_tbmt": ma_tbmt,
+                    "product_type": product_type,
+                    "datasheet_url": datasheet_url,
+                    "error": str(exc),
+                },
+            )
+            return None
+        finally:
+            if downloaded_path is not None and not self._settings.keep_downloaded_files:
+                self._cleanup_temporary_files([downloaded_path])
+
+        normalized = (text or "").strip()
+        if not normalized:
+            return None
+        if len(normalized) > 12000:
+            return normalized[:12000]
+        return normalized

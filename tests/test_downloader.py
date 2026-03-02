@@ -1,0 +1,112 @@
+from __future__ import annotations
+
+import urllib.error
+
+from src.files.downloader import FileDownloader
+
+
+class _FakeLogger:
+    def info(self, *args, **kwargs):
+        return None
+
+
+class _FakeResponse:
+    def __init__(self, body: bytes, headers: dict[str, str]) -> None:
+        self._body = body
+        self._offset = 0
+        self.headers = headers
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, exc_type, exc, tb):
+        return None
+
+    def read(self, chunk_size: int) -> bytes:
+        if self._offset >= len(self._body):
+            return b""
+        if chunk_size <= 0:
+            chunk = self._body[self._offset :]
+            self._offset = len(self._body)
+            return chunk
+        end = min(self._offset + chunk_size, len(self._body))
+        chunk = self._body[self._offset : end]
+        self._offset = end
+        return chunk
+
+
+def _http_error(url: str) -> urllib.error.HTTPError:
+    return urllib.error.HTTPError(url=url, code=403, msg="Forbidden", hdrs=None, fp=None)
+
+
+def test_download_falls_back_to_public_endpoint_on_same_host(monkeypatch, tmp_path) -> None:
+    source_url = "https://muasamcong.mpi.gov.vn/api/file/download?fileId=abc123"
+    fallback_url = "https://muasamcong.mpi.gov.vn/api/download/file/browser/public?fileId=abc123"
+    called_urls: list[str] = []
+
+    def fake_urlopen(request, timeout):  # noqa: ANN001
+        called_urls.append(request.full_url)
+        if request.full_url == fallback_url:
+            return _FakeResponse(
+                body=b"%PDF-1.4",
+                headers={
+                    "Content-Length": "8",
+                    "Content-Type": "application/pdf",
+                    "Content-Disposition": "attachment; filename*=UTF-8''spec.pdf",
+                },
+            )
+        raise _http_error(request.full_url)
+
+    monkeypatch.setattr("src.files.downloader.urllib.request.urlopen", fake_urlopen)
+    downloader = FileDownloader(
+        target_dir=tmp_path,
+        max_file_size_bytes=1024,
+        timeout_seconds=5,
+        logger=_FakeLogger(),
+        origin_url="https://muasamcong.mpi.gov.vn",
+    )
+
+    downloaded = downloader.download(source_url)
+
+    assert called_urls == [source_url, fallback_url]
+    assert downloaded.url == fallback_url
+    assert downloaded.path.name == "spec.pdf"
+    assert downloaded.path.read_bytes() == b"%PDF-1.4"
+
+
+def test_download_uses_proxy_public_endpoint_with_browser_headers(monkeypatch, tmp_path) -> None:
+    source_url = "https://muasamcong.mpi.gov.vn/api/file/download?fileId=xyz789"
+    proxy_url = "http://localhost:1234/api/download/file/browser/public?fileId=xyz789"
+    calls: list[tuple[str, dict[str, str]]] = []
+
+    def fake_urlopen(request, timeout):  # noqa: ANN001
+        headers = {key.lower(): value for key, value in request.header_items()}
+        calls.append((request.full_url, headers))
+        if request.full_url == proxy_url:
+            return _FakeResponse(
+                body=b"abcdef",
+                headers={
+                    "Content-Length": "6",
+                    "Content-Type": "application/octet-stream",
+                    "Content-Disposition": 'attachment; filename="chapter-v.doc"',
+                },
+            )
+        raise _http_error(request.full_url)
+
+    monkeypatch.setattr("src.files.downloader.urllib.request.urlopen", fake_urlopen)
+    downloader = FileDownloader(
+        target_dir=tmp_path,
+        max_file_size_bytes=1024,
+        timeout_seconds=5,
+        logger=_FakeLogger(),
+        origin_url="https://muasamcong.mpi.gov.vn",
+        download_proxy_base_url="http://localhost:1234",
+    )
+
+    downloaded = downloader.download(source_url)
+
+    assert calls[0][0] == proxy_url
+    assert calls[0][1]["origin"] == "https://muasamcong.mpi.gov.vn"
+    assert "mozilla/5.0" in calls[0][1]["user-agent"].lower()
+    assert downloaded.url == proxy_url
+    assert downloaded.path.name == "chapter-v.doc"

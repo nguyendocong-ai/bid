@@ -68,7 +68,17 @@ class DocumentTextExtractor:
 
         doc = Document(str(file_path))
         parts = [paragraph.text.strip() for paragraph in doc.paragraphs if paragraph.text.strip()]
+        parts.extend(self._extract_docx_table_rows(doc.tables))
         return "\n".join(parts)
+
+    def _extract_docx_table_rows(self, tables) -> list[str]:
+        rows: list[str] = []
+        for table in tables:
+            for row in table.rows:
+                values = [cell.text.strip() for cell in row.cells if cell.text and cell.text.strip()]
+                if values:
+                    rows.append(" | ".join(values))
+        return rows
 
     def _extract_doc_text(self, file_path: Path) -> str:
         result = subprocess.run(

@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import json
+import math
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
@@ -7,7 +9,7 @@ from sqlalchemy import asc, desc, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from src.db.models import TbmtHardware
+from src.db.models import ProductVectorIndex, TbmtHardware
 
 
 @dataclass(frozen=True)
@@ -19,6 +21,30 @@ class TbmtInsertData:
     matched_product_name: str | None
     datasheet_url: str | None
     source_url: str
+    suppliers: str | None = None
+
+
+@dataclass(frozen=True)
+class ProductVectorInsertData:
+    vector_key: str
+    ma_tbmt: str
+    device_index: int
+    product_type: str
+    supplier: str | None
+    product_name: str | None
+    datasheet_url: str | None
+    content: str
+    embedding: str
+
+
+@dataclass(frozen=True)
+class ProductVectorMatch:
+    vector_key: str
+    product_type: str
+    supplier: str | None
+    product_name: str | None
+    datasheet_url: str | None
+    score: float
 
 
 @dataclass(frozen=True)
@@ -39,6 +65,7 @@ class TbmtRecord:
     technical_spec_text: str
     matched_product_name: str | None
     datasheet_url: str | None
+    suppliers: str | None
     source_url: str
     created_at: datetime
 
@@ -51,6 +78,7 @@ class TbmtRecord:
             "technical_spec_text": self.technical_spec_text,
             "matched_product_name": self.matched_product_name,
             "datasheet_url": self.datasheet_url,
+            "suppliers": self.suppliers,
             "source_url": self.source_url,
             "created_at": self.created_at.isoformat(),
         }
@@ -74,6 +102,7 @@ class TbmtHardwareRepository:
             technical_spec_text=item.technical_spec_text,
             matched_product_name=item.matched_product_name,
             datasheet_url=item.datasheet_url,
+            suppliers=item.suppliers,
             source_url=item.source_url,
         )
         self._session.add(row)
@@ -86,6 +115,139 @@ class TbmtHardwareRepository:
 
     def close(self) -> None:
         self._session.close()
+
+    def upsert_product_vectors(self, items: list[ProductVectorInsertData]) -> int:
+        if not items:
+            return 0
+
+        deduped: dict[str, ProductVectorInsertData] = {}
+        for item in items:
+            if not item.vector_key.strip():
+                continue
+            deduped[item.vector_key] = item
+        if not deduped:
+            return 0
+
+        for item in deduped.values():
+            row = self._session.execute(
+                select(ProductVectorIndex).where(ProductVectorIndex.vector_key == item.vector_key)
+            ).scalar_one_or_none()
+            if row is None:
+                row = ProductVectorIndex(
+                    vector_key=item.vector_key,
+                    ma_tbmt=item.ma_tbmt,
+                    device_index=item.device_index,
+                    product_type=item.product_type,
+                    supplier=item.supplier,
+                    product_name=item.product_name,
+                    datasheet_url=item.datasheet_url,
+                    content=item.content,
+                    embedding=item.embedding,
+                )
+                self._session.add(row)
+            else:
+                row.ma_tbmt = item.ma_tbmt
+                row.device_index = item.device_index
+                row.product_type = item.product_type
+                row.supplier = item.supplier
+                row.product_name = item.product_name
+                row.datasheet_url = item.datasheet_url
+                row.content = item.content
+                row.embedding = item.embedding
+
+        try:
+            self._session.commit()
+            return len(deduped)
+        except IntegrityError:
+            self._session.rollback()
+            return 0
+
+    def find_best_product_vector_match(
+        self,
+        *,
+        query_embedding: list[float],
+        product_type: str | None = None,
+        min_score: float = 0.12,
+        fallback_without_product_type: bool = True,
+    ) -> ProductVectorMatch | None:
+        if not query_embedding:
+            return None
+
+        best = self._find_best_from_scope(query_embedding=query_embedding, product_type=product_type)
+        if best is not None and best.score >= min_score:
+            return best
+
+        if product_type and fallback_without_product_type:
+            best = self._find_best_from_scope(query_embedding=query_embedding, product_type=None)
+            if best is not None and best.score >= min_score:
+                return best
+        return None
+
+    def _find_best_from_scope(
+        self,
+        *,
+        query_embedding: list[float],
+        product_type: str | None,
+    ) -> ProductVectorMatch | None:
+        stmt = select(ProductVectorIndex)
+        if product_type:
+            stmt = stmt.where(ProductVectorIndex.product_type == product_type)
+        rows = self._session.execute(stmt).scalars().all()
+        if not rows:
+            return None
+
+        best_match: ProductVectorMatch | None = None
+        for row in rows:
+            embedding = self._parse_embedding(row.embedding)
+            if not embedding:
+                continue
+            score = self._cosine_similarity(query_embedding, embedding)
+            if best_match is None or score > best_match.score:
+                best_match = ProductVectorMatch(
+                    vector_key=row.vector_key,
+                    product_type=row.product_type,
+                    supplier=row.supplier,
+                    product_name=row.product_name,
+                    datasheet_url=row.datasheet_url,
+                    score=score,
+                )
+        return best_match
+
+    @staticmethod
+    def _parse_embedding(value: str) -> list[float]:
+        try:
+            parsed = json.loads(value or "[]")
+        except (TypeError, ValueError):
+            return []
+        if not isinstance(parsed, list):
+            return []
+        output: list[float] = []
+        for item in parsed:
+            try:
+                output.append(float(item))
+            except (TypeError, ValueError):
+                continue
+        return output
+
+    @staticmethod
+    def _cosine_similarity(left: list[float], right: list[float]) -> float:
+        if not left or not right:
+            return 0.0
+        size = min(len(left), len(right))
+        if size <= 0:
+            return 0.0
+        dot = 0.0
+        norm_left = 0.0
+        norm_right = 0.0
+        for index in range(size):
+            x = float(left[index])
+            y = float(right[index])
+            dot += x * y
+            norm_left += x * x
+            norm_right += y * y
+        if norm_left <= 0.0 or norm_right <= 0.0:
+            return 0.0
+        return dot / (math.sqrt(norm_left) * math.sqrt(norm_right))
 
     def get_by_id(self, item_id: int) -> TbmtRecord | None:
         stmt = select(TbmtHardware).where(TbmtHardware.id == item_id)
@@ -145,6 +307,7 @@ class TbmtHardwareRepository:
             technical_spec_text=row.technical_spec_text,
             matched_product_name=row.matched_product_name,
             datasheet_url=row.datasheet_url,
+            suppliers=row.suppliers,
             source_url=row.source_url,
             created_at=row.created_at,
         )

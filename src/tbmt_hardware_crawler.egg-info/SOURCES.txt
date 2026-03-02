@@ -35,8 +35,10 @@ src/tbmt_hardware_crawler.egg-info/top_level.txt
 src/web/__init__.py
 src/web/server.py
 tests/test_classifier.py
+tests/test_detail_links.py
 tests/test_extractor_routing.py
 tests/test_guard.py
+tests/test_logging_service.py
 tests/test_popup_handler.py
 tests/test_product_matcher.py
 tests/test_repository.py

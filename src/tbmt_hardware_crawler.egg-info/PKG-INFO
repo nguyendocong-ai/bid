@@ -32,6 +32,13 @@ single database table: `tbmt_hardware`.
 - Anti-detection controls (session profile randomization, pacing, block detection)
 - Web UI + REST API for browsing and filtering stored TBMT records
 
+## Logging
+
+- `TBMT_LOG_FORMAT=auto` (default): pretty log on interactive terminal, JSON when redirected to file.
+- `TBMT_LOG_FORMAT=pretty`: force human-readable terminal format.
+- `TBMT_LOG_FORMAT=json`: force JSON format.
+- `TBMT_LOG_LEVEL=INFO|DEBUG|WARNING|ERROR` controls verbosity.
+
 ## Quick Start
 
 1. Install dependencies:
@@ -79,3 +86,4 @@ See:
 Development report is written to:
 
 - `docs/report`
+# bidding

@@ -22,6 +22,7 @@ def _make_repo() -> TbmtHardwareRepository:
             technical_spec_text="4MP 30fps 12V",
             matched_product_name="AXIS P3265",
             datasheet_url="https://axis.example/datasheet.pdf",
+            suppliers="Camera: Axis, Hikvision",
             source_url="https://example.com/1",
         )
     )
@@ -33,6 +34,7 @@ def _make_repo() -> TbmtHardwareRepository:
             technical_spec_text="24 port 1Gbps",
             matched_product_name="C9200",
             datasheet_url=None,
+            suppliers="Network switch: Cisco, HPE Aruba",
             source_url="https://example.com/2",
         )
     )
@@ -44,6 +46,7 @@ def _make_repo() -> TbmtHardwareRepository:
             technical_spec_text="2MP 25fps",
             matched_product_name=None,
             datasheet_url=None,
+            suppliers=None,
             source_url="https://example.com/3",
         )
     )
@@ -70,3 +73,4 @@ def test_repository_pagination_and_get_by_id() -> None:
     detail = repo.get_by_id(items[0].id)
     assert detail is not None
     assert detail.ma_tbmt.startswith("TBMT-")
+    assert "suppliers" in detail.to_dict()

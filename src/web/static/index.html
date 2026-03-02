@@ -133,6 +133,14 @@
         max-width: 360px;
         white-space: pre-wrap;
       }
+      .multi-line {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+      }
+      .multi-line .line {
+        white-space: pre-wrap;
+      }
       details summary {
         cursor: pointer;
         color: #1f6f5d;
@@ -214,6 +222,7 @@
                 <th>ma_tbmt</th>
                 <th>title</th>
                 <th>product_type</th>
+                <th>suppliers</th>
                 <th>matched_product_name</th>
                 <th>technical_spec_text</th>
                 <th>datasheet_url</th>
@@ -266,6 +275,52 @@
         `;
       }
 
+      function multiLineTextCell(value) {
+        const text = value || "";
+        if (text.length <= 180) {
+          return `<div class="spec">${escapeHtml(text)}</div>`;
+        }
+        const preview = `${escapeHtml(text.slice(0, 180))}...`;
+        return `
+          <details>
+            <summary>${preview}</summary>
+            <pre class="spec">${escapeHtml(text)}</pre>
+          </details>
+        `;
+      }
+
+      function datasheetCell(value) {
+        const text = (value || "").trim();
+        if (!text) {
+          return "";
+        }
+
+        if (/^https?:\/\//i.test(text) && !text.includes("\n")) {
+          return `<a class="link" href="${escapeHtml(text)}" target="_blank" rel="noreferrer noopener">Open</a>`;
+        }
+
+        const lines = text
+          .split(/\r?\n/)
+          .map((line) => line.trim())
+          .filter(Boolean);
+
+        if (!lines.length) {
+          return "";
+        }
+
+        return `<div class="multi-line">${lines
+          .map((line) => {
+            const match = line.match(/https?:\/\/\S+/i);
+            if (!match) {
+              return `<div class="line">${escapeHtml(line)}</div>`;
+            }
+            const url = match[0];
+            const label = line.replace(url, "").replace(/[:\-\s]+$/, "").trim() || url;
+            return `<div class="line"><a class="link" href="${escapeHtml(url)}" target="_blank" rel="noreferrer noopener">${escapeHtml(label)}</a></div>`;
+          })
+          .join("")}</div>`;
+      }
+
       function getFilterParams() {
         const params = new URLSearchParams();
         const fields = [
@@ -313,21 +368,20 @@
 
       function renderRows(items) {
         if (!items.length) {
-          rows.innerHTML = `<tr><td colspan="8">No records found.</td></tr>`;
+          rows.innerHTML = `<tr><td colspan="9">No records found.</td></tr>`;
           return;
         }
         rows.innerHTML = items
           .map((item) => {
-            const datasheet = item.datasheet_url
-              ? `<a class="link" href="${escapeHtml(item.datasheet_url)}" target="_blank" rel="noreferrer noopener">Open</a>`
-              : "";
+            const datasheet = datasheetCell(item.datasheet_url);
             return `
               <tr>
                 <td>${item.id}</td>
                 <td>${escapeHtml(item.ma_tbmt)}</td>
                 <td>${escapeHtml(item.title || "")}</td>
                 <td>${escapeHtml(item.product_type || "")}</td>
-                <td>${escapeHtml(item.matched_product_name || "")}</td>
+                <td>${multiLineTextCell(item.suppliers || "")}</td>
+                <td>${multiLineTextCell(item.matched_product_name || "")}</td>
                 <td>${specCell(item.technical_spec_text)}</td>
                 <td>${datasheet}</td>
                 <td>${escapeHtml(item.created_at || "")}</td>

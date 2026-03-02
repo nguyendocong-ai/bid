@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, inspect, text
 from sqlalchemy.orm import Session, sessionmaker
 
 from src.db.models import Base
@@ -17,3 +17,23 @@ def build_session_factory(engine) -> sessionmaker[Session]:
 
 def init_db(engine) -> None:
     Base.metadata.create_all(bind=engine)
+    _ensure_tbmt_hardware_columns(engine)
+
+
+def _ensure_tbmt_hardware_columns(engine) -> None:
+    inspector = inspect(engine)
+    if "tbmt_hardware" not in inspector.get_table_names():
+        return
+
+    existing_columns = {column["name"] for column in inspector.get_columns("tbmt_hardware")}
+    alter_statements: list[str] = []
+
+    if "suppliers" not in existing_columns:
+        alter_statements.append("ALTER TABLE tbmt_hardware ADD COLUMN suppliers TEXT")
+
+    if not alter_statements:
+        return
+
+    with engine.begin() as connection:
+        for statement in alter_statements:
+            connection.execute(text(statement))
