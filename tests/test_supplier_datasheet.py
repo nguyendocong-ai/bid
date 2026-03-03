@@ -16,7 +16,7 @@ def test_supplier_datasheet_uses_thread_bridge_inside_event_loop(monkeypatch) ->
     def fake_run_in_thread(callback, /, **kwargs):
         captured["callback"] = callback
         captured["kwargs"] = kwargs
-        return "https://www.axis.com/dam/public/1a/2b/camera-datasheet.pdf"
+        return ["https://www.axis.com/dam/public/1a/2b/camera-datasheet.pdf"]
 
     monkeypatch.setattr(crawler, "_is_running_in_event_loop", lambda: True)
     monkeypatch.setattr(crawler, "_run_in_thread", fake_run_in_thread)
@@ -25,7 +25,7 @@ def test_supplier_datasheet_uses_thread_bridge_inside_event_loop(monkeypatch) ->
 
     assert url is not None
     assert "axis.com" in url
-    assert captured["callback"] == crawler._search_datasheet_on_supplier_site
+    assert captured["callback"] == crawler._search_datasheets_on_supplier_site
     assert isinstance(captured["kwargs"], dict)
     assert captured["kwargs"]["supplier"] == "Axis"
     assert captured["kwargs"]["query"] == "Camera"
@@ -35,12 +35,19 @@ def test_supplier_datasheet_calls_sync_search_when_not_in_event_loop(monkeypatch
     crawler = SupplierDatasheetCrawler(timeout_ms=5000, headless=True)
     calls: list[tuple[str, str, str]] = []
 
-    def fake_sync_search(*, supplier: str, homepage: str, query: str) -> str | None:
+    def fake_sync_search(
+        *,
+        supplier: str,
+        homepage: str,
+        query: str,
+        excluded_urls: set[str],
+        max_results: int,
+    ) -> list[str]:
         calls.append((supplier, homepage, query))
-        return "https://www.axis.com/dam/public/1a/2b/camera-datasheet.pdf"
+        return ["https://www.axis.com/dam/public/1a/2b/camera-datasheet.pdf"]
 
     monkeypatch.setattr(crawler, "_is_running_in_event_loop", lambda: False)
-    monkeypatch.setattr(crawler, "_search_datasheet_on_supplier_site", fake_sync_search)
+    monkeypatch.setattr(crawler, "_search_datasheets_on_supplier_site", fake_sync_search)
 
     url = crawler.search_datasheet(product_type="Camera", supplier_hints=("Axis", "Hikvision"))
 
@@ -48,3 +55,32 @@ def test_supplier_datasheet_calls_sync_search_when_not_in_event_loop(monkeypatch
     assert len(calls) == 1
     assert calls[0][0] == "Axis"
     assert calls[0][2] == "Camera"
+
+
+def test_supplier_datasheet_filters_excluded_urls(monkeypatch) -> None:
+    crawler = SupplierDatasheetCrawler(timeout_ms=5000, headless=True)
+
+    def fake_sync_search(
+        *,
+        supplier: str,
+        homepage: str,
+        query: str,
+        excluded_urls: set[str],
+        max_results: int,
+    ) -> list[str]:
+        return [
+            "https://www.axis.com/dam/public/1a/2b/camera-a.pdf",
+            "https://www.axis.com/dam/public/1a/2b/camera-b.pdf",
+        ]
+
+    monkeypatch.setattr(crawler, "_is_running_in_event_loop", lambda: False)
+    monkeypatch.setattr(crawler, "_search_datasheets_on_supplier_site", fake_sync_search)
+
+    urls = crawler.search_datasheets(
+        product_type="Camera",
+        supplier_hints=("Axis",),
+        excluded_urls={"https://www.axis.com/dam/public/1a/2b/camera-a.pdf"},
+        max_results=8,
+    )
+
+    assert urls == ["https://www.axis.com/dam/public/1a/2b/camera-b.pdf"]

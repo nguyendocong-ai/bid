@@ -164,6 +164,7 @@ class ProductMatcher:
         supplier_site_search_headless: bool = True,
         supplier_site_search_timeout_ms: int = 20000,
         supplier_site_search_max_result_links: int = 8,
+        supplier_site_search_max_crawl_pages: int = 1200,
         logger=None,
         timeout_seconds: int = 8,
         search_retry_attempts: int = 3,
@@ -194,6 +195,7 @@ class ProductMatcher:
                     timeout_ms=supplier_site_search_timeout_ms,
                     headless=supplier_site_search_headless,
                     max_result_links=supplier_site_search_max_result_links,
+                    max_crawl_pages=supplier_site_search_max_crawl_pages,
                     logger=logger,
                 )
             except Exception as exc:  # pragma: no cover - optional runtime dependencies
@@ -236,16 +238,46 @@ class ProductMatcher:
         self,
         product_type: str,
         supplier_hints: tuple[str, ...] | list[str] | None = None,
+        excluded_urls: set[str] | None = None,
     ) -> str | None:
-        if not self._enable_web_search:
-            return None
+        urls = self.search_datasheets_by_product_type(
+            product_type=product_type,
+            supplier_hints=supplier_hints,
+            excluded_urls=excluded_urls,
+            max_results=1,
+        )
+        if urls:
+            return urls[0]
+        return None
+
+    def search_datasheets_by_product_type(
+        self,
+        product_type: str,
+        supplier_hints: tuple[str, ...] | list[str] | None = None,
+        excluded_urls: set[str] | None = None,
+        max_results: int = 20,
+    ) -> list[str]:
+        limit = max(1, int(max_results))
+        excluded = self._normalize_excluded_urls(excluded_urls)
+        seen: set[str] = set()
+        output: list[str] = []
         normalized_suppliers = self._normalize_supplier_hints(supplier_hints, product_type=product_type)
-        supplier_site_url = self._search_datasheet_from_supplier_site(
+        supplier_site_urls = self._search_datasheets_from_supplier_site(
             product_type=product_type,
             supplier_hints=normalized_suppliers,
+            excluded_urls=excluded,
+            max_results=limit,
         )
-        if supplier_site_url:
-            return supplier_site_url
+        for url in supplier_site_urls:
+            normalized = self._normalize_url_for_compare(url)
+            if not normalized or normalized in excluded or normalized in seen:
+                continue
+            seen.add(normalized)
+            output.append(url)
+            if len(output) >= limit:
+                return output
+        if not self._enable_web_search:
+            return output
         preferred_domains = self._preferred_domains_for_suppliers(
             product_type=product_type,
             supplier_hints=normalized_suppliers,
@@ -260,15 +292,17 @@ class ProductMatcher:
             urls = self._filter_urls_by_domains(urls, preferred_domains)
             if not urls:
                 continue
-            selected = self._select_best_datasheet_url(
-                product_type=product_type,
-                urls=urls,
-                model_hint=None,
-                preferred_domains=preferred_domains,
-            )
-            if selected:
-                return selected
-        return None
+            for url in urls:
+                normalized = self._normalize_url_for_compare(url)
+                if not normalized or normalized in excluded or normalized in seen:
+                    continue
+                if not self._is_probable_datasheet(url):
+                    continue
+                seen.add(normalized)
+                output.append(url)
+                if len(output) >= limit:
+                    return output
+        return output
 
     def _extract_model_hint(self, text: str) -> str | None:
         for match in MODEL_PATTERN.findall(text or ""):
@@ -342,17 +376,38 @@ class ProductMatcher:
         product_type: str,
         supplier_hints: tuple[str, ...],
     ) -> str | None:
+        urls = self._search_datasheets_from_supplier_site(
+            product_type=product_type,
+            supplier_hints=supplier_hints,
+            excluded_urls=set(),
+            max_results=1,
+        )
+        if urls:
+            return urls[0]
+        return None
+
+    def _search_datasheets_from_supplier_site(
+        self,
+        *,
+        product_type: str,
+        supplier_hints: tuple[str, ...],
+        excluded_urls: set[str],
+        max_results: int,
+    ) -> list[str]:
         if not self._supplier_site_search_enabled:
-            return None
+            return []
         if self._supplier_site_crawler is None:
-            return None
+            return []
         if not supplier_hints:
-            return None
+            return []
         try:
-            return self._supplier_site_crawler.search_datasheet(
+            urls = self._supplier_site_crawler.search_datasheets(
                 product_type=product_type,
                 supplier_hints=supplier_hints,
+                excluded_urls=excluded_urls,
+                max_results=max_results,
             )
+            return list(urls or [])
         except Exception as exc:
             if self._logger is not None:
                 self._logger.info(
@@ -363,7 +418,7 @@ class ProductMatcher:
                         "error": str(exc),
                     },
                 )
-            return None
+            return []
 
     @staticmethod
     def _build_product_name_queries(search_text: str, supplier_hints: tuple[str, ...]) -> list[str]:
@@ -408,7 +463,7 @@ class ProductMatcher:
         for domain in preferred_domains[:5]:
             queries.append(f"site:{domain} {product_type} datasheet pdf")
             queries.append(f"site:{domain} {product_type} technical specification pdf")
-        for supplier in supplier_hints[:3]:
+        for supplier in supplier_hints[:5]:
             queries.append(f"{supplier} {product_type} datasheet pdf")
             queries.append(f"{supplier} {product_type} specification pdf")
             queries.append(f"{supplier} {product_type} product datasheet")
@@ -711,6 +766,22 @@ class ProductMatcher:
     def _is_probable_datasheet(url: str) -> bool:
         lowered = url.lower()
         return any(token in lowered for token in ("datasheet", "specification", ".pdf"))
+
+    @staticmethod
+    def _normalize_excluded_urls(urls: set[str] | None) -> set[str]:
+        output: set[str] = set()
+        for value in urls or set():
+            normalized = ProductMatcher._normalize_url_for_compare(value)
+            if normalized:
+                output.add(normalized)
+        return output
+
+    @staticmethod
+    def _normalize_url_for_compare(url: str | None) -> str:
+        candidate = (url or "").strip().lower()
+        if not candidate:
+            return ""
+        return candidate.rstrip("/")
 
     @staticmethod
     def _is_probable_product_url(url: str) -> bool:

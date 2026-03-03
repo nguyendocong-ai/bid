@@ -1,105 +1,143 @@
 # TBMT Hardware Crawler
 
-This project builds a daily automation pipeline to crawl TBMT records,
-extract hardware technical specifications, and store valid results in a
-single database table: `tbmt_hardware`.
+Dự án này xây dựng pipeline tự động chạy hằng ngày để crawl các bản ghi TBMT,
+trích xuất thông số kỹ thuật phần cứng, và lưu kết quả hợp lệ vào một bảng duy nhất:
+`tbmt_hardware`.
 
-## Main Features
+## Tính năng chính
 
-- Playwright-based search crawler (keyword default: `camera`)
-- TBMT duplicate skip by `ma_tbmt` unique key
-- Attachment download and text extraction (PDF, DOC/DOCX, XLS/XLSX, ZIP)
-- Mandatory hardware-only filtering with skip reason codes
-- Product type inference, technical spec cleanup, two-phase product matching
-  (technical spec -> matched product name -> datasheet search)
-- Per-device product matching (each TBMT item gets its own matched product + datasheet line)
-- Supplier hints by device type (up to 5 suppliers per inferred product type)
-- Datasheet search queries enriched by both `product_type` and supplier hints
-- Product profile extraction + vector indexing to local `product_vector_index` table
-- Safe item-level error handling (single failure does not stop full run)
-- Structured logging and run summary metrics
-- Anti-detection controls (session profile randomization, pacing, block detection)
-- Web UI + REST API for browsing and filtering stored TBMT records
+- Crawl trang tìm kiếm bằng Playwright (từ khóa mặc định: `camera`)
+- Bỏ qua bản ghi TBMT trùng theo khóa duy nhất `ma_tbmt`
+- Tải tệp đính kèm và trích xuất văn bản (PDF, DOC/DOCX, XLS/XLSX, ZIP)
+- Lọc bắt buộc chỉ giữ gói thầu phần cứng, có mã lý do bỏ qua
+- Suy luận `product_type` và làm sạch `technical_spec`
+- Retrieval theo vector theo hướng catalog-first: lấy top-k datasheet phù hợp cho từng thiết bị từ `technical_spec`
+- Gợi ý nhà cung cấp theo loại thiết bị (tối đa 5 nhà cung cấp mỗi loại)
+- Truy vấn datasheet có bổ sung cả `product_type` và supplier hints
+- Trích xuất product profile và index vector vào bảng `product_vector_index`
+- Build catalog datasheet theo `product_type + supplier`, sau đó retrieval theo `technical_spec`
+- Xử lý lỗi theo từng item, lỗi 1 item không làm dừng toàn bộ run
+- Logging có cấu trúc và thống kê tổng kết mỗi lần chạy
+- Có cơ chế giảm bị phát hiện bot (ngẫu nhiên profile, pacing, block detection)
+- Web UI + REST API để xem và lọc dữ liệu TBMT đã lưu
 
 ## Logging
 
-- `TBMT_LOG_FORMAT=auto` (default): pretty log on interactive terminal, JSON when redirected to file.
-- `TBMT_LOG_FORMAT=pretty`: force human-readable terminal format.
-- `TBMT_LOG_FORMAT=json`: force JSON format.
-- `TBMT_LOG_LEVEL=INFO|DEBUG|WARNING|ERROR` controls verbosity.
+- `TBMT_LOG_FORMAT=auto` (mặc định): hiển thị log dễ đọc trên terminal; nếu redirect ra file sẽ dùng JSON.
+- `TBMT_LOG_FORMAT=pretty`: bắt buộc định dạng dễ đọc cho người.
+- `TBMT_LOG_FORMAT=json`: bắt buộc định dạng JSON.
+- `TBMT_LOG_LEVEL=INFO|DEBUG|WARNING|ERROR`: điều chỉnh mức độ chi tiết log.
 
-## Download Compatibility
+## Tương thích tải tệp
 
-- `TBMT_DOWNLOAD_PROXY_BASE_URL` (optional) lets the downloader call attachments through a local proxy host
-  while keeping the same path/query from crawler links.
-- When a document URL includes `fileId`, downloader also tries:
-  `/api/download/file/browser/public?fileId=...` on both proxy host and source host as fallback.
-- `TBMT_KEEP_DOWNLOADED_FILES=true` keeps downloaded attachments in `TBMT_DOWNLOAD_DIR` instead of deleting them
-  after text extraction.
+- `TBMT_DOWNLOAD_PROXY_BASE_URL` (tùy chọn): cho phép downloader tải tệp thông qua proxy host nội bộ, giữ nguyên path/query.
+- Nếu URL tải tệp có `fileId`, downloader sẽ thử thêm endpoint fallback:
+  `/api/download/file/browser/public?fileId=...` trên cả proxy host và source host.
+- `TBMT_KEEP_DOWNLOADED_FILES=true`: giữ lại tệp đã tải trong `TBMT_DOWNLOAD_DIR` thay vì xóa sau khi trích xuất.
 
 ## Web Search
 
-- Product matching web search uses DuckDuckGo HTML endpoint.
-- `TBMT_WEB_SEARCH_PROVIDERS` is kept for compatibility (default: `duckduckgo`).
-- `TBMT_WEB_SEARCH_RESULT_LIMIT` controls max links fetched per query (default: `10`).
+- Tìm kiếm web cho product matching dùng DuckDuckGo HTML endpoint.
+- `TBMT_WEB_SEARCH_PROVIDERS` giữ lại để tương thích ngược (mặc định: `duckduckgo`).
+- `TBMT_WEB_SEARCH_RESULT_LIMIT` giới hạn số link tối đa mỗi query (mặc định: `10`).
 
 ## Vector Index
 
-- `TBMT_VECTOR_INDEX_ENABLED=true|false` toggles product vector indexing.
-- `TBMT_VECTOR_EMBEDDING_DIMENSIONS` controls hash-embedding size (default: `192`).
-- Vectors are stored in DB table `product_vector_index`.
+- `TBMT_VECTOR_INDEX_ENABLED=true|false`: bật/tắt vector index.
+- `TBMT_VECTOR_EMBEDDING_DIMENSIONS`: kích thước hash-embedding (mặc định: `192`).
+- `TBMT_VECTOR_CATALOG_ONLY_MATCHING=true|false`: bỏ qua crawl datasheet theo từng TBMT, chỉ retrieval từ catalog vectors.
+- `TBMT_VECTOR_RETRIEVAL_TOP_K`: số kết quả datasheet trả về mỗi thiết bị (mặc định: `5`).
+- `TBMT_VECTOR_RETRIEVAL_MIN_SCORE`: ngưỡng điểm retrieval (mặc định: `0.12`).
+- Vector được lưu trong bảng `product_vector_index`.
 
-## Quick Start
+## Bắt đầu nhanh
 
-1. Install dependencies:
+1. Cài dependencies:
 
 ```bash
 pip install -e ".[dev]"
 playwright install chromium
 ```
 
-2. Configure environment:
+2. Cấu hình môi trường:
 
 ```bash
 cp .env.example .env
 ```
 
-3. Run one pipeline execution:
+3. Chạy pipeline một lần:
 
 ```bash
 python -m src.main
 ```
 
-4. Run API + UI server:
+4. Chạy API + UI server:
 
 ```bash
 python -m src.main --serve
 ```
 
-Then open `http://127.0.0.1:8080`.
+Mở trình duyệt tại: `http://127.0.0.1:8080`.
 
-5. Backfill existing records (recompute `product_type` summary + `suppliers`):
+5. Backfill dữ liệu đã có (tính lại `product_type` và `suppliers`):
 
 ```bash
 python -m src.main --backfill-product-types
 ```
 
-## Database
+6. Build catalog vector datasheet theo `product_type + supplier`:
 
-The app auto-creates the table through SQLAlchemy metadata on startup.
-For production, use the SQL migration in:
+```bash
+python -m src.main --build-datasheet-catalog
+```
+
+7. Build catalog trước, sau đó chạy crawl TBMT trong 1 lệnh:
+
+```bash
+python -m src.main --build-catalog-first
+```
+
+Ghi chú:
+- Catalog builder crawl các URL nội bộ trên website nhà cung cấp, sau đó lọc URL datasheet.
+- Catalog builder cố gắng thu thập nhiều datasheet cho mỗi cặp `product_type + supplier`.
+- Trong quá trình lọc URL, các datasheet URL đã có trong DB sẽ được bỏ qua tự động.
+- Để tăng độ phủ, tăng các biến:
+  - `TBMT_SUPPLIER_SITE_MAX_CRAWL_PAGES`
+  - `TBMT_CATALOG_MAX_DATASHEETS_PER_PAIR`
+  - `TBMT_CATALOG_WEB_SEARCH_RESULT_LIMIT`
+  - `TBMT_CATALOG_SUPPLIER_SITE_MAX_RESULT_LINKS`
+
+## Cơ sở dữ liệu
+
+Ứng dụng tự động tạo bảng bằng SQLAlchemy metadata khi khởi động.
+Môi trường production nên dùng file migration:
 
 - `src/db/migrations/001_create_tbmt_hardware.sql`
 
+## API tìm datasheet
+
+- Endpoint: `GET /datasheet/search`
+- Query params:
+  - `technical_spec` (bắt buộc)
+  - `product_type` (tùy chọn)
+  - `supplier` (tùy chọn)
+  - `top_k` (tùy chọn, mặc định `5`, tối đa `20`)
+  - `min_score` (tùy chọn, mặc định lấy từ `TBMT_VECTOR_RETRIEVAL_MIN_SCORE`)
+
+Ví dụ:
+
+```bash
+curl "http://127.0.0.1:8080/datasheet/search?technical_spec=4mp%20poe%20camera&product_type=Camera&top_k=5"
+```
+
 ## Scheduler (Cron)
 
-See:
+Xem tại:
 
 - `src/scheduler/cron.md`
 
-## Project Report
+## Báo cáo dự án
 
-Development report is written to:
+Tài liệu báo cáo được lưu trong:
 
 - `docs/report`
-# bidding

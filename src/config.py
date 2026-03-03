@@ -5,6 +5,39 @@ from dataclasses import dataclass
 from pathlib import Path
 
 
+_DOTENV_LOADED = False
+
+
+def _load_dotenv_file(path: Path | None = None) -> None:
+    global _DOTENV_LOADED
+    if _DOTENV_LOADED:
+        return
+    env_path = path or Path(".env")
+    try:
+        content = env_path.read_text(encoding="utf-8")
+    except OSError:
+        _DOTENV_LOADED = True
+        return
+
+    for raw_line in content.splitlines():
+        line = raw_line.strip()
+        if not line or line.startswith("#"):
+            continue
+        if line.lower().startswith("export "):
+            line = line[7:].strip()
+        if "=" not in line:
+            continue
+        key, value = line.split("=", 1)
+        key = key.strip()
+        if not key or key in os.environ:
+            continue
+        parsed = value.strip()
+        if len(parsed) >= 2 and parsed[0] == parsed[-1] and parsed[0] in {"'", '"'}:
+            parsed = parsed[1:-1]
+        os.environ[key] = parsed
+    _DOTENV_LOADED = True
+
+
 def _as_bool(value: str, default: bool) -> bool:
     if value is None:
         return default
@@ -14,6 +47,13 @@ def _as_bool(value: str, default: bool) -> bool:
 def _as_int(value: str, default: int) -> int:
     try:
         return int(value)
+    except (TypeError, ValueError):
+        return default
+
+
+def _as_float(value: str, default: float) -> float:
+    try:
+        return float(value)
     except (TypeError, ValueError):
         return default
 
@@ -51,6 +91,13 @@ class Settings:
     web_search_result_limit: int
     supplier_site_search_enabled: bool
     supplier_site_max_result_links: int
+    supplier_site_max_crawl_pages: int
+    catalog_max_datasheets_per_pair: int
+    catalog_web_search_result_limit: int
+    catalog_supplier_site_max_result_links: int
+    vector_catalog_only_matching: bool
+    vector_retrieval_top_k: int
+    vector_retrieval_min_score: float
     vector_index_enabled: bool
     vector_embedding_dimensions: int
     api_host: str
@@ -60,6 +107,7 @@ class Settings:
 
     @classmethod
     def from_env(cls) -> "Settings":
+        _load_dotenv_file()
         max_results = _as_int(os.getenv("TBMT_MAX_RESULTS"), 200)
         return cls(
             base_url=os.getenv("TBMT_BASE_URL", "https://muasamcong.mpi.gov.vn"),
@@ -86,6 +134,16 @@ class Settings:
             web_search_result_limit=_as_int(os.getenv("TBMT_WEB_SEARCH_RESULT_LIMIT"), 10),
             supplier_site_search_enabled=_as_bool(os.getenv("TBMT_SUPPLIER_SITE_SEARCH_ENABLED"), True),
             supplier_site_max_result_links=_as_int(os.getenv("TBMT_SUPPLIER_SITE_MAX_RESULT_LINKS"), 8),
+            supplier_site_max_crawl_pages=_as_int(os.getenv("TBMT_SUPPLIER_SITE_MAX_CRAWL_PAGES"), 2000),
+            catalog_max_datasheets_per_pair=_as_int(os.getenv("TBMT_CATALOG_MAX_DATASHEETS_PER_PAIR"), 40),
+            catalog_web_search_result_limit=_as_int(os.getenv("TBMT_CATALOG_WEB_SEARCH_RESULT_LIMIT"), 30),
+            catalog_supplier_site_max_result_links=_as_int(
+                os.getenv("TBMT_CATALOG_SUPPLIER_SITE_MAX_RESULT_LINKS"),
+                40,
+            ),
+            vector_catalog_only_matching=_as_bool(os.getenv("TBMT_VECTOR_CATALOG_ONLY_MATCHING"), True),
+            vector_retrieval_top_k=_as_int(os.getenv("TBMT_VECTOR_RETRIEVAL_TOP_K"), 5),
+            vector_retrieval_min_score=_as_float(os.getenv("TBMT_VECTOR_RETRIEVAL_MIN_SCORE"), 0.12),
             vector_index_enabled=_as_bool(os.getenv("TBMT_VECTOR_INDEX_ENABLED"), True),
             vector_embedding_dimensions=_as_int(os.getenv("TBMT_VECTOR_EMBEDDING_DIMENSIONS"), 192),
             api_host=os.getenv("TBMT_API_HOST", "127.0.0.1"),

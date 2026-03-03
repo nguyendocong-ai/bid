@@ -85,6 +85,7 @@ class TbmtPipeline:
             supplier_site_search_headless=self._settings.headless,
             supplier_site_search_timeout_ms=self._settings.timeout_ms,
             supplier_site_search_max_result_links=self._settings.supplier_site_max_result_links,
+            supplier_site_search_max_crawl_pages=self._settings.supplier_site_max_crawl_pages,
             logger=self._logger,
             search_providers=self._settings.web_search_providers,
             search_result_limit=self._settings.web_search_result_limit,
@@ -361,6 +362,15 @@ class TbmtPipeline:
     def _upsert_product_vectors(self, ma_tbmt: str, device_blocks) -> int:
         if not self._settings.vector_index_enabled:
             return 0
+        if self._settings.vector_catalog_only_matching:
+            self._logger.info(
+                "product_vector_upsert_skipped_catalog_only",
+                extra={
+                    "event": "product_vector_upsert_skipped_catalog_only",
+                    "ma_tbmt": ma_tbmt,
+                },
+            )
+            return 0
         unique_product_types: list[str] = []
         seen: set[str] = set()
         for block in device_blocks:
@@ -432,48 +442,41 @@ class TbmtPipeline:
 
     def _retrieve_vector_matches(self, device_blocks) -> list[DeviceMatch]:
         output: list[DeviceMatch] = []
+        retrieval_top_k = max(1, int(self._settings.vector_retrieval_top_k))
+        retrieval_min_score = float(self._settings.vector_retrieval_min_score)
         for block in device_blocks:
             query_embedding = self._vector_indexer.embed_text(block.text)
-            matched = self._repository.find_best_product_vector_match(
+            matches = self._repository.search_product_vector_matches(
                 query_embedding=query_embedding,
                 product_type=block.product_type,
-                min_score=0.12,
-                fallback_without_product_type=True,
+                min_score=retrieval_min_score,
+                top_k=retrieval_top_k,
             )
-            if matched is not None and not self._is_retrieval_product_type_match(
-                expected_product_type=block.product_type,
-                matched_product_type=matched.product_type,
-            ):
-                self._logger.info(
-                    "vector_match_rejected_product_type_mismatch",
-                    extra={
-                        "event": "vector_match_rejected_product_type_mismatch",
-                        "device_product_type": block.product_type,
-                        "matched_product_type": matched.product_type,
-                        "vector_key": matched.vector_key,
-                    },
-                )
-                matched = None
+            matched = matches[0] if matches else None
+            ranked_urls = self._format_ranked_datasheet_urls(matches)
             output.append(
                 DeviceMatch(
                     index=block.index,
                     label=block.label,
                     product_type=block.product_type,
                     matched_product_name=matched.product_name if matched is not None else None,
-                    datasheet_url=matched.datasheet_url if matched is not None else None,
+                    datasheet_url=ranked_urls,
                 )
             )
         return output
 
     @staticmethod
-    def _is_retrieval_product_type_match(
-        *,
-        expected_product_type: str | None,
-        matched_product_type: str | None,
-    ) -> bool:
-        expected = " ".join((expected_product_type or "").split()).strip().lower()
-        matched = " ".join((matched_product_type or "").split()).strip().lower()
-        return bool(expected and matched and expected == matched)
+    def _format_ranked_datasheet_urls(matches) -> str | None:
+        if not matches:
+            return None
+        lines = []
+        for index, item in enumerate(matches, start=1):
+            supplier = (item.supplier or "").strip()
+            supplier_text = f" | supplier={supplier}" if supplier else ""
+            lines.append(
+                f"{index}) {item.datasheet_url or 'N/A'} [score={item.score:.3f}{supplier_text}]"
+            )
+        return " ; ".join(lines)
 
     def _extract_datasheet_text(self, *, ma_tbmt: str, product_type: str, datasheet_url: str) -> str | None:
         downloaded_path: Path | None = None

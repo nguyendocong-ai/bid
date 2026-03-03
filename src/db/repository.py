@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import math
+import re
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
@@ -10,6 +11,8 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from src.db.models import ProductVectorIndex, TbmtHardware
+
+URL_PATTERN = re.compile(r"https?://\S+", re.IGNORECASE)
 
 
 @dataclass(frozen=True)
@@ -116,6 +119,28 @@ class TbmtHardwareRepository:
     def close(self) -> None:
         self._session.close()
 
+    def list_known_datasheet_urls(self) -> set[str]:
+        urls: set[str] = set()
+
+        vector_stmt = select(ProductVectorIndex.datasheet_url).where(ProductVectorIndex.datasheet_url.is_not(None))
+        vector_rows = self._session.execute(vector_stmt).all()
+        for (value,) in vector_rows:
+            normalized = self._normalize_datasheet_url(value)
+            if normalized:
+                urls.add(normalized)
+
+        tbmt_stmt = select(TbmtHardware.datasheet_url).where(TbmtHardware.datasheet_url.is_not(None))
+        tbmt_rows = self._session.execute(tbmt_stmt).all()
+        for (value,) in tbmt_rows:
+            text = (value or "").strip()
+            if not text:
+                continue
+            for candidate in URL_PATTERN.findall(text):
+                normalized = self._normalize_datasheet_url(candidate)
+                if normalized:
+                    urls.add(normalized)
+        return urls
+
     def upsert_product_vectors(self, items: list[ProductVectorInsertData]) -> int:
         if not items:
             return 0
@@ -170,18 +195,78 @@ class TbmtHardwareRepository:
         min_score: float = 0.12,
         fallback_without_product_type: bool = True,
     ) -> ProductVectorMatch | None:
-        if not query_embedding:
-            return None
-
-        best = self._find_best_from_scope(query_embedding=query_embedding, product_type=product_type)
-        if best is not None and best.score >= min_score:
-            return best
+        scoped = self.search_product_vector_matches(
+            query_embedding=query_embedding,
+            product_type=product_type,
+            supplier=None,
+            min_score=min_score,
+            top_k=1,
+        )
+        if scoped:
+            return scoped[0]
 
         if product_type and fallback_without_product_type:
-            best = self._find_best_from_scope(query_embedding=query_embedding, product_type=None)
-            if best is not None and best.score >= min_score:
-                return best
+            fallback = self.search_product_vector_matches(
+                query_embedding=query_embedding,
+                product_type=None,
+                supplier=None,
+                min_score=min_score,
+                top_k=1,
+            )
+            if fallback:
+                return fallback[0]
         return None
+
+    def search_product_vector_matches(
+        self,
+        *,
+        query_embedding: list[float],
+        product_type: str | None = None,
+        supplier: str | None = None,
+        min_score: float = 0.12,
+        top_k: int = 5,
+    ) -> list[ProductVectorMatch]:
+        if not query_embedding:
+            return []
+
+        stmt = select(ProductVectorIndex)
+        normalized_product_type = (product_type or "").strip()
+        if normalized_product_type:
+            stmt = stmt.where(ProductVectorIndex.product_type == normalized_product_type)
+
+        normalized_supplier = (supplier or "").strip()
+        if normalized_supplier:
+            stmt = stmt.where(ProductVectorIndex.supplier.ilike(f"%{normalized_supplier}%"))
+
+        rows = self._session.execute(stmt).scalars().all()
+        if not rows:
+            return []
+
+        matches: list[ProductVectorMatch] = []
+        for row in rows:
+            embedding = self._parse_embedding(row.embedding)
+            if not embedding:
+                continue
+            score = self._cosine_similarity(query_embedding, embedding)
+            if score < float(min_score):
+                continue
+            matches.append(
+                ProductVectorMatch(
+                    vector_key=row.vector_key,
+                    product_type=row.product_type,
+                    supplier=row.supplier,
+                    product_name=row.product_name,
+                    datasheet_url=row.datasheet_url,
+                    score=score,
+                )
+            )
+
+        if not matches:
+            return []
+
+        matches.sort(key=lambda value: value.score, reverse=True)
+        limit = max(1, int(top_k))
+        return matches[:limit]
 
     def _find_best_from_scope(
         self,
@@ -248,6 +333,13 @@ class TbmtHardwareRepository:
         if norm_left <= 0.0 or norm_right <= 0.0:
             return 0.0
         return dot / (math.sqrt(norm_left) * math.sqrt(norm_right))
+
+    @staticmethod
+    def _normalize_datasheet_url(value: str | None) -> str:
+        candidate = (value or "").strip()
+        if not candidate:
+            return ""
+        return candidate.rstrip("/").lower()
 
     def get_by_id(self, item_id: int) -> TbmtRecord | None:
         stmt = select(TbmtHardware).where(TbmtHardware.id == item_id)

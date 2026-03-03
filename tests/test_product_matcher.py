@@ -29,6 +29,22 @@ class _FakeSupplierDatasheetCrawler:
         self.calls.append((product_type, tuple(supplier_hints)))
         return self._return_url
 
+    def search_datasheets(
+        self,
+        *,
+        product_type: str,
+        supplier_hints: tuple[str, ...] | list[str],
+        excluded_urls: set[str] | None = None,
+        max_results: int | None = None,
+    ) -> list[str]:
+        self.calls.append((product_type, tuple(supplier_hints)))
+        if not self._return_url:
+            return []
+        if excluded_urls and self._return_url.lower() in excluded_urls:
+            return []
+        limit = max(1, int(max_results if max_results is not None else 1))
+        return [self._return_url][:limit]
+
 
 def test_product_matcher_uses_model_hint_when_search_disabled() -> None:
     matcher = ProductMatcher(enable_web_search=False)
@@ -329,6 +345,35 @@ def test_product_matcher_datasheet_search_filters_to_supplier_homepage_domains(m
     )
 
     assert url == "https://www.axis.com/dam/public/1a/2b/camera-datasheet.pdf"
+
+
+def test_product_matcher_search_datasheets_filters_excluded_urls(monkeypatch) -> None:
+    matcher = ProductMatcher(enable_web_search=True, supplier_site_search_enabled=True)
+    matcher._supplier_site_crawler = _FakeSupplierDatasheetCrawler("https://www.axis.com/dam/public/1a/2b/camera-datasheet.pdf")
+    monkeypatch.setattr(matcher, "_search_urls", lambda _query: [])
+
+    urls = matcher.search_datasheets_by_product_type(
+        product_type="Camera",
+        supplier_hints=("Axis",),
+        excluded_urls={"https://www.axis.com/dam/public/1a/2b/camera-datasheet.pdf"},
+        max_results=5,
+    )
+
+    assert urls == []
+
+
+def test_product_matcher_supplier_site_search_still_works_when_web_search_disabled(monkeypatch) -> None:
+    matcher = ProductMatcher(enable_web_search=False, supplier_site_search_enabled=True)
+    matcher._supplier_site_crawler = _FakeSupplierDatasheetCrawler("https://www.axis.com/dam/public/1a/2b/camera-datasheet.pdf")
+    monkeypatch.setattr(matcher, "_search_urls", lambda _query: [])
+
+    urls = matcher.search_datasheets_by_product_type(
+        product_type="Camera",
+        supplier_hints=("Axis",),
+        max_results=5,
+    )
+
+    assert urls == ["https://www.axis.com/dam/public/1a/2b/camera-datasheet.pdf"]
 
 
 def test_product_matcher_profile_infers_product_name_from_datasheet_url() -> None:

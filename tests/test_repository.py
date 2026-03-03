@@ -125,3 +125,156 @@ def test_repository_finds_best_vector_match_by_similarity() -> None:
         assert match is not None
         assert match.product_name == "AXIS P3265-LVE"
         assert match.datasheet_url == "https://www.axis.com/datasheet.pdf"
+
+
+def test_repository_search_product_vector_matches_ranked_top_k() -> None:
+    engine = build_engine("sqlite+pysqlite:///:memory:")
+    init_db(engine)
+    session_factory = build_session_factory(engine)
+
+    with session_factory() as session:
+        repo = TbmtHardwareRepository(session)
+        indexer = SimpleVectorIndexer(dimensions=64)
+        repo.upsert_product_vectors(
+            [
+                ProductVectorInsertData(
+                    vector_key="VEC-CAM-AXIS",
+                    ma_tbmt="CATALOG",
+                    device_index=1,
+                    product_type="Camera",
+                    supplier="Axis",
+                    product_name="AXIS P3265-LVE",
+                    datasheet_url="https://www.axis.com/datasheet.pdf",
+                    content="camera dome 4mp poe axis",
+                    embedding=SimpleVectorIndexer._to_embedding_json(
+                        indexer.embed_text("camera dome 4mp poe axis p3265")
+                    ),
+                ),
+                ProductVectorInsertData(
+                    vector_key="VEC-CAM-HIK",
+                    ma_tbmt="CATALOG",
+                    device_index=2,
+                    product_type="Camera",
+                    supplier="Hikvision",
+                    product_name="DS-2CD2143G2-I",
+                    datasheet_url="https://www.hikvision.com/datasheet.pdf",
+                    content="camera dome 4mp poe hikvision",
+                    embedding=SimpleVectorIndexer._to_embedding_json(
+                        indexer.embed_text("camera dome 4mp poe hikvision ds-2cd2143")
+                    ),
+                ),
+                ProductVectorInsertData(
+                    vector_key="VEC-SW-CISCO",
+                    ma_tbmt="CATALOG",
+                    device_index=3,
+                    product_type="Network switch",
+                    supplier="Cisco",
+                    product_name="Catalyst 9200",
+                    datasheet_url="https://www.cisco.com/datasheet.pdf",
+                    content="switch layer2 24 port",
+                    embedding=SimpleVectorIndexer._to_embedding_json(
+                        indexer.embed_text("switch layer2 24 port gigabit cisco catalyst")
+                    ),
+                ),
+            ]
+        )
+
+        results = repo.search_product_vector_matches(
+            query_embedding=indexer.embed_text("camera ip dome poe 4mp"),
+            min_score=0.0,
+            top_k=2,
+        )
+
+        assert len(results) == 2
+        assert results[0].score >= results[1].score
+        assert results[0].product_type == "Camera"
+
+
+def test_repository_search_product_vector_matches_filter_product_type_and_supplier() -> None:
+    engine = build_engine("sqlite+pysqlite:///:memory:")
+    init_db(engine)
+    session_factory = build_session_factory(engine)
+
+    with session_factory() as session:
+        repo = TbmtHardwareRepository(session)
+        indexer = SimpleVectorIndexer(dimensions=64)
+        repo.upsert_product_vectors(
+            [
+                ProductVectorInsertData(
+                    vector_key="VEC-CAM-AXIS",
+                    ma_tbmt="CATALOG",
+                    device_index=1,
+                    product_type="Camera",
+                    supplier="Axis",
+                    product_name="AXIS P3265-LVE",
+                    datasheet_url="https://www.axis.com/datasheet.pdf",
+                    content="camera axis",
+                    embedding=SimpleVectorIndexer._to_embedding_json(indexer.embed_text("camera axis dome poe")),
+                ),
+                ProductVectorInsertData(
+                    vector_key="VEC-CAM-HIK",
+                    ma_tbmt="CATALOG",
+                    device_index=2,
+                    product_type="Camera",
+                    supplier="Hikvision",
+                    product_name="DS-2CD2143G2-I",
+                    datasheet_url="https://www.hikvision.com/datasheet.pdf",
+                    content="camera hikvision",
+                    embedding=SimpleVectorIndexer._to_embedding_json(indexer.embed_text("camera hikvision dome poe")),
+                ),
+            ]
+        )
+
+        results = repo.search_product_vector_matches(
+            query_embedding=indexer.embed_text("camera dome poe"),
+            product_type="Camera",
+            supplier="axis",
+            min_score=0.0,
+            top_k=5,
+        )
+
+        assert len(results) == 1
+        assert results[0].supplier == "Axis"
+
+
+def test_repository_list_known_datasheet_urls_reads_vector_and_tbmt_sources() -> None:
+    engine = build_engine("sqlite+pysqlite:///:memory:")
+    init_db(engine)
+    session_factory = build_session_factory(engine)
+
+    with session_factory() as session:
+        repo = TbmtHardwareRepository(session)
+        repo.insert_record(
+            TbmtInsertData(
+                ma_tbmt="TBMT-001",
+                title="Mua camera",
+                product_type="Camera",
+                technical_spec_text="4MP, POE",
+                matched_product_name="AXIS P3265-LVE",
+                datasheet_url=(
+                    "1. Camera A: https://www.axis.com/dam/public/1a/2b/a.pdf\n"
+                    "2. Camera B: https://www.hikvision.com/data/b.pdf"
+                ),
+                source_url="https://example.com/tbmt-001",
+            )
+        )
+        repo.upsert_product_vectors(
+            [
+                ProductVectorInsertData(
+                    vector_key="VEC-CAM-AXIS",
+                    ma_tbmt="CATALOG",
+                    device_index=1,
+                    product_type="Camera",
+                    supplier="Axis",
+                    product_name="AXIS P3265-LVE",
+                    datasheet_url="https://www.axis.com/dam/public/1a/2b/a.pdf",
+                    content="camera axis",
+                    embedding="[0.1,0.2,0.3]",
+                )
+            ]
+        )
+
+        urls = repo.list_known_datasheet_urls()
+
+        assert "https://www.axis.com/dam/public/1a/2b/a.pdf" in urls
+        assert "https://www.hikvision.com/data/b.pdf" in urls

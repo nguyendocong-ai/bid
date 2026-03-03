@@ -33,6 +33,18 @@ def parse_positive_int(value: str | None, default: int, minimum: int = 1, maximu
     return parsed
 
 
+def parse_float(value: str | None, default: float, minimum: float | None = None, maximum: float | None = None) -> float:
+    try:
+        parsed = float(value) if value is not None else default
+    except (TypeError, ValueError):
+        parsed = default
+    if minimum is not None:
+        parsed = max(minimum, parsed)
+    if maximum is not None:
+        parsed = min(maximum, parsed)
+    return parsed
+
+
 class TbmtHttpServer(ThreadingHTTPServer):
     def __init__(self, server_address, request_handler_class, *, settings: Settings, logger, session_factory, ui_path: Path):
         super().__init__(server_address, request_handler_class)
@@ -56,6 +68,9 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
                 return
             if parsed.path == "/tbmt":
                 self._serve_tbmt_list(parsed.query)
+                return
+            if parsed.path == "/datasheet/search":
+                self._serve_datasheet_search(parsed.query)
                 return
             detail_match = ID_ROUTE.match(parsed.path)
             if detail_match:
@@ -143,6 +158,64 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
             self._send_json(HTTPStatus.NOT_FOUND, {"error": f"TBMT id {item_id} not found"})
             return
         self._send_json(HTTPStatus.OK, item.to_dict())
+
+    def _serve_datasheet_search(self, query: str) -> None:
+        from src.ai.vector_index import SimpleVectorIndexer
+        from src.db.repository import TbmtHardwareRepository
+
+        params = parse_qs(query)
+        technical_spec = self._clean_param(params.get("technical_spec", [None])[0])
+        if not technical_spec:
+            raise ValueError("technical_spec is required")
+
+        product_type = self._clean_param(params.get("product_type", [None])[0])
+        supplier = self._clean_param(params.get("supplier", [None])[0])
+        min_score = parse_float(
+            params.get("min_score", [None])[0],
+            default=self.server.settings.vector_retrieval_min_score,
+            minimum=0.0,
+            maximum=1.0,
+        )
+        top_k = parse_positive_int(
+            params.get("top_k", [None])[0],
+            default=self.server.settings.vector_retrieval_top_k,
+            minimum=1,
+            maximum=20,
+        )
+
+        vector_indexer = SimpleVectorIndexer(dimensions=self.server.settings.vector_embedding_dimensions)
+        query_embedding = vector_indexer.embed_text(technical_spec)
+
+        with self.server.session_factory() as session:
+            repository = TbmtHardwareRepository(session)
+            items = repository.search_product_vector_matches(
+                query_embedding=query_embedding,
+                product_type=product_type,
+                supplier=supplier,
+                min_score=min_score,
+                top_k=top_k,
+            )
+
+        payload = {
+            "technical_spec": technical_spec,
+            "product_type": product_type,
+            "supplier": supplier,
+            "min_score": min_score,
+            "top_k": top_k,
+            "total_items": len(items),
+            "items": [
+                {
+                    "vector_key": item.vector_key,
+                    "product_type": item.product_type,
+                    "supplier": item.supplier,
+                    "product_name": item.product_name,
+                    "datasheet_url": item.datasheet_url,
+                    "score": round(item.score, 6),
+                }
+                for item in items
+            ],
+        }
+        self._send_json(HTTPStatus.OK, payload)
 
     @staticmethod
     def _clean_param(value: str | None) -> str | None:
