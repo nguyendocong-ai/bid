@@ -2,7 +2,9 @@ from __future__ import annotations
 
 import urllib.error
 
-from src.files.downloader import FileDownloader
+import pytest
+
+from src.files.downloader import FileDownloadError, FileDownloader
 
 
 class _FakeLogger:
@@ -110,3 +112,55 @@ def test_download_uses_proxy_public_endpoint_with_browser_headers(monkeypatch, t
     assert "mozilla/5.0" in calls[0][1]["user-agent"].lower()
     assert downloaded.url == proxy_url
     assert downloaded.path.name == "chapter-v.doc"
+
+
+def test_download_rejects_pdf_url_with_html_content_type(monkeypatch, tmp_path) -> None:
+    source_url = "https://example.com/spec.pdf"
+
+    def fake_urlopen(request, timeout):  # noqa: ANN001
+        return _FakeResponse(
+            body=b"<html><body>blocked</body></html>",
+            headers={
+                "Content-Length": "33",
+                "Content-Type": "text/html; charset=utf-8",
+                "Content-Disposition": 'attachment; filename="spec.pdf"',
+            },
+        )
+
+    monkeypatch.setattr("src.files.downloader.urllib.request.urlopen", fake_urlopen)
+    downloader = FileDownloader(
+        target_dir=tmp_path,
+        max_file_size_bytes=1024,
+        timeout_seconds=5,
+        logger=_FakeLogger(),
+    )
+
+    with pytest.raises(FileDownloadError, match="Unexpected content-type for PDF"):
+        downloader.download(source_url)
+    assert not list(tmp_path.glob("*.pdf"))
+
+
+def test_download_rejects_pdf_url_with_invalid_signature(monkeypatch, tmp_path) -> None:
+    source_url = "https://example.com/spec.pdf"
+
+    def fake_urlopen(request, timeout):  # noqa: ANN001
+        return _FakeResponse(
+            body=b"NOT_A_PDF_CONTENT",
+            headers={
+                "Content-Length": "17",
+                "Content-Type": "application/pdf",
+                "Content-Disposition": 'attachment; filename="spec.pdf"',
+            },
+        )
+
+    monkeypatch.setattr("src.files.downloader.urllib.request.urlopen", fake_urlopen)
+    downloader = FileDownloader(
+        target_dir=tmp_path,
+        max_file_size_bytes=1024,
+        timeout_seconds=5,
+        logger=_FakeLogger(),
+    )
+
+    with pytest.raises(FileDownloadError, match="Invalid PDF signature"):
+        downloader.download(source_url)
+    assert not list(tmp_path.glob("*.pdf"))

@@ -5,6 +5,13 @@ import asyncio
 import json
 
 
+def _parse_filter_values(raw: str | None) -> tuple[str, ...] | None:
+    if raw is None:
+        return None
+    parts = tuple(part.strip() for part in raw.split(",") if part.strip())
+    return parts or None
+
+
 def backfill_product_types(logger=None) -> dict:
     from sqlalchemy import select
 
@@ -27,6 +34,10 @@ def backfill_product_types(logger=None) -> dict:
     product_matcher = ProductMatcher(
         enable_web_search=False,
         supplier_site_search_enabled=False,
+        supplier_site_search_min_action_delay_ms=settings.min_action_delay_ms,
+        supplier_site_search_max_action_delay_ms=settings.max_action_delay_ms,
+        supplier_site_search_locale=settings.locale,
+        supplier_site_search_timezone_id=settings.timezone_id,
     )
     device_matcher = TbmtDeviceMatcher(
         spec_extractor=spec_extractor,
@@ -142,7 +153,12 @@ def backfill_product_types(logger=None) -> dict:
     return result
 
 
-def build_datasheet_catalog(logger=None) -> dict:
+def build_datasheet_catalog(
+    logger=None,
+    *,
+    product_types_filter: tuple[str, ...] | None = None,
+    suppliers_filter: tuple[str, ...] | None = None,
+) -> dict:
     from pathlib import Path
 
     from src.ai.product_matcher import ProductMatcher, SUPPLIER_HINTS_BY_PRODUCT_TYPE
@@ -169,6 +185,15 @@ def build_datasheet_catalog(logger=None) -> dict:
             settings.catalog_supplier_site_max_result_links,
         ),
         supplier_site_search_max_crawl_pages=settings.supplier_site_max_crawl_pages,
+        supplier_site_search_min_action_delay_ms=settings.min_action_delay_ms,
+        supplier_site_search_max_action_delay_ms=settings.max_action_delay_ms,
+        supplier_site_search_locale=settings.locale,
+        supplier_site_search_timezone_id=settings.timezone_id,
+        supplier_site_url_seeding_enabled=settings.supplier_site_url_seeding_enabled,
+        supplier_site_url_seeding_source=settings.supplier_site_url_seeding_source,
+        supplier_site_url_seeding_max_urls=settings.supplier_site_url_seeding_max_urls,
+        supplier_site_url_seeding_live_check=settings.supplier_site_url_seeding_live_check,
+        supplier_site_url_seeding_pattern=settings.supplier_site_url_seeding_pattern,
         logger=catalog_logger,
         search_providers=settings.web_search_providers,
         search_result_limit=max(
@@ -217,6 +242,12 @@ def build_datasheet_catalog(logger=None) -> dict:
     skipped_extract_failed = 0
     datasheet_found_urls = 0
     vector_rows_upserted = 0
+    product_type_filter_set = {
+        value.strip().lower() for value in (product_types_filter or ()) if value.strip()
+    }
+    supplier_filter_set = {
+        value.strip().lower() for value in (suppliers_filter or ()) if value.strip()
+    }
 
     with session_factory() as session:
         repository = TbmtHardwareRepository(session)
@@ -224,7 +255,14 @@ def build_datasheet_catalog(logger=None) -> dict:
         known_datasheet_urls = repository.list_known_datasheet_urls()
         device_index = 0
         max_datasheets_per_pair = max(1, int(settings.catalog_max_datasheets_per_pair))
-        total_pairs = sum(len(suppliers) for suppliers in SUPPLIER_HINTS_BY_PRODUCT_TYPE.values())
+        total_pairs = 0
+        for product_type, suppliers in SUPPLIER_HINTS_BY_PRODUCT_TYPE.items():
+            if product_type_filter_set and product_type.lower() not in product_type_filter_set:
+                continue
+            for supplier in suppliers:
+                if supplier_filter_set and supplier.lower() not in supplier_filter_set:
+                    continue
+                total_pairs += 1
         if catalog_logger is not None:
             catalog_logger.info(
                 "catalog_build_started",
@@ -233,11 +271,17 @@ def build_datasheet_catalog(logger=None) -> dict:
                     "total_pairs": total_pairs,
                     "known_datasheet_urls": len(known_datasheet_urls),
                     "max_datasheets_per_pair": max_datasheets_per_pair,
+                    "product_types_filter": list(product_types_filter or ()),
+                    "suppliers_filter": list(suppliers_filter or ()),
                 },
             )
 
         for product_type, suppliers in SUPPLIER_HINTS_BY_PRODUCT_TYPE.items():
+            if product_type_filter_set and product_type.lower() not in product_type_filter_set:
+                continue
             for supplier in suppliers:
+                if supplier_filter_set and supplier.lower() not in supplier_filter_set:
+                    continue
                 pair_total += 1
                 datasheet_urls = product_matcher.search_datasheets_by_product_type(
                     product_type=product_type,
@@ -324,7 +368,13 @@ def build_datasheet_catalog(logger=None) -> dict:
     return result
 
 
-async def run_once(keyword: str | None = None, build_catalog_first: bool = False, logger=None) -> dict:
+async def run_once(
+    keyword: str | None = None,
+    build_catalog_first: bool = False,
+    logger=None,
+    catalog_product_types: tuple[str, ...] | None = None,
+    catalog_suppliers: tuple[str, ...] | None = None,
+) -> dict:
     from src.config import Settings
     from src.db.repository import TbmtHardwareRepository
     from src.db.session import build_engine, build_session_factory, init_db
@@ -336,7 +386,11 @@ async def run_once(keyword: str | None = None, build_catalog_first: bool = False
     run_logger = logger if logger is not None else setup_logger(settings.log_level, settings.log_format)
     catalog_result: dict | None = None
     if build_catalog_first:
-        catalog_result = build_datasheet_catalog(logger=run_logger)
+        catalog_result = build_datasheet_catalog(
+            logger=run_logger,
+            product_types_filter=catalog_product_types,
+            suppliers_filter=catalog_suppliers,
+        )
         run_logger.info(
             "catalog_build_completed_before_pipeline",
             extra={"event": "catalog_build_completed_before_pipeline", **catalog_result},
@@ -376,6 +430,16 @@ def parse_args() -> argparse.Namespace:
         action="store_true",
         help="Build datasheet catalog first, then run TBMT crawl and retrieve top-k datasheet from vector DB",
     )
+    parser.add_argument(
+        "--catalog-product-type",
+        default=None,
+        help="Optional product_type filter (comma-separated) for catalog build, e.g. Camera",
+    )
+    parser.add_argument(
+        "--catalog-supplier",
+        default=None,
+        help="Optional supplier filter (comma-separated) for catalog build, e.g. Axis",
+    )
     parser.add_argument("--host", help="API bind host (default from env)", default=None)
     parser.add_argument("--port", type=int, help="API bind port (default from env)", default=None)
     return parser.parse_args()
@@ -388,13 +452,19 @@ def main() -> None:
 
     settings = Settings.from_env()
     logger = setup_logger(settings.log_level, settings.log_format)
+    catalog_product_types = _parse_filter_values(args.catalog_product_type)
+    catalog_suppliers = _parse_filter_values(args.catalog_supplier)
 
     if args.backfill_product_types:
         result = backfill_product_types(logger=logger)
         print(json.dumps(result, ensure_ascii=True))
         return
     if args.build_datasheet_catalog:
-        result = build_datasheet_catalog(logger=logger)
+        result = build_datasheet_catalog(
+            logger=logger,
+            product_types_filter=catalog_product_types,
+            suppliers_filter=catalog_suppliers,
+        )
         print(json.dumps(result, ensure_ascii=True))
         return
 
@@ -409,6 +479,8 @@ def main() -> None:
             keyword=args.keyword,
             build_catalog_first=args.build_catalog_first,
             logger=logger,
+            catalog_product_types=catalog_product_types,
+            catalog_suppliers=catalog_suppliers,
         )
     )
     print(json.dumps(metrics, ensure_ascii=True))

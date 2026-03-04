@@ -4,7 +4,7 @@ import pytest
 
 pytest.importorskip("sqlalchemy")
 
-from src.db.models import ProductVectorIndex
+from src.db.models import ProductVectorIndex, TbmtHardware
 from src.db.repository import ProductVectorInsertData, TbmtHardwareRepository, TbmtInsertData
 from src.db.session import build_engine, build_session_factory, init_db
 from src.ai.vector_index import SimpleVectorIndexer
@@ -29,6 +29,46 @@ def test_repository_duplicate_gate() -> None:
         assert repo.insert_record(payload) is True
         assert repo.exists_ma_tbmt("TBMT-001") is True
         assert repo.insert_record(payload) is False
+
+
+def test_repository_upsert_record_by_ma_tbmt_updates_existing_row() -> None:
+    engine = build_engine("sqlite+pysqlite:///:memory:")
+    init_db(engine)
+    session_factory = build_session_factory(engine)
+
+    with session_factory() as session:
+        repo = TbmtHardwareRepository(session)
+        first = TbmtInsertData(
+            ma_tbmt="TBMT-UPSERT-001",
+            title="Mua camera lan 1",
+            product_type="Camera",
+            technical_spec_text="4MP",
+            matched_product_name="Model A",
+            datasheet_url="https://example.com/a.pdf",
+            source_url="https://example.com/tbmt-001",
+            suppliers="Axis",
+        )
+        second = TbmtInsertData(
+            ma_tbmt="TBMT-UPSERT-001",
+            title="Mua camera lan 2",
+            product_type="Camera",
+            technical_spec_text="8MP",
+            matched_product_name="Model B",
+            datasheet_url="https://example.com/b.pdf",
+            source_url="https://example.com/tbmt-001-v2",
+            suppliers="Hikvision",
+        )
+
+        assert repo.upsert_record_by_ma_tbmt(first) == "inserted"
+        assert repo.upsert_record_by_ma_tbmt(second) == "updated"
+
+        rows = session.query(TbmtHardware).all()
+        assert len(rows) == 1
+        assert rows[0].title == "Mua camera lan 2"
+        assert rows[0].technical_spec_text == "8MP"
+        assert rows[0].matched_product_name == "Model B"
+        assert rows[0].datasheet_url == "https://example.com/b.pdf"
+        assert rows[0].suppliers == "Hikvision"
 
 
 def test_repository_upserts_product_vectors() -> None:

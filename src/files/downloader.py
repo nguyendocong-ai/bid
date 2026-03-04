@@ -37,6 +37,15 @@ _FILENAME_PATTERN = re.compile(
     r'filename\s*=\s*"(?P<quoted>[^"]+)"|filename\s*=\s*(?P<plain>[^;]+)',
     re.IGNORECASE,
 )
+_PDF_SIGNATURE = b"%PDF-"
+_NON_PDF_CONTENT_TYPE_HINTS = (
+    "text/html",
+    "text/plain",
+    "text/xml",
+    "application/json",
+    "application/javascript",
+    "application/xml",
+)
 
 
 class FileDownloader:
@@ -82,6 +91,8 @@ class FileDownloader:
         target_path: Path | None = None
         temporary_path: Path | None = None
         total = 0
+        content_type = ""
+        pdf_expected = False
 
         try:
             with urllib.request.urlopen(request, timeout=self._timeout_seconds) as response:
@@ -94,6 +105,20 @@ class FileDownloader:
                         pass
 
                 filename = self._resolve_filename(parsed, response.headers)
+                content_type = self._normalize_content_type(response.headers.get("Content-Type"))
+                pdf_expected = self._is_pdf_expected(download_url=download_url, filename=filename, content_type=content_type)
+                if pdf_expected and self._is_non_pdf_content_type(content_type):
+                    self._logger.info(
+                        "file_download_rejected_non_pdf_content_type",
+                        extra={
+                            "event": "file_download_rejected_non_pdf_content_type",
+                            "source_url": source_url,
+                            "download_url": download_url,
+                            "filename": filename,
+                            "content_type": content_type,
+                        },
+                    )
+                    raise FileDownloadError(f"Unexpected content-type for PDF: {content_type or 'unknown'}")
                 target_path = self._target_dir / filename
                 temporary_path = self._target_dir / f".{target_path.name}.part"
                 with temporary_path.open("wb") as handle:
@@ -105,6 +130,24 @@ class FileDownloader:
                         if total > self._max_file_size_bytes:
                             raise FileDownloadError("File exceeded max allowed size during streaming")
                         handle.write(chunk)
+
+                if pdf_expected:
+                    if not self._has_pdf_signature(temporary_path):
+                        signature_preview = self._read_signature_preview(temporary_path)
+                        self._logger.info(
+                            "file_download_rejected_invalid_pdf_signature",
+                            extra={
+                                "event": "file_download_rejected_invalid_pdf_signature",
+                                "source_url": source_url,
+                                "download_url": download_url,
+                                "filename": filename,
+                                "content_type": content_type or "unknown",
+                                "signature_preview": signature_preview,
+                            },
+                        )
+                        raise FileDownloadError(
+                            f"Invalid PDF signature: first_bytes={signature_preview or 'empty'}"
+                        )
 
                 if target_path.exists():
                     target_path.unlink(missing_ok=True)
@@ -280,3 +323,45 @@ class FileDownloader:
         if guessed == ".jpe":
             return ".jpg"
         return guessed
+
+    @staticmethod
+    def _normalize_content_type(value: str | None) -> str:
+        return (value or "").split(";", 1)[0].strip().lower()
+
+    @staticmethod
+    def _is_non_pdf_content_type(content_type: str) -> bool:
+        lowered = (content_type or "").lower()
+        if not lowered:
+            return False
+        return any(lowered.startswith(prefix) for prefix in _NON_PDF_CONTENT_TYPE_HINTS)
+
+    @staticmethod
+    def _is_pdf_expected(*, download_url: str, filename: str, content_type: str) -> bool:
+        lowered_url = (download_url or "").lower()
+        lowered_name = (filename or "").lower()
+        lowered_type = (content_type or "").lower()
+        if lowered_type == "application/pdf":
+            return True
+        if lowered_url.endswith(".pdf") or ".pdf?" in lowered_url:
+            return True
+        return lowered_name.endswith(".pdf")
+
+    @staticmethod
+    def _has_pdf_signature(path: Path) -> bool:
+        try:
+            with path.open("rb") as handle:
+                prefix = handle.read(len(_PDF_SIGNATURE))
+        except OSError:
+            return False
+        return prefix.startswith(_PDF_SIGNATURE)
+
+    @staticmethod
+    def _read_signature_preview(path: Path) -> str:
+        try:
+            with path.open("rb") as handle:
+                prefix = handle.read(8)
+        except OSError:
+            return ""
+        if not prefix:
+            return ""
+        return prefix.hex()

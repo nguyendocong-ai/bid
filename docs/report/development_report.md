@@ -1,161 +1,161 @@
-# Development Report - TBMT Hardware Crawler
+# Báo Cáo Phát Triển - TBMT Hardware Crawler
 
-Date: 2026-02-26
+Ngày: 2026-02-26
 
-## 1) Objective for This Development Round
+## 1) Mục Tiêu Của Đợt Phát Triển Này
 
-Develop the program according to the rebuilt plan in `docs/plan/implementation_plan.md`,
-with focus on:
-- crawler hardening (popup + anti-detection + block handling),
-- API/UI delivery for data browsing,
-- repository filtering/pagination support,
-- updated tests and verification run.
+Phát triển chương trình theo kế hoạch đã xây dựng lại trong `docs/plan/implementation_plan.md`,
+tập trung vào:
+- tăng độ ổn định crawler (popup + chống phát hiện bot + xử lý bị chặn),
+- triển khai API/UI để duyệt dữ liệu,
+- hỗ trợ lọc/phân trang ở lớp repository,
+- cập nhật test và chạy xác minh.
 
-## 2) Implemented Work
+## 2) Các Hạng Mục Đã Triển Khai
 
-### 2.1 Crawler Hardening and Anti-Detection
+### 2.1 Tăng Cứng Crawler Và Chống Phát Hiện Bot
 
-Implemented new modules:
+Đã triển khai các module mới:
 - `src/crawler/anti_detection.py`
 - `src/crawler/popup.py`
 - `src/crawler/guard.py`
 
-Integrated into crawler flow:
+Đã tích hợp vào luồng crawler:
 - `src/crawler/search.py`
 - `src/crawler/detail.py`
 - `src/services/pipeline.py`
 
-Delivered behaviors:
-- Session profile randomization:
-  - randomized User-Agent
-  - realistic viewport
-  - locale/timezone context
-  - webdriver masking script
-- Human-like pacing:
-  - randomized action delays
-  - gradual scroll before parsing
-  - randomized wait between TBMT detail pages
-- Popup handling (mandatory):
-  - detect dialog/overlay/modal
-  - close with role/text/button fallback
-  - log `popup_detected`, `popup_closed`, `popup_close_failed`
-  - skip item/page if popup cannot be closed
-- Block/captcha detection:
-  - detect block signals in page content
-  - raise stop condition and end crawl conservatively
-  - log detection-block events
+Các hành vi đã triển khai:
+- Ngẫu nhiên hóa hồ sơ phiên:
+  - User-Agent ngẫu nhiên
+  - viewport thực tế
+  - ngữ cảnh locale/timezone
+  - script ẩn dấu webdriver
+- Nhịp thao tác giống người dùng:
+  - độ trễ thao tác ngẫu nhiên
+  - cuộn trang dần trước khi parse
+  - thời gian chờ ngẫu nhiên giữa các trang chi tiết TBMT
+- Xử lý popup (bắt buộc):
+  - phát hiện dialog/overlay/modal
+  - đóng popup theo fallback role/text/button
+  - ghi log `popup_detected`, `popup_closed`, `popup_close_failed`
+  - bỏ qua item/page nếu không đóng được popup
+- Phát hiện bị chặn/captcha:
+  - phát hiện tín hiệu chặn trong nội dung trang
+  - kích hoạt điều kiện dừng và kết thúc crawl theo hướng an toàn
+  - ghi log các sự kiện detection-block
 
-### 2.2 Pipeline and Metrics Extension
+### 2.2 Mở Rộng Pipeline Và Metrics
 
-Updated:
+Đã cập nhật:
 - `src/services/pipeline.py`
 - `src/services/metrics.py`
 
-New runtime controls:
-- max TBMT processed per run (`max_tbmt_per_run`)
-- jitter between TBMT pages
-- detection-block stop behavior
+Các điều khiển runtime mới:
+- giới hạn số TBMT xử lý mỗi lần chạy (`max_tbmt_per_run`)
+- jitter giữa các trang TBMT
+- hành vi dừng khi phát hiện bị chặn
 
-New run metrics fields:
+Các trường metrics mới:
 - `detection_block_events`
 - `popup_detected_events`
 - `popup_close_failures`
 
-### 2.3 Product Matching Upgrade
+### 2.3 Nâng Cấp Product Matching
 
-Updated:
+Đã cập nhật:
 - `src/ai/product_matcher.py`
 
-Enhancements:
-- optional web search path (`duckduckgo html endpoint`) with safe fallback
-- official-domain preference by product category
-- datasheet-likelihood URL detection
-- resilient behavior when web search is unavailable (does not crash pipeline)
+Các cải tiến:
+- luồng web search tùy chọn (`duckduckgo html endpoint`) có fallback an toàn
+- ưu tiên domain chính thức theo nhóm sản phẩm
+- phát hiện URL có khả năng là datasheet
+- xử lý bền vững khi web search không khả dụng (không làm vỡ pipeline)
 
-### 2.4 Database Query Layer for API/UI
+### 2.4 Lớp Truy Vấn CSDL Cho API/UI
 
-Updated:
+Đã cập nhật:
 - `src/db/repository.py`
 
-Added:
+Đã bổ sung:
 - `TbmtQueryFilters`
-- `TbmtRecord` DTO with `to_dict()`
-- list endpoint support:
-  - filters (`ma_tbmt`, `product_type`, `matched_product_name`, date range)
-  - pagination (`page`, `page_size`)
-  - sort by `created_at` asc/desc
-- record detail fetch by `id`
+- DTO `TbmtRecord` với `to_dict()`
+- hỗ trợ endpoint danh sách:
+  - bộ lọc (`ma_tbmt`, `product_type`, `matched_product_name`, khoảng ngày)
+  - phân trang (`page`, `page_size`)
+  - sắp xếp theo `created_at` tăng/giảm
+- lấy chi tiết bản ghi theo `id`
 
 ### 2.5 Web API + Web UI
 
-Implemented:
+Đã triển khai:
 - `src/web/server.py`
 - `src/web/static/index.html`
 - `src/web/__init__.py`
 
-Delivered API routes:
+Các route API đã có:
 - `GET /tbmt`
 - `GET /tbmt/{id}`
 - `GET /health`
 
-UI features delivered:
-- filter by `ma_tbmt`, `product_type`, `matched_product_name`
-- date-range filter
-- server-side pagination
-- sort by `created_at`
-- truncated technical spec with expandable view
-- datasheet open in new tab
+Các tính năng UI đã có:
+- lọc theo `ma_tbmt`, `product_type`, `matched_product_name`
+- lọc theo khoảng ngày
+- phân trang phía server
+- sắp xếp theo `created_at`
+- rút gọn technical spec và có chế độ mở rộng xem đầy đủ
+- mở datasheet ở tab mới
 
-### 2.6 Runtime and Config Updates
+### 2.6 Cập Nhật Runtime Và Cấu Hình
 
-Updated:
+Đã cập nhật:
 - `src/config.py`
 - `src/main.py`
 - `.env.example`
 - `README.md`
 
-Key additions:
-- anti-detection and pacing env settings
-- web search toggle
-- API host/port/page-size settings
-- server mode: `python -m src.main --serve`
+Các bổ sung chính:
+- biến môi trường cho anti-detection và pacing
+- bật/tắt web search
+- cấu hình host/port/page-size cho API
+- chế độ chạy server: `python -m src.main --serve`
 
-## 3) Verification and Test Results
+## 3) Kết Quả Xác Minh Và Test
 
-Executed on 2026-02-26:
+Đã thực thi ngày 2026-02-26:
 - `python3 -m compileall src tests` -> PASS
 - `pytest -q` -> `16 passed, 2 skipped`
 
-New tests added:
+Các test mới đã thêm:
 - `tests/test_popup_handler.py`
 - `tests/test_guard.py`
 - `tests/test_product_matcher.py`
 - `tests/test_repository_query.py`
 - `tests/test_web_server_utils.py`
 
-Existing tests retained and passing:
+Các test hiện có vẫn được giữ và pass:
 - `tests/test_selectors.py`
 - `tests/test_classifier.py`
 - `tests/test_repository.py`
 - `tests/test_extractor_routing.py`
 
-## 4) Compliance Status vs Plan
+## 4) Mức Độ Đáp Ứng So Với Kế Hoạch
 
-Now implemented in code:
-- popup handling requirement
-- anti-detection strategy basics (stealth + pacing + conservative stop)
-- request control per run
-- block/captcha detection and log
-- API/UI filtering + pagination + detail endpoint
-- extended logging metrics for popup/block events
+Đã hiện thực trong code:
+- yêu cầu xử lý popup
+- nền tảng chiến lược chống phát hiện bot (stealth + pacing + dừng an toàn)
+- kiểm soát số request mỗi lần chạy
+- phát hiện bị chặn/captcha và ghi log
+- API/UI có lọc + phân trang + endpoint chi tiết
+- mở rộng logging metrics cho sự kiện popup/block
 
-Still requiring production hardening:
-1. Real portal calibration for popup/selectors on live DOM variations.
-2. Better search provider quality and confidence ranking for product matching.
-3. End-to-end integration tests against real TBMT sample pages/documents.
-4. Deployment checklist for external binaries (`antiword`, `xls2csv`, OCR stack).
+Vẫn cần tăng cứng trước production:
+1. Hiệu chỉnh thực tế theo portal thật cho popup/selectors trên các biến thể DOM.
+2. Nâng chất lượng search provider và xếp hạng độ tin cậy cho product matching.
+3. Test tích hợp end-to-end với trang/tài liệu TBMT thật.
+4. Checklist triển khai cho các binary ngoài (`antiword`, `xls2csv`, bộ OCR).
 
-## 5) Final Outcome
+## 5) Kết Quả Cuối Cùng
 
-The codebase is now aligned with the rebuilt implementation plan at a practical,
-runnable level, including crawler hardening, API/UI delivery, and updated test coverage.
+Codebase hiện đã bám sát kế hoạch triển khai đã xây dựng lại ở mức thực tế,
+có thể chạy được, bao gồm tăng cứng crawler, cung cấp API/UI và độ phủ test được cập nhật.

@@ -2,9 +2,13 @@ from __future__ import annotations
 
 import asyncio
 from collections import deque
+import inspect
 import re
 import threading
+import time
 import urllib.parse
+
+from src.crawler.anti_detection import build_session_profile, chromium_launch_args, random_delay_ms
 
 
 SUPPLIER_HOMEPAGES: dict[str, str] = {
@@ -103,6 +107,22 @@ NON_CRAWLABLE_EXTENSIONS = {
     ".ttf",
     ".eot",
 }
+LOW_VALUE_PATH_PATTERN = re.compile(
+    r"/(about|company|investor|news|blog|press|events|careers|contact|legal|privacy|cookies?|terms|sustainability|solutions)(/|$)",
+    re.IGNORECASE,
+)
+HIGH_VALUE_PATH_PATTERN = re.compile(
+    r"/(product|products|camera|switch|server|monitor|storage|datasheet|download|spec|support|resource|document)(/|$)",
+    re.IGNORECASE,
+)
+
+STEALTH_INIT_SCRIPT = """
+Object.defineProperty(navigator, 'webdriver', { get: () => undefined });
+Object.defineProperty(navigator, 'platform', { get: () => 'Win32' });
+Object.defineProperty(navigator, 'languages', { get: () => ['en-US', 'en'] });
+Object.defineProperty(navigator, 'plugins', { get: () => [1, 2, 3, 4] });
+window.chrome = window.chrome || { runtime: {} };
+"""
 
 
 class SupplierDatasheetCrawler:
@@ -113,12 +133,32 @@ class SupplierDatasheetCrawler:
         headless: bool = True,
         max_result_links: int = 8,
         max_crawl_pages: int = 1200,
+        min_action_delay_ms: int = 250,
+        max_action_delay_ms: int = 1000,
+        locale: str = "en-US",
+        timezone_id: str = "UTC",
+        stealth_enabled: bool = True,
+        url_seeding_enabled: bool = True,
+        url_seeding_source: str = "sitemap+cc",
+        url_seeding_max_urls: int = 4000,
+        url_seeding_live_check: bool = False,
+        url_seeding_pattern: str = "*.pdf",
         logger=None,
     ) -> None:
         self._timeout_ms = max(5000, int(timeout_ms))
         self._headless = bool(headless)
         self._max_result_links = max(1, int(max_result_links))
-        self._max_crawl_pages = max(100, int(max_crawl_pages))
+        self._max_crawl_pages = max(10, int(max_crawl_pages))
+        self._min_action_delay_ms = max(80, int(min_action_delay_ms))
+        self._max_action_delay_ms = max(self._min_action_delay_ms, int(max_action_delay_ms))
+        self._locale = (locale or "en-US").strip() or "en-US"
+        self._timezone_id = (timezone_id or "UTC").strip() or "UTC"
+        self._stealth_enabled = bool(stealth_enabled)
+        self._url_seeding_enabled = bool(url_seeding_enabled)
+        self._url_seeding_source = (url_seeding_source or "sitemap+cc").strip() or "sitemap+cc"
+        self._url_seeding_max_urls = max(1, int(url_seeding_max_urls))
+        self._url_seeding_live_check = bool(url_seeding_live_check)
+        self._url_seeding_pattern = (url_seeding_pattern or "*.pdf").strip() or "*.pdf"
         self._logger = logger
 
     def search_datasheet(
@@ -209,6 +249,13 @@ class SupplierDatasheetCrawler:
         max_results: int,
     ) -> list[str]:
         if self._is_running_in_event_loop():
+            progress_state: dict[str, object] = {
+                "stage": "queued",
+                "supplier": supplier,
+                "homepage": homepage,
+                "query": query,
+                "max_results": max_results,
+            }
             # Playwright Sync API cannot run directly inside an active asyncio loop.
             return self._run_in_thread(
                 self._search_datasheets_on_supplier_site,
@@ -217,6 +264,7 @@ class SupplierDatasheetCrawler:
                 query=query,
                 excluded_urls=excluded_urls,
                 max_results=max_results,
+                progress_state=progress_state,
             )
         return self._search_datasheets_on_supplier_site(
             supplier=supplier,
@@ -252,11 +300,22 @@ class SupplierDatasheetCrawler:
         query: str,
         excluded_urls: set[str],
         max_results: int,
+        progress_state: dict[str, object] | None = None,
     ) -> list[str]:
+        self._update_progress(
+            progress_state,
+            stage="init",
+            supplier=supplier,
+            homepage=homepage,
+            query=query,
+            max_results=max_results,
+            max_crawl_pages=self._max_crawl_pages,
+        )
         try:
             from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
             from playwright.sync_api import sync_playwright
         except Exception as exc:  # pragma: no cover - depends on optional runtime setup
+            self._update_progress(progress_state, stage="playwright_import_failed", error=str(exc))
             self._log_info(
                 "supplier_site_search_unavailable",
                 supplier=supplier,
@@ -267,32 +326,78 @@ class SupplierDatasheetCrawler:
 
         supplier_domain = self._extract_domain(homepage)
         if not supplier_domain:
+            self._update_progress(progress_state, stage="invalid_supplier_domain")
             return []
 
         try:
+            self._update_progress(progress_state, stage="launch_playwright")
             with sync_playwright() as playwright:
+                session_profile = build_session_profile(
+                    locale=self._locale,
+                    timezone_id=self._timezone_id,
+                )
+                self._update_progress(progress_state, stage="launch_browser")
                 browser = playwright.chromium.launch(
                     headless=self._headless,
-                    args=["--disable-blink-features=AutomationControlled"],
+                    args=chromium_launch_args(),
                 )
-                context = browser.new_context(ignore_https_errors=True)
+                context_options = {"ignore_https_errors": True}
+                if self._stealth_enabled:
+                    context_options.update(
+                        user_agent=session_profile.user_agent,
+                        viewport=session_profile.viewport,
+                        locale=session_profile.locale,
+                        timezone_id=session_profile.timezone_id,
+                    )
+                context = browser.new_context(**context_options)
+                if self._stealth_enabled:
+                    try:
+                        context.add_init_script(STEALTH_INIT_SCRIPT)
+                    except Exception:
+                        pass
+                    try:
+                        context.set_extra_http_headers({"Accept-Language": "en-US,en;q=0.9"})
+                    except Exception:
+                        pass
                 page = context.new_page()
                 try:
+                    self._update_progress(progress_state, stage="open_homepage")
                     page.set_default_timeout(self._timeout_ms)
                     page.goto(homepage, wait_until="domcontentloaded")
+                    self._wait_after_action(page, min_delay_ms=120, max_delay_ms=420)
                     self._dismiss_popups(page)
                     per_call_limit = max(1, int(max_results))
-                    crawl_limit = max(self._max_crawl_pages, per_call_limit * 20)
+                    crawl_limit = min(self._max_crawl_pages, max(40, per_call_limit * 20))
+                    self._update_progress(
+                        progress_state,
+                        stage="crawl_site",
+                        per_call_limit=per_call_limit,
+                        crawl_limit=crawl_limit,
+                    )
+                    seeded_candidates = self._seed_datasheet_urls(
+                        homepage=homepage,
+                        supplier_domain=supplier_domain,
+                        query=query,
+                        progress_state=progress_state,
+                    )
                     crawled_urls, datasheet_candidates = self._crawl_all_site_urls(
                         context=context,
                         homepage=homepage,
                         supplier_domain=supplier_domain,
                         query=query,
                         max_pages=crawl_limit,
+                        progress_state=progress_state,
+                    )
+                    combined_candidates = self._merge_urls(seeded_candidates, datasheet_candidates)
+                    self._update_progress(
+                        progress_state,
+                        stage="rank_candidates",
+                        crawled_urls=len(crawled_urls),
+                        datasheet_candidate_count=len(combined_candidates),
                     )
 
                     prioritized_candidates = self._sort_urls_by_query_relevance(
-                        urls=datasheet_candidates,
+                        urls=combined_candidates,
                         query=query,
                     )
                     output: list[str] = []
@@ -307,6 +412,7 @@ class SupplierDatasheetCrawler:
                             break
 
                     if len(output) < per_call_limit:
+                        self._update_progress(progress_state, stage="fallback_extract")
                         # Fallback pass: inspect crawled pages to reveal hidden datasheet links.
                         for result_url in self._sort_urls_by_query_relevance(urls=crawled_urls, query=query):
                             if self._is_probable_datasheet_url(result_url):
@@ -331,17 +437,25 @@ class SupplierDatasheetCrawler:
                                 break
 
                     if output:
+                        self._update_progress(
+                            progress_state,
+                            stage="completed",
+                            output_count=len(output),
+                            crawled_urls=len(crawled_urls),
+                            datasheet_candidate_count=len(datasheet_candidates),
+                        )
                         self._log_info(
                             "supplier_site_datasheet_found",
                             supplier=supplier,
                             homepage=homepage,
                             query=query,
                             crawled_urls=len(crawled_urls),
-                            candidate_count=len(datasheet_candidates),
+                            candidate_count=len(combined_candidates),
                             datasheet_count=len(output),
                         )
                     return output
                 except PlaywrightTimeoutError:
+                    self._update_progress(progress_state, stage="playwright_timeout")
                     self._log_info(
                         "supplier_site_search_timeout",
                         supplier=supplier,
@@ -353,6 +467,7 @@ class SupplierDatasheetCrawler:
                     context.close()
                     browser.close()
         except Exception as exc:
+            self._update_progress(progress_state, stage="search_failed", error=str(exc))
             self._log_info(
                 "supplier_site_search_failed",
                 supplier=supplier,
@@ -374,6 +489,7 @@ class SupplierDatasheetCrawler:
     def _run_in_thread(self, callback, /, **kwargs):
         holder: dict[str, object] = {"result": None}
         errors: list[Exception] = []
+        progress_state = kwargs.get("progress_state") if isinstance(kwargs, dict) else None
 
         def _worker() -> None:
             try:
@@ -382,13 +498,39 @@ class SupplierDatasheetCrawler:
                 errors.append(exc)
 
         timeout_seconds = max(20.0, (self._timeout_ms / 1000.0) * 3.0)
+        started_at = time.monotonic()
         thread = threading.Thread(target=_worker, daemon=True, name="supplier-site-search")
         thread.start()
         thread.join(timeout=timeout_seconds)
+        elapsed_seconds = time.monotonic() - started_at
         if thread.is_alive():
+            extra_fields: dict[str, object] = {
+                "timeout_seconds": round(timeout_seconds, 3),
+                "elapsed_seconds": round(elapsed_seconds, 3),
+                "supplier": kwargs.get("supplier"),
+                "homepage": kwargs.get("homepage"),
+                "query": kwargs.get("query"),
+                "max_results": kwargs.get("max_results"),
+            }
+            if isinstance(progress_state, dict):
+                for key in (
+                    "stage",
+                    "per_call_limit",
+                    "crawl_limit",
+                    "visited_pages",
+                    "queue_size",
+                    "datasheet_candidate_count",
+                    "output_count",
+                    "current_url",
+                    "last_error",
+                ):
+                    value = progress_state.get(key)
+                    if value is None or value == "":
+                        continue
+                    extra_fields[key] = value
             self._log_info(
                 "supplier_site_search_thread_timeout",
-                timeout_seconds=round(timeout_seconds, 3),
+                **extra_fields,
             )
             return []
         if errors:
@@ -469,6 +611,7 @@ class SupplierDatasheetCrawler:
         supplier_domain: str,
         query: str,
         max_pages: int,
+        progress_state: dict[str, object] | None = None,
     ) -> tuple[list[str], list[str]]:
         queue: deque[str] = deque([homepage])
         queued: set[str] = {self._normalize_compare_url(homepage)}
@@ -485,6 +628,23 @@ class SupplierDatasheetCrawler:
                 continue
             visited.add(current_norm)
             crawled_urls.append(current_url)
+            self._update_progress(
+                progress_state,
+                stage="crawl_page",
+                visited_pages=len(visited),
+                queue_size=len(queue),
+                datasheet_candidate_count=len(datasheet_candidates),
+                current_url=current_url,
+            )
+            if len(visited) % 10 == 0:
+                self._log_info(
+                    "supplier_site_crawl_progress",
+                    stage="crawl_page",
+                    visited_pages=len(visited),
+                    queue_size=len(queue),
+                    datasheet_candidate_count=len(datasheet_candidates),
+                    current_url=current_url,
+                )
 
             if self._is_probable_datasheet_url(current_url):
                 if current_norm not in datasheet_seen:
@@ -498,6 +658,7 @@ class SupplierDatasheetCrawler:
             try:
                 page.set_default_timeout(self._timeout_ms)
                 page.goto(current_url, wait_until="domcontentloaded")
+                self._wait_after_action(page, min_delay_ms=100, max_delay_ms=350)
                 self._dismiss_popups(page)
 
                 self._scan_page_links(
@@ -529,6 +690,13 @@ class SupplierDatasheetCrawler:
             finally:
                 page.close()
 
+        self._update_progress(
+            progress_state,
+            stage="crawl_completed",
+            visited_pages=len(visited),
+            queue_size=len(queue),
+            datasheet_candidate_count=len(datasheet_candidates),
+        )
         return crawled_urls, self._sort_urls_by_query_relevance(urls=datasheet_candidates, query=query)
 
     def _scan_page_links(
@@ -576,8 +744,290 @@ class SupplierDatasheetCrawler:
                 continue
             if len(queue) >= max(1, int(queue_limit)):
                 continue
+            if self._is_low_value_path(normalized):
+                continue
             queued.add(compare)
-            queue.append(normalized)
+            priority = self._queue_priority_score(url=normalized, hint=hint)
+            if priority >= 2:
+                queue.appendleft(normalized)
+            else:
+                queue.append(normalized)
+
+    def _seed_datasheet_urls(
+        self,
+        *,
+        homepage: str,
+        supplier_domain: str,
+        query: str,
+        progress_state: dict[str, object] | None = None,
+    ) -> list[str]:
+        if not self._url_seeding_enabled:
+            return []
+        self._update_progress(progress_state, stage="seed_urls")
+        self._log_info(
+            "supplier_url_seeding_started",
+            homepage=homepage,
+            query=query,
+            source=self._url_seeding_source,
+            pattern=self._url_seeding_pattern,
+            max_urls=self._url_seeding_max_urls,
+            live_check=self._url_seeding_live_check,
+        )
+        try:
+            seeded = self._run_async_with_timeout(
+                self._seed_datasheet_urls_async(homepage=homepage, query=query),
+                timeout_seconds=max(20.0, (self._timeout_ms / 1000.0) * 2.0),
+                timeout_event="supplier_url_seeding_timeout",
+                timeout_extra={"homepage": homepage, "query": query},
+            )
+        except Exception as exc:
+            self._log_info(
+                "supplier_url_seeding_failed",
+                homepage=homepage,
+                query=query,
+                error=str(exc),
+            )
+            self._update_progress(
+                progress_state,
+                stage="seed_urls_failed",
+                last_error=str(exc),
+            )
+            return []
+        if not seeded:
+            self._update_progress(progress_state, stage="seed_urls_completed", datasheet_candidate_count=0)
+            return []
+
+        output: list[str] = []
+        seen: set[str] = set()
+        for raw_url in seeded:
+            normalized = self._normalize_url(base_url=homepage, raw_url=raw_url)
+            if not normalized:
+                continue
+            if not self._url_matches_domain(normalized, supplier_domain):
+                continue
+            if not self._is_probable_datasheet_url(normalized):
+                continue
+            compare = self._normalize_compare_url(normalized)
+            if not compare or compare in seen:
+                continue
+            seen.add(compare)
+            output.append(normalized)
+
+        ranked = self._sort_urls_by_query_relevance(urls=output, query=query)
+        self._update_progress(
+            progress_state,
+            stage="seed_urls_completed",
+            datasheet_candidate_count=len(ranked),
+        )
+        self._log_info(
+            "supplier_url_seeding_completed",
+            homepage=homepage,
+            query=query,
+            seeded_count=len(ranked),
+            raw_seed_count=len(seeded),
+        )
+        return ranked
+
+    async def _seed_datasheet_urls_async(self, *, homepage: str, query: str) -> list[str]:
+        try:
+            from crawl4ai import AsyncUrlSeeder, SeedingConfig
+        except Exception as exc:
+            self._log_info(
+                "supplier_url_seeding_unavailable",
+                homepage=homepage,
+                query=query,
+                error=str(exc),
+            )
+            return []
+
+        config_kwargs = {
+            "source": self._url_seeding_source,
+            "query": query,
+            "pattern": self._url_seeding_pattern,
+            "scoring_method": "bm25",
+            "score_threshold": 0.0,
+            "max_urls": self._url_seeding_max_urls,
+            "live_check": self._url_seeding_live_check,
+            "filter_nonsense_urls": False,
+        }
+        config = self._build_seeding_config(SeedingConfig, config_kwargs)
+        if config is None:
+            self._log_info(
+                "supplier_url_seeding_config_failed",
+                homepage=homepage,
+                query=query,
+            )
+            return []
+
+        seeder = AsyncUrlSeeder()
+        try:
+            if hasattr(seeder, "__aenter__") and hasattr(seeder, "__aexit__"):
+                async with seeder as active:
+                    seed_result = await self._invoke_async_url_seeder(active, homepage=homepage, config=config)
+            else:
+                seed_result = await self._invoke_async_url_seeder(seeder, homepage=homepage, config=config)
+        except Exception as exc:
+            self._log_info(
+                "supplier_url_seeding_failed",
+                homepage=homepage,
+                query=query,
+                error=str(exc),
+            )
+            return []
+        finally:
+            for closer_name in ("close", "aclose"):
+                close_method = getattr(seeder, closer_name, None)
+                if not callable(close_method):
+                    continue
+                try:
+                    close_result = close_method()
+                    if inspect.isawaitable(close_result):
+                        await close_result
+                except Exception:
+                    pass
+
+        return self._extract_urls_from_seed_result(seed_result)
+
+    async def _invoke_async_url_seeder(self, seeder, *, homepage: str, config) -> object:
+        methods = ("urls", "seed_urls", "run")
+        errors: list[str] = []
+        domain = self._extract_domain(homepage) or homepage
+        args_candidates = (
+            (homepage, config),
+            (domain, config),
+            (homepage,),
+            (domain,),
+        )
+        for method_name in methods:
+            method = getattr(seeder, method_name, None)
+            if not callable(method):
+                continue
+            for args in args_candidates:
+                try:
+                    result = method(*args)
+                    if inspect.isawaitable(result):
+                        result = await result
+                    return result
+                except TypeError:
+                    continue
+                except Exception as exc:
+                    errors.append(f"{method_name}: {exc}")
+                    break
+        detail = " | ".join(errors) if errors else "missing urls/seed_urls/run method"
+        raise RuntimeError(f"Unable to invoke AsyncUrlSeeder: {detail}")
+
+    def _run_async_with_timeout(
+        self,
+        coroutine,
+        *,
+        timeout_seconds: float,
+        timeout_event: str,
+        timeout_extra: dict[str, object] | None = None,
+    ) -> list[str]:
+        holder: dict[str, object] = {"result": []}
+        errors: list[Exception] = []
+
+        def _worker() -> None:
+            try:
+                holder["result"] = asyncio.run(coroutine)
+            except Exception as exc:
+                errors.append(exc)
+
+        thread = threading.Thread(target=_worker, daemon=True, name="supplier-url-seeding")
+        thread.start()
+        thread.join(timeout=timeout_seconds)
+        if thread.is_alive():
+            fields = {"timeout_seconds": round(timeout_seconds, 3)}
+            if timeout_extra:
+                fields.update(timeout_extra)
+            self._log_info(timeout_event, **fields)
+            return []
+        if errors:
+            raise errors[0]
+        result = holder.get("result")
+        if isinstance(result, list):
+            return result
+        return []
+
+    @staticmethod
+    def _build_seeding_config(config_cls, config_kwargs: dict[str, object]):
+        try:
+            return config_cls(**config_kwargs)
+        except TypeError:
+            pass
+        try:
+            signature = inspect.signature(config_cls)
+        except (TypeError, ValueError):
+            return None
+        params = signature.parameters
+        has_var_kwargs = any(param.kind == inspect.Parameter.VAR_KEYWORD for param in params.values())
+        if has_var_kwargs:
+            try:
+                return config_cls(**config_kwargs)
+            except Exception:
+                return None
+        filtered = {key: value for key, value in config_kwargs.items() if key in params}
+        if not filtered:
+            return None
+        try:
+            return config_cls(**filtered)
+        except Exception:
+            return None
+
+    @classmethod
+    def _extract_urls_from_seed_result(cls, value) -> list[str]:
+        output: list[str] = []
+        if value is None:
+            return output
+        if isinstance(value, str):
+            output.append(value)
+            return output
+        if isinstance(value, dict):
+            direct = cls._extract_url_from_seed_item(value)
+            if direct:
+                output.append(direct)
+            for key in ("urls", "results", "items", "data", "records"):
+                if key in value:
+                    output.extend(cls._extract_urls_from_seed_result(value.get(key)))
+            return output
+        if isinstance(value, (list, tuple, set)):
+            for item in value:
+                output.extend(cls._extract_urls_from_seed_result(item))
+            return output
+        direct = cls._extract_url_from_seed_item(value)
+        if direct:
+            output.append(direct)
+            return output
+        nested_urls = getattr(value, "urls", None)
+        if nested_urls is not None and nested_urls is not value:
+            output.extend(cls._extract_urls_from_seed_result(nested_urls))
+        return output
+
+    @staticmethod
+    def _extract_url_from_seed_item(value) -> str | None:
+        if isinstance(value, dict):
+            for key in ("url", "loc", "href", "link"):
+                candidate = value.get(key)
+                if isinstance(candidate, str) and candidate.strip():
+                    return candidate.strip()
+            return None
+        for attr in ("url", "loc", "href", "link"):
+            candidate = getattr(value, attr, None)
+            if isinstance(candidate, str) and candidate.strip():
+                return candidate.strip()
+        return None
+
+    def _merge_urls(self, left: list[str], right: list[str]) -> list[str]:
+        output: list[str] = []
+        seen: set[str] = set()
+        for group in (left or [], right or []):
+            for value in group:
+                compare = self._normalize_compare_url(value)
+                if not compare or compare in seen:
+                    continue
+                seen.add(compare)
+                output.append(value)
+        return output
 
     @staticmethod
     def _sort_urls_by_query_relevance(*, urls: list[str], query: str) -> list[str]:
@@ -633,6 +1083,31 @@ class SupplierDatasheetCrawler:
                 return False
         return True
 
+    @staticmethod
+    def _is_low_value_path(url: str) -> bool:
+        parsed = urllib.parse.urlparse((url or "").strip())
+        path = (parsed.path or "").strip()
+        if not path:
+            return False
+        return bool(LOW_VALUE_PATH_PATTERN.search(path))
+
+    @staticmethod
+    def _queue_priority_score(*, url: str, hint: str) -> int:
+        score = 0
+        lowered_url = (url or "").lower()
+        lowered_hint = (hint or "").lower()
+        if ".pdf" in lowered_url:
+            score += 4
+        if DOCUMENT_HINT_PATTERN.search(lowered_hint):
+            score += 4
+        if PRODUCT_HINT_PATTERN.search(lowered_hint):
+            score += 2
+        parsed = urllib.parse.urlparse((url or "").strip())
+        path = (parsed.path or "").strip()
+        if HIGH_VALUE_PATH_PATTERN.search(path):
+            score += 2
+        return score
+
     def _extract_datasheet_from_product_page(self, *, context, product_url: str, supplier_domain: str) -> str | None:
         urls = self._extract_datasheet_links_from_product_page(
             context=context,
@@ -660,6 +1135,7 @@ class SupplierDatasheetCrawler:
         try:
             page.set_default_timeout(self._timeout_ms)
             page.goto(product_url, wait_until="domcontentloaded")
+            self._wait_after_action(page, min_delay_ms=100, max_delay_ms=350)
             self._dismiss_popups(page)
 
             direct = self._extract_datasheet_links_on_page(
@@ -773,11 +1249,12 @@ class SupplierDatasheetCrawler:
             return ""
         return candidate.rstrip("/")
 
-    @staticmethod
-    def _wait_after_action(page) -> None:
+    def _wait_after_action(self, page, *, min_delay_ms: int | None = None, max_delay_ms: int | None = None) -> None:
         wait_for_timeout = getattr(page, "wait_for_timeout", None)
         if callable(wait_for_timeout):
-            wait_for_timeout(900)
+            lower = self._min_action_delay_ms if min_delay_ms is None else max(0, int(min_delay_ms))
+            upper = self._max_action_delay_ms if max_delay_ms is None else max(lower, int(max_delay_ms))
+            wait_for_timeout(random_delay_ms(lower, upper))
 
     def _dismiss_popups(self, page) -> None:
         selectors = (
@@ -806,3 +1283,18 @@ class SupplierDatasheetCrawler:
             self._logger.info(event, extra={"event": event, **extra_fields})
         except Exception:
             pass
+
+    @staticmethod
+    def _update_progress(progress_state: dict[str, object] | None, **fields) -> None:
+        if not isinstance(progress_state, dict):
+            return
+        sanitized: dict[str, object] = {}
+        for key, value in fields.items():
+            if value is None:
+                continue
+            sanitized[key] = value
+        if not sanitized:
+            return
+        if "error" in sanitized:
+            sanitized["last_error"] = sanitized.pop("error")
+        progress_state.update(sanitized)

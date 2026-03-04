@@ -1,48 +1,45 @@
-# TBMT HARDWARE CRAWLER SYSTEM
+# HỆ THỐNG CRAWLER TBMT PHẦN CỨNG
 
 ---
 
-## 1. OBJECTIVE
+## 1. MỤC TIÊU
 
-Build an automated system that:
+Xây dựng một hệ thống tự động:
 
-1. Crawls the website:
+1. Crawl website:
 Hệ thống mạng đấu thầu quốc gia (Vietnam National Procurement Network)
-2. Searches daily for keyword: "camera"
-3. Processes each TBMT result
-4. Extracts technical specifications of tangible hardware only
-5. Matches commercial hardware product
-6. Stores product name and datasheet URL
-7. Saves all information into a single database table
-8. Skips TBMT already stored in database
-9. Provides a Web UI to view and filter stored data
-10. Implements anti-detection techniques to reduce blocking risk
+2. Tìm kiếm hằng ngày với từ khóa: "camera"
+3. Xử lý từng kết quả TBMT
+4. Chỉ trích xuất thông số kỹ thuật của phần cứng hữu hình
+5. Ghép với sản phẩm phần cứng thương mại
+6. Lưu tên sản phẩm và URL datasheet
+7. Lưu toàn bộ thông tin vào một bảng cơ sở dữ liệu duy nhất
+8. Bỏ qua TBMT đã có trong cơ sở dữ liệu
+9. Cung cấp Web UI để xem và lọc dữ liệu đã lưu
+10. Triển khai kỹ thuật chống phát hiện để giảm rủi ro bị chặn
 
-System runs automatically once per day.
-
----
-
-## 2. EXECUTION MODE
-
-- Run automatically via cron job (1 time per day)
-- Use headless browser automation (Playwright preferred)
-- No multi-threading required
-- No proxy rotation required
-- No datasheet downloading (only store URL)
-- System must not crash if one TBMT fails
+Hệ thống chạy tự động mỗi ngày một lần.
 
 ---
 
-## 3. DATABASE DESIGN
+## 2. CHẾ ĐỘ THỰC THI
 
-Use ONE single table:
+- Chạy tự động bằng cron job (1 lần/ngày)
+- Dùng tự động hóa trình duyệt headless (ưu tiên Playwright)
+- Hệ thống không được sập nếu một TBMT lỗi
 
-Table name: tbmt_hardware
+---
 
-Fields:
+## 3. THIẾT KẾ CƠ SỞ DỮ LIỆU
 
-- id (primary key)
-- ma_tbmt (string, UNIQUE, required)
+Sử dụng MỘT bảng duy nhất:
+
+Tên bảng: `tbmt_hardware`
+
+Các trường:
+
+- id (khóa chính)
+- ma_tbmt (string, UNIQUE, bắt buộc)
 - title (text)
 - product_type (string)
 - technical_spec_text (long text)
@@ -51,389 +48,380 @@ Fields:
 - source_url (string)
 - created_at (timestamp)
 
-Rules:
+Quy tắc:
 
-- ma_tbmt MUST be UNIQUE
-- If ma_tbmt already exists → skip TBMT entirely
-
----
-
-## 4. WEB CRAWLING RULES
-
-### 4.1 Selector Strategy (Stability First)
-
-Do NOT rely on fragile CSS classes.
-
-Priority order:
-
-1. get_by_role()
-2. get_by_placeholder()
-3. get_by_label()
-4. text-based matching
-5. structural fallback
-
-Avoid:
-
-- Auto-generated class names
-- Absolute XPaths
-
-If selector fails:
-
-- Retry using alternative locator strategy
-- Log selector failure
+- `ma_tbmt` BẮT BUỘC phải UNIQUE
+- Nếu `ma_tbmt` đã tồn tại -> bỏ qua toàn bộ TBMT
 
 ---
 
-### 4.2 Search Flow
+## 4. QUY TẮC WEB CRAWLING
 
-1. Open homepage
-2. Locate search box
-3. Enter keyword: "camera"
-4. Submit search
-5. Wait for results
+### 4.1 Chiến Lược Selector (Ưu Tiên Ổn Định)
 
-For each search result:
+KHÔNG dựa vào class CSS dễ vỡ.
 
-- Extract:
-    - TBMT code (ma_tbmt)
-    - Title
-    - Detail page URL
+Thứ tự ưu tiên:
 
-Before processing:
-Check database for ma_tbmt.
-If exists → skip.
+1. `get_by_role()`
+2. `get_by_placeholder()`
+3. `get_by_label()`
+4. khớp theo text
+5. fallback theo cấu trúc
+
+Tránh:
+
+- Tên class tự sinh
+- XPath tuyệt đối
+
+Nếu selector thất bại:
+
+- Thử lại bằng chiến lược locator thay thế
+- Ghi log lỗi selector
 
 ---
 
-### 4.3 POPUP HANDLING (MANDATORY)
+### 4.2 Luồng Tìm Kiếm
 
-When accessing homepage or navigating to detail pages,
-system MUST detect and close any popup/modal if present.
+1. Mở trang chủ
+2. Tìm ô tìm kiếm
+3. Nhập từ khóa: "camera"
+4. Gửi tìm kiếm
+5. Chờ kết quả
 
-Possible popup types:
+Với mỗi kết quả tìm kiếm:
 
-- Announcement modal
-- Notification banner
+- Trích xuất:
+    - Mã TBMT (`ma_tbmt`)
+    - Tiêu đề
+    - URL trang chi tiết
+
+Trước khi xử lý:
+Kiểm tra DB theo `ma_tbmt`.
+Nếu tồn tại -> bỏ qua.
+
+---
+
+### 4.3 XỬ LÝ POPUP (BẮT BUỘC)
+
+Khi vào trang chủ hoặc điều hướng sang trang chi tiết,
+hệ thống BẮT BUỘC phải phát hiện và đóng popup/modal nếu có.
+
+Các loại popup có thể gặp:
+
+- Modal thông báo
+- Banner thông báo
 - Cookie consent
-- Overlay blocking interaction
-- Login suggestion popup
+- Overlay chặn tương tác
+- Popup gợi ý đăng nhập
 
-Detection strategy:
+Chiến lược phát hiện:
 
-1. Detect visible modal/dialog elements
-2. Detect overlay blocking screen interaction
-3. Look for buttons containing text such as:
+1. Phát hiện phần tử modal/dialog đang hiển thị
+2. Phát hiện overlay chặn thao tác trên màn hình
+3. Tìm nút chứa text như:
     - Đóng
     - Close
     - Tắt
     - Đồng ý
     - Xác nhận
-4. Prefer role-based selection:
-    - get_by_role("dialog")
-    - get_by_role("button", name="Đóng")
-5. If popup exists:
-    - Click close button
-    - Wait for overlay to disappear
-    - Confirm page is interactable before continuing
+4. Ưu tiên chọn theo role:
+    - `get_by_role("dialog")`
+    - `get_by_role("button", name="Đóng")`
+5. Nếu popup tồn tại:
+    - Click nút đóng
+    - Chờ overlay biến mất
+    - Xác nhận trang có thể tương tác trước khi tiếp tục
 
-Rules:
+Quy tắc:
 
-- Popup handling must NOT crash system
-- If popup cannot be closed → log event and skip page
-- Always check popup BEFORE interacting with search box
+- Xử lý popup không được làm sập hệ thống
+- Nếu không đóng được popup -> ghi log sự kiện và bỏ qua trang
+- Luôn kiểm tra popup TRƯỚC KHI tương tác ô tìm kiếm
 
 ---
 
-## 5. DETAIL PAGE PROCESSING
+## 5. XỬ LÝ TRANG CHI TIẾT
 
-Inside each TBMT detail page:
+Trong mỗi trang chi tiết TBMT:
 
-1. Confirm TBMT code
-2. Locate:
+1. Xác nhận mã TBMT
+2. Tìm:
     - Hồ sơ mời thầu
     - Tài liệu đính kèm
-3. Download technical requirement files (if available)
+3. Tải tệp yêu cầu kỹ thuật (nếu có)
 
-Supported formats:
+Định dạng hỗ trợ:
 
 - PDF
 - DOC/DOCX
 - XLS/XLSX
-- ZIP (if contains document)
-- Other common document formats
+- ZIP (nếu bên trong có tài liệu)
+- Các định dạng tài liệu phổ biến khác
 
-If no technical file found:
-Skip TBMT
-
----
-
-## 6. FILE PROCESSING
-
-After downloading file:
-
-1. Extract text content
-
-If PDF:
-
-- Attempt text extraction
-- If no extractable text → apply OCR
-
-If DOC/DOCX:
-
-- Convert to text
-
-If XLS/XLSX:
-
-- Extract textual cells
-
-Output:
-Cleaned Vietnamese plain text
+Nếu không tìm thấy tệp kỹ thuật:
+Bỏ qua TBMT
 
 ---
 
-## 7. HARDWARE-ONLY DETECTION (MANDATORY FILTER)
+## 6. XỬ LÝ TỆP
 
-System MUST only process tangible physical hardware equipment.
+Sau khi tải tệp:
 
-DO NOT process:
+1. Trích xuất nội dung văn bản
 
-- Software-only procurement
-- IT services
-- Consulting services
-- Maintenance contracts
-- Training services
-- Subscription services
-- Cloud services
-- System integration services without clear hardware breakdown
+Nếu là PDF:
+
+- Thử trích xuất text
+- Nếu không trích xuất được text -> dùng OCR
+
+Nếu là DOC/DOCX:
+
+- Chuyển đổi sang text
+
+Nếu là XLS/XLSX:
+
+- Trích xuất các ô có nội dung văn bản
+
+Đầu ra:
+Văn bản thuần tiếng Việt đã làm sạch
 
 ---
 
-### 7.1 Detection Logic
+## 7. PHÁT HIỆN CHỈ PHẦN CỨNG (BỘ LỌC BẮT BUỘC)
 
-After text extraction:
+Hệ thống BẮT BUỘC chỉ xử lý thiết bị phần cứng vật lý hữu hình.
 
-AI must determine whether document contains
-technical specifications of tangible hardware.
+KHÔNG xử lý:
 
-Indicators of valid hardware:
+- Gói thầu chỉ phần mềm
+- Dịch vụ CNTT
+- Dịch vụ tư vấn
+- Hợp đồng bảo trì
+- Dịch vụ đào tạo
+- Dịch vụ thuê bao
+- Dịch vụ cloud
+- Dịch vụ tích hợp hệ thống không có bóc tách phần cứng rõ ràng
 
-- Physical measurable parameters (size, weight, voltage, resolution, capacity, dimensions, ports, connectors)
-- Configuration tables
-- Hardware model references
-- Device quantity
-- Technical performance metrics
+---
 
-If document mainly contains:
+### 7.1 Logic Phát Hiện
 
-- Legal terms
-- Administrative instructions
-- Implementation plans
-- Service descriptions
-- Software licensing
+Sau bước trích xuất văn bản:
 
-Then:
-SKIP TBMT
+AI phải xác định tài liệu có chứa
+thông số kỹ thuật của phần cứng hữu hình hay không.
 
-Log reason:
+Các chỉ dấu phần cứng hợp lệ:
+
+- Tham số vật lý đo được (kích thước, trọng lượng, điện áp, độ phân giải, dung lượng, kích cỡ, cổng, đầu nối)
+- Bảng cấu hình
+- Tham chiếu model phần cứng
+- Số lượng thiết bị
+- Chỉ số hiệu năng kỹ thuật
+
+Nếu tài liệu chủ yếu chứa:
+
+- Điều khoản pháp lý
+- Hướng dẫn hành chính
+- Kế hoạch triển khai
+- Mô tả dịch vụ
+- Thông tin bản quyền/giấy phép phần mềm
+
+Thì:
+BỎ QUA TBMT
+
+Ghi lý do:
 "NON_HARDWARE_PROCUREMENT"
 
-If no technical specification detected:
-SKIP TBMT
+Nếu không phát hiện thông số kỹ thuật:
+BỎ QUA TBMT
 
-Log reason:
+Ghi lý do:
 "NO_TECHNICAL_SPECIFICATION_FOUND"
 
 ---
 
-## 8. PRODUCT TYPE IDENTIFICATION
+## 8. NHẬN DIỆN LOẠI SẢN PHẨM
 
-If hardware technical specifications exist:
+Nếu tồn tại thông số kỹ thuật phần cứng:
 
-1. AI must infer product_type
-2. Must represent tangible hardware category
-3. Store in:
+1. AI phải suy luận `product_type`
+2. Phải thuộc nhóm phần cứng hữu hình
+3. Lưu vào:
 
-product_type (string)
+`product_type` (string)
 
-If AI determines product is software/service:
-SKIP TBMT
-
----
-
-## 9. TECHNICAL SPEC EXTRACTION
-
-AI must:
-
-1. Extract structured hardware technical requirements
-2. Remove legal/administrative text
-3. Preserve measurable parameters
-4. Preserve performance metrics
-5. Preserve quantity if available
-
-Store in:
-technical_spec_text
+Nếu AI xác định là phần mềm/dịch vụ:
+BỎ QUA TBMT
 
 ---
 
-## 10. PRODUCT MATCHING
+## 9. TRÍCH XUẤT THÔNG SỐ KỸ THUẬT
 
-Using extracted technical specifications:
+AI phải:
 
-1. Perform web search
-2. Identify real commercial hardware product matching most specifications
-3. Prefer official manufacturer websites
-4. Select best match
+1. Trích xuất yêu cầu kỹ thuật phần cứng có cấu trúc
+2. Loại bỏ nội dung pháp lý/hành chính
+3. Giữ lại các tham số đo lường được
+4. Giữ lại các chỉ số hiệu năng
+5. Giữ lại số lượng nếu có
 
-Store:
-matched_product_name
-
-If no suitable product found:
-Leave field NULL
+Lưu vào:
+`technical_spec_text`
 
 ---
 
-## 11. DATASHEET URL EXTRACTION
+## 10. GHÉP SẢN PHẨM
 
-After product identified:
+Dựa trên thông số kỹ thuật đã trích xuất:
 
-1. Locate official datasheet page
-2. Extract direct datasheet URL
-3. Do NOT download file
-4. Prefer official manufacturer domain
+1. Thực hiện tìm kiếm cơ sở dữ liệu
+2. Chọn kết quả khớp tốt nhất
 
-Store:
-datasheet_url
+Lưu:
+`matched_product_name`
 
-If not found:
-Leave NULL
+Nếu không tìm thấy sản phẩm phù hợp:
+Để NULL
 
 ---
 
-## 12. ANTI-DETECTION STRATEGY
+## 11. TRÍCH XUẤT URL DATASHEET
 
-System must reduce risk of being blocked by target website.
+Lưu:
+`datasheet_url`
 
-### 12.1 Browser Stealth
-
-- Use non-headless mode if needed
-- Randomize User-Agent
-- Enable realistic viewport
-- Enable timezone & locale
-- Mask automation indicators
-- Disable obvious automation flags
-
-### 12.2 Human-like Interaction
-
-- Random delay between actions
-- Random delay before clicking
-- Scroll gradually
-- Avoid rapid navigation
-- Wait for popup animations to complete before clicking
-
-### 12.3 Request Control
-
-- Limit number of TBMT processed per run
-- Do not send excessive requests
-- Add randomized wait between TBMT pages
-
-### 12.4 Error Handling
-
-If detection suspected (captcha / blocked page):
-
-- Stop crawl session
-- Log event
-- Do not retry aggressively
-
-System must behave conservatively.
+Nếu không tìm thấy:
+Để NULL
 
 ---
 
-## 13. WEB UI (FRONTEND REQUIREMENT)
+## 12. CHIẾN LƯỢC CHỐNG PHÁT HIỆN
 
-System must provide a web interface to view and filter stored data.
+Hệ thống phải giảm rủi ro bị website đích chặn.
 
-### 13.1 Features
+### 12.1 Stealth Trình Duyệt
 
-User can:
+- Dùng non-headless nếu cần
+- Ngẫu nhiên User-Agent
+- Thiết lập viewport thực tế
+- Thiết lập timezone & locale
+- Ẩn chỉ dấu automation
+- Tắt các cờ automation rõ ràng
 
-- Search by ma_tbmt
-- Filter by product_type
-- Search by product name
-- Filter by date range
-- View technical specification text
-- Open datasheet URL
-- Sort by created_at
-- Pagination required
+### 12.2 Tương Tác Giống Người Dùng
+
+- Delay ngẫu nhiên giữa các thao tác
+- Delay ngẫu nhiên trước khi click
+- Cuộn trang từ từ
+- Tránh điều hướng quá nhanh
+- Chờ animation popup kết thúc trước khi click
+
+### 12.3 Kiểm Soát Request
+
+- Giới hạn số TBMT xử lý mỗi lần chạy
+- Không gửi request quá mức
+- Thêm khoảng chờ ngẫu nhiên giữa các trang TBMT
+
+### 12.4 Xử Lý Lỗi
+
+Nếu nghi ngờ bị phát hiện (captcha / trang bị chặn):
+
+- Dừng phiên crawl
+- Ghi log sự kiện
+- Không retry hung hăng
+
+Hệ thống phải hoạt động theo hướng bảo thủ.
+
+---
+
+## 13. WEB UI (YÊU CẦU FRONTEND)
+
+Hệ thống phải cung cấp giao diện web để xem và lọc dữ liệu đã lưu.
+
+### 13.1 Tính Năng
+
+Người dùng có thể:
+
+- Tìm theo `ma_tbmt`
+- Lọc theo `product_type`
+- Tìm theo tên sản phẩm
+- Lọc theo khoảng ngày
+- Xem nội dung thông số kỹ thuật
+- Mở URL datasheet
+- Sắp xếp theo `created_at`
+- Bắt buộc có phân trang
 
 ---
 
 ### 13.2 Backend API
 
-Provide REST API:
+Cung cấp REST API:
 
-- GET /tbmt
+- `GET /tbmt`
     - query parameters:
-        - ma_tbmt
-        - product_type
-        - matched_product_name
-        - from_date
-        - to_date
-        - page
-        - page_size
-- GET /tbmt/{id}
+        - `ma_tbmt`
+        - `product_type`
+        - `matched_product_name`
+        - `from_date`
+        - `to_date`
+        - `page`
+        - `page_size`
+- `GET /tbmt/{id}`
 
-Response must support pagination.
-
----
-
-### 13.3 UI Requirements
-
-- Clean table layout
-- Server-side filtering
-- Pagination
-- Basic sorting
-- Display truncated spec with expandable view
-- Open datasheet link in new tab
+Response phải hỗ trợ phân trang.
 
 ---
 
-## 14. INSERT LOGIC
+### 13.3 Yêu Cầu UI
 
-Insert into database only if:
-
-- ma_tbmt not exists
-- Hardware detected
-- Technical specifications extracted
-
-System must not insert incomplete or irrelevant entries.
+- Bố cục bảng rõ ràng, dễ đọc
+- Lọc phía server
+- Phân trang
+- Sắp xếp cơ bản
+- Hiển thị spec rút gọn và có thể mở rộng
+- Mở link datasheet ở tab mới
 
 ---
 
-## 15. ERROR HANDLING
+## 14. LOGIC INSERT
 
-- If file download fails → skip TBMT
-- If text extraction fails → log and skip
-- If classification fails → skip
-- Continue processing remaining TBMT
-- Never crash entire daily job
+Chỉ insert vào DB nếu:
+
+- `ma_tbmt` chưa tồn tại
+- Đã xác nhận là phần cứng
+- Đã trích xuất được thông số kỹ thuật
+
+Hệ thống không được insert các bản ghi thiếu dữ liệu hoặc không liên quan.
+
+---
+
+## 15. XỬ LÝ LỖI
+
+- Nếu tải file lỗi -> bỏ qua TBMT
+- Nếu trích xuất text lỗi -> ghi log và bỏ qua
+- Nếu phân loại lỗi -> bỏ qua
+- Tiếp tục xử lý các TBMT còn lại
+- Tuyệt đối không làm sập toàn bộ job hằng ngày
 
 ---
 
 ## 16. LOGGING
 
-Log:
+Ghi log:
 
-- Crawl start time
-- TBMT total found
-- TBMT skipped (duplicate)
-- TBMT skipped (non-hardware)
-- TBMT skipped (no technical spec)
-- Successfully processed count
-- Errors
-- Detection/block events
-- Popup detected events
-- Popup close failures
+- Thời gian bắt đầu crawl
+- Tổng số TBMT tìm thấy
+- Số TBMT bỏ qua (trùng)
+- Số TBMT bỏ qua (không phải phần cứng)
+- Số TBMT bỏ qua (không có thông số kỹ thuật)
+- Số bản ghi xử lý thành công
+- Lỗi
+- Sự kiện phát hiện/chặn
+- Sự kiện phát hiện popup
+- Số lần đóng popup thất bại
 
 ---
 
-END OF RULES
+KẾT THÚC QUY TẮC

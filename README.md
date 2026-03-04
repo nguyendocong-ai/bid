@@ -41,6 +41,18 @@ trích xuất thông số kỹ thuật phần cứng, và lưu kết quả hợp
 - `TBMT_WEB_SEARCH_PROVIDERS` giữ lại để tương thích ngược (mặc định: `duckduckgo`).
 - `TBMT_WEB_SEARCH_RESULT_LIMIT` giới hạn số link tối đa mỗi query (mặc định: `10`).
 
+## URL Seeding (Crawl4AI)
+
+- Catalog crawler ho tro URL seeding de lay danh sach URL tu sitemap/Common Crawl truoc khi crawl UI.
+- Seeding la optional; neu chua cai `crawl4ai` thi he thong se tu dong fallback ve crawl UI hien tai.
+- Cai dat them de bat seeding: `pip install crawl4ai`.
+- Bien cau hinh:
+  - `TBMT_SUPPLIER_SITE_URL_SEEDING_ENABLED` (mac dinh: `true`)
+  - `TBMT_SUPPLIER_SITE_URL_SEEDING_SOURCE` (mac dinh: `sitemap+cc`)
+  - `TBMT_SUPPLIER_SITE_URL_SEEDING_MAX_URLS` (mac dinh: `4000`)
+  - `TBMT_SUPPLIER_SITE_URL_SEEDING_LIVE_CHECK` (mac dinh: `false`)
+  - `TBMT_SUPPLIER_SITE_URL_SEEDING_PATTERN` (mac dinh: `*.pdf`)
+
 ## Vector Index
 
 - `TBMT_VECTOR_INDEX_ENABLED=true|false`: bật/tắt vector index.
@@ -106,6 +118,18 @@ Ghi chú:
   - `TBMT_CATALOG_MAX_DATASHEETS_PER_PAIR`
   - `TBMT_CATALOG_WEB_SEARCH_RESULT_LIMIT`
   - `TBMT_CATALOG_SUPPLIER_SITE_MAX_RESULT_LINKS`
+
+Preset cấu hình gợi ý:
+- Debug nhanh (ưu tiên tốc độ):
+  - `TBMT_TIMEOUT_MS=3000`
+  - `TBMT_SUPPLIER_SITE_MAX_CRAWL_PAGES=10`
+  - `TBMT_CATALOG_MAX_DATASHEETS_PER_PAIR=5`
+  - `TBMT_CATALOG_SUPPLIER_SITE_MAX_RESULT_LINKS=10`
+- Crawl nhiều datasheet (ưu tiên độ phủ):
+  - `TBMT_TIMEOUT_MS=15000`
+  - `TBMT_SUPPLIER_SITE_MAX_CRAWL_PAGES=300`
+  - `TBMT_CATALOG_MAX_DATASHEETS_PER_PAIR=20`
+  - `TBMT_CATALOG_SUPPLIER_SITE_MAX_RESULT_LINKS=40`
 
 ## Cơ sở dữ liệu
 

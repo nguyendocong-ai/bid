@@ -86,6 +86,15 @@ class TbmtPipeline:
             supplier_site_search_timeout_ms=self._settings.timeout_ms,
             supplier_site_search_max_result_links=self._settings.supplier_site_max_result_links,
             supplier_site_search_max_crawl_pages=self._settings.supplier_site_max_crawl_pages,
+            supplier_site_search_min_action_delay_ms=self._settings.min_action_delay_ms,
+            supplier_site_search_max_action_delay_ms=self._settings.max_action_delay_ms,
+            supplier_site_search_locale=self._settings.locale,
+            supplier_site_search_timezone_id=self._settings.timezone_id,
+            supplier_site_url_seeding_enabled=self._settings.supplier_site_url_seeding_enabled,
+            supplier_site_url_seeding_source=self._settings.supplier_site_url_seeding_source,
+            supplier_site_url_seeding_max_urls=self._settings.supplier_site_url_seeding_max_urls,
+            supplier_site_url_seeding_live_check=self._settings.supplier_site_url_seeding_live_check,
+            supplier_site_url_seeding_pattern=self._settings.supplier_site_url_seeding_pattern,
             logger=self._logger,
             search_providers=self._settings.web_search_providers,
             search_result_limit=self._settings.web_search_result_limit,
@@ -156,14 +165,6 @@ class TbmtPipeline:
         return metrics
 
     async def _process_one(self, result: SearchResult, metrics: RunMetrics) -> None:
-        if self._repository.exists_ma_tbmt(result.ma_tbmt):
-            metrics.skipped_duplicate += 1
-            self._logger.info(
-                "tbmt_skipped_duplicate",
-                extra={"event": "tbmt_skipped_duplicate", "ma_tbmt": result.ma_tbmt},
-            )
-            return
-
         try:
             detail = await self._detail_crawler.fetch_detail(
                 detail_url=result.detail_url,
@@ -317,7 +318,7 @@ class TbmtPipeline:
             },
         )
 
-        inserted = self._repository.insert_record(
+        upsert_action = self._repository.upsert_record_by_ma_tbmt(
             TbmtInsertData(
                 ma_tbmt=result.ma_tbmt,
                 title=result.title,
@@ -329,7 +330,7 @@ class TbmtPipeline:
                 source_url=result.detail_url,
             )
         )
-        if inserted:
+        if upsert_action != "failed":
             metrics.success_count += 1
             self._logger.info(
                 "tbmt_processed_success",
@@ -339,13 +340,14 @@ class TbmtPipeline:
                     "product_type": product_type_summary,
                     "matched_product_name": matched_product_name,
                     "vector_indexed_count": vector_count,
+                    "db_action": upsert_action,
                 },
             )
         else:
-            metrics.skipped_duplicate += 1
-            self._logger.info(
-                "tbmt_skipped_duplicate_on_insert",
-                extra={"event": "tbmt_skipped_duplicate_on_insert", "ma_tbmt": result.ma_tbmt},
+            metrics.error_count += 1
+            self._logger.warning(
+                "tbmt_upsert_failed",
+                extra={"event": "tbmt_upsert_failed", "ma_tbmt": result.ma_tbmt},
             )
 
     def _cleanup_temporary_files(self, files: list[Path]) -> None:
@@ -361,15 +363,6 @@ class TbmtPipeline:
 
     def _upsert_product_vectors(self, ma_tbmt: str, device_blocks) -> int:
         if not self._settings.vector_index_enabled:
-            return 0
-        if self._settings.vector_catalog_only_matching:
-            self._logger.info(
-                "product_vector_upsert_skipped_catalog_only",
-                extra={
-                    "event": "product_vector_upsert_skipped_catalog_only",
-                    "ma_tbmt": ma_tbmt,
-                },
-            )
             return 0
         unique_product_types: list[str] = []
         seen: set[str] = set()

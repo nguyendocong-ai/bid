@@ -116,6 +116,40 @@ class TbmtHardwareRepository:
             self._session.rollback()
             return False
 
+    def upsert_record_by_ma_tbmt(self, item: TbmtInsertData) -> str:
+        row = self._session.execute(
+            select(TbmtHardware).where(TbmtHardware.ma_tbmt == item.ma_tbmt)
+        ).scalar_one_or_none()
+        action = "updated"
+        if row is None:
+            row = TbmtHardware(
+                ma_tbmt=item.ma_tbmt,
+                title=item.title,
+                product_type=item.product_type,
+                technical_spec_text=item.technical_spec_text,
+                matched_product_name=item.matched_product_name,
+                datasheet_url=item.datasheet_url,
+                suppliers=item.suppliers,
+                source_url=item.source_url,
+            )
+            self._session.add(row)
+            action = "inserted"
+        else:
+            row.title = item.title
+            row.product_type = item.product_type
+            row.technical_spec_text = item.technical_spec_text
+            row.matched_product_name = item.matched_product_name
+            row.datasheet_url = item.datasheet_url
+            row.suppliers = item.suppliers
+            row.source_url = item.source_url
+
+        try:
+            self._session.commit()
+            return action
+        except IntegrityError:
+            self._session.rollback()
+            return "failed"
+
     def close(self) -> None:
         self._session.close()
 

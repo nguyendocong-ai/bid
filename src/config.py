@@ -92,6 +92,11 @@ class Settings:
     supplier_site_search_enabled: bool
     supplier_site_max_result_links: int
     supplier_site_max_crawl_pages: int
+    supplier_site_url_seeding_enabled: bool
+    supplier_site_url_seeding_source: str
+    supplier_site_url_seeding_max_urls: int
+    supplier_site_url_seeding_live_check: bool
+    supplier_site_url_seeding_pattern: str
     catalog_max_datasheets_per_pair: int
     catalog_web_search_result_limit: int
     catalog_supplier_site_max_result_links: int
@@ -135,6 +140,22 @@ class Settings:
             supplier_site_search_enabled=_as_bool(os.getenv("TBMT_SUPPLIER_SITE_SEARCH_ENABLED"), True),
             supplier_site_max_result_links=_as_int(os.getenv("TBMT_SUPPLIER_SITE_MAX_RESULT_LINKS"), 8),
             supplier_site_max_crawl_pages=_as_int(os.getenv("TBMT_SUPPLIER_SITE_MAX_CRAWL_PAGES"), 2000),
+            supplier_site_url_seeding_enabled=_as_bool(
+                os.getenv("TBMT_SUPPLIER_SITE_URL_SEEDING_ENABLED"),
+                True,
+            ),
+            supplier_site_url_seeding_source=(os.getenv("TBMT_SUPPLIER_SITE_URL_SEEDING_SOURCE") or "sitemap+cc").strip()
+            or "sitemap+cc",
+            supplier_site_url_seeding_max_urls=_as_int(
+                os.getenv("TBMT_SUPPLIER_SITE_URL_SEEDING_MAX_URLS"),
+                4000,
+            ),
+            supplier_site_url_seeding_live_check=_as_bool(
+                os.getenv("TBMT_SUPPLIER_SITE_URL_SEEDING_LIVE_CHECK"),
+                False,
+            ),
+            supplier_site_url_seeding_pattern=(os.getenv("TBMT_SUPPLIER_SITE_URL_SEEDING_PATTERN") or "*.pdf").strip()
+            or "*.pdf",
             catalog_max_datasheets_per_pair=_as_int(os.getenv("TBMT_CATALOG_MAX_DATASHEETS_PER_PAIR"), 40),
             catalog_web_search_result_limit=_as_int(os.getenv("TBMT_CATALOG_WEB_SEARCH_RESULT_LIMIT"), 30),
             catalog_supplier_site_max_result_links=_as_int(
