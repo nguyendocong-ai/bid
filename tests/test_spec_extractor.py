@@ -53,3 +53,31 @@ def test_spec_extractor_infers_camera_with_vietnamese_diacritics() -> None:
     result = TechnicalSpecExtractor().extract(raw_text)
 
     assert result.product_type == "Camera"
+
+
+def test_spec_extractor_keeps_only_technical_requirement_section() -> None:
+    raw_text = """
+    1. Thoi gian thuc hien goi thau: 365 ngay
+    2. Muc tieu cong viec:
+    Dich vu phai duoc lap dat va dua vao su dung.
+    3. Yeu cau ky thuat cua goi thau:
+    a. Yeu cau chung
+    + So luong : 822 Camera
+    + He thong hoat dong 24/7.
+    b. Yeu cau ky thuat
+    + Camera Bullet
+    -Do phan giai toi thieu 2MP (1920x1080)
+    -Chuan nen H.265/H.264+
+    -Ho tro PoE hoac 12VDC
+    c. Yeu cau khac
+    + Cung cap tu rack va tivi giam sat
+    """.strip()
+
+    result = TechnicalSpecExtractor().extract(raw_text)
+
+    assert "b. Yeu cau ky thuat" in result.technical_spec_text
+    assert "-Do phan giai toi thieu 2MP (1920x1080)" in result.technical_spec_text
+    assert "-Ho tro PoE hoac 12VDC" in result.technical_spec_text
+    assert "Muc tieu cong viec" not in result.technical_spec_text
+    assert "a. Yeu cau chung" not in result.technical_spec_text
+    assert "c. Yeu cau khac" not in result.technical_spec_text

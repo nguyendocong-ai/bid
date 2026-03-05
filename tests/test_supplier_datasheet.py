@@ -84,3 +84,41 @@ def test_supplier_datasheet_filters_excluded_urls(monkeypatch) -> None:
     )
 
     assert urls == ["https://www.axis.com/dam/public/1a/2b/camera-b.pdf"]
+
+
+def test_supplier_datasheet_primary_url_filter_rejects_auxiliary_docs() -> None:
+    crawler = SupplierDatasheetCrawler(timeout_ms=5000, headless=True)
+
+    urls = crawler._filter_primary_datasheet_urls(
+        [
+            "https://www.axis.com/dam/public/1a/2b/camera-a-datasheet.pdf",
+            "https://www.axis.com/dam/public/1a/2b/axis-5-year-limited-hardware-warranty-en-US_78097.pdf",
+            "https://www.axis.com/dam/public/b1/35/ec/how-to--2n-and-axis-camera-station-pro-en-US-453156.pdf",
+        ]
+    )
+
+    assert urls == ["https://www.axis.com/dam/public/1a/2b/camera-a-datasheet.pdf"]
+
+
+def test_supplier_datasheet_seed_filters_auxiliary_docs(monkeypatch) -> None:
+    crawler = SupplierDatasheetCrawler(timeout_ms=5000, headless=True)
+
+    def fake_run_async_with_timeout(coroutine, **_kwargs):
+        close_fn = getattr(coroutine, "close", None)
+        if callable(close_fn):
+            close_fn()
+        return [
+            "https://www.axis.com/dam/public/1a/2b/camera-a-datasheet.pdf",
+            "https://www.axis.com/dam/public/1a/2b/axis-5-year-limited-hardware-warranty-en-US_78097.pdf",
+            "https://www.axis.com/dam/public/b1/35/ec/how-to--2n-and-axis-camera-station-pro-en-US-453156.pdf",
+        ]
+
+    monkeypatch.setattr(crawler, "_run_async_with_timeout", fake_run_async_with_timeout)
+
+    seeded = crawler._seed_datasheet_urls(
+        homepage="https://www.axis.com/",
+        supplier_domain="axis.com",
+        query="Camera",
+    )
+
+    assert seeded == ["https://www.axis.com/dam/public/1a/2b/camera-a-datasheet.pdf"]

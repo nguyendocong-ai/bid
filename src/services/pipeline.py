@@ -2,8 +2,10 @@ from __future__ import annotations
 
 import asyncio
 import os
+import re
 from dataclasses import dataclass
 from pathlib import Path
+from urllib.parse import urlparse
 
 from src.ai.classifier import (
     HARDWARE_CONFIRMED,
@@ -32,6 +34,38 @@ class PipelineRuntime:
     settings: Settings
     repository: TbmtHardwareRepository
     logger: any
+
+
+_DATASHEET_POSITIVE_HINTS = (
+    "datasheet",
+    "data-sheet",
+    "data_sheet",
+    "spec",
+    "specification",
+    "technical",
+    "catalog",
+    "catalogue",
+)
+_DATASHEET_NEGATIVE_HINTS = (
+    "manual",
+    "user-guide",
+    "quickstart",
+    "quick-start",
+    "warranty",
+    "certificate",
+    "certification",
+    "declaration",
+    "compliance",
+    "firmware",
+    "driver",
+    "blog",
+    "news",
+    "privacy",
+    "terms",
+    "contact",
+    "support",
+)
+_MODEL_TOKEN_PATTERN = re.compile(r"\b[a-z]{1,6}[-_ ]?\d{2,}[a-z0-9-]{0,}\b", re.IGNORECASE)
 
 
 class TbmtPipeline:
@@ -130,7 +164,11 @@ class TbmtPipeline:
 
         metrics.popup_detected_events += self._search_crawler.last_popup_detected_events
         metrics.popup_close_failures += self._search_crawler.last_popup_close_failures
-        metrics.total_found = len(search_results)
+        metrics.total_found = (
+            self._search_crawler.last_reported_total_found
+            if self._search_crawler.last_reported_total_found is not None
+            else len(search_results)
+        )
 
         for index, result in enumerate(search_results):
             if index >= self._settings.max_tbmt_per_run:
@@ -437,6 +475,8 @@ class TbmtPipeline:
         output: list[DeviceMatch] = []
         retrieval_top_k = max(1, int(self._settings.vector_retrieval_top_k))
         retrieval_min_score = float(self._settings.vector_retrieval_min_score)
+        quality_min_score = float(self._settings.vector_url_quality_min_score)
+        quality_weight = float(self._settings.vector_url_quality_weight)
         for block in device_blocks:
             query_embedding = self._vector_indexer.embed_text(block.text)
             matches = self._repository.search_product_vector_matches(
@@ -446,7 +486,12 @@ class TbmtPipeline:
                 top_k=retrieval_top_k,
             )
             matched = matches[0] if matches else None
-            ranked_urls = self._format_ranked_datasheet_urls(matches)
+            ranked_urls = self._format_ranked_datasheet_urls(
+                matches=matches,
+                product_type=block.product_type,
+                min_quality_score=quality_min_score,
+                quality_weight=quality_weight,
+            )
             output.append(
                 DeviceMatch(
                     index=block.index,
@@ -459,17 +504,92 @@ class TbmtPipeline:
         return output
 
     @staticmethod
-    def _format_ranked_datasheet_urls(matches) -> str | None:
+    def _format_ranked_datasheet_urls(
+        *,
+        matches,
+        product_type: str | None,
+        min_quality_score: float,
+        quality_weight: float,
+    ) -> str | None:
         if not matches:
             return None
+        safe_weight = min(max(float(quality_weight), 0.0), 1.0)
+        _ = min(max(float(min_quality_score), 0.0), 1.0)
+
+        scored: list[tuple[float, float, float, str, str | None]] = []
+        for item in matches:
+            url = (item.datasheet_url or "").strip()
+            if not url:
+                continue
+            quality_score = TbmtPipeline._score_datasheet_url_quality(
+                url=url,
+                supplier=item.supplier,
+                product_type=product_type,
+            )
+            combined_score = (1.0 - safe_weight) * float(item.score) + safe_weight * quality_score
+            scored.append((combined_score, quality_score, float(item.score), url, item.supplier))
+
+        if not scored:
+            return None
+
+        scored.sort(key=lambda row: (row[0], row[1], row[2]), reverse=True)
+
         lines = []
-        for index, item in enumerate(matches, start=1):
-            supplier = (item.supplier or "").strip()
-            supplier_text = f" | supplier={supplier}" if supplier else ""
+        for index, item in enumerate(scored, start=1):
+            _, quality_score, vector_score, url, supplier = item
+            supplier_text = f" | supplier={supplier.strip()}" if (supplier or "").strip() else ""
             lines.append(
-                f"{index}) {item.datasheet_url or 'N/A'} [score={item.score:.3f}{supplier_text}]"
+                f"{index}) {url} [score={vector_score:.3f} | quality={quality_score:.3f}{supplier_text}]"
             )
         return " ; ".join(lines)
+
+    @staticmethod
+    def _score_datasheet_url_quality(
+        *,
+        url: str,
+        supplier: str | None,
+        product_type: str | None,
+    ) -> float:
+        candidate = (url or "").strip()
+        if not candidate:
+            return 0.0
+
+        parsed = urlparse(candidate)
+        if parsed.scheme not in {"http", "https"} or not parsed.netloc:
+            return 0.0
+
+        lowered = candidate.lower()
+        compact = re.sub(r"[^a-z0-9]+", "", lowered)
+        score = 0.12
+
+        if ".pdf" in lowered:
+            score += 0.34
+
+        positive_hits = sum(1 for hint in _DATASHEET_POSITIVE_HINTS if hint in lowered)
+        score += min(0.30, 0.10 * positive_hits)
+
+        if _MODEL_TOKEN_PATTERN.search(lowered):
+            score += 0.10
+
+        normalized_supplier = re.sub(r"[^a-z0-9]+", "", (supplier or "").lower())
+        if normalized_supplier and len(normalized_supplier) >= 3 and normalized_supplier in compact:
+            score += 0.10
+
+        product_tokens = [token for token in re.split(r"[^a-z0-9]+", (product_type or "").lower()) if len(token) >= 4]
+        if any(token in compact for token in product_tokens):
+            score += 0.05
+
+        negative_hits = sum(1 for hint in _DATASHEET_NEGATIVE_HINTS if hint in lowered)
+        score -= min(0.42, 0.14 * negative_hits)
+
+        if parsed.query.count("=") >= 6:
+            score -= 0.05
+
+        if score < 0.0:
+            return 0.0
+        if score > 1.0:
+            return 1.0
+        return score
 
     def _extract_datasheet_text(self, *, ma_tbmt: str, product_type: str, datasheet_url: str) -> str | None:
         downloaded_path: Path | None = None

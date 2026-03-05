@@ -12,6 +12,27 @@ LEGAL_NOISE_PATTERNS = [
     re.compile(r"^\s*dieu\s+\d+", re.IGNORECASE),
 ]
 
+TECH_SECTION_STRICT_START_PATTERN = re.compile(
+    r"^\s*b[\.\)]\s*(yeu\s*cau|thong\s*so|dac\s*tinh)\s*ky\s*thuat\b",
+    re.IGNORECASE,
+)
+TECH_SECTION_START_PATTERN = re.compile(
+    r"(yeu\s*cau|thong\s*so|dac\s*tinh)\s*ky\s*thuat\b",
+    re.IGNORECASE,
+)
+SECTION_HEADING_PATTERN = re.compile(r"^\s*[a-z]\s*[\.\)]\s+", re.IGNORECASE)
+NON_TECH_SECTION_HEADING_PATTERN = re.compile(
+    r"^\s*[a-z]\s*[\.\)]\s*(yeu\s*cau\s*chung|yeu\s*cau\s*khac|muc\s*tieu|pham\s*vi)\b",
+    re.IGNORECASE,
+)
+NON_TECH_LINE_PATTERNS = [
+    re.compile(r"^\s*\d+\.\s*(muc\s*tieu|pham\s*vi)\b", re.IGNORECASE),
+    re.compile(r"^\s*thoi\s*gian\s*thuc\s*hien\b", re.IGNORECASE),
+    re.compile(r"^\s*muc\s*tieu\s*cong\s*viec\b", re.IGNORECASE),
+    re.compile(r"^\s*dich\s*vu\s*phai\b", re.IGNORECASE),
+    re.compile(r"^\s*nha\s*thau\s*phai\b", re.IGNORECASE),
+]
+
 SPEC_SIGNAL_PATTERN = re.compile(
     r"(\d+(\.\d+)?\s?(mm|cm|m|kg|w|v|mp|fps|hz|ghz|gb|tb))|"
     r"(kich thuoc|trong luong|do phan giai|cong suat|dien ap|so luong|port)",
@@ -47,14 +68,19 @@ class TechnicalSpecExtractor:
     def extract(self, raw_text: str) -> SpecExtractionResult:
         lines = [line.strip() for line in (raw_text or "").splitlines() if line.strip()]
         filtered = [line for line in lines if not self._is_legal_noise(line)]
-        item_section = self._extract_item_section(filtered)
-        if item_section:
-            candidate_lines = item_section
+        technical_section = self._extract_explicit_technical_section(filtered)
+        if technical_section:
+            candidate_lines = technical_section
         else:
-            candidate_lines = self._extract_signal_lines_with_context(filtered)
-            if not candidate_lines:
-                candidate_lines = filtered[:15]
+            item_section = self._extract_item_section(filtered)
+            if item_section:
+                candidate_lines = item_section
+            else:
+                candidate_lines = self._extract_signal_lines_with_context(filtered)
+                if not candidate_lines:
+                    candidate_lines = filtered[:15]
 
+        candidate_lines = [line for line in candidate_lines if not self._is_non_tech_line(line)]
         deduped = self._dedupe_preserve_order(candidate_lines)
         technical_spec_text = "\n".join(deduped).strip()
         product_type = self._infer_product_type(technical_spec_text or raw_text)
@@ -68,6 +94,47 @@ class TechnicalSpecExtractor:
     def _is_legal_noise(line: str) -> bool:
         lowered = TechnicalSpecExtractor._normalize_for_match(line)
         return any(pattern.search(lowered) for pattern in LEGAL_NOISE_PATTERNS)
+
+    def _extract_explicit_technical_section(self, lines: list[str]) -> list[str]:
+        if not lines:
+            return []
+
+        normalized_lines = [self._normalize_for_match(line) for line in lines]
+
+        start_index = next(
+            (
+                idx
+                for idx, normalized in enumerate(normalized_lines)
+                if TECH_SECTION_STRICT_START_PATTERN.search(normalized)
+            ),
+            -1,
+        )
+        if start_index < 0:
+            start_index = next(
+                (
+                    idx
+                    for idx, normalized in enumerate(normalized_lines)
+                    if TECH_SECTION_START_PATTERN.search(normalized) and "yeu cau chung" not in normalized
+                ),
+                -1,
+            )
+        if start_index < 0:
+            return []
+
+        output: list[str] = []
+        for idx in range(start_index, len(lines)):
+            normalized = normalized_lines[idx]
+            if idx > start_index and DEPLOYMENT_TABLE_HEADER_PATTERN.search(normalized):
+                break
+            if idx > start_index and self._is_non_tech_section_heading(normalized):
+                break
+            if idx > start_index and SECTION_HEADING_PATTERN.search(normalized):
+                if not TECH_SECTION_START_PATTERN.search(normalized):
+                    break
+            if self._is_deployment_row(lines[idx]):
+                continue
+            output.append(lines[idx])
+        return output
 
     def _extract_item_section(self, lines: list[str]) -> list[str]:
         header_index = next(
@@ -120,6 +187,17 @@ class TechnicalSpecExtractor:
                 continue
             output.append(line)
         return output
+
+    @staticmethod
+    def _is_non_tech_section_heading(normalized_line: str) -> bool:
+        return bool(NON_TECH_SECTION_HEADING_PATTERN.search(normalized_line))
+
+    @staticmethod
+    def _is_non_tech_line(line: str) -> bool:
+        normalized = TechnicalSpecExtractor._normalize_for_match(line)
+        if TechnicalSpecExtractor._is_non_tech_section_heading(normalized):
+            return True
+        return any(pattern.search(normalized) for pattern in NON_TECH_LINE_PATTERNS)
 
     @staticmethod
     def _is_deployment_row(line: str) -> bool:

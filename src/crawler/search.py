@@ -1,9 +1,8 @@
 from __future__ import annotations
-
 import re
 from dataclasses import dataclass
 from typing import Any
-from urllib.parse import urljoin
+from urllib.parse import parse_qs, urljoin, urlparse
 
 from src.crawler.anti_detection import (
     build_session_profile,
@@ -18,6 +17,7 @@ from src.crawler.selectors import SelectorResolver
 
 MA_TBMT_PATTERNS = [
     re.compile(r"\bTBMT[-\s:]*([A-Za-z0-9/_\-]+)\b", re.IGNORECASE),
+    re.compile(r"\b(IB\d{8,})\b", re.IGNORECASE),
     re.compile(r"\b(\d{8,})\b"),
 ]
 
@@ -26,7 +26,9 @@ def extract_ma_tbmt(text: str) -> str | None:
     for pattern in MA_TBMT_PATTERNS:
         match = pattern.search(text)
         if match:
-            return match.group(1).strip()
+            if match.lastindex:
+                return match.group(1).strip()
+            return match.group(0).strip()
     return None
 
 
@@ -67,12 +69,14 @@ class TbmtSearchCrawler:
         )
         self.last_popup_detected_events = 0
         self.last_popup_close_failures = 0
+        self.last_reported_total_found: int | None = None
 
     async def search(self, keyword: str) -> list[SearchResult]:
         from playwright.async_api import async_playwright
 
         self.last_popup_detected_events = 0
         self.last_popup_close_failures = 0
+        self.last_reported_total_found = None
         async with async_playwright() as playwright:
             profile = build_session_profile(locale=self._locale, timezone_id=self._timezone_id)
             browser = await playwright.chromium.launch(
@@ -118,6 +122,15 @@ class TbmtSearchCrawler:
                         extra={"event": "crawl_blocked_detected", "stage": "search_result", "url": page.url},
                     )
                     raise CrawlBlockedError(f"Blocked at search result page: {page.url}")
+                self.last_reported_total_found = await self._extract_reported_total(page)
+                if self.last_reported_total_found is not None:
+                    self._logger.info(
+                        "search_result_reported_total",
+                        extra={
+                            "event": "search_result_reported_total",
+                            "reported_total": self.last_reported_total_found,
+                        },
+                    )
                 return await self._collect_results(page)
             finally:
                 await context.close()
@@ -194,9 +207,13 @@ class TbmtSearchCrawler:
             anchor = anchors.nth(index)
             text = (await anchor.inner_text() or "").strip()
             href = await anchor.get_attribute("href")
-            if not href:
+            href = (href or "").strip()
+            raw_url = self._normalize_link_value(href)
+            if not raw_url:
+                raw_url = self._extract_url_from_onclick(await anchor.get_attribute("onclick"))
+            if not raw_url:
                 continue
-            absolute_url = urljoin(self._base_url, href)
+            absolute_url = urljoin(self._base_url, raw_url)
             if not self._is_likely_detail_url(absolute_url):
                 continue
 
@@ -204,6 +221,8 @@ class TbmtSearchCrawler:
             if not ma_tbmt:
                 parent_text = await self._safe_parent_text(anchor)
                 ma_tbmt = extract_ma_tbmt(parent_text)
+            if not ma_tbmt:
+                ma_tbmt = self._derive_ma_tbmt_from_url(absolute_url)
             if not ma_tbmt:
                 continue
 
@@ -216,10 +235,53 @@ class TbmtSearchCrawler:
             if len(items) >= self._max_results:
                 break
 
+        if not items:
+            fallback_items = await self._collect_results_from_page_content(page, seen_keys)
+            items.extend(fallback_items)
+
         self._logger.info(
             "search_result_collected",
             extra={"event": "search_result_collected", "total_found": len(items)},
         )
+        return items
+
+    async def _collect_results_from_page_content(self, page: Any, seen_keys: set[str]) -> list[SearchResult]:
+        try:
+            content = await page.content()
+        except Exception:
+            return []
+
+        if not content:
+            return []
+
+        items: list[SearchResult] = []
+        url_pattern = re.compile(r"""['"](?P<url>(?:https?://|/)[^'"]*contractor-selection[^'"]*)['"]""", re.IGNORECASE)
+        for match in url_pattern.finditer(content):
+            raw_url = self._normalize_link_value(match.group("url"))
+            if not raw_url:
+                continue
+            absolute_url = urljoin(self._base_url, raw_url)
+            if not self._is_likely_detail_url(absolute_url):
+                continue
+
+            ma_tbmt = self._derive_ma_tbmt_from_url(absolute_url)
+            if not ma_tbmt:
+                continue
+
+            title = f"TBMT {ma_tbmt}"
+            dedupe_key = f"{ma_tbmt}|{absolute_url}"
+            if dedupe_key in seen_keys:
+                continue
+            seen_keys.add(dedupe_key)
+            items.append(SearchResult(ma_tbmt=ma_tbmt, title=title, detail_url=absolute_url))
+            if len(items) >= self._max_results:
+                break
+
+        if items:
+            self._logger.info(
+                "search_result_collected_fallback_content",
+                extra={"event": "search_result_collected_fallback_content", "count": len(items)},
+            )
         return items
 
     async def _safe_parent_text(self, anchor: Any) -> str:
@@ -229,7 +291,119 @@ class TbmtSearchCrawler:
         except Exception:  # pragma: no cover - depends on runtime DOM
             return ""
 
+    async def _extract_reported_total(self, page: Any) -> int | None:
+        try:
+            body_text = await page.inner_text("body")
+        except Exception:
+            return None
+        return self._parse_reported_total_from_text(body_text)
+
+    @staticmethod
+    def _parse_reported_total_from_text(text: str) -> int | None:
+        if not text:
+            return None
+        patterns = (
+            re.compile(r"tìm\s*thấy\s*([\d\.,\s]+)\s*kết\s*quả", re.IGNORECASE),
+            re.compile(r"tim\s*thay\s*([\d\.,\s]+)\s*ket\s*qua", re.IGNORECASE),
+            re.compile(r"([\d\.,\s]+)\s*kết\s*quả", re.IGNORECASE),
+            re.compile(r"([\d\.,\s]+)\s*ket\s*qua", re.IGNORECASE),
+        )
+        for pattern in patterns:
+            match = pattern.search(text)
+            if not match:
+                continue
+            digits = re.sub(r"\D", "", match.group(1) or "")
+            if not digits:
+                continue
+            try:
+                return int(digits)
+            except ValueError:
+                continue
+        return None
+
+    @staticmethod
+    def _normalize_link_value(value: str | None) -> str | None:
+        if not value:
+            return None
+        normalized = (value or "").strip()
+        normalized = re.sub(r"&amp;", "&", normalized, flags=re.IGNORECASE)
+        normalized = normalized.replace("&#38;", "&")
+        lowered = normalized.lower()
+        if not lowered or lowered.startswith("javascript:") or lowered.startswith("#"):
+            return None
+        return normalized
+
+    @staticmethod
+    def _extract_url_from_onclick(onclick: str | None) -> str | None:
+        if not onclick:
+            return None
+        patterns = (
+            re.compile(r"""window\.open\(\s*['"]([^'"]+)['"]""", re.IGNORECASE),
+            re.compile(r"""location(?:\.href)?\s*=\s*['"]([^'"]+)['"]""", re.IGNORECASE),
+            re.compile(r"""['"]((?:https?://|/)[^'"]+)['"]""", re.IGNORECASE),
+        )
+        for pattern in patterns:
+            match = pattern.search(onclick)
+            if not match:
+                continue
+            candidate = (match.group(1) or "").strip()
+            normalized = TbmtSearchCrawler._normalize_link_value(candidate)
+            if normalized:
+                return normalized
+        return None
+
+    @staticmethod
+    def _derive_ma_tbmt_from_url(url: str) -> str | None:
+        parsed = urlparse(url)
+        query = parse_qs(parsed.query)
+        key_priority = ("notifyNo", "pno", "ma_tbmt", "maTbmt", "tbmt", "bidNo", "noticeNo", "id")
+        for key in key_priority:
+            values = query.get(key)
+            if not values:
+                continue
+            value = (values[0] or "").strip()
+            if not value or value.lower() == "undefined":
+                continue
+            ib_match = re.search(r"\b(IB\d{8,})\b", value, re.IGNORECASE)
+            if ib_match:
+                return ib_match.group(1).strip()
+            if key != "id":
+                return value
+            if re.fullmatch(r"\d{8,}", value):
+                return value
+
+        ib_match = re.search(r"\b(IB\d{8,})\b", url, re.IGNORECASE)
+        if ib_match:
+            return ib_match.group(1).strip()
+
+        numeric_match = re.search(r"\b(\d{8,})\b", url)
+        if numeric_match:
+            return numeric_match.group(1).strip()
+        return None
+
     @staticmethod
     def _is_likely_detail_url(url: str) -> bool:
-        lowered = url.lower()
-        return any(token in lowered for token in ("tbmt", "thong-tin", "chi-tiet", "detail", "notice"))
+        parsed = urlparse(url)
+        path = (parsed.path or "").lower()
+        if "web/guest/contractor-selection" not in path:
+            return False
+        query = parse_qs(parsed.query)
+        render_keys = (
+            "render",
+            "_egpportalcontractorselectionv2_WAR_egpportalcontractorselectionv2_render",
+            "_egpportalcontractorselection_WAR_egpportalcontractorselection_render",
+        )
+        render_values = " ".join(
+            (query.get(key, [""])[0] or "").lower().strip()
+            for key in render_keys
+            if query.get(key)
+        )
+        if "detail" in render_values:
+            return True
+        if "view" in render_values and any(key in query for key in ("id", "notifyNo", "notifyId", "stepCode")):
+            return True
+        if any(key in query for key in ("notifyNo", "notifyId", "stepCode")):
+            return True
+        if re.search(r"\bIB\d{8,}\b", url, re.IGNORECASE):
+            return True
+        return False

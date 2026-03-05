@@ -27,7 +27,7 @@
         min-height: 100vh;
       }
       .page {
-        max-width: 1200px;
+        max-width: 1600px;
         margin: 0 auto;
         padding: 28px 18px 40px;
       }
@@ -289,35 +289,69 @@
         `;
       }
 
-      function datasheetCell(value) {
+      function extractDatasheetUrls(value, maxItems = 5) {
         const text = (value || "").trim();
         if (!text) {
-          return "";
+          return [];
         }
 
-        if (/^https?:\/\//i.test(text) && !text.includes("\n")) {
-          return `<a class="link" href="${escapeHtml(text)}" target="_blank" rel="noreferrer noopener">Open</a>`;
-        }
-
-        const lines = text
-          .split(/\r?\n/)
-          .map((line) => line.trim())
-          .filter(Boolean);
-
-        if (!lines.length) {
-          return "";
-        }
-
-        return `<div class="multi-line">${lines
-          .map((line) => {
-            const match = line.match(/https?:\/\/\S+/i);
-            if (!match) {
-              return `<div class="line">${escapeHtml(line)}</div>`;
+        const output = [];
+        const seen = new Set();
+        const lines = text.split(/\r?\n/);
+        for (const line of lines) {
+          const match = line.match(/^\s*\d+\.\s*(.+?):\s*(.*)$/);
+          const deviceName = match ? match[1].trim() : "";
+          const sourceText = match ? match[2] : line;
+          const urlMatches = sourceText.match(/https?:\/\/[^\s<>"'`)\]]+/gi) || [];
+          for (const raw of urlMatches) {
+            const url = raw.replace(/[),.;]+$/g, "");
+            if (!/^https?:\/\//i.test(url)) {
+              continue;
             }
-            const url = match[0];
-            const label = line.replace(url, "").replace(/[:\-\s]+$/, "").trim() || url;
-            return `<div class="line"><a class="link" href="${escapeHtml(url)}" target="_blank" rel="noreferrer noopener">${escapeHtml(label)}</a></div>`;
-          })
+            const key = `${deviceName}|${url}`;
+            if (seen.has(key)) {
+              continue;
+            }
+            seen.add(key);
+            output.push({
+              url,
+              label: deviceName || `Datasheet ${output.length + 1}`,
+            });
+            if (output.length >= maxItems) {
+              return output;
+            }
+          }
+        }
+
+        if (output.length > 0) {
+          return output;
+        }
+
+        const singleMatches = text.match(/https?:\/\/[^\s<>"'`)\]]+/gi) || [];
+        for (const raw of singleMatches) {
+          const url = raw.replace(/[),.;]+$/g, "");
+          if (!/^https?:\/\//i.test(url) || seen.has(url)) {
+            continue;
+          }
+          seen.add(url);
+          output.push({ url, label: `Datasheet ${output.length + 1}` });
+          if (output.length >= maxItems) {
+            break;
+          }
+        }
+        return output;
+      }
+
+      function datasheetCell(value) {
+        const entries = extractDatasheetUrls(value, 5);
+        if (!entries.length) {
+          return "";
+        }
+        return `<div class="multi-line">${entries
+          .map(
+            (entry) =>
+              `<div class="line"><a class="link" href="${escapeHtml(entry.url)}" target="_blank" rel="noreferrer noopener">${escapeHtml(entry.label)}</a></div>`
+          )
           .join("")}</div>`;
       }
 

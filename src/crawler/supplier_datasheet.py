@@ -81,6 +81,14 @@ DOWNLOAD_TRIGGER_SELECTORS = (
 DOCUMENT_HINT_PATTERN = re.compile(r"(datasheet|data[-\s]?sheet|specification|\.pdf)", re.IGNORECASE)
 PRODUCT_HINT_PATTERN = re.compile(r"(product|products|model|series|camera|switch|server|monitor|storage)", re.IGNORECASE)
 SKIP_LINK_PATTERN = re.compile(r"^(javascript:|mailto:|tel:|#)", re.IGNORECASE)
+PRIMARY_DATASHEET_HINT_PATTERN = re.compile(
+    r"(datasheet|data[-_/ ]?sheet|spec[-_/ ]?sheet|technical[-_/ ]?data|technical[-_/ ]?spec|product[-_/ ]?spec)",
+    re.IGNORECASE,
+)
+AUXILIARY_DOCUMENT_HINT_PATTERN = re.compile(
+    r"(manual|user[-_/ ]?guide|quick[-_/ ]?start|warranty|certificate|certification|declaration|compliance|firmware|driver|how[-_/ ]?to|application[-_/ ]?note|release[-_/ ]?note|brochure|flyer|catalog[-_/ ]?overview|whitepaper|case[-_/ ]?study)",
+    re.IGNORECASE,
+)
 NON_CRAWLABLE_EXTENSIONS = {
     ".jpg",
     ".jpeg",
@@ -389,15 +397,16 @@ class SupplierDatasheetCrawler:
                         progress_state=progress_state,
                     )
                     combined_candidates = self._merge_urls(seeded_candidates, datasheet_candidates)
+                    primary_candidates = self._filter_primary_datasheet_urls(combined_candidates)
                     self._update_progress(
                         progress_state,
                         stage="rank_candidates",
                         crawled_urls=len(crawled_urls),
-                        datasheet_candidate_count=len(combined_candidates),
+                        datasheet_candidate_count=len(primary_candidates),
                     )
 
                     prioritized_candidates = self._sort_urls_by_query_relevance(
-                        urls=combined_candidates,
+                        urls=primary_candidates,
                         query=query,
                     )
                     output: list[str] = []
@@ -426,6 +435,8 @@ class SupplierDatasheetCrawler:
                                 max_results=per_call_limit,
                             )
                             for datasheet_url in datasheet_urls:
+                                if not self._is_primary_datasheet_url(datasheet_url):
+                                    continue
                                 normalized = self._normalize_compare_url(datasheet_url)
                                 if not normalized or normalized in seen or normalized in excluded_urls:
                                     continue
@@ -450,7 +461,7 @@ class SupplierDatasheetCrawler:
                             homepage=homepage,
                             query=query,
                             crawled_urls=len(crawled_urls),
-                            candidate_count=len(combined_candidates),
+                            candidate_count=len(primary_candidates),
                             datasheet_count=len(output),
                         )
                     return output
@@ -814,19 +825,22 @@ class SupplierDatasheetCrawler:
             output.append(normalized)
 
         ranked = self._sort_urls_by_query_relevance(urls=output, query=query)
+        primary_ranked = self._filter_primary_datasheet_urls(ranked)
         self._update_progress(
             progress_state,
             stage="seed_urls_completed",
-            datasheet_candidate_count=len(ranked),
+            datasheet_candidate_count=len(primary_ranked),
         )
         self._log_info(
             "supplier_url_seeding_completed",
             homepage=homepage,
             query=query,
-            seeded_count=len(ranked),
+            seeded_count=len(primary_ranked),
             raw_seed_count=len(seeded),
+            candidate_count=len(ranked),
+            filtered_auxiliary_count=max(0, len(ranked) - len(primary_ranked)),
         )
-        return ranked
+        return primary_ranked
 
     async def _seed_datasheet_urls_async(self, *, homepage: str, query: str) -> list[str]:
         try:
@@ -1241,6 +1255,30 @@ class SupplierDatasheetCrawler:
     def _is_probable_datasheet_url(url: str) -> bool:
         lowered = (url or "").lower()
         return ".pdf" in lowered or "datasheet" in lowered or "specification" in lowered
+
+    @staticmethod
+    def _is_primary_datasheet_url(url: str) -> bool:
+        lowered = (url or "").lower()
+        if not lowered or ".pdf" not in lowered:
+            return False
+        if AUXILIARY_DOCUMENT_HINT_PATTERN.search(lowered):
+            return False
+        return bool(PRIMARY_DATASHEET_HINT_PATTERN.search(lowered))
+
+    def _filter_primary_datasheet_urls(self, urls: list[str]) -> list[str]:
+        if not urls:
+            return []
+        output: list[str] = []
+        seen: set[str] = set()
+        for url in urls:
+            if not self._is_primary_datasheet_url(url):
+                continue
+            normalized = self._normalize_compare_url(url)
+            if not normalized or normalized in seen:
+                continue
+            seen.add(normalized)
+            output.append(url)
+        return output
 
     @staticmethod
     def _normalize_compare_url(url: str | None) -> str:

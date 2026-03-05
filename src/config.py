@@ -103,6 +103,8 @@ class Settings:
     vector_catalog_only_matching: bool
     vector_retrieval_top_k: int
     vector_retrieval_min_score: float
+    vector_url_quality_min_score: float
+    vector_url_quality_weight: float
     vector_index_enabled: bool
     vector_embedding_dimensions: int
     api_host: str
@@ -165,6 +167,8 @@ class Settings:
             vector_catalog_only_matching=_as_bool(os.getenv("TBMT_VECTOR_CATALOG_ONLY_MATCHING"), True),
             vector_retrieval_top_k=_as_int(os.getenv("TBMT_VECTOR_RETRIEVAL_TOP_K"), 5),
             vector_retrieval_min_score=_as_float(os.getenv("TBMT_VECTOR_RETRIEVAL_MIN_SCORE"), 0.12),
+            vector_url_quality_min_score=_as_float(os.getenv("TBMT_VECTOR_URL_QUALITY_MIN_SCORE"), 0.35),
+            vector_url_quality_weight=_as_float(os.getenv("TBMT_VECTOR_URL_QUALITY_WEIGHT"), 0.35),
             vector_index_enabled=_as_bool(os.getenv("TBMT_VECTOR_INDEX_ENABLED"), True),
             vector_embedding_dimensions=_as_int(os.getenv("TBMT_VECTOR_EMBEDDING_DIMENSIONS"), 192),
             api_host=os.getenv("TBMT_API_HOST", "127.0.0.1"),

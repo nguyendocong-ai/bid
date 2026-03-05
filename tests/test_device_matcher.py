@@ -110,6 +110,24 @@ def test_device_matcher_falls_back_to_single_block_when_no_item_rows() -> None:
     assert blocks[0].product_type == "Camera"
 
 
+def test_device_matcher_fallback_label_skips_generic_technical_heading() -> None:
+    matcher = TbmtDeviceMatcher(spec_extractor=_AlwaysGenericSpecExtractor(), product_matcher=_FakeProductMatcher())
+    text = """
+    b. Yeu cau ky thuat
+    + Camera Bullet (camere ong)
+    Do phan giai toi thieu 2MP
+    """.strip()
+
+    blocks = matcher.extract_device_blocks(
+        technical_spec_text=text,
+        fallback_product_type="Camera",
+    )
+
+    assert len(blocks) == 1
+    assert blocks[0].label == "Camera Bullet (camere ong)"
+    assert blocks[0].product_type == "Camera"
+
+
 def test_device_matcher_infers_product_type_from_label_even_if_global_fallback_is_camera() -> None:
     matcher = TbmtDeviceMatcher(spec_extractor=_AlwaysGenericSpecExtractor(), product_matcher=_FakeProductMatcher())
     text = """

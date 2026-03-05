@@ -23,6 +23,7 @@ def backfill_product_types(logger=None) -> dict:
     from src.db.models import TbmtHardware
     from src.db.repository import TbmtHardwareRepository
     from src.db.session import build_engine, build_session_factory, init_db
+    from src.services.pipeline import TbmtPipeline
 
     settings = Settings.from_env()
     backfill_logger = logger
@@ -45,22 +46,12 @@ def backfill_product_types(logger=None) -> dict:
     )
     vector_indexer = SimpleVectorIndexer(dimensions=settings.vector_embedding_dimensions)
 
-    def format_ranked_datasheet_urls(matches) -> str | None:
-        if not matches:
-            return None
-        lines: list[str] = []
-        for index, item in enumerate(matches, start=1):
-            supplier = (item.supplier or "").strip()
-            supplier_text = f" | supplier={supplier}" if supplier else ""
-            lines.append(
-                f"{index}) {item.datasheet_url or 'N/A'} [score={item.score:.3f}{supplier_text}]"
-            )
-        return " ; ".join(lines)
-
     total = 0
     updated = 0
     retrieval_top_k = max(1, int(settings.vector_retrieval_top_k))
     retrieval_min_score = float(settings.vector_retrieval_min_score)
+    quality_min_score = float(settings.vector_url_quality_min_score)
+    quality_weight = float(settings.vector_url_quality_weight)
 
     with session_factory() as session:
         repository = TbmtHardwareRepository(session)
@@ -121,7 +112,12 @@ def backfill_product_types(logger=None) -> dict:
                         label=block.label,
                         product_type=block.product_type,
                         matched_product_name=matched.product_name if matched is not None else None,
-                        datasheet_url=format_ranked_datasheet_urls(matches),
+                        datasheet_url=TbmtPipeline._format_ranked_datasheet_urls(
+                            matches=matches,
+                            product_type=block.product_type,
+                            min_quality_score=quality_min_score,
+                            quality_weight=quality_weight,
+                        ),
                     )
                 )
 

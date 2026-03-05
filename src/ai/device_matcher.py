@@ -232,10 +232,43 @@ class TbmtDeviceMatcher:
         for line in lines:
             if "|" in line:
                 continue
-            cleaned = re.sub(r"\s+", " ", line).strip(" -:")
+            cleaned = TbmtDeviceMatcher._sanitize_fallback_label(line)
+            if not cleaned:
+                continue
+            if TbmtDeviceMatcher._is_generic_heading_label(cleaned):
+                continue
             if cleaned:
                 return cleaned[:160]
         return fallback_product_type or "Device"
+
+    @staticmethod
+    def _sanitize_fallback_label(line: str) -> str:
+        cleaned = re.sub(r"\s+", " ", line or "").strip()
+        if not cleaned:
+            return ""
+        cleaned = re.sub(r"^[+\-*•]+", "", cleaned).strip()
+        cleaned = re.sub(r"^\d+\s*[\.\)]\s*", "", cleaned)
+        cleaned = re.sub(r"^[a-z]\s*[\.\)]\s+", "", cleaned, flags=re.IGNORECASE)
+        cleaned = cleaned.strip(" -:+*•")
+        return cleaned
+
+    @staticmethod
+    def _is_generic_heading_label(label: str) -> bool:
+        normalized = TbmtDeviceMatcher._normalize_text(label)
+        if not normalized:
+            return True
+        normalized = re.sub(r"^[a-z]\s*[\.\)]\s+", "", normalized, flags=re.IGNORECASE)
+        generic_prefixes = (
+            "yeu cau ky thuat",
+            "thong so ky thuat",
+            "dac tinh ky thuat",
+            "yeu cau ve ky thuat",
+            "technical requirement",
+            "technical requirements",
+            "technical specification",
+            "specification",
+        )
+        return normalized.startswith(generic_prefixes)
 
     @staticmethod
     def _cache_key(block: DeviceSpecBlock) -> str:
