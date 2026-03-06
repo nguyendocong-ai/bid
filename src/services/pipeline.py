@@ -335,8 +335,17 @@ class TbmtPipeline:
             [item.product_type for item in device_blocks],
             fallback_product_type=spec_result.product_type,
         )
+        supplier_hints_by_product_type: dict[str, tuple[str, ...]] = {}
+        for item in device_blocks:
+            product_type = (item.product_type or "").strip()
+            if not product_type or product_type in supplier_hints_by_product_type:
+                continue
+            supplier_hints_by_product_type[product_type] = self._product_matcher.discover_suppliers_by_product_type(
+                product_type=product_type,
+            )
         suppliers = TbmtDeviceMatcher.format_suppliers_by_product_type(
-            [item.product_type for item in device_blocks]
+            [item.product_type for item in device_blocks],
+            supplier_hints_by_product_type=supplier_hints_by_product_type,
         )
         vector_count = self._upsert_product_vectors(
             ma_tbmt=result.ma_tbmt,

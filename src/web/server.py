@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import re
+import unicodedata
 from datetime import datetime
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -14,6 +15,130 @@ from src.config import Settings
 
 
 ID_ROUTE = re.compile(r"^/tbmt/(?P<id>\d+)$")
+SPEC_DEVICE_ROW_PIPE_PATTERN = re.compile(r"^\s*(\d+)\s*\|\s*([^|]+)\|")
+SPEC_DEVICE_ROW_TEXT_PATTERN = re.compile(r"^\s*(\d{1,2})\s+(.+?)\s*$")
+NON_ITEM_LABEL_PATTERN = re.compile(
+    r"^(yeu\s*cau|cac\s*yeu\s*cau|chuc\s*nang|giai\s*phap|phuong\s*phap|dong\s*bo|bao\s*hanh)\b",
+    re.IGNORECASE,
+)
+DATASHEET_DEVICE_ROW_PATTERN = re.compile(r"^\s*(\d+)\.\s*(.+?):\s*(.*)$")
+URL_EXTRACT_PATTERN = re.compile(r"https?://[^\s<>\"'`)\]]+", re.IGNORECASE)
+SPEC_NUMERIC_PATTERN = re.compile(
+    r"\b\d+(?:[.,]\d+)?\s*(?:mp|fps|hz|khz|mhz|ghz|gb|tb|mb|mm|cm|m|kg|w|kw|v|a|mah|inch|in|lux|db|%)\b",
+    re.IGNORECASE,
+)
+SPEC_RESOLUTION_PATTERN = re.compile(r"\b\d{3,5}\s*[x\u00d7]\s*\d{3,5}\b", re.IGNORECASE)
+SPEC_WORD_PATTERN = re.compile(r"[a-z0-9][a-z0-9/_-]{2,}", re.IGNORECASE)
+SPEC_STOPWORDS = {
+    "thiet",
+    "bi",
+    "yeu",
+    "cau",
+    "ky",
+    "thuat",
+    "thong",
+    "so",
+    "stt",
+    "hang",
+    "hoa",
+    "model",
+    "name",
+    "item",
+    "type",
+    "and",
+    "for",
+    "with",
+    "the",
+}
+SPEC_CATEGORY_TERMS: dict[str, tuple[str, ...]] = {
+    "image_sensor": (
+        "cam bien",
+        "image sensor",
+        "sensor",
+        "progressive scan",
+        "cmos",
+    ),
+    "resolution": (
+        "do phan giai",
+        "resolution",
+        "megapixel",
+        "mp",
+        "1920x1080",
+    ),
+    "compression": (
+        "h.265",
+        "h265",
+        "h.264",
+        "h264",
+        "video compression",
+        "compression",
+        "sub-stream",
+        "main stream",
+    ),
+    "image_enhancement": (
+        "dwdr",
+        "wdr",
+        "3dnr",
+        "3d dnr",
+        "hlc",
+        "blc",
+        "digital watermark",
+        "watermark",
+    ),
+    "human_detection": (
+        "nhan dien nguoi",
+        "human detection",
+        "person detection",
+        "people detection",
+    ),
+    "audio": (
+        "micro",
+        "microphone",
+        "audio",
+        "thu am",
+    ),
+    "power": (
+        "poe",
+        "802.3af",
+        "802.3at",
+        "12vdc",
+        "dc12v",
+        "power supply",
+    ),
+    "event_alarm": (
+        "tampering",
+        "illegal access",
+        "ip conflict",
+        "network disconnection",
+        "mat mang",
+        "xung dot ip",
+        "truy cap trai phep",
+        "alarm",
+    ),
+    "ip_rating": (
+        "ip67",
+        "protection level",
+        "ingress protection",
+        "weatherproof",
+        "weather proof",
+    ),
+    "ir_warm_light": (
+        "warm light",
+        "ir distance",
+        "night vision",
+        "illumination distance",
+        "ir range",
+        "smart hybrid light",
+        "50m",
+        "50 m",
+    ),
+    "outdoor_temperature": (
+        "outdoor",
+        "operating temperature",
+        "working temperature",
+        "temperature",
+    ),
+}
 
 
 def parse_date(value: str | None) -> datetime | None:
@@ -136,10 +261,14 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
                 page_size=page_size,
                 sort_direction=sort_direction,
             )
+            payload_items = self._attach_device_rows(
+                [item.to_dict() for item in items],
+                repository=repository,
+            )
 
         total_pages = ceil(total_items / page_size) if total_items else 0
         payload = {
-            "items": [item.to_dict() for item in items],
+            "items": payload_items,
             "page": page,
             "page_size": page_size,
             "total_items": total_items,
@@ -147,6 +276,454 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
             "sort_dir": sort_direction,
         }
         self._send_json(HTTPStatus.OK, payload)
+
+    def _attach_device_rows(self, items: list[dict[str, Any]], repository) -> list[dict[str, Any]]:
+        if not items:
+            return items
+
+        parsed_datasheet_groups: list[list[dict[str, Any]]] = []
+        all_urls: set[str] = set()
+        for item in items:
+            groups = self._parse_datasheet_groups(item.get("datasheet_url"))
+            parsed_datasheet_groups.append(groups)
+            for group in groups:
+                for url in group["urls"]:
+                    normalized = self._normalize_datasheet_url(url)
+                    if normalized:
+                        all_urls.add(normalized)
+
+        datasheet_content_map = repository.get_datasheet_content_map(list(all_urls), max_chars=12000)
+
+        output: list[dict[str, Any]] = []
+        for item, groups in zip(items, parsed_datasheet_groups):
+            device_rows = self._build_device_rows(
+                technical_spec_text=str(item.get("technical_spec_text") or ""),
+                fallback_label=str(item.get("product_type") or "Device"),
+                datasheet_groups=groups,
+                datasheet_content_map=datasheet_content_map,
+            )
+            enriched = dict(item)
+            enriched["device_rows"] = device_rows
+            output.append(enriched)
+        return output
+
+    def _build_device_rows(
+        self,
+        *,
+        technical_spec_text: str,
+        fallback_label: str,
+        datasheet_groups: list[dict[str, Any]],
+        datasheet_content_map: dict[str, str],
+    ) -> list[dict[str, Any]]:
+        spec_rows = self._parse_device_spec_rows(
+            technical_spec_text=technical_spec_text,
+            fallback_label=fallback_label,
+        )
+
+        groups_by_index = {int(group["index"]): group for group in datasheet_groups}
+        groups_by_label = {
+            self._normalize_label(str(group.get("device_name") or "")): group
+            for group in datasheet_groups
+            if self._normalize_label(str(group.get("device_name") or ""))
+        }
+        used_group_indexes: set[int] = set()
+        rows: list[dict[str, Any]] = []
+
+        for spec in spec_rows:
+            group = groups_by_index.get(spec["index"])
+            if group is None:
+                normalized_label = self._normalize_label(spec["device_name"])
+                if normalized_label:
+                    group = groups_by_label.get(normalized_label)
+
+            datasheets = []
+            if group is not None:
+                used_group_indexes.add(int(group["index"]))
+                for url in group["urls"]:
+                    normalized_url = self._normalize_datasheet_url(url)
+                    raw_datasheet_text = datasheet_content_map.get(normalized_url, "")
+                    datasheets.append(
+                        {
+                            "url": url,
+                            "datasheet_spec_text": self._extract_relevant_datasheet_specs(
+                                technical_spec_text=spec["technical_spec_text"],
+                                datasheet_content=raw_datasheet_text,
+                            ),
+                        }
+                    )
+
+            rows.append(
+                {
+                    "index": spec["index"],
+                    "device_name": spec["device_name"],
+                    "technical_spec_text": spec["technical_spec_text"],
+                    "datasheets": datasheets,
+                }
+            )
+
+        for group in datasheet_groups:
+            group_index = int(group["index"])
+            if group_index in used_group_indexes:
+                continue
+            datasheets = []
+            for url in group["urls"]:
+                normalized_url = self._normalize_datasheet_url(url)
+                raw_datasheet_text = datasheet_content_map.get(normalized_url, "")
+                datasheets.append(
+                    {
+                        "url": url,
+                        "datasheet_spec_text": self._extract_relevant_datasheet_specs(
+                            technical_spec_text="",
+                            datasheet_content=raw_datasheet_text,
+                        ),
+                    }
+                )
+            rows.append(
+                {
+                    "index": group_index,
+                    "device_name": str(group.get("device_name") or f"Item {group_index}"),
+                    "technical_spec_text": "",
+                    "datasheets": datasheets,
+                }
+            )
+
+        if rows:
+            rows.sort(key=lambda value: int(value["index"]))
+            return rows
+
+        fallback_text = (technical_spec_text or "").strip()
+        if not fallback_text:
+            return []
+        return [
+            {
+                "index": 1,
+                "device_name": (fallback_label or "Device").strip() or "Device",
+                "technical_spec_text": fallback_text,
+                "datasheets": [],
+            }
+        ]
+
+    def _parse_device_spec_rows(self, *, technical_spec_text: str, fallback_label: str) -> list[dict[str, Any]]:
+        lines = [line.strip() for line in (technical_spec_text or "").splitlines() if line.strip()]
+        if not lines:
+            return []
+
+        rows: list[dict[str, Any]] = []
+        current_index: int | None = None
+        current_label = ""
+        current_lines: list[str] = []
+
+        def flush_current() -> None:
+            nonlocal current_index, current_label, current_lines
+            if current_index is None or not current_lines:
+                return
+            rows.append(
+                {
+                    "index": current_index,
+                    "device_name": current_label or f"Item {current_index}",
+                    "technical_spec_text": "\n".join(current_lines).strip(),
+                }
+            )
+            current_index = None
+            current_label = ""
+            current_lines = []
+
+        for line in lines:
+            parsed = self._parse_device_spec_header_line(line)
+            if parsed is not None and current_index is None and parsed[0] > 20:
+                parsed = None
+            if parsed is not None and current_index is not None:
+                parsed_index = parsed[0]
+                if parsed_index <= current_index or parsed_index > current_index + 3:
+                    parsed = None
+            if parsed is not None:
+                flush_current()
+                current_index, current_label = parsed
+                current_lines = [line]
+                continue
+            if current_lines:
+                current_lines.append(line)
+
+        flush_current()
+        if rows:
+            return rows
+
+        fallback = (fallback_label or "Device").strip() or "Device"
+        return [
+            {
+                "index": 1,
+                "device_name": fallback,
+                "technical_spec_text": "\n".join(lines),
+            }
+        ]
+
+    def _parse_device_spec_header_line(self, line: str) -> tuple[int, str] | None:
+        pipe_match = SPEC_DEVICE_ROW_PIPE_PATTERN.match(line or "")
+        if pipe_match is not None:
+            index = int(pipe_match.group(1))
+            label = re.sub(r"\s+", " ", pipe_match.group(2)).strip()
+            if self._is_probable_item_label(index, label):
+                return index, label
+            return None
+
+        text_match = SPEC_DEVICE_ROW_TEXT_PATTERN.match(line or "")
+        if text_match is None:
+            return None
+        index = int(text_match.group(1))
+        label = re.sub(r"\s+", " ", text_match.group(2)).strip()
+        if not self._is_probable_item_label(index, label):
+            return None
+        return index, label
+
+    @staticmethod
+    def _is_probable_item_label(index: int, label: str) -> bool:
+        if index <= 0 or index > 99:
+            return False
+        cleaned = re.sub(r"\s+", " ", (label or "")).strip(" -:+*â€¢")
+        if not cleaned or len(cleaned) < 3:
+            return False
+        normalized = TbmtRequestHandler._normalize_for_match(cleaned)
+        if NON_ITEM_LABEL_PATTERN.search(normalized):
+            return False
+        if not re.search(r"[a-z]", normalized):
+            return False
+        return True
+
+    def _parse_datasheet_groups(self, value: str | None) -> list[dict[str, Any]]:
+        text = (value or "").strip()
+        if not text:
+            return []
+
+        groups: dict[int, dict[str, Any]] = {}
+        for line in [line.strip() for line in text.splitlines() if line.strip()]:
+            parsed = DATASHEET_DEVICE_ROW_PATTERN.match(line)
+            if parsed is None:
+                continue
+            group_index = int(parsed.group(1))
+            device_name = re.sub(r"\s+", " ", parsed.group(2)).strip() or f"Item {group_index}"
+            payload = parsed.group(3)
+            entry = groups.setdefault(group_index, {"index": group_index, "device_name": device_name, "urls": []})
+            if device_name and not entry["device_name"]:
+                entry["device_name"] = device_name
+            existing_keys = {
+                self._normalize_datasheet_url(candidate)
+                for candidate in entry["urls"]
+                if self._normalize_datasheet_url(candidate)
+            }
+            for url in self._extract_urls(payload):
+                normalized = self._normalize_datasheet_url(url)
+                if not normalized or normalized in existing_keys:
+                    continue
+                existing_keys.add(normalized)
+                entry["urls"].append(url)
+
+        if groups:
+            return [groups[index] for index in sorted(groups)]
+
+        fallback_urls = self._extract_urls(text)
+        if not fallback_urls:
+            return []
+        return [{"index": 1, "device_name": "Item 1", "urls": fallback_urls}]
+
+    @staticmethod
+    def _extract_urls(value: str) -> list[str]:
+        output: list[str] = []
+        seen: set[str] = set()
+        for raw in URL_EXTRACT_PATTERN.findall(value or ""):
+            candidate = raw.rstrip("),.;")
+            normalized = TbmtRequestHandler._normalize_datasheet_url(candidate)
+            if not normalized or normalized in seen:
+                continue
+            seen.add(normalized)
+            output.append(candidate)
+        return output
+
+    @staticmethod
+    def _normalize_label(value: str) -> str:
+        return re.sub(r"\s+", " ", (value or "").strip()).lower()
+
+    @staticmethod
+    def _normalize_datasheet_url(value: str | None) -> str:
+        candidate = (value or "").strip()
+        if not candidate:
+            return ""
+        return candidate.rstrip("/").lower()
+
+    def _extract_relevant_datasheet_specs(self, *, technical_spec_text: str, datasheet_content: str) -> str:
+        source_spec = (technical_spec_text or "").strip()
+        if not source_spec:
+            return ""
+
+        content = (datasheet_content or "").strip()
+        if not content:
+            return ""
+
+        normalized_source = self._normalize_for_match(source_spec)
+        keyword_tokens, numeric_tokens = self._extract_spec_match_tokens(source_spec)
+        categories = self._detect_spec_categories(normalized_source)
+        category_terms = {
+            category: SPEC_CATEGORY_TERMS.get(category, ())
+            for category in categories
+            if SPEC_CATEGORY_TERMS.get(category)
+        }
+
+        if not keyword_tokens and not numeric_tokens and not categories:
+            return ""
+
+        primary_chunks = self._split_datasheet_chunks(content)
+        if not primary_chunks:
+            return ""
+
+        scored: list[tuple[int, int, int, int, tuple[str, ...], str]] = []
+        for chunk in primary_chunks:
+            normalized_chunk = self._normalize_for_match(chunk)
+            if len(normalized_chunk) < 12:
+                continue
+
+            category_hits = [
+                category
+                for category, terms in category_terms.items()
+                if any(term in normalized_chunk for term in terms)
+            ]
+            numeric_hits = [token for token in numeric_tokens if token in normalized_chunk]
+            keyword_hits = [token for token in keyword_tokens if token in normalized_chunk]
+            if not category_hits and not numeric_hits and len(keyword_hits) < 2:
+                continue
+
+            unique_category_hits = tuple(sorted(set(category_hits)))
+            unique_numeric_hits = set(numeric_hits)
+            unique_keyword_hits = set(keyword_hits)
+
+            score = len(unique_category_hits) * 10 + len(unique_numeric_hits) * 4 + min(6, len(unique_keyword_hits))
+            if ":" in chunk or "|" in chunk:
+                score += 1
+            if re.search(
+                r"\b(h\.?265\+?|h\.?264\+?|dwdr|wdr|3d\s*dnr|hlc|blc|poe|ip67|cmos|microphone|human detection)\b",
+                normalized_chunk,
+            ):
+                score += 2
+            if len(chunk) > 260:
+                score -= 1
+            if score <= 0:
+                continue
+
+            scored.append(
+                (
+                    score,
+                    len(unique_category_hits),
+                    len(unique_numeric_hits),
+                    len(unique_keyword_hits),
+                    unique_category_hits,
+                    chunk.strip(),
+                )
+            )
+
+        if not scored:
+            return ""
+
+        scored.sort(
+            key=lambda value: (value[0], value[1], value[2], value[3], -len(value[5])),
+            reverse=True,
+        )
+        selected: list[str] = []
+        seen_chunks: set[str] = set()
+        covered_categories: set[str] = set()
+
+        for prioritize_new_categories in (True, False):
+            for _, _, _, _, category_hits, chunk in scored:
+                normalized = re.sub(r"\s+", " ", chunk).strip().lower()
+                if normalized in seen_chunks:
+                    continue
+
+                category_set = set(category_hits)
+                if prioritize_new_categories and category_set and category_set.issubset(covered_categories):
+                    continue
+                if prioritize_new_categories and not category_set:
+                    continue
+
+                seen_chunks.add(normalized)
+                selected.append(chunk)
+                covered_categories.update(category_set)
+                if len(selected) >= 8:
+                    break
+            if len(selected) >= 8:
+                break
+
+        return "\n".join(selected)
+
+    @staticmethod
+    def _extract_spec_match_tokens(technical_spec_text: str) -> tuple[set[str], set[str]]:
+        normalized_spec = TbmtRequestHandler._normalize_for_match(technical_spec_text)
+        if not normalized_spec:
+            return set(), set()
+
+        numeric_tokens = {
+            token.strip().lower()
+            for token in SPEC_NUMERIC_PATTERN.findall(normalized_spec)
+            if token and token.strip()
+        }
+        numeric_tokens.update(
+            token.strip().lower()
+            for token in SPEC_RESOLUTION_PATTERN.findall(normalized_spec)
+            if token and token.strip()
+        )
+
+        keyword_tokens = {
+            token.strip().lower()
+            for token in SPEC_WORD_PATTERN.findall(normalized_spec)
+            if token
+            and len(token.strip()) >= 4
+            and token.strip().lower() not in SPEC_STOPWORDS
+            and not token.strip().isdigit()
+        }
+        if len(keyword_tokens) > 50:
+            keyword_tokens = set(sorted(keyword_tokens, key=len, reverse=True)[:50])
+        return keyword_tokens, numeric_tokens
+
+    @staticmethod
+    def _detect_spec_categories(normalized_spec: str) -> set[str]:
+        categories: set[str] = set()
+        if not normalized_spec:
+            return categories
+
+        for category, terms in SPEC_CATEGORY_TERMS.items():
+            if any(term in normalized_spec for term in terms):
+                categories.add(category)
+        return categories
+
+    @staticmethod
+    def _split_datasheet_chunks(content: str) -> list[str]:
+        lines = [
+            re.sub(r"\s+", " ", line).strip(" \t-")
+            for line in (content or "").splitlines()
+            if line and line.strip()
+        ]
+        chunks: list[str] = []
+        for line in lines:
+            if len(line) < 8:
+                continue
+            if len(line) > 320:
+                parts = [part.strip() for part in re.split(r"(?<=[\.;:])\s+", line) if part.strip()]
+                chunks.extend(parts if parts else [line])
+                continue
+            chunks.append(line)
+
+        if chunks:
+            return chunks
+
+        collapsed = re.sub(r"\s+", " ", content or "").strip()
+        if not collapsed:
+            return []
+        return [chunk.strip() for chunk in re.split(r"(?<=[\.;:])\s+", collapsed) if chunk.strip()]
+
+    @staticmethod
+    def _normalize_for_match(value: str) -> str:
+        normalized = unicodedata.normalize("NFD", value or "")
+        without_marks = "".join(char for char in normalized if unicodedata.category(char) != "Mn")
+        without_marks = without_marks.replace("đ", "d").replace("Đ", "D").replace("×", "x")
+        lowered = without_marks.lower()
+        lowered = re.sub(r"[^a-z0-9\.\+\-:/% ]+", " ", lowered)
+        return re.sub(r"\s+", " ", lowered).strip()
 
     def _serve_tbmt_detail(self, item_id: int) -> None:
         from src.db.repository import TbmtHardwareRepository

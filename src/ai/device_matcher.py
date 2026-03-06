@@ -19,6 +19,12 @@ SUPPLIER_HINTS_BY_PRODUCT_TYPE: dict[str, tuple[str, ...]] = {
     "Network cabinet": ("APC", "Rittal", "Legrand", "Schneider Electric", "Dintek"),
     "Video converter": ("Kramer", "ATEN", "Crestron", "WyreStorm", "Aurora Multimedia"),
 }
+ITEM_ROW_PIPE_PATTERN = re.compile(r"^\s*(\d+)\s*\|\s*([^|]+)\|")
+ITEM_ROW_TEXT_PATTERN = re.compile(r"^\s*(\d{1,2})\s+(.+?)\s*$")
+NON_ITEM_LABEL_PATTERN = re.compile(
+    r"^(yeu\s*cau|cac\s*yeu\s*cau|chuc\s*nang|giai\s*phap|phuong\s*phap|dong\s*bo|bao\s*hanh)\b",
+    re.IGNORECASE,
+)
 
 
 @dataclass(frozen=True)
@@ -86,7 +92,12 @@ class TbmtDeviceMatcher:
             if current_index is None or not current_lines:
                 return
             block_text = "\n".join(current_lines).strip()
-            product_type = self._resolve_product_type(block_text, current_label, fallback_product_type)
+            product_type = self._resolve_product_type(
+                block_text,
+                current_label,
+                fallback_product_type,
+                use_global_fallback=False,
+            )
             blocks.append(
                 DeviceSpecBlock(
                     index=current_index,
@@ -101,6 +112,14 @@ class TbmtDeviceMatcher:
 
         for line in lines:
             parsed = self._parse_item_row(line)
+            if parsed is not None and current_index is None and parsed[0] > 20:
+                parsed = None
+            if parsed is not None and current_index is not None:
+                parsed_index = parsed[0]
+                # Ignore numeric spec lines that accidentally look like item headers
+                # (e.g., "24 cong PoE") by enforcing near-sequential indices.
+                if parsed_index <= current_index or parsed_index > current_index + 3:
+                    parsed = None
             if parsed is not None:
                 flush_current()
                 current_index, current_label = parsed
@@ -123,6 +142,7 @@ class TbmtDeviceMatcher:
                     fallback_text,
                     self._infer_fallback_label(lines, fallback_product_type),
                     fallback_product_type,
+                    use_global_fallback=True,
                 ),
             )
         ]
@@ -179,6 +199,7 @@ class TbmtDeviceMatcher:
     def format_suppliers_by_product_type(
         product_types: list[str],
         max_suppliers_per_type: int = DEFAULT_SUPPLIER_LIMIT,
+        supplier_hints_by_product_type: dict[str, tuple[str, ...]] | None = None,
     ) -> str | None:
         unique_types: list[str] = []
         seen: set[str] = set()
@@ -192,7 +213,21 @@ class TbmtDeviceMatcher:
         lines: list[str] = []
         max_count = max(1, int(max_suppliers_per_type))
         for product_type in unique_types:
-            suppliers = SUPPLIER_HINTS_BY_PRODUCT_TYPE.get(product_type, ())
+            supplier_hints = (
+                tuple((supplier_hints_by_product_type or {}).get(product_type, ()))
+                or SUPPLIER_HINTS_BY_PRODUCT_TYPE.get(product_type, ())
+            )
+            suppliers = []
+            seen_suppliers: set[str] = set()
+            for value in supplier_hints:
+                supplier = " ".join((value or "").split()).strip()
+                if not supplier:
+                    continue
+                key = supplier.lower()
+                if key in seen_suppliers:
+                    continue
+                seen_suppliers.add(key)
+                suppliers.append(supplier)
             if not suppliers:
                 continue
             supplier_text = ", ".join(suppliers[:max_count])
@@ -202,7 +237,14 @@ class TbmtDeviceMatcher:
             return None
         return "\n".join(lines)
 
-    def _resolve_product_type(self, text: str, label: str, fallback_product_type: str) -> str:
+    def _resolve_product_type(
+        self,
+        text: str,
+        label: str,
+        fallback_product_type: str,
+        *,
+        use_global_fallback: bool,
+    ) -> str:
         label_inferred = self._infer_product_type_from_label(label)
         if label_inferred:
             return label_inferred
@@ -211,21 +253,41 @@ class TbmtDeviceMatcher:
         if inferred and inferred != GENERIC_PRODUCT_TYPE:
             return inferred
 
-        if fallback_product_type and fallback_product_type != GENERIC_PRODUCT_TYPE:
+        if use_global_fallback and fallback_product_type and fallback_product_type != GENERIC_PRODUCT_TYPE:
             return fallback_product_type
-        return fallback_product_type
+        return inferred or GENERIC_PRODUCT_TYPE
 
     @staticmethod
     def _parse_item_row(line: str) -> tuple[int, str] | None:
-        parts = [part.strip() for part in line.split("|")]
-        if len(parts) < 2:
+        pipe_match = ITEM_ROW_PIPE_PATTERN.match(line or "")
+        if pipe_match is not None:
+            index = int(pipe_match.group(1))
+            label = re.sub(r"\s+", " ", pipe_match.group(2)).strip()
+            if TbmtDeviceMatcher._is_probable_item_label(index, label):
+                return index, label
             return None
-        if not parts[0].isdigit():
+
+        text_match = ITEM_ROW_TEXT_PATTERN.match(line or "")
+        if text_match is None:
             return None
-        label = re.sub(r"\s+", " ", parts[1]).strip()
-        if not label:
+        index = int(text_match.group(1))
+        label = re.sub(r"\s+", " ", text_match.group(2)).strip()
+        if not TbmtDeviceMatcher._is_probable_item_label(index, label):
             return None
-        return int(parts[0]), label
+        return index, label
+
+    @staticmethod
+    def _is_probable_item_label(index: int, label: str) -> bool:
+        if index <= 0 or index > 99:
+            return False
+        cleaned = re.sub(r"\s+", " ", label or "").strip(" -:+*â€¢")
+        if not cleaned or len(cleaned) < 3:
+            return False
+        if NON_ITEM_LABEL_PATTERN.search(TbmtDeviceMatcher._normalize_text(cleaned)):
+            return False
+        if not re.search(r"[A-Za-zÀ-ỹà-ỹ]", cleaned):
+            return False
+        return True
 
     @staticmethod
     def _infer_fallback_label(lines: list[str], fallback_product_type: str) -> str:
@@ -285,6 +347,7 @@ class TbmtDeviceMatcher:
             token in normalized
             for token in (
                 "tu mang",
+                "tu ky thuat",
                 "tu rack",
                 "rack 19",
                 "network cabinet",
@@ -292,6 +355,18 @@ class TbmtDeviceMatcher:
             )
         ):
             return "Network cabinet"
+        if any(
+            token in normalized
+            for token in (
+                "phan mem",
+                "vms",
+                "hrm",
+                "dao tao",
+                "tich hop",
+                "khac phuc he thong",
+            )
+        ):
+            return GENERIC_PRODUCT_TYPE
         if any(
             token in normalized
             for token in (
@@ -317,12 +392,14 @@ class TbmtDeviceMatcher:
             return "Camera"
         if any(token in normalized for token in ("switch", "chuyen mach", "poe", "sfp")):
             return "Network switch"
-        if any(token in normalized for token in ("server",)):
+        if any(token in normalized for token in ("server", "may chu", "may tinh")):
             return "Server"
         if any(token in normalized for token in ("man hinh", "monitor", "tivi", "tv")):
             return "Monitor"
         if any(token in normalized for token in ("o cung", "storage", "hdd", "ssd", "nas")):
             return "Storage device"
+        if any(token in normalized for token in ("odf", "day nhay quang", "module quang", "cap quang")):
+            return "Cable"
         if any(token in normalized for token in ("cap", "cable", "quang", "fiber", "om3", "utp", "cat")):
             return "Cable"
         return None

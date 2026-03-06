@@ -175,6 +175,36 @@ class TbmtHardwareRepository:
                     urls.add(normalized)
         return urls
 
+    def get_datasheet_content_map(self, urls: list[str], max_chars: int = 600) -> dict[str, str]:
+        normalized_targets = {
+            normalized
+            for value in urls
+            if (normalized := self._normalize_datasheet_url(value))
+        }
+        if not normalized_targets:
+            return {}
+
+        normalized_column = func.lower(func.rtrim(func.trim(ProductVectorIndex.datasheet_url), "/"))
+        stmt = (
+            select(ProductVectorIndex.datasheet_url, ProductVectorIndex.content)
+            .where(ProductVectorIndex.datasheet_url.is_not(None))
+            .where(normalized_column.in_(list(normalized_targets)))
+        )
+
+        rows = self._session.execute(stmt).all()
+        output: dict[str, str] = {}
+        for raw_url, content in rows:
+            normalized = self._normalize_datasheet_url(raw_url)
+            if normalized not in normalized_targets:
+                continue
+            preview = self._compact_content_preview(content, max_chars=max_chars)
+            if not preview:
+                continue
+            existing = output.get(normalized)
+            if existing is None or len(preview) > len(existing):
+                output[normalized] = preview
+        return output
+
     def upsert_product_vectors(self, items: list[ProductVectorInsertData]) -> int:
         if not items:
             return 0
@@ -374,6 +404,17 @@ class TbmtHardwareRepository:
         if not candidate:
             return ""
         return candidate.rstrip("/").lower()
+
+    @staticmethod
+    def _compact_content_preview(value: str | None, max_chars: int = 600) -> str:
+        collapsed = re.sub(r"\s+", " ", (value or "")).strip()
+        if not collapsed:
+            return ""
+
+        limit = max(80, int(max_chars))
+        if len(collapsed) <= limit:
+            return collapsed
+        return f"{collapsed[:limit].rstrip()}..."
 
     def get_by_id(self, item_id: int) -> TbmtRecord | None:
         stmt = select(TbmtHardware).where(TbmtHardware.id == item_id)

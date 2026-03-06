@@ -425,3 +425,30 @@ def test_product_matcher_profile_uses_datasheet_text_for_model_hint() -> None:
 
     assert profile.product_name == "C9200-24T-E"
     assert "datasheet_highlight: Throughput: 176 Gbps" in profile.summary_text
+
+
+def test_product_matcher_discovers_suppliers_by_product_type_from_web_search(monkeypatch) -> None:
+    matcher = ProductMatcher(enable_web_search=True)
+
+    def fake_search_urls(_query: str) -> list[str]:
+        return [
+            "https://www.axis.com/products/network-cameras",
+            "https://www.hikvision.com/en/products/network-cameras/",
+            "https://example.org/camera-news",
+        ]
+
+    monkeypatch.setattr(matcher, "_search_urls", fake_search_urls)
+
+    suppliers = matcher.discover_suppliers_by_product_type(product_type="Camera", max_suppliers=4)
+
+    assert suppliers[:2] == ("Axis", "Hikvision")
+    assert "Dahua" in suppliers
+
+
+def test_product_matcher_discover_suppliers_falls_back_to_hints_when_search_empty(monkeypatch) -> None:
+    matcher = ProductMatcher(enable_web_search=True)
+    monkeypatch.setattr(matcher, "_search_urls", lambda _query: [])
+
+    suppliers = matcher.discover_suppliers_by_product_type(product_type="Camera", max_suppliers=3)
+
+    assert suppliers == ("Axis", "Hikvision", "Dahua")

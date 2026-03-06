@@ -194,6 +194,7 @@ class ProductMatcher:
         self._search_providers = self._normalize_search_providers(search_providers)
         self._search_result_limit = max(1, min(20, int(search_result_limit)))
         self._search_cache: dict[str, list[str]] = {}
+        self._supplier_discovery_cache: dict[str, tuple[str, ...]] = {}
         self._last_search_request_monotonic = 0.0
         self._supplier_site_search_enabled = bool(supplier_site_search_enabled)
         self._supplier_site_crawler = None
@@ -323,6 +324,62 @@ class ProductMatcher:
                 if len(output) >= limit:
                     return output
         return output
+
+    def discover_suppliers_by_product_type(
+        self,
+        product_type: str,
+        max_suppliers: int = 5,
+    ) -> tuple[str, ...]:
+        normalized_product_type = " ".join((product_type or "").split()).strip()
+        if not normalized_product_type:
+            return ()
+
+        limit = max(1, int(max_suppliers))
+        cache_key = normalized_product_type.lower()
+        cached = self._supplier_discovery_cache.get(cache_key)
+        if cached is not None:
+            return cached[:limit]
+
+        fallback_suppliers = self.supplier_hints_for_product_type(normalized_product_type)
+        if not self._enable_web_search:
+            self._supplier_discovery_cache[cache_key] = fallback_suppliers
+            return fallback_suppliers[:limit]
+
+        discovery_limit = max(limit, 10)
+        discovered: list[str] = []
+        seen: set[str] = set()
+        queries = self._build_supplier_discovery_queries(
+            product_type=normalized_product_type,
+            supplier_hints=fallback_suppliers,
+        )
+        for query in queries:
+            urls = self._search_urls(query)
+            for url in urls:
+                supplier = self._supplier_from_domain(self._extract_domain(url))
+                if not supplier:
+                    continue
+                key = supplier.lower()
+                if key in seen:
+                    continue
+                seen.add(key)
+                discovered.append(supplier)
+                if len(discovered) >= discovery_limit:
+                    break
+            if len(discovered) >= discovery_limit:
+                break
+
+        for supplier in fallback_suppliers:
+            key = supplier.lower()
+            if key in seen:
+                continue
+            seen.add(key)
+            discovered.append(supplier)
+            if len(discovered) >= discovery_limit:
+                break
+
+        result = tuple(discovered)
+        self._supplier_discovery_cache[cache_key] = result
+        return result[:limit]
 
     def _extract_model_hint(self, text: str) -> str | None:
         for match in MODEL_PATTERN.findall(text or ""):
@@ -487,6 +544,20 @@ class ProductMatcher:
             queries.append(f"{supplier} {product_type} datasheet pdf")
             queries.append(f"{supplier} {product_type} specification pdf")
             queries.append(f"{supplier} {product_type} product datasheet")
+        return ProductMatcher._dedupe_queries(queries)
+
+    @staticmethod
+    def _build_supplier_discovery_queries(
+        product_type: str,
+        supplier_hints: tuple[str, ...],
+    ) -> list[str]:
+        queries = [
+            f"{product_type} manufacturer",
+            f"{product_type} supplier",
+            f"{product_type} brand",
+        ]
+        for supplier in supplier_hints[:5]:
+            queries.append(f"{supplier} {product_type}")
         return ProductMatcher._dedupe_queries(queries)
 
     def _search_urls(self, query: str) -> list[str]:
@@ -981,6 +1052,20 @@ class ProductMatcher:
         if domain.startswith("www."):
             return domain[4:]
         return domain
+
+    @staticmethod
+    def _supplier_from_domain(domain: str | None) -> str | None:
+        normalized_domain = ProductMatcher._normalize_domain_hint(domain)
+        if not normalized_domain:
+            return None
+        for supplier, domain_hints in SUPPLIER_DOMAIN_HINTS.items():
+            for value in domain_hints:
+                normalized_hint = ProductMatcher._normalize_domain_hint(value)
+                if not normalized_hint:
+                    continue
+                if normalized_domain == normalized_hint or normalized_domain.endswith(f".{normalized_hint}"):
+                    return supplier
+        return None
 
     def _resolve_product_name(
         self,

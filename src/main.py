@@ -33,12 +33,15 @@ def backfill_product_types(logger=None) -> dict:
 
     spec_extractor = TechnicalSpecExtractor()
     product_matcher = ProductMatcher(
-        enable_web_search=False,
+        enable_web_search=settings.web_search_enabled,
         supplier_site_search_enabled=False,
         supplier_site_search_min_action_delay_ms=settings.min_action_delay_ms,
         supplier_site_search_max_action_delay_ms=settings.max_action_delay_ms,
         supplier_site_search_locale=settings.locale,
         supplier_site_search_timezone_id=settings.timezone_id,
+        logger=backfill_logger,
+        search_providers=settings.web_search_providers,
+        search_result_limit=settings.web_search_result_limit,
     )
     device_matcher = TbmtDeviceMatcher(
         spec_extractor=spec_extractor,
@@ -80,8 +83,17 @@ def backfill_product_types(logger=None) -> dict:
                 [block.product_type for block in blocks],
                 fallback_product_type=fallback,
             )
+            supplier_hints_by_product_type: dict[str, tuple[str, ...]] = {}
+            for block in blocks:
+                product_type = (block.product_type or "").strip()
+                if not product_type or product_type in supplier_hints_by_product_type:
+                    continue
+                supplier_hints_by_product_type[product_type] = product_matcher.discover_suppliers_by_product_type(
+                    product_type=product_type,
+                )
             suppliers = TbmtDeviceMatcher.format_suppliers_by_product_type(
-                [block.product_type for block in blocks]
+                [block.product_type for block in blocks],
+                supplier_hints_by_product_type=supplier_hints_by_product_type,
             )
             has_changes = False
             if row.product_type != product_type_summary:

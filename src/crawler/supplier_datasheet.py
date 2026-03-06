@@ -89,6 +89,38 @@ AUXILIARY_DOCUMENT_HINT_PATTERN = re.compile(
     r"(manual|user[-_/ ]?guide|quick[-_/ ]?start|warranty|certificate|certification|declaration|compliance|firmware|driver|how[-_/ ]?to|application[-_/ ]?note|release[-_/ ]?note|brochure|flyer|catalog[-_/ ]?overview|whitepaper|case[-_/ ]?study)",
     re.IGNORECASE,
 )
+LANGUAGE_CODE_PATTERN = re.compile(r"(?<![a-z0-9])([a-z]{2})(?:[-_](?:[a-z]{2}))?(?![a-z0-9])", re.IGNORECASE)
+KNOWN_LANGUAGE_CODES = {
+    "ar",
+    "cs",
+    "da",
+    "de",
+    "el",
+    "en",
+    "es",
+    "fi",
+    "fr",
+    "hu",
+    "id",
+    "it",
+    "ja",
+    "ko",
+    "ms",
+    "nl",
+    "no",
+    "pl",
+    "pt",
+    "ro",
+    "ru",
+    "sk",
+    "sv",
+    "th",
+    "tr",
+    "uk",
+    "vi",
+    "zh",
+}
+ALLOWED_SEED_LANGUAGE_CODES = {"en", "vi"}
 NON_CRAWLABLE_EXTENSIONS = {
     ".jpg",
     ".jpeg",
@@ -256,6 +288,30 @@ class SupplierDatasheetCrawler:
         excluded_urls: set[str],
         max_results: int,
     ) -> list[str]:
+        supplier_domain = self._extract_domain(homepage)
+        seeded_candidates: list[str] = []
+        if supplier_domain:
+            seeded_candidates = self._seed_datasheet_urls(
+                homepage=homepage,
+                supplier_domain=supplier_domain,
+                query=query,
+            )
+            seeded_candidates = self._select_output_urls(
+                urls=seeded_candidates,
+                excluded_urls=excluded_urls,
+                max_results=max_results,
+            )
+            if len(seeded_candidates) >= max(1, int(max_results)):
+                self._log_info(
+                    "supplier_site_seed_short_circuit",
+                    supplier=supplier,
+                    homepage=homepage,
+                    query=query,
+                    seeded_count=len(seeded_candidates),
+                    max_results=max_results,
+                )
+                return seeded_candidates
+
         if self._is_running_in_event_loop():
             progress_state: dict[str, object] = {
                 "stage": "queued",
@@ -263,24 +319,35 @@ class SupplierDatasheetCrawler:
                 "homepage": homepage,
                 "query": query,
                 "max_results": max_results,
+                "seeded_candidate_count": len(seeded_candidates),
+                "seeded_candidates": seeded_candidates,
             }
             # Playwright Sync API cannot run directly inside an active asyncio loop.
-            return self._run_in_thread(
+            output = self._run_in_thread(
                 self._search_datasheets_on_supplier_site,
                 supplier=supplier,
                 homepage=homepage,
                 query=query,
                 excluded_urls=excluded_urls,
                 max_results=max_results,
+                seeded_candidates=seeded_candidates,
                 progress_state=progress_state,
             )
-        return self._search_datasheets_on_supplier_site(
+            if output:
+                return output
+            return seeded_candidates
+
+        output = self._search_datasheets_on_supplier_site(
             supplier=supplier,
             homepage=homepage,
             query=query,
             excluded_urls=excluded_urls,
             max_results=max_results,
+            seeded_candidates=seeded_candidates,
         )
+        if output:
+            return output
+        return seeded_candidates
 
     def _search_datasheet_on_supplier_site(
         self,
@@ -308,6 +375,7 @@ class SupplierDatasheetCrawler:
         query: str,
         excluded_urls: set[str],
         max_results: int,
+        seeded_candidates: list[str] | None = None,
         progress_state: dict[str, object] | None = None,
     ) -> list[str]:
         self._update_progress(
@@ -382,12 +450,39 @@ class SupplierDatasheetCrawler:
                         per_call_limit=per_call_limit,
                         crawl_limit=crawl_limit,
                     )
-                    seeded_candidates = self._seed_datasheet_urls(
-                        homepage=homepage,
-                        supplier_domain=supplier_domain,
-                        query=query,
-                        progress_state=progress_state,
+                    if seeded_candidates is None:
+                        seeded_candidates = self._seed_datasheet_urls(
+                            homepage=homepage,
+                            supplier_domain=supplier_domain,
+                            query=query,
+                            progress_state=progress_state,
+                        )
+                    seeded_candidates = self._select_output_urls(
+                        urls=seeded_candidates,
+                        excluded_urls=excluded_urls,
+                        max_results=per_call_limit,
                     )
+                    self._update_progress(
+                        progress_state,
+                        seeded_candidate_count=len(seeded_candidates),
+                        seeded_candidates=seeded_candidates,
+                    )
+                    if len(seeded_candidates) >= per_call_limit:
+                        self._update_progress(
+                            progress_state,
+                            stage="seed_short_circuit",
+                            output_count=len(seeded_candidates),
+                            datasheet_candidate_count=len(seeded_candidates),
+                        )
+                        self._log_info(
+                            "supplier_site_seed_short_circuit",
+                            supplier=supplier,
+                            homepage=homepage,
+                            query=query,
+                            seeded_count=len(seeded_candidates),
+                            max_results=per_call_limit,
+                        )
+                        return seeded_candidates
                     crawled_urls, datasheet_candidates = self._crawl_all_site_urls(
                         context=context,
                         homepage=homepage,
@@ -543,10 +638,48 @@ class SupplierDatasheetCrawler:
                 "supplier_site_search_thread_timeout",
                 **extra_fields,
             )
+            fallback = self._seeded_fallback_urls(
+                progress_state=progress_state,
+                max_results=kwargs.get("max_results"),
+            )
+            if fallback:
+                self._log_info(
+                    "supplier_site_search_timeout_seed_fallback",
+                    supplier=kwargs.get("supplier"),
+                    homepage=kwargs.get("homepage"),
+                    query=kwargs.get("query"),
+                    fallback_count=len(fallback),
+                )
+                return fallback
             return []
         if errors:
             raise errors[0]
         return holder.get("result")
+
+    @staticmethod
+    def _seeded_fallback_urls(*, progress_state: dict[str, object] | None, max_results: int | None) -> list[str]:
+        if not isinstance(progress_state, dict):
+            return []
+        seeded = progress_state.get("seeded_candidates")
+        if not isinstance(seeded, list):
+            return []
+        try:
+            limit = max(1, int(max_results))
+        except (TypeError, ValueError):
+            limit = max(1, len(seeded))
+        output: list[str] = []
+        seen: set[str] = set()
+        for value in seeded:
+            if not isinstance(value, str):
+                continue
+            normalized = SupplierDatasheetCrawler._normalize_compare_url(value)
+            if not normalized or normalized in seen:
+                continue
+            seen.add(normalized)
+            output.append(value)
+            if len(output) >= limit:
+                break
+        return output
 
     def _submit_search(self, page, *, query: str) -> bool:
         for selector in SEARCH_INPUT_SELECTORS:
@@ -810,6 +943,7 @@ class SupplierDatasheetCrawler:
 
         output: list[str] = []
         seen: set[str] = set()
+        filtered_language_count = 0
         for raw_url in seeded:
             normalized = self._normalize_url(base_url=homepage, raw_url=raw_url)
             if not normalized:
@@ -817,6 +951,9 @@ class SupplierDatasheetCrawler:
             if not self._url_matches_domain(normalized, supplier_domain):
                 continue
             if not self._is_probable_datasheet_url(normalized):
+                continue
+            if not self._is_allowed_seed_language_url(normalized):
+                filtered_language_count += 1
                 continue
             compare = self._normalize_compare_url(normalized)
             if not compare or compare in seen:
@@ -839,6 +976,7 @@ class SupplierDatasheetCrawler:
             raw_seed_count=len(seeded),
             candidate_count=len(ranked),
             filtered_auxiliary_count=max(0, len(ranked) - len(primary_ranked)),
+            filtered_non_en_vi_count=filtered_language_count,
         )
         return primary_ranked
 
@@ -1041,6 +1179,20 @@ class SupplierDatasheetCrawler:
                     continue
                 seen.add(compare)
                 output.append(value)
+        return output
+
+    def _select_output_urls(self, *, urls: list[str], excluded_urls: set[str], max_results: int) -> list[str]:
+        limit = max(1, int(max_results))
+        output: list[str] = []
+        seen: set[str] = set()
+        for value in urls or []:
+            normalized = self._normalize_compare_url(value)
+            if not normalized or normalized in seen or normalized in excluded_urls:
+                continue
+            seen.add(normalized)
+            output.append(value)
+            if len(output) >= limit:
+                break
         return output
 
     @staticmethod
@@ -1255,6 +1407,31 @@ class SupplierDatasheetCrawler:
     def _is_probable_datasheet_url(url: str) -> bool:
         lowered = (url or "").lower()
         return ".pdf" in lowered or "datasheet" in lowered or "specification" in lowered
+
+    @staticmethod
+    def _is_allowed_seed_language_url(url: str) -> bool:
+        parsed = urllib.parse.urlparse((url or "").strip())
+        source = " ".join(
+            part
+            for part in (
+                parsed.path or "",
+                parsed.query or "",
+                parsed.fragment or "",
+            )
+            if part
+        ).lower()
+        if not source:
+            return True
+
+        detected_codes: set[str] = set()
+        for match in LANGUAGE_CODE_PATTERN.finditer(source):
+            base_code = (match.group(1) or "").lower()
+            if base_code in KNOWN_LANGUAGE_CODES:
+                detected_codes.add(base_code)
+
+        if not detected_codes:
+            return True
+        return detected_codes.issubset(ALLOWED_SEED_LANGUAGE_CODES)
 
     @staticmethod
     def _is_primary_datasheet_url(url: str) -> bool:

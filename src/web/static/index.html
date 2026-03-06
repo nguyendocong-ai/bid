@@ -111,7 +111,7 @@
       }
       table {
         width: 100%;
-        min-width: 980px;
+        min-width: 1180px;
         border-collapse: collapse;
         background: #fff;
       }
@@ -130,15 +130,46 @@
         top: 0;
       }
       td .spec {
-        max-width: 360px;
+        max-width: 420px;
         white-space: pre-wrap;
       }
-      .multi-line {
+      .device-stack {
         display: flex;
         flex-direction: column;
-        gap: 4px;
+        gap: 10px;
       }
-      .multi-line .line {
+      .device-block {
+        padding-bottom: 8px;
+        border-bottom: 1px dashed #e1e8ed;
+      }
+      .device-block:last-child {
+        border-bottom: none;
+        padding-bottom: 0;
+      }
+      .device-name {
+        font-weight: 700;
+        color: #125848;
+        margin-bottom: 6px;
+      }
+      .datasheet-list {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
+      .datasheet-entry {
+        border-top: 1px dotted #e5ecf1;
+        padding-top: 6px;
+      }
+      .datasheet-entry:first-child {
+        border-top: none;
+        padding-top: 0;
+      }
+      .datasheet-empty {
+        color: var(--muted);
+      }
+      .url-link {
+        display: block;
+        margin: 4px 0;
         white-space: pre-wrap;
       }
       details summary {
@@ -185,8 +216,6 @@
       <section class="panel">
         <form id="filters" class="filters">
           <input id="ma_tbmt" placeholder="ma_tbmt" />
-          <input id="product_type" placeholder="product_type" />
-          <input id="matched_product_name" placeholder="matched_product_name" />
           <select id="sort_dir">
             <option value="desc" selected>created_at desc</option>
             <option value="asc">created_at asc</option>
@@ -221,12 +250,9 @@
                 <th>ID</th>
                 <th>ma_tbmt</th>
                 <th>title</th>
-                <th>product_type</th>
-                <th>suppliers</th>
-                <th>matched_product_name</th>
                 <th>technical_spec_text</th>
+                <th>datasheet technical specs</th>
                 <th>datasheet_url</th>
-                <th>created_at</th>
               </tr>
             </thead>
             <tbody id="rows"></tbody>
@@ -263,10 +289,10 @@
 
       function specCell(spec) {
         const text = spec || "";
-        if (text.length <= 180) {
+        if (text.length <= 220) {
           return `<div class="spec">${escapeHtml(text)}</div>`;
         }
-        const preview = `${escapeHtml(text.slice(0, 180))}...`;
+        const preview = `${escapeHtml(text.slice(0, 220))}...`;
         return `
           <details>
             <summary>${preview}</summary>
@@ -275,83 +301,252 @@
         `;
       }
 
-      function multiLineTextCell(value) {
-        const text = value || "";
-        if (text.length <= 180) {
-          return `<div class="spec">${escapeHtml(text)}</div>`;
-        }
-        const preview = `${escapeHtml(text.slice(0, 180))}...`;
-        return `
-          <details>
-            <summary>${preview}</summary>
-            <pre class="spec">${escapeHtml(text)}</pre>
-          </details>
-        `;
+      function normalizeLabel(value) {
+        return (value || "").replace(/\s+/g, " ").trim().toLowerCase();
       }
 
-      function extractDatasheetUrls(value, maxItems = 5) {
-        const text = (value || "").trim();
-        if (!text) {
-          return [];
-        }
+      function normalizeUrl(value) {
+        return (value || "").trim().replace(/\/+$/, "").toLowerCase();
+      }
 
+      function extractUrls(value) {
         const output = [];
         const seen = new Set();
-        const lines = text.split(/\r?\n/);
-        for (const line of lines) {
-          const match = line.match(/^\s*\d+\.\s*(.+?):\s*(.*)$/);
-          const deviceName = match ? match[1].trim() : "";
-          const sourceText = match ? match[2] : line;
-          const urlMatches = sourceText.match(/https?:\/\/[^\s<>"'`)\]]+/gi) || [];
-          for (const raw of urlMatches) {
-            const url = raw.replace(/[),.;]+$/g, "");
-            if (!/^https?:\/\//i.test(url)) {
-              continue;
-            }
-            const key = `${deviceName}|${url}`;
-            if (seen.has(key)) {
-              continue;
-            }
-            seen.add(key);
-            output.push({
-              url,
-              label: deviceName || `Datasheet ${output.length + 1}`,
-            });
-            if (output.length >= maxItems) {
-              return output;
-            }
-          }
-        }
-
-        if (output.length > 0) {
-          return output;
-        }
-
-        const singleMatches = text.match(/https?:\/\/[^\s<>"'`)\]]+/gi) || [];
-        for (const raw of singleMatches) {
-          const url = raw.replace(/[),.;]+$/g, "");
-          if (!/^https?:\/\//i.test(url) || seen.has(url)) {
+        const matches = (value || "").match(/https?:\/\/[^\s<>"'`)\]]+/gi) || [];
+        for (const raw of matches) {
+          const candidate = raw.replace(/[),.;]+$/g, "");
+          const key = normalizeUrl(candidate);
+          if (!key || seen.has(key)) {
             continue;
           }
-          seen.add(url);
-          output.push({ url, label: `Datasheet ${output.length + 1}` });
-          if (output.length >= maxItems) {
-            break;
-          }
+          seen.add(key);
+          output.push(candidate);
         }
         return output;
       }
 
-      function datasheetCell(value) {
-        const entries = extractDatasheetUrls(value, 5);
-        if (!entries.length) {
+      function parseDeviceRowsFallback(item) {
+        const technicalText = (item.technical_spec_text || "").trim();
+        const datasheetText = (item.datasheet_url || "").trim();
+        const lines = technicalText
+          .split(/\r?\n/)
+          .map((line) => line.trim())
+          .filter(Boolean);
+
+        const specRows = [];
+        let current = null;
+        for (const line of lines) {
+          const parsed = line.match(/^\s*(\d+)\s*\|\s*([^|]+)\|/);
+          if (parsed) {
+            if (current) {
+              specRows.push(current);
+            }
+            current = {
+              index: Number(parsed[1]),
+              device_name: parsed[2].replace(/\s+/g, " ").trim() || `Item ${parsed[1]}`,
+              technical_spec_text: line,
+              datasheets: [],
+            };
+            continue;
+          }
+          if (current) {
+            current.technical_spec_text += `\n${line}`;
+          }
+        }
+        if (current) {
+          specRows.push(current);
+        }
+        if (!specRows.length && technicalText) {
+          specRows.push({
+            index: 1,
+            device_name: (item.product_type || "Device").trim() || "Device",
+            technical_spec_text: technicalText,
+            datasheets: [],
+          });
+        }
+
+        const datasheetByIndex = new Map();
+        const datasheetByLabel = new Map();
+        const dsLines = datasheetText
+          .split(/\r?\n/)
+          .map((line) => line.trim())
+          .filter(Boolean);
+        for (const line of dsLines) {
+          const parsed = line.match(/^\s*(\d+)\.\s*(.+?):\s*(.*)$/);
+          if (!parsed) {
+            continue;
+          }
+          const index = Number(parsed[1]);
+          const deviceName = parsed[2].replace(/\s+/g, " ").trim() || `Item ${index}`;
+          const urls = extractUrls(parsed[3]);
+          const existing = datasheetByIndex.get(index) || {
+            index,
+            device_name: deviceName,
+            datasheets: [],
+          };
+          const seen = new Set(existing.datasheets.map((entry) => normalizeUrl(entry.url)));
+          for (const url of urls) {
+            const key = normalizeUrl(url);
+            if (!key || seen.has(key)) {
+              continue;
+            }
+            seen.add(key);
+            existing.datasheets.push({ url, datasheet_spec_text: "" });
+          }
+          datasheetByIndex.set(index, existing);
+          const labelKey = normalizeLabel(existing.device_name);
+          if (labelKey && !datasheetByLabel.has(labelKey)) {
+            datasheetByLabel.set(labelKey, existing);
+          }
+        }
+
+        if (!datasheetByIndex.size && datasheetText) {
+          const fallbackUrls = extractUrls(datasheetText);
+          if (fallbackUrls.length) {
+            const entry = {
+              index: 1,
+              device_name: "Item 1",
+              datasheets: fallbackUrls.map((url) => ({ url, datasheet_spec_text: "" })),
+            };
+            datasheetByIndex.set(1, entry);
+            datasheetByLabel.set(normalizeLabel(entry.device_name), entry);
+          }
+        }
+
+        const usedIndexes = new Set();
+        const output = specRows.map((row) => {
+          let datasheetEntry = datasheetByIndex.get(Number(row.index));
+          if (!datasheetEntry) {
+            datasheetEntry = datasheetByLabel.get(normalizeLabel(row.device_name));
+          }
+          if (datasheetEntry) {
+            usedIndexes.add(Number(datasheetEntry.index));
+          }
+          return {
+            ...row,
+            datasheets: datasheetEntry ? datasheetEntry.datasheets : [],
+          };
+        });
+
+        for (const entry of datasheetByIndex.values()) {
+          if (usedIndexes.has(Number(entry.index))) {
+            continue;
+          }
+          output.push({
+            index: Number(entry.index),
+            device_name: entry.device_name || `Item ${entry.index}`,
+            technical_spec_text: "",
+            datasheets: entry.datasheets || [],
+          });
+        }
+
+        if (output.length) {
+          output.sort((left, right) => Number(left.index || 0) - Number(right.index || 0));
+          return output;
+        }
+        return [];
+      }
+
+      function getDeviceRows(item) {
+        if (Array.isArray(item.device_rows) && item.device_rows.length) {
+          return item.device_rows;
+        }
+        return parseDeviceRowsFallback(item);
+      }
+
+      function renderDeviceCell(deviceRows) {
+        if (!deviceRows.length) {
           return "";
         }
-        return `<div class="multi-line">${entries
-          .map(
-            (entry) =>
-              `<div class="line"><a class="link" href="${escapeHtml(entry.url)}" target="_blank" rel="noreferrer noopener">${escapeHtml(entry.label)}</a></div>`
-          )
+        return `<div class="device-stack">${deviceRows
+          .map((row) => {
+            return `<div class="device-block">${specCell(row.technical_spec_text || "")}</div>`;
+          })
+          .join("")}</div>`;
+      }
+
+      function renderDatasheetSpecCell(deviceRows) {
+        if (!deviceRows.length) {
+          return "";
+        }
+        return `<div class="device-stack">${deviceRows
+          .map((row, index) => {
+            const label = (row.device_name || `Item ${row.index || index + 1}`).trim();
+            const datasheets = Array.isArray(row.datasheets) ? row.datasheets : [];
+            if (!datasheets.length) {
+              return `
+                <div class="device-block">
+                  <div class="device-name">${escapeHtml(label)}</div>
+                  <div class="datasheet-empty">No datasheet</div>
+                </div>
+              `;
+            }
+            const matchedEntries = datasheets
+              .map((entry, entryIndex) => {
+                const specText = (entry.datasheet_spec_text || "").trim();
+                if (!specText) {
+                  return "";
+                }
+                const title = `Datasheet ${entryIndex + 1}`;
+                return `
+                  <div class="datasheet-entry">
+                    <div class="datasheet-empty">${escapeHtml(title)}</div>
+                    ${specCell(specText)}
+                  </div>
+                `;
+              })
+              .filter(Boolean);
+            return `
+              <div class="device-block">
+                <div class="device-name">${escapeHtml(label)}</div>
+                <div class="datasheet-list">
+                  ${
+                    matchedEntries.length
+                      ? matchedEntries.join("")
+                      : '<div class="datasheet-empty">Khong tim thay thong so tuong ung voi technical_spec_text</div>'
+                  }
+                </div>
+              </div>
+            `;
+          })
+          .join("")}</div>`;
+      }
+
+      function renderDatasheetUrlCell(deviceRows) {
+        if (!deviceRows.length) {
+          return "";
+        }
+        return `<div class="device-stack">${deviceRows
+          .map((row, index) => {
+            const label = (row.device_name || `Item ${row.index || index + 1}`).trim();
+            const datasheets = Array.isArray(row.datasheets) ? row.datasheets : [];
+            if (!datasheets.length) {
+              return `
+                <div class="device-block">
+                  <div class="device-name">${escapeHtml(label)}</div>
+                  <div class="datasheet-empty">N/A</div>
+                </div>
+              `;
+            }
+            return `
+              <div class="device-block">
+                <div class="device-name">${escapeHtml(label)}</div>
+                ${datasheets
+                  .map((entry, entryIndex) => {
+                    const url = (entry.url || "").trim();
+                    const linkLabel = `${label} - Datasheet ${entryIndex + 1}`;
+                    return `
+                      <a class="link url-link" href="${escapeHtml(url)}" target="_blank" rel="noreferrer noopener" title="${escapeHtml(
+                      url
+                    )}">
+                        ${escapeHtml(linkLabel)}
+                      </a>
+                    `;
+                  })
+                  .join("")}
+              </div>
+            `;
+          })
           .join("")}</div>`;
       }
 
@@ -359,14 +554,16 @@
         const params = new URLSearchParams();
         const fields = [
           "ma_tbmt",
-          "product_type",
-          "matched_product_name",
           "from_date",
           "to_date",
           "sort_dir",
         ];
         for (const field of fields) {
-          const value = document.getElementById(field).value.trim();
+          const element = document.getElementById(field);
+          if (!element) {
+            continue;
+          }
+          const value = element.value.trim();
           if (value) {
             params.set(field, value);
           }
@@ -402,23 +599,20 @@
 
       function renderRows(items) {
         if (!items.length) {
-          rows.innerHTML = `<tr><td colspan="9">No records found.</td></tr>`;
+          rows.innerHTML = `<tr><td colspan="6">No records found.</td></tr>`;
           return;
         }
         rows.innerHTML = items
           .map((item) => {
-            const datasheet = datasheetCell(item.datasheet_url);
+            const deviceRows = getDeviceRows(item);
             return `
               <tr>
                 <td>${item.id}</td>
                 <td>${escapeHtml(item.ma_tbmt)}</td>
                 <td>${escapeHtml(item.title || "")}</td>
-                <td>${escapeHtml(item.product_type || "")}</td>
-                <td>${multiLineTextCell(item.suppliers || "")}</td>
-                <td>${multiLineTextCell(item.matched_product_name || "")}</td>
-                <td>${specCell(item.technical_spec_text)}</td>
-                <td>${datasheet}</td>
-                <td>${escapeHtml(item.created_at || "")}</td>
+                <td>${renderDeviceCell(deviceRows)}</td>
+                <td>${renderDatasheetSpecCell(deviceRows)}</td>
+                <td>${renderDatasheetUrlCell(deviceRows)}</td>
               </tr>
             `;
           })

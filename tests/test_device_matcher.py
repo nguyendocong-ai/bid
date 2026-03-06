@@ -69,6 +69,31 @@ def test_device_matcher_extracts_item_blocks_from_table_text() -> None:
     assert blocks[1].product_type == "Network switch"
 
 
+def test_device_matcher_extracts_blocks_from_numbered_text_without_pipe() -> None:
+    matcher = TbmtDeviceMatcher(spec_extractor=_FakeSpecExtractor(), product_matcher=_FakeProductMatcher())
+    text = """
+    1 Thiet bi may chu
+    CPU: Xeon
+    2 Man hinh giam sat
+    Kich thuoc 65 inch
+    3 Switch Access PoE
+    24 cong PoE
+    """.strip()
+
+    blocks = matcher.extract_device_blocks(
+        technical_spec_text=text,
+        fallback_product_type="Camera",
+    )
+
+    assert len(blocks) == 3
+    assert blocks[0].index == 1
+    assert blocks[0].product_type == "Server"
+    assert blocks[1].index == 2
+    assert blocks[1].product_type == "Monitor"
+    assert blocks[2].index == 3
+    assert blocks[2].product_type == "Network switch"
+
+
 def test_device_matcher_formats_multi_device_match_output() -> None:
     matcher = TbmtDeviceMatcher(spec_extractor=_FakeSpecExtractor(), product_matcher=_FakeProductMatcher())
     text = """
@@ -149,6 +174,25 @@ def test_device_matcher_infers_product_type_from_label_even_if_global_fallback_i
     assert blocks[2].product_type == "Cable"
 
 
+def test_device_matcher_does_not_force_camera_fallback_for_unknown_numbered_items() -> None:
+    matcher = TbmtDeviceMatcher(spec_extractor=_AlwaysGenericSpecExtractor(), product_matcher=_FakeProductMatcher())
+    text = """
+    1 Radar thong minh
+    Tam do 6m
+    2 Bo dieu khien
+    Cong RS485
+    """.strip()
+
+    blocks = matcher.extract_device_blocks(
+        technical_spec_text=text,
+        fallback_product_type="Camera",
+    )
+
+    assert len(blocks) == 2
+    assert blocks[0].product_type == "Hardware equipment"
+    assert blocks[1].product_type == "Hardware equipment"
+
+
 def test_device_matcher_classifies_cabinet_converter_and_conduit_without_camera_fallback() -> None:
     matcher = TbmtDeviceMatcher(spec_extractor=_AlwaysGenericSpecExtractor(), product_matcher=_FakeProductMatcher())
     text = """
@@ -196,3 +240,18 @@ def test_format_suppliers_by_product_type_limits_to_five_names() -> None:
     assert suppliers is not None
     assert "Camera: Axis, Hikvision, Dahua, Bosch, Hanwha Vision" in suppliers
     assert "Network switch: Cisco, HPE Aruba, Juniper, MikroTik, Ruijie" in suppliers
+
+
+def test_format_suppliers_by_product_type_uses_discovered_supplier_hints() -> None:
+    suppliers = TbmtDeviceMatcher.format_suppliers_by_product_type(
+        ["Camera", "Network switch"],
+        max_suppliers_per_type=3,
+        supplier_hints_by_product_type={
+            "Camera": ("Hikvision", "Axis"),
+            "Network switch": ("Cisco",),
+        },
+    )
+
+    assert suppliers is not None
+    assert "Camera: Hikvision, Axis" in suppliers
+    assert "Network switch: Cisco" in suppliers
