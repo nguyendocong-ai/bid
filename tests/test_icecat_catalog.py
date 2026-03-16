@@ -468,6 +468,25 @@ def test_extract_datasheet_url_builds_icecat_pdf_fallback_from_product_id() -> N
     assert url == "https://icecat.biz/rest/product-pdf?productId=8888&lang=en"
 
 
+def test_extract_datasheet_url_ignores_mp4_media_candidates() -> None:
+    payload = """<?xml version="1.0" encoding="utf-8"?>
+<Product ID="9999">
+  <GeneralInfo ProductName="Sample display" />
+  <MultimediaObject URL="https://objects.icecat.biz/objects/120542773_63186740.mp4" />
+  <MultimediaObject URL="https://icecat.biz/rest/product-pdf?productid=9999&amp;lang=EN" />
+</Product>
+"""
+    root = icecat_catalog.ElementTree.fromstring(payload)
+
+    url = icecat_catalog._extract_datasheet_url(
+        root,
+        product_id="9999",
+        preferred_language="en",
+    )
+
+    assert url == "https://icecat.biz/rest/product-pdf?productId=9999&lang=en"
+
+
 def test_prioritize_recent_index_entries_prefers_larger_numeric_ids() -> None:
     entries = [
         icecat_catalog._IndexEntry(path="export/freexml/EN/1399.xml", product_id="1399"),
@@ -642,7 +661,7 @@ def test_infer_product_type_hdmi_to_vga_adapter_is_cable() -> None:
     assert product_type == "Video converter"
 
 
-def test_infer_product_type_desktop_pc_with_nvme_ssd_is_not_storage_device() -> None:
+def test_infer_product_type_desktop_pc_with_nvme_ssd_is_computer() -> None:
     text = (
         "Icecat product: BUSINESSline T5600 Intel Core i5, Windows 11 Pro\n"
         "Summary: Desktop PC with 250 GB NVMe SSD and UHD graphics\n"
@@ -650,7 +669,29 @@ def test_infer_product_type_desktop_pc_with_nvme_ssd_is_not_storage_device() -> 
 
     product_type = icecat_catalog._infer_product_type(text)
 
-    assert product_type is None
+    assert product_type == "Computer"
+
+
+def test_infer_product_type_thin_client_is_computer() -> None:
+    text = (
+        "Icecat product: Dell OptiPlex 3000 Thin Client\n"
+        "Summary: thin client with Intel processor, 8 GB RAM and 256 GB SSD\n"
+    )
+
+    product_type = icecat_catalog._infer_product_type(text)
+
+    assert product_type == "Computer"
+
+
+def test_infer_product_type_all_in_one_is_computer() -> None:
+    text = (
+        "Icecat product: ASUS ExpertCenter all-in-one E5402WVAK\n"
+        "Summary: all-in-one PC with Intel Core processor, Windows 11 and SSD\n"
+    )
+
+    product_type = icecat_catalog._infer_product_type(text)
+
+    assert product_type == "Computer"
 
 
 def test_infer_product_type_nvr_is_storage_device() -> None:

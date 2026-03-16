@@ -151,7 +151,11 @@ def backfill_product_types(logger=None) -> dict:
                 getattr(settings, "vector_strict_product_type_matching", True)
             )
             for block in blocks:
-                query_text = "\n".join(value for value in (block.label, block.text) if value)
+                query_text = TbmtPipeline.build_vector_query_text(
+                    block_label=block.label,
+                    block_text=block.text,
+                    product_type=block.product_type,
+                )
                 query_embedding = vector_indexer.embed_text(query_text)
                 matches = TbmtPipeline._collect_compatible_vector_matches(
                     repository=repository,

@@ -138,6 +138,12 @@
         flex-direction: column;
         gap: 10px;
       }
+      .record-subrow td {
+        background: #fff;
+      }
+      .device-row-start td {
+        border-top: 1px solid #d9e3e8;
+      }
       .device-block {
         padding-bottom: 8px;
         border-bottom: 1px dashed #e1e8ed;
@@ -159,6 +165,23 @@
       .datasheet-entry {
         border-top: 1px dotted #e5ecf1;
         padding-top: 6px;
+      }
+      .tech-cell {
+        min-width: 360px;
+      }
+      .datasheet-spec-cell {
+        min-width: 360px;
+      }
+      .datasheet-url-cell {
+        min-width: 280px;
+      }
+      .datasheet-badge {
+        font-size: 0.78rem;
+        font-weight: 700;
+        letter-spacing: 0.02em;
+        color: #60717e;
+        margin-bottom: 6px;
+        text-transform: uppercase;
       }
       .datasheet-entry:first-child {
         border-top: none;
@@ -289,16 +312,7 @@
 
       function specCell(spec) {
         const text = spec || "";
-        if (text.length <= 220) {
-          return `<div class="spec">${escapeHtml(text)}</div>`;
-        }
-        const preview = `${escapeHtml(text.slice(0, 220))}...`;
-        return `
-          <details>
-            <summary>${preview}</summary>
-            <pre class="spec">${escapeHtml(text)}</pre>
-          </details>
-        `;
+        return `<div class="spec">${escapeHtml(text)}</div>`;
       }
 
       function normalizeLabel(value) {
@@ -465,6 +479,111 @@
           .join("")}</div>`;
       }
 
+      function getDatasheetEntries(row) {
+        const datasheets = Array.isArray(row.datasheets) ? row.datasheets : [];
+        if (datasheets.length) {
+          return datasheets;
+        }
+        return [{ url: "", datasheet_spec_text: "" }];
+      }
+
+      function renderTechnicalSpecBlock(row) {
+        const label = (row.device_name || `Item ${row.index || 1}`).trim();
+        return `
+          <div class="device-name">${escapeHtml(label)}</div>
+          ${specCell(row.technical_spec_text || "")}
+        `;
+      }
+
+      function renderDatasheetSpecBlock(entry, entryIndex) {
+        const specText = (entry.datasheet_spec_text || "").trim();
+        return `
+          <div class="datasheet-badge">Datasheet ${entryIndex + 1}</div>
+          ${
+            specText
+              ? specCell(specText)
+              : '<div class="datasheet-empty">Khong tim thay thong so tuong ung voi technical_spec_text</div>'
+          }
+        `;
+      }
+
+      function renderDatasheetUrlBlock(entry, label, entryIndex) {
+        const url = (entry.url || "").trim();
+        if (!url) {
+          return `
+            <div class="datasheet-badge">Datasheet ${entryIndex + 1}</div>
+            <div class="datasheet-empty">N/A</div>
+          `;
+        }
+        const linkLabel = `${label} - Datasheet ${entryIndex + 1}`;
+        return `
+          <div class="datasheet-badge">Datasheet ${entryIndex + 1}</div>
+          <a class="link url-link" href="${escapeHtml(url)}" target="_blank" rel="noreferrer noopener" title="${escapeHtml(url)}">
+            ${escapeHtml(linkLabel)}
+          </a>
+        `;
+      }
+
+      function renderRecordRows(item) {
+        const deviceRows = getDeviceRows(item);
+        const normalizedRows = deviceRows.length
+          ? deviceRows
+          : [
+              {
+                index: 1,
+                device_name: (item.product_type || "Device").trim() || "Device",
+                technical_spec_text: item.technical_spec_text || "",
+                datasheets: [],
+              },
+            ];
+
+        const expandedRows = [];
+        normalizedRows.forEach((row, deviceIndex) => {
+          const entries = getDatasheetEntries(row);
+          entries.forEach((entry, entryIndex) => {
+            expandedRows.push({
+              deviceIndex,
+              row,
+              entry,
+              entryIndex,
+              rowSpan: entries.length,
+              isFirstForDevice: entryIndex === 0,
+            });
+          });
+        });
+
+        const totalRows = expandedRows.length || 1;
+        return expandedRows
+          .map((subRow, subRowIndex) => {
+            const rowClasses = ["record-subrow"];
+            if (subRow.isFirstForDevice && subRow.deviceIndex > 0) {
+              rowClasses.push("device-row-start");
+            }
+            const label = (subRow.row.device_name || `Item ${subRow.row.index || subRowIndex + 1}`).trim();
+            return `
+              <tr class="${rowClasses.join(" ")}">
+                ${
+                  subRowIndex === 0
+                    ? `
+                      <td rowspan="${totalRows}">${item.id}</td>
+                      <td rowspan="${totalRows}">${escapeHtml(item.ma_tbmt)}</td>
+                      <td rowspan="${totalRows}">${escapeHtml(item.title || "")}</td>
+                    `
+                    : ""
+                }
+                ${
+                  subRow.isFirstForDevice
+                    ? `<td rowspan="${subRow.rowSpan}" class="tech-cell">${renderTechnicalSpecBlock(subRow.row)}</td>`
+                    : ""
+                }
+                <td class="datasheet-spec-cell">${renderDatasheetSpecBlock(subRow.entry, subRow.entryIndex)}</td>
+                <td class="datasheet-url-cell">${renderDatasheetUrlBlock(subRow.entry, label, subRow.entryIndex)}</td>
+              </tr>
+            `;
+          })
+          .join("");
+      }
+
       function renderDatasheetSpecCell(deviceRows) {
         if (!deviceRows.length) {
           return "";
@@ -602,21 +721,7 @@
           rows.innerHTML = `<tr><td colspan="6">No records found.</td></tr>`;
           return;
         }
-        rows.innerHTML = items
-          .map((item) => {
-            const deviceRows = getDeviceRows(item);
-            return `
-              <tr>
-                <td>${item.id}</td>
-                <td>${escapeHtml(item.ma_tbmt)}</td>
-                <td>${escapeHtml(item.title || "")}</td>
-                <td>${renderDeviceCell(deviceRows)}</td>
-                <td>${renderDatasheetSpecCell(deviceRows)}</td>
-                <td>${renderDatasheetUrlCell(deviceRows)}</td>
-              </tr>
-            `;
-          })
-          .join("");
+        rows.innerHTML = items.map((item) => renderRecordRows(item)).join("");
       }
 
       filtersForm.addEventListener("submit", (event) => {

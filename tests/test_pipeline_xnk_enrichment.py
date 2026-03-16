@@ -300,6 +300,132 @@ def test_pipeline_retrieve_vector_matches_accepts_requested_server_storage_compo
     assert "ssd.pdf" in (matches[0].datasheet_url or "")
 
 
+def test_pipeline_retrieve_vector_matches_server_can_fallback_to_workstation_computer() -> None:
+    pipeline = object.__new__(TbmtPipeline)
+    pipeline._settings = SimpleNamespace(
+        vector_retrieval_top_k=3,
+        vector_retrieval_min_score=0.12,
+        vector_url_quality_min_score=0.35,
+        vector_url_quality_weight=0.35,
+        vector_strict_product_type_matching=True,
+    )
+    pipeline._vector_indexer = SimpleNamespace(embed_text=lambda text: [0.2, 0.1])
+
+    def _search_product_vector_matches(**kwargs):
+        if kwargs.get("product_type") == "Server":
+            return []
+        if kwargs.get("product_type") == "Computer":
+            return [
+                ProductVectorMatch(
+                    vector_key="w1",
+                    product_type="Computer",
+                    supplier="Lenovo",
+                    product_name="Lenovo ThinkStation P3 Tower Workstation Intel Core i7 32GB DDR5 1TB SSD",
+                    datasheet_url="https://example.com/thinkstation-p3.pdf",
+                    score=0.79,
+                )
+            ]
+        return []
+
+    pipeline._repository = SimpleNamespace(search_product_vector_matches=_search_product_vector_matches)
+
+    block = SimpleNamespace(
+        index=1,
+        label="Thiáº¿t bá»‹ mÃ¡y chá»§",
+        product_type="Server",
+        text="CPU Intel Core i7, RAM 32GB, SSD 1TB, ethernet 1GbE",
+    )
+    matches = pipeline._retrieve_vector_matches([block])
+
+    assert len(matches) == 1
+    assert matches[0].matched_product_name == "Lenovo ThinkStation P3 Tower Workstation Intel Core i7 32GB DDR5 1TB SSD"
+    assert "thinkstation-p3.pdf" in (matches[0].datasheet_url or "")
+
+
+def test_pipeline_retrieve_vector_matches_server_does_not_fallback_to_desktop_computer() -> None:
+    pipeline = object.__new__(TbmtPipeline)
+    pipeline._settings = SimpleNamespace(
+        vector_retrieval_top_k=3,
+        vector_retrieval_min_score=0.12,
+        vector_url_quality_min_score=0.35,
+        vector_url_quality_weight=0.35,
+        vector_strict_product_type_matching=True,
+    )
+    pipeline._vector_indexer = SimpleNamespace(embed_text=lambda text: [0.2, 0.1])
+
+    def _search_product_vector_matches(**kwargs):
+        if kwargs.get("product_type") == "Server":
+            return []
+        if kwargs.get("product_type") == "Computer":
+            return [
+                ProductVectorMatch(
+                    vector_key="d1",
+                    product_type="Computer",
+                    supplier="Dell",
+                    product_name="Dell OptiPlex 7010 desktop computer Intel Core i7 16GB DDR5 512GB SSD HDMI DisplayPort",
+                    datasheet_url="https://example.com/optiplex.pdf",
+                    score=0.81,
+                )
+            ]
+        return []
+
+    pipeline._repository = SimpleNamespace(search_product_vector_matches=_search_product_vector_matches)
+
+    block = SimpleNamespace(
+        index=1,
+        label="Thiáº¿t bá»‹ mÃ¡y chá»§",
+        product_type="Server",
+        text="CPU Intel Core i7, RAM 16GB, SSD 512GB, ethernet 1GbE",
+    )
+    matches = pipeline._retrieve_vector_matches([block])
+
+    assert len(matches) == 1
+    assert matches[0].matched_product_name is None
+    assert matches[0].datasheet_url is None
+
+
+def test_pipeline_retrieve_vector_matches_server_does_not_fallback_to_workstation_for_rack_requirements() -> None:
+    pipeline = object.__new__(TbmtPipeline)
+    pipeline._settings = SimpleNamespace(
+        vector_retrieval_top_k=3,
+        vector_retrieval_min_score=0.12,
+        vector_url_quality_min_score=0.35,
+        vector_url_quality_weight=0.35,
+        vector_strict_product_type_matching=True,
+    )
+    pipeline._vector_indexer = SimpleNamespace(embed_text=lambda text: [0.2, 0.1])
+
+    def _search_product_vector_matches(**kwargs):
+        if kwargs.get("product_type") == "Server":
+            return []
+        if kwargs.get("product_type") == "Computer":
+            return [
+                ProductVectorMatch(
+                    vector_key="w1",
+                    product_type="Computer",
+                    supplier="Lenovo",
+                    product_name="Lenovo ThinkStation P3 Tower Workstation Intel Core i7 32GB DDR5 1TB SSD",
+                    datasheet_url="https://example.com/thinkstation-p3.pdf",
+                    score=0.79,
+                )
+            ]
+        return []
+
+    pipeline._repository = SimpleNamespace(search_product_vector_matches=_search_product_vector_matches)
+
+    block = SimpleNamespace(
+        index=1,
+        label="Thiáº¿t bá»‹ mÃ¡y chá»§",
+        product_type="Server",
+        text="MÃ¡y chá»§ rack 1U, RAID 1, redundant power, RAM 32GB",
+    )
+    matches = pipeline._retrieve_vector_matches([block])
+
+    assert len(matches) == 1
+    assert matches[0].matched_product_name is None
+    assert matches[0].datasheet_url is None
+
+
 def test_pipeline_retrieve_vector_matches_uses_deeper_scoped_pool_for_xnk_server_hint() -> None:
     pipeline = object.__new__(TbmtPipeline)
     pipeline._settings = SimpleNamespace(
@@ -749,6 +875,191 @@ def test_pipeline_retrieve_vector_matches_reranks_cable_by_requested_interface()
     assert "cat6.pdf" in (matches[0].datasheet_url or "")
 
 
+def test_pipeline_retrieve_vector_matches_reranks_fiber_cable_over_usb_cable() -> None:
+    pipeline = object.__new__(TbmtPipeline)
+    pipeline._settings = SimpleNamespace(
+        vector_retrieval_top_k=3,
+        vector_retrieval_min_score=0.12,
+        vector_url_quality_min_score=0.35,
+        vector_url_quality_weight=0.35,
+    )
+    pipeline._vector_indexer = SimpleNamespace(embed_text=lambda text: [0.2, 0.1])
+
+    class _RepositoryStub:
+        @staticmethod
+        def search_product_vector_matches(**kwargs):
+            return [
+                ProductVectorMatch(
+                    vector_key="c1",
+                    product_type="Cable",
+                    supplier="Lindy",
+                    product_name="Lindy 1.5m USB 3.2 Right-Angled USB-C to Right-Angled USB-C Cable, 10Gbps",
+                    datasheet_url="https://example.com/usb-c.pdf",
+                    score=0.95,
+                ),
+                ProductVectorMatch(
+                    vector_key="c2",
+                    product_type="Cable",
+                    supplier="StarTech.com",
+                    product_name="StarTech.com 5m LC to SC (UPC) OS2 Single Mode Simplex Fiber Optic Cable",
+                    datasheet_url="https://example.com/fiber.pdf",
+                    score=0.72,
+                ),
+            ]
+
+        @staticmethod
+        def get_datasheet_content_map(urls, max_chars=6000):
+            return {
+                "https://example.com/usb-c.pdf": "USB-C cable for charging and data transfer.",
+                "https://example.com/fiber.pdf": "OS2 single mode simplex fiber optic cable. LC to SC UPC. Fiber jumper cord.",
+            }
+
+    pipeline._repository = _RepositoryStub()
+
+    block = SimpleNamespace(
+        index=1,
+        label="Cap quang Single Mode 8FO",
+        product_type="Cable",
+        text="Cap quang Single Mode 8FO",
+    )
+    matches = pipeline._retrieve_vector_matches([block])
+    assert len(matches) == 1
+    assert matches[0].matched_product_name == "StarTech.com 5m LC to SC (UPC) OS2 Single Mode Simplex Fiber Optic Cable"
+    assert "fiber.pdf" in (matches[0].datasheet_url or "")
+
+
+def test_pipeline_retrieve_vector_matches_prefers_os2_single_mode_over_mmf_aoc() -> None:
+    pipeline = object.__new__(TbmtPipeline)
+    pipeline._settings = SimpleNamespace(
+        vector_retrieval_top_k=3,
+        vector_retrieval_min_score=0.12,
+        vector_url_quality_min_score=0.35,
+        vector_url_quality_weight=0.35,
+    )
+    pipeline._vector_indexer = SimpleNamespace(embed_text=lambda text: [0.2, 0.1])
+
+    class _RepositoryStub:
+        @staticmethod
+        def search_product_vector_matches(**kwargs):
+            return [
+                ProductVectorMatch(
+                    vector_key="c1",
+                    product_type="Cable",
+                    supplier="Origin Storage",
+                    product_name="Origin Storage Active Optical Cable 40GBase QSFP+ (850nm MMF 20m)",
+                    datasheet_url="https://example.com/mmf-aoc.pdf",
+                    score=0.95,
+                ),
+                ProductVectorMatch(
+                    vector_key="c2",
+                    product_type="Cable",
+                    supplier="StarTech.com",
+                    product_name="StarTech.com LC to SC OS2 Single Mode Fiber Optic Cable 8 core",
+                    datasheet_url="https://example.com/os2.pdf",
+                    score=0.72,
+                ),
+            ]
+
+        @staticmethod
+        def get_datasheet_content_map(urls, max_chars=6000):
+            return {
+                "https://example.com/mmf-aoc.pdf": "Active optical cable. MMF 850nm QSFP+ 40G.",
+                "https://example.com/os2.pdf": "OS2 single mode fiber optic cable. 8 core. LC to SC.",
+            }
+
+    pipeline._repository = _RepositoryStub()
+
+    block = SimpleNamespace(
+        index=1,
+        label="Cap quang Single Mode 8FO",
+        product_type="Cable",
+        text="Cap quang Single Mode 8FO",
+    )
+    matches = pipeline._retrieve_vector_matches([block])
+    assert len(matches) == 1
+    assert matches[0].matched_product_name == "StarTech.com LC to SC OS2 Single Mode Fiber Optic Cable 8 core"
+    assert "os2.pdf" in (matches[0].datasheet_url or "")
+
+
+def test_build_vector_query_text_enriches_vietnamese_fiber_queries() -> None:
+    query_text = TbmtPipeline.build_vector_query_text(
+        block_label="Cáp quang Cáp quang Single Mode 8FO",
+        block_text="17 Cáp quang Cáp quang Single Mode 8FO",
+        product_type="Cable",
+    )
+
+    assert "Cable" in query_text
+    assert "17 Cáp quang" not in query_text
+    assert "cap quang cap quang single mode 8fo" in query_text
+    assert "fiber optic cable" in query_text
+    assert "single mode os2" in query_text
+    assert "8 core 8 fiber" in query_text
+
+
+def test_build_vector_query_text_does_not_strip_1u_server_specs() -> None:
+    query_text = TbmtPipeline.build_vector_query_text(
+        block_label="Thiết bị máy chủ",
+        block_text="1U Rack server, RAID controller, dual PSU",
+        product_type="Server",
+    )
+
+    assert "1U Rack server" in query_text
+    assert all(not line.startswith("U Rack server") for line in query_text.splitlines())
+
+
+def test_pipeline_retrieve_vector_matches_prefers_om4_multimode_over_os2() -> None:
+    pipeline = object.__new__(TbmtPipeline)
+    pipeline._settings = SimpleNamespace(
+        vector_retrieval_top_k=3,
+        vector_retrieval_min_score=0.12,
+        vector_url_quality_min_score=0.35,
+        vector_url_quality_weight=0.35,
+    )
+    pipeline._vector_indexer = SimpleNamespace(embed_text=lambda text: [0.2, 0.1])
+
+    class _RepositoryStub:
+        @staticmethod
+        def search_product_vector_matches(**kwargs):
+            return [
+                ProductVectorMatch(
+                    vector_key="c1",
+                    product_type="Cable",
+                    supplier="StarTech.com",
+                    product_name="StarTech.com LC to SC OS2 Single Mode Fiber Optic Cable",
+                    datasheet_url="https://example.com/os2.pdf",
+                    score=0.92,
+                ),
+                ProductVectorMatch(
+                    vector_key="c2",
+                    product_type="Cable",
+                    supplier="Lindy",
+                    product_name="Lindy OM4 Multimode Fiber Optic Cable LC to LC",
+                    datasheet_url="https://example.com/om4.pdf",
+                    score=0.74,
+                ),
+            ]
+
+        @staticmethod
+        def get_datasheet_content_map(urls, max_chars=6000):
+            return {
+                "https://example.com/os2.pdf": "OS2 single mode fiber optic cable.",
+                "https://example.com/om4.pdf": "OM4 multimode fiber optic patch cable. LC to LC.",
+            }
+
+    pipeline._repository = _RepositoryStub()
+
+    block = SimpleNamespace(
+        index=1,
+        label="Cap quang multimode OM4",
+        product_type="Cable",
+        text="Cap quang multimode OM4",
+    )
+    matches = pipeline._retrieve_vector_matches([block])
+    assert len(matches) == 1
+    assert matches[0].matched_product_name == "Lindy OM4 Multimode Fiber Optic Cable LC to LC"
+    assert "om4.pdf" in (matches[0].datasheet_url or "")
+
+
 def test_pipeline_retrieve_vector_matches_reranks_video_converter_by_port_overlap() -> None:
     pipeline = object.__new__(TbmtPipeline)
     pipeline._settings = SimpleNamespace(
@@ -895,6 +1206,82 @@ def test_pipeline_retrieve_vector_matches_keeps_monitoring_pc_empty_when_only_wr
     assert len(matches) == 1
     assert matches[0].matched_product_name is None
     assert matches[0].datasheet_url is None
+
+
+def test_pipeline_retrieve_vector_matches_can_use_computer_candidates_for_monitoring_pc() -> None:
+    pipeline = object.__new__(TbmtPipeline)
+    pipeline._settings = SimpleNamespace(
+        vector_retrieval_top_k=3,
+        vector_retrieval_min_score=0.12,
+        vector_url_quality_min_score=0.35,
+        vector_url_quality_weight=0.35,
+    )
+    pipeline._vector_indexer = SimpleNamespace(embed_text=lambda text: [0.2, 0.1])
+
+    class _RepositoryStub:
+        @staticmethod
+        def search_product_vector_matches(**kwargs):
+            return [
+                ProductVectorMatch(
+                    vector_key="pc1",
+                    product_type="Computer",
+                    supplier="Dell",
+                    product_name="Dell OptiPlex 7010 desktop computer Intel Core i7 16GB DDR5 512GB SSD HDMI DisplayPort",
+                    datasheet_url="https://example.com/optiplex.pdf",
+                    score=0.78,
+                ),
+                ProductVectorMatch(
+                    vector_key="srv1",
+                    product_type="Server",
+                    supplier="Dell",
+                    product_name="Dell PowerEdge R360 server",
+                    datasheet_url="https://example.com/r360.pdf",
+                    score=0.82,
+                ),
+            ]
+
+        @staticmethod
+        def get_datasheet_content_map(urls, max_chars=6000):
+            return {
+                "https://example.com/optiplex.pdf": (
+                    "Desktop computer\nIntel Core i7\n16 GB DDR5\n512 GB SSD\nWindows 11 Pro\nHDMI\nDisplayPort"
+                ),
+                "https://example.com/r360.pdf": "Rack server with Xeon CPU and ECC memory.",
+            }
+
+    pipeline._repository = _RepositoryStub()
+
+    block = SimpleNamespace(
+        index=1,
+        label="MÃƒÂ¡y tÃƒÂ­nh giÃƒÂ¡m sÃƒÂ¡t",
+        product_type="Computer",
+        text="CPU Intel Core i7, RAM 16GB, SSD 512GB, Windows 11 Pro, HDMI, DisplayPort",
+    )
+    matches = pipeline._retrieve_vector_matches([block])
+
+    assert len(matches) == 1
+    assert matches[0].matched_product_name.startswith("Dell OptiPlex 7010 desktop computer")
+    assert "optiplex.pdf" in (matches[0].datasheet_url or "")
+
+
+def test_pipeline_computer_compatibility_allows_desktop_with_monitor_ports() -> None:
+    match = ProductVectorMatch(
+        vector_key="pc1",
+        product_type="Computer",
+        supplier="Dell",
+        product_name="Dell OptiPlex 7010 desktop computer Intel Core i7 16GB DDR5 512GB SSD HDMI DisplayPort",
+        datasheet_url="https://example.com/optiplex.pdf",
+        score=0.78,
+    )
+
+    is_compatible = TbmtPipeline._is_vector_match_compatible(
+        match=match,
+        block_label="May tinh giam sat",
+        block_text="CPU Intel Core i7, RAM 16GB, SSD 512GB, Windows 11 Pro, HDMI, DisplayPort",
+        product_type="Computer",
+    )
+
+    assert is_compatible is True
 
 
 def test_pipeline_retrieve_vector_matches_prefers_datasheet_with_better_spec_relevance() -> None:
@@ -1159,7 +1546,7 @@ def test_pipeline_retrieve_vector_matches_scans_deeper_for_large_monitor_request
             datasheet_url=f"https://example.com/monitor-small-{i}.pdf",
             score=0.50 - (i * 0.0005),
         )
-        for i in range(419)
+        for i in range(570)
     ]
     larger_monitor = ProductVectorMatch(
         vector_key="large1",
@@ -1201,6 +1588,157 @@ def test_pipeline_retrieve_vector_matches_scans_deeper_for_large_monitor_request
     assert len(matches) == 1
     assert matches[0].matched_product_name == 'Samsung LS57CG950NLXZX computer monitor 57" 7680 x 2160 Dual UHD'
     assert "monitor-57.pdf" in (matches[0].datasheet_url or "")
+
+
+def test_pipeline_retrieve_vector_matches_dedupes_same_monitor_product_variants() -> None:
+    pipeline = object.__new__(TbmtPipeline)
+    pipeline._settings = SimpleNamespace(
+        vector_retrieval_top_k=3,
+        vector_retrieval_min_score=0.12,
+        vector_url_quality_min_score=0.35,
+        vector_url_quality_weight=0.35,
+        xnk_retrieval_enabled=False,
+        vector_strict_product_type_matching=True,
+    )
+    pipeline._vector_indexer = SimpleNamespace(embed_text=lambda text: [0.2, 0.1])
+
+    class _RepositoryStub:
+        @staticmethod
+        def search_product_vector_matches(**kwargs):
+            return [
+                ProductVectorMatch(
+                    vector_key="o1",
+                    product_type="Monitor",
+                    supplier="Origin Storage",
+                    product_name="Origin Storage 24inch LED 1080p HD Monitor with VGA/HDMI/DP & Height Adjustable",
+                    datasheet_url="https://example.com/origin-1.pdf",
+                    score=0.91,
+                ),
+                ProductVectorMatch(
+                    vector_key="o2",
+                    product_type="Monitor",
+                    supplier="Origin Storage",
+                    product_name="Origin Storage 24inch LED 1080p HD Monitor with VGA/HDMI/DP & Height Adjustable",
+                    datasheet_url="https://example.com/origin-2.pdf",
+                    score=0.90,
+                ),
+                ProductVectorMatch(
+                    vector_key="o3",
+                    product_type="Monitor",
+                    supplier="Origin Storage",
+                    product_name="Origin Storage 24inch LED 1080p HD Monitor with VGA/HDMI/DP & Height Adjustable",
+                    datasheet_url="https://example.com/origin-3.pdf",
+                    score=0.89,
+                ),
+                ProductVectorMatch(
+                    vector_key="a1",
+                    product_type="Monitor",
+                    supplier="AOC",
+                    product_name='AOC B3 U27B3CF computer monitor 68.6 cm (27") 3840 x 2160 pixels 4K Ultra HD LCD Black',
+                    datasheet_url="https://example.com/aoc.pdf",
+                    score=0.88,
+                ),
+            ]
+
+        @staticmethod
+        def get_datasheet_content_map(urls, max_chars=6000):
+            return {
+                "https://example.com/origin-1.pdf": "24 inch monitor\n1920 x 1080\nVGA HDMI DisplayPort",
+                "https://example.com/origin-2.pdf": "24 inch monitor\n1920 x 1080\nVGA HDMI DisplayPort",
+                "https://example.com/origin-3.pdf": "24 inch monitor\n1920 x 1080\nVGA HDMI DisplayPort",
+                "https://example.com/aoc.pdf": "27 inch monitor\n3840 x 2160\nHDMI DisplayPort",
+            }
+
+    pipeline._repository = _RepositoryStub()
+
+    block = SimpleNamespace(
+        index=1,
+        label="MÃƒÆ’Ã‚Â n hÃƒÆ’Ã‚Â¬nh giÃƒÆ’Ã‚Â¡m sÃƒÆ’Ã‚Â¡t",
+        product_type="Monitor",
+        text="MÃƒÆ’Ã‚Â n hÃƒÆ’Ã‚Â¬nh 65-inch, 4K UHD, HDMI, USB, VGA, DisplayPort",
+    )
+    matches = pipeline._retrieve_vector_matches([block])
+
+    assert len(matches) == 1
+    assert (matches[0].datasheet_url or "").count("https://example.com/origin-") == 1
+    assert "https://example.com/aoc.pdf" in (matches[0].datasheet_url or "")
+
+
+def test_pipeline_retrieve_vector_matches_expands_when_top_results_are_duplicate_products() -> None:
+    pipeline = object.__new__(TbmtPipeline)
+    pipeline._settings = SimpleNamespace(
+        vector_retrieval_top_k=3,
+        vector_retrieval_min_score=0.12,
+        vector_url_quality_min_score=0.35,
+        vector_url_quality_weight=0.35,
+        xnk_retrieval_enabled=False,
+        vector_strict_product_type_matching=True,
+    )
+    pipeline._vector_indexer = SimpleNamespace(embed_text=lambda text: [0.2, 0.1])
+
+    duplicate_rows = [
+        ProductVectorMatch(
+            vector_key=f"dup{i}",
+            product_type="Monitor",
+            supplier="AOC",
+            product_name='AOC B3 U27B3CF computer monitor 68.6 cm (27") 3840 x 2160 pixels 4K Ultra HD LCD Black',
+            datasheet_url=f"https://example.com/aoc-{i}.pdf",
+            score=0.90 - (i * 0.001),
+        )
+        for i in range(25)
+    ]
+    distinct_rows = [
+        ProductVectorMatch(
+            vector_key="sam1",
+            product_type="Monitor",
+            supplier="Samsung",
+            product_name='Samsung S80UD 27" 4K monitor',
+            datasheet_url="https://example.com/samsung.pdf",
+            score=0.82,
+        ),
+        ProductVectorMatch(
+            vector_key="len1",
+            product_type="Monitor",
+            supplier="Lenovo",
+            product_name='Lenovo ThinkVision 27 4K monitor',
+            datasheet_url="https://example.com/lenovo.pdf",
+            score=0.81,
+        ),
+    ]
+    all_rows = duplicate_rows + distinct_rows
+
+    class _RepositoryStub:
+        @staticmethod
+        def search_product_vector_matches(**kwargs):
+            return all_rows[: kwargs["top_k"]]
+
+        @staticmethod
+        def get_datasheet_content_map(urls, max_chars=6000):
+            content = {}
+            for url in urls:
+                if "samsung" in url:
+                    content[url] = "27 inch monitor\n3840 x 2160\nHDMI DisplayPort USB"
+                elif "lenovo" in url:
+                    content[url] = "27 inch monitor\n3840 x 2160\nHDMI DisplayPort USB-C"
+                else:
+                    content[url] = "27 inch monitor\n3840 x 2160\nHDMI DisplayPort"
+            return content
+
+    pipeline._repository = _RepositoryStub()
+
+    block = SimpleNamespace(
+        index=1,
+        label="MÃƒÆ’Ã‚Â n hÃƒÆ’Ã‚Â¬nh giÃƒÆ’Ã‚Â¡m sÃƒÆ’Ã‚Â¡t",
+        product_type="Monitor",
+        text="MÃƒÆ’Ã‚Â n hÃƒÆ’Ã‚Â¬nh 27 inch, 4K UHD, HDMI, USB, DisplayPort",
+    )
+    matches = pipeline._retrieve_vector_matches([block])
+
+    assert len(matches) == 1
+    datasheet_text = matches[0].datasheet_url or ""
+    assert datasheet_text.count("https://example.com/aoc-") == 1
+    assert "https://example.com/samsung.pdf" in datasheet_text
+    assert "https://example.com/lenovo.pdf" in datasheet_text
 
 
 def test_pipeline_upsert_xnk_spec_hint_vectors_includes_hs6_profiles() -> None:

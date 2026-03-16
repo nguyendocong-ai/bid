@@ -49,6 +49,7 @@ DEPLOYMENT_ROW_HINT_PATTERN = re.compile(
 PRODUCT_TYPE_RULES = [
     ("Camera", {"camera", "do phan giai", "fps", "ong kinh"}),
     ("Server", {"server", "cpu", "ram", "rack"}),
+    ("Computer", {"desktop", "workstation", "mini pc", "thin client", "all-in-one", "all in one"}),
     ("Network switch", {"switch", "port", "uplink"}),
     ("Monitor", {"monitor", "inch", "display"}),
     ("Storage device", {"ssd", "hdd", "storage", "tb", "nvme"}),

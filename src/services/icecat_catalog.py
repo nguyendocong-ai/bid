@@ -49,6 +49,10 @@ _PRODUCT_TYPE_KEYWORDS: tuple[tuple[tuple[str, ...], str], ...] = (
         ),
         "Server",
     ),
+    (
+        ("workstation", "desktop pc", "desktop", "mini pc", "thin client", "all-in-one", "all in one", "aio", "sff pc", "tower pc"),
+        "Computer",
+    ),
     (("monitor", "display", "lcd", "oled", "screen"), "Monitor"),
     (("nas", "storage array", "storage drive", "hard drive", "hdd", "ssd", "tape cartridge", "nvr", "dvr"), "Storage device"),
     (("fiber optic", "fibre", "cat6", "cat6a", "patch cord", "cable"), "Cable"),
@@ -222,6 +226,34 @@ _COMPUTE_DEVICE_KEYWORDS: tuple[str, ...] = (
     "geforce",
     "radeon",
     "prozessor",
+)
+_COMPUTER_TARGET_KEYWORDS: tuple[str, ...] = (
+    "workstation",
+    "desktop pc",
+    "desktop",
+    "mini pc",
+    "thin client",
+    "all-in-one",
+    "all in one",
+    "aio",
+    "sff pc",
+    "tower pc",
+)
+_COMPUTER_FALSE_POSITIVE_KEYWORDS: tuple[str, ...] = (
+    "laptop",
+    "notebook",
+    "tablet",
+    "smartphone",
+    "mobile phone",
+    "chromebook",
+    "2-in-1",
+    "hybrid (2-in-1)",
+    "portable game console",
+    "gaming console",
+    "motherboard",
+    "mainboard",
+    "power supply",
+    "psu",
 )
 _CABLE_EXCLUDED_KEYWORDS: tuple[str, ...] = (
     "power supply",
@@ -912,6 +944,14 @@ def _infer_product_type(
                 if "server" in matched_scope:
                     return product_type
                 return product_type
+            if product_type == "Computer":
+                if any(keyword in matched_scope for keyword in _COMPUTER_FALSE_POSITIVE_KEYWORDS):
+                    continue
+                if any(keyword in matched_scope for keyword in _COMPUTER_TARGET_KEYWORDS) or any(
+                    keyword in normalized for keyword in _COMPUTER_TARGET_KEYWORDS
+                ):
+                    return product_type
+                continue
             if product_type == "Storage device":
                 storage_core_tokens = (
                     "hard drive",
@@ -1546,6 +1586,8 @@ def _pick_preferred_datasheet_url(
         candidate = _normalize_text(raw)
         if not candidate.startswith(("http://", "https://")):
             continue
+        if not _is_supported_datasheet_candidate(candidate):
+            continue
         canonical = _canonicalize_datasheet_url(
             candidate,
             product_id=product_id,
@@ -1560,6 +1602,34 @@ def _pick_preferred_datasheet_url(
         return ""
     ranked = sorted(unique, key=_datasheet_url_rank)
     return ranked[0]
+
+
+def _is_supported_datasheet_candidate(url: str) -> bool:
+    parsed = urllib.parse.urlparse(url)
+    host = parsed.netloc.lower()
+    path = parsed.path.lower()
+    if host.endswith("icecat.biz") and path == "/rest/product-pdf":
+        return True
+    if any(
+        path.endswith(extension)
+        for extension in (
+            ".mp4",
+            ".mov",
+            ".avi",
+            ".wmv",
+            ".mkv",
+            ".webm",
+            ".mp3",
+            ".wav",
+            ".jpg",
+            ".jpeg",
+            ".png",
+            ".gif",
+            ".webp",
+        )
+    ):
+        return False
+    return True
 
 
 def _datasheet_url_rank(url: str) -> tuple[int, int, int]:

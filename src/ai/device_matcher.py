@@ -13,6 +13,7 @@ SUPPLIER_HINTS_BY_PRODUCT_TYPE: dict[str, tuple[str, ...]] = {
     "Camera": ("Axis", "Hikvision", "Dahua", "Bosch", "Hanwha Vision"),
     "Network switch": ("Cisco", "HPE Aruba", "Juniper", "MikroTik", "Ruijie"),
     "Server": ("Dell", "HPE", "Lenovo", "Supermicro", "Fujitsu"),
+    "Computer": ("Dell", "HP", "Lenovo", "ASUS", "Acer"),
     "Monitor": ("LG", "Samsung", "Dell", "Sony", "Panasonic"),
     "Storage device": ("Seagate", "Western Digital", "Toshiba", "Synology", "QNAP"),
     "Cable": ("CommScope", "Corning", "Belden", "Panduit", "Legrand"),
@@ -24,6 +25,57 @@ ITEM_ROW_TEXT_PATTERN = re.compile(r"^\s*(\d{1,2})\s+(.+?)\s*$")
 NON_ITEM_LABEL_PATTERN = re.compile(
     r"^(yeu\s*cau|cac\s*yeu\s*cau|chuc\s*nang|giai\s*phap|phuong\s*phap|dong\s*bo|bao\s*hanh)\b",
     re.IGNORECASE,
+)
+NON_DEVICE_SERVICE_TERMS = (
+    "khac phuc he thong",
+    "cau hinh",
+    "tich hop",
+    "phan mem",
+    "vat tu phu",
+    "goi vat tu phu",
+    "thi cong",
+    "ban giao",
+    "dao tao",
+    "huong dan",
+    "chuyen giao",
+    "bao tri",
+    "bao hanh",
+)
+HARDWARE_SIGNAL_TERMS = (
+    "camera",
+    "switch",
+    "chuyen mach",
+    "server",
+    "may chu",
+    "may tinh",
+    "desktop",
+    "workstation",
+    "mini pc",
+    "thin client",
+    "man hinh",
+    "monitor",
+    "tv",
+    "tivi",
+    "dau ghi",
+    "nvr",
+    "dvr",
+    "storage",
+    "o cung",
+    "ssd",
+    "hdd",
+    "nas",
+    "odf",
+    "cap ",
+    "cap quang",
+    "cap mang",
+    "day nhay quang",
+    "module quang",
+    "sfp",
+    "rack",
+    "tu mang",
+    "tu ky thuat",
+    "cabinet",
+    "radar",
 )
 
 
@@ -98,6 +150,15 @@ class TbmtDeviceMatcher:
                 fallback_product_type,
                 use_global_fallback=False,
             )
+            if self.should_exclude_device_block(
+                label=current_label,
+                text=block_text,
+                product_type=product_type,
+            ):
+                current_index = None
+                current_label = ""
+                current_lines = []
+                return
             blocks.append(
                 DeviceSpecBlock(
                     index=current_index,
@@ -133,6 +194,8 @@ class TbmtDeviceMatcher:
             return blocks
 
         fallback_text = "\n".join(lines).strip()
+        if self.is_non_meaningful_technical_spec_text(fallback_text):
+            return []
         return [
             DeviceSpecBlock(
                 index=1,
@@ -338,6 +401,63 @@ class TbmtDeviceMatcher:
         return f"{block.product_type}::{normalized}"
 
     @staticmethod
+    def should_exclude_device_block(*, label: str, text: str, product_type: str) -> bool:
+        normalized_label = TbmtDeviceMatcher._normalize_text(label)
+        if not normalized_label:
+            return False
+        service_hits = {term for term in NON_DEVICE_SERVICE_TERMS if term in normalized_label}
+        if not service_hits:
+            return False
+        strong_service_hits = {
+            "khac phuc he thong",
+            "cau hinh",
+            "tich hop",
+            "phan mem",
+            "vat tu phu",
+            "goi vat tu phu",
+            "thi cong",
+            "ban giao",
+            "dao tao",
+            "huong dan",
+            "chuyen giao",
+            "bao tri",
+            "bao hanh",
+        }
+        if service_hits.intersection(strong_service_hits):
+            return True
+        has_hardware_signal_in_label = any(term in normalized_label for term in HARDWARE_SIGNAL_TERMS)
+        if has_hardware_signal_in_label:
+            return False
+        return bool(NON_ITEM_LABEL_PATTERN.search(normalized_label))
+
+    @staticmethod
+    def is_non_meaningful_technical_spec_text(text: str | None) -> bool:
+        lines = [line.strip() for line in (text or "").splitlines() if line.strip()]
+        if not lines:
+            return True
+
+        meaningful_lines: list[str] = []
+        for line in lines:
+            cleaned = TbmtDeviceMatcher._sanitize_fallback_label(line)
+            if not cleaned:
+                continue
+            if TbmtDeviceMatcher._is_generic_heading_label(cleaned):
+                continue
+            meaningful_lines.append(cleaned)
+
+        if not meaningful_lines:
+            return True
+
+        if len(meaningful_lines) == 1 and TbmtDeviceMatcher.should_exclude_device_block(
+            label=meaningful_lines[0],
+            text="\n".join(lines),
+            product_type=GENERIC_PRODUCT_TYPE,
+        ):
+            return True
+
+        return False
+
+    @staticmethod
     def _infer_product_type_from_label(label: str) -> str | None:
         normalized = TbmtDeviceMatcher._normalize_text(label)
         if not normalized:
@@ -400,10 +520,13 @@ class TbmtDeviceMatcher:
                 "desktop",
                 "workstation",
                 "mini pc",
+                "all-in-one",
+                "all in one",
+                "thin client",
                 "pc",
             )
         ):
-            return GENERIC_PRODUCT_TYPE
+            return "Computer"
         if any(token in normalized for token in ("server", "may chu")):
             return "Server"
         if any(token in normalized for token in ("man hinh", "monitor", "tivi", "tv")):

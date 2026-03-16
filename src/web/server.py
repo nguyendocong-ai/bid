@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, urlparse
 
+from src.ai.device_matcher import TbmtDeviceMatcher
 from src.config import Settings
 from src.services.datasheet_relevance import (
     extract_relevant_datasheet_specs,
@@ -424,11 +425,21 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
             nonlocal current_index, current_label, current_lines
             if current_index is None or not current_lines:
                 return
+            block_text = "\n".join(current_lines).strip()
+            if TbmtDeviceMatcher.should_exclude_device_block(
+                label=current_label,
+                text=block_text,
+                product_type="Hardware equipment",
+            ):
+                current_index = None
+                current_label = ""
+                current_lines = []
+                return
             rows.append(
                 {
                     "index": current_index,
                     "device_name": current_label or f"Item {current_index}",
-                    "technical_spec_text": "\n".join(current_lines).strip(),
+                    "technical_spec_text": block_text,
                 }
             )
             current_index = None
@@ -456,6 +467,8 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
             return rows
 
         fallback = (fallback_label or "Device").strip() or "Device"
+        if TbmtDeviceMatcher.is_non_meaningful_technical_spec_text(technical_spec_text):
+            return []
         return [
             {
                 "index": 1,
@@ -646,6 +659,7 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
 
     def _serve_datasheet_search(self, query: str) -> None:
         from src.ai.vector_index import SimpleVectorIndexer
+        from src.ai.device_matcher import TbmtDeviceMatcher
         from src.db.repository import TbmtHardwareRepository
         from src.services.pipeline import TbmtPipeline
 
@@ -655,6 +669,7 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
             raise ValueError("technical_spec is required")
 
         product_type = self._clean_param(params.get("product_type", [None])[0])
+        effective_product_type = product_type or TbmtDeviceMatcher._infer_product_type_from_label(technical_spec)
         supplier = self._clean_param(params.get("supplier", [None])[0])
         min_score = parse_float(
             params.get("min_score", [None])[0],
@@ -670,21 +685,64 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
         )
 
         vector_indexer = SimpleVectorIndexer(dimensions=self.server.settings.vector_embedding_dimensions)
-        query_embedding = vector_indexer.embed_text(technical_spec)
+        query_text = TbmtPipeline.build_vector_query_text(
+            block_label=technical_spec,
+            block_text=technical_spec,
+            product_type=effective_product_type,
+        )
+        query_embedding = vector_indexer.embed_text(query_text)
 
         with self.server.session_factory() as session:
             repository = TbmtHardwareRepository(session)
-            items = repository.search_product_vector_matches(
-                query_embedding=query_embedding,
-                product_type=product_type,
-                supplier=supplier,
-                min_score=min_score,
-                top_k=top_k,
+            xnk_retrieval_enabled = bool(getattr(self.server.settings, "xnk_retrieval_enabled", True))
+            strict_product_type_matching = bool(
+                getattr(self.server.settings, "vector_strict_product_type_matching", False)
             )
-            items = TbmtPipeline._filter_disabled_sources(
+            if supplier:
+                search_top_k = max(top_k, 25)
+                items = repository.search_product_vector_matches(
+                    query_embedding=query_embedding,
+                    product_type=effective_product_type,
+                    supplier=supplier,
+                    min_score=min_score,
+                    top_k=search_top_k,
+                )
+                items = TbmtPipeline._filter_incompatible_matches(
+                    matches=items,
+                    block_label=technical_spec,
+                    block_text=technical_spec,
+                    product_type=effective_product_type,
+                )
+                items = TbmtPipeline._filter_disabled_sources(
+                    matches=items,
+                    xnk_retrieval_enabled=xnk_retrieval_enabled,
+                )
+                items = TbmtPipeline._dedupe_ranked_matches(items)
+                items = TbmtPipeline._select_pre_rerank_candidates(
+                    matches=items,
+                    technical_spec_text=technical_spec,
+                    product_type=effective_product_type,
+                    limit=max(top_k, 8),
+                )
+            else:
+                items = TbmtPipeline._collect_compatible_vector_matches(
+                    repository=repository,
+                    query_embedding=query_embedding,
+                    product_type=effective_product_type,
+                    block_label=technical_spec,
+                    block_text=technical_spec,
+                    min_score=min_score,
+                    top_k=top_k,
+                    xnk_retrieval_enabled=xnk_retrieval_enabled,
+                    strict_product_type_matching=strict_product_type_matching,
+                )
+            items = TbmtPipeline._rerank_matches_by_datasheet_relevance(
+                repository=repository,
+                technical_spec_text=technical_spec,
+                product_type=effective_product_type,
                 matches=items,
-                xnk_retrieval_enabled=bool(getattr(self.server.settings, "xnk_retrieval_enabled", True)),
             )
+            items = TbmtPipeline._dedupe_ranked_matches(items)[:top_k]
             normalized_urls = [
                 normalized
                 for item in items
@@ -694,7 +752,8 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
 
         payload = {
             "technical_spec": technical_spec,
-            "product_type": product_type,
+            "product_type": effective_product_type,
+            "requested_product_type": product_type,
             "supplier": supplier,
             "min_score": min_score,
             "top_k": top_k,

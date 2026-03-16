@@ -233,8 +233,85 @@ def test_device_matcher_does_not_force_monitoring_pc_into_server_type() -> None:
     )
 
     assert len(blocks) == 2
-    assert blocks[0].product_type == "Hardware equipment"
+    assert blocks[0].product_type == "Computer"
     assert blocks[1].product_type == "Storage device"
+
+
+def test_device_matcher_excludes_service_and_software_rows_from_numbered_items() -> None:
+    matcher = TbmtDeviceMatcher(spec_extractor=_AlwaysGenericSpecExtractor(), product_matcher=_FakeProductMatcher())
+    text = """
+    1 Camera dome
+    Do phan giai 4MP
+    2 Khac phuc he thong
+    Bao dam ket noi van hanh
+    3 Cau hinh, tich hop
+    Ket noi voi he thong hien huu
+    4 Phan mem VMS - Chuc nang
+    Quan ly tap trung
+    5 Phan mem HRM
+    Dong bo du lieu
+    6 Thi cong va cau hinh, ban giao he thong
+    Trien khai va nghiem thu
+    7 Switch Access PoE
+    24 cong PoE
+    """.strip()
+
+    blocks = matcher.extract_device_blocks(
+        technical_spec_text=text,
+        fallback_product_type="Camera",
+    )
+
+    assert [block.index for block in blocks] == [1, 7]
+    assert [block.label for block in blocks] == ["Camera dome", "Switch Access PoE"]
+    assert [block.product_type for block in blocks] == ["Camera", "Network switch"]
+
+
+def test_device_matcher_keeps_hardware_items_with_installation_language() -> None:
+    matcher = TbmtDeviceMatcher(spec_extractor=_AlwaysGenericSpecExtractor(), product_matcher=_FakeProductMatcher())
+    text = """
+    14 ODF trung tam Lap dat, han noi ODF cap soi quang, loai ODF
+    Day nhay quang single mode
+    15 Cap quang Single Mode 8FO
+    """.strip()
+
+    blocks = matcher.extract_device_blocks(
+        technical_spec_text=text,
+        fallback_product_type="Camera",
+    )
+
+    assert [block.index for block in blocks] == [14, 15]
+    assert all(block.product_type == "Cable" for block in blocks)
+
+
+def test_device_matcher_excludes_accessory_package_rows() -> None:
+    matcher = TbmtDeviceMatcher(spec_extractor=_AlwaysGenericSpecExtractor(), product_matcher=_FakeProductMatcher())
+    text = """
+    1 Camera dome
+    Do phan giai 4MP
+    2 Vat tu phu Goi vat tu phu can thiet lap dat camera
+    Cung cap vat tu phu tro lap dat
+    3 Switch Access PoE
+    24 cong PoE
+    """.strip()
+
+    blocks = matcher.extract_device_blocks(
+        technical_spec_text=text,
+        fallback_product_type="Camera",
+    )
+
+    assert [block.index for block in blocks] == [1, 3]
+    assert [block.product_type for block in blocks] == ["Camera", "Network switch"]
+
+
+def test_device_matcher_treats_heading_only_spec_as_empty() -> None:
+    matcher = TbmtDeviceMatcher(spec_extractor=_AlwaysGenericSpecExtractor(), product_matcher=_FakeProductMatcher())
+
+    blocks = matcher.extract_device_blocks(
+        technical_spec_text="3. Yeu cau ky thuat cua goi thau:",
+        fallback_product_type="Hardware equipment",
+    )
+
+    assert blocks == []
 
 
 def test_summarize_product_types_returns_unique_ordered_summary() -> None:
