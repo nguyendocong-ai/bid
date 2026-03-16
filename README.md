@@ -38,8 +38,12 @@ trích xuất thông số kỹ thuật phần cứng, và lưu kết quả hợp
 ## Web Search
 
 - Tìm kiếm web cho product matching dùng DuckDuckGo HTML endpoint.
+- `TBMT_WEB_SEARCH_ENABLED`: công tắc tổng cho web search.
+- `TBMT_WEB_SEARCH_SUPPLIER_DISCOVERY_ENABLED`: bật/tắt web search khi tìm supplier theo `product_type` (mặc định kế thừa `TBMT_WEB_SEARCH_ENABLED`).
+- `TBMT_WEB_SEARCH_DATASHEET_ENABLED`: bật/tắt web search cho tìm datasheet URL (mặc định kế thừa `TBMT_WEB_SEARCH_ENABLED`).
 - `TBMT_WEB_SEARCH_PROVIDERS` giữ lại để tương thích ngược (mặc định: `duckduckgo`).
 - `TBMT_WEB_SEARCH_RESULT_LIMIT` giới hạn số link tối đa mỗi query (mặc định: `10`).
+- Khuyến nghị khi build catalog từ nguồn chính chủ: đặt `TBMT_WEB_SEARCH_SUPPLIER_DISCOVERY_ENABLED=false` để dùng curated supplier list theo `product_type`, giảm chậm và giảm nhiễu.
 
 ## URL Seeding (Crawl4AI)
 
@@ -52,14 +56,21 @@ trích xuất thông số kỹ thuật phần cứng, và lưu kết quả hợp
   - `TBMT_SUPPLIER_SITE_URL_SEEDING_MAX_URLS` (mac dinh: `4000`)
   - `TBMT_SUPPLIER_SITE_URL_SEEDING_LIVE_CHECK` (mac dinh: `false`)
   - `TBMT_SUPPLIER_SITE_URL_SEEDING_PATTERN` (mac dinh: `*.pdf`)
+  - `TBMT_SUPPLIER_SITE_SEED_ONLY_MODE` (mac dinh: `true`; `false` de bat crawl Playwright + mo product page fallback)
+  - `TBMT_SUPPLIER_SITE_SEED_CACHE_ENABLED` (mac dinh: `true`)
+  - `TBMT_SUPPLIER_SITE_SEED_CACHE_FILE` (mac dinh: `./tmp/supplier_seed_url_cache.txt`)
 
 ## Vector Index
 
 - `TBMT_VECTOR_INDEX_ENABLED=true|false`: bật/tắt vector index.
 - `TBMT_VECTOR_EMBEDDING_DIMENSIONS`: kích thước hash-embedding (mặc định: `192`).
 - `TBMT_VECTOR_CATALOG_ONLY_MATCHING=true|false`: bỏ qua crawl datasheet theo từng TBMT, chỉ retrieval từ catalog vectors.
+- `TBMT_VECTOR_STRICT_PRODUCT_TYPE_MATCHING=true|false`: khi `true`, retrieval chỉ lấy candidate cùng `product_type`; không fallback sang loại khác nếu scoped result rỗng.
 - `TBMT_VECTOR_RETRIEVAL_TOP_K`: số kết quả datasheet trả về mỗi thiết bị (mặc định: `5`).
 - `TBMT_VECTOR_RETRIEVAL_MIN_SCORE`: ngưỡng điểm retrieval (mặc định: `0.12`).
+- `TBMT_XNK_VECTOR_INDEX_ENABLED=true|false`: bật/tắt index XNK spec vào `product_vector_index`.
+- `TBMT_XNK_SPEC_HINTS_FILE`: đường dẫn file XNK spec JSON (mặc định: `./tmp/xnk_spec_hints.json`).
+- `TBMT_XNK_SPEC_ENRICHMENT_ENABLED=true|false`: bật/tắt append/fallback XNK vào `technical_spec_text` TBMT (mặc định: `false`).
 - Vector được lưu trong bảng `product_vector_index`.
 
 ## Bắt đầu nhanh
@@ -103,16 +114,122 @@ python -m src.main --backfill-product-types
 python -m src.main --build-datasheet-catalog
 ```
 
+6b. Build catalog vector tu Open Icecat:
+
+```bash
+python -m src.main --build-icecat-catalog \
+  --icecat-username your_icecat_user \
+  --icecat-password your_icecat_password \
+  --icecat-max-workers 8 \
+  --icecat-cache-enabled true \
+  --icecat-cache-dir ./tmp/icecat_cache \
+  --icecat-category-keyword monitor,server,switch
+```
+
+6c. Co the dua cau hinh Open Icecat vao `.env`:
+
+```env
+TBMT_ICECAT_USERNAME=your_icecat_user
+TBMT_ICECAT_PASSWORD=your_icecat_password
+TBMT_ICECAT_LANGUAGE=EN
+TBMT_ICECAT_MAX_PRODUCTS=300
+TBMT_ICECAT_MAX_INDEX_ENTRIES=200000
+TBMT_ICECAT_TIMEOUT_SECONDS=30
+TBMT_ICECAT_MAX_WORKERS=8
+TBMT_ICECAT_CACHE_ENABLED=true
+TBMT_ICECAT_CACHE_DIR=./tmp/icecat_cache
+TBMT_ICECAT_INDEX_CACHE_TTL_SECONDS=86400
+TBMT_ICECAT_CATEGORY_KEYWORD=monitor,server,switch
+```
+
+Preset nhanh goi y cho lan build dau:
+
+```env
+TBMT_ICECAT_MAX_PRODUCTS=60
+TBMT_ICECAT_MAX_INDEX_ENTRIES=15000
+TBMT_ICECAT_MAX_WORKERS=12
+TBMT_ICECAT_CATEGORY_KEYWORD=monitor,display,server,switch,camera,nas
+```
+
+Preset coverage goi y de lay nhieu row hon:
+
+```env
+TBMT_ICECAT_MAX_PRODUCTS=150
+TBMT_ICECAT_MAX_INDEX_ENTRIES=60000
+TBMT_ICECAT_TIMEOUT_SECONDS=60
+TBMT_ICECAT_MAX_WORKERS=12
+TBMT_ICECAT_CATEGORY_KEYWORD=monitor,display,server,switch,ethernet,cable,storage,nas,camera,webcam,cctv,surveillance,dome,bullet,ptz
+```
+
+```bash
+python -m src.main --build-icecat-catalog
+```
+
 7. Build catalog trước, sau đó chạy crawl TBMT trong 1 lệnh:
 
 ```bash
 python -m src.main --build-catalog-first
 ```
 
+8. Tự crawl dữ liệu XNK từ UN Comtrade (cần API key):
+
+```bash
+python -m src.main --crawl-xnk --xnk-year 2023 --xnk-cmd-code AG6 --xnk-api-key your_key_here
+```
+
+9. Crawl XNK và build `technical_spec` gợi ý trong 1 lệnh:
+
+```bash
+python -m src.main --crawl-xnk --build-xnk-spec --xnk-year 2022 --xnk-cmd-code AG6 
+  --xnk-output tmp/xnk_spec_hints.json --xnk-hs6-top-k 5000
+```
+
+9b. Có thể đưa phần lớn tham số XNK vào `.env`, sau đó chạy lệnh ngắn:
+
+```env
+TBMT_XNK_YEAR=2023
+TBMT_XNK_CMD_CODE=AG6
+TBMT_XNK_MAX_RECORDS=500
+TBMT_XNK_MAX_PAGES=1
+TBMT_XNK_OUTPUT=tmp/xnk_spec_hints_from_comtrade.json
+TBMT_XNK_TOP_K=20
+TBMT_XNK_HS6_TOP_K=5000
+TBMT_XNK_INCLUDE_DESC=true
+```
+
+```bash
+python -m src.main --crawl-xnk --build-xnk-spec
+```
+
+10. Trích xuất `technical_spec` từ file XNK có sẵn:
+
+```bash
+python -m src.main --build-xnk-spec \
+  --xnk-input raw/un_comtrade/vietnam_trade_2024.json \
+  --xnk-output tmp/xnk_spec_hints.json
+```
+
+
 Ghi chú:
 - Catalog builder crawl các URL nội bộ trên website nhà cung cấp, sau đó lọc URL datasheet.
 - Catalog builder cố gắng thu thập nhiều datasheet cho mỗi cặp `product_type + supplier`.
 - Trong quá trình lọc URL, các datasheet URL đã có trong DB sẽ được bỏ qua tự động.
+- Open Icecat feed thuong yeu cau Basic Auth; neu thieu `--icecat-username/--icecat-password` (hoac env tuong ung) se de bi HTTP 401.
+- Co the dung `--icecat-index-input`/`TBMT_ICECAT_INDEX_INPUT` neu ban da co san file `files.index.xml.gz` tren may local.
+- Nen bat cache local (`TBMT_ICECAT_CACHE_ENABLED=true`) de tai su dung index va product XML; neu run bi dung giua chung, lan chay sau se nhanh hon ro ret nhờ cache.
+- Build Icecat chay theo che do full-refresh cho `ICECAT-CATALOG` (xoa vectors Icecat cu roi index lai), de dam bao ket qua retrieval dung voi bo rule moi nhat.
+- API key Comtrade có thể truyền bằng `--xnk-api-key` hoặc biến môi trường `TBMT_XNK_COMTRADE_API_KEY`.
+- Mặc định crawler gọi Comtrade với `includeDesc=true` để lấy thêm mô tả HS (`cmdDesc`, `customsDesc`); có thể tắt bằng `--xnk-no-include-desc` hoặc `TBMT_XNK_INCLUDE_DESC=false`.
+- Các cờ XNK chính đều có env tương ứng: `TBMT_XNK_YEAR`, `TBMT_XNK_REPORTER_CODE`, `TBMT_XNK_FLOW_CODE`, `TBMT_XNK_PARTNER_CODE`, `TBMT_XNK_CMD_CODE`, `TBMT_XNK_MAX_RECORDS`, `TBMT_XNK_MAX_PAGES`, `TBMT_XNK_INPUT`, `TBMT_XNK_OUTPUT`, `TBMT_XNK_TOP_K`, `TBMT_XNK_HS6_TOP_K`, `TBMT_XNK_CRAWL_OUTPUT`, `TBMT_XNK_INCLUDE_DESC`.
+- Output `build-xnk-spec` gồm 2 lớp:
+  - `hints`: tổng hợp theo `product_type` (dùng trực tiếp cho pipeline hiện tại).
+  - `hs6_hints`: chi tiết theo mã HS6 để tăng độ phủ và truy vết; tự động bổ sung fallback cho HS6 chưa classify.
+- `--xnk-cmd-code` mặc định `AG6` để lấy dữ liệu HS-level phục vụ build spec (không nên dùng `TOTAL` nếu mục tiêu là tạo spec theo product type).
+- Nếu kết quả crawl trả `count=0`, thử năm sớm hơn (ví dụ `2023`) vì một số reporter chưa publish dữ liệu đầy đủ cho năm mới.
+- Pipeline chính (`python -m src.main`) tự đọc file XNK spec từ `TBMT_XNK_SPEC_HINTS_FILE` (mặc định `./tmp/xnk_spec_hints.json`).
+- Mặc định hệ thống index cả `hints` (theo `product_type`) và `hs6_hints` (theo HS6) vào `product_vector_index` (`TBMT_XNK_VECTOR_INDEX_ENABLED=true`) với URL nội bộ dạng `https://xnk.local/spec/<product-type>` và `https://xnk.local/spec/hs6/<hs6>/<product-type>`.
+- `TBMT_XNK_SPEC_ENRICHMENT_ENABLED` mặc định `false`; chỉ bật nếu bạn muốn append/fallback XNK vào `technical_spec_text` của TBMT.
+- Nguồn XNK dạng tổng hợp vĩ mô (ví dụ World Bank indicator XML) không đủ chi tiết để suy ra spec theo model; nên dùng dữ liệu có HS code/mô tả hàng (ví dụ Comtrade dataset).
 - Để tăng độ phủ, tăng các biến:
   - `TBMT_SUPPLIER_SITE_MAX_CRAWL_PAGES`
   - `TBMT_CATALOG_MAX_DATASHEETS_PER_PAIR`
@@ -147,6 +264,9 @@ Môi trường production nên dùng file migration:
   - `supplier` (tùy chọn)
   - `top_k` (tùy chọn, mặc định `5`, tối đa `20`)
   - `min_score` (tùy chọn, mặc định lấy từ `TBMT_VECTOR_RETRIEVAL_MIN_SCORE`)
+- Mỗi item trả về có thêm:
+  - `source` (`datasheet` hoặc `xnk`)
+  - `retrieval_spec_text` (đoạn spec được retrieval từ vector content)
 
 Ví dụ:
 
@@ -165,3 +285,4 @@ Xem tại:
 Tài liệu báo cáo được lưu trong:
 
 - `docs/report`
+

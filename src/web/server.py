@@ -12,6 +12,10 @@ from typing import Any
 from urllib.parse import parse_qs, urlparse
 
 from src.config import Settings
+from src.services.datasheet_relevance import (
+    extract_relevant_datasheet_specs,
+    summarize_datasheet_content,
+)
 
 
 ID_ROUTE = re.compile(r"^/tbmt/(?P<id>\d+)$")
@@ -23,6 +27,7 @@ NON_ITEM_LABEL_PATTERN = re.compile(
 )
 DATASHEET_DEVICE_ROW_PATTERN = re.compile(r"^\s*(\d+)\.\s*(.+?):\s*(.*)$")
 URL_EXTRACT_PATTERN = re.compile(r"https?://[^\s<>\"'`)\]]+", re.IGNORECASE)
+XNK_SPEC_URL_PREFIX = "https://xnk.local/spec/"
 SPEC_NUMERIC_PATTERN = re.compile(
     r"\b\d+(?:[.,]\d+)?\s*(?:mp|fps|hz|khz|mhz|ghz|gb|tb|mb|mm|cm|m|kg|w|kw|v|a|mah|inch|in|lux|db|%)\b",
     re.IGNORECASE,
@@ -348,7 +353,8 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
                             "datasheet_spec_text": self._extract_relevant_datasheet_specs(
                                 technical_spec_text=spec["technical_spec_text"],
                                 datasheet_content=raw_datasheet_text,
-                            ),
+                            )
+                            or summarize_datasheet_content(raw_datasheet_text),
                         }
                     )
 
@@ -375,7 +381,8 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
                         "datasheet_spec_text": self._extract_relevant_datasheet_specs(
                             technical_spec_text="",
                             datasheet_content=raw_datasheet_text,
-                        ),
+                        )
+                        or summarize_datasheet_content(raw_datasheet_text),
                     }
                 )
             rows.append(
@@ -550,106 +557,7 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
         return candidate.rstrip("/").lower()
 
     def _extract_relevant_datasheet_specs(self, *, technical_spec_text: str, datasheet_content: str) -> str:
-        source_spec = (technical_spec_text or "").strip()
-        if not source_spec:
-            return ""
-
-        content = (datasheet_content or "").strip()
-        if not content:
-            return ""
-
-        normalized_source = self._normalize_for_match(source_spec)
-        keyword_tokens, numeric_tokens = self._extract_spec_match_tokens(source_spec)
-        categories = self._detect_spec_categories(normalized_source)
-        category_terms = {
-            category: SPEC_CATEGORY_TERMS.get(category, ())
-            for category in categories
-            if SPEC_CATEGORY_TERMS.get(category)
-        }
-
-        if not keyword_tokens and not numeric_tokens and not categories:
-            return ""
-
-        primary_chunks = self._split_datasheet_chunks(content)
-        if not primary_chunks:
-            return ""
-
-        scored: list[tuple[int, int, int, int, tuple[str, ...], str]] = []
-        for chunk in primary_chunks:
-            normalized_chunk = self._normalize_for_match(chunk)
-            if len(normalized_chunk) < 12:
-                continue
-
-            category_hits = [
-                category
-                for category, terms in category_terms.items()
-                if any(term in normalized_chunk for term in terms)
-            ]
-            numeric_hits = [token for token in numeric_tokens if token in normalized_chunk]
-            keyword_hits = [token for token in keyword_tokens if token in normalized_chunk]
-            if not category_hits and not numeric_hits and len(keyword_hits) < 2:
-                continue
-
-            unique_category_hits = tuple(sorted(set(category_hits)))
-            unique_numeric_hits = set(numeric_hits)
-            unique_keyword_hits = set(keyword_hits)
-
-            score = len(unique_category_hits) * 10 + len(unique_numeric_hits) * 4 + min(6, len(unique_keyword_hits))
-            if ":" in chunk or "|" in chunk:
-                score += 1
-            if re.search(
-                r"\b(h\.?265\+?|h\.?264\+?|dwdr|wdr|3d\s*dnr|hlc|blc|poe|ip67|cmos|microphone|human detection)\b",
-                normalized_chunk,
-            ):
-                score += 2
-            if len(chunk) > 260:
-                score -= 1
-            if score <= 0:
-                continue
-
-            scored.append(
-                (
-                    score,
-                    len(unique_category_hits),
-                    len(unique_numeric_hits),
-                    len(unique_keyword_hits),
-                    unique_category_hits,
-                    chunk.strip(),
-                )
-            )
-
-        if not scored:
-            return ""
-
-        scored.sort(
-            key=lambda value: (value[0], value[1], value[2], value[3], -len(value[5])),
-            reverse=True,
-        )
-        selected: list[str] = []
-        seen_chunks: set[str] = set()
-        covered_categories: set[str] = set()
-
-        for prioritize_new_categories in (True, False):
-            for _, _, _, _, category_hits, chunk in scored:
-                normalized = re.sub(r"\s+", " ", chunk).strip().lower()
-                if normalized in seen_chunks:
-                    continue
-
-                category_set = set(category_hits)
-                if prioritize_new_categories and category_set and category_set.issubset(covered_categories):
-                    continue
-                if prioritize_new_categories and not category_set:
-                    continue
-
-                seen_chunks.add(normalized)
-                selected.append(chunk)
-                covered_categories.update(category_set)
-                if len(selected) >= 8:
-                    break
-            if len(selected) >= 8:
-                break
-
-        return "\n".join(selected)
+        return extract_relevant_datasheet_specs(technical_spec_text, datasheet_content)
 
     @staticmethod
     def _extract_spec_match_tokens(technical_spec_text: str) -> tuple[set[str], set[str]]:
@@ -739,6 +647,7 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
     def _serve_datasheet_search(self, query: str) -> None:
         from src.ai.vector_index import SimpleVectorIndexer
         from src.db.repository import TbmtHardwareRepository
+        from src.services.pipeline import TbmtPipeline
 
         params = parse_qs(query)
         technical_spec = self._clean_param(params.get("technical_spec", [None])[0])
@@ -772,6 +681,16 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
                 min_score=min_score,
                 top_k=top_k,
             )
+            items = TbmtPipeline._filter_disabled_sources(
+                matches=items,
+                xnk_retrieval_enabled=bool(getattr(self.server.settings, "xnk_retrieval_enabled", True)),
+            )
+            normalized_urls = [
+                normalized
+                for item in items
+                if (normalized := self._normalize_datasheet_url(item.datasheet_url))
+            ]
+            datasheet_content_map = repository.get_datasheet_content_map(normalized_urls, max_chars=6000)
 
         payload = {
             "technical_spec": technical_spec,
@@ -787,6 +706,17 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
                     "supplier": item.supplier,
                     "product_name": item.product_name,
                     "datasheet_url": item.datasheet_url,
+                    "source": "xnk" if self._is_xnk_spec_url(item.datasheet_url) else "datasheet",
+                    "retrieval_spec_text": self._extract_relevant_datasheet_specs(
+                        technical_spec_text=technical_spec,
+                        datasheet_content=datasheet_content_map.get(
+                            self._normalize_datasheet_url(item.datasheet_url),
+                            "",
+                        ),
+                    )
+                    or summarize_datasheet_content(
+                        datasheet_content_map.get(self._normalize_datasheet_url(item.datasheet_url), "")
+                    ),
                     "score": round(item.score, 6),
                 }
                 for item in items
@@ -800,6 +730,10 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
             return None
         cleaned = value.strip()
         return cleaned if cleaned else None
+
+    @staticmethod
+    def _is_xnk_spec_url(value: str | None) -> bool:
+        return (value or "").strip().lower().startswith(XNK_SPEC_URL_PREFIX)
 
     def _send_json(self, status_code: HTTPStatus, payload: dict) -> None:
         content = json.dumps(payload, ensure_ascii=True).encode("utf-8")

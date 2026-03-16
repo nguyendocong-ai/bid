@@ -1,6 +1,42 @@
 from __future__ import annotations
 
+from collections import deque
+
 from src.crawler.supplier_datasheet import SupplierDatasheetCrawler
+
+
+class _FakeLink:
+    def __init__(self, href: str, text: str = "") -> None:
+        self._href = href
+        self._text = text
+
+    def get_attribute(self, name: str) -> str | None:
+        if name == "href":
+            return self._href
+        return None
+
+    def inner_text(self) -> str:
+        return self._text
+
+
+class _FakeLocator:
+    def __init__(self, links: list[_FakeLink]) -> None:
+        self._links = links
+
+    def count(self) -> int:
+        return len(self._links)
+
+    def nth(self, index: int) -> _FakeLink:
+        return self._links[index]
+
+
+class _FakePage:
+    def __init__(self, links: list[_FakeLink]) -> None:
+        self._links = links
+
+    def locator(self, selector: str) -> _FakeLocator:
+        assert selector == "a[href]"
+        return _FakeLocator(self._links)
 
 
 def test_supplier_datasheet_returns_none_for_empty_query() -> None:
@@ -9,8 +45,61 @@ def test_supplier_datasheet_returns_none_for_empty_query() -> None:
     assert url is None
 
 
-def test_supplier_datasheet_uses_thread_bridge_inside_event_loop(monkeypatch) -> None:
+def test_supplier_datasheet_does_not_use_thread_bridge_inside_event_loop_in_seed_only_mode(monkeypatch) -> None:
     crawler = SupplierDatasheetCrawler(timeout_ms=5000, headless=True)
+    called = {"run_in_thread": False}
+
+    def fake_run_in_thread(callback, /, **kwargs):
+        called["run_in_thread"] = True
+        return []
+
+    monkeypatch.setattr(crawler, "_is_running_in_event_loop", lambda: True)
+    monkeypatch.setattr(
+        crawler,
+        "_seed_datasheet_urls",
+        lambda **_kwargs: ["https://www.axis.com/dam/public/1a/2b/camera-datasheet.pdf"],
+    )
+    monkeypatch.setattr(crawler, "_run_in_thread", fake_run_in_thread)
+
+    url = crawler.search_datasheet(product_type="Camera", supplier_hints=("Axis",))
+
+    assert url is not None
+    assert "axis.com" in url
+    assert called["run_in_thread"] is False
+
+
+def test_supplier_datasheet_does_not_call_sync_search_in_seed_only_mode(monkeypatch) -> None:
+    crawler = SupplierDatasheetCrawler(timeout_ms=5000, headless=True)
+    calls = {"sync_search": False}
+
+    def fake_sync_search(
+        *,
+        supplier: str,
+        homepage: str,
+        query: str,
+        excluded_urls: set[str],
+        max_results: int,
+        seeded_candidates: list[str] | None = None,
+    ) -> list[str]:
+        calls["sync_search"] = True
+        return ["https://www.axis.com/dam/public/1a/2b/camera-datasheet.pdf"]
+
+    monkeypatch.setattr(crawler, "_is_running_in_event_loop", lambda: False)
+    monkeypatch.setattr(
+        crawler,
+        "_seed_datasheet_urls",
+        lambda **_kwargs: ["https://www.axis.com/dam/public/1a/2b/camera-datasheet.pdf"],
+    )
+    monkeypatch.setattr(crawler, "_search_datasheets_on_supplier_site", fake_sync_search)
+
+    url = crawler.search_datasheet(product_type="Camera", supplier_hints=("Axis", "Hikvision"))
+
+    assert url is not None
+    assert calls["sync_search"] is False
+
+
+def test_supplier_datasheet_uses_thread_bridge_when_seed_only_disabled(monkeypatch) -> None:
+    crawler = SupplierDatasheetCrawler(timeout_ms=5000, headless=True, seed_only_mode=False)
     captured: dict[str, object] = {}
 
     def fake_run_in_thread(callback, /, **kwargs):
@@ -25,15 +114,14 @@ def test_supplier_datasheet_uses_thread_bridge_inside_event_loop(monkeypatch) ->
     url = crawler.search_datasheet(product_type="Camera", supplier_hints=("Axis",))
 
     assert url is not None
-    assert "axis.com" in url
     assert captured["callback"] == crawler._search_datasheets_on_supplier_site
     assert isinstance(captured["kwargs"], dict)
     assert captured["kwargs"]["supplier"] == "Axis"
     assert captured["kwargs"]["query"] == "Camera"
 
 
-def test_supplier_datasheet_calls_sync_search_when_not_in_event_loop(monkeypatch) -> None:
-    crawler = SupplierDatasheetCrawler(timeout_ms=5000, headless=True)
+def test_supplier_datasheet_calls_sync_search_when_seed_only_disabled(monkeypatch) -> None:
+    crawler = SupplierDatasheetCrawler(timeout_ms=5000, headless=True, seed_only_mode=False)
     calls: list[tuple[str, str, str]] = []
 
     def fake_sync_search(
@@ -63,23 +151,14 @@ def test_supplier_datasheet_calls_sync_search_when_not_in_event_loop(monkeypatch
 def test_supplier_datasheet_filters_excluded_urls(monkeypatch) -> None:
     crawler = SupplierDatasheetCrawler(timeout_ms=5000, headless=True)
 
-    def fake_sync_search(
-        *,
-        supplier: str,
-        homepage: str,
-        query: str,
-        excluded_urls: set[str],
-        max_results: int,
-        seeded_candidates: list[str] | None = None,
-    ) -> list[str]:
-        return [
+    monkeypatch.setattr(
+        crawler,
+        "_seed_datasheet_urls",
+        lambda **_kwargs: [
             "https://www.axis.com/dam/public/1a/2b/camera-a.pdf",
             "https://www.axis.com/dam/public/1a/2b/camera-b.pdf",
-        ]
-
-    monkeypatch.setattr(crawler, "_is_running_in_event_loop", lambda: False)
-    monkeypatch.setattr(crawler, "_seed_datasheet_urls", lambda **_kwargs: [])
-    monkeypatch.setattr(crawler, "_search_datasheets_on_supplier_site", fake_sync_search)
+        ],
+    )
 
     urls = crawler.search_datasheets(
         product_type="Camera",
@@ -173,6 +252,107 @@ def test_is_allowed_seed_language_url_accepts_en_vi_and_neutral_rejects_other_la
     assert not crawler._is_allowed_seed_language_url(
         "https://www.axis.com/dam/public/1a/2b/camera-a-datasheet-de-DE.pdf"
     )
+
+
+def test_scan_page_links_skips_non_en_vi_urls() -> None:
+    crawler = SupplierDatasheetCrawler(timeout_ms=5000, headless=True)
+    page = _FakePage(
+        links=[
+            _FakeLink("/dam/public/1a/2b/camera-a-datasheet-en-US.pdf", "Datasheet"),
+            _FakeLink("/dam/public/1a/2b/camera-b-datasheet-de-DE.pdf", "Datasheet"),
+            _FakeLink("/products/camera/c123-en-US", "Camera Product"),
+            _FakeLink("/products/camera/c456-de-DE", "Camera Product"),
+        ]
+    )
+    queue: deque[str] = deque()
+    queued: set[str] = set()
+    visited: set[str] = set()
+    datasheet_candidates: list[str] = []
+    datasheet_seen: set[str] = set()
+
+    crawler._scan_page_links(
+        page=page,
+        base_url="https://www.axis.com/",
+        supplier_domain="axis.com",
+        queue=queue,
+        queued=queued,
+        visited=visited,
+        datasheet_candidates=datasheet_candidates,
+        datasheet_seen=datasheet_seen,
+        queue_limit=20,
+    )
+
+    assert datasheet_candidates == [
+        "https://www.axis.com/dam/public/1a/2b/camera-a-datasheet-en-US.pdf"
+    ]
+    assert list(queue) == ["https://www.axis.com/products/camera/c123-en-US"]
+
+
+def test_extract_datasheet_links_on_page_skips_non_en_vi_urls() -> None:
+    crawler = SupplierDatasheetCrawler(timeout_ms=5000, headless=True)
+    page = _FakePage(
+        links=[
+            _FakeLink("/dam/public/1a/2b/camera-a-datasheet-en-US.pdf", "Datasheet"),
+            _FakeLink("/dam/public/1a/2b/camera-b-datasheet-de-DE.pdf", "Datasheet"),
+            _FakeLink("/dam/public/1a/2b/camera-c-datasheet.pdf", "Datasheet"),
+        ]
+    )
+
+    urls = crawler._extract_datasheet_links_on_page(
+        page=page,
+        base_url="https://www.axis.com/",
+        supplier_domain="axis.com",
+        max_results=10,
+    )
+
+    assert urls == [
+        "https://www.axis.com/dam/public/1a/2b/camera-a-datasheet-en-US.pdf",
+        "https://www.axis.com/dam/public/1a/2b/camera-c-datasheet.pdf",
+    ]
+
+
+def test_supplier_datasheet_seed_cache_skips_urls_on_next_run(monkeypatch, tmp_path) -> None:
+    cache_file = tmp_path / "supplier-seed-cache.txt"
+
+    def fake_run_async_with_timeout(coroutine, **_kwargs):
+        close_fn = getattr(coroutine, "close", None)
+        if callable(close_fn):
+            close_fn()
+        return [
+            "https://www.axis.com/dam/public/1a/2b/camera-a-datasheet.pdf",
+        ]
+
+    crawler_first = SupplierDatasheetCrawler(
+        timeout_ms=5000,
+        headless=True,
+        seed_only_mode=True,
+        seed_cache_enabled=True,
+        seed_cache_file=str(cache_file),
+    )
+    monkeypatch.setattr(crawler_first, "_run_async_with_timeout", fake_run_async_with_timeout)
+
+    first_urls = crawler_first.search_datasheets(
+        product_type="Camera",
+        supplier_hints=("Axis",),
+        max_results=5,
+    )
+
+    crawler_second = SupplierDatasheetCrawler(
+        timeout_ms=5000,
+        headless=True,
+        seed_only_mode=True,
+        seed_cache_enabled=True,
+        seed_cache_file=str(cache_file),
+    )
+    monkeypatch.setattr(crawler_second, "_run_async_with_timeout", fake_run_async_with_timeout)
+    second_urls = crawler_second.search_datasheets(
+        product_type="Camera",
+        supplier_hints=("Axis",),
+        max_results=5,
+    )
+
+    assert first_urls == ["https://www.axis.com/dam/public/1a/2b/camera-a-datasheet.pdf"]
+    assert second_urls == []
 
 
 def test_supplier_datasheet_short_circuits_when_seeded_candidates_enough(monkeypatch) -> None:

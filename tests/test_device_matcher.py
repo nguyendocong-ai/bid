@@ -218,6 +218,25 @@ def test_device_matcher_classifies_cabinet_converter_and_conduit_without_camera_
     assert blocks[3].product_type == "Cable"
 
 
+def test_device_matcher_does_not_force_monitoring_pc_into_server_type() -> None:
+    matcher = TbmtDeviceMatcher(spec_extractor=_AlwaysGenericSpecExtractor(), product_matcher=_FakeProductMatcher())
+    text = """
+    1 Máy tính giám sát
+    CPU Intel Core i7
+    2 Đầu ghi hình 64 kênh
+    Hỗ trợ 8 x 8TB HDD
+    """.strip()
+
+    blocks = matcher.extract_device_blocks(
+        technical_spec_text=text,
+        fallback_product_type="Camera",
+    )
+
+    assert len(blocks) == 2
+    assert blocks[0].product_type == "Hardware equipment"
+    assert blocks[1].product_type == "Storage device"
+
+
 def test_summarize_product_types_returns_unique_ordered_summary() -> None:
     summary = TbmtDeviceMatcher.summarize_product_types(
         [

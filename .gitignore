@@ -1,0 +1,13 @@
+# Local environment
+.env
+bidding-env/
+
+# Python caches
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Generated caches and downloads
+tmp/icecat_cache/
+tmp/downloads/
+tmp/supplier_seed_url_cache.txt

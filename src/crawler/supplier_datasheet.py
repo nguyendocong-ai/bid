@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 from collections import deque
 import inspect
+from pathlib import Path
 import re
 import threading
 import time
@@ -183,6 +184,9 @@ class SupplierDatasheetCrawler:
         url_seeding_max_urls: int = 4000,
         url_seeding_live_check: bool = False,
         url_seeding_pattern: str = "*.pdf",
+        seed_only_mode: bool = True,
+        seed_cache_enabled: bool = False,
+        seed_cache_file: str | None = None,
         logger=None,
     ) -> None:
         self._timeout_ms = max(5000, int(timeout_ms))
@@ -199,7 +203,14 @@ class SupplierDatasheetCrawler:
         self._url_seeding_max_urls = max(1, int(url_seeding_max_urls))
         self._url_seeding_live_check = bool(url_seeding_live_check)
         self._url_seeding_pattern = (url_seeding_pattern or "*.pdf").strip() or "*.pdf"
+        self._seed_only_mode = bool(seed_only_mode)
+        self._seed_cache_enabled = bool(seed_cache_enabled)
+        raw_seed_cache_file = (seed_cache_file or "").strip()
+        self._seed_cache_file = Path(raw_seed_cache_file) if raw_seed_cache_file else Path("./tmp/supplier_seed_url_cache.txt")
+        self._seed_cache_lock = threading.Lock()
+        self._seed_url_cache: set[str] = set()
         self._logger = logger
+        self._load_seed_url_cache()
 
     def search_datasheet(
         self,
@@ -288,6 +299,10 @@ class SupplierDatasheetCrawler:
         excluded_urls: set[str],
         max_results: int,
     ) -> list[str]:
+        def cache_and_return(urls: list[str]) -> list[str]:
+            self._cache_crawled_seed_urls(urls)
+            return urls
+
         supplier_domain = self._extract_domain(homepage)
         seeded_candidates: list[str] = []
         if supplier_domain:
@@ -310,7 +325,17 @@ class SupplierDatasheetCrawler:
                     seeded_count=len(seeded_candidates),
                     max_results=max_results,
                 )
-                return seeded_candidates
+                return cache_and_return(seeded_candidates)
+        if self._seed_only_mode:
+            self._log_info(
+                "supplier_site_seed_only_mode",
+                supplier=supplier,
+                homepage=homepage,
+                query=query,
+                seeded_count=len(seeded_candidates),
+                max_results=max_results,
+            )
+            return cache_and_return(seeded_candidates)
 
         if self._is_running_in_event_loop():
             progress_state: dict[str, object] = {
@@ -334,8 +359,8 @@ class SupplierDatasheetCrawler:
                 progress_state=progress_state,
             )
             if output:
-                return output
-            return seeded_candidates
+                return cache_and_return(output)
+            return cache_and_return(seeded_candidates)
 
         output = self._search_datasheets_on_supplier_site(
             supplier=supplier,
@@ -346,8 +371,8 @@ class SupplierDatasheetCrawler:
             seeded_candidates=seeded_candidates,
         )
         if output:
-            return output
-        return seeded_candidates
+            return cache_and_return(output)
+        return cache_and_return(seeded_candidates)
 
     def _search_datasheet_on_supplier_site(
         self,
@@ -681,6 +706,66 @@ class SupplierDatasheetCrawler:
                 break
         return output
 
+    def _load_seed_url_cache(self) -> None:
+        if not self._seed_cache_enabled:
+            return
+        try:
+            content = self._seed_cache_file.read_text(encoding="utf-8")
+        except OSError:
+            return
+        loaded: set[str] = set()
+        for raw_line in content.splitlines():
+            normalized = self._normalize_compare_url(raw_line)
+            if normalized:
+                loaded.add(normalized)
+        if not loaded:
+            return
+        with self._seed_cache_lock:
+            self._seed_url_cache.update(loaded)
+
+    def _filter_cached_seed_urls(self, urls: list[str]) -> tuple[list[str], int]:
+        if not self._seed_cache_enabled:
+            return list(urls or []), 0
+        cached: set[str]
+        with self._seed_cache_lock:
+            cached = set(self._seed_url_cache)
+        output: list[str] = []
+        skipped = 0
+        for value in urls or []:
+            normalized = self._normalize_compare_url(value)
+            if not normalized:
+                continue
+            if normalized in cached:
+                skipped += 1
+                continue
+            output.append(value)
+        return output, skipped
+
+    def _cache_crawled_seed_urls(self, urls: list[str]) -> None:
+        if not self._seed_cache_enabled:
+            return
+        pending: list[str] = []
+        with self._seed_cache_lock:
+            for value in urls or []:
+                normalized = self._normalize_compare_url(value)
+                if not normalized or normalized in self._seed_url_cache:
+                    continue
+                self._seed_url_cache.add(normalized)
+                pending.append(normalized)
+        if not pending:
+            return
+        try:
+            self._seed_cache_file.parent.mkdir(parents=True, exist_ok=True)
+            with self._seed_cache_file.open("a", encoding="utf-8") as file:
+                for normalized in pending:
+                    file.write(normalized + "\n")
+        except OSError:
+            self._log_info(
+                "supplier_seed_cache_write_failed",
+                cache_file=str(self._seed_cache_file),
+                pending_count=len(pending),
+            )
+
     def _submit_search(self, page, *, query: str) -> bool:
         for selector in SEARCH_INPUT_SELECTORS:
             locator = page.locator(selector)
@@ -736,6 +821,8 @@ class SupplierDatasheetCrawler:
                 continue
             if not self._url_matches_domain(normalized, supplier_domain):
                 continue
+            if not self._is_allowed_seed_language_url(normalized):
+                continue
             seen.add(normalized)
             hint = f"{text} {normalized}".strip()
             if DOCUMENT_HINT_PATTERN.search(hint):
@@ -769,6 +856,8 @@ class SupplierDatasheetCrawler:
             current_url = queue.popleft()
             current_norm = self._normalize_compare_url(current_url)
             if not current_norm or current_norm in visited:
+                continue
+            if not self._is_allowed_seed_language_url(current_url):
                 continue
             visited.add(current_norm)
             crawled_urls.append(current_url)
@@ -872,6 +961,8 @@ class SupplierDatasheetCrawler:
                 continue
             if not self._url_matches_domain(normalized, supplier_domain):
                 continue
+            if not self._is_allowed_seed_language_url(normalized):
+                continue
 
             compare = self._normalize_compare_url(normalized)
             if not compare:
@@ -963,22 +1054,24 @@ class SupplierDatasheetCrawler:
 
         ranked = self._sort_urls_by_query_relevance(urls=output, query=query)
         primary_ranked = self._filter_primary_datasheet_urls(ranked)
+        cached_filtered_ranked, filtered_cached_count = self._filter_cached_seed_urls(primary_ranked)
         self._update_progress(
             progress_state,
             stage="seed_urls_completed",
-            datasheet_candidate_count=len(primary_ranked),
+            datasheet_candidate_count=len(cached_filtered_ranked),
         )
         self._log_info(
             "supplier_url_seeding_completed",
             homepage=homepage,
             query=query,
-            seeded_count=len(primary_ranked),
+            seeded_count=len(cached_filtered_ranked),
             raw_seed_count=len(seeded),
             candidate_count=len(ranked),
             filtered_auxiliary_count=max(0, len(ranked) - len(primary_ranked)),
             filtered_non_en_vi_count=filtered_language_count,
+            filtered_cached_count=filtered_cached_count,
         )
-        return primary_ranked
+        return cached_filtered_ranked
 
     async def _seed_datasheet_urls_async(self, *, homepage: str, query: str) -> list[str]:
         try:
@@ -1294,7 +1387,11 @@ class SupplierDatasheetCrawler:
         max_results: int | None = None,
     ) -> list[str]:
         limit = max(1, int(max_results if max_results is not None else self._max_result_links))
-        if self._is_probable_datasheet_url(product_url) and self._url_matches_domain(product_url, supplier_domain):
+        if (
+            self._is_probable_datasheet_url(product_url)
+            and self._url_matches_domain(product_url, supplier_domain)
+            and self._is_allowed_seed_language_url(product_url)
+        ):
             return [product_url]
 
         page = context.new_page()
@@ -1354,6 +1451,8 @@ class SupplierDatasheetCrawler:
             if not normalized or normalized in seen:
                 continue
             if not self._url_matches_domain(normalized, supplier_domain):
+                continue
+            if not self._is_allowed_seed_language_url(normalized):
                 continue
             if not DOCUMENT_HINT_PATTERN.search(f"{text} {normalized}"):
                 continue

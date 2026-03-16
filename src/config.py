@@ -87,6 +87,8 @@ class Settings:
     log_level: str
     log_format: str
     web_search_enabled: bool
+    web_search_supplier_discovery_enabled: bool
+    web_search_datasheet_enabled: bool
     web_search_providers: tuple[str, ...]
     web_search_result_limit: int
     supplier_site_search_enabled: bool
@@ -97,16 +99,25 @@ class Settings:
     supplier_site_url_seeding_max_urls: int
     supplier_site_url_seeding_live_check: bool
     supplier_site_url_seeding_pattern: str
+    supplier_site_seed_only_mode: bool
+    supplier_site_seed_cache_enabled: bool
+    supplier_site_seed_cache_file: str
     catalog_max_datasheets_per_pair: int
     catalog_web_search_result_limit: int
     catalog_supplier_site_max_result_links: int
     vector_catalog_only_matching: bool
+    vector_strict_product_type_matching: bool
     vector_retrieval_top_k: int
     vector_retrieval_min_score: float
     vector_url_quality_min_score: float
     vector_url_quality_weight: float
     vector_index_enabled: bool
     vector_embedding_dimensions: int
+    xnk_vector_index_enabled: bool
+    xnk_retrieval_enabled: bool
+    xnk_spec_enrichment_enabled: bool
+    xnk_spec_hints_file: str
+    xnk_spec_enrichment_min_chars: int
     api_host: str
     api_port: int
     api_default_page_size: int
@@ -116,6 +127,7 @@ class Settings:
     def from_env(cls) -> "Settings":
         _load_dotenv_file()
         max_results = _as_int(os.getenv("TBMT_MAX_RESULTS"), 200)
+        web_search_enabled = _as_bool(os.getenv("TBMT_WEB_SEARCH_ENABLED"), True)
         return cls(
             base_url=os.getenv("TBMT_BASE_URL", "https://muasamcong.mpi.gov.vn"),
             search_keyword=os.getenv("TBMT_SEARCH_KEYWORD", "camera"),
@@ -136,7 +148,15 @@ class Settings:
             max_tbmt_page_delay_ms=_as_int(os.getenv("TBMT_MAX_PAGE_DELAY_MS"), 2500),
             log_level=os.getenv("TBMT_LOG_LEVEL", "INFO").upper(),
             log_format=os.getenv("TBMT_LOG_FORMAT", "auto").lower(),
-            web_search_enabled=_as_bool(os.getenv("TBMT_WEB_SEARCH_ENABLED"), True),
+            web_search_enabled=web_search_enabled,
+            web_search_supplier_discovery_enabled=_as_bool(
+                os.getenv("TBMT_WEB_SEARCH_SUPPLIER_DISCOVERY_ENABLED"),
+                web_search_enabled,
+            ),
+            web_search_datasheet_enabled=_as_bool(
+                os.getenv("TBMT_WEB_SEARCH_DATASHEET_ENABLED"),
+                web_search_enabled,
+            ),
             web_search_providers=_as_csv_tuple(os.getenv("TBMT_WEB_SEARCH_PROVIDERS"), ("duckduckgo",)),
             web_search_result_limit=_as_int(os.getenv("TBMT_WEB_SEARCH_RESULT_LIMIT"), 10),
             supplier_site_search_enabled=_as_bool(os.getenv("TBMT_SUPPLIER_SITE_SEARCH_ENABLED"), True),
@@ -158,6 +178,16 @@ class Settings:
             ),
             supplier_site_url_seeding_pattern=(os.getenv("TBMT_SUPPLIER_SITE_URL_SEEDING_PATTERN") or "*.pdf").strip()
             or "*.pdf",
+            supplier_site_seed_only_mode=_as_bool(
+                os.getenv("TBMT_SUPPLIER_SITE_SEED_ONLY_MODE"),
+                True,
+            ),
+            supplier_site_seed_cache_enabled=_as_bool(
+                os.getenv("TBMT_SUPPLIER_SITE_SEED_CACHE_ENABLED"),
+                True,
+            ),
+            supplier_site_seed_cache_file=(os.getenv("TBMT_SUPPLIER_SITE_SEED_CACHE_FILE") or "./tmp/supplier_seed_url_cache.txt").strip()
+            or "./tmp/supplier_seed_url_cache.txt",
             catalog_max_datasheets_per_pair=_as_int(os.getenv("TBMT_CATALOG_MAX_DATASHEETS_PER_PAIR"), 40),
             catalog_web_search_result_limit=_as_int(os.getenv("TBMT_CATALOG_WEB_SEARCH_RESULT_LIMIT"), 30),
             catalog_supplier_site_max_result_links=_as_int(
@@ -165,12 +195,22 @@ class Settings:
                 40,
             ),
             vector_catalog_only_matching=_as_bool(os.getenv("TBMT_VECTOR_CATALOG_ONLY_MATCHING"), True),
+            vector_strict_product_type_matching=_as_bool(
+                os.getenv("TBMT_VECTOR_STRICT_PRODUCT_TYPE_MATCHING"),
+                True,
+            ),
             vector_retrieval_top_k=_as_int(os.getenv("TBMT_VECTOR_RETRIEVAL_TOP_K"), 5),
             vector_retrieval_min_score=_as_float(os.getenv("TBMT_VECTOR_RETRIEVAL_MIN_SCORE"), 0.12),
             vector_url_quality_min_score=_as_float(os.getenv("TBMT_VECTOR_URL_QUALITY_MIN_SCORE"), 0.35),
             vector_url_quality_weight=_as_float(os.getenv("TBMT_VECTOR_URL_QUALITY_WEIGHT"), 0.35),
             vector_index_enabled=_as_bool(os.getenv("TBMT_VECTOR_INDEX_ENABLED"), True),
             vector_embedding_dimensions=_as_int(os.getenv("TBMT_VECTOR_EMBEDDING_DIMENSIONS"), 192),
+            xnk_vector_index_enabled=_as_bool(os.getenv("TBMT_XNK_VECTOR_INDEX_ENABLED"), True),
+            xnk_retrieval_enabled=_as_bool(os.getenv("TBMT_XNK_RETRIEVAL_ENABLED"), True),
+            xnk_spec_enrichment_enabled=_as_bool(os.getenv("TBMT_XNK_SPEC_ENRICHMENT_ENABLED"), False),
+            xnk_spec_hints_file=(os.getenv("TBMT_XNK_SPEC_HINTS_FILE") or "./tmp/xnk_spec_hints.json").strip()
+            or "./tmp/xnk_spec_hints.json",
+            xnk_spec_enrichment_min_chars=_as_int(os.getenv("TBMT_XNK_SPEC_ENRICHMENT_MIN_CHARS"), 220),
             api_host=os.getenv("TBMT_API_HOST", "127.0.0.1"),
             api_port=_as_int(os.getenv("TBMT_API_PORT"), 8080),
             api_default_page_size=_as_int(os.getenv("TBMT_API_DEFAULT_PAGE_SIZE"), 20),

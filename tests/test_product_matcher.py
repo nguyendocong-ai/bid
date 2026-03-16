@@ -452,3 +452,76 @@ def test_product_matcher_discover_suppliers_falls_back_to_hints_when_search_empt
     suppliers = matcher.discover_suppliers_by_product_type(product_type="Camera", max_suppliers=3)
 
     assert suppliers == ("Axis", "Hikvision", "Dahua")
+
+
+def test_product_matcher_can_enable_supplier_discovery_web_search_while_disabling_datasheet_web_search(monkeypatch) -> None:
+    matcher = ProductMatcher(
+        enable_web_search=True,
+        enable_supplier_discovery_web_search=True,
+        enable_datasheet_web_search=False,
+    )
+    captured_queries: list[str] = []
+
+    def fake_search_urls(query: str) -> list[str]:
+        captured_queries.append(query)
+        return [
+            "https://www.axis.com/products/network-cameras",
+            "https://www.hikvision.com/en/products/network-cameras/",
+        ]
+
+    monkeypatch.setattr(matcher, "_search_urls", fake_search_urls)
+
+    suppliers = matcher.discover_suppliers_by_product_type(product_type="Camera", max_suppliers=3)
+    datasheet_urls = matcher.search_datasheets_by_product_type(
+        product_type="Camera",
+        supplier_hints=("Axis",),
+        max_results=5,
+    )
+
+    assert suppliers == ("Axis", "Hikvision", "Dahua")
+    assert datasheet_urls == []
+    assert captured_queries
+
+
+def test_product_matcher_can_disable_supplier_discovery_web_search_independently(monkeypatch) -> None:
+    matcher = ProductMatcher(
+        enable_web_search=True,
+        enable_supplier_discovery_web_search=False,
+        enable_datasheet_web_search=True,
+    )
+    called = {"search_urls": False}
+
+    def fake_search_urls(_query: str) -> list[str]:
+        called["search_urls"] = True
+        return []
+
+    monkeypatch.setattr(matcher, "_search_urls", fake_search_urls)
+
+    suppliers = matcher.discover_suppliers_by_product_type(product_type="Camera", max_suppliers=3)
+
+    assert suppliers == ("Axis", "Hikvision", "Dahua")
+    assert called["search_urls"] is False
+
+
+def test_product_matcher_uses_curated_monitor_suppliers_when_supplier_discovery_is_disabled() -> None:
+    matcher = ProductMatcher(
+        enable_web_search=True,
+        enable_supplier_discovery_web_search=False,
+        enable_datasheet_web_search=False,
+    )
+
+    suppliers = matcher.discover_suppliers_by_product_type(product_type="Monitor", max_suppliers=4)
+
+    assert suppliers == ("LG", "Samsung", "iiyama", "Dell")
+
+
+def test_product_matcher_uses_curated_server_suppliers_when_supplier_discovery_is_disabled() -> None:
+    matcher = ProductMatcher(
+        enable_web_search=True,
+        enable_supplier_discovery_web_search=False,
+        enable_datasheet_web_search=False,
+    )
+
+    suppliers = matcher.discover_suppliers_by_product_type(product_type="Server", max_suppliers=3)
+
+    assert suppliers == ("Lenovo", "HPE", "Dell")

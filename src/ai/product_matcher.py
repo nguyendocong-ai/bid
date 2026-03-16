@@ -12,43 +12,44 @@ from dataclasses import dataclass
 
 
 OFFICIAL_DOMAIN_HINTS = {
-    "Camera": ("axis.com", "hikvision.com", "dahuatech.com"),
-    "Network switch": ("cisco.com", "arubanetworks.com", "juniper.net"),
-    "Server": ("dell.com", "hpe.com", "lenovo.com"),
-    "Monitor": ("lg.com", "samsung.com", "dell.com"),
-    "Storage device": ("seagate.com", "wd.com", "synology.com"),
-    "Cable": ("commscope.com", "corning.com", "fs.com"),
+    "Camera": ("axis.com", "hikvision.com", "hanwhavision.com", "dahuasecurity.com", "dahuatech.com"),
+    "Network switch": ("cisco.com", "meraki.com", "juniper.net", "arubanetworks.com", "hpe.com"),
+    "Server": ("lenovopress.lenovo.com", "lenovo.com", "hpe.com", "dell.com", "supermicro.com"),
+    "Monitor": ("lg.com", "samsung.com", "iiyama.com", "dell.com"),
+    "Storage device": ("synology.com", "qnap.com", "seagate.com", "wd.com", "westerndigital.com"),
+    "Cable": ("corning.com", "commscope.com", "panduit.com", "legrand.com", "belden.com"),
     "Network cabinet": ("apc.com", "rittal.com", "legrand.com"),
     "Video converter": ("kramerav.com", "aten.com", "crestron.com"),
 }
 SUPPLIER_HINTS_BY_PRODUCT_TYPE = {
-    "Camera": ("Axis", "Hikvision", "Dahua", "Bosch", "Hanwha Vision"),
-    "Network switch": ("Cisco", "HPE Aruba", "Juniper", "MikroTik", "Ruijie"),
-    "Server": ("Dell", "HPE", "Lenovo", "Supermicro", "Fujitsu"),
-    "Monitor": ("LG", "Samsung", "Dell", "Sony", "Panasonic"),
-    "Storage device": ("Seagate", "Western Digital", "Toshiba", "Synology", "QNAP"),
-    "Cable": ("CommScope", "Corning", "Belden", "Panduit", "Legrand"),
+    "Camera": ("Axis", "Hikvision", "Dahua", "Hanwha Vision", "Bosch"),
+    "Network switch": ("Cisco", "Juniper", "HPE Aruba", "Ruijie", "MikroTik"),
+    "Server": ("Lenovo", "HPE", "Dell", "Supermicro", "Fujitsu"),
+    "Monitor": ("LG", "Samsung", "iiyama", "Dell", "Sony"),
+    "Storage device": ("Synology", "QNAP", "Seagate", "Western Digital", "Toshiba"),
+    "Cable": ("Corning", "CommScope", "Panduit", "Legrand", "Belden"),
     "Network cabinet": ("APC", "Rittal", "Legrand", "Schneider Electric", "Dintek"),
-    "Video converter": ("Kramer", "ATEN", "Crestron", "WyreStorm", "Aurora Multimedia"),
+    "Video converter": ("Kramer", "ATEN", "Crestron", "Aurora Multimedia", "WyreStorm"),
 }
 SUPPLIER_DOMAIN_HINTS = {
     "Axis": ("axis.com",),
     "Hikvision": ("hikvision.com",),
-    "Dahua": ("dahuatech.com",),
+    "Dahua": ("dahuatech.com", "dahuasecurity.com"),
     "Bosch": ("boschsecurity.com", "bosch.com"),
     "Hanwha Vision": ("hanwhavision.com", "hanwha-security.com"),
-    "Cisco": ("cisco.com",),
+    "Cisco": ("cisco.com", "meraki.com"),
     "HPE Aruba": ("arubanetworks.com", "hpe.com"),
     "Juniper": ("juniper.net",),
     "MikroTik": ("mikrotik.com",),
     "Ruijie": ("ruijienetworks.com",),
     "Dell": ("dell.com",),
     "HPE": ("hpe.com",),
-    "Lenovo": ("lenovo.com",),
+    "Lenovo": ("lenovo.com", "lenovopress.lenovo.com"),
     "Supermicro": ("supermicro.com",),
     "Fujitsu": ("fujitsu.com",),
     "LG": ("lg.com",),
     "Samsung": ("samsung.com",),
+    "iiyama": ("iiyama.com",),
     "Sony": ("sony.com",),
     "Panasonic": ("panasonic.com",),
     "Seagate": ("seagate.com",),
@@ -160,6 +161,8 @@ class ProductMatcher:
     def __init__(
         self,
         enable_web_search: bool = True,
+        enable_supplier_discovery_web_search: bool = True,
+        enable_datasheet_web_search: bool = True,
         supplier_site_search_enabled: bool = False,
         supplier_site_search_headless: bool = True,
         supplier_site_search_timeout_ms: int = 20000,
@@ -175,6 +178,9 @@ class ProductMatcher:
         supplier_site_url_seeding_max_urls: int = 4000,
         supplier_site_url_seeding_live_check: bool = False,
         supplier_site_url_seeding_pattern: str = "*.pdf",
+        supplier_site_seed_only_mode: bool = True,
+        supplier_site_seed_cache_enabled: bool = False,
+        supplier_site_seed_cache_file: str | None = None,
         logger=None,
         timeout_seconds: int = 8,
         search_retry_attempts: int = 3,
@@ -184,7 +190,11 @@ class ProductMatcher:
         search_providers: tuple[str, ...] | None = None,
         search_result_limit: int = 20,
     ) -> None:
-        self._enable_web_search = enable_web_search
+        self._enable_web_search = bool(enable_web_search)
+        self._enable_supplier_discovery_web_search = (
+            self._enable_web_search and bool(enable_supplier_discovery_web_search)
+        )
+        self._enable_datasheet_web_search = self._enable_web_search and bool(enable_datasheet_web_search)
         self._logger = logger
         self._timeout_seconds = timeout_seconds
         self._search_retry_attempts = max(1, int(search_retry_attempts))
@@ -217,6 +227,9 @@ class ProductMatcher:
                     url_seeding_max_urls=supplier_site_url_seeding_max_urls,
                     url_seeding_live_check=supplier_site_url_seeding_live_check,
                     url_seeding_pattern=supplier_site_url_seeding_pattern,
+                    seed_only_mode=supplier_site_seed_only_mode,
+                    seed_cache_enabled=supplier_site_seed_cache_enabled,
+                    seed_cache_file=supplier_site_seed_cache_file,
                     logger=logger,
                 )
             except Exception as exc:  # pragma: no cover - optional runtime dependencies
@@ -245,7 +258,7 @@ class ProductMatcher:
         matched_name: str | None = model_hint
         datasheet_url: str | None = None
 
-        if self._enable_web_search and matched_name:
+        if self._enable_datasheet_web_search and matched_name:
             datasheet_url = self._search_datasheet_url(
                 product_type=product_type,
                 matched_product_name=matched_name,
@@ -297,7 +310,7 @@ class ProductMatcher:
             output.append(url)
             if len(output) >= limit:
                 return output
-        if not self._enable_web_search:
+        if not self._enable_datasheet_web_search:
             return output
         preferred_domains = self._preferred_domains_for_suppliers(
             product_type=product_type,
@@ -341,7 +354,7 @@ class ProductMatcher:
             return cached[:limit]
 
         fallback_suppliers = self.supplier_hints_for_product_type(normalized_product_type)
-        if not self._enable_web_search:
+        if not self._enable_supplier_discovery_web_search:
             self._supplier_discovery_cache[cache_key] = fallback_suppliers
             return fallback_suppliers[:limit]
 

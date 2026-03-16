@@ -29,7 +29,7 @@ def test_score_datasheet_url_quality_prefers_datasheet_pdf() -> None:
     assert high_quality > low_quality
 
 
-def test_format_ranked_datasheet_urls_keeps_and_ranks_candidates() -> None:
+def test_format_ranked_datasheet_urls_preserves_match_order() -> None:
     matches = [
         _Match(datasheet_url="https://www.axis.com/support/warranty-policy", score=0.95, supplier="Axis"),
         _Match(
@@ -50,6 +50,7 @@ def test_format_ranked_datasheet_urls_keeps_and_ranks_candidates() -> None:
     assert "axis-p3265-lve-datasheet.pdf" in formatted
     assert "warranty-policy" in formatted
     assert "quality=" in formatted
+    assert formatted.startswith("1) https://www.axis.com/support/warranty-policy")
 
 
 def test_format_ranked_datasheet_urls_returns_none_without_urls() -> None:

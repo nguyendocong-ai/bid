@@ -1,0 +1,13 @@
+{
+  "input_path": "raw\\vn_trade.json",
+  "source_format": "xml",
+  "rows_detected": 50,
+  "rows_classified": 0,
+  "total_hints": 0,
+  "hints": [],
+  "warnings": [
+    "Detected World Bank XML format.",
+    "No HS-level rows could be classified into supported hardware product types.",
+    "XML source appears to be macro-level data (e.g. World Bank indicator); no HS-level technical spec hints generated."
+  ]
+}

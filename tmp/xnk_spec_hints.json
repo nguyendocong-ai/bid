@@ -1,0 +1,39 @@
+{
+  "input_path": "raw\\un_comtrade\\vietnam_trade_2023.json",
+  "source_format": "json",
+  "rows_detected": 500,
+  "rows_classified": 3,
+  "total_hints": 2,
+  "hints": [
+    {
+      "product_type": "Camera",
+      "technical_spec_text": "HS evidence: 852550, 852582. IP camera; min 4MP; H.265/H.264; PoE (802.3af/at); ONVIF; WDR, low-light performance, IP66/IK10.",
+      "evidence": {
+        "rows": 2,
+        "latest_year": 2023,
+        "trade_value_usd": 13699381.9,
+        "quantity_total": 0.0,
+        "net_weight_kg_total": 0.0,
+        "top_hs_codes": [
+          "852550",
+          "852582"
+        ]
+      }
+    },
+    {
+      "product_type": "Storage device",
+      "technical_spec_text": "HS evidence: 852341. Capacity; RAID level; read/write throughput; interface (SATA/SAS/NVMe); endurance and data protection.",
+      "evidence": {
+        "rows": 1,
+        "latest_year": 2023,
+        "trade_value_usd": 5442703.96,
+        "quantity_total": 0.0,
+        "net_weight_kg_total": 0.0,
+        "top_hs_codes": [
+          "852341"
+        ]
+      }
+    }
+  ],
+  "warnings": []
+}

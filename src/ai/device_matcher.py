@@ -392,10 +392,24 @@ class TbmtDeviceMatcher:
             return "Camera"
         if any(token in normalized for token in ("switch", "chuyen mach", "poe", "sfp")):
             return "Network switch"
-        if any(token in normalized for token in ("server", "may chu", "may tinh")):
+        if any(
+            token in normalized
+            for token in (
+                "may tinh giam sat",
+                "bo may tinh",
+                "desktop",
+                "workstation",
+                "mini pc",
+                "pc",
+            )
+        ):
+            return GENERIC_PRODUCT_TYPE
+        if any(token in normalized for token in ("server", "may chu")):
             return "Server"
         if any(token in normalized for token in ("man hinh", "monitor", "tivi", "tv")):
             return "Monitor"
+        if any(token in normalized for token in ("dau ghi", "nvr", "dvr")):
+            return "Storage device"
         if any(token in normalized for token in ("o cung", "storage", "hdd", "ssd", "nas")):
             return "Storage device"
         if any(token in normalized for token in ("odf", "day nhay quang", "module quang", "cap quang")):

@@ -1,0 +1,16 @@
+{
+  "source": "UN Comtrade API",
+  "api_base_url": "https://comtradeapi.un.org/data/v1/get/C/A/HS",
+  "fetched_at": "2026-03-11T06:50:41Z",
+  "request": {
+    "reporterCode": "704",
+    "period": 2024,
+    "flowCode": "M",
+    "partnerCode": "0",
+    "cmdCode": "AG6",
+    "maxRecords": 500000,
+    "maxPages": 1000
+  },
+  "pages_fetched": 0,
+  "dataset": []
+}
