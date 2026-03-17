@@ -107,6 +107,66 @@ def test_crawl_open_icecat_catalog_filters_by_keyword_and_indexes_items(monkeypa
     assert "Display resolution" in item.spec_text
 
 
+def test_crawl_open_icecat_catalog_raw_keeps_items_before_classification(monkeypatch) -> None:
+    index_csv = (
+        "path,prod_id,catname,brand,model_name\n"
+        "products/mystery.xml,1001,Other Devices,Acme,Mystery Unit\n"
+    )
+    mystery_xml = """<?xml version="1.0" encoding="utf-8"?>
+<Product ID="1001">
+  <GeneralInfo ProductName="Mystery Unit" />
+  <Brand Name="Acme" />
+  <Category Name="Other Devices" />
+  <SummaryDescription LongSummaryDescription="Enterprise appliance for office workflow" />
+</Product>
+"""
+
+    def fake_read_source_bytes(*, source: str, headers: dict[str, str], timeout_seconds: int) -> bytes:
+        return index_csv.encode("utf-8")
+
+    def fake_fetch_bytes(*, url: str, headers: dict[str, str], timeout_seconds: int) -> bytes:
+        return mystery_xml.encode("utf-8")
+
+    monkeypatch.setattr(icecat_catalog, "_read_source_bytes", fake_read_source_bytes)
+    monkeypatch.setattr(icecat_catalog, "_fetch_bytes", fake_fetch_bytes)
+
+    raw_result = icecat_catalog.crawl_open_icecat_catalog_raw(
+        index_input_path="dummy-index.csv",
+        max_products=5,
+        cache_enabled=False,
+    )
+    classified_result = icecat_catalog.crawl_open_icecat_catalog(
+        index_input_path="dummy-index.csv",
+        max_products=5,
+        cache_enabled=False,
+    )
+
+    assert raw_result["items_count"] == 1
+    assert raw_result["entries_unclassified"] == 0
+    assert classified_result["items_count"] == 0
+    assert classified_result["entries_unclassified"] == 1
+
+
+def test_classify_open_icecat_catalog_items_works_from_raw_items() -> None:
+    raw_item = icecat_catalog.IcecatRawCatalogItem(
+        product_id="1001",
+        product_name="UltraView 27",
+        brand="Acme",
+        category="Computer Monitors",
+        datasheet_url="https://icecat.biz/rest/product-pdf?productId=1001&lang=en",
+        spec_text="Icecat product: UltraView 27\nBrand: Acme\nCategory: Computer Monitors\nSummary: 27 inch office monitor",
+    )
+
+    result = icecat_catalog.classify_open_icecat_catalog_items([raw_item])
+
+    assert result["entries_unclassified"] == 0
+    assert result["entries_filtered_by_rule"] == 0
+    assert result["items_count"] == 1
+    item = result["items"][0]
+    assert item.product_type == "Monitor"
+    assert item.product_name == "UltraView 27"
+
+
 def test_crawl_open_icecat_catalog_keyword_filter_deferred_for_numeric_index_paths(monkeypatch) -> None:
     index_csv = (
         "path,prod_id,catname,brand,model_name\n"

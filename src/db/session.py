@@ -30,6 +30,12 @@ def _ensure_tbmt_hardware_columns(engine) -> None:
 
     if "suppliers" not in existing_columns:
         alter_statements.append("ALTER TABLE tbmt_hardware ADD COLUMN suppliers TEXT")
+    if "raw_extracted_text" not in existing_columns:
+        alter_statements.append("ALTER TABLE tbmt_hardware ADD COLUMN raw_extracted_text TEXT")
+    if "spec_extractor_version" not in existing_columns:
+        alter_statements.append(
+            "ALTER TABLE tbmt_hardware ADD COLUMN spec_extractor_version INTEGER NOT NULL DEFAULT 0"
+        )
 
     if not alter_statements:
         return

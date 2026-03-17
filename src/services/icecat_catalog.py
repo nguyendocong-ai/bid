@@ -297,6 +297,16 @@ class IcecatCatalogItem:
 
 
 @dataclass(frozen=True)
+class IcecatRawCatalogItem:
+    product_id: str
+    product_name: str
+    brand: str | None
+    category: str | None
+    datasheet_url: str
+    spec_text: str
+
+
+@dataclass(frozen=True)
 class _IndexEntry:
     path: str
     product_id: str | None = None
@@ -306,6 +316,50 @@ class _IndexEntry:
 
 
 def crawl_open_icecat_catalog(
+    *,
+    username: str | None = None,
+    password: str | None = None,
+    language: str = "EN",
+    index_url: str | None = None,
+    index_input_path: str | None = None,
+    max_products: int = 200,
+    max_index_entries: int = 200000,
+    timeout_seconds: int = 30,
+    max_workers: int = 8,
+    category_keywords: tuple[str, ...] | None = None,
+    cache_enabled: bool = True,
+    cache_dir: str | None = "./tmp/icecat_cache",
+    index_cache_ttl_seconds: int = 86400,
+) -> dict:
+    raw_result = crawl_open_icecat_catalog_raw(
+        username=username,
+        password=password,
+        language=language,
+        index_url=index_url,
+        index_input_path=index_input_path,
+        max_products=max_products,
+        max_index_entries=max_index_entries,
+        timeout_seconds=timeout_seconds,
+        max_workers=max_workers,
+        category_keywords=category_keywords,
+        cache_enabled=cache_enabled,
+        cache_dir=cache_dir,
+        index_cache_ttl_seconds=index_cache_ttl_seconds,
+    )
+    raw_items = list(raw_result.pop("items", []))
+    classify_result = classify_open_icecat_catalog_items(raw_items)
+    return {
+        **raw_result,
+        "entries_unclassified": classify_result["entries_unclassified"],
+        "entries_filtered_by_rule": classify_result["entries_filtered_by_rule"],
+        "items_before_classify": classify_result["items_before_classify"],
+        "items_before_dedup": classify_result["items_before_dedup"],
+        "items_count": classify_result["items_count"],
+        "items": classify_result["items"],
+    }
+
+
+def crawl_open_icecat_catalog_raw(
     *,
     username: str | None = None,
     password: str | None = None,
@@ -378,14 +432,12 @@ def crawl_open_icecat_catalog(
         )
     entries = _prioritize_recent_index_entries(entries)
 
-    output_items: list[IcecatCatalogItem] = []
+    output_items: list[IcecatRawCatalogItem] = []
     seen_identity: set[str] = set()
     scanned_entries = 0
     index_filtered_entries = 0
     fetch_failed_entries = 0
     parse_failed_entries = 0
-    unclassified_entries = 0
-    rule_filtered_entries = 0
     product_cache_hits = 0
     product_cache_writes = 0
     pending_entries = iter(entries)
@@ -434,10 +486,6 @@ def crawl_open_icecat_catalog(
                     parse_failed_entries += 1
                 elif result.status == "keyword_filtered":
                     index_filtered_entries += 1
-                elif result.status == "unclassified":
-                    unclassified_entries += 1
-                elif result.status == "rule_filtered":
-                    rule_filtered_entries += 1
                 elif result.status == "success" and result.item is not None:
                     if result.from_cache:
                         product_cache_hits += 1
@@ -469,13 +517,147 @@ def crawl_open_icecat_catalog(
         "entries_filtered_by_keyword": index_filtered_entries,
         "entries_fetch_failed": fetch_failed_entries,
         "entries_parse_failed": parse_failed_entries,
-        "entries_unclassified": unclassified_entries,
-        "entries_filtered_by_rule": rule_filtered_entries,
+        "entries_unclassified": 0,
+        "entries_filtered_by_rule": 0,
         "product_cache_hits": product_cache_hits,
         "product_cache_writes": product_cache_writes,
         "items_count": len(output_items),
         "items": output_items,
     }
+
+
+def classify_open_icecat_catalog_items(raw_items: list[IcecatRawCatalogItem]) -> dict:
+    classified_items: list[IcecatCatalogItem] = []
+    unclassified_entries = 0
+    rule_filtered_entries = 0
+    for raw_item in raw_items:
+        product_type = _infer_product_type(
+            raw_item.spec_text,
+            product_name=raw_item.product_name,
+            category=raw_item.category,
+        )
+        if not product_type:
+            unclassified_entries += 1
+            continue
+        parsed_item = _ParsedProduct(
+            product_id=raw_item.product_id,
+            product_name=raw_item.product_name,
+            brand=raw_item.brand,
+            category=raw_item.category,
+            datasheet_url=raw_item.datasheet_url,
+            spec_text=raw_item.spec_text,
+        )
+        if _is_excluded_non_device_offer(parsed_item, product_type=product_type):
+            rule_filtered_entries += 1
+            continue
+        classified_items.append(
+            IcecatCatalogItem(
+                product_id=raw_item.product_id,
+                product_type=product_type,
+                product_name=raw_item.product_name,
+                brand=raw_item.brand,
+                category=raw_item.category,
+                datasheet_url=raw_item.datasheet_url,
+                spec_text=raw_item.spec_text,
+            )
+        )
+    deduped_items = _dedupe_classified_icecat_items(classified_items)
+    return {
+        "items_before_classify": len(raw_items),
+        "items_before_dedup": len(classified_items),
+        "entries_unclassified": unclassified_entries,
+        "entries_filtered_by_rule": rule_filtered_entries,
+        "items_count": len(deduped_items),
+        "items": deduped_items,
+    }
+
+
+def _dedupe_classified_icecat_items(items: list[IcecatCatalogItem]) -> list[IcecatCatalogItem]:
+    deduped: dict[tuple[str, str], IcecatCatalogItem] = {}
+    for item in items:
+        product_type = (item.product_type or "").strip().lower()
+        datasheet_url = (item.datasheet_url or "").strip().lower()
+        product_id = (item.product_id or "").strip().lower()
+        identity = datasheet_url or product_id
+        if not identity:
+            continue
+        key = (product_type, identity)
+        existing = deduped.get(key)
+        if existing is None:
+            deduped[key] = item
+            continue
+        existing_score = len((existing.spec_text or "").strip())
+        candidate_score = len((item.spec_text or "").strip())
+        if candidate_score > existing_score:
+            deduped[key] = item
+    return list(deduped.values())
+
+
+def serialize_icecat_raw_item(item: IcecatRawCatalogItem) -> dict[str, str | None]:
+    return {
+        "product_id": item.product_id,
+        "product_name": item.product_name,
+        "brand": item.brand,
+        "category": item.category,
+        "datasheet_url": item.datasheet_url,
+        "spec_text": item.spec_text,
+    }
+
+
+def deserialize_icecat_raw_item(payload: dict) -> IcecatRawCatalogItem | None:
+    if not isinstance(payload, dict):
+        return None
+    product_id = _normalize_text(payload.get("product_id"))
+    product_name = _normalize_text(payload.get("product_name"))
+    datasheet_url = _normalize_text(payload.get("datasheet_url"))
+    spec_text = _normalize_text(payload.get("spec_text"))
+    if not product_id or not product_name or not datasheet_url or not spec_text:
+        return None
+    brand = _normalize_text(payload.get("brand")) or None
+    category = _normalize_text(payload.get("category")) or None
+    return IcecatRawCatalogItem(
+        product_id=product_id,
+        product_name=product_name,
+        brand=brand,
+        category=category,
+        datasheet_url=datasheet_url,
+        spec_text=spec_text,
+    )
+
+
+def serialize_icecat_catalog_item(item: IcecatCatalogItem) -> dict[str, str | None]:
+    return {
+        "product_id": item.product_id,
+        "product_type": item.product_type,
+        "product_name": item.product_name,
+        "brand": item.brand,
+        "category": item.category,
+        "datasheet_url": item.datasheet_url,
+        "spec_text": item.spec_text,
+    }
+
+
+def deserialize_icecat_catalog_item(payload: dict) -> IcecatCatalogItem | None:
+    if not isinstance(payload, dict):
+        return None
+    product_id = _normalize_text(payload.get("product_id"))
+    product_type = _normalize_text(payload.get("product_type"))
+    product_name = _normalize_text(payload.get("product_name"))
+    datasheet_url = _normalize_text(payload.get("datasheet_url"))
+    spec_text = _normalize_text(payload.get("spec_text"))
+    if not product_id or not product_type or not product_name or not datasheet_url or not spec_text:
+        return None
+    brand = _normalize_text(payload.get("brand")) or None
+    category = _normalize_text(payload.get("category")) or None
+    return IcecatCatalogItem(
+        product_id=product_id,
+        product_type=product_type,
+        product_name=product_name,
+        brand=brand,
+        category=category,
+        datasheet_url=datasheet_url,
+        spec_text=spec_text,
+    )
 
 
 @dataclass(frozen=True)
@@ -550,20 +732,9 @@ def _process_index_entry(
         if not _parsed_item_matches_keywords(parsed_item, normalized_keywords):
             return _ProcessedEntryResult(status="keyword_filtered")
 
-    product_type = _infer_product_type(
-        parsed_item.spec_text,
-        product_name=parsed_item.product_name,
-        category=parsed_item.category,
-    )
-    if not product_type:
-        return _ProcessedEntryResult(status="unclassified")
-    if _is_excluded_non_device_offer(parsed_item, product_type=product_type):
-        return _ProcessedEntryResult(status="rule_filtered")
-
     identity = (parsed_item.product_id or "").strip() or parsed_item.datasheet_url.strip().lower()
-    item = IcecatCatalogItem(
+    item = IcecatRawCatalogItem(
         product_id=parsed_item.product_id,
-        product_type=product_type,
         product_name=parsed_item.product_name,
         brand=parsed_item.brand,
         category=parsed_item.category,

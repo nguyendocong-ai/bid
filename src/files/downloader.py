@@ -5,6 +5,7 @@ import re
 import urllib.parse
 import urllib.request
 from dataclasses import dataclass
+from ipaddress import ip_address
 from pathlib import Path
 
 
@@ -174,8 +175,13 @@ class FileDownloader:
 
     def _build_headers(self, download_url: str) -> dict[str, str]:
         parsed = urllib.parse.urlparse(download_url)
-        origin = self._origin_url or (f"{parsed.scheme}://{parsed.netloc}" if parsed.scheme and parsed.netloc else None)
-        referer = self._referer_url or (f"{origin.rstrip('/')}/" if origin else None)
+        download_origin = f"{parsed.scheme}://{parsed.netloc}" if parsed.scheme and parsed.netloc else None
+        if self._is_local_proxy_url(parsed):
+            origin = download_origin
+            referer = f"{download_origin.rstrip('/')}/" if download_origin else None
+        else:
+            origin = self._origin_url or download_origin
+            referer = self._referer_url or (f"{origin.rstrip('/')}/" if origin else None)
         headers = {
             "User-Agent": _DEFAULT_BROWSER_USER_AGENT,
             "Accept": "*/*",
@@ -186,6 +192,18 @@ class FileDownloader:
         if referer:
             headers["Referer"] = referer
         return headers
+
+    @staticmethod
+    def _is_local_proxy_url(parsed_url: urllib.parse.ParseResult) -> bool:
+        hostname = (parsed_url.hostname or "").strip().lower()
+        if not hostname:
+            return False
+        if hostname == "localhost":
+            return True
+        try:
+            return ip_address(hostname).is_loopback
+        except ValueError:
+            return False
 
     def _build_candidate_urls(self, source_url: str) -> list[str]:
         source_parsed = urllib.parse.urlparse(source_url)

@@ -4,6 +4,7 @@ import argparse
 import asyncio
 import json
 import os
+import time
 
 
 def _parse_filter_values(raw: str | None) -> tuple[str, ...] | None:
@@ -45,11 +46,15 @@ def _env_bool(name: str, default: bool) -> bool:
 
 
 def backfill_product_types(logger=None) -> dict:
+    return backfill_derived_fields(logger=logger, only_outdated=False)
+
+
+def backfill_derived_fields(logger=None, *, only_outdated: bool = True) -> dict:
     from sqlalchemy import select
 
     from src.ai.device_matcher import DeviceMatch, TbmtDeviceMatcher
     from src.ai.product_matcher import ProductMatcher
-    from src.ai.spec_extractor import TechnicalSpecExtractor
+    from src.ai.spec_extractor import TECHNICAL_SPEC_EXTRACTOR_VERSION, TechnicalSpecExtractor
     from src.ai.vector_index import SimpleVectorIndexer
     from src.config import Settings
     from src.db.models import TbmtHardware
@@ -88,10 +93,14 @@ def backfill_product_types(logger=None) -> dict:
 
     total = 0
     updated = 0
+    skipped_no_source_text = 0
+    skipped_current_version = 0
+    bootstrapped_source_text_count = 0
     retrieval_top_k = max(1, int(settings.vector_retrieval_top_k))
     retrieval_min_score = float(settings.vector_retrieval_min_score)
     quality_min_score = float(settings.vector_url_quality_min_score)
     quality_weight = float(settings.vector_url_quality_weight)
+    current_spec_version = int(TECHNICAL_SPEC_EXTRACTOR_VERSION)
 
     with session_factory() as session:
         repository = TbmtHardwareRepository(session)
@@ -103,15 +112,28 @@ def backfill_product_types(logger=None) -> dict:
                 extra={
                     "event": "backfill_started",
                     "total_records": total,
+                    "only_outdated": only_outdated,
+                    "current_spec_version": current_spec_version,
                     "retrieval_top_k": retrieval_top_k,
                     "retrieval_min_score": retrieval_min_score,
                 },
             )
         for row in rows:
-            technical_spec_text = (row.technical_spec_text or "").strip()
-            if not technical_spec_text:
+            stored_source_text = (getattr(row, "raw_extracted_text", None) or "").strip()
+            source_text = stored_source_text or (row.technical_spec_text or "").strip()
+            if not source_text:
+                skipped_no_source_text += 1
                 continue
-            fallback = spec_extractor.extract(technical_spec_text).product_type
+            row_spec_version = int(getattr(row, "spec_extractor_version", 0) or 0)
+            if only_outdated and stored_source_text and row_spec_version >= current_spec_version:
+                skipped_current_version += 1
+                continue
+            spec_result = spec_extractor.extract(source_text)
+            technical_spec_text = (spec_result.technical_spec_text or "").strip()
+            if not technical_spec_text:
+                skipped_no_source_text += 1
+                continue
+            fallback = spec_result.product_type
             blocks = device_matcher.extract_device_blocks(
                 technical_spec_text=technical_spec_text,
                 fallback_product_type=fallback,
@@ -133,8 +155,19 @@ def backfill_product_types(logger=None) -> dict:
                 supplier_hints_by_product_type=supplier_hints_by_product_type,
             )
             has_changes = False
+            if (getattr(row, "raw_extracted_text", None) or "").strip() != source_text:
+                if not stored_source_text:
+                    bootstrapped_source_text_count += 1
+                row.raw_extracted_text = source_text
+                has_changes = True
+            if row.technical_spec_text != technical_spec_text:
+                row.technical_spec_text = technical_spec_text
+                has_changes = True
             if row.product_type != product_type_summary:
                 row.product_type = product_type_summary
+                has_changes = True
+            if int(getattr(row, "spec_extractor_version", 0) or 0) != current_spec_version:
+                row.spec_extractor_version = current_spec_version
                 has_changes = True
             if row.suppliers != suppliers:
                 row.suppliers = suppliers
@@ -213,6 +246,11 @@ def backfill_product_types(logger=None) -> dict:
     result = {
         "total_records": total,
         "updated_records": updated,
+        "skipped_no_source_text": skipped_no_source_text,
+        "skipped_current_version": skipped_current_version,
+        "bootstrapped_source_text_count": bootstrapped_source_text_count,
+        "spec_extractor_version": current_spec_version,
+        "only_outdated": only_outdated,
         "vector_rows_upserted": 0,
     }
     if backfill_logger is not None:
@@ -459,24 +497,78 @@ def build_icecat_catalog(
     cache_enabled: bool = True,
     cache_dir: str | None = "./tmp/icecat_cache",
     index_cache_ttl_seconds: int = 86400,
+    incremental_mode: bool = False,
 ) -> dict:
-    from sqlalchemy import delete
+    started_at = time.perf_counter()
+    crawl_started_at = time.perf_counter()
+    crawl_result, raw_items = _crawl_icecat_raw_items(
+        username=username,
+        password=password,
+        language=language,
+        index_url=index_url,
+        index_input_path=index_input_path,
+        max_products=max_products,
+        max_index_entries=max_index_entries,
+        timeout_seconds=timeout_seconds,
+        max_workers=max_workers,
+        category_keywords=category_keywords,
+        cache_enabled=cache_enabled,
+        cache_dir=cache_dir,
+        index_cache_ttl_seconds=index_cache_ttl_seconds,
+        output_path=None,
+    )
+    crawl_elapsed_seconds = round(time.perf_counter() - crawl_started_at, 2)
+    classify_started_at = time.perf_counter()
+    classify_result, items = _classify_icecat_catalog_items(
+        raw_items=raw_items,
+        output_path=None,
+    )
+    classify_elapsed_seconds = round(time.perf_counter() - classify_started_at, 2)
+    index_started_at = time.perf_counter()
+    index_result = _index_icecat_catalog_items(
+        items=items,
+        incremental_mode=incremental_mode,
+    )
+    index_elapsed_seconds = round(time.perf_counter() - index_started_at, 2)
+    result = {
+        **crawl_result,
+        **classify_result,
+        **index_result,
+        "crawl_elapsed_seconds": crawl_elapsed_seconds,
+        "classify_elapsed_seconds": classify_elapsed_seconds,
+        "index_elapsed_seconds": index_elapsed_seconds,
+        "elapsed_seconds": round(time.perf_counter() - started_at, 2),
+    }
+    if logger is not None:
+        logger.info(
+            "icecat_catalog_build_completed",
+            extra={"event": "icecat_catalog_build_completed", **result},
+        )
+    return result
 
-    from src.ai.vector_index import SimpleVectorIndexer
-    from src.config import Settings
-    from src.db.models import ProductVectorIndex
-    from src.db.repository import ProductVectorInsertData, TbmtHardwareRepository
-    from src.db.session import build_engine, build_session_factory, init_db
-    from src.services.icecat_catalog import crawl_open_icecat_catalog
 
-    settings = Settings.from_env()
-    icecat_logger = logger
-    engine = build_engine(settings.database_url)
-    init_db(engine)
-    session_factory = build_session_factory(engine)
-    vector_indexer = SimpleVectorIndexer(dimensions=settings.vector_embedding_dimensions)
+def _crawl_icecat_raw_items(
+    *,
+    username: str | None,
+    password: str | None,
+    language: str,
+    index_url: str | None,
+    index_input_path: str | None,
+    max_products: int,
+    max_index_entries: int,
+    timeout_seconds: int,
+    max_workers: int,
+    category_keywords: tuple[str, ...] | None,
+    cache_enabled: bool,
+    cache_dir: str | None,
+    index_cache_ttl_seconds: int,
+    output_path: str | None,
+) -> tuple[dict, list]:
+    from pathlib import Path
 
-    crawl_result = crawl_open_icecat_catalog(
+    from src.services.icecat_catalog import crawl_open_icecat_catalog_raw, serialize_icecat_raw_item
+
+    crawl_result = crawl_open_icecat_catalog_raw(
         username=username,
         password=password,
         language=language,
@@ -492,20 +584,134 @@ def build_icecat_catalog(
         index_cache_ttl_seconds=index_cache_ttl_seconds,
     )
     raw_items = list(crawl_result.pop("items", []))
-    items = _dedupe_icecat_items(raw_items)
+    output_file = (output_path or "").strip()
+    if output_file:
+        payload = {
+            **crawl_result,
+            "items_count": len(raw_items),
+            "items": [serialize_icecat_raw_item(item) for item in raw_items],
+        }
+        _write_json_file(Path(output_file), payload)
+    summary = {
+        **crawl_result,
+        "items_count": len(raw_items),
+        "output_path": output_file,
+    }
+    return summary, raw_items
+
+
+def _classify_icecat_catalog_items(
+    *,
+    raw_items: list | None = None,
+    input_path: str | None = None,
+    output_path: str | None = None,
+) -> tuple[dict, list]:
+    from pathlib import Path
+
+    from src.services.icecat_catalog import (
+        classify_open_icecat_catalog_items,
+        deserialize_icecat_raw_item,
+        serialize_icecat_catalog_item,
+    )
+
+    source_payload: dict[str, object] = {}
+    normalized_input_path = (input_path or "").strip()
+    if raw_items is None:
+        if not normalized_input_path:
+            raise FileNotFoundError(
+                "Khong tim thay file raw Icecat. "
+                "Hay chay `python -m src.main --crawl-icecat-raw` truoc, "
+                "hoac dung `python -m src.main --build-icecat-catalog`."
+            )
+        input_file = Path(normalized_input_path)
+        if not input_file.is_file():
+            raise FileNotFoundError(
+                "Khong tim thay file raw Icecat tai "
+                f"`{input_file.as_posix()}`. "
+                "Hay chay `python -m src.main --crawl-icecat-raw` truoc, "
+                "hoac dung `python -m src.main --build-icecat-catalog`."
+            )
+        payload = json.loads(input_file.read_text(encoding="utf-8"))
+        source_payload = {key: value for key, value in payload.items() if key != "items"}
+        raw_items = [
+            item
+            for item in (deserialize_icecat_raw_item(entry) for entry in payload.get("items", []))
+            if item is not None
+        ]
+
+    classify_result = classify_open_icecat_catalog_items(list(raw_items or []))
+    items = list(classify_result.pop("items", []))
+    output_file = (output_path or "").strip()
+    if output_file:
+        payload = {
+            **source_payload,
+            **classify_result,
+            "items": [serialize_icecat_catalog_item(item) for item in items],
+        }
+        _write_json_file(Path(output_file), payload)
+    summary = {
+        **source_payload,
+        **classify_result,
+        "items_count": len(items),
+        "output_path": output_file,
+    }
+    return summary, items
+
+
+def _index_icecat_catalog_items(*, items: list, incremental_mode: bool) -> dict:
+    from sqlalchemy import delete
+
+    from src.ai.vector_index import SimpleVectorIndexer
+    from src.config import Settings
+    from src.db.models import ProductVectorIndex
+    from src.db.repository import ProductVectorInsertData, TbmtHardwareRepository
+    from src.db.session import build_engine, build_session_factory, init_db
+
+    settings = Settings.from_env()
+    engine = build_engine(settings.database_url)
+    init_db(engine)
+    session_factory = build_session_factory(engine)
+    vector_indexer = SimpleVectorIndexer(dimensions=settings.vector_embedding_dimensions)
+
+    items = _dedupe_icecat_items(list(items))
     items.sort(key=lambda item: (item.product_type, item.product_id, item.datasheet_url))
 
     vector_rows_upserted = 0
     rows_deleted_before_rebuild = 0
+    existing_rows_before_append = 0
+    existing_items_reused = 0
+    new_items_appended = 0
     with session_factory() as session:
-        delete_result = session.execute(
-            delete(ProductVectorIndex).where(ProductVectorIndex.ma_tbmt == "ICECAT-CATALOG")
+        existing_icecat_rows = (
+            session.query(ProductVectorIndex)
+            .filter(ProductVectorIndex.ma_tbmt == "ICECAT-CATALOG")
+            .order_by(ProductVectorIndex.device_index.asc(), ProductVectorIndex.id.asc())
+            .all()
         )
-        rows_deleted_before_rebuild = int(delete_result.rowcount or 0)
-        session.commit()
+        existing_rows_before_append = len(existing_icecat_rows)
+        if not incremental_mode:
+            delete_result = session.execute(
+                delete(ProductVectorIndex).where(ProductVectorIndex.ma_tbmt == "ICECAT-CATALOG")
+            )
+            rows_deleted_before_rebuild = int(delete_result.rowcount or 0)
+            session.commit()
+
+        identity_state = _build_existing_icecat_identity_state(existing_icecat_rows)
         repository = TbmtHardwareRepository(session)
         rows: list[ProductVectorInsertData] = []
         for index, item in enumerate(items, start=1):
+            if incremental_mode:
+                device_index, existing_vector_key, was_existing = _assign_icecat_incremental_identity(
+                    item=item,
+                    identity_state=identity_state,
+                )
+                if was_existing:
+                    existing_items_reused += 1
+                else:
+                    new_items_appended += 1
+            else:
+                device_index = index
+                existing_vector_key = None
             supplier = (item.brand or "").strip() or None
             category = (item.category or "").strip()
             label_tail = supplier or "Icecat"
@@ -513,7 +719,7 @@ def build_icecat_catalog(
                 label_tail = f"{label_tail} | {category}"
             document = vector_indexer.build_document(
                 ma_tbmt="ICECAT-CATALOG",
-                device_index=index,
+                device_index=device_index,
                 device_label=f"{item.product_type} | {label_tail}",
                 product_type=item.product_type,
                 supplier=supplier,
@@ -523,7 +729,7 @@ def build_icecat_catalog(
             )
             rows.append(
                 ProductVectorInsertData(
-                    vector_key=document.vector_key,
+                    vector_key=existing_vector_key or document.vector_key,
                     ma_tbmt="ICECAT-CATALOG",
                     device_index=document.device_index,
                     product_type=document.product_type,
@@ -538,19 +744,68 @@ def build_icecat_catalog(
             vector_rows_upserted = repository.upsert_product_vectors(rows)
 
     engine.dispose()
-    result = {
-        **crawl_result,
-        "items_before_dedup": len(raw_items),
+    return {
         "items_indexed": len(items),
+        "incremental_mode": bool(incremental_mode),
+        "existing_rows_before_append": existing_rows_before_append,
+        "existing_items_reused": existing_items_reused,
+        "new_items_appended": new_items_appended,
         "rows_deleted_before_rebuild": rows_deleted_before_rebuild,
         "vector_rows_upserted": vector_rows_upserted,
     }
-    if icecat_logger is not None:
-        icecat_logger.info(
-            "icecat_catalog_build_completed",
-            extra={"event": "icecat_catalog_build_completed", **result},
+
+
+def _write_json_file(path, payload: dict) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
+
+
+def _load_icecat_items_for_index(
+    *,
+    classified_input_path: str | None,
+    raw_input_path: str | None,
+    classified_output_path: str | None,
+) -> tuple[dict | None, list]:
+    from pathlib import Path
+
+    from src.services.icecat_catalog import deserialize_icecat_catalog_item
+
+    normalized_classified_path = (classified_input_path or "").strip()
+    if normalized_classified_path:
+        classified_file = Path(normalized_classified_path)
+        if classified_file.is_file():
+            payload = json.loads(classified_file.read_text(encoding="utf-8"))
+            items = [
+                item
+                for item in (
+                    deserialize_icecat_catalog_item(entry) for entry in payload.get("items", [])
+                )
+                if item is not None
+            ]
+            return None, items
+
+    normalized_raw_path = (raw_input_path or "").strip()
+    if normalized_raw_path and Path(normalized_raw_path).is_file():
+        classify_result, items = _classify_icecat_catalog_items(
+            raw_items=None,
+            input_path=normalized_raw_path,
+            output_path=classified_output_path,
         )
-    return result
+        return classify_result, items
+
+    attempted_paths: list[str] = []
+    if normalized_classified_path:
+        attempted_paths.append(f"classified={Path(normalized_classified_path).as_posix()}")
+    if normalized_raw_path:
+        attempted_paths.append(f"raw={Path(normalized_raw_path).as_posix()}")
+    attempted_text = ", ".join(attempted_paths) if attempted_paths else "khong co path nao duoc cau hinh"
+    raise FileNotFoundError(
+        "Khong tim thay file Icecat de index. "
+        "Hay chay `python -m src.main --crawl-icecat-raw` roi "
+        "`python -m src.main --classify-icecat`, "
+        "hoac dung `python -m src.main --build-icecat-catalog`. "
+        f"Da thu: {attempted_text}."
+    )
 
 
 def _dedupe_icecat_items(items: list) -> list:
@@ -572,6 +827,58 @@ def _dedupe_icecat_items(items: list) -> list:
         if candidate_score > existing_score:
             deduped[key] = item
     return list(deduped.values())
+
+
+def _normalize_icecat_identity(*, datasheet_url: str | None, product_name: str | None) -> str:
+    normalized_url = (datasheet_url or "").strip().lower()
+    if normalized_url:
+        return normalized_url
+    normalized_name = (product_name or "").strip().lower()
+    if normalized_name:
+        return normalized_name
+    return ""
+
+
+def _build_existing_icecat_identity_state(rows) -> dict[str, object]:
+    identity_to_row: dict[str, object] = {}
+    max_device_index = 0
+    for row in rows:
+        max_device_index = max(max_device_index, int(getattr(row, "device_index", 0) or 0))
+        identity = _normalize_icecat_identity(
+            datasheet_url=getattr(row, "datasheet_url", None),
+            product_name=getattr(row, "product_name", None),
+        )
+        if not identity or identity in identity_to_row:
+            continue
+        identity_to_row[identity] = row
+    return {
+        "identity_to_row": identity_to_row,
+        "max_device_index": max_device_index,
+        "new_index_by_identity": {},
+    }
+
+
+def _assign_icecat_incremental_identity(*, item, identity_state: dict[str, object]) -> tuple[int, str | None, bool]:
+    identity = _normalize_icecat_identity(
+        datasheet_url=getattr(item, "datasheet_url", None),
+        product_name=getattr(item, "product_name", None),
+    )
+    identity_to_row = identity_state["identity_to_row"]
+    new_index_by_identity = identity_state["new_index_by_identity"]
+    existing_row = identity_to_row.get(identity) if identity else None
+    if existing_row is not None:
+        return (
+            int(getattr(existing_row, "device_index", 0) or 0),
+            (getattr(existing_row, "vector_key", "") or "").strip() or None,
+            True,
+        )
+    if identity and identity in new_index_by_identity:
+        return int(new_index_by_identity[identity]), None, False
+    next_index = int(identity_state["max_device_index"]) + 1
+    identity_state["max_device_index"] = next_index
+    if identity:
+        new_index_by_identity[identity] = next_index
+    return next_index, None, False
 
 
 async def run_once(
@@ -624,7 +931,12 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--backfill-product-types",
         action="store_true",
-        help="Recompute product_type and suppliers summary for existing records in DB",
+        help="Recompute all derived TBMT fields for existing records in DB",
+    )
+    parser.add_argument(
+        "--backfill-derived-fields",
+        action="store_true",
+        help="Recompute only outdated TBMT derived fields using stored source text and parser version",
     )
     parser.add_argument(
         "--build-datasheet-catalog",
@@ -635,6 +947,21 @@ def parse_args() -> argparse.Namespace:
         "--build-icecat-catalog",
         action="store_true",
         help="Crawl Open Icecat product specs and index extracted profiles into vector DB",
+    )
+    parser.add_argument(
+        "--crawl-icecat-raw",
+        action="store_true",
+        help="Crawl Open Icecat and save parsed raw items without classification",
+    )
+    parser.add_argument(
+        "--classify-icecat",
+        action="store_true",
+        help="Classify previously crawled Icecat raw items into product_type-specific records",
+    )
+    parser.add_argument(
+        "--index-icecat",
+        action="store_true",
+        help="Index previously classified Icecat records into product_vector_index",
     )
     parser.add_argument(
         "--build-catalog-first",
@@ -675,6 +1002,26 @@ def parse_args() -> argparse.Namespace:
         "--icecat-index-input",
         default=_env_optional_str("TBMT_ICECAT_INDEX_INPUT"),
         help="Optional local Icecat index file path (env: TBMT_ICECAT_INDEX_INPUT)",
+    )
+    parser.add_argument(
+        "--icecat-raw-input",
+        default=_env_str("TBMT_ICECAT_RAW_INPUT", "./tmp/icecat_raw_items.json"),
+        help="Path to Icecat raw-items JSON file (env: TBMT_ICECAT_RAW_INPUT)",
+    )
+    parser.add_argument(
+        "--icecat-raw-output",
+        default=_env_str("TBMT_ICECAT_RAW_OUTPUT", "./tmp/icecat_raw_items.json"),
+        help="Output path for Icecat raw-items JSON file (env: TBMT_ICECAT_RAW_OUTPUT)",
+    )
+    parser.add_argument(
+        "--icecat-classified-input",
+        default=_env_str("TBMT_ICECAT_CLASSIFIED_INPUT", "./tmp/icecat_catalog_items.json"),
+        help="Path to classified Icecat catalog JSON file (env: TBMT_ICECAT_CLASSIFIED_INPUT)",
+    )
+    parser.add_argument(
+        "--icecat-classified-output",
+        default=_env_str("TBMT_ICECAT_CLASSIFIED_OUTPUT", "./tmp/icecat_catalog_items.json"),
+        help="Output path for classified Icecat catalog JSON file (env: TBMT_ICECAT_CLASSIFIED_OUTPUT)",
     )
     parser.add_argument(
         "--icecat-max-products",
@@ -722,6 +1069,20 @@ def parse_args() -> argparse.Namespace:
         default=_env_optional_str("TBMT_ICECAT_CATEGORY_KEYWORD"),
         help="Optional keyword filter for Icecat category/name/path (comma-separated)",
     )
+    icecat_incremental_default = _env_bool("TBMT_ICECAT_INCREMENTAL_MODE", False)
+    parser.add_argument(
+        "--icecat-incremental",
+        dest="icecat_incremental_mode",
+        action="store_true",
+        help="Append/update Icecat rows without deleting the existing ICECAT-CATALOG first (env: TBMT_ICECAT_INCREMENTAL_MODE)",
+    )
+    parser.add_argument(
+        "--icecat-full-rebuild",
+        dest="icecat_incremental_mode",
+        action="store_false",
+        help="Delete existing ICECAT-CATALOG rows before rebuilding",
+    )
+    parser.set_defaults(icecat_incremental_mode=icecat_incremental_default)
     parser.add_argument(
         "--crawl-xnk",
         action="store_true",
@@ -833,8 +1194,11 @@ def main() -> None:
     icecat_category_keywords = _parse_filter_values(args.icecat_category_keyword)
     xnk_crawl_result: dict | None = None
 
-    if args.backfill_product_types:
-        result = backfill_product_types(logger=logger)
+    if args.backfill_product_types or args.backfill_derived_fields:
+        result = backfill_derived_fields(
+            logger=logger,
+            only_outdated=bool(args.backfill_derived_fields and not args.backfill_product_types),
+        )
         print(json.dumps(result, ensure_ascii=True))
         return
     if args.build_datasheet_catalog:
@@ -843,6 +1207,53 @@ def main() -> None:
             product_types_filter=catalog_product_types,
             suppliers_filter=catalog_suppliers,
         )
+        print(json.dumps(result, ensure_ascii=True))
+        return
+    if args.crawl_icecat_raw:
+        result, _ = _crawl_icecat_raw_items(
+            username=args.icecat_username,
+            password=args.icecat_password,
+            language=args.icecat_language,
+            index_url=args.icecat_index_url,
+            index_input_path=args.icecat_index_input,
+            max_products=args.icecat_max_products,
+            max_index_entries=args.icecat_max_index_entries,
+            timeout_seconds=args.icecat_timeout_seconds,
+            max_workers=args.icecat_max_workers,
+            cache_enabled=args.icecat_cache_enabled,
+            cache_dir=args.icecat_cache_dir,
+            index_cache_ttl_seconds=args.icecat_index_cache_ttl_seconds,
+            category_keywords=icecat_category_keywords,
+            output_path=args.icecat_raw_output,
+        )
+        print(json.dumps(result, ensure_ascii=True))
+        return
+    if args.classify_icecat:
+        try:
+            result, _ = _classify_icecat_catalog_items(
+                raw_items=None,
+                input_path=args.icecat_raw_input,
+                output_path=args.icecat_classified_output,
+            )
+        except FileNotFoundError as exc:
+            raise SystemExit(str(exc)) from exc
+        print(json.dumps(result, ensure_ascii=True))
+        return
+    if args.index_icecat:
+        try:
+            classify_result, items = _load_icecat_items_for_index(
+                classified_input_path=args.icecat_classified_input,
+                raw_input_path=args.icecat_raw_input,
+                classified_output_path=args.icecat_classified_output,
+            )
+        except FileNotFoundError as exc:
+            raise SystemExit(str(exc)) from exc
+        result = _index_icecat_catalog_items(
+            items=items,
+            incremental_mode=args.icecat_incremental_mode,
+        )
+        if classify_result is not None:
+            result = {"classify": classify_result, **result}
         print(json.dumps(result, ensure_ascii=True))
         return
     if args.build_icecat_catalog:
@@ -861,6 +1272,7 @@ def main() -> None:
             cache_dir=args.icecat_cache_dir,
             index_cache_ttl_seconds=args.icecat_index_cache_ttl_seconds,
             category_keywords=icecat_category_keywords,
+            incremental_mode=args.icecat_incremental_mode,
         )
         print(json.dumps(result, ensure_ascii=True))
         return

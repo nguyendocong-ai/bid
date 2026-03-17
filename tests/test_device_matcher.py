@@ -87,10 +87,13 @@ def test_device_matcher_extracts_blocks_from_numbered_text_without_pipe() -> Non
 
     assert len(blocks) == 3
     assert blocks[0].index == 1
+    assert blocks[0].label == "Thiet bi may chu"
     assert blocks[0].product_type == "Server"
     assert blocks[1].index == 2
+    assert blocks[1].label == "Man hinh giam sat"
     assert blocks[1].product_type == "Monitor"
     assert blocks[2].index == 3
+    assert blocks[2].label == "Switch Access PoE"
     assert blocks[2].product_type == "Network switch"
 
 
@@ -153,6 +156,29 @@ def test_device_matcher_fallback_label_skips_generic_technical_heading() -> None
     assert blocks[0].product_type == "Camera"
 
 
+def test_device_matcher_splits_plus_prefixed_device_sections() -> None:
+    matcher = TbmtDeviceMatcher(spec_extractor=_AlwaysGenericSpecExtractor(), product_matcher=_FakeProductMatcher())
+    text = """
+    b. Yeu cau ky thuat
+    + Camera Bullet (camere ong)
+    Do phan giai toi thieu 2MP
+    + Camera Dome (camera ban cau)
+    Chuan bao ve IP67 + IK08
+    """.strip()
+
+    blocks = matcher.extract_device_blocks(
+        technical_spec_text=text,
+        fallback_product_type="Camera",
+    )
+
+    assert [block.index for block in blocks] == [1, 2]
+    assert [block.label for block in blocks] == [
+        "Camera Bullet (camere ong)",
+        "Camera Dome (camera ban cau)",
+    ]
+    assert [block.product_type for block in blocks] == ["Camera", "Camera"]
+
+
 def test_device_matcher_infers_product_type_from_label_even_if_global_fallback_is_camera() -> None:
     matcher = TbmtDeviceMatcher(spec_extractor=_AlwaysGenericSpecExtractor(), product_matcher=_FakeProductMatcher())
     text = """
@@ -191,6 +217,69 @@ def test_device_matcher_does_not_force_camera_fallback_for_unknown_numbered_item
     assert len(blocks) == 2
     assert blocks[0].product_type == "Hardware equipment"
     assert blocks[1].product_type == "Hardware equipment"
+
+
+def test_device_matcher_merges_wrapped_numbered_item_labels_and_drops_page_numbers() -> None:
+    matcher = TbmtDeviceMatcher(spec_extractor=_AlwaysGenericSpecExtractor(), product_matcher=_FakeProductMatcher())
+    text = """
+    8 Camera Bullet trong
+    nha
+    - Do phan giai: 4 megapixel.
+    9 Camera Bullet ngoai
+    troi
+    - Do phan giai: 5 megapixel.
+    10 Thiet bi Radar
+    - Tan so lam viec: 60 den 64 GHz.
+    11 Cham cong khuon
+    mat
+    - Man hinh cam ung: LCD 7 inch.
+    12 Tu Ky thuat trung
+    tam Tu rack 19 inches 42UD800
+    146
+    14 ODF trung tam Lap dat, han noi ODF cap soi quang, loai ODF
+    48FO
+    15 ODF nhanh Lap dat, han noi ODF cap soi quang, loai ODF
+    8FO
+    """.strip()
+
+    blocks = matcher.extract_device_blocks(
+        technical_spec_text=text,
+        fallback_product_type="Hardware equipment",
+    )
+
+    assert [block.index for block in blocks] == [8, 9, 10, 11, 12, 14, 15]
+    assert blocks[0].label == "Camera Bullet trong nha"
+    assert blocks[1].label == "Camera Bullet ngoai troi"
+    assert blocks[3].label == "Cham cong khuon mat"
+    assert blocks[3].text.startswith("11 Cham cong khuon mat\n- Man hinh cam ung: LCD 7 inch.")
+    assert blocks[4].label == "Tu Ky thuat trung tam Tu rack 19 inches 42UD800"
+    assert blocks[4].text == "12 Tu Ky thuat trung tam Tu rack 19 inches 42UD800"
+    assert blocks[5].label.endswith("48FO")
+    assert blocks[6].label.endswith("8FO")
+    assert all("146" not in block.text for block in blocks)
+
+
+def test_device_matcher_accepts_large_index_gap_for_strong_hardware_headers() -> None:
+    matcher = TbmtDeviceMatcher(spec_extractor=_AlwaysGenericSpecExtractor(), product_matcher=_FakeProductMatcher())
+    text = """
+    10 Thiet bi Radar
+    - Tan so lam viec: 60 den 64 GHz.
+    mat
+    - Man hinh cam ung: LCD 7 inch.
+    16 Cap mang Cap mang UTP CAT6E
+    17 Cap quang Cap quang Single Mode 8FO
+    18 Cap nguon Lap dat day dan 2 ruot - 2x4mm2
+    """.strip()
+
+    blocks = matcher.extract_device_blocks(
+        technical_spec_text=text,
+        fallback_product_type="Hardware equipment",
+    )
+
+    assert [block.index for block in blocks] == [10, 16, 17, 18]
+    assert blocks[1].label == "Cap mang Cap mang UTP CAT6E"
+    assert blocks[2].label == "Cap quang Cap quang Single Mode 8FO"
+    assert blocks[3].label == "Cap nguon Lap dat day dan 2 ruot - 2x4mm2"
 
 
 def test_device_matcher_classifies_cabinet_converter_and_conduit_without_camera_fallback() -> None:
@@ -301,6 +390,30 @@ def test_device_matcher_excludes_accessory_package_rows() -> None:
 
     assert [block.index for block in blocks] == [1, 3]
     assert [block.product_type for block in blocks] == ["Camera", "Network switch"]
+
+
+def test_device_matcher_excludes_labor_rows_even_if_label_mentions_hardware() -> None:
+    matcher = TbmtDeviceMatcher(spec_extractor=_AlwaysGenericSpecExtractor(), product_matcher=_FakeProductMatcher())
+    text = """
+    19 Tu rack 10u
+    Kich thuoc 60 x 54 x 50 cm
+    20 Nhan cong lap mat camera
+    Bao dam chat luong
+    21 Nhan cong keo day quang
+    Bao dam chat luong
+    22 Nhan cong han quang - Bao dam chat luong
+    23 Tu rack 6u
+    Kich thuoc 30 x 54 x 50 cm
+    """.strip()
+
+    blocks = matcher.extract_device_blocks(
+        technical_spec_text=text,
+        fallback_product_type="Camera",
+    )
+
+    assert [block.index for block in blocks] == [19, 23]
+    assert [block.label for block in blocks] == ["Tu rack 10u", "Tu rack 6u"]
+    assert all(block.product_type == "Network cabinet" for block in blocks)
 
 
 def test_device_matcher_treats_heading_only_spec_as_empty() -> None:

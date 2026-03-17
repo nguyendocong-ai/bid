@@ -24,6 +24,8 @@ class TbmtInsertData:
     matched_product_name: str | None
     datasheet_url: str | None
     source_url: str
+    raw_extracted_text: str | None = None
+    spec_extractor_version: int = 0
     suppliers: str | None = None
 
 
@@ -66,6 +68,7 @@ class TbmtRecord:
     title: str
     product_type: str
     technical_spec_text: str
+    spec_extractor_version: int
     matched_product_name: str | None
     datasheet_url: str | None
     suppliers: str | None
@@ -79,6 +82,7 @@ class TbmtRecord:
             "title": self.title,
             "product_type": self.product_type,
             "technical_spec_text": self.technical_spec_text,
+            "spec_extractor_version": self.spec_extractor_version,
             "matched_product_name": self.matched_product_name,
             "datasheet_url": self.datasheet_url,
             "suppliers": self.suppliers,
@@ -102,7 +106,9 @@ class TbmtHardwareRepository:
             ma_tbmt=item.ma_tbmt,
             title=item.title,
             product_type=item.product_type,
+            raw_extracted_text=item.raw_extracted_text,
             technical_spec_text=item.technical_spec_text,
+            spec_extractor_version=int(item.spec_extractor_version),
             matched_product_name=item.matched_product_name,
             datasheet_url=item.datasheet_url,
             suppliers=item.suppliers,
@@ -126,7 +132,9 @@ class TbmtHardwareRepository:
                 ma_tbmt=item.ma_tbmt,
                 title=item.title,
                 product_type=item.product_type,
+                raw_extracted_text=item.raw_extracted_text,
                 technical_spec_text=item.technical_spec_text,
+                spec_extractor_version=int(item.spec_extractor_version),
                 matched_product_name=item.matched_product_name,
                 datasheet_url=item.datasheet_url,
                 suppliers=item.suppliers,
@@ -137,7 +145,9 @@ class TbmtHardwareRepository:
         else:
             row.title = item.title
             row.product_type = item.product_type
+            row.raw_extracted_text = item.raw_extracted_text
             row.technical_spec_text = item.technical_spec_text
+            row.spec_extractor_version = int(item.spec_extractor_version)
             row.matched_product_name = item.matched_product_name
             row.datasheet_url = item.datasheet_url
             row.suppliers = item.suppliers
@@ -472,6 +482,7 @@ class TbmtHardwareRepository:
             title=row.title,
             product_type=row.product_type,
             technical_spec_text=row.technical_spec_text,
+            spec_extractor_version=int(getattr(row, "spec_extractor_version", 0) or 0),
             matched_product_name=row.matched_product_name,
             datasheet_url=row.datasheet_url,
             suppliers=row.suppliers,

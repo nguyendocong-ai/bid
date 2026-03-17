@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from types import SimpleNamespace
+
 from src.web.server import TbmtRequestHandler, parse_date, parse_float, parse_positive_int
 from src.services.datasheet_relevance import summarize_datasheet_content
 
@@ -63,6 +65,38 @@ def test_is_xnk_spec_url() -> None:
     assert handler._is_xnk_spec_url("https://example.com/spec.pdf") is False
 
 
+def test_parse_multipart_form_data_extracts_fields_and_file() -> None:
+    body = (
+        b"--boundary123\r\n"
+        b'Content-Disposition: form-data; name="product_type"\r\n\r\n'
+        b"Camera\r\n"
+        b"--boundary123\r\n"
+        b'Content-Disposition: form-data; name="top_k"\r\n\r\n'
+        b"5\r\n"
+        b"--boundary123\r\n"
+        b'Content-Disposition: form-data; name="file"; filename="yeu-cau.docx"\r\n'
+        b"Content-Type: application/vnd.openxmlformats-officedocument.wordprocessingml.document\r\n\r\n"
+        b"fake-docx-content\r\n"
+        b"--boundary123--\r\n"
+    )
+
+    fields, files = TbmtRequestHandler._parse_multipart_form_data(
+        content_type="multipart/form-data; boundary=boundary123",
+        body=body,
+    )
+
+    assert fields == {"product_type": "Camera", "top_k": "5"}
+    assert len(files) == 1
+    assert files[0]["name"] == "file"
+    assert files[0]["filename"] == "yeu-cau.docx"
+    assert files[0]["content"] == b"fake-docx-content"
+
+
+def test_sanitize_upload_filename_strips_paths() -> None:
+    assert TbmtRequestHandler._sanitize_upload_filename("../tmp/spec.pdf") == "spec.pdf"
+    assert TbmtRequestHandler._sanitize_upload_filename(r"..\\tmp\\thong-so.xlsx") == "thong-so.xlsx"
+
+
 def test_extract_relevant_datasheet_specs_supports_server_style_specs() -> None:
     handler = object.__new__(TbmtRequestHandler)
     technical_spec = """
@@ -86,6 +120,180 @@ def test_extract_relevant_datasheet_specs_supports_server_style_specs() -> None:
     assert "DDR5" in extracted
     assert "RAID" in extracted
     assert "1U rackmount chassis" in extracted
+
+
+def test_extract_relevant_datasheet_specs_aligns_each_spec_line_and_leaves_missing_blank() -> None:
+    handler = object.__new__(TbmtRequestHandler)
+    technical_spec = """
+    2 May tinh giam sat
+    - CPU: i7-12700 (2.1 GHz-4.9 GHz, 25 MB Cache, 12 Cores, 20 Threads).
+    - Memory: Ram 8GBx2.
+    - Hard Disks: 1TB SSDx1.
+    - Graphic Card: UHD Graphics 770 (intergrated in i5-12500/ i7-12700).
+    - Window: Windows 11 Pro/3 years PSP.
+    """
+    datasheet_text = """
+    Processor: Intel Core i7-12700, 2.1 GHz base frequency, up to 4.9 GHz, 12 cores, 20 threads
+    Internal memory: 16 GB DDR4-SDRAM
+    Storage: 1 TB SSD
+    Operating system: No OS installed
+    """
+
+    extracted = handler._extract_relevant_datasheet_specs(
+        technical_spec_text=technical_spec,
+        datasheet_content=datasheet_text,
+    )
+
+    assert "- CPU: Intel Core i7-12700, 2.1 GHz base frequency, up to 4.9 GHz, 12 cores, 20 threads" in extracted
+    assert "- Memory: 16 GB DDR4-SDRAM" in extracted
+    assert "- Hard Disks: 1 TB SSD" in extracted
+    assert "- Graphic Card:" in extracted
+    assert "- Window:" in extracted
+
+
+def test_extract_relevant_datasheet_specs_handles_flattened_icecat_summary_fields() -> None:
+    handler = object.__new__(TbmtRequestHandler)
+    technical_spec = """
+    - CPU: Intel Core 7 150U.
+    - Memory: Ram 8GBx2.
+    - Hard Disks: 1TB SSDx1.
+    - Graphic Card: Intel Graphics.
+    - Window: Windows 11 Pro.
+    """
+    datasheet_text = """
+    ma_tbmt: ICECAT-CATALOG device_index: 5666 product_type: Computer supplier: MSI
+    product_name: MSI Cubi NUC 1M Intel Core 7 150U Desktop PC, NUC, SFF, Mini Computer, HTPC, (16GB RAM, 1TB Storage, Windows 11 PRO), Intel Graphics/DDR5/Dual ThunderBolt 4/Dual HDMI/Dual LAN/WiFi 6E/BT 5.3/VESA
+    icecat product: MSI Cubi NUC 1M Intel Core 7 150U Desktop PC, NUC, SFF, Mini Computer, HTPC, (16GB RAM, 1TB Storage, Windows 11 PRO), Intel Graphics/DDR5/Dual ThunderBolt 4/Dual HDMI/Dual LAN/WiFi 6E/BT 5.3/VESA
+    summary: MSI Cubi NUC 1M Intel Core 7 150U Desktop PC, NUC, SFF, Mini Computer, HTPC, (16GB RAM, 1TB Storage, Windows 11 PRO), Intel Graphics/DDR5/Dual ThunderBolt 4/Dual HDMI/Dual LAN/WiFi 6E/BT 5.3/VESA. Processor family: Intel Core 7, Processor model: 150U. Internal memory: 16 GB, Internal memory type: DDR5-SDRAM, Memory clock speed: 5200 MHz. Total storage capacity: 1 TB, Storage media: SSD, Card reader integrated. On-board graphics card model: Intel Graphics. Operating system installed: Windows 11 Pro. Power supply: 120 W.
+    """
+
+    extracted = handler._extract_relevant_datasheet_specs(
+        technical_spec_text=technical_spec,
+        datasheet_content=datasheet_text,
+    )
+
+    assert "- CPU: Intel Core 7; 150U" in extracted
+    assert "- Memory: 16 GB; DDR5-SDRAM; 5200 MHz" in extracted
+    assert "- Hard Disks: 1 TB; SSD, Card reader integrated" in extracted
+    assert "- Graphic Card: Intel Graphics" in extracted
+    assert "- Window: Windows 11 Pro" in extracted
+    assert "MSI Cubi NUC" not in extracted
+
+
+def test_extract_relevant_datasheet_specs_enriches_cpu_and_appends_missing_graphics_and_window() -> None:
+    handler = object.__new__(TbmtRequestHandler)
+    technical_spec = """
+    - CPU: Intel Core 7.
+    - Memory: Ram 16GB DDR5.
+    """
+    datasheet_text = """
+    summary: MSI Cubi NUC 1M. Processor family: Intel Core 7, Processor model: 150U. Internal memory: 16 GB, Internal memory type: DDR5-SDRAM. On-board graphics card model: Intel Graphics. Operating system installed: Windows 11 Pro.
+    """
+
+    extracted = handler._extract_relevant_datasheet_specs(
+        technical_spec_text=technical_spec,
+        datasheet_content=datasheet_text,
+    )
+
+    assert "- CPU: Intel Core 7; 150U" in extracted
+    assert "- Memory: 16 GB; DDR5-SDRAM" in extracted
+    assert "- Graphic Card: Intel Graphics" in extracted
+    assert "- Window: Windows 11 Pro" in extracted
+
+
+def test_extract_relevant_datasheet_specs_formats_power_and_trims_storage_tail() -> None:
+    handler = object.__new__(TbmtRequestHandler)
+    technical_spec = """
+    CPU: E-2434 3.4 GHz
+    Memory: 16GB DDR5
+    Hard Disks: 4TB SATA x2 RAID 1
+    Power 600 W Platinum 100 - 240 VAC or 240 VDC (Single / Dual power).
+    Window: Win Svr 2019 Std/3 years PSP.
+    Form Factor: 1U Rack
+    Bao hanh: 12 thang.
+    """
+    datasheet_text = """
+    summary: DELL PowerEdge R360. Processor family: Intel Xeon E, Processor frequency: 2.6 GHz, Processor model: E-2414. Internal memory: 16 GB, Internal memory type: DDR5-SDRAM. Total storage capacity: 4 TB, HDD interface: SATA III. Ethernet LAN. Power supply: 600 W. Chassis type: Rack (1U)
+    """
+
+    extracted = handler._extract_relevant_datasheet_specs(
+        technical_spec_text=technical_spec,
+        datasheet_content=datasheet_text,
+    )
+
+    assert "CPU: Intel Xeon E; E-2414; 2.6 GHz" in extracted
+    assert "Memory: 16 GB; DDR5-SDRAM" in extracted
+    assert "Hard Disks: 4 TB; SATA III" in extracted
+    assert "Power: 600 W" in extracted
+    assert "Window:" in extracted
+    assert "Form Factor: Rack (1U)" in extracted
+    assert "Bao hanh:" in extracted
+    assert "Ethernet LAN" not in extracted
+
+
+def test_extract_relevant_datasheet_specs_skips_product_summary_chunks() -> None:
+    handler = object.__new__(TbmtRequestHandler)
+    technical_spec = """
+    Camera Bullet
+    Do phan giai toi thieu 4MP
+    Cam bien 1/2.7 CMOS
+    """
+    datasheet_text = """
+    icecat product: TP-Link INSIGHT S385 Bullet IP security camera Outdoor 3840 x 2160 pixels Wall
+    datasheet_spec: CMOS, Optical sensor size: 1 / 2.7"
+    datasheet_spec: 3840 x 2160
+    """
+
+    extracted = handler._extract_relevant_datasheet_specs(
+        technical_spec_text=technical_spec,
+        datasheet_content=datasheet_text,
+    )
+
+    assert "CMOS" in extracted
+    assert "Icecat product:" not in extracted
+
+
+def test_extract_relevant_datasheet_specs_keeps_camera_bullet_lines_and_skips_graphics_false_positive() -> None:
+    handler = object.__new__(TbmtRequestHandler)
+    technical_spec = """
+    + Camera Bullet (camere ong)
+    ?Do phan giai toi thieu 2MP (1920x1080).
+    ?Cam bien 1/2.7" CMOS, ho tro anh sang yeu.
+    ?Chuan nen H.265/H.264+ tiet kiem bang thong.
+    ?Ho tro: DWDR, 3DNR, HLC, BLC, Digital Watermarking.
+    ?Ho tro nhan dien nguoi (Human Detection).
+    ?Tich hop Micro thu am.
+    ?Ho tro PoE hoac 12VDC.
+    ?Canh bao: Tampering, mat mang, xung dot IP, truy cap trai phep.
+    ?Chuan bao ve: IP67.
+    ?Tam nhin IR/Warm Light >= 50m.
+    ?Hoat dong ngoai troi, chiu moi truong nhiet do cao/thap.
+    """
+    datasheet_text = """
+    + Camera Bullet (camere ong) TP-Link INSIGHT S385 Bullet IP security camera Outdoor 3840 x 2160 pixels Wall
+    Optical sensor size: 25.4 / 2.7 mm (1 / 2.7")
+    Video compression formats H.264, H.264+, H.265, H.265+
+    VBR, BLC/3D DNR/HLC/SmartIR, 120 dB, 12V DC +- 5%, Max. 10.5 W, 5.5 mm Coaxial Power Plug, PoE: 802.3af/at, class 0, Max. 11.5 W, IP67, 184 x 74 x 74 mm, 0.525 kg, White
+    Built-in microphone yes
+    Power source type: DC, PoE
+    Supported graphics resolutions
+    """
+
+    extracted = handler._extract_relevant_datasheet_specs(
+        technical_spec_text=technical_spec,
+        datasheet_content=datasheet_text,
+    )
+
+    assert 'Optical sensor size: 25.4 / 2.7 mm (1 / 2.7")' in extracted
+    assert "Video compression formats H.264, H.264+, H.265, H.265+" in extracted
+    assert "Built-in microphone yes" in extracted
+    assert "Power source type: DC, PoE" in extracted
+    assert "?Canh bao:" in extracted
+    assert "?Chuan bao ve:" in extracted
+    assert "?Tam nhin IR/Warm Light >= 50m." in extracted
+    assert "?Hoat dong ngoai troi, chiu moi truong nhiet do cao/thap." in extracted
+    assert "Graphic Card" not in extracted
+    assert "Supported graphics resolutions" not in extracted
 
 
 def test_summarize_datasheet_content_skips_metadata_and_keeps_summary_lines() -> None:
@@ -178,6 +386,287 @@ def test_parse_device_spec_rows_excludes_service_and_software_rows() -> None:
 
     assert [row["index"] for row in rows] == [1, 5]
     assert [row["device_name"] for row in rows] == ["Camera dome", "Switch Access PoE"]
+
+
+def test_parse_device_spec_rows_splits_plus_prefixed_device_sections() -> None:
+    handler = object.__new__(TbmtRequestHandler)
+    technical_spec = """
+    b. Yeu cau ky thuat
+    + Camera Bullet (camere ong)
+    Do phan giai toi thieu 2MP
+    + Camera Dome (camera ban cau)
+    Chuan bao ve IP67 + IK08
+    """
+
+    rows = handler._parse_device_spec_rows(
+        technical_spec_text=technical_spec,
+        fallback_label="Camera",
+    )
+
+    assert [row["index"] for row in rows] == [1, 2]
+    assert [row["device_name"] for row in rows] == [
+        "Camera Bullet (camere ong)",
+        "Camera Dome (camera ban cau)",
+    ]
+
+
+def test_parse_device_spec_rows_merges_wrapped_device_labels() -> None:
+    handler = object.__new__(TbmtRequestHandler)
+    technical_spec = """
+    10 Thiet bi Radar
+    - Tan so lam viec: 60 den 64 GHz.
+    11 Cham cong khuon
+    mat
+    - Man hinh cam ung: LCD 7 inch.
+    12 Tu Ky thuat trung
+    tam Tu rack 19 inches 42UD800
+    146
+    """
+
+    rows = handler._parse_device_spec_rows(
+        technical_spec_text=technical_spec,
+        fallback_label="Hardware equipment",
+    )
+
+    assert [row["device_name"] for row in rows] == [
+        "Thiet bi Radar",
+        "Cham cong khuon mat",
+        "Tu Ky thuat trung tam Tu rack 19 inches 42UD800",
+    ]
+    assert rows[1]["technical_spec_text"].startswith("11 Cham cong khuon mat\n- Man hinh cam ung: LCD 7 inch.")
+    assert rows[2]["technical_spec_text"] == "12 Tu Ky thuat trung tam Tu rack 19 inches 42UD800"
+
+
+def test_build_device_rows_keeps_datasheet_spec_empty_without_matching_chunks() -> None:
+    handler = object.__new__(TbmtRequestHandler)
+
+    rows = handler._build_device_rows(
+        technical_spec_text="""
+        1 Camera dome
+        Do phan giai 4MP
+        """,
+        fallback_label="Camera",
+        datasheet_groups=[
+            {
+                "index": 1,
+                "device_name": "Camera dome",
+                "urls": ["https://example.com/spec.pdf"],
+            }
+        ],
+        datasheet_content_map={
+            "https://example.com/spec.pdf": """
+            brand: TP-Link
+            category: Camera
+            summary: Bullet IP camera
+            """
+        },
+    )
+
+    assert len(rows) == 1
+    assert rows[0]["datasheets"][0]["datasheet_spec_text"] == ""
+
+
+def test_build_device_rows_extracts_structured_fields_from_flattened_icecat_summary() -> None:
+    handler = object.__new__(TbmtRequestHandler)
+
+    rows = handler._build_device_rows(
+        technical_spec_text="""
+        1 Thiet bi may chu
+        CPU: E-2434 3.4 GHz
+        Memory: 16GB DDR5
+        Hard Disks: 2TB SATA x2 RAID 1
+        Form Factor: 1U Rack
+        """,
+        fallback_label="Server",
+        datasheet_groups=[
+            {
+                "index": 1,
+                "device_name": "Thiet bi may chu",
+                "urls": ["https://icecat.biz/rest/product-pdf?productId=121686358&lang=en"],
+            }
+        ],
+        datasheet_content_map={
+            "https://icecat.biz/rest/product-pdf?productid=121686358&lang=en": """
+            ma_tbmt: ICECAT-CATALOG
+            device_index: 11504
+            device_label: Server | DELL
+            product_type: Server
+            supplier: DELL
+            product_name: DELL PowerEdge R360 server 1.2 TB Rack (1U) Intel Xeon E E-2414 2.6 GHz 16 GB DDR5-SDRAM 600 W
+            datasheet_url: https://icecat.biz/rest/product-pdf?productId=121686358&lang=en
+            icecat product: DELL PowerEdge R360 server 1.2 TB Rack (1U) Intel Xeon E E-2414 2.6 GHz 16 GB DDR5-SDRAM 600 W
+            brand: DELL
+            category: N/A
+            summary: DELL PowerEdge R360. Processor family: Intel Xeon E, Processor frequency: 2.6 GHz, Processor model: E-2414. Internal memory: 16 GB, Internal memory type: DDR5-SDRAM. Total storage capacity: 1.2 TB, HDD size: 2.5", HDD interface: Serial Attached SCSI (SAS). Ethernet LAN. Power supply: 600 W. Chassis type: Rack (1U)
+            source: https://icecat.biz/rest/product-pdf?productId=121686358&lang=en
+            """
+        },
+    )
+
+    assert len(rows) == 1
+    datasheet_spec_text = rows[0]["datasheets"][0]["datasheet_spec_text"]
+    assert "CPU: Intel Xeon E; E-2414; 2.6 GHz" in datasheet_spec_text
+    assert "Memory: 16 GB; DDR5-SDRAM" in datasheet_spec_text
+    assert "Hard Disks: 1.2 TB" in datasheet_spec_text
+    assert '2.5"' in datasheet_spec_text
+    assert "Form Factor: Rack (1U)" in datasheet_spec_text
+
+
+def test_build_device_rows_prefers_live_icecat_pdf_text_when_summary_only_is_stored() -> None:
+    handler = object.__new__(TbmtRequestHandler)
+    handler.server = SimpleNamespace(
+        live_datasheet_text_cache={},
+        settings=SimpleNamespace(
+            download_dir=None,
+            max_attachment_size_bytes=10 * 1024 * 1024,
+            timeout_ms=5000,
+            keep_downloaded_files=False,
+        ),
+        logger=SimpleNamespace(warning=lambda *args, **kwargs: None),
+    )
+    handler._fetch_live_datasheet_text = lambda url: """
+    Processor family: Intel Xeon E
+    Processor model: E-2434
+    Internal memory: 16 GB
+    Internal memory type: DDR5-SDRAM
+    Total storage capacity: 4 TB
+    HDD interface: SATA III
+    Power supply: 700 W
+    Operating system installed: Windows Server 2019 Standard
+    Warranty period: 12 months
+    Chassis type: Rack (1U)
+    """
+
+    rows = handler._build_device_rows(
+        technical_spec_text="""
+        1 Thiet bi may chu
+        - CPU: E-2434 (3.4 GHz-5.0 GHz, 12 MB Cache, 4 Cores, 8 Threads).
+        - Memory: Ram 16GB DDR5*1.
+        - Hard Disks: 2T 7.2K SATAx2(RAID_1).
+        Power 600 W Platinum 100 - 240 VAC or 240 VDC (Single / Dual power).
+        - Window: Win Svr 2019 Std/3 years PSP.
+        - Form Factor: 1U Rack.
+        - Bao hanh: 12 thang.
+        """,
+        fallback_label="Server",
+        datasheet_groups=[
+            {
+                "index": 1,
+                "device_name": "Thiet bi may chu",
+                "urls": ["https://icecat.biz/rest/product-pdf?productId=122274803&lang=en"],
+            }
+        ],
+        datasheet_content_map={
+            "https://icecat.biz/rest/product-pdf?productid=122274803&lang=en": """
+            ma_tbmt: ICECAT-CATALOG
+            icecat product: DELL PowerEdge R260
+            summary: DELL PowerEdge R260. Processor family: Intel Xeon E, Processor frequency: 2.6 GHz.
+            """
+        },
+    )
+
+    assert len(rows) == 1
+    datasheet_spec_text = rows[0]["datasheets"][0]["datasheet_spec_text"]
+    assert "- Window: Windows Server 2019 Standard" in datasheet_spec_text
+    assert "- Bao hanh: 12 months" in datasheet_spec_text
+    assert "- CPU: Intel Xeon E; E-2434" in datasheet_spec_text
+    assert "- Memory: 16 GB; DDR5-SDRAM" in datasheet_spec_text
+
+
+def test_extract_relevant_datasheet_specs_normalizes_live_pdf_table_rows() -> None:
+    handler = object.__new__(TbmtRequestHandler)
+    technical_spec = """
+    - CPU: E-2434 (3.4 GHz-5.0 GHz, 12 MB Cache, 4 Cores, 8 Threads).
+    - Memory: Ram 16GB DDR5*1.
+    - Hard Disks: 2T 7.2K SATAx2(RAID_1).
+    Power 600 W Platinum 100 - 240 VAC or 240 VDC (Single / Dual power).
+    - Window: Win Svr 2019 Std/3 years PSP.
+    - Form Factor: 1U Rack.
+    - Bao hanh: 12 thang.
+    """
+    datasheet_text = """
+    summary: DELL PowerEdge R260. Processor family: Intel Xeon E, Processor frequency: 2.6 GHz, Processor model: E-2414. Internal memory: 16 GB, Internal memory type: DDR5-SDRAM. Total storage capacity: 4 TB. Power supply: 700 W. Chassis type: Rack (1U)
+    Processor family * Intel Xeon E
+    Processor model:
+    E-2414
+    Processor frequency * 2.6 GHz
+    Processor boost frequency 4.5 GHz
+    Processor cores 4
+    Processor threads 8
+    Processor cache 12 MB
+    Internal memory type * DDR5-SDRAM
+    Internal memory * 16 GB
+    Total storage capacity * 4 TB
+    HDD capacity 2 TB
+    Number of HDDs installed 2
+    HDD interface SATA III
+    HDD speed 7200 RPM
+    Power supply * 700 W
+    Redundant power supply (RPS) support * ×
+    Operating system installed * ×
+    Chassis type * Rack (1U)
+    Warranty period 12 month(s)
+    """
+
+    extracted = handler._extract_relevant_datasheet_specs(
+        technical_spec_text=technical_spec,
+        datasheet_content=datasheet_text,
+    )
+
+    assert "- CPU: Intel Xeon E; E-2414; 2.6 GHz" in extracted
+    assert "4.5 GHz boost" in extracted
+    assert "Processor model:\n" not in extracted
+    assert "- Memory: 16 GB; DDR5-SDRAM" in extracted
+    assert "- Hard Disks: 4 TB; 2 TB" in extracted
+    assert "SATA III" in extracted
+    assert "7200 RPM" in extracted
+    assert "2 HDDs" in extracted
+    assert "Power: 700 W" in extracted
+    assert "Operating system installed" not in extracted
+    assert "Redundant power supply" not in extracted
+    assert "Processor family *" not in extracted
+    assert "Internal memory *" not in extracted
+    assert "- Form Factor: Rack (1U)" in extracted
+    assert "- Bao hanh: 12 month(s)" in extracted
+
+
+def test_build_device_rows_repairs_missing_row_from_datasheet_hints_and_skips_orphans() -> None:
+    handler = object.__new__(TbmtRequestHandler)
+
+    rows = handler._build_device_rows(
+        technical_spec_text="""
+        10 Thiet bi Radar
+        - Tan so lam viec: 60 den 64 GHz.
+        - Pham vi phat hien: 0,2 den 6 m.
+        - Goc phat hien ngang, doc: -45 den 45, -30
+        den 30.
+        mat
+        - Man hinh cam ung: LCD 7 inch.
+        - Do phan giai: Ong kinh goc rong, 2 Mega pixel.
+        hien mat na.
+        16 Cap mang Cap mang UTP CAT6E
+        17 Cap quang Cap quang Single Mode 8FO
+        """,
+        fallback_label="Hardware equipment",
+        datasheet_groups=[
+            {"index": 10, "device_name": "Thiet bi Radar", "urls": ["https://example.com/radar.pdf"]},
+            {"index": 11, "device_name": "Cham cong khuon", "urls": ["https://example.com/face.pdf"]},
+            {"index": 12, "device_name": "Tu Ky thuat trung", "urls": ["https://example.com/rack.pdf"]},
+            {"index": 16, "device_name": "Cap mang Cap mang UTP CAT6E", "urls": ["https://example.com/cat6e.pdf"]},
+            {"index": 17, "device_name": "Cap quang Cap quang Single Mode 8FO", "urls": ["https://example.com/8fo.pdf"]},
+        ],
+        datasheet_content_map={},
+    )
+
+    assert [row["index"] for row in rows] == [10, 11, 12, 16, 17]
+    assert rows[0]["device_name"] == "Thiet bi Radar"
+    assert rows[0]["technical_spec_text"].endswith("- Goc phat hien ngang, doc: -45 den 45, -30\nden 30.")
+    assert rows[1]["device_name"] == "Cham cong khuon mat"
+    assert rows[1]["technical_spec_text"].startswith("11 Cham cong khuon mat\n- Man hinh cam ung: LCD 7 inch.")
+    assert rows[1]["technical_spec_text"].endswith("- Do phan giai: Ong kinh goc rong, 2 Mega pixel.\nhien mat na.")
+    assert rows[1]["datasheets"][0]["url"] == "https://example.com/face.pdf"
+    assert rows[2]["device_name"] == "Tu Ky thuat trung"
+    assert rows[2]["technical_spec_text"] == "12 Tu Ky thuat trung"
 
 
 def test_parse_device_spec_rows_returns_empty_for_heading_only_text() -> None:

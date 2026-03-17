@@ -66,10 +66,26 @@
         padding: 16px;
         box-shadow: 0 10px 24px rgba(18, 36, 48, 0.06);
       }
+      .section-title {
+        margin: 0;
+        font-size: 1.05rem;
+        color: #18453b;
+      }
+      .section-note {
+        margin: 6px 0 0;
+        color: var(--muted);
+      }
       form.filters {
         display: grid;
         grid-template-columns: repeat(4, minmax(120px, 1fr));
         gap: 10px;
+      }
+      form.upload-search {
+        display: grid;
+        grid-template-columns: minmax(220px, 2fr) repeat(3, minmax(120px, 1fr)) auto;
+        gap: 10px;
+        align-items: end;
+        margin-top: 14px;
       }
       input,
       select,
@@ -103,6 +119,17 @@
         gap: 12px;
         margin: 12px 2px 8px;
         color: var(--muted);
+      }
+      .upload-meta {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 12px;
+        margin: 14px 2px 10px;
+        color: var(--muted);
+      }
+      .details-block {
+        margin-bottom: 12px;
       }
       .table-wrap {
         overflow: auto;
@@ -157,6 +184,13 @@
         color: #125848;
         margin-bottom: 6px;
       }
+      .device-type {
+        font-size: 0.8rem;
+        color: var(--muted);
+        margin-bottom: 6px;
+        text-transform: uppercase;
+        letter-spacing: 0.03em;
+      }
       .datasheet-list {
         display: flex;
         flex-direction: column;
@@ -170,10 +204,19 @@
         min-width: 360px;
       }
       .datasheet-spec-cell {
-        min-width: 360px;
+        min-width: 460px;
       }
+      .title-column,
+      .title-cell {
+        width: 240px;
+        min-width: 240px;
+        max-width: 240px;
+      }
+      .datasheet-url-column,
       .datasheet-url-cell {
-        min-width: 280px;
+        width: 220px;
+        min-width: 220px;
+        max-width: 220px;
       }
       .datasheet-badge {
         font-size: 0.78rem;
@@ -182,6 +225,11 @@
         color: #60717e;
         margin-bottom: 6px;
         text-transform: uppercase;
+      }
+      .entry-meta {
+        margin-bottom: 8px;
+        color: var(--muted);
+        font-size: 0.83rem;
       }
       .datasheet-entry:first-child {
         border-top: none;
@@ -194,6 +242,8 @@
         display: block;
         margin: 4px 0;
         white-space: pre-wrap;
+        overflow-wrap: anywhere;
+        word-break: break-word;
       }
       details summary {
         cursor: pointer;
@@ -214,6 +264,9 @@
         form.filters {
           grid-template-columns: repeat(2, minmax(120px, 1fr));
         }
+        form.upload-search {
+          grid-template-columns: repeat(2, minmax(140px, 1fr));
+        }
       }
       @media (max-width: 620px) {
         .hero h1 {
@@ -226,6 +279,13 @@
         form.filters {
           grid-template-columns: 1fr;
         }
+        form.upload-search {
+          grid-template-columns: 1fr;
+        }
+        .upload-meta {
+          flex-direction: column;
+          align-items: flex-start;
+        }
       }
     </style>
   </head>
@@ -234,6 +294,49 @@
       <section class="hero">
         <h1>TBMT Hardware Data Explorer</h1>
         <p>Filter records, inspect technical specs, and open datasheet links.</p>
+      </section>
+
+      <section class="panel">
+        <h2 class="section-title">Retrieve From Uploaded Technical File</h2>
+        <p class="section-note">
+          Upload `PDF`, `DOC`, `DOCX`, `XLS`, `XLSX`, or `ZIP` to extract technical requirements and search matching datasheets.
+        </p>
+
+        <form id="uploadSearchForm" class="upload-search">
+          <input id="upload_file" type="file" accept=".pdf,.doc,.docx,.xls,.xlsx,.zip" required />
+          <input id="upload_product_type" placeholder="product_type (optional)" />
+          <input id="upload_supplier" placeholder="supplier (optional)" />
+          <select id="upload_top_k">
+            <option value="3">top_k = 3</option>
+            <option value="5" selected>top_k = 5</option>
+            <option value="10">top_k = 10</option>
+          </select>
+          <button class="primary" type="submit" id="uploadSubmitBtn">Retrieve</button>
+        </form>
+
+        <div class="upload-meta">
+          <div id="uploadStatus">Ready for upload</div>
+          <div id="uploadSummary"></div>
+        </div>
+
+        <details id="uploadSpecDetails" class="details-block" hidden>
+          <summary>Extracted technical spec</summary>
+          <div id="uploadSpecText" class="spec"></div>
+        </details>
+
+        <div class="table-wrap" id="uploadResultsWrap" hidden>
+          <table>
+            <thead>
+              <tr>
+                <th>Device</th>
+                <th>technical_spec_text</th>
+                <th>datasheet technical specs</th>
+                <th class="datasheet-url-column">datasheet_url</th>
+              </tr>
+            </thead>
+            <tbody id="uploadRows"></tbody>
+          </table>
+        </div>
       </section>
 
       <section class="panel">
@@ -272,10 +375,10 @@
               <tr>
                 <th>ID</th>
                 <th>ma_tbmt</th>
-                <th>title</th>
+                <th class="title-column">title</th>
                 <th>technical_spec_text</th>
                 <th>datasheet technical specs</th>
-                <th>datasheet_url</th>
+                <th class="datasheet-url-column">datasheet_url</th>
               </tr>
             </thead>
             <tbody id="rows"></tbody>
@@ -299,6 +402,18 @@
       const prevBtn = document.getElementById("prevBtn");
       const nextBtn = document.getElementById("nextBtn");
       const resetBtn = document.getElementById("resetBtn");
+      const uploadForm = document.getElementById("uploadSearchForm");
+      const uploadFileInput = document.getElementById("upload_file");
+      const uploadProductTypeInput = document.getElementById("upload_product_type");
+      const uploadSupplierInput = document.getElementById("upload_supplier");
+      const uploadTopKInput = document.getElementById("upload_top_k");
+      const uploadSubmitBtn = document.getElementById("uploadSubmitBtn");
+      const uploadStatus = document.getElementById("uploadStatus");
+      const uploadSummary = document.getElementById("uploadSummary");
+      const uploadSpecDetails = document.getElementById("uploadSpecDetails");
+      const uploadSpecText = document.getElementById("uploadSpecText");
+      const uploadResultsWrap = document.getElementById("uploadResultsWrap");
+      const uploadRows = document.getElementById("uploadRows");
 
       document.getElementById("page_size").value = String(state.pageSize);
 
@@ -313,6 +428,34 @@
       function specCell(spec) {
         const text = spec || "";
         return `<div class="spec">${escapeHtml(text)}</div>`;
+      }
+
+      function formatScore(value) {
+        if (typeof value !== "number" || Number.isNaN(value)) {
+          return "";
+        }
+        return value.toFixed(3);
+      }
+
+      function renderEntryMeta(entry) {
+        const parts = [];
+        if ((entry.product_name || "").trim()) {
+          parts.push(`Product: ${escapeHtml(entry.product_name)}`);
+        }
+        if ((entry.supplier || "").trim()) {
+          parts.push(`Supplier: ${escapeHtml(entry.supplier)}`);
+        }
+        if ((entry.source || "").trim()) {
+          parts.push(`Source: ${escapeHtml(entry.source)}`);
+        }
+        const scoreText = formatScore(entry.score);
+        if (scoreText) {
+          parts.push(`Score: ${escapeHtml(scoreText)}`);
+        }
+        if (!parts.length) {
+          return "";
+        }
+        return `<div class="entry-meta">${parts.join(" | ")}</div>`;
       }
 
       function normalizeLabel(value) {
@@ -499,6 +642,7 @@
         const specText = (entry.datasheet_spec_text || "").trim();
         return `
           <div class="datasheet-badge">Datasheet ${entryIndex + 1}</div>
+          ${renderEntryMeta(entry)}
           ${
             specText
               ? specCell(specText)
@@ -567,13 +711,62 @@
                     ? `
                       <td rowspan="${totalRows}">${item.id}</td>
                       <td rowspan="${totalRows}">${escapeHtml(item.ma_tbmt)}</td>
-                      <td rowspan="${totalRows}">${escapeHtml(item.title || "")}</td>
+                      <td rowspan="${totalRows}" class="title-cell">${escapeHtml(item.title || "")}</td>
                     `
                     : ""
                 }
                 ${
                   subRow.isFirstForDevice
                     ? `<td rowspan="${subRow.rowSpan}" class="tech-cell">${renderTechnicalSpecBlock(subRow.row)}</td>`
+                    : ""
+                }
+                <td class="datasheet-spec-cell">${renderDatasheetSpecBlock(subRow.entry, subRow.entryIndex)}</td>
+                <td class="datasheet-url-cell">${renderDatasheetUrlBlock(subRow.entry, label, subRow.entryIndex)}</td>
+              </tr>
+            `;
+          })
+          .join("");
+      }
+
+      function renderUploadRows(deviceRows) {
+        if (!deviceRows.length) {
+          return `<tr><td colspan="4">No retrieval results found.</td></tr>`;
+        }
+
+        const expandedRows = [];
+        deviceRows.forEach((row, deviceIndex) => {
+          const entries = getDatasheetEntries(row);
+          entries.forEach((entry, entryIndex) => {
+            expandedRows.push({
+              deviceIndex,
+              row,
+              entry,
+              entryIndex,
+              rowSpan: entries.length,
+              isFirstForDevice: entryIndex === 0,
+            });
+          });
+        });
+
+        return expandedRows
+          .map((subRow) => {
+            const label = (subRow.row.device_name || `Item ${subRow.row.index || 1}`).trim();
+            const productType = (subRow.row.product_type || "").trim();
+            const rowClasses = ["record-subrow"];
+            if (subRow.isFirstForDevice && subRow.deviceIndex > 0) {
+              rowClasses.push("device-row-start");
+            }
+            return `
+              <tr class="${rowClasses.join(" ")}">
+                ${
+                  subRow.isFirstForDevice
+                    ? `
+                      <td rowspan="${subRow.rowSpan}">
+                        <div class="device-name">${escapeHtml(label)}</div>
+                        ${productType ? `<div class="device-type">${escapeHtml(productType)}</div>` : ""}
+                      </td>
+                      <td rowspan="${subRow.rowSpan}" class="tech-cell">${specCell(subRow.row.technical_spec_text || "")}</td>
+                    `
                     : ""
                 }
                 <td class="datasheet-spec-cell">${renderDatasheetSpecBlock(subRow.entry, subRow.entryIndex)}</td>
@@ -693,16 +886,29 @@
         return params;
       }
 
+      async function readApiPayload(res) {
+        const text = await res.text();
+        let payload = {};
+        if (text) {
+          try {
+            payload = JSON.parse(text);
+          } catch (error) {
+            payload = {};
+          }
+        }
+        if (!res.ok) {
+          throw new Error(payload.error || `Request failed (${res.status})`);
+        }
+        return payload;
+      }
+
       async function fetchRows() {
         try {
           summary.textContent = "Loading...";
           summary.className = "";
           const params = getFilterParams();
           const res = await fetch(`/tbmt?${params.toString()}`);
-          if (!res.ok) {
-            throw new Error(`Request failed (${res.status})`);
-          }
-          const data = await res.json();
+          const data = await readApiPayload(res);
           state.totalPages = data.total_pages || 0;
           state.totalItems = data.total_items || 0;
           renderRows(data.items || []);
@@ -724,10 +930,85 @@
         rows.innerHTML = items.map((item) => renderRecordRows(item)).join("");
       }
 
+      function renderUploadResult(data) {
+        const fileName = (data.file_name || "").trim() || "Uploaded file";
+        const deviceCount = Number(data.total_devices || 0);
+        const itemCount = Number(data.total_items || 0);
+        const productType = (data.product_type || "").trim();
+        const summaryParts = [`${fileName}`, `${deviceCount} device(s)`, `${itemCount} result(s)`];
+        if (productType) {
+          summaryParts.push(`product_type: ${productType}`);
+        }
+        uploadStatus.textContent = "Retrieval completed";
+        uploadStatus.className = "";
+        uploadSummary.textContent = summaryParts.join(" | ");
+
+        const technicalSpecText = (data.technical_spec_text || "").trim();
+        if (technicalSpecText) {
+          uploadSpecDetails.hidden = false;
+          uploadSpecText.innerHTML = escapeHtml(technicalSpecText);
+        } else {
+          uploadSpecDetails.hidden = true;
+          uploadSpecText.innerHTML = "";
+        }
+
+        uploadRows.innerHTML = renderUploadRows(data.device_rows || []);
+        uploadResultsWrap.hidden = false;
+      }
+
       filtersForm.addEventListener("submit", (event) => {
         event.preventDefault();
         state.page = 1;
         fetchRows();
+      });
+
+      uploadForm.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        const file = uploadFileInput.files && uploadFileInput.files[0];
+        if (!file) {
+          uploadStatus.textContent = "Please choose a file to upload";
+          uploadStatus.className = "status error";
+          return;
+        }
+
+        const formData = new FormData();
+        formData.append("file", file);
+        if (uploadProductTypeInput.value.trim()) {
+          formData.append("product_type", uploadProductTypeInput.value.trim());
+        }
+        if (uploadSupplierInput.value.trim()) {
+          formData.append("supplier", uploadSupplierInput.value.trim());
+        }
+        if (uploadTopKInput.value.trim()) {
+          formData.append("top_k", uploadTopKInput.value.trim());
+        }
+
+        uploadSubmitBtn.disabled = true;
+        uploadStatus.textContent = "Extracting file and running retrieval...";
+        uploadStatus.className = "";
+        uploadSummary.textContent = "";
+        uploadResultsWrap.hidden = true;
+        uploadSpecDetails.hidden = true;
+        uploadSpecText.innerHTML = "";
+
+        try {
+          const res = await fetch("/datasheet/search/upload", {
+            method: "POST",
+            body: formData,
+          });
+          const data = await readApiPayload(res);
+          renderUploadResult(data);
+        } catch (error) {
+          uploadStatus.textContent = `Error: ${error.message}`;
+          uploadStatus.className = "status error";
+          uploadSummary.textContent = "";
+          uploadRows.innerHTML = "";
+          uploadResultsWrap.hidden = true;
+          uploadSpecDetails.hidden = true;
+          uploadSpecText.innerHTML = "";
+        } finally {
+          uploadSubmitBtn.disabled = false;
+        }
       });
 
       prevBtn.addEventListener("click", () => {

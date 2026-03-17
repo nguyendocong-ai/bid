@@ -16,7 +16,7 @@ from src.ai.classifier import (
 )
 from src.ai.device_matcher import DeviceMatch, TbmtDeviceMatcher
 from src.ai.product_matcher import ProductMatcher
-from src.ai.spec_extractor import TechnicalSpecExtractor
+from src.ai.spec_extractor import TECHNICAL_SPEC_EXTRACTOR_VERSION, TechnicalSpecExtractor
 from src.ai.vector_index import SimpleVectorIndexer
 from src.config import Settings
 from src.crawler.detail import TbmtDetailCrawler
@@ -937,8 +937,10 @@ class TbmtPipeline:
                 technical_spec_text=enriched_spec_text,
                 matched_product_name=matched_product_name,
                 datasheet_url=datasheet_url,
-                suppliers=suppliers,
                 source_url=result.detail_url,
+                raw_extracted_text=raw_text,
+                spec_extractor_version=TECHNICAL_SPEC_EXTRACTOR_VERSION,
+                suppliers=suppliers,
             )
         )
         if upsert_action != "failed":

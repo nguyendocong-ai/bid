@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import functools
 import re
 import unicodedata
 
@@ -15,6 +16,12 @@ SPEC_SHORT_TOKEN_PATTERN = re.compile(
     re.IGNORECASE,
 )
 SPEC_INCH_PATTERN = re.compile(r"\b\d{1,3}(?:[.,]\d+)?(?:\s*|-)\s*inch\b", re.IGNORECASE)
+SPEC_BULLET_PATTERN = re.compile(r"^\s*[-+•●◦▪‣?]\s*")
+NUMBERED_ITEM_HEADER_PATTERN = re.compile(r"^\s*(\d{1,2})\s+(.+?)\s*$")
+PAGE_NUMBER_LINE_PATTERN = re.compile(r"^\s*\d{2,4}\s*$")
+GENERIC_FIELD_CHUNK_PATTERN = re.compile(
+    r"(^|(?<=[\.,;])\s+)(?P<label>(?!https?\b)[A-Za-z][A-Za-z0-9()/+\-&® ]{0,50}?):\s*"
+)
 SPEC_STOPWORDS = {
     "thiet",
     "bi",
@@ -64,6 +71,7 @@ SPEC_CATEGORY_TERMS: dict[str, tuple[str, ...]] = {
     "switch_features": ("vlan", "stp", "rstp", "mstp", "ospf", "bgp", "acl", "lacp", "igmp", "dhcp snooping"),
     "storage_recording": ("nvr", "dvr", "recording", "video output", "incoming bandwidth", "outgoing bandwidth"),
     "cable_spec": ("cat6", "cat5", "utp", "fiber", "single mode", "multimode", "awg", "odf", "sfp module"),
+    "warranty": ("bao hanh", "warranty", "warranty period"),
 }
 SUMMARY_PREFERRED_PREFIXES = (
     "summary:",
@@ -125,6 +133,7 @@ CONTENT_METADATA_LABELS = {
     "datasheet_domain",
     "source",
 }
+CONTENT_NON_SPEC_LABELS = {"summary", "hs6 evidence", "icecat product", "brand", "category"}
 CONTENT_STRIP_OUTPUT_LABELS = {"datasheet_spec", "datasheet_highlight"}
 DISPLAY_PORT_TERMS = ("hdmi", "displayport", "usb-c", "usb", "vga", "rj45")
 DISPLAY_RESOLUTION_TERMS = ("3840 x 2160", "3840x2160", "4k", "uhd", "qhd", "fhd", "full hd", "1920 x 1080", "1920x1080")
@@ -132,6 +141,112 @@ NEGATIVE_CHUNK_PATTERN = re.compile(
     r"\b(?:no|without|lack(?:ing)?|not supported|unsupported|khong|khong co|khong ho tro)\b",
     re.IGNORECASE,
 )
+TECHNICAL_SPEC_FIELD_HINTS: dict[str, tuple[str, ...]] = {
+    "cpu": (
+        "processor family",
+        "processor model",
+        "processor frequency",
+        "processor boost frequency",
+        "processor cores",
+        "processor threads",
+        "processor cache",
+        "processor",
+        "cpu",
+        "cores",
+        "threads",
+        "cache",
+    ),
+    "memory": (
+        "internal memory",
+        "memory",
+        "internal memory type",
+        "memory type",
+        "memory clock speed",
+        "supported memory types",
+        "maximum internal memory",
+        "max internal memory",
+    ),
+    "hard_disks": (
+        "total storage capacity",
+        "storage media",
+        "storage",
+        "hdd capacity",
+        "number of hdds installed",
+        "hdd interface",
+        "hdd speed",
+        "hdd size",
+        "supported storage drive types",
+        "storage drive interface",
+        "ssd",
+        "hdd",
+        "drive",
+    ),
+    "graphic_card": (
+        "on-board graphics card model",
+        "on board graphics card model",
+        "graphics card",
+        "graphics",
+        "gpu",
+    ),
+    "window": ("operating system installed", "compatible operating systems", "operating system", "os"),
+    "form_factor": ("chassis type", "form factor", "product type", "rack", "tower", "mini pc"),
+    "power": ("power supply", "power consumption", "input voltage", "power", "watt", "voltage"),
+    "warranty": ("warranty period", "warranty", "support period"),
+}
+CANONICAL_TECHNICAL_SPEC_LABELS = {
+    "cpu": "CPU:",
+    "memory": "Memory:",
+    "hard_disks": "Hard Disks:",
+    "graphic_card": "Graphic Card:",
+    "window": "Window:",
+    "form_factor": "Form Factor:",
+    "power": "Power:",
+    "warranty": "Bao hanh:",
+}
+EXTRA_DATASHEET_FIELDS = ("graphic_card", "window")
+DATASHEET_FIELD_LABELS = (
+    "Processor family",
+    "Processor model",
+    "Processor frequency",
+    "Processor boost frequency",
+    "Processor cores",
+    "Processor threads",
+    "Processor cache",
+    "Internal memory",
+    "Internal memory type",
+    "Memory clock speed",
+    "Maximum internal memory",
+    "Supported memory types",
+    "Total storage capacity",
+    "Storage media",
+    "HDD capacity",
+    "Number of HDDs installed",
+    "HDD interface",
+    "HDD speed",
+    "HDD size",
+    "On-board graphics card model",
+    "Operating system installed",
+    "Compatible operating systems",
+    "Power supply",
+    "Power supply input voltage",
+    "Redundant power supply (RPS) support",
+    "Chassis type",
+    "Form factor",
+    "Warranty period",
+)
+EMPTY_FIELD_VALUE_MARKERS = {
+    "",
+    "-",
+    "?",
+    "x",
+    "n a",
+    "n/a",
+    "na",
+    "none",
+    "not available",
+    "not installed",
+    "not included",
+}
 
 
 def normalize_for_spec_match(value: str) -> str:
@@ -142,9 +257,97 @@ def normalize_for_spec_match(value: str) -> str:
     without_marks = re.sub(r"(?<=\d)\s*\?", " inch", without_marks)
     lowered = without_marks.lower()
     lowered = lowered.replace("display port", "displayport")
+    lowered = re.sub(r"(?<=[a-z])x(?=\d)", " x ", lowered)
     lowered = re.sub(r"(?<=\d)\s*-\s*(?=inch\b)", " ", lowered)
     lowered = re.sub(r"[^a-z0-9\.\+\-:/% ]+", " ", lowered)
     return re.sub(r"\s+", " ", lowered).strip()
+
+
+@functools.lru_cache(maxsize=1)
+def _normalized_datasheet_field_labels() -> tuple[tuple[str, str], ...]:
+    labels = tuple(
+        (normalize_for_spec_match(label), label)
+        for label in DATASHEET_FIELD_LABELS
+        if normalize_for_spec_match(label)
+    )
+    return tuple(sorted(labels, key=lambda item: len(item[0]), reverse=True))
+
+
+def _normalize_datasheet_pdf_table_line(line: str) -> str:
+    cleaned = re.sub(r"\s+", " ", line or "").strip(" \t-")
+    if not cleaned:
+        return ""
+
+    star_match = re.match(
+        r"^(?P<label>[A-Za-z][A-Za-z0-9()/+\-&Â® ]{1,80}?)\s*[*]\s*(?P<body>.*)$",
+        cleaned,
+    )
+    if star_match:
+        label = re.sub(r"\s+", " ", star_match.group("label") or "").strip()
+        body = re.sub(r"\s+", " ", star_match.group("body") or "").strip()
+        return f"{label}: {body}" if body else f"{label}:"
+
+    for normalized_label, canonical_label in _normalized_datasheet_field_labels():
+        pattern = re.compile(
+            rf"^(?P<label>{re.escape(canonical_label)})(?:\s*:\s*(?P<colon_body>.*)|\s+(?P<body>.+))?$",
+            re.IGNORECASE,
+        )
+        match = pattern.match(cleaned)
+        if not match:
+            continue
+
+        normalized_cleaned = normalize_for_spec_match(cleaned)
+        if (
+            normalized_cleaned != normalized_label
+            and not normalized_cleaned.startswith(f"{normalized_label} ")
+            and not normalized_cleaned.startswith(f"{normalized_label}:")
+        ):
+            continue
+
+        body = match.group("colon_body")
+        if body is None:
+            body = match.group("body")
+        body = re.sub(r"\s+", " ", body or "").strip()
+        return f"{canonical_label}: {body}" if body else f"{canonical_label}:"
+
+    return cleaned
+
+
+def _merge_datasheet_value_only_lines(lines: list[str]) -> list[str]:
+    merged: list[str] = []
+    index = 0
+    while index < len(lines):
+        current = lines[index]
+        if (
+            current.endswith(":")
+            and index + 1 < len(lines)
+            and lines[index + 1]
+            and ":" not in lines[index + 1]
+        ):
+            current = f"{current} {lines[index + 1].strip()}".rstrip()
+            index += 1
+        merged.append(current)
+        index += 1
+    return merged
+
+
+def _extract_chunk_body(chunk: str) -> str:
+    cleaned = re.sub(r"\s+", " ", chunk or "").strip()
+    if ":" not in cleaned:
+        return cleaned
+    return cleaned.split(":", 1)[1].strip()
+
+
+def _is_empty_or_negative_field_value(value: str) -> bool:
+    stripped = re.sub(r"\s+", " ", value or "").strip()
+    if not stripped:
+        return True
+    normalized = normalize_for_spec_match(stripped)
+    if not normalized:
+        return True
+    if normalized in EMPTY_FIELD_VALUE_MARKERS:
+        return True
+    return NEGATIVE_CHUNK_PATTERN.search(normalized) is not None
 
 
 def extract_spec_match_tokens(technical_spec_text: str) -> tuple[set[str], set[str]]:
@@ -200,13 +403,19 @@ def detect_spec_categories(normalized_spec: str) -> set[str]:
 def split_datasheet_chunks(content: str) -> list[str]:
     prepared = (content or "").replace("\r", "\n").replace("•", "\n")
     prepared = CONTENT_LABEL_SPLIT_PATTERN.sub("\n", prepared)
-    lines = [
-        re.sub(r"\s+", " ", line).strip(" \t-")
+    raw_lines = [
+        _normalize_datasheet_pdf_table_line(line)
         for line in prepared.splitlines()
         if line and line.strip()
     ]
+    lines = _merge_datasheet_value_only_lines([line for line in raw_lines if line])
     chunks: list[str] = []
     for line in lines:
+        structured_parts = _split_flattened_field_chunks(line)
+        if len(structured_parts) > 1:
+            chunks.extend(part for part in structured_parts if len(part) >= 8)
+            continue
+        line = structured_parts[0]
         if len(line) < 8:
             continue
         if len(line) > 360:
@@ -222,6 +431,133 @@ def split_datasheet_chunks(content: str) -> list[str]:
     if not collapsed:
         return []
     return [chunk.strip() for chunk in re.split(r"(?<=[\.;:])\s+", collapsed) if chunk.strip()]
+
+
+def _split_flattened_field_chunks(line: str) -> list[str]:
+    cleaned = re.sub(r"\s+", " ", line or "").strip()
+    if cleaned.count(":") < 2:
+        return [cleaned] if cleaned else []
+
+    matches = list(GENERIC_FIELD_CHUNK_PATTERN.finditer(cleaned))
+    if len(matches) <= 1:
+        return [cleaned]
+
+    parts: list[str] = []
+    for index, match in enumerate(matches):
+        label = re.sub(r"\s+", " ", match.group("label") or "").strip()
+        if not label:
+            continue
+        body_start = match.end()
+        body_end = matches[index + 1].start() if index + 1 < len(matches) else len(cleaned)
+        body = cleaned[body_start:body_end].strip(" \t,;")
+        parts.append(f"{label}: {body}".strip() if body else f"{label}:")
+    return parts or [cleaned]
+
+
+def split_technical_spec_entries(technical_spec_text: str) -> list[str]:
+    lines = [
+        re.sub(r"\s+", " ", line).strip()
+        for line in (technical_spec_text or "").splitlines()
+        if line and line.strip() and not PAGE_NUMBER_LINE_PATTERN.match(line.strip())
+    ]
+    if not lines:
+        return []
+
+    if _should_skip_first_technical_line(lines):
+        lines = lines[1:]
+
+    entries: list[str] = []
+    current = ""
+    for line in lines:
+        cleaned = re.sub(r"\s+", " ", line).strip()
+        if not cleaned:
+            continue
+        if SPEC_BULLET_PATTERN.match(cleaned):
+            if current:
+                entries.append(current.strip())
+            current = cleaned
+            continue
+        if current and _looks_like_standalone_spec_line(cleaned):
+            entries.append(current.strip())
+            current = cleaned
+            continue
+        if current:
+            current = f"{current}\n{cleaned}"
+            continue
+        current = cleaned
+
+    if current:
+        entries.append(current.strip())
+    return entries
+
+
+def _should_skip_first_technical_line(lines: list[str]) -> bool:
+    if len(lines) <= 1:
+        return False
+    first_line = re.sub(r"\s+", " ", lines[0]).strip()
+    if not first_line:
+        return False
+    if not NUMBERED_ITEM_HEADER_PATTERN.match(first_line):
+        return False
+    return any(
+        SPEC_BULLET_PATTERN.match(line) or _looks_like_standalone_spec_line(line)
+        for line in lines[1:]
+    )
+
+
+def _looks_like_standalone_spec_line(line: str) -> bool:
+    cleaned = re.sub(r"\s+", " ", line or "").strip()
+    if not cleaned:
+        return False
+    if SPEC_BULLET_PATTERN.match(cleaned):
+        return True
+    if cleaned[0].islower():
+        return False
+    colon_index = cleaned.find(":")
+    if 0 < colon_index <= 40:
+        return True
+    normalized = normalize_for_spec_match(cleaned)
+    return bool(
+        re.search(r"\b(cpu|memory|ram|storage|hdd|ssd|graphic|graphics|window|windows|form factor|power|warranty|bao hanh)\b", normalized)
+        and (SPEC_NUMERIC_PATTERN.search(normalized) or re.search(r"\b\d+\b", normalized))
+    )
+
+
+def _split_technical_spec_bullet_prefix(entry: str) -> tuple[str, str]:
+    cleaned = re.sub(r"\s+", " ", entry or "").strip()
+    if not cleaned:
+        return "", ""
+
+    match = SPEC_BULLET_PATTERN.match(cleaned)
+    if not match:
+        return "", cleaned
+    return match.group(0), cleaned[match.end() :].strip()
+
+
+def _extract_raw_technical_spec_label(entry: str) -> tuple[str, str]:
+    bullet_prefix, cleaned = _split_technical_spec_bullet_prefix(entry)
+    if not cleaned:
+        return bullet_prefix, ""
+
+    colon_index = cleaned.find(":")
+    if 0 < colon_index <= 80:
+        return bullet_prefix, cleaned[: colon_index + 1].strip()
+    return bullet_prefix, cleaned
+
+
+def _format_technical_spec_label(entry: str) -> str:
+    bullet_prefix, raw_label = _extract_raw_technical_spec_label(entry)
+    if not raw_label:
+        return ""
+
+    field_key = _identify_technical_spec_field(entry)
+    if field_key:
+        label_text = CANONICAL_TECHNICAL_SPEC_LABELS.get(field_key, raw_label if raw_label.endswith(":") else f"{raw_label}:")
+    elif raw_label.endswith(":"):
+        label_text = raw_label
+    else:
+        label_text = raw_label
+    return f"{bullet_prefix}{label_text}".strip()
 
 
 def _parse_content_label(chunk: str) -> tuple[str | None, str]:
@@ -256,6 +592,164 @@ def _term_in_normalized_text(normalized_text: str, term: str) -> bool:
     return re.search(rf"(?<![a-z0-9]){re.escape(normalized_term)}(?![a-z0-9])", normalized_text) is not None
 
 
+def _extract_output_chunk_label(chunk: str) -> str:
+    cleaned = re.sub(r"\s+", " ", chunk or "").strip()
+    colon_index = cleaned.find(":")
+    if 0 < colon_index <= 80:
+        return normalize_for_spec_match(cleaned[:colon_index])
+    return ""
+
+
+def _field_match_chunk_limit(field_key: str) -> int:
+    return {
+        "cpu": 7,
+        "memory": 4,
+        "hard_disks": 5,
+        "graphic_card": 2,
+        "window": 2,
+        "power": 2,
+        "form_factor": 2,
+        "warranty": 2,
+    }.get(field_key, 2)
+
+
+def _compact_chunk_for_display(field_key: str, chunk: str) -> str:
+    cleaned = re.sub(r"\s+", " ", chunk or "").strip()
+    if not cleaned:
+        return ""
+    if ":" not in cleaned:
+        return cleaned
+
+    label, body = cleaned.split(":", 1)
+    body = body.strip()
+    if not body:
+        return ""
+
+    normalized_label = normalize_for_spec_match(label)
+    custom_compactors = {
+        normalize_for_spec_match("processor boost frequency"): lambda value: f"{value} boost",
+        normalize_for_spec_match("processor cores"): lambda value: f"{value} cores",
+        normalize_for_spec_match("processor threads"): lambda value: f"{value} threads",
+        normalize_for_spec_match("processor cache"): lambda value: f"{value} cache",
+        normalize_for_spec_match("number of hdds installed"): lambda value: f"{value} HDDs",
+    }
+    compact = custom_compactors.get(normalized_label)
+    if compact is not None:
+        return compact(body)
+
+    if field_key in {
+        "cpu",
+        "memory",
+        "hard_disks",
+        "graphic_card",
+        "window",
+        "form_factor",
+        "power",
+        "warranty",
+    }:
+        return body
+
+    return cleaned
+
+
+def _compact_match_for_display(field_key: str, match: str) -> str:
+    if not match:
+        return ""
+
+    seen: set[str] = set()
+    lines: list[str] = []
+    for raw_line in (match or "").splitlines():
+        segments = [segment.strip() for segment in raw_line.split(";") if segment and segment.strip()]
+        compacted_segments: list[str] = []
+        for segment in segments:
+            compacted = _compact_chunk_for_display(field_key, segment)
+            if not compacted:
+                continue
+            normalized = normalize_for_spec_match(compacted)
+            if normalized in seen:
+                continue
+            seen.add(normalized)
+            compacted_segments.append(compacted)
+        if compacted_segments:
+            lines.append("; ".join(compacted_segments))
+    return "\n".join(lines)
+
+
+def _preferred_chunk_order(field_key: str, chunk: str) -> int:
+    preferred_terms = TECHNICAL_SPEC_FIELD_HINTS.get(field_key, ())
+    if not preferred_terms:
+        return 999
+
+    chunk_label = _extract_output_chunk_label(chunk)
+    normalized_chunk = normalize_for_spec_match(chunk)
+    if chunk_label:
+        for index, term in enumerate(preferred_terms):
+            normalized_term = normalize_for_spec_match(term)
+            if chunk_label == normalized_term or _term_in_normalized_text(chunk_label, term):
+                return index
+    for index, term in enumerate(preferred_terms):
+        if _term_in_normalized_text(normalized_chunk, term):
+            return index
+    return len(preferred_terms) + 1
+
+
+def _clean_selected_chunk(field_key: str, chunk: str) -> str:
+    cleaned = re.sub(r"\s+", " ", chunk or "").strip().rstrip(" .")
+    if not cleaned or ":" not in cleaned:
+        return cleaned
+
+    label, body = cleaned.split(":", 1)
+    body = body.strip()
+    if _is_empty_or_negative_field_value(body):
+        return ""
+
+    sentences = [part.strip() for part in re.split(r"(?<=\.)\s+", body) if part.strip()]
+    if len(sentences) <= 1:
+        return f"{label}: {body}".rstrip(" .")
+
+    preferred_terms = TECHNICAL_SPEC_FIELD_HINTS.get(field_key, ())
+    kept: list[str] = []
+    for index, sentence in enumerate(sentences):
+        normalized_sentence = normalize_for_spec_match(sentence)
+        if index == 0:
+            kept.append(sentence.rstrip(" ."))
+            continue
+        if ":" in sentence and any(_term_in_normalized_text(normalized_sentence, term) for term in preferred_terms):
+            kept.append(sentence.rstrip(" ."))
+            continue
+        if any(_term_in_normalized_text(normalized_sentence, term) for term in preferred_terms):
+            kept.append(sentence.rstrip(" ."))
+            continue
+        break
+
+    body_text = ". ".join(part for part in kept if part).strip().rstrip(" .")
+    return f"{label}: {body_text}".rstrip(" .") if body_text else f"{label}:"
+
+
+def _identify_technical_spec_field(entry: str) -> str:
+    _, raw_label = _extract_raw_technical_spec_label(entry)
+    label = normalize_for_spec_match(raw_label)
+    if not label:
+        return ""
+    if "bao hanh" in label or "warranty" in label:
+        return "warranty"
+    if "power" in label or "nguon" in label or "dien ap" in label:
+        return "power"
+    if "hard disk" in label or "storage" in label:
+        return "hard_disks"
+    if "graphic" in label or "gpu" in label:
+        return "graphic_card"
+    if "window" in label or "operating system" in label or label == "os":
+        return "window"
+    if "memory" in label or "ram" in label:
+        return "memory"
+    if "cpu" in label or "processor" in label:
+        return "cpu"
+    if "form factor" in label or "chassis" in label:
+        return "form_factor"
+    return ""
+
+
 def _extract_overlap_terms(normalized_text: str, terms: tuple[str, ...]) -> set[str]:
     found: set[str] = set()
     for term in terms:
@@ -265,7 +759,12 @@ def _extract_overlap_terms(normalized_text: str, terms: tuple[str, ...]) -> set[
     return found
 
 
-def _score_datasheet_chunks(technical_spec_text: str, datasheet_content: str) -> list[tuple[int, int, int, int, tuple[str, ...], str]]:
+def _score_datasheet_chunks(
+    technical_spec_text: str,
+    datasheet_content: str,
+    *,
+    include_non_spec_labels: bool = False,
+) -> list[tuple[int, int, int, int, tuple[str, ...], str]]:
     source_spec = (technical_spec_text or "").strip()
     content = (datasheet_content or "").strip()
     if not source_spec or not content:
@@ -294,6 +793,8 @@ def _score_datasheet_chunks(technical_spec_text: str, datasheet_content: str) ->
     for chunk in split_datasheet_chunks(content):
         label, body = _parse_content_label(chunk)
         if label in CONTENT_METADATA_LABELS:
+            continue
+        if label in CONTENT_NON_SPEC_LABELS and not include_non_spec_labels:
             continue
 
         candidate_text = body or chunk
@@ -389,7 +890,330 @@ def _score_datasheet_chunks(technical_spec_text: str, datasheet_content: str) ->
     return scored
 
 
+def _combine_preferred_scored_chunks(
+    technical_spec_line: str,
+    scored: list[tuple[int, int, int, int, tuple[str, ...], str]],
+) -> str:
+    field_key = _identify_technical_spec_field(technical_spec_line)
+    if not field_key:
+        return ""
+
+    preferred_terms = TECHNICAL_SPEC_FIELD_HINTS.get(field_key, ())
+    if not preferred_terms:
+        return ""
+
+    candidates: list[tuple[int, int, str, str]] = []
+    selected: list[str] = []
+    seen_labels: set[str] = set()
+    seen_chunks: set[str] = set()
+
+    for rank, (score, _, _, _, _, chunk) in enumerate(scored):
+        normalized_chunk = re.sub(r"\s+", " ", chunk).strip()
+        lowered_chunk = normalize_for_spec_match(normalized_chunk)
+        if not lowered_chunk:
+            continue
+        chunk_label = _extract_output_chunk_label(normalized_chunk)
+        matching_indexes: list[int] = []
+        if chunk_label:
+            matching_indexes = [
+                index
+                for index, term in enumerate(preferred_terms)
+                if chunk_label == normalize_for_spec_match(term)
+            ]
+        if not matching_indexes and chunk_label:
+            matching_indexes = [
+                index
+                for index, term in enumerate(preferred_terms)
+                if _term_in_normalized_text(chunk_label, term)
+            ]
+        if not matching_indexes:
+            matching_indexes = [
+                index
+                for index, term in enumerate(preferred_terms)
+                if _term_in_normalized_text(lowered_chunk, term)
+            ]
+        if not matching_indexes:
+            continue
+
+        cleaned_chunk = _clean_selected_chunk(field_key, normalized_chunk)
+        if not cleaned_chunk:
+            continue
+        candidates.append((matching_indexes[0], rank, cleaned_chunk, chunk_label))
+
+    candidates.sort(key=lambda value: (value[0], value[1]))
+    for _, _, chunk, chunk_label in candidates:
+        lowered_chunk = normalize_for_spec_match(chunk)
+        if chunk_label and chunk_label in seen_labels:
+            continue
+        if lowered_chunk in seen_chunks:
+            continue
+
+        seen_chunks.add(lowered_chunk)
+        if chunk_label:
+            seen_labels.add(chunk_label)
+        selected.append(chunk)
+
+        max_chunks = _field_match_chunk_limit(field_key)
+        if len(selected) >= max_chunks:
+            break
+
+    if not selected:
+        return ""
+    return "; ".join(selected)
+
+
+def _extract_direct_field_chunks(
+    field_key: str,
+    datasheet_content: str,
+    *,
+    skip_negative: bool = False,
+) -> list[str]:
+    preferred_terms = TECHNICAL_SPEC_FIELD_HINTS.get(field_key, ())
+    if not preferred_terms:
+        return []
+
+    candidates: list[tuple[int, int, str, str]] = []
+    for rank, chunk in enumerate(split_datasheet_chunks(datasheet_content)):
+        content_label, content_body = _parse_content_label(chunk)
+        if content_label in CONTENT_METADATA_LABELS:
+            continue
+        if content_label in CONTENT_NON_SPEC_LABELS:
+            continue
+
+        candidate_chunk = content_body or chunk
+        normalized_chunk = normalize_for_spec_match(candidate_chunk)
+        if not normalized_chunk:
+            continue
+        if skip_negative and _is_empty_or_negative_field_value(_extract_chunk_body(candidate_chunk)):
+            continue
+
+        chunk_label = _extract_output_chunk_label(candidate_chunk)
+        matching_indexes: list[int] = []
+        if chunk_label:
+            matching_indexes = [
+                index
+                for index, term in enumerate(preferred_terms)
+                if chunk_label == normalize_for_spec_match(term)
+            ]
+        if not matching_indexes and chunk_label:
+            matching_indexes = [
+                index
+                for index, term in enumerate(preferred_terms)
+                if _term_in_normalized_text(chunk_label, term)
+            ]
+        if not matching_indexes:
+            matching_indexes = [
+                index
+                for index, term in enumerate(preferred_terms)
+                if _term_in_normalized_text(normalized_chunk, term)
+            ]
+        if not matching_indexes:
+            continue
+
+        cleaned_chunk = _clean_selected_chunk(field_key, re.sub(r"\s+", " ", candidate_chunk).strip())
+        if not cleaned_chunk:
+            continue
+        candidates.append((matching_indexes[0], rank, cleaned_chunk, chunk_label))
+
+    candidates.sort(key=lambda value: (value[0], value[1]))
+    selected: list[str] = []
+    seen_labels: set[str] = set()
+    seen_chunks: set[str] = set()
+    max_chunks = _field_match_chunk_limit(field_key)
+
+    for _, _, chunk, chunk_label in candidates:
+        normalized_chunk = normalize_for_spec_match(chunk)
+        if chunk_label and chunk_label in seen_labels:
+            continue
+        if normalized_chunk in seen_chunks:
+            continue
+
+        selected.append(chunk)
+        seen_chunks.add(normalized_chunk)
+        if chunk_label:
+            seen_labels.add(chunk_label)
+        if len(selected) >= max_chunks:
+            break
+
+    return selected
+
+
+def _merge_field_match_with_direct_chunks(
+    field_key: str,
+    technical_spec_line: str,
+    match: str,
+    datasheet_content: str,
+) -> str:
+    direct_chunks = _extract_direct_field_chunks(
+        field_key,
+        datasheet_content,
+        skip_negative=True,
+    )
+    if not direct_chunks:
+        return match
+    if not match:
+        merged = []
+    else:
+        merged = [part.strip() for part in match.split(";") if part and part.strip()]
+
+    seen_labels = {
+        label
+        for label in (_extract_output_chunk_label(chunk) for chunk in merged)
+        if label
+    }
+    seen_chunks = {
+        normalize_for_spec_match(chunk)
+        for chunk in merged
+        if chunk and chunk.strip()
+    }
+    for chunk in direct_chunks:
+        normalized_chunk = normalize_for_spec_match(chunk)
+        chunk_label = _extract_output_chunk_label(chunk)
+        if chunk_label and chunk_label in seen_labels:
+            continue
+        if normalized_chunk in seen_chunks:
+            continue
+
+        merged.append(chunk)
+        seen_chunks.add(normalized_chunk)
+        if chunk_label:
+            seen_labels.add(chunk_label)
+
+    ordered = [
+        chunk
+        for _, _, chunk in sorted(
+            (_preferred_chunk_order(field_key, chunk), index, chunk)
+            for index, chunk in enumerate(merged)
+        )
+    ]
+    return "; ".join(ordered)
+
+
+def _find_default_bullet_prefix(entries: list[str]) -> str:
+    for entry in entries:
+        bullet_prefix, _ = _split_technical_spec_bullet_prefix(entry)
+        if bullet_prefix:
+            return bullet_prefix
+    return ""
+
+
+def _format_aligned_entry_block(entry: str, match: str) -> str:
+    cleaned_entry = (entry or "").strip()
+    if not cleaned_entry:
+        return ""
+    display_label = _format_technical_spec_label(cleaned_entry) or cleaned_entry
+    field_key = _identify_technical_spec_field(cleaned_entry)
+    display_match = _compact_match_for_display(field_key, match) if field_key else match
+    if not display_match:
+        return display_label
+
+    match_lines = [line.strip() for line in display_match.splitlines() if line and line.strip()]
+    if not match_lines:
+        return display_label
+    inline_match = " ".join(match_lines).strip()
+    return f"{display_label} {inline_match}".strip()
+
+
+def _should_append_extra_datasheet_fields(existing_fields: set[str]) -> bool:
+    return bool(existing_fields & {"cpu", "memory", "hard_disks", "form_factor", "power", "warranty"})
+
+
+def _build_missing_datasheet_extra_blocks(
+    *,
+    existing_fields: set[str],
+    datasheet_content: str,
+    bullet_prefix: str = "",
+) -> list[str]:
+    if not _should_append_extra_datasheet_fields(existing_fields):
+        return []
+
+    blocks: list[str] = []
+    for field_key in EXTRA_DATASHEET_FIELDS:
+        if field_key in existing_fields:
+            continue
+        direct_chunks = _extract_direct_field_chunks(field_key, datasheet_content, skip_negative=True)
+        if not direct_chunks:
+            continue
+
+        label = CANONICAL_TECHNICAL_SPEC_LABELS.get(field_key, f"{field_key}:")
+        prefix = bullet_prefix if bullet_prefix else ""
+        blocks.append(_format_aligned_entry_block(f"{prefix}{label}".strip(), "; ".join(direct_chunks)))
+    return blocks
+
+
+def _build_aligned_datasheet_blocks(
+    technical_spec_text: str,
+    datasheet_content: str,
+    *,
+    max_lines: int,
+    include_non_spec_labels: bool = False,
+) -> tuple[list[str], bool]:
+    entries = split_technical_spec_entries(technical_spec_text)
+    if not entries:
+        return [], False
+
+    bullet_prefix = _find_default_bullet_prefix(entries)
+    existing_fields: set[str] = set()
+    blocks: list[str] = []
+    any_match = False
+
+    for entry in entries[: max(1, int(max_lines))]:
+        field_key = _identify_technical_spec_field(entry)
+        if field_key:
+            existing_fields.add(field_key)
+        match = extract_best_matching_datasheet_chunk(
+            entry,
+            datasheet_content,
+            include_non_spec_labels=include_non_spec_labels,
+        )
+        if match:
+            any_match = True
+        blocks.append(_format_aligned_entry_block(entry, match))
+
+    extra_blocks = _build_missing_datasheet_extra_blocks(
+        existing_fields=existing_fields,
+        datasheet_content=datasheet_content,
+        bullet_prefix=bullet_prefix,
+    )
+    if extra_blocks:
+        any_match = True
+        blocks.extend(extra_blocks)
+
+    return blocks, any_match
+
+
+def _extract_model_like_tokens(value: str) -> set[str]:
+    normalized = normalize_for_spec_match(value)
+    if not normalized:
+        return set()
+    patterns = (
+        r"\bi[3579]-\d{4,5}[a-z]{0,2}\b",
+        r"\b[a-z]-\d{4,5}[a-z]{0,2}\b",
+        r"\b\d{3,5}[a-z]{1,3}\b",
+    )
+    tokens: set[str] = set()
+    for pattern in patterns:
+        tokens.update(match.group(0) for match in re.finditer(pattern, normalized))
+    return tokens
+
+
 def extract_relevant_datasheet_specs(technical_spec_text: str, datasheet_content: str, *, max_chunks: int = 8) -> str:
+    entries = split_technical_spec_entries(technical_spec_text)
+    if len(entries) >= 2:
+        aligned_blocks, has_match = _build_aligned_datasheet_blocks(
+            technical_spec_text,
+            datasheet_content,
+            max_lines=max(max(1, int(max_chunks)), len(entries)),
+        )
+        if has_match:
+            return "\n".join(block for block in aligned_blocks if block and block.strip())
+
+        aligned = extract_aligned_datasheet_specs(
+            technical_spec_text,
+            datasheet_content,
+            max_lines=max(max(1, int(max_chunks)), len(entries)),
+        )
+
     scored = _score_datasheet_chunks(technical_spec_text, datasheet_content)
     if not scored:
         return ""
@@ -419,6 +1243,73 @@ def extract_relevant_datasheet_specs(technical_spec_text: str, datasheet_content
             break
 
     return "\n".join(selected)
+
+
+def extract_best_matching_datasheet_chunk(
+    technical_spec_line: str,
+    datasheet_content: str,
+    *,
+    include_non_spec_labels: bool = False,
+) -> str:
+    field_key = _identify_technical_spec_field(technical_spec_line)
+    scored = _score_datasheet_chunks(
+        technical_spec_line,
+        datasheet_content,
+        include_non_spec_labels=include_non_spec_labels,
+    )
+    if not scored:
+        if field_key:
+            return _merge_field_match_with_direct_chunks(field_key, technical_spec_line, "", datasheet_content)
+        return ""
+
+    combined = _combine_preferred_scored_chunks(technical_spec_line, scored)
+    if combined:
+        if field_key:
+            return _merge_field_match_with_direct_chunks(field_key, technical_spec_line, combined, datasheet_content)
+        return combined
+
+    best_chunk = scored[0][5]
+    if len(best_chunk) <= 220:
+        if field_key:
+            return _merge_field_match_with_direct_chunks(field_key, technical_spec_line, best_chunk, datasheet_content)
+        return best_chunk
+
+    parts = [part.strip() for part in re.split(r"(?<=[\.;:])\s+", best_chunk) if len(part.strip()) >= 8]
+    if len(parts) <= 1:
+        if field_key:
+            return _merge_field_match_with_direct_chunks(field_key, technical_spec_line, best_chunk, datasheet_content)
+        return best_chunk
+
+    rescored = _score_datasheet_chunks(
+        technical_spec_line,
+        "\n".join(parts),
+        include_non_spec_labels=include_non_spec_labels,
+    )
+    if not rescored:
+        if field_key:
+            return _merge_field_match_with_direct_chunks(field_key, technical_spec_line, best_chunk, datasheet_content)
+        return best_chunk
+
+    merged_best = rescored[0][5]
+    if field_key:
+        return _merge_field_match_with_direct_chunks(field_key, technical_spec_line, merged_best, datasheet_content)
+    return merged_best
+
+
+def extract_aligned_datasheet_specs(
+    technical_spec_text: str,
+    datasheet_content: str,
+    *,
+    max_lines: int = 8,
+    include_non_spec_labels: bool = False,
+) -> str:
+    blocks, _ = _build_aligned_datasheet_blocks(
+        technical_spec_text,
+        datasheet_content,
+        max_lines=max_lines,
+        include_non_spec_labels=include_non_spec_labels,
+    )
+    return "\n".join(block for block in blocks if block and block.strip())
 
 
 def score_datasheet_relevance(technical_spec_text: str, datasheet_content: str) -> int:

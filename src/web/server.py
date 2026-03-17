@@ -2,8 +2,11 @@ from __future__ import annotations
 
 import json
 import re
+import tempfile
 import unicodedata
 from datetime import datetime
+from email.parser import BytesParser
+from email.policy import default as EMAIL_POLICY
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from math import ceil
@@ -183,6 +186,7 @@ class TbmtHttpServer(ThreadingHTTPServer):
         self.logger = logger
         self.session_factory = session_factory
         self.ui_path = ui_path
+        self.live_datasheet_text_cache: dict[str, str] = {}
 
 
 class TbmtRequestHandler(BaseHTTPRequestHandler):
@@ -206,6 +210,22 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
             detail_match = ID_ROUTE.match(parsed.path)
             if detail_match:
                 self._serve_tbmt_detail(int(detail_match.group("id")))
+                return
+            self._send_json(HTTPStatus.NOT_FOUND, {"error": "Not found"})
+        except ValueError as exc:
+            self._send_json(HTTPStatus.BAD_REQUEST, {"error": str(exc)})
+        except Exception as exc:  # pragma: no cover
+            self.server.logger.exception(
+                "api_request_failed",
+                extra={"event": "api_request_failed", "path": parsed.path, "error": str(exc)},
+            )
+            self._send_json(HTTPStatus.INTERNAL_SERVER_ERROR, {"error": "Internal server error"})
+
+    def do_POST(self) -> None:  # noqa: N802
+        parsed = urlparse(self.path)
+        try:
+            if parsed.path == "/datasheet/search/upload":
+                self._serve_datasheet_search_upload()
                 return
             self._send_json(HTTPStatus.NOT_FOUND, {"error": "Not found"})
         except ValueError as exc:
@@ -325,6 +345,10 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
             technical_spec_text=technical_spec_text,
             fallback_label=fallback_label,
         )
+        spec_rows = self._repair_spec_rows_with_datasheet_hints(
+            spec_rows=spec_rows,
+            datasheet_groups=datasheet_groups,
+        )
 
         groups_by_index = {int(group["index"]): group for group in datasheet_groups}
         groups_by_label = {
@@ -346,16 +370,20 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
             if group is not None:
                 used_group_indexes.add(int(group["index"]))
                 for url in group["urls"]:
-                    normalized_url = self._normalize_datasheet_url(url)
-                    raw_datasheet_text = datasheet_content_map.get(normalized_url, "")
+                    raw_datasheet_text = self._resolve_datasheet_content(
+                        url=url,
+                        datasheet_content_map=datasheet_content_map,
+                    )
+                    datasheet_spec_text = self._extract_relevant_datasheet_specs(
+                        technical_spec_text=spec["technical_spec_text"],
+                        datasheet_content=raw_datasheet_text,
+                    )
+                    if not datasheet_spec_text and self._should_fallback_to_datasheet_summary(raw_datasheet_text):
+                        datasheet_spec_text = summarize_datasheet_content(raw_datasheet_text)
                     datasheets.append(
                         {
                             "url": url,
-                            "datasheet_spec_text": self._extract_relevant_datasheet_specs(
-                                technical_spec_text=spec["technical_spec_text"],
-                                datasheet_content=raw_datasheet_text,
-                            )
-                            or summarize_datasheet_content(raw_datasheet_text),
+                            "datasheet_spec_text": datasheet_spec_text,
                         }
                     )
 
@@ -372,25 +400,30 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
             group_index = int(group["index"])
             if group_index in used_group_indexes:
                 continue
+            device_name = str(group.get("device_name") or f"Item {group_index}").strip() or f"Item {group_index}"
             datasheets = []
             for url in group["urls"]:
-                normalized_url = self._normalize_datasheet_url(url)
-                raw_datasheet_text = datasheet_content_map.get(normalized_url, "")
+                raw_datasheet_text = self._resolve_datasheet_content(
+                    url=url,
+                    datasheet_content_map=datasheet_content_map,
+                )
+                datasheet_spec_text = self._extract_relevant_datasheet_specs(
+                    technical_spec_text="",
+                    datasheet_content=raw_datasheet_text,
+                )
+                if not datasheet_spec_text and self._should_fallback_to_datasheet_summary(raw_datasheet_text):
+                    datasheet_spec_text = summarize_datasheet_content(raw_datasheet_text)
                 datasheets.append(
                     {
                         "url": url,
-                        "datasheet_spec_text": self._extract_relevant_datasheet_specs(
-                            technical_spec_text="",
-                            datasheet_content=raw_datasheet_text,
-                        )
-                        or summarize_datasheet_content(raw_datasheet_text),
+                        "datasheet_spec_text": datasheet_spec_text,
                     }
                 )
             rows.append(
                 {
                     "index": group_index,
-                    "device_name": str(group.get("device_name") or f"Item {group_index}"),
-                    "technical_spec_text": "",
+                    "device_name": device_name,
+                    "technical_spec_text": f"{group_index} {device_name}",
                     "datasheets": datasheets,
                 }
             )
@@ -411,70 +444,139 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
             }
         ]
 
-    def _parse_device_spec_rows(self, *, technical_spec_text: str, fallback_label: str) -> list[dict[str, Any]]:
-        lines = [line.strip() for line in (technical_spec_text or "").splitlines() if line.strip()]
-        if not lines:
-            return []
+    def _repair_spec_rows_with_datasheet_hints(
+        self,
+        *,
+        spec_rows: list[dict[str, Any]],
+        datasheet_groups: list[dict[str, Any]],
+    ) -> list[dict[str, Any]]:
+        if not spec_rows or not datasheet_groups:
+            return spec_rows
 
-        rows: list[dict[str, Any]] = []
-        current_index: int | None = None
-        current_label = ""
-        current_lines: list[str] = []
+        groups_by_index = {int(group["index"]): group for group in datasheet_groups}
+        repaired_rows = [dict(row) for row in spec_rows]
+        index = 0
 
-        def flush_current() -> None:
-            nonlocal current_index, current_label, current_lines
-            if current_index is None or not current_lines:
-                return
-            block_text = "\n".join(current_lines).strip()
-            if TbmtDeviceMatcher.should_exclude_device_block(
-                label=current_label,
-                text=block_text,
-                product_type="Hardware equipment",
-            ):
-                current_index = None
-                current_label = ""
-                current_lines = []
-                return
-            rows.append(
-                {
-                    "index": current_index,
-                    "device_name": current_label or f"Item {current_index}",
-                    "technical_spec_text": block_text,
-                }
+        while index < len(repaired_rows):
+            current_row = repaired_rows[index]
+            current_index = int(current_row["index"])
+            next_index = (
+                int(repaired_rows[index + 1]["index"])
+                if index + 1 < len(repaired_rows)
+                else None
             )
-            current_index = None
-            current_label = ""
-            current_lines = []
-
-        for line in lines:
-            parsed = self._parse_device_spec_header_line(line)
-            if parsed is not None and current_index is None and parsed[0] > 20:
-                parsed = None
-            if parsed is not None and current_index is not None:
-                parsed_index = parsed[0]
-                if parsed_index <= current_index or parsed_index > current_index + 3:
-                    parsed = None
-            if parsed is not None:
-                flush_current()
-                current_index, current_label = parsed
-                current_lines = [line]
+            missing_index = current_index + 1
+            if next_index is not None and missing_index >= next_index:
+                index += 1
                 continue
-            if current_lines:
-                current_lines.append(line)
 
-        flush_current()
-        if rows:
-            return rows
+            hinted_group = groups_by_index.get(missing_index)
+            if hinted_group is None:
+                index += 1
+                continue
 
-        fallback = (fallback_label or "Device").strip() or "Device"
-        if TbmtDeviceMatcher.is_non_meaningful_technical_spec_text(technical_spec_text):
-            return []
+            split_result = self._split_missing_row_from_trailing_spec(
+                technical_spec_text=str(current_row.get("technical_spec_text") or ""),
+                missing_index=missing_index,
+                hinted_label=str(hinted_group.get("device_name") or ""),
+            )
+            if split_result is None:
+                index += 1
+                continue
+
+            current_row["technical_spec_text"] = split_result["current_text"]
+            repaired_rows[index] = current_row
+            repaired_rows.insert(
+                index + 1,
+                {
+                    "index": missing_index,
+                    "device_name": split_result["device_name"],
+                    "technical_spec_text": split_result["missing_text"],
+                },
+            )
+            index += 1
+
+        return [row for row in repaired_rows if str(row.get("technical_spec_text") or "").strip()]
+
+    def _split_missing_row_from_trailing_spec(
+        self,
+        *,
+        technical_spec_text: str,
+        missing_index: int,
+        hinted_label: str,
+    ) -> dict[str, str] | None:
+        lines = [line.strip() for line in (technical_spec_text or "").splitlines() if line.strip()]
+        if len(lines) < 3:
+            return None
+
+        for split_at in range(2, len(lines)):
+            continuation = lines[split_at]
+            if not self._looks_like_missing_label_continuation(continuation):
+                continue
+
+            current_lines = lines[:split_at]
+            trailing_lines = lines[split_at + 1 :]
+            if not current_lines:
+                continue
+
+            device_name = self._merge_hinted_device_name(hinted_label, continuation)
+            missing_lines = [f"{missing_index} {device_name}"]
+            if trailing_lines:
+                missing_lines.extend(trailing_lines)
+
+            return {
+                "current_text": "\n".join(current_lines).strip(),
+                "device_name": device_name,
+                "missing_text": "\n".join(missing_lines).strip(),
+            }
+
+        return None
+
+    def _looks_like_missing_label_continuation(self, value: str) -> bool:
+        candidate = re.sub(r"\s+", " ", value or "").strip()
+        if not candidate:
+            return False
+        if candidate[0] in "-+*•":
+            return False
+        if self._parse_device_spec_header_line(candidate) is not None:
+            return False
+        if ":" in candidate:
+            return False
+        if candidate.endswith((".", ";", ",")):
+            return False
+        if not candidate[0].islower():
+            return False
+
+        normalized = self._normalize_for_match(candidate)
+        if not normalized:
+            return False
+        words = normalized.split()
+        if len(words) <= 4:
+            return True
+        return any(char.isdigit() for char in candidate)
+
+    @staticmethod
+    def _merge_hinted_device_name(hinted_label: str, continuation: str) -> str:
+        return re.sub(r"\s+", " ", f"{hinted_label or ''} {continuation or ''}").strip()
+
+    def _parse_device_spec_rows(self, *, technical_spec_text: str, fallback_label: str) -> list[dict[str, Any]]:
+        from src.ai.spec_extractor import TechnicalSpecExtractor
+
+        matcher = TbmtDeviceMatcher(
+            spec_extractor=TechnicalSpecExtractor(),
+            product_matcher=None,
+        )
+        blocks = matcher.extract_device_blocks(
+            technical_spec_text=technical_spec_text,
+            fallback_product_type=(fallback_label or "Device").strip() or "Device",
+        )
         return [
             {
-                "index": 1,
-                "device_name": fallback,
-                "technical_spec_text": "\n".join(lines),
+                "index": block.index,
+                "device_name": block.label,
+                "technical_spec_text": block.text,
             }
+            for block in blocks
         ]
 
     def _parse_device_spec_header_line(self, line: str) -> tuple[int, str] | None:
@@ -569,8 +671,87 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
             return ""
         return candidate.rstrip("/").lower()
 
+    @staticmethod
+    def _is_icecat_product_pdf_url(value: str | None) -> bool:
+        candidate = (value or "").strip()
+        if not candidate:
+            return False
+        parsed = urlparse(candidate)
+        host = (parsed.netloc or "").strip().lower()
+        path = (parsed.path or "").strip().rstrip("/").lower()
+        return host.endswith("icecat.biz") and path == "/rest/product-pdf"
+
     def _extract_relevant_datasheet_specs(self, *, technical_spec_text: str, datasheet_content: str) -> str:
         return extract_relevant_datasheet_specs(technical_spec_text, datasheet_content)
+
+    def _resolve_datasheet_content(self, *, url: str, datasheet_content_map: dict[str, str]) -> str:
+        normalized_url = self._normalize_datasheet_url(url)
+        stored_content = datasheet_content_map.get(normalized_url, "")
+        if not hasattr(self, "server"):
+            return stored_content
+        if not self._should_fetch_live_icecat_pdf_text(url=url, datasheet_content=stored_content):
+            return stored_content
+
+        live_text = self._fetch_live_datasheet_text(url)
+        return live_text or stored_content
+
+    def _should_fetch_live_icecat_pdf_text(self, *, url: str, datasheet_content: str) -> bool:
+        if not self._is_icecat_product_pdf_url(url):
+            return False
+        normalized = self._normalize_for_match(datasheet_content or "")
+        if not normalized:
+            return True
+        return "icecat product:" in normalized or "ma_tbmt: icecat-catalog" in normalized
+
+    def _fetch_live_datasheet_text(self, url: str) -> str:
+        from src.files.downloader import FileDownloadError, FileDownloader
+        from src.files.extractor import DocumentTextExtractor, UnsupportedFormatError
+
+        normalized_url = self._normalize_datasheet_url(url)
+        cached = self.server.live_datasheet_text_cache.get(normalized_url)
+        if cached is not None:
+            return cached
+
+        downloaded = None
+        extracted_text = ""
+        try:
+            downloader = FileDownloader(
+                target_dir=self.server.settings.download_dir / "datasheet_runtime_cache",
+                max_file_size_bytes=self.server.settings.max_attachment_size_bytes,
+                timeout_seconds=max(5, self.server.settings.timeout_ms // 1000),
+                logger=self.server.logger,
+            )
+            downloaded = downloader.download(url)
+            extractor = DocumentTextExtractor(logger=self.server.logger, enable_ocr_fallback=True)
+            extracted_text = (extractor.extract_text(downloaded.path) or "").strip()
+        except (FileDownloadError, UnsupportedFormatError, RuntimeError) as exc:
+            self.server.logger.warning(
+                "live_datasheet_extract_failed",
+                extra={
+                    "event": "live_datasheet_extract_failed",
+                    "datasheet_url": url,
+                    "error": str(exc),
+                },
+            )
+            extracted_text = ""
+        finally:
+            if downloaded is not None and not self.server.settings.keep_downloaded_files:
+                downloaded.path.unlink(missing_ok=True)
+
+        self.server.live_datasheet_text_cache[normalized_url] = extracted_text
+        return extracted_text
+
+    @staticmethod
+    def _should_fallback_to_datasheet_summary(datasheet_content: str) -> bool:
+        normalized = TbmtRequestHandler._normalize_for_match(datasheet_content or "")
+        if not normalized:
+            return False
+        return (
+            "icecat product:" in normalized
+            or "ma_tbmt: icecat-catalog" in normalized
+            or "ma_tbmt: xnk-hs6-spec-hints" in normalized
+            or "hs6 evidence:" in normalized
+        )
 
     @staticmethod
     def _extract_spec_match_tokens(technical_spec_text: str) -> tuple[set[str], set[str]]:
@@ -658,18 +839,12 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
         self._send_json(HTTPStatus.OK, item.to_dict())
 
     def _serve_datasheet_search(self, query: str) -> None:
-        from src.ai.vector_index import SimpleVectorIndexer
-        from src.ai.device_matcher import TbmtDeviceMatcher
-        from src.db.repository import TbmtHardwareRepository
-        from src.services.pipeline import TbmtPipeline
-
         params = parse_qs(query)
         technical_spec = self._clean_param(params.get("technical_spec", [None])[0])
         if not technical_spec:
             raise ValueError("technical_spec is required")
 
         product_type = self._clean_param(params.get("product_type", [None])[0])
-        effective_product_type = product_type or TbmtDeviceMatcher._infer_product_type_from_label(technical_spec)
         supplier = self._clean_param(params.get("supplier", [None])[0])
         min_score = parse_float(
             params.get("min_score", [None])[0],
@@ -683,7 +858,176 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
             minimum=1,
             maximum=20,
         )
+        payload = self._search_datasheets_by_technical_spec(
+            technical_spec=technical_spec,
+            product_type=product_type,
+            supplier=supplier,
+            min_score=min_score,
+            top_k=top_k,
+        )
+        self._send_json(HTTPStatus.OK, payload)
 
+    def _serve_datasheet_search_upload(self) -> None:
+        from src.ai.device_matcher import GENERIC_PRODUCT_TYPE, TbmtDeviceMatcher
+        from src.ai.spec_extractor import TechnicalSpecExtractor
+
+        content_length = parse_positive_int(
+            self.headers.get("Content-Length"),
+            default=0,
+            minimum=0,
+        )
+        if content_length <= 0:
+            raise ValueError("Request body is empty")
+
+        max_upload_bytes = int(self.server.settings.max_attachment_size_bytes)
+        max_request_bytes = max_upload_bytes + 1024 * 1024
+        if content_length > max_request_bytes:
+            self._send_json(
+                HTTPStatus.REQUEST_ENTITY_TOO_LARGE,
+                {"error": f"Uploaded file is too large. Max size is {self.server.settings.max_attachment_size_mb} MB."},
+            )
+            return
+
+        content_type = self.headers.get("Content-Type", "")
+        body = self.rfile.read(content_length)
+        fields, files = self._parse_multipart_form_data(content_type=content_type, body=body)
+
+        uploaded = next((item for item in files if item.get("name") == "file"), None) or (files[0] if files else None)
+        if uploaded is None:
+            raise ValueError("file is required")
+
+        file_bytes = uploaded.get("content") or b""
+        if not file_bytes:
+            raise ValueError("Uploaded file is empty")
+        if len(file_bytes) > max_upload_bytes:
+            self._send_json(
+                HTTPStatus.REQUEST_ENTITY_TOO_LARGE,
+                {"error": f"Uploaded file is too large. Max size is {self.server.settings.max_attachment_size_mb} MB."},
+            )
+            return
+
+        requested_product_type = self._clean_param(fields.get("product_type"))
+        supplier = self._clean_param(fields.get("supplier"))
+        min_score = parse_float(
+            fields.get("min_score"),
+            default=self.server.settings.vector_retrieval_min_score,
+            minimum=0.0,
+            maximum=1.0,
+        )
+        top_k = parse_positive_int(
+            fields.get("top_k"),
+            default=self.server.settings.vector_retrieval_top_k,
+            minimum=1,
+            maximum=20,
+        )
+
+        extracted_text = self._extract_uploaded_file_text(
+            filename=str(uploaded.get("filename") or "upload"),
+            content=file_bytes,
+        )
+        if not extracted_text.strip():
+            raise ValueError("Could not extract text from uploaded file")
+
+        spec_extractor = TechnicalSpecExtractor()
+        extracted_spec = spec_extractor.extract(extracted_text)
+        technical_spec_text = (extracted_spec.technical_spec_text or extracted_text).strip()
+        fallback_product_type = requested_product_type or extracted_spec.product_type or GENERIC_PRODUCT_TYPE
+        device_matcher = TbmtDeviceMatcher(spec_extractor=spec_extractor, product_matcher=None)
+        device_blocks = device_matcher.extract_device_blocks(
+            technical_spec_text=technical_spec_text,
+            fallback_product_type=fallback_product_type,
+        )
+        if not device_blocks and technical_spec_text != extracted_text.strip():
+            technical_spec_text = extracted_text.strip()
+            device_blocks = device_matcher.extract_device_blocks(
+                technical_spec_text=technical_spec_text,
+                fallback_product_type=fallback_product_type,
+            )
+        if not device_blocks:
+            raise ValueError("Could not extract meaningful technical requirements from uploaded file")
+
+        device_rows: list[dict[str, Any]] = []
+        flattened_items: list[dict[str, Any]] = []
+        for block in device_blocks:
+            block_product_type = block.product_type
+            if requested_product_type and (
+                not block_product_type or block_product_type == GENERIC_PRODUCT_TYPE
+            ):
+                block_product_type = requested_product_type
+
+            result = self._search_datasheets_by_technical_spec(
+                technical_spec=block.text,
+                product_type=block_product_type,
+                supplier=supplier,
+                min_score=min_score,
+                top_k=top_k,
+            )
+            datasheets = []
+            for item in result["items"]:
+                datasheet_entry = {
+                    "url": item["datasheet_url"],
+                    "datasheet_spec_text": item["retrieval_spec_text"],
+                    "source": item["source"],
+                    "score": item["score"],
+                    "supplier": item["supplier"],
+                    "product_name": item["product_name"],
+                    "vector_key": item["vector_key"],
+                }
+                datasheets.append(datasheet_entry)
+                flattened_items.append(
+                    {
+                        "device_index": block.index,
+                        "device_name": block.label,
+                        "technical_spec_text": block.text,
+                        "product_type": result["product_type"],
+                        **datasheet_entry,
+                    }
+                )
+
+            device_rows.append(
+                {
+                    "index": block.index,
+                    "device_name": block.label,
+                    "product_type": result["product_type"],
+                    "technical_spec_text": block.text,
+                    "datasheets": datasheets,
+                }
+            )
+
+        payload = {
+            "file_name": str(uploaded.get("filename") or "upload"),
+            "file_size_bytes": len(file_bytes),
+            "technical_spec_text": technical_spec_text,
+            "product_type": TbmtDeviceMatcher.summarize_product_types(
+                [str(row.get("product_type") or "") for row in device_rows],
+                fallback_product_type=fallback_product_type,
+            ),
+            "requested_product_type": requested_product_type,
+            "supplier": supplier,
+            "min_score": min_score,
+            "top_k": top_k,
+            "total_devices": len(device_rows),
+            "total_items": len(flattened_items),
+            "device_rows": device_rows,
+            "items": flattened_items,
+        }
+        self._send_json(HTTPStatus.OK, payload)
+
+    def _search_datasheets_by_technical_spec(
+        self,
+        *,
+        technical_spec: str,
+        product_type: str | None,
+        supplier: str | None,
+        min_score: float,
+        top_k: int,
+    ) -> dict[str, Any]:
+        from src.ai.device_matcher import TbmtDeviceMatcher
+        from src.ai.vector_index import SimpleVectorIndexer
+        from src.db.repository import TbmtHardwareRepository
+        from src.services.pipeline import TbmtPipeline
+
+        effective_product_type = product_type or TbmtDeviceMatcher._infer_product_type_from_label(technical_spec)
         vector_indexer = SimpleVectorIndexer(dimensions=self.server.settings.vector_embedding_dimensions)
         query_text = TbmtPipeline.build_vector_query_text(
             block_label=technical_spec,
@@ -750,7 +1094,7 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
             ]
             datasheet_content_map = repository.get_datasheet_content_map(normalized_urls, max_chars=6000)
 
-        payload = {
+        return {
             "technical_spec": technical_spec,
             "product_type": effective_product_type,
             "requested_product_type": product_type,
@@ -768,20 +1112,87 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
                     "source": "xnk" if self._is_xnk_spec_url(item.datasheet_url) else "datasheet",
                     "retrieval_spec_text": self._extract_relevant_datasheet_specs(
                         technical_spec_text=technical_spec,
-                        datasheet_content=datasheet_content_map.get(
-                            self._normalize_datasheet_url(item.datasheet_url),
-                            "",
+                        datasheet_content=self._resolve_datasheet_content(
+                            url=item.datasheet_url,
+                            datasheet_content_map=datasheet_content_map,
                         ),
-                    )
-                    or summarize_datasheet_content(
-                        datasheet_content_map.get(self._normalize_datasheet_url(item.datasheet_url), "")
                     ),
                     "score": round(item.score, 6),
                 }
                 for item in items
             ],
         }
-        self._send_json(HTTPStatus.OK, payload)
+
+    def _extract_uploaded_file_text(self, *, filename: str, content: bytes) -> str:
+        from src.files.extractor import DocumentTextExtractor, UnsupportedFormatError
+
+        cleaned_name = self._sanitize_upload_filename(filename)
+        suffix = Path(cleaned_name).suffix.lower()
+        supported_suffixes = {".pdf", ".doc", ".docx", ".xls", ".xlsx", ".zip"}
+        if suffix not in supported_suffixes:
+            raise ValueError("Unsupported file type. Allowed: .pdf, .doc, .docx, .xls, .xlsx, .zip")
+
+        upload_dir = self.server.settings.download_dir / "ui_uploads"
+        upload_dir.mkdir(parents=True, exist_ok=True)
+        temp_path: Path | None = None
+        try:
+            with tempfile.NamedTemporaryFile(
+                mode="wb",
+                delete=False,
+                dir=upload_dir,
+                prefix="ui_upload_",
+                suffix=suffix,
+            ) as handle:
+                handle.write(content)
+                temp_path = Path(handle.name)
+            extractor = DocumentTextExtractor(logger=self.server.logger, enable_ocr_fallback=True)
+            return extractor.extract_text(temp_path)
+        except (UnsupportedFormatError, RuntimeError) as exc:
+            raise ValueError(f"Could not extract text from uploaded file: {exc}") from exc
+        finally:
+            if temp_path is not None:
+                temp_path.unlink(missing_ok=True)
+
+    @staticmethod
+    def _sanitize_upload_filename(value: str | None) -> str:
+        name = Path((value or "").strip()).name
+        normalized = re.sub(r"[^A-Za-z0-9._ -]+", "_", name).strip(" .")
+        return normalized or "upload"
+
+    @staticmethod
+    def _parse_multipart_form_data(*, content_type: str, body: bytes) -> tuple[dict[str, str], list[dict[str, Any]]]:
+        if "multipart/form-data" not in (content_type or "").lower():
+            raise ValueError("Content-Type must be multipart/form-data")
+
+        message = BytesParser(policy=EMAIL_POLICY).parsebytes(
+            f"Content-Type: {content_type}\r\nMIME-Version: 1.0\r\n\r\n".encode("utf-8") + body
+        )
+        if not message.is_multipart():
+            raise ValueError("Invalid multipart/form-data payload")
+
+        fields: dict[str, str] = {}
+        files: list[dict[str, Any]] = []
+        for part in message.iter_parts():
+            if part.get_content_disposition() != "form-data":
+                continue
+            field_name = part.get_param("name", header="content-disposition")
+            if not field_name:
+                continue
+            payload = part.get_payload(decode=True) or b""
+            filename = part.get_filename()
+            if filename:
+                files.append(
+                    {
+                        "name": field_name,
+                        "filename": filename,
+                        "content_type": part.get_content_type(),
+                        "content": payload,
+                    }
+                )
+                continue
+            charset = part.get_content_charset() or "utf-8"
+            fields[field_name] = payload.decode(charset, errors="replace")
+        return fields, files
 
     @staticmethod
     def _clean_param(value: str | None) -> str | None:

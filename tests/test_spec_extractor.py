@@ -81,3 +81,171 @@ def test_spec_extractor_keeps_only_technical_requirement_section() -> None:
     assert "Muc tieu cong viec" not in result.technical_spec_text
     assert "a. Yeu cau chung" not in result.technical_spec_text
     assert "c. Yeu cau khac" not in result.technical_spec_text
+
+
+def test_spec_extractor_falls_back_to_material_section_when_technical_heading_is_empty() -> None:
+    raw_text = """
+    2. Chi phi vat tu phu tung
+    1 Camera co dinh DAHUA DHI-ITC413-PW4D-IZ1
+    So luong: 01
+    2 Cap quang Single mode 4Fo
+    Chieu dai: 120 m
+    3. Yeu cau ky thuat cua goi thau:
+    """.strip()
+
+    result = TechnicalSpecExtractor().extract(raw_text)
+
+    assert "1 Camera co dinh DAHUA DHI-ITC413-PW4D-IZ1" in result.technical_spec_text
+    assert "2 Cap quang Single mode 4Fo" in result.technical_spec_text
+    assert "3. Yeu cau ky thuat cua goi thau:" not in result.technical_spec_text
+
+
+def test_spec_extractor_does_not_treat_heading_only_technical_section_as_meaningful() -> None:
+    raw_text = """
+    3. Yeu cau ky thuat cua goi thau:
+    """.strip()
+
+    result = TechnicalSpecExtractor().extract(raw_text)
+
+    assert result.technical_spec_text == "3. Yeu cau ky thuat cua goi thau:"
+
+
+def test_spec_extractor_prefers_material_table_over_cost_summary_table() -> None:
+    raw_text = """
+    3. Yeu cau ky thuat cua goi thau:
+    TT | Cac yeu to | Phuong phap tinh | Gia tri (VND)
+    1 | Chi phi vat tu phu tung | Gia tri bang du toan | 1000000
+    2 | Tong chi phi tien luong | Gia tri bang du toan | 2000000
+    TT | Ten vat tu | Quy cach/ danh diem | Don vi tinh | So luong
+    1 | Dau ghi hinh | Ma hieu: DHI-NVR5208-EI | Cai | 1
+    2 | Camera co dinh | DAHUA DHI-ITC413-PW4D-IZ1 | Cai | 2
+    3 | Cap quang | Single mode 4Fo | Met | 800
+    TT | Ten cong viec | Don vi tinh | So luong
+    1 | Thuc hien lap dat camera co dinh | Cai | 2
+    """.strip()
+
+    result = TechnicalSpecExtractor().extract(raw_text)
+
+    assert "2 | Camera co dinh | DAHUA DHI-ITC413-PW4D-IZ1 | Cai | 2" in result.technical_spec_text
+    assert "3 | Cap quang | Single mode 4Fo | Met | 800" in result.technical_spec_text
+    assert "1 | Chi phi vat tu phu tung | Gia tri bang du toan | 1000000" not in result.technical_spec_text
+    assert "1 | Thuc hien lap dat camera co dinh | Cai | 2" not in result.technical_spec_text
+
+
+def test_spec_extractor_drops_labor_rows_from_numbered_technical_section() -> None:
+    raw_text = """
+    2. Yeu cau ky thuat
+    2.2 Yeu cau cu the
+    19 Tu rack 10u
+    - Kich thuoc: 60 x 54 x 50 cm
+    20 Nhan cong lap mat camera
+    - Bao dam chat luong
+    21 Nhan cong keo day quang
+    - Bao dam chat luong
+    22 Nhan cong han quang - Bao dam chat luong
+    - Bao hanh: 12 thang
+    23 Bo may tinh de ban
+    - CPU Intel Core i7
+    - RAM 16GB
+    """.strip()
+
+    result = TechnicalSpecExtractor().extract(raw_text)
+
+    assert "19 Tu rack 10u" in result.technical_spec_text
+    assert "23 Bo may tinh de ban" in result.technical_spec_text
+    assert "20 Nhan cong lap mat camera" not in result.technical_spec_text
+    assert "21 Nhan cong keo day quang" not in result.technical_spec_text
+    assert "22 Nhan cong han quang - Bao dam chat luong" not in result.technical_spec_text
+
+
+def test_spec_extractor_drops_software_management_blocks_from_numbered_section() -> None:
+    raw_text = """
+    2. Yeu cau ky thuat
+    2.2 Yeu cau cu the
+    23 Khac phuc he thong
+    Camera cu
+    24 Cau hinh, tich hop, huong dan, dao tao
+    Cau hinh, tich hop, dao tao su dung
+    25 Phan mem VMS - Chuc nang:
+    + Quan ly truy cap: Quan ly quyen kiem soat truy cap
+    + Dong bo hoa du lieu voi he thong ben thu ba
+    26 Phan mem HRM
+    + Cap nhat vao danh sach phong ban
+    + Cap nhat vao danh sach nhan vien
+    27 Camera Dome
+    - Do phan giai: 2 megapixel
+    - Cam bien hinh anh: 1/2.7 Progressive Scan CMOS
+    """.strip()
+
+    result = TechnicalSpecExtractor().extract(raw_text)
+
+    assert "27 Camera Dome" in result.technical_spec_text
+    assert "Do phan giai: 2 megapixel" in result.technical_spec_text
+    assert "23 Khac phuc he thong" not in result.technical_spec_text
+    assert "24 Cau hinh, tich hop, huong dan, dao tao" not in result.technical_spec_text
+    assert "25 Phan mem VMS - Chuc nang:" not in result.technical_spec_text
+    assert "Quan ly truy cap: Quan ly quyen kiem soat truy cap" not in result.technical_spec_text
+    assert "26 Phan mem HRM" not in result.technical_spec_text
+    assert "Cap nhat vao danh sach phong ban" not in result.technical_spec_text
+    assert "Cap nhat vao danh sach nhan vien" not in result.technical_spec_text
+
+
+def test_spec_extractor_ignores_address_lines_that_look_like_numbered_headers() -> None:
+    raw_text = """
+    2. Yeu cau ky thuat
+    2.1 Yeu cau chung
+    + Phong Cong nghe thong tin. Dia chi: So
+    54 Truong Lam, phuong Viet Hung, Ha Noi.
+    2.2 Yeu cau cu the
+    23 Khac phuc he thong
+    Camera cu
+    24 Cau hinh, tich hop, huong dan, dao tao
+    Cau hinh, tich hop, dao tao su dung
+    25 Phan mem VMS - Chuc nang:
+    + Quan ly truy cap: Quan ly quyen kiem soat truy cap
+    26 Phan mem HRM
+    + Cap nhat vao danh sach phong ban
+    27 Camera Dome
+    - Do phan giai: 2 megapixel
+    """.strip()
+
+    result = TechnicalSpecExtractor().extract(raw_text)
+
+    assert "27 Camera Dome" in result.technical_spec_text
+    assert "23 Khac phuc he thong" not in result.technical_spec_text
+    assert "25 Phan mem VMS - Chuc nang:" not in result.technical_spec_text
+    assert "Quan ly truy cap: Quan ly quyen kiem soat truy cap" not in result.technical_spec_text
+    assert "26 Phan mem HRM" not in result.technical_spec_text
+
+
+def test_spec_extractor_prefers_plain_numbered_item_section_and_keeps_wrapped_lines() -> None:
+    raw_text = """
+    10 Thiet bi Radar
+    - Tan so lam viec: 60 den 64 GHz.
+    - Pham vi phat hien: 0,2 den 6 m.
+    - Goc phat hien ngang, doc: -45 den 45, -30
+    den 30.
+    - Lap dat: Tran/treo.
+    11 Cham cong khuon
+    mat
+    - Man hinh cam ung: LCD 7 inch.
+    - Do phan giai: Ong kinh goc rong, 2 Mega pixel.
+    12 Tu Ky thuat trung
+    tam Tu rack 19 inches 42UD800
+    14 ODF trung tam Lap dat, han noi ODF cap soi quang, loai ODF
+    48FO
+    15 ODF nhanh Lap dat, han noi ODF cap soi quang, loai ODF
+    8FO
+    146
+    16 Cap mang Cap mang UTP CAT6E
+    """.strip()
+
+    result = TechnicalSpecExtractor().extract(raw_text)
+
+    assert "10 Thiet bi Radar" in result.technical_spec_text
+    assert "11 Cham cong khuon\nmat" in result.technical_spec_text
+    assert "12 Tu Ky thuat trung\ntam Tu rack 19 inches 42UD800" in result.technical_spec_text
+    assert "14 ODF trung tam Lap dat, han noi ODF cap soi quang, loai ODF\n48FO" in result.technical_spec_text
+    assert "15 ODF nhanh Lap dat, han noi ODF cap soi quang, loai ODF\n8FO" in result.technical_spec_text
+    assert "16 Cap mang Cap mang UTP CAT6E" in result.technical_spec_text
+    assert "\n146\n" not in f"\n{result.technical_spec_text}\n"

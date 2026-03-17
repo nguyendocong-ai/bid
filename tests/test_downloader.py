@@ -108,7 +108,8 @@ def test_download_uses_proxy_public_endpoint_with_browser_headers(monkeypatch, t
     downloaded = downloader.download(source_url)
 
     assert calls[0][0] == proxy_url
-    assert calls[0][1]["origin"] == "https://muasamcong.mpi.gov.vn"
+    assert calls[0][1]["origin"] == "http://localhost:1234"
+    assert calls[0][1]["referer"] == "http://localhost:1234/"
     assert "mozilla/5.0" in calls[0][1]["user-agent"].lower()
     assert downloaded.url == proxy_url
     assert downloaded.path.name == "chapter-v.doc"

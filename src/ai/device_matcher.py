@@ -22,11 +22,15 @@ SUPPLIER_HINTS_BY_PRODUCT_TYPE: dict[str, tuple[str, ...]] = {
 }
 ITEM_ROW_PIPE_PATTERN = re.compile(r"^\s*(\d+)\s*\|\s*([^|]+)\|")
 ITEM_ROW_TEXT_PATTERN = re.compile(r"^\s*(\d{1,2})\s+(.+?)\s*$")
+ITEM_ROW_PLUS_PATTERN = re.compile(r"^\s*\+\s*(.+?)\s*$")
+PAGE_NUMBER_LINE_PATTERN = re.compile(r"^\s*\d{2,4}\s*$")
 NON_ITEM_LABEL_PATTERN = re.compile(
     r"^(yeu\s*cau|cac\s*yeu\s*cau|chuc\s*nang|giai\s*phap|phuong\s*phap|dong\s*bo|bao\s*hanh)\b",
     re.IGNORECASE,
 )
 NON_DEVICE_SERVICE_TERMS = (
+    "nhan cong",
+    "thuc hien lap dat",
     "khac phuc he thong",
     "cau hinh",
     "tich hop",
@@ -76,7 +80,48 @@ HARDWARE_SIGNAL_TERMS = (
     "tu ky thuat",
     "cabinet",
     "radar",
+    "ong luon mem",
 )
+LARGE_GAP_ITEM_SIGNAL_TERMS = (
+    "camera",
+    "switch",
+    "server",
+    "may chu",
+    "may tinh",
+    "man hinh",
+    "monitor",
+    "dau ghi",
+    "radar",
+    "cham cong",
+    "tu ky thuat",
+    "tu rack",
+    "rack",
+    "odf",
+    "cap mang",
+    "cap quang",
+    "cap nguon",
+    "day nhay quang",
+    "module quang",
+    "ong luon mem",
+    "ong nhua luon",
+)
+LARGE_GAP_SPEC_PREFIXES = {
+    "cong",
+    "port",
+    "do",
+    "tan",
+    "kich",
+    "bo",
+    "cpu",
+    "ram",
+    "hdd",
+    "ssd",
+    "power",
+    "incoming",
+    "outgoing",
+    "audio",
+    "video",
+}
 
 
 @dataclass(frozen=True)
@@ -130,7 +175,11 @@ class TbmtDeviceMatcher:
         return output
 
     def extract_device_blocks(self, technical_spec_text: str, fallback_product_type: str) -> list[DeviceSpecBlock]:
-        lines = [line.strip() for line in (technical_spec_text or "").splitlines() if line.strip()]
+        lines = [
+            line.strip()
+            for line in (technical_spec_text or "").splitlines()
+            if line.strip() and not self._is_page_number_line(line)
+        ]
         if not lines:
             return []
 
@@ -172,14 +221,23 @@ class TbmtDeviceMatcher:
             current_lines = []
 
         for line in lines:
-            parsed = self._parse_item_row(line)
+            parsed = self._parse_item_row(
+                line,
+                next_implicit_index=1 if current_index is None else current_index + 1,
+            )
             if parsed is not None and current_index is None and parsed[0] > 20:
                 parsed = None
             if parsed is not None and current_index is not None:
                 parsed_index = parsed[0]
                 # Ignore numeric spec lines that accidentally look like item headers
                 # (e.g., "24 cong PoE") by enforcing near-sequential indices.
-                if parsed_index <= current_index or parsed_index > current_index + 3:
+                if parsed_index <= current_index:
+                    parsed = None
+                elif parsed_index > current_index + 3 and not self._should_accept_large_index_gap(
+                    current_index=current_index,
+                    next_index=parsed_index,
+                    label=parsed[1],
+                ):
                     parsed = None
             if parsed is not None:
                 flush_current()
@@ -187,6 +245,13 @@ class TbmtDeviceMatcher:
                 current_lines = [line]
                 continue
             if current_lines:
+                if current_index is not None and self._should_merge_wrapped_item_label(
+                    current_lines=current_lines,
+                    line=line,
+                ):
+                    current_label = self._merge_wrapped_item_label(current_label, line)
+                    current_lines[0] = f"{current_index} {current_label}".strip()
+                    continue
                 current_lines.append(line)
 
         flush_current()
@@ -321,7 +386,7 @@ class TbmtDeviceMatcher:
         return inferred or GENERIC_PRODUCT_TYPE
 
     @staticmethod
-    def _parse_item_row(line: str) -> tuple[int, str] | None:
+    def _parse_item_row(line: str, *, next_implicit_index: int | None = None) -> tuple[int, str] | None:
         pipe_match = ITEM_ROW_PIPE_PATTERN.match(line or "")
         if pipe_match is not None:
             index = int(pipe_match.group(1))
@@ -331,13 +396,22 @@ class TbmtDeviceMatcher:
             return None
 
         text_match = ITEM_ROW_TEXT_PATTERN.match(line or "")
-        if text_match is None:
+        if text_match is not None:
+            index = int(text_match.group(1))
+            label = re.sub(r"\s+", " ", text_match.group(2)).strip()
+            if TbmtDeviceMatcher._is_probable_item_label(index, label):
+                return index, label
+
+        if next_implicit_index is None:
             return None
-        index = int(text_match.group(1))
-        label = re.sub(r"\s+", " ", text_match.group(2)).strip()
-        if not TbmtDeviceMatcher._is_probable_item_label(index, label):
+
+        plus_match = ITEM_ROW_PLUS_PATTERN.match(line or "")
+        if plus_match is None:
             return None
-        return index, label
+        label = re.sub(r"\s+", " ", plus_match.group(1)).strip()
+        if not TbmtDeviceMatcher._is_probable_plus_item_label(label):
+            return None
+        return next_implicit_index, label
 
     @staticmethod
     def _is_probable_item_label(index: int, label: str) -> bool:
@@ -351,6 +425,74 @@ class TbmtDeviceMatcher:
         if not re.search(r"[A-Za-zÀ-ỹà-ỹ]", cleaned):
             return False
         return True
+
+    @staticmethod
+    def _is_probable_plus_item_label(label: str) -> bool:
+        cleaned = TbmtDeviceMatcher._sanitize_fallback_label(label)
+        if not cleaned or TbmtDeviceMatcher._is_generic_heading_label(cleaned):
+            return False
+        if cleaned.endswith((".", ";", ":")):
+            return False
+        if len(cleaned.split()) > 14:
+            return False
+
+        normalized = TbmtDeviceMatcher._normalize_text(cleaned)
+        if NON_ITEM_LABEL_PATTERN.search(normalized):
+            return False
+        if not re.search(r"[a-z]", normalized):
+            return False
+
+        inferred = TbmtDeviceMatcher._infer_product_type_from_label(cleaned)
+        if inferred and inferred != GENERIC_PRODUCT_TYPE:
+            return True
+        return any(term in normalized for term in HARDWARE_SIGNAL_TERMS)
+
+        if not re.search(r"[A-Za-zÃ€-á»¹Ã -á»¹]", cleaned):
+            return False
+        return False
+
+    @staticmethod
+    def _should_merge_wrapped_item_label(*, current_lines: list[str], line: str) -> bool:
+        if len(current_lines) != 1:
+            return False
+
+        cleaned = re.sub(r"\s+", " ", line or "").strip()
+        if not cleaned:
+            return False
+        if TbmtDeviceMatcher._is_page_number_line(cleaned):
+            return False
+        if cleaned[0] in "-+*•":
+            return False
+        if ITEM_ROW_PIPE_PATTERN.match(cleaned) or ITEM_ROW_TEXT_PATTERN.match(cleaned):
+            return False
+        if ":" in cleaned:
+            return False
+
+        if cleaned[0].islower():
+            return True
+
+        parts = cleaned.split()
+        return len(parts) == 1 and any(char.isdigit() for char in cleaned)
+
+    @staticmethod
+    def _merge_wrapped_item_label(label: str, continuation: str) -> str:
+        merged = f"{label or ''} {continuation or ''}"
+        return re.sub(r"\s+", " ", merged).strip()
+
+    @staticmethod
+    def _should_accept_large_index_gap(*, current_index: int, next_index: int, label: str) -> bool:
+        if next_index <= current_index + 3 or next_index > 99:
+            return False
+
+        normalized = TbmtDeviceMatcher._normalize_text(label)
+        if not normalized:
+            return False
+
+        first_token = normalized.split()[0]
+        if first_token in LARGE_GAP_SPEC_PREFIXES:
+            return False
+
+        return any(term in normalized for term in LARGE_GAP_ITEM_SIGNAL_TERMS)
 
     @staticmethod
     def _infer_fallback_label(lines: list[str], fallback_product_type: str) -> str:
@@ -409,6 +551,8 @@ class TbmtDeviceMatcher:
         if not service_hits:
             return False
         strong_service_hits = {
+            "nhan cong",
+            "thuc hien lap dat",
             "khac phuc he thong",
             "cau hinh",
             "tich hop",
@@ -503,6 +647,8 @@ class TbmtDeviceMatcher:
             for token in (
                 "ong bao ve day",
                 "ong luon day",
+                "ong luon mem",
+                "ong nhua luon",
                 "conduit",
                 "trunking",
             )
@@ -549,3 +695,7 @@ class TbmtDeviceMatcher:
         without_marks = "".join(char for char in normalized if unicodedata.category(char) != "Mn")
         without_marks = without_marks.replace("đ", "d").replace("Đ", "D")
         return re.sub(r"\s+", " ", without_marks).strip().lower()
+
+    @staticmethod
+    def _is_page_number_line(text: str) -> bool:
+        return bool(PAGE_NUMBER_LINE_PATTERN.match(text or ""))

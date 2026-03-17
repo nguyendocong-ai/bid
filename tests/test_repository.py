@@ -4,6 +4,8 @@ import pytest
 
 pytest.importorskip("sqlalchemy")
 
+from sqlalchemy import inspect, text
+
 from src.db.models import ProductVectorIndex, TbmtHardware
 from src.db.repository import ProductVectorInsertData, TbmtHardwareRepository, TbmtInsertData
 from src.db.session import build_engine, build_session_factory, init_db
@@ -46,6 +48,8 @@ def test_repository_upsert_record_by_ma_tbmt_updates_existing_row() -> None:
             matched_product_name="Model A",
             datasheet_url="https://example.com/a.pdf",
             source_url="https://example.com/tbmt-001",
+            raw_extracted_text="Thong so goc 4MP",
+            spec_extractor_version=1,
             suppliers="Axis",
         )
         second = TbmtInsertData(
@@ -56,6 +60,8 @@ def test_repository_upsert_record_by_ma_tbmt_updates_existing_row() -> None:
             matched_product_name="Model B",
             datasheet_url="https://example.com/b.pdf",
             source_url="https://example.com/tbmt-001-v2",
+            raw_extracted_text="Thong so goc 8MP",
+            spec_extractor_version=2,
             suppliers="Hikvision",
         )
 
@@ -66,9 +72,38 @@ def test_repository_upsert_record_by_ma_tbmt_updates_existing_row() -> None:
         assert len(rows) == 1
         assert rows[0].title == "Mua camera lan 2"
         assert rows[0].technical_spec_text == "8MP"
+        assert rows[0].raw_extracted_text == "Thong so goc 8MP"
+        assert rows[0].spec_extractor_version == 2
         assert rows[0].matched_product_name == "Model B"
         assert rows[0].datasheet_url == "https://example.com/b.pdf"
         assert rows[0].suppliers == "Hikvision"
+
+
+def test_init_db_auto_adds_raw_source_and_spec_version_columns() -> None:
+    engine = build_engine("sqlite+pysqlite:///:memory:")
+    with engine.begin() as connection:
+        connection.execute(
+            text(
+                """
+                CREATE TABLE tbmt_hardware (
+                  id INTEGER PRIMARY KEY AUTOINCREMENT,
+                  ma_tbmt VARCHAR(128) UNIQUE NOT NULL,
+                  title TEXT NOT NULL,
+                  product_type VARCHAR(255) NOT NULL,
+                  technical_spec_text TEXT NOT NULL,
+                  matched_product_name VARCHAR(255) NULL,
+                  datasheet_url TEXT NULL,
+                  source_url TEXT NOT NULL,
+                  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+                )
+                """
+            )
+        )
+    init_db(engine)
+    columns = {column["name"] for column in inspect(engine).get_columns("tbmt_hardware")}
+    assert "raw_extracted_text" in columns
+    assert "spec_extractor_version" in columns
+    assert "suppliers" in columns
 
 
 def test_repository_upserts_product_vectors() -> None:
