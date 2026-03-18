@@ -1113,6 +1113,155 @@ def test_pipeline_retrieve_vector_matches_reranks_video_converter_by_port_overla
     assert "hdmi-vga.pdf" in (matches[0].datasheet_url or "")
 
 
+def test_pipeline_retrieve_vector_matches_filters_video_converter_console_noise() -> None:
+    pipeline = object.__new__(TbmtPipeline)
+    pipeline._settings = SimpleNamespace(
+        vector_retrieval_top_k=3,
+        vector_retrieval_min_score=0.12,
+        vector_url_quality_min_score=0.35,
+        vector_url_quality_weight=0.35,
+    )
+    pipeline._vector_indexer = SimpleNamespace(embed_text=lambda text: [0.2, 0.1])
+
+    class _RepositoryStub:
+        @staticmethod
+        def search_product_vector_matches(**kwargs):
+            return [
+                ProductVectorMatch(
+                    vector_key="v-console",
+                    product_type="Video converter",
+                    supplier="Sony",
+                    product_name="Sony PlayStation 5 Digital 1 TB Wi-Fi Black, White",
+                    datasheet_url="https://example.com/ps5.pdf",
+                    score=0.97,
+                ),
+                ProductVectorMatch(
+                    vector_key="v-av",
+                    product_type="Video converter",
+                    supplier="StarTech.com",
+                    product_name="HDMI to VGA Adapter, Active Video Converter",
+                    datasheet_url="https://example.com/hdmi-vga.pdf",
+                    score=0.71,
+                ),
+            ]
+
+        @staticmethod
+        def get_datasheet_content_map(urls, max_chars=6000):
+            return {
+                "https://example.com/ps5.pdf": "Game console with 1 TB storage and Wi-Fi.",
+                "https://example.com/hdmi-vga.pdf": "Active video converter. HDMI source to VGA monitor/display/projector.",
+            }
+
+    pipeline._repository = _RepositoryStub()
+
+    block = SimpleNamespace(
+        index=1,
+        label="Bo chuyen doi tin hieu",
+        product_type="Video converter",
+        text="Bo chuyen doi HDMI sang VGA",
+    )
+    matches = pipeline._retrieve_vector_matches([block])
+    assert len(matches) == 1
+    assert matches[0].matched_product_name == "HDMI to VGA Adapter, Active Video Converter"
+    assert "hdmi-vga.pdf" in (matches[0].datasheet_url or "")
+
+
+def test_pipeline_retrieve_vector_matches_prefers_desktop_over_mobile_workstation_for_computer() -> None:
+    pipeline = object.__new__(TbmtPipeline)
+    pipeline._settings = SimpleNamespace(
+        vector_retrieval_top_k=3,
+        vector_retrieval_min_score=0.12,
+        vector_url_quality_min_score=0.35,
+        vector_url_quality_weight=0.35,
+        vector_strict_product_type_matching=True,
+    )
+    pipeline._vector_indexer = SimpleNamespace(embed_text=lambda text: [0.2, 0.1])
+
+    class _RepositoryStub:
+        @staticmethod
+        def search_product_vector_matches(**kwargs):
+            return [
+                ProductVectorMatch(
+                    vector_key="c-mobile",
+                    product_type="Computer",
+                    supplier="Dell",
+                    product_name="DELL Precision 5690 Mobile workstation 16 inch 32GB 1TB SSD HDMI",
+                    datasheet_url="https://example.com/mobile-workstation.pdf",
+                    score=0.95,
+                ),
+                ProductVectorMatch(
+                    vector_key="c-mini",
+                    product_type="Computer",
+                    supplier="Lenovo",
+                    product_name="Lenovo ThinkCentre Neo Ultra mini PC Intel Core i7 32GB 1TB SSD HDMI DisplayPort",
+                    datasheet_url="https://example.com/mini-pc.pdf",
+                    score=0.81,
+                ),
+            ]
+
+        @staticmethod
+        def get_datasheet_content_map(urls, max_chars=6000):
+            return {
+                "https://example.com/mobile-workstation.pdf": "Mobile workstation with 16 inch display.",
+                "https://example.com/mini-pc.pdf": "Mini PC with HDMI, DisplayPort, SSD and Intel Core i7.",
+            }
+
+    pipeline._repository = _RepositoryStub()
+
+    block = SimpleNamespace(
+        index=1,
+        label="May tinh giam sat",
+        product_type="Computer",
+        text="Intel Core i7, RAM 32GB, SSD 1TB, HDMI, DisplayPort",
+    )
+    matches = pipeline._retrieve_vector_matches([block])
+    assert len(matches) == 1
+    assert matches[0].matched_product_name == "Lenovo ThinkCentre Neo Ultra mini PC Intel Core i7 32GB 1TB SSD HDMI DisplayPort"
+    assert "mini-pc.pdf" in (matches[0].datasheet_url or "")
+
+
+def test_pipeline_retrieve_vector_matches_prefers_server_system_over_generic_memory_module() -> None:
+    pipeline = object.__new__(TbmtPipeline)
+    pipeline._settings = SimpleNamespace(
+        vector_retrieval_top_k=3,
+        vector_retrieval_min_score=0.12,
+        vector_url_quality_min_score=0.35,
+        vector_url_quality_weight=0.35,
+    )
+    pipeline._vector_indexer = SimpleNamespace(embed_text=lambda text: [0.2, 0.1])
+    pipeline._repository = SimpleNamespace(
+        search_product_vector_matches=lambda **kwargs: [
+            ProductVectorMatch(
+                vector_key="s-mem",
+                product_type="Server",
+                supplier="Fujitsu",
+                product_name="Fujitsu memory module 32 GB DDR5 ECC",
+                datasheet_url="https://example.com/memory.pdf",
+                score=0.93,
+            ),
+            ProductVectorMatch(
+                vector_key="s-sys",
+                product_type="Server",
+                supplier="Dell",
+                product_name="Dell PowerEdge rack server chassis 1U 2 x SSD RAID redundant power",
+                datasheet_url="https://example.com/server.pdf",
+                score=0.82,
+            ),
+        ]
+    )
+
+    block = SimpleNamespace(
+        index=1,
+        label="Thiet bi may chu",
+        product_type="Server",
+        text="May chu rack 1U, RAID 1, redundant power, RAM 32GB, SSD 1TB",
+    )
+    matches = pipeline._retrieve_vector_matches([block])
+    assert len(matches) == 1
+    assert matches[0].matched_product_name == "Dell PowerEdge rack server chassis 1U 2 x SSD RAID redundant power"
+    assert "server.pdf" in (matches[0].datasheet_url or "")
+
+
 def test_pipeline_retrieve_vector_matches_filters_camera_lens_within_camera_type() -> None:
     pipeline = object.__new__(TbmtPipeline)
     pipeline._settings = SimpleNamespace(

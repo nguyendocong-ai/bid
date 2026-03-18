@@ -45,6 +45,21 @@ NON_DEVICE_SERVICE_TERMS = (
     "bao tri",
     "bao hanh",
 )
+DEVICE_BLOCK_COMPLIANCE_START_PATTERNS = (
+    re.compile(r"^\s*-?\s*he\s*thong\s*quan\s*ly\b", re.IGNORECASE),
+    re.compile(r"^\s*-?\s*duoc\s*cong\s*bo\s*hop\s*quy\b", re.IGNORECASE),
+    re.compile(r"^\s*dap\s*ung\s*thong\s*tu\b", re.IGNORECASE),
+    re.compile(r"^\s*-?\s*iso(?:/iec)?\s*(?:9001|14001|17025|27001|45001)\b", re.IGNORECASE),
+)
+DEVICE_BLOCK_BOILERPLATE_BREAK_PATTERNS = (
+    re.compile(r"^\s*-\s*bat\s*ky\s*thuong\s*hieu\b", re.IGNORECASE),
+    re.compile(r"^\s*-\s*trong\s*yeu\s*cau\s*ve\s*ky\s*thuat\b", re.IGNORECASE),
+    re.compile(r"^\s*-\s*khi\s*lap\s*danh\s*sach\b", re.IGNORECASE),
+    re.compile(r"^\s*\d+\.\d+\.\s*cac\s*yeu\s*cau\s*khac\b", re.IGNORECASE),
+    re.compile(r"^\s*\d+\.\s*ban\s*ve\b", re.IGNORECASE),
+    re.compile(r"^\s*\d+\.\s*kiem\s*tra\s*va\s*thu\s*nghiem\b", re.IGNORECASE),
+)
+DEVICE_BLOCK_RESUME_FIELD_PATTERN = re.compile(r"^[a-z][a-z0-9 /()\"'.,+-]{0,60}:", re.IGNORECASE)
 HARDWARE_SIGNAL_TERMS = (
     "camera",
     "switch",
@@ -192,7 +207,13 @@ class TbmtDeviceMatcher:
             nonlocal current_index, current_label, current_lines
             if current_index is None or not current_lines:
                 return
-            block_text = "\n".join(current_lines).strip()
+            cleaned_lines = self._clean_block_lines(current_lines)
+            if not cleaned_lines:
+                current_index = None
+                current_label = ""
+                current_lines = []
+                return
+            block_text = "\n".join(cleaned_lines).strip()
             product_type = self._resolve_product_type(
                 block_text,
                 current_label,
@@ -493,6 +514,53 @@ class TbmtDeviceMatcher:
             return False
 
         return any(term in normalized for term in LARGE_GAP_ITEM_SIGNAL_TERMS)
+
+    def _clean_block_lines(self, lines: list[str]) -> list[str]:
+        if not lines:
+            return []
+
+        cleaned: list[str] = [lines[0]]
+        skipping_compliance = False
+
+        for line in lines[1:]:
+            normalized = self._normalize_text(line)
+            if self._is_device_block_boilerplate_break_line(normalized):
+                break
+
+            if skipping_compliance:
+                if self._is_device_block_resume_line(normalized):
+                    skipping_compliance = False
+                else:
+                    continue
+
+            if self._is_device_block_compliance_line(normalized):
+                skipping_compliance = True
+                continue
+
+            cleaned.append(line)
+
+        return cleaned
+
+    @staticmethod
+    def _is_device_block_compliance_line(normalized_line: str) -> bool:
+        return any(pattern.search(normalized_line) for pattern in DEVICE_BLOCK_COMPLIANCE_START_PATTERNS)
+
+    @staticmethod
+    def _is_device_block_boilerplate_break_line(normalized_line: str) -> bool:
+        return any(pattern.search(normalized_line) for pattern in DEVICE_BLOCK_BOILERPLATE_BREAK_PATTERNS)
+
+    @staticmethod
+    def _is_device_block_resume_line(normalized_line: str) -> bool:
+        stripped = normalized_line.strip(" -+*")
+        if not stripped:
+            return False
+        if stripped.startswith("bao hanh"):
+            return True
+        if TbmtDeviceMatcher._is_device_block_compliance_line(normalized_line):
+            return False
+        if TbmtDeviceMatcher._is_device_block_boilerplate_break_line(normalized_line):
+            return False
+        return bool(DEVICE_BLOCK_RESUME_FIELD_PATTERN.match(stripped))
 
     @staticmethod
     def _infer_fallback_label(lines: list[str], fallback_product_type: str) -> str:

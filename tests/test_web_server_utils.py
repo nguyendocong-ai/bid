@@ -296,6 +296,228 @@ def test_extract_relevant_datasheet_specs_keeps_camera_bullet_lines_and_skips_gr
     assert "Supported graphics resolutions" not in extracted
 
 
+def test_extract_relevant_datasheet_specs_maps_hikvision_camera_fields() -> None:
+    handler = object.__new__(TbmtRequestHandler)
+    technical_spec = """
+    - Do phan giai: Max. Resolution 1920 x 1080
+    - Cam bien hinh anh:
+    - Do nhay sang:
+    - Do dai tieu cu: diagonal FOV: 62°
+    - Hong ngoai (IR):
+    - Toc do khung hinh: 60Hz: 30fps (640 x 480, 640 x 360, 320 x 240)
+    - Chuan nen video:
+    - Chong nguoc sang:
+    - Chuc nang thu am:
+    - Giao thuc:
+    - Tieu chuan bao mat:
+    - Tinh nang phan tich:
+    """
+    datasheet_text = """
+    Image Sensor 1/2.8\" Progressive Scan CMOS
+    Min. Illumination Color: 0.028 Lux @ (F2.0, AGC ON)
+    WDR Digital WDR
+    FOV
+    6 mm: Horizontal FOV: 54°, vertical FOV: 31°, diagonal FOV: 62°
+    IR Range Up to 30 m
+    Max. Resolution 1920 x 1080
+    Main Stream 50Hz: 25fps (1920 x 1080, 1280 x 960, 1280 x 720)
+    60Hz: 30fps (640 x 480, 640 x 360, 320 x 240)
+    Video Compression
+    Main stream: H.265/H.264
+    H.264+ Main stream supports
+    H.265+ Main stream supports
+    Protocols TCP/IP, ICMP, HTTP, HTTPS, FTP, DHCP, DNS, DDNS, RTP, RTSP
+    API ONVIF (PROFILE S), ISAPI, SDK
+    Security Password protection, complicated password, HTTPS encryption
+    Smart Event Line crossing detection, 1 line configurable
+    Basic Event Motion detection, video tampering alarm, exception (IP address conflict, illegal login)
+    """
+
+    extracted = handler._extract_relevant_datasheet_specs(
+        technical_spec_text=technical_spec,
+        datasheet_content=datasheet_text,
+    )
+
+    assert "- Do phan giai: Max. Resolution 1920 x 1080" in extracted
+    assert '- Cam bien hinh anh: 1/2.8" Progressive Scan CMOS' in extracted
+    assert "- Do nhay sang: Color: 0.028 Lux @ (F2.0, AGC ON)" in extracted
+    assert "- Do dai tieu cu: diagonal FOV: 62" in extracted
+    assert "- Hong ngoai (IR): Up to 30 m" in extracted
+    assert "- Toc do khung hinh: Main Stream 50Hz: 25fps (1920 x 1080, 1280 x 960, 1280 x 720); 60Hz: 30fps (640 x 480, 640 x 360, 320 x 240)" in extracted
+    assert "- Chuan nen video: Main stream: H.265/H.264" in extracted
+    assert "- Chong nguoc sang: Digital WDR" in extracted
+    assert "- Chuc nang thu am:" in extracted
+    assert "- Giao thuc: Protocols: TCP/IP, ICMP, HTTP, HTTPS, FTP, DHCP, DNS, DDNS, RTP, RTSP; API: ONVIF (PROFILE S), ISAPI, SDK" in extracted
+    assert "- Tieu chuan bao mat: Password protection, complicated password, HTTPS encryption" in extracted
+    assert "- Tinh nang phan tich: Line crossing detection, 1 line configurable; Motion detection, video tampering alarm, exception (IP address conflict, illegal login)" in extracted
+
+
+def test_extract_relevant_datasheet_specs_maps_hikvision_colorvu_camera_fields() -> None:
+    handler = object.__new__(TbmtRequestHandler)
+    technical_spec = """
+    - Do phan giai: Max. Resolution 1920 x 1080
+    - Cam bien hinh anh:
+    - Do nhay sang: B/W: 0 Lux with IR
+    - Do dai tieu cu: 4 mm, horizontal FOV 83, vertical FOV 44, diagonal FOV 99
+    - Hong ngoai (IR): 0 Lux with IR
+    - Toc do khung hinh:
+    - Chuan nen video:
+    - Chong nguoc sang:
+    - Chuc nang thu am:
+    - Giao thuc:
+    - Tieu chuan bao mat:
+    - Tinh nang phan tich:
+    """
+    datasheet_text = """
+    Image Sensor 1/2.9" Progressive Scan CMOS
+    Max. Resolution 1920 x 1080
+    Min. Illumination Color: 0.005 Lux @ (F1.6, AGC ON), B/W: 0 Lux with IR
+    Focal Length & FOV 2.8 mm, horizontal FOV 103, vertical FOV 56, diagonal FOV 121
+    4 mm, horizontal FOV 83, vertical FOV 44, diagonal FOV 99
+    Supplement Light Type IR, White Light
+    Supplement Light Range Up to 30 m
+    IR Wavelength 850 nm
+    Main Stream 50 Hz: 25 fps (1920 x 1080, 1280 x 720)
+    60 Hz: 30 fps (1920 x 1080, 1280 x 720)
+    Sub-Stream 50 Hz: 25 fps (640 x 480, 640 x 360)
+    60 Hz: 30 fps (640 x 480, 640 x 360)
+    Video Compression Main stream: H.265+/H.265/H.264+/H.264,
+    Sub-stream: H.265/H.264/MJPEG
+    Region of Interest (ROI) 1 fixed region for main stream
+    Built-in microphone for real-time audio security
+    Protocols TCP/IP, ICMP, DHCP, DNS, HTTP, RTP, RTSP, RTCP
+    Security Password protection, complicated password, watermark
+    Wide Dynamic Range (WDR) Digital WDR
+    Motion detection (support alarm triggering by specified target types (human and vehicle)), video tampering alarm, exception
+    API Open Network Video Interface (Profile S), ISAPI, SDK
+    """
+
+    extracted = handler._extract_relevant_datasheet_specs(
+        technical_spec_text=technical_spec,
+        datasheet_content=datasheet_text,
+    )
+
+    assert "- Do phan giai: Max. Resolution 1920 x 1080" in extracted
+    assert '- Cam bien hinh anh: 1/2.9" Progressive Scan CMOS' in extracted
+    assert "- Do nhay sang: Color: 0.005 Lux @ (F1.6, AGC ON); 0 Lux with IR" in extracted
+    assert "- Do dai tieu cu: 4 mm, horizontal FOV 83, vertical FOV 44, diagonal FOV 99" in extracted
+    assert "- Hong ngoai (IR): 0 Lux with IR" in extracted
+    assert "- Toc do khung hinh: Main Stream 50 Hz: 25 fps (1920 x 1080, 1280 x 720); 60 Hz: 30 fps (1920 x 1080, 1280 x 720); Sub-Stream 50 Hz: 25 fps (640 x 480, 640 x 360)" in extracted
+    assert "- Chuan nen video: Video Compression: Main stream: H.265+/H.265/H.264+/H.264,; Sub-stream: H.265/H.264/MJPEG" in extracted
+    assert "- Chong nguoc sang: Wide Dynamic Range (WDR) Digital WDR" in extracted
+    assert "- Chuc nang thu am: Built-in microphone for real-time audio security" in extracted
+    assert "- Giao thuc: Protocols: TCP/IP, ICMP, DHCP, DNS, HTTP, RTP, RTSP, RTCP; API: Open Network Video Interface (Profile S), ISAPI, SDK" in extracted
+    assert "- Tieu chuan bao mat: Password protection, complicated password, watermark" in extracted
+    assert "- Tinh nang phan tich: Motion detection (support alarm triggering by specified target types (human and vehicle)), video tampering alarm, exception" in extracted
+    assert "Region of Interest" not in extracted
+    assert "compression technology" not in extracted
+
+
+def test_extract_relevant_datasheet_specs_handles_vietnamese_labels_and_wrapped_hikvision_camera_pdf() -> None:
+    handler = object.__new__(TbmtRequestHandler)
+    technical_spec = (
+        "- \u0110\u1ed9 ph\u00e2n gi\u1ea3i: Max. Resolution 1920 x 1080\n"
+        "- C\u1ea3m bi\u1ebfn h\u00ecnh \u1ea3nh:\n"
+        "- \u0110\u1ed9 nh\u1ea1y s\u00e1ng: B/W: 0 Lux with IR\n"
+        "- \u0110\u1ed9 d\u00e0i ti\u00eau c\u1ef1: 4 mm, horizontal FOV 83, vertical FOV 44, diagonal FOV 99\n"
+        "- H\u1ed3ng ngo\u1ea1i (IR): 0 Lux with IR\n"
+        "- T\u1ed1c \u0111\u1ed9 khung h\u00ecnh:\n"
+        "- Chu\u1ea9n n\u00e9n video: Video Compression Main stream: H.265+/H.265/H.264+/H.264,; Sub-stream: H.265/H.264/MJPEG\n"
+        "- Ch\u1ed1ng ng\u01b0\u1ee3c s\u00e1ng:\n"
+        "- Ch\u1ee9c n\u0103ng thu \u00e2m:\n"
+        "- Giao th\u1ee9c:\n"
+        "- Ti\u00eau chu\u1ea9n b\u1ea3o m\u1eadt:\n"
+        "- T\u00ednh n\u0103ng ph\u00e2n t\u00edch:\n"
+    )
+    datasheet_text = """
+    Image Sensor 1/2.9" Progressive Scan CMOS
+    Max. Resolution 1920 x 1080
+    Min. Illumination Color: 0.005 Lux @ (F1.6, AGC ON), B/W: 0 Lux with IR
+    Focal Length & FOV 2.8 mm, horizontal FOV 103, vertical FOV 56, diagonal FOV 121
+    4 mm, horizontal FOV 83, vertical FOV 44, diagonal FOV 99
+    Main Stream 50 Hz: 25 fps (1920 x 1080, 1280 x 720)
+    60 Hz: 30 fps (1920 x 1080, 1280 x 720)
+    Sub-Stream 50 Hz: 25 fps (640 x 480, 640 x 360)
+    Video Compression Main stream: H.265+/H.265/H.264+/H.264,
+    Sub-stream: H.265/H.264/MJPEG
+    Wide Dynamic Range (WDR) Digital WDR
+    \uf06e Built-in microphone for real-time audio security
+    Security
+    Password protection, complicated password, watermark, basic and digest
+    authentication for HTTP, WSSE and digest authentication for Open Network Video
+    Interface, security audit log, host authentication (MAC address)
+    API Open Network Video Interface (Profile S, Profile T, Profile G (only -F model supports)),
+    ISAPI, SDK
+    Protocols TCP/IP, ICMP, DHCP, DNS, HTTP, RTP, RTSP, RTCP, NTP, IGMP, IPv4, IPv6, UDP, QoS,
+    FTP, SMTP
+    Basic Event Motion detection (support alarm triggering by specified target types (human and
+    vehicle)), video tampering alarm, exception
+    """
+
+    extracted = handler._extract_relevant_datasheet_specs(
+        technical_spec_text=technical_spec,
+        datasheet_content=datasheet_text,
+    )
+
+    assert "- \u0110\u1ed9 ph\u00e2n gi\u1ea3i: Max. Resolution 1920 x 1080" in extracted
+    assert '- C\u1ea3m bi\u1ebfn h\u00ecnh \u1ea3nh: 1/2.9" Progressive Scan CMOS' in extracted
+    assert "- \u0110\u1ed9 nh\u1ea1y s\u00e1ng: Color: 0.005 Lux @ (F1.6, AGC ON); 0 Lux with IR" in extracted
+    assert "- \u0110\u1ed9 d\u00e0i ti\u00eau c\u1ef1: 4 mm, horizontal FOV 83, vertical FOV 44, diagonal FOV 99" in extracted
+    assert "- H\u1ed3ng ngo\u1ea1i (IR): 0 Lux with IR" in extracted
+    assert "- T\u1ed1c \u0111\u1ed9 khung h\u00ecnh: Main Stream 50 Hz: 25 fps (1920 x 1080, 1280 x 720); 60 Hz: 30 fps (1920 x 1080, 1280 x 720); Sub-Stream 50 Hz: 25 fps (640 x 480, 640 x 360)" in extracted
+    assert "- Chu\u1ea9n n\u00e9n video: Video Compression: Main stream: H.265+/H.265/H.264+/H.264,; Sub-stream: H.265/H.264/MJPEG" in extracted
+    assert "- Ch\u1ed1ng ng\u01b0\u1ee3c s\u00e1ng: Wide Dynamic Range (WDR) Digital WDR" in extracted
+    assert "- Ch\u1ee9c n\u0103ng thu \u00e2m: Built-in microphone for real-time audio security" in extracted
+    assert "FTP, SMTP" in extracted
+    assert "ISAPI, SDK" in extracted
+    assert "Motion detection (support alarm triggering by specified target types (human and vehicle)), video tampering alarm, exception" in extracted
+    assert "\uf06e" not in extracted
+
+
+def test_extract_relevant_datasheet_specs_reads_switch_fields_from_icecat_html_json() -> None:
+    handler = object.__new__(TbmtRequestHandler)
+    technical_spec = """
+    - Giao dien cong ket noi:
+    - Tieu chuan PoE:
+    - Power:
+    - Kha nang chuyen mach (Switching):
+    - Kha nang chuyen tiep (Forwarding):
+    - Bang dia chi MAC:
+    - Ho tro cac tinh nang co ban:
+    """
+    datasheet_text = """
+    "name":"Basic switching RJ-45 Ethernet ports quantity","groupId":"12","type":"numerical","required":true,"rawValue":"48","description":"","value":"48"}
+    {"name":"Basic switching RJ-45 Ethernet ports type","groupId":"12","type":"dropdown","required":true,"rawValue":"Gigabit Ethernet (10/100/1000)","description":"","value":"Gigabit Ethernet (10/100/1000)"}
+    {"name":"SFP+ module slots quantity","groupId":"12","type":"numerical","required":false,"rawValue":"6","description":"","value":"6"}
+    {"name":"Networking standards","groupId":"35","type":"multi_dropdown","required":true,"rawValue":"IEEE 802.11d,IEEE 802.1Q,IEEE 802.1p,IEEE 802.1w,IEEE 802.3,IEEE 802.3ab,IEEE 802.3ad,IEEE 802.3ae,IEEE 802.3af,IEEE 802.3at,IEEE 802.3az,IEEE 802.3u,IEEE 802.3x","description":"","value":"IEEE 802.11d, IEEE 802.1Q, IEEE 802.1p, IEEE 802.1w, IEEE 802.3, IEEE 802.3ab, IEEE 802.3ad, IEEE 802.3ae, IEEE 802.3af, IEEE 802.3at, IEEE 802.3az, IEEE 802.3u, IEEE 802.3x"}
+    {"name":"Power over Ethernet (PoE)","groupId":"174","type":"y_n","required":true,"rawValue":"Y","description":"","value":"Yes"}
+    {"name":"Total Power over Ethernet (PoE) budget","groupId":"174","type":"numerical","required":false,"rawValue":"450","description":"","value":"450 W"}
+    {"name":"Power over Ethernet (PoE) power per port","groupId":"174","type":"numerical","required":false,"rawValue":"30","description":"","value":"30 W"}
+    {"name":"Switching capacity","groupId":"62","type":"numerical","required":true,"rawValue":"216","description":"","value":"216 Gbit/s"}
+    {"name":"Forwarding rate","groupId":"62","type":"numerical","required":false,"rawValue":"160.704","description":"","value":"160.704 Mpps"}
+    {"name":"MAC address table","groupId":"62","type":"numerical","required":true,"rawValue":"32000","description":"","value":"32000 entries"}
+    {"name":"Port mirroring","groupId":"35","type":"y_n","required":false,"rawValue":"Y","description":"","value":"Yes"}
+    {"name":"IGMP snooping","groupId":"75","type":"y_n","required":false,"rawValue":"Y","description":"","value":"Yes"}
+    {"name":"Management protocols","groupId":"34","type":"text","required":false,"rawValue":"SNMP","description":"","value":"SNMP"}
+    {"name":"VLAN support","groupId":"35","type":"y_n","required":false,"rawValue":"Y","description":"","value":"Yes"}
+    """
+
+    extracted = handler._extract_relevant_datasheet_specs(
+        technical_spec_text=technical_spec,
+        datasheet_content=datasheet_text,
+    )
+
+    assert "- Giao dien cong ket noi: 48; Gigabit Ethernet (10/100/1000); 6" in extracted
+    assert "- Tieu chuan PoE: IEEE 802.3af; IEEE 802.3at" in extracted
+    assert "- Power: 450 W; 30 W" in extracted
+    assert "- Kha nang chuyen mach (Switching): 216 Gbit/s" in extracted
+    assert "- Kha nang chuyen tiep (Forwarding): 160.704 Mpps" in extracted
+    assert "- Bang dia chi MAC: 32000 entries" in extracted
+    assert "- Ho tro cac tinh nang co ban: Port mirroring; IGMP snooping; SNMP; VLAN support" in extracted
+    assert "Networking standards:" not in extracted
+    assert "Power over Ethernet (PoE): Yes" not in extracted
+
+
 def test_summarize_datasheet_content_skips_metadata_and_keeps_summary_lines() -> None:
     datasheet_text = """
     ma_tbmt: XNK-HS6-SPEC-HINTS
@@ -344,6 +566,42 @@ def test_extract_relevant_datasheet_specs_cleans_flattened_monitor_content() -> 
     assert "RJ45 port and Ethernet cable" not in extracted
     assert "No RJ45 interface" not in extracted
     assert "datasheet_spec:" not in extracted
+
+
+def test_extract_relevant_datasheet_specs_reads_monitor_fields_from_icecat_next_data_html() -> None:
+    handler = object.__new__(TbmtRequestHandler)
+    technical_spec = """
+    - Kich thuoc:
+    - Do phan giai:
+    - Multiple inputs:
+    """
+    datasheet_text = '''
+    <!DOCTYPE html><html lang="en"><head><script id="__NEXT_DATA__" type="application/json">
+    {"props":{"pageProps":{"data":{"featureGroups":[
+        {"id":"5","name":"Display","features":[
+            {"id":"944","name":"Display diagonal","value":"61 cm (24\\")"},
+            {"id":"1585","name":"Display resolution","value":"1920 x 1080 pixels"},
+            {"id":"11424","name":"HD type","value":"Full HD"}
+        ]},
+        {"id":"12","name":"Ports & interfaces","features":[
+            {"id":"3566","name":"HDMI ports quantity","value":"1"},
+            {"id":"6611","name":"DisplayPorts quantity","value":"1"},
+            {"id":"2323","name":"VGA (D-Sub) ports quantity","value":"1"},
+            {"id":"2319","name":"DVI port","value":"Yes"}
+        ]}
+    ]}}}}</script></head><body class="ltr bg-icecat"></body></html>
+    '''
+
+    extracted = handler._extract_relevant_datasheet_specs(
+        technical_spec_text=technical_spec,
+        datasheet_content=datasheet_text,
+    )
+
+    assert '- Kich thuoc: 61 cm (24")' in extracted
+    assert "- Do phan giai: Full HD; 1920 x 1080 pixels" in extracted
+    assert "- Multiple inputs: HDMI 1; DisplayPort 1; VGA 1; DVI" in extracted
+    assert "<!DOCTYPE html>" not in extracted
+    assert "<html" not in extracted.lower()
 
 
 def test_summarize_datasheet_content_handles_flattened_labeled_chunks() -> None:
@@ -571,6 +829,152 @@ def test_build_device_rows_prefers_live_icecat_pdf_text_when_summary_only_is_sto
     assert "- Bao hanh: 12 months" in datasheet_spec_text
     assert "- CPU: Intel Xeon E; E-2434" in datasheet_spec_text
     assert "- Memory: 16 GB; DDR5-SDRAM" in datasheet_spec_text
+
+
+def test_build_device_rows_prefers_live_coc_icecat_html_when_stored_content_is_stale() -> None:
+    handler = object.__new__(TbmtRequestHandler)
+    handler.server = SimpleNamespace(
+        live_datasheet_text_cache={},
+        settings=SimpleNamespace(
+            download_dir=None,
+            max_attachment_size_bytes=10 * 1024 * 1024,
+            timeout_ms=5000,
+            keep_downloaded_files=False,
+        ),
+        logger=SimpleNamespace(warning=lambda *args, **kwargs: None),
+    )
+    handler._fetch_live_datasheet_text = lambda url: """
+    {"name":"Basic switching RJ-45 Ethernet ports quantity","groupId":"12","type":"numerical","required":true,"rawValue":"48","description":"","value":"48"}
+    {"name":"Basic switching RJ-45 Ethernet ports type","groupId":"12","type":"dropdown","required":true,"rawValue":"Gigabit Ethernet (10/100/1000)","description":"","value":"Gigabit Ethernet (10/100/1000)"}
+    {"name":"SFP+ module slots quantity","groupId":"12","type":"numerical","required":false,"rawValue":"6","description":"","value":"6"}
+    {"name":"Networking standards","groupId":"35","type":"multi_dropdown","required":true,"rawValue":"IEEE 802.11d,IEEE 802.1Q,IEEE 802.1p,IEEE 802.1w,IEEE 802.3,IEEE 802.3ab,IEEE 802.3ad,IEEE 802.3ae,IEEE 802.3af,IEEE 802.3at,IEEE 802.3az,IEEE 802.3u,IEEE 802.3x","description":"","value":"IEEE 802.11d, IEEE 802.1Q, IEEE 802.1p, IEEE 802.1w, IEEE 802.3, IEEE 802.3ab, IEEE 802.3ad, IEEE 802.3ae, IEEE 802.3af, IEEE 802.3at, IEEE 802.3az, IEEE 802.3u, IEEE 802.3x"}
+    {"name":"Power over Ethernet (PoE)","groupId":"174","type":"y_n","required":true,"rawValue":"Y","description":"","value":"Yes"}
+    {"name":"Total Power over Ethernet (PoE) budget","groupId":"174","type":"numerical","required":false,"rawValue":"450","description":"","value":"450 W"}
+    {"name":"Power over Ethernet (PoE) power per port","groupId":"174","type":"numerical","required":false,"rawValue":"30","description":"","value":"30 W"}
+    {"name":"Switching capacity","groupId":"62","type":"numerical","required":true,"rawValue":"216","description":"","value":"216 Gbit/s"}
+    {"name":"Forwarding rate","groupId":"62","type":"numerical","required":false,"rawValue":"160.704","description":"","value":"160.704 Mpps"}
+    {"name":"MAC address table","groupId":"62","type":"numerical","required":true,"rawValue":"32000","description":"","value":"32000 entries"}
+    {"name":"Port mirroring","groupId":"35","type":"y_n","required":false,"rawValue":"Y","description":"","value":"Yes"}
+    {"name":"IGMP snooping","groupId":"75","type":"y_n","required":false,"rawValue":"Y","description":"","value":"Yes"}
+    {"name":"Management protocols","groupId":"34","type":"text","required":false,"rawValue":"SNMP","description":"","value":"SNMP"}
+    {"name":"VLAN support","groupId":"35","type":"y_n","required":false,"rawValue":"Y","description":"","value":"Yes"}
+    """
+
+    rows = handler._build_device_rows(
+        technical_spec_text="""
+        1 Thiet bi chuyen mach
+        - Giao dien cong ket noi:
+        - Tieu chuan PoE:
+        - Power:
+        - Kha nang chuyen mach (Switching):
+        - Kha nang chuyen tiep (Forwarding):
+        - Bang dia chi MAC:
+        - Ho tro cac tinh nang co ban:
+        """,
+        fallback_label="Network switch",
+        datasheet_groups=[
+            {
+                "index": 1,
+                "device_name": "Thiet bi chuyen mach",
+                "urls": ["https://coc.icecat.biz/a07a98c0-b3ec-440d-afd5-853dd3711624"],
+            }
+        ],
+        datasheet_content_map={
+            "https://coc.icecat.biz/a07a98c0-b3ec-440d-afd5-853dd3711624": """
+            Networking standards: IEEE 802.11d, IEEE 802.1Q, IEEE 802.1p
+            Power over Ethernet (PoE)
+            Rack mounting
+            """
+        },
+    )
+
+    assert len(rows) == 1
+    datasheet_spec_text = rows[0]["datasheets"][0]["datasheet_spec_text"]
+    assert "- Giao dien cong ket noi: 48; Gigabit Ethernet (10/100/1000); 6" in datasheet_spec_text
+    assert "- Tieu chuan PoE: IEEE 802.3af; IEEE 802.3at" in datasheet_spec_text
+    assert "- Power: 450 W; 30 W" in datasheet_spec_text
+    assert "- Kha nang chuyen mach (Switching): 216 Gbit/s" in datasheet_spec_text
+    assert "- Kha nang chuyen tiep (Forwarding): 160.704 Mpps" in datasheet_spec_text
+    assert "- Bang dia chi MAC: 32000 entries" in datasheet_spec_text
+    assert "- Ho tro cac tinh nang co ban: Port mirroring; IGMP snooping; SNMP; VLAN support" in datasheet_spec_text
+    assert "Networking standards:" not in datasheet_spec_text
+
+
+def test_build_device_rows_prefers_live_standard_pdf_when_stored_content_is_catalog_preview() -> None:
+    handler = object.__new__(TbmtRequestHandler)
+    handler.server = SimpleNamespace(
+        live_datasheet_text_cache={},
+        settings=SimpleNamespace(
+            download_dir=None,
+            max_attachment_size_bytes=10 * 1024 * 1024,
+            timeout_ms=5000,
+            keep_downloaded_files=False,
+        ),
+        logger=SimpleNamespace(warning=lambda *args, **kwargs: None),
+    )
+    handler._fetch_live_datasheet_text = lambda url: """
+    Image Sensor 1/2.9" Progressive Scan CMOS
+    Max. Resolution 1920 x 1080
+    Min. Illumination Color: 0.005 Lux @ (F1.6, AGC ON), B/W: 0 Lux with IR
+    4 mm, horizontal FOV 83, vertical FOV 44, diagonal FOV 99
+    Main Stream 50 Hz: 25 fps (1920 x 1080, 1280 x 720)
+    60 Hz: 30 fps (1920 x 1080, 1280 x 720)
+    Sub-Stream 50 Hz: 25 fps (640 x 480, 640 x 360)
+    Video Compression Main stream: H.265+/H.265/H.264+/H.264,
+    Sub-stream: H.265/H.264/MJPEG
+    Built-in microphone for real-time audio security
+    Protocols TCP/IP, ICMP, DHCP, DNS, HTTP, RTP, RTSP, RTCP
+    Security Password protection, complicated password, watermark
+    Wide Dynamic Range (WDR) Digital WDR
+    Motion detection (support alarm triggering by specified target types (human and vehicle)), video tampering alarm, exception
+    API Open Network Video Interface (Profile S), ISAPI, SDK
+    """
+
+    url = "https://www.hikvision.com/content/dam/hikvision/products/S000000001/S000000002/S000000003/S000000004/OFR010251/M000064177/SM000042451/Data_Sheet/DS-2CD1123G2-LIUF_Datasheet_20230914.pdf"
+    rows = handler._build_device_rows(
+        technical_spec_text="""
+        1 Camera
+        - Do phan giai: Max. Resolution 1920 x 1080
+        - Cam bien hinh anh:
+        - Do nhay sang: B/W: 0 Lux with IR
+        - Do dai tieu cu: 4 mm, horizontal FOV 83, vertical FOV 44, diagonal FOV 99
+        - Hong ngoai (IR): 0 Lux with IR
+        - Toc do khung hinh:
+        - Chuan nen video:
+        - Chong nguoc sang:
+        - Chuc nang thu am:
+        - Giao thuc:
+        - Tieu chuan bao mat:
+        - Tinh nang phan tich:
+        """,
+        fallback_label="Camera",
+        datasheet_groups=[
+            {
+                "index": 1,
+                "device_name": "Camera",
+                "urls": [url],
+            }
+        ],
+        datasheet_content_map={
+            url: """
+            ma_tbmt: DATASHEET-CATALOG
+            product_name: DS-2CD1123G2-LIU(F)
+            datasheet_highlight: Max. Resolution 1920 x 1080
+            datasheet_spec: Max. Resolution 1920 x 1080
+            datasheet_spec: 4 mm, horizontal FOV 83, vertical FOV 44, diagonal FOV 99
+            datasheet_spec: Video Compression Main stream: H.265+/H.265/H.264+/H.264,
+            """
+        },
+    )
+
+    assert len(rows) == 1
+    datasheet_spec_text = rows[0]["datasheets"][0]["datasheet_spec_text"]
+    assert '- Cam bien hinh anh: 1/2.9" Progressive Scan CMOS' in datasheet_spec_text
+    assert "- Toc do khung hinh: Main Stream 50 Hz: 25 fps (1920 x 1080, 1280 x 720); 60 Hz: 30 fps (1920 x 1080, 1280 x 720); Sub-Stream 50 Hz: 25 fps (640 x 480, 640 x 360)" in datasheet_spec_text
+    assert "- Chuc nang thu am: Built-in microphone for real-time audio security" in datasheet_spec_text
+    assert "- Giao thuc: Protocols: TCP/IP, ICMP, DHCP, DNS, HTTP, RTP, RTSP, RTCP; API: Open Network Video Interface (Profile S), ISAPI, SDK" in datasheet_spec_text
+    assert "- Tieu chuan bao mat: Password protection, complicated password, watermark" in datasheet_spec_text
+    assert "ma_tbmt: DATASHEET-CATALOG" not in datasheet_spec_text
 
 
 def test_extract_relevant_datasheet_specs_normalizes_live_pdf_table_rows() -> None:

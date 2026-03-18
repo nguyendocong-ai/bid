@@ -743,6 +743,28 @@ def test_infer_product_type_thin_client_is_computer() -> None:
     assert product_type == "Computer"
 
 
+def test_infer_product_type_mobile_workstation_is_not_computer() -> None:
+    text = (
+        "Icecat product: DELL Precision 5690 Mobile workstation\n"
+        "Summary: Mobile workstation 16 inch, 32 GB RAM, 1 TB SSD, Windows 11 Pro\n"
+    )
+
+    product_type = icecat_catalog._infer_product_type(text)
+
+    assert product_type is None
+
+
+def test_infer_product_type_playstation_is_not_video_converter() -> None:
+    text = (
+        "Icecat product: Sony PlayStation 5 Digital 1 TB Wi-Fi Black, White\n"
+        "Summary: Gaming console bundle with 1 TB storage and Wi-Fi\n"
+    )
+
+    product_type = icecat_catalog._infer_product_type(text)
+
+    assert product_type is None
+
+
 def test_infer_product_type_all_in_one_is_computer() -> None:
     text = (
         "Icecat product: ASUS ExpertCenter all-in-one E5402WVAK\n"

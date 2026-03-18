@@ -115,7 +115,7 @@ class FileDownloader:
                             "event": "file_download_rejected_non_pdf_content_type",
                             "source_url": source_url,
                             "download_url": download_url,
-                            "filename": filename,
+                            "resolved_filename": filename,
                             "content_type": content_type,
                         },
                     )
@@ -141,7 +141,7 @@ class FileDownloader:
                                 "event": "file_download_rejected_invalid_pdf_signature",
                                 "source_url": source_url,
                                 "download_url": download_url,
-                                "filename": filename,
+                                "resolved_filename": filename,
                                 "content_type": content_type or "unknown",
                                 "signature_preview": signature_preview,
                             },

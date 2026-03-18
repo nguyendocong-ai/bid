@@ -4,7 +4,9 @@ import argparse
 import asyncio
 import json
 import os
+import sys
 import time
+from pathlib import Path
 
 
 def _parse_filter_values(raw: str | None) -> tuple[str, ...] | None:
@@ -43,6 +45,52 @@ def _env_bool(name: str, default: bool) -> bool:
     if raw in {"0", "false", "no", "n", "off"}:
         return False
     return default
+
+
+def _format_missing_dependency_message(exc: ModuleNotFoundError) -> str | None:
+    missing_name = (getattr(exc, "name", "") or "").strip()
+    if not missing_name or missing_name.startswith("src"):
+        return None
+    interpreter = sys.executable or "python"
+    return (
+        f"Thieu dependency Python `{missing_name}` trong interpreter hien tai: `{interpreter}`. "
+        "Hay chay bang `./bidding-env/Scripts/python -m src.main ...` "
+        "hoac cai dependency vao interpreter nay truoc khi chay."
+    )
+
+
+def _load_url_cache_file(path_value: str | None) -> set[str]:
+    cache_path = Path((path_value or "").strip())
+    if not str(cache_path):
+        return set()
+    try:
+        content = cache_path.read_text(encoding="utf-8")
+    except OSError:
+        return set()
+    output: set[str] = set()
+    for raw_line in content.splitlines():
+        normalized = raw_line.strip().rstrip("/").lower()
+        if normalized:
+            output.add(normalized)
+    return output
+
+
+def _append_url_cache_file(path_value: str | None, urls: set[str]) -> int:
+    cache_path = Path((path_value or "").strip())
+    if not str(cache_path):
+        return 0
+    normalized_urls = {value.strip().rstrip("/").lower() for value in urls if value and value.strip()}
+    if not normalized_urls:
+        return 0
+    existing = _load_url_cache_file(str(cache_path))
+    pending = sorted(value for value in normalized_urls if value not in existing)
+    if not pending:
+        return 0
+    cache_path.parent.mkdir(parents=True, exist_ok=True)
+    with cache_path.open("a", encoding="utf-8") as handle:
+        for value in pending:
+            handle.write(f"{value}\n")
+    return len(pending)
 
 
 def backfill_product_types(logger=None) -> dict:
@@ -267,8 +315,6 @@ def build_datasheet_catalog(
     product_types_filter: tuple[str, ...] | None = None,
     suppliers_filter: tuple[str, ...] | None = None,
 ) -> dict:
-    from pathlib import Path
-
     from src.ai.product_matcher import ProductMatcher, SUPPLIER_HINTS_BY_PRODUCT_TYPE
     from src.ai.vector_index import SimpleVectorIndexer
     from src.config import Settings
@@ -352,9 +398,18 @@ def build_datasheet_catalog(
     pair_with_urls = 0
     candidate_urls_total = 0
     skipped_known_urls = 0
+    skipped_failed_cached = 0
     skipped_extract_failed = 0
     datasheet_found_urls = 0
     vector_rows_upserted = 0
+    failed_url_cache_enabled = bool(settings.catalog_failed_datasheet_url_cache_enabled)
+    failed_datasheet_urls = (
+        _load_url_cache_file(settings.catalog_failed_datasheet_url_cache_file)
+        if failed_url_cache_enabled
+        else set()
+    )
+    initial_failed_datasheet_url_count = len(failed_datasheet_urls)
+    new_failed_datasheet_urls: set[str] = set()
     product_type_filter_set = {
         value.strip().lower() for value in (product_types_filter or ()) if value.strip()
     }
@@ -383,6 +438,8 @@ def build_datasheet_catalog(
                     "event": "catalog_build_started",
                     "total_pairs": total_pairs,
                     "known_datasheet_urls": len(known_datasheet_urls),
+                    "known_failed_datasheet_urls": initial_failed_datasheet_url_count,
+                    "failed_url_cache_enabled": failed_url_cache_enabled,
                     "max_datasheets_per_pair": max_datasheets_per_pair,
                     "product_types_filter": list(product_types_filter or ()),
                     "suppliers_filter": list(suppliers_filter or ()),
@@ -399,7 +456,7 @@ def build_datasheet_catalog(
                 datasheet_urls = product_matcher.search_datasheets_by_product_type(
                     product_type=product_type,
                     supplier_hints=(supplier,),
-                    excluded_urls=known_datasheet_urls,
+                    excluded_urls=known_datasheet_urls | failed_datasheet_urls,
                     max_results=max_datasheets_per_pair,
                 )
                 if not datasheet_urls:
@@ -422,9 +479,14 @@ def build_datasheet_catalog(
                     if not normalized_url or normalized_url in known_datasheet_urls:
                         skipped_known_urls += 1
                         continue
+                    if normalized_url in failed_datasheet_urls:
+                        skipped_failed_cached += 1
+                        continue
                     datasheet_text = extract_datasheet_text(datasheet_url)
                     if not datasheet_text:
                         skipped_extract_failed += 1
+                        failed_datasheet_urls.add(normalized_url)
+                        new_failed_datasheet_urls.add(normalized_url)
                         continue
                     datasheet_found_urls += 1
                     profile = product_matcher.build_product_profile(
@@ -464,14 +526,24 @@ def build_datasheet_catalog(
             vector_rows_upserted = repository.upsert_product_vectors(rows)
 
     engine.dispose()
+    failed_urls_cached = (
+        _append_url_cache_file(settings.catalog_failed_datasheet_url_cache_file, new_failed_datasheet_urls)
+        if failed_url_cache_enabled
+        else 0
+    )
     result = {
         "total_pairs": pair_total,
         "pairs_with_candidate_urls": pair_with_urls,
         "candidate_datasheet_urls": candidate_urls_total,
         "skipped_known_urls": skipped_known_urls,
+        "skipped_failed_cached": skipped_failed_cached,
         "skipped_extract_failed": skipped_extract_failed,
         "datasheet_found_urls": datasheet_found_urls,
         "vector_rows_upserted": vector_rows_upserted,
+        "failed_url_cache_enabled": failed_url_cache_enabled,
+        "known_failed_datasheet_urls": initial_failed_datasheet_url_count,
+        "new_failed_datasheet_urls": len(new_failed_datasheet_urls),
+        "failed_urls_cached": failed_urls_cached,
     }
     if catalog_logger is not None:
         catalog_logger.info(
@@ -500,6 +572,23 @@ def build_icecat_catalog(
     incremental_mode: bool = False,
 ) -> dict:
     started_at = time.perf_counter()
+    if logger is not None:
+        logger.info(
+            "icecat_catalog_build_started",
+            extra={
+                "event": "icecat_catalog_build_started",
+                "language": language,
+                "max_products": max_products,
+                "max_index_entries": max_index_entries,
+                "timeout_seconds": timeout_seconds,
+                "max_workers": max_workers,
+                "cache_enabled": cache_enabled,
+                "cache_dir": cache_dir or "",
+                "index_cache_ttl_seconds": index_cache_ttl_seconds,
+                "category_keywords": list(category_keywords or ()),
+                "incremental_mode": bool(incremental_mode),
+            },
+        )
     crawl_started_at = time.perf_counter()
     crawl_result, raw_items = _crawl_icecat_raw_items(
         username=username,
@@ -516,18 +605,21 @@ def build_icecat_catalog(
         cache_dir=cache_dir,
         index_cache_ttl_seconds=index_cache_ttl_seconds,
         output_path=None,
+        logger=logger,
     )
     crawl_elapsed_seconds = round(time.perf_counter() - crawl_started_at, 2)
     classify_started_at = time.perf_counter()
     classify_result, items = _classify_icecat_catalog_items(
         raw_items=raw_items,
         output_path=None,
+        logger=logger,
     )
     classify_elapsed_seconds = round(time.perf_counter() - classify_started_at, 2)
     index_started_at = time.perf_counter()
     index_result = _index_icecat_catalog_items(
         items=items,
         incremental_mode=incremental_mode,
+        logger=logger,
     )
     index_elapsed_seconds = round(time.perf_counter() - index_started_at, 2)
     result = {
@@ -563,11 +655,13 @@ def _crawl_icecat_raw_items(
     cache_dir: str | None,
     index_cache_ttl_seconds: int,
     output_path: str | None,
+    logger=None,
 ) -> tuple[dict, list]:
     from pathlib import Path
 
     from src.services.icecat_catalog import crawl_open_icecat_catalog_raw, serialize_icecat_raw_item
 
+    started_at = time.perf_counter()
     crawl_result = crawl_open_icecat_catalog_raw(
         username=username,
         password=password,
@@ -582,6 +676,7 @@ def _crawl_icecat_raw_items(
         cache_enabled=cache_enabled,
         cache_dir=cache_dir,
         index_cache_ttl_seconds=index_cache_ttl_seconds,
+        logger=logger,
     )
     raw_items = list(crawl_result.pop("items", []))
     output_file = (output_path or "").strip()
@@ -589,6 +684,7 @@ def _crawl_icecat_raw_items(
         payload = {
             **crawl_result,
             "items_count": len(raw_items),
+            "elapsed_seconds": round(time.perf_counter() - started_at, 2),
             "items": [serialize_icecat_raw_item(item) for item in raw_items],
         }
         _write_json_file(Path(output_file), payload)
@@ -596,7 +692,13 @@ def _crawl_icecat_raw_items(
         **crawl_result,
         "items_count": len(raw_items),
         "output_path": output_file,
+        "elapsed_seconds": round(time.perf_counter() - started_at, 2),
     }
+    if logger is not None:
+        logger.info(
+            "icecat_crawl_completed",
+            extra={"event": "icecat_crawl_completed", **summary},
+        )
     return summary, raw_items
 
 
@@ -605,6 +707,7 @@ def _classify_icecat_catalog_items(
     raw_items: list | None = None,
     input_path: str | None = None,
     output_path: str | None = None,
+    logger=None,
 ) -> tuple[dict, list]:
     from pathlib import Path
 
@@ -616,6 +719,17 @@ def _classify_icecat_catalog_items(
 
     source_payload: dict[str, object] = {}
     normalized_input_path = (input_path or "").strip()
+    started_at = time.perf_counter()
+    if logger is not None:
+        logger.info(
+            "icecat_classify_started",
+            extra={
+                "event": "icecat_classify_started",
+                "input_path": normalized_input_path,
+                "raw_items_provided": raw_items is not None,
+                "output_path": (output_path or "").strip(),
+            },
+        )
     if raw_items is None:
         if not normalized_input_path:
             raise FileNotFoundError(
@@ -646,6 +760,7 @@ def _classify_icecat_catalog_items(
         payload = {
             **source_payload,
             **classify_result,
+            "elapsed_seconds": round(time.perf_counter() - started_at, 2),
             "items": [serialize_icecat_catalog_item(item) for item in items],
         }
         _write_json_file(Path(output_file), payload)
@@ -654,11 +769,17 @@ def _classify_icecat_catalog_items(
         **classify_result,
         "items_count": len(items),
         "output_path": output_file,
+        "elapsed_seconds": round(time.perf_counter() - started_at, 2),
     }
+    if logger is not None:
+        logger.info(
+            "icecat_classify_completed",
+            extra={"event": "icecat_classify_completed", **summary},
+        )
     return summary, items
 
 
-def _index_icecat_catalog_items(*, items: list, incremental_mode: bool) -> dict:
+def _index_icecat_catalog_items(*, items: list, incremental_mode: bool, logger=None) -> dict:
     from sqlalchemy import delete
 
     from src.ai.vector_index import SimpleVectorIndexer
@@ -668,6 +789,7 @@ def _index_icecat_catalog_items(*, items: list, incremental_mode: bool) -> dict:
     from src.db.session import build_engine, build_session_factory, init_db
 
     settings = Settings.from_env()
+    started_at = time.perf_counter()
     engine = build_engine(settings.database_url)
     init_db(engine)
     session_factory = build_session_factory(engine)
@@ -681,6 +803,15 @@ def _index_icecat_catalog_items(*, items: list, incremental_mode: bool) -> dict:
     existing_rows_before_append = 0
     existing_items_reused = 0
     new_items_appended = 0
+    if logger is not None:
+        logger.info(
+            "icecat_index_started",
+            extra={
+                "event": "icecat_index_started",
+                "items_received": len(items),
+                "incremental_mode": bool(incremental_mode),
+            },
+        )
     with session_factory() as session:
         existing_icecat_rows = (
             session.query(ProductVectorIndex)
@@ -744,7 +875,7 @@ def _index_icecat_catalog_items(*, items: list, incremental_mode: bool) -> dict:
             vector_rows_upserted = repository.upsert_product_vectors(rows)
 
     engine.dispose()
-    return {
+    result = {
         "items_indexed": len(items),
         "incremental_mode": bool(incremental_mode),
         "existing_rows_before_append": existing_rows_before_append,
@@ -752,7 +883,14 @@ def _index_icecat_catalog_items(*, items: list, incremental_mode: bool) -> dict:
         "new_items_appended": new_items_appended,
         "rows_deleted_before_rebuild": rows_deleted_before_rebuild,
         "vector_rows_upserted": vector_rows_upserted,
+        "elapsed_seconds": round(time.perf_counter() - started_at, 2),
     }
+    if logger is not None:
+        logger.info(
+            "icecat_index_completed",
+            extra={"event": "icecat_index_completed", **result},
+        )
+    return result
 
 
 def _write_json_file(path, payload: dict) -> None:
@@ -765,6 +903,7 @@ def _load_icecat_items_for_index(
     classified_input_path: str | None,
     raw_input_path: str | None,
     classified_output_path: str | None,
+    logger=None,
 ) -> tuple[dict | None, list]:
     from pathlib import Path
 
@@ -790,6 +929,7 @@ def _load_icecat_items_for_index(
             raw_items=None,
             input_path=normalized_raw_path,
             output_path=classified_output_path,
+            logger=logger,
         )
         return classify_result, items
 
@@ -1225,6 +1365,7 @@ def main() -> None:
             index_cache_ttl_seconds=args.icecat_index_cache_ttl_seconds,
             category_keywords=icecat_category_keywords,
             output_path=args.icecat_raw_output,
+            logger=logger,
         )
         print(json.dumps(result, ensure_ascii=True))
         return
@@ -1234,6 +1375,7 @@ def main() -> None:
                 raw_items=None,
                 input_path=args.icecat_raw_input,
                 output_path=args.icecat_classified_output,
+                logger=logger,
             )
         except FileNotFoundError as exc:
             raise SystemExit(str(exc)) from exc
@@ -1245,12 +1387,14 @@ def main() -> None:
                 classified_input_path=args.icecat_classified_input,
                 raw_input_path=args.icecat_raw_input,
                 classified_output_path=args.icecat_classified_output,
+                logger=logger,
             )
         except FileNotFoundError as exc:
             raise SystemExit(str(exc)) from exc
         result = _index_icecat_catalog_items(
             items=items,
             incremental_mode=args.icecat_incremental_mode,
+            logger=logger,
         )
         if classify_result is not None:
             result = {"classify": classify_result, **result}
@@ -1339,4 +1483,10 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except ModuleNotFoundError as exc:
+        message = _format_missing_dependency_message(exc)
+        if message is None:
+            raise
+        raise SystemExit(message) from exc

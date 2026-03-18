@@ -52,6 +52,35 @@ SUPPLIER_HOMEPAGES: dict[str, str] = {
     "WyreStorm": "https://www.wyrestorm.com/",
     "Aurora Multimedia": "https://www.auroramm.com/",
 }
+SUPPLIER_PRODUCT_TYPE_HOMEPAGES: dict[tuple[str, str], str] = {
+    ("Server", "Lenovo"): "https://lenovopress.lenovo.com/",
+    ("Server", "HPE"): "https://www.hpe.com/psnow/",
+    ("Network switch", "HPE Aruba"): "https://www.hpe.com/psnow/",
+}
+SUPPLIER_PRODUCT_TYPE_PRIMARY_QUERY_ONLY: set[tuple[str, str]] = {
+    ("Server", "Lenovo"),
+    ("Server", "HPE"),
+    ("Server", "Dell"),
+    ("Server", "Supermicro"),
+    ("Server", "Fujitsu"),
+}
+PRODUCT_TYPE_QUERY_ALIASES: dict[str, tuple[str, ...]] = {
+    "Camera": ("ip camera", "network camera", "security camera"),
+    "Network switch": ("managed switch", "ethernet switch", "poe switch"),
+    "Server": ("rack server", "tower server", "server system"),
+    "Computer": ("desktop", "workstation", "mini pc", "thin client", "all-in-one"),
+    "Monitor": ("monitor", "display", "commercial display"),
+    "Storage device": ("nas", "nvr", "dvr", "diskstation", "rackstation"),
+    "Cable": ("fiber optic cable", "ethernet cable", "patch cable"),
+    "Network cabinet": ("rack cabinet", "network cabinet"),
+    "Video converter": ("video converter", "hdmi adapter", "media converter"),
+}
+# Reserved for future targeted site-crawl fallbacks when a supplier/product_type pair
+# has been validated to produce useful documents without excessive latency.
+SEED_ONLY_CRAWL_FALLBACK_QUERIES: dict[str, str] = {}
+PRIMARY_DATASHEET_URL_PATTERNS = (
+    re.compile(r"https?://lenovopress\.lenovo\.com/ds[0-9a-z_-]*\.pdf(?:$|[?#])", re.IGNORECASE),
+)
 
 SEARCH_INPUT_SELECTORS = (
     "input[type='search']",
@@ -236,8 +265,8 @@ class SupplierDatasheetCrawler:
         excluded_urls: set[str] | None = None,
         max_results: int | None = None,
     ) -> list[str]:
-        query = " ".join((product_type or "").split()).strip()
-        if not query:
+        queries = self._query_variants_for_product_type(product_type)
+        if not queries:
             return []
 
         normalized_excluded = {
@@ -250,27 +279,112 @@ class SupplierDatasheetCrawler:
         limit = max(1, int(max_results if max_results is not None else self._max_result_links))
 
         for supplier in tuple(supplier_hints or ()):
-            homepage = SUPPLIER_HOMEPAGES.get(supplier)
+            homepage = self._homepage_for_supplier(product_type=product_type, supplier=supplier)
             if not homepage:
                 continue
-            datasheet_urls = self._search_datasheets_for_supplier(
+            supplier_queries = self._queries_for_supplier(
+                product_type=product_type,
                 supplier=supplier,
-                homepage=homepage,
-                query=query,
-                excluded_urls=normalized_excluded | normalized_seen,
-                max_results=limit - len(output),
+                queries=queries,
             )
-            if not datasheet_urls:
-                continue
-            for datasheet_url in datasheet_urls:
-                normalized = self._normalize_compare_url(datasheet_url)
-                if not normalized or normalized in normalized_seen or normalized in normalized_excluded:
+            supplier_output_before = len(output)
+            for query in supplier_queries:
+                datasheet_urls = self._search_datasheets_for_supplier(
+                    supplier=supplier,
+                    homepage=homepage,
+                    query=query,
+                    excluded_urls=normalized_excluded | normalized_seen,
+                    max_results=limit - len(output),
+                )
+                if not datasheet_urls:
                     continue
-                normalized_seen.add(normalized)
-                output.append(datasheet_url)
-                if len(output) >= limit:
-                    return output
+                for datasheet_url in datasheet_urls:
+                    normalized = self._normalize_compare_url(datasheet_url)
+                    if not normalized or normalized in normalized_seen or normalized in normalized_excluded:
+                        continue
+                    normalized_seen.add(normalized)
+                    output.append(datasheet_url)
+                    if len(output) >= limit:
+                        return output
+            if len(output) == supplier_output_before:
+                fallback_query = self._seed_only_crawl_fallback_query(
+                    product_type=product_type,
+                    queries=supplier_queries,
+                )
+                if fallback_query:
+                    datasheet_urls = self._search_datasheets_for_supplier(
+                        supplier=supplier,
+                        homepage=homepage,
+                        query=fallback_query,
+                        excluded_urls=normalized_excluded | normalized_seen,
+                        max_results=limit - len(output),
+                        force_site_crawl=True,
+                    )
+                    for datasheet_url in datasheet_urls:
+                        normalized = self._normalize_compare_url(datasheet_url)
+                        if not normalized or normalized in normalized_seen or normalized in normalized_excluded:
+                            continue
+                        normalized_seen.add(normalized)
+                        output.append(datasheet_url)
+                        if len(output) >= limit:
+                            return output
         return output
+
+    @staticmethod
+    def _query_variants_for_product_type(product_type: str | None) -> tuple[str, ...]:
+        query = " ".join((product_type or "").split()).strip()
+        if not query:
+            return ()
+        aliases = PRODUCT_TYPE_QUERY_ALIASES.get(query, ())
+        seen: set[str] = set()
+        output: list[str] = []
+        for value in (query, *aliases):
+            normalized = " ".join((value or "").split()).strip()
+            if not normalized:
+                continue
+            key = normalized.lower()
+            if key in seen:
+                continue
+            seen.add(key)
+            output.append(normalized)
+        return tuple(output)
+
+    @staticmethod
+    def _homepage_for_supplier(*, product_type: str | None, supplier: str | None) -> str | None:
+        normalized_product_type = " ".join((product_type or "").split()).strip()
+        normalized_supplier = " ".join((supplier or "").split()).strip()
+        if not normalized_supplier:
+            return None
+        override = SUPPLIER_PRODUCT_TYPE_HOMEPAGES.get((normalized_product_type, normalized_supplier))
+        if override:
+            return override
+        return SUPPLIER_HOMEPAGES.get(normalized_supplier)
+
+    @staticmethod
+    def _seed_only_crawl_fallback_query(
+        *, product_type: str | None, queries: tuple[str, ...] | list[str]
+    ) -> str | None:
+        normalized_product_type = " ".join((product_type or "").split()).strip()
+        preferred = SEED_ONLY_CRAWL_FALLBACK_QUERIES.get(normalized_product_type)
+        if preferred:
+            for query in queries:
+                if query.lower() == preferred.lower():
+                    return query
+            return preferred
+        return None
+
+    @staticmethod
+    def _queries_for_supplier(
+        *,
+        product_type: str | None,
+        supplier: str | None,
+        queries: tuple[str, ...] | list[str],
+    ) -> tuple[str, ...]:
+        normalized_product_type = " ".join((product_type or "").split()).strip()
+        normalized_supplier = " ".join((supplier or "").split()).strip()
+        if (normalized_product_type, normalized_supplier) in SUPPLIER_PRODUCT_TYPE_PRIMARY_QUERY_ONLY:
+            return tuple(queries[:1])
+        return tuple(queries)
 
     def _search_datasheet_for_supplier(
         self,
@@ -298,6 +412,7 @@ class SupplierDatasheetCrawler:
         query: str,
         excluded_urls: set[str],
         max_results: int,
+        force_site_crawl: bool = False,
     ) -> list[str]:
         def cache_and_return(urls: list[str]) -> list[str]:
             self._cache_crawled_seed_urls(urls)
@@ -326,7 +441,7 @@ class SupplierDatasheetCrawler:
                     max_results=max_results,
                 )
                 return cache_and_return(seeded_candidates)
-        if self._seed_only_mode:
+        if self._seed_only_mode and not force_site_crawl:
             self._log_info(
                 "supplier_site_seed_only_mode",
                 supplier=supplier,
@@ -336,6 +451,19 @@ class SupplierDatasheetCrawler:
                 max_results=max_results,
             )
             return cache_and_return(seeded_candidates)
+        if self._seed_only_mode and force_site_crawl:
+            fallback_crawl_limit = min(self._max_crawl_pages, max(8, int(max_results) * 4))
+            self._log_info(
+                "supplier_site_seed_miss_crawl_fallback",
+                supplier=supplier,
+                homepage=homepage,
+                query=query,
+                seeded_count=len(seeded_candidates),
+                max_results=max_results,
+                fallback_crawl_limit=fallback_crawl_limit,
+            )
+        else:
+            fallback_crawl_limit = None
 
         if self._is_running_in_event_loop():
             progress_state: dict[str, object] = {
@@ -356,6 +484,7 @@ class SupplierDatasheetCrawler:
                 excluded_urls=excluded_urls,
                 max_results=max_results,
                 seeded_candidates=seeded_candidates,
+                crawl_limit_override=fallback_crawl_limit,
                 progress_state=progress_state,
             )
             if output:
@@ -369,6 +498,7 @@ class SupplierDatasheetCrawler:
             excluded_urls=excluded_urls,
             max_results=max_results,
             seeded_candidates=seeded_candidates,
+            crawl_limit_override=fallback_crawl_limit,
         )
         if output:
             return cache_and_return(output)
@@ -401,6 +531,7 @@ class SupplierDatasheetCrawler:
         excluded_urls: set[str],
         max_results: int,
         seeded_candidates: list[str] | None = None,
+        crawl_limit_override: int | None = None,
         progress_state: dict[str, object] | None = None,
     ) -> list[str]:
         self._update_progress(
@@ -468,7 +599,10 @@ class SupplierDatasheetCrawler:
                     self._wait_after_action(page, min_delay_ms=120, max_delay_ms=420)
                     self._dismiss_popups(page)
                     per_call_limit = max(1, int(max_results))
-                    crawl_limit = min(self._max_crawl_pages, max(40, per_call_limit * 20))
+                    if crawl_limit_override is not None:
+                        crawl_limit = max(5, int(crawl_limit_override))
+                    else:
+                        crawl_limit = min(self._max_crawl_pages, max(40, per_call_limit * 20))
                     self._update_progress(
                         progress_state,
                         stage="crawl_site",
@@ -1537,6 +1671,9 @@ class SupplierDatasheetCrawler:
         lowered = (url or "").lower()
         if not lowered or ".pdf" not in lowered:
             return False
+        for pattern in PRIMARY_DATASHEET_URL_PATTERNS:
+            if pattern.search(lowered):
+                return True
         if AUXILIARY_DOCUMENT_HINT_PATTERN.search(lowered):
             return False
         return bool(PRIMARY_DATASHEET_HINT_PATTERN.search(lowered))

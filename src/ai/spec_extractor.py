@@ -4,7 +4,7 @@ import re
 import unicodedata
 from dataclasses import dataclass
 
-TECHNICAL_SPEC_EXTRACTOR_VERSION = 2
+TECHNICAL_SPEC_EXTRACTOR_VERSION = 3
 
 
 LEGAL_NOISE_PATTERNS = [
@@ -24,13 +24,15 @@ TECH_SECTION_START_PATTERN = re.compile(
 )
 SECTION_HEADING_PATTERN = re.compile(r"^\s*[a-z]\s*[\.\)]\s+", re.IGNORECASE)
 NON_TECH_SECTION_HEADING_PATTERN = re.compile(
-    r"^\s*[a-z]\s*[\.\)]\s*(yeu\s*cau\s*chung|yeu\s*cau\s*khac|muc\s*tieu|pham\s*vi)\b",
+    r"^\s*[a-z]\s*[\.\)]\s*(yeu\s*cau\s*chung|yeu\s*cau\s*khac|muc\s*tieu|pham\s*vi|danh\s*gia|tong\s*ket|ket\s*luan|hien\s*trang|thuc\s*trang)\b",
     re.IGNORECASE,
 )
 NON_TECH_LINE_PATTERNS = [
     re.compile(r"^\s*\d+\.\s*(muc\s*tieu|pham\s*vi)\b", re.IGNORECASE),
+    re.compile(r"^\s*\d+\.\s*(danh\s*gia|tong\s*ket|ket\s*luan|hien\s*trang|thuc\s*trang)\b", re.IGNORECASE),
     re.compile(r"^\s*thoi\s*gian\s*thuc\s*hien\b", re.IGNORECASE),
     re.compile(r"^\s*muc\s*tieu\s*cong\s*viec\b", re.IGNORECASE),
+    re.compile(r"^\s*danh\s*gia\s*chung\b", re.IGNORECASE),
     re.compile(r"^\s*dich\s*vu\s*phai\b", re.IGNORECASE),
     re.compile(r"^\s*nha\s*thau\s*phai\b", re.IGNORECASE),
 ]
@@ -39,7 +41,7 @@ MATERIAL_SECTION_PATTERN = re.compile(
     re.IGNORECASE,
 )
 SECTION_BREAK_PATTERN = re.compile(
-    r"^\s*(?:\d+|[a-z])[\.\)]\s*(yeu\s*cau|thong\s*so|dac\s*tinh|muc\s*tieu|pham\s*vi|yeu\s*cau\s*chung|yeu\s*cau\s*khac)\b",
+    r"^\s*(?:\d+|[a-z])[\.\)]\s*(yeu\s*cau|thong\s*so|dac\s*tinh|muc\s*tieu|pham\s*vi|yeu\s*cau\s*chung|yeu\s*cau\s*khac|danh\s*gia|tong\s*ket|ket\s*luan|hien\s*trang|thuc\s*trang)\b",
     re.IGNORECASE,
 )
 NUMBERED_ITEM_LINE_PATTERN = re.compile(r"^\s*\d{1,3}\s*(?:[\.\)]\s+|\s+).+")
@@ -78,6 +80,21 @@ NON_HARDWARE_ITEM_TERMS = (
     "vat tu phu",
     "goi vat tu phu",
 )
+NUMBERED_ITEM_COMPLIANCE_START_PATTERNS = (
+    re.compile(r"^\s*-?\s*he\s*thong\s*quan\s*ly\b", re.IGNORECASE),
+    re.compile(r"^\s*-?\s*duoc\s*cong\s*bo\s*hop\s*quy\b", re.IGNORECASE),
+    re.compile(r"^\s*dap\s*ung\s*thong\s*tu\b", re.IGNORECASE),
+    re.compile(r"^\s*-?\s*iso(?:/iec)?\s*(?:9001|14001|17025|27001|45001)\b", re.IGNORECASE),
+)
+NUMBERED_ITEM_BOILERPLATE_BREAK_PATTERNS = (
+    re.compile(r"^\s*-\s*bat\s*ky\s*thuong\s*hieu\b", re.IGNORECASE),
+    re.compile(r"^\s*-\s*trong\s*yeu\s*cau\s*ve\s*ky\s*thuat\b", re.IGNORECASE),
+    re.compile(r"^\s*-\s*khi\s*lap\s*danh\s*sach\b", re.IGNORECASE),
+    re.compile(r"^\s*\d+\.\d+\.\s*cac\s*yeu\s*cau\s*khac\b", re.IGNORECASE),
+    re.compile(r"^\s*\d+\.\s*ban\s*ve\b", re.IGNORECASE),
+    re.compile(r"^\s*\d+\.\s*kiem\s*tra\s*va\s*thu\s*nghiem\b", re.IGNORECASE),
+)
+NUMBERED_ITEM_RESUME_FIELD_PATTERN = re.compile(r"^[a-z][a-z0-9 /()\"'.,+-]{0,60}:", re.IGNORECASE)
 NUMBERED_ITEM_SIGNAL_TERMS = (
     "camera",
     "switch",
@@ -109,6 +126,33 @@ NUMBERED_ITEM_SIGNAL_TERMS = (
     "phan mem",
     "dao tao",
     "nhan cong",
+)
+NUMBERED_ITEM_HEADER_PRIORITY_TERMS = (
+    "thiet bi",
+    "camera",
+    "dau ghi",
+    "switch",
+    "server",
+    "may chu",
+    "may tinh",
+    "man hinh",
+    "monitor",
+    "radar",
+    "odf",
+    "cap quang",
+    "cap mang",
+    "module quang",
+)
+NUMBERED_ITEM_REPORT_PENALTY_TERMS = (
+    "danh gia",
+    "hien trang",
+    "tinh trang",
+    "tong ket",
+    "ket luan",
+    "dang nhap",
+    "mat khau",
+    "tai khoan",
+    "camera an ninh",
 )
 
 PRODUCT_TYPE_RULES = [
@@ -357,12 +401,13 @@ class TechnicalSpecExtractor:
                 section.append(line)
                 idx += 1
 
-            if header_count >= 2 and self._score_section_specificity(section) > 0:
+            candidate_score = self._score_numbered_item_candidate(section)
+            if header_count >= 2 and candidate_score > 0:
                 candidates.append(section)
 
         if not candidates:
             return []
-        candidates.sort(key=self._score_section_specificity, reverse=True)
+        candidates.sort(key=self._score_numbered_item_candidate, reverse=True)
         return candidates[0]
 
     def _extract_signal_lines_with_context(self, lines: list[str]) -> list[str]:
@@ -399,7 +444,7 @@ class TechnicalSpecExtractor:
             if current_index is None or not current_lines:
                 return
             if not self._should_exclude_numbered_item_block(current_label):
-                filtered_blocks.extend(current_lines)
+                filtered_blocks.extend(self._clean_numbered_item_block(current_lines))
             current_index = None
             current_label = ""
             current_lines = []
@@ -497,6 +542,43 @@ class TechnicalSpecExtractor:
                 )
             ):
                 score += 1
+        return score
+
+    def _score_numbered_item_candidate(self, section: list[str]) -> int:
+        score = self._score_section_specificity(section)
+        if not section:
+            return score
+
+        parsed_headers = [
+            parsed
+            for line in section
+            if (parsed := self._parse_numbered_item_header(line, next_expected_index=None)) is not None
+        ]
+        if not parsed_headers:
+            return score
+
+        first_label = parsed_headers[0][1]
+        normalized_first_label = self._normalize_for_match(first_label)
+        if any(term in normalized_first_label for term in NUMBERED_ITEM_HEADER_PRIORITY_TERMS):
+            score += 18
+        if len(first_label.split()) > 12 or any(char in first_label for char in ",;"):
+            score -= 45
+        if normalized_first_label.startswith(("tong so", "ty le", "nha ", "phong ")):
+            score -= 20
+
+        header_bonus = sum(
+            6
+            for _, label in parsed_headers[:6]
+            if any(term in self._normalize_for_match(label) for term in NUMBERED_ITEM_HEADER_PRIORITY_TERMS)
+        )
+        score += header_bonus
+
+        report_hits = sum(
+            1
+            for line in section
+            if any(term in self._normalize_for_match(line) for term in NUMBERED_ITEM_REPORT_PENALTY_TERMS)
+        )
+        score -= min(60, report_hits * 4)
         return score
 
     def _score_item_table_candidate(self, header_line: str, section: list[str]) -> int:
@@ -611,6 +693,53 @@ class TechnicalSpecExtractor:
         if not normalized:
             return False
         return any(term in normalized for term in NON_HARDWARE_ITEM_TERMS)
+
+    def _clean_numbered_item_block(self, lines: list[str]) -> list[str]:
+        if not lines:
+            return []
+
+        cleaned: list[str] = [lines[0]]
+        skipping_compliance = False
+
+        for line in lines[1:]:
+            normalized = self._normalize_for_match(line)
+            if self._is_numbered_item_boilerplate_break_line(normalized):
+                break
+
+            if skipping_compliance:
+                if self._is_numbered_item_resume_line(normalized):
+                    skipping_compliance = False
+                else:
+                    continue
+
+            if self._is_numbered_item_compliance_line(normalized):
+                skipping_compliance = True
+                continue
+
+            cleaned.append(line)
+
+        return cleaned
+
+    @staticmethod
+    def _is_numbered_item_compliance_line(normalized_line: str) -> bool:
+        return any(pattern.search(normalized_line) for pattern in NUMBERED_ITEM_COMPLIANCE_START_PATTERNS)
+
+    @staticmethod
+    def _is_numbered_item_boilerplate_break_line(normalized_line: str) -> bool:
+        return any(pattern.search(normalized_line) for pattern in NUMBERED_ITEM_BOILERPLATE_BREAK_PATTERNS)
+
+    @staticmethod
+    def _is_numbered_item_resume_line(normalized_line: str) -> bool:
+        stripped = normalized_line.strip(" -+*")
+        if not stripped:
+            return False
+        if stripped.startswith("bao hanh"):
+            return True
+        if TechnicalSpecExtractor._is_numbered_item_compliance_line(normalized_line):
+            return False
+        if TechnicalSpecExtractor._is_numbered_item_boilerplate_break_line(normalized_line):
+            return False
+        return bool(NUMBERED_ITEM_RESUME_FIELD_PATTERN.match(stripped))
 
     @staticmethod
     def _looks_like_material_item_line(line: str) -> bool:

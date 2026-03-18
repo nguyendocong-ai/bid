@@ -138,7 +138,8 @@
       }
       table {
         width: 100%;
-        min-width: 1180px;
+        min-width: 0;
+        table-layout: fixed;
         border-collapse: collapse;
         background: #fff;
       }
@@ -149,6 +150,8 @@
         border-bottom: 1px solid #edf1f4;
         vertical-align: top;
         font-size: 0.93rem;
+        overflow-wrap: anywhere;
+        word-break: break-word;
       }
       th {
         background: #f6faf8;
@@ -159,6 +162,7 @@
       td .spec {
         max-width: 420px;
         white-space: pre-wrap;
+        overflow-wrap: anywhere;
       }
       .device-stack {
         display: flex;
@@ -201,22 +205,44 @@
         padding-top: 6px;
       }
       .tech-cell {
-        min-width: 360px;
+        width: 30%;
       }
       .datasheet-spec-cell {
-        min-width: 460px;
+        width: 38%;
+      }
+      .datasheet-spec-cell .spec,
+      .datasheet-spec-cell .datasheet-empty,
+      .datasheet-spec-cell .entry-meta {
+        max-width: none;
+        width: 100%;
       }
       .title-column,
       .title-cell {
-        width: 240px;
-        min-width: 240px;
-        max-width: 240px;
+        width: 150px;
+        min-width: 150px;
+        max-width: 150px;
+        overflow-wrap: anywhere;
+        word-break: break-word;
       }
       .datasheet-url-column,
       .datasheet-url-cell {
-        width: 220px;
-        min-width: 220px;
-        max-width: 220px;
+        width: 200px;
+        min-width: 200px;
+        max-width: 200px;
+        overflow-wrap: anywhere;
+        word-break: break-word;
+      }
+      .datasheet-url-cell {
+        padding-top: 6px;
+        padding-bottom: 6px;
+      }
+      .datasheet-url-cell .datasheet-badge {
+        margin-bottom: 2px;
+      }
+      .datasheet-url-cell .url-link,
+      .datasheet-url-cell .datasheet-empty {
+        margin: 0;
+        line-height: 1.35;
       }
       .datasheet-badge {
         font-size: 0.78rem;
@@ -240,7 +266,7 @@
       }
       .url-link {
         display: block;
-        margin: 4px 0;
+        margin: 2px 0;
         white-space: pre-wrap;
         overflow-wrap: anywhere;
         word-break: break-word;
@@ -331,7 +357,7 @@
                 <th>Device</th>
                 <th>technical_spec_text</th>
                 <th>datasheet technical specs</th>
-                <th class="datasheet-url-column">datasheet_url</th>
+                <th class="datasheet-url-column">datasheet</th>
               </tr>
             </thead>
             <tbody id="uploadRows"></tbody>
@@ -378,7 +404,7 @@
                 <th class="title-column">title</th>
                 <th>technical_spec_text</th>
                 <th>datasheet technical specs</th>
-                <th class="datasheet-url-column">datasheet_url</th>
+                <th class="datasheet-url-column">datasheet</th>
               </tr>
             </thead>
             <tbody id="rows"></tbody>
@@ -659,7 +685,7 @@
             <div class="datasheet-empty">N/A</div>
           `;
         }
-        const linkLabel = `${label} - Datasheet ${entryIndex + 1}`;
+        const linkLabel = `Datasheet ${entryIndex + 1}`;
         return `
           <div class="datasheet-badge">Datasheet ${entryIndex + 1}</div>
           <a class="link url-link" href="${escapeHtml(url)}" target="_blank" rel="noreferrer noopener" title="${escapeHtml(url)}">

@@ -26,6 +26,8 @@ ICECAT_INDEX_URL_TEMPLATE = "https://data.icecat.biz/export/freexml/{language}/f
 ICECAT_DEFAULT_PRODUCT_BASE_URL_TEMPLATE = "https://data.icecat.biz/export/freexml/{language}/"
 ICECAT_PRODUCT_CACHE_VERSION = 1
 ICECAT_REMOTE_INDEX_MIN_CACHE_BYTES = 1024
+ICECAT_PROGRESS_ENTRIES_CHECKPOINT = 10000
+ICECAT_PROGRESS_ITEMS_CHECKPOINT = 5000
 
 _PRODUCT_TYPE_KEYWORDS: tuple[tuple[tuple[str, ...], str], ...] = (
     (("ip camera", "cctv", "surveillance", "camera", "webcam", "camcorder", "digital camera", "cyber-shot", "powershot"), "Camera"),
@@ -240,6 +242,7 @@ _COMPUTER_TARGET_KEYWORDS: tuple[str, ...] = (
     "tower pc",
 )
 _COMPUTER_FALSE_POSITIVE_KEYWORDS: tuple[str, ...] = (
+    "mobile workstation",
     "laptop",
     "notebook",
     "tablet",
@@ -254,6 +257,49 @@ _COMPUTER_FALSE_POSITIVE_KEYWORDS: tuple[str, ...] = (
     "mainboard",
     "power supply",
     "psu",
+)
+_COMPUTER_NON_DEVICE_KEYWORDS: tuple[str, ...] = (
+    "spare part/accessory",
+    "power strip",
+    "installation support",
+    "support for mini pc",
+    "mini pc support",
+)
+_VIDEO_CONVERTER_AV_KEYWORDS: tuple[str, ...] = (
+    "hdmi",
+    "displayport",
+    "display port",
+    "vga",
+    "dvi",
+    "sdi",
+    "projector",
+    "monitor",
+    "video",
+)
+_VIDEO_CONVERTER_NETWORK_KEYWORDS: tuple[str, ...] = (
+    "media converter",
+    "ethernet",
+    "rj45",
+    "fiber",
+    "fibre",
+    "optic",
+    "optical",
+    "sfp",
+    "sfp+",
+    "qsfp",
+    "qsfp+",
+    "gbic",
+    "lc",
+    "sc",
+)
+_VIDEO_CONVERTER_FALSE_POSITIVE_KEYWORDS: tuple[str, ...] = (
+    "playstation",
+    "ps5",
+    "xbox",
+    "nintendo switch",
+    "gaming console",
+    "game console",
+    "console bundle",
 )
 _CABLE_EXCLUDED_KEYWORDS: tuple[str, ...] = (
     "power supply",
@@ -330,6 +376,7 @@ def crawl_open_icecat_catalog(
     cache_enabled: bool = True,
     cache_dir: str | None = "./tmp/icecat_cache",
     index_cache_ttl_seconds: int = 86400,
+    logger=None,
 ) -> dict:
     raw_result = crawl_open_icecat_catalog_raw(
         username=username,
@@ -345,6 +392,7 @@ def crawl_open_icecat_catalog(
         cache_enabled=cache_enabled,
         cache_dir=cache_dir,
         index_cache_ttl_seconds=index_cache_ttl_seconds,
+        logger=logger,
     )
     raw_items = list(raw_result.pop("items", []))
     classify_result = classify_open_icecat_catalog_items(raw_items)
@@ -374,7 +422,9 @@ def crawl_open_icecat_catalog_raw(
     cache_enabled: bool = True,
     cache_dir: str | None = "./tmp/icecat_cache",
     index_cache_ttl_seconds: int = 86400,
+    logger=None,
 ) -> dict:
+    crawl_started_at = time.perf_counter()
     normalized_language = (language or "EN").strip().upper() or "EN"
     normalized_max_products = max(1, int(max_products))
     normalized_max_index_entries = max(1000, int(max_index_entries))
@@ -432,6 +482,21 @@ def crawl_open_icecat_catalog_raw(
         )
     entries = _prioritize_recent_index_entries(entries)
 
+    if logger is not None:
+        logger.info(
+            "icecat_crawl_started",
+            extra={
+                "event": "icecat_crawl_started",
+                "index_source": resolved_index_source,
+                "index_entries_total": len(entries),
+                "index_entries_limit": normalized_max_index_entries,
+                "max_products": normalized_max_products,
+                "max_workers": normalized_max_workers,
+                "cache_enabled": normalized_cache_enabled,
+                "category_keywords": list(normalized_keywords),
+            },
+        )
+
     output_items: list[IcecatRawCatalogItem] = []
     seen_identity: set[str] = set()
     scanned_entries = 0
@@ -441,6 +506,60 @@ def crawl_open_icecat_catalog_raw(
     product_cache_hits = 0
     product_cache_writes = 0
     pending_entries = iter(entries)
+    next_entries_checkpoint = max(ICECAT_PROGRESS_ENTRIES_CHECKPOINT, 1)
+    next_items_checkpoint = max(ICECAT_PROGRESS_ITEMS_CHECKPOINT, 1)
+
+    def log_progress(force: bool = False) -> None:
+        nonlocal next_entries_checkpoint, next_items_checkpoint
+        if logger is None:
+            return
+        checkpoint_reason: list[str] = []
+        if force:
+            checkpoint_reason.append("final")
+        if scanned_entries >= next_entries_checkpoint:
+            checkpoint_reason.append("entries")
+        if len(output_items) >= next_items_checkpoint:
+            checkpoint_reason.append("items")
+        if not checkpoint_reason:
+            return
+        now = time.perf_counter()
+        elapsed_seconds = max(now - crawl_started_at, 0.001)
+        entries_per_second = scanned_entries / elapsed_seconds if scanned_entries > 0 else 0.0
+        items_per_second = len(output_items) / elapsed_seconds if output_items else 0.0
+        index_total = max(1, len(entries))
+        entries_progress_pct = round((scanned_entries / index_total) * 100, 2)
+        items_progress_pct = round((len(output_items) / normalized_max_products) * 100, 2)
+        eta_candidates: list[float] = []
+        if scanned_entries < index_total and entries_per_second > 0:
+            eta_candidates.append((index_total - scanned_entries) / entries_per_second)
+        if len(output_items) < normalized_max_products and items_per_second > 0:
+            eta_candidates.append((normalized_max_products - len(output_items)) / items_per_second)
+        eta_seconds = round(min(eta_candidates), 2) if eta_candidates else 0.0
+        logger.info(
+            "icecat_crawl_progress",
+            extra={
+                "event": "icecat_crawl_progress",
+                "entries_scanned": scanned_entries,
+                "index_entries_total": len(entries),
+                "entries_progress_pct": entries_progress_pct,
+                "items_collected": len(output_items),
+                "max_products": normalized_max_products,
+                "items_progress_pct": items_progress_pct,
+                "entries_filtered_by_keyword": index_filtered_entries,
+                "entries_fetch_failed": fetch_failed_entries,
+                "entries_parse_failed": parse_failed_entries,
+                "product_cache_hits": product_cache_hits,
+                "product_cache_writes": product_cache_writes,
+                "entries_per_second": round(entries_per_second, 2),
+                "items_per_second": round(items_per_second, 2),
+                "eta_seconds": eta_seconds,
+                "checkpoint_reason": checkpoint_reason,
+            },
+        )
+        while scanned_entries >= next_entries_checkpoint:
+            next_entries_checkpoint += ICECAT_PROGRESS_ENTRIES_CHECKPOINT
+        while len(output_items) >= next_items_checkpoint:
+            next_items_checkpoint += ICECAT_PROGRESS_ITEMS_CHECKPOINT
 
     def submit_pending(executor: ThreadPoolExecutor, pending: dict[Future, None]) -> None:
         nonlocal scanned_entries, index_filtered_entries
@@ -495,9 +614,12 @@ def crawl_open_icecat_catalog_raw(
                     if identity and identity not in seen_identity:
                         seen_identity.add(identity)
                         output_items.append(result.item)
+            log_progress()
             submit_pending(executor, pending)
         for future in pending:
             future.cancel()
+
+    log_progress(force=True)
 
     return {
         "source": "Open Icecat",
@@ -1123,6 +1245,22 @@ def _infer_product_type(
                 ):
                     return product_type
                 continue
+            if product_type == "Video converter":
+                if any(keyword in matched_scope for keyword in _VIDEO_CONVERTER_FALSE_POSITIVE_KEYWORDS) or any(
+                    keyword in normalized for keyword in _VIDEO_CONVERTER_FALSE_POSITIVE_KEYWORDS
+                ):
+                    continue
+                has_av_signal = any(keyword in matched_scope for keyword in _VIDEO_CONVERTER_AV_KEYWORDS) or any(
+                    keyword in normalized for keyword in _VIDEO_CONVERTER_AV_KEYWORDS
+                )
+                has_network_signal = any(keyword in matched_scope for keyword in _VIDEO_CONVERTER_NETWORK_KEYWORDS) or any(
+                    keyword in normalized for keyword in _VIDEO_CONVERTER_NETWORK_KEYWORDS
+                )
+                if "transceiver" in matched_scope and not has_network_signal:
+                    continue
+                if has_av_signal or has_network_signal:
+                    return product_type
+                continue
             if product_type == "Storage device":
                 storage_core_tokens = (
                     "hard drive",
@@ -1600,6 +1738,12 @@ def _is_excluded_non_device_offer(item: _ParsedProduct, *, product_type: str) ->
             return True
     if product_type == "Server":
         if any(keyword in haystack for keyword in _SERVER_NON_DEVICE_KEYWORDS):
+            return True
+    if product_type == "Computer":
+        if any(keyword in haystack for keyword in _COMPUTER_NON_DEVICE_KEYWORDS):
+            return True
+    if product_type == "Video converter":
+        if any(keyword in haystack for keyword in _VIDEO_CONVERTER_FALSE_POSITIVE_KEYWORDS):
             return True
     return False
 

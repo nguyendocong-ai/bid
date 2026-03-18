@@ -80,6 +80,8 @@ def test_supplier_datasheet_does_not_call_sync_search_in_seed_only_mode(monkeypa
         excluded_urls: set[str],
         max_results: int,
         seeded_candidates: list[str] | None = None,
+        crawl_limit_override: int | None = None,
+        progress_state=None,
     ) -> list[str]:
         calls["sync_search"] = True
         return ["https://www.axis.com/dam/public/1a/2b/camera-datasheet.pdf"]
@@ -132,6 +134,8 @@ def test_supplier_datasheet_calls_sync_search_when_seed_only_disabled(monkeypatc
         excluded_urls: set[str],
         max_results: int,
         seeded_candidates: list[str] | None = None,
+        crawl_limit_override: int | None = None,
+        progress_state=None,
     ) -> list[str]:
         calls.append((supplier, homepage, query))
         return ["https://www.axis.com/dam/public/1a/2b/camera-datasheet.pdf"]
@@ -382,6 +386,88 @@ def test_supplier_datasheet_short_circuits_when_seeded_candidates_enough(monkeyp
 
     assert urls == ["https://www.axis.com/dam/public/1a/2b/camera-a-datasheet.pdf"]
     assert called["crawl"] is False
+
+
+def test_supplier_datasheet_query_variants_include_computer_aliases() -> None:
+    queries = SupplierDatasheetCrawler._query_variants_for_product_type("Computer")
+
+    assert queries == (
+        "Computer",
+        "desktop",
+        "workstation",
+        "mini pc",
+        "thin client",
+        "all-in-one",
+    )
+
+
+def test_supplier_datasheet_uses_product_type_specific_homepage_override() -> None:
+    assert (
+        SupplierDatasheetCrawler._homepage_for_supplier(product_type="Server", supplier="Lenovo")
+        == "https://lenovopress.lenovo.com/"
+    )
+    assert (
+        SupplierDatasheetCrawler._homepage_for_supplier(product_type="Server", supplier="HPE")
+        == "https://www.hpe.com/psnow/"
+    )
+    assert (
+        SupplierDatasheetCrawler._homepage_for_supplier(product_type="Computer", supplier="Lenovo")
+        == "https://www.lenovo.com/"
+    )
+
+
+def test_supplier_datasheet_primary_url_filter_accepts_vendor_specific_datasheet_repos() -> None:
+    crawler = SupplierDatasheetCrawler(timeout_ms=5000, headless=True)
+
+    urls = crawler._filter_primary_datasheet_urls(
+        [
+            "https://lenovopress.lenovo.com/ds0037.pdf",
+            "https://www.axis.com/dam/public/1a/2b/axis-5-year-limited-hardware-warranty-en-US_78097.pdf",
+        ]
+    )
+
+    assert urls == [
+        "https://lenovopress.lenovo.com/ds0037.pdf",
+    ]
+
+
+def test_supplier_datasheet_search_tries_alias_queries_until_match(monkeypatch) -> None:
+    crawler = SupplierDatasheetCrawler(timeout_ms=5000, headless=True)
+    queries_seen: list[str] = []
+
+    def fake_search_for_supplier(
+        *,
+        supplier: str,
+        homepage: str,
+        query: str,
+        excluded_urls: set[str],
+        max_results: int,
+    ) -> list[str]:
+        queries_seen.append(query)
+        if query == "workstation":
+            return ["https://www.dell.com/en-us/workstation-datasheet.pdf"]
+        return []
+
+    monkeypatch.setattr(crawler, "_search_datasheets_for_supplier", fake_search_for_supplier)
+
+    urls = crawler.search_datasheets(
+        product_type="Computer",
+        supplier_hints=("Dell",),
+        max_results=1,
+    )
+
+    assert urls == ["https://www.dell.com/en-us/workstation-datasheet.pdf"]
+    assert queries_seen == ["Computer", "desktop", "workstation"]
+
+
+def test_supplier_datasheet_queries_for_server_supplier_use_primary_only() -> None:
+    queries = SupplierDatasheetCrawler._queries_for_supplier(
+        product_type="Server",
+        supplier="Dell",
+        queries=("Server", "rack server", "tower server", "server system"),
+    )
+
+    assert queries == ("Server",)
 
 
 def test_seeded_fallback_urls_limits_and_dedupes() -> None:

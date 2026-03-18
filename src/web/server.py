@@ -4,6 +4,8 @@ import json
 import re
 import tempfile
 import unicodedata
+import urllib.request
+import requests
 from datetime import datetime
 from email.parser import BytesParser
 from email.policy import default as EMAIL_POLICY
@@ -11,6 +13,7 @@ from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from math import ceil
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 from urllib.parse import parse_qs, urlparse
 
@@ -681,6 +684,40 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
         path = (parsed.path or "").strip().rstrip("/").lower()
         return host.endswith("icecat.biz") and path == "/rest/product-pdf"
 
+    @staticmethod
+    def _is_icecat_html_page_url(value: str | None) -> bool:
+        candidate = (value or "").strip()
+        if not candidate:
+            return False
+        parsed = urlparse(candidate)
+        host = (parsed.netloc or "").strip().lower()
+        path = (parsed.path or "").strip().rstrip("/").lower()
+        return host == "coc.icecat.biz" and bool(path)
+
+    @staticmethod
+    def _is_pdf_url(value: str | None) -> bool:
+        candidate = (value or "").strip()
+        if not candidate:
+            return False
+        parsed = urlparse(candidate)
+        path = (parsed.path or "").strip().lower()
+        return path.endswith(".pdf")
+
+    @staticmethod
+    def _looks_like_catalog_preview_content(datasheet_content: str) -> bool:
+        normalized = TbmtRequestHandler._normalize_for_match(datasheet_content or "")
+        if not normalized:
+            return True
+        preview_markers = (
+            "ma_tbmt: datasheet-catalog",
+            "ma_tbmt: icecat-catalog",
+            "datasheet_spec:",
+            "datasheet_highlight:",
+            "product_name:",
+            "model_hint:",
+        )
+        return any(marker in normalized for marker in preview_markers) or len(datasheet_content or "") < 3000
+
     def _extract_relevant_datasheet_specs(self, *, technical_spec_text: str, datasheet_content: str) -> str:
         return extract_relevant_datasheet_specs(technical_spec_text, datasheet_content)
 
@@ -689,19 +726,26 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
         stored_content = datasheet_content_map.get(normalized_url, "")
         if not hasattr(self, "server"):
             return stored_content
-        if not self._should_fetch_live_icecat_pdf_text(url=url, datasheet_content=stored_content):
+        if not self._should_fetch_live_datasheet_text(url=url, datasheet_content=stored_content):
             return stored_content
 
         live_text = self._fetch_live_datasheet_text(url)
         return live_text or stored_content
 
-    def _should_fetch_live_icecat_pdf_text(self, *, url: str, datasheet_content: str) -> bool:
-        if not self._is_icecat_product_pdf_url(url):
+    def _should_fetch_live_datasheet_text(self, *, url: str, datasheet_content: str) -> bool:
+        if self._is_icecat_html_page_url(url):
+            return True
+        if self._is_icecat_product_pdf_url(url):
+            normalized = self._normalize_for_match(datasheet_content or "")
+            if not normalized:
+                return True
+            return "icecat product:" in normalized or "ma_tbmt: icecat-catalog" in normalized
+        if not self._is_pdf_url(url):
             return False
         normalized = self._normalize_for_match(datasheet_content or "")
         if not normalized:
             return True
-        return "icecat product:" in normalized or "ma_tbmt: icecat-catalog" in normalized
+        return self._looks_like_catalog_preview_content(datasheet_content)
 
     def _fetch_live_datasheet_text(self, url: str) -> str:
         from src.files.downloader import FileDownloadError, FileDownloader
@@ -714,17 +758,45 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
 
         downloaded = None
         extracted_text = ""
+        timeout_seconds = max(5, self.server.settings.timeout_ms // 1000)
+        user_agent = (
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+            "AppleWebKit/537.36 (KHTML, like Gecko) "
+            "Chrome/123.0 Safari/537.36"
+        )
         try:
-            downloader = FileDownloader(
-                target_dir=self.server.settings.download_dir / "datasheet_runtime_cache",
-                max_file_size_bytes=self.server.settings.max_attachment_size_bytes,
-                timeout_seconds=max(5, self.server.settings.timeout_ms // 1000),
-                logger=self.server.logger,
-            )
-            downloaded = downloader.download(url)
-            extractor = DocumentTextExtractor(logger=self.server.logger, enable_ocr_fallback=True)
-            extracted_text = (extractor.extract_text(downloaded.path) or "").strip()
-        except (FileDownloadError, UnsupportedFormatError, RuntimeError) as exc:
+            if self._is_icecat_html_page_url(url):
+                request = urllib.request.Request(
+                    url,
+                    headers={"User-Agent": user_agent},
+                )
+                with urllib.request.urlopen(request, timeout=timeout_seconds) as response:
+                    charset = response.headers.get_content_charset() or "utf-8"
+                    extracted_text = response.read().decode(charset, errors="replace").strip()
+            else:
+                try:
+                    downloader = FileDownloader(
+                        target_dir=self.server.settings.download_dir / "datasheet_runtime_cache",
+                        max_file_size_bytes=self.server.settings.max_attachment_size_bytes,
+                        timeout_seconds=timeout_seconds,
+                        logger=self.server.logger,
+                    )
+                    downloaded = downloader.download(url)
+                except FileDownloadError:
+                    response = requests.get(
+                        url,
+                        timeout=timeout_seconds,
+                        headers={"User-Agent": user_agent},
+                        allow_redirects=True,
+                    )
+                    response.raise_for_status()
+                    suffix = Path(urlparse(url).path).suffix or ".pdf"
+                    with tempfile.NamedTemporaryFile(delete=False, suffix=suffix) as handle:
+                        handle.write(response.content)
+                        downloaded = SimpleNamespace(path=Path(handle.name))
+                extractor = DocumentTextExtractor(logger=self.server.logger, enable_ocr_fallback=True)
+                extracted_text = (extractor.extract_text(downloaded.path) or "").strip()
+        except (FileDownloadError, UnsupportedFormatError, RuntimeError, OSError, UnicodeDecodeError, requests.RequestException) as exc:
             self.server.logger.warning(
                 "live_datasheet_extract_failed",
                 extra={

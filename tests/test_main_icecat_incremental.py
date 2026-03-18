@@ -9,7 +9,11 @@ pytest.importorskip("sqlalchemy")
 
 from src.db.models import ProductVectorIndex
 from src.db.session import build_engine, build_session_factory, init_db
-from src.main import build_icecat_catalog, _load_icecat_items_for_index
+from src.main import (
+    _format_missing_dependency_message,
+    _load_icecat_items_for_index,
+    build_icecat_catalog,
+)
 from src.services import icecat_catalog
 from src.services.icecat_catalog import IcecatRawCatalogItem
 
@@ -187,3 +191,14 @@ def test_load_icecat_items_for_index_raises_clear_error_when_no_input_files(tmp_
     assert "Khong tim thay file Icecat de index" in message
     assert "--crawl-icecat-raw" in message
     assert "--classify-icecat" in message
+
+
+def test_format_missing_dependency_message_for_external_module() -> None:
+    exc = ModuleNotFoundError("No module named 'sqlalchemy'")
+    exc.name = "sqlalchemy"
+
+    message = _format_missing_dependency_message(exc)
+
+    assert message is not None
+    assert "sqlalchemy" in message
+    assert "bidding-env" in message

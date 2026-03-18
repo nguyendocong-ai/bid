@@ -12,6 +12,14 @@ class _FakeLogger:
         return None
 
 
+class _CapturingLogger:
+    def __init__(self) -> None:
+        self.calls: list[tuple[tuple[object, ...], dict[str, object]]] = []
+
+    def info(self, *args, **kwargs):
+        self.calls.append((args, kwargs))
+
+
 class _FakeResponse:
     def __init__(self, body: bytes, headers: dict[str, str]) -> None:
         self._body = body
@@ -117,6 +125,7 @@ def test_download_uses_proxy_public_endpoint_with_browser_headers(monkeypatch, t
 
 def test_download_rejects_pdf_url_with_html_content_type(monkeypatch, tmp_path) -> None:
     source_url = "https://example.com/spec.pdf"
+    logger = _CapturingLogger()
 
     def fake_urlopen(request, timeout):  # noqa: ANN001
         return _FakeResponse(
@@ -133,11 +142,14 @@ def test_download_rejects_pdf_url_with_html_content_type(monkeypatch, tmp_path) 
         target_dir=tmp_path,
         max_file_size_bytes=1024,
         timeout_seconds=5,
-        logger=_FakeLogger(),
+        logger=logger,
     )
 
     with pytest.raises(FileDownloadError, match="Unexpected content-type for PDF"):
         downloader.download(source_url)
+    assert logger.calls
+    assert logger.calls[0][1]["extra"]["resolved_filename"] == "spec.pdf"
+    assert "filename" not in logger.calls[0][1]["extra"]
     assert not list(tmp_path.glob("*.pdf"))
 
 

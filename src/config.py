@@ -105,6 +105,8 @@ class Settings:
     catalog_max_datasheets_per_pair: int
     catalog_web_search_result_limit: int
     catalog_supplier_site_max_result_links: int
+    catalog_failed_datasheet_url_cache_enabled: bool
+    catalog_failed_datasheet_url_cache_file: str
     vector_catalog_only_matching: bool
     vector_strict_product_type_matching: bool
     vector_retrieval_top_k: int
@@ -194,6 +196,15 @@ class Settings:
                 os.getenv("TBMT_CATALOG_SUPPLIER_SITE_MAX_RESULT_LINKS"),
                 40,
             ),
+            catalog_failed_datasheet_url_cache_enabled=_as_bool(
+                os.getenv("TBMT_CATALOG_FAILED_DATASHEET_URL_CACHE_ENABLED"),
+                True,
+            ),
+            catalog_failed_datasheet_url_cache_file=(
+                os.getenv("TBMT_CATALOG_FAILED_DATASHEET_URL_CACHE_FILE")
+                or "./tmp/catalog_failed_datasheet_urls.txt"
+            ).strip()
+            or "./tmp/catalog_failed_datasheet_urls.txt",
             vector_catalog_only_matching=_as_bool(os.getenv("TBMT_VECTOR_CATALOG_ONLY_MATCHING"), True),
             vector_strict_product_type_matching=_as_bool(
                 os.getenv("TBMT_VECTOR_STRICT_PRODUCT_TYPE_MATCHING"),

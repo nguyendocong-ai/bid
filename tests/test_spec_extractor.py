@@ -249,3 +249,108 @@ def test_spec_extractor_prefers_plain_numbered_item_section_and_keeps_wrapped_li
     assert "15 ODF nhanh Lap dat, han noi ODF cap soi quang, loai ODF\n8FO" in result.technical_spec_text
     assert "16 Cap mang Cap mang UTP CAT6E" in result.technical_spec_text
     assert "\n146\n" not in f"\n{result.technical_spec_text}\n"
+
+
+def test_spec_extractor_stops_numbered_item_section_before_report_evaluation_heading() -> None:
+    raw_text = """
+    1 Thiet bi Camera 339
+    1.1 Camera ban cau Dome Analog
+    Hikvision DS-2CD2121G0-I 3
+    2 Thiet bi Dau ghi 26
+    2.1 DVR Dahua DHI-XVR4116HS 2 Tu ky thuat tai phong A.716
+    3 Thiet bi Switch 11
+    3.1 Switch poe Hikvision DS-3E1508-EI 1 Tu KT tang 1 nha A
+    3.2 Switch poe Linksys Linksys LGS124 1 P.CNTT Tang 7
+    3.11 Switch poe Dahua DH-PFS3009-9ET-96 1 Phong may chu nha A.226
+    3. Danh gia tung thanh phan cua he thong Camera
+    a. Camera giam sat an ninh
+    Camera giam sat an ninh duoc hieu la cac thiet bi ghi hinh
+    4. Tong ket danh gia he thong
+    STT Hang muc Ket luan
+    1 Camera
+    - He thong Camera Analog loi thoi
+    """.strip()
+
+    result = TechnicalSpecExtractor().extract(raw_text)
+
+    assert "3 Thiet bi Switch 11" in result.technical_spec_text
+    assert "3.11 Switch poe Dahua DH-PFS3009-9ET-96 1 Phong may chu nha A.226" in result.technical_spec_text
+    assert "3. Danh gia tung thanh phan cua he thong Camera" not in result.technical_spec_text
+    assert "a. Camera giam sat an ninh" not in result.technical_spec_text
+    assert "4. Tong ket danh gia he thong" not in result.technical_spec_text
+    assert "STT Hang muc Ket luan" not in result.technical_spec_text
+
+
+def test_spec_extractor_prefers_hardware_inventory_over_report_tables_with_numbered_rows() -> None:
+    raw_text = """
+    1 Thiet bi Camera 339
+    1.1 Camera ban cau Dome Analog
+    Hikvision DS-2CD2121G0-I 3
+    2 Thiet bi Dau ghi 26
+    2.1 DVR Dahua DHI-XVR4116HS 2 Tu ky thuat tai phong A.716
+    3 Thiet bi Switch 11
+    3.1 Switch poe Hikvision DS-3E1508-EI 1 Tu KT tang 1 nha A
+    3.2 Switch poe Linksys Linksys LGS124 1 P.CNTT Tang 7
+    3.11 Switch poe Dahua DH-PFS3009-9ET-96 1 Phong may chu nha A.226
+    3. Danh gia tung thanh phan cua he thong Camera
+    a. Camera giam sat an ninh
+    4 mat camera cung quan sat mot diem, gay lang phi khong can thiet.
+    b. Dau ghi hinh Camera (DVR/NVR)
+    TT Danh muc thiet bi Loai dau ghi Hang thiet bi Model So Luong Danh gia hien trang
+    1 Nha A 17
+    1.1 Phong 716
+    - DVR loai 1 Analog DAHUA DHI-XVR4116HS 2
+    2 Nha BC 6
+    e. Quy hoach mang va quan tri he thong
+    STT TEN Chung loai TEN DANG NHAP/MAT KHAU IP
+    1 DVR1 DAHUA admin1/admin2 192.168.6.108
+    2 NVR DAHUA admin/admin1234 192.168.6.35
+    """.strip()
+
+    result = TechnicalSpecExtractor().extract(raw_text)
+
+    assert result.technical_spec_text.startswith("1 Thiet bi Camera 339")
+    assert "3 Thiet bi Switch 11" in result.technical_spec_text
+    assert "3.11 Switch poe Dahua DH-PFS3009-9ET-96 1 Phong may chu nha A.226" in result.technical_spec_text
+    assert "4 mat camera cung quan sat mot diem" not in result.technical_spec_text
+    assert "Danh gia hien trang" not in result.technical_spec_text
+    assert "TEN DANG NHAP/MAT KHAU" not in result.technical_spec_text
+    assert "1 DVR1 DAHUA admin1/admin2 192.168.6.108" not in result.technical_spec_text
+
+
+def test_spec_extractor_trims_compliance_and_tender_boilerplate_from_numbered_item_block() -> None:
+    raw_text = """
+    24 Bo luu dien UPS
+    - Cong suat: 1000VA
+    25 Bo may tinh de ban
+    - CPU: Intel Pentium Gold G7400
+    - He thong quan ly: ISO 9001:2015; ISO 14001:
+    2015; ISO/IEC 17025:2017;
+    - ISO/IEC 27001:2013; ISO 45001:2018.
+    - Duoc cong bo hop quy theo Thong tu
+    02/2024/TT-BTTTT ngay 29/3/2024 cua Bo
+    Thong tin va Truyen thong.
+    Dap ung Thong tu so 40/2020/TT-BTTTT cua
+    Bo Thong tin va Truyen thong.
+    Bao hanh: 12 thang tai don vi su dung
+    - Bat ky thuong hieu, ky ma hieu, xuat xu (neu co) trong bang yeu cau ky thuat
+    la de minh hoa cac tieu chuan chat luong.
+    2.3. Cac yeu cau khac
+    + Nha thau tien hanh chay thu on dinh.
+    26 Man hinh 24 inch
+    - Do phan giai: Full HD
+    """.strip()
+
+    result = TechnicalSpecExtractor().extract(raw_text)
+
+    assert "25 Bo may tinh de ban" in result.technical_spec_text
+    assert "- CPU: Intel Pentium Gold G7400" in result.technical_spec_text
+    assert "Bao hanh: 12 thang tai don vi su dung" in result.technical_spec_text
+    assert "ISO 9001:2015" not in result.technical_spec_text
+    assert "ISO/IEC 27001:2013" not in result.technical_spec_text
+    assert "Duoc cong bo hop quy" not in result.technical_spec_text
+    assert "Dap ung Thong tu so 40/2020/TT-BTTTT" not in result.technical_spec_text
+    assert "Bat ky thuong hieu" not in result.technical_spec_text
+    assert "2.3. Cac yeu cau khac" not in result.technical_spec_text
+    assert "Nha thau tien hanh chay thu on dinh" not in result.technical_spec_text
+    assert "26 Man hinh 24 inch" in result.technical_spec_text

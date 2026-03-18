@@ -382,6 +382,10 @@ _SWITCH_ACCESSORY_TERMS = (
     "sfp module",
     "gbic",
     "power injector",
+    "power supply",
+    "psu",
+    "switch component",
+    "switch module",
     "fan tray",
     "rack mount kit",
     "license",
@@ -399,6 +403,79 @@ _VIDEO_CONVERTER_SIGNAL_TERMS = (
     "adaptor",
     "media converter",
     "transceiver",
+)
+_VIDEO_CONVERTER_AV_TERMS = (
+    "hdmi",
+    "displayport",
+    "display port",
+    "vga",
+    "dvi",
+    "sdi",
+    "projector",
+    "monitor",
+    "video",
+)
+_VIDEO_CONVERTER_NETWORK_TERMS = (
+    "media converter",
+    "transceiver",
+    "ethernet",
+    "rj45",
+    "fiber",
+    "fibre",
+    "optic",
+    "optical",
+    "sfp",
+    "sfp+",
+    "qsfp",
+    "qsfp+",
+    "gbic",
+    "lc",
+    "sc",
+)
+_VIDEO_CONVERTER_FALSE_TERMS = (
+    "playstation",
+    "ps5",
+    "xbox",
+    "nintendo switch",
+    "gaming console",
+    "game console",
+    "console bundle",
+)
+_COMPUTER_FALSE_TERMS = (
+    "mobile workstation",
+    "laptop",
+    "notebook",
+    "tablet",
+    "smartphone",
+    "mobile phone",
+    "spare part/accessory",
+    "power strip",
+    "installation support",
+    "support for mini pc",
+)
+_SPECIFIC_HARDWARE_MATCH_TERMS = (
+    "xeon",
+    "epyc",
+    "ryzen",
+    "silver",
+    "gold",
+    "bronze",
+    "platinum",
+    "ssd",
+    "nvme",
+    "sata",
+    "sas",
+    "ddr4",
+    "ddr5",
+    "ecc",
+    "raid",
+    "1u",
+    "2u",
+    "4u",
+    "rack",
+    "redundant",
+    "hotswap",
+    "hot-swap",
 )
 _INTERFACE_GROUP_TERMS = {
     "hdmi": ("hdmi",),
@@ -1505,7 +1582,8 @@ class TbmtPipeline:
         if not candidates:
             return []
         bounded_limit = max(1, int(limit))
-        if len(candidates) <= bounded_limit:
+        normalized_type = cls._normalize_match_text(product_type)
+        if len(candidates) <= bounded_limit and normalized_type not in {"server", "computer", "video converter", "network switch"}:
             return candidates
 
         scored_items: list[tuple[int, int, float, float, int, object]] = []
@@ -1547,7 +1625,7 @@ class TbmtPipeline:
             return candidates[:bounded_limit]
 
         scored_items.sort(key=lambda value: (value[0], value[1], value[2], value[3], value[4]), reverse=True)
-        return [item[-1] for item in scored_items[:bounded_limit]]
+        return [item[-1] for item in scored_items[: min(bounded_limit, len(scored_items))]]
 
     @classmethod
     def _should_keep_expanding_scoped_monitor_pool(
@@ -1785,6 +1863,15 @@ class TbmtPipeline:
     def _score_server_within_type(cls, *, block_context: str, title_text: str, candidate_text: str) -> int:
         accessory_hits = sum(1 for token in _SERVER_ACCESSORY_TERMS if token in title_text)
         device_hits = sum(1 for token in _SERVER_DEVICE_TERMS if token in candidate_text)
+        requested_component_overlap = cls._has_requested_component_overlap(
+            block_context=block_context,
+            candidate_text=candidate_text,
+        )
+        specific_overlap_score = cls._score_specific_hardware_overlap(
+            block_context=block_context,
+            candidate_text=candidate_text,
+        )
+        prefers_full_system = cls._server_block_prefers_full_system(block_context)
         workstation_fallback = cls._is_server_workstation_fallback_candidate(candidate_text)
         if accessory_hits and device_hits == 0:
             return -2
@@ -1800,20 +1887,36 @@ class TbmtPipeline:
                 terms=_COMPUTER_FEATURE_TERMS,
             )
             return score
+        if any(token in candidate_text for token in _SERVER_COMPONENT_TERMS) and device_hits == 0:
+            if not requested_component_overlap:
+                return -2
+            score = 2
+            score += specific_overlap_score * 7
+            if prefers_full_system:
+                score -= 1
+            score += cls._score_term_overlap(
+                block_context=block_context,
+                candidate_text=candidate_text,
+                terms=_SERVER_FEATURE_TERMS,
+            )
+            return score
         score = 0
         if device_hits:
+            score += min(device_hits, 3)
+        if device_hits and prefers_full_system:
             score += 2
         if accessory_hits:
             score -= 1
-        if cls._has_requested_component_overlap(block_context=block_context, candidate_text=candidate_text):
-            score += 2
+        if requested_component_overlap:
+            score += 1 if prefers_full_system else 2
         score += cls._score_term_overlap(block_context=block_context, candidate_text=candidate_text, terms=_SERVER_FEATURE_TERMS)
+        score += specific_overlap_score
         return score
 
     @classmethod
     def _score_computer_within_type(cls, *, block_context: str, title_text: str, candidate_text: str) -> int:
         del title_text
-        if any(token in candidate_text for token in ("laptop", "notebook", "tablet", "smartphone", "mobile phone")):
+        if cls._has_computer_noise_signal(candidate_text):
             return -2
         if "computer monitor" in candidate_text or "display diagonal" in candidate_text:
             return -1
@@ -1898,15 +2001,41 @@ class TbmtPipeline:
 
     @classmethod
     def _score_video_converter_within_type(cls, *, block_context: str, title_text: str, candidate_text: str) -> int:
-        has_converter_signal = any(token in title_text for token in _VIDEO_CONVERTER_SIGNAL_TERMS)
+        requested_av = cls._video_converter_query_prefers_av(block_context)
+        requested_network = cls._video_converter_query_prefers_network(block_context)
+        candidate_av = cls._video_converter_candidate_has_av_signal(candidate_text)
+        candidate_network = cls._video_converter_candidate_has_network_signal(candidate_text)
+        has_converter_signal = any(token in title_text for token in _VIDEO_CONVERTER_SIGNAL_TERMS) or candidate_av or candidate_network
+        if cls._has_video_converter_false_signal(candidate_text):
+            return -2
         if not has_converter_signal:
             return -1
+        if requested_av and not candidate_av:
+            return -2
+        if requested_network and not candidate_network:
+            return -2
         score = 2
-        score += cls._score_interface_group_overlap(block_context=block_context, candidate_text=candidate_text, require_overlap=True)
+        if requested_av and candidate_av:
+            score += 2
+        if requested_network and candidate_network:
+            score += 2
+        if requested_av and candidate_network and not candidate_av:
+            score -= 2
+        if requested_network and candidate_av and not candidate_network:
+            score -= 1
+        if "transceiver" in candidate_text and requested_av:
+            score -= 2
+        score += cls._score_interface_group_overlap(
+            block_context=block_context,
+            candidate_text=candidate_text,
+            require_overlap=bool(cls._extract_interface_groups(block_context)),
+        )
         return score
 
     @classmethod
     def _is_server_workstation_fallback_candidate(cls, candidate_text: str) -> bool:
+        if "mobile workstation" in candidate_text:
+            return False
         if any(token in candidate_text for token in _SERVER_WORKSTATION_FALLBACK_TERMS):
             return True
         if re.search(r"\bhp z[2468]\b", candidate_text):
@@ -1916,6 +2045,60 @@ class TbmtPipeline:
     @classmethod
     def _server_block_allows_workstation_fallback(cls, block_context: str) -> bool:
         return not any(token in block_context for token in _SERVER_HARD_REQUIREMENT_TERMS)
+
+    @staticmethod
+    def _server_block_prefers_full_system(block_context: str) -> bool:
+        requested_categories = TbmtPipeline._extract_component_categories(block_context)
+        if any(token in block_context for token in _SERVER_HARD_REQUIREMENT_TERMS):
+            return True
+        if any(token in block_context for token in ("server", "may chu", "máy chủ", "rack", "tower", "blade", "chassis", "node")):
+            return True
+        return len(requested_categories) >= 2
+
+    @staticmethod
+    def _has_computer_noise_signal(candidate_text: str) -> bool:
+        return any(token in candidate_text for token in _COMPUTER_FALSE_TERMS)
+
+    @classmethod
+    def _score_specific_hardware_overlap(cls, *, block_context: str, candidate_text: str) -> int:
+        requested_tokens = {
+            token
+            for token in re.findall(r"[a-z0-9.+-]+", block_context)
+            if any(char.isdigit() for char in token) or token in _SPECIFIC_HARDWARE_MATCH_TERMS
+        }
+        if not requested_tokens:
+            return 0
+        candidate_tokens = set(re.findall(r"[a-z0-9.+-]+", candidate_text))
+        if not candidate_tokens:
+            return 0
+        overlap = requested_tokens.intersection(candidate_tokens)
+        return min(len(overlap), 4)
+
+    @staticmethod
+    def _has_video_converter_false_signal(candidate_text: str) -> bool:
+        return any(token in candidate_text for token in _VIDEO_CONVERTER_FALSE_TERMS)
+
+    @classmethod
+    def _video_converter_query_prefers_av(cls, block_context: str) -> bool:
+        requested_groups = cls._extract_interface_groups(block_context)
+        if requested_groups.intersection({"hdmi", "displayport", "vga", "usb-c"}):
+            return True
+        return any(token in block_context for token in _VIDEO_CONVERTER_AV_TERMS)
+
+    @classmethod
+    def _video_converter_query_prefers_network(cls, block_context: str) -> bool:
+        requested_groups = cls._extract_interface_groups(block_context)
+        if requested_groups.intersection({"ethernet", "fiber"}):
+            return True
+        return any(token in block_context for token in _VIDEO_CONVERTER_NETWORK_TERMS)
+
+    @staticmethod
+    def _video_converter_candidate_has_av_signal(candidate_text: str) -> bool:
+        return any(token in candidate_text for token in _VIDEO_CONVERTER_AV_TERMS)
+
+    @staticmethod
+    def _video_converter_candidate_has_network_signal(candidate_text: str) -> bool:
+        return any(token in candidate_text for token in _VIDEO_CONVERTER_NETWORK_TERMS)
 
     @classmethod
     def _score_term_overlap(cls, *, block_context: str, candidate_text: str, terms: tuple[str, ...]) -> int:
@@ -2125,6 +2308,18 @@ class TbmtPipeline:
                 return False
             return has_switch_signal or declared_type == "network switch"
 
+        if normalized_type == "video converter":
+            has_converter_signal = any(token in candidate_text for token in _VIDEO_CONVERTER_SIGNAL_TERMS)
+            candidate_av = cls._video_converter_candidate_has_av_signal(candidate_text)
+            candidate_network = cls._video_converter_candidate_has_network_signal(candidate_text)
+            if cls._has_video_converter_false_signal(candidate_text):
+                return False
+            if cls._video_converter_query_prefers_av(block_context):
+                return candidate_av
+            if cls._video_converter_query_prefers_network(block_context):
+                return candidate_network
+            return has_converter_signal or candidate_av or candidate_network
+
         if normalized_type == "camera":
             if has_monitor_signal or has_switch_signal or has_server_signal:
                 return False
@@ -2140,6 +2335,8 @@ class TbmtPipeline:
 
         if normalized_type == "computer":
             if has_camera_signal or has_switch_signal or has_server_signal:
+                return False
+            if cls._has_computer_noise_signal(candidate_text):
                 return False
             if has_monitor_device_signal and not has_computer_signal:
                 return False

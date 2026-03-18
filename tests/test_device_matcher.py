@@ -427,6 +427,48 @@ def test_device_matcher_treats_heading_only_spec_as_empty() -> None:
     assert blocks == []
 
 
+def test_device_matcher_trims_compliance_and_tender_boilerplate_from_desktop_block() -> None:
+    matcher = TbmtDeviceMatcher(spec_extractor=_AlwaysGenericSpecExtractor(), product_matcher=_FakeProductMatcher())
+    text = """
+    19 Bo luu dien UPS
+    - Cong suat: 1000VA
+    20 Bo may tinh de ban
+    - CPU: Intel Pentium Gold G7400
+    - He thong quan ly: ISO 9001:2015; ISO 14001:
+    2015; ISO/IEC 17025:2017;
+    - ISO/IEC 27001:2013; ISO 45001:2018.
+    - Duoc cong bo hop quy theo Thong tu
+    02/2024/TT-BTTTT ngay 29/3/2024 cua Bo
+    Thong tin va Truyen thong.
+    Dap ung Thong tu so 40/2020/TT-BTTTT cua
+    Bo Thong tin va Truyen thong.
+    Bao hanh: 12 thang tai don vi su dung
+    - Bat ky thuong hieu, ky ma hieu, xuat xu (neu co) trong bang yeu cau ky thuat
+    la de minh hoa cac tieu chuan chat luong.
+    2.3. Cac yeu cau khac
+    + Nha thau tien hanh chay thu on dinh.
+    21 Man hinh 24 inch
+    - Do phan giai: Full HD
+    """.strip()
+
+    blocks = matcher.extract_device_blocks(
+        technical_spec_text=text,
+        fallback_product_type="Hardware equipment",
+    )
+
+    assert [block.index for block in blocks] == [19, 20, 21]
+    desktop_block = blocks[1]
+    assert desktop_block.label == "Bo may tinh de ban"
+    assert desktop_block.product_type == "Computer"
+    assert "- CPU: Intel Pentium Gold G7400" in desktop_block.text
+    assert "Bao hanh: 12 thang tai don vi su dung" in desktop_block.text
+    assert "ISO 9001:2015" not in desktop_block.text
+    assert "Duoc cong bo hop quy" not in desktop_block.text
+    assert "Dap ung Thong tu so 40/2020/TT-BTTTT" not in desktop_block.text
+    assert "Bat ky thuong hieu" not in desktop_block.text
+    assert "2.3. Cac yeu cau khac" not in desktop_block.text
+
+
 def test_summarize_product_types_returns_unique_ordered_summary() -> None:
     summary = TbmtDeviceMatcher.summarize_product_types(
         [

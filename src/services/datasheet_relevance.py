@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import functools
+import json
 import re
 import unicodedata
 
@@ -19,9 +20,17 @@ SPEC_INCH_PATTERN = re.compile(r"\b\d{1,3}(?:[.,]\d+)?(?:\s*|-)\s*inch\b", re.IG
 SPEC_BULLET_PATTERN = re.compile(r"^\s*[-+•●◦▪‣?]\s*")
 NUMBERED_ITEM_HEADER_PATTERN = re.compile(r"^\s*(\d{1,2})\s+(.+?)\s*$")
 PAGE_NUMBER_LINE_PATTERN = re.compile(r"^\s*\d{2,4}\s*$")
+JSON_NAMED_VALUE_PATTERN = re.compile(
+    r'"name":"(?P<label>(?:\\.|[^"\\]){1,160})"(?:(?!"name":).){0,1600}?"value":"(?P<value>(?:\\.|[^"\\]){1,600})"',
+    re.IGNORECASE | re.DOTALL,
+)
 GENERIC_FIELD_CHUNK_PATTERN = re.compile(
     r"(^|(?<=[\.,;])\s+)(?P<label>(?!https?\b)[A-Za-z][A-Za-z0-9()/+\-&® ]{0,50}?):\s*"
 )
+GENERIC_FIELD_CHUNK_PATTERN = re.compile(
+    r"(^|(?<=[\.,;])\s+)(?P<label>(?!https?\b)[A-Za-z][A-Za-z0-9()./+\-&Â® ]{0,50}?):\s*"
+)
+LEADING_SYMBOL_BULLETS_PATTERN = re.compile(r"^[\u2022\u25cf\u25cb\u25aa\u25e6\u2043\u2219\uf06e*+\-]+\s*")
 SPEC_STOPWORDS = {
     "thiet",
     "bi",
@@ -190,8 +199,188 @@ TECHNICAL_SPEC_FIELD_HINTS: dict[str, tuple[str, ...]] = {
     ),
     "window": ("operating system installed", "compatible operating systems", "operating system", "os"),
     "form_factor": ("chassis type", "form factor", "product type", "rack", "tower", "mini pc"),
-    "power": ("power supply", "power consumption", "input voltage", "power", "watt", "voltage"),
+    "power": (
+        "total power over ethernet (poe) budget",
+        "power over ethernet (poe) budget",
+        "poe budget",
+        "power over ethernet (poe) power per port",
+        "power consumption (max)",
+        "ac input voltage",
+        "power over ethernet (poe) budget",
+        "poe power budget",
+        "power budget",
+        "power supply",
+        "power consumption",
+        "input voltage",
+        "power",
+        "watt",
+        "voltage",
+    ),
     "warranty": ("warranty period", "warranty", "support period"),
+    "resolution": (
+        "hd type",
+        "max. resolution",
+        "display resolution",
+        "supported graphics resolutions",
+        "uhd",
+        "4k",
+        "resolution",
+    ),
+    "image_sensor": (
+        "image sensor",
+        "optical sensor size",
+        'progressive scan cmos',
+        "sensor",
+        "cmos",
+    ),
+    "min_illumination": (
+        "min. illumination",
+        "illumination",
+        "lux",
+    ),
+    "lens_fov": (
+        "diagonal fov",
+        "horizontal fov",
+        "vertical fov",
+        "fov",
+        "lens type",
+        "fixed lens",
+        "focal",
+    ),
+    "ir_range": (
+        "ir range",
+        "illumination distance",
+        "ir distance",
+        "wavelength",
+        "ir",
+    ),
+    "frame_rate": (
+        "sub stream",
+        "main stream",
+        "third stream",
+        "fps",
+        "frame rate",
+        "50hz",
+        "60hz",
+    ),
+    "video_compression": (
+        "video compression formats",
+        "video compression",
+        "main stream",
+        "sub-stream",
+        "third stream",
+        "h.265",
+        "h.264",
+        "mjpeg",
+    ),
+    "wdr": (
+        "digital wdr",
+        "wdr",
+        "image enhancement",
+        "blc",
+        "hlc",
+        "3d dnr",
+    ),
+    "audio_function": (
+        "audio",
+        "microphone",
+        "built-in microphone",
+        "two-way audio",
+    ),
+    "protocols": (
+        "protocols",
+        "api",
+        "onvif",
+        "rtsp",
+        "http",
+        "https",
+    ),
+    "security": (
+        "password protection",
+        "https encryption",
+        "authentication",
+        "wsse",
+        "tls",
+        "ssl",
+    ),
+    "analytics": (
+        "smart event",
+        "basic event",
+        "line crossing detection",
+        "intrusion detection",
+        "motion detection",
+        "video tampering",
+        "illegal login",
+    ),
+    "display_size": (
+        "display diagonal",
+        "screen size",
+        "display size",
+        "viewable size",
+        "inch",
+        "size",
+    ),
+    "display_resolution": (
+        "hd type",
+        "display resolution",
+        "supported graphics resolutions",
+        "resolution",
+        "full hd",
+        "uhd",
+        "4k",
+    ),
+    "display_ports": (
+        "hdmi ports quantity",
+        "displayports quantity",
+        "vga (d-sub) ports quantity",
+        "dvi port",
+        "built-in usb hub",
+        "number of usb type-b upstream ports quantity",
+        "usb type-a downstream ports quantity",
+        "hdmi",
+        "displayport",
+        "vga",
+        "usb",
+    ),
+    "switch_ports": (
+        "basic switching rj-45 ethernet ports quantity",
+        "basic switching rj-45 ethernet ports type",
+        "sfp+ module slots quantity",
+        "sfp module slots quantity",
+        "port",
+        "ports",
+        "uplink",
+        "gigabit ethernet",
+        "sfp+",
+        "sfp",
+    ),
+    "poe_standard": (
+        "networking standards",
+        "ieee 802.3af",
+        "ieee 802.3at",
+        "power over ethernet (poe)",
+        "poe",
+    ),
+    "switching_capacity": ("switching capacity",),
+    "forwarding_rate": ("forwarding rate", "forwarding"),
+    "mac_table": ("mac address table",),
+    "switch_features": (
+        "port mirroring",
+        "igmp snooping",
+        "management protocols",
+        "virtual lan features",
+        "link aggregation",
+        "quality of service",
+        "qos",
+        "vlan",
+        "rapid spanning tree",
+        "spanning tree",
+        "jumbo frames",
+        "store-and-forward",
+        "snmp",
+        "dhcp snooping",
+        "lacp",
+    ),
 }
 CANONICAL_TECHNICAL_SPEC_LABELS = {
     "cpu": "CPU:",
@@ -230,6 +419,51 @@ DATASHEET_FIELD_LABELS = (
     "Power supply",
     "Power supply input voltage",
     "Redundant power supply (RPS) support",
+    "Max. Resolution",
+    "Image Sensor",
+    "Optical sensor size",
+    "Min. Illumination",
+    "Lens Type",
+    "FOV",
+    "IR Range",
+    "Video Compression",
+    "Video compression formats",
+    "WDR",
+    "Image Enhancement",
+    "Protocols",
+    "API",
+    "Security",
+    "Smart Event",
+    "Basic Event",
+    "Display diagonal",
+    "Display resolution",
+    "HD type",
+    "Supported graphics resolutions",
+    "HDMI ports quantity",
+    "DisplayPorts quantity",
+    "VGA (D-Sub) ports quantity",
+    "DVI port",
+    "Built-in USB hub",
+    "Number of USB Type-B upstream ports quantity",
+    "USB Type-A downstream ports quantity",
+    "Power over Ethernet (PoE)",
+    "Power over Ethernet (PoE) budget",
+    "PoE budget",
+    "Basic switching RJ-45 Ethernet ports quantity",
+    "Basic switching RJ-45 Ethernet ports type",
+    "SFP+ module slots quantity",
+    "Networking standards",
+    "Switching capacity",
+    "Forwarding rate",
+    "MAC address table",
+    "Port mirroring",
+    "IGMP snooping",
+    "Management protocols",
+    "Link aggregation",
+    "Quality of Service (QoS) support",
+    "VLAN support",
+    "Jumbo frames support",
+    "Store-and-forward",
     "Chassis type",
     "Form factor",
     "Warranty period",
@@ -263,6 +497,36 @@ def normalize_for_spec_match(value: str) -> str:
     return re.sub(r"\s+", " ", lowered).strip()
 
 
+def normalize_for_spec_match(value: str) -> str:
+    normalized = unicodedata.normalize("NFD", value or "")
+    without_marks = "".join(char for char in normalized if unicodedata.category(char) != "Mn")
+    without_marks = without_marks.replace("đ", "d").replace("Đ", "D")
+    without_marks = without_marks.replace("Ãƒâ€žÃ¢â‚¬Ëœ", "d").replace("Ãƒâ€žÃ‚Â", "D").replace("ÃƒÆ’Ã¢â‚¬â€", "x")
+    without_marks = re.sub(r"(?<=\d)\s*(?:[\"'â€â€³])(?=\s|$|[),.;:/])", " inch", without_marks)
+    without_marks = re.sub(r"(?<=\d)\s*\?(?=\s|$|[),.;:/])", " inch", without_marks)
+    lowered = without_marks.lower()
+    lowered = lowered.replace("display port", "displayport")
+    lowered = re.sub(r"(?<=[a-z])x(?=\d)", " x ", lowered)
+    lowered = re.sub(r"(?<=\d)\s*-\s*(?=inch\b)", " ", lowered)
+    lowered = re.sub(r"[^a-z0-9\.\+\-:/% ]+", " ", lowered)
+    return re.sub(r"\s+", " ", lowered).strip()
+
+
+def normalize_for_spec_match(value: str) -> str:
+    normalized = unicodedata.normalize("NFD", value or "")
+    without_marks = "".join(char for char in normalized if unicodedata.category(char) != "Mn")
+    without_marks = without_marks.replace("\u0111", "d").replace("\u0110", "D")
+    without_marks = without_marks.replace("Ãƒâ€žÃ¢â‚¬Ëœ", "d").replace("Ãƒâ€žÃ‚Â", "D").replace("ÃƒÆ’Ã¢â‚¬â€", "x")
+    without_marks = re.sub(r"(?<=\d)\s*(?:[\"'])(?=\s|$|[),.;:/])", " inch", without_marks)
+    without_marks = re.sub(r"(?<=\d)\s*\?(?=\s|$|[),.;:/])", " inch", without_marks)
+    lowered = without_marks.lower()
+    lowered = lowered.replace("display port", "displayport")
+    lowered = re.sub(r"(?<=[a-z])x(?=\d)", " x ", lowered)
+    lowered = re.sub(r"(?<=\d)\s*-\s*(?=inch\b)", " ", lowered)
+    lowered = re.sub(r"[^a-z0-9\.\+\-:/% ]+", " ", lowered)
+    return re.sub(r"\s+", " ", lowered).strip()
+
+
 @functools.lru_cache(maxsize=1)
 def _normalized_datasheet_field_labels() -> tuple[tuple[str, str], ...]:
     labels = tuple(
@@ -275,6 +539,7 @@ def _normalized_datasheet_field_labels() -> tuple[tuple[str, str], ...]:
 
 def _normalize_datasheet_pdf_table_line(line: str) -> str:
     cleaned = re.sub(r"\s+", " ", line or "").strip(" \t-")
+    cleaned = LEADING_SYMBOL_BULLETS_PATTERN.sub("", cleaned).strip()
     if not cleaned:
         return ""
 
@@ -313,17 +578,29 @@ def _normalize_datasheet_pdf_table_line(line: str) -> str:
     return cleaned
 
 
+def _should_append_value_only_line(current: str, next_line: str) -> bool:
+    current_cleaned = re.sub(r"\s+", " ", current or "").strip()
+    next_cleaned = re.sub(r"\s+", " ", next_line or "").strip()
+    if not current_cleaned or not next_cleaned:
+        return False
+    if ":" in next_cleaned:
+        return False
+    if current_cleaned.endswith(":"):
+        return True
+    if ":" not in current_cleaned:
+        return False
+    if current_cleaned.endswith((",", ";", "(", "/", "-")):
+        return True
+    first_char = next_cleaned[0]
+    return first_char.islower() or first_char.isdigit() or next_cleaned.startswith((")", "]"))
+
+
 def _merge_datasheet_value_only_lines(lines: list[str]) -> list[str]:
     merged: list[str] = []
     index = 0
     while index < len(lines):
         current = lines[index]
-        if (
-            current.endswith(":")
-            and index + 1 < len(lines)
-            and lines[index + 1]
-            and ":" not in lines[index + 1]
-        ):
+        while index + 1 < len(lines) and _should_append_value_only_line(current, lines[index + 1]):
             current = f"{current} {lines[index + 1].strip()}".rstrip()
             index += 1
         merged.append(current)
@@ -348,6 +625,56 @@ def _is_empty_or_negative_field_value(value: str) -> bool:
     if normalized in EMPTY_FIELD_VALUE_MARKERS:
         return True
     return NEGATIVE_CHUNK_PATTERN.search(normalized) is not None
+
+
+def _extract_json_named_value_chunks(content: str) -> list[str]:
+    chunks: list[str] = []
+    seen: set[str] = set()
+    for match in JSON_NAMED_VALUE_PATTERN.finditer(content or ""):
+        raw_label = match.group("label") or ""
+        raw_value = match.group("value") or ""
+        try:
+            decoded_label = json.loads(f'"{raw_label}"')
+        except json.JSONDecodeError:
+            decoded_label = raw_label.replace(r"\"", '"')
+        try:
+            decoded_value = json.loads(f'"{raw_value}"')
+        except json.JSONDecodeError:
+            decoded_value = raw_value.replace(r"\"", '"')
+
+        label = re.sub(r"\s+", " ", decoded_label or "").strip()
+        value = re.sub(r"\s+", " ", decoded_value or "").strip()
+        if not label or not value:
+            continue
+        chunk = f"{label}: {value}"
+        normalized = normalize_for_spec_match(chunk)
+        if not normalized or normalized in seen:
+            continue
+        seen.add(normalized)
+        chunks.append(chunk)
+    return chunks
+
+
+def _looks_like_html_shell_line(line: str) -> bool:
+    cleaned = re.sub(r"\s+", " ", line or "").strip().lower()
+    if not cleaned:
+        return False
+    if "<" in cleaned and ">" in cleaned:
+        return True
+    return cleaned.startswith(
+        (
+            "!doctype html",
+            "html lang=",
+            "head>",
+            "body class=",
+            "script ",
+            "meta ",
+            "link ",
+            "div ",
+            "iframe ",
+            "noscript",
+        )
+    )
 
 
 def extract_spec_match_tokens(technical_spec_text: str) -> tuple[set[str], set[str]]:
@@ -403,6 +730,7 @@ def detect_spec_categories(normalized_spec: str) -> set[str]:
 def split_datasheet_chunks(content: str) -> list[str]:
     prepared = (content or "").replace("\r", "\n").replace("•", "\n")
     prepared = CONTENT_LABEL_SPLIT_PATTERN.sub("\n", prepared)
+    json_named_value_chunks = _extract_json_named_value_chunks(prepared)
     raw_lines = [
         _normalize_datasheet_pdf_table_line(line)
         for line in prepared.splitlines()
@@ -410,7 +738,22 @@ def split_datasheet_chunks(content: str) -> list[str]:
     ]
     lines = _merge_datasheet_value_only_lines([line for line in raw_lines if line])
     chunks: list[str] = []
+    if json_named_value_chunks:
+        chunks.extend(json_named_value_chunks)
     for line in lines:
+        if json_named_value_chunks and _looks_like_html_shell_line(line):
+            continue
+        stripped_line = (line or "").strip()
+        if json_named_value_chunks and (
+            stripped_line.startswith("{")
+            or '"name"' in stripped_line
+            or '"value"' in stripped_line
+            or '"rawValue"' in stripped_line
+        ):
+            continue
+        normalized_line = normalize_for_spec_match(line)
+        if json_named_value_chunks and any(token in normalized_line for token in ("name:", "value:", "id:", "rawvalue")):
+            continue
         structured_parts = _split_flattened_field_chunks(line)
         if len(structured_parts) > 1:
             chunks.extend(part for part in structured_parts if len(part) >= 8)
@@ -610,11 +953,33 @@ def _field_match_chunk_limit(field_key: str) -> int:
         "power": 2,
         "form_factor": 2,
         "warranty": 2,
+        "resolution": 2,
+        "image_sensor": 1,
+        "min_illumination": 1,
+        "lens_fov": 1,
+        "ir_range": 1,
+        "frame_rate": 4,
+        "video_compression": 3,
+        "wdr": 1,
+        "audio_function": 1,
+        "protocols": 2,
+        "security": 1,
+        "analytics": 2,
+        "display_size": 2,
+        "display_resolution": 2,
+        "display_ports": 4,
+        "switch_ports": 3,
+        "poe_standard": 2,
+        "switching_capacity": 1,
+        "forwarding_rate": 1,
+        "mac_table": 1,
+        "switch_features": 6,
     }.get(field_key, 2)
 
 
 def _compact_chunk_for_display(field_key: str, chunk: str) -> str:
     cleaned = re.sub(r"\s+", " ", chunk or "").strip()
+    cleaned = LEADING_SYMBOL_BULLETS_PATTERN.sub("", cleaned).strip()
     if not cleaned:
         return ""
     if ":" not in cleaned:
@@ -622,6 +987,7 @@ def _compact_chunk_for_display(field_key: str, chunk: str) -> str:
 
     label, body = cleaned.split(":", 1)
     body = body.strip()
+    body = LEADING_SYMBOL_BULLETS_PATTERN.sub("", body).strip()
     if not body:
         return ""
 
@@ -632,10 +998,44 @@ def _compact_chunk_for_display(field_key: str, chunk: str) -> str:
         normalize_for_spec_match("processor threads"): lambda value: f"{value} threads",
         normalize_for_spec_match("processor cache"): lambda value: f"{value} cache",
         normalize_for_spec_match("number of hdds installed"): lambda value: f"{value} HDDs",
+        normalize_for_spec_match("max. resolution"): lambda value: f"Max. Resolution {value}",
+        normalize_for_spec_match("optical sensor size"): lambda value: f"Optical sensor size: {value}",
+        normalize_for_spec_match("video compression formats"): lambda value: f"Video compression formats {value}",
+        normalize_for_spec_match("hdmi ports quantity"): lambda value: f"HDMI {value}",
+        normalize_for_spec_match("displayports quantity"): lambda value: f"DisplayPort {value}",
+        normalize_for_spec_match("vga (d-sub) ports quantity"): lambda value: f"VGA {value}",
+        normalize_for_spec_match("number of usb type-b upstream ports quantity"): lambda value: f"USB Type-B upstream {value}",
+        normalize_for_spec_match("usb type-a downstream ports quantity"): lambda value: f"USB Type-A downstream {value}",
     }
     compact = custom_compactors.get(normalized_label)
     if compact is not None:
         return compact(body)
+
+    if field_key == "poe_standard" and normalized_label == normalize_for_spec_match("networking standards"):
+        standards = re.findall(r"IEEE\s*802\.3(?:af|at)\b", cleaned, re.IGNORECASE)
+        if standards:
+            deduped: list[str] = []
+            seen_standards: set[str] = set()
+            for standard in standards:
+                normalized_standard = normalize_for_spec_match(standard)
+                if normalized_standard in seen_standards:
+                    continue
+                seen_standards.add(normalized_standard)
+                deduped.append(re.sub(r"\s+", " ", standard).strip())
+            return "; ".join(deduped)
+    if field_key in {"poe_standard", "power"} and normalize_for_spec_match(body) == "yes":
+        return ""
+    if field_key == "switch_features" and normalize_for_spec_match(body) == "yes":
+        return label
+    if field_key == "display_ports" and normalize_for_spec_match(body) == "yes":
+        display_port_flags = {
+            normalize_for_spec_match("dvi port"): "DVI",
+            normalize_for_spec_match("built-in usb hub"): "USB hub",
+            normalize_for_spec_match("hdmi"): "HDMI",
+        }
+        compacted_flag = display_port_flags.get(normalized_label)
+        if compacted_flag is not None:
+            return compacted_flag
 
     if field_key in {
         "cpu",
@@ -646,6 +1046,22 @@ def _compact_chunk_for_display(field_key: str, chunk: str) -> str:
         "form_factor",
         "power",
         "warranty",
+        "resolution",
+        "image_sensor",
+        "min_illumination",
+        "ir_range",
+        "wdr",
+        "audio_function",
+        "security",
+        "analytics",
+        "display_size",
+        "display_resolution",
+        "switch_ports",
+        "poe_standard",
+        "switching_capacity",
+        "forwarding_rate",
+        "mac_table",
+        "switch_features",
     }:
         return body
 
@@ -693,9 +1109,57 @@ def _preferred_chunk_order(field_key: str, chunk: str) -> int:
     return len(preferred_terms) + 1
 
 
+def _field_chunk_matches_terms(field_key: str, chunk: str) -> bool:
+    preferred_terms = TECHNICAL_SPEC_FIELD_HINTS.get(field_key, ())
+    if not preferred_terms:
+        return False
+
+    normalized_chunk = normalize_for_spec_match(re.sub(r"\s+", " ", chunk or "").strip())
+    if not normalized_chunk:
+        return False
+
+    chunk_label = _extract_output_chunk_label(chunk)
+    if chunk_label and any(
+        chunk_label == normalize_for_spec_match(term) or _term_in_normalized_text(chunk_label, term)
+        for term in preferred_terms
+    ):
+        return True
+
+    return any(_term_in_normalized_text(normalized_chunk, term) for term in preferred_terms)
+
+
 def _clean_selected_chunk(field_key: str, chunk: str) -> str:
     cleaned = re.sub(r"\s+", " ", chunk or "").strip().rstrip(" .")
-    if not cleaned or ":" not in cleaned:
+    if not cleaned:
+        return ""
+    normalized_cleaned = normalize_for_spec_match(cleaned)
+    if field_key == "resolution" and (
+        "listed resolutions" in normalized_cleaned
+        or "high quality imaging" in normalized_cleaned
+    ):
+        return ""
+    if (
+        field_key == "video_compression"
+        and (
+            ("fps" in normalized_cleaned and not re.search(r"\bh\.?265\+?|h\.?264\+?|mjpeg\b", normalized_cleaned))
+            or "region of interest" in normalized_cleaned
+            or "bit rate" in normalized_cleaned
+            or "profile" in normalized_cleaned
+            or "main stream supports" in normalized_cleaned
+            or "compression technology" in normalized_cleaned
+        )
+    ):
+        return ""
+    if (
+        field_key == "frame_rate"
+        and (
+            "video compression" in normalized_cleaned
+            or "region of interest" in normalized_cleaned
+            or re.search(r"\bh\.?265\+?|h\.?264\+?|mjpeg\b", normalized_cleaned) is not None
+        )
+    ):
+        return ""
+    if ":" not in cleaned:
         return cleaned
 
     label, body = cleaned.split(":", 1)
@@ -731,6 +1195,49 @@ def _identify_technical_spec_field(entry: str) -> str:
     label = normalize_for_spec_match(raw_label)
     if not label:
         return ""
+    label_core = label.rstrip(":").strip()
+    if label_core.startswith("do phan giai") or label_core in {"resolution", "max resolution"}:
+        return "resolution"
+    if "cam bien" in label_core or label_core == "image sensor":
+        return "image_sensor"
+    if "do nhay sang" in label_core or label_core == "min illumination":
+        return "min_illumination"
+    if "do dai tieu cu" in label_core or label_core == "tieu cu" or "diagonal fov" in label_core or label_core == "fov":
+        return "lens_fov"
+    if label_core.startswith("hong ngoai") or label_core.startswith("ir") or label_core == "ir range":
+        return "ir_range"
+    if "toc do khung hinh" in label_core or label_core == "frame rate" or "fps" in label_core:
+        return "frame_rate"
+    if "chuan nen" in label_core or label_core in {"nen video", "video compression"}:
+        return "video_compression"
+    if "chong nguoc sang" in label_core or label_core == "wdr":
+        return "wdr"
+    if "thu am" in label_core or "micro" in label_core or label_core == "audio":
+        return "audio_function"
+    if "giao thuc" in label_core or label_core in {"protocols", "protocol"}:
+        return "protocols"
+    if "bao mat" in label_core or label_core == "security":
+        return "security"
+    if "phan tich" in label_core or label_core == "smart event":
+        return "analytics"
+    if label_core in {"kich thuoc", "kich co", "display size", "screen size"}:
+        return "display_size"
+    if label_core in {"hd type"}:
+        return "display_resolution"
+    if label_core in {"multiple inputs", "multiple input", "inputs", "input"}:
+        return "display_ports"
+    if "giao dien cong ket noi" in label or "giao tiep cong ket noi" in label or "cong ket noi" in label:
+        return "switch_ports"
+    if "tieu chuan poe" in label:
+        return "poe_standard"
+    if "kha nang chuyen mach" in label or "switching" in label:
+        return "switching_capacity"
+    if "kha nang chuyen tiep" in label or "forwarding" in label:
+        return "forwarding_rate"
+    if "bang dia chi mac" in label or "mac address" in label:
+        return "mac_table"
+    if "tinh nang co ban" in label or "basic feature" in label:
+        return "switch_features"
     if "bao hanh" in label or "warranty" in label:
         return "warranty"
     if "power" in label or "nguon" in label or "dien ap" in label:
@@ -1044,6 +1551,36 @@ def _merge_field_match_with_direct_chunks(
     match: str,
     datasheet_content: str,
 ) -> str:
+    if field_key not in {
+        "cpu",
+        "memory",
+        "hard_disks",
+        "graphic_card",
+        "window",
+        "form_factor",
+        "power",
+        "warranty",
+        "resolution",
+        "image_sensor",
+        "min_illumination",
+        "ir_range",
+        "frame_rate",
+        "video_compression",
+        "wdr",
+        "audio_function",
+        "protocols",
+        "security",
+        "analytics",
+        "display_size",
+        "display_ports",
+        "switch_ports",
+        "poe_standard",
+        "switching_capacity",
+        "forwarding_rate",
+        "mac_table",
+        "switch_features",
+    }:
+        return match
     direct_chunks = _extract_direct_field_chunks(
         field_key,
         datasheet_content,
@@ -1051,7 +1588,28 @@ def _merge_field_match_with_direct_chunks(
     )
     if not direct_chunks:
         return match
-    if not match:
+    normalized_match = normalize_for_spec_match(match or "")
+    if field_key == "ir_range" and ("0 lux with ir" in normalized_match or "up to" in normalized_match):
+        return match
+    if field_key in {
+        "resolution",
+        "image_sensor",
+        "min_illumination",
+        "ir_range",
+        "frame_rate",
+        "video_compression",
+        "wdr",
+        "audio_function",
+        "protocols",
+        "security",
+        "analytics",
+    } and (
+        not normalized_match
+        or "listed resolutions" in normalized_match
+        or len(match or "") > 260
+    ):
+        merged = []
+    elif not match:
         merged = []
     else:
         merged = [part.strip() for part in match.split(";") if part and part.strip()]
@@ -1269,6 +1827,8 @@ def extract_best_matching_datasheet_chunk(
         return combined
 
     best_chunk = scored[0][5]
+    if field_key and not _field_chunk_matches_terms(field_key, best_chunk):
+        return _merge_field_match_with_direct_chunks(field_key, technical_spec_line, "", datasheet_content)
     if len(best_chunk) <= 220:
         if field_key:
             return _merge_field_match_with_direct_chunks(field_key, technical_spec_line, best_chunk, datasheet_content)
@@ -1291,6 +1851,8 @@ def extract_best_matching_datasheet_chunk(
         return best_chunk
 
     merged_best = rescored[0][5]
+    if field_key and not _field_chunk_matches_terms(field_key, merged_best):
+        return _merge_field_match_with_direct_chunks(field_key, technical_spec_line, "", datasheet_content)
     if field_key:
         return _merge_field_match_with_direct_chunks(field_key, technical_spec_line, merged_best, datasheet_content)
     return merged_best
