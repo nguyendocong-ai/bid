@@ -204,17 +204,31 @@
         border-top: 1px dotted #e5ecf1;
         padding-top: 6px;
       }
+      .tech-column,
       .tech-cell {
-        width: 30%;
+        width: 22%;
       }
+      .datasheet-spec-column,
       .datasheet-spec-cell {
-        width: 38%;
+        width: 48%;
       }
       .datasheet-spec-cell .spec,
       .datasheet-spec-cell .datasheet-empty,
       .datasheet-spec-cell .entry-meta {
         max-width: none;
         width: 100%;
+      }
+      .id-column,
+      .id-cell {
+        width: 52px;
+        min-width: 52px;
+        max-width: 52px;
+      }
+      .tbmt-column,
+      .tbmt-cell {
+        width: 110px;
+        min-width: 110px;
+        max-width: 110px;
       }
       .title-column,
       .title-cell {
@@ -355,8 +369,8 @@
             <thead>
               <tr>
                 <th>Device</th>
-                <th>technical_spec_text</th>
-                <th>datasheet technical specs</th>
+                <th class="tech-column">technical_spec_text</th>
+                <th class="datasheet-spec-column">datasheet technical specs</th>
                 <th class="datasheet-url-column">datasheet</th>
               </tr>
             </thead>
@@ -399,11 +413,11 @@
           <table>
             <thead>
               <tr>
-                <th>ID</th>
-                <th>ma_tbmt</th>
+                <th class="id-column">ID</th>
+                <th class="tbmt-column">ma_tbmt</th>
                 <th class="title-column">title</th>
-                <th>technical_spec_text</th>
-                <th>datasheet technical specs</th>
+                <th class="tech-column">technical_spec_text</th>
+                <th class="datasheet-spec-column">datasheet technical specs</th>
                 <th class="datasheet-url-column">datasheet</th>
               </tr>
             </thead>
@@ -643,7 +657,7 @@
         }
         return `<div class="device-stack">${deviceRows
           .map((row) => {
-            return `<div class="device-block">${specCell(row.technical_spec_text || "")}</div>`;
+            return `<div class="device-block">${specCell(row.display_technical_spec_text || row.technical_spec_text || "")}</div>`;
           })
           .join("")}</div>`;
       }
@@ -660,7 +674,7 @@
         const label = (row.device_name || `Item ${row.index || 1}`).trim();
         return `
           <div class="device-name">${escapeHtml(label)}</div>
-          ${specCell(row.technical_spec_text || "")}
+          ${specCell(row.display_technical_spec_text || row.technical_spec_text || "")}
         `;
       }
 
@@ -703,6 +717,7 @@
                 index: 1,
                 device_name: (item.product_type || "Device").trim() || "Device",
                 technical_spec_text: item.technical_spec_text || "",
+                display_technical_spec_text: item.display_technical_spec_text || item.technical_spec_text || "",
                 datasheets: [],
               },
             ];
@@ -735,8 +750,8 @@
                 ${
                   subRowIndex === 0
                     ? `
-                      <td rowspan="${totalRows}">${item.id}</td>
-                      <td rowspan="${totalRows}">${escapeHtml(item.ma_tbmt)}</td>
+                      <td rowspan="${totalRows}" class="id-cell">${item.id}</td>
+                      <td rowspan="${totalRows}" class="tbmt-cell">${escapeHtml(item.ma_tbmt)}</td>
                       <td rowspan="${totalRows}" class="title-cell">${escapeHtml(item.title || "")}</td>
                     `
                     : ""
@@ -791,7 +806,7 @@
                         <div class="device-name">${escapeHtml(label)}</div>
                         ${productType ? `<div class="device-type">${escapeHtml(productType)}</div>` : ""}
                       </td>
-                      <td rowspan="${subRow.rowSpan}" class="tech-cell">${specCell(subRow.row.technical_spec_text || "")}</td>
+                      <td rowspan="${subRow.rowSpan}" class="tech-cell">${specCell(subRow.row.display_technical_spec_text || subRow.row.technical_spec_text || "")}</td>
                     `
                     : ""
                 }

@@ -4,7 +4,7 @@ import re
 import unicodedata
 from dataclasses import dataclass
 
-TECHNICAL_SPEC_EXTRACTOR_VERSION = 3
+TECHNICAL_SPEC_EXTRACTOR_VERSION = 4
 
 
 LEGAL_NOISE_PATTERNS = [
@@ -12,6 +12,20 @@ LEGAL_NOISE_PATTERNS = [
     re.compile(r"^\s*quyet dinh\b", re.IGNORECASE),
     re.compile(r"^\s*thong tu\b", re.IGNORECASE),
     re.compile(r"^\s*dieu\s+\d+", re.IGNORECASE),
+]
+
+# Patterns to detect marketing/promotional text that should be filtered out
+MARKETING_TEXT_PATTERNS = [
+    re.compile(r"feeling\s+protected", re.IGNORECASE),
+    re.compile(r"from\s+the\s+bios\s+to\s+the\s+browser", re.IGNORECASE),
+    re.compile(r"security\s+suite", re.IGNORECASE),
+    re.compile(r"wolf\s+security", re.IGNORECASE),
+]
+
+# Patterns to detect redundant/boilerplate tech specs (misplaced or duplicative)
+REDUNDANT_SPEC_PATTERNS = [
+    re.compile(r"^\s*\d+\s+GB\s+memory;\s*(memory\s+|discrete|storage)", re.IGNORECASE),
+    re.compile(r"hp\s+z2\s+mini.*(?:i7|ryzen|xeon).*(?:windows|pro)", re.IGNORECASE),
 ]
 
 TECH_SECTION_STRICT_START_PATTERN = re.compile(
@@ -177,6 +191,11 @@ class SpecExtractionResult:
 class TechnicalSpecExtractor:
     def extract(self, raw_text: str) -> SpecExtractionResult:
         lines = [line.strip() for line in (raw_text or "").splitlines() if line.strip()]
+        
+        # First pass: filter out obvious junk
+        lines = [line for line in lines if not self._is_marketing_text(line)]
+        lines = [line for line in lines if not self._is_redundant_spec(line)]
+        
         filtered = [line for line in lines if not self._is_legal_noise(line)]
         technical_section = self._extract_explicit_technical_section(filtered)
         item_section = self._extract_item_section(filtered)
@@ -790,15 +809,139 @@ class TechnicalSpecExtractor:
 
     @staticmethod
     def _dedupe_preserve_order(items: list[str]) -> list[str]:
+        """Remove duplicates and redundant specs while preserving order."""
         seen: set[str] = set()
+        seen_values: dict[str, str] = {}  # Map normalized value -> original line
         output: list[str] = []
+        
         for item in items:
+            # Filter out pure marketing text
+            if TechnicalSpecExtractor._is_marketing_text(item):
+                continue
+            
+            # Filter out redundant/boilerplate specs
+            if TechnicalSpecExtractor._is_redundant_spec(item):
+                continue
+            
+            # Clean up individual line (remove redundant parts within the line)
+            item = TechnicalSpecExtractor._clean_spec_line(item)
+            
             normalized = re.sub(r"\s+", " ", item.lower()).strip()
+            
+            # Exact match dedup
             if normalized in seen:
                 continue
             seen.add(normalized)
+            
+            # Check for overlapping specs (e.g., "16 GB" appears in both "16 GB memory" and "16 GB")
+            if TechnicalSpecExtractor._is_duplicate_value(normalized, seen_values):
+                continue
+            
+            seen_values[normalized] = item
             output.append(item)
+        
         return output
+
+    @staticmethod
+    def _is_marketing_text(line: str) -> bool:
+        """Detect and filter marketing/promotional text."""
+        if not line:
+            return False
+        lowered = line.lower()
+        return any(pattern.search(lowered) for pattern in MARKETING_TEXT_PATTERNS)
+
+    @staticmethod
+    def _is_redundant_spec(line: str) -> bool:
+        """Detect redundant or misplaced specs."""
+        if not line:
+            return False
+        lowered = line.lower()
+        
+        # Full product description embedded in a field (e.g., in Hard Disks)
+        if re.search(r"(?:hp|dell|lenovo)\s+(?:z2|precision|thinkpad).*(?:windows|pro)", lowered):
+            return True
+        
+        # Specs clearly copied from somewhere else (very long single-field entries)
+        word_count = len(line.split())
+        semicolon_count = line.count(";")
+        if word_count > 30 and semicolon_count > 3:
+            return True
+        
+        return any(pattern.search(lowered) for pattern in REDUNDANT_SPEC_PATTERNS)
+
+    @staticmethod
+    def _clean_spec_line(line: str) -> str:
+        """
+        Clean up redundant specs within a single line.
+        E.g., "512 GB; SSD; 512 GB SSD storage" -> "512 GB SSD storage"
+        """
+        if not line or ";" not in line:
+            return line
+        
+        parts = [part.strip() for part in line.split(";") if part.strip()]
+        if len(parts) < 2:
+            return line
+        
+        # Extract all numeric+unit patterns
+        all_values = {}
+        for part in parts:
+            # Find numeric values with units
+            matches = re.findall(r"(\d+(?:\.\d+)?)\s*([a-z]+)", part.lower())
+            for num, unit in matches:
+                key = f"{num}{unit}"
+                if key not in all_values:
+                    all_values[key] = set()
+                all_values[key].add(part.lower())
+        
+        # Filter out parts that are subsumed by longer parts with the same values
+        seen_parts = set()
+        cleaned_parts = []
+        
+        for part in parts:
+            part_lower = part.lower()
+            
+            # Skip if this part is redundant (e.g., "SSD" when we already have "512 GB SSD storage")
+            is_redundant = False
+            for other_part in parts:
+                other_lower = other_part.lower()
+                if other_lower != part_lower and part_lower in other_lower:
+                    # This part is a substring of another part
+                    is_redundant = True
+                    break
+            
+            if not is_redundant and part_lower not in seen_parts:
+                cleaned_parts.append(part)
+                seen_parts.add(part_lower)
+        
+        # Prefer longer/more complete specs
+        if cleaned_parts:
+            cleaned_parts.sort(key=len, reverse=True)
+            return cleaned_parts[0]
+        
+        return line
+
+    @staticmethod
+    def _is_duplicate_value(normalized_new: str, seen_values: dict[str, str]) -> bool:
+        """
+        Detect if a new normalized spec is essentially a duplicate/superset of an existing one.
+        E.g., "16 gb memory" is a superset of "16 gb" or "memory: 16 gb"
+        """
+        # Extract numeric+unit values for comparison
+        numeric_patterns = re.findall(r"(\d+(?:\.\d+)?)\s*([a-z]+)", normalized_new)
+        
+        for existing_norm in seen_values.keys():
+            existing_patterns = re.findall(r"(\d+(?:\.\d+)?)\s*([a-z]+)", existing_norm)
+            
+            # Check if they share the same numeric unit combinations
+            for num, unit in numeric_patterns:
+                for ex_num, ex_unit in existing_patterns:
+                    if num == ex_num and unit == ex_unit:
+                        # They share the same value, so the new one is likely redundant
+                        # unless it's significantly different in other aspects
+                        if len(normalized_new) <= len(existing_norm) * 1.5:
+                            return True
+        
+        return False
 
     @staticmethod
     def _infer_product_type(text: str) -> str:

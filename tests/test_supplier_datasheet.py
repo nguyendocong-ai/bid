@@ -74,11 +74,13 @@ def test_supplier_datasheet_does_not_call_sync_search_in_seed_only_mode(monkeypa
 
     def fake_sync_search(
         *,
+        product_type: str,
         supplier: str,
         homepage: str,
         query: str,
         excluded_urls: set[str],
         max_results: int,
+        allowed_document_domains: tuple[str, ...],
         seeded_candidates: list[str] | None = None,
         crawl_limit_override: int | None = None,
         progress_state=None,
@@ -128,11 +130,13 @@ def test_supplier_datasheet_calls_sync_search_when_seed_only_disabled(monkeypatc
 
     def fake_sync_search(
         *,
+        product_type: str,
         supplier: str,
         homepage: str,
         query: str,
         excluded_urls: set[str],
         max_results: int,
+        allowed_document_domains: tuple[str, ...],
         seeded_candidates: list[str] | None = None,
         crawl_limit_override: int | None = None,
         progress_state=None,
@@ -206,6 +210,7 @@ def test_supplier_datasheet_seed_filters_auxiliary_docs(monkeypatch) -> None:
     seeded = crawler._seed_datasheet_urls(
         homepage="https://www.axis.com/",
         supplier_domain="axis.com",
+        allowed_document_domains=("axis.com",),
         query="Camera",
     )
 
@@ -231,6 +236,7 @@ def test_supplier_datasheet_seed_filters_non_en_vi_language_urls(monkeypatch) ->
     seeded = crawler._seed_datasheet_urls(
         homepage="https://www.axis.com/",
         supplier_domain="axis.com",
+        allowed_document_domains=("axis.com",),
         query="Camera",
     )
 
@@ -278,6 +284,8 @@ def test_scan_page_links_skips_non_en_vi_urls() -> None:
         page=page,
         base_url="https://www.axis.com/",
         supplier_domain="axis.com",
+        allowed_document_domains=("axis.com",),
+        allowed_crawl_prefixes=("https://www.axis.com/products/",),
         queue=queue,
         queued=queued,
         visited=visited,
@@ -306,6 +314,7 @@ def test_extract_datasheet_links_on_page_skips_non_en_vi_urls() -> None:
         page=page,
         base_url="https://www.axis.com/",
         supplier_domain="axis.com",
+        allowed_document_domains=("axis.com",),
         max_results=10,
     )
 
@@ -414,6 +423,141 @@ def test_supplier_datasheet_uses_product_type_specific_homepage_override() -> No
         SupplierDatasheetCrawler._homepage_for_supplier(product_type="Computer", supplier="Lenovo")
         == "https://www.lenovo.com/"
     )
+    assert (
+        SupplierDatasheetCrawler._homepage_for_supplier(product_type="Monitor", supplier="LG")
+        == "https://www.lg.com/us/business/downloads"
+    )
+    assert (
+        SupplierDatasheetCrawler._homepage_for_supplier(product_type="Monitor", supplier="Samsung")
+        == "https://www.samsung.com/us/support/computing/monitors/"
+    )
+    assert (
+        SupplierDatasheetCrawler._homepage_for_supplier(product_type="Monitor", supplier="Sony")
+        == "https://pro.sony/ue_US/products/pro-displays"
+    )
+
+
+def test_supplier_datasheet_allowed_document_domains_include_vendor_cdn() -> None:
+    lg_domains = SupplierDatasheetCrawler._allowed_document_domains_for_supplier(
+        supplier="LG",
+        homepage="https://www.lg.com/us/business/downloads",
+    )
+    samsung_domains = SupplierDatasheetCrawler._allowed_document_domains_for_supplier(
+        supplier="Samsung",
+        homepage="https://www.samsung.com/us/support/computing/monitors/",
+    )
+
+    assert "lg.com" in lg_domains
+    assert "media.us.lg.com" in lg_domains
+    assert "samsung.com" in samsung_domains
+    assert "image-us.samsung.com" in samsung_domains
+
+
+def test_supplier_datasheet_allowed_crawl_prefixes_keep_monitor_crawl_in_vendor_sections() -> None:
+    lg_prefixes = SupplierDatasheetCrawler._allowed_crawl_prefixes_for_supplier(
+        product_type="Monitor",
+        supplier="LG",
+        homepage="https://www.lg.com/us/business/downloads",
+    )
+
+    assert "https://www.lg.com/us/business" in lg_prefixes
+    assert "https://solutions.lg.com/us" in lg_prefixes
+
+
+def test_supplier_datasheet_crawl_entrypoints_include_repo_pages() -> None:
+    entrypoints = SupplierDatasheetCrawler._crawl_entrypoints_for_supplier(
+        product_type="Monitor",
+        supplier="LG",
+        homepage="https://www.lg.com/us/business/downloads",
+    )
+
+    assert entrypoints[0] == "https://www.lg.com/us/business/downloads"
+    assert "https://www.lg.com/us/business/commercial-display/resources-hub" in entrypoints
+    assert "https://www.lg.com/us/business/commercial-displays" in entrypoints
+
+
+def test_supplier_datasheet_prefers_supplier_specific_monitor_fallback_query() -> None:
+    query = SupplierDatasheetCrawler._seed_only_crawl_fallback_query(
+        product_type="Monitor",
+        supplier="LG",
+        queries=("Monitor", "monitor", "display", "commercial display"),
+    )
+
+    assert query == "commercial display"
+
+
+def test_supplier_datasheet_repo_seed_accepts_vendor_cdn_pdf(monkeypatch) -> None:
+    crawler = SupplierDatasheetCrawler(timeout_ms=5000, headless=True)
+
+    monkeypatch.setattr(
+        crawler,
+        "_collect_candidate_urls_from_repo_entrypoint",
+        lambda **_kwargs: [
+            "https://media.us.lg.com/m/example/original/LG_SPEC-SHEET_UH5J-H.pdf",
+            "https://cdn.search.brave.com/asset.css",
+        ],
+    )
+
+    urls = crawler._seed_datasheet_urls_from_repo_entrypoints(
+        product_type="Monitor",
+        supplier="LG",
+        homepage="https://www.lg.com/us/business/downloads",
+        query="commercial display",
+        allowed_document_domains=("lg.com", "media.us.lg.com"),
+    )
+
+    assert urls == ["https://media.us.lg.com/m/example/original/LG_SPEC-SHEET_UH5J-H.pdf"]
+
+
+def test_scan_page_links_respects_allowed_crawl_prefixes_but_keeps_vendor_pdf_candidates() -> None:
+    crawler = SupplierDatasheetCrawler(timeout_ms=5000, headless=True)
+    page = _FakePage(
+        links=[
+            _FakeLink(
+                "https://www.lg.com/us/business/commercial-displays/lg-75uh5j-h",
+                "Commercial Display",
+            ),
+            _FakeLink(
+                "https://www.lg.com/us/support/help-library/lg-monitor-help-123",
+                "Help Library",
+            ),
+            _FakeLink(
+                "https://solutions.lg.com/us/medical-monitors/lg-32hq713d-b",
+                "Medical Monitor",
+            ),
+            _FakeLink(
+                "https://media.us.lg.com/m/example/original/LG_SPEC-SHEET_UH5J-H.pdf",
+                "Datasheet",
+            ),
+        ]
+    )
+    queue: deque[str] = deque()
+    queued: set[str] = set()
+    visited: set[str] = set()
+    datasheet_candidates: list[str] = []
+    datasheet_seen: set[str] = set()
+
+    crawler._scan_page_links(
+        page=page,
+        base_url="https://www.lg.com/us/business/downloads",
+        supplier_domain="lg.com",
+        allowed_document_domains=("lg.com", "solutions.lg.com", "media.us.lg.com"),
+        allowed_crawl_prefixes=("https://www.lg.com/us/business/", "https://solutions.lg.com/us/"),
+        queue=queue,
+        queued=queued,
+        visited=visited,
+        datasheet_candidates=datasheet_candidates,
+        datasheet_seen=datasheet_seen,
+        queue_limit=20,
+    )
+
+    assert datasheet_candidates == [
+        "https://media.us.lg.com/m/example/original/LG_SPEC-SHEET_UH5J-H.pdf"
+    ]
+    assert set(queue) == {
+        "https://www.lg.com/us/business/commercial-displays/lg-75uh5j-h",
+        "https://solutions.lg.com/us/medical-monitors/lg-32hq713d-b",
+    }
 
 
 def test_supplier_datasheet_primary_url_filter_accepts_vendor_specific_datasheet_repos() -> None:
@@ -437,6 +581,7 @@ def test_supplier_datasheet_search_tries_alias_queries_until_match(monkeypatch) 
 
     def fake_search_for_supplier(
         *,
+        product_type: str,
         supplier: str,
         homepage: str,
         query: str,

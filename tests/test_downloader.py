@@ -177,3 +177,34 @@ def test_download_rejects_pdf_url_with_invalid_signature(monkeypatch, tmp_path) 
     with pytest.raises(FileDownloadError, match="Invalid PDF signature"):
         downloader.download(source_url)
     assert not list(tmp_path.glob("*.pdf"))
+
+
+def test_download_scopes_generic_path_filenames_by_query_to_avoid_collisions(monkeypatch, tmp_path) -> None:
+    calls: list[str] = []
+
+    def fake_urlopen(request, timeout):  # noqa: ANN001
+        calls.append(request.full_url)
+        return _FakeResponse(
+            body=b"%PDF-1.4",
+            headers={
+                "Content-Length": "8",
+                "Content-Type": "application/pdf",
+            },
+        )
+
+    monkeypatch.setattr("src.files.downloader.urllib.request.urlopen", fake_urlopen)
+    downloader = FileDownloader(
+        target_dir=tmp_path,
+        max_file_size_bytes=1024,
+        timeout_seconds=5,
+        logger=_FakeLogger(),
+    )
+
+    first = downloader.download("https://icecat.biz/rest/product-pdf?productId=119172488&lang=en")
+    second = downloader.download("https://icecat.biz/rest/product-pdf?productId=121686358&lang=en")
+
+    assert first.path.name.endswith(".pdf")
+    assert second.path.name.endswith(".pdf")
+    assert first.path.name != second.path.name
+    assert first.path.name.startswith("product-pdf-")
+    assert second.path.name.startswith("product-pdf-")

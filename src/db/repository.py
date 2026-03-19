@@ -68,6 +68,7 @@ class TbmtRecord:
     title: str
     product_type: str
     technical_spec_text: str
+    raw_extracted_text: str | None
     spec_extractor_version: int
     matched_product_name: str | None
     datasheet_url: str | None
@@ -482,6 +483,7 @@ class TbmtHardwareRepository:
             title=row.title,
             product_type=row.product_type,
             technical_spec_text=row.technical_spec_text,
+            raw_extracted_text=getattr(row, "raw_extracted_text", None),
             spec_extractor_version=int(getattr(row, "spec_extractor_version", 0) or 0),
             matched_product_name=row.matched_product_name,
             datasheet_url=row.datasheet_url,

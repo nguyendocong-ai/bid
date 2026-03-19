@@ -56,6 +56,63 @@ SUPPLIER_PRODUCT_TYPE_HOMEPAGES: dict[tuple[str, str], str] = {
     ("Server", "Lenovo"): "https://lenovopress.lenovo.com/",
     ("Server", "HPE"): "https://www.hpe.com/psnow/",
     ("Network switch", "HPE Aruba"): "https://www.hpe.com/psnow/",
+    ("Monitor", "LG"): "https://www.lg.com/us/business/downloads",
+    ("Monitor", "Samsung"): "https://www.samsung.com/us/support/computing/monitors/",
+    ("Monitor", "Sony"): "https://pro.sony/ue_US/products/pro-displays",
+}
+SUPPLIER_PRODUCT_TYPE_REPO_ENTRYPOINTS: dict[tuple[str, str], tuple[str, ...]] = {
+    (
+        "Monitor",
+        "LG",
+    ): (
+        "https://www.lg.com/us/business/downloads",
+        "https://www.lg.com/us/business/commercial-display/resources-hub",
+        "https://www.lg.com/us/business/commercial-displays",
+    ),
+    (
+        "Monitor",
+        "Samsung",
+    ): (
+        "https://www.samsung.com/us/support/computing/monitors/",
+        "https://www.samsung.com/us/business/displays/",
+        "https://www.samsung.com/us/support_sitemap.xml",
+        "https://www.samsung.com/us/us-pd-b2b-sitemap.xml",
+    ),
+    (
+        "Monitor",
+        "Sony",
+    ): (
+        "https://pro.sony/ue_US/products/pro-displays",
+    ),
+}
+SUPPLIER_PRODUCT_TYPE_ALLOWED_CRAWL_PREFIXES: dict[tuple[str, str], tuple[str, ...]] = {
+    (
+        "Monitor",
+        "LG",
+    ): (
+        "https://www.lg.com/us/business/",
+        "https://solutions.lg.com/us/",
+    ),
+    (
+        "Monitor",
+        "Samsung",
+    ): (
+        "https://www.samsung.com/us/business/displays/",
+        "https://www.samsung.com/us/business/computing/monitors/",
+        "https://www.samsung.com/us/support/computing/monitors/",
+    ),
+    (
+        "Monitor",
+        "Sony",
+    ): (
+        "https://pro.sony/ue_US/products/pro-displays",
+        "https://pro.sony/ue_US/products/monitors",
+    ),
+}
+SUPPLIER_ADDITIONAL_DOCUMENT_DOMAINS: dict[str, tuple[str, ...]] = {
+    "LG": ("media.us.lg.com", "solutions.lg.com"),
+    "Samsung": ("image-us.samsung.com",),
+    "Sony": ("sony.com", "pro.sony"),
 }
 SUPPLIER_PRODUCT_TYPE_PRIMARY_QUERY_ONLY: set[tuple[str, str]] = {
     ("Server", "Lenovo"),
@@ -78,6 +135,11 @@ PRODUCT_TYPE_QUERY_ALIASES: dict[str, tuple[str, ...]] = {
 # Reserved for future targeted site-crawl fallbacks when a supplier/product_type pair
 # has been validated to produce useful documents without excessive latency.
 SEED_ONLY_CRAWL_FALLBACK_QUERIES: dict[str, str] = {}
+SUPPLIER_PRODUCT_TYPE_CRAWL_FALLBACK_QUERIES: dict[tuple[str, str], str] = {
+    ("Monitor", "LG"): "commercial display",
+    ("Monitor", "Samsung"): "monitor",
+    ("Monitor", "Sony"): "professional display",
+}
 PRIMARY_DATASHEET_URL_PATTERNS = (
     re.compile(r"https?://lenovopress\.lenovo\.com/ds[0-9a-z_-]*\.pdf(?:$|[?#])", re.IGNORECASE),
 )
@@ -185,6 +247,7 @@ HIGH_VALUE_PATH_PATTERN = re.compile(
     r"/(product|products|camera|switch|server|monitor|storage|datasheet|download|spec|support|resource|document)(/|$)",
     re.IGNORECASE,
 )
+HTML_URL_PATTERN = re.compile(r'href=["\']([^"\']+)["\']', re.IGNORECASE)
 
 STEALTH_INIT_SCRIPT = """
 Object.defineProperty(navigator, 'webdriver', { get: () => undefined });
@@ -290,6 +353,7 @@ class SupplierDatasheetCrawler:
             supplier_output_before = len(output)
             for query in supplier_queries:
                 datasheet_urls = self._search_datasheets_for_supplier(
+                    product_type=product_type,
                     supplier=supplier,
                     homepage=homepage,
                     query=query,
@@ -309,10 +373,12 @@ class SupplierDatasheetCrawler:
             if len(output) == supplier_output_before:
                 fallback_query = self._seed_only_crawl_fallback_query(
                     product_type=product_type,
+                    supplier=supplier,
                     queries=supplier_queries,
                 )
                 if fallback_query:
                     datasheet_urls = self._search_datasheets_for_supplier(
+                        product_type=product_type,
                         supplier=supplier,
                         homepage=homepage,
                         query=fallback_query,
@@ -362,9 +428,21 @@ class SupplierDatasheetCrawler:
 
     @staticmethod
     def _seed_only_crawl_fallback_query(
-        *, product_type: str | None, queries: tuple[str, ...] | list[str]
+        *,
+        product_type: str | None,
+        supplier: str | None = None,
+        queries: tuple[str, ...] | list[str],
     ) -> str | None:
         normalized_product_type = " ".join((product_type or "").split()).strip()
+        normalized_supplier = " ".join((supplier or "").split()).strip()
+        supplier_specific = SUPPLIER_PRODUCT_TYPE_CRAWL_FALLBACK_QUERIES.get(
+            (normalized_product_type, normalized_supplier)
+        )
+        if supplier_specific:
+            for query in queries:
+                if query.lower() == supplier_specific.lower():
+                    return query
+            return supplier_specific
         preferred = SEED_ONLY_CRAWL_FALLBACK_QUERIES.get(normalized_product_type)
         if preferred:
             for query in queries:
@@ -389,11 +467,13 @@ class SupplierDatasheetCrawler:
     def _search_datasheet_for_supplier(
         self,
         *,
+        product_type: str,
         supplier: str,
         homepage: str,
         query: str,
     ) -> str | None:
         urls = self._search_datasheets_for_supplier(
+            product_type=product_type,
             supplier=supplier,
             homepage=homepage,
             query=query,
@@ -407,6 +487,7 @@ class SupplierDatasheetCrawler:
     def _search_datasheets_for_supplier(
         self,
         *,
+        product_type: str,
         supplier: str,
         homepage: str,
         query: str,
@@ -419,11 +500,18 @@ class SupplierDatasheetCrawler:
             return urls
 
         supplier_domain = self._extract_domain(homepage)
+        allowed_document_domains = self._allowed_document_domains_for_supplier(
+            supplier=supplier,
+            homepage=homepage,
+        )
         seeded_candidates: list[str] = []
         if supplier_domain:
             seeded_candidates = self._seed_datasheet_urls(
+                product_type=product_type,
+                supplier=supplier,
                 homepage=homepage,
                 supplier_domain=supplier_domain,
+                allowed_document_domains=allowed_document_domains,
                 query=query,
             )
             seeded_candidates = self._select_output_urls(
@@ -478,11 +566,13 @@ class SupplierDatasheetCrawler:
             # Playwright Sync API cannot run directly inside an active asyncio loop.
             output = self._run_in_thread(
                 self._search_datasheets_on_supplier_site,
+                product_type=product_type,
                 supplier=supplier,
                 homepage=homepage,
                 query=query,
                 excluded_urls=excluded_urls,
                 max_results=max_results,
+                allowed_document_domains=allowed_document_domains,
                 seeded_candidates=seeded_candidates,
                 crawl_limit_override=fallback_crawl_limit,
                 progress_state=progress_state,
@@ -492,11 +582,13 @@ class SupplierDatasheetCrawler:
             return cache_and_return(seeded_candidates)
 
         output = self._search_datasheets_on_supplier_site(
+            product_type=product_type,
             supplier=supplier,
             homepage=homepage,
             query=query,
             excluded_urls=excluded_urls,
             max_results=max_results,
+            allowed_document_domains=allowed_document_domains,
             seeded_candidates=seeded_candidates,
             crawl_limit_override=fallback_crawl_limit,
         )
@@ -507,16 +599,23 @@ class SupplierDatasheetCrawler:
     def _search_datasheet_on_supplier_site(
         self,
         *,
+        product_type: str,
         supplier: str,
         homepage: str,
         query: str,
     ) -> str | None:
+        allowed_document_domains = self._allowed_document_domains_for_supplier(
+            supplier=supplier,
+            homepage=homepage,
+        )
         urls = self._search_datasheets_on_supplier_site(
+            product_type=product_type,
             supplier=supplier,
             homepage=homepage,
             query=query,
             excluded_urls=set(),
             max_results=1,
+            allowed_document_domains=allowed_document_domains,
         )
         if urls:
             return urls[0]
@@ -525,11 +624,13 @@ class SupplierDatasheetCrawler:
     def _search_datasheets_on_supplier_site(
         self,
         *,
+        product_type: str,
         supplier: str,
         homepage: str,
         query: str,
         excluded_urls: set[str],
         max_results: int,
+        allowed_document_domains: tuple[str, ...],
         seeded_candidates: list[str] | None = None,
         crawl_limit_override: int | None = None,
         progress_state: dict[str, object] | None = None,
@@ -560,6 +661,11 @@ class SupplierDatasheetCrawler:
         if not supplier_domain:
             self._update_progress(progress_state, stage="invalid_supplier_domain")
             return []
+        allowed_crawl_prefixes = self._allowed_crawl_prefixes_for_supplier(
+            product_type=product_type,
+            supplier=supplier,
+            homepage=homepage,
+        )
 
         try:
             self._update_progress(progress_state, stage="launch_playwright")
@@ -608,11 +714,15 @@ class SupplierDatasheetCrawler:
                         stage="crawl_site",
                         per_call_limit=per_call_limit,
                         crawl_limit=crawl_limit,
+                        allowed_crawl_prefixes=allowed_crawl_prefixes,
                     )
                     if seeded_candidates is None:
                         seeded_candidates = self._seed_datasheet_urls(
+                            product_type=product_type,
+                            supplier=supplier,
                             homepage=homepage,
                             supplier_domain=supplier_domain,
+                            allowed_document_domains=allowed_document_domains,
                             query=query,
                             progress_state=progress_state,
                         )
@@ -644,8 +754,14 @@ class SupplierDatasheetCrawler:
                         return seeded_candidates
                     crawled_urls, datasheet_candidates = self._crawl_all_site_urls(
                         context=context,
-                        homepage=homepage,
+                        start_urls=self._crawl_entrypoints_for_supplier(
+                            product_type=product_type,
+                            supplier=supplier,
+                            homepage=homepage,
+                        ),
                         supplier_domain=supplier_domain,
+                        allowed_document_domains=allowed_document_domains,
+                        allowed_crawl_prefixes=allowed_crawl_prefixes,
                         query=query,
                         max_pages=crawl_limit,
                         progress_state=progress_state,
@@ -686,6 +802,7 @@ class SupplierDatasheetCrawler:
                                 context=context,
                                 product_url=result_url,
                                 supplier_domain=supplier_domain,
+                                allowed_document_domains=allowed_document_domains,
                                 max_results=per_call_limit,
                             )
                             for datasheet_url in datasheet_urls:
@@ -972,14 +1089,27 @@ class SupplierDatasheetCrawler:
         self,
         *,
         context,
-        homepage: str,
+        start_urls: tuple[str, ...],
         supplier_domain: str,
+        allowed_document_domains: tuple[str, ...],
+        allowed_crawl_prefixes: tuple[str, ...],
         query: str,
         max_pages: int,
         progress_state: dict[str, object] | None = None,
     ) -> tuple[list[str], list[str]]:
-        queue: deque[str] = deque([homepage])
-        queued: set[str] = {self._normalize_compare_url(homepage)}
+        normalized_start_urls = tuple(
+            value
+            for value in start_urls
+            if value and self._normalize_compare_url(value)
+        )
+        if not normalized_start_urls:
+            return [], []
+        queue: deque[str] = deque(normalized_start_urls)
+        queued: set[str] = {
+            self._normalize_compare_url(value)
+            for value in normalized_start_urls
+            if self._normalize_compare_url(value)
+        }
         visited: set[str] = set()
         crawled_urls: list[str] = []
         datasheet_candidates: list[str] = []
@@ -1020,6 +1150,8 @@ class SupplierDatasheetCrawler:
                 continue
             if not self._is_crawlable_page_url(current_url):
                 continue
+            if not self._url_matches_any_prefix(current_url, allowed_crawl_prefixes):
+                continue
 
             page = context.new_page()
             try:
@@ -1032,6 +1164,8 @@ class SupplierDatasheetCrawler:
                     page=page,
                     base_url=current_url,
                     supplier_domain=supplier_domain,
+                    allowed_document_domains=allowed_document_domains,
+                    allowed_crawl_prefixes=allowed_crawl_prefixes,
                     queue=queue,
                     queued=queued,
                     visited=visited,
@@ -1045,6 +1179,8 @@ class SupplierDatasheetCrawler:
                     page=page,
                     base_url=current_url,
                     supplier_domain=supplier_domain,
+                    allowed_document_domains=allowed_document_domains,
+                    allowed_crawl_prefixes=allowed_crawl_prefixes,
                     queue=queue,
                     queued=queued,
                     visited=visited,
@@ -1066,12 +1202,38 @@ class SupplierDatasheetCrawler:
         )
         return crawled_urls, self._sort_urls_by_query_relevance(urls=datasheet_candidates, query=query)
 
+    @staticmethod
+    def _crawl_entrypoints_for_supplier(
+        *,
+        product_type: str | None,
+        supplier: str | None,
+        homepage: str,
+    ) -> tuple[str, ...]:
+        output: list[str] = []
+        seen: set[str] = set()
+        for value in (homepage, *SupplierDatasheetCrawler._repo_entrypoints_for_supplier(
+            product_type=product_type,
+            supplier=supplier,
+            homepage=homepage,
+        )):
+            normalized = " ".join((value or "").split()).strip()
+            if not normalized:
+                continue
+            key = normalized.lower()
+            if key in seen:
+                continue
+            seen.add(key)
+            output.append(normalized)
+        return tuple(output)
+
     def _scan_page_links(
         self,
         *,
         page,
         base_url: str,
         supplier_domain: str,
+        allowed_document_domains: tuple[str, ...],
+        allowed_crawl_prefixes: tuple[str, ...],
         queue: deque[str],
         queued: set[str],
         visited: set[str],
@@ -1102,7 +1264,10 @@ class SupplierDatasheetCrawler:
             if not compare:
                 continue
             hint = f"{text} {normalized}".strip()
-            if DOCUMENT_HINT_PATTERN.search(hint):
+            if DOCUMENT_HINT_PATTERN.search(hint) and self._url_matches_any_domain(
+                normalized,
+                allowed_document_domains,
+            ):
                 if compare not in datasheet_seen:
                     datasheet_seen.add(compare)
                     datasheet_candidates.append(normalized)
@@ -1115,6 +1280,8 @@ class SupplierDatasheetCrawler:
                 continue
             if self._is_low_value_path(normalized):
                 continue
+            if not self._url_matches_any_prefix(normalized, allowed_crawl_prefixes):
+                continue
             queued.add(compare)
             priority = self._queue_priority_score(url=normalized, hint=hint)
             if priority >= 2:
@@ -1125,13 +1292,35 @@ class SupplierDatasheetCrawler:
     def _seed_datasheet_urls(
         self,
         *,
+        product_type: str | None = None,
+        supplier: str | None = None,
         homepage: str,
         supplier_domain: str,
+        allowed_document_domains: tuple[str, ...] | None = None,
         query: str,
         progress_state: dict[str, object] | None = None,
     ) -> list[str]:
         if not self._url_seeding_enabled:
             return []
+        normalized_allowed_document_domains = tuple(
+            domain for domain in (allowed_document_domains or (supplier_domain,)) if domain
+        )
+        repo_seeded = self._seed_datasheet_urls_from_repo_entrypoints(
+            product_type=product_type,
+            supplier=supplier,
+            homepage=homepage,
+            query=query,
+            allowed_document_domains=normalized_allowed_document_domains,
+        )
+        if repo_seeded:
+            self._log_info(
+                "supplier_repo_seed_completed",
+                homepage=homepage,
+                query=query,
+                seeded_count=len(repo_seeded),
+                supplier=supplier,
+                product_type=product_type,
+            )
         self._update_progress(progress_state, stage="seed_urls")
         self._log_info(
             "supplier_url_seeding_started",
@@ -1163,17 +1352,16 @@ class SupplierDatasheetCrawler:
             )
             return []
         if not seeded:
-            self._update_progress(progress_state, stage="seed_urls_completed", datasheet_candidate_count=0)
-            return []
+            seeded = []
 
         output: list[str] = []
         seen: set[str] = set()
         filtered_language_count = 0
-        for raw_url in seeded:
+        for raw_url in self._merge_urls(repo_seeded, seeded):
             normalized = self._normalize_url(base_url=homepage, raw_url=raw_url)
             if not normalized:
                 continue
-            if not self._url_matches_domain(normalized, supplier_domain):
+            if not self._url_matches_any_domain(normalized, normalized_allowed_document_domains):
                 continue
             if not self._is_probable_datasheet_url(normalized):
                 continue
@@ -1206,6 +1394,88 @@ class SupplierDatasheetCrawler:
             filtered_cached_count=filtered_cached_count,
         )
         return cached_filtered_ranked
+
+    def _seed_datasheet_urls_from_repo_entrypoints(
+        self,
+        *,
+        product_type: str | None,
+        supplier: str | None,
+        homepage: str,
+        query: str,
+        allowed_document_domains: tuple[str, ...],
+    ) -> list[str]:
+        entrypoints = self._repo_entrypoints_for_supplier(
+            product_type=product_type,
+            supplier=supplier,
+            homepage=homepage,
+        )
+        if not entrypoints:
+            return []
+        output: list[str] = []
+        seen: set[str] = set()
+        for entrypoint in entrypoints:
+            for raw_url in self._collect_candidate_urls_from_repo_entrypoint(entrypoint=entrypoint):
+                normalized = self._normalize_url(base_url=entrypoint, raw_url=raw_url)
+                if not normalized:
+                    continue
+                if not self._url_matches_any_domain(normalized, allowed_document_domains):
+                    continue
+                if not self._is_allowed_seed_language_url(normalized):
+                    continue
+                if not self._is_probable_datasheet_url(normalized):
+                    continue
+                compare = self._normalize_compare_url(normalized)
+                if not compare or compare in seen:
+                    continue
+                seen.add(compare)
+                output.append(normalized)
+        ranked = self._sort_urls_by_query_relevance(urls=output, query=query)
+        return self._filter_primary_datasheet_urls(ranked)
+
+    @staticmethod
+    def _repo_entrypoints_for_supplier(
+        *,
+        product_type: str | None,
+        supplier: str | None,
+        homepage: str,
+    ) -> tuple[str, ...]:
+        normalized_product_type = " ".join((product_type or "").split()).strip()
+        normalized_supplier = " ".join((supplier or "").split()).strip()
+        output: list[str] = []
+        seen: set[str] = set()
+        for value in SUPPLIER_PRODUCT_TYPE_REPO_ENTRYPOINTS.get((normalized_product_type, normalized_supplier), ()):
+            normalized = " ".join((value or "").split()).strip()
+            if not normalized:
+                continue
+            key = normalized.lower()
+            if key in seen:
+                continue
+            seen.add(key)
+            output.append(normalized)
+        return tuple(output)
+
+    def _collect_candidate_urls_from_repo_entrypoint(self, *, entrypoint: str) -> list[str]:
+        import urllib.request
+
+        request = urllib.request.Request(
+            entrypoint,
+            headers={
+                "User-Agent": "Mozilla/5.0",
+                "Accept-Language": "en-US,en;q=0.9",
+            },
+        )
+        try:
+            with urllib.request.urlopen(request, timeout=max(5, self._timeout_ms // 1000)) as response:
+                content_type = (response.headers.get("Content-Type") or "").lower()
+                body = response.read().decode("utf-8", errors="ignore")
+        except Exception:
+            return []
+        candidate_urls: list[str] = []
+        if entrypoint.lower().endswith(".xml") or "xml" in content_type:
+            candidate_urls.extend(re.findall(r"<loc>(.*?)</loc>", body, flags=re.IGNORECASE))
+        candidate_urls.extend(HTML_URL_PATTERN.findall(body or ""))
+        candidate_urls.extend(re.findall(r"https?://[^\\s\"'<>]+", body or "", flags=re.IGNORECASE))
+        return candidate_urls
 
     async def _seed_datasheet_urls_async(self, *, homepage: str, query: str) -> list[str]:
         try:
@@ -1501,11 +1771,19 @@ class SupplierDatasheetCrawler:
             score += 2
         return score
 
-    def _extract_datasheet_from_product_page(self, *, context, product_url: str, supplier_domain: str) -> str | None:
+    def _extract_datasheet_from_product_page(
+        self,
+        *,
+        context,
+        product_url: str,
+        supplier_domain: str,
+        allowed_document_domains: tuple[str, ...],
+    ) -> str | None:
         urls = self._extract_datasheet_links_from_product_page(
             context=context,
             product_url=product_url,
             supplier_domain=supplier_domain,
+            allowed_document_domains=allowed_document_domains,
             max_results=1,
         )
         if urls:
@@ -1518,12 +1796,13 @@ class SupplierDatasheetCrawler:
         context,
         product_url: str,
         supplier_domain: str,
+        allowed_document_domains: tuple[str, ...],
         max_results: int | None = None,
     ) -> list[str]:
         limit = max(1, int(max_results if max_results is not None else self._max_result_links))
         if (
             self._is_probable_datasheet_url(product_url)
-            and self._url_matches_domain(product_url, supplier_domain)
+            and self._url_matches_any_domain(product_url, allowed_document_domains)
             and self._is_allowed_seed_language_url(product_url)
         ):
             return [product_url]
@@ -1539,6 +1818,7 @@ class SupplierDatasheetCrawler:
                 page,
                 base_url=product_url,
                 supplier_domain=supplier_domain,
+                allowed_document_domains=allowed_document_domains,
                 max_results=limit,
             )
             output: list[str] = list(direct)
@@ -1550,6 +1830,7 @@ class SupplierDatasheetCrawler:
                 page,
                 base_url=product_url,
                 supplier_domain=supplier_domain,
+                allowed_document_domains=allowed_document_domains,
                 max_results=limit,
             )
             for value in revealed:
@@ -1567,6 +1848,7 @@ class SupplierDatasheetCrawler:
         *,
         base_url: str,
         supplier_domain: str,
+        allowed_document_domains: tuple[str, ...],
         max_results: int | None = None,
     ) -> list[str]:
         limit = max(1, int(max_results if max_results is not None else self._max_result_links))
@@ -1584,7 +1866,7 @@ class SupplierDatasheetCrawler:
             normalized = self._normalize_url(base_url=base_url, raw_url=raw_href)
             if not normalized or normalized in seen:
                 continue
-            if not self._url_matches_domain(normalized, supplier_domain):
+            if not self._url_matches_any_domain(normalized, allowed_document_domains):
                 continue
             if not self._is_allowed_seed_language_url(normalized):
                 continue
@@ -1630,11 +1912,81 @@ class SupplierDatasheetCrawler:
         return domain
 
     @staticmethod
+    def _url_matches_any_domain(url: str, domains: tuple[str, ...]) -> bool:
+        candidate_domain = SupplierDatasheetCrawler._extract_domain(url)
+        if not candidate_domain:
+            return False
+        for domain in domains:
+            normalized = SupplierDatasheetCrawler._extract_domain(f"https://{domain}")
+            if not normalized:
+                continue
+            if candidate_domain == normalized or candidate_domain.endswith(f".{normalized}"):
+                return True
+        return False
+
+    @staticmethod
+    def _url_matches_any_prefix(url: str, prefixes: tuple[str, ...]) -> bool:
+        if not prefixes:
+            return True
+        candidate = SupplierDatasheetCrawler._normalize_compare_url(url)
+        if not candidate:
+            return False
+        for prefix in prefixes:
+            normalized_prefix = SupplierDatasheetCrawler._normalize_compare_url(prefix)
+            if not normalized_prefix:
+                continue
+            if candidate == normalized_prefix:
+                return True
+            if candidate.startswith(f"{normalized_prefix}/"):
+                return True
+            if candidate.startswith(f"{normalized_prefix}?"):
+                return True
+            if candidate.startswith(f"{normalized_prefix}#"):
+                return True
+        return False
+
+    @staticmethod
     def _url_matches_domain(url: str, domain: str) -> bool:
         candidate_domain = SupplierDatasheetCrawler._extract_domain(url)
         if not candidate_domain:
             return False
         return candidate_domain == domain or candidate_domain.endswith(f".{domain}")
+
+    @staticmethod
+    def _allowed_document_domains_for_supplier(*, supplier: str | None, homepage: str | None) -> tuple[str, ...]:
+        output: list[str] = []
+        seen: set[str] = set()
+        homepage_domain = SupplierDatasheetCrawler._extract_domain(homepage)
+        for value in (homepage_domain, *SUPPLIER_ADDITIONAL_DOCUMENT_DOMAINS.get((supplier or "").strip(), ())):
+            normalized = SupplierDatasheetCrawler._extract_domain(f"https://{value}") if value else ""
+            if not normalized or normalized in seen:
+                continue
+            seen.add(normalized)
+            output.append(normalized)
+        return tuple(output)
+
+    @staticmethod
+    def _allowed_crawl_prefixes_for_supplier(
+        *,
+        product_type: str | None,
+        supplier: str | None,
+        homepage: str | None,
+    ) -> tuple[str, ...]:
+        normalized_product_type = " ".join((product_type or "").split()).strip()
+        normalized_supplier = " ".join((supplier or "").split()).strip()
+        output: list[str] = []
+        seen: set[str] = set()
+        configured = SUPPLIER_PRODUCT_TYPE_ALLOWED_CRAWL_PREFIXES.get(
+            (normalized_product_type, normalized_supplier),
+            (),
+        )
+        for value in (*configured, homepage or ""):
+            normalized = SupplierDatasheetCrawler._normalize_compare_url(value)
+            if not normalized or normalized in seen:
+                continue
+            seen.add(normalized)
+            output.append(normalized)
+        return tuple(output)
 
     @staticmethod
     def _is_probable_datasheet_url(url: str) -> bool:

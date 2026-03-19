@@ -1,9 +1,35 @@
 from __future__ import annotations
 
+import threading
+import time
+from datetime import datetime
 from types import SimpleNamespace
 
+from src.ai.device_matcher import DeviceSpecBlock
+from src.db.repository import TbmtRecord
+from src.services.datasheet_relevance import (
+    _format_technical_spec_label,
+    format_technical_spec_text_for_display,
+    split_technical_spec_entries,
+)
 from src.web.server import TbmtRequestHandler, parse_date, parse_float, parse_positive_int
 from src.services.datasheet_relevance import summarize_datasheet_content
+
+
+class _FakeLogger:
+    def __init__(self) -> None:
+        self.info_calls: list[tuple[str, dict]] = []
+        self.warning_calls: list[tuple[str, dict]] = []
+        self.exception_calls: list[tuple[str, dict]] = []
+
+    def info(self, message: str, *, extra: dict | None = None) -> None:
+        self.info_calls.append((message, extra or {}))
+
+    def warning(self, message: str, *, extra: dict | None = None) -> None:
+        self.warning_calls.append((message, extra or {}))
+
+    def exception(self, message: str, *, extra: dict | None = None) -> None:
+        self.exception_calls.append((message, extra or {}))
 
 
 def test_parse_positive_int_clamps_range() -> None:
@@ -25,6 +51,237 @@ def test_parse_float_clamps_range() -> None:
     assert parse_float("-1", default=0.1, minimum=0.0, maximum=1.0) == 0.0
     assert parse_float("3", default=0.1, minimum=0.0, maximum=1.0) == 1.0
     assert parse_float("abc", default=0.25, minimum=0.0, maximum=1.0) == 0.25
+
+
+def test_serialize_tbmt_record_rederives_display_technical_spec_text_from_raw_source(monkeypatch) -> None:
+    handler = object.__new__(TbmtRequestHandler)
+    record = TbmtRecord(
+        id=1,
+        ma_tbmt="TBMT-001",
+        title="Mua may tinh",
+        product_type="Computer",
+        technical_spec_text=(
+            "25 Bo may tinh de ban\n"
+            "- CPU: Intel Core i7.\n"
+            "- He thong quan ly: ISO 9001:2015.\n"
+            "- Duoc cong bo hop quy theo Thong tu 02/2024/TT-BTTTT."
+        ),
+        raw_extracted_text=(
+            "25 Bo may tinh de ban\n"
+            "- CPU: Intel Core i7.\n"
+            "- He thong quan ly: ISO 9001:2015.\n"
+            "- Duoc cong bo hop quy theo Thong tu 02/2024/TT-BTTTT."
+        ),
+        spec_extractor_version=0,
+        matched_product_name=None,
+        datasheet_url=None,
+        suppliers=None,
+        source_url="https://example.com/tbmt-001",
+        created_at=datetime(2026, 3, 19, 8, 0, 0),
+    )
+
+    from src.ai.spec_extractor import TechnicalSpecExtractor
+
+    monkeypatch.setattr(
+        TechnicalSpecExtractor,
+        "extract",
+        lambda self, _raw_text: SimpleNamespace(technical_spec_text="25 Bo may tinh de ban\n- CPU: Intel Core i7."),
+    )
+
+    payload = handler._serialize_tbmt_record(record)
+
+    assert payload["technical_spec_text"] == "25 Bo may tinh de ban\n- CPU: Intel Core i7."
+    assert payload["display_technical_spec_text"] == "- CPU: Intel Core i7"
+
+
+def test_serialize_tbmt_record_rederives_display_technical_spec_text_from_existing_spec_when_raw_missing(monkeypatch) -> None:
+    handler = object.__new__(TbmtRequestHandler)
+    record = TbmtRecord(
+        id=2,
+        ma_tbmt="TBMT-002",
+        title="Mua may tinh",
+        product_type="Computer",
+        technical_spec_text="25 Bo may tinh de ban\n- CPU: Intel Core i7.\n- ISO 9001:2015.",
+        raw_extracted_text=None,
+        spec_extractor_version=0,
+        matched_product_name=None,
+        datasheet_url=None,
+        suppliers=None,
+        source_url="https://example.com/tbmt-002",
+        created_at=datetime(2026, 3, 19, 8, 5, 0),
+    )
+
+    from src.ai.spec_extractor import TechnicalSpecExtractor
+
+    monkeypatch.setattr(
+        TechnicalSpecExtractor,
+        "extract",
+        lambda self, raw_text: SimpleNamespace(technical_spec_text=f"CLEAN::{raw_text.splitlines()[0]}"),
+    )
+
+    payload = handler._serialize_tbmt_record(record)
+
+    assert payload["technical_spec_text"] == "CLEAN::25 Bo may tinh de ban"
+    assert payload["display_technical_spec_text"] == "CLEAN::25 Bo may tinh de ban"
+
+
+def test_do_get_ignores_client_disconnect_without_logging_internal_error() -> None:
+    logger = _FakeLogger()
+    handler = object.__new__(TbmtRequestHandler)
+    handler.server = SimpleNamespace(logger=logger)
+    handler.client_address = ("127.0.0.1", 12345)
+    handler.path = "/tbmt?sort_dir=desc&page=1&page_size=20"
+
+    def _raise_disconnect(_query: str) -> None:
+        raise ConnectionAbortedError(10053, "socket closed by client")
+
+    handler._serve_tbmt_list = _raise_disconnect
+
+    handler.do_GET()
+
+    assert logger.exception_calls == []
+    assert logger.info_calls
+    assert logger.info_calls[0][0] == "api_client_disconnected"
+    assert logger.info_calls[0][1]["path"] == "/tbmt"
+
+
+def test_do_get_swallows_disconnect_while_sending_internal_error_response() -> None:
+    logger = _FakeLogger()
+    handler = object.__new__(TbmtRequestHandler)
+    handler.server = SimpleNamespace(logger=logger)
+    handler.client_address = ("127.0.0.1", 12345)
+    handler.path = "/tbmt?sort_dir=desc&page=1&page_size=20"
+
+    def _raise_runtime(_query: str) -> None:
+        raise RuntimeError("boom")
+
+    def _raise_disconnect(_status_code, _payload) -> None:
+        raise ConnectionAbortedError(10053, "socket closed by client")
+
+    handler._serve_tbmt_list = _raise_runtime
+    handler._send_json = _raise_disconnect
+
+    handler.do_GET()
+
+    assert len(logger.exception_calls) == 1
+    assert logger.exception_calls[0][0] == "api_request_failed"
+    assert logger.info_calls
+    assert logger.info_calls[0][0] == "api_client_disconnected"
+
+
+def test_prefetch_live_datasheet_contents_fetches_unique_urls_and_updates_map() -> None:
+    logger = _FakeLogger()
+    handler = object.__new__(TbmtRequestHandler)
+    handler.server = SimpleNamespace(
+        logger=logger,
+        live_datasheet_text_cache={},
+    )
+    fetched_urls: list[str] = []
+
+    def _fake_fetch(url: str) -> str:
+        fetched_urls.append(url)
+        return f"text::{url.rsplit('/', 1)[-1]}"
+
+    handler._fetch_live_datasheet_text = _fake_fetch
+
+    content_map = handler._prefetch_live_datasheet_contents(
+        urls=[
+            "https://example.com/spec-a.pdf",
+            "https://example.com/spec-a.pdf",
+            "https://example.com/spec-b.pdf",
+        ],
+        datasheet_content_map={},
+    )
+
+    assert fetched_urls.count("https://example.com/spec-a.pdf") == 1
+    assert fetched_urls.count("https://example.com/spec-b.pdf") == 1
+    assert content_map["https://example.com/spec-a.pdf"] == "text::spec-a.pdf"
+    assert content_map["https://example.com/spec-b.pdf"] == "text::spec-b.pdf"
+
+
+def test_prefetch_live_datasheet_contents_uses_runtime_cache_without_refetch() -> None:
+    logger = _FakeLogger()
+    normalized_url = "https://example.com/spec-a.pdf"
+    handler = object.__new__(TbmtRequestHandler)
+    handler.server = SimpleNamespace(
+        logger=logger,
+        live_datasheet_text_cache={normalized_url: "cached-live-text"},
+    )
+
+    def _raise_if_called(_url: str) -> str:
+        raise AssertionError("fetch should not be called when runtime cache already has the datasheet text")
+
+    handler._fetch_live_datasheet_text = _raise_if_called
+
+    content_map = handler._prefetch_live_datasheet_contents(
+        urls=["https://example.com/spec-a.pdf"],
+        datasheet_content_map={},
+    )
+
+    assert content_map[normalized_url] == "cached-live-text"
+
+
+def test_search_upload_device_blocks_runs_multiple_blocks_in_parallel_and_preserves_order() -> None:
+    handler = object.__new__(TbmtRequestHandler)
+    thread_ids: list[int] = []
+    completion_order: list[str] = []
+    lock = threading.Lock()
+    delays = {
+        "spec block 1": 0.09,
+        "spec block 2": 0.03,
+        "spec block 3": 0.01,
+    }
+
+    def _fake_search_datasheets_by_technical_spec(
+        *,
+        technical_spec: str,
+        product_type: str | None,
+        supplier: str | None,
+        min_score: float,
+        top_k: int,
+    ) -> dict:
+        time.sleep(delays[technical_spec])
+        with lock:
+            thread_ids.append(threading.get_ident())
+            completion_order.append(technical_spec)
+        return {
+            "product_type": product_type or "Hardware equipment",
+            "items": [
+                {
+                    "datasheet_url": f"https://example.com/{technical_spec.replace(' ', '-')}.pdf",
+                    "retrieval_spec_text": f"matched::{technical_spec}",
+                    "source": "datasheet",
+                    "score": 0.9,
+                    "supplier": supplier,
+                    "product_name": technical_spec.upper(),
+                    "vector_key": f"key::{technical_spec}",
+                }
+            ],
+        }
+
+    handler._search_datasheets_by_technical_spec = _fake_search_datasheets_by_technical_spec
+
+    results = handler._search_upload_device_blocks(
+        device_blocks=[
+            DeviceSpecBlock(index=1, label="Device 1", text="spec block 1", product_type="Hardware equipment"),
+            DeviceSpecBlock(index=2, label="Device 2", text="spec block 2", product_type="Camera"),
+            DeviceSpecBlock(index=3, label="Device 3", text="spec block 3", product_type="Network switch"),
+        ],
+        requested_product_type="Monitor",
+        supplier="Test Supplier",
+        min_score=0.1,
+        top_k=3,
+        generic_product_type="Hardware equipment",
+    )
+
+    assert completion_order != ["spec block 1", "spec block 2", "spec block 3"]
+    assert len(set(thread_ids)) >= 2
+    assert [entry["device_row"]["index"] for entry in results] == [1, 2, 3]
+    assert [entry["device_row"]["device_name"] for entry in results] == ["Device 1", "Device 2", "Device 3"]
+    assert results[0]["device_row"]["product_type"] == "Monitor"
+    assert results[1]["device_row"]["product_type"] == "Camera"
+    assert results[2]["device_row"]["product_type"] == "Network switch"
+    assert [item["device_index"] for entry in results for item in entry["items"]] == [1, 2, 3]
 
 
 def test_extract_relevant_datasheet_specs_matches_related_technical_lines() -> None:
@@ -51,9 +308,9 @@ def test_extract_relevant_datasheet_specs_matches_related_technical_lines() -> N
         datasheet_content=datasheet_text,
     )
 
-    assert "Image Sensor" in extracted
+    assert 'Cam bien: 1/3" Progressive Scan CMOS' in extracted
     assert "Video Compression" in extracted
-    assert "Image Enhancement" in extracted
+    assert "BLC, HLC, 3D DNR" in extracted
     assert "PoE" in extracted
     assert "IP67" in extracted
     assert "Warranty period" not in extracted
@@ -249,7 +506,7 @@ def test_extract_relevant_datasheet_specs_skips_product_summary_chunks() -> None
         datasheet_content=datasheet_text,
     )
 
-    assert "CMOS" in extracted
+    assert "1 / 2.7" in extracted
     assert "Icecat product:" not in extracted
 
 
@@ -290,10 +547,142 @@ def test_extract_relevant_datasheet_specs_keeps_camera_bullet_lines_and_skips_gr
     assert "Power source type: DC, PoE" in extracted
     assert "?Canh bao:" in extracted
     assert "?Chuan bao ve:" in extracted
-    assert "?Tam nhin IR/Warm Light >= 50m." in extracted
-    assert "?Hoat dong ngoai troi, chiu moi truong nhiet do cao/thap." in extracted
+    assert "?Hong ngoai (IR):" in extracted
+    assert "?Chong nguoc sang:" in extracted
     assert "Graphic Card" not in extracted
     assert "Supported graphics resolutions" not in extracted
+
+
+def test_extract_relevant_datasheet_specs_shortens_bullet_camera_labels_to_field_names() -> None:
+    handler = object.__new__(TbmtRequestHandler)
+    technical_spec = (
+        "\u2022\u0110\u1ed9 ph\u00e2n gi\u1ea3i t\u1ed1i thi\u1ec3u 2MP (1920\u00d71080).\n"
+        "\u2022C\u1ea3m bi\u1ebfn 1/2.7\" CMOS, h\u1ed7 tr\u1ee3 \u00e1nh s\u00e1ng y\u1ebfu.\n"
+        "\u2022Chu\u1ea9n n\u00e9n H.265/H.264+ ti\u1ebft ki\u1ec7m b\u0103ng th\u00f4ng.\n"
+    )
+    datasheet_text = """
+    Max. Resolution 2304 x 1296 pixels
+    Optical sensor size: 25.4 / 2.8 mm (1 / 2.8")
+    Video compression formats H.264, H.265
+    """
+
+    extracted = handler._extract_relevant_datasheet_specs(
+        technical_spec_text=technical_spec,
+        datasheet_content=datasheet_text,
+    )
+
+    assert "\u2022\u0110\u1ed9 ph\u00e2n gi\u1ea3i: Max. Resolution 2304 x 1296 pixels" in extracted
+    assert "\u2022C\u1ea3m bi\u1ebfn: Optical sensor size: 25.4 / 2.8 mm (1 / 2.8\")" in extracted
+    assert "\u2022Chu\u1ea9n n\u00e9n: Video compression formats H.264, H.265" in extracted
+    assert "\u2022C\u1ea3m bi\u1ebfn 1/2.7" not in extracted
+    assert "\u2022Chu\u1ea9n n\u00e9n H.265/H.264+" not in extracted
+
+
+def test_split_technical_spec_entries_strips_pipe_row_prefix_and_dedupes_tail_lines() -> None:
+    technical_spec = (
+        "1 | IR Fixed-Focal Dome Network Camera | IR Fixed-Focal Dome Network Camera | C\u1ea3m bi\u1ebfn t\u1ed1i thi\u1ec3u 1/2.9\u201d 4MP PS CMOS, 4 MP (2688 \u00d71520) @25/30 fps,\n"
+        "H\u1ed7 tr\u1ee3 chu\u1ea9n H.265, H.264 encoding\n"
+        "H\u1ed7 tr\u1ee3 c\u00e1c giao th\u1ee9c: IPv6, IPv4, RTP, HTTP\n"
+        "H\u1ed7 tr\u1ee3 c\u00e1c tr\u00ecnh duy\u1ec7t IE, Chrome, Firefox\n"
+        "H\u1ed7 tr\u1ee3 c\u00e1c giao th\u1ee9c: IPv6, IPv4, RTP, HTTP\n"
+        "H\u1ed7 tr\u1ee3 c\u00e1c tr\u00ecnh duy\u1ec7t IE, Chrome, Firefox.\n"
+    )
+
+    entries = split_technical_spec_entries(technical_spec)
+    labels = [_format_technical_spec_label(entry) for entry in entries]
+
+    assert entries[0].startswith("C\u1ea3m bi\u1ebfn t\u1ed1i thi\u1ec3u")
+    assert labels == [
+        "C\u1ea3m bi\u1ebfn:",
+        "Chu\u1ea9n n\u00e9n:",
+        "Giao th\u1ee9c:",
+        "Tr\u00ecnh duy\u1ec7t h\u1ed7 tr\u1ee3:",
+    ]
+
+
+def test_split_technical_spec_entries_shortens_mixed_camera_requirement_labels() -> None:
+    technical_spec = (
+        "C\u1ea3m bi\u1ebfn t\u1ed1i thi\u1ec3u 1/2.9” 4MP PS CMOS, 4 MP (2688 \u00d71520) @25/30 fps,\n"
+        "H\u1ed7 tr\u1ee3 chu\u1ea9n H.265, H.264 encoding\n"
+        "WDR (\u2265120dB), Day/Night (ICR), 3D NR, ROI, AWB, AGC, BLC, HLC.\n"
+        "H\u1ed7 tr\u1ee3 t\u1ed1i thi\u1ec3u Dual stream, 3.6 mm Fixed Lens v\u00e0 d\u1ea3i IR t\u1ed1i thi\u1ec3u 30 Mtr\n"
+        "Micro t\u00edch h\u1ee3p, t\u1ed1i thi\u1ec3u 1 k\u00eanh Audio input v\u00e0 1 k\u00eanh Audio output.\n"
+        "H\u1ed7 tr\u1ee3 c\u00e1c giao th\u1ee9c: IPv6, IPv4, DNS,RTCP, NTP, RTP, HTTP, HTTPS, TCP/IP, PPPoE, NFS, UDP, ICMP, SSL, DHCP, SMTP, RTSPS, ONVIF (Profie S, Profie G, Profie T); SFTP, NAS\u2026.\n"
+        "Alarm event: Network disconnection, IP conflict, illegal access, Motion detection, Video tampering, Tripwire, Intrusion, Scene changing, Audio detection, External alarm, SMD, Security exception.\n"
+        "H\u1ed7 tr\u1ee3 SDK, API, v\u00e0 \u0111\u00e1p \u1ee9ng c\u00e1c ti\u00eau chu\u1ea9n an to\u00e0n theo qui \u0111\u1ecbnh.\n"
+        "H\u1ed7 tr\u1ee3 c\u00e1c tr\u00ecnh duy\u1ec7t IE, Chrome, Firefox\n"
+        "\u0110\u00e1p \u1ee9ng chu\u1ea9n IP67 & IK10, 12 VDC/PoE (802.3af)"
+    )
+
+    entries = split_technical_spec_entries(technical_spec)
+    labels = [_format_technical_spec_label(entry) for entry in entries]
+
+    assert labels == [
+        "C\u1ea3m bi\u1ebfn:",
+        "Chu\u1ea9n n\u00e9n:",
+        "Ch\u1ed1ng ng\u01b0\u1ee3c s\u00e1ng:",
+        "\u0110\u1ed9 d\u00e0i ti\u00eau c\u1ef1:",
+        "Ch\u1ee9c n\u0103ng thu \u00e2m:",
+        "Giao th\u1ee9c:",
+        "Tinh nang phan tich:",
+        "SDK/API:",
+        "Tr\u00ecnh duy\u1ec7t h\u1ed7 tr\u1ee3:",
+        "Ti\u00eau chu\u1ea9n b\u1ea3o v\u1ec7:",
+    ]
+
+
+def test_split_technical_spec_entries_keeps_non_redundant_pipe_table_rows() -> None:
+    technical_spec = (
+        "1 | \u0110\u1ea7u ghi h\u00ecnh | M\u00e3 hi\u1ec7u: DHI-NVR5208-EI | C\u00e1i | 1\n"
+        "2 | Camera c\u1ed1 \u0111\u1ecbnh | DAHUA DHI-ITC413-PW4D-IZ1 | C\u00e1i | 2\n"
+        "3 | Camera quay qu\u00e9t | DH-SD6CE225DB-HNY | C\u00e1i | 1"
+    )
+
+    entries = split_technical_spec_entries(technical_spec)
+    formatted = format_technical_spec_text_for_display(technical_spec)
+
+    assert entries == [technical_spec]
+    assert formatted == technical_spec
+
+
+def test_format_technical_spec_text_for_display_renders_short_labels_with_requirement_values() -> None:
+    technical_spec = (
+        "1 | IR Fixed-Focal Dome Network Camera | IR Fixed-Focal Dome Network Camera | C\u1ea3m bi\u1ebfn t\u1ed1i thi\u1ec3u 1/2.9\u201d 4MP PS CMOS, 4 MP (2688 \u00d71520) @25/30 fps,\n"
+        "H\u1ed7 tr\u1ee3 chu\u1ea9n H.265, H.264 encoding\n"
+        "Micro t\u00edch h\u1ee3p, t\u1ed1i thi\u1ec3u 1 k\u00eanh Audio input v\u00e0 1 k\u00eanh Audio output.\n"
+        "H\u1ed7 tr\u1ee3 c\u00e1c giao th\u1ee9c: IPv6, IPv4, RTP, HTTP\n"
+        "Alarm event: Network disconnection, IP conflict, illegal access.\n"
+        "\u0110\u00e1p \u1ee9ng chu\u1ea9n IP67 & IK10, 12 VDC/PoE (802.3af)"
+    )
+
+    formatted = format_technical_spec_text_for_display(technical_spec)
+
+    assert "C\u1ea3m bi\u1ebfn: 1/2.9" in formatted
+    assert "Chu\u1ea9n n\u00e9n: H.265, H.264 encoding" in formatted
+    assert "Ch\u1ee9c n\u0103ng thu \u00e2m: t\u1ed1i thi\u1ec3u 1 k\u00eanh Audio input" in formatted
+    assert "Giao th\u1ee9c: IPv6, IPv4, RTP, HTTP" in formatted
+    assert "Tinh nang phan tich: Network disconnection, IP conflict, illegal access" in formatted
+    assert "Ti\u00eau chu\u1ea9n b\u1ea3o v\u1ec7: IP67 & IK10, 12 VDC/PoE (802.3af)" in formatted
+    assert formatted.count("Giao th\u1ee9c:") == 1
+
+
+def test_extract_icecat_next_data_payload_strips_html_shell() -> None:
+    html = """
+    <!DOCTYPE html><html lang="en"><head>
+    <script id="__NEXT_DATA__" type="application/json">
+    {"props":{"pageProps":{"data":{"featureGroups":[
+        {"features":[{"name":"Audio system","value":"2-way"},{"name":"Fixed focal length","value":"3.6 mm"}]}
+    ]}}}}
+    </script>
+    </head><body><iframe src='https://www.googletagmanager.com/ns.html?id=GTM-TSBDZMFT'></iframe></body></html>
+    """
+
+    payload = TbmtRequestHandler._extract_icecat_next_data_payload(html)
+
+    assert "Audio system" in payload
+    assert "Fixed focal length" in payload
+    assert "googletagmanager" not in payload
+    assert "<iframe" not in payload
 
 
 def test_extract_relevant_datasheet_specs_maps_hikvision_camera_fields() -> None:
@@ -347,7 +736,7 @@ def test_extract_relevant_datasheet_specs_maps_hikvision_camera_fields() -> None
     assert "- Chuan nen video: Main stream: H.265/H.264" in extracted
     assert "- Chong nguoc sang: Digital WDR" in extracted
     assert "- Chuc nang thu am:" in extracted
-    assert "- Giao thuc: Protocols: TCP/IP, ICMP, HTTP, HTTPS, FTP, DHCP, DNS, DDNS, RTP, RTSP; API: ONVIF (PROFILE S), ISAPI, SDK" in extracted
+    assert "- Giao thuc: TCP/IP, ICMP, HTTP, HTTPS, FTP, DHCP, DNS, DDNS, RTP, RTSP; ONVIF (PROFILE S), ISAPI, SDK" in extracted
     assert "- Tieu chuan bao mat: Password protection, complicated password, HTTPS encryption" in extracted
     assert "- Tinh nang phan tich: Line crossing detection, 1 line configurable; Motion detection, video tampering alarm, exception (IP address conflict, illegal login)" in extracted
 
@@ -406,7 +795,7 @@ def test_extract_relevant_datasheet_specs_maps_hikvision_colorvu_camera_fields()
     assert "- Chuan nen video: Video Compression: Main stream: H.265+/H.265/H.264+/H.264,; Sub-stream: H.265/H.264/MJPEG" in extracted
     assert "- Chong nguoc sang: Wide Dynamic Range (WDR) Digital WDR" in extracted
     assert "- Chuc nang thu am: Built-in microphone for real-time audio security" in extracted
-    assert "- Giao thuc: Protocols: TCP/IP, ICMP, DHCP, DNS, HTTP, RTP, RTSP, RTCP; API: Open Network Video Interface (Profile S), ISAPI, SDK" in extracted
+    assert "- Giao thuc: TCP/IP, ICMP, DHCP, DNS, HTTP, RTP, RTSP, RTCP; Open Network Video Interface (Profile S), ISAPI, SDK" in extracted
     assert "- Tieu chuan bao mat: Password protection, complicated password, watermark" in extracted
     assert "- Tinh nang phan tich: Motion detection (support alarm triggering by specified target types (human and vehicle)), video tampering alarm, exception" in extracted
     assert "Region of Interest" not in extracted
@@ -695,7 +1084,7 @@ def test_parse_device_spec_rows_merges_wrapped_device_labels() -> None:
     assert rows[2]["technical_spec_text"] == "12 Tu Ky thuat trung tam Tu rack 19 inches 42UD800"
 
 
-def test_build_device_rows_keeps_datasheet_spec_empty_without_matching_chunks() -> None:
+def test_build_device_rows_falls_back_to_datasheet_summary_without_matching_chunks() -> None:
     handler = object.__new__(TbmtRequestHandler)
 
     rows = handler._build_device_rows(
@@ -721,7 +1110,25 @@ def test_build_device_rows_keeps_datasheet_spec_empty_without_matching_chunks() 
     )
 
     assert len(rows) == 1
-    assert rows[0]["datasheets"][0]["datasheet_spec_text"] == ""
+    datasheet_spec_text = rows[0]["datasheets"][0]["datasheet_spec_text"]
+    assert "Summary: Bullet IP camera" in datasheet_spec_text
+    assert datasheet_spec_text != ""
+
+
+def test_build_datasheet_spec_text_falls_back_to_summary_when_structured_match_is_empty() -> None:
+    handler = object.__new__(TbmtRequestHandler)
+
+    datasheet_spec_text = handler._build_datasheet_spec_text(
+        technical_spec_text="Camera dome\nDo phan giai 4MP",
+        datasheet_content="""
+        brand: TP-Link
+        category: Camera
+        summary: Bullet IP camera
+        """,
+    )
+
+    assert "Summary: Bullet IP camera" in datasheet_spec_text
+    assert datasheet_spec_text != ""
 
 
 def test_build_device_rows_extracts_structured_fields_from_flattened_icecat_summary() -> None:
@@ -972,7 +1379,7 @@ def test_build_device_rows_prefers_live_standard_pdf_when_stored_content_is_cata
     assert '- Cam bien hinh anh: 1/2.9" Progressive Scan CMOS' in datasheet_spec_text
     assert "- Toc do khung hinh: Main Stream 50 Hz: 25 fps (1920 x 1080, 1280 x 720); 60 Hz: 30 fps (1920 x 1080, 1280 x 720); Sub-Stream 50 Hz: 25 fps (640 x 480, 640 x 360)" in datasheet_spec_text
     assert "- Chuc nang thu am: Built-in microphone for real-time audio security" in datasheet_spec_text
-    assert "- Giao thuc: Protocols: TCP/IP, ICMP, DHCP, DNS, HTTP, RTP, RTSP, RTCP; API: Open Network Video Interface (Profile S), ISAPI, SDK" in datasheet_spec_text
+    assert "- Giao thuc: TCP/IP, ICMP, DHCP, DNS, HTTP, RTP, RTSP, RTCP; Open Network Video Interface (Profile S), ISAPI, SDK" in datasheet_spec_text
     assert "- Tieu chuan bao mat: Password protection, complicated password, watermark" in datasheet_spec_text
     assert "ma_tbmt: DATASHEET-CATALOG" not in datasheet_spec_text
 
@@ -1065,12 +1472,15 @@ def test_build_device_rows_repairs_missing_row_from_datasheet_hints_and_skips_or
     assert [row["index"] for row in rows] == [10, 11, 12, 16, 17]
     assert rows[0]["device_name"] == "Thiet bi Radar"
     assert rows[0]["technical_spec_text"].endswith("- Goc phat hien ngang, doc: -45 den 45, -30\nden 30.")
+    assert rows[0]["display_technical_spec_text"].startswith("- Tan so lam viec:")
     assert rows[1]["device_name"] == "Cham cong khuon mat"
     assert rows[1]["technical_spec_text"].startswith("11 Cham cong khuon mat\n- Man hinh cam ung: LCD 7 inch.")
     assert rows[1]["technical_spec_text"].endswith("- Do phan giai: Ong kinh goc rong, 2 Mega pixel.\nhien mat na.")
+    assert rows[1]["display_technical_spec_text"].startswith("- Man hinh cam ung: LCD 7 inch.")
     assert rows[1]["datasheets"][0]["url"] == "https://example.com/face.pdf"
     assert rows[2]["device_name"] == "Tu Ky thuat trung"
     assert rows[2]["technical_spec_text"] == "12 Tu Ky thuat trung"
+    assert rows[2]["display_technical_spec_text"] == "12 Tu Ky thuat trung"
 
 
 def test_parse_device_spec_rows_returns_empty_for_heading_only_text() -> None:

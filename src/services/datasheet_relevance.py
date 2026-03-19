@@ -150,6 +150,21 @@ NEGATIVE_CHUNK_PATTERN = re.compile(
     r"\b(?:no|without|lack(?:ing)?|not supported|unsupported|khong|khong co|khong ho tro)\b",
     re.IGNORECASE,
 )
+
+# Patterns for cleaning up redundant/marketing text
+MARKETING_TEXT_PATTERNS = [
+    re.compile(r"feeling\s+protected", re.IGNORECASE),
+    re.compile(r"from\s+the\s+bios\s+to\s+the\s+browser", re.IGNORECASE),
+    re.compile(r"security\s+suite", re.IGNORECASE),
+    re.compile(r"wolf\s+security", re.IGNORECASE),
+    re.compile(r"hp\s+wolf", re.IGNORECASE),
+    re.compile(r"above,?\s+in,?\s+and\s+below\s+the\s+os", re.IGNORECASE),
+]
+
+# Pattern for detecting redundant/repetitive specs
+REDUNDANT_ELEMENT_PATTERN = re.compile(
+    r"^([^;]+?)(?:;\s*\1)+", re.IGNORECASE
+)  # e.g., "512 GB; 512 GB" -> "512 GB"
 TECHNICAL_SPEC_FIELD_HINTS: dict[str, tuple[str, ...]] = {
     "cpu": (
         "processor family",
@@ -286,6 +301,8 @@ TECHNICAL_SPEC_FIELD_HINTS: dict[str, tuple[str, ...]] = {
         "microphone",
         "built-in microphone",
         "two-way audio",
+        "audio input",
+        "audio output",
     ),
     "protocols": (
         "protocols",
@@ -306,11 +323,44 @@ TECHNICAL_SPEC_FIELD_HINTS: dict[str, tuple[str, ...]] = {
     "analytics": (
         "smart event",
         "basic event",
+        "alarm event",
         "line crossing detection",
         "intrusion detection",
         "motion detection",
         "video tampering",
+        "tripwire",
+        "scene changing",
+        "audio detection",
+        "smd",
         "illegal login",
+    ),
+    "sdk_api": (
+        "sdk",
+        "api",
+        "isapi",
+        "onvif",
+        "profile s",
+        "profile g",
+        "profile t",
+    ),
+    "browser_support": (
+        "browser",
+        "internet explorer",
+        "ie",
+        "chrome",
+        "firefox",
+        "edge",
+    ),
+    "protection_rating": (
+        "protection level",
+        "ip67",
+        "ip66",
+        "ik10",
+        "ik08",
+        "12 vdc",
+        "poe",
+        "802.3af",
+        "802.3at",
     ),
     "display_size": (
         "display diagonal",
@@ -391,6 +441,107 @@ CANONICAL_TECHNICAL_SPEC_LABELS = {
     "form_factor": "Form Factor:",
     "power": "Power:",
     "warranty": "Bao hanh:",
+}
+TECHNICAL_SPEC_LABEL_VARIANTS: dict[str, tuple[str, str, str]] = {
+    "resolution": ("Độ phân giải:", "Do phan giai:", "Resolution:"),
+    "image_sensor": ("Cảm biến:", "Cam bien:", "Image Sensor:"),
+    "min_illumination": ("Độ nhạy sáng:", "Do nhay sang:", "Min. Illumination:"),
+    "lens_fov": ("Độ dài tiêu cự:", "Do dai tieu cu:", "Lens/FOV:"),
+    "ir_range": ("Hồng ngoại (IR):", "Hong ngoai (IR):", "IR:"),
+    "frame_rate": ("Tốc độ khung hình:", "Toc do khung hinh:", "Frame Rate:"),
+    "video_compression": ("Chuẩn nén:", "Chuan nen:", "Video Compression:"),
+    "wdr": ("Chống ngược sáng:", "Chong nguoc sang:", "WDR:"),
+    "audio_function": ("Chức năng thu âm:", "Chuc nang thu am:", "Audio:"),
+    "protocols": ("Giao thức:", "Giao thuc:", "Protocols:"),
+    "security": ("Tiêu chuẩn bảo mật:", "Tieu chuan bao mat:", "Security:"),
+    "analytics": ("Tính năng phân tích:", "Tinh nang phan tich:", "Analytics:"),
+    "display_size": ("Kích thước:", "Kich thuoc:", "Display Size:"),
+    "display_resolution": ("Độ phân giải:", "Do phan giai:", "Display Resolution:"),
+    "display_ports": ("Multiple inputs:", "Multiple inputs:", "Multiple inputs:"),
+    "switch_ports": ("Giao diện cổng kết nối:", "Giao dien cong ket noi:", "Ports:"),
+    "poe_standard": ("Tiêu chuẩn PoE:", "Tieu chuan PoE:", "PoE:"),
+    "switching_capacity": (
+        "Khả năng chuyển mạch (Switching):",
+        "Kha nang chuyen mach (Switching):",
+        "Switching:",
+    ),
+    "forwarding_rate": (
+        "Khả năng chuyển tiếp (Forwarding):",
+        "Kha nang chuyen tiep (Forwarding):",
+        "Forwarding:",
+    ),
+    "mac_table": ("Bảng địa chỉ MAC:", "Bang dia chi MAC:", "MAC Table:"),
+    "switch_features": (
+        "Hỗ trợ các tính năng cơ bản:",
+        "Ho tro cac tinh nang co ban:",
+        "Features:",
+    ),
+}
+TECHNICAL_SPEC_ENGLISH_HINTS: dict[str, tuple[str, ...]] = {
+    "resolution": ("resolution", "max resolution"),
+    "image_sensor": ("image sensor", "sensor"),
+    "min_illumination": ("illumination", "lux"),
+    "lens_fov": ("fov", "focal", "lens"),
+    "ir_range": ("ir", "infrared"),
+    "frame_rate": ("frame rate", "fps"),
+    "video_compression": ("video compression", "compression"),
+    "wdr": ("wdr",),
+    "audio_function": ("audio", "microphone"),
+    "protocols": ("protocol", "api"),
+    "security": ("security", "authentication"),
+    "analytics": ("analytics", "smart event"),
+    "sdk_api": ("sdk", "api", "isapi", "onvif"),
+    "browser_support": ("browser", "chrome", "firefox", "internet explorer"),
+    "protection_rating": ("protection", "ip67", "ik10", "poe"),
+    "display_size": ("display size", "screen size", "display diagonal"),
+    "display_resolution": ("display resolution", "resolution"),
+    "display_ports": ("multiple inputs", "hdmi", "displayport", "vga"),
+    "switch_ports": ("port", "ethernet", "rj-45", "gigabit"),
+    "poe_standard": ("poe", "power over ethernet"),
+    "switching_capacity": ("switching", "capacity"),
+    "forwarding_rate": ("forwarding",),
+    "mac_table": ("mac address", "mac table"),
+    "switch_features": ("feature", "qos", "vlan", "snmp"),
+}
+# Reassign with stable Unicode-safe literals so formatter can emit short Vietnamese labels
+# even when earlier edits introduced mojibake in source control.
+TECHNICAL_SPEC_LABEL_VARIANTS = {
+    "resolution": ("\u0110\u1ed9 ph\u00e2n gi\u1ea3i:", "Do phan giai:", "Resolution:"),
+    "image_sensor": ("C\u1ea3m bi\u1ebfn:", "Cam bien:", "Image Sensor:"),
+    "min_illumination": ("\u0110\u1ed9 nh\u1ea1y s\u00e1ng:", "Do nhay sang:", "Min. Illumination:"),
+    "lens_fov": ("\u0110\u1ed9 d\u00e0i ti\u00eau c\u1ef1:", "Do dai tieu cu:", "Lens/FOV:"),
+    "ir_range": ("H\u1ed3ng ngo\u1ea1i (IR):", "Hong ngoai (IR):", "IR:"),
+    "frame_rate": ("T\u1ed1c \u0111\u1ed9 khung h\u00ecnh:", "Toc do khung hinh:", "Frame Rate:"),
+    "video_compression": ("Chu\u1ea9n n\u00e9n:", "Chuan nen:", "Video Compression:"),
+    "wdr": ("Ch\u1ed1ng ng\u01b0\u1ee3c s\u00e1ng:", "Chong nguoc sang:", "WDR:"),
+    "audio_function": ("Ch\u1ee9c n\u0103ng thu \u00e2m:", "Chuc nang thu am:", "Audio:"),
+    "protocols": ("Giao th\u1ee9c:", "Giao thuc:", "Protocols:"),
+    "security": ("Ti\u00eau chu\u1ea9n b\u1ea3o m\u1eadt:", "Tieu chuan bao mat:", "Security:"),
+    "analytics": ("T\u00ednh n\u0103ng ph\u00e2n t\u00edch:", "Tinh nang phan tich:", "Analytics:"),
+    "sdk_api": ("SDK/API:", "SDK/API:", "SDK/API:"),
+    "browser_support": ("Tr\u00ecnh duy\u1ec7t h\u1ed7 tr\u1ee3:", "Trinh duyet ho tro:", "Browser Support:"),
+    "protection_rating": ("Ti\u00eau chu\u1ea9n b\u1ea3o v\u1ec7:", "Tieu chuan bao ve:", "Protection:"),
+    "display_size": ("K\u00edch th\u01b0\u1edbc:", "Kich thuoc:", "Display Size:"),
+    "display_resolution": ("\u0110\u1ed9 ph\u00e2n gi\u1ea3i:", "Do phan giai:", "Display Resolution:"),
+    "display_ports": ("Multiple inputs:", "Multiple inputs:", "Multiple inputs:"),
+    "switch_ports": ("Giao di\u1ec7n c\u1ed5ng k\u1ebft n\u1ed1i:", "Giao dien cong ket noi:", "Ports:"),
+    "poe_standard": ("Ti\u00eau chu\u1ea9n PoE:", "Tieu chuan PoE:", "PoE:"),
+    "switching_capacity": (
+        "Kh\u1ea3 n\u0103ng chuy\u1ec3n m\u1ea1ch (Switching):",
+        "Kha nang chuyen mach (Switching):",
+        "Switching:",
+    ),
+    "forwarding_rate": (
+        "Kh\u1ea3 n\u0103ng chuy\u1ec3n ti\u1ebfp (Forwarding):",
+        "Kha nang chuyen tiep (Forwarding):",
+        "Forwarding:",
+    ),
+    "mac_table": ("B\u1ea3ng \u0111\u1ecba ch\u1ec9 MAC:", "Bang dia chi MAC:", "MAC Table:"),
+    "switch_features": (
+        "H\u1ed7 tr\u1ee3 c\u00e1c t\u00ednh n\u0103ng c\u01a1 b\u1ea3n:",
+        "Ho tro cac tinh nang co ban:",
+        "Features:",
+    ),
 }
 EXTRA_DATASHEET_FIELDS = ("graphic_card", "window")
 DATASHEET_FIELD_LABELS = (
@@ -517,6 +668,23 @@ def normalize_for_spec_match(value: str) -> str:
     without_marks = "".join(char for char in normalized if unicodedata.category(char) != "Mn")
     without_marks = without_marks.replace("\u0111", "d").replace("\u0110", "D")
     without_marks = without_marks.replace("Ãƒâ€žÃ¢â‚¬Ëœ", "d").replace("Ãƒâ€žÃ‚Â", "D").replace("ÃƒÆ’Ã¢â‚¬â€", "x")
+    without_marks = re.sub(r"(?<=\d)\s*(?:[\"'])(?=\s|$|[),.;:/])", " inch", without_marks)
+    without_marks = re.sub(r"(?<=\d)\s*\?(?=\s|$|[),.;:/])", " inch", without_marks)
+    lowered = without_marks.lower()
+    lowered = lowered.replace("display port", "displayport")
+    lowered = re.sub(r"(?<=[a-z])x(?=\d)", " x ", lowered)
+    lowered = re.sub(r"(?<=\d)\s*-\s*(?=inch\b)", " ", lowered)
+    lowered = re.sub(r"[^a-z0-9\.\+\-:/% ]+", " ", lowered)
+    return re.sub(r"\s+", " ", lowered).strip()
+
+
+# Keep a final single definition so later matching logic is deterministic even if
+# earlier duplicate normalize functions remain in the file history.
+def normalize_for_spec_match(value: str) -> str:
+    normalized = unicodedata.normalize("NFD", value or "")
+    without_marks = "".join(char for char in normalized if unicodedata.category(char) != "Mn")
+    without_marks = without_marks.replace("\u0111", "d").replace("\u0110", "D")
+    without_marks = without_marks.replace("ÃƒÆ’Ã¢â‚¬Å¾ÃƒÂ¢Ã¢â€šÂ¬Ã‹Å“", "d").replace("ÃƒÆ’Ã¢â‚¬Å¾Ãƒâ€šÃ‚Â", "D").replace("ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â", "x")
     without_marks = re.sub(r"(?<=\d)\s*(?:[\"'])(?=\s|$|[),.;:/])", " inch", without_marks)
     without_marks = re.sub(r"(?<=\d)\s*\?(?=\s|$|[),.;:/])", " inch", without_marks)
     lowered = without_marks.lower()
@@ -659,6 +827,8 @@ def _looks_like_html_shell_line(line: str) -> bool:
     cleaned = re.sub(r"\s+", " ", line or "").strip().lower()
     if not cleaned:
         return False
+    if any(token in cleaned for token in ("googletagmanager", "ns.html?id=gtm", "gtm-", "iframe src=")):
+        return True
     if "<" in cleaned and ">" in cleaned:
         return True
     return cleaned.startswith(
@@ -797,9 +967,114 @@ def _split_flattened_field_chunks(line: str) -> list[str]:
     return parts or [cleaned]
 
 
+def _clean_datasheet_chunk(chunk: str) -> str:
+    """
+    Clean up redundant and marketing content within a chunk.
+    E.g., "512 GB; SSD; 512 GB SSD storage" -> "512 GB SSD storage"
+    """
+    if not chunk:
+        return chunk
+    
+    # Remove marketing text - aggressive: remove matching phrases
+    for pattern in MARKETING_TEXT_PATTERNS:
+        chunk = pattern.sub(" ", chunk)  # Replace with space to avoid word joining
+    
+    # Clean up extra spaces and punctuation
+    chunk = re.sub(r"\s*;+\s*;+", " ", chunk)  # Remove multiple semicolons
+    chunk = re.sub(r"\s+", " ", chunk)  # Collapse whitespace
+    chunk = chunk.strip()
+    
+    if not chunk:
+        return chunk
+    
+    # Remove full product descriptions (very long with many semicolons)
+    if ";" in chunk:
+        word_count = len(chunk.split())
+        semicolon_count = chunk.count(";")
+        if word_count > 30 and semicolon_count > 3:
+            # This looks like a full product description, not a spec
+            # Try to extract just the most meaningful parts
+            parts = [p.strip() for p in chunk.split(";") if p.strip() and len(p.strip()) > 3]
+            if parts:
+                # Keep first 2-3 parts (usually the actual spec)
+                chunk = "; ".join(parts[:min(3, len(parts))])
+    
+    # Clean up redundant parts within semicolon-separated list
+    if ";" in chunk:
+        parts = [p.strip() for p in chunk.split(";") if p.strip()]
+        cleaned_parts = []
+        seen_exact = set()
+        seen_storage_units = set()  # Track storage values only (GB, TB, MB)
+        
+        for part in parts:
+            part_lower = part.lower()
+            
+            # Skip if exact duplicate
+            if part_lower in seen_exact:
+                continue
+            
+            # For storage specs (GB, TB, MB), track numeric values to avoid duplication
+            # But don't apply this to frame rates (fps, hz)
+            is_storage_spec = any(unit in part_lower for unit in ["gb", "tb", "mb", "storage", "disk", "ssd"])
+            if is_storage_spec:
+                numeric_vals = re.findall(r"(\d+(?:\.\d+)?)\s*(gb|tb|mb)", part_lower)
+                is_duplicate_storage = False
+                for num, unit in numeric_vals:
+                    val_key = f"{num}{unit}"
+                    if val_key in seen_storage_units:
+                        is_duplicate_storage = True
+                        break
+                
+                if is_duplicate_storage:
+                    continue
+                
+                # Register storage values
+                for num, unit in numeric_vals:
+                    val_key = f"{num}{unit}"
+                    seen_storage_units.add(val_key)
+            
+            # Skip if this part is a substring of another part (keep longer one)
+            is_substring = False
+            for i, existing_part in enumerate(cleaned_parts):
+                existing_lower = existing_part.lower()
+                if part_lower in existing_lower and part_lower != existing_lower:
+                    is_substring = True
+                    break
+                # Also check reverse: if existing is substring of new, replace it
+                elif existing_lower in part_lower and existing_lower != part_lower:
+                    cleaned_parts[i] = part  # Replace with longer version
+                    is_substring = "skip_adding"
+                    break
+            
+            if is_substring != "skip_adding" and not is_substring:
+                cleaned_parts.append(part)
+                seen_exact.add(part_lower)
+        
+        if cleaned_parts:
+            chunk = "; ".join(cleaned_parts)
+    
+    return chunk.strip()
+
+
 def split_technical_spec_entries(technical_spec_text: str) -> list[str]:
+    def _strip_table_row_prefix(line: str) -> str:
+        cleaned_line = re.sub(r"\s+", " ", line or "").strip()
+        if not cleaned_line:
+            return ""
+        parts = [part.strip() for part in cleaned_line.split("|")]
+        if len(parts) >= 4 and parts[0].strip().isdigit():
+            normalized_second = normalize_for_spec_match(parts[1]) if len(parts) > 1 else ""
+            normalized_third = normalize_for_spec_match(parts[2]) if len(parts) > 2 else ""
+            if normalized_second and normalized_third and (
+                normalized_second == normalized_third
+                or normalized_second in normalized_third
+                or normalized_third in normalized_second
+            ):
+                return parts[-1]
+        return cleaned_line
+
     lines = [
-        re.sub(r"\s+", " ", line).strip()
+        _strip_table_row_prefix(line)
         for line in (technical_spec_text or "").splitlines()
         if line and line.strip() and not PAGE_NUMBER_LINE_PATTERN.match(line.strip())
     ]
@@ -831,7 +1106,16 @@ def split_technical_spec_entries(technical_spec_text: str) -> list[str]:
 
     if current:
         entries.append(current.strip())
-    return entries
+
+    deduped_entries: list[str] = []
+    seen_entries: set[str] = set()
+    for entry in entries:
+        normalized_entry = normalize_for_spec_match((entry or "").rstrip(" ."))
+        if not normalized_entry or normalized_entry in seen_entries:
+            continue
+        seen_entries.add(normalized_entry)
+        deduped_entries.append(entry)
+    return deduped_entries
 
 
 def _should_skip_first_technical_line(lines: list[str]) -> bool:
@@ -860,9 +1144,16 @@ def _looks_like_standalone_spec_line(line: str) -> bool:
     if 0 < colon_index <= 40:
         return True
     normalized = normalize_for_spec_match(cleaned)
-    return bool(
+    if bool(
         re.search(r"\b(cpu|memory|ram|storage|hdd|ssd|graphic|graphics|window|windows|form factor|power|warranty|bao hanh)\b", normalized)
         and (SPEC_NUMERIC_PATTERN.search(normalized) or re.search(r"\b\d+\b", normalized))
+    ):
+        return True
+    return bool(
+        re.search(
+            r"\b(cam bien|cmos|min illumination|h\.265|h\.264|encoding|wdr|day night|3d nr|roi|awb|agc|blc|hlc|fixed lens|lens|ir|micro|audio input|audio output|giao thuc|protocol|onvif|alarm event|tripwire|intrusion|scene changing|audio detection|smd|sdk|api|chrome|firefox|internet explorer|ip67|ik10|ik08|poe)\b",
+            normalized,
+        )
     )
 
 
@@ -888,6 +1179,71 @@ def _extract_raw_technical_spec_label(entry: str) -> tuple[str, str]:
     return bullet_prefix, cleaned
 
 
+def _looks_like_english_technical_label(normalized_label: str) -> bool:
+    english_prefixes = (
+        "resolution",
+        "image sensor",
+        "min illumination",
+        "lens",
+        "fov",
+        "ir range",
+        "frame rate",
+        "video compression",
+        "protocols",
+        "security",
+        "analytics",
+        "browser support",
+        "protection",
+    )
+    return any(normalized_label.startswith(prefix) for prefix in english_prefixes)
+
+
+def _should_preserve_raw_technical_label(field_key: str, raw_label: str) -> bool:
+    normalized_label = normalize_for_spec_match(raw_label)
+    short_labels = {
+        normalize_for_spec_match(label)
+        for label in (
+            CANONICAL_TECHNICAL_SPEC_LABELS.get(field_key, ""),
+            *(TECHNICAL_SPEC_LABEL_VARIANTS.get(field_key, ())),
+        )
+        if label
+    }
+    if normalized_label in short_labels:
+        return True
+    return not normalized_label.startswith(
+        (
+            "ho tro",
+            "dap ung",
+            "alarm event",
+            "canh bao",
+            "micro tich hop",
+            "tich hop",
+        )
+    )
+
+
+def _preferred_technical_spec_label(field_key: str, raw_label: str) -> str | None:
+    variants = TECHNICAL_SPEC_LABEL_VARIANTS.get(field_key)
+    normalized_label = normalize_for_spec_match(raw_label)
+    if raw_label.endswith(":") and _should_preserve_raw_technical_label(field_key, raw_label):
+        return raw_label
+
+    canonical_label = CANONICAL_TECHNICAL_SPEC_LABELS.get(field_key)
+    if canonical_label:
+        return canonical_label
+
+    if not variants:
+        return None
+
+    if any(ord(char) > 127 for char in raw_label):
+        return variants[0]
+    if _looks_like_english_technical_label(normalized_label) and any(
+        term in normalized_label for term in TECHNICAL_SPEC_ENGLISH_HINTS.get(field_key, ())
+    ):
+        return variants[2]
+    return variants[1]
+
+
 def _format_technical_spec_label(entry: str) -> str:
     bullet_prefix, raw_label = _extract_raw_technical_spec_label(entry)
     if not raw_label:
@@ -895,12 +1251,129 @@ def _format_technical_spec_label(entry: str) -> str:
 
     field_key = _identify_technical_spec_field(entry)
     if field_key:
-        label_text = CANONICAL_TECHNICAL_SPEC_LABELS.get(field_key, raw_label if raw_label.endswith(":") else f"{raw_label}:")
+        label_text = _preferred_technical_spec_label(field_key, raw_label) or (
+            raw_label if raw_label.endswith(":") else f"{raw_label}:"
+        )
     elif raw_label.endswith(":"):
         label_text = raw_label
     else:
         label_text = raw_label
     return f"{bullet_prefix}{label_text}".strip()
+
+
+TECHNICAL_SPEC_DISPLAY_VALUE_PREFIX_PATTERNS: dict[str, tuple[str, ...]] = {
+    "cpu": (r"^(?:cpu|processor)\s*[:,-]?\s*",),
+    "memory": (r"^(?:memory|ram)\s*[:,-]?\s*",),
+    "hard_disks": (r"^(?:hard disks?|storage)\s*[:,-]?\s*",),
+    "graphic_card": (r"^(?:graphic card|graphics?)\s*[:,-]?\s*",),
+    "window": (r"^(?:window|windows|operating system)\s*[:,-]?\s*",),
+    "form_factor": (r"^(?:form factor)\s*[:,-]?\s*",),
+    "power": (r"^(?:power)\s*[:,-]?\s*",),
+    "warranty": (r"^(?:bảo hành|bao hanh|warranty)\s*[:,-]?\s*",),
+    "resolution": (r"^(?:độ phân giải(?: tối thiểu)?|do phan giai(?: toi thieu)?|resolution)\s*[:,-]?\s*",),
+    "image_sensor": (r"^(?:cảm biến(?: tối thiểu)?|cam bien(?: toi thieu)?|image sensor)\s*[:,-]?\s*",),
+    "min_illumination": (r"^(?:độ nhạy sáng|do nhay sang|min\.?\s*illumination)\s*[:,-]?\s*",),
+    "lens_fov": (r"^(?:độ dài tiêu cự|do dai tieu cu|lens/?fov)\s*[:,-]?\s*",),
+    "ir_range": (r"^(?:hồng ngoại\s*\(ir\)|hong ngoai\s*\(ir\)|ir(?: range)?)\s*[:,-]?\s*",),
+    "frame_rate": (r"^(?:tốc độ khung hình|toc do khung hinh|frame rate)\s*[:,-]?\s*",),
+    "video_compression": (
+        r"^(?:hỗ trợ chuẩn|ho tro chuan|chuẩn nén|chuan nen|video compression)\s*[:,-]?\s*",
+    ),
+    "wdr": (r"^(?:chống ngược sáng|chong nguoc sang)\s*[:,-]?\s*",),
+    "audio_function": (
+        r"^(?:micro tích hợp|micro tich hop|tích hợp micro|tich hop micro|chức năng thu âm|chuc nang thu am|audio)\s*[:,-]?\s*",
+    ),
+    "protocols": (
+        r"^(?:hỗ trợ các giao thức|ho tro cac giao thuc|giao thức|giao thuc|protocols?)\s*[:,-]?\s*",
+    ),
+    "security": (
+        r"^(?:tiêu chuẩn bảo mật|tieu chuan bao mat|security)\s*[:,-]?\s*",
+    ),
+    "analytics": (
+        r"^(?:alarm event|cảnh báo|canh bao|tính năng phân tích|tinh nang phan tich|analytics)\s*[:,-]?\s*",
+    ),
+    "sdk_api": (
+        r"^(?:hỗ trợ\s+|ho tro\s+)",
+        r"^(?:sdk/api|sdk|api)\s*[:,-]?\s*",
+    ),
+    "browser_support": (
+        r"^(?:hỗ trợ các trình duyệt|ho tro cac trinh duyet|trình duyệt hỗ trợ|trinh duyet ho tro|browser support)\s*[:,-]?\s*",
+    ),
+    "protection_rating": (
+        r"^(?:đáp ứng chuẩn|dap ung chuan|tiêu chuẩn bảo vệ|tieu chuan bao ve|protection)\s*[:,-]?\s*",
+    ),
+    "switch_ports": (
+        r"^(?:giao diện cổng kết nối|giao dien cong ket noi|ports?)\s*[:,-]?\s*",
+    ),
+    "poe_standard": (
+        r"^(?:tiêu chuẩn poe|tieu chuan poe|poe)\s*[:,-]?\s*",
+    ),
+    "switching_capacity": (
+        r"^(?:khả năng chuyển mạch\s*\(switching\)|kha nang chuyen mach\s*\(switching\)|switching(?: capacity)?)\s*[:,-]?\s*",
+    ),
+    "forwarding_rate": (
+        r"^(?:khả năng chuyển tiếp\s*\(forwarding\)|kha nang chuyen tiep\s*\(forwarding\)|forwarding(?: rate)?)\s*[:,-]?\s*",
+    ),
+    "mac_table": (
+        r"^(?:bảng địa chỉ mac|bang dia chi mac|mac table)\s*[:,-]?\s*",
+    ),
+    "switch_features": (
+        r"^(?:hỗ trợ các tính năng cơ bản|ho tro cac tinh nang co ban|features?)\s*[:,-]?\s*",
+    ),
+}
+
+
+def _extract_display_technical_spec_value(entry: str, field_key: str) -> str:
+    _bullet_prefix, cleaned = _split_technical_spec_bullet_prefix(entry)
+    if not cleaned:
+        return ""
+
+    colon_index = cleaned.find(":")
+    if 0 < colon_index <= 80:
+        value = cleaned[colon_index + 1 :].strip()
+    else:
+        value = cleaned
+
+    for pattern in TECHNICAL_SPEC_DISPLAY_VALUE_PREFIX_PATTERNS.get(field_key, ()):
+        stripped = re.sub(pattern, "", value, count=1, flags=re.IGNORECASE).strip()
+        if stripped != value:
+            value = stripped
+            break
+
+    return value.strip(" -,:;.")
+
+
+def format_technical_spec_text_for_display(technical_spec_text: str) -> str:
+    entries = split_technical_spec_entries(technical_spec_text)
+    if not entries:
+        return (technical_spec_text or "").strip()
+
+    formatted_entries: list[str] = []
+    seen_entries: set[str] = set()
+    seen_fields: set[str] = set()
+    for entry in entries:
+        cleaned_entry = (entry or "").strip()
+        if not cleaned_entry:
+            continue
+
+        field_key = _identify_technical_spec_field(cleaned_entry)
+        if field_key and field_key in seen_fields:
+            continue
+        if not field_key:
+            display_entry = cleaned_entry
+        else:
+            seen_fields.add(field_key)
+            display_label = _format_technical_spec_label(cleaned_entry) or cleaned_entry
+            display_value = _extract_display_technical_spec_value(cleaned_entry, field_key)
+            display_entry = f"{display_label} {display_value}".strip() if display_value else display_label
+
+        normalized_entry = normalize_for_spec_match(display_entry)
+        if not normalized_entry or normalized_entry in seen_entries:
+            continue
+        seen_entries.add(normalized_entry)
+        formatted_entries.append(display_entry)
+
+    return "\n".join(formatted_entries) if formatted_entries else (technical_spec_text or "").strip()
 
 
 def _parse_content_label(chunk: str) -> tuple[str | None, str]:
@@ -965,6 +1438,9 @@ def _field_match_chunk_limit(field_key: str) -> int:
         "protocols": 2,
         "security": 1,
         "analytics": 2,
+        "sdk_api": 2,
+        "browser_support": 2,
+        "protection_rating": 3,
         "display_size": 2,
         "display_resolution": 2,
         "display_ports": 4,
@@ -1052,8 +1528,12 @@ def _compact_chunk_for_display(field_key: str, chunk: str) -> str:
         "ir_range",
         "wdr",
         "audio_function",
+        "protocols",
         "security",
         "analytics",
+        "sdk_api",
+        "browser_support",
+        "protection_rating",
         "display_size",
         "display_resolution",
         "switch_ports",
@@ -1133,6 +1613,8 @@ def _clean_selected_chunk(field_key: str, chunk: str) -> str:
     if not cleaned:
         return ""
     normalized_cleaned = normalize_for_spec_match(cleaned)
+    if any(token in normalized_cleaned for token in ("googletagmanager", "ns html", "iframe src")):
+        return ""
     if field_key == "resolution" and (
         "listed resolutions" in normalized_cleaned
         or "high quality imaging" in normalized_cleaned
@@ -1202,24 +1684,88 @@ def _identify_technical_spec_field(entry: str) -> str:
         return "image_sensor"
     if "do nhay sang" in label_core or label_core == "min illumination":
         return "min_illumination"
-    if "do dai tieu cu" in label_core or label_core == "tieu cu" or "diagonal fov" in label_core or label_core == "fov":
+    if (
+        "do dai tieu cu" in label_core
+        or label_core == "tieu cu"
+        or "diagonal fov" in label_core
+        or label_core == "fov"
+        or ("fixed lens" in label_core and "ir" not in label_core)
+        or re.search(r"\b\d+(?:\.\d+)?\s*mm\b", label_core)
+    ):
         return "lens_fov"
-    if label_core.startswith("hong ngoai") or label_core.startswith("ir") or label_core == "ir range":
+    if (
+        label_core.startswith("hong ngoai")
+        or label_core.startswith("ir")
+        or label_core == "ir range"
+        or ("ir" in label_core and ("fixed lens" in label_core or "mtr" in label_core or re.search(r"\b\d+\s*m\b", label_core)))
+    ):
         return "ir_range"
     if "toc do khung hinh" in label_core or label_core == "frame rate" or "fps" in label_core:
         return "frame_rate"
-    if "chuan nen" in label_core or label_core in {"nen video", "video compression"}:
+    if (
+        "chuan nen" in label_core
+        or label_core in {"nen video", "video compression"}
+        or (("h.265" in label_core or "h.264" in label_core) and ("encoding" in label_core or "encode" in label_core))
+    ):
         return "video_compression"
-    if "chong nguoc sang" in label_core or label_core == "wdr":
+    if (
+        "chong nguoc sang" in label_core
+        or label_core == "wdr"
+        or "wdr" in label_core
+        or "day night" in label_core
+        or "3d nr" in label_core
+        or "roi" in label_core
+        or "awb" in label_core
+        or "agc" in label_core
+        or "blc" in label_core
+        or "hlc" in label_core
+    ):
         return "wdr"
-    if "thu am" in label_core or "micro" in label_core or label_core == "audio":
+    if (
+        "thu am" in label_core
+        or "micro" in label_core
+        or label_core == "audio"
+        or "audio input" in label_core
+        or "audio output" in label_core
+    ):
         return "audio_function"
     if "giao thuc" in label_core or label_core in {"protocols", "protocol"}:
         return "protocols"
     if "bao mat" in label_core or label_core == "security":
         return "security"
-    if "phan tich" in label_core or label_core == "smart event":
+    if (
+        "phan tich" in label_core
+        or label_core == "smart event"
+        or label_core.startswith("alarm event")
+        or "tripwire" in label_core
+        or "intrusion" in label_core
+        or "motion detection" in label_core
+        or "scene changing" in label_core
+        or "audio detection" in label_core
+        or "smd" in label_core
+    ):
         return "analytics"
+    if "sdk" in label_core or "isapi" in label_core or ("api" in label_core and "giao thuc" not in label_core):
+        return "sdk_api"
+    if (
+        "trinh duyet" in label_core
+        or "browser" in label_core
+        or "chrome" in label_core
+        or "firefox" in label_core
+        or "internet explorer" in label_core
+        or re.search(r"\bie\b", label_core)
+    ):
+        return "browser_support"
+    if (
+        "chuan bao ve" in label_core
+        or "ip67" in label_core
+        or "ip66" in label_core
+        or "ik10" in label_core
+        or "ik08" in label_core
+        or "12 vdc" in label_core
+        or ("poe" in label_core and "802.3" in label_core)
+    ):
+        return "protection_rating"
     if label_core in {"kich thuoc", "kich co", "display size", "screen size"}:
         return "display_size"
     if label_core in {"hd type"}:
@@ -1571,6 +2117,9 @@ def _merge_field_match_with_direct_chunks(
         "protocols",
         "security",
         "analytics",
+        "sdk_api",
+        "browser_support",
+        "protection_rating",
         "display_size",
         "display_ports",
         "switch_ports",
@@ -1603,6 +2152,9 @@ def _merge_field_match_with_direct_chunks(
         "protocols",
         "security",
         "analytics",
+        "sdk_api",
+        "browser_support",
+        "protection_rating",
     } and (
         not normalized_match
         or "listed resolutions" in normalized_match
@@ -1712,13 +2264,17 @@ def _build_aligned_datasheet_blocks(
 
     bullet_prefix = _find_default_bullet_prefix(entries)
     existing_fields: set[str] = set()
+    seen_fields: set[str] = set()
     blocks: list[str] = []
     any_match = False
 
     for entry in entries[: max(1, int(max_lines))]:
         field_key = _identify_technical_spec_field(entry)
+        if field_key and field_key in seen_fields:
+            continue
         if field_key:
             existing_fields.add(field_key)
+            seen_fields.add(field_key)
         match = extract_best_matching_datasheet_chunk(
             entry,
             datasheet_content,
@@ -1764,7 +2320,8 @@ def extract_relevant_datasheet_specs(technical_spec_text: str, datasheet_content
             max_lines=max(max(1, int(max_chunks)), len(entries)),
         )
         if has_match:
-            return "\n".join(block for block in aligned_blocks if block and block.strip())
+            cleaned_blocks = [_clean_datasheet_chunk(block) for block in aligned_blocks if block and block.strip()]
+            return "\n".join(block for block in cleaned_blocks if block and block.strip())
 
         aligned = extract_aligned_datasheet_specs(
             technical_spec_text,
@@ -1782,7 +2339,12 @@ def extract_relevant_datasheet_specs(technical_spec_text: str, datasheet_content
 
     for prioritize_new_categories in (True, False):
         for _, _, _, _, category_hits, chunk in scored:
-            normalized = re.sub(r"\s+", " ", chunk).strip().lower()
+            # Clean chunk first
+            cleaned_chunk = _clean_datasheet_chunk(chunk)
+            if not cleaned_chunk:
+                continue
+            
+            normalized = re.sub(r"\s+", " ", cleaned_chunk).strip().lower()
             if normalized in seen_chunks:
                 continue
 
@@ -1793,7 +2355,7 @@ def extract_relevant_datasheet_specs(technical_spec_text: str, datasheet_content
                 continue
 
             seen_chunks.add(normalized)
-            selected.append(chunk)
+            selected.append(cleaned_chunk)
             covered_categories.update(category_set)
             if len(selected) >= max(1, int(max_chunks)):
                 break
@@ -1903,6 +2465,12 @@ def summarize_datasheet_content(datasheet_content: str, *, max_chunks: int = 4) 
         cleaned = _format_chunk_for_output(label=label, body=body or chunk)
         if len(cleaned) < 12:
             continue
+        
+        # Apply cleanup to remove redundant/marketing text
+        cleaned = _clean_datasheet_chunk(cleaned)
+        if not cleaned or len(cleaned) < 12:
+            continue
+        
         lowered = cleaned.lower()
         if lowered.startswith(SUMMARY_METADATA_PREFIXES):
             continue

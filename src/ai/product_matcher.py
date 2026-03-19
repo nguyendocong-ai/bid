@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import datetime
 import email.utils
+import html
 import random
 import re
 import time
@@ -21,6 +22,30 @@ OFFICIAL_DOMAIN_HINTS = {
     "Cable": ("corning.com", "commscope.com", "panduit.com", "legrand.com", "belden.com"),
     "Network cabinet": ("apc.com", "rittal.com", "legrand.com"),
     "Video converter": ("kramerav.com", "aten.com", "crestron.com"),
+}
+PRODUCT_TYPE_DATASHEET_QUERY_ALIASES = {
+    "Monitor": (
+        "commercial display",
+        "digital signage display",
+        "professional display",
+        "large format display",
+    ),
+    "Computer": (
+        "workstation",
+        "desktop",
+        "mini pc",
+        "thin client",
+        "all in one pc",
+    ),
+    "Network switch": (
+        "ethernet switch",
+        "managed switch",
+    ),
+    "Storage device": (
+        "network video recorder",
+        "digital video recorder",
+        "nas",
+    ),
 }
 SUPPLIER_HINTS_BY_PRODUCT_TYPE = {
     "Camera": ("Axis", "Hikvision", "Dahua", "Hanwha Vision", "Bosch"),
@@ -211,6 +236,7 @@ class ProductMatcher:
         self._search_cache: dict[str, list[str]] = {}
         self._supplier_discovery_cache: dict[str, tuple[str, ...]] = {}
         self._last_search_request_monotonic = 0.0
+        self._search_provider_cooldown_until: dict[str, float] = {}
         self._supplier_site_search_enabled = bool(supplier_site_search_enabled)
         self._supplier_site_crawler = None
         if self._supplier_site_search_enabled:
@@ -551,17 +577,27 @@ class ProductMatcher:
         supplier_hints: tuple[str, ...],
         preferred_domains: tuple[str, ...] = (),
     ) -> list[str]:
-        queries = [
-            f"{product_type} datasheet pdf",
-            f"{product_type} technical specification pdf",
-        ]
-        for domain in preferred_domains[:5]:
-            queries.append(f"site:{domain} {product_type} datasheet pdf")
-            queries.append(f"site:{domain} {product_type} technical specification pdf")
+        query_terms: list[str] = []
+        for alias in PRODUCT_TYPE_DATASHEET_QUERY_ALIASES.get(product_type, ()):
+            normalized = " ".join((alias or "").split()).strip()
+            if normalized:
+                query_terms.append(normalized)
+        normalized_product_type = " ".join((product_type or "").split()).strip()
+        if normalized_product_type and normalized_product_type not in query_terms:
+            query_terms.append(normalized_product_type)
+        queries: list[str] = []
         for supplier in supplier_hints[:5]:
-            queries.append(f"{supplier} {product_type} datasheet pdf")
-            queries.append(f"{supplier} {product_type} specification pdf")
-            queries.append(f"{supplier} {product_type} product datasheet")
+            for term in query_terms:
+                queries.append(f"{supplier} {term} datasheet pdf")
+                queries.append(f"{supplier} {term} specification pdf")
+                queries.append(f"{supplier} {term} product datasheet")
+        for domain in preferred_domains[:5]:
+            for term in query_terms:
+                queries.append(f"site:{domain} {term} datasheet pdf")
+                queries.append(f"site:{domain} {term} technical specification pdf")
+        for term in query_terms:
+            queries.append(f"{term} datasheet pdf")
+            queries.append(f"{term} technical specification pdf")
         return ProductMatcher._dedupe_queries(queries)
 
     @staticmethod
@@ -596,6 +632,19 @@ class ProductMatcher:
         return []
 
     def _search_urls_by_provider(self, provider: str, query: str) -> list[str]:
+        if self._is_search_provider_in_cooldown(provider):
+            if self._logger is not None:
+                self._logger.info(
+                    "product_match_search_provider_cooldown",
+                    extra={
+                        "event": "product_match_search_provider_cooldown",
+                        "provider": provider,
+                        "query": query,
+                    },
+                )
+            return []
+        if provider in {"brave", "brave_search"}:
+            return self._search_urls_brave_html(query)
         if provider in {"duckduckgo", "duckduckgo_html", "ddg"}:
             return self._search_urls_duckduckgo_html(query)
         if self._logger is not None:
@@ -607,6 +656,79 @@ class ProductMatcher:
                     "query": query,
                 },
             )
+        return []
+
+    def _search_urls_brave_html(self, query: str) -> list[str]:
+        endpoint = f"https://search.brave.com/search?q={urllib.parse.quote_plus(query)}"
+        cache_key = f"brave:{endpoint}:count={self._search_result_limit}"
+        cached = self._search_cache.get(cache_key)
+        if cached is not None:
+            return list(cached)
+
+        request = urllib.request.Request(
+            endpoint,
+            headers={
+                "User-Agent": (
+                    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+                    "AppleWebKit/537.36 (KHTML, like Gecko) "
+                    "Chrome/122.0.0.0 Safari/537.36"
+                ),
+                "Accept-Language": "en-US,en;q=0.9",
+            },
+        )
+        for attempt in range(1, self._search_retry_attempts + 1):
+            self._wait_for_search_interval()
+            try:
+                with urllib.request.urlopen(request, timeout=self._timeout_seconds) as response:
+                    self._mark_search_request_time()
+                    body = response.read().decode("utf-8", errors="ignore")
+                links = self._extract_urls_from_brave_html(body)
+                self._search_cache[cache_key] = list(links)
+                return links
+            except urllib.error.HTTPError as exc:
+                self._mark_search_request_time()
+                status_code = getattr(exc, "code", None)
+                retry_after = self._parse_retry_after_seconds(
+                    exc.headers.get("Retry-After") if exc.headers is not None else None
+                )
+                if status_code in {429, 503}:
+                    self._mark_search_provider_cooldown("brave", retry_after_seconds=retry_after)
+                if status_code in {429, 503} and attempt < self._search_retry_attempts:
+                    self._sleep_before_retry(
+                        endpoint=endpoint,
+                        status_code=status_code,
+                        attempt=attempt,
+                        retry_after_seconds=retry_after,
+                    )
+                    continue
+                if self._logger is not None:
+                    self._logger.info(
+                        "product_match_search_unavailable",
+                        extra={
+                            "event": "product_match_search_unavailable",
+                            "query": query,
+                            "provider": "brave",
+                            "status_code": status_code,
+                            "error": str(exc),
+                        },
+                    )
+                self._search_cache[cache_key] = []
+                return []
+            except Exception as exc:
+                self._mark_search_request_time()
+                if self._logger is not None:
+                    self._logger.info(
+                        "product_match_search_unavailable",
+                        extra={
+                            "event": "product_match_search_unavailable",
+                            "provider": "brave",
+                            "query": query,
+                            "error": str(exc),
+                        },
+                    )
+                self._search_cache[cache_key] = []
+                return []
+        self._search_cache[cache_key] = []
         return []
 
     def _search_urls_duckduckgo_html(self, query: str) -> list[str]:
@@ -638,10 +760,12 @@ class ProductMatcher:
             except urllib.error.HTTPError as exc:
                 self._mark_search_request_time()
                 status_code = getattr(exc, "code", None)
+                retry_after = self._parse_retry_after_seconds(
+                    exc.headers.get("Retry-After") if exc.headers is not None else None
+                )
+                if status_code in {429, 503}:
+                    self._mark_search_provider_cooldown("duckduckgo", retry_after_seconds=retry_after)
                 if status_code in {429, 503} and attempt < self._search_retry_attempts:
-                    retry_after = self._parse_retry_after_seconds(
-                        exc.headers.get("Retry-After") if exc.headers is not None else None
-                    )
                     self._sleep_before_retry(
                         endpoint=endpoint,
                         status_code=status_code,
@@ -694,6 +818,43 @@ class ProductMatcher:
                 break
         return links
 
+    def _extract_urls_from_brave_html(self, body: str) -> list[str]:
+        links: list[str] = []
+        seen: set[str] = set()
+        for raw_url in URL_PATTERN.findall(body or ""):
+            url = self._normalize_brave_search_url(raw_url)
+            if not url:
+                continue
+            if url in seen:
+                continue
+            seen.add(url)
+            links.append(url)
+            if len(links) >= self._search_result_limit:
+                break
+        return links
+
+    @staticmethod
+    def _normalize_brave_search_url(raw_url: str) -> str | None:
+        candidate = html.unescape((raw_url or "").strip())
+        if not candidate:
+            return None
+        parsed = urllib.parse.urlparse(candidate)
+        domain = ProductMatcher._normalize_domain_hint(parsed.netloc)
+        if parsed.scheme not in {"http", "https"} or not domain:
+            return None
+        if domain.endswith("search.brave.com"):
+            return None
+        if domain.endswith("cdn.search.brave.com"):
+            return None
+        if domain.endswith("imgs.search.brave.com") or domain.endswith("tiles.search.brave.com"):
+            return None
+        path = (parsed.path or "").lower()
+        if path.endswith(
+            (".css", ".js", ".svg", ".png", ".jpg", ".jpeg", ".gif", ".ico", ".woff", ".woff2", ".webmanifest")
+        ):
+            return None
+        return candidate
+
     @staticmethod
     def _normalize_search_url(raw_url: str) -> str | None:
         candidate = (raw_url or "").strip()
@@ -723,6 +884,8 @@ class ProductMatcher:
         if not search_providers:
             return ("duckduckgo",)
         alias = {
+            "brave": "brave",
+            "brave_search": "brave",
             "duckduckgo": "duckduckgo",
             "duckduckgo_html": "duckduckgo",
             "ddg": "duckduckgo",
@@ -752,6 +915,20 @@ class ProductMatcher:
 
     def _mark_search_request_time(self) -> None:
         self._last_search_request_monotonic = time.monotonic()
+
+    def _is_search_provider_in_cooldown(self, provider: str) -> bool:
+        cooldown_until = self._search_provider_cooldown_until.get(provider)
+        if cooldown_until is None:
+            return False
+        if time.monotonic() >= cooldown_until:
+            self._search_provider_cooldown_until.pop(provider, None)
+            return False
+        return True
+
+    def _mark_search_provider_cooldown(self, provider: str, retry_after_seconds: float | None = None) -> None:
+        duration_seconds = retry_after_seconds if retry_after_seconds is not None else 60.0
+        duration_seconds = max(10.0, min(300.0, float(duration_seconds)))
+        self._search_provider_cooldown_until[provider] = time.monotonic() + duration_seconds
 
     def _sleep_before_retry(
         self,
@@ -1019,6 +1196,7 @@ class ProductMatcher:
     ) -> tuple[str, ...]:
         output: list[str] = []
         seen: set[str] = set()
+        supplier_domains_found = False
 
         for supplier in supplier_hints:
             for domain in SUPPLIER_DOMAIN_HINTS.get(supplier, ()):
@@ -1027,6 +1205,10 @@ class ProductMatcher:
                     continue
                 seen.add(normalized)
                 output.append(normalized)
+                supplier_domains_found = True
+
+        if supplier_domains_found:
+            return tuple(output)
 
         for domain in OFFICIAL_DOMAIN_HINTS.get(product_type, ()):
             normalized = ProductMatcher._normalize_domain_hint(domain)

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import mimetypes
 import re
 import urllib.parse
@@ -269,24 +270,48 @@ class FileDownloader:
         return None
 
     def _resolve_filename(self, parsed_url: urllib.parse.ParseResult, headers) -> str:
-        for raw_candidate in (
-            self._extract_filename_from_content_disposition(headers.get("Content-Disposition")),
-            self._extract_filename_from_query(parsed_url),
-            urllib.parse.unquote(Path(parsed_url.path).name.strip()),
+        for source, raw_candidate in (
+            ("content_disposition", self._extract_filename_from_content_disposition(headers.get("Content-Disposition"))),
+            ("query", self._extract_filename_from_query(parsed_url)),
+            ("path", urllib.parse.unquote(Path(parsed_url.path).name.strip())),
         ):
             filename = self._sanitize_filename(raw_candidate)
             if not filename:
                 continue
-            if Path(filename).suffix:
-                return filename
-            extension = self._guess_extension(headers)
-            if extension:
-                return f"{filename}{extension}"
+            if not Path(filename).suffix:
+                extension = self._guess_extension(headers)
+                if extension:
+                    filename = f"{filename}{extension}"
+            return self._scope_filename_by_url(filename, parsed_url, source=source)
 
         file_id = self._extract_file_id(parsed_url)
         fallback_stem = f"attachment-{file_id}" if file_id else "attachment"
         extension = self._guess_extension(headers) or ".bin"
-        return f"{fallback_stem}{extension}"
+        return self._scope_filename_by_url(
+            f"{fallback_stem}{extension}",
+            parsed_url,
+            source="fallback",
+        )
+
+    @staticmethod
+    def _scope_filename_by_url(filename: str, parsed_url: urllib.parse.ParseResult, *, source: str) -> str:
+        cleaned = FileDownloader._sanitize_filename(filename) or "attachment.bin"
+        query = (parsed_url.query or "").strip()
+        if source == "content_disposition":
+            return cleaned
+        if source == "query":
+            return cleaned
+        file_id = FileDownloader._extract_file_id(parsed_url)
+        if source == "fallback" and file_id:
+            return cleaned
+        if not query:
+            return cleaned
+
+        suffix = Path(cleaned).suffix
+        stem = Path(cleaned).stem or "attachment"
+        fingerprint = hashlib.sha1(parsed_url.geturl().encode("utf-8")).hexdigest()[:10]
+        scoped = f"{stem}-{fingerprint}{suffix}"
+        return FileDownloader._sanitize_filename(scoped) or cleaned
 
     @staticmethod
     def _extract_filename_from_query(parsed_url: urllib.parse.ParseResult) -> str | None:

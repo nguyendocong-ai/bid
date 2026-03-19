@@ -315,6 +315,7 @@ def build_datasheet_catalog(
     product_types_filter: tuple[str, ...] | None = None,
     suppliers_filter: tuple[str, ...] | None = None,
 ) -> dict:
+    started_at = time.perf_counter()
     from src.ai.product_matcher import ProductMatcher, SUPPLIER_HINTS_BY_PRODUCT_TYPE
     from src.ai.vector_index import SimpleVectorIndexer
     from src.config import Settings
@@ -354,6 +355,9 @@ def build_datasheet_catalog(
         supplier_site_seed_cache_enabled=settings.supplier_site_seed_cache_enabled,
         supplier_site_seed_cache_file=settings.supplier_site_seed_cache_file,
         logger=catalog_logger,
+        timeout_seconds=max(4, min(6, settings.timeout_ms // 1000)),
+        search_retry_attempts=1,
+        search_min_interval_seconds=0.1,
         search_providers=settings.web_search_providers,
         search_result_limit=max(
             settings.web_search_result_limit,
@@ -402,6 +406,10 @@ def build_datasheet_catalog(
     skipped_extract_failed = 0
     datasheet_found_urls = 0
     vector_rows_upserted = 0
+    search_elapsed_total = 0.0
+    extract_elapsed_total = 0.0
+    prepare_elapsed_total = 0.0
+    index_elapsed_total = 0.0
     failed_url_cache_enabled = bool(settings.catalog_failed_datasheet_url_cache_enabled)
     failed_datasheet_urls = (
         _load_url_cache_file(settings.catalog_failed_datasheet_url_cache_file)
@@ -453,13 +461,57 @@ def build_datasheet_catalog(
                 if supplier_filter_set and supplier.lower() not in supplier_filter_set:
                     continue
                 pair_total += 1
+                pair_started_at = time.perf_counter()
+                pair_progress_pct = round((pair_total / total_pairs) * 100, 2) if total_pairs else 100.0
+                if catalog_logger is not None:
+                    catalog_logger.info(
+                        "catalog_pair_started",
+                        extra={
+                            "event": "catalog_pair_started",
+                            "pair_index": pair_total,
+                            "total_pairs": total_pairs,
+                            "pair_progress_pct": pair_progress_pct,
+                            "product_type": product_type,
+                            "supplier": supplier,
+                        },
+                    )
+                pair_skipped_known = 0
+                pair_skipped_failed_cached = 0
+                pair_skipped_extract_failed = 0
+                pair_datasheet_found = 0
+                pair_rows_prepared = 0
+                search_started_at = time.perf_counter()
                 datasheet_urls = product_matcher.search_datasheets_by_product_type(
                     product_type=product_type,
                     supplier_hints=(supplier,),
                     excluded_urls=known_datasheet_urls | failed_datasheet_urls,
                     max_results=max_datasheets_per_pair,
                 )
+                pair_search_elapsed = time.perf_counter() - search_started_at
+                search_elapsed_total += pair_search_elapsed
                 if not datasheet_urls:
+                    if catalog_logger is not None:
+                        catalog_logger.info(
+                            "catalog_pair_completed",
+                            extra={
+                                "event": "catalog_pair_completed",
+                                "pair_index": pair_total,
+                                "total_pairs": total_pairs,
+                                "pair_progress_pct": pair_progress_pct,
+                                "product_type": product_type,
+                                "supplier": supplier,
+                                "candidate_count": 0,
+                                "datasheet_found_count": 0,
+                                "rows_prepared": 0,
+                                "skipped_known_urls": 0,
+                                "skipped_failed_cached": 0,
+                                "skipped_extract_failed": 0,
+                                "search_elapsed_seconds": round(pair_search_elapsed, 2),
+                                "extract_elapsed_seconds": 0.0,
+                                "prepare_elapsed_seconds": 0.0,
+                                "pair_elapsed_seconds": round(time.perf_counter() - pair_started_at, 2),
+                            },
+                        )
                     continue
                 if catalog_logger is not None:
                     catalog_logger.info(
@@ -474,21 +526,32 @@ def build_datasheet_catalog(
                     )
                 pair_with_urls += 1
                 candidate_urls_total += len(datasheet_urls)
+                pair_extract_elapsed = 0.0
+                pair_prepare_elapsed = 0.0
                 for datasheet_url in datasheet_urls:
                     normalized_url = (datasheet_url or "").strip().rstrip("/").lower()
                     if not normalized_url or normalized_url in known_datasheet_urls:
                         skipped_known_urls += 1
+                        pair_skipped_known += 1
                         continue
                     if normalized_url in failed_datasheet_urls:
                         skipped_failed_cached += 1
+                        pair_skipped_failed_cached += 1
                         continue
+                    extract_started_at = time.perf_counter()
                     datasheet_text = extract_datasheet_text(datasheet_url)
+                    extract_elapsed = time.perf_counter() - extract_started_at
+                    extract_elapsed_total += extract_elapsed
+                    pair_extract_elapsed += extract_elapsed
                     if not datasheet_text:
                         skipped_extract_failed += 1
+                        pair_skipped_extract_failed += 1
                         failed_datasheet_urls.add(normalized_url)
                         new_failed_datasheet_urls.add(normalized_url)
                         continue
                     datasheet_found_urls += 1
+                    pair_datasheet_found += 1
+                    prepare_started_at = time.perf_counter()
                     profile = product_matcher.build_product_profile(
                         product_type=product_type,
                         matched_product_name=None,
@@ -520,10 +583,56 @@ def build_datasheet_catalog(
                             embedding=document.embedding_json,
                         )
                     )
+                    prepare_elapsed = time.perf_counter() - prepare_started_at
+                    prepare_elapsed_total += prepare_elapsed
+                    pair_prepare_elapsed += prepare_elapsed
+                    pair_rows_prepared += 1
                     known_datasheet_urls.add(normalized_url)
+                if catalog_logger is not None:
+                    catalog_logger.info(
+                        "catalog_pair_completed",
+                        extra={
+                            "event": "catalog_pair_completed",
+                            "pair_index": pair_total,
+                            "total_pairs": total_pairs,
+                            "pair_progress_pct": pair_progress_pct,
+                            "product_type": product_type,
+                            "supplier": supplier,
+                            "candidate_count": len(datasheet_urls),
+                            "datasheet_found_count": pair_datasheet_found,
+                            "rows_prepared": pair_rows_prepared,
+                            "skipped_known_urls": pair_skipped_known,
+                            "skipped_failed_cached": pair_skipped_failed_cached,
+                            "skipped_extract_failed": pair_skipped_extract_failed,
+                            "search_elapsed_seconds": round(pair_search_elapsed, 2),
+                            "extract_elapsed_seconds": round(pair_extract_elapsed, 2),
+                            "prepare_elapsed_seconds": round(pair_prepare_elapsed, 2),
+                            "pair_elapsed_seconds": round(time.perf_counter() - pair_started_at, 2),
+                        },
+                    )
 
+        if catalog_logger is not None:
+            catalog_logger.info(
+                "catalog_index_started",
+                extra={
+                    "event": "catalog_index_started",
+                    "rows_prepared": len(rows),
+                },
+            )
+        index_started_at = time.perf_counter()
         if rows:
             vector_rows_upserted = repository.upsert_product_vectors(rows)
+        index_elapsed_total = time.perf_counter() - index_started_at
+        if catalog_logger is not None:
+            catalog_logger.info(
+                "catalog_index_completed",
+                extra={
+                    "event": "catalog_index_completed",
+                    "rows_prepared": len(rows),
+                    "vector_rows_upserted": vector_rows_upserted,
+                    "index_elapsed_seconds": round(index_elapsed_total, 2),
+                },
+            )
 
     engine.dispose()
     failed_urls_cached = (
@@ -544,6 +653,11 @@ def build_datasheet_catalog(
         "known_failed_datasheet_urls": initial_failed_datasheet_url_count,
         "new_failed_datasheet_urls": len(new_failed_datasheet_urls),
         "failed_urls_cached": failed_urls_cached,
+        "search_elapsed_seconds": round(search_elapsed_total, 2),
+        "extract_elapsed_seconds": round(extract_elapsed_total, 2),
+        "prepare_elapsed_seconds": round(prepare_elapsed_total, 2),
+        "index_elapsed_seconds": round(index_elapsed_total, 2),
+        "elapsed_seconds": round(time.perf_counter() - started_at, 2),
     }
     if catalog_logger is not None:
         catalog_logger.info(

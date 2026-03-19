@@ -127,8 +127,52 @@ def test_product_matcher_extract_urls_from_duckduckgo_html() -> None:
     ]
 
 
-def test_product_matcher_falls_back_to_duckduckgo_when_only_unknown_providers_configured(monkeypatch) -> None:
+def test_product_matcher_extract_urls_from_brave_html() -> None:
+    matcher = ProductMatcher(enable_web_search=True, search_providers=("brave",))
+    payload = """
+    <html>
+      <body>
+        <a href="https://cdn.search.brave.com/serp/v3/_app/immutable/assets/app.css">asset</a>
+        <a href="https://www.lg.com/us/business/download/resources/BT00001837/BT00001837_640.pdf">pdf</a>
+        <a href="https://www.lg.com/us/business/commercial-displays">page</a>
+        <a href="https://imgs.search.brave.com/example.png">img</a>
+      </body>
+    </html>
+    """
+
+    urls = matcher._extract_urls_from_brave_html(payload)
+
+    assert urls == [
+        "https://www.lg.com/us/business/download/resources/BT00001837/BT00001837_640.pdf",
+        "https://www.lg.com/us/business/commercial-displays",
+    ]
+
+
+def test_product_matcher_accepts_brave_as_search_provider() -> None:
     matcher = ProductMatcher(enable_web_search=True, search_providers=("bing", "brave"))
+
+    assert matcher._search_providers == ("brave",)
+
+
+def test_product_matcher_skips_provider_requests_during_cooldown(monkeypatch) -> None:
+    matcher = ProductMatcher(enable_web_search=True, search_providers=("brave",))
+    calls: list[str] = []
+
+    def fake_search_urls_brave_html(query: str) -> list[str]:
+        calls.append(query)
+        return ["https://www.lg.com/us/business/download/resources/BT00001837/BT00001837_640.pdf"]
+
+    monkeypatch.setattr(matcher, "_search_urls_brave_html", fake_search_urls_brave_html)
+    matcher._mark_search_provider_cooldown("brave", retry_after_seconds=60)
+
+    urls = matcher._search_urls_by_provider("brave", "LG commercial display datasheet pdf")
+
+    assert urls == []
+    assert calls == []
+
+
+def test_product_matcher_falls_back_to_duckduckgo_when_only_unknown_providers_configured(monkeypatch) -> None:
+    matcher = ProductMatcher(enable_web_search=True, search_providers=("bing", "yahoo"))
     provider_calls: list[str] = []
 
     def fake_search_by_provider(provider: str, query: str) -> list[str]:
@@ -251,6 +295,53 @@ def test_product_matcher_builds_supplier_aware_datasheet_queries() -> None:
     assert any("axis p3265-lve" in query.lower() for query in queries)
     assert any("axis axis p3265-lve datasheet pdf" in query.lower() for query in queries)
     assert any("hikvision camera axis p3265-lve specification pdf" in query.lower() for query in queries)
+
+
+def test_product_matcher_builds_monitor_datasheet_queries_with_vendor_aliases() -> None:
+    queries = ProductMatcher._build_product_type_datasheet_queries(
+        product_type="Monitor",
+        supplier_hints=("LG", "Sony"),
+        preferred_domains=("lg.com", "sony.com"),
+    )
+
+    lowered = [query.lower() for query in queries]
+    assert any("commercial display datasheet pdf" in query for query in lowered)
+    assert any("digital signage display technical specification pdf" in query for query in lowered)
+    assert any("site:lg.com professional display datasheet pdf" in query for query in lowered)
+    assert any("sony professional display product datasheet" in query for query in lowered)
+
+
+def test_product_matcher_builds_computer_datasheet_queries_with_aliases() -> None:
+    queries = ProductMatcher._build_product_type_datasheet_queries(
+        product_type="Computer",
+        supplier_hints=("Dell", "Lenovo"),
+        preferred_domains=("dell.com", "lenovo.com"),
+    )
+
+    lowered = [query.lower() for query in queries]
+    assert any("workstation datasheet pdf" in query for query in lowered)
+    assert any("mini pc technical specification pdf" in query for query in lowered)
+    assert any("site:lenovo.com thin client datasheet pdf" in query for query in lowered)
+    assert any("dell all in one pc product datasheet" in query for query in lowered)
+
+
+def test_product_matcher_prefers_supplier_domains_over_product_type_domains() -> None:
+    domains = ProductMatcher._preferred_domains_for_suppliers(
+        product_type="Monitor",
+        supplier_hints=("LG",),
+    )
+
+    assert domains == ("lg.com",)
+
+
+def test_product_matcher_falls_back_to_product_type_domains_without_supplier_domains() -> None:
+    domains = ProductMatcher._preferred_domains_for_suppliers(
+        product_type="Monitor",
+        supplier_hints=(),
+    )
+
+    assert "lg.com" in domains
+    assert "samsung.com" in domains
 
 
 def test_product_matcher_extracts_product_profile_with_supplier_hint() -> None:

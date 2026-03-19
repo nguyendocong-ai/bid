@@ -6,6 +6,7 @@ import tempfile
 import unicodedata
 import urllib.request
 import requests
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime
 from email.parser import BytesParser
 from email.policy import default as EMAIL_POLICY
@@ -21,6 +22,7 @@ from src.ai.device_matcher import TbmtDeviceMatcher
 from src.config import Settings
 from src.services.datasheet_relevance import (
     extract_relevant_datasheet_specs,
+    format_technical_spec_text_for_display,
     summarize_datasheet_content,
 )
 
@@ -62,6 +64,12 @@ SPEC_STOPWORDS = {
     "with",
     "the",
 }
+LIVE_DATASHEET_FETCH_MAX_WORKERS = 4
+UPLOAD_DEVICE_BLOCK_MAX_WORKERS = 4
+ICECAT_NEXT_DATA_SCRIPT_PATTERN = re.compile(
+    r'<script[^>]*id=["\']__NEXT_DATA__["\'][^>]*>(?P<payload>.*?)</script>',
+    re.IGNORECASE | re.DOTALL,
+)
 SPEC_CATEGORY_TERMS: dict[str, tuple[str, ...]] = {
     "image_sensor": (
         "cam bien",
@@ -204,6 +212,9 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
             if parsed.path == "/health":
                 self._send_json(HTTPStatus.OK, {"status": "ok"})
                 return
+            if parsed.path == "/api/cache/clear":
+                self._serve_cache_clear()
+                return
             if parsed.path == "/tbmt":
                 self._serve_tbmt_list(parsed.query)
                 return
@@ -214,15 +225,22 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
             if detail_match:
                 self._serve_tbmt_detail(int(detail_match.group("id")))
                 return
-            self._send_json(HTTPStatus.NOT_FOUND, {"error": "Not found"})
+            self._send_json_handling_disconnect(HTTPStatus.NOT_FOUND, {"error": "Not found"}, path=parsed.path)
         except ValueError as exc:
-            self._send_json(HTTPStatus.BAD_REQUEST, {"error": str(exc)})
+            self._send_json_handling_disconnect(HTTPStatus.BAD_REQUEST, {"error": str(exc)}, path=parsed.path)
         except Exception as exc:  # pragma: no cover
+            if self._is_client_disconnect_error(exc):
+                self._log_client_disconnect(parsed.path, exc)
+                return
             self.server.logger.exception(
                 "api_request_failed",
                 extra={"event": "api_request_failed", "path": parsed.path, "error": str(exc)},
             )
-            self._send_json(HTTPStatus.INTERNAL_SERVER_ERROR, {"error": "Internal server error"})
+            self._send_json_handling_disconnect(
+                HTTPStatus.INTERNAL_SERVER_ERROR,
+                {"error": "Internal server error"},
+                path=parsed.path,
+            )
 
     def do_POST(self) -> None:  # noqa: N802
         parsed = urlparse(self.path)
@@ -230,15 +248,22 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
             if parsed.path == "/datasheet/search/upload":
                 self._serve_datasheet_search_upload()
                 return
-            self._send_json(HTTPStatus.NOT_FOUND, {"error": "Not found"})
+            self._send_json_handling_disconnect(HTTPStatus.NOT_FOUND, {"error": "Not found"}, path=parsed.path)
         except ValueError as exc:
-            self._send_json(HTTPStatus.BAD_REQUEST, {"error": str(exc)})
+            self._send_json_handling_disconnect(HTTPStatus.BAD_REQUEST, {"error": str(exc)}, path=parsed.path)
         except Exception as exc:  # pragma: no cover
+            if self._is_client_disconnect_error(exc):
+                self._log_client_disconnect(parsed.path, exc)
+                return
             self.server.logger.exception(
                 "api_request_failed",
                 extra={"event": "api_request_failed", "path": parsed.path, "error": str(exc)},
             )
-            self._send_json(HTTPStatus.INTERNAL_SERVER_ERROR, {"error": "Internal server error"})
+            self._send_json_handling_disconnect(
+                HTTPStatus.INTERNAL_SERVER_ERROR,
+                {"error": "Internal server error"},
+                path=parsed.path,
+            )
 
     def log_message(self, format: str, *args: Any) -> None:  # noqa: A003
         self.server.logger.info(
@@ -254,6 +279,18 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
         self.send_header("Cache-Control", "no-store")
         self.end_headers()
         self.wfile.write(html.encode("utf-8"))
+
+    def _serve_cache_clear(self) -> None:
+        """Clear server-side caches (for development/testing)."""
+        cleared_count = len(self.server.live_datasheet_text_cache)
+        self.server.live_datasheet_text_cache.clear()
+        self._send_json(
+            HTTPStatus.OK,
+            {
+                "message": "Cache cleared",
+                "cleared_items": cleared_count,
+            },
+        )
 
     def _serve_tbmt_list(self, query: str) -> None:
         from src.db.repository import TbmtHardwareRepository, TbmtQueryFilters
@@ -291,7 +328,7 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
                 sort_direction=sort_direction,
             )
             payload_items = self._attach_device_rows(
-                [item.to_dict() for item in items],
+                [self._serialize_tbmt_record(item) for item in items],
                 repository=repository,
             )
 
@@ -306,12 +343,40 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
         }
         self._send_json(HTTPStatus.OK, payload)
 
+    def _serialize_tbmt_record(self, record) -> dict[str, Any]:
+        payload = record.to_dict()
+        payload["technical_spec_text"] = self._build_display_technical_spec_text(record)
+        payload["display_technical_spec_text"] = self._format_display_technical_spec_text(payload["technical_spec_text"])
+        return payload
+
+    def _build_display_technical_spec_text(self, record) -> str:
+        technical_spec_text = str(getattr(record, "technical_spec_text", "") or "").strip()
+        raw_extracted_text = str(getattr(record, "raw_extracted_text", "") or "").strip()
+        source_text = raw_extracted_text or technical_spec_text
+        if not source_text:
+            return technical_spec_text
+
+        from src.ai.spec_extractor import TECHNICAL_SPEC_EXTRACTOR_VERSION, TechnicalSpecExtractor
+
+        current_version = int(TECHNICAL_SPEC_EXTRACTOR_VERSION)
+        row_version = int(getattr(record, "spec_extractor_version", 0) or 0)
+        if row_version >= current_version and technical_spec_text:
+            return technical_spec_text
+
+        spec_result = TechnicalSpecExtractor().extract(source_text)
+        refreshed_spec_text = (spec_result.technical_spec_text or "").strip()
+        return refreshed_spec_text or technical_spec_text
+
+    @staticmethod
+    def _format_display_technical_spec_text(technical_spec_text: str) -> str:
+        return format_technical_spec_text_for_display(technical_spec_text)
+
     def _attach_device_rows(self, items: list[dict[str, Any]], repository) -> list[dict[str, Any]]:
         if not items:
             return items
 
         parsed_datasheet_groups: list[list[dict[str, Any]]] = []
-        all_urls: set[str] = set()
+        all_urls_by_key: dict[str, str] = {}
         for item in items:
             groups = self._parse_datasheet_groups(item.get("datasheet_url"))
             parsed_datasheet_groups.append(groups)
@@ -319,9 +384,13 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
                 for url in group["urls"]:
                     normalized = self._normalize_datasheet_url(url)
                     if normalized:
-                        all_urls.add(normalized)
+                        all_urls_by_key.setdefault(normalized, url)
 
-        datasheet_content_map = repository.get_datasheet_content_map(list(all_urls), max_chars=12000)
+        datasheet_content_map = repository.get_datasheet_content_map(list(all_urls_by_key), max_chars=12000)
+        datasheet_content_map = self._prefetch_live_datasheet_contents(
+            urls=list(all_urls_by_key.values()),
+            datasheet_content_map=datasheet_content_map,
+        )
 
         output: list[dict[str, Any]] = []
         for item, groups in zip(items, parsed_datasheet_groups):
@@ -377,12 +446,10 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
                         url=url,
                         datasheet_content_map=datasheet_content_map,
                     )
-                    datasheet_spec_text = self._extract_relevant_datasheet_specs(
+                    datasheet_spec_text = self._build_datasheet_spec_text(
                         technical_spec_text=spec["technical_spec_text"],
                         datasheet_content=raw_datasheet_text,
                     )
-                    if not datasheet_spec_text and self._should_fallback_to_datasheet_summary(raw_datasheet_text):
-                        datasheet_spec_text = summarize_datasheet_content(raw_datasheet_text)
                     datasheets.append(
                         {
                             "url": url,
@@ -395,6 +462,7 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
                     "index": spec["index"],
                     "device_name": spec["device_name"],
                     "technical_spec_text": spec["technical_spec_text"],
+                    "display_technical_spec_text": self._format_display_technical_spec_text(spec["technical_spec_text"]),
                     "datasheets": datasheets,
                 }
             )
@@ -410,12 +478,10 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
                     url=url,
                     datasheet_content_map=datasheet_content_map,
                 )
-                datasheet_spec_text = self._extract_relevant_datasheet_specs(
+                datasheet_spec_text = self._build_datasheet_spec_text(
                     technical_spec_text="",
                     datasheet_content=raw_datasheet_text,
                 )
-                if not datasheet_spec_text and self._should_fallback_to_datasheet_summary(raw_datasheet_text):
-                    datasheet_spec_text = summarize_datasheet_content(raw_datasheet_text)
                 datasheets.append(
                     {
                         "url": url,
@@ -427,6 +493,7 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
                     "index": group_index,
                     "device_name": device_name,
                     "technical_spec_text": f"{group_index} {device_name}",
+                    "display_technical_spec_text": self._format_display_technical_spec_text(f"{group_index} {device_name}"),
                     "datasheets": datasheets,
                 }
             )
@@ -443,6 +510,7 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
                 "index": 1,
                 "device_name": (fallback_label or "Device").strip() or "Device",
                 "technical_spec_text": fallback_text,
+                "display_technical_spec_text": self._format_display_technical_spec_text(fallback_text),
                 "datasheets": [],
             }
         ]
@@ -721,6 +789,15 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
     def _extract_relevant_datasheet_specs(self, *, technical_spec_text: str, datasheet_content: str) -> str:
         return extract_relevant_datasheet_specs(technical_spec_text, datasheet_content)
 
+    def _build_datasheet_spec_text(self, *, technical_spec_text: str, datasheet_content: str) -> str:
+        datasheet_spec_text = self._extract_relevant_datasheet_specs(
+            technical_spec_text=technical_spec_text,
+            datasheet_content=datasheet_content,
+        )
+        if datasheet_spec_text:
+            return datasheet_spec_text
+        return summarize_datasheet_content(datasheet_content)
+
     def _resolve_datasheet_content(self, *, url: str, datasheet_content_map: dict[str, str]) -> str:
         normalized_url = self._normalize_datasheet_url(url)
         stored_content = datasheet_content_map.get(normalized_url, "")
@@ -731,6 +808,65 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
 
         live_text = self._fetch_live_datasheet_text(url)
         return live_text or stored_content
+
+    def _prefetch_live_datasheet_contents(self, *, urls: list[str], datasheet_content_map: dict[str, str]) -> dict[str, str]:
+        if not hasattr(self, "server") or not urls:
+            return datasheet_content_map
+
+        urls_by_key: dict[str, str] = {}
+        for url in urls:
+            normalized_url = self._normalize_datasheet_url(url)
+            if not normalized_url:
+                continue
+            urls_by_key.setdefault(normalized_url, url)
+
+        if not urls_by_key:
+            return datasheet_content_map
+
+        candidates: list[tuple[str, str]] = []
+        for normalized_url, url in urls_by_key.items():
+            stored_content = datasheet_content_map.get(normalized_url, "")
+            cached = self.server.live_datasheet_text_cache.get(normalized_url)
+            if cached is not None:
+                datasheet_content_map[normalized_url] = cached
+                continue
+            if not self._should_fetch_live_datasheet_text(url=url, datasheet_content=stored_content):
+                continue
+            candidates.append((normalized_url, url))
+
+        if not candidates:
+            return datasheet_content_map
+
+        max_workers = min(LIVE_DATASHEET_FETCH_MAX_WORKERS, len(candidates))
+        if max_workers <= 1:
+            for normalized_url, url in candidates:
+                live_text = self._fetch_live_datasheet_text(url)
+                if live_text:
+                    datasheet_content_map[normalized_url] = live_text
+            return datasheet_content_map
+
+        with ThreadPoolExecutor(max_workers=max_workers, thread_name_prefix="datasheet-live-fetch") as executor:
+            future_to_url = {
+                executor.submit(self._fetch_live_datasheet_text, url): (normalized_url, url)
+                for normalized_url, url in candidates
+            }
+            for future in as_completed(future_to_url):
+                normalized_url, url = future_to_url[future]
+                try:
+                    live_text = future.result()
+                except Exception as exc:  # pragma: no cover
+                    self.server.logger.warning(
+                        "live_datasheet_prefetch_failed",
+                        extra={
+                            "event": "live_datasheet_prefetch_failed",
+                            "datasheet_url": url,
+                            "error": str(exc),
+                        },
+                    )
+                    continue
+                if live_text:
+                    datasheet_content_map[normalized_url] = live_text
+        return datasheet_content_map
 
     def _should_fetch_live_datasheet_text(self, *, url: str, datasheet_content: str) -> bool:
         if self._is_icecat_html_page_url(url):
@@ -746,6 +882,14 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
         if not normalized:
             return True
         return self._looks_like_catalog_preview_content(datasheet_content)
+
+    @staticmethod
+    def _extract_icecat_next_data_payload(html_text: str) -> str:
+        match = ICECAT_NEXT_DATA_SCRIPT_PATTERN.search(html_text or "")
+        if not match:
+            return ""
+        payload = re.sub(r"\s+", " ", match.group("payload") or "").strip()
+        return payload
 
     def _fetch_live_datasheet_text(self, url: str) -> str:
         from src.files.downloader import FileDownloadError, FileDownloader
@@ -772,7 +916,8 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
                 )
                 with urllib.request.urlopen(request, timeout=timeout_seconds) as response:
                     charset = response.headers.get_content_charset() or "utf-8"
-                    extracted_text = response.read().decode(charset, errors="replace").strip()
+                    html_text = response.read().decode(charset, errors="replace")
+                    extracted_text = self._extract_icecat_next_data_payload(html_text) or html_text.strip()
             else:
                 try:
                     downloader = FileDownloader(
@@ -1018,12 +1163,54 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
         if not device_blocks:
             raise ValueError("Could not extract meaningful technical requirements from uploaded file")
 
-        device_rows: list[dict[str, Any]] = []
-        flattened_items: list[dict[str, Any]] = []
-        for block in device_blocks:
+        block_results = self._search_upload_device_blocks(
+            device_blocks=device_blocks,
+            requested_product_type=requested_product_type,
+            supplier=supplier,
+            min_score=min_score,
+            top_k=top_k,
+            generic_product_type=GENERIC_PRODUCT_TYPE,
+        )
+        device_rows = [entry["device_row"] for entry in block_results]
+        flattened_items = [item for entry in block_results for item in entry["items"]]
+
+        payload = {
+            "file_name": str(uploaded.get("filename") or "upload"),
+            "file_size_bytes": len(file_bytes),
+            "technical_spec_text": technical_spec_text,
+            "display_technical_spec_text": self._format_display_technical_spec_text(technical_spec_text),
+            "product_type": TbmtDeviceMatcher.summarize_product_types(
+                [str(row.get("product_type") or "") for row in device_rows],
+                fallback_product_type=fallback_product_type,
+            ),
+            "requested_product_type": requested_product_type,
+            "supplier": supplier,
+            "min_score": min_score,
+            "top_k": top_k,
+            "total_devices": len(device_rows),
+            "total_items": len(flattened_items),
+            "device_rows": device_rows,
+            "items": flattened_items,
+        }
+        self._send_json(HTTPStatus.OK, payload)
+
+    def _search_upload_device_blocks(
+        self,
+        *,
+        device_blocks: list[Any],
+        requested_product_type: str | None,
+        supplier: str | None,
+        min_score: float,
+        top_k: int,
+        generic_product_type: str,
+    ) -> list[dict[str, Any]]:
+        if not device_blocks:
+            return []
+
+        def process_block(position: int, block: Any) -> tuple[int, dict[str, Any]]:
             block_product_type = block.product_type
             if requested_product_type and (
-                not block_product_type or block_product_type == GENERIC_PRODUCT_TYPE
+                not block_product_type or block_product_type == generic_product_type
             ):
                 block_product_type = requested_product_type
 
@@ -1034,7 +1221,8 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
                 min_score=min_score,
                 top_k=top_k,
             )
-            datasheets = []
+            datasheets: list[dict[str, Any]] = []
+            flattened_items: list[dict[str, Any]] = []
             for item in result["items"]:
                 datasheet_entry = {
                     "url": item["datasheet_url"],
@@ -1051,39 +1239,39 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
                         "device_index": block.index,
                         "device_name": block.label,
                         "technical_spec_text": block.text,
+                        "display_technical_spec_text": self._format_display_technical_spec_text(block.text),
                         "product_type": result["product_type"],
                         **datasheet_entry,
                     }
                 )
 
-            device_rows.append(
-                {
+            return position, {
+                "device_row": {
                     "index": block.index,
                     "device_name": block.label,
                     "product_type": result["product_type"],
                     "technical_spec_text": block.text,
+                    "display_technical_spec_text": self._format_display_technical_spec_text(block.text),
                     "datasheets": datasheets,
-                }
-            )
+                },
+                "items": flattened_items,
+            }
 
-        payload = {
-            "file_name": str(uploaded.get("filename") or "upload"),
-            "file_size_bytes": len(file_bytes),
-            "technical_spec_text": technical_spec_text,
-            "product_type": TbmtDeviceMatcher.summarize_product_types(
-                [str(row.get("product_type") or "") for row in device_rows],
-                fallback_product_type=fallback_product_type,
-            ),
-            "requested_product_type": requested_product_type,
-            "supplier": supplier,
-            "min_score": min_score,
-            "top_k": top_k,
-            "total_devices": len(device_rows),
-            "total_items": len(flattened_items),
-            "device_rows": device_rows,
-            "items": flattened_items,
-        }
-        self._send_json(HTTPStatus.OK, payload)
+        max_workers = min(UPLOAD_DEVICE_BLOCK_MAX_WORKERS, len(device_blocks))
+        if max_workers <= 1:
+            return [process_block(position, block)[1] for position, block in enumerate(device_blocks)]
+
+        ordered_results: list[dict[str, Any] | None] = [None] * len(device_blocks)
+        with ThreadPoolExecutor(max_workers=max_workers, thread_name_prefix="upload-device-search") as executor:
+            future_to_position = {
+                executor.submit(process_block, position, block): position
+                for position, block in enumerate(device_blocks)
+            }
+            for future in as_completed(future_to_position):
+                position, payload = future.result()
+                ordered_results[position] = payload
+
+        return [result for result in ordered_results if result is not None]
 
     def _search_datasheets_by_technical_spec(
         self,
@@ -1159,12 +1347,13 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
                 matches=items,
             )
             items = TbmtPipeline._dedupe_ranked_matches(items)[:top_k]
-            normalized_urls = [
-                normalized
-                for item in items
-                if (normalized := self._normalize_datasheet_url(item.datasheet_url))
-            ]
+            datasheet_urls = [item.datasheet_url for item in items if self._normalize_datasheet_url(item.datasheet_url)]
+            normalized_urls = [self._normalize_datasheet_url(url) for url in datasheet_urls]
             datasheet_content_map = repository.get_datasheet_content_map(normalized_urls, max_chars=6000)
+            datasheet_content_map = self._prefetch_live_datasheet_contents(
+                urls=datasheet_urls,
+                datasheet_content_map=datasheet_content_map,
+            )
 
         return {
             "technical_spec": technical_spec,
@@ -1182,7 +1371,7 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
                     "product_name": item.product_name,
                     "datasheet_url": item.datasheet_url,
                     "source": "xnk" if self._is_xnk_spec_url(item.datasheet_url) else "datasheet",
-                    "retrieval_spec_text": self._extract_relevant_datasheet_specs(
+                    "retrieval_spec_text": self._build_datasheet_spec_text(
                         technical_spec_text=technical_spec,
                         datasheet_content=self._resolve_datasheet_content(
                             url=item.datasheet_url,
@@ -1285,6 +1474,31 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
         self.send_header("Cache-Control", "no-store")
         self.end_headers()
         self.wfile.write(content)
+
+    def _send_json_handling_disconnect(self, status_code: HTTPStatus, payload: dict, *, path: str) -> bool:
+        try:
+            self._send_json(status_code, payload)
+        except Exception as exc:
+            if self._is_client_disconnect_error(exc):
+                self._log_client_disconnect(path, exc)
+                return False
+            raise
+        return True
+
+    @staticmethod
+    def _is_client_disconnect_error(exc: BaseException) -> bool:
+        return isinstance(exc, (BrokenPipeError, ConnectionResetError, ConnectionAbortedError))
+
+    def _log_client_disconnect(self, path: str, exc: BaseException) -> None:
+        self.server.logger.info(
+            "api_client_disconnected",
+            extra={
+                "event": "api_client_disconnected",
+                "path": path,
+                "client": self.client_address[0],
+                "error": str(exc),
+            },
+        )
 
 
 def run_web_server(settings: Settings, logger, host: str | None = None, port: int | None = None) -> None:
