@@ -400,6 +400,7 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
                 datasheet_groups=groups,
                 datasheet_content_map=datasheet_content_map,
             )
+            device_rows = self._merge_duplicate_device_rows(device_rows)
             enriched = dict(item)
             enriched["device_rows"] = device_rows
             output.append(enriched)
@@ -422,25 +423,30 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
             datasheet_groups=datasheet_groups,
         )
 
-        groups_by_index = {int(group["index"]): group for group in datasheet_groups}
-        groups_by_label = {
-            self._normalize_label(str(group.get("device_name") or "")): group
-            for group in datasheet_groups
-            if self._normalize_label(str(group.get("device_name") or ""))
-        }
-        used_group_indexes: set[int] = set()
+        next_group_position = 0
         rows: list[dict[str, Any]] = []
 
         for spec in spec_rows:
-            group = groups_by_index.get(spec["index"])
-            if group is None:
-                normalized_label = self._normalize_label(spec["device_name"])
-                if normalized_label:
-                    group = groups_by_label.get(normalized_label)
+            group_match_position = self._find_matching_datasheet_group_position(
+                spec_row=spec,
+                datasheet_groups=datasheet_groups,
+                start_position=next_group_position,
+            )
+            group = None
+            if group_match_position is not None:
+                while next_group_position < group_match_position:
+                    rows.append(
+                        self._build_orphan_datasheet_row(
+                            group=datasheet_groups[next_group_position],
+                            datasheet_content_map=datasheet_content_map,
+                        )
+                    )
+                    next_group_position += 1
+                group = datasheet_groups[group_match_position]
+                next_group_position = group_match_position + 1
 
             datasheets = []
             if group is not None:
-                used_group_indexes.add(int(group["index"]))
                 for url in group["urls"]:
                     raw_datasheet_text = self._resolve_datasheet_content(
                         url=url,
@@ -467,39 +473,16 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
                 }
             )
 
-        for group in datasheet_groups:
-            group_index = int(group["index"])
-            if group_index in used_group_indexes:
-                continue
-            device_name = str(group.get("device_name") or f"Item {group_index}").strip() or f"Item {group_index}"
-            datasheets = []
-            for url in group["urls"]:
-                raw_datasheet_text = self._resolve_datasheet_content(
-                    url=url,
+        while next_group_position < len(datasheet_groups):
+            rows.append(
+                self._build_orphan_datasheet_row(
+                    group=datasheet_groups[next_group_position],
                     datasheet_content_map=datasheet_content_map,
                 )
-                datasheet_spec_text = self._build_datasheet_spec_text(
-                    technical_spec_text="",
-                    datasheet_content=raw_datasheet_text,
-                )
-                datasheets.append(
-                    {
-                        "url": url,
-                        "datasheet_spec_text": datasheet_spec_text,
-                    }
-                )
-            rows.append(
-                {
-                    "index": group_index,
-                    "device_name": device_name,
-                    "technical_spec_text": f"{group_index} {device_name}",
-                    "display_technical_spec_text": self._format_display_technical_spec_text(f"{group_index} {device_name}"),
-                    "datasheets": datasheets,
-                }
             )
+            next_group_position += 1
 
         if rows:
-            rows.sort(key=lambda value: int(value["index"]))
             return rows
 
         fallback_text = (technical_spec_text or "").strip()
@@ -514,6 +497,113 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
                 "datasheets": [],
             }
         ]
+
+    def _merge_duplicate_device_rows(self, rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        if not rows:
+            return rows
+
+        merged_rows: list[dict[str, Any]] = []
+        position_by_key: dict[tuple[str, tuple[tuple[str, str], ...], str], int] = {}
+
+        for row in rows:
+            display_spec = re.sub(
+                r"\s+",
+                " ",
+                str(row.get("display_technical_spec_text") or row.get("technical_spec_text") or "").strip(),
+            )
+            datasheet_signature = tuple(
+                (
+                    self._normalize_datasheet_url(str(entry.get("url") or "")),
+                    re.sub(r"\s+", " ", str(entry.get("datasheet_spec_text") or "").strip()),
+                )
+                for entry in (row.get("datasheets") or [])
+            )
+            product_type = re.sub(r"\s+", " ", str(row.get("product_type") or "").strip())
+            merge_key = (display_spec, datasheet_signature, product_type)
+
+            existing_position = position_by_key.get(merge_key)
+            if existing_position is None:
+                merged_row = dict(row)
+                merged_row["merged_count"] = 1
+                device_name = str(row.get("device_name") or "").strip()
+                merged_row["merged_device_names"] = [device_name] if device_name else []
+                row_index = int(row.get("index") or 0)
+                merged_row["merged_indexes"] = [row_index] if row_index else []
+                merged_rows.append(merged_row)
+                position_by_key[merge_key] = len(merged_rows) - 1
+                continue
+
+            merged_row = merged_rows[existing_position]
+            merged_row["merged_count"] = int(merged_row.get("merged_count") or 1) + 1
+
+            device_name = str(row.get("device_name") or "").strip()
+            merged_names = merged_row.setdefault("merged_device_names", [])
+            if device_name and device_name not in merged_names:
+                merged_names.append(device_name)
+
+            row_index = int(row.get("index") or 0)
+            merged_indexes = merged_row.setdefault("merged_indexes", [])
+            if row_index and row_index not in merged_indexes:
+                merged_indexes.append(row_index)
+
+        return merged_rows
+
+    def _find_matching_datasheet_group_position(
+        self,
+        *,
+        spec_row: dict[str, Any],
+        datasheet_groups: list[dict[str, Any]],
+        start_position: int,
+    ) -> int | None:
+        spec_label = self._normalize_label(str(spec_row.get("device_name") or ""))
+        spec_index = int(spec_row.get("index") or 0)
+
+        if spec_label:
+            for group_position in range(start_position, len(datasheet_groups)):
+                group = datasheet_groups[group_position]
+                group_label = self._normalize_label(str(group.get("device_name") or ""))
+                if group_label and group_label == spec_label:
+                    return group_position
+
+        for group_position in range(start_position, len(datasheet_groups)):
+            group = datasheet_groups[group_position]
+            if int(group.get("index") or 0) == spec_index:
+                return group_position
+
+        return None
+
+    def _build_orphan_datasheet_row(
+        self,
+        *,
+        group: dict[str, Any],
+        datasheet_content_map: dict[str, str],
+    ) -> dict[str, Any]:
+        group_index = int(group["index"])
+        device_name = str(group.get("device_name") or f"Item {group_index}").strip() or f"Item {group_index}"
+        datasheets = []
+        for url in group["urls"]:
+            raw_datasheet_text = self._resolve_datasheet_content(
+                url=url,
+                datasheet_content_map=datasheet_content_map,
+            )
+            datasheet_spec_text = self._build_datasheet_spec_text(
+                technical_spec_text="",
+                datasheet_content=raw_datasheet_text,
+            )
+            datasheets.append(
+                {
+                    "url": url,
+                    "datasheet_spec_text": datasheet_spec_text,
+                }
+            )
+        technical_spec_text = f"{group_index} {device_name}"
+        return {
+            "index": group_index,
+            "device_name": device_name,
+            "technical_spec_text": technical_spec_text,
+            "display_technical_spec_text": self._format_display_technical_spec_text(technical_spec_text),
+            "datasheets": datasheets,
+        }
 
     def _repair_spec_rows_with_datasheet_hints(
         self,
@@ -687,7 +777,7 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
         if not text:
             return []
 
-        groups: dict[int, dict[str, Any]] = {}
+        groups: list[dict[str, Any]] = []
         for line in [line.strip() for line in text.splitlines() if line.strip()]:
             parsed = DATASHEET_DEVICE_ROW_PATTERN.match(line)
             if parsed is None:
@@ -695,9 +785,19 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
             group_index = int(parsed.group(1))
             device_name = re.sub(r"\s+", " ", parsed.group(2)).strip() or f"Item {group_index}"
             payload = parsed.group(3)
-            entry = groups.setdefault(group_index, {"index": group_index, "device_name": device_name, "urls": []})
-            if device_name and not entry["device_name"]:
-                entry["device_name"] = device_name
+            normalized_device_name = self._normalize_label(device_name)
+
+            entry = None
+            if groups:
+                previous_entry = groups[-1]
+                previous_name = self._normalize_label(str(previous_entry.get("device_name") or ""))
+                if previous_entry["index"] == group_index and previous_name == normalized_device_name:
+                    entry = previous_entry
+
+            if entry is None:
+                entry = {"index": group_index, "device_name": device_name, "urls": []}
+                groups.append(entry)
+
             existing_keys = {
                 self._normalize_datasheet_url(candidate)
                 for candidate in entry["urls"]
@@ -711,7 +811,7 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
                 entry["urls"].append(url)
 
         if groups:
-            return [groups[index] for index in sorted(groups)]
+            return groups
 
         fallback_urls = self._extract_urls(text)
         if not fallback_urls:
@@ -1171,7 +1271,7 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
             top_k=top_k,
             generic_product_type=GENERIC_PRODUCT_TYPE,
         )
-        device_rows = [entry["device_row"] for entry in block_results]
+        device_rows = self._merge_duplicate_device_rows([entry["device_row"] for entry in block_results])
         flattened_items = [item for entry in block_results for item in entry["items"]]
 
         payload = {

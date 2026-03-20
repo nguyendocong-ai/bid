@@ -4,7 +4,7 @@ import re
 import unicodedata
 from dataclasses import dataclass
 
-TECHNICAL_SPEC_EXTRACTOR_VERSION = 4
+TECHNICAL_SPEC_EXTRACTOR_VERSION = 8
 
 
 LEGAL_NOISE_PATTERNS = [
@@ -36,7 +36,14 @@ TECH_SECTION_START_PATTERN = re.compile(
     r"(yeu\s*cau|thong\s*so|dac\s*tinh)\s*ky\s*thuat\b",
     re.IGNORECASE,
 )
+SPECIFIC_TECH_SECTION_START_PATTERN = re.compile(
+    r"(yeu\s*cau\s*ky\s*thuat\s*(cu\s*the|chi\s*tiet|toi\s*thieu))\b",
+    re.IGNORECASE,
+)
 SECTION_HEADING_PATTERN = re.compile(r"^\s*[a-z]\s*[\.\)]\s+", re.IGNORECASE)
+SLASH_SECTION_HEADING_PATTERN = re.compile(r"^\s*[a-z]\s*/\s+\S", re.IGNORECASE)
+ALPHANUMERIC_SECTION_HEADING_PATTERN = re.compile(r"^\s*[a-z]\.\d+(?:\s+\S.*)?$", re.IGNORECASE)
+PLAIN_SECTION_HEADING_PATTERN = re.compile(r"^\s*[a-z]\s+he\s*thong\b", re.IGNORECASE)
 NON_TECH_SECTION_HEADING_PATTERN = re.compile(
     r"^\s*[a-z]\s*[\.\)]\s*(yeu\s*cau\s*chung|yeu\s*cau\s*khac|muc\s*tieu|pham\s*vi|danh\s*gia|tong\s*ket|ket\s*luan|hien\s*trang|thuc\s*trang)\b",
     re.IGNORECASE,
@@ -66,13 +73,19 @@ SPEC_SIGNAL_PATTERN = re.compile(
     r"(kich thuoc|trong luong|do phan giai|cong suat|dien ap|so luong|port)",
     re.IGNORECASE,
 )
-TABLE_ITEM_HEADER_PATTERN = re.compile(r"^\s*(?:stt|tt)\s*\|", re.IGNORECASE)
+TABLE_ITEM_HEADER_PATTERN = re.compile(r"^\s*(?:stt|tt|hang\s*muc\s*so)\s*\|", re.IGNORECASE)
 TABLE_ITEM_ROW_PATTERN = re.compile(r"^\s*\d+\s*\|")
 TABLE_INDEX_GUIDE_ROW_PATTERN = re.compile(r"^\s*(?:[\dx=]+\s*\|\s*)+[\dx=]+\s*$", re.IGNORECASE)
 NUMBERED_ITEM_HEADER_PATTERN = re.compile(r"^\s*(\d{1,2})\s+(.+?)\s*$")
 PAGE_NUMBER_LINE_PATTERN = re.compile(r"^\s*\d{2,4}\s*$")
+GENERIC_SECTION_HEADER_PATTERN = re.compile(r"^\s*muc\s+\d+\.", re.IGNORECASE)
+NOTE_START_PATTERN = re.compile(r"^\s*ghi\s*chu\s*:?", re.IGNORECASE)
+HEADER_CONTINUATION_SIGNAL_PATTERN = re.compile(
+    r"(\b(chiec|cai|bo|tui|thung|met|cuon|soi|cuộn)\b|\bcat\d\b|\bd\d{1,3}\b|\b\d+\s*(mp|u|fo|awg)\b)",
+    re.IGNORECASE,
+)
 MEASUREMENT_PREFIX_PATTERN = re.compile(
-    r"^(mm|cm|m|km|inch|in|fps|hz|khz|mhz|ghz|gb|tb|mb|kb|w|kw|v|kv|a|ma|lux|kg|g)\b",
+    r"^(mm|cm|m|km|inch|in|fps|hz|khz|mhz|ghz|gb|tb|mb|kb|w|kw|v|kv|a|ma|lux|kg|g|awg)\b",
     re.IGNORECASE,
 )
 DEPLOYMENT_TABLE_HEADER_PATTERN = re.compile(r"\|\s*vi\s*tri\s*bo\s*tri[^|]*\|", re.IGNORECASE)
@@ -82,6 +95,8 @@ DEPLOYMENT_ROW_HINT_PATTERN = re.compile(
 )
 NON_HARDWARE_ITEM_TERMS = (
     "nhan cong",
+    "cong kiem tra",
+    "cong chay day",
     "thuc hien lap dat",
     "thi cong",
     "khac phuc he thong",
@@ -216,7 +231,9 @@ class TechnicalSpecExtractor:
             if not candidate_lines:
                 candidate_lines = filtered[:15]
 
+        candidate_lines = self._merge_multiline_numbered_item_headers(candidate_lines)
         candidate_lines = self._filter_numbered_service_blocks(candidate_lines)
+        candidate_lines = self._merge_wrapped_spec_lines(candidate_lines)
         candidate_lines = [line for line in candidate_lines if not self._is_page_number_line(line)]
         candidate_lines = [line for line in candidate_lines if not self._is_non_tech_line(line)]
         deduped = self._dedupe_preserve_order(candidate_lines)
@@ -259,9 +276,24 @@ class TechnicalSpecExtractor:
         if start_index < 0:
             return []
 
+        specific_start_index = next(
+            (
+                idx
+                for idx in range(start_index + 1, len(lines))
+                if SPECIFIC_TECH_SECTION_START_PATTERN.search(normalized_lines[idx])
+            ),
+            -1,
+        )
+        if specific_start_index >= 0:
+            start_index = specific_start_index
+
         output: list[str] = []
         for idx in range(start_index, len(lines)):
             normalized = normalized_lines[idx]
+            if idx > start_index and GENERIC_SECTION_HEADER_PATTERN.search(normalized):
+                break
+            if idx > start_index and NOTE_START_PATTERN.search(normalized):
+                break
             if idx > start_index and DEPLOYMENT_TABLE_HEADER_PATTERN.search(normalized):
                 break
             if idx > start_index and self._is_non_tech_section_heading(normalized):
@@ -457,13 +489,17 @@ class TechnicalSpecExtractor:
         current_label = ""
         current_lines: list[str] = []
         detected_headers = 0
+        cleaned_any_block = False
 
         def flush_current() -> None:
-            nonlocal current_index, current_label, current_lines
+            nonlocal current_index, current_label, current_lines, cleaned_any_block
             if current_index is None or not current_lines:
                 return
+            cleaned_block = self._clean_numbered_item_block(current_lines)
+            if cleaned_block != current_lines:
+                cleaned_any_block = True
             if not self._should_exclude_numbered_item_block(current_label):
-                filtered_blocks.extend(self._clean_numbered_item_block(current_lines))
+                filtered_blocks.extend(cleaned_block)
             current_index = None
             current_label = ""
             current_lines = []
@@ -489,9 +525,64 @@ class TechnicalSpecExtractor:
                 preamble.append(line)
 
         flush_current()
-        if detected_headers < 2 or not filtered_blocks:
+        if (detected_headers < 2 and not cleaned_any_block) or not filtered_blocks:
             return lines
         return filtered_blocks
+
+    def _merge_multiline_numbered_item_headers(self, lines: list[str]) -> list[str]:
+        if not lines:
+            return []
+
+        output: list[str] = []
+        idx = 0
+        while idx < len(lines):
+            line = lines[idx]
+            parsed = self._parse_numbered_item_header(line, next_expected_index=None)
+            standalone_index = self._parse_standalone_numbered_index(line)
+            if parsed is None and standalone_index is None:
+                output.append(line)
+                idx += 1
+                continue
+
+            merged_parts = [line.strip()]
+            allow_descriptor_only = standalone_index is not None and parsed is None
+            idx += 1
+            while idx < len(lines):
+                continuation = lines[idx]
+                if not self._looks_like_numbered_item_header_continuation(
+                    continuation,
+                    allow_descriptor_only=allow_descriptor_only,
+                ):
+                    break
+                merged_parts.append(continuation.strip())
+                idx += 1
+
+            merged_line = " ".join(part for part in merged_parts if part).strip()
+            output.append(merged_line)
+
+        return output
+
+    def _merge_wrapped_spec_lines(self, lines: list[str]) -> list[str]:
+        if not lines:
+            return []
+
+        merged: list[str] = []
+        for line in lines:
+            stripped = (line or "").strip()
+            if not stripped:
+                continue
+            if not merged:
+                merged.append(stripped)
+                continue
+
+            previous = merged[-1]
+            if self._looks_like_wrapped_spec_continuation(previous, stripped):
+                merged[-1] = self._merge_wrapped_spec_line(previous, stripped)
+                continue
+
+            merged.append(stripped)
+
+        return merged
 
     def _is_meaningful_section(self, lines: list[str]) -> bool:
         if not lines:
@@ -605,8 +696,12 @@ class TechnicalSpecExtractor:
         score = self._score_section_specificity(section)
         if "ten vat tu" in normalized_header:
             score += 30
+        if "ten hang hoa" in normalized_header or "hang hoa/dich vu" in normalized_header:
+            score += 30
         if "quy cach" in normalized_header or "danh diem" in normalized_header:
             score += 20
+        if "thong so ky thuat" in normalized_header or "tieu chuan" in normalized_header:
+            score += 35
         if "nha san xuat" in normalized_header or "xuat xu" in normalized_header:
             score += 10
         if "ten cong viec" in normalized_header:
@@ -717,6 +812,10 @@ class TechnicalSpecExtractor:
         if not lines:
             return []
 
+        embedded_technical_lines = self._extract_embedded_technical_subsection(lines)
+        if embedded_technical_lines:
+            lines = embedded_technical_lines
+
         cleaned: list[str] = [lines[0]]
         skipping_compliance = False
 
@@ -738,6 +837,45 @@ class TechnicalSpecExtractor:
             cleaned.append(line)
 
         return cleaned
+
+    def _extract_embedded_technical_subsection(self, lines: list[str]) -> list[str]:
+        if len(lines) < 2:
+            return []
+
+        normalized_lines = [self._normalize_for_match(line) for line in lines]
+        start_index = next(
+            (
+                idx
+                for idx, normalized in enumerate(normalized_lines[1:], start=1)
+                if TECH_SECTION_STRICT_START_PATTERN.search(normalized)
+            ),
+            -1,
+        )
+        if start_index < 0:
+            return []
+
+        output: list[str] = []
+        header_identity = self._trim_pipe_row_to_item_identity(lines[0])
+        if header_identity:
+            output.append(header_identity)
+
+        for idx in range(start_index, len(lines)):
+            normalized = normalized_lines[idx]
+            if idx > start_index and self._is_non_tech_section_heading(normalized):
+                break
+            if idx > start_index and SECTION_HEADING_PATTERN.search(normalized):
+                if not TECH_SECTION_START_PATTERN.search(normalized):
+                    break
+            output.append(lines[idx])
+
+        return output
+
+    @staticmethod
+    def _trim_pipe_row_to_item_identity(line: str) -> str:
+        parts = [part.strip() for part in (line or "").split("|")]
+        if len(parts) < 2:
+            return line
+        return " | ".join(part for part in parts[:2] if part).strip()
 
     @staticmethod
     def _is_numbered_item_compliance_line(normalized_line: str) -> bool:
@@ -808,10 +946,134 @@ class TechnicalSpecExtractor:
         return bool(PAGE_NUMBER_LINE_PATTERN.match(line or ""))
 
     @staticmethod
+    def _parse_standalone_numbered_index(line: str) -> int | None:
+        stripped = (line or "").strip()
+        if not re.fullmatch(r"\d{1,2}", stripped):
+            return None
+        value = int(stripped)
+        if value <= 0 or value > 99:
+            return None
+        return value
+
+    @staticmethod
+    def _looks_like_numbered_item_header_continuation(
+        line: str,
+        *,
+        allow_descriptor_only: bool = False,
+    ) -> bool:
+        stripped = (line or "").strip()
+        if not stripped:
+            return False
+        if stripped.startswith(("-", "+", "*", "•")):
+            return False
+        normalized = TechnicalSpecExtractor._normalize_for_match(stripped)
+        if GENERIC_SECTION_HEADER_PATTERN.search(normalized):
+            return False
+        if NOTE_START_PATTERN.search(normalized):
+            return False
+        if DEPLOYMENT_TABLE_HEADER_PATTERN.search(normalized):
+            return False
+        if TechnicalSpecExtractor._is_non_tech_section_heading(normalized):
+            return False
+        if SECTION_HEADING_PATTERN.search(normalized):
+            return False
+        if TechnicalSpecExtractor._parse_numbered_item_header(stripped, next_expected_index=None) is not None:
+            return False
+        if TechnicalSpecExtractor._parse_standalone_numbered_index(stripped) is not None:
+            return False
+        if TABLE_ITEM_HEADER_PATTERN.search(normalized):
+            return False
+        if len(stripped) > 80 and ":" in stripped:
+            return False
+        if allow_descriptor_only:
+            return True
+        return bool(HEADER_CONTINUATION_SIGNAL_PATTERN.search(normalized))
+
+    @staticmethod
+    def _looks_like_wrapped_spec_continuation(previous_line: str, current_line: str) -> bool:
+        previous = (previous_line or "").strip()
+        current = (current_line or "").strip()
+        if not previous or not current:
+            return False
+        if current.startswith(("-", "+", "*", "â€¢")):
+            return False
+
+        normalized_current = TechnicalSpecExtractor._normalize_for_match(current)
+        normalized_previous = TechnicalSpecExtractor._normalize_for_match(previous)
+        if not normalized_current:
+            return False
+        if TechnicalSpecExtractor._is_page_number_line(current):
+            return False
+        if GENERIC_SECTION_HEADER_PATTERN.search(normalized_current):
+            return False
+        if NOTE_START_PATTERN.search(normalized_current):
+            return False
+        if DEPLOYMENT_TABLE_HEADER_PATTERN.search(normalized_current):
+            return False
+        if TechnicalSpecExtractor._is_non_tech_section_heading(normalized_current):
+            return False
+        if SLASH_SECTION_HEADING_PATTERN.search(normalized_current):
+            return False
+        if ALPHANUMERIC_SECTION_HEADING_PATTERN.search(normalized_current):
+            return False
+        if PLAIN_SECTION_HEADING_PATTERN.search(normalized_current):
+            return False
+        if TechnicalSpecExtractor._parse_numbered_item_header(current, next_expected_index=None) is not None:
+            return False
+        if TechnicalSpecExtractor._parse_standalone_numbered_index(current) is not None:
+            return False
+        if TABLE_ITEM_HEADER_PATTERN.search(normalized_current):
+            return False
+
+        if current[:1].islower():
+            return True
+        if previous.endswith((",", ":", ";", "(", "/")):
+            return True
+        if re.search(r"\b\d+\s*$", previous):
+            return True
+        if len(current.split()) <= 10 and ":" not in current:
+            return True
+        return any(
+            normalized_current.startswith(prefix)
+            for prefix in (
+                "awg",
+                "cmos",
+                "hdmi/vga",
+                "usb type",
+                "giay:",
+                "byte)",
+                "cong suat",
+                "(lacp",
+                "lacp",
+                "adapter",
+                "providing",
+                "phong ",
+                "den ",
+                "kien",
+                "kω)",
+                "ko)",
+            )
+        )
+
+    @staticmethod
+    def _merge_wrapped_spec_line(previous_line: str, current_line: str) -> str:
+        previous = (previous_line or "").strip()
+        current = (current_line or "").strip()
+        if not previous:
+            return current
+        if not current:
+            return previous
+        if previous.endswith(("-", "/", "(")):
+            separator = ""
+        else:
+            separator = " "
+        return f"{previous}{separator}{current}".strip()
+
+    @staticmethod
     def _dedupe_preserve_order(items: list[str]) -> list[str]:
         """Remove duplicates and redundant specs while preserving order."""
         seen: set[str] = set()
-        seen_values: dict[str, str] = {}  # Map normalized value -> original line
+        seen_values: dict[str, str] = {}
         output: list[str] = []
         
         for item in items:
@@ -827,12 +1089,22 @@ class TechnicalSpecExtractor:
             item = TechnicalSpecExtractor._clean_spec_line(item)
             
             normalized = re.sub(r"\s+", " ", item.lower()).strip()
-            
+
             # Exact match dedup
             if normalized in seen:
                 continue
             seen.add(normalized)
-            
+
+            preserve_as_header = (
+                TechnicalSpecExtractor._parse_numbered_item_header(item, next_expected_index=None) is not None
+                or TechnicalSpecExtractor._parse_standalone_numbered_index(item) is not None
+            )
+            if preserve_as_header:
+                seen = {normalized}
+                seen_values = {}
+                output.append(item)
+                continue
+             
             # Check for overlapping specs (e.g., "16 GB" appears in both "16 GB memory" and "16 GB")
             if TechnicalSpecExtractor._is_duplicate_value(normalized, seen_values):
                 continue
@@ -915,8 +1187,7 @@ class TechnicalSpecExtractor:
         
         # Prefer longer/more complete specs
         if cleaned_parts:
-            cleaned_parts.sort(key=len, reverse=True)
-            return cleaned_parts[0]
+            return "; ".join(cleaned_parts)
         
         return line
 
@@ -926,21 +1197,15 @@ class TechnicalSpecExtractor:
         Detect if a new normalized spec is essentially a duplicate/superset of an existing one.
         E.g., "16 gb memory" is a superset of "16 gb" or "memory: 16 gb"
         """
-        # Extract numeric+unit values for comparison
-        numeric_patterns = re.findall(r"(\d+(?:\.\d+)?)\s*([a-z]+)", normalized_new)
-        
+        if len(normalized_new) > 20:
+            return False
+
         for existing_norm in seen_values.keys():
-            existing_patterns = re.findall(r"(\d+(?:\.\d+)?)\s*([a-z]+)", existing_norm)
-            
-            # Check if they share the same numeric unit combinations
-            for num, unit in numeric_patterns:
-                for ex_num, ex_unit in existing_patterns:
-                    if num == ex_num and unit == ex_unit:
-                        # They share the same value, so the new one is likely redundant
-                        # unless it's significantly different in other aspects
-                        if len(normalized_new) <= len(existing_norm) * 1.5:
-                            return True
-        
+            if normalized_new == existing_norm:
+                return True
+            if normalized_new in existing_norm:
+                return True
+
         return False
 
     @staticmethod

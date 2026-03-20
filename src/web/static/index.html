@@ -188,6 +188,30 @@
         color: #125848;
         margin-bottom: 6px;
       }
+      .device-merge-note {
+        font-size: 0.8rem;
+        color: var(--muted);
+        margin-bottom: 6px;
+      }
+      .device-merge-details {
+        margin-bottom: 8px;
+      }
+      .device-merge-details summary {
+        cursor: pointer;
+        color: #1f6f5d;
+        font-size: 0.83rem;
+      }
+      .device-merge-list {
+        margin-top: 6px;
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        color: #345;
+        font-size: 0.84rem;
+      }
+      .device-merge-item {
+        line-height: 1.35;
+      }
       .device-type {
         font-size: 0.8rem;
         color: var(--muted);
@@ -670,10 +694,52 @@
         return [{ url: "", datasheet_spec_text: "" }];
       }
 
-      function renderTechnicalSpecBlock(row) {
-        const label = (row.device_name || `Item ${row.index || 1}`).trim();
+      function getMergedDeviceNames(row) {
+        const mergedNames = Array.isArray(row.merged_device_names)
+          ? row.merged_device_names.map((value) => String(value || "").trim()).filter(Boolean)
+          : [];
+        if (mergedNames.length) {
+          return mergedNames;
+        }
+        const fallback = String(row.device_name || "").trim();
+        return fallback ? [fallback] : [];
+      }
+
+      function renderDeviceHeader(row, { includeProductType = false } = {}) {
+        const mergedNames = getMergedDeviceNames(row);
+        const mergedCount = Math.max(Number(row.merged_count || 0), mergedNames.length || 1);
+        const primaryName = (mergedNames[0] || row.device_name || `Item ${row.index || 1}`).trim();
+        const extraNames = mergedNames.slice(1);
+        const summaryName =
+          mergedCount > 1 && extraNames.length === 0 ? `${primaryName} x${mergedCount}` : primaryName;
+        const productType = includeProductType ? String(row.product_type || "").trim() : "";
+
         return `
-          <div class="device-name">${escapeHtml(label)}</div>
+          <div class="device-name">${escapeHtml(summaryName)}</div>
+          ${productType ? `<div class="device-type">${escapeHtml(productType)}</div>` : ""}
+          ${
+            mergedCount > 1
+              ? `<div class="device-merge-note">Merged ${mergedCount} items with the same tech spec</div>`
+              : ""
+          }
+          ${
+            extraNames.length
+              ? `
+                <details class="device-merge-details">
+                  <summary>Show merged items</summary>
+                  <div class="device-merge-list">
+                    ${mergedNames.map((name) => `<div class="device-merge-item">${escapeHtml(name)}</div>`).join("")}
+                  </div>
+                </details>
+              `
+              : ""
+          }
+        `;
+      }
+
+      function renderTechnicalSpecBlock(row) {
+        return `
+          ${renderDeviceHeader(row)}
           ${specCell(row.display_technical_spec_text || row.technical_spec_text || "")}
         `;
       }
@@ -791,8 +857,6 @@
 
         return expandedRows
           .map((subRow) => {
-            const label = (subRow.row.device_name || `Item ${subRow.row.index || 1}`).trim();
-            const productType = (subRow.row.product_type || "").trim();
             const rowClasses = ["record-subrow"];
             if (subRow.isFirstForDevice && subRow.deviceIndex > 0) {
               rowClasses.push("device-row-start");
@@ -803,15 +867,14 @@
                   subRow.isFirstForDevice
                     ? `
                       <td rowspan="${subRow.rowSpan}">
-                        <div class="device-name">${escapeHtml(label)}</div>
-                        ${productType ? `<div class="device-type">${escapeHtml(productType)}</div>` : ""}
+                        ${renderDeviceHeader(subRow.row, { includeProductType: true })}
                       </td>
                       <td rowspan="${subRow.rowSpan}" class="tech-cell">${specCell(subRow.row.display_technical_spec_text || subRow.row.technical_spec_text || "")}</td>
                     `
                     : ""
                 }
                 <td class="datasheet-spec-cell">${renderDatasheetSpecBlock(subRow.entry, subRow.entryIndex)}</td>
-                <td class="datasheet-url-cell">${renderDatasheetUrlBlock(subRow.entry, label, subRow.entryIndex)}</td>
+                <td class="datasheet-url-cell">${renderDatasheetUrlBlock(subRow.entry, subRow.row.device_name || `Item ${subRow.row.index || 1}`, subRow.entryIndex)}</td>
               </tr>
             `;
           })

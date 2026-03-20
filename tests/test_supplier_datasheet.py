@@ -460,8 +460,10 @@ def test_supplier_datasheet_allowed_crawl_prefixes_keep_monitor_crawl_in_vendor_
         homepage="https://www.lg.com/us/business/downloads",
     )
 
-    assert "https://www.lg.com/us/business" in lg_prefixes
-    assert "https://solutions.lg.com/us" in lg_prefixes
+    assert "https://www.lg.com/us/business/downloads" in lg_prefixes
+    assert "https://www.lg.com/us/business/commercial-displays" in lg_prefixes
+    assert "https://solutions.lg.com/us/medical-monitors" in lg_prefixes
+    assert "https://solutions.lg.com/us/support" not in lg_prefixes
 
 
 def test_supplier_datasheet_crawl_entrypoints_include_repo_pages() -> None:
@@ -542,7 +544,11 @@ def test_scan_page_links_respects_allowed_crawl_prefixes_but_keeps_vendor_pdf_ca
         base_url="https://www.lg.com/us/business/downloads",
         supplier_domain="lg.com",
         allowed_document_domains=("lg.com", "solutions.lg.com", "media.us.lg.com"),
-        allowed_crawl_prefixes=("https://www.lg.com/us/business/", "https://solutions.lg.com/us/"),
+        allowed_crawl_prefixes=(
+            "https://www.lg.com/us/business/downloads",
+            "https://www.lg.com/us/business/commercial-displays",
+            "https://solutions.lg.com/us/medical-monitors",
+        ),
         queue=queue,
         queued=queued,
         visited=visited,

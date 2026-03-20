@@ -259,6 +259,67 @@ def test_device_matcher_merges_wrapped_numbered_item_labels_and_drops_page_numbe
     assert all("146" not in block.text for block in blocks)
 
 
+def test_device_matcher_resets_at_subsection_headings_with_restarted_indices() -> None:
+    matcher = TbmtDeviceMatcher(spec_extractor=_AlwaysGenericSpecExtractor(), product_matcher=_FakeProductMatcher())
+    text = """
+    1 Camera IP than tru 2MP Chiec 59
+    - Do phan giai: 1920 x 1080
+    2 Dau ghi hinh IP 32 kenh Chiec 2
+    - Bang thong vao: 256 Mbps
+    b/ NHA KTX 2 VA 3
+    1 Camera IP than tru 2MP Chiec 38
+    4 Thiet bi chuyen mach cho camera Chiec 3
+    C He thong cap quang
+    C.1 Tu sau thu vien vao
+    phong may chu
+    1 Tu be phoi quang ngoai troi ODF 96FO Cai 1
+    - Kich thuoc: 1035 x 560 x 310 mm
+    2 Cap quang 96Fo singlemode met 85
+    C.2 Tu tu sau thu vien
+    den nha C5
+    1 Bo chuyen doi mach mang Chiec 1
+    - Giao dien: 24 cong Ethernet 10/100/1000
+    2 Thiet bi chuyen doi tin hieu quang Chiec 1
+    """.strip()
+
+    blocks = matcher.extract_device_blocks(
+        technical_spec_text=text,
+        fallback_product_type="Hardware equipment",
+    )
+
+    assert [block.index for block in blocks] == [1, 2, 1, 4, 1, 2, 1, 2]
+    assert [block.label for block in blocks] == [
+        "Camera IP than tru 2MP Chiec 59",
+        "Dau ghi hinh IP 32 kenh Chiec 2",
+        "Camera IP than tru 2MP Chiec 38",
+        "Thiet bi chuyen mach cho camera Chiec 3",
+        "Tu be phoi quang ngoai troi ODF 96FO Cai 1",
+        "Cap quang 96Fo singlemode met 85",
+        "Bo chuyen doi mach mang Chiec 1",
+        "Thiet bi chuyen doi tin hieu quang Chiec 1",
+    ]
+
+
+def test_device_matcher_prefers_storage_switch_and_cable_signals_over_camera_keyword() -> None:
+    matcher = TbmtDeviceMatcher(spec_extractor=_AlwaysGenericSpecExtractor(), product_matcher=_FakeProductMatcher())
+    text = """
+    1 O cung camera 6TB Chiec 4
+    2 Thiet bi chuyen mach cho camera Chiec 5
+    3 Day nhay quang doi SC-LC 3m tu ODF den switch soi 2
+    """.strip()
+
+    blocks = matcher.extract_device_blocks(
+        technical_spec_text=text,
+        fallback_product_type="Camera",
+    )
+
+    assert [block.product_type for block in blocks] == [
+        "Storage device",
+        "Network switch",
+        "Cable",
+    ]
+
+
 def test_device_matcher_accepts_large_index_gap_for_strong_hardware_headers() -> None:
     matcher = TbmtDeviceMatcher(spec_extractor=_AlwaysGenericSpecExtractor(), product_matcher=_FakeProductMatcher())
     text = """

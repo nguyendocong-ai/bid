@@ -236,6 +236,35 @@ _STORAGE_TERMS = (
     "dvr",
     "recorder",
 )
+_STORAGE_DRIVE_TERMS = (
+    "hdd",
+    "ssd",
+    "hard drive",
+    "solid state drive",
+    "internal drive",
+    "surveillance drive",
+    "wd purple",
+    "skyhawk",
+    "ultrastar",
+    "deskstar",
+)
+_STORAGE_RECORDER_TERMS = (
+    "nvr",
+    "dvr",
+    "xvr",
+    "recorder",
+    "digital video recorder",
+    "network video recorder",
+)
+_STORAGE_DRIVE_FALSE_TERMS = (
+    "enclosure",
+    "external box",
+    "drive tray",
+    "caddy",
+    "adapter bracket",
+    "dock",
+    "docking station",
+)
 _STORAGE_FALSE_TERMS = (
     "laptop",
     "notebook",
@@ -577,6 +606,21 @@ _STORAGE_FEATURE_TERMS = (
     "ssd",
     "hdd",
     "nvme",
+    "sata",
+    "sas",
+)
+_STORAGE_DRIVE_REQUEST_TERMS = (
+    "o cung",
+    "hard drive",
+    "hdd",
+    "ssd",
+    "3.5inch",
+    '3.5"',
+    "2.5inch",
+    '2.5"',
+    "rpm",
+    "cache",
+    "allframe",
     "sata",
     "sas",
 )
@@ -1946,13 +1990,39 @@ class TbmtPipeline:
     def _score_storage_within_type(cls, *, block_context: str, title_text: str, candidate_text: str) -> int:
         accessory_hits = sum(1 for token in _STORAGE_ACCESSORY_TERMS if token in title_text)
         has_storage_device = any(token in candidate_text for token in ("nas", "nvr", "dvr", "storage", "diskstation", "rackstation"))
+        prefers_drive = cls._storage_block_prefers_drive_device(block_context)
+        candidate_is_drive = cls._storage_candidate_is_drive(candidate_text)
+        candidate_is_recorder = cls._storage_candidate_is_recorder(candidate_text)
         if accessory_hits and not has_storage_device:
             return -2
+        if prefers_drive and candidate_is_recorder and not candidate_is_drive:
+            return -3
         score = 2 if has_storage_device else 0
         if accessory_hits:
             score -= 1
+        if prefers_drive:
+            if candidate_is_drive:
+                score += 3
+            elif candidate_is_recorder:
+                score -= 2
         score += cls._score_term_overlap(block_context=block_context, candidate_text=candidate_text, terms=_STORAGE_FEATURE_TERMS)
         return score
+
+    @staticmethod
+    def _storage_block_prefers_drive_device(block_context: str) -> bool:
+        return any(token in block_context for token in _STORAGE_DRIVE_REQUEST_TERMS)
+
+    @staticmethod
+    def _storage_candidate_is_drive(candidate_text: str) -> bool:
+        if any(token in candidate_text for token in _STORAGE_DRIVE_FALSE_TERMS):
+            return False
+        return any(token in candidate_text for token in _STORAGE_DRIVE_TERMS) or bool(
+            re.search(r'\b(?:2\.5|3\.5)\s*(?:inch|in|")\b', candidate_text)
+        )
+
+    @staticmethod
+    def _storage_candidate_is_recorder(candidate_text: str) -> bool:
+        return any(token in candidate_text for token in _STORAGE_RECORDER_TERMS)
 
     @classmethod
     def _score_cable_within_type(cls, *, block_context: str, title_text: str, candidate_text: str) -> int:
@@ -2292,6 +2362,12 @@ class TbmtPipeline:
                 return False
             if any(token in candidate_text for token in _STORAGE_FALSE_TERMS):
                 return False
+            if cls._storage_block_prefers_drive_device(block_context):
+                candidate_is_drive = cls._storage_candidate_is_drive(candidate_text)
+                candidate_is_recorder = cls._storage_candidate_is_recorder(candidate_text)
+                if candidate_is_recorder and not candidate_is_drive:
+                    return False
+                return candidate_is_drive
             return has_storage_signal or declared_type == "storage device"
 
         if normalized_type == "cable":

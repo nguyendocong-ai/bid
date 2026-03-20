@@ -1433,6 +1433,98 @@ def test_pipeline_computer_compatibility_allows_desktop_with_monitor_ports() -> 
     assert is_compatible is True
 
 
+def test_pipeline_storage_compatibility_rejects_dvr_for_hard_drive_request() -> None:
+    match = ProductVectorMatch(
+        vector_key="dvr1",
+        product_type="Storage device",
+        supplier="Dahua",
+        product_name="Dahua Technology DH-XVR1B08-I(512G) digital video recorder (DVR) Black",
+        datasheet_url="https://example.com/dvr.pdf",
+        score=0.78,
+    )
+
+    is_compatible = TbmtPipeline._is_vector_match_compatible(
+        match=match,
+        block_label="O cung luu tru du lieu",
+        block_text=(
+            "Dung luong o cung 10TB, kich thuoc 3.5inch, toc do quay 7200rpm, "
+            "bo nho cache 256MB, chuan giao tiep SATA3, cong nghe AllFrame, cho camera"
+        ),
+        product_type="Storage device",
+    )
+
+    assert is_compatible is False
+
+
+def test_pipeline_storage_compatibility_rejects_enclosure_for_hard_drive_request() -> None:
+    match = ProductVectorMatch(
+        vector_key="enc1",
+        product_type="Storage device",
+        supplier="InLine",
+        product_name="InLine Magnetic USB-C enclosure for SATA III & NVMe M.2 SSDs",
+        datasheet_url="https://example.com/enclosure.pdf",
+        score=0.78,
+    )
+
+    is_compatible = TbmtPipeline._is_vector_match_compatible(
+        match=match,
+        block_label="O cung luu tru du lieu",
+        block_text=(
+            "Dung luong o cung 10TB, kich thuoc 3.5inch, toc do quay 7200rpm, "
+            "bo nho cache 256MB, chuan giao tiep SATA3, cong nghe AllFrame, cho camera"
+        ),
+        product_type="Storage device",
+    )
+
+    assert is_compatible is False
+
+
+def test_pipeline_rerank_prefers_hard_drive_over_dvr_for_storage_request() -> None:
+    class _RepositoryStub:
+        @staticmethod
+        def get_datasheet_content_map(urls, max_chars=6000):
+            return {
+                "https://example.com/dvr.pdf": "Digital video recorder DVR for surveillance cameras with HDMI output.",
+                "https://example.com/wd-purple.pdf": (
+                    "HDD capacity 10 TB\n"
+                    "HDD size 3.5 inch\n"
+                    "HDD speed 7200 RPM\n"
+                    "Buffer size 256 MB\n"
+                    "HDD interface SATA III\n"
+                    "AllFrame surveillance drive for 24/7 workloads"
+                ),
+            }
+
+    matches = TbmtPipeline._rerank_matches_by_datasheet_relevance(
+        repository=_RepositoryStub(),
+        technical_spec_text=(
+            "O cung luu tru du lieu 10TB, 3.5inch, 7200rpm, 256MB cache, SATA3, "
+            "AllFrame, chuyen cho camera"
+        ),
+        product_type="Storage device",
+        matches=[
+            ProductVectorMatch(
+                vector_key="dvr1",
+                product_type="Storage device",
+                supplier="Dahua",
+                product_name="Dahua Technology DH-XVR1B08-I(512G) digital video recorder (DVR) Black",
+                datasheet_url="https://example.com/dvr.pdf",
+                score=0.92,
+            ),
+            ProductVectorMatch(
+                vector_key="hdd1",
+                product_type="Storage device",
+                supplier="Western Digital",
+                product_name="Western Digital Purple surveillance hard drive 10TB 3.5 inch SATA III 7200 RPM 256MB cache",
+                datasheet_url="https://example.com/wd-purple.pdf",
+                score=0.81,
+            ),
+        ],
+    )
+
+    assert [match.vector_key for match in matches] == ["hdd1"]
+
+
 def test_pipeline_retrieve_vector_matches_prefers_datasheet_with_better_spec_relevance() -> None:
     pipeline = object.__new__(TbmtPipeline)
     pipeline._settings = SimpleNamespace(

@@ -666,6 +666,57 @@ def test_format_technical_spec_text_for_display_renders_short_labels_with_requir
     assert formatted.count("Giao th\u1ee9c:") == 1
 
 
+def test_format_technical_spec_text_for_display_splits_desktop_requirements_into_correct_labels() -> None:
+    technical_spec = (
+        "B\u1ed9 x\u1eed l\u00fd AMD RyzenTM 5 Pro 8600G (4.35 GHz up to 5.00GHz) ho\u1eb7c core i5 th\u1ebf h\u1ec7 14 tr\u1edf l\u00ean (t\u1ed1i thi\u1ec3u 14 core v\u00e0 20 lu\u1ed3ng, 5.00GHz)\n"
+        "Ngu\u1ed3n t\u1ed1i thi\u1ec3u 300W\n"
+        "Windows 11 Pro 64bit, English\n"
+        "1x16 GB DDR5-5200MHz\n"
+        "256 GB SSD M.2 PCIe Gen3x4\n"
+        "Video Card AMD/ Gigabyte Radeon RX6400 4GB GDDR6\n"
+        "Ports: 1 x displayport to HDMI adapter\n"
+        "2.4GHz Wireless Combo Keyboard & Mouse,\n"
+        "Monitor 23.8 inches: 1920 x 1080 100Hz, Anti-glare, 1 x HDMI and cable 1.8m, 1 x audio out, 16:9 ratio"
+    )
+
+    formatted = format_technical_spec_text_for_display(technical_spec)
+
+    assert "CPU: AMD RyzenTM 5 Pro 8600G" in formatted
+    assert "Power: t\u1ed1i thi\u1ec3u 300W" in formatted
+    assert "Window: 11 Pro 64bit, English" in formatted
+    assert "Memory: 1x16 GB DDR5-5200MHz" in formatted
+    assert "Hard Disks: 256 GB SSD M.2 PCIe Gen3x4" in formatted
+    assert "Graphic Card: AMD/ Gigabyte Radeon RX6400 4GB GDDR6" in formatted
+    assert "Ports: 1 x displayport to HDMI adapter" in formatted
+    assert "Power: B\u1ed9 x\u1eed l\u00fd AMD" not in formatted
+    assert "Window: s 11 Pro" not in formatted
+
+
+def test_format_technical_spec_text_for_display_splits_storage_requirements_into_correct_labels() -> None:
+    technical_spec = (
+        "O cung luu tru du lieu\n"
+        "- Dung luong o cung: 10TB\n"
+        "- Kich thuoc: 3.5Inch\n"
+        "- Toc do quay: 7200rpm\n"
+        "- Bo nho Cache: 256MB Chuan giao tiep: SATA3\n"
+        "- Nhu cau su dung: Chuyen cho Camera\n"
+        "- Tinh nang khac: Su dung cong nghe AllFrame ho tro len den 32 camera HD/kenh, hoat dong\n"
+        "24/7. Toi uu hoa phuc vu cho muc dich luu tru giam sat/ DVR/ STB.\n"
+        "- Bao hanh: 1 doi 1 trong 12 thang tai noi lap dat"
+    )
+
+    formatted = format_technical_spec_text_for_display(technical_spec)
+
+    assert "- Dung luong o cung: 10TB" in formatted
+    assert "- Kich thuoc: 3.5Inch" in formatted
+    assert "- Toc do quay: 7200rpm" in formatted
+    assert "- Bo nho Cache: 256MB" in formatted
+    assert "- Chuan giao tiep: SATA3" in formatted
+    assert "- Nhu cau su dung: Chuyen cho Camera" in formatted
+    assert "- Tinh nang khac: Su dung cong nghe AllFrame" in formatted
+    assert "- Bao hanh: 1 doi 1 trong 12 thang tai noi lap dat" in formatted
+
+
 def test_extract_icecat_next_data_payload_strips_html_shell() -> None:
     html = """
     <!DOCTYPE html><html lang="en"><head>
@@ -1441,6 +1492,46 @@ def test_extract_relevant_datasheet_specs_normalizes_live_pdf_table_rows() -> No
     assert "- Bao hanh: 12 month(s)" in extracted
 
 
+def test_extract_relevant_datasheet_specs_aligns_storage_requirements_by_individual_fields() -> None:
+    handler = object.__new__(TbmtRequestHandler)
+    technical_spec = """
+    O cung luu tru du lieu
+    - Dung luong o cung: 10TB
+    - Kich thuoc: 3.5Inch
+    - Toc do quay: 7200rpm
+    - Bo nho Cache: 256MB Chuan giao tiep: SATA3
+    - Nhu cau su dung: Chuyen cho Camera
+    - Tinh nang khac: Su dung cong nghe AllFrame ho tro len den 32 camera HD/kenh, hoat dong
+    24/7. Toi uu hoa phuc vu cho muc dich luu tru giam sat/ DVR/ STB.
+    - Bao hanh: 1 doi 1 trong 12 thang tai noi lap dat
+    """
+    datasheet_text = """
+    HDD capacity: 10 TB
+    HDD size: 3.5"
+    HDD speed: 7200 RPM
+    Buffer size: 256 MB
+    HDD interface: SATA III
+    Usage: Surveillance storage
+    AllFrame technology supports workloads of up to 180 TB/year and up to 64 HD cameras; 24/7 operation for DVR/NVR systems
+    Warranty period: 12 month(s)
+    """
+
+    extracted = handler._extract_relevant_datasheet_specs(
+        technical_spec_text=technical_spec,
+        datasheet_content=datasheet_text,
+    )
+
+    assert "- Dung luong o cung: 10 TB" in extracted
+    assert '- Kich thuoc: 3.5"' in extracted
+    assert "- Toc do quay: 7200 RPM" in extracted
+    assert "- Bo nho Cache: 256 MB" in extracted
+    assert "- Chuan giao tiep: SATA III" in extracted
+    assert "- Nhu cau su dung: Surveillance storage" in extracted
+    assert "- Tinh nang khac: AllFrame technology" in extracted
+    assert "24/7 operation" in extracted
+    assert "- Bao hanh: 12 month(s)" in extracted
+
+
 def test_build_device_rows_repairs_missing_row_from_datasheet_hints_and_skips_orphans() -> None:
     handler = object.__new__(TbmtRequestHandler)
 
@@ -1481,6 +1572,127 @@ def test_build_device_rows_repairs_missing_row_from_datasheet_hints_and_skips_or
     assert rows[2]["device_name"] == "Tu Ky thuat trung"
     assert rows[2]["technical_spec_text"] == "12 Tu Ky thuat trung"
     assert rows[2]["display_technical_spec_text"] == "12 Tu Ky thuat trung"
+
+
+def test_build_device_rows_preserves_section_order_and_does_not_reuse_datasheet_groups_after_index_reset() -> None:
+    handler = object.__new__(TbmtRequestHandler)
+    handler._resolve_datasheet_content = lambda **kwargs: ""
+    handler._build_datasheet_spec_text = lambda **kwargs: ""
+
+    rows = handler._build_device_rows(
+        technical_spec_text="""
+        1 Camera IP than tru 2MP Chiec 59
+        - Do phan giai: 1920 x 1080
+        2 Dau ghi hinh IP 32 kenh Chiec 2
+        b/ NHA KTX 2 VA 3
+        1 Camera IP than tru 2MP Chiec 38
+        4 Thiet bi chuyen mach cho camera Chiec 3
+        C He thong cap quang
+        C.1 Tu sau thu vien vao phong may chu
+        1 Tu be phoi quang ngoai troi ODF 96FO Cai 1
+        2 Cap quang 96Fo singlemode met 85
+        """,
+        fallback_label="Hardware equipment",
+        datasheet_groups=[
+            {"index": 1, "device_name": "Camera IP than tru 2MP Chiec 59", "urls": ["https://example.com/cam-a.pdf"]},
+            {"index": 2, "device_name": "Dau ghi hinh IP 32 kenh Chiec 2", "urls": ["https://example.com/nvr-a.pdf"]},
+        ],
+        datasheet_content_map={},
+    )
+
+    assert [row["device_name"] for row in rows] == [
+        "Camera IP than tru 2MP Chiec 59",
+        "Dau ghi hinh IP 32 kenh Chiec 2",
+        "Camera IP than tru 2MP Chiec 38",
+        "Thiet bi chuyen mach cho camera Chiec 3",
+        "Tu be phoi quang ngoai troi ODF 96FO Cai 1",
+        "Cap quang 96Fo singlemode met 85",
+    ]
+    assert [row["index"] for row in rows] == [1, 2, 1, 4, 1, 2]
+    assert rows[0]["datasheets"][0]["url"] == "https://example.com/cam-a.pdf"
+    assert rows[1]["datasheets"][0]["url"] == "https://example.com/nvr-a.pdf"
+    assert rows[2]["datasheets"] == []
+    assert rows[4]["datasheets"] == []
+
+
+def test_parse_datasheet_groups_preserves_repeated_indices_across_sections() -> None:
+    handler = object.__new__(TbmtRequestHandler)
+
+    groups = handler._parse_datasheet_groups(
+        """
+        1. Camera IP than tru 2MP Chiec 59: 1) https://example.com/cam-a-1.pdf ; 2) https://example.com/cam-a-2.pdf
+        2. Dau ghi hinh IP 32 kenh Chiec 2: 1) https://example.com/nvr-a-1.pdf
+        1. Camera IP than tru 2MP Chiec 38: 1) https://example.com/cam-b-1.pdf ; 2) https://example.com/cam-b-2.pdf
+        4. Thiet bi chuyen mach cho camera Chiec 3: 1) https://example.com/sw-b-1.pdf
+        1. Tu be phoi quang ngoai troi ODF 96FO Cai 1: 1) https://example.com/odf-c-1.pdf
+        2. Cap quang 96Fo singlemode met 85: 1) https://example.com/fiber-c-1.pdf
+        """
+    )
+
+    assert [(group["index"], group["device_name"], len(group["urls"])) for group in groups] == [
+        (1, "Camera IP than tru 2MP Chiec 59", 2),
+        (2, "Dau ghi hinh IP 32 kenh Chiec 2", 1),
+        (1, "Camera IP than tru 2MP Chiec 38", 2),
+        (4, "Thiet bi chuyen mach cho camera Chiec 3", 1),
+        (1, "Tu be phoi quang ngoai troi ODF 96FO Cai 1", 1),
+        (2, "Cap quang 96Fo singlemode met 85", 1),
+    ]
+
+
+def test_merge_duplicate_device_rows_groups_same_spec_and_preserves_first_position() -> None:
+    handler = object.__new__(TbmtRequestHandler)
+
+    rows = handler._merge_duplicate_device_rows(
+        [
+            {
+                "index": 4,
+                "device_name": "Cap quang 8Fo Singlemode luon ong xoan chon dat m 150",
+                "technical_spec_text": "4 Cap quang 8Fo Singlemode luon ong xoan chon dat m 150",
+                "display_technical_spec_text": "- Fiber OSP cable, PE, Gel-filled Central Tube, 8 fiber",
+                "datasheets": [
+                    {
+                        "url": "https://example.com/fiber.pdf",
+                        "datasheet_spec_text": "Datasheet spec A",
+                    }
+                ],
+            },
+            {
+                "index": 4,
+                "device_name": "Cap quang 8Fo Singlemode luon ong xoan chon dat m 250",
+                "technical_spec_text": "4 Cap quang 8Fo Singlemode luon ong xoan chon dat m 250",
+                "display_technical_spec_text": "- Fiber OSP cable, PE, Gel-filled Central Tube, 8 fiber",
+                "datasheets": [
+                    {
+                        "url": "https://example.com/fiber.pdf",
+                        "datasheet_spec_text": "Datasheet spec A",
+                    }
+                ],
+            },
+            {
+                "index": 5,
+                "device_name": "Day nhay quang doi SC-LC 3m",
+                "technical_spec_text": "5 Day nhay quang doi SC-LC 3m",
+                "display_technical_spec_text": "- Fiber Optic Patch Cord, Duplex, Singlemode",
+                "datasheets": [
+                    {
+                        "url": "https://example.com/patch.pdf",
+                        "datasheet_spec_text": "Datasheet spec B",
+                    }
+                ],
+            },
+        ]
+    )
+
+    assert len(rows) == 2
+    assert rows[0]["device_name"] == "Cap quang 8Fo Singlemode luon ong xoan chon dat m 150"
+    assert rows[0]["merged_count"] == 2
+    assert rows[0]["merged_device_names"] == [
+        "Cap quang 8Fo Singlemode luon ong xoan chon dat m 150",
+        "Cap quang 8Fo Singlemode luon ong xoan chon dat m 250",
+    ]
+    assert rows[0]["merged_indexes"] == [4]
+    assert rows[1]["device_name"] == "Day nhay quang doi SC-LC 3m"
+    assert rows[1]["merged_count"] == 1
 
 
 def test_parse_device_spec_rows_returns_empty_for_heading_only_text() -> None:

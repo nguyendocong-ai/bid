@@ -205,6 +205,58 @@ TECHNICAL_SPEC_FIELD_HINTS: dict[str, tuple[str, ...]] = {
         "hdd",
         "drive",
     ),
+    "storage_capacity": (
+        "hdd capacity",
+        "total storage capacity",
+        "storage capacity",
+        "capacity",
+    ),
+    "drive_size": (
+        "hdd size",
+        "drive size",
+        "form factor",
+        '3.5"',
+        "3.5 inch",
+        '2.5"',
+        "2.5 inch",
+    ),
+    "spindle_speed": (
+        "hdd speed",
+        "rotation speed",
+        "spindle speed",
+        "rpm",
+    ),
+    "cache": (
+        "buffer size",
+        "cache",
+        "buffer",
+    ),
+    "interface": (
+        "hdd interface",
+        "storage drive interface",
+        "drive interface",
+        "interface",
+        "sata",
+        "sas",
+        "nvme",
+        "pcie",
+    ),
+    "usage": (
+        "usage",
+        "surveillance storage",
+        "surveillance",
+    ),
+    "storage_features": (
+        "allframe",
+        "24/7",
+        "24 x 7",
+        "dvr",
+        "nvr",
+        "stb",
+        "workload rate",
+        "hd cameras",
+        "workloads",
+    ),
     "graphic_card": (
         "on-board graphics card model",
         "on board graphics card model",
@@ -478,6 +530,13 @@ TECHNICAL_SPEC_LABEL_VARIANTS: dict[str, tuple[str, str, str]] = {
     ),
 }
 TECHNICAL_SPEC_ENGLISH_HINTS: dict[str, tuple[str, ...]] = {
+    "storage_capacity": ("storage capacity", "capacity", "hdd capacity"),
+    "drive_size": ("drive size", "size", "form factor"),
+    "spindle_speed": ("spindle speed", "rotation speed", "rpm"),
+    "cache": ("cache", "buffer size", "buffer"),
+    "interface": ("interface", "hdd interface", "storage drive interface"),
+    "usage": ("usage", "surveillance", "camera"),
+    "storage_features": ("allframe", "24/7", "dvr", "nvr", "stb", "features"),
     "resolution": ("resolution", "max resolution"),
     "image_sensor": ("image sensor", "sensor"),
     "min_illumination": ("illumination", "lux"),
@@ -542,7 +601,62 @@ TECHNICAL_SPEC_LABEL_VARIANTS = {
         "Ho tro cac tinh nang co ban:",
         "Features:",
     ),
+    "storage_capacity": (
+        "Dung l\u01b0\u1ee3ng \u1ed5 c\u1ee9ng:",
+        "Dung luong o cung:",
+        "Storage Capacity:",
+    ),
+    "drive_size": (
+        "K\u00edch th\u01b0\u1edbc:",
+        "Kich thuoc:",
+        "Drive Size:",
+    ),
+    "spindle_speed": (
+        "T\u1ed1c \u0111\u1ed9 quay:",
+        "Toc do quay:",
+        "Spindle Speed:",
+    ),
+    "cache": (
+        "B\u1ed9 nh\u1edb Cache:",
+        "Bo nho Cache:",
+        "Cache:",
+    ),
+    "interface": (
+        "Chu\u1ea9n giao ti\u1ebfp:",
+        "Chuan giao tiep:",
+        "Interface:",
+    ),
+    "usage": (
+        "Nhu c\u1ea7u s\u1eed d\u1ee5ng:",
+        "Nhu cau su dung:",
+        "Usage:",
+    ),
+    "storage_features": (
+        "T\u00ednh n\u0103ng kh\u00e1c:",
+        "Tinh nang khac:",
+        "Other Features:",
+    ),
 }
+EMBEDDED_TECHNICAL_LABEL_SPLIT_PATTERN = re.compile(
+    r"\s+(?=(?:"
+    r"Dung\s+l(?:u[oô]ng)\s+o\s+cung|"
+    r"Kich\s+thuoc|"
+    r"Toc\s+do\s+quay|"
+    r"Bo\s+nho\s+Cache|"
+    r"Chuan\s+giao\s+tiep|"
+    r"Nhu\s+cau\s+su\s+dung|"
+    r"Tinh\s+nang\s+khac|"
+    r"Bao\s+hanh|"
+    r"Dung\s+l\u01b0\u1ee3ng\s+\u1ed5\s+c\u1ee9ng|"
+    r"K\u00edch\s+th\u01b0\u1edbc|"
+    r"T\u1ed1c\s+\u0111\u1ed9\s+quay|"
+    r"B\u1ed9\s+nh\u1edb\s+Cache|"
+    r"Chu\u1ea9n\s+giao\s+ti\u1ebfp|"
+    r"Nhu\s+c\u1ea7u\s+s\u1eed\s+d\u1ee5ng|"
+    r"T\u00ednh\s+n\u0103ng\s+kh\u00e1c|"
+    r"B\u1ea3o\s+h\u00e0nh)\s*:)",
+    re.IGNORECASE,
+)
 EXTRA_DATASHEET_FIELDS = ("graphic_card", "window")
 DATASHEET_FIELD_LABELS = (
     "Processor family",
@@ -1110,11 +1224,12 @@ def split_technical_spec_entries(technical_spec_text: str) -> list[str]:
     deduped_entries: list[str] = []
     seen_entries: set[str] = set()
     for entry in entries:
-        normalized_entry = normalize_for_spec_match((entry or "").rstrip(" ."))
-        if not normalized_entry or normalized_entry in seen_entries:
-            continue
-        seen_entries.add(normalized_entry)
-        deduped_entries.append(entry)
+        for expanded_entry in _split_embedded_technical_spec_entry(entry):
+            normalized_entry = normalize_for_spec_match((expanded_entry or "").rstrip(" ."))
+            if not normalized_entry or normalized_entry in seen_entries:
+                continue
+            seen_entries.add(normalized_entry)
+            deduped_entries.append(expanded_entry)
     return deduped_entries
 
 
@@ -1145,7 +1260,10 @@ def _looks_like_standalone_spec_line(line: str) -> bool:
         return True
     normalized = normalize_for_spec_match(cleaned)
     if bool(
-        re.search(r"\b(cpu|memory|ram|storage|hdd|ssd|graphic|graphics|window|windows|form factor|power|warranty|bao hanh)\b", normalized)
+        re.search(
+            r"\b(cpu|processor|bo xu ly|ryzen|intel core|core i[3579]|memory|ram|ddr4|ddr5|storage|hdd|ssd|nvme|m\.?2|graphic|graphics|video card|window|windows|monitor|form factor|power|nguon|warranty|bao hanh|keyboard|mouse|wireless combo)\b",
+            normalized,
+        )
         and (SPEC_NUMERIC_PATTERN.search(normalized) or re.search(r"\b\d+\b", normalized))
     ):
         return True
@@ -1166,6 +1284,18 @@ def _split_technical_spec_bullet_prefix(entry: str) -> tuple[str, str]:
     if not match:
         return "", cleaned
     return match.group(0), cleaned[match.end() :].strip()
+
+
+def _split_embedded_technical_spec_entry(entry: str) -> list[str]:
+    bullet_prefix, cleaned = _split_technical_spec_bullet_prefix(entry)
+    if not cleaned or ":" not in cleaned:
+        return [entry.strip()]
+
+    parts = [part.strip() for part in EMBEDDED_TECHNICAL_LABEL_SPLIT_PATTERN.split(cleaned) if part and part.strip()]
+    if len(parts) <= 1:
+        return [entry.strip()]
+
+    return [f"{bullet_prefix}{part}".strip() if bullet_prefix else part for part in parts]
 
 
 def _extract_raw_technical_spec_label(entry: str) -> tuple[str, str]:
@@ -1262,13 +1392,20 @@ def _format_technical_spec_label(entry: str) -> str:
 
 
 TECHNICAL_SPEC_DISPLAY_VALUE_PREFIX_PATTERNS: dict[str, tuple[str, ...]] = {
-    "cpu": (r"^(?:cpu|processor)\s*[:,-]?\s*",),
+    "cpu": (r"^(?:bộ xử lý|bo xu ly|cpu|processor)\s*[:,-]?\s*",),
     "memory": (r"^(?:memory|ram)\s*[:,-]?\s*",),
-    "hard_disks": (r"^(?:hard disks?|storage)\s*[:,-]?\s*",),
-    "graphic_card": (r"^(?:graphic card|graphics?)\s*[:,-]?\s*",),
-    "window": (r"^(?:window|windows|operating system)\s*[:,-]?\s*",),
+    "hard_disks": (r"^(?:hard disks?|storage|ssd|hdd|nvme|m\.?2)\s*[:,-]?\s*",),
+    "storage_capacity": (r"^(?:dung luong o cung|storage capacity|capacity)\s*[:,-]?\s*",),
+    "drive_size": (r"^(?:kich thuoc|drive size|size)\s*[:,-]?\s*",),
+    "spindle_speed": (r"^(?:toc do quay|spindle speed|rotation speed)\s*[:,-]?\s*",),
+    "cache": (r"^(?:bo nho cache|cache|buffer size|buffer)\s*[:,-]?\s*",),
+    "interface": (r"^(?:chuan giao tiep|interface|hdd interface|storage drive interface)\s*[:,-]?\s*",),
+    "usage": (r"^(?:nhu cau su dung|usage)\s*[:,-]?\s*",),
+    "storage_features": (r"^(?:tinh nang khac|other features)\s*[:,-]?\s*",),
+    "graphic_card": (r"^(?:video card|graphic card|graphics?)\s*[:,-]?\s*",),
+    "window": (r"^(?:windows|window|operating system)\s*[:,-]?\s*",),
     "form_factor": (r"^(?:form factor)\s*[:,-]?\s*",),
-    "power": (r"^(?:power)\s*[:,-]?\s*",),
+    "power": (r"^(?:nguồn|nguon|power)\s*[:,-]?\s*",),
     "warranty": (r"^(?:bảo hành|bao hanh|warranty)\s*[:,-]?\s*",),
     "resolution": (r"^(?:độ phân giải(?: tối thiểu)?|do phan giai(?: toi thieu)?|resolution)\s*[:,-]?\s*",),
     "image_sensor": (r"^(?:cảm biến(?: tối thiểu)?|cam bien(?: toi thieu)?|image sensor)\s*[:,-]?\s*",),
@@ -1321,6 +1458,10 @@ TECHNICAL_SPEC_DISPLAY_VALUE_PREFIX_PATTERNS: dict[str, tuple[str, ...]] = {
         r"^(?:hỗ trợ các tính năng cơ bản|ho tro cac tinh nang co ban|features?)\s*[:,-]?\s*",
     ),
 }
+
+TECHNICAL_SPEC_DISPLAY_VALUE_PREFIX_PATTERNS["display_ports"] = (
+    r"^(?:ports?|multiple inputs?|inputs?|input)\s*[:,-]?\s*",
+)
 
 
 def _extract_display_technical_spec_value(entry: str, field_key: str) -> str:
@@ -1421,6 +1562,13 @@ def _field_match_chunk_limit(field_key: str) -> int:
         "cpu": 7,
         "memory": 4,
         "hard_disks": 5,
+        "storage_capacity": 2,
+        "drive_size": 1,
+        "spindle_speed": 1,
+        "cache": 1,
+        "interface": 2,
+        "usage": 2,
+        "storage_features": 3,
         "graphic_card": 2,
         "window": 2,
         "power": 2,
@@ -1517,6 +1665,13 @@ def _compact_chunk_for_display(field_key: str, chunk: str) -> str:
         "cpu",
         "memory",
         "hard_disks",
+        "storage_capacity",
+        "drive_size",
+        "spindle_speed",
+        "cache",
+        "interface",
+        "usage",
+        "storage_features",
         "graphic_card",
         "window",
         "form_factor",
@@ -1675,9 +1830,35 @@ def _clean_selected_chunk(field_key: str, chunk: str) -> str:
 def _identify_technical_spec_field(entry: str) -> str:
     _, raw_label = _extract_raw_technical_spec_label(entry)
     label = normalize_for_spec_match(raw_label)
+    normalized_entry = normalize_for_spec_match(re.sub(r"\s+", " ", entry or "").strip())
     if not label:
         return ""
     label_core = label.rstrip(":").strip()
+    if "dung luong o cung" in label_core or (
+        label_core in {"dung luong", "capacity"} and any(term in normalized_entry for term in ("hdd", "o cung", "storage"))
+    ):
+        return "storage_capacity"
+    if label_core in {"kich thuoc", "kich co", "size"}:
+        if re.search(r'\b(?:2\.5|3\.5)\s*(?:inch|in|")\b', normalized_entry):
+            return "drive_size"
+        return "display_size"
+    if "toc do quay" in label_core or "spindle speed" in label_core or "rotation speed" in label_core:
+        return "spindle_speed"
+    if "bo nho cache" in label_core or label_core == "cache":
+        return "cache"
+    if "chuan giao tiep" in label_core or (
+        label_core == "interface" and any(term in normalized_entry for term in ("sata", "sas", "nvme", "pcie", "usb"))
+    ):
+        return "interface"
+    if "nhu cau su dung" in label_core or (
+        label_core == "usage" and any(term in normalized_entry for term in ("camera", "surveillance"))
+    ):
+        return "usage"
+    if "tinh nang khac" in label_core or (
+        label_core in {"feature", "features", "other features"}
+        and any(term in normalized_entry for term in ("allframe", "24/7", "camera", "dvr", "nvr", "stb"))
+    ):
+        return "storage_features"
     if label_core.startswith("do phan giai") or label_core in {"resolution", "max resolution"}:
         return "resolution"
     if "cam bien" in label_core or label_core == "image sensor":
@@ -1766,12 +1947,36 @@ def _identify_technical_spec_field(entry: str) -> str:
         or ("poe" in label_core and "802.3" in label_core)
     ):
         return "protection_rating"
-    if label_core in {"kich thuoc", "kich co", "display size", "screen size"}:
+    if label_core in {"display size", "screen size"}:
         return "display_size"
     if label_core in {"hd type"}:
         return "display_resolution"
     if label_core in {"multiple inputs", "multiple input", "inputs", "input"}:
         return "display_ports"
+    if label_core == "ports":
+        return "display_ports"
+    if (
+        "bo xu ly" in label_core
+        or "ryzen" in label_core
+        or "intel core" in label_core
+        or re.search(r"\bcore i[3579]\b", label_core)
+    ):
+        return "cpu"
+    if (
+        "ddr4" in label_core
+        or "ddr5" in label_core
+        or ("gb" in label_core and "ram" in label_core)
+        or re.search(r"\b\d+\s*x\s*\d+\s*gb\b", label_core)
+    ):
+        return "memory"
+    if "ssd" in label_core or "hdd" in label_core or "nvme" in label_core or "m.2" in label_core or "m2" in label_core:
+        return "hard_disks"
+    if "video card" in label_core or "radeon" in label_core or "geforce" in label_core:
+        return "graphic_card"
+    if label_core.startswith("windows ") or re.search(r"\bwindows\s+\d+", label_core):
+        return "window"
+    if label_core.startswith("monitor ") or re.search(r"\b\d+(?:\.\d+)?\s*inches\b", label_core):
+        return "display_size"
     if "giao dien cong ket noi" in label or "giao tiep cong ket noi" in label or "cong ket noi" in label:
         return "switch_ports"
     if "tieu chuan poe" in label:
@@ -2101,6 +2306,13 @@ def _merge_field_match_with_direct_chunks(
         "cpu",
         "memory",
         "hard_disks",
+        "storage_capacity",
+        "drive_size",
+        "spindle_speed",
+        "cache",
+        "interface",
+        "usage",
+        "storage_features",
         "graphic_card",
         "window",
         "form_factor",

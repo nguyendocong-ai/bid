@@ -60,6 +60,11 @@ DEVICE_BLOCK_BOILERPLATE_BREAK_PATTERNS = (
     re.compile(r"^\s*\d+\.\s*kiem\s*tra\s*va\s*thu\s*nghiem\b", re.IGNORECASE),
 )
 DEVICE_BLOCK_RESUME_FIELD_PATTERN = re.compile(r"^[a-z][a-z0-9 /()\"'.,+-]{0,60}:", re.IGNORECASE)
+SECTION_HEADING_START_PATTERNS = (
+    re.compile(r"^\s*[a-z]\s*/\s+\S", re.IGNORECASE),
+    re.compile(r"^\s*[a-z]\.(?:\d+)?(?:\s+\S.*)?$", re.IGNORECASE),
+    re.compile(r"^\s*[a-z]\s+he\s*thong\b", re.IGNORECASE),
+)
 HARDWARE_SIGNAL_TERMS = (
     "camera",
     "switch",
@@ -242,6 +247,10 @@ class TbmtDeviceMatcher:
             current_lines = []
 
         for line in lines:
+            if self._is_section_heading_line(line):
+                flush_current()
+                continue
+
             parsed = self._parse_item_row(
                 line,
                 next_implicit_index=1 if current_index is None else current_index + 1,
@@ -563,6 +572,13 @@ class TbmtDeviceMatcher:
         return bool(DEVICE_BLOCK_RESUME_FIELD_PATTERN.match(stripped))
 
     @staticmethod
+    def _is_section_heading_line(line: str) -> bool:
+        normalized = TbmtDeviceMatcher._normalize_text(line)
+        if not normalized:
+            return False
+        return any(pattern.match(normalized) for pattern in SECTION_HEADING_START_PATTERNS)
+
+    @staticmethod
     def _infer_fallback_label(lines: list[str], fallback_product_type: str) -> str:
         for line in lines:
             if "|" in line:
@@ -722,9 +738,18 @@ class TbmtDeviceMatcher:
             )
         ):
             return "Cable"
-        if any(token in normalized for token in ("camera", "dome", "than")):
-            return "Camera"
-        if any(token in normalized for token in ("switch", "chuyen mach", "poe", "sfp")):
+        if any(token in normalized for token in ("dau ghi", "nvr", "dvr")):
+            return "Storage device"
+        if any(token in normalized for token in ("o cung", "storage", "hdd", "ssd", "nas")):
+            return "Storage device"
+        if any(token in normalized for token in ("odf", "day nhay quang", "module quang", "cap quang")):
+            return "Cable"
+        if any(token in normalized for token in ("cap", "cable", "quang", "fiber", "om3", "utp", "cat")):
+            return "Cable"
+        if any(
+            token in normalized
+            for token in ("switch", "chuyen mach", "poe", "sfp", "mach mang", "mang 24 cong ethernet")
+        ):
             return "Network switch"
         if any(
             token in normalized
@@ -745,14 +770,8 @@ class TbmtDeviceMatcher:
             return "Server"
         if any(token in normalized for token in ("man hinh", "monitor", "tivi", "tv")):
             return "Monitor"
-        if any(token in normalized for token in ("dau ghi", "nvr", "dvr")):
-            return "Storage device"
-        if any(token in normalized for token in ("o cung", "storage", "hdd", "ssd", "nas")):
-            return "Storage device"
-        if any(token in normalized for token in ("odf", "day nhay quang", "module quang", "cap quang")):
-            return "Cable"
-        if any(token in normalized for token in ("cap", "cable", "quang", "fiber", "om3", "utp", "cat")):
-            return "Cable"
+        if any(token in normalized for token in ("camera", "dome", "than")):
+            return "Camera"
         return None
 
     @staticmethod

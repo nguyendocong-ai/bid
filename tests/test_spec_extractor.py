@@ -83,6 +83,36 @@ def test_spec_extractor_keeps_only_technical_requirement_section() -> None:
     assert "c. Yeu cau khac" not in result.technical_spec_text
 
 
+def test_spec_extractor_keeps_only_embedded_technical_subsection_inside_single_item_block() -> None:
+    raw_text = """
+    Hang muc so | Ten hang hoa/dich vu lien quan | Thong so ky thuat va cac tieu chuan
+    1 | Thue camera giam sat tai Dai hoc Y Duoc thanh Pho Ho Chi Minh | a. Yeu cau chung
+    + So luong : 822 Camera
+    + Ho tro da nen tang: Web, Desktop, Android, iOS.
+    b. Yeu cau ky thuat
+    + Camera Bullet (camere ong)
+    •Do phan giai toi thieu 2MP (1920x1080).
+    •Ho tro PoE hoac 12VDC.
+    + Camera Dome (Camera ban cau)
+    •Chuan bao ve: IP67 + IK08 (chong pha hoai).
+    c. Yeu cau khac:
+    + Cung cap Switch Core, Switch PoE cong suat phu hop.
+    """.strip()
+
+    result = TechnicalSpecExtractor().extract(raw_text)
+
+    assert result.technical_spec_text.startswith("1 | Thue camera giam sat tai Dai hoc Y Duoc thanh Pho Ho Chi Minh")
+    assert "b. Yeu cau ky thuat" in result.technical_spec_text
+    assert "+ Camera Bullet (camere ong)" in result.technical_spec_text
+    assert "•Do phan giai toi thieu 2MP (1920x1080)." in result.technical_spec_text
+    assert "•Chuan bao ve: IP67 + IK08 (chong pha hoai)." in result.technical_spec_text
+    assert "a. Yeu cau chung" not in result.technical_spec_text
+    assert "+ So luong : 822 Camera" not in result.technical_spec_text
+    assert "+ Ho tro da nen tang: Web, Desktop, Android, iOS." not in result.technical_spec_text
+    assert "c. Yeu cau khac" not in result.technical_spec_text
+    assert "+ Cung cap Switch Core, Switch PoE cong suat phu hop." not in result.technical_spec_text
+
+
 def test_spec_extractor_falls_back_to_material_section_when_technical_heading_is_empty() -> None:
     raw_text = """
     2. Chi phi vat tu phu tung
@@ -243,10 +273,10 @@ def test_spec_extractor_prefers_plain_numbered_item_section_and_keeps_wrapped_li
     result = TechnicalSpecExtractor().extract(raw_text)
 
     assert "10 Thiet bi Radar" in result.technical_spec_text
-    assert "11 Cham cong khuon\nmat" in result.technical_spec_text
-    assert "12 Tu Ky thuat trung\ntam Tu rack 19 inches 42UD800" in result.technical_spec_text
-    assert "14 ODF trung tam Lap dat, han noi ODF cap soi quang, loai ODF\n48FO" in result.technical_spec_text
-    assert "15 ODF nhanh Lap dat, han noi ODF cap soi quang, loai ODF\n8FO" in result.technical_spec_text
+    assert "11 Cham cong khuon mat" in result.technical_spec_text
+    assert "12 Tu Ky thuat trung tam Tu rack 19 inches 42UD800" in result.technical_spec_text
+    assert "14 ODF trung tam Lap dat, han noi ODF cap soi quang, loai ODF 48FO" in result.technical_spec_text
+    assert "15 ODF nhanh Lap dat, han noi ODF cap soi quang, loai ODF 8FO" in result.technical_spec_text
     assert "16 Cap mang Cap mang UTP CAT6E" in result.technical_spec_text
     assert "\n146\n" not in f"\n{result.technical_spec_text}\n"
 
@@ -354,3 +384,158 @@ def test_spec_extractor_trims_compliance_and_tender_boilerplate_from_numbered_it
     assert "2.3. Cac yeu cau khac" not in result.technical_spec_text
     assert "Nha thau tien hanh chay thu on dinh" not in result.technical_spec_text
     assert "26 Man hinh 24 inch" in result.technical_spec_text
+
+
+def test_spec_extractor_prefers_hardware_spec_table_over_service_and_deployment_noise() -> None:
+    raw_text = """
+    1 | Công kiểm tra, thay thế và cài đặt lại hệ thống camera (13 camera) | Gói | 1
+    2 | Cáp mạng | Mét | 100
+    3 | Dây điện | Mét | 100
+    4 | Camera nhận dạng biển số phương tiện | Cái | 1
+    2- Nút giao thông Võ Nguyên Giáp - Lê Thanh Nghị, Phường Quy Nhơn
+    1 | Camera nhận dạng biển số phương tiện | Cái | 5
+    2 | Dây thuê bao quang ống lỏng 2FO | Mét | 900
+    Hạng mục số | Tên hàng hóa/dịch vụ liên quan | Thông số kỹ thuật và các tiêu chuẩn
+    1 | Công Kiểm tra, thay thế và cài đặt lại hệ thống camera
+    - Kiểm tra các thiết bị tại trung tâm điều hành: Máy chủ, Switch mạng, UPS, ...
+    - Chạy thử toàn bộ hệ thống để đảm bảo hoạt động ổn định.
+    2 | Công kiểm tra và cài đặt lại hệ thống camera
+    - Kéo lại dây cáp mạng
+    3 | Công kiểm tra, thay thế và cài đặt lại hệ thống camera
+    - Thay thế thiết bị bắn tốc độ, cấu hình tham số radar.
+    4 | Công kiểm tra và cài đặt lại camera chụp biển số
+    * Cài đặt lại vùng cấu hình nhận dạng biển
+    5 | Cáp mạng | - Chuẩn cáp: Category 6A
+    - Cấu trúc: F/UTP (có lớp bọc chống nhiễu tổng)
+    6 | Dây điện 2x1.5 - 300/500V | - Cấu trúc: 2 lõi, mỗi lõi 7 sợi đồng bện
+    - Tiêu chuẩn: TCVN 6610-4/IEC 60227-4 và TCVN 6612/IEC 60228
+    7 | Dây thuê bao quang ống lỏng 2FO | - Số sợi quang: 2
+    - Bán kính uốn cong nhỏ nhất (mm):
+    Khi lắp đặt: 10D; Sau khi lắp đặt: 20D
+    8 | Camera nhận dạng biển số phương tiện | - Công nghệ xử lý hình ảnh: Tích hợp trên thiết bị
+    - Hình ảnh: Độ phân giải 5MP; Tốc độ khung hình: 30 fps
+    13 | Switch 8 cổng | - 8 cổng 10/100/1000 PoE+ ports with 67W power budget
+    - Khả năng chuyển mạch: 20 Gbps
+    """.strip()
+
+    result = TechnicalSpecExtractor().extract(raw_text)
+
+    assert result.technical_spec_text.startswith("5 | Cáp mạng | - Chuẩn cáp: Category 6A")
+    assert "6 | Dây điện 2x1.5 - 300/500V | - Cấu trúc: 2 lõi, mỗi lõi 7 sợi đồng bện" in result.technical_spec_text
+    assert "7 | Dây thuê bao quang ống lỏng 2FO | - Số sợi quang: 2" in result.technical_spec_text
+    assert "8 | Camera nhận dạng biển số phương tiện | - Công nghệ xử lý hình ảnh: Tích hợp trên thiết bị" in result.technical_spec_text
+    assert "13 | Switch 8 cổng | - 8 cổng 10/100/1000 PoE+ ports with 67W power budget" in result.technical_spec_text
+    assert "1 | Công Kiểm tra, thay thế và cài đặt lại hệ thống camera" not in result.technical_spec_text
+    assert "2 | Công kiểm tra và cài đặt lại hệ thống camera" not in result.technical_spec_text
+    assert "3 | Công kiểm tra, thay thế và cài đặt lại hệ thống camera" not in result.technical_spec_text
+    assert "4 | Công kiểm tra và cài đặt lại camera chụp biển số" not in result.technical_spec_text
+    assert "2- Nút giao thông Võ Nguyên Giáp - Lê Thanh Nghị" not in result.technical_spec_text
+
+
+def test_spec_extractor_prefers_specific_technical_section_over_false_24_awg_header() -> None:
+    raw_text = """
+    Muc 2. Yeu cau ve ky thuat:
+    1. Yeu cau chung:
+    - Hang hoa moi 100%.
+    2. Yeu cau ky thuat cu the:
+    STT Ten hang hoa Yeu cau ve ky thuat toi thieu DVT So luong
+    7 Cap mang CAT5 Thung 9
+    - Cap dong, loai 5e, 4 cap, U/UTP, dinh muc CM,
+    24 AWG, 305 m, mau trang
+    8 Cap mang CAT6 Thung 2
+    - Cap dong, loai 6, 4 doi, UTP, dinh muc CM, 23
+    AWG, 305 m RIB, mau xanh
+    9 Dau mang RJ45 Cat5 Tui 1
+    - Bo phich cam mo-dun, 8P/8C
+    Ghi chu:
+    - Nha thau co the chao hang hoa tuong duong.
+    Muc 3. Cac yeu cau khac
+    """.strip()
+
+    result = TechnicalSpecExtractor().extract(raw_text)
+
+    assert not result.technical_spec_text.startswith("24 AWG")
+    assert "Yeu cau chung" not in result.technical_spec_text
+    assert "Ghi chu:" not in result.technical_spec_text
+    assert "Nha thau co the chao hang hoa tuong duong" not in result.technical_spec_text
+    assert "24 AWG, 305 m, mau trang" in result.technical_spec_text
+    assert "8 Cap mang CAT6 Thung 2" in result.technical_spec_text
+    assert "9 Dau mang RJ45 Cat5 Tui 1" in result.technical_spec_text
+
+
+def test_spec_extractor_merges_multiline_numbered_item_headers_from_ocr_table() -> None:
+    raw_text = """
+    Muc 2. Yeu cau ky thuat cu the:
+    1
+    Tu be phoi quang
+    ngoai troi ODF
+    96FO day du phu
+    kien
+    Cai 1
+    - Kich thuoc: 1035 x 560 x 310 mm
+    2 Dau mang RJ45
+    Cat5 Tui 1
+    - Bo phich cam mo-dun, 8P/8C
+    """.strip()
+
+    result = TechnicalSpecExtractor().extract(raw_text)
+
+    assert "1 Tu be phoi quang ngoai troi ODF 96FO day du phu kien Cai 1" in result.technical_spec_text
+    assert "2 Dau mang RJ45 Cat5 Tui 1" in result.technical_spec_text
+    assert "- Kich thuoc: 1035 x 560 x 310 mm" in result.technical_spec_text
+
+
+def test_spec_extractor_preserves_wrapped_specs_and_repeated_values_per_item_block() -> None:
+    raw_text = """
+    Muc 2. Yeu cau ky thuat cu the:
+    2 Dau ghi hinh IP 32
+    kenh Chiec 2
+    - Dau vao video IP: 32 kenh
+    - Bang thong vao: 256 Mbps
+    - Dau ra VGA: 1 kenh, 1920 x 1080/60Hz
+    - Dau ra am thanh: 1 kenh, RCA (Tuyen tinh, 1
+    KΩ)
+    - Am thanh hai chieu: 1 kenh, RCA
+    3 O cung camera 6TB Chiec 4
+    - Dungluong: 6 Tb
+    - Kich thuoc: 3,5 inch
+    4 Thiet bi chuyen
+    mach cho camera Chiec 5
+    - Cong: 24 cong PoE+ 10/100/1000 Mbps voi
+    cong suat 195W; 4 x Gigabit SFP
+    - Nhom cong/tong hop lien ket: Ho tro Giao thuc
+    kiem soat tong hop lien ket IEEE 802.3ad
+    (LACP); Toi da 8 nhom; Toi da 8 cong cho moi
+    nhom voi 16 cong ung vien
+    8 Cap mang CAT6 Thung 2
+    - Cap dong, loai 6, 4 doi, UTP, dinh muc CM, 23
+    AWG, 305 m RIB, mau xanh
+    1 Tu be phoi quang ngoai troi ODF
+    96FO day du phu
+    kien Cai 1
+    - Dung luong 96FO
+    - Buoc song: 1310nm, 1550nm
+    3 ODF 8 tai phong tu rack tang 2 nha C5 Bo 1
+    - 4 x Fiber optic connector, SC duplex SM
+    - 4 x Fiber Pigtail SC-SC 0.9mm OS2, 2M
+    - 1 x Khay han quang 24 FO Splice Tray kit
+    """.strip()
+
+    result = TechnicalSpecExtractor().extract(raw_text)
+
+    assert "2 Dau ghi hinh IP 32 kenh Chiec 2" in result.technical_spec_text
+    assert "- Dau vao video IP: 32 kenh" in result.technical_spec_text
+    assert "- Dau ra VGA: 1 kenh, 1920 x 1080/60Hz" in result.technical_spec_text
+    assert "- Dau ra am thanh: 1 kenh, RCA (Tuyen tinh, 1 KΩ)" in result.technical_spec_text
+    assert "- Am thanh hai chieu: 1 kenh, RCA" in result.technical_spec_text
+    assert "- Dungluong: 6 Tb" in result.technical_spec_text
+    assert "4 Thiet bi chuyen mach cho camera Chiec 5" in result.technical_spec_text
+    assert "- Cong: 24 cong PoE+ 10/100/1000 Mbps voi cong suat 195W; 4 x Gigabit SFP" in result.technical_spec_text
+    assert "IEEE 802.3ad (LACP); Toi da 8 nhom; Toi da 8 cong cho moi nhom voi 16 cong ung vien" in result.technical_spec_text
+    assert "- Cap dong, loai 6, 4 doi, UTP, dinh muc CM, 23 AWG, 305 m RIB, mau xanh" in result.technical_spec_text
+    assert "1 Tu be phoi quang ngoai troi ODF 96FO day du phu kien Cai 1" in result.technical_spec_text
+    assert "- Dung luong 96FO" in result.technical_spec_text
+    assert "- Buoc song: 1310nm, 1550nm" in result.technical_spec_text
+    assert "- 4 x Fiber optic connector, SC duplex SM" in result.technical_spec_text
+    assert "- 4 x Fiber Pigtail SC-SC 0.9mm OS2, 2M" in result.technical_spec_text
+    assert "- 1 x Khay han quang 24 FO Splice Tray kit" in result.technical_spec_text
