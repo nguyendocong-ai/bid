@@ -3,14 +3,21 @@ from __future__ import annotations
 import json
 import math
 import re
+import time
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
-from sqlalchemy import asc, desc, func, select
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy import asc, desc, func, or_, select
+from sqlalchemy.exc import IntegrityError, OperationalError
 from sqlalchemy.orm import Session
 
-from src.db.models import ProductVectorIndex, TbmtHardware
+from src.db.models import (
+    DatasheetMetadata,
+    DatasheetStructuredSpec,
+    DatasheetTextCache,
+    ProductVectorIndex,
+    TbmtHardware,
+)
 
 URL_PATTERN = re.compile(r"https?://\S+", re.IGNORECASE)
 
@@ -40,6 +47,33 @@ class ProductVectorInsertData:
     datasheet_url: str | None
     content: str
     embedding: str
+
+
+@dataclass(frozen=True)
+class DatasheetTextCacheInsertData:
+    datasheet_url: str
+    raw_text: str
+
+
+@dataclass(frozen=True)
+class DatasheetMetadataInsertData:
+    datasheet_url: str
+    product_type: str | None = None
+    supplier: str | None = None
+    product_name: str | None = None
+    model_hint: str | None = None
+    source_kind: str | None = None
+    content_hash: str | None = None
+
+
+@dataclass(frozen=True)
+class DatasheetStructuredSpecInsertData:
+    datasheet_url: str
+    specs_json: str
+    product_type: str | None = None
+    entry_count: int = 0
+    source_kind: str | None = None
+    content_hash: str | None = None
 
 
 @dataclass(frozen=True)
@@ -95,6 +129,36 @@ class TbmtRecord:
 class TbmtHardwareRepository:
     def __init__(self, session: Session) -> None:
         self._session = session
+
+    @staticmethod
+    def _is_sqlite_locked_error(exc: OperationalError) -> bool:
+        message = str(exc).lower()
+        return "sqlite" in message and "database is locked" in message
+
+    def _execute_scalars_all_with_retry(self, stmt, *, max_attempts: int = 3):
+        delay_seconds = 0.12
+        for attempt in range(1, max_attempts + 1):
+            try:
+                return self._session.execute(stmt).scalars().all()
+            except OperationalError as exc:
+                if not self._is_sqlite_locked_error(exc) or attempt >= max_attempts:
+                    raise
+                # Reset transactional state before retrying the same read query.
+                self._session.rollback()
+                time.sleep(delay_seconds)
+                delay_seconds *= 2
+
+    def _execute_all_with_retry(self, stmt, *, max_attempts: int = 3):
+        delay_seconds = 0.12
+        for attempt in range(1, max_attempts + 1):
+            try:
+                return self._session.execute(stmt).all()
+            except OperationalError as exc:
+                if not self._is_sqlite_locked_error(exc) or attempt >= max_attempts:
+                    raise
+                self._session.rollback()
+                time.sleep(delay_seconds)
+                delay_seconds *= 2
 
     def exists_ma_tbmt(self, ma_tbmt: str) -> bool:
         stmt = select(TbmtHardware.id).where(TbmtHardware.ma_tbmt == ma_tbmt)
@@ -186,6 +250,129 @@ class TbmtHardwareRepository:
                     urls.add(normalized)
         return urls
 
+    def list_datasheet_urls(self) -> list[str]:
+        output: list[str] = []
+        seen: set[str] = set()
+
+        vector_stmt = select(ProductVectorIndex.datasheet_url).where(ProductVectorIndex.datasheet_url.is_not(None))
+        for (value,) in self._session.execute(vector_stmt).all():
+            raw_url = str(value or "").strip()
+            normalized = self._normalize_datasheet_url(raw_url)
+            if not normalized or normalized in seen:
+                continue
+            seen.add(normalized)
+            output.append(raw_url)
+
+        tbmt_stmt = select(TbmtHardware.datasheet_url).where(TbmtHardware.datasheet_url.is_not(None))
+        for (value,) in self._session.execute(tbmt_stmt).all():
+            text = str(value or "").strip()
+            if not text:
+                continue
+            for candidate in URL_PATTERN.findall(text):
+                raw_url = str(candidate or "").strip()
+                normalized = self._normalize_datasheet_url(raw_url)
+                if not normalized or normalized in seen:
+                    continue
+                seen.add(normalized)
+                output.append(raw_url)
+
+        return output
+
+    def list_cached_datasheet_raw_text_urls(self) -> set[str]:
+        rows = self._session.execute(select(DatasheetTextCache.normalized_url)).all()
+        output: set[str] = set()
+        for (value,) in rows:
+            normalized = self._normalize_datasheet_url(value)
+            if normalized:
+                output.add(normalized)
+        return output
+
+    def list_datasheet_structured_spec_hashes(self) -> dict[str, str]:
+        rows = self._session.execute(
+            select(DatasheetStructuredSpec.normalized_url, DatasheetStructuredSpec.content_hash)
+        ).all()
+        output: dict[str, str] = {}
+        for normalized_url, content_hash in rows:
+            normalized = self._normalize_datasheet_url(normalized_url)
+            if normalized and content_hash:
+                output[normalized] = str(content_hash).strip()
+        return output
+
+    def list_datasheet_metadata_seed_items(self) -> list[DatasheetMetadataInsertData]:
+        stmt = (
+            select(
+                ProductVectorIndex.datasheet_url,
+                ProductVectorIndex.product_type,
+                ProductVectorIndex.supplier,
+                ProductVectorIndex.product_name,
+            )
+            .where(ProductVectorIndex.datasheet_url.is_not(None))
+            .order_by(ProductVectorIndex.id.asc())
+        )
+        rows = self._session.execute(stmt).all()
+        output: dict[str, DatasheetMetadataInsertData] = {}
+        for raw_url, product_type, supplier, product_name in rows:
+            normalized = self._normalize_datasheet_url(raw_url)
+            if not normalized:
+                continue
+            candidate = DatasheetMetadataInsertData(
+                datasheet_url=str(raw_url or "").strip(),
+                product_type=str(product_type or "").strip() or None,
+                supplier=str(supplier or "").strip() or None,
+                product_name=str(product_name or "").strip() or None,
+                source_kind="vector_index",
+            )
+            existing = output.get(normalized)
+            if existing is None:
+                output[normalized] = candidate
+                continue
+            output[normalized] = DatasheetMetadataInsertData(
+                datasheet_url=existing.datasheet_url or candidate.datasheet_url,
+                product_type=existing.product_type or candidate.product_type,
+                supplier=existing.supplier or candidate.supplier,
+                product_name=(
+                    candidate.product_name
+                    if (candidate.product_name and len(candidate.product_name) > len(existing.product_name or ""))
+                    else existing.product_name
+                ),
+                model_hint=existing.model_hint or candidate.model_hint,
+                source_kind=existing.source_kind or candidate.source_kind,
+                content_hash=existing.content_hash or candidate.content_hash,
+            )
+        return list(output.values())
+
+    def list_datasheet_metadata_items(self) -> list[DatasheetMetadataInsertData]:
+        stmt = (
+            select(
+                DatasheetMetadata.datasheet_url,
+                DatasheetMetadata.product_type,
+                DatasheetMetadata.supplier,
+                DatasheetMetadata.product_name,
+                DatasheetMetadata.model_hint,
+                DatasheetMetadata.source_kind,
+                DatasheetMetadata.content_hash,
+            )
+            .order_by(DatasheetMetadata.id.asc())
+        )
+        rows = self._session.execute(stmt).all()
+        output: list[DatasheetMetadataInsertData] = []
+        for datasheet_url, product_type, supplier, product_name, model_hint, source_kind, content_hash in rows:
+            raw_url = str(datasheet_url or "").strip()
+            if not raw_url:
+                continue
+            output.append(
+                DatasheetMetadataInsertData(
+                    datasheet_url=raw_url,
+                    product_type=str(product_type or "").strip() or None,
+                    supplier=str(supplier or "").strip() or None,
+                    product_name=str(product_name or "").strip() or None,
+                    model_hint=str(model_hint or "").strip() or None,
+                    source_kind=str(source_kind or "").strip() or None,
+                    content_hash=str(content_hash or "").strip() or None,
+                )
+            )
+        return output
+
     def get_datasheet_content_map(self, urls: list[str], max_chars: int = 600) -> dict[str, str]:
         normalized_targets = {
             normalized
@@ -196,25 +383,292 @@ class TbmtHardwareRepository:
             return {}
 
         normalized_column = func.lower(func.rtrim(func.trim(ProductVectorIndex.datasheet_url), "/"))
-        stmt = (
-            select(ProductVectorIndex.datasheet_url, ProductVectorIndex.content)
-            .where(ProductVectorIndex.datasheet_url.is_not(None))
-            .where(normalized_column.in_(list(normalized_targets)))
-        )
-
-        rows = self._session.execute(stmt).all()
         output: dict[str, str] = {}
-        for raw_url, content in rows:
-            normalized = self._normalize_datasheet_url(raw_url)
-            if normalized not in normalized_targets:
-                continue
-            preview = self._compact_content_preview(content, max_chars=max_chars)
-            if not preview:
-                continue
-            existing = output.get(normalized)
-            if existing is None or len(preview) > len(existing):
-                output[normalized] = preview
+        for batch in self._iter_query_batches(normalized_targets):
+            stmt = (
+                select(ProductVectorIndex.datasheet_url, ProductVectorIndex.content)
+                .where(ProductVectorIndex.datasheet_url.is_not(None))
+                .where(normalized_column.in_(batch))
+            )
+            rows = self._execute_all_with_retry(stmt)
+            for raw_url, content in rows:
+                normalized = self._normalize_datasheet_url(raw_url)
+                if normalized not in normalized_targets:
+                    continue
+                preview = self._compact_content_preview(content, max_chars=max_chars)
+                if not preview:
+                    continue
+                existing = output.get(normalized)
+                if existing is None or len(preview) > len(existing):
+                    output[normalized] = preview
         return output
+
+    def get_datasheet_raw_text_map(self, urls: list[str], max_chars: int = 12000) -> dict[str, str]:
+        normalized_targets = {
+            normalized
+            for value in urls
+            if (normalized := self._normalize_datasheet_url(value))
+        }
+        if not normalized_targets:
+            return {}
+
+        output: dict[str, str] = {}
+        for batch in self._iter_query_batches(normalized_targets):
+            stmt = (
+                select(
+                    DatasheetTextCache.normalized_url,
+                    DatasheetTextCache.raw_text,
+                )
+                .where(DatasheetTextCache.normalized_url.in_(batch))
+            )
+
+            rows = self._execute_all_with_retry(stmt)
+            for normalized_url, raw_text in rows:
+                normalized = self._normalize_datasheet_url(normalized_url)
+                if normalized not in normalized_targets:
+                    continue
+                text = str(raw_text or "").strip()
+                if not text:
+                    continue
+                if max_chars > 0 and len(text) > max_chars:
+                    text = text[:max_chars]
+                existing = output.get(normalized)
+                if existing is None or len(text) > len(existing):
+                    output[normalized] = text
+        return output
+
+    def get_datasheet_metadata_map(self, urls: list[str]) -> dict[str, dict[str, str]]:
+        normalized_targets = {
+            normalized
+            for value in urls
+            if (normalized := self._normalize_datasheet_url(value))
+        }
+        if not normalized_targets:
+            return {}
+
+        output: dict[str, dict[str, str]] = {}
+
+        for batch in self._iter_query_batches(normalized_targets):
+            metadata_stmt = (
+                select(
+                    DatasheetMetadata.normalized_url,
+                    DatasheetMetadata.product_name,
+                    DatasheetMetadata.supplier,
+                )
+                .where(DatasheetMetadata.normalized_url.in_(batch))
+            )
+            metadata_rows = self._execute_all_with_retry(metadata_stmt)
+            for normalized_url, product_name, supplier in metadata_rows:
+                normalized = self._normalize_datasheet_url(normalized_url)
+                if normalized not in normalized_targets:
+                    continue
+                output[normalized] = {
+                    "product_name": str(product_name or "").strip(),
+                    "supplier": str(supplier or "").strip(),
+                }
+
+        remaining_targets = [value for value in normalized_targets if value not in output]
+        if not remaining_targets:
+            return output
+
+        normalized_column = func.lower(func.rtrim(func.trim(ProductVectorIndex.datasheet_url), "/"))
+        remaining_target_set = set(remaining_targets)
+        for batch in self._iter_query_batches(remaining_targets):
+            stmt = (
+                select(
+                    ProductVectorIndex.datasheet_url,
+                    ProductVectorIndex.product_name,
+                    ProductVectorIndex.supplier,
+                )
+                .where(ProductVectorIndex.datasheet_url.is_not(None))
+                .where(normalized_column.in_(batch))
+            )
+
+            rows = self._execute_all_with_retry(stmt)
+            for raw_url, product_name, supplier in rows:
+                normalized = self._normalize_datasheet_url(raw_url)
+                if normalized not in remaining_target_set:
+                    continue
+
+                candidate_name = str(product_name or "").strip()
+                candidate_supplier = str(supplier or "").strip()
+                existing = output.get(normalized)
+                if existing is None:
+                    output[normalized] = {
+                        "product_name": candidate_name,
+                        "supplier": candidate_supplier,
+                    }
+                    continue
+
+                if candidate_name and len(candidate_name) > len(existing.get("product_name", "")):
+                    existing["product_name"] = candidate_name
+                if candidate_supplier and not existing.get("supplier"):
+                    existing["supplier"] = candidate_supplier
+
+        return output
+
+    def get_datasheet_structured_spec_map(self, urls: list[str]) -> dict[str, list[dict[str, str]]]:
+        from src.services.datasheet_structured_specs import deserialize_structured_datasheet_specs
+
+        normalized_targets = {
+            normalized
+            for value in urls
+            if (normalized := self._normalize_datasheet_url(value))
+        }
+        if not normalized_targets:
+            return {}
+
+        output: dict[str, list[dict[str, str]]] = {}
+        for batch in self._iter_query_batches(normalized_targets):
+            stmt = (
+                select(
+                    DatasheetStructuredSpec.normalized_url,
+                    DatasheetStructuredSpec.specs_json,
+                )
+                .where(DatasheetStructuredSpec.normalized_url.in_(batch))
+            )
+            rows = self._execute_all_with_retry(stmt)
+            for normalized_url, specs_json in rows:
+                normalized = self._normalize_datasheet_url(normalized_url)
+                if normalized not in normalized_targets:
+                    continue
+                specs = deserialize_structured_datasheet_specs(specs_json)
+                if specs:
+                    output[normalized] = specs
+        return output
+
+    def upsert_datasheet_metadata(self, items: list[DatasheetMetadataInsertData]) -> int:
+        if not items:
+            return 0
+
+        deduped: dict[str, DatasheetMetadataInsertData] = {}
+        for item in items:
+            normalized_url = self._normalize_datasheet_url(item.datasheet_url)
+            if not normalized_url:
+                continue
+            raw_url = str(item.datasheet_url or "").strip()
+            if not raw_url:
+                continue
+            product_type = str(item.product_type or "").strip() or None
+            supplier = str(item.supplier or "").strip() or None
+            product_name = str(item.product_name or "").strip() or None
+            model_hint = str(item.model_hint or "").strip() or None
+            source_kind = str(item.source_kind or "").strip() or None
+            content_hash = str(item.content_hash or "").strip() or None
+            existing = deduped.get(normalized_url)
+            if existing is None:
+                deduped[normalized_url] = DatasheetMetadataInsertData(
+                    datasheet_url=raw_url,
+                    product_type=product_type,
+                    supplier=supplier,
+                    product_name=product_name,
+                    model_hint=model_hint,
+                    source_kind=source_kind,
+                    content_hash=content_hash,
+                )
+                continue
+            deduped[normalized_url] = DatasheetMetadataInsertData(
+                datasheet_url=existing.datasheet_url or raw_url,
+                product_type=existing.product_type or product_type,
+                supplier=existing.supplier or supplier,
+                product_name=(
+                    product_name
+                    if (product_name and len(product_name) > len(existing.product_name or ""))
+                    else existing.product_name
+                ),
+                model_hint=existing.model_hint or model_hint,
+                source_kind=existing.source_kind or source_kind,
+                content_hash=existing.content_hash or content_hash,
+            )
+
+        if not deduped:
+            return 0
+
+        for normalized_url, item in deduped.items():
+            row = self._session.execute(
+                select(DatasheetMetadata).where(DatasheetMetadata.normalized_url == normalized_url)
+            ).scalar_one_or_none()
+            if row is None:
+                row = DatasheetMetadata(
+                    normalized_url=normalized_url,
+                    datasheet_url=item.datasheet_url,
+                    product_type=item.product_type,
+                    supplier=item.supplier,
+                    product_name=item.product_name,
+                    model_hint=item.model_hint,
+                    source_kind=item.source_kind,
+                    content_hash=item.content_hash,
+                )
+                self._session.add(row)
+            else:
+                row.datasheet_url = item.datasheet_url
+                row.product_type = item.product_type or row.product_type
+                row.supplier = item.supplier or row.supplier
+                if item.product_name and len(item.product_name) > len(row.product_name or ""):
+                    row.product_name = item.product_name
+                row.model_hint = item.model_hint or row.model_hint
+                row.source_kind = item.source_kind or row.source_kind
+                row.content_hash = item.content_hash or row.content_hash
+
+        try:
+            self._session.commit()
+            return len(deduped)
+        except IntegrityError:
+            self._session.rollback()
+            return 0
+
+    def upsert_datasheet_structured_specs(self, items: list[DatasheetStructuredSpecInsertData]) -> int:
+        if not items:
+            return 0
+
+        deduped: dict[str, DatasheetStructuredSpecInsertData] = {}
+        for item in items:
+            normalized_url = self._normalize_datasheet_url(item.datasheet_url)
+            raw_url = str(item.datasheet_url or "").strip()
+            specs_json = str(item.specs_json or "").strip()
+            if not normalized_url or not raw_url or not specs_json:
+                continue
+            deduped[normalized_url] = DatasheetStructuredSpecInsertData(
+                datasheet_url=raw_url,
+                specs_json=specs_json,
+                product_type=str(item.product_type or "").strip() or None,
+                entry_count=max(0, int(item.entry_count or 0)),
+                source_kind=str(item.source_kind or "").strip() or None,
+                content_hash=str(item.content_hash or "").strip() or None,
+            )
+
+        if not deduped:
+            return 0
+
+        for normalized_url, item in deduped.items():
+            row = self._session.execute(
+                select(DatasheetStructuredSpec).where(DatasheetStructuredSpec.normalized_url == normalized_url)
+            ).scalar_one_or_none()
+            if row is None:
+                row = DatasheetStructuredSpec(
+                    normalized_url=normalized_url,
+                    datasheet_url=item.datasheet_url,
+                    product_type=item.product_type,
+                    entry_count=item.entry_count,
+                    specs_json=item.specs_json,
+                    source_kind=item.source_kind,
+                    content_hash=item.content_hash,
+                )
+                self._session.add(row)
+            else:
+                row.datasheet_url = item.datasheet_url
+                row.product_type = item.product_type or row.product_type
+                row.entry_count = item.entry_count
+                row.specs_json = item.specs_json
+                row.source_kind = item.source_kind or row.source_kind
+                row.content_hash = item.content_hash or row.content_hash
+
+        try:
+            self._session.commit()
+            return len(deduped)
+        except IntegrityError:
+            self._session.rollback()
+            return 0
 
     def upsert_product_vectors(self, items: list[ProductVectorInsertData]) -> int:
         if not items:
@@ -254,6 +708,45 @@ class TbmtHardwareRepository:
                 row.datasheet_url = item.datasheet_url
                 row.content = item.content
                 row.embedding = item.embedding
+
+        try:
+            self._session.commit()
+            return len(deduped)
+        except IntegrityError:
+            self._session.rollback()
+            return 0
+
+    def upsert_datasheet_text_cache(self, items: list[DatasheetTextCacheInsertData]) -> int:
+        if not items:
+            return 0
+
+        deduped: dict[str, DatasheetTextCacheInsertData] = {}
+        for item in items:
+            normalized_url = self._normalize_datasheet_url(item.datasheet_url)
+            raw_text = str(item.raw_text or "").strip()
+            if not normalized_url or not raw_text:
+                continue
+            deduped[normalized_url] = DatasheetTextCacheInsertData(
+                datasheet_url=item.datasheet_url,
+                raw_text=raw_text,
+            )
+        if not deduped:
+            return 0
+
+        for normalized_url, item in deduped.items():
+            row = self._session.execute(
+                select(DatasheetTextCache).where(DatasheetTextCache.normalized_url == normalized_url)
+            ).scalar_one_or_none()
+            if row is None:
+                row = DatasheetTextCache(
+                    normalized_url=normalized_url,
+                    datasheet_url=item.datasheet_url.strip(),
+                    raw_text=item.raw_text,
+                )
+                self._session.add(row)
+            else:
+                row.datasheet_url = item.datasheet_url.strip()
+                row.raw_text = item.raw_text
 
         try:
             self._session.commit()
@@ -307,13 +800,17 @@ class TbmtHardwareRepository:
         stmt = select(ProductVectorIndex)
         normalized_product_type = (product_type or "").strip()
         if normalized_product_type:
-            stmt = stmt.where(ProductVectorIndex.product_type == normalized_product_type)
+            scoped_product_types = self._expand_product_type_scope(normalized_product_type)
+            if len(scoped_product_types) == 1:
+                stmt = stmt.where(ProductVectorIndex.product_type == scoped_product_types[0])
+            else:
+                stmt = stmt.where(ProductVectorIndex.product_type.in_(scoped_product_types))
 
         normalized_supplier = (supplier or "").strip()
         if normalized_supplier:
             stmt = stmt.where(ProductVectorIndex.supplier.ilike(f"%{normalized_supplier}%"))
 
-        rows = self._session.execute(stmt).scalars().all()
+        rows = self._execute_scalars_all_with_retry(stmt)
         if not rows:
             return []
 
@@ -342,6 +839,131 @@ class TbmtHardwareRepository:
         matches.sort(key=lambda value: value.score, reverse=True)
         limit = max(1, int(top_k))
         return matches[:limit]
+
+    def search_product_vector_matches_by_keyword(
+        self,
+        *,
+        keywords: list[str],
+        product_type: str | None = None,
+        supplier: str | None = None,
+        top_k: int = 5,
+    ) -> list[ProductVectorMatch]:
+        normalized_keywords = [str(keyword or "").strip() for keyword in keywords if str(keyword or "").strip()]
+        if not normalized_keywords:
+            return []
+
+        stmt = select(ProductVectorIndex)
+        normalized_product_type = (product_type or "").strip()
+        if normalized_product_type:
+            scoped_product_types = self._expand_product_type_scope(normalized_product_type)
+            if len(scoped_product_types) == 1:
+                stmt = stmt.where(ProductVectorIndex.product_type == scoped_product_types[0])
+            else:
+                stmt = stmt.where(ProductVectorIndex.product_type.in_(scoped_product_types))
+
+        normalized_supplier = (supplier or "").strip()
+        if normalized_supplier:
+            stmt = stmt.where(ProductVectorIndex.supplier.ilike(f"%{normalized_supplier}%"))
+
+        keyword_clauses = []
+        for keyword in normalized_keywords:
+            like_pattern = f"%{keyword}%"
+            keyword_clauses.extend(
+                (
+                    ProductVectorIndex.product_name.ilike(like_pattern),
+                    ProductVectorIndex.content.ilike(like_pattern),
+                    ProductVectorIndex.datasheet_url.ilike(like_pattern),
+                )
+            )
+        if keyword_clauses:
+            stmt = stmt.where(or_(*keyword_clauses))
+
+        rows = self._execute_scalars_all_with_retry(stmt)
+        if not rows:
+            return []
+
+        matches: list[ProductVectorMatch] = []
+        for row in rows:
+            score = self._keyword_match_score(
+                keywords=normalized_keywords,
+                product_name=row.product_name,
+                content=row.content,
+                datasheet_url=row.datasheet_url,
+            )
+            if score <= 0.0:
+                continue
+            matches.append(
+                ProductVectorMatch(
+                    vector_key=row.vector_key,
+                    product_type=row.product_type,
+                    supplier=row.supplier,
+                    product_name=row.product_name,
+                    datasheet_url=row.datasheet_url,
+                    score=score,
+                )
+            )
+
+        if not matches:
+            return []
+
+        matches.sort(key=lambda value: value.score, reverse=True)
+        return matches[: max(1, int(top_k))]
+
+    @staticmethod
+    def _expand_product_type_scope(product_type: str) -> tuple[str, ...]:
+        normalized = " ".join((product_type or "").split()).strip()
+        if normalized == "Biometric terminal":
+            return ("Biometric terminal", "Camera", "Electrical equipment", "Measurement instrument")
+        if normalized == "Measurement instrument":
+            return ("Measurement instrument", "Camera", "Electrical equipment", "PCB & electronic board")
+        if normalized == "Camera accessory":
+            return ("Camera accessory", "Camera")
+        if normalized == "Computer accessory":
+            return ("Computer accessory", "Computer")
+        if normalized == "Media converter":
+            return ("Media converter", "Video converter")
+        if normalized == "Video converter":
+            return ("Video converter", "Media converter")
+        if normalized == "Video recorder":
+            return ("Video recorder", "Storage device")
+        if normalized == "Transceiver module":
+            return ("Transceiver module", "Network switch")
+        if normalized == "Fiber enclosure":
+            return ("Fiber enclosure", "Network cabinet", "Cable")
+        if normalized == "Conduit":
+            return ("Conduit", "Cable")
+        return (normalized,)
+
+    @staticmethod
+    def _keyword_match_score(
+        *,
+        keywords: list[str],
+        product_name: str | None,
+        content: str | None,
+        datasheet_url: str | None,
+    ) -> float:
+        haystack_name = str(product_name or "")
+        haystack_content = str(content or "")
+        haystack_url = str(datasheet_url or "")
+        haystack = " ".join(part for part in (haystack_name, haystack_content, haystack_url) if part).lower()
+        if not haystack:
+            return 0.0
+
+        score = 0.0
+        lowered_name = haystack_name.lower()
+        lowered_url = haystack_url.lower()
+        for keyword in keywords:
+            lowered_keyword = keyword.lower()
+            if lowered_keyword not in haystack:
+                continue
+            score += 1.0
+            if lowered_keyword in lowered_name:
+                score += 1.5
+                if re.search(rf"(?<![a-z0-9]){re.escape(lowered_keyword)}(?![a-z0-9])", lowered_name):
+                    score += 1.0
+            if lowered_keyword in lowered_url:
+                score += 0.5
+        return score
 
     def _find_best_from_scope(
         self,
@@ -415,6 +1037,19 @@ class TbmtHardwareRepository:
         if not candidate:
             return ""
         return candidate.rstrip("/").lower()
+
+    @staticmethod
+    def _iter_query_batches(
+        values: list[str] | set[str] | tuple[str, ...],
+        *,
+        batch_size: int = 900,
+    ):
+        ordered = list(dict.fromkeys(values))
+        if not ordered:
+            return
+        size = max(1, int(batch_size))
+        for offset in range(0, len(ordered), size):
+            yield ordered[offset : offset + size]
 
     @staticmethod
     def _compact_content_preview(value: str | None, max_chars: int = 600) -> str:

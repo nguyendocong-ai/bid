@@ -852,6 +852,19 @@ def test_infer_product_type_camera_lens_is_not_camera() -> None:
     assert product_type is None
 
 
+def test_infer_product_type_pos_screen_mount_is_computer_accessory() -> None:
+    text = (
+        "Icecat product: Ergonomic Solutions SpacePole POS Back-to-back screen mount, Engage One/VESA 0,8 m cable\n"
+        "Brand: Ergonomic Solutions\n"
+        "Category: POS accessories\n"
+        "Summary: POS mount with VESA screen mount support for HP Engage One dual-screen setup\n"
+    )
+
+    product_type = icecat_catalog._infer_product_type(text)
+
+    assert product_type == "Computer accessory"
+
+
 def test_crawl_open_icecat_catalog_reuses_cache_for_index_and_product(monkeypatch, tmp_path) -> None:
     index_csv = (
         "path,prod_id,catname,brand,model_name\n"

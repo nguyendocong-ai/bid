@@ -27,6 +27,7 @@ from src.db.repository import ProductVectorInsertData, TbmtHardwareRepository, T
 from src.files.downloader import FileDownloadError, FileDownloader
 from src.files.extractor import DocumentTextExtractor, UnsupportedFormatError
 from src.crawler.anti_detection import random_delay_ms
+from src.services.datasheet_evidence import build_datasheet_relevance_corpus
 from src.services.metrics import RunMetrics
 from src.services.datasheet_relevance import score_datasheet_relevance
 from src.services.xnk_spec import (
@@ -83,6 +84,104 @@ _CAMERA_TERMS = (
     "turret",
     "ptz",
     "surveillance",
+)
+_BIOMETRIC_TERMINAL_REQUEST_TERMS = (
+    "cham cong",
+    "khuon mat",
+    "nhan dien khuon mat",
+    "face recognition",
+    "facial recognition",
+    "biometric",
+    "fingerprint",
+    "van tay",
+    "time attendance",
+    "attendance terminal",
+    "access control",
+    "access control terminal",
+    "kiem soat truy cap",
+    "kiem soat cua",
+    "mat na",
+    "phat hien song",
+    "liveness",
+)
+_BIOMETRIC_TERMINAL_DEVICE_TERMS = (
+    "attendance terminal",
+    "time attendance",
+    "face recognition terminal",
+    "facial recognition terminal",
+    "biometric terminal",
+    "access control terminal",
+    "face recognition",
+    "facial recognition",
+    "fingerprint terminal",
+    "fingerprint reader",
+    "fingerprint",
+    "biometric",
+    "access controller",
+    "door access",
+    "time clock",
+)
+_BIOMETRIC_TERMINAL_FEATURE_TERMS = (
+    "touchscreen",
+    "lcd",
+    "7 inch",
+    "7-inch",
+    "mask detection",
+    "liveness",
+    "fingerprint",
+    "face recognition",
+    "attendance",
+    "access control",
+)
+_ACCESS_GATE_CONTEXT_TERMS = (
+    "swing barrier",
+    "turnstile",
+    "tripod turnstile",
+    "flap barrier",
+    "speed gate",
+    "barrier gate",
+    "canh cua chan",
+    "cua chan rong",
+)
+_MEASUREMENT_INSTRUMENT_TERMS = (
+    "radar",
+    "speed radar",
+    "traffic radar",
+    "radar module",
+    "vehicle speed",
+    "vehicle speed detector",
+    "speed detector",
+    "doppler",
+    "measurement instrument",
+    "sensor module",
+    "ban toc do",
+    "do toc do",
+    "camera do toc do",
+    "speed camera",
+    "traffic camera",
+    "rad-ir",
+    "lpr393",
+)
+_MEASUREMENT_INSTRUMENT_BOARD_TERMS = (
+    "board",
+    "pcb",
+    "sensor board",
+    "main board",
+    "circuit board",
+    "bo mach",
+    "cam bien",
+)
+_MEASUREMENT_INSTRUMENT_FALSE_TERMS = (
+    "wireless router",
+    "ethernet switch",
+    "poe switch",
+    "docking station",
+    "adapter cable",
+    "display adapter",
+    "hdmi cable",
+    "displayport cable",
+    "usb-c cable",
+    "power cable",
 )
 _CAMERA_SUBTYPE_TERMS = {
     "bullet": (
@@ -256,6 +355,32 @@ _STORAGE_RECORDER_TERMS = (
     "digital video recorder",
     "network video recorder",
 )
+_VIDEO_RECORDER_TERMS = (
+    "nvr",
+    "dvr",
+    "xvr",
+    "recorder",
+    "digital video recorder",
+    "network video recorder",
+    "ip video input",
+)
+_VIDEO_RECORDER_FALSE_TERMS = (
+    "hard drive",
+    "hdd",
+    "ssd",
+    "internal drive",
+    "surveillance drive",
+    "wd purple",
+    "skyhawk",
+    "deskstar",
+    "ultrastar",
+    "diskstation",
+    "rackstation",
+    "nas drive",
+    "case for hard drive",
+    "drive case",
+    "enclosure",
+)
 _STORAGE_DRIVE_FALSE_TERMS = (
     "enclosure",
     "external box",
@@ -264,6 +389,10 @@ _STORAGE_DRIVE_FALSE_TERMS = (
     "adapter bracket",
     "dock",
     "docking station",
+    "case for hard drive",
+    "hard drive case",
+    "drive case",
+    "protective case",
 )
 _STORAGE_FALSE_TERMS = (
     "laptop",
@@ -288,14 +417,370 @@ _CABLE_TERMS = (
     "usb cable",
     "networking cable",
 )
-_COMPUTER_TERMS = (
-    "desktop",
+_CABLE_CONNECTOR_TERMS = (
+    "hat mang",
+    "nhan mang",
+    "dau mang",
+    "dau noi",
+    "connector",
+    "modular plug",
+    "module plug",
+    "modun",
+    "jack",
+    "keystone",
+    "8p8c",
+    "8p/8c",
+    "8 vi tri",
+    "8p",
+    "phich cam",
+)
+_CABLE_CONNECTOR_FALSE_TERMS = (
+    "ethernet cable",
+    "networking cable",
+    "hdmi extender",
+    "extender",
+    "mains connector",
+    "powercord",
+    "power cord",
+    "iec60320",
+    "cee7",
+    "schuko",
+    "c13",
+    "c14",
+    "c15",
+    "c16",
+    "c19",
+    "c20",
+    "dock",
+    "docking station",
+    "hub",
+    "multiport",
+    "multi-port",
+    "port replicator",
+    "usb-c dock",
+    "usb-c cable",
+    "usb c cable",
+    "thunderbolt dock",
+    "charger cord",
+    "charging cable",
+    "power delivery",
+    "jacket",
+    "type-c",
+    "type c",
+    "hdmi",
+    "vga",
+    "displayport",
+    "display port",
+    "ports quantity",
+    "input ports",
+    "output ports",
+    "ethernet lan (rj-45) ports",
+    "media converter",
+    "switch",
+    "router",
+    "access point",
+    "camera",
+)
+_CABLE_CONNECTOR_STRONG_TERMS = (
+    "hat mang",
+    "nhan mang",
+    "connector",
+    "modular plug",
+    "module plug",
+    "jack",
+    "keystone",
+    "8p8c",
+    "8p/8c",
+    "phich cam",
+)
+_NETWORK_CABLE_REQUEST_TERMS = (
+    "cap mang",
+    "day mang",
+    "network cable",
+    "networking cable",
+    "ethernet cable",
+    "lan cable",
+    "cat5",
+    "cat5e",
+    "cat6",
+    "cat6a",
+    "utp",
+    "ftp",
+    "stp",
+    "awg",
+    "305m",
+    "305 m",
+    "dong nguyen chat",
+    "4 cap day xoan",
+)
+_NETWORK_CABLE_STRONG_TERMS = (
+    "networking cable",
+    "network cable",
+    "ethernet cable",
+    "lan cable",
+    "cat5",
+    "cat5e",
+    "cat6",
+    "cat6a",
+)
+_NETWORK_CABLE_SUPPORT_TERMS = (
+    "rj45",
+    "utp",
+    "ftp",
+    "stp",
+    "awg",
+    "copper",
+    "solid copper",
+    "patch cable",
+    "patch cord",
+)
+_ELECTRICAL_CABLE_REQUEST_TERMS = (
+    "day dien",
+    "cap dien",
+    "day nguon",
+    "cap nguon",
+    "electrical cable",
+    "power cable",
+    "300/500v",
+    "450/750v",
+    "600/1000v",
+    "ruot dong",
+    "cach dien pvc",
+    "vo ngoai pvc",
+    "cap dien ap",
+    "tcvn 6610",
+    "iec 60227",
+    "iec 60228",
+)
+_ELECTRICAL_CABLE_STRONG_TERMS = (
+    "electrical cable",
+    "power cable",
+    "building wire",
+    "electrical wire",
+    "pvc insulated cable",
+    "pvc sheathed cable",
+    "copper conductor",
+    "copper wire",
+    "pvc insulation",
+    "pvc sheath",
+    "300/500v",
+    "300/500 v",
+    "450/750v",
+    "450/750 v",
+    "600/1000v",
+    "600/1000 v",
+    "60227",
+    "60228",
+)
+_ELECTRICAL_CABLE_SUPPORT_TERMS = (
+    "wire",
+    "cable",
+    "copper",
+    "conductor",
+    "insulated",
+    "insulation",
+    "sheath",
+    "sheathed",
+    "pvc",
+    "voltage",
+    "mm2",
+)
+_ELECTRICAL_CABLE_FALSE_TERMS = (
+    "camera",
+    "security camera",
+    "networking cable",
+    "ethernet cable",
+    "lan cable",
+    "cat5",
+    "cat5e",
+    "cat6",
+    "cat6a",
+    "fiber optic cable",
+    "fibre optic cable",
+    "patch cable",
+    "usb-c",
+    "usb c",
+    "hdmi",
+    "displayport",
+    "adapter",
+    "dock",
+    "switch",
+    "media converter",
+    "transceiver",
+)
+_ELECTRICAL_CABLE_DETACHABLE_CORD_TERMS = (
+    "power plug",
+    "power cord",
+    "iec60320",
+    "cee7",
+    "schuko",
+    "c7",
+    "c13",
+    "c14",
+    "c15",
+    "c19",
+    "coupler",
+)
+_ELECTRICAL_INSTALLATION_WIRE_REQUEST_TERMS = (
+    "300/500v",
+    "450/750v",
+    "600/1000v",
+    "ruot dong",
+    "cach dien pvc",
+    "vo ngoai pvc",
+    "day dan",
+    "loi dan",
+    "so ruot dan",
+    "tiet dien",
+    "mat cat",
+    "tcvn 6610",
+    "iec 60227",
+    "iec 60228",
+    "mm2",
+)
+_NETWORK_CABLE_FALSE_TERMS = (
+    "dock",
+    "docking station",
+    "hub",
+    "router",
+    "vpn router",
+    "usb-c dock",
+    "thunderbolt dock",
+    "power cable",
+    "power cord",
+    "power plug",
+    "iec60320",
+    "cee7",
+    "schuko",
+    "c7",
+    "c13",
+    "c14",
+    "c15",
+    "c19",
+    "coupler",
+    "displayport",
+    "display port",
+    "hdmi",
+    "vga",
+    "usb-c",
+    "usb c",
+    "type-c",
+    "charging cable",
+    "power delivery",
+    "adapter",
+    "adaptor",
+    "converter",
+    "extender",
+    "camera",
+)
+_CONDUIT_DEVICE_TERMS = (
+    "conduit",
+    "trunking",
+    "corrugated conduit",
+    "corrugated pipe",
+    "hdpe conduit",
+    "hdpe pipe",
+    "electrical conduit",
+    "ong nhua",
+    "ong hdpe",
+    "ong nhua xoan",
+    "ong nhua gan xoan",
+    "ong nhua luon",
+    "ong luon",
+)
+_CONDUIT_FALSE_TERMS = (
+    "fiber optic cable",
+    "fibre optic cable",
+    "ethernet cable",
+    "networking cable",
+    "patch cable",
+    "patch cord",
+    "displayport",
+    "hdmi",
+    "usb-c",
+    "usb c",
+    "media converter",
+    "transceiver",
+    "dock",
+    "docking station",
+    "adapter",
+    "converter",
+)
+_COMPUTER_ACCESSORY_REQUEST_TERMS = (
+    "docking station",
+    "dock mo rong",
+    "dock",
+    "usb-c dock",
+    "usb c dock",
+    "thunderbolt dock",
+    "port replicator",
+    "usb hub",
+    "thunderbolt hub",
+    "pos mount",
+    "screen mount",
+    "display mount",
+    "vesa mount",
+    "back-to-back screen mount",
+)
+_COMPUTER_ACCESSORY_DEVICE_TERMS = (
+    "docking station",
+    "usb-c dock",
+    "usb c dock",
+    "thunderbolt dock",
+    "thunderbolt 4 dock",
+    "thunderbolt 3 dock",
+    "port replicator",
+    "usb hub",
+    "thunderbolt hub",
+    "usb-c hub",
+    "usb c hub",
+    "pos mount",
+    "screen mount",
+    "display mount",
+    "vesa mount",
+    "back-to-back screen mount",
+)
+_COMPUTER_ACCESSORY_FALSE_TERMS = (
+    "desktop computer",
+    "desktop pc",
     "mini pc",
     "workstation",
-    "computer",
+    "all-in-one pc",
+    "all in one pc",
+    "motherboard",
+    "mainboard",
+    "network card",
+    "ethernet card",
+    "adapter card",
+    "expansion card",
+    "adapter cable",
+    "display adapter",
+    "monitor stand",
+    "monitor mount",
+    "wall mount workstation",
+    "router",
+    "switch",
+    "camera",
+    "power cable",
+)
+_COMPUTER_TERMS = (
+    "mini pc",
+    "mini computer",
+    "workstation",
     "all in one",
+    "all in one pc",
+    "all-in-one pc",
     "aio",
     "thin client",
+    "desktop computer",
+    "desktop pc",
+    "tower pc",
+    "sff pc",
+    "mini tower pc",
+    "pc/workstation",
+    "pc workstation",
+    "htpc",
+    "nuc",
 )
 _SERVER_WORKSTATION_FALLBACK_TERMS = (
     "workstation",
@@ -351,7 +836,6 @@ _MONITOR_ACCESSORY_TERMS = (
     "docking station",
     " dock",
     "adapter",
-    "hub",
     "splitter",
     "extender",
     "hdmi cable",
@@ -368,6 +852,10 @@ _MONITOR_ACCESSORY_TERMS = (
 )
 _MONITOR_DEVICE_SIGNAL_TERMS = (
     "computer monitor",
+    "commercial display",
+    "digital signage",
+    "interactive display",
+    "signage display",
     "display diagonal",
     "display resolution",
     "refresh rate",
@@ -375,8 +863,23 @@ _MONITOR_DEVICE_SIGNAL_TERMS = (
     "response time",
     "native resolution",
 )
+_MONITOR_FALSE_TERMS = (
+    "baby monitor",
+    "radio monitor",
+    "parent unit",
+    "outstanding visibility",
+    "for illustrative purposes only",
+    "all images in this",
+    "door station",
+    "indoor monitor display",
+    "smart plug",
+    "energy monitoring",
+    "monitor light",
+    "light bar",
+)
 _CAMERA_ACCESSORY_TERMS = (
-    " lens",
+    "camera accessory",
+    "camera bracket",
     "interchangeable lens",
     "zoom lens",
     "telephoto lens",
@@ -386,6 +889,26 @@ _CAMERA_ACCESSORY_TERMS = (
     "housing",
     "enclosure",
     "camera mount",
+    "junction box",
+    "back box",
+    "mounting box",
+    "mount box",
+    "adapter plate",
+    "bracket",
+    "wall mount",
+    "ceiling mount",
+    "hop de",
+    "hop noi day",
+    "hop noi",
+    "de camera",
+    "thanh gia",
+    "thanh gia bat",
+    "gia bat",
+    "gia treo",
+    "gia do",
+    "chan de",
+    "phu kien camera",
+    "hop noi day tu chong chay",
     "battery grip",
     "flash",
 )
@@ -409,6 +932,8 @@ _SERVER_ACCESSORY_TERMS = (
 _SWITCH_ACCESSORY_TERMS = (
     "transceiver",
     "sfp module",
+    "module quang",
+    "sfp transceiver",
     "gbic",
     "power injector",
     "power supply",
@@ -419,6 +944,85 @@ _SWITCH_ACCESSORY_TERMS = (
     "rack mount kit",
     "license",
 )
+_NETWORK_CABINET_DEVICE_TERMS = (
+    "network cabinet",
+    "rack cabinet",
+    "cabinet rack",
+    "rack enclosure",
+    "wall mounted rack",
+    "wall mount rack",
+    "wall cabinet",
+    "cabinet 10u",
+    "cabinet 12u",
+    "cabinet 15u",
+    "cabinet 20u",
+    "cabinet 42u",
+    "tu rack",
+    "tu mang",
+    "tu ky thuat",
+)
+_NETWORK_CABINET_FALSE_TERMS = (
+    "ups",
+    "airtight cable throughput",
+    "cable throughput",
+    "cable entry",
+    "cable gland",
+    "contents page",
+    "table of contents",
+    "thickness of covers",
+    "thickness of cover",
+    "flammability according to ul94",
+    "ul94",
+    "1/3",
+    "2/3",
+    "3/3",
+    "rack shelf",
+    "shelf",
+    "pdu",
+    "power strip",
+    "drawer",
+    "backplane",
+    "mobile rack",
+    "drive bay",
+    "drive tray",
+    "removable tray",
+    "tray cadd",
+    "cadd",
+    "mini-sas",
+    "mini sas",
+    "u.2 drives",
+    "u.2 (",
+    "hdd/ssds",
+    "hard drive",
+    "ssd",
+    "sas hd cables",
+)
+_FIBER_ENCLOSURE_DEVICE_TERMS = (
+    "odf",
+    "optical distribution frame",
+    "fiber distribution frame",
+    "fibre distribution frame",
+    "fiber enclosure",
+    "fibre enclosure",
+    "fiber patch panel",
+    "fibre patch panel",
+    "splice tray",
+    "hop phoi quang",
+    "tu be phoi quang",
+    "be phoi quang",
+)
+_FIBER_ENCLOSURE_FALSE_TERMS = (
+    "media converter",
+    "transceiver",
+    "fiber optic cable",
+    "fibre optic cable",
+    "patch cable",
+    "patch cord",
+    "ftth cable",
+    "usb c cable",
+    "usb-c cable",
+    "ethernet cable",
+)
 _STORAGE_ACCESSORY_TERMS = (
     "drive tray",
     "caddy",
@@ -427,11 +1031,33 @@ _STORAGE_ACCESSORY_TERMS = (
 )
 _VIDEO_CONVERTER_SIGNAL_TERMS = (
     "converter",
+    "chuyen doi",
     "dongle",
     "adapter",
     "adaptor",
     "media converter",
     "transceiver",
+)
+_MEDIA_CONVERTER_SIGNAL_TERMS = (
+    "converter",
+    "chuyen doi",
+    "media converter",
+    "quang dien",
+    "ethernet to fiber",
+    "fiber to ethernet",
+    "fibre to ethernet",
+)
+_MEDIA_CONVERTER_MODULE_TERMS = (
+    "transceiver module",
+    "sfp transceiver",
+    "sfp module",
+    "gbic module",
+    "mini gbic",
+    "mini-gbic",
+    "xfp module",
+    "qsfp module",
+    "qsfp+ module",
+    "copper transceiver",
 )
 _VIDEO_CONVERTER_AV_TERMS = (
     "hdmi",
@@ -477,10 +1103,53 @@ _COMPUTER_FALSE_TERMS = (
     "tablet",
     "smartphone",
     "mobile phone",
+    "wireless router",
+    "vpn router",
+    "ethernet switch",
+    "poe switch",
+    "presentation switch",
+    "docking station",
+    "wireless display adapter",
+    "display adapter",
+    "adapter cable",
+    "video converter",
+    "power adapter",
+    "adapter/inverter",
+    "monitor stand",
+    "monitor mount",
+    "monitor arm",
+    "wall mount workstation",
+    "wall-mounted workstation",
+    "keyboard tray",
+    "vesa mount",
+    "smart plug",
     "spare part/accessory",
     "power strip",
     "installation support",
     "support for mini pc",
+)
+_COMPUTER_COMPONENT_ONLY_TITLE_TERMS = (
+    "network card",
+    "ethernet card",
+    "lan card",
+    "nic",
+    "adapter card",
+    "expansion card",
+    "capture card",
+    "controller card",
+    "graphics card",
+    "gpu card",
+    "sound card",
+    "motherboard",
+    "mainboard",
+    "system board",
+    "logic board",
+    "pcie ethernet",
+    "pcie nic",
+    "m.2 network card",
+    "m.2 nic",
+    "wifi card",
+    "wireless card",
 )
 _SPECIFIC_HARDWARE_MATCH_TERMS = (
     "xeon",
@@ -609,6 +1278,20 @@ _STORAGE_FEATURE_TERMS = (
     "sata",
     "sas",
 )
+_VIDEO_RECORDER_FEATURE_TERMS = (
+    "nvr",
+    "dvr",
+    "xvr",
+    "ip video input",
+    "incoming bandwidth",
+    "outgoing bandwidth",
+    "hdmi",
+    "vga",
+    "playback",
+    "remote connection",
+    "rj-45",
+    "network interface",
+)
 _STORAGE_DRIVE_REQUEST_TERMS = (
     "o cung",
     "hard drive",
@@ -700,10 +1383,15 @@ _CABLE_NON_FIBER_TERMS = (
     "cat6a",
     "cat5",
     "cat5e",
+    "sas",
+    "scsi",
+    "serial attached scsi",
+    "thunderbolt",
 )
 _DISPLAY_INCH_PATTERN = re.compile(r"\b(\d+(?:\.\d+)?)\s*(?:-\s*)?(?:inch(?:es)?|in\b|\")", re.IGNORECASE)
 _DISPLAY_CM_INCH_PATTERN = re.compile(r"\b\d+(?:\.\d+)?\s*cm\s*\((\d+(?:\.\d+)?)\s*\"\)", re.IGNORECASE)
 _LEADING_ITEM_NUMBER_PATTERN = re.compile(r"^\s*\d{1,3}(?:\s*[\)\.\:\-]\s*|\s+)")
+_KEYWORD_MODEL_TOKEN_PATTERN = re.compile(r"\b[a-z0-9]{2,}(?:[-_/][a-z0-9]{2,}){1,}\b", re.IGNORECASE)
 
 
 class TbmtPipeline:
@@ -712,6 +1400,8 @@ class TbmtPipeline:
         self._repository = runtime.repository
         self._logger = runtime.logger
 
+        # Khởi tạo các thành phần theo thứ tự của pipeline:
+        # crawl TBMT -> tải/extract file -> classify/spec -> match/retrieve -> lưu DB.
         self._search_crawler = TbmtSearchCrawler(
             base_url=self._settings.base_url,
             timeout_ms=self._settings.timeout_ms,
@@ -781,6 +1471,9 @@ class TbmtPipeline:
             product_matcher=self._product_matcher,
         )
         self._vector_indexer = SimpleVectorIndexer(dimensions=self._settings.vector_embedding_dimensions)
+
+        # XNK hint được nạp 1 lần khi khởi tạo runtime để có thể:
+        # 1) bổ sung technical spec cho TBMT, 2) đưa vào vector index như nguồn retrieval phụ.
         self._xnk_spec_hints_by_product_type: dict[str, str] = {}
         self._xnk_hint_profiles = []
         self._xnk_spec_hints_by_product_type = load_xnk_spec_hints(self._settings.xnk_spec_hints_file)
@@ -834,6 +1527,7 @@ class TbmtPipeline:
             else len(search_results)
         )
 
+        # Mỗi TBMT được xử lý độc lập; lỗi của 1 item không làm dừng toàn bộ run.
         for index, result in enumerate(search_results):
             if index >= self._settings.max_tbmt_per_run:
                 break
@@ -867,6 +1561,7 @@ class TbmtPipeline:
         return metrics
 
     async def _process_one(self, result: SearchResult, metrics: RunMetrics) -> None:
+        # Bước 1: vào trang chi tiết để lấy danh sách tài liệu kỹ thuật của TBMT.
         try:
             detail = await self._detail_crawler.fetch_detail(
                 detail_url=result.detail_url,
@@ -893,6 +1588,8 @@ class TbmtPipeline:
         text_chunks: list[str] = []
         temporary_files: list[Path] = []
 
+        # Bước 2: tải và trích xuất text từ tất cả file đính kèm.
+        # Chú ý: một file lỗi/không hỗ trợ chỉ bị skip, không làm hỏng cả TBMT.
         for document_url in detail.technical_document_urls:
             try:
                 downloaded = self._downloader.download(document_url)
@@ -957,6 +1654,9 @@ class TbmtPipeline:
             return
 
         raw_text = "\n\n".join(text_chunks)
+
+        # Chỉ tiếp tục những gói được classifier xác nhận là hardware.
+        # Đây là "cửa lọc" quan trọng để tránh đưa noise vào spec/matching/vector DB.
         classification = self._classifier.classify(raw_text)
         if not classification.is_hardware:
             if classification.reason_code == NON_HARDWARE_PROCUREMENT:
@@ -982,6 +1682,8 @@ class TbmtPipeline:
             metrics.error_count += 1
             return
 
+        # Rút gọn raw text thành technical spec có thể xử lý được,
+        # sau đó có thể bổ sung thêm hint từ XNK nếu bật tính năng này.
         spec_result = self._spec_extractor.extract(raw_text)
         if self._settings.xnk_spec_enrichment_enabled:
             enriched_spec_text, enriched_product_type, xnk_enrichment_mode = self._enrich_spec_with_xnk(
@@ -1012,6 +1714,8 @@ class TbmtPipeline:
             )
             return
 
+        # Tách technical spec thành từng block thiết bị để retrieval theo từng item,
+        # đồng thời tổng hợp supplier hint cho mục đích hiển thị và lưu kết quả.
         device_blocks = self._device_matcher.extract_device_blocks(
             technical_spec_text=enriched_spec_text,
             fallback_product_type=enriched_product_type,
@@ -1050,6 +1754,8 @@ class TbmtPipeline:
             },
         )
 
+        # Bản ghi TBMT lưu summary cấp gói thầu; vector rows đã được cập nhật riêng ở phía trên
+        # để phục vụ retrieval cấp thiết bị cho các lần chạy sau.
         upsert_action = self._repository.upsert_record_by_ma_tbmt(
             TbmtInsertData(
                 ma_tbmt=result.ma_tbmt,
@@ -1097,6 +1803,10 @@ class TbmtPipeline:
         if not self._xnk_spec_hints_by_product_type:
             return normalized_spec, normalized_product_type, None
 
+        # XNK chỉ can thiệp theo 3 mode:
+        # - fallback khi spec rỗng
+        # - append khi spec quá ngắn
+        # - chỉ sửa product_type nếu spec hiện tại đã đủ dài
         hint_product_type, hint_spec = select_xnk_spec_hint(
             hints_by_product_type=self._xnk_spec_hints_by_product_type,
             preferred_product_type=normalized_product_type,
@@ -1134,6 +1844,8 @@ class TbmtPipeline:
         if not self._xnk_hint_profiles:
             return 0
 
+        # Đưa XNK hint vào vector index như một nguồn "datasheet ảo",
+        # để retrieval có thêm bộ tri thức khi catalog/datasheet thật còn mỏng.
         rows: list[ProductVectorInsertData] = []
         ordered_profiles = sorted(
             self._xnk_hint_profiles,
@@ -1232,6 +1944,9 @@ class TbmtPipeline:
     def _upsert_product_vectors(self, ma_tbmt: str, device_blocks) -> int:
         if not self._settings.vector_index_enabled:
             return 0
+
+        # Mỗi product_type trong 1 TBMT sẽ có tối đa 1 vector row đại diện.
+        # Mục tiêu là lưu profile sản phẩm/datasheet để dùng lại cho retrieval về sau.
         unique_product_types: list[str] = []
         seen: set[str] = set()
         for block in device_blocks:
@@ -1302,6 +2017,8 @@ class TbmtPipeline:
         return upserted_count
 
     def _retrieve_vector_matches(self, device_blocks) -> list[DeviceMatch]:
+        # Cho mỗi block thiết bị:
+        # build query -> lấy candidate theo vector -> rerank theo datasheet -> format URL để hiển thị/lưu.
         output: list[DeviceMatch] = []
         retrieval_top_k = max(1, int(self._settings.vector_retrieval_top_k))
         retrieval_min_score = float(self._settings.vector_retrieval_min_score)
@@ -1406,6 +2123,9 @@ class TbmtPipeline:
             candidate_pool_k=candidate_pool_k,
         )
         filtered: list = []
+
+        # Quét candidate pool theo từng mức mở rộng dần.
+        # Cách này giữ retrieval nhanh ở case đơn giản, nhưng vẫn đủ room cho case khó.
         for pool_size in cls._candidate_pool_sizes(candidate_pool_k, max_candidate_pool_k):
             scoped_matches = list(
                 repository.search_product_vector_matches(
@@ -1440,6 +2160,36 @@ class TbmtPipeline:
             product_type=product_type,
             limit=rerank_candidate_target,
         )
+        if cls._should_force_keyword_fallback_for_large_monitor(
+            product_type=product_type,
+            block_label=block_label,
+            block_text=block_text,
+            matches=filtered,
+        ):
+            keyword_fallback = cls._collect_keyword_fallback_matches(
+                repository=repository,
+                product_type=product_type,
+                block_label=block_label,
+                block_text=block_text,
+                top_k=top_k,
+                xnk_retrieval_enabled=xnk_retrieval_enabled,
+                limit=rerank_candidate_target,
+                force=True,
+            )
+            if keyword_fallback:
+                return keyword_fallback
+        if not filtered:
+            keyword_fallback = cls._collect_keyword_fallback_matches(
+                repository=repository,
+                product_type=product_type,
+                block_label=block_label,
+                block_text=block_text,
+                top_k=top_k,
+                xnk_retrieval_enabled=xnk_retrieval_enabled,
+                limit=rerank_candidate_target,
+            )
+            if keyword_fallback:
+                return keyword_fallback
         if not filtered:
             workstation_fallback = cls._collect_server_workstation_fallback_matches(
                 repository=repository,
@@ -1459,6 +2209,8 @@ class TbmtPipeline:
         if filtered or not (product_type or "").strip() or strict_product_type_matching:
             return filtered
 
+        # Chỉ fallback sang pool không scope product_type khi strict matching bị tắt.
+        # Đây là lựa chọn "mở rộng có kiểm soát", không phải mặc định.
         fallback_filtered: list = []
         fallback_pool_start = max(candidate_pool_k * 2, 40)
         fallback_pool_max = max(fallback_pool_start, 160)
@@ -1562,6 +2314,149 @@ class TbmtPipeline:
             limit=rerank_candidate_target,
         )
 
+    @classmethod
+    def _collect_keyword_fallback_matches(
+        cls,
+        *,
+        repository,
+        product_type: str | None,
+        block_label: str,
+        block_text: str,
+        top_k: int,
+        xnk_retrieval_enabled: bool,
+        limit: int,
+        force: bool = False,
+    ):
+        if not force and not cls._block_has_sparse_specs(block_label=block_label, block_text=block_text):
+            return []
+
+        search_by_keyword = getattr(repository, "search_product_vector_matches_by_keyword", None)
+        if not callable(search_by_keyword):
+            return []
+
+        keywords = cls._extract_keyword_search_terms(block_label=block_label, block_text=block_text)
+        keywords = cls._augment_monitor_keyword_terms(
+            keywords=keywords,
+            product_type=product_type,
+            block_label=block_label,
+            block_text=block_text,
+        )
+        if not keywords:
+            return []
+
+        effective_top_k = max(max(1, int(top_k)), int(limit))
+        keyword_matches = list(
+            search_by_keyword(
+                keywords=keywords,
+                product_type=product_type,
+                top_k=effective_top_k,
+            )
+        )
+        if not keyword_matches and (product_type or "").strip():
+            keyword_matches = list(
+                search_by_keyword(
+                    keywords=keywords,
+                    product_type=None,
+                    top_k=effective_top_k,
+                )
+            )
+        if not keyword_matches:
+            return []
+
+        filtered = cls._filter_incompatible_matches(
+            matches=keyword_matches,
+            block_label=block_label,
+            block_text=block_text,
+            product_type=product_type,
+        )
+        filtered = cls._filter_disabled_sources(
+            matches=filtered,
+            xnk_retrieval_enabled=xnk_retrieval_enabled,
+        )
+        filtered = cls._dedupe_ranked_matches(filtered)
+        return cls._select_pre_rerank_candidates(
+            matches=filtered,
+            technical_spec_text=" ".join(value for value in (block_label, block_text) if value),
+            product_type=product_type,
+            limit=limit,
+        )
+
+    @classmethod
+    def _should_force_keyword_fallback_for_large_monitor(
+        cls,
+        *,
+        product_type: str | None,
+        block_label: str,
+        block_text: str,
+        matches,
+    ) -> bool:
+        if not cls._is_large_monitor_request(product_type=product_type, block_label=block_label, block_text=block_text):
+            return False
+        requested_size = cls._extract_max_display_inches(" ".join(value for value in (block_label, block_text) if value))
+        if requested_size is None or requested_size < 70:
+            return False
+        minimum_acceptable_size = max(50.0, requested_size - 12.0)
+        for item in matches or []:
+            candidate_text = cls._normalize_match_text(
+                " ".join(
+                    value
+                    for value in (
+                        getattr(item, "product_name", "") or "",
+                        getattr(item, "datasheet_url", "") or "",
+                    )
+                    if value
+                )
+            )
+            if not cls._monitor_candidate_is_device(candidate_text):
+                continue
+            candidate_size = cls._extract_max_display_inches(candidate_text)
+            if candidate_size is not None and candidate_size >= minimum_acceptable_size:
+                return False
+        return True
+
+    @classmethod
+    def _augment_monitor_keyword_terms(
+        cls,
+        *,
+        keywords: list[str],
+        product_type: str | None,
+        block_label: str | None,
+        block_text: str | None,
+    ) -> list[str]:
+        if cls._normalize_match_text(product_type) != "monitor":
+            return keywords[:8]
+
+        output: list[str] = []
+        seen: set[str] = set()
+
+        def add(value: str) -> None:
+            candidate = " ".join((value or "").split()).strip()
+            lowered = candidate.lower()
+            if not candidate or lowered in seen:
+                return
+            output.append(candidate)
+            seen.add(lowered)
+
+        for value in keywords:
+            add(value)
+
+        block_context = " ".join(value for value in (block_label, block_text) if value)
+        requested_size = cls._extract_max_display_inches(block_context)
+        if requested_size is not None:
+            rounded = int(round(requested_size))
+            add(f'{rounded}"')
+            add(f"{rounded} inch")
+            add(f"{rounded} inch monitor")
+            add(f"{rounded} inch commercial display")
+            add(f"{rounded} inch digital signage")
+
+        if "3840 x 2160" in block_context:
+            add("3840 x 2160")
+            add("4k ultra hd")
+
+        add("computer monitor")
+        return output[:8]
+
     @staticmethod
     def _candidate_pool_sizes(start: int, limit: int) -> list[int]:
         output: list[int] = []
@@ -1627,7 +2522,7 @@ class TbmtPipeline:
             return []
         bounded_limit = max(1, int(limit))
         normalized_type = cls._normalize_match_text(product_type)
-        if len(candidates) <= bounded_limit and normalized_type not in {"server", "computer", "video converter", "network switch"}:
+        if len(candidates) <= bounded_limit and normalized_type not in {"server", "computer", "video converter", "video recorder", "media converter", "network switch", "fiber enclosure", "conduit"}:
             return candidates
 
         scored_items: list[tuple[int, int, float, float, int, object]] = []
@@ -1755,22 +2650,48 @@ class TbmtPipeline:
         product_type: str | None,
         matches,
     ):
-        if not matches or not hasattr(repository, "get_datasheet_content_map"):
+        if not matches:
             return list(matches)
 
+        # Rerank dùng nhiều lớp bằng chứng:
+        # content preview, raw text, structured specs, normalized specs, url quality và vector score.
         urls = [(getattr(item, "datasheet_url", "") or "").strip() for item in matches if (getattr(item, "datasheet_url", "") or "").strip()]
         if not urls:
             return list(matches)
 
-        content_map = repository.get_datasheet_content_map(urls, max_chars=6000)
-        if not content_map:
+        content_map = (
+            repository.get_datasheet_content_map(urls, max_chars=6000)
+            if hasattr(repository, "get_datasheet_content_map")
+            else {}
+        )
+        raw_text_map = (
+            repository.get_datasheet_raw_text_map(urls, max_chars=12000)
+            if hasattr(repository, "get_datasheet_raw_text_map")
+            else {}
+        )
+        structured_spec_map = (
+            repository.get_datasheet_structured_spec_map(urls)
+            if hasattr(repository, "get_datasheet_structured_spec_map")
+            else {}
+        )
+        normalized_spec_map = (
+            repository.get_datasheet_normalized_spec_map(urls)
+            if hasattr(repository, "get_datasheet_normalized_spec_map")
+            else {}
+        )
+        if not any((content_map, raw_text_map, structured_spec_map, normalized_spec_map)):
             return list(matches)
 
         scored_items: list[tuple[int, int, int, float, float, int, object]] = []
         for index, item in enumerate(matches):
             url = (getattr(item, "datasheet_url", "") or "").strip()
             normalized = cls._normalize_datasheet_url(url)
-            datasheet_content = content_map.get(normalized, "")
+            datasheet_content = build_datasheet_relevance_corpus(
+                datasheet_content=content_map.get(normalized, ""),
+                datasheet_raw_text=raw_text_map.get(normalized, ""),
+                structured_specs=structured_spec_map.get(normalized, []),
+                normalized_specs=normalized_spec_map.get(normalized),
+            )
             within_type_score = cls._score_within_type_compatibility(
                 technical_spec_text=technical_spec_text,
                 product_type=product_type,
@@ -1854,6 +2775,24 @@ class TbmtPipeline:
 
         if normalized_type == "monitor":
             return cls._score_monitor_within_type(block_context=block_context, title_text=title_text, candidate_text=candidate_text)
+        if normalized_type == "biometric terminal":
+            return cls._score_biometric_terminal_within_type(
+                block_context=block_context,
+                title_text=title_text,
+                candidate_text=candidate_text,
+            )
+        if normalized_type == "measurement instrument":
+            return cls._score_measurement_instrument_within_type(
+                block_context=block_context,
+                title_text=title_text,
+                candidate_text=candidate_text,
+            )
+        if normalized_type == "computer accessory":
+            return cls._score_computer_accessory_within_type(
+                block_context=block_context,
+                title_text=title_text,
+                candidate_text=candidate_text,
+            )
         if normalized_type == "camera":
             return cls._score_camera_within_type(block_context=block_context, title_text=title_text, candidate_text=candidate_text)
         if normalized_type == "server":
@@ -1862,16 +2801,55 @@ class TbmtPipeline:
             return cls._score_computer_within_type(block_context=block_context, title_text=title_text, candidate_text=candidate_text)
         if normalized_type == "network switch":
             return cls._score_switch_within_type(block_context=block_context, title_text=title_text, candidate_text=candidate_text)
+        if normalized_type == "network cabinet":
+            return cls._score_network_cabinet_within_type(
+                block_context=block_context,
+                title_text=title_text,
+                candidate_text=candidate_text,
+            )
+        if normalized_type == "video recorder":
+            return cls._score_video_recorder_within_type(
+                block_context=block_context,
+                title_text=title_text,
+                candidate_text=candidate_text,
+            )
+        if normalized_type == "fiber enclosure":
+            return cls._score_fiber_enclosure_within_type(
+                block_context=block_context,
+                title_text=title_text,
+                candidate_text=candidate_text,
+            )
         if normalized_type == "storage device":
             return cls._score_storage_within_type(block_context=block_context, title_text=title_text, candidate_text=candidate_text)
+        if normalized_type == "conduit":
+            return cls._score_conduit_within_type(block_context=block_context, title_text=title_text, candidate_text=candidate_text)
         if normalized_type == "cable":
             return cls._score_cable_within_type(block_context=block_context, title_text=title_text, candidate_text=candidate_text)
         if normalized_type == "video converter":
             return cls._score_video_converter_within_type(block_context=block_context, title_text=title_text, candidate_text=candidate_text)
+        if normalized_type == "media converter":
+            return cls._score_media_converter_within_type(block_context=block_context, title_text=title_text, candidate_text=candidate_text)
         return 0
 
     @classmethod
     def _score_monitor_within_type(cls, *, block_context: str, title_text: str, candidate_text: str) -> int:
+        if cls._monitor_candidate_has_false_signal(candidate_text):
+            return -3
+        if not cls._monitor_candidate_is_device(candidate_text):
+            return -3
+        requested_size = cls._extract_max_display_inches(block_context)
+        candidate_size = cls._extract_monitor_candidate_size(
+            requested_size=requested_size,
+            title_text=title_text,
+            candidate_text=candidate_text,
+        )
+        if (
+            requested_size is not None
+            and candidate_size is not None
+            and requested_size >= 70
+            and candidate_size - requested_size > 8
+        ):
+            return -3
         device_hits = sum(1 for token in _MONITOR_DEVICE_SIGNAL_TERMS if token in candidate_text)
         accessory_hits = sum(1 for token in _MONITOR_ACCESSORY_TERMS if token in title_text)
         if accessory_hits and device_hits == 0:
@@ -1881,7 +2859,10 @@ class TbmtPipeline:
             score += 2
         if accessory_hits:
             score -= 1
-        score += cls._score_display_size_similarity(block_context=block_context, candidate_text=candidate_text)
+        score += cls._score_display_size_similarity_from_sizes(
+            requested_size=requested_size,
+            candidate_size=candidate_size,
+        )
         score += cls._score_interface_group_overlap(block_context=block_context, candidate_text=candidate_text, require_overlap=False)
         score += cls._score_term_overlap(block_context=block_context, candidate_text=candidate_text, terms=_MONITOR_FEATURE_TERMS)
         return score
@@ -1890,7 +2871,15 @@ class TbmtPipeline:
     def _score_camera_within_type(cls, *, block_context: str, title_text: str, candidate_text: str) -> int:
         accessory_hits = sum(1 for token in _CAMERA_ACCESSORY_TERMS if token in title_text)
         device_hits = sum(1 for token in _CAMERA_DEVICE_SIGNAL_TERMS if token in candidate_text)
+        requested_accessory = cls._camera_block_prefers_accessory(block_context)
+        candidate_accessory = cls._camera_candidate_is_accessory(candidate_text)
         if accessory_hits and device_hits == 0:
+            return -2
+        if requested_accessory:
+            if candidate_accessory:
+                return 3
+            if device_hits:
+                return -3
             return -2
         score = 0
         if device_hits:
@@ -1901,6 +2890,64 @@ class TbmtPipeline:
         candidate_subtypes = cls._extract_camera_subtypes(candidate_text)
         if requested_subtypes and candidate_subtypes and requested_subtypes.intersection(candidate_subtypes):
             score += 2
+        return score
+
+    @classmethod
+    def _score_biometric_terminal_within_type(cls, *, block_context: str, title_text: str, candidate_text: str) -> int:
+        del title_text
+        if not cls._biometric_terminal_candidate_is_device(candidate_text):
+            return -3
+        score = 3
+        score += cls._score_term_overlap(
+            block_context=block_context,
+            candidate_text=candidate_text,
+            terms=_BIOMETRIC_TERMINAL_FEATURE_TERMS,
+        )
+        return score
+
+    @classmethod
+    def _score_measurement_instrument_within_type(cls, *, block_context: str, title_text: str, candidate_text: str) -> int:
+        del title_text
+        if cls._measurement_instrument_candidate_has_false_signal(candidate_text):
+            return -3
+        if not cls._measurement_instrument_candidate_is_device(block_context=block_context, candidate_text=candidate_text):
+            return -3
+        score = 3
+        score += cls._score_specific_hardware_overlap(
+            block_context=block_context,
+            candidate_text=candidate_text,
+        ) * 2
+        score += cls._score_term_overlap(
+            block_context=block_context,
+            candidate_text=candidate_text,
+            terms=_MEASUREMENT_INSTRUMENT_TERMS,
+        )
+        if "radar" in block_context and "radar" in candidate_text:
+            score += 2
+        if any(token in block_context for token in ("ban toc do", "do toc do", "speed camera")) and any(
+            token in candidate_text for token in ("speed", "traffic", "vehicle speed", "do toc do")
+        ):
+            score += 1
+        return score
+
+    @classmethod
+    def _score_computer_accessory_within_type(cls, *, block_context: str, title_text: str, candidate_text: str) -> int:
+        del title_text
+        if any(token in candidate_text for token in _COMPUTER_ACCESSORY_FALSE_TERMS):
+            return -3
+        if not cls._computer_accessory_candidate_is_device(candidate_text):
+            return -3
+        score = 3
+        score += cls._score_interface_group_overlap(
+            block_context=block_context,
+            candidate_text=candidate_text,
+            require_overlap=False,
+        )
+        score += cls._score_term_overlap(
+            block_context=block_context,
+            candidate_text=candidate_text,
+            terms=("thunderbolt", "usb-c", "usb c", "displayport", "hdmi", "ethernet", "pd", "power delivery"),
+        )
         return score
 
     @classmethod
@@ -1959,15 +3006,22 @@ class TbmtPipeline:
 
     @classmethod
     def _score_computer_within_type(cls, *, block_context: str, title_text: str, candidate_text: str) -> int:
-        del title_text
         if cls._has_computer_noise_signal(candidate_text):
-            return -2
+            return -3
+        if cls._computer_candidate_is_component_only(title_text):
+            return -3
         if "computer monitor" in candidate_text or "display diagonal" in candidate_text:
+            return -3
+        has_device_signal = cls._computer_candidate_has_device_signal(candidate_text)
+        requested_component_overlap = cls._has_requested_component_overlap(
+            block_context=block_context,
+            candidate_text=candidate_text,
+        )
+        if not has_device_signal and requested_component_overlap:
             return -1
-        device_hits = sum(1 for token in _COMPUTER_TERMS if token in candidate_text)
-        if device_hits == 0 and cls._has_requested_component_overlap(block_context=block_context, candidate_text=candidate_text):
-            return -1
-        score = 2 if device_hits else 0
+        if not has_device_signal:
+            return -2
+        score = 2
         if cls._has_requested_component_overlap(block_context=block_context, candidate_text=candidate_text):
             score += 2
         score += cls._score_interface_group_overlap(block_context=block_context, candidate_text=candidate_text, require_overlap=False)
@@ -1997,6 +3051,8 @@ class TbmtPipeline:
             return -2
         if prefers_drive and candidate_is_recorder and not candidate_is_drive:
             return -3
+        if prefers_drive and not cls._storage_drive_matches_requested_specs(block_context, candidate_text):
+            return -3
         score = 2 if has_storage_device else 0
         if accessory_hits:
             score -= 1
@@ -2024,9 +3080,147 @@ class TbmtPipeline:
     def _storage_candidate_is_recorder(candidate_text: str) -> bool:
         return any(token in candidate_text for token in _STORAGE_RECORDER_TERMS)
 
+    @staticmethod
+    def _video_recorder_candidate_has_false_signal(candidate_text: str) -> bool:
+        if not candidate_text:
+            return False
+        if any(token in candidate_text for token in _VIDEO_RECORDER_TERMS):
+            return False
+        return any(token in candidate_text for token in _VIDEO_RECORDER_FALSE_TERMS)
+
+    @staticmethod
+    def _video_recorder_candidate_is_device(candidate_text: str) -> bool:
+        if not candidate_text:
+            return False
+        if TbmtPipeline._video_recorder_candidate_has_false_signal(candidate_text):
+            return False
+        return any(token in candidate_text for token in _VIDEO_RECORDER_TERMS)
+
+    @staticmethod
+    def _extract_storage_capacity_values(text: str) -> set[int]:
+        values: set[int] = set()
+        for match in re.finditer(r"\b(\d+(?:[.,]\d+)?)\s*(tb|gb)\b(?!\s*/?\s*s)", text or "", re.IGNORECASE):
+            raw_value = (match.group(1) or "").replace(",", ".")
+            unit = (match.group(2) or "").lower()
+            try:
+                numeric_value = float(raw_value)
+            except ValueError:
+                continue
+            if unit == "tb":
+                normalized = int(round(numeric_value * 1024 * 1024))
+            else:
+                normalized = int(round(numeric_value * 1024))
+            values.add(normalized)
+        return values
+
+    @staticmethod
+    def _extract_storage_rpm_values(text: str) -> set[int]:
+        values: set[int] = set()
+        for match in re.finditer(r"\b(\d{4,5})\s*rpm\b", text or "", re.IGNORECASE):
+            try:
+                values.add(int(match.group(1)))
+            except (TypeError, ValueError):
+                continue
+        return values
+
+    @staticmethod
+    def _extract_storage_drive_sizes(text: str) -> set[str]:
+        sizes: set[str] = set()
+        for match in re.finditer(r'\b(2\.5|3\.5)\s*(?:inch|in|")\b', text or "", re.IGNORECASE):
+            size = re.sub(r"\s+", "", match.group(1) or "")
+            if size:
+                sizes.add(size)
+        return sizes
+
+    @staticmethod
+    def _extract_storage_cache_values_mb(text: str) -> set[int]:
+        values: set[int] = set()
+        for match in re.finditer(r"\b(\d+(?:[.,]\d+)?)\s*mb\b", text or "", re.IGNORECASE):
+            raw_value = (match.group(1) or "").replace(",", ".")
+            try:
+                values.add(int(round(float(raw_value))))
+            except ValueError:
+                continue
+        return values
+
+    @staticmethod
+    def _extract_storage_interface_terms(text: str) -> set[str]:
+        normalized = TbmtPipeline._normalize_match_text(text)
+        interfaces: set[str] = set()
+        if "sata" in normalized:
+            interfaces.add("sata")
+        if "sas" in normalized:
+            interfaces.add("sas")
+        if "nvme" in normalized:
+            interfaces.add("nvme")
+        if "pcie" in normalized or "pcie" in normalized:
+            interfaces.add("pcie")
+        return interfaces
+
+    @classmethod
+    def _storage_drive_matches_requested_specs(cls, block_context: str, candidate_text: str) -> bool:
+        requested_capacities = cls._extract_storage_capacity_values(block_context)
+        candidate_capacities = cls._extract_storage_capacity_values(candidate_text)
+        if requested_capacities and candidate_capacities and not requested_capacities.intersection(candidate_capacities):
+            return False
+
+        requested_rpms = cls._extract_storage_rpm_values(block_context)
+        candidate_rpms = cls._extract_storage_rpm_values(candidate_text)
+        if requested_rpms and candidate_rpms and not requested_rpms.intersection(candidate_rpms):
+            return False
+
+        requested_sizes = cls._extract_storage_drive_sizes(block_context)
+        candidate_sizes = cls._extract_storage_drive_sizes(candidate_text)
+        if requested_sizes and candidate_sizes and not requested_sizes.intersection(candidate_sizes):
+            return False
+
+        requested_cache_values = cls._extract_storage_cache_values_mb(block_context)
+        candidate_cache_values = cls._extract_storage_cache_values_mb(candidate_text)
+        if requested_cache_values and candidate_cache_values and not requested_cache_values.intersection(candidate_cache_values):
+            return False
+
+        requested_interfaces = cls._extract_storage_interface_terms(block_context)
+        candidate_interfaces = cls._extract_storage_interface_terms(candidate_text)
+        if requested_interfaces and candidate_interfaces and not requested_interfaces.intersection(candidate_interfaces):
+            return False
+
+        return True
+
+    @classmethod
+    def _score_conduit_within_type(cls, *, block_context: str, title_text: str, candidate_text: str) -> int:
+        del title_text
+        if cls._conduit_candidate_has_false_signal(candidate_text):
+            return -3
+        if not cls._conduit_candidate_is_device(candidate_text):
+            return -2
+        score = 3
+        requested_diameter_tokens = cls._extract_conduit_diameter_tokens(block_context)
+        if requested_diameter_tokens and any(token in candidate_text for token in requested_diameter_tokens):
+            score += 2
+        if "hdpe" in block_context and "hdpe" in candidate_text:
+            score += 1
+        return score
+
     @classmethod
     def _score_cable_within_type(cls, *, block_context: str, title_text: str, candidate_text: str) -> int:
         del title_text
+        requested_connector = cls._cable_block_prefers_connector(block_context)
+        candidate_connector = cls._cable_candidate_is_connector(candidate_text)
+        if requested_connector:
+            if not candidate_connector:
+                return -3
+        requested_electrical_cable = cls._cable_block_prefers_electrical_cable(block_context)
+        candidate_electrical_cable = cls._cable_candidate_is_electrical_cable(candidate_text)
+        if requested_electrical_cable and not requested_connector:
+            if not candidate_electrical_cable:
+                return -3
+            if cls._electrical_cable_query_prefers_installation_wire(block_context) and cls._electrical_cable_candidate_is_detachable_power_cord(candidate_text):
+                return -3
+        requested_network_cable = cls._cable_block_prefers_networking_cable(block_context)
+        candidate_network_cable = cls._cable_candidate_is_networking_cable(candidate_text)
+        if requested_network_cable and not requested_connector:
+            if not candidate_network_cable:
+                return -3
         interface_score = cls._score_interface_group_overlap(
             block_context=block_context,
             candidate_text=candidate_text,
@@ -2044,6 +3238,18 @@ class TbmtPipeline:
         if requested_fiber:
             if not candidate_fiber:
                 return -2
+            if any(
+                token in candidate_text
+                for token in (
+                    "media converter",
+                    "ethernet to fiber",
+                    "fiber to ethernet",
+                    "fibre to ethernet",
+                    "quang dien",
+                    "transceiver",
+                )
+            ):
+                return -3
             term_score += 3
             if requested_fiber_aliases:
                 alias_overlap = requested_fiber_aliases.intersection(candidate_fiber_aliases)
@@ -2061,13 +3267,61 @@ class TbmtPipeline:
                 elif candidate_fiber_core_count is not None:
                     term_score -= 2
             if candidate_non_fiber and not requested_non_fiber.intersection(candidate_non_fiber):
-                term_score -= 2
+                return -3
         if cls._extract_interface_groups(block_context) and interface_score <= 0 and term_score <= 0:
             return -2
         requested_terms = {term for term in _CABLE_FEATURE_TERMS if term in block_context}
         if requested_terms and interface_score <= 0 and term_score <= 0:
             return -2
+        if requested_connector:
+            connector_score = 3
+            if "rj45" in block_context and "rj45" in candidate_text:
+                connector_score += 1
+            if any(token in block_context for token in ("cat5", "cat5e", "cat6", "cat6a")) and any(
+                token in candidate_text for token in ("cat5", "cat5e", "cat6", "cat6a")
+            ):
+                connector_score += 1
+            return interface_score + term_score + connector_score
+        if requested_electrical_cable:
+            electrical_score = 3
+            if any(token in block_context for token in ("300/500v", "450/750v", "600/1000v")) and any(
+                token in candidate_text for token in ("300/500v", "300/500 v", "450/750v", "450/750 v", "600/1000v", "600/1000 v")
+            ):
+                electrical_score += 2
+            if any(token in block_context for token in ("pvc", "cach dien pvc", "vo ngoai pvc", "ruot dong", "dong")) and any(
+                token in candidate_text for token in ("pvc", "copper", "conductor", "insulated", "sheath")
+            ):
+                electrical_score += 1
+            return interface_score + term_score + electrical_score
+        if requested_network_cable:
+            network_score = 3
+            if any(token in block_context for token in ("cat5", "cat5e", "cat6", "cat6a")) and any(
+                token in candidate_text for token in ("cat5", "cat5e", "cat6", "cat6a")
+            ):
+                network_score += 2
+            if any(token in block_context for token in ("utp", "ftp", "stp", "awg")) and any(
+                token in candidate_text for token in ("utp", "ftp", "stp", "awg")
+            ):
+                network_score += 1
+            return interface_score + term_score + network_score
         return interface_score + term_score
+
+    @classmethod
+    def _score_video_recorder_within_type(cls, *, block_context: str, title_text: str, candidate_text: str) -> int:
+        del title_text
+        if cls._video_recorder_candidate_has_false_signal(candidate_text):
+            return -3
+        if not cls._video_recorder_candidate_is_device(candidate_text):
+            return -3
+        score = 3
+        score += cls._score_term_overlap(
+            block_context=block_context,
+            candidate_text=candidate_text,
+            terms=_VIDEO_RECORDER_FEATURE_TERMS,
+        )
+        if "32 kenh" in block_context and any(token in candidate_text for token in ("32-ch", "32 channel", "32 channels", "32ch")):
+            score += 2
+        return score
 
     @classmethod
     def _score_video_converter_within_type(cls, *, block_context: str, title_text: str, candidate_text: str) -> int:
@@ -2103,6 +3357,75 @@ class TbmtPipeline:
         return score
 
     @classmethod
+    def _score_media_converter_within_type(cls, *, block_context: str, title_text: str, candidate_text: str) -> int:
+        del title_text
+        requested_network = cls._video_converter_query_prefers_network(block_context)
+        candidate_network = cls._video_converter_candidate_has_network_signal(candidate_text)
+        has_device_signal = cls._media_converter_candidate_has_device_signal(candidate_text)
+        prefers_module = cls._media_converter_query_prefers_module(block_context)
+        if cls._has_video_converter_false_signal(candidate_text):
+            return -2
+        if cls._media_converter_candidate_is_module_only(candidate_text) and not prefers_module:
+            return -3
+        if not has_device_signal:
+            return -3
+        if not candidate_network:
+            return -2
+        score = 3
+        if requested_network:
+            score += 2
+        if cls._video_converter_candidate_has_av_signal(candidate_text):
+            score -= 1
+        score += cls._score_interface_group_overlap(
+            block_context=block_context,
+            candidate_text=candidate_text,
+            require_overlap=bool(cls._extract_interface_groups(block_context)),
+        )
+        return score
+
+    @classmethod
+    def _score_network_cabinet_within_type(cls, *, block_context: str, title_text: str, candidate_text: str) -> int:
+        del title_text
+        if cls._network_cabinet_candidate_has_false_signal(candidate_text):
+            return -3
+        if not cls._network_cabinet_candidate_is_device(candidate_text):
+            return -2
+        score = 3
+        requested_units = cls._extract_rack_unit_size(block_context)
+        candidate_units = cls._extract_rack_unit_size(candidate_text)
+        if requested_units is not None:
+            if candidate_units == requested_units:
+                score += 4
+            elif candidate_units is not None:
+                score -= max(2, abs(candidate_units - requested_units))
+        if cls._network_cabinet_query_prefers_wall_mount(block_context):
+            if cls._network_cabinet_candidate_has_wall_mount_signal(candidate_text):
+                score += 2
+            else:
+                score -= 2
+        return score
+
+    @classmethod
+    def _score_fiber_enclosure_within_type(cls, *, block_context: str, title_text: str, candidate_text: str) -> int:
+        del title_text
+        if cls._fiber_enclosure_candidate_has_false_signal(candidate_text):
+            return -3
+        if not cls._fiber_enclosure_candidate_is_device(candidate_text):
+            return -2
+        score = 3
+        requested_capacity = cls._extract_fiber_enclosure_capacity(block_context)
+        candidate_capacity = cls._extract_fiber_enclosure_capacity(candidate_text)
+        if requested_capacity is not None:
+            if candidate_capacity == requested_capacity:
+                score += 4
+            elif candidate_capacity is not None:
+                score -= max(2, abs(candidate_capacity - requested_capacity) // 8 or 1)
+        if "ngoai troi" in block_context or "outdoor" in block_context:
+            if any(token in candidate_text for token in ("outdoor", "ngoai troi")):
+                score += 1
+        return score
+
+    @classmethod
     def _is_server_workstation_fallback_candidate(cls, candidate_text: str) -> bool:
         if "mobile workstation" in candidate_text:
             return False
@@ -2128,6 +3451,31 @@ class TbmtPipeline:
     @staticmethod
     def _has_computer_noise_signal(candidate_text: str) -> bool:
         return any(token in candidate_text for token in _COMPUTER_FALSE_TERMS)
+
+    @staticmethod
+    def _computer_candidate_is_component_only(title_text: str) -> bool:
+        return any(token in title_text for token in _COMPUTER_COMPONENT_ONLY_TITLE_TERMS)
+
+    @classmethod
+    def _computer_candidate_has_device_signal(cls, candidate_text: str) -> bool:
+        if any(token in candidate_text for token in _COMPUTER_TERMS):
+            return True
+        if re.search(r"\b(?:desktop|tower|mini|micro|sff|mff|htpc)\s+pc\b", candidate_text):
+            return True
+        if re.search(r"\ball[- ]in[- ]one\s+pc\b", candidate_text):
+            return True
+        if "thinksmart hub" in candidate_text and any(
+            token in candidate_text
+            for token in (
+                "all in one pc",
+                "all-in-one pc",
+                "intel core",
+                "windows",
+                "ssd",
+            )
+        ):
+            return True
+        return False
 
     @classmethod
     def _score_specific_hardware_overlap(cls, *, block_context: str, candidate_text: str) -> int:
@@ -2169,6 +3517,47 @@ class TbmtPipeline:
     @staticmethod
     def _video_converter_candidate_has_network_signal(candidate_text: str) -> bool:
         return any(token in candidate_text for token in _VIDEO_CONVERTER_NETWORK_TERMS)
+
+    @classmethod
+    def _media_converter_candidate_has_device_signal(cls, candidate_text: str) -> bool:
+        return any(token in candidate_text for token in _MEDIA_CONVERTER_SIGNAL_TERMS)
+
+    @classmethod
+    def _media_converter_query_prefers_module(cls, block_context: str) -> bool:
+        return any(
+            token in block_context
+            for token in (
+                "transceiver module",
+                "sfp transceiver",
+                "sfp module",
+                "module quang",
+                "transceiver",
+                "sfp",
+                "gbic",
+                "mini gbic",
+                "mini-gbic",
+            )
+        )
+
+    @classmethod
+    def _media_converter_candidate_is_module_only(cls, candidate_text: str) -> bool:
+        has_module_signal = any(token in candidate_text for token in _MEDIA_CONVERTER_MODULE_TERMS)
+        if not has_module_signal and "transceiver" in candidate_text and "media converter" not in candidate_text:
+            has_module_signal = True
+        if not has_module_signal:
+            return False
+        return not any(
+            token in candidate_text
+            for token in (
+                "media converter",
+                "ethernet to fiber",
+                "fiber to ethernet",
+                "fibre to ethernet",
+                "quang dien",
+                "bo chuyen doi",
+                "thiet bi chuyen doi",
+            )
+        )
 
     @classmethod
     def _score_term_overlap(cls, *, block_context: str, candidate_text: str, terms: tuple[str, ...]) -> int:
@@ -2236,7 +3625,17 @@ class TbmtPipeline:
     @classmethod
     def _score_display_size_similarity(cls, *, block_context: str, candidate_text: str) -> int:
         requested_size = cls._extract_max_display_inches(block_context)
-        candidate_size = cls._extract_max_display_inches(candidate_text)
+        candidate_size = cls._select_display_inches_for_request(
+            requested_size=requested_size,
+            text=candidate_text,
+        )
+        return cls._score_display_size_similarity_from_sizes(
+            requested_size=requested_size,
+            candidate_size=candidate_size,
+        )
+
+    @staticmethod
+    def _score_display_size_similarity_from_sizes(*, requested_size: float | None, candidate_size: float | None) -> int:
         if requested_size is None or candidate_size is None:
             return 0
         gap = candidate_size - requested_size
@@ -2264,6 +3663,65 @@ class TbmtPipeline:
         return 0
 
     @classmethod
+    def _select_display_inches_for_request(
+        cls,
+        *,
+        requested_size: float | None,
+        text: str,
+        minimum: float = 5.0,
+        maximum: float = 120.0,
+    ) -> float | None:
+        normalized = cls._normalize_match_text(text)
+        values: list[float] = []
+        for match in _DISPLAY_CM_INCH_PATTERN.finditer(normalized):
+            try:
+                candidate = float(match.group(1))
+            except (TypeError, ValueError):
+                continue
+            if minimum <= candidate <= maximum:
+                values.append(candidate)
+        for match in _DISPLAY_INCH_PATTERN.finditer(normalized):
+            try:
+                candidate = float(match.group(1))
+            except (TypeError, ValueError):
+                continue
+            if minimum <= candidate <= maximum:
+                values.append(candidate)
+        if not values:
+            return None
+        if requested_size is None:
+            return max(values)
+        return min(
+            values,
+            key=lambda value: (
+                abs(value - requested_size),
+                0 if value <= requested_size else 1,
+                -value,
+            ),
+        )
+
+    @classmethod
+    def _extract_monitor_candidate_size(
+        cls,
+        *,
+        requested_size: float | None,
+        title_text: str,
+        candidate_text: str,
+    ) -> float | None:
+        for source_text in (
+            title_text,
+            candidate_text[:1200],
+            candidate_text,
+        ):
+            candidate_size = cls._select_display_inches_for_request(
+                requested_size=requested_size,
+                text=source_text,
+            )
+            if candidate_size is not None:
+                return candidate_size
+        return None
+
+    @classmethod
     def _extract_max_display_inches(cls, text: str) -> float | None:
         normalized = cls._normalize_match_text(text)
         values: list[float] = []
@@ -2280,6 +3738,30 @@ class TbmtPipeline:
         if not values:
             return None
         return max(values)
+
+    @classmethod
+    def _monitor_candidate_has_false_signal(cls, candidate_text: str) -> bool:
+        if any(token in candidate_text for token in _MONITOR_FALSE_TERMS):
+            return True
+        return any(token in candidate_text for token in _MONITOR_ACCESSORY_TERMS)
+
+    @classmethod
+    def _monitor_candidate_is_device(cls, candidate_text: str) -> bool:
+        if not candidate_text:
+            return False
+        if cls._monitor_candidate_has_false_signal(candidate_text):
+            return False
+        if any(token in candidate_text for token in _MONITOR_DEVICE_SIGNAL_TERMS):
+            return True
+        return bool(re.search(r"\bmonitor\b", candidate_text)) or any(
+            token in candidate_text
+            for token in (
+                "commercial display",
+                "digital signage",
+                "interactive display",
+                "signage display",
+            )
+        )
 
     @classmethod
     def _is_vector_match_compatible(
@@ -2302,13 +3784,14 @@ class TbmtPipeline:
                 if value
             )
         )
+        title_text = cls._normalize_match_text(getattr(match, "product_name", "") or "")
         block_context = cls._normalize_match_text(" ".join(value for value in (block_label, block_text) if value))
         if not candidate_text:
             return False
 
         has_camera_signal = any(token in candidate_text for token in _CAMERA_TERMS)
         has_monitor_signal = any(token in candidate_text for token in _MONITOR_TERMS)
-        has_computer_signal = any(token in candidate_text for token in _COMPUTER_TERMS)
+        has_computer_signal = cls._computer_candidate_has_device_signal(candidate_text)
         has_monitor_device_signal = any(token in candidate_text for token in _MONITOR_DEVICE_SIGNAL_TERMS) or (
             "monitor" in candidate_text and not has_computer_signal
         )
@@ -2330,10 +3813,45 @@ class TbmtPipeline:
                     product_type=inferred_type,
                 )
 
+        if normalized_type == "video recorder":
+            candidate_is_video_recorder = cls._video_recorder_candidate_is_device(candidate_text)
+            if has_switch_signal and not candidate_is_video_recorder:
+                return False
+            if cls._video_recorder_candidate_has_false_signal(candidate_text):
+                return False
+            return candidate_is_video_recorder or declared_type == "video recorder"
+
+        if normalized_type == "biometric terminal":
+            if cls._biometric_terminal_candidate_is_device(candidate_text):
+                return True
+            return False
+
+        if normalized_type == "measurement instrument":
+            return cls._measurement_instrument_candidate_is_device(
+                block_context=block_context,
+                candidate_text=candidate_text,
+            )
+
+        if normalized_type == "computer accessory":
+            if has_camera_signal or has_switch_signal or has_server_signal:
+                return False
+            return cls._computer_accessory_candidate_is_device(candidate_text)
+
         if normalized_type == "monitor":
             if has_camera_signal or has_switch_signal or has_server_signal or has_monitor_spare_signal:
                 return False
-            return has_monitor_signal or declared_type == "monitor"
+            if not cls._monitor_candidate_is_device(candidate_text):
+                return False
+            requested_size = cls._extract_max_display_inches(block_context)
+            candidate_size = cls._extract_max_display_inches(candidate_text)
+            if (
+                requested_size is not None
+                and candidate_size is not None
+                and requested_size >= 70
+                and candidate_size - requested_size > 8
+            ):
+                return False
+            return cls._monitor_candidate_is_device(candidate_text) or declared_type == "monitor"
 
         if normalized_type == "server":
             workstation_fallback = cls._is_server_workstation_fallback_candidate(candidate_text)
@@ -2358,7 +3876,15 @@ class TbmtPipeline:
             return has_server_signal
 
         if normalized_type == "storage device":
-            if has_camera_signal or has_monitor_signal or has_switch_signal:
+            if has_switch_signal:
+                return False
+            if has_monitor_signal and not cls._storage_candidate_is_drive(candidate_text):
+                return False
+            if has_camera_signal and not (
+                has_storage_signal
+                or cls._storage_candidate_is_drive(candidate_text)
+                or cls._storage_candidate_is_recorder(candidate_text)
+            ):
                 return False
             if any(token in candidate_text for token in _STORAGE_FALSE_TERMS):
                 return False
@@ -2367,10 +3893,57 @@ class TbmtPipeline:
                 candidate_is_recorder = cls._storage_candidate_is_recorder(candidate_text)
                 if candidate_is_recorder and not candidate_is_drive:
                     return False
+                if not cls._storage_drive_matches_requested_specs(block_context, candidate_text):
+                    return False
                 return candidate_is_drive
             return has_storage_signal or declared_type == "storage device"
 
+        if normalized_type == "conduit":
+            if cls._conduit_candidate_has_false_signal(candidate_text):
+                return False
+            return cls._conduit_candidate_is_device(candidate_text)
+
         if normalized_type == "cable":
+            if cls._cable_block_prefers_connector(block_context):
+                return cls._cable_candidate_is_connector(candidate_text)
+            if cls._cable_block_prefers_fiber_cable(block_context):
+                requested_fiber = True
+            else:
+                requested_fiber = False
+            if cls._cable_block_prefers_electrical_cable(block_context):
+                if cls._electrical_cable_query_prefers_installation_wire(block_context) and cls._electrical_cable_candidate_is_detachable_power_cord(candidate_text):
+                    return False
+                return cls._cable_candidate_is_electrical_cable(candidate_text)
+            if not requested_fiber and cls._cable_block_prefers_networking_cable(block_context):
+                return cls._cable_candidate_is_networking_cable(candidate_text)
+            candidate_fiber = any(token in candidate_text for token in _CABLE_FIBER_TERMS)
+            if requested_fiber:
+                if not candidate_fiber:
+                    return False
+                if any(
+                    token in candidate_text
+                    for token in (
+                        "media converter",
+                        "ethernet to fiber",
+                        "fiber to ethernet",
+                        "fibre to ethernet",
+                        "quang dien",
+                        "transceiver",
+                    )
+                ):
+                    return False
+                requested_fiber_aliases = cls._extract_cable_fiber_alias_groups(block_context)
+                candidate_fiber_aliases = cls._extract_cable_fiber_alias_groups(candidate_text)
+                if (
+                    requested_fiber_aliases
+                    and candidate_fiber_aliases
+                    and not requested_fiber_aliases.intersection(candidate_fiber_aliases)
+                ):
+                    return False
+                requested_non_fiber = {token for token in _CABLE_NON_FIBER_TERMS if token in block_context}
+                candidate_non_fiber = {token for token in _CABLE_NON_FIBER_TERMS if token in candidate_text}
+                if candidate_non_fiber and not requested_non_fiber.intersection(candidate_non_fiber):
+                    return False
             if has_camera_signal and not has_cable_signal:
                 return False
             if (has_monitor_signal or has_switch_signal or has_server_signal) and not (
@@ -2384,11 +3957,44 @@ class TbmtPipeline:
                 return False
             return has_switch_signal or declared_type == "network switch"
 
+        if normalized_type == "network cabinet":
+            if cls._network_cabinet_candidate_has_false_signal(candidate_text):
+                return False
+            if not cls._network_cabinet_candidate_is_device(candidate_text):
+                return False
+            requested_units = cls._extract_rack_unit_size(block_context)
+            candidate_units = cls._extract_rack_unit_size(candidate_text)
+            if requested_units is not None and candidate_units is not None and requested_units != candidate_units:
+                return False
+            if cls._network_cabinet_query_prefers_wall_mount(block_context) and not cls._network_cabinet_candidate_has_wall_mount_signal(candidate_text):
+                return False
+            if cls._network_cabinet_query_prefers_floor_standing(block_context) and cls._network_cabinet_candidate_has_wall_mount_signal(candidate_text):
+                return False
+            return True
+
+        if normalized_type == "fiber enclosure":
+            if cls._fiber_enclosure_candidate_has_false_signal(candidate_text):
+                return False
+            if not cls._fiber_enclosure_candidate_is_device(candidate_text):
+                return False
+            requested_capacity = cls._extract_fiber_enclosure_capacity(block_context)
+            candidate_capacity = cls._extract_fiber_enclosure_capacity(candidate_text)
+            if requested_capacity is not None and candidate_capacity is not None and requested_capacity != candidate_capacity:
+                return False
+            return True
+
+        if normalized_type == "transceiver module":
+            if has_camera_signal or has_monitor_signal or has_server_signal:
+                return False
+            return cls._transceiver_candidate_is_device(candidate_text)
+
         if normalized_type == "video converter":
             has_converter_signal = any(token in candidate_text for token in _VIDEO_CONVERTER_SIGNAL_TERMS)
             candidate_av = cls._video_converter_candidate_has_av_signal(candidate_text)
             candidate_network = cls._video_converter_candidate_has_network_signal(candidate_text)
             if cls._has_video_converter_false_signal(candidate_text):
+                return False
+            if not has_converter_signal:
                 return False
             if cls._video_converter_query_prefers_av(block_context):
                 return candidate_av
@@ -2396,9 +4002,29 @@ class TbmtPipeline:
                 return candidate_network
             return has_converter_signal or candidate_av or candidate_network
 
+        if normalized_type == "media converter":
+            has_converter_signal = cls._media_converter_candidate_has_device_signal(candidate_text)
+            candidate_network = cls._video_converter_candidate_has_network_signal(candidate_text)
+            if cls._has_video_converter_false_signal(candidate_text):
+                return False
+            if cls._media_converter_candidate_is_module_only(candidate_text) and not cls._media_converter_query_prefers_module(block_context):
+                return False
+            if not has_converter_signal:
+                return False
+            if cls._video_converter_query_prefers_network(block_context):
+                return candidate_network
+            return candidate_network
+
+        if normalized_type == "camera accessory":
+            if has_monitor_signal or has_switch_signal or has_server_signal:
+                return False
+            return cls._camera_candidate_is_accessory(candidate_text)
+
         if normalized_type == "camera":
             if has_monitor_signal or has_switch_signal or has_server_signal:
                 return False
+            if cls._camera_block_prefers_accessory(block_context):
+                return cls._camera_candidate_is_accessory(candidate_text)
             requested_camera_subtypes = cls._extract_camera_subtypes(block_context)
             candidate_camera_subtypes = cls._extract_camera_subtypes(candidate_text)
             if (
@@ -2414,18 +4040,31 @@ class TbmtPipeline:
                 return False
             if cls._has_computer_noise_signal(candidate_text):
                 return False
+            if cls._computer_candidate_is_component_only(title_text):
+                return False
             if has_monitor_device_signal and not has_computer_signal:
                 return False
             if has_cable_signal and not has_computer_signal:
                 return False
             if has_component_signal:
+                if not has_computer_signal:
+                    return False
                 return cls._has_requested_component_overlap(
                     block_context=block_context,
                     candidate_text=candidate_text,
                 )
             if has_storage_signal and not has_computer_signal:
                 return False
-            return has_computer_signal
+            if has_computer_signal:
+                return True
+            return cls._has_requested_component_overlap(
+                block_context=block_context,
+                candidate_text=candidate_text,
+            ) and cls._score_term_overlap(
+                block_context=block_context,
+                candidate_text=candidate_text,
+                terms=_COMPUTER_FEATURE_TERMS,
+            ) >= 2
 
         return True
 
@@ -2433,6 +4072,29 @@ class TbmtPipeline:
     def _infer_target_type_from_block_context(block_context: str) -> str | None:
         if not block_context:
             return None
+        if any(token in block_context for token in _ACCESS_GATE_CONTEXT_TERMS):
+            return None
+        if any(token in block_context for token in ("ban toc do", "do toc do", "speed radar", "traffic radar")) and any(
+            token in block_context
+            for token in ("radar", "camera do toc do", "speed camera", "rad-ir", "lpr393", "den tro sang", "bo mach", "cam bien")
+        ):
+            return "Measurement instrument"
+        if TbmtPipeline._computer_accessory_block_prefers_accessory(block_context):
+            return "Computer accessory"
+        if TbmtPipeline._camera_block_prefers_accessory(block_context) and (
+            "camera" in block_context
+            or any(
+                token in block_context
+                for token in (
+                    "hop de",
+                    "hop noi day",
+                    "junction box",
+                    "camera mount",
+                    "phu kien camera",
+                )
+            )
+        ):
+            return "Camera accessory"
         if any(token in block_context for token in ("man hinh", "monitor", "display", "tv")):
             return "Monitor"
         if any(token in block_context for token in ("may chu", "server", "rack 1u", "rack 2u", "rackmount")):
@@ -2443,15 +4105,401 @@ class TbmtPipeline:
             token in block_context for token in ("cpu", "intel core", "ryzen", "mainboard", "ram")
         ):
             return "Computer"
-        if any(token in block_context for token in ("dau ghi", "nvr", "dvr", "luu tru", "o cung")):
+        if any(token in block_context for token in ("dau ghi", "nvr", "dvr", "xvr", "recorder")):
+            return "Video recorder"
+        if any(token in block_context for token in ("luu tru", "o cung")):
             return "Storage device"
+        if TbmtPipeline._biometric_block_prefers_terminal(block_context):
+            return "Biometric terminal"
         if any(token in block_context for token in _CAMERA_TERMS):
             return "Camera"
+        if any(
+            token in block_context
+            for token in (
+                "ong nhua gan xoan",
+                "ong nhua xoan",
+                "ong nhua hdpe",
+                "ong hdpe",
+                "ong bao ve day",
+                "ong luon day",
+                "ong luon mem",
+                "ong nhua luon",
+                "conduit",
+                "trunking",
+                "corrugated conduit",
+                "corrugated pipe",
+                "hdpe pipe",
+            )
+        ):
+            return "Conduit"
+        if any(
+            token in block_context
+            for token in (
+                "odf",
+                "be phoi quang",
+                "tu be phoi quang",
+                "hop phoi quang",
+                "optical distribution frame",
+                "fiber distribution frame",
+                "fibre distribution frame",
+            )
+        ):
+            return "Fiber enclosure"
+        if any(
+            token in block_context
+            for token in ("tu rack", "tu mang", "tu ky thuat", "rack cabinet", "network cabinet", "wall mounted rack")
+        ):
+            return "Network cabinet"
+        if any(
+            token in block_context
+            for token in (
+                "module quang",
+                "sfp module",
+                "sfp 1gb",
+                "sfp 1g",
+                "sfp 10g",
+                "transceiver module",
+                "module sfp",
+                "mini gbic",
+                "mini-gbic",
+                "gbic",
+            )
+        ):
+            return "Transceiver module"
+        if any(
+            token in block_context
+            for token in (
+                "thiet bi chuyen doi tin hieu quang",
+                "bo chuyen doi tin hieu quang",
+                "chuyen doi tin hieu quang",
+                "conver quang",
+                "converter quang",
+                "media converter",
+                "gigabit ethernet media converter",
+                "chuyen doi quang dien",
+                "bo chuyen doi quang dien",
+            )
+        ):
+            return "Media converter"
+        if TbmtPipeline._cable_block_prefers_electrical_cable(block_context):
+            return "Cable"
+        if any(token in block_context for token in ("wdm", "mdi/mdix", "auto-mdi/mdix", "auto mdi/mdix")) and any(
+            token in block_context
+            for token in (
+                "rj45",
+                "quang",
+                "fiber",
+                "fibre",
+                "singlemode",
+                "single mode",
+                "mot soi quang",
+                "soi quang",
+            )
+        ):
+            return "Media converter"
         if any(token in block_context for token in ("switch", "chuyen mach", "poe", "sfp")):
             return "Network switch"
         if any(token in block_context for token in ("cap", "cable", "cat6", "cat5", "fiber", "quang")):
             return "Cable"
         return None
+
+    @staticmethod
+    def _camera_block_prefers_accessory(block_context: str) -> bool:
+        if not block_context:
+            return False
+        return any(token in block_context for token in _CAMERA_ACCESSORY_TERMS)
+
+    @staticmethod
+    def _biometric_block_prefers_terminal(block_context: str) -> bool:
+        if not block_context:
+            return False
+        if any(token in block_context for token in _ACCESS_GATE_CONTEXT_TERMS):
+            return False
+        return any(token in block_context for token in _BIOMETRIC_TERMINAL_REQUEST_TERMS)
+
+    @staticmethod
+    def _biometric_terminal_candidate_is_device(candidate_text: str) -> bool:
+        if not candidate_text:
+            return False
+        if any(token in candidate_text for token in _CAMERA_TERMS) and not any(
+            token in candidate_text for token in _BIOMETRIC_TERMINAL_DEVICE_TERMS
+        ):
+            return False
+        return any(token in candidate_text for token in _BIOMETRIC_TERMINAL_DEVICE_TERMS)
+
+    @staticmethod
+    def _measurement_instrument_candidate_has_false_signal(candidate_text: str) -> bool:
+        if not candidate_text:
+            return False
+        return any(token in candidate_text for token in _MEASUREMENT_INSTRUMENT_FALSE_TERMS)
+
+    @classmethod
+    def _measurement_instrument_candidate_is_device(cls, *, block_context: str, candidate_text: str) -> bool:
+        if not candidate_text:
+            return False
+        if cls._measurement_instrument_candidate_has_false_signal(candidate_text):
+            return False
+        has_measurement_signal = any(token in candidate_text for token in _MEASUREMENT_INSTRUMENT_TERMS)
+        if has_measurement_signal:
+            return True
+        specific_overlap = cls._score_specific_hardware_overlap(
+            block_context=block_context,
+            candidate_text=candidate_text,
+        )
+        if specific_overlap > 0 and any(token in candidate_text for token in _MEASUREMENT_INSTRUMENT_BOARD_TERMS):
+            return True
+        return False
+
+    @staticmethod
+    def _computer_accessory_block_prefers_accessory(block_context: str) -> bool:
+        if not block_context:
+            return False
+        return any(token in block_context for token in _COMPUTER_ACCESSORY_REQUEST_TERMS)
+
+    @staticmethod
+    def _computer_accessory_candidate_is_device(candidate_text: str) -> bool:
+        if not candidate_text:
+            return False
+        if any(token in candidate_text for token in _COMPUTER_ACCESSORY_FALSE_TERMS):
+            return False
+        return any(token in candidate_text for token in _COMPUTER_ACCESSORY_DEVICE_TERMS)
+
+    @staticmethod
+    def _camera_candidate_is_accessory(candidate_text: str) -> bool:
+        if not candidate_text:
+            return False
+        accessory_hits = sum(1 for token in _CAMERA_ACCESSORY_TERMS if token in candidate_text)
+        if accessory_hits <= 0:
+            return False
+        device_hits = sum(1 for token in _CAMERA_DEVICE_SIGNAL_TERMS if token in candidate_text)
+        return accessory_hits > device_hits
+
+    @staticmethod
+    def _cable_block_prefers_connector(block_context: str) -> bool:
+        if not block_context:
+            return False
+        return any(token in block_context for token in _CABLE_CONNECTOR_TERMS)
+
+    @staticmethod
+    def _cable_block_prefers_networking_cable(block_context: str) -> bool:
+        if not block_context:
+            return False
+        return any(token in block_context for token in _NETWORK_CABLE_REQUEST_TERMS)
+
+    @staticmethod
+    def _cable_block_prefers_fiber_cable(block_context: str) -> bool:
+        if not block_context:
+            return False
+        return any(token in block_context for token in _CABLE_FIBER_TERMS)
+
+    @staticmethod
+    def _cable_block_prefers_electrical_cable(block_context: str) -> bool:
+        if not block_context:
+            return False
+        return any(token in block_context for token in _ELECTRICAL_CABLE_REQUEST_TERMS)
+
+    @staticmethod
+    def _electrical_cable_query_prefers_installation_wire(block_context: str) -> bool:
+        if not block_context:
+            return False
+        return any(token in block_context for token in _ELECTRICAL_INSTALLATION_WIRE_REQUEST_TERMS)
+
+    @staticmethod
+    def _electrical_cable_candidate_is_detachable_power_cord(candidate_text: str) -> bool:
+        if not candidate_text:
+            return False
+        return any(token in candidate_text for token in _ELECTRICAL_CABLE_DETACHABLE_CORD_TERMS)
+
+    @staticmethod
+    def _cable_candidate_is_connector(candidate_text: str) -> bool:
+        if not candidate_text:
+            return False
+        if any(token in candidate_text for token in _CABLE_CONNECTOR_FALSE_TERMS):
+            return False
+        requires_network_connector_signal = any(
+            token in candidate_text
+            for token in (
+                "rj45",
+                "8p8c",
+                "8p/8c",
+                "keystone",
+                "modular plug",
+                "module plug",
+                "ethernet jack",
+                "network connector",
+                "lan connector",
+            )
+        ) or bool(re.search(r"\bjack\b", candidate_text))
+        if not requires_network_connector_signal:
+            return False
+        connector_hits = sum(1 for token in _CABLE_CONNECTOR_TERMS if token != "jack" and token in candidate_text)
+        if re.search(r"\bjack\b", candidate_text):
+            connector_hits += 1
+        if connector_hits <= 0:
+            return False
+        if any(token in candidate_text for token in _CABLE_CONNECTOR_STRONG_TERMS):
+            return True
+        return "rj45" in candidate_text and (
+            any(token in candidate_text for token in ("connector", "keystone", "plug", "modular"))
+            or bool(re.search(r"\bjack\b", candidate_text))
+        )
+
+    @staticmethod
+    def _cable_candidate_is_networking_cable(candidate_text: str) -> bool:
+        if not candidate_text:
+            return False
+        if any(token in candidate_text for token in _NETWORK_CABLE_FALSE_TERMS):
+            return False
+        strong_hits = sum(1 for token in _NETWORK_CABLE_STRONG_TERMS if token in candidate_text)
+        support_hits = sum(1 for token in _NETWORK_CABLE_SUPPORT_TERMS if token in candidate_text)
+        if strong_hits > 0:
+            return True
+        return support_hits >= 2
+
+    @staticmethod
+    def _cable_candidate_is_electrical_cable(candidate_text: str) -> bool:
+        if not candidate_text:
+            return False
+        if any(token in candidate_text for token in _ELECTRICAL_CABLE_FALSE_TERMS):
+            return False
+        strong_hits = sum(1 for token in _ELECTRICAL_CABLE_STRONG_TERMS if token in candidate_text)
+        support_hits = sum(1 for token in _ELECTRICAL_CABLE_SUPPORT_TERMS if token in candidate_text)
+        if strong_hits > 0:
+            return True
+        return support_hits >= 3 and any(token in candidate_text for token in ("cable", "wire"))
+
+    @staticmethod
+    def _extract_conduit_diameter_tokens(text: str) -> set[str]:
+        if not text:
+            return set()
+        tokens: set[str] = set()
+        for match in re.finditer(r"(?:phi|ø|d)?\s*(\d{1,3}\s*/\s*\d{1,3}|\d{1,3})", text):
+            value = re.sub(r"\s+", "", match.group(1) or "")
+            if value:
+                tokens.add(value.lower())
+                tokens.add(f"phi {value.lower()}")
+        return tokens
+
+    @staticmethod
+    def _conduit_candidate_is_device(candidate_text: str) -> bool:
+        if not candidate_text:
+            return False
+        return any(token in candidate_text for token in _CONDUIT_DEVICE_TERMS)
+
+    @staticmethod
+    def _conduit_candidate_has_false_signal(candidate_text: str) -> bool:
+        if not candidate_text:
+            return False
+        return any(token in candidate_text for token in _CONDUIT_FALSE_TERMS)
+
+    @staticmethod
+    def _extract_rack_unit_size(text: str) -> int | None:
+        if not text:
+            return None
+        match = re.search(r"\b(\d{1,2})\s*u\b", text)
+        if not match:
+            return None
+        try:
+            return int(match.group(1))
+        except (TypeError, ValueError):
+            return None
+
+    @staticmethod
+    def _extract_fiber_enclosure_capacity(text: str) -> int | None:
+        if not text:
+            return None
+        match = re.search(r"\b(\d{1,3})\s*(?:fo|fibre|fiber|soi)\b", text)
+        if not match:
+            return None
+        try:
+            return int(match.group(1))
+        except (TypeError, ValueError):
+            return None
+
+    @staticmethod
+    def _network_cabinet_candidate_is_device(candidate_text: str) -> bool:
+        if not candidate_text:
+            return False
+        return any(token in candidate_text for token in _NETWORK_CABINET_DEVICE_TERMS)
+
+    @staticmethod
+    def _network_cabinet_candidate_has_false_signal(candidate_text: str) -> bool:
+        if not candidate_text:
+            return False
+        return any(token in candidate_text for token in _NETWORK_CABINET_FALSE_TERMS)
+
+    @staticmethod
+    def _network_cabinet_query_prefers_wall_mount(block_context: str) -> bool:
+        if not block_context:
+            return False
+        return any(token in block_context for token in ("treo tuong", "wall mount", "wall mounted", "wall cabinet"))
+
+    @staticmethod
+    def _network_cabinet_query_prefers_floor_standing(block_context: str) -> bool:
+        if not block_context:
+            return False
+        return any(
+            token in block_context
+            for token in (
+                "banh xe",
+                "caster",
+                "casters",
+                "floor standing",
+                "free standing",
+                "standing rack",
+                "chan de",
+            )
+        )
+
+    @staticmethod
+    def _network_cabinet_candidate_has_wall_mount_signal(candidate_text: str) -> bool:
+        if not candidate_text:
+            return False
+        return any(token in candidate_text for token in ("wall mounted", "wall mount", "wall cabinet"))
+
+    @classmethod
+    def _fiber_enclosure_candidate_is_device(cls, candidate_text: str) -> bool:
+        if not candidate_text:
+            return False
+        return any(token in candidate_text for token in _FIBER_ENCLOSURE_DEVICE_TERMS)
+
+    @classmethod
+    def _fiber_enclosure_candidate_has_false_signal(cls, candidate_text: str) -> bool:
+        if not candidate_text:
+            return False
+        return any(token in candidate_text for token in _FIBER_ENCLOSURE_FALSE_TERMS)
+
+    @classmethod
+    def _transceiver_candidate_is_device(cls, candidate_text: str) -> bool:
+        if not candidate_text:
+            return False
+        required_signal = any(
+            token in candidate_text
+            for token in (
+                "transceiver",
+                "sfp module",
+                "sfp transceiver",
+                "module quang",
+                "mini gbic",
+                "mini-gbic",
+                "gbic",
+            )
+        )
+        if not required_signal:
+            return False
+        return not any(
+            token in candidate_text
+            for token in (
+                "fiber optic cable",
+                "fibre optic cable",
+                "patch cable",
+                "patch cord",
+                "jumper cord",
+                "simplex cable",
+                "duplex cable",
+                "media converter",
+            )
+        )
 
     @classmethod
     def _has_requested_component_overlap(cls, *, block_context: str, candidate_text: str) -> bool:
@@ -2579,6 +4627,65 @@ class TbmtPipeline:
         return _LEADING_ITEM_NUMBER_PATTERN.sub("", candidate).strip()
 
     @classmethod
+    def _extract_keyword_search_terms(
+        cls,
+        *,
+        block_label: str | None,
+        block_text: str | None,
+    ) -> list[str]:
+        terms: list[str] = []
+        seen: set[str] = set()
+
+        raw_label = cls._clean_vector_query_part(block_label)
+        raw_text = cls._clean_vector_query_part(block_text)
+        raw_combined = " ".join(part for part in (raw_label, raw_text) if part)
+        for match in _KEYWORD_MODEL_TOKEN_PATTERN.findall(raw_combined):
+            candidate = str(match or "").strip()
+            lowered = candidate.lower()
+            if len(candidate) < 6 or lowered in seen:
+                continue
+            terms.append(candidate)
+            seen.add(lowered)
+
+        for part in (raw_label, raw_text):
+            candidate = " ".join((part or "").split()).strip()
+            if not candidate:
+                continue
+            lowered = candidate.lower()
+            if lowered in seen:
+                continue
+            if len(candidate) <= 120:
+                terms.append(candidate)
+                seen.add(lowered)
+
+        return terms[:5]
+
+    @classmethod
+    def _block_has_sparse_specs(cls, *, block_label: str | None, block_text: str | None) -> bool:
+        cleaned_label = cls._clean_vector_query_part(block_label)
+        normalized_label = cls._normalize_match_text(cleaned_label)
+        lines = [line.strip() for line in str(block_text or "").splitlines() if line.strip()]
+        if not lines:
+            return bool(cleaned_label)
+
+        non_label_lines = [
+            line
+            for line in lines
+            if cls._normalize_match_text(cls._clean_vector_query_part(line)) != normalized_label
+        ]
+        if not non_label_lines:
+            return True
+
+        detailed_lines = [
+            line
+            for line in non_label_lines
+            if ":" in line or line.lstrip().startswith(("-", "+", "*")) or len(line) > 80
+        ]
+        if not detailed_lines:
+            return True
+        return sum(len(line) for line in detailed_lines) < 40
+
+    @classmethod
     def _build_vector_query_aliases(
         cls,
         *,
@@ -2592,21 +4699,92 @@ class TbmtPipeline:
 
         if normalized_type == "monitor":
             aliases.extend(("monitor display", "screen display"))
+            requested_size = cls._extract_max_display_inches(block_context)
+            if requested_size is not None:
+                display_inches = int(round(requested_size))
+                aliases.extend(
+                    (
+                        f"{display_inches} inch monitor 4k",
+                        f"{display_inches} inch commercial display",
+                        f"{display_inches} inch digital signage",
+                    )
+                )
         elif normalized_type == "server":
             aliases.extend(("server system", "rack tower server"))
         elif normalized_type == "computer":
-            aliases.extend(("computer workstation desktop", "mini pc thin client"))
+            aliases.extend(
+                (
+                    "desktop pc workstation",
+                    "mini pc thin client",
+                    "all in one pc",
+                    "business desktop computer",
+                )
+            )
+        elif normalized_type == "measurement instrument":
+            aliases.extend(
+                (
+                    "speed radar module",
+                    "traffic speed radar",
+                    "vehicle speed detector radar",
+                    "measurement instrument sensor module",
+                )
+            )
+        elif normalized_type == "computer accessory":
+            aliases.extend(
+                (
+                    "docking station",
+                    "usb-c dock",
+                    "thunderbolt dock",
+                    "port replicator",
+                    "usb hub ethernet hdmi displayport",
+                )
+            )
         elif normalized_type == "camera":
             aliases.extend(("surveillance camera", "ip camera"))
+        elif normalized_type == "camera accessory":
+            aliases.extend(
+                (
+                    "camera accessory",
+                    "security camera accessory",
+                    "camera mount bracket",
+                    "junction box wall mount",
+                    "ceiling mount camera bracket",
+                )
+            )
         elif normalized_type == "network switch":
             aliases.extend(("network switch", "ethernet switch poe sfp"))
+        elif normalized_type == "network cabinet":
+            aliases.extend(("network cabinet", "rack cabinet enclosure", "wall mounted rack cabinet"))
+        elif normalized_type == "video recorder":
+            aliases.extend(("network video recorder", "digital video recorder", "nvr dvr xvr recorder"))
+        elif normalized_type == "fiber enclosure":
+            aliases.extend(("optical distribution frame", "fiber distribution frame", "fiber patch panel", "fiber enclosure"))
+        elif normalized_type == "transceiver module":
+            aliases.extend(("sfp transceiver module", "gigabit sfp module", "mini gbic transceiver"))
+        elif normalized_type == "conduit":
+            aliases.extend(("hdpe conduit", "corrugated conduit", "electrical conduit", "cable trunking"))
         elif normalized_type == "storage device":
             aliases.extend(("storage system", "nas nvr dvr raid"))
+        elif normalized_type == "media converter":
+            aliases.extend(("media converter", "fiber ethernet media converter", "gigabit ethernet media converter"))
         elif normalized_type == "video converter":
             aliases.extend(("video converter", "hdmi displayport adapter converter"))
         elif normalized_type == "cable":
             aliases.append("cable")
-            if any(token in block_context for token in _CABLE_FIBER_TERMS):
+            if cls._cable_block_prefers_connector(block_context):
+                aliases.extend(
+                    (
+                        "rj45 connector",
+                        "rj45 keystone jack",
+                        "rj45 modular plug 8p8c",
+                        "cat6 connector amp",
+                    )
+                )
+            elif cls._cable_block_prefers_electrical_cable(block_context):
+                aliases.extend(("electrical cable", "power cable", "pvc insulated copper wire"))
+            elif cls._cable_block_prefers_networking_cable(block_context):
+                aliases.extend(("networking cable", "ethernet cable", "lan cable cat5e cat6 utp"))
+            if not cls._cable_block_prefers_connector(block_context) and any(token in block_context for token in _CABLE_FIBER_TERMS):
                 aliases.extend(("fiber optic cable", "optical fiber cable"))
             alias_groups = cls._extract_cable_fiber_alias_groups(block_context)
             if "single_mode" in alias_groups:
@@ -2627,6 +4805,8 @@ class TbmtPipeline:
     def _normalize_match_text(value: str | None) -> str:
         normalized = unicodedata.normalize("NFD", (value or ""))
         without_marks = "".join(char for char in normalized if unicodedata.category(char) != "Mn")
+        without_marks = without_marks.replace("đ", "d").replace("Đ", "D").replace("Ä‘", "d").replace("Ä", "D")
+        without_marks = re.sub(r"\s*/\s*", "/", without_marks)
         compact = re.sub(r"\s+", " ", without_marks).strip().lower()
         return compact
 
@@ -2727,6 +4907,8 @@ class TbmtPipeline:
         return score
 
     def _extract_datasheet_text(self, *, ma_tbmt: str, product_type: str, datasheet_url: str) -> str | None:
+        # Datasheet được tải và trích xuất theo luồng riêng, sau đó cắt ngưỡng
+        # để tránh đưa văn bản quá dài vào product profile/vector document.
         downloaded_path: Path | None = None
         try:
             downloaded = self._datasheet_downloader.download(datasheet_url)

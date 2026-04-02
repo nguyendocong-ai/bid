@@ -1,8 +1,11 @@
 from __future__ import annotations
 
 import asyncio
+from concurrent.futures import ThreadPoolExecutor
 from collections import deque
+import html
 import inspect
+import json
 from pathlib import Path
 import re
 import threading
@@ -10,6 +13,13 @@ import time
 import urllib.parse
 
 from src.crawler.anti_detection import build_session_profile, chromium_launch_args, random_delay_ms
+from src.crawler.supplier_discovery import (
+    DIRECT_PDF_DISCOVERY_STRATEGY_NAME,
+    SupplierDiscoveryRequest,
+    SupplierDiscoveryResult,
+    SupplierDiscoveryStrategy,
+    build_supplier_discovery_strategy_registry,
+)
 
 
 SUPPLIER_HOMEPAGES: dict[str, str] = {
@@ -120,7 +130,7 @@ SUPPLIER_PRODUCT_TYPE_ALLOWED_CRAWL_PREFIXES: dict[tuple[str, str], tuple[str, .
 }
 SUPPLIER_ADDITIONAL_DOCUMENT_DOMAINS: dict[str, tuple[str, ...]] = {
     "LG": ("media.us.lg.com", "solutions.lg.com"),
-    "Samsung": ("image-us.samsung.com",),
+    "Samsung": ("image-us.samsung.com", "org.downloadcenter.samsung.com"),
     "Sony": ("sony.com", "pro.sony"),
 }
 SUPPLIER_PRODUCT_TYPE_PRIMARY_QUERY_ONLY: set[tuple[str, str]] = {
@@ -129,6 +139,8 @@ SUPPLIER_PRODUCT_TYPE_PRIMARY_QUERY_ONLY: set[tuple[str, str]] = {
     ("Server", "Dell"),
     ("Server", "Supermicro"),
     ("Server", "Fujitsu"),
+    ("Monitor", "Samsung"),
+    ("Monitor", "Sony"),
 }
 PRODUCT_TYPE_QUERY_ALIASES: dict[str, tuple[str, ...]] = {
     "Camera": ("ip camera", "network camera", "security camera"),
@@ -138,7 +150,10 @@ PRODUCT_TYPE_QUERY_ALIASES: dict[str, tuple[str, ...]] = {
     "Monitor": ("monitor", "display", "commercial display"),
     "Storage device": ("nas", "nvr", "dvr", "diskstation", "rackstation"),
     "Cable": ("fiber optic cable", "ethernet cable", "patch cable"),
+    "Conduit": ("hdpe conduit", "corrugated conduit", "cable trunking"),
+    "Fiber enclosure": ("optical distribution frame", "fiber patch panel", "fiber enclosure"),
     "Network cabinet": ("rack cabinet", "network cabinet"),
+    "Media converter": ("media converter", "ethernet media converter", "fiber media converter"),
     "Video converter": ("video converter", "hdmi adapter", "media converter"),
 }
 # Reserved for future targeted site-crawl fallbacks when a supplier/product_type pair
@@ -149,8 +164,83 @@ SUPPLIER_PRODUCT_TYPE_CRAWL_FALLBACK_QUERIES: dict[tuple[str, str], str] = {
     ("Monitor", "Samsung"): "monitor",
     ("Monitor", "Sony"): "professional display",
 }
+SUPPLIER_PRODUCT_TYPE_FALLBACK_CRAWL_LIMITS: dict[tuple[str, str], int] = {
+    ("Monitor", "LG"): 60,
+    ("Monitor", "Samsung"): 30,
+    ("Monitor", "Sony"): 60,
+}
+SUPPLIER_PRODUCT_TYPE_CRAWL_STALL_LIMITS: dict[tuple[str, str], int] = {
+    ("Monitor", "LG"): 12,
+    ("Monitor", "Samsung"): 8,
+    ("Monitor", "Sony"): 12,
+}
+SUPPLIER_PRODUCT_TYPE_MAX_OUTPUT_URLS: dict[tuple[str, str], int] = {
+    ("Monitor", "LG"): 80,
+    ("Monitor", "Samsung"): 20,
+    ("Monitor", "Sony"): 40,
+}
+SUPPLIER_PRODUCT_TYPE_FALLBACK_EXTRACT_PAGE_LIMITS: dict[tuple[str, str], int] = {
+    ("Monitor", "LG"): 20,
+    ("Monitor", "Samsung"): 8,
+}
+SUPPLIER_PRODUCT_TYPE_DENIED_CRAWL_PATH_FRAGMENTS: dict[tuple[str, str], tuple[str, ...]] = {
+    (
+        "Monitor",
+        "LG",
+    ): (
+        "/support/",
+        "/help-library/",
+        "/announcements",
+        "/announcements-detail/",
+        "/discontinued",
+        "/request-ra-service",
+        "/request-swap-service",
+        "/shop-with-an-agent",
+        "/battery-embedded-product-chemistry-disclosure",
+    ),
+    (
+        "Monitor",
+        "Samsung",
+    ): (
+        "/displayses/",
+    ),
+}
+SUPPLIER_PRODUCT_TYPE_DENIED_DATASHEET_URL_FRAGMENTS: dict[tuple[str, str], tuple[str, ...]] = {
+    (
+        "Monitor",
+        "LG",
+    ): (
+        "gram",
+        "chromebook",
+        "projector",
+        "probeam",
+        "cloi",
+        "servebot",
+        "carrybot",
+        "ops",
+        "stb-",
+        "stb_",
+        "cruise-tv",
+        "cruise_tvs",
+        "thin_client",
+    ),
+}
+SUPPLIER_PRODUCT_TYPE_DIRECT_DISCOVERY_ONLY: set[tuple[str, str]] = {
+    ("Monitor", "Samsung"),
+    ("Monitor", "Sony"),
+}
+SUPPLIER_PRODUCT_TYPE_DIRECT_DISCOVERY_MODEL_LIMITS: dict[tuple[str, str], int] = {
+    ("Monitor", "Samsung"): 24,
+}
+SUPPLIER_PRODUCT_TYPE_DIRECT_DISCOVERY_WORKERS: dict[tuple[str, str], int] = {
+    ("Monitor", "Samsung"): 6,
+}
+SAMSUNG_DOWNLOAD_CENTER_BASE_URL = "https://www.samsung.com/global/displaysolutions-download/?siteCode=us"
+SAMSUNG_DOWNLOAD_CENTER_API_BASE = "https://searchapi.samsung.com/v6/front/ebdc"
+SAMSUNG_DOWNLOAD_CENTER_SITE_CODE = "us"
 PRIMARY_DATASHEET_URL_PATTERNS = (
     re.compile(r"https?://lenovopress\.lenovo\.com/ds[0-9a-z_-]*\.pdf(?:$|[?#])", re.IGNORECASE),
+    re.compile(r"https?://pro\.sony/[^/]+/pdf/products/pro-displays/[^/?#]+(?:$|[?#])", re.IGNORECASE),
 )
 
 SEARCH_INPUT_SELECTORS = (
@@ -312,6 +402,120 @@ class SupplierDatasheetCrawler:
         self._seed_url_cache: set[str] = set()
         self._logger = logger
         self._load_seed_url_cache()
+        self._discovery_strategy_registry = self._build_discovery_strategy_registry()
+
+    @staticmethod
+    def _build_discovery_strategy_registry() -> dict[tuple[str, str] | str, tuple[SupplierDiscoveryStrategy, ...]]:
+        return build_supplier_discovery_strategy_registry()
+
+    def _resolve_discovery_strategies(
+        self,
+        *,
+        product_type: str | None,
+        supplier: str | None,
+    ) -> tuple[SupplierDiscoveryStrategy, ...]:
+        normalized_product_type = " ".join((product_type or "").split()).strip()
+        normalized_supplier = " ".join((supplier or "").split()).strip()
+        resolved = self._discovery_strategy_registry.get((normalized_product_type, normalized_supplier))
+        if resolved:
+            return resolved
+        return self._discovery_strategy_registry.get("__default__", ())
+
+    def _run_discovery_strategies(
+        self,
+        *,
+        product_type: str,
+        supplier: str,
+        homepage: str,
+        query: str,
+        excluded_urls: set[str],
+        max_results: int,
+        allowed_document_domains: tuple[str, ...],
+    ) -> list[SupplierDiscoveryResult]:
+        request = SupplierDiscoveryRequest(
+            product_type=product_type,
+            supplier=supplier,
+            homepage=homepage,
+            query=query,
+            excluded_urls=set(excluded_urls or set()),
+            max_results=max_results,
+            allowed_document_domains=allowed_document_domains,
+        )
+        results: list[SupplierDiscoveryResult] = []
+        merged_candidates: list[str] = []
+        for strategy in self._resolve_discovery_strategies(product_type=product_type, supplier=supplier):
+            self._log_info(
+                "vendor_strategy_started",
+                supplier=supplier,
+                product_type=product_type,
+                strategy_name=strategy.name,
+                homepage=homepage,
+                query=query,
+            )
+            started_at = time.monotonic()
+            try:
+                result = strategy.discover(crawler=self, request=request)
+            except Exception as exc:
+                self._log_info(
+                    "vendor_strategy_failed",
+                    supplier=supplier,
+                    product_type=product_type,
+                    strategy_name=strategy.name,
+                    homepage=homepage,
+                    query=query,
+                    elapsed_seconds=round(time.monotonic() - started_at, 2),
+                    error=str(exc),
+                )
+                continue
+            elapsed_seconds = round(time.monotonic() - started_at, 2)
+            result = result or SupplierDiscoveryResult(strategy_name=strategy.name)
+            result.strategy_name = result.strategy_name or strategy.name
+            if result.product_urls:
+                self._log_info(
+                    "vendor_product_links_found",
+                    supplier=supplier,
+                    product_type=product_type,
+                    strategy_name=result.strategy_name,
+                    product_count=len(result.product_urls),
+                )
+            if result.support_urls:
+                self._log_info(
+                    "vendor_support_links_found",
+                    supplier=supplier,
+                    product_type=product_type,
+                    strategy_name=result.strategy_name,
+                    support_count=len(result.support_urls),
+                )
+            if result.candidate_urls:
+                self._log_info(
+                    "vendor_public_docs_found",
+                    supplier=supplier,
+                    product_type=product_type,
+                    strategy_name=result.strategy_name,
+                    public_doc_count=len(result.candidate_urls),
+                )
+            self._log_info(
+                "vendor_strategy_completed",
+                supplier=supplier,
+                product_type=product_type,
+                strategy_name=result.strategy_name,
+                homepage=homepage,
+                query=query,
+                elapsed_seconds=elapsed_seconds,
+                candidate_count=len(result.candidate_urls),
+                product_count=len(result.product_urls),
+                support_count=len(result.support_urls),
+                public_doc_count=len(result.candidate_urls),
+            )
+            results.append(result)
+            merged_candidates = self._merge_urls(merged_candidates, result.candidate_urls)
+            if len(self._select_output_urls(
+                urls=merged_candidates,
+                excluded_urls=excluded_urls,
+                max_results=max_results,
+            )) >= max(1, int(max_results)):
+                break
+        return results
 
     def search_datasheet(
         self,
@@ -444,6 +648,11 @@ class SupplierDatasheetCrawler:
     ) -> str | None:
         normalized_product_type = " ".join((product_type or "").split()).strip()
         normalized_supplier = " ".join((supplier or "").split()).strip()
+        if SupplierDatasheetCrawler._should_skip_site_crawl_for_supplier(
+            product_type=normalized_product_type,
+            supplier=normalized_supplier,
+        ):
+            return None
         supplier_specific = SUPPLIER_PRODUCT_TYPE_CRAWL_FALLBACK_QUERIES.get(
             (normalized_product_type, normalized_supplier)
         )
@@ -508,39 +717,29 @@ class SupplierDatasheetCrawler:
             self._cache_crawled_seed_urls(urls)
             return urls
 
-        supplier_domain = self._extract_domain(homepage)
         allowed_document_domains = self._allowed_document_domains_for_supplier(
             supplier=supplier,
             homepage=homepage,
         )
+        strategy_results = self._run_discovery_strategies(
+            product_type=product_type,
+            supplier=supplier,
+            homepage=homepage,
+            query=query,
+            excluded_urls=excluded_urls,
+            max_results=max_results,
+            allowed_document_domains=allowed_document_domains,
+        )
         seeded_candidates: list[str] = []
-        if supplier_domain:
-            seeded_candidates = self._seed_datasheet_urls(
-                product_type=product_type,
-                supplier=supplier,
-                homepage=homepage,
-                supplier_domain=supplier_domain,
-                allowed_document_domains=allowed_document_domains,
-                query=query,
-            )
-            seeded_candidates = self._select_output_urls(
-                urls=seeded_candidates,
-                excluded_urls=excluded_urls,
-                max_results=max_results,
-            )
-            if len(seeded_candidates) >= max(1, int(max_results)):
-                self._log_info(
-                    "supplier_site_seed_short_circuit",
-                    supplier=supplier,
-                    homepage=homepage,
-                    query=query,
-                    seeded_count=len(seeded_candidates),
-                    max_results=max_results,
-                )
-                return cache_and_return(seeded_candidates)
-        if self._seed_only_mode and not force_site_crawl:
+        direct_candidates: list[str] = []
+        for result in strategy_results:
+            if result.strategy_name == DIRECT_PDF_DISCOVERY_STRATEGY_NAME:
+                seeded_candidates = self._merge_urls(seeded_candidates, result.candidate_urls)
+            else:
+                direct_candidates = self._merge_urls(direct_candidates, result.candidate_urls)
+        if len(seeded_candidates) >= max(1, int(max_results)):
             self._log_info(
-                "supplier_site_seed_only_mode",
+                "supplier_site_seed_short_circuit",
                 supplier=supplier,
                 homepage=homepage,
                 query=query,
@@ -548,8 +747,57 @@ class SupplierDatasheetCrawler:
                 max_results=max_results,
             )
             return cache_and_return(seeded_candidates)
+        if len(direct_candidates) >= max(1, int(max_results)):
+            self._log_info(
+                "supplier_direct_discovery_short_circuit",
+                supplier=supplier,
+                homepage=homepage,
+                query=query,
+                discovered_count=len(direct_candidates),
+                max_results=max_results,
+            )
+            return cache_and_return(direct_candidates)
+        prevalidated_candidates = self._merge_urls(seeded_candidates, direct_candidates)
+        if self._should_skip_site_crawl_for_supplier(product_type=product_type, supplier=supplier):
+            self._log_info(
+                "supplier_site_crawl_skipped",
+                supplier=supplier,
+                homepage=homepage,
+                query=query,
+                reason="direct_discovery_only",
+                seeded_count=len(seeded_candidates),
+                discovered_count=len(direct_candidates),
+            )
+            return cache_and_return(
+                self._select_output_urls(
+                    urls=prevalidated_candidates,
+                    excluded_urls=excluded_urls,
+                    max_results=max_results,
+                )
+            )
+        if self._seed_only_mode and not force_site_crawl:
+            self._log_info(
+                "supplier_site_seed_only_mode",
+                supplier=supplier,
+                homepage=homepage,
+                query=query,
+                seeded_count=len(prevalidated_candidates),
+                max_results=max_results,
+            )
+            return cache_and_return(
+                self._select_output_urls(
+                    urls=prevalidated_candidates,
+                    excluded_urls=excluded_urls,
+                    max_results=max_results,
+                )
+            )
         if self._seed_only_mode and force_site_crawl:
-            fallback_crawl_limit = min(self._max_crawl_pages, max(8, int(max_results) * 4))
+            fallback_crawl_limit = self._fallback_crawl_limit_for_supplier(
+                product_type=product_type,
+                supplier=supplier,
+                max_results=max_results,
+                max_crawl_pages=self._max_crawl_pages,
+            )
             self._log_info(
                 "supplier_site_seed_miss_crawl_fallback",
                 supplier=supplier,
@@ -587,8 +835,20 @@ class SupplierDatasheetCrawler:
                 progress_state=progress_state,
             )
             if output:
-                return cache_and_return(output)
-            return cache_and_return(seeded_candidates)
+                return cache_and_return(
+                    self._select_output_urls(
+                        urls=self._merge_urls(prevalidated_candidates, output),
+                        excluded_urls=excluded_urls,
+                        max_results=max_results,
+                    )
+                )
+            return cache_and_return(
+                self._select_output_urls(
+                    urls=prevalidated_candidates,
+                    excluded_urls=excluded_urls,
+                    max_results=max_results,
+                )
+            )
 
         output = self._search_datasheets_on_supplier_site(
             product_type=product_type,
@@ -602,8 +862,20 @@ class SupplierDatasheetCrawler:
             crawl_limit_override=fallback_crawl_limit,
         )
         if output:
-            return cache_and_return(output)
-        return cache_and_return(seeded_candidates)
+            return cache_and_return(
+                self._select_output_urls(
+                    urls=self._merge_urls(prevalidated_candidates, output),
+                    excluded_urls=excluded_urls,
+                    max_results=max_results,
+                )
+            )
+        return cache_and_return(
+            self._select_output_urls(
+                urls=prevalidated_candidates,
+                excluded_urls=excluded_urls,
+                max_results=max_results,
+            )
+        )
 
     def _search_datasheet_on_supplier_site(
         self,
@@ -713,7 +985,11 @@ class SupplierDatasheetCrawler:
                     page.goto(homepage, wait_until="domcontentloaded")
                     self._wait_after_action(page, min_delay_ms=120, max_delay_ms=420)
                     self._dismiss_popups(page)
-                    per_call_limit = max(1, int(max_results))
+                    per_call_limit = self._max_output_urls_for_supplier(
+                        product_type=product_type,
+                        supplier=supplier,
+                        max_results=max_results,
+                    )
                     if crawl_limit_override is not None:
                         crawl_limit = max(5, int(crawl_limit_override))
                     else:
@@ -763,6 +1039,8 @@ class SupplierDatasheetCrawler:
                         return seeded_candidates
                     crawled_urls, datasheet_candidates = self._crawl_all_site_urls(
                         context=context,
+                        product_type=product_type,
+                        supplier=supplier,
                         start_urls=self._crawl_entrypoints_for_supplier(
                             product_type=product_type,
                             supplier=supplier,
@@ -777,6 +1055,11 @@ class SupplierDatasheetCrawler:
                     )
                     combined_candidates = self._merge_urls(seeded_candidates, datasheet_candidates)
                     primary_candidates = self._filter_primary_datasheet_urls(combined_candidates)
+                    primary_candidates = self._filter_datasheet_urls_for_supplier(
+                        urls=primary_candidates,
+                        product_type=product_type,
+                        supplier=supplier,
+                    )
                     self._update_progress(
                         progress_state,
                         stage="rank_candidates",
@@ -802,7 +1085,14 @@ class SupplierDatasheetCrawler:
                     if len(output) < per_call_limit:
                         self._update_progress(progress_state, stage="fallback_extract")
                         # Fallback pass: inspect crawled pages to reveal hidden datasheet links.
-                        for result_url in self._sort_urls_by_query_relevance(urls=crawled_urls, query=query):
+                        fallback_extract_page_limit = self._fallback_extract_page_limit_for_supplier(
+                            product_type=product_type,
+                            supplier=supplier,
+                        )
+                        for result_url in self._sort_urls_by_query_relevance(
+                            urls=crawled_urls[:fallback_extract_page_limit],
+                            query=query,
+                        ):
                             if self._is_probable_datasheet_url(result_url):
                                 continue
                             if not self._is_crawlable_page_url(result_url):
@@ -1098,6 +1388,8 @@ class SupplierDatasheetCrawler:
         self,
         *,
         context,
+        product_type: str | None,
+        supplier: str | None,
         start_urls: tuple[str, ...],
         supplier_domain: str,
         allowed_document_domains: tuple[str, ...],
@@ -1124,6 +1416,11 @@ class SupplierDatasheetCrawler:
         datasheet_candidates: list[str] = []
         datasheet_seen: set[str] = set()
         page_limit = max(1, int(max_pages))
+        stall_limit = self._crawl_stall_limit_for_supplier(
+            product_type=product_type,
+            supplier=supplier,
+        )
+        stagnant_pages = 0
 
         while queue and len(visited) < page_limit:
             current_url = queue.popleft()
@@ -1140,6 +1437,7 @@ class SupplierDatasheetCrawler:
                 visited_pages=len(visited),
                 queue_size=len(queue),
                 datasheet_candidate_count=len(datasheet_candidates),
+                crawl_stagnant_pages=stagnant_pages,
                 current_url=current_url,
             )
             if len(visited) % 10 == 0:
@@ -1149,58 +1447,100 @@ class SupplierDatasheetCrawler:
                     visited_pages=len(visited),
                     queue_size=len(queue),
                     datasheet_candidate_count=len(datasheet_candidates),
+                    crawl_stagnant_pages=stagnant_pages,
                     current_url=current_url,
                 )
 
+            candidate_count_before = len(datasheet_candidates)
             if self._is_probable_datasheet_url(current_url):
                 if current_norm not in datasheet_seen:
                     datasheet_seen.add(current_norm)
                     datasheet_candidates.append(current_url)
-                continue
-            if not self._is_crawlable_page_url(current_url):
-                continue
-            if not self._url_matches_any_prefix(current_url, allowed_crawl_prefixes):
-                continue
+            else:
+                if not self._is_crawlable_page_url(current_url):
+                    continue
+                if not self._url_matches_any_prefix(current_url, allowed_crawl_prefixes):
+                    continue
+                if self._is_denied_crawl_path(
+                    url=current_url,
+                    product_type=product_type,
+                    supplier=supplier,
+                ):
+                    continue
 
-            page = context.new_page()
-            try:
-                page.set_default_timeout(self._timeout_ms)
-                page.goto(current_url, wait_until="domcontentloaded")
-                self._wait_after_action(page, min_delay_ms=100, max_delay_ms=350)
-                self._dismiss_popups(page)
+                page = context.new_page()
+                try:
+                    page.set_default_timeout(self._timeout_ms)
+                    page.goto(current_url, wait_until="domcontentloaded")
+                    self._wait_after_action(page, min_delay_ms=100, max_delay_ms=350)
+                    self._dismiss_popups(page)
 
-                self._scan_page_links(
-                    page=page,
-                    base_url=current_url,
-                    supplier_domain=supplier_domain,
-                    allowed_document_domains=allowed_document_domains,
-                    allowed_crawl_prefixes=allowed_crawl_prefixes,
-                    queue=queue,
-                    queued=queued,
-                    visited=visited,
-                    datasheet_candidates=datasheet_candidates,
-                    datasheet_seen=datasheet_seen,
-                    queue_limit=page_limit * 2,
+                    self._scan_page_links(
+                        page=page,
+                        base_url=current_url,
+                        supplier_domain=supplier_domain,
+                        allowed_document_domains=allowed_document_domains,
+                        allowed_crawl_prefixes=allowed_crawl_prefixes,
+                        product_type=product_type,
+                        supplier=supplier,
+                        queue=queue,
+                        queued=queued,
+                        visited=visited,
+                        datasheet_candidates=datasheet_candidates,
+                        datasheet_seen=datasheet_seen,
+                        queue_limit=page_limit * 2,
+                    )
+                    self._trigger_download_sections(page)
+                    self._wait_after_action(page)
+                    self._scan_page_links(
+                        page=page,
+                        base_url=current_url,
+                        supplier_domain=supplier_domain,
+                        allowed_document_domains=allowed_document_domains,
+                        allowed_crawl_prefixes=allowed_crawl_prefixes,
+                        product_type=product_type,
+                        supplier=supplier,
+                        queue=queue,
+                        queued=queued,
+                        visited=visited,
+                        datasheet_candidates=datasheet_candidates,
+                        datasheet_seen=datasheet_seen,
+                        queue_limit=page_limit * 2,
+                    )
+                except Exception:
+                    continue
+                finally:
+                    page.close()
+
+            if len(datasheet_candidates) > candidate_count_before:
+                stagnant_pages = 0
+            else:
+                stagnant_pages += 1
+            if self._should_stop_crawl_early(
+                datasheet_candidate_count=len(datasheet_candidates),
+                stagnant_pages=stagnant_pages,
+                stall_limit=stall_limit,
+            ):
+                self._update_progress(
+                    progress_state,
+                    stage="crawl_early_stop",
+                    visited_pages=len(visited),
+                    queue_size=len(queue),
+                    datasheet_candidate_count=len(datasheet_candidates),
+                    crawl_stagnant_pages=stagnant_pages,
+                    current_url=current_url,
                 )
-                self._trigger_download_sections(page)
-                self._wait_after_action(page)
-                self._scan_page_links(
-                    page=page,
-                    base_url=current_url,
-                    supplier_domain=supplier_domain,
-                    allowed_document_domains=allowed_document_domains,
-                    allowed_crawl_prefixes=allowed_crawl_prefixes,
-                    queue=queue,
-                    queued=queued,
-                    visited=visited,
-                    datasheet_candidates=datasheet_candidates,
-                    datasheet_seen=datasheet_seen,
-                    queue_limit=page_limit * 2,
+                self._log_info(
+                    "supplier_site_crawl_early_stop",
+                    supplier=supplier,
+                    product_type=product_type,
+                    visited_pages=len(visited),
+                    queue_size=len(queue),
+                    datasheet_candidate_count=len(datasheet_candidates),
+                    crawl_stagnant_pages=stagnant_pages,
+                    current_url=current_url,
                 )
-            except Exception:
-                continue
-            finally:
-                page.close()
+                break
 
         self._update_progress(
             progress_state,
@@ -1208,6 +1548,7 @@ class SupplierDatasheetCrawler:
             visited_pages=len(visited),
             queue_size=len(queue),
             datasheet_candidate_count=len(datasheet_candidates),
+            crawl_stagnant_pages=stagnant_pages,
         )
         return crawled_urls, self._sort_urls_by_query_relevance(urls=datasheet_candidates, query=query)
 
@@ -1243,6 +1584,8 @@ class SupplierDatasheetCrawler:
         supplier_domain: str,
         allowed_document_domains: tuple[str, ...],
         allowed_crawl_prefixes: tuple[str, ...],
+        product_type: str | None,
+        supplier: str | None,
         queue: deque[str],
         queued: set[str],
         visited: set[str],
@@ -1290,6 +1633,8 @@ class SupplierDatasheetCrawler:
             if self._is_low_value_path(normalized):
                 continue
             if not self._url_matches_any_prefix(normalized, allowed_crawl_prefixes):
+                continue
+            if self._is_denied_crawl_path(url=normalized, product_type=product_type, supplier=supplier):
                 continue
             queued.add(compare)
             priority = self._queue_priority_score(url=normalized, hint=hint)
@@ -1385,6 +1730,11 @@ class SupplierDatasheetCrawler:
 
         ranked = self._sort_urls_by_query_relevance(urls=output, query=query)
         primary_ranked = self._filter_primary_datasheet_urls(ranked)
+        primary_ranked = self._filter_datasheet_urls_for_supplier(
+            urls=primary_ranked,
+            product_type=product_type,
+            supplier=supplier,
+        )
         cached_filtered_ranked, filtered_cached_count = self._filter_cached_seed_urls(primary_ranked)
         self._update_progress(
             progress_state,
@@ -1439,7 +1789,664 @@ class SupplierDatasheetCrawler:
                 seen.add(compare)
                 output.append(normalized)
         ranked = self._sort_urls_by_query_relevance(urls=output, query=query)
-        return self._filter_primary_datasheet_urls(ranked)
+        ranked = self._filter_primary_datasheet_urls(ranked)
+        return self._filter_datasheet_urls_for_supplier(
+            urls=ranked,
+            product_type=product_type,
+            supplier=supplier,
+        )
+
+    def _discover_datasheet_urls_for_supplier(
+        self,
+        *,
+        product_type: str | None,
+        supplier: str | None,
+        homepage: str,
+        query: str,
+        excluded_urls: set[str],
+        max_results: int,
+    ) -> list[str]:
+        allowed_document_domains = self._allowed_document_domains_for_supplier(
+            supplier=supplier,
+            homepage=homepage,
+        )
+        results = self._run_discovery_strategies(
+            product_type=" ".join((product_type or "").split()).strip(),
+            supplier=" ".join((supplier or "").split()).strip(),
+            homepage=homepage,
+            query=query,
+            excluded_urls=excluded_urls,
+            max_results=max_results,
+            allowed_document_domains=allowed_document_domains,
+        )
+        output: list[str] = []
+        for result in results:
+            if result.strategy_name == DIRECT_PDF_DISCOVERY_STRATEGY_NAME:
+                continue
+            output = self._merge_urls(output, result.candidate_urls)
+        return self._select_output_urls(
+            urls=output,
+            excluded_urls=excluded_urls,
+            max_results=max_results,
+        )
+
+    def _discover_samsung_monitor_category_support_docs(
+        self,
+        *,
+        homepage: str,
+        query: str,
+        excluded_urls: set[str],
+        max_results: int,
+        allowed_document_domains: tuple[str, ...],
+    ) -> SupplierDiscoveryResult:
+        category_urls = self._samsung_monitor_category_urls(homepage=homepage)
+        product_urls: list[str] = []
+        support_urls: list[str] = []
+        candidate_urls: list[str] = []
+        inspected_pages = 0
+
+        for category_url in category_urls[:4]:
+            body = self._safe_request_text_url(url=category_url)
+            if not body:
+                continue
+            inspected_pages += 1
+            product_urls = self._merge_urls(
+                product_urls,
+                self._extract_samsung_monitor_product_urls_from_html(
+                    body=body,
+                    base_url=category_url,
+                ),
+            )
+            support_urls = self._merge_urls(
+                support_urls,
+                self._extract_samsung_monitor_support_urls_from_html(
+                    body=body,
+                    base_url=category_url,
+                ),
+            )
+            candidate_urls = self._merge_urls(
+                candidate_urls,
+                self._extract_document_urls_from_html(
+                    body=body,
+                    base_url=category_url,
+                    allowed_document_domains=allowed_document_domains,
+                ),
+            )
+
+        for product_url in product_urls[:6]:
+            body = self._safe_request_text_url(url=product_url)
+            if not body:
+                continue
+            inspected_pages += 1
+            support_urls = self._merge_urls(
+                support_urls,
+                self._extract_samsung_monitor_support_urls_from_html(
+                    body=body,
+                    base_url=product_url,
+                ),
+            )
+            candidate_urls = self._merge_urls(
+                candidate_urls,
+                self._extract_document_urls_from_html(
+                    body=body,
+                    base_url=product_url,
+                    allowed_document_domains=allowed_document_domains,
+                ),
+            )
+
+        for support_url in self._merge_urls(
+            support_urls,
+            ["https://www.samsung.com/us/business/support/resource-center/?resource_type=Datasheets,Brochures"],
+        )[:4]:
+            body = self._safe_request_text_url(url=support_url)
+            if not body:
+                continue
+            inspected_pages += 1
+            candidate_urls = self._merge_urls(
+                candidate_urls,
+                self._extract_document_urls_from_html(
+                    body=body,
+                    base_url=support_url,
+                    allowed_document_domains=allowed_document_domains,
+                ),
+            )
+
+        candidate_urls = self._sort_urls_by_query_relevance(urls=candidate_urls, query=query)
+        candidate_urls = self._filter_primary_datasheet_urls(candidate_urls)
+        candidate_urls = self._filter_datasheet_urls_for_supplier(
+            urls=candidate_urls,
+            product_type="Monitor",
+            supplier="Samsung",
+        )
+        candidate_urls = self._select_output_urls(
+            urls=candidate_urls,
+            excluded_urls=excluded_urls,
+            max_results=max_results,
+        )
+        return SupplierDiscoveryResult(
+            strategy_name="samsung_monitor_category_support_docs",
+            candidate_urls=candidate_urls,
+            product_urls=product_urls[:12],
+            support_urls=support_urls[:12],
+            metadata={
+                "inspected_pages": inspected_pages,
+                "category_url_count": len(category_urls),
+            },
+        )
+
+    def _discover_samsung_monitor_download_center_docs(
+        self,
+        *,
+        homepage: str,
+        query: str,
+        excluded_urls: set[str],
+        max_results: int,
+    ) -> list[str]:
+        site_code = SAMSUNG_DOWNLOAD_CENTER_SITE_CODE
+        model_limit = self._direct_discovery_model_limit_for_supplier(
+            product_type="Monitor",
+            supplier="Samsung",
+            max_results=max_results,
+        )
+        popular_models = self._extract_samsung_download_center_popular_models(homepage=homepage)
+        queried_models = self._fetch_samsung_download_center_models_by_keyword(
+            site_code=site_code,
+            query=query,
+            limit=model_limit,
+        )
+        model_names: list[str] = []
+        seen_models: set[str] = set()
+        for value in (*popular_models, *queried_models):
+            normalized = " ".join((value or "").split()).strip()
+            if not normalized:
+                continue
+            compare = normalized.lower()
+            if compare in seen_models:
+                continue
+            seen_models.add(compare)
+            model_names.append(normalized)
+            if len(model_names) >= model_limit:
+                break
+        if not model_names:
+            return []
+        docs = self._fetch_samsung_download_center_docs_for_models(
+            site_code=site_code,
+            model_names=model_names,
+        )
+        output: list[str] = []
+        seen_urls: set[str] = set()
+        for doc in docs:
+            if not self._is_samsung_download_center_primary_doc(doc):
+                continue
+            url = " ".join((doc.get("filePath") or "").split()).strip()
+            if not url or not self._is_allowed_seed_language_url(url):
+                continue
+            normalized = self._normalize_compare_url(url)
+            if not normalized or normalized in seen_urls or normalized in excluded_urls:
+                continue
+            seen_urls.add(normalized)
+            output.append(url)
+            if len(output) >= max(1, int(max_results)):
+                break
+        if output:
+            self._log_info(
+                "supplier_direct_discovery_completed",
+                supplier="Samsung",
+                product_type="Monitor",
+                homepage=homepage,
+                query=query,
+                model_count=len(model_names),
+                candidate_count=len(output),
+            )
+        return output
+
+    def _discover_samsung_monitor_datasheet_urls(
+        self,
+        *,
+        homepage: str,
+        query: str,
+        excluded_urls: set[str],
+        max_results: int,
+    ) -> list[str]:
+        return self._discover_samsung_monitor_download_center_docs(
+            homepage=homepage,
+            query=query,
+            excluded_urls=excluded_urls,
+            max_results=max_results,
+        )
+
+    @staticmethod
+    def _samsung_monitor_category_urls(*, homepage: str) -> tuple[str, ...]:
+        output: list[str] = []
+        seen: set[str] = set()
+        for value in (
+            homepage,
+            "https://www.samsung.com/us/business/computing/monitors/",
+            "https://www.samsung.com/us/business/computing/monitors/explore/",
+            "https://www.samsung.com/us/business/monitors/viewfinity-high-resolution-monitor/",
+            "https://www.samsung.com/us/business/displays/",
+        ):
+            normalized = SupplierDatasheetCrawler._normalize_compare_url(value)
+            if not normalized or normalized in seen:
+                continue
+            seen.add(normalized)
+            output.append(value)
+        return tuple(output)
+
+    def _discover_sony_monitor_category_pdf_docs(
+        self,
+        *,
+        homepage: str,
+        query: str,
+        excluded_urls: set[str],
+        max_results: int,
+    ) -> SupplierDiscoveryResult:
+        category_urls = self._sony_monitor_category_urls(homepage=homepage)
+        product_urls: list[str] = []
+        candidate_urls: list[str] = []
+        inspected_pages = 0
+
+        for category_url in category_urls[:3]:
+            body = self._safe_request_text_url(url=category_url)
+            if not body:
+                body = self._safe_fetch_page_html_with_playwright(url=category_url)
+            if not body:
+                continue
+            inspected_pages += 1
+            product_urls = self._merge_urls(
+                product_urls,
+                self._extract_sony_monitor_product_urls_from_html(
+                    body=body,
+                    base_url=category_url,
+                ),
+            )
+            candidate_urls = self._merge_urls(
+                candidate_urls,
+                self._extract_sony_monitor_pdf_urls_from_html(
+                    body=body,
+                    base_url=category_url,
+                ),
+            )
+
+        candidate_urls = self._sort_urls_by_query_relevance(urls=candidate_urls, query=query)
+        candidate_urls = self._filter_primary_datasheet_urls(candidate_urls)
+        candidate_urls = self._filter_datasheet_urls_for_supplier(
+            urls=candidate_urls,
+            product_type="Monitor",
+            supplier="Sony",
+        )
+        candidate_urls = self._select_output_urls(
+            urls=candidate_urls,
+            excluded_urls=excluded_urls,
+            max_results=max_results,
+        )
+        return SupplierDiscoveryResult(
+            strategy_name="sony_monitor_category_pdf_docs",
+            candidate_urls=candidate_urls,
+            product_urls=product_urls[:24],
+            metadata={
+                "inspected_pages": inspected_pages,
+                "category_url_count": len(category_urls),
+            },
+        )
+
+    @staticmethod
+    def _sony_monitor_category_urls(*, homepage: str) -> tuple[str, ...]:
+        output: list[str] = []
+        seen: set[str] = set()
+        for value in (
+            "https://pro.sony/ue_US/products/pro-displays?cpint=spt-proside_projection",
+            homepage,
+            f"{homepage}?cpint=spt-proside_projection" if homepage and "?" not in homepage else "",
+            "https://pro.sony/ue_US/products/professional-displays?cpint=spt-proside_projection",
+        ):
+            normalized = " ".join((value or "").split()).strip()
+            if not normalized:
+                continue
+            compare = normalized.lower()
+            if compare in seen:
+                continue
+            seen.add(compare)
+            output.append(normalized)
+        return tuple(output)
+
+    def _extract_sony_monitor_product_urls_from_html(
+        self,
+        *,
+        body: str,
+        base_url: str,
+    ) -> list[str]:
+        output: list[str] = []
+        seen: set[str] = set()
+        for match in re.findall(r"/ue_US/products/pro-displays/[a-z0-9][a-z0-9\\-]+", body or "", flags=re.IGNORECASE):
+            normalized = self._normalize_url(base_url=base_url, raw_url=match)
+            if not normalized or not self._url_matches_domain(normalized, "pro.sony"):
+                continue
+            compare = self._normalize_compare_url(normalized)
+            if not compare or compare in seen:
+                continue
+            seen.add(compare)
+            output.append(normalized)
+        return output
+
+    def _extract_sony_monitor_pdf_urls_from_html(
+        self,
+        *,
+        body: str,
+        base_url: str,
+    ) -> list[str]:
+        output: list[str] = []
+        seen: set[str] = set()
+        product_urls = self._extract_sony_monitor_product_urls_from_html(body=body, base_url=base_url)
+        for product_url in product_urls:
+            pdf_url = self._sony_monitor_pdf_url_for_product_url(product_url)
+            compare = self._normalize_compare_url(pdf_url)
+            if not compare or compare in seen:
+                continue
+            seen.add(compare)
+            output.append(pdf_url)
+        return output
+
+    @staticmethod
+    def _sony_monitor_pdf_url_for_product_url(product_url: str) -> str:
+        parsed = urllib.parse.urlparse((product_url or "").strip())
+        path = (parsed.path or "").strip()
+        if not path:
+            return ""
+        pdf_path = path.replace("/ue_US/products/", "/ue_US/pdf/products/", 1)
+        return urllib.parse.urlunparse(
+            (
+                parsed.scheme or "https",
+                parsed.netloc or "pro.sony",
+                pdf_path,
+                "",
+                "",
+                "",
+            )
+        )
+
+    def _safe_fetch_page_html_with_playwright(self, *, url: str) -> str:
+        try:
+            return self._fetch_page_html_with_playwright(url=url)
+        except Exception:
+            return ""
+
+    def _safe_request_text_url(
+        self,
+        *,
+        url: str,
+        query_params: dict[str, object] | None = None,
+        headers: dict[str, str] | None = None,
+    ) -> str:
+        try:
+            return self._request_text_url(url=url, query_params=query_params, headers=headers)
+        except Exception:
+            return ""
+
+    @staticmethod
+    def _extract_urls_from_html_document(body: str) -> list[str]:
+        output: list[str] = []
+        seen: set[str] = set()
+        for raw_url in (
+            HTML_URL_PATTERN.findall(body or "")
+            + re.findall(r"https?://[^\s\"'<>]+", body or "", flags=re.IGNORECASE)
+        ):
+            candidate = " ".join((raw_url or "").split()).strip()
+            if not candidate or candidate in seen:
+                continue
+            seen.add(candidate)
+            output.append(candidate)
+        return output
+
+    def _extract_samsung_monitor_product_urls_from_html(
+        self,
+        *,
+        body: str,
+        base_url: str,
+    ) -> list[str]:
+        output: list[str] = []
+        seen: set[str] = set()
+        for raw_url in self._extract_urls_from_html_document(body):
+            normalized = self._normalize_url(base_url=base_url, raw_url=raw_url)
+            if not normalized or not self._url_matches_domain(normalized, "samsung.com"):
+                continue
+            parsed = urllib.parse.urlparse(normalized)
+            path = (parsed.path or "").strip().lower()
+            if not path:
+                continue
+            if path in {
+                "/us/business/computing/monitors/",
+                "/us/business/computing/monitors/explore/",
+                "/us/business/displays/",
+                "/us/business/support/",
+                "/us/business/support/resource-center/",
+            }:
+                continue
+            is_monitor_product = (
+                (path.startswith("/us/business/computing/monitors/") and path.count("/") >= 6)
+                or (path.startswith("/us/business/displays/") and path.count("/") >= 6)
+                or (path.startswith("/us/business/monitors/") and path.count("/") >= 5)
+            )
+            if not is_monitor_product:
+                continue
+            if any(
+                fragment in path
+                for fragment in ("/shop/", "/all-deals/", "/support/", "/partners/", "/success-stories/")
+            ):
+                continue
+            compare = self._normalize_compare_url(normalized)
+            if not compare or compare in seen:
+                continue
+            seen.add(compare)
+            output.append(normalized)
+        return output
+
+    def _extract_samsung_monitor_support_urls_from_html(
+        self,
+        *,
+        body: str,
+        base_url: str,
+    ) -> list[str]:
+        output: list[str] = []
+        seen: set[str] = set()
+        for raw_url in self._extract_urls_from_html_document(body):
+            normalized = self._normalize_url(base_url=base_url, raw_url=raw_url)
+            if not normalized or not self._url_matches_domain(normalized, "samsung.com"):
+                continue
+            lowered = normalized.lower()
+            if not any(
+                value in lowered
+                for value in (
+                    "/us/business/support/",
+                    "/us/support/downloads/",
+                    "/us/support/",
+                    "resource-center",
+                )
+            ):
+                continue
+            compare = self._normalize_compare_url(normalized)
+            if not compare or compare in seen:
+                continue
+            seen.add(compare)
+            output.append(normalized)
+            if compare == self._normalize_compare_url("https://www.samsung.com/us/business/support/resource-center/"):
+                filtered = "https://www.samsung.com/us/business/support/resource-center/?resource_type=Datasheets,Brochures"
+                filtered_compare = self._normalize_compare_url(filtered)
+                if filtered_compare and filtered_compare not in seen:
+                    seen.add(filtered_compare)
+                    output.append(filtered)
+        return output
+
+    def _extract_document_urls_from_html(
+        self,
+        *,
+        body: str,
+        base_url: str,
+        allowed_document_domains: tuple[str, ...],
+    ) -> list[str]:
+        output: list[str] = []
+        seen: set[str] = set()
+        for raw_url in self._extract_urls_from_html_document(body):
+            normalized = self._normalize_url(base_url=base_url, raw_url=raw_url)
+            if not normalized:
+                continue
+            if not self._url_matches_any_domain(normalized, allowed_document_domains):
+                continue
+            if not self._is_probable_datasheet_url(normalized):
+                continue
+            if not self._is_allowed_seed_language_url(normalized):
+                continue
+            compare = self._normalize_compare_url(normalized)
+            if not compare or compare in seen:
+                continue
+            seen.add(compare)
+            output.append(normalized)
+        return output
+
+    def _fetch_samsung_download_center_models_by_keyword(
+        self,
+        *,
+        site_code: str,
+        query: str,
+        limit: int,
+    ) -> list[str]:
+        payload = self._request_json_url(
+            url=f"{SAMSUNG_DOWNLOAD_CENTER_API_BASE}/productModelListByKeyword",
+            query_params={
+                "siteCode": site_code,
+                "searchKeyWord": query,
+                "sort": "ASC",
+            },
+        )
+        try:
+            items = payload["response"]["resultData"]["productModelList"]
+        except Exception:
+            return []
+        output: list[str] = []
+        seen: set[str] = set()
+        for item in items or []:
+            if not isinstance(item, dict):
+                continue
+            model_name = " ".join(str(item.get("modelName") or "").split()).strip()
+            if not model_name:
+                continue
+            compare = model_name.lower()
+            if compare in seen:
+                continue
+            seen.add(compare)
+            output.append(model_name)
+            if len(output) >= max(1, int(limit)):
+                break
+        return output
+
+    def _extract_samsung_download_center_popular_models(self, *, homepage: str) -> list[str]:
+        body = self._request_text_url(url=SAMSUNG_DOWNLOAD_CENTER_BASE_URL or homepage)
+        if not body:
+            return []
+        match = re.search(
+            r'data-sdf-prop="popularModels">(?P<payload>.*?)</li>',
+            body,
+            re.IGNORECASE | re.DOTALL,
+        )
+        if not match:
+            return []
+        try:
+            raw_payload = html.unescape(match.group("payload") or "")
+            decoded = json.loads(raw_payload)
+        except Exception:
+            return []
+        output: list[str] = []
+        seen: set[str] = set()
+        for entry in decoded or []:
+            if not isinstance(entry, dict):
+                continue
+            for model in entry.get("models") or []:
+                if not isinstance(model, dict):
+                    continue
+                model_name = " ".join(str(model.get("modelName") or "").split()).strip()
+                if not model_name:
+                    continue
+                compare = model_name.lower()
+                if compare in seen:
+                    continue
+                seen.add(compare)
+                output.append(model_name)
+        return output
+
+    def _fetch_samsung_download_center_docs_for_models(
+        self,
+        *,
+        site_code: str,
+        model_names: list[str],
+    ) -> list[dict[str, object]]:
+        workers = self._direct_discovery_worker_count_for_supplier(
+            product_type="Monitor",
+            supplier="Samsung",
+        )
+        output: list[dict[str, object]] = []
+        seen_keys: set[tuple[str, str]] = set()
+
+        def _fetch(model_name: str) -> tuple[str, list[dict[str, object]]]:
+            return (
+                model_name,
+                self._fetch_samsung_download_center_doc_list(
+                    site_code=site_code,
+                    model_name=model_name,
+                ),
+            )
+
+        with ThreadPoolExecutor(max_workers=max(1, min(workers, len(model_names)))) as executor:
+            for model_name, docs in executor.map(_fetch, model_names):
+                for doc in docs:
+                    url = " ".join(str(doc.get("filePath") or "").split()).strip()
+                    if not url:
+                        continue
+                    key = (model_name.lower(), self._normalize_compare_url(url) or url)
+                    if key in seen_keys:
+                        continue
+                    seen_keys.add(key)
+                    output.append(doc)
+        return output
+
+    def _fetch_samsung_download_center_doc_list(
+        self,
+        *,
+        site_code: str,
+        model_name: str,
+    ) -> list[dict[str, object]]:
+        payload = self._request_json_url(
+            url=f"{SAMSUNG_DOWNLOAD_CENTER_API_BASE}/modelDetailConts",
+            query_params={
+                "siteCode": site_code,
+                "modelName": model_name,
+                "defaultLangCode": "en",
+            },
+        )
+        try:
+            items = payload["response"]["resultData"]["downloadContents"]
+        except Exception:
+            return []
+        output: list[dict[str, object]] = []
+        for item in items or []:
+            if isinstance(item, dict):
+                output.append(item)
+        return output
+
+    @staticmethod
+    def _is_samsung_download_center_primary_doc(doc: dict[str, object]) -> bool:
+        text = " ".join(
+            str(doc.get(key) or "")
+            for key in ("category", "name", "realFileName")
+        ).lower()
+        if not text:
+            return False
+        if str(doc.get("downloadPermission") or "").strip().upper() == "Y":
+            return False
+        if not re.search(r"(datasheet|data[-\s]?sheet|spec|brochure)", text, re.IGNORECASE):
+            return False
+        if re.search(r"(manual|guide|firmware|release note|drawing|revit|leaflet|thermal)", text, re.IGNORECASE):
+            return False
+        return True
 
     @staticmethod
     def _repo_entrypoints_for_supplier(
@@ -1998,8 +3005,264 @@ class SupplierDatasheetCrawler:
         return tuple(output)
 
     @staticmethod
+    def _direct_discovery_model_limit_for_supplier(
+        *,
+        product_type: str | None,
+        supplier: str | None,
+        max_results: int,
+    ) -> int:
+        limit = max(1, int(max_results))
+        normalized_product_type = " ".join((product_type or "").split()).strip()
+        normalized_supplier = " ".join((supplier or "").split()).strip()
+        override = SUPPLIER_PRODUCT_TYPE_DIRECT_DISCOVERY_MODEL_LIMITS.get(
+            (normalized_product_type, normalized_supplier)
+        )
+        if override is not None:
+            limit = min(limit, max(1, int(override)))
+        return limit
+
+    @staticmethod
+    def _direct_discovery_worker_count_for_supplier(*, product_type: str | None, supplier: str | None) -> int:
+        normalized_product_type = " ".join((product_type or "").split()).strip()
+        normalized_supplier = " ".join((supplier or "").split()).strip()
+        return max(
+            1,
+            int(
+                SUPPLIER_PRODUCT_TYPE_DIRECT_DISCOVERY_WORKERS.get(
+                    (normalized_product_type, normalized_supplier),
+                    4,
+                )
+            ),
+        )
+
+    @staticmethod
+    def _should_skip_site_crawl_for_supplier(*, product_type: str | None, supplier: str | None) -> bool:
+        normalized_product_type = " ".join((product_type or "").split()).strip()
+        normalized_supplier = " ".join((supplier or "").split()).strip()
+        return (normalized_product_type, normalized_supplier) in SUPPLIER_PRODUCT_TYPE_DIRECT_DISCOVERY_ONLY
+
+    def _request_text_url(
+        self,
+        *,
+        url: str,
+        query_params: dict[str, object] | None = None,
+        headers: dict[str, str] | None = None,
+    ) -> str:
+        import urllib.request
+
+        target = self._build_request_url(url=url, query_params=query_params)
+        request = urllib.request.Request(
+            target,
+            headers={
+                "User-Agent": "Mozilla/5.0",
+                "Accept-Language": "en-US,en;q=0.9",
+                **(headers or {}),
+            },
+        )
+        with urllib.request.urlopen(request, timeout=max(5, self._timeout_ms // 1000)) as response:
+            return response.read().decode("utf-8", errors="ignore")
+
+    def _request_json_url(
+        self,
+        *,
+        url: str,
+        query_params: dict[str, object] | None = None,
+        headers: dict[str, str] | None = None,
+    ) -> dict[str, object]:
+        body = self._request_text_url(url=url, query_params=query_params, headers=headers)
+        payload = json.loads(body)
+        if not isinstance(payload, dict):
+            return {}
+        return payload
+
+    def _fetch_page_html_with_playwright(self, *, url: str) -> str:
+        try:
+            from playwright.sync_api import sync_playwright
+        except Exception:
+            return ""
+        try:
+            with sync_playwright() as playwright:
+                session_profile = build_session_profile(
+                    locale=self._locale,
+                    timezone_id=self._timezone_id,
+                )
+                browser = playwright.chromium.launch(
+                    headless=self._headless,
+                    args=chromium_launch_args(),
+                )
+                context_options = {"ignore_https_errors": True}
+                if self._stealth_enabled:
+                    context_options.update(
+                        user_agent=session_profile.user_agent,
+                        viewport=session_profile.viewport,
+                        locale=session_profile.locale,
+                        timezone_id=session_profile.timezone_id,
+                    )
+                context = browser.new_context(**context_options)
+                if self._stealth_enabled:
+                    try:
+                        context.add_init_script(STEALTH_INIT_SCRIPT)
+                    except Exception:
+                        pass
+                    try:
+                        context.set_extra_http_headers({"Accept-Language": "en-US,en;q=0.9"})
+                    except Exception:
+                        pass
+                page = context.new_page()
+                try:
+                    page.set_default_timeout(self._timeout_ms)
+                    page.goto(url, wait_until="domcontentloaded")
+                    self._wait_after_action(page, min_delay_ms=120, max_delay_ms=420)
+                    self._dismiss_popups(page)
+                    return page.content() or ""
+                finally:
+                    page.close()
+                    context.close()
+                    browser.close()
+        except Exception:
+            return ""
+
+    @staticmethod
+    def _build_request_url(*, url: str, query_params: dict[str, object] | None = None) -> str:
+        if not query_params:
+            return url
+        encoded = urllib.parse.urlencode(
+            {
+                key: value
+                for key, value in (query_params or {}).items()
+                if value is not None and str(value).strip() != ""
+            },
+            doseq=True,
+        )
+        if not encoded:
+            return url
+        separator = "&" if "?" in url else "?"
+        return f"{url}{separator}{encoded}"
+
+    @staticmethod
+    def _fallback_crawl_limit_for_supplier(
+        *,
+        product_type: str | None,
+        supplier: str | None,
+        max_results: int,
+        max_crawl_pages: int | None = None,
+    ) -> int:
+        limit = min(
+            max(10, int(max_crawl_pages if max_crawl_pages is not None else 1200)),
+            max(8, int(max_results) * 4),
+        )
+        normalized_product_type = " ".join((product_type or "").split()).strip()
+        normalized_supplier = " ".join((supplier or "").split()).strip()
+        override = SUPPLIER_PRODUCT_TYPE_FALLBACK_CRAWL_LIMITS.get(
+            (normalized_product_type, normalized_supplier)
+        )
+        if override is not None:
+            limit = min(limit, max(5, int(override)))
+        return limit
+
+    @staticmethod
+    def _max_output_urls_for_supplier(
+        *,
+        product_type: str | None,
+        supplier: str | None,
+        max_results: int,
+    ) -> int:
+        limit = max(1, int(max_results))
+        normalized_product_type = " ".join((product_type or "").split()).strip()
+        normalized_supplier = " ".join((supplier or "").split()).strip()
+        override = SUPPLIER_PRODUCT_TYPE_MAX_OUTPUT_URLS.get(
+            (normalized_product_type, normalized_supplier)
+        )
+        if override is not None:
+            limit = min(limit, max(1, int(override)))
+        return limit
+
+    @staticmethod
+    def _crawl_stall_limit_for_supplier(*, product_type: str | None, supplier: str | None) -> int:
+        normalized_product_type = " ".join((product_type or "").split()).strip()
+        normalized_supplier = " ".join((supplier or "").split()).strip()
+        return max(
+            4,
+            int(
+                SUPPLIER_PRODUCT_TYPE_CRAWL_STALL_LIMITS.get(
+                    (normalized_product_type, normalized_supplier),
+                    20,
+                )
+            ),
+        )
+
+    @staticmethod
+    def _fallback_extract_page_limit_for_supplier(*, product_type: str | None, supplier: str | None) -> int:
+        normalized_product_type = " ".join((product_type or "").split()).strip()
+        normalized_supplier = " ".join((supplier or "").split()).strip()
+        return max(
+            4,
+            int(
+                SUPPLIER_PRODUCT_TYPE_FALLBACK_EXTRACT_PAGE_LIMITS.get(
+                    (normalized_product_type, normalized_supplier),
+                    30,
+                )
+            ),
+        )
+
+    @staticmethod
+    def _should_stop_crawl_early(
+        *,
+        datasheet_candidate_count: int,
+        stagnant_pages: int,
+        stall_limit: int,
+    ) -> bool:
+        if datasheet_candidate_count < 40:
+            return False
+        return stagnant_pages >= max(4, int(stall_limit))
+
+    @staticmethod
+    def _is_denied_crawl_path(*, url: str, product_type: str | None, supplier: str | None) -> bool:
+        parsed = urllib.parse.urlparse((url or "").strip())
+        path = (parsed.path or "").lower().strip()
+        if not path:
+            return False
+        normalized_product_type = " ".join((product_type or "").split()).strip()
+        normalized_supplier = " ".join((supplier or "").split()).strip()
+        fragments = SUPPLIER_PRODUCT_TYPE_DENIED_CRAWL_PATH_FRAGMENTS.get(
+            (normalized_product_type, normalized_supplier),
+            (),
+        )
+        for fragment in fragments:
+            normalized_fragment = (fragment or "").strip().lower()
+            if normalized_fragment and normalized_fragment in path:
+                return True
+        return False
+
+    @staticmethod
+    def _filter_datasheet_urls_for_supplier(
+        *,
+        urls: list[str],
+        product_type: str | None,
+        supplier: str | None,
+    ) -> list[str]:
+        normalized_product_type = " ".join((product_type or "").split()).strip()
+        normalized_supplier = " ".join((supplier or "").split()).strip()
+        fragments = SUPPLIER_PRODUCT_TYPE_DENIED_DATASHEET_URL_FRAGMENTS.get(
+            (normalized_product_type, normalized_supplier),
+            (),
+        )
+        if not fragments:
+            return urls
+        output: list[str] = []
+        for url in urls:
+            lowered = (url or "").lower()
+            if any((fragment or "").strip().lower() in lowered for fragment in fragments):
+                continue
+            output.append(url)
+        return output
+
+    @staticmethod
     def _is_probable_datasheet_url(url: str) -> bool:
         lowered = (url or "").lower()
+        for pattern in PRIMARY_DATASHEET_URL_PATTERNS:
+            if pattern.search(lowered):
+                return True
         return ".pdf" in lowered or "datasheet" in lowered or "specification" in lowered
 
     @staticmethod
@@ -2030,11 +3293,13 @@ class SupplierDatasheetCrawler:
     @staticmethod
     def _is_primary_datasheet_url(url: str) -> bool:
         lowered = (url or "").lower()
-        if not lowered or ".pdf" not in lowered:
+        if not lowered:
             return False
         for pattern in PRIMARY_DATASHEET_URL_PATTERNS:
             if pattern.search(lowered):
                 return True
+        if ".pdf" not in lowered:
+            return False
         if AUXILIARY_DOCUMENT_HINT_PATTERN.search(lowered):
             return False
         return bool(PRIMARY_DATASHEET_HINT_PATTERN.search(lowered))

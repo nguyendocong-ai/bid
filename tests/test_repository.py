@@ -6,8 +6,21 @@ pytest.importorskip("sqlalchemy")
 
 from sqlalchemy import inspect, text
 
-from src.db.models import ProductVectorIndex, TbmtHardware
-from src.db.repository import ProductVectorInsertData, TbmtHardwareRepository, TbmtInsertData
+from src.db.models import (
+    DatasheetMetadata,
+    DatasheetStructuredSpec,
+    DatasheetTextCache,
+    ProductVectorIndex,
+    TbmtHardware,
+)
+from src.db.repository import (
+    DatasheetMetadataInsertData,
+    DatasheetStructuredSpecInsertData,
+    DatasheetTextCacheInsertData,
+    ProductVectorInsertData,
+    TbmtHardwareRepository,
+    TbmtInsertData,
+)
 from src.db.session import build_engine, build_session_factory, init_db
 from src.ai.vector_index import SimpleVectorIndexer
 
@@ -104,6 +117,9 @@ def test_init_db_auto_adds_raw_source_and_spec_version_columns() -> None:
     assert "raw_extracted_text" in columns
     assert "spec_extractor_version" in columns
     assert "suppliers" in columns
+    assert "datasheet_text_cache" in inspect(engine).get_table_names()
+    assert "datasheet_metadata" in inspect(engine).get_table_names()
+    assert "datasheet_structured_specs" in inspect(engine).get_table_names()
 
 
 def test_repository_upserts_product_vectors() -> None:
@@ -149,6 +165,297 @@ def test_repository_upserts_product_vectors() -> None:
         rows = session.query(ProductVectorIndex).all()
         assert len(rows) == 1
         assert rows[0].datasheet_url == "https://www.axis.com/datasheet-v2.pdf"
+
+
+def test_repository_upserts_and_reads_datasheet_raw_text_cache() -> None:
+    engine = build_engine("sqlite+pysqlite:///:memory:")
+    init_db(engine)
+    session_factory = build_session_factory(engine)
+
+    with session_factory() as session:
+        repo = TbmtHardwareRepository(session)
+        inserted = repo.upsert_datasheet_text_cache(
+            [
+                DatasheetTextCacheInsertData(
+                    datasheet_url="https://example.com/spec-a.pdf",
+                    raw_text="RAW TEXT A",
+                )
+            ]
+        )
+        assert inserted == 1
+
+        updated = repo.upsert_datasheet_text_cache(
+            [
+                DatasheetTextCacheInsertData(
+                    datasheet_url="https://example.com/spec-a.pdf/",
+                    raw_text="RAW TEXT A v2",
+                )
+            ]
+        )
+        assert updated == 1
+
+        rows = session.query(DatasheetTextCache).all()
+        assert len(rows) == 1
+        assert rows[0].normalized_url == "https://example.com/spec-a.pdf"
+
+        raw_map = repo.get_datasheet_raw_text_map(["https://example.com/spec-a.pdf"], max_chars=12000)
+    assert raw_map == {"https://example.com/spec-a.pdf": "RAW TEXT A v2"}
+
+
+def test_repository_reads_datasheet_raw_text_cache_in_batches() -> None:
+    engine = build_engine("sqlite+pysqlite:///:memory:")
+    init_db(engine)
+    session_factory = build_session_factory(engine)
+
+    with session_factory() as session:
+        repo = TbmtHardwareRepository(session)
+        inserts = [
+            DatasheetTextCacheInsertData(
+                datasheet_url=f"https://example.com/spec-{index}.pdf",
+                raw_text=f"RAW {index}",
+            )
+            for index in range(1105)
+        ]
+        inserted = repo.upsert_datasheet_text_cache(inserts)
+        assert inserted == 1105
+
+        raw_map = repo.get_datasheet_raw_text_map(
+            [f"https://example.com/spec-{index}.pdf" for index in range(1105)],
+            max_chars=0,
+        )
+
+    assert len(raw_map) == 1105
+    assert raw_map["https://example.com/spec-0.pdf"] == "RAW 0"
+    assert raw_map["https://example.com/spec-1104.pdf"] == "RAW 1104"
+
+
+def test_repository_expands_video_recorder_scope_to_storage_device() -> None:
+    assert TbmtHardwareRepository._expand_product_type_scope("Video recorder") == (
+        "Video recorder",
+        "Storage device",
+    )
+
+
+def test_repository_expands_measurement_instrument_scope_to_related_catalog_types() -> None:
+    assert TbmtHardwareRepository._expand_product_type_scope("Measurement instrument") == (
+        "Measurement instrument",
+        "Camera",
+        "Electrical equipment",
+        "PCB & electronic board",
+    )
+
+
+def test_repository_expands_computer_accessory_scope_to_computer() -> None:
+    assert TbmtHardwareRepository._expand_product_type_scope("Computer accessory") == (
+        "Computer accessory",
+        "Computer",
+    )
+
+
+def test_repository_upserts_and_prefers_datasheet_metadata_table() -> None:
+    engine = build_engine("sqlite+pysqlite:///:memory:")
+    init_db(engine)
+    session_factory = build_session_factory(engine)
+
+    with session_factory() as session:
+        repo = TbmtHardwareRepository(session)
+        repo.upsert_product_vectors(
+            [
+                ProductVectorInsertData(
+                    vector_key="META-VEC-1",
+                    ma_tbmt="TBMT-META",
+                    device_index=1,
+                    product_type="Camera",
+                    supplier="Axis",
+                    product_name="Short camera name",
+                    datasheet_url="https://example.com/camera.pdf",
+                    content="camera spec",
+                    embedding="[0.1,0.2,0.3]",
+                )
+            ]
+        )
+        inserted = repo.upsert_datasheet_metadata(
+            [
+                DatasheetMetadataInsertData(
+                    datasheet_url="https://example.com/camera.pdf",
+                    product_type="Camera",
+                    supplier="Axis Communications",
+                    product_name="AXIS P3265-LVE Outdoor Dome Camera",
+                    model_hint="P3265-LVE",
+                    source_kind="vendor_catalog",
+                    content_hash="abc123",
+                )
+            ]
+        )
+        assert inserted == 1
+
+        rows = session.query(DatasheetMetadata).all()
+        assert len(rows) == 1
+        assert rows[0].model_hint == "P3265-LVE"
+        assert rows[0].source_kind == "vendor_catalog"
+        assert rows[0].content_hash == "abc123"
+
+        metadata_map = repo.get_datasheet_metadata_map(["https://example.com/camera.pdf"])
+
+    assert metadata_map == {
+        "https://example.com/camera.pdf": {
+            "product_name": "AXIS P3265-LVE Outdoor Dome Camera",
+            "supplier": "Axis Communications",
+        }
+    }
+
+
+def test_repository_lists_original_datasheet_urls_and_cached_raw_text_urls() -> None:
+    engine = build_engine("sqlite+pysqlite:///:memory:")
+    init_db(engine)
+    session_factory = build_session_factory(engine)
+
+    with session_factory() as session:
+        repo = TbmtHardwareRepository(session)
+        repo.upsert_product_vectors(
+            [
+                ProductVectorInsertData(
+                    vector_key="URLS-1",
+                    ma_tbmt="TBMT-URLS",
+                    device_index=1,
+                    product_type="Monitor",
+                    supplier="Sony",
+                    product_name="Spec A",
+                    datasheet_url="https://Example.com/Spec-A.pdf",
+                    content="summary a",
+                    embedding="[0.1,0.2]",
+                )
+            ]
+        )
+        repo.insert_record(
+            TbmtInsertData(
+                ma_tbmt="TBMT-URLS-2",
+                title="Spec list",
+                product_type="Monitor",
+                technical_spec_text="spec",
+                matched_product_name=None,
+                datasheet_url="https://Example.com/Spec-B.pdf https://example.com/spec-a.pdf",
+                source_url="https://example.com/tbmt",
+            )
+        )
+        repo.upsert_datasheet_text_cache(
+            [
+                DatasheetTextCacheInsertData(
+                    datasheet_url="https://example.com/spec-b.pdf",
+                    raw_text="RAW TEXT B",
+                )
+            ]
+        )
+
+        assert repo.list_datasheet_urls() == [
+            "https://Example.com/Spec-A.pdf",
+            "https://Example.com/Spec-B.pdf",
+        ]
+        assert repo.list_cached_datasheet_raw_text_urls() == {"https://example.com/spec-b.pdf"}
+
+
+def test_repository_lists_datasheet_metadata_seed_items_from_vectors() -> None:
+    engine = build_engine("sqlite+pysqlite:///:memory:")
+    init_db(engine)
+    session_factory = build_session_factory(engine)
+
+    with session_factory() as session:
+        repo = TbmtHardwareRepository(session)
+        repo.upsert_product_vectors(
+            [
+                ProductVectorInsertData(
+                    vector_key="SEED-1",
+                    ma_tbmt="TBMT-SEED",
+                    device_index=1,
+                    product_type="Camera",
+                    supplier="Axis",
+                    product_name="AXIS P3265-LVE",
+                    datasheet_url="https://example.com/camera.pdf",
+                    content="camera spec",
+                    embedding="[0.1,0.2]",
+                ),
+                ProductVectorInsertData(
+                    vector_key="SEED-2",
+                    ma_tbmt="TBMT-SEED",
+                    device_index=2,
+                    product_type="Camera",
+                    supplier="",
+                    product_name="AXIS P3265-LVE Outdoor Dome Camera",
+                    datasheet_url="https://example.com/camera.pdf",
+                    content="camera spec 2",
+                    embedding="[0.3,0.4]",
+                ),
+            ]
+        )
+
+        items = repo.list_datasheet_metadata_seed_items()
+
+    assert items == [
+        DatasheetMetadataInsertData(
+            datasheet_url="https://example.com/camera.pdf",
+            product_type="Camera",
+            supplier="Axis",
+            product_name="AXIS P3265-LVE Outdoor Dome Camera",
+            model_hint=None,
+            source_kind="vector_index",
+            content_hash=None,
+        )
+    ]
+
+
+def test_repository_upserts_and_reads_datasheet_structured_specs() -> None:
+    engine = build_engine("sqlite+pysqlite:///:memory:")
+    init_db(engine)
+    session_factory = build_session_factory(engine)
+
+    with session_factory() as session:
+        repo = TbmtHardwareRepository(session)
+        inserted = repo.upsert_datasheet_structured_specs(
+            [
+                DatasheetStructuredSpecInsertData(
+                    datasheet_url="https://example.com/spec-a.pdf",
+                    product_type="Monitor",
+                    entry_count=2,
+                    specs_json='[{"label":"Brightness","value":"500 nits","normalized_label":"brightness"}]',
+                    source_kind="vendor_catalog",
+                    content_hash="hash-a",
+                )
+            ]
+        )
+        assert inserted == 1
+
+        updated = repo.upsert_datasheet_structured_specs(
+            [
+                DatasheetStructuredSpecInsertData(
+                    datasheet_url="https://example.com/spec-a.pdf/",
+                    product_type="Monitor",
+                    entry_count=1,
+                    specs_json='[{"label":"Resolution","value":"3840 x 2160","normalized_label":"resolution"}]',
+                    source_kind="backfill_raw_text",
+                    content_hash="hash-b",
+                )
+            ]
+        )
+        assert updated == 1
+
+        rows = session.query(DatasheetStructuredSpec).all()
+        assert len(rows) == 1
+        assert rows[0].content_hash == "hash-b"
+        assert rows[0].entry_count == 1
+
+        spec_map = repo.get_datasheet_structured_spec_map(["https://example.com/spec-a.pdf"])
+        hash_map = repo.list_datasheet_structured_spec_hashes()
+
+    assert spec_map == {
+        "https://example.com/spec-a.pdf": [
+            {
+                "label": "Resolution",
+                "value": "3840 x 2160",
+                "normalized_label": "resolution",
+            }
+        ]
+    }
+    assert hash_map == {"https://example.com/spec-a.pdf": "hash-b"}
 
 
 def test_repository_finds_best_vector_match_by_similarity() -> None:
@@ -200,6 +507,50 @@ def test_repository_finds_best_vector_match_by_similarity() -> None:
         assert match is not None
         assert match.product_name == "AXIS P3265-LVE"
         assert match.datasheet_url == "https://www.axis.com/datasheet.pdf"
+
+
+def test_repository_get_datasheet_metadata_map_returns_product_name_and_supplier() -> None:
+    engine = build_engine("sqlite+pysqlite:///:memory:")
+    init_db(engine)
+    session_factory = build_session_factory(engine)
+
+    with session_factory() as session:
+        repo = TbmtHardwareRepository(session)
+        repo.upsert_product_vectors(
+            [
+                ProductVectorInsertData(
+                    vector_key="META-1",
+                    ma_tbmt="TBMT-META",
+                    device_index=1,
+                    product_type="Camera",
+                    supplier="Axis",
+                    product_name="AXIS P3265-LVE",
+                    datasheet_url="https://example.com/camera.pdf",
+                    content="camera spec",
+                    embedding="[0.1,0.2,0.3]",
+                ),
+                ProductVectorInsertData(
+                    vector_key="META-2",
+                    ma_tbmt="TBMT-META",
+                    device_index=2,
+                    product_type="Camera",
+                    supplier="",
+                    product_name="AXIS P3265-LVE Outdoor Dome Camera",
+                    datasheet_url="https://example.com/camera.pdf",
+                    content="camera spec v2",
+                    embedding="[0.2,0.2,0.2]",
+                ),
+            ]
+        )
+
+        metadata_map = repo.get_datasheet_metadata_map(["https://example.com/camera.pdf"])
+
+    assert metadata_map == {
+        "https://example.com/camera.pdf": {
+            "product_name": "AXIS P3265-LVE Outdoor Dome Camera",
+            "supplier": "Axis",
+        }
+    }
 
 
 def test_repository_search_product_vector_matches_ranked_top_k() -> None:
@@ -310,6 +661,43 @@ def test_repository_search_product_vector_matches_filter_product_type_and_suppli
 
         assert len(results) == 1
         assert results[0].supplier == "Axis"
+
+
+def test_repository_search_product_vector_matches_expands_camera_accessory_scope_to_camera() -> None:
+    engine = build_engine("sqlite+pysqlite:///:memory:")
+    init_db(engine)
+    session_factory = build_session_factory(engine)
+
+    with session_factory() as session:
+        repo = TbmtHardwareRepository(session)
+        indexer = SimpleVectorIndexer(dimensions=64)
+        repo.upsert_product_vectors(
+            [
+                ProductVectorInsertData(
+                    vector_key="VEC-CAM-MOUNT-AXIS",
+                    ma_tbmt="CATALOG",
+                    device_index=1,
+                    product_type="Camera",
+                    supplier="Axis",
+                    product_name="AXIS T91G61 Wall Mount",
+                    datasheet_url="https://www.axis.com/t91g61.pdf",
+                    content="camera wall mount bracket outdoor",
+                    embedding=SimpleVectorIndexer._to_embedding_json(
+                        indexer.embed_text("camera wall mount bracket outdoor")
+                    ),
+                ),
+            ]
+        )
+
+        results = repo.search_product_vector_matches(
+            query_embedding=indexer.embed_text("camera wall mount bracket outdoor"),
+            product_type="Camera accessory",
+            min_score=0.0,
+            top_k=5,
+        )
+
+        assert len(results) == 1
+        assert results[0].product_name == "AXIS T91G61 Wall Mount"
 
 
 def test_repository_list_known_datasheet_urls_reads_vector_and_tbmt_sources() -> None:

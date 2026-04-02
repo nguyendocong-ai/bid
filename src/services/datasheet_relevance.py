@@ -19,6 +19,7 @@ SPEC_SHORT_TOKEN_PATTERN = re.compile(
 SPEC_INCH_PATTERN = re.compile(r"\b\d{1,3}(?:[.,]\d+)?(?:\s*|-)\s*inch\b", re.IGNORECASE)
 SPEC_BULLET_PATTERN = re.compile(r"^\s*[-+•●◦▪‣?]\s*")
 NUMBERED_ITEM_HEADER_PATTERN = re.compile(r"^\s*(\d{1,2})\s+(.+?)\s*$")
+NUMBERED_OR_HIERARCHICAL_ITEM_PREFIX_PATTERN = re.compile(r"^\s*\d{1,2}(?:\.\d{1,2}){0,2}\s+")
 PAGE_NUMBER_LINE_PATTERN = re.compile(r"^\s*\d{2,4}\s*$")
 JSON_NAMED_VALUE_PATTERN = re.compile(
     r'"name":"(?P<label>(?:\\.|[^"\\]){1,160})"(?:(?!"name":).){0,1600}?"value":"(?P<value>(?:\\.|[^"\\]){1,600})"',
@@ -80,6 +81,7 @@ SPEC_CATEGORY_TERMS: dict[str, tuple[str, ...]] = {
     "switch_features": ("vlan", "stp", "rstp", "mstp", "ospf", "bgp", "acl", "lacp", "igmp", "dhcp snooping"),
     "storage_recording": ("nvr", "dvr", "recording", "video output", "incoming bandwidth", "outgoing bandwidth"),
     "cable_spec": ("cat6", "cat5", "utp", "fiber", "single mode", "multimode", "awg", "odf", "sfp module"),
+    "network_connector": ("rj45 connector", "connector", "modular plug", "8p8c", "keystone", "jack"),
     "warranty": ("bao hanh", "warranty", "warranty period"),
 }
 SUMMARY_PREFERRED_PREFIXES = (
@@ -483,6 +485,16 @@ TECHNICAL_SPEC_FIELD_HINTS: dict[str, tuple[str, ...]] = {
         "dhcp snooping",
         "lacp",
     ),
+    "network_connector": (
+        "rj45 connector",
+        "connector",
+        "modular plug",
+        "module plug",
+        "8p8c",
+        "8p/8c",
+        "keystone",
+        "jack",
+    ),
 }
 CANONICAL_TECHNICAL_SPEC_LABELS = {
     "cpu": "CPU:",
@@ -561,6 +573,7 @@ TECHNICAL_SPEC_ENGLISH_HINTS: dict[str, tuple[str, ...]] = {
     "forwarding_rate": ("forwarding",),
     "mac_table": ("mac address", "mac table"),
     "switch_features": ("feature", "qos", "vlan", "snmp"),
+    "network_connector": ("connector", "modular plug", "8p8c", "jack", "keystone", "rj45"),
 }
 # Reassign with stable Unicode-safe literals so formatter can emit short Vietnamese labels
 # even when earlier edits introduced mojibake in source control.
@@ -601,6 +614,7 @@ TECHNICAL_SPEC_LABEL_VARIANTS = {
         "Ho tro cac tinh nang co ban:",
         "Features:",
     ),
+    "network_connector": ("\u0110\u1ea7u m\u1ea1ng:", "Dau mang:", "Connector:"),
     "storage_capacity": (
         "Dung l\u01b0\u1ee3ng \u1ed5 c\u1ee9ng:",
         "Dung luong o cung:",
@@ -639,6 +653,19 @@ TECHNICAL_SPEC_LABEL_VARIANTS = {
 }
 EMBEDDED_TECHNICAL_LABEL_SPLIT_PATTERN = re.compile(
     r"\s+(?=(?:"
+    r"Do\s+phan\s+giai(?:\s+toi\s+da|\s+toi\s+thieu)?|"
+    r"Thoi\s+gian\s+man\s+trap|"
+    r"Do\s+sang\s+toi\s+thieu|"
+    r"Bo\s+loc\s+cat\s+IR|"
+    r"Dieu\s+chinh\s+goc|"
+    r"Loai\s+ong\s+kinh|"
+    r"Do\s+dai\s+tieu\s+cu(?:\s*&\s*FOV)?|"
+    r"(?:Tam\s+quan\s+sat|Tam\s+nhin)\s+hong\s+ngoai|"
+    r"Hong\s+ngoai\s*\(IR\)|"
+    r"Toc\s+do\s+khung\s+hinh|"
+    r"Chuan\s+nen|"
+    r"Giao\s+thuc|"
+    r"Alarm\s+event|"
     r"Dung\s+l(?:u[oô]ng)\s+o\s+cung|"
     r"Kich\s+thuoc|"
     r"Toc\s+do\s+quay|"
@@ -1269,7 +1296,7 @@ def _looks_like_standalone_spec_line(line: str) -> bool:
         return True
     return bool(
         re.search(
-            r"\b(cam bien|cmos|min illumination|h\.265|h\.264|encoding|wdr|day night|3d nr|roi|awb|agc|blc|hlc|fixed lens|lens|ir|micro|audio input|audio output|giao thuc|protocol|onvif|alarm event|tripwire|intrusion|scene changing|audio detection|smd|sdk|api|chrome|firefox|internet explorer|ip67|ik10|ik08|poe)\b",
+            r"\b(do phan giai|thoi gian man trap|do sang toi thieu|bo loc cat ir|dieu chinh goc|loai ong kinh|do dai tieu cu|cam bien|cmos|min illumination|toc do khung hinh|h\.265|h\.264|encoding|wdr|day night|3d nr|roi|awb|agc|blc|hlc|fixed lens|lens|ir|micro|audio input|audio output|giao thuc|protocol|onvif|alarm event|tripwire|intrusion|scene changing|audio detection|smd|sdk|api|chrome|firefox|internet explorer|ip67|ik10|ik08|poe)\b",
             normalized,
         )
     )
@@ -1294,6 +1321,17 @@ def _split_embedded_technical_spec_entry(entry: str) -> list[str]:
     parts = [part.strip() for part in EMBEDDED_TECHNICAL_LABEL_SPLIT_PATTERN.split(cleaned) if part and part.strip()]
     if len(parts) <= 1:
         return [entry.strip()]
+
+    first_part = parts[0]
+    normalized_first_part = normalize_for_spec_match(first_part)
+    if (
+        first_part
+        and ":" not in first_part
+        and NUMBERED_OR_HIERARCHICAL_ITEM_PREFIX_PATTERN.match(normalized_first_part)
+    ):
+        parts = parts[1:]
+    if not parts:
+        return []
 
     return [f"{bullet_prefix}{part}".strip() if bullet_prefix else part for part in parts]
 
@@ -1329,6 +1367,8 @@ def _looks_like_english_technical_label(normalized_label: str) -> bool:
 
 
 def _should_preserve_raw_technical_label(field_key: str, raw_label: str) -> bool:
+    if NUMBERED_OR_HIERARCHICAL_ITEM_PREFIX_PATTERN.match(normalize_for_spec_match(raw_label)):
+        return False
     normalized_label = normalize_for_spec_match(raw_label)
     short_labels = {
         normalize_for_spec_match(label)
@@ -1457,11 +1497,36 @@ TECHNICAL_SPEC_DISPLAY_VALUE_PREFIX_PATTERNS: dict[str, tuple[str, ...]] = {
     "switch_features": (
         r"^(?:hỗ trợ các tính năng cơ bản|ho tro cac tinh nang co ban|features?)\s*[:,-]?\s*",
     ),
+    "network_connector": (
+        r"^(?:dau mang|dau noi mang|connector|modular plug|keystone jack|jack)\s*[:,-]?\s*",
+    ),
 }
 
 TECHNICAL_SPEC_DISPLAY_VALUE_PREFIX_PATTERNS["display_ports"] = (
     r"^(?:ports?|multiple inputs?|inputs?|input)\s*[:,-]?\s*",
 )
+
+TRAILING_PROCUREMENT_UNIT_PATTERN = re.compile(
+    r"\s+(?:chiec|chi[eế]c|cai|c[aá]i|bo|b[oộ]|thung|th[uù]ng|tui|t[uú]i|cuon|cu[oộ]n|met|m[eé]t|m|soi|s[oợ]i|hop|h[oộ]p|goi|g[oó]i|cay|c[aâ]y|cap|c[aặ]p)\s+\d+(?:[.,]\d+)?(?:\s*x\s*\d+)?$",
+    re.IGNORECASE,
+)
+
+TRAILING_COUNT_MULTIPLIER_PATTERN = re.compile(
+    r"(?:\b(?:\d+(?:[.,]\d+)?(?:tb|gb|mb|kb|fo|u|mp|rpm|hz|w|v|a|mm|cm|m|inch|in)?|cat5e?|cat6a?|rj45))\s*[x×]\s*\d+$",
+    re.IGNORECASE,
+)
+
+
+def strip_trailing_procurement_unit(value: str) -> str:
+    if "\n" in (value or ""):
+        return (value or "").strip()
+    cleaned = re.sub(r"\s+", " ", value or "").strip()
+    if not cleaned:
+        return ""
+    stripped = TRAILING_PROCUREMENT_UNIT_PATTERN.sub("", cleaned).strip()
+    if TRAILING_COUNT_MULTIPLIER_PATTERN.search(stripped):
+        stripped = re.sub(r"\s*[x×]\s*\d+$", "", stripped, flags=re.IGNORECASE).strip()
+    return stripped or cleaned
 
 
 def _extract_display_technical_spec_value(entry: str, field_key: str) -> str:
@@ -1481,6 +1546,8 @@ def _extract_display_technical_spec_value(entry: str, field_key: str) -> str:
             value = stripped
             break
 
+    if field_key not in {"resolution", "display_resolution"}:
+        value = strip_trailing_procurement_unit(value)
     return value.strip(" -,:;.")
 
 
@@ -1501,7 +1568,7 @@ def format_technical_spec_text_for_display(technical_spec_text: str) -> str:
         if field_key and field_key in seen_fields:
             continue
         if not field_key:
-            display_entry = cleaned_entry
+            display_entry = strip_trailing_procurement_unit(cleaned_entry)
         else:
             seen_fields.add(field_key)
             display_label = _format_technical_spec_label(cleaned_entry) or cleaned_entry
@@ -1577,7 +1644,7 @@ def _field_match_chunk_limit(field_key: str) -> int:
         "resolution": 2,
         "image_sensor": 1,
         "min_illumination": 1,
-        "lens_fov": 1,
+        "lens_fov": 2,
         "ir_range": 1,
         "frame_rate": 4,
         "video_compression": 3,
@@ -1598,6 +1665,7 @@ def _field_match_chunk_limit(field_key: str) -> int:
         "forwarding_rate": 1,
         "mac_table": 1,
         "switch_features": 6,
+        "network_connector": 3,
     }.get(field_key, 2)
 
 
@@ -1697,6 +1765,7 @@ def _compact_chunk_for_display(field_key: str, chunk: str) -> str:
         "forwarding_rate",
         "mac_table",
         "switch_features",
+        "network_connector",
     }:
         return body
 
@@ -1865,8 +1934,26 @@ def _identify_technical_spec_field(entry: str) -> str:
         return "image_sensor"
     if "do nhay sang" in label_core or label_core == "min illumination":
         return "min_illumination"
+    connector_terms = ("modular plug", "connector", "jack", "keystone", "8p8c", "8p/8c", "phich cam")
     if (
-        "do dai tieu cu" in label_core
+        (("dau mang" in label_core or "dau noi mang" in label_core) and (raw_label.endswith(":") or any(term in normalized_entry for term in connector_terms)))
+        or "modular plug" in label_core
+        or "connector" in label_core
+        or "keystone" in label_core
+        or "8p8c" in label_core
+        or "8p/8c" in label_core
+        or "phich cam" in label_core
+        or "jack" in label_core
+        or (
+            "rj45" in label_core
+            and any(term in normalized_entry for term in connector_terms)
+        )
+    ):
+        return "network_connector"
+    if (
+        "loai ong kinh" in label_core
+        or "ong kinh" in label_core
+        or "do dai tieu cu" in label_core
         or label_core == "tieu cu"
         or "diagonal fov" in label_core
         or label_core == "fov"
@@ -2321,6 +2408,7 @@ def _merge_field_match_with_direct_chunks(
         "resolution",
         "image_sensor",
         "min_illumination",
+        "lens_fov",
         "ir_range",
         "frame_rate",
         "video_compression",
@@ -2340,6 +2428,7 @@ def _merge_field_match_with_direct_chunks(
         "forwarding_rate",
         "mac_table",
         "switch_features",
+        "network_connector",
     }:
         return match
     direct_chunks = _extract_direct_field_chunks(
@@ -2486,15 +2575,19 @@ def _build_aligned_datasheet_blocks(
             continue
         if field_key:
             existing_fields.add(field_key)
-            seen_fields.add(field_key)
         match = extract_best_matching_datasheet_chunk(
             entry,
             datasheet_content,
             include_non_spec_labels=include_non_spec_labels,
         )
-        if match:
-            any_match = True
-        blocks.append(_format_aligned_entry_block(entry, match))
+        if not match:
+            continue
+        any_match = True
+        if field_key:
+            seen_fields.add(field_key)
+        formatted_block = _format_aligned_entry_block(entry, match)
+        if formatted_block:
+            blocks.append(formatted_block)
 
     extra_blocks = _build_missing_datasheet_extra_blocks(
         existing_fields=existing_fields,

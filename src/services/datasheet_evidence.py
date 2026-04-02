@@ -1,0 +1,356 @@
+from __future__ import annotations
+
+import re
+from typing import Any
+
+from src.services.datasheet_relevance import (
+    extract_relevant_datasheet_specs,
+    summarize_datasheet_content,
+)
+
+
+_REPEATED_LABEL_PATTERN = re.compile(
+    r"^(?P<prefix>-\s*)?(?P<label>[^:\n]+):\s+(?P=label):\s+(?P<rest>.+)$",
+    re.IGNORECASE,
+)
+_LABELED_LINE_PATTERN = re.compile(
+    r"^(?P<prefix>[-+•?]\s*)?(?P<label>[^:\n]+):\s*(?P<value>.+)$",
+    re.IGNORECASE,
+)
+_LOW_SIGNAL_FRAGMENT_PATTERN = re.compile(r"^(?:with|and|or|va|voi|n/?a|none|null|\W*)$", re.IGNORECASE)
+_LABEL_REJECT_TERMS: dict[str, tuple[str, ...]] = {
+    "cpu": ("graphics", "gpu", "nvidia", "radeon", "ssd", "hdd", "storage", "windows", "operating system", "ddr", "dimm"),
+    "memory": ("graphics", "gpu", "nvidia", "radeon", "ssd", "hdd", "storage", "processor", "cpu", "cores", "threads", "cache", "windows", "operating system"),
+    "hard disks": ("graphics", "gpu", "nvidia", "radeon", "processor", "cpu", "cores", "threads", "windows", "operating system", "ddr", "dimm"),
+    "graphic card": ("ssd", "hdd", "storage", "processor", "cpu", "windows", "operating system"),
+    "window": ("processor", "cpu", "ghz", "cores", "threads", "cache", "ssd", "hdd", "storage", "graphics", "gpu", "dimm", "ddr"),
+    "form factor": ("processor", "cpu", "ghz", "windows", "graphics", "ssd", "hdd", "storage"),
+    "power": ("processor", "cpu", "windows", "graphics", "ssd", "hdd", "storage"),
+}
+
+
+def render_normalized_datasheet_specs(normalized_specs: Any) -> str:
+    lines: list[str] = []
+    for label, value in _iter_normalized_spec_pairs(normalized_specs):
+        lines.append(f"{label}: {value}")
+    return "\n".join(lines)
+
+
+def render_structured_datasheet_specs(structured_specs: list[dict[str, str]] | None) -> str:
+    lines: list[str] = []
+    for item in structured_specs or []:
+        label = _clean_spec_label(
+            item.get("label")
+            or item.get("field_name")
+            or item.get("normalized_label")
+            or ""
+        )
+        value = _clean_spec_value(item.get("value") or item.get("normalized_value") or "")
+        if not label or not value:
+            continue
+        lines.append(f"{label}: {value}")
+    return "\n".join(lines)
+
+
+def dedupe_datasheet_spec_labels(value: str) -> str:
+    output: list[str] = []
+    ordered_items: list[tuple[str, str]] = []
+    labeled_entries: dict[str, dict[str, Any]] = {}
+    seen_unlabeled: set[str] = set()
+    for raw_line in (value or "").splitlines():
+        line = raw_line.rstrip()
+        match = _REPEATED_LABEL_PATTERN.match(line)
+        if match:
+            prefix = match.group("prefix") or ""
+            label = match.group("label").strip()
+            rest = match.group("rest").strip()
+            line = f"{prefix}{label}: {rest}"
+        labeled_match = _LABELED_LINE_PATTERN.match(line.strip())
+        if not labeled_match:
+            signature = re.sub(r"\s+", " ", line).strip().lower()
+            if signature and signature not in seen_unlabeled:
+                seen_unlabeled.add(signature)
+                ordered_items.append(("text", line))
+            continue
+
+        prefix = labeled_match.group("prefix") or ""
+        label = labeled_match.group("label").strip()
+        label_key = _normalize_label_key(label)
+        value_text = labeled_match.group("value").strip()
+        if not label_key or not value_text:
+            signature = re.sub(r"\s+", " ", line).strip().lower()
+            if signature and signature not in seen_unlabeled:
+                seen_unlabeled.add(signature)
+                ordered_items.append(("text", line))
+            continue
+
+        entry = labeled_entries.get(label_key)
+        if entry is None:
+            entry = {"prefix": prefix, "label": label, "fragments": []}
+            labeled_entries[label_key] = entry
+            ordered_items.append(("label", label_key))
+        for fragment in _split_value_fragments(value_text):
+            cleaned_fragment = _clean_fragment(fragment)
+            if not cleaned_fragment:
+                continue
+            if not _fragment_is_allowed_for_label(label_key, cleaned_fragment):
+                continue
+            _append_unique_fragment(entry["fragments"], cleaned_fragment)
+
+    for item_type, payload in ordered_items:
+        if item_type == "text":
+            output.append(payload)
+            continue
+        entry = labeled_entries.get(payload)
+        if not entry:
+            continue
+        fragments = entry.get("fragments") or []
+        if not fragments:
+            continue
+        prefix = str(entry.get("prefix") or "")
+        label = str(entry.get("label") or "").strip()
+        output.append(f"{prefix}{label}: {'; '.join(fragments)}")
+    return "\n".join(output).strip()
+
+
+def build_preferred_datasheet_spec_text(
+    *,
+    technical_spec_text: str,
+    datasheet_content: str = "",
+    datasheet_raw_text: str = "",
+    structured_specs: list[dict[str, str]] | None = None,
+    normalized_specs: Any = None,
+) -> str:
+    evidence_sources = _collect_evidence_sources(
+        datasheet_content=datasheet_content,
+        datasheet_raw_text=datasheet_raw_text,
+        structured_specs=structured_specs,
+        normalized_specs=normalized_specs,
+    )
+    if not evidence_sources:
+        return ""
+
+    normalized_technical_spec = (technical_spec_text or "").strip()
+    if normalized_technical_spec:
+        extracted_lines: list[str] = []
+        seen_extracted_lines: set[str] = set()
+        combined_evidence = build_datasheet_relevance_corpus(
+            datasheet_content=datasheet_content,
+            datasheet_raw_text=datasheet_raw_text,
+            structured_specs=structured_specs,
+            normalized_specs=normalized_specs,
+            max_total_chars=16000,
+            max_raw_chars=12000,
+            max_content_chars=6000,
+        )
+        if combined_evidence:
+            extracted = extract_relevant_datasheet_specs(normalized_technical_spec, combined_evidence)
+            _extend_unique_extracted_lines(extracted_lines, seen_extracted_lines, extracted)
+        for source in evidence_sources:
+            extracted = extract_relevant_datasheet_specs(normalized_technical_spec, source)
+            _extend_unique_extracted_lines(extracted_lines, seen_extracted_lines, extracted)
+        if extracted_lines:
+            return dedupe_datasheet_spec_labels("\n".join(extracted_lines))
+
+    for source in evidence_sources:
+        summary = summarize_datasheet_content(source)
+        if summary:
+            return dedupe_datasheet_spec_labels(summary)
+    return ""
+
+
+def build_datasheet_relevance_corpus(
+    *,
+    datasheet_content: str = "",
+    datasheet_raw_text: str = "",
+    structured_specs: list[dict[str, str]] | None = None,
+    normalized_specs: Any = None,
+    max_total_chars: int = 12000,
+    max_raw_chars: int = 8000,
+    max_content_chars: int = 4000,
+) -> str:
+    normalized_content = _normalize_text(datasheet_content, limit=max_content_chars)
+    normalized_raw_text = _normalize_text(datasheet_raw_text, limit=max_raw_chars)
+    evidence_sources = _collect_evidence_sources(
+        datasheet_content=normalized_content,
+        datasheet_raw_text=normalized_raw_text,
+        structured_specs=structured_specs,
+        normalized_specs=normalized_specs,
+    )
+    if not evidence_sources:
+        return ""
+
+    output: list[str] = []
+    remaining = max(1, int(max_total_chars))
+    for source in evidence_sources:
+        if remaining <= 0:
+            break
+        chunk = source[:remaining].strip()
+        if not chunk:
+            continue
+        output.append(chunk)
+        remaining -= len(chunk)
+        if remaining > 2:
+            remaining -= 2
+    return "\n\n".join(output).strip()
+
+
+def _iter_normalized_spec_pairs(normalized_specs: Any) -> list[tuple[str, str]]:
+    if not normalized_specs:
+        return []
+
+    if isinstance(normalized_specs, dict):
+        if isinstance(normalized_specs.get("items"), list):
+            return _iter_normalized_spec_pairs(normalized_specs.get("items"))
+        output: list[tuple[str, str]] = []
+        for raw_label, raw_value in normalized_specs.items():
+            if raw_value is None:
+                continue
+            if isinstance(raw_value, dict):
+                value = (
+                    raw_value.get("normalized_value")
+                    or raw_value.get("value")
+                    or raw_value.get("display_value")
+                    or raw_value.get("raw_value")
+                    or ""
+                )
+            else:
+                value = raw_value
+            label = _clean_spec_label(str(raw_label))
+            cleaned_value = _clean_spec_value(str(value or ""))
+            if label and cleaned_value:
+                output.append((label, cleaned_value))
+        return output
+
+    output: list[tuple[str, str]] = []
+    for item in normalized_specs:
+        if not isinstance(item, dict):
+            continue
+        label = _clean_spec_label(
+            str(
+                item.get("display_label")
+                or item.get("field_name")
+                or item.get("normalized_label")
+                or item.get("label")
+                or ""
+            )
+        )
+        value = _clean_spec_value(
+            str(
+                item.get("display_value")
+                or item.get("normalized_value")
+                or item.get("value")
+                or item.get("raw_value")
+                or ""
+            )
+        )
+        if label and value:
+            output.append((label, value))
+    return output
+
+
+def _collect_evidence_sources(
+    *,
+    datasheet_content: str,
+    datasheet_raw_text: str,
+    structured_specs: list[dict[str, str]] | None,
+    normalized_specs: Any,
+) -> list[str]:
+    rendered_normalized = render_normalized_datasheet_specs(normalized_specs)
+    rendered_structured = render_structured_datasheet_specs(structured_specs)
+    candidates = (
+        rendered_normalized,
+        rendered_structured,
+        datasheet_raw_text,
+        datasheet_content,
+    )
+    output: list[str] = []
+    seen: set[str] = set()
+    for candidate in candidates:
+        normalized_candidate = _normalize_text(candidate)
+        if not normalized_candidate:
+            continue
+        signature = re.sub(r"\s+", " ", normalized_candidate).strip().lower()
+        if signature in seen:
+            continue
+        seen.add(signature)
+        output.append(normalized_candidate)
+    return output
+
+
+def _clean_spec_label(value: str) -> str:
+    cleaned = re.sub(r"\s+", " ", str(value or "").strip())
+    cleaned = cleaned.strip(" -:|")
+    if not cleaned:
+        return ""
+    if "_" in cleaned and " " not in cleaned:
+        cleaned = cleaned.replace("_", " ")
+    return cleaned
+
+
+def _clean_spec_value(value: str) -> str:
+    cleaned = re.sub(r"\s+", " ", str(value or "").strip())
+    return cleaned.strip(" -:|")
+
+
+def _normalize_text(value: str, *, limit: int | None = None) -> str:
+    cleaned = re.sub(r"\r\n?", "\n", str(value or "").strip())
+    cleaned = re.sub(r"[ \t]+", " ", cleaned)
+    cleaned = re.sub(r"\n{3,}", "\n\n", cleaned)
+    if limit is not None and limit > 0 and len(cleaned) > limit:
+        cleaned = cleaned[:limit]
+    return cleaned.strip()
+
+
+def _extend_unique_extracted_lines(output: list[str], seen: set[str], extracted: str) -> None:
+    for raw_line in (extracted or "").splitlines():
+        line = raw_line.strip()
+        if not line:
+            continue
+        signature = re.sub(r"\s+", " ", line).strip().lower()
+        if signature in seen:
+            continue
+        seen.add(signature)
+        output.append(line)
+
+
+def _normalize_label_key(value: str) -> str:
+    cleaned = re.sub(r"\s+", " ", str(value or "").strip()).strip(" -:|").lower()
+    return cleaned
+
+
+def _split_value_fragments(value: str) -> list[str]:
+    fragments = [part.strip() for part in re.split(r"\s*;\s*", str(value or "").strip()) if part.strip()]
+    return fragments or [str(value or "").strip()]
+
+
+def _clean_fragment(value: str) -> str:
+    cleaned = re.sub(r"\s+", " ", str(value or "").strip())
+    cleaned = cleaned.strip(" -:|,")
+    if not cleaned:
+        return ""
+    if _LOW_SIGNAL_FRAGMENT_PATTERN.match(cleaned):
+        return ""
+    return cleaned
+
+
+def _fragment_is_allowed_for_label(label_key: str, fragment: str) -> bool:
+    normalized = re.sub(r"\s+", " ", fragment).strip().lower()
+    reject_terms = _LABEL_REJECT_TERMS.get(label_key, ())
+    if reject_terms and any(term in normalized for term in reject_terms):
+        return False
+    return True
+
+
+def _append_unique_fragment(fragments: list[str], candidate: str) -> None:
+    normalized_candidate = re.sub(r"\s+", " ", candidate).strip().lower()
+    for index, existing in enumerate(fragments):
+        normalized_existing = re.sub(r"\s+", " ", existing).strip().lower()
+        if normalized_existing == normalized_candidate:
+            return
+        if normalized_candidate in normalized_existing:
+            return
+        if normalized_existing in normalized_candidate:
+            fragments[index] = candidate
+            return
+    fragments.append(candidate)

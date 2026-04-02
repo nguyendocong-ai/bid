@@ -11,23 +11,118 @@ GENERIC_PRODUCT_TYPE = "Hardware equipment"
 DEFAULT_SUPPLIER_LIMIT = 5
 SUPPLIER_HINTS_BY_PRODUCT_TYPE: dict[str, tuple[str, ...]] = {
     "Camera": ("Axis", "Hikvision", "Dahua", "Bosch", "Hanwha Vision"),
+    "Camera accessory": ("Axis", "Hikvision", "Dahua", "TP-Link", "D-Link"),
+    "Computer accessory": ("StarTech.com", "i-tec", "ACT", "Kensington", "Lenovo", "Ergonomic Solutions"),
+    "Biometric terminal": ("Hikvision", "ZKTeco", "Dahua", "Suprema", "Anviz"),
+    "Measurement instrument": ("Dahua", "Axis", "Hikvision", "Jenoptik", "Kustom Signals"),
     "Network switch": ("Cisco", "HPE Aruba", "Juniper", "MikroTik", "Ruijie"),
     "Server": ("Dell", "HPE", "Lenovo", "Supermicro", "Fujitsu"),
     "Computer": ("Dell", "HP", "Lenovo", "ASUS", "Acer"),
     "Monitor": ("LG", "Samsung", "Dell", "Sony", "Panasonic"),
     "Storage device": ("Seagate", "Western Digital", "Toshiba", "Synology", "QNAP"),
     "Cable": ("CommScope", "Corning", "Belden", "Panduit", "Legrand"),
+    "Conduit": ("Dura-Line", "Legrand", "Panduit", "Dintek", "Schneider Electric"),
+    "Fiber enclosure": ("CommScope", "Corning", "Panduit", "Legrand", "Dintek"),
     "Network cabinet": ("APC", "Rittal", "Legrand", "Schneider Electric", "Dintek"),
+    "Transceiver module": ("Cisco", "HPE Aruba", "Juniper", "TP-Link", "MikroTik"),
+    "Media converter": ("WINTOP", "TP-Link", "Planet", "D-Link", "Allied Telesis"),
     "Video converter": ("Kramer", "ATEN", "Crestron", "WyreStorm", "Aurora Multimedia"),
 }
 ITEM_ROW_PIPE_PATTERN = re.compile(r"^\s*(\d+)\s*\|\s*([^|]+)\|")
 ITEM_ROW_TEXT_PATTERN = re.compile(r"^\s*(\d{1,2})\s+(.+?)\s*$")
+HIERARCHICAL_ITEM_ROW_PATTERN = re.compile(r"^\s*(\d{1,2}(?:\.\d{1,2}){1,2})\s+(.+?)\s*$")
+HIERARCHICAL_ITEM_MARKER_ONLY_PATTERN = re.compile(r"^\s*(\d{1,2}(?:\.\d{1,2}){1,2})\s*$")
+INLINE_HIERARCHICAL_ITEM_MARKER_PATTERN = re.compile(r"\s+(\d{1,2}(?:\.\d{1,2}){1,2})\s+")
 ITEM_ROW_PLUS_PATTERN = re.compile(r"^\s*\+\s*(.+?)\s*$")
 PAGE_NUMBER_LINE_PATTERN = re.compile(r"^\s*\d{2,4}\s*$")
 NON_ITEM_LABEL_PATTERN = re.compile(
     r"^(yeu\s*cau|cac\s*yeu\s*cau|chuc\s*nang|giai\s*phap|phuong\s*phap|dong\s*bo|bao\s*hanh)\b",
     re.IGNORECASE,
 )
+LABEL_FIELD_START_PATTERN = re.compile(
+    r"\b("
+    r"so\s*cong|fixed\s*lan\s*port|nat\s*throughput|vpn\s*performance|"
+    r"bang\s*thong|cong\s*suat|toc\s*do|do\s*phan\s*giai|kich\s*thuoc|"
+    r"dung\s*luong|nguon\s*dien|he\s*so\s*cong\s*suat|tieu\s*cu|"
+    r"cam\s*bien\s*hinh\s*anh|tam\s*quan\s*sat|tam\s*nhin|chuan\s*bao\s*ve"
+    r")\b",
+    re.IGNORECASE,
+)
+LABEL_TECHNICAL_SIGNAL_PATTERN = re.compile(
+    r"(>=|<=|=|≥|≤|\d+(?:[.,]\d+)?\s*"
+    r"(?:gbps|mbps|kbps|mpps|ghz|mhz|khz|hz|tb|gb|mb|kb|w|kw|v|kv|a|ma|"
+    r"mm|cm|m|inch|in|mp|fps|gbe|sfp|poe|fo|rpm))",
+    re.IGNORECASE,
+)
+LABEL_QUANTITY_SIGNAL_PATTERN = re.compile(
+    r"\b(cai|bo|goi|met|soi|thung|cuon|license|ban\s*quyen)\s+\d+\b",
+    re.IGNORECASE,
+)
+LABEL_FIELD_START_MARKERS: tuple[str, ...] = (
+    "so cong",
+    "fixed lan port",
+    "nat throughput",
+    "vpn performance",
+    "bang thong",
+    "cong suat",
+    "toc do",
+    "do phan giai",
+    "kich thuoc",
+    "dung luong",
+    "nguon dien",
+    "he so cong suat",
+    "tieu cu",
+    "cam bien hinh anh",
+    "tam quan sat",
+    "tam nhin",
+    "chuan bao ve",
+)
+GENERIC_ITEM_SECTION_LABELS = {
+    "thiet bi chinh",
+    "vat tu thi cong",
+    "phan mem",
+    "hang muc ha tang",
+    "hang muc",
+}
+HIERARCHICAL_MEASUREMENT_PREFIXES = {
+    "gbps",
+    "mbps",
+    "kbps",
+    "mpps",
+    "ghz",
+    "mhz",
+    "khz",
+    "hz",
+    "tb",
+    "gb",
+    "mb",
+    "kb",
+    "rpm",
+    "w",
+    "kw",
+    "v",
+    "kv",
+    "a",
+    "ma",
+    "mm",
+    "cm",
+    "m",
+    "inch",
+    "in",
+    "lux",
+    "fps",
+    "fo",
+    "gbe",
+    "gbase",
+    "phut",
+    "minute",
+    "minutes",
+    "min",
+    "giay",
+    "second",
+    "seconds",
+    "ms",
+}
 NON_DEVICE_SERVICE_TERMS = (
     "nhan cong",
     "thuc hien lap dat",
@@ -59,6 +154,17 @@ DEVICE_BLOCK_BOILERPLATE_BREAK_PATTERNS = (
     re.compile(r"^\s*\d+\.\s*ban\s*ve\b", re.IGNORECASE),
     re.compile(r"^\s*\d+\.\s*kiem\s*tra\s*va\s*thu\s*nghiem\b", re.IGNORECASE),
 )
+TABLE_HEADER_FRAGMENT_LINES = {
+    "stt",
+    "danh muc",
+    "hang hoa thiet",
+    "bi",
+    "mo ta thong so ky thuat",
+    "mo ta thong so ky thuat don vi",
+    "mo ta thong so ky thuat on vi",
+    "tinh so luong",
+    "danh muc hang hoa thiet bi",
+}
 DEVICE_BLOCK_RESUME_FIELD_PATTERN = re.compile(r"^[a-z][a-z0-9 /()\"'.,+-]{0,60}:", re.IGNORECASE)
 SECTION_HEADING_START_PATTERNS = (
     re.compile(r"^\s*[a-z]\s*/\s+\S", re.IGNORECASE),
@@ -142,6 +248,164 @@ LARGE_GAP_SPEC_PREFIXES = {
     "audio",
     "video",
 }
+CAMERA_ACCESSORY_LABEL_TERMS = (
+    "camera accessory",
+    "camera mount",
+    "mounting bracket",
+    "wall mount",
+    "ceiling mount",
+    "junction box",
+    "back box",
+    "mounting box",
+    "mount box",
+    "hop de",
+    "hop noi day",
+    "hop noi",
+    "de camera",
+    "thanh gia",
+    "gia bat",
+    "gia treo",
+    "gia do",
+    "chan de",
+    "phu kien camera",
+)
+COMPUTER_ACCESSORY_LABEL_TERMS = (
+    "docking station",
+    "dock mo rong",
+    "dock",
+    "usb-c dock",
+    "usb c dock",
+    "thunderbolt dock",
+    "port replicator",
+    "usb hub",
+    "thunderbolt hub",
+    "pos mount",
+    "screen mount",
+    "display mount",
+    "vesa mount",
+    "back-to-back screen mount",
+)
+ELECTRICAL_CABLE_LABEL_TERMS = (
+    "day dien",
+    "cap dien",
+    "day nguon",
+    "cap nguon",
+    "electrical cable",
+    "power cable",
+    "300/500v",
+    "450/750v",
+    "600/1000v",
+    "ruot dong",
+    "cach dien pvc",
+    "vo ngoai pvc",
+    "tcvn 6610",
+    "iec 60227",
+    "iec 60228",
+)
+MEASUREMENT_INSTRUMENT_LABEL_TERMS = (
+    "ban toc do",
+    "do toc do",
+    "speed radar",
+    "traffic radar",
+    "radar module",
+    "vehicle speed",
+    "vehicle speed detector",
+)
+MEASUREMENT_INSTRUMENT_SUPPORT_TERMS = (
+    "radar",
+    "camera do toc do",
+    "speed camera",
+    "rad-ir",
+    "lpr393",
+    "den tro sang",
+    "bo mach",
+    "cam bien",
+)
+BIOMETRIC_TERMINAL_STRONG_TERMS = (
+    "cham cong",
+    "biometric",
+    "fingerprint",
+    "van tay",
+    "time attendance",
+    "attendance terminal",
+    "access control terminal",
+    "kiem soat cua",
+    "kiem soat truy cap",
+)
+BIOMETRIC_FACE_TERMS = (
+    "khuon mat",
+    "nhan dien khuon mat",
+    "face recognition",
+    "facial recognition",
+)
+ACCESS_GATE_LABEL_TERMS = (
+    "swing barrier",
+    "turnstile",
+    "tripod turnstile",
+    "flap barrier",
+    "speed gate",
+    "barrier gate",
+    "canh cua chan",
+    "cua chan rong",
+)
+COMPUTER_PROCESSING_LABEL_TERMS = (
+    "thiet bi xu ly",
+    "xu ly ai",
+    "ai processor",
+    "ai processing",
+    "workstation",
+    "desktop",
+    "may tinh",
+    "computer",
+)
+COMPUTER_CPU_SIGNAL_TERMS = (
+    "intel core",
+    "core ultra",
+    "xeon",
+    "ryzen",
+    "threadripper",
+    "cpu",
+    "processor",
+)
+COMPUTER_OS_SIGNAL_TERMS = (
+    "windows",
+    "ubuntu",
+    "linux",
+)
+COMPUTER_GPU_SIGNAL_TERMS = (
+    "nvidia",
+    "rtx",
+    "quadro",
+    "radeon",
+    "gpu",
+)
+COMPUTER_MEMORY_SIGNAL_TERMS = (
+    "ddr4",
+    "ddr5",
+    "ram",
+)
+COMPUTER_STORAGE_SIGNAL_TERMS = (
+    "ssd",
+    "hdd",
+    "nvme",
+    "pcie",
+)
+COMPUTER_STRONG_ANCHOR_TERMS = (
+    "workstation",
+    "desktop",
+    "may tinh",
+    "computer",
+    "windows",
+    "intel core",
+    "core ultra",
+    "ryzen",
+    "xeon",
+    "nvidia",
+    "rtx",
+    "quadro",
+    "ddr5",
+    "ddr4",
+)
 
 
 @dataclass(frozen=True)
@@ -202,6 +466,8 @@ class TbmtDeviceMatcher:
         ]
         if not lines:
             return []
+        lines = self._split_inline_hierarchical_item_rows(lines)
+        lines = self._merge_standalone_hierarchical_item_markers(lines)
 
         blocks: list[DeviceSpecBlock] = []
         current_index: int | None = None
@@ -404,16 +670,187 @@ class TbmtDeviceMatcher:
         use_global_fallback: bool,
     ) -> str:
         label_inferred = self._infer_product_type_from_label(label)
+        inferred = self._spec_extractor.extract(text).product_type
+
+        if self._should_keep_access_gate_generic(
+            label=label,
+            text=text,
+            label_inferred=label_inferred,
+            spec_inferred=inferred,
+        ):
+            return GENERIC_PRODUCT_TYPE
+
+        if self._should_prefer_computer_over_biometric(
+            label=label,
+            text=text,
+            label_inferred=label_inferred,
+            spec_inferred=inferred,
+        ):
+            return "Computer"
+
         if label_inferred:
             return label_inferred
-
-        inferred = self._spec_extractor.extract(text).product_type
         if inferred and inferred != GENERIC_PRODUCT_TYPE:
             return inferred
 
         if use_global_fallback and fallback_product_type and fallback_product_type != GENERIC_PRODUCT_TYPE:
             return fallback_product_type
         return inferred or GENERIC_PRODUCT_TYPE
+
+    @staticmethod
+    def _should_keep_access_gate_generic(
+        *,
+        label: str,
+        text: str,
+        label_inferred: str | None,
+        spec_inferred: str | None,
+    ) -> bool:
+        if label_inferred == GENERIC_PRODUCT_TYPE:
+            return True
+        if label_inferred != "Biometric terminal" and spec_inferred != "Biometric terminal":
+            return False
+        normalized = TbmtDeviceMatcher._normalize_text(" ".join(value for value in (label, text) if value))
+        if not normalized:
+            return False
+        return any(token in normalized for token in ACCESS_GATE_LABEL_TERMS)
+
+    @staticmethod
+    def _should_prefer_computer_over_biometric(
+        *,
+        label: str,
+        text: str,
+        label_inferred: str | None,
+        spec_inferred: str | None,
+    ) -> bool:
+        if label_inferred != "Biometric terminal" and spec_inferred != "Biometric terminal":
+            return False
+
+        normalized = TbmtDeviceMatcher._normalize_text(" ".join(value for value in (label, text) if value))
+        if not normalized:
+            return False
+        if any(token in normalized for token in BIOMETRIC_TERMINAL_STRONG_TERMS):
+            return False
+
+        signal_groups = 0
+        if any(token in normalized for token in COMPUTER_CPU_SIGNAL_TERMS):
+            signal_groups += 1
+        if any(token in normalized for token in COMPUTER_OS_SIGNAL_TERMS):
+            signal_groups += 1
+        if any(token in normalized for token in COMPUTER_GPU_SIGNAL_TERMS):
+            signal_groups += 1
+        if any(token in normalized for token in COMPUTER_MEMORY_SIGNAL_TERMS):
+            signal_groups += 1
+        if any(token in normalized for token in COMPUTER_STORAGE_SIGNAL_TERMS):
+            signal_groups += 1
+
+        if signal_groups < 2:
+            return False
+
+        has_anchor = any(token in normalized for token in COMPUTER_STRONG_ANCHOR_TERMS) or any(
+            token in normalized for token in COMPUTER_PROCESSING_LABEL_TERMS
+        )
+        return has_anchor
+
+    @staticmethod
+    def _split_inline_hierarchical_item_rows(lines: list[str]) -> list[str]:
+        output: list[str] = []
+        for raw_line in lines:
+            line = re.sub(r"\s+", " ", raw_line or "").strip()
+            if not line:
+                continue
+
+            split_points: list[int] = [0]
+            for match in INLINE_HIERARCHICAL_ITEM_MARKER_PATTERN.finditer(line):
+                marker = (match.group(1) or "").strip()
+                tail = line[match.end() :]
+                if not TbmtDeviceMatcher._is_probable_hierarchical_item_label(marker, tail):
+                    continue
+                split_points.append(match.start(1))
+
+            if len(split_points) == 1:
+                output.append(line)
+                continue
+
+            split_points = sorted(set(split_points))
+            for index, start in enumerate(split_points):
+                end = split_points[index + 1] if index + 1 < len(split_points) else len(line)
+                chunk = line[start:end].strip(" ,;")
+                if chunk:
+                    output.append(chunk)
+        return output
+
+    @staticmethod
+    def _merge_standalone_hierarchical_item_markers(lines: list[str]) -> list[str]:
+        if not lines:
+            return []
+
+        output: list[str] = []
+        index = 0
+        while index < len(lines):
+            current = re.sub(r"\s+", " ", lines[index] or "").strip()
+            marker_match = HIERARCHICAL_ITEM_MARKER_ONLY_PATTERN.match(current)
+            if marker_match is None or index + 1 >= len(lines):
+                if current:
+                    output.append(current)
+                index += 1
+                continue
+
+            marker = (marker_match.group(1) or "").strip()
+            next_line = re.sub(r"\s+", " ", lines[index + 1] or "").strip()
+            merged_line: str | None = None
+            consumed = 1
+
+            if next_line and TbmtDeviceMatcher._is_probable_hierarchical_item_label(marker, next_line):
+                merged_line = f"{marker} {next_line}"
+                consumed = 2
+            elif index + 2 < len(lines):
+                next_line_2 = re.sub(r"\s+", " ", lines[index + 2] or "").strip()
+                joined = re.sub(r"\s+", " ", f"{next_line} {next_line_2}").strip()
+                if joined and TbmtDeviceMatcher._is_probable_hierarchical_item_label(marker, joined):
+                    merged_line = f"{marker} {joined}"
+                    consumed = 3
+
+            if merged_line:
+                output.append(merged_line)
+                index += consumed
+                continue
+
+            output.append(current)
+            index += 1
+
+        return output
+
+    @staticmethod
+    def _compact_item_label(label: str) -> str:
+        cleaned = re.sub(r"\s+", " ", label or "").strip(" ,;")
+        if not cleaned:
+            return ""
+
+        quantity_match = LABEL_QUANTITY_SIGNAL_PATTERN.search(cleaned)
+        if quantity_match is not None and quantity_match.start() > 0:
+            candidate = cleaned[: quantity_match.start()].strip(" -,:;")
+            if candidate:
+                return candidate
+
+        original_words = cleaned.split()
+        normalized_words = TbmtDeviceMatcher._normalize_text(cleaned).split()
+        if original_words and normalized_words and len(original_words) == len(normalized_words):
+            for marker in LABEL_FIELD_START_MARKERS:
+                marker_words = marker.split()
+                marker_len = len(marker_words)
+                if marker_len <= 0 or marker_len >= len(normalized_words):
+                    continue
+                for start_index in range(1, len(normalized_words) - marker_len + 1):
+                    if normalized_words[start_index : start_index + marker_len] != marker_words:
+                        continue
+                    tail = " ".join(original_words[start_index:])
+                    if not LABEL_TECHNICAL_SIGNAL_PATTERN.search(tail):
+                        continue
+                    candidate = " ".join(original_words[:start_index]).strip(" -,:;")
+                    if candidate:
+                        return candidate
+
+        return cleaned
 
     @staticmethod
     def _parse_item_row(line: str, *, next_implicit_index: int | None = None) -> tuple[int, str] | None:
@@ -424,6 +861,16 @@ class TbmtDeviceMatcher:
             if TbmtDeviceMatcher._is_probable_item_label(index, label):
                 return index, label
             return None
+
+        hierarchical_match = HIERARCHICAL_ITEM_ROW_PATTERN.match(line or "")
+        if hierarchical_match is not None:
+            marker = (hierarchical_match.group(1) or "").strip()
+            label = re.sub(r"\s+", " ", hierarchical_match.group(2)).strip()
+            if TbmtDeviceMatcher._is_probable_hierarchical_item_label(marker, label):
+                compact_label = TbmtDeviceMatcher._compact_item_label(label)
+                if next_implicit_index is not None:
+                    return next_implicit_index, compact_label
+                return int(marker.split(".", 1)[0]), compact_label
 
         text_match = ITEM_ROW_TEXT_PATTERN.match(line or "")
         if text_match is not None:
@@ -444,13 +891,57 @@ class TbmtDeviceMatcher:
         return next_implicit_index, label
 
     @staticmethod
+    def _is_probable_hierarchical_item_label(marker: str, label: str) -> bool:
+        marker_parts = [part for part in (marker or "").split(".") if part]
+        if len(marker_parts) < 2:
+            return False
+        try:
+            numeric_parts = [int(part) for part in marker_parts]
+        except ValueError:
+            return False
+        if numeric_parts[0] <= 0 or numeric_parts[0] > 99:
+            return False
+        if any(part <= 0 or part > 99 for part in numeric_parts[1:]):
+            return False
+
+        cleaned = re.sub(r"\s+", " ", label or "").strip(" -:+*")
+        if not cleaned:
+            return False
+        if not TbmtDeviceMatcher._is_probable_item_label(max(1, numeric_parts[0]), cleaned):
+            return False
+
+        normalized = TbmtDeviceMatcher._normalize_text(cleaned)
+        if not normalized:
+            return False
+        first_token = re.sub(r"[^a-z0-9]+", "", normalized.split()[0])
+        if not first_token:
+            return False
+        for prefix in HIERARCHICAL_MEASUREMENT_PREFIXES:
+            if first_token == prefix:
+                return False
+            suffix = first_token[len(prefix) :] if first_token.startswith(prefix) else ""
+            if suffix and suffix.isdigit():
+                return False
+        if first_token in LARGE_GAP_SPEC_PREFIXES:
+            return False
+        if re.fullmatch(r"\d+(?:[.,]\d+)?", first_token):
+            return False
+        inferred = TbmtDeviceMatcher._infer_product_type_from_label(cleaned)
+        if len(cleaned.split()) == 1 and (not inferred or inferred == GENERIC_PRODUCT_TYPE):
+            return False
+        return True
+
+    @staticmethod
     def _is_probable_item_label(index: int, label: str) -> bool:
         if index <= 0 or index > 99:
             return False
-        cleaned = re.sub(r"\s+", " ", label or "").strip(" -:+*â€¢")
+        cleaned = re.sub(r"\s+", " ", label or "").strip(" -:+*")
         if not cleaned or len(cleaned) < 3:
             return False
-        if NON_ITEM_LABEL_PATTERN.search(TbmtDeviceMatcher._normalize_text(cleaned)):
+        normalized = TbmtDeviceMatcher._normalize_text(cleaned)
+        if NON_ITEM_LABEL_PATTERN.search(normalized):
+            return False
+        if normalized in GENERIC_ITEM_SECTION_LABELS:
             return False
         if not re.search(r"[A-Za-zÀ-ỹà-ỹ]", cleaned):
             return False
@@ -493,16 +984,35 @@ class TbmtDeviceMatcher:
             return False
         if cleaned[0] in "-+*•":
             return False
-        if ITEM_ROW_PIPE_PATTERN.match(cleaned) or ITEM_ROW_TEXT_PATTERN.match(cleaned):
+        if (
+            ITEM_ROW_PIPE_PATTERN.match(cleaned)
+            or ITEM_ROW_TEXT_PATTERN.match(cleaned)
+            or HIERARCHICAL_ITEM_ROW_PATTERN.match(cleaned)
+        ):
             return False
         if ":" in cleaned:
             return False
 
+        normalized = TbmtDeviceMatcher._normalize_text(cleaned)
         if cleaned[0].islower():
             return True
 
         parts = cleaned.split()
-        return len(parts) == 1 and any(char.isdigit() for char in cleaned)
+        if len(parts) == 1 and any(char.isdigit() for char in cleaned):
+            return True
+
+        # Some tender tables wrap the device name into the next visual row,
+        # e.g. "Thiet bi xu ly" + "AI Khuon mat". Keep short uppercase
+        # continuations as part of the label, but avoid merging spec fields.
+        if len(parts) <= 4 and not any(char.isdigit() for char in cleaned):
+            if NON_ITEM_LABEL_PATTERN.search(normalized):
+                return False
+            if normalized in GENERIC_ITEM_SECTION_LABELS:
+                return False
+            if LABEL_FIELD_START_PATTERN.search(normalized):
+                return False
+            return True
+        return False
 
     @staticmethod
     def _merge_wrapped_item_label(label: str, continuation: str) -> str:
@@ -533,6 +1043,8 @@ class TbmtDeviceMatcher:
 
         for line in lines[1:]:
             normalized = self._normalize_text(line)
+            if self._is_table_header_fragment_line(normalized):
+                continue
             if self._is_device_block_boilerplate_break_line(normalized):
                 break
 
@@ -557,6 +1069,21 @@ class TbmtDeviceMatcher:
     @staticmethod
     def _is_device_block_boilerplate_break_line(normalized_line: str) -> bool:
         return any(pattern.search(normalized_line) for pattern in DEVICE_BLOCK_BOILERPLATE_BREAK_PATTERNS)
+
+    @staticmethod
+    def _is_table_header_fragment_line(normalized_line: str) -> bool:
+        compact = re.sub(r"\s+", " ", normalized_line or "").strip()
+        if not compact:
+            return False
+        if compact in TABLE_HEADER_FRAGMENT_LINES:
+            return True
+        if compact.startswith("stt ") and "danh muc" in compact:
+            return True
+        if compact.startswith("mo ta thong so ky thuat") and ("don vi" in compact or "on vi" in compact):
+            return True
+        if "danh muc" in compact and "hang hoa thiet" in compact and "bi" in compact:
+            return True
+        return False
 
     @staticmethod
     def _is_device_block_resume_line(normalized_line: str) -> bool:
@@ -598,6 +1125,7 @@ class TbmtDeviceMatcher:
         if not cleaned:
             return ""
         cleaned = re.sub(r"^[+\-*•]+", "", cleaned).strip()
+        cleaned = re.sub(r"^\d+(?:\.\d+){1,2}\s*", "", cleaned)
         cleaned = re.sub(r"^\d+\s*[\.\)]\s*", "", cleaned)
         cleaned = re.sub(r"^[a-z]\s*[\.\)]\s+", "", cleaned, flags=re.IGNORECASE)
         cleaned = cleaned.strip(" -:+*•")
@@ -691,6 +1219,74 @@ class TbmtDeviceMatcher:
         if not normalized:
             return None
 
+        if any(token in normalized for token in MEASUREMENT_INSTRUMENT_LABEL_TERMS) and any(
+            token in normalized for token in MEASUREMENT_INSTRUMENT_SUPPORT_TERMS
+        ):
+            return "Measurement instrument"
+        if any(token in normalized for token in ACCESS_GATE_LABEL_TERMS):
+            return GENERIC_PRODUCT_TYPE
+        if any(token in normalized for token in COMPUTER_ACCESSORY_LABEL_TERMS):
+            return "Computer accessory"
+        if any(token in normalized for token in CAMERA_ACCESSORY_LABEL_TERMS) and (
+            "camera" in normalized
+            or any(
+                token in normalized
+                for token in (
+                    "hop de",
+                    "hop noi day",
+                    "junction box",
+                    "camera mount",
+                    "phu kien camera",
+                )
+            )
+        ):
+            return "Camera accessory"
+        if any(token in normalized for token in BIOMETRIC_TERMINAL_STRONG_TERMS):
+            return "Biometric terminal"
+        if any(token in normalized for token in BIOMETRIC_FACE_TERMS):
+            if any(token in normalized for token in COMPUTER_PROCESSING_LABEL_TERMS):
+                return "Computer"
+            return "Biometric terminal"
+        if any(
+            token in normalized
+            for token in (
+                "biometric terminal",
+                "terminal cham cong",
+            )
+        ):
+            return "Biometric terminal"
+        if any(
+            token in normalized
+            for token in (
+                "ong nhua gan xoan",
+                "ong nhua xoan",
+                "ong nhua hdpe",
+                "ong hdpe",
+                "ong bao ve day",
+                "ong luon day",
+                "ong luon mem",
+                "ong nhua luon",
+                "conduit",
+                "trunking",
+                "corrugated pipe",
+                "corrugated conduit",
+                "hdpe pipe",
+            )
+        ):
+            return "Conduit"
+        if any(
+            token in normalized
+            for token in (
+                "odf",
+                "be phoi quang",
+                "tu be phoi quang",
+                "hop phoi quang",
+                "optical distribution frame",
+                "fiber distribution frame",
+                "fibre distribution frame",
+            )
+        ):
+            return "Fiber enclosure"
         if any(
             token in normalized
             for token in (
@@ -718,6 +1314,42 @@ class TbmtDeviceMatcher:
         if any(
             token in normalized
             for token in (
+                "module quang",
+                "sfp module",
+                "sfp 1gb",
+                "sfp 1g",
+                "sfp 10g",
+                "transceiver module",
+                "mini gbic",
+                "mini-gbic",
+                "gbic",
+                "module sfp",
+            )
+        ):
+            return "Transceiver module"
+        if any(
+            token in normalized
+            for token in (
+                "thiet bi chuyen doi tin hieu quang",
+                "bo chuyen doi tin hieu quang",
+                "chuyen doi tin hieu quang",
+                "conver quang",
+                "converter quang",
+                "bo chuyen doi quang",
+                "bo chuyen doi quang dien",
+                "chuyen doi quang dien",
+                "bo converter quang",
+                "media converter",
+                "gigabit ethernet media converter",
+                "quang dien gigabit ethernet",
+            )
+        ):
+            return "Media converter"
+        if any(token in normalized for token in ELECTRICAL_CABLE_LABEL_TERMS):
+            return "Cable"
+        if any(
+            token in normalized
+            for token in (
                 "hdmi sang ip",
                 "hdmi over ip",
                 "bo chuyen doi hdmi",
@@ -726,23 +1358,24 @@ class TbmtDeviceMatcher:
             )
         ):
             return "Video converter"
+        if any(token in normalized for token in ("dau ghi", "nvr", "dvr", "xvr", "recorder")):
+            return "Video recorder"
+        if any(token in normalized for token in ("o cung", "storage", "hdd", "ssd", "nas")):
+            return "Storage device"
         if any(
             token in normalized
             for token in (
-                "ong bao ve day",
-                "ong luon day",
-                "ong luon mem",
-                "ong nhua luon",
-                "conduit",
-                "trunking",
+                "hat mang",
+                "nhan mang",
+                "dau mang",
+                "keystone",
+                "modular plug",
+                "module plug",
+                "odf",
+                "day nhay quang",
+                "cap quang",
             )
         ):
-            return "Cable"
-        if any(token in normalized for token in ("dau ghi", "nvr", "dvr")):
-            return "Storage device"
-        if any(token in normalized for token in ("o cung", "storage", "hdd", "ssd", "nas")):
-            return "Storage device"
-        if any(token in normalized for token in ("odf", "day nhay quang", "module quang", "cap quang")):
             return "Cable"
         if any(token in normalized for token in ("cap", "cable", "quang", "fiber", "om3", "utp", "cat")):
             return "Cable"
@@ -770,7 +1403,7 @@ class TbmtDeviceMatcher:
             return "Server"
         if any(token in normalized for token in ("man hinh", "monitor", "tivi", "tv")):
             return "Monitor"
-        if any(token in normalized for token in ("camera", "dome", "than")):
+        if "camera" in normalized or "dome" in normalized or re.search(r"\bthan(?:\s+tru)?\b", normalized):
             return "Camera"
         return None
 
@@ -780,6 +1413,7 @@ class TbmtDeviceMatcher:
             return ""
         normalized = unicodedata.normalize("NFD", text)
         without_marks = "".join(char for char in normalized if unicodedata.category(char) != "Mn")
+        without_marks = without_marks.replace("đ", "d").replace("Đ", "D")
         without_marks = without_marks.replace("đ", "d").replace("Đ", "D")
         return re.sub(r"\s+", " ", without_marks).strip().lower()
 

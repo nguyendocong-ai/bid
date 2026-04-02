@@ -2,7 +2,11 @@ from __future__ import annotations
 
 from collections import deque
 
-from src.crawler.supplier_datasheet import SupplierDatasheetCrawler
+from src.crawler.supplier_datasheet import (
+    DIRECT_PDF_DISCOVERY_STRATEGY_NAME,
+    SupplierDatasheetCrawler,
+    SupplierDiscoveryResult,
+)
 
 
 class _FakeLink:
@@ -286,6 +290,8 @@ def test_scan_page_links_skips_non_en_vi_urls() -> None:
         supplier_domain="axis.com",
         allowed_document_domains=("axis.com",),
         allowed_crawl_prefixes=("https://www.axis.com/products/",),
+        product_type="Camera",
+        supplier="Axis",
         queue=queue,
         queued=queued,
         visited=visited,
@@ -451,6 +457,7 @@ def test_supplier_datasheet_allowed_document_domains_include_vendor_cdn() -> Non
     assert "media.us.lg.com" in lg_domains
     assert "samsung.com" in samsung_domains
     assert "image-us.samsung.com" in samsung_domains
+    assert "org.downloadcenter.samsung.com" in samsung_domains
 
 
 def test_supplier_datasheet_allowed_crawl_prefixes_keep_monitor_crawl_in_vendor_sections() -> None:
@@ -464,6 +471,437 @@ def test_supplier_datasheet_allowed_crawl_prefixes_keep_monitor_crawl_in_vendor_
     assert "https://www.lg.com/us/business/commercial-displays" in lg_prefixes
     assert "https://solutions.lg.com/us/medical-monitors" in lg_prefixes
     assert "https://solutions.lg.com/us/support" not in lg_prefixes
+
+
+def test_supplier_datasheet_uses_smaller_fallback_crawl_limit_for_lg_monitor() -> None:
+    limit = SupplierDatasheetCrawler._fallback_crawl_limit_for_supplier(
+        product_type="Monitor",
+        supplier="LG",
+        max_results=800,
+        max_crawl_pages=300,
+    )
+
+    assert limit == 60
+
+
+def test_supplier_datasheet_uses_tighter_fallback_crawl_limit_for_samsung_monitor() -> None:
+    limit = SupplierDatasheetCrawler._fallback_crawl_limit_for_supplier(
+        product_type="Monitor",
+        supplier="Samsung",
+        max_results=800,
+        max_crawl_pages=300,
+    )
+
+    assert limit == 30
+
+
+def test_supplier_datasheet_caps_monitor_output_urls_by_supplier() -> None:
+    assert SupplierDatasheetCrawler._max_output_urls_for_supplier(
+        product_type="Monitor",
+        supplier="LG",
+        max_results=800,
+    ) == 80
+    assert SupplierDatasheetCrawler._max_output_urls_for_supplier(
+        product_type="Monitor",
+        supplier="Samsung",
+        max_results=800,
+    ) == 20
+
+
+def test_supplier_datasheet_detects_denied_crawl_paths_for_lg_monitor() -> None:
+    assert SupplierDatasheetCrawler._is_denied_crawl_path(
+        url="https://solutions.lg.com/us/medical-monitors/discontinued",
+        product_type="Monitor",
+        supplier="LG",
+    )
+    assert SupplierDatasheetCrawler._is_denied_crawl_path(
+        url="https://solutions.lg.com/us/support/announcements-detail/foo",
+        product_type="Monitor",
+        supplier="LG",
+    )
+    assert not SupplierDatasheetCrawler._is_denied_crawl_path(
+        url="https://solutions.lg.com/us/medical-monitors/lg-32hq713d-b",
+        product_type="Monitor",
+        supplier="LG",
+    )
+    assert SupplierDatasheetCrawler._is_denied_crawl_path(
+        url="https://www.samsung.com/us/business/displayses/65-bet-h-series/",
+        product_type="Monitor",
+        supplier="Samsung",
+    )
+
+
+def test_supplier_datasheet_stops_early_only_after_enough_candidates_stall() -> None:
+    assert not SupplierDatasheetCrawler._should_stop_crawl_early(
+        datasheet_candidate_count=20,
+        stagnant_pages=50,
+        stall_limit=12,
+    )
+    assert SupplierDatasheetCrawler._should_stop_crawl_early(
+        datasheet_candidate_count=266,
+        stagnant_pages=12,
+        stall_limit=12,
+    )
+
+
+def test_supplier_datasheet_filters_lg_monitor_noise_urls() -> None:
+    urls = SupplierDatasheetCrawler._filter_datasheet_urls_for_supplier(
+        urls=[
+            "https://media.us.lg.com/m/47bac1/original/UH5J-M-Series-Spec-Sheet.pdf",
+            "https://media.us.lg.com/m/5088d/original/16Z90S-V-Series-gram-Spec-Sheet.pdf",
+            "https://media.us.lg.com/m/5355f/original/CLOi-ServeBot-Spec-Sheet.pdf",
+            "https://media.us.lg.com/m/694ec/original/BU50RG-Laser-Projector-Spec-Sheet.pdf",
+        ],
+        product_type="Monitor",
+        supplier="LG",
+    )
+
+    assert urls == [
+        "https://media.us.lg.com/m/47bac1/original/UH5J-M-Series-Spec-Sheet.pdf",
+    ]
+
+
+def test_supplier_datasheet_extracts_samsung_popular_models_from_download_center_html(monkeypatch) -> None:
+    crawler = SupplierDatasheetCrawler(timeout_ms=5000, headless=True)
+
+    monkeypatch.setattr(
+        crawler,
+        "_request_text_url",
+        lambda **_kwargs: """
+        <li data-sdf-prop="popularModels">[{&quot;iaCode&quot;:&quot;5401&quot;,&quot;models&quot;:[{&quot;modelName&quot;:&quot;QB43C&quot;},{&quot;modelName&quot;:&quot;S34C652UAU&quot;},{&quot;modelName&quot;:&quot;QB43C&quot;}]}]</li>
+        """,
+    )
+
+    models = crawler._extract_samsung_download_center_popular_models(
+        homepage="https://www.samsung.com/us/support/computing/monitors/",
+    )
+
+    assert models == ["QB43C", "S34C652UAU"]
+
+
+def test_supplier_datasheet_identifies_samsung_primary_download_center_doc() -> None:
+    assert not SupplierDatasheetCrawler._is_samsung_download_center_primary_doc(
+        {
+            "category": "EB Technical(B2B)",
+            "name": "Technical Datasheet",
+            "realFileName": "TCO10_D1024110054_2_S34C652UAU_S34C650VAE.PDF",
+            "downloadPermission": "Y",
+        }
+    )
+    assert SupplierDatasheetCrawler._is_samsung_download_center_primary_doc(
+        {
+            "category": "EB Technical(B2B)",
+            "name": "Technical Datasheet",
+            "realFileName": "TCO10_D1024110054_2_S34C652UAU_S34C650VAE.PDF",
+            "downloadPermission": "N",
+        }
+    )
+    assert not SupplierDatasheetCrawler._is_samsung_download_center_primary_doc(
+        {
+            "category": "User Manual",
+            "name": "User Manual",
+            "realFileName": "manual.pdf",
+            "downloadPermission": "Y",
+        }
+    )
+    assert not SupplierDatasheetCrawler._is_samsung_download_center_primary_doc(
+        {
+            "category": "EB Technical(B2B)",
+            "name": "Thermal guide",
+            "realFileName": "thermal_guide.pdf",
+            "downloadPermission": "N",
+        }
+    )
+
+
+def test_supplier_datasheet_resolves_strategy_chain_for_samsung_monitor() -> None:
+    crawler = SupplierDatasheetCrawler(timeout_ms=5000, headless=True)
+
+    strategies = crawler._resolve_discovery_strategies(
+        product_type="Monitor",
+        supplier="Samsung",
+    )
+
+    assert [strategy.name for strategy in strategies] == [
+        "samsung_monitor_category_support_docs",
+        "samsung_monitor_download_center_api",
+    ]
+
+
+def test_supplier_datasheet_resolves_strategy_chain_for_sony_monitor() -> None:
+    crawler = SupplierDatasheetCrawler(timeout_ms=5000, headless=True)
+
+    strategies = crawler._resolve_discovery_strategies(
+        product_type="Monitor",
+        supplier="Sony",
+    )
+
+    assert [strategy.name for strategy in strategies] == [
+        "sony_monitor_category_pdf_docs",
+    ]
+
+
+def test_supplier_datasheet_uses_direct_pdf_seed_strategy_by_default() -> None:
+    crawler = SupplierDatasheetCrawler(timeout_ms=5000, headless=True)
+
+    strategies = crawler._resolve_discovery_strategies(
+        product_type="Camera",
+        supplier="Axis",
+    )
+
+    assert [strategy.name for strategy in strategies] == [DIRECT_PDF_DISCOVERY_STRATEGY_NAME]
+
+
+def test_supplier_datasheet_extracts_samsung_monitor_product_and_support_urls_from_category_html() -> None:
+    crawler = SupplierDatasheetCrawler(timeout_ms=5000, headless=True)
+    body = """
+    <a href="/us/business/monitors/viewfinity-high-resolution-monitor/">Viewfinity</a>
+    <a href="/us/business/computing/monitors/800-series/cj890-series-43-curved-lc43j890dknxza/">CJ890</a>
+    <a href="/us/business/support/resource-center/">Resource Center</a>
+    <a href="/us/business/support/">Product Support</a>
+    """
+
+    product_urls = crawler._extract_samsung_monitor_product_urls_from_html(
+        body=body,
+        base_url="https://www.samsung.com/us/business/computing/monitors/",
+    )
+    support_urls = crawler._extract_samsung_monitor_support_urls_from_html(
+        body=body,
+        base_url="https://www.samsung.com/us/business/computing/monitors/",
+    )
+
+    assert "https://www.samsung.com/us/business/monitors/viewfinity-high-resolution-monitor/" in product_urls
+    assert (
+        "https://www.samsung.com/us/business/computing/monitors/800-series/cj890-series-43-curved-lc43j890dknxza/"
+        in product_urls
+    )
+    assert "https://www.samsung.com/us/business/support/" in support_urls
+    assert (
+        "https://www.samsung.com/us/business/support/resource-center/?resource_type=Datasheets,Brochures"
+        in support_urls
+    )
+
+
+def test_supplier_datasheet_category_support_strategy_discovers_public_docs_from_product_and_support_pages(
+    monkeypatch,
+) -> None:
+    crawler = SupplierDatasheetCrawler(timeout_ms=5000, headless=True)
+
+    pages = {
+        "https://www.samsung.com/us/business/computing/monitors/": """
+            <a href="/us/business/computing/monitors/800-series/cj890-series-43-curved-lc43j890dknxza/">CJ890</a>
+            <a href="/us/business/support/resource-center/">Resource Center</a>
+        """,
+        "https://www.samsung.com/us/business/computing/monitors/explore/": "",
+        "https://www.samsung.com/us/business/monitors/viewfinity-high-resolution-monitor/": "",
+        "https://www.samsung.com/us/business/displays/": "",
+        "https://www.samsung.com/us/business/computing/monitors/800-series/cj890-series-43-curved-lc43j890dknxza/": """
+            <a href="https://image-us.samsung.com/business/monitors/CJ890-datasheet.pdf">Datasheet</a>
+            <a href="/us/business/support/">Support</a>
+        """,
+        "https://www.samsung.com/us/business/support/resource-center/": """
+            <a href="https://image-us.samsung.com/business/monitors/CJ890-brochure.pdf">Brochure</a>
+        """,
+        "https://www.samsung.com/us/business/support/resource-center/?resource_type=Datasheets,Brochures": """
+            <a href="https://image-us.samsung.com/business/monitors/CJ890-datasheet.pdf">Datasheet</a>
+        """,
+        "https://www.samsung.com/us/business/support/": "",
+    }
+
+    monkeypatch.setattr(
+        crawler,
+        "_safe_request_text_url",
+        lambda **kwargs: pages.get(kwargs["url"], ""),
+    )
+
+    result = crawler._discover_samsung_monitor_category_support_docs(
+        homepage="https://www.samsung.com/us/business/computing/monitors/",
+        query="Monitor",
+        excluded_urls=set(),
+        max_results=5,
+        allowed_document_domains=("samsung.com", "image-us.samsung.com"),
+    )
+
+    assert isinstance(result, SupplierDiscoveryResult)
+    assert result.strategy_name == "samsung_monitor_category_support_docs"
+    assert (
+        "https://www.samsung.com/us/business/computing/monitors/800-series/cj890-series-43-curved-lc43j890dknxza/"
+        in result.product_urls
+    )
+    assert "https://www.samsung.com/us/business/support/" in result.support_urls
+    assert result.candidate_urls == [
+        "https://image-us.samsung.com/business/monitors/CJ890-datasheet.pdf",
+    ]
+
+
+def test_supplier_datasheet_extracts_sony_monitor_product_and_pdf_urls_from_category_html() -> None:
+    crawler = SupplierDatasheetCrawler(timeout_ms=5000, headless=True)
+    body = """
+    <a href="/ue_US/products/pro-displays/fw-98bz53l">FW-98BZ53L</a>
+    <a href="/ue_US/products/pro-displays/bravia-bz40p-series">BZ40P Series</a>
+    """
+
+    product_urls = crawler._extract_sony_monitor_product_urls_from_html(
+        body=body,
+        base_url="https://pro.sony/ue_US/products/pro-displays?cpint=spt-proside_projection",
+    )
+    candidate_urls = crawler._extract_sony_monitor_pdf_urls_from_html(
+        body=body,
+        base_url="https://pro.sony/ue_US/products/pro-displays?cpint=spt-proside_projection",
+    )
+
+    assert product_urls == [
+        "https://pro.sony/ue_US/products/pro-displays/fw-98bz53l",
+        "https://pro.sony/ue_US/products/pro-displays/bravia-bz40p-series",
+    ]
+    assert candidate_urls == [
+        "https://pro.sony/ue_US/pdf/products/pro-displays/fw-98bz53l",
+        "https://pro.sony/ue_US/pdf/products/pro-displays/bravia-bz40p-series",
+    ]
+
+
+def test_supplier_datasheet_sony_category_strategy_discovers_public_pdf_docs(monkeypatch) -> None:
+    crawler = SupplierDatasheetCrawler(timeout_ms=5000, headless=True)
+
+    pages = {
+        "https://pro.sony/ue_US/products/pro-displays?cpint=spt-proside_projection": """
+            <a href="/ue_US/products/pro-displays/fw-98bz53l">FW-98BZ53L</a>
+            <a href="/ue_US/products/pro-displays/bravia-bz40p-series">BZ40P Series</a>
+        """,
+        "https://pro.sony/ue_US/products/pro-displays": "",
+        "https://pro.sony/ue_US/products/professional-displays?cpint=spt-proside_projection": "",
+    }
+
+    monkeypatch.setattr(
+        crawler,
+        "_safe_request_text_url",
+        lambda **kwargs: pages.get(kwargs["url"], ""),
+    )
+    monkeypatch.setattr(
+        crawler,
+        "_safe_fetch_page_html_with_playwright",
+        lambda **_kwargs: "",
+    )
+
+    result = crawler._discover_sony_monitor_category_pdf_docs(
+        homepage="https://pro.sony/ue_US/products/pro-displays",
+        query="professional display",
+        excluded_urls=set(),
+        max_results=5,
+    )
+
+    assert isinstance(result, SupplierDiscoveryResult)
+    assert result.strategy_name == "sony_monitor_category_pdf_docs"
+    assert result.product_urls == [
+        "https://pro.sony/ue_US/products/pro-displays/fw-98bz53l",
+        "https://pro.sony/ue_US/products/pro-displays/bravia-bz40p-series",
+    ]
+    assert result.candidate_urls == [
+        "https://pro.sony/ue_US/pdf/products/pro-displays/fw-98bz53l",
+        "https://pro.sony/ue_US/pdf/products/pro-displays/bravia-bz40p-series",
+    ]
+
+
+def test_supplier_datasheet_sony_category_strategy_uses_playwright_html_fallback(monkeypatch) -> None:
+    crawler = SupplierDatasheetCrawler(timeout_ms=5000, headless=True)
+
+    monkeypatch.setattr(
+        crawler,
+        "_safe_request_text_url",
+        lambda **_kwargs: "",
+    )
+    monkeypatch.setattr(
+        crawler,
+        "_safe_fetch_page_html_with_playwright",
+        lambda **_kwargs: """
+            <a href="/ue_US/products/pro-displays/fw-98bz53l">FW-98BZ53L</a>
+        """,
+    )
+
+    result = crawler._discover_sony_monitor_category_pdf_docs(
+        homepage="https://pro.sony/ue_US/products/pro-displays",
+        query="professional display",
+        excluded_urls=set(),
+        max_results=5,
+    )
+
+    assert result.candidate_urls == [
+        "https://pro.sony/ue_US/pdf/products/pro-displays/fw-98bz53l",
+    ]
+
+
+def test_supplier_datasheet_skips_site_crawl_for_samsung_monitor_when_direct_discovery_enabled(monkeypatch) -> None:
+    crawler = SupplierDatasheetCrawler(timeout_ms=5000, headless=True)
+    called = {"site_search": False}
+
+    monkeypatch.setattr(
+        crawler,
+        "_run_discovery_strategies",
+        lambda **_kwargs: [
+            SupplierDiscoveryResult(
+                strategy_name="samsung_monitor_category_support_docs",
+                candidate_urls=[
+                    "https://org.downloadcenter.samsung.com/downloadfile/ContentsFileVDEB.aspx?CttFileID=1"
+                ],
+            )
+        ],
+    )
+    monkeypatch.setattr(crawler, "_is_running_in_event_loop", lambda: False)
+
+    def fake_site_search(**_kwargs):
+        called["site_search"] = True
+        return []
+
+    monkeypatch.setattr(crawler, "_search_datasheets_on_supplier_site", fake_site_search)
+
+    urls = crawler._search_datasheets_for_supplier(
+        product_type="Monitor",
+        supplier="Samsung",
+        homepage="https://www.samsung.com/us/support/computing/monitors/",
+        query="display",
+        excluded_urls=set(),
+        max_results=5,
+    )
+
+    assert urls == ["https://org.downloadcenter.samsung.com/downloadfile/ContentsFileVDEB.aspx?CttFileID=1"]
+    assert called["site_search"] is False
+
+
+def test_supplier_datasheet_skips_site_crawl_for_sony_monitor_when_direct_discovery_enabled(monkeypatch) -> None:
+    crawler = SupplierDatasheetCrawler(timeout_ms=5000, headless=True)
+    called = {"site_search": False}
+
+    monkeypatch.setattr(
+        crawler,
+        "_run_discovery_strategies",
+        lambda **_kwargs: [
+            SupplierDiscoveryResult(
+                strategy_name="sony_monitor_category_pdf_docs",
+                candidate_urls=[
+                    "https://pro.sony/ue_US/pdf/products/pro-displays/fw-98bz53l"
+                ],
+            )
+        ],
+    )
+    monkeypatch.setattr(crawler, "_is_running_in_event_loop", lambda: False)
+
+    def fake_site_search(**_kwargs):
+        called["site_search"] = True
+        return []
+
+    monkeypatch.setattr(crawler, "_search_datasheets_on_supplier_site", fake_site_search)
+
+    urls = crawler._search_datasheets_for_supplier(
+        product_type="Monitor",
+        supplier="Sony",
+        homepage="https://pro.sony/ue_US/products/pro-displays",
+        query="professional display",
+        excluded_urls=set(),
+        max_results=5,
+    )
+
+    assert urls == ["https://pro.sony/ue_US/pdf/products/pro-displays/fw-98bz53l"]
+    assert called["site_search"] is False
 
 
 def test_supplier_datasheet_crawl_entrypoints_include_repo_pages() -> None:
@@ -486,6 +924,16 @@ def test_supplier_datasheet_prefers_supplier_specific_monitor_fallback_query() -
     )
 
     assert query == "commercial display"
+
+
+def test_supplier_datasheet_disables_seed_only_fallback_for_direct_discovery_pairs() -> None:
+    query = SupplierDatasheetCrawler._seed_only_crawl_fallback_query(
+        product_type="Monitor",
+        supplier="Samsung",
+        queries=("Monitor", "display", "commercial display"),
+    )
+
+    assert query is None
 
 
 def test_supplier_datasheet_repo_seed_accepts_vendor_cdn_pdf(monkeypatch) -> None:
@@ -549,6 +997,8 @@ def test_scan_page_links_respects_allowed_crawl_prefixes_but_keeps_vendor_pdf_ca
             "https://www.lg.com/us/business/commercial-displays",
             "https://solutions.lg.com/us/medical-monitors",
         ),
+        product_type="Monitor",
+        supplier="LG",
         queue=queue,
         queued=queued,
         visited=visited,

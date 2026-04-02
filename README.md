@@ -114,6 +114,50 @@ python -m src.main --backfill-product-types
 python -m src.main --build-datasheet-catalog
 ```
 
+6a. Backfill raw datasheet text cache cho UI spec extraction, tach biet voi retrieval content:
+
+```bash
+.\bidding-env\Scripts\python -m src.main --backfill-datasheet-text-cache
+```
+
+Neu muon chay mot lenh nhung van spawn nhieu batch con song song:
+
+```bash
+.\bidding-env\Scripts\python -m src.main --backfill-datasheet-text-cache-parallel --datasheet-text-cache-batch-count 4 --datasheet-text-cache-parallel-workers 4
+```
+
+- lenh nay se spawn 4 child processes
+- moi child process tu dong nhan `batch_index` rieng
+- moi batch duoc tach `TBMT_DOWNLOAD_DIR` rieng
+- man hinh chi stream cac dong progress/warning/error cua tung batch voi prefix `dtc X/Y`
+- parent process se in them dong tong hop tien do voi prefix `dtc summary`
+  - gom `processed_urls`, `progress_pct`, `urls_per_second`, `eta_minutes`, va `silent_batches`
+- neu khong co progress moi, parent process van in heartbeat tong hop dinh ky de biet job van dang chay
+- log tung batch duoc luu trong `tmp/datasheet_text_cache_parallel_logs`
+
+Neu muon chia nho thanh nhieu dot de tranh run qua dai, co the chay theo batch xac dinh:
+
+```bash
+.\bidding-env\Scripts\python -m src.main --backfill-datasheet-text-cache --datasheet-text-cache-batch-count 10 --datasheet-text-cache-batch-index 1
+.\bidding-env\Scripts\python -m src.main --backfill-datasheet-text-cache --datasheet-text-cache-batch-count 10 --datasheet-text-cache-batch-index 2
+```
+
+- `batch-count`: tong so phan muon chia
+- `batch-index`: phan dang chay, tinh tu `1`
+- log/output se them `selected_urls`, `batch_index`, `batch_count`
+
+6aa. Backfill datasheet metadata tu DB hien co, uu tien enrich tu raw text cache neu da co:
+
+```bash
+.\bidding-env\Scripts\python -m src.main --backfill-datasheet-metadata
+```
+
+6ab. Backfill datasheet structured specs tu raw text cache de UI co the dung spec da parse san:
+
+```bash
+.\bidding-env\Scripts\python -m src.main --backfill-datasheet-structured-specs
+```
+
 6b. Build catalog vector tu Open Icecat:
 
 ```bash

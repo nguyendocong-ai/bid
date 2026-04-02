@@ -45,3 +45,48 @@ class ProductVectorIndex(Base):
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=False), nullable=False, server_default=func.now()
     )
+
+
+class DatasheetTextCache(Base):
+    __tablename__ = "datasheet_text_cache"
+
+    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
+    normalized_url: Mapped[str] = mapped_column(String(2048), unique=True, nullable=False, index=True)
+    datasheet_url: Mapped[str] = mapped_column(Text, nullable=False)
+    raw_text: Mapped[str] = mapped_column(Text, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=False), nullable=False, server_default=func.now()
+    )
+
+
+class DatasheetMetadata(Base):
+    __tablename__ = "datasheet_metadata"
+
+    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
+    normalized_url: Mapped[str] = mapped_column(String(2048), unique=True, nullable=False, index=True)
+    datasheet_url: Mapped[str] = mapped_column(Text, nullable=False)
+    product_type: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    supplier: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    product_name: Mapped[str | None] = mapped_column(Text, nullable=True)
+    model_hint: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    source_kind: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    content_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=False), nullable=False, server_default=func.now()
+    )
+
+
+class DatasheetStructuredSpec(Base):
+    __tablename__ = "datasheet_structured_specs"
+
+    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
+    normalized_url: Mapped[str] = mapped_column(String(2048), unique=True, nullable=False, index=True)
+    datasheet_url: Mapped[str] = mapped_column(Text, nullable=False)
+    product_type: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    entry_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    specs_json: Mapped[str] = mapped_column(Text, nullable=False)
+    source_kind: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    content_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=False), nullable=False, server_default=func.now()
+    )

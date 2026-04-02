@@ -4,6 +4,7 @@ from dataclasses import dataclass
 
 from src.ai.device_matcher import TbmtDeviceMatcher
 from src.ai.product_matcher import ProductMatchResult
+from src.ai.spec_extractor import TechnicalSpecExtractor
 
 
 @dataclass(frozen=True)
@@ -259,6 +260,67 @@ def test_device_matcher_merges_wrapped_numbered_item_labels_and_drops_page_numbe
     assert all("146" not in block.text for block in blocks)
 
 
+def test_device_matcher_merges_wrapped_uppercase_hierarchical_item_labels() -> None:
+    matcher = TbmtDeviceMatcher(spec_extractor=_AlwaysGenericSpecExtractor(), product_matcher=_FakeProductMatcher())
+    text = """
+    1.1 Thiet bi xu ly
+    AI Khuon mat
+    Intel Core Ultra 9 285 (36 MB cache, 24 cores)
+    Windows 11 Pro
+    1.2 May tinh khai thac
+    Intel Core Ultra 7 265K (30 MB cache, 20 cores)
+    """.strip()
+
+    blocks = matcher.extract_device_blocks(
+        technical_spec_text=text,
+        fallback_product_type="Hardware equipment",
+    )
+
+    assert [block.index for block in blocks] == [1, 2]
+    assert blocks[0].label == "Thiet bi xu ly AI Khuon mat"
+    assert blocks[1].label == "May tinh khai thac"
+
+
+def test_device_matcher_splits_marker_only_hierarchical_rows_and_skips_table_headers() -> None:
+    matcher = TbmtDeviceMatcher(spec_extractor=_AlwaysGenericSpecExtractor(), product_matcher=_FakeProductMatcher())
+    text = """
+    1.7 Camera phan tich hinh anh
+    Camera IP nhan dang khuon mat
+    Cam bien hinh anh: >= 1/3 inch CMOS
+    STT
+    Danh muc
+    hang hoa thiet
+    bi
+    Mo ta Thong so ky thuat Don vi
+    tinh So luong
+    Ho tro tinh nang iA (Intelligent Auto).
+    1.8
+    Thiet bi Swing
+    Barrier va canh
+    cua chan rong 650mm
+    Mot bo:
+    1.9
+    Thiet bi Swing
+    Barrier va canh
+    cua chan rong 900mm
+    Mot bo:
+    """.strip()
+
+    blocks = matcher.extract_device_blocks(
+        technical_spec_text=text,
+        fallback_product_type="Hardware equipment",
+    )
+
+    assert [block.index for block in blocks] == [1, 2, 3]
+    assert blocks[0].label == "Camera phan tich hinh anh"
+    assert "STT" not in blocks[0].text
+    assert "Danh muc" not in blocks[0].text
+    assert blocks[1].label.startswith("Thiet bi Swing")
+    assert "650mm" in blocks[1].label
+    assert blocks[2].label.startswith("Thiet bi Swing")
+    assert "900mm" in blocks[2].label
+
+
 def test_device_matcher_resets_at_subsection_headings_with_restarted_indices() -> None:
     matcher = TbmtDeviceMatcher(spec_extractor=_AlwaysGenericSpecExtractor(), product_matcher=_FakeProductMatcher())
     text = """
@@ -343,6 +405,29 @@ def test_device_matcher_accepts_large_index_gap_for_strong_hardware_headers() ->
     assert blocks[3].label == "Cap nguon Lap dat day dan 2 ruot - 2x4mm2"
 
 
+def test_device_matcher_splits_inline_hierarchical_headers_without_treating_decimal_values_as_items() -> None:
+    matcher = TbmtDeviceMatcher(spec_extractor=_AlwaysGenericSpecExtractor(), product_matcher=_FakeProductMatcher())
+    text = """
+    1 Thiet bi chinh 1.1 Camera Dome IP Cai 56 Do phan giai >= 1920x1080 1.2 Camera Bullet IP Cai 84
+    3.4 Router Fixed LAN Port >= 4 x GbE RJ-45 NAT Throughput >= 8.5 Gbps VPN Performance >= 2.5 Gbps 3.5 Module quang SFP Cai 2 3.6 Cap quang Singlemode Met 204
+    """.strip()
+
+    blocks = matcher.extract_device_blocks(
+        technical_spec_text=text,
+        fallback_product_type="Hardware equipment",
+    )
+
+    assert [block.index for block in blocks] == [1, 2, 3, 4, 5]
+    assert [block.label for block in blocks] == [
+        "Camera Dome IP",
+        "Camera Bullet IP",
+        "Router",
+        "Module quang SFP",
+        "Cap quang Singlemode",
+    ]
+    assert [block.product_type for block in blocks[-2:]] == ["Transceiver module", "Cable"]
+
+
 def test_device_matcher_classifies_cabinet_converter_and_conduit_without_camera_fallback() -> None:
     matcher = TbmtDeviceMatcher(spec_extractor=_AlwaysGenericSpecExtractor(), product_matcher=_FakeProductMatcher())
     text = """
@@ -384,7 +469,7 @@ def test_device_matcher_does_not_force_monitoring_pc_into_server_type() -> None:
 
     assert len(blocks) == 2
     assert blocks[0].product_type == "Computer"
-    assert blocks[1].product_type == "Storage device"
+    assert blocks[1].product_type == "Video recorder"
 
 
 def test_device_matcher_excludes_service_and_software_rows_from_numbered_items() -> None:
@@ -541,6 +626,118 @@ def test_summarize_product_types_returns_unique_ordered_summary() -> None:
         fallback_product_type="Camera",
     )
     assert summary == "Camera, Network switch, Cable"
+
+
+def test_extract_device_blocks_infers_biometric_terminal_for_face_attendance_rows() -> None:
+    matcher = TbmtDeviceMatcher(
+        spec_extractor=TechnicalSpecExtractor(),
+        product_matcher=None,
+    )
+
+    blocks = matcher.extract_device_blocks(
+        technical_spec_text="""
+        11 Cham cong khuon mat
+        - Man hinh cam ung: LCD 7 inch
+        - Ho tro nhan dang: Mot nguoi va nhieu nguoi
+        - Luu tru: Dung luong 10.000 khuon mat, 10.000 dau van tay
+        """.strip(),
+        fallback_product_type="Hardware equipment",
+    )
+
+    assert len(blocks) == 1
+    assert blocks[0].label == "Cham cong khuon mat"
+    assert blocks[0].product_type == "Biometric terminal"
+
+
+def test_extract_device_blocks_keeps_swing_barrier_as_generic_hardware() -> None:
+    matcher = TbmtDeviceMatcher(
+        spec_extractor=TechnicalSpecExtractor(),
+        product_matcher=None,
+    )
+
+    blocks = matcher.extract_device_blocks(
+        technical_spec_text="""
+        1.8 Thiet bi Swing Barrier va canh cua chan rong 650mm, tao thanh 2 loi vao/ra
+        Mot bo:
+        - Thanh trai, thanh giua, thanh phai
+        - Bo dieu khien truy cap va dau doc the tich hop
+        - Mo-dun nhan dang khuon mat tich hop
+        """.strip(),
+        fallback_product_type="Hardware equipment",
+    )
+
+    assert len(blocks) == 1
+    assert blocks[0].label.startswith("Thiet bi Swing Barrier")
+    assert blocks[0].product_type == "Hardware equipment"
+
+
+def test_extract_device_blocks_prefers_computer_for_ai_face_processing_workstation() -> None:
+    matcher = TbmtDeviceMatcher(
+        spec_extractor=TechnicalSpecExtractor(),
+        product_matcher=None,
+    )
+
+    blocks = matcher.extract_device_blocks(
+        technical_spec_text="""
+        1.1 Thiet bi xu ly
+        AI Khuon mat
+        Intel Core Ultra 9 285 (36 MB cache, 24 cores, 24 threads, 1.9 GHz to 5.7 GHz, 65W)
+        Windows 11 Pro
+        32GB: 2 x 16 GB, DDR5, 5600 MT/s, non-ECC
+        NVIDIA RTX 2000 ADA, 16 GB GDDR6
+        1TB SSD TLC with DRAM M.2 2280 PCIe Gen4
+        """.strip(),
+        fallback_product_type="Hardware equipment",
+    )
+
+    assert len(blocks) == 1
+    assert blocks[0].label == "Thiet bi xu ly AI Khuon mat"
+    assert blocks[0].product_type == "Computer"
+
+
+def test_infer_product_type_from_label_treats_hat_mang_lan_as_cable_connector() -> None:
+    assert TbmtDeviceMatcher._infer_product_type_from_label("Hat mang LAN") == "Cable"
+
+
+def test_infer_product_type_from_label_treats_swing_barrier_as_generic_hardware() -> None:
+    assert (
+        TbmtDeviceMatcher._infer_product_type_from_label(
+            "Thiet bi Swing Barrier va canh cua chan rong 650mm, tao thanh 2 loi vao/ra"
+        )
+        == "Hardware equipment"
+    )
+
+
+def test_infer_product_type_from_label_treats_ai_face_processing_label_as_computer() -> None:
+    assert TbmtDeviceMatcher._infer_product_type_from_label("Thiet bi xu ly AI Khuon mat") == "Computer"
+
+
+def test_infer_product_type_from_label_treats_dau_ghi_as_video_recorder() -> None:
+    assert TbmtDeviceMatcher._infer_product_type_from_label("Dau ghi hinh IP 32 kenh") == "Video recorder"
+
+
+def test_infer_product_type_from_label_treats_speed_radar_parts_as_measurement_instrument() -> None:
+    assert TbmtDeviceMatcher._infer_product_type_from_label(
+        "Thiet bi ban toc do (gom radar + den tro sang)"
+    ) == "Measurement instrument"
+    assert TbmtDeviceMatcher._infer_product_type_from_label(
+        "Bo phan Radar do toc do dung cho Camera do toc do DAS-LPR393-RAD-IR8Z"
+    ) == "Measurement instrument"
+    assert TbmtDeviceMatcher._infer_product_type_from_label(
+        "Bo mach Cam Bien va bo mach chinh cho Camera do toc do DAS-LPR393-RAD-IR8Z"
+    ) == "Measurement instrument"
+
+
+def test_infer_product_type_from_label_treats_docking_station_as_computer_accessory() -> None:
+    assert TbmtDeviceMatcher._infer_product_type_from_label(
+        "Thunderbolt 4 Docking Station"
+    ) == "Computer accessory"
+
+
+def test_infer_product_type_from_label_treats_screen_mount_as_computer_accessory() -> None:
+    assert TbmtDeviceMatcher._infer_product_type_from_label(
+        "Back-to-back screen mount, Engage One/VESA 0,8 m cable"
+    ) == "Computer accessory"
 
 
 def test_format_suppliers_by_product_type_limits_to_five_names() -> None:

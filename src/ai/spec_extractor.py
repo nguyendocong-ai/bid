@@ -185,6 +185,7 @@ NUMBERED_ITEM_REPORT_PENALTY_TERMS = (
 )
 
 PRODUCT_TYPE_RULES = [
+    ("Biometric terminal", {"cham cong", "khuon mat", "van tay", "biometric", "attendance", "access control"}),
     ("Camera", {"camera", "do phan giai", "fps", "ong kinh"}),
     ("Server", {"server", "cpu", "ram", "rack"}),
     ("Computer", {"desktop", "workstation", "mini pc", "thin client", "all-in-one", "all in one"}),
@@ -1226,6 +1227,7 @@ class TechnicalSpecExtractor:
             return ""
         normalized = unicodedata.normalize("NFD", text)
         without_marks = "".join(char for char in normalized if unicodedata.category(char) != "Mn")
+        without_marks = without_marks.replace("đ", "d").replace("Đ", "D")
         without_marks = without_marks.replace("đ", "d").replace("Đ", "D")
         collapsed = re.sub(r"\s+", " ", without_marks)
         return collapsed.strip().lower()

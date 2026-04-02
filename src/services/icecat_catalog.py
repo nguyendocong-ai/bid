@@ -30,6 +30,19 @@ ICECAT_PROGRESS_ENTRIES_CHECKPOINT = 10000
 ICECAT_PROGRESS_ITEMS_CHECKPOINT = 5000
 
 _PRODUCT_TYPE_KEYWORDS: tuple[tuple[tuple[str, ...], str], ...] = (
+    (
+        (
+            "face recognition",
+            "facial recognition",
+            "biometric terminal",
+            "attendance terminal",
+            "time attendance",
+            "access control terminal",
+            "fingerprint terminal",
+            "fingerprint reader",
+        ),
+        "Biometric terminal",
+    ),
     (("ip camera", "cctv", "surveillance", "camera", "webcam", "camcorder", "digital camera", "cyber-shot", "powershot"), "Camera"),
     (("network switch", "ethernet switch", "managed switch", "poe switch"), "Network switch"),
     (
@@ -52,13 +65,32 @@ _PRODUCT_TYPE_KEYWORDS: tuple[tuple[tuple[str, ...], str], ...] = (
         "Server",
     ),
     (
+        (
+            "docking station",
+            "usb-c dock",
+            "usb c dock",
+            "thunderbolt dock",
+            "port replicator",
+            "usb hub",
+            "pos mount",
+            "screen mount",
+            "display mount",
+            "vesa mount",
+            "back-to-back screen mount",
+        ),
+        "Computer accessory",
+    ),
+    (
         ("workstation", "desktop pc", "desktop", "mini pc", "thin client", "all-in-one", "all in one", "aio", "sff pc", "tower pc"),
         "Computer",
     ),
     (("monitor", "display", "lcd", "oled", "screen"), "Monitor"),
     (("nas", "storage array", "storage drive", "hard drive", "hdd", "ssd", "tape cartridge", "nvr", "dvr"), "Storage device"),
+    (("hdpe conduit", "corrugated conduit", "corrugated pipe", "cable trunking", "electrical conduit"), "Conduit"),
+    (("optical distribution frame", "fiber distribution frame", "fibre distribution frame", "fiber patch panel", "odf"), "Fiber enclosure"),
     (("fiber optic", "fibre", "cat6", "cat6a", "patch cord", "cable"), "Cable"),
-    (("media converter", "transceiver", "encoder", "decoder", "converter"), "Video converter"),
+    (("media converter", "transceiver"), "Media converter"),
+    (("encoder", "decoder", "converter"), "Video converter"),
 )
 
 _NON_DEVICE_OFFER_KEYWORDS: tuple[str, ...] = (
@@ -240,6 +272,32 @@ _COMPUTER_TARGET_KEYWORDS: tuple[str, ...] = (
     "aio",
     "sff pc",
     "tower pc",
+)
+_COMPUTER_ACCESSORY_TARGET_KEYWORDS: tuple[str, ...] = (
+    "docking station",
+    "usb-c dock",
+    "usb c dock",
+    "thunderbolt dock",
+    "port replicator",
+    "usb hub",
+    "pos mount",
+    "screen mount",
+    "display mount",
+    "vesa mount",
+    "back-to-back screen mount",
+)
+_COMPUTER_ACCESSORY_FALSE_POSITIVE_KEYWORDS: tuple[str, ...] = (
+    "desktop computer",
+    "desktop pc",
+    "mini pc",
+    "workstation",
+    "motherboard",
+    "mainboard",
+    "network card",
+    "adapter cable",
+    "monitor stand",
+    "wall mount workstation",
+    "power cable",
 )
 _COMPUTER_FALSE_POSITIVE_KEYWORDS: tuple[str, ...] = (
     "mobile workstation",
@@ -1245,6 +1303,53 @@ def _infer_product_type(
                 ):
                     return product_type
                 continue
+            if product_type == "Computer accessory":
+                if any(keyword in matched_scope for keyword in _COMPUTER_ACCESSORY_FALSE_POSITIVE_KEYWORDS):
+                    continue
+                if any(keyword in matched_scope for keyword in _COMPUTER_ACCESSORY_TARGET_KEYWORDS) or any(
+                    keyword in normalized for keyword in _COMPUTER_ACCESSORY_TARGET_KEYWORDS
+                ):
+                    return product_type
+                continue
+            if product_type == "Media converter":
+                if any(keyword in matched_scope for keyword in _VIDEO_CONVERTER_FALSE_POSITIVE_KEYWORDS) or any(
+                    keyword in normalized for keyword in _VIDEO_CONVERTER_FALSE_POSITIVE_KEYWORDS
+                ):
+                    continue
+                has_network_signal = any(keyword in matched_scope for keyword in _VIDEO_CONVERTER_NETWORK_KEYWORDS) or any(
+                    keyword in normalized for keyword in _VIDEO_CONVERTER_NETWORK_KEYWORDS
+                )
+                if "transceiver" in matched_scope and not has_network_signal:
+                    continue
+                if has_network_signal:
+                    return product_type
+                continue
+            if product_type == "Fiber enclosure":
+                if any(keyword in normalized for keyword in ("media converter", "transceiver", "fiber optic cable", "fibre optic cable")):
+                    continue
+                has_enclosure_signal = any(
+                    keyword in matched_scope
+                    for keyword in ("odf", "optical distribution frame", "fiber distribution frame", "fibre distribution frame", "fiber patch panel")
+                ) or any(
+                    keyword in normalized
+                    for keyword in ("odf", "optical distribution frame", "fiber distribution frame", "fibre distribution frame", "fiber patch panel")
+                )
+                if has_enclosure_signal:
+                    return product_type
+                continue
+            if product_type == "Conduit":
+                if any(keyword in normalized for keyword in ("fiber optic cable", "fibre optic cable", "displayport", "hdmi", "usb-c", "media converter", "transceiver")):
+                    continue
+                has_conduit_signal = any(
+                    keyword in matched_scope
+                    for keyword in ("hdpe conduit", "corrugated conduit", "corrugated pipe", "cable trunking", "electrical conduit")
+                ) or any(
+                    keyword in normalized
+                    for keyword in ("hdpe conduit", "corrugated conduit", "corrugated pipe", "cable trunking", "electrical conduit")
+                )
+                if has_conduit_signal:
+                    return product_type
+                continue
             if product_type == "Video converter":
                 if any(keyword in matched_scope for keyword in _VIDEO_CONVERTER_FALSE_POSITIVE_KEYWORDS) or any(
                     keyword in normalized for keyword in _VIDEO_CONVERTER_FALSE_POSITIVE_KEYWORDS
@@ -1742,7 +1847,7 @@ def _is_excluded_non_device_offer(item: _ParsedProduct, *, product_type: str) ->
     if product_type == "Computer":
         if any(keyword in haystack for keyword in _COMPUTER_NON_DEVICE_KEYWORDS):
             return True
-    if product_type == "Video converter":
+    if product_type in {"Video converter", "Media converter"}:
         if any(keyword in haystack for keyword in _VIDEO_CONVERTER_FALSE_POSITIVE_KEYWORDS):
             return True
     return False

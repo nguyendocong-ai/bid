@@ -241,3 +241,219 @@ Quy tắc hoàn thành milestone:
 - [ ] Web UI có lọc và phân trang phía server.
 - [ ] Đã phát log đầy đủ theo yêu cầu.
 - [ ] Lỗi theo từng item không làm sập toàn bộ job.
+
+## 9) Kế Hoạch Tăng Cường Vendor Datasheet Discovery
+
+Bối cảnh:
+- Cách tiếp cận hiện tại vẫn thiên về `seed PDF trực tiếp -> site crawl fallback`.
+- Cách này hoạt động khá tốt với các vendor có repo PDF lộ sẵn như LG hoặc Lenovo Press.
+- Nhưng với các website render động hoặc tách `product page / support page / document center` như Samsung, chỉ dựa vào sitemap + PDF seed là không đủ và dễ tốn thời gian crawl mà không thu được tài liệu usable.
+
+Mục tiêu:
+- Chuyển `SupplierDatasheetCrawler` từ mô hình "một crawler chung + nhiều rule rời rạc" sang mô hình `discovery strategies`.
+- Cho phép mỗi vendor/product_type chọn đúng luồng discovery phù hợp, nhưng vẫn dùng chung cache, logging, ranking và indexing.
+- Triển khai Samsung Monitor như case đầu tiên cho luồng `category -> product/support -> docs`.
+
+Phạm vi refactor:
+- Tách discovery thành các strategy có giao diện thống nhất, đầu vào là `(supplier, product_type, query, settings)` và đầu ra là tập `candidate document URLs` kèm metadata.
+- Giữ các phần dùng chung trong crawler hiện tại:
+  - HTTP/session helper
+  - page fetch / Playwright utilities
+  - URL normalization
+  - cache known URL / failed URL
+  - ranking và validation document
+- Giảm logic `if supplier == ...` rải trong các nhánh search/crawl chính; thay bằng registry strategy theo `(supplier, product_type)` hoặc theo capability.
+
+Các strategy đích cần có:
+1. `DirectPdfSeedStrategy`
+   - Dùng cho vendor có sitemap/repo PDF lộ sẵn.
+   - Nguồn seed: sitemap, repo entrypoint, direct PDF URL patterns.
+   - Phù hợp với LG, Lenovo Press, HPE PSNow và các vendor có kho tài liệu công khai.
+
+2. `CategoryToProductStrategy`
+   - Đi từ category/listing page để tìm product links hoặc model identifiers.
+   - Hỗ trợ parse:
+     - HTML product cards
+     - JSON-LD
+     - `__NEXT_DATA__`
+     - embedded JSON / `data-json`
+     - sitemap category/product URL
+
+3. `ProductSupportDocsStrategy`
+   - Từ product page hoặc model code, suy ra support/resource-center/download page.
+   - Trích URL tài liệu từ:
+     - anchor docs trực tiếp
+     - embedded JSON cho manuals/resources
+     - support center endpoints/API nếu có
+
+4. `VendorApiDiscoveryStrategy`
+   - Dùng cho vendor có API tài liệu riêng.
+   - Chỉ giữ làm strategy hỗ trợ, không dùng mặc định nếu API trả tài liệu protected hoặc thiếu public docs.
+   - Có thể tái sử dụng cho Samsung, Sony hoặc các vendor khác nếu về sau xác nhận API usable.
+
+Thiết kế orchestration:
+1. `SupplierDatasheetCrawler` chỉ còn nhiệm vụ orchestration.
+2. Mỗi pair `(supplier, product_type)` sẽ resolve ra một strategy chain theo thứ tự ưu tiên.
+3. Mỗi strategy trả về:
+   - `candidate_urls`
+   - `product_urls`
+   - `support_urls`
+   - `discovery_metadata`
+4. Orchestrator sẽ:
+   - hợp nhất candidate
+   - loại trùng
+   - lọc auxiliary/noise
+   - chấm điểm theo supplier/product_type/model
+   - quyết định có cần fallback strategy tiếp theo hay không
+5. Site crawl fallback tổng quát chỉ là lớp cuối cùng, có budget nhỏ và điều kiện dừng sớm chặt.
+
+Kế hoạch triển khai Samsung trước:
+1. `Category discovery`
+   - Đi từ các trang category/public landing của Samsung Monitor:
+     - business monitor/displays pages
+     - support monitor pages
+   - Mục tiêu là lấy được product URL hoặc model code công khai, không săn PDF trực tiếp ở bước này.
+
+2. `Product discovery`
+   - Từ category page, parse:
+     - product cards
+     - model code
+     - embedded JSON/state
+   - Chuẩn hóa model code và lưu metadata để dùng ở bước support lookup.
+
+3. `Support/docs discovery`
+   - Với từng product/model, truy ra support page hoặc resource/documents page tương ứng.
+   - Chỉ nhận tài liệu public, loại tài liệu protected ngay từ đầu.
+   - Nếu không tìm được public doc thì dừng sạch, không đổ sang crawl sâu toàn site.
+
+4. `Document validation`
+   - Chỉ giữ PDF/spec/brochure có:
+     - đúng supplier
+     - đúng product family hoặc model
+     - đúng product type `Monitor`
+   - Loại manuals chung, guide nhiệt, accessories, TV signage không khớp nhu cầu monitor office/commercial nếu cần.
+
+5. `Fallback policy`
+   - Nếu Samsung category/product/support strategy không ra public docs:
+     - log rõ lý do
+     - không chạy site crawl sâu mặc định
+     - chỉ cho phép probe hẹp khi có cờ cấu hình riêng
+
+Logging cần bổ sung:
+- `vendor_strategy_started`
+- `vendor_strategy_completed`
+- `vendor_strategy_failed`
+- `vendor_strategy_skipped`
+- `vendor_product_links_found`
+- `vendor_support_links_found`
+- `vendor_public_docs_found`
+
+Mỗi log nên có:
+- `supplier`
+- `product_type`
+- `strategy_name`
+- `elapsed_seconds`
+- `candidate_count`
+- `product_count`
+- `support_count`
+- `public_doc_count`
+
+Kế hoạch test:
+- Unit test cho từng strategy:
+  - parse product cards
+  - parse embedded JSON/state
+  - parse support/doc links
+  - filter protected docs
+  - supplier/product-type noise filter
+- Integration test cho Samsung flow:
+  - category HTML mẫu -> product URLs/model codes
+  - product/support HTML mẫu -> public docs
+  - không rơi về site crawl sâu khi strategy đã fail sạch
+- Regression test:
+  - LG vẫn giữ được direct PDF discovery
+  - Lenovo Press/HPE không bị regression bởi refactor
+
+Tiêu chí nghiệm thu:
+- `SupplierDatasheetCrawler` có lớp strategy rõ ràng, không phải chỉ thêm hook cục bộ.
+- Samsung Monitor dùng flow `category -> product/support -> docs`, không còn phụ thuộc vào site crawl sâu làm mặc định.
+- Với vendor không có public docs usable, pair phải fail nhanh và log rõ ràng.
+- Refactor không làm regression với các pair đang hiệu quả như LG Monitor, Server + Lenovo, Server + HPE.
+
+Thứ tự thực hiện:
+1. Tách strategy interface + registry + shared result model.
+2. Bóc logic direct PDF hiện tại thành `DirectPdfSeedStrategy`.
+3. Cài `CategoryToProductStrategy` và `ProductSupportDocsStrategy` cho Samsung Monitor.
+4. Giữ `VendorApiDiscoveryStrategy` hiện tại của Samsung như fallback phụ, không phải đường chính.
+5. Bổ sung log/test, rồi mới mở rộng mô hình này sang Sony hoặc các vendor dynamic khác.
+
+## 10) Ke Hoach Datasheet Normalized Specs
+
+Muc tieu:
+- Them lop `datasheet_normalized_specs` de dua spec tu dang text/label-value sang field chuan hoa, phuc vu:
+  - UI hien thi field ro rang hon
+  - so khop theo nguong va so sanh dinh luong
+  - rerank/filter on dinh hon so voi chi dua vao text
+- Khong thay the `datasheet_structured_specs` hay `datasheet_text_cache`.
+- Giu kien truc fallback:
+  - `normalized specs -> structured specs -> raw text -> retrieval preview`
+
+Nguyen tac thiet ke:
+- Schema phai `sparse`.
+- Khong bat buoc mot datasheet phai co du tat ca properties moi duoc chap nhan.
+- Moi datasheet chi luu cac field parse duoc that su.
+- Missing field khong phai la loi; chi lam giam coverage.
+
+Bang de xuat:
+- `normalized_url`
+- `datasheet_url`
+- `product_type`
+- `field_name`
+- `display_label`
+- `raw_value`
+- `normalized_value`
+- `canonical_unit`
+- `value_kind`
+- `comparator`
+- `confidence`
+- `source_label`
+- `source_text`
+- `source_kind`
+- `content_hash`
+- `created_at`
+
+Unique/index de xuat:
+- unique `(normalized_url, field_name)`
+- index `(product_type, field_name)`
+- index `normalized_url`
+
+Rollout truoc cho `Monitor`:
+- `screen_size_inch`
+- `resolution`
+- `brightness_nits`
+- `refresh_rate_hz`
+- `response_time_ms`
+- `panel_type`
+- `contrast_ratio`
+- `aspect_ratio`
+- `hdmi_ports`
+- `displayport_ports`
+- `usb_c_ports`
+- `vesa_mount`
+- `touch_support`
+
+Ly do chon `Monitor` truoc:
+- Co du lieu vendor docs tot tu LG va Sony.
+- Field monitor on dinh hon server/computer.
+- Tac dong len UI va matching de nhin thay nhat.
+
+Ke hoach trien khai:
+1. Chot field registry va comparator cho `Monitor`.
+2. Parse tu `datasheet_structured_specs` truoc; chi fallback sang `raw_text` khi can.
+3. Luu row theo kieu sparse, co `confidence`.
+4. Day UI/retrieval dung normalized specs truoc.
+5. Do coverage theo field truoc khi mo rong sang `Camera` va `Server`.
+
+Tieu chi nghiem thu:
+- Khong co yeu cau "du field moi luu".
+- He thong van hoat dong tot neu normalized chua co field, nho fallback ve `structured/raw`.
+- Co it nhat mot nhom `Monitor` co normalized data dung duoc cho UI va rerank.

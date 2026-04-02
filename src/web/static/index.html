@@ -3,28 +3,151 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>TBMT Hardware Records</title>
+    <title>Tra cứu dữ liệu TBMT</title>
+    <script>
+      (() => {
+        try {
+          const savedTheme = localStorage.getItem("tbmt-ui-theme");
+          document.documentElement.dataset.theme = savedTheme === "light" ? "light" : "dark";
+        } catch (error) {
+          document.documentElement.dataset.theme = "dark";
+        }
+      })();
+    </script>
     <style>
       :root {
+        color-scheme: dark;
+        --bg-top: #07131c;
+        --bg-bottom: #02070d;
+        --bg-spot-a: rgba(47, 140, 120, 0.18);
+        --bg-spot-b: rgba(48, 93, 156, 0.2);
+        --panel: rgba(10, 22, 31, 0.84);
+        --panel-solid: #0f1c28;
+        --ink: #e7f1f8;
+        --muted: #8ea2b0;
+        --line: rgba(122, 154, 178, 0.2);
+        --line-strong: rgba(122, 154, 178, 0.34);
+        --table-line: rgba(122, 154, 178, 0.14);
+        --accent: #2ec9a1;
+        --accent-hover: #41d8b1;
+        --accent-soft: rgba(46, 201, 161, 0.14);
+        --accent-soft-border: rgba(46, 201, 161, 0.3);
+        --accent-soft-ink: #d0fff3;
+        --danger: #ff7f93;
+        --hero-start: #0b5a4c;
+        --hero-end: #0f6c7b;
+        --hero-ink: #f4fffb;
+        --hero-muted: #d2fff2;
+        --shadow: 0 20px 44px rgba(0, 0, 0, 0.34);
+        --shadow-soft: 0 16px 36px rgba(0, 0, 0, 0.22);
+        --section-title: #baf6e2;
+        --table-bg: rgba(10, 20, 28, 0.9);
+        --table-row: rgba(11, 23, 31, 0.88);
+        --table-row-hover: rgba(18, 35, 47, 0.98);
+        --table-head-bg: rgba(15, 30, 40, 0.96);
+        --table-head-ink: #9cecd8;
+        --device-name: #7ceccc;
+        --summary-link: #73e0cb;
+        --link: #8ec2ff;
+        --field-bg: rgba(8, 18, 26, 0.84);
+        --field-ink: #e7f1f8;
+        --field-placeholder: #708696;
+        --focus: rgba(95, 220, 187, 0.42);
+        --row-start: rgba(122, 154, 178, 0.26);
+        --dash-line: rgba(122, 154, 178, 0.18);
+        --badge: #90a4b2;
+        --merge-list-ink: #bfd0db;
+        --toggle-bg: rgba(255, 255, 255, 0.08);
+        --toggle-line: rgba(255, 255, 255, 0.16);
+        --toggle-dot: #c5fff3;
+        --toggle-ring: rgba(255, 255, 255, 0.08);
+      }
+      html[data-theme="light"] {
+        color-scheme: light;
         --bg-top: #f7fbff;
         --bg-bottom: #e6efe8;
-        --panel: #ffffff;
+        --bg-spot-a: rgba(224, 244, 239, 0.92);
+        --bg-spot-b: rgba(198, 222, 240, 0.58);
+        --panel: rgba(255, 255, 255, 0.9);
+        --panel-solid: #ffffff;
         --ink: #1b2630;
         --muted: #5f707c;
         --line: #d6dde2;
+        --line-strong: #c5d1d8;
+        --table-line: #edf1f4;
         --accent: #007a62;
+        --accent-hover: #0a8e73;
         --accent-soft: #e0f4ef;
+        --accent-soft-border: #b6dfd3;
+        --accent-soft-ink: #115344;
         --danger: #b3323f;
+        --hero-start: #0a664f;
+        --hero-end: #0f8b6d;
+        --hero-ink: #f8fdfb;
+        --hero-muted: #d2f5ea;
+        --shadow: 0 12px 26px rgba(12, 71, 58, 0.22);
+        --shadow-soft: 0 10px 24px rgba(18, 36, 48, 0.06);
+        --section-title: #18453b;
+        --table-bg: #ffffff;
+        --table-row: #ffffff;
+        --table-row-hover: #f4f9f7;
+        --table-head-bg: #f6faf8;
+        --table-head-ink: #2d5f55;
+        --device-name: #125848;
+        --summary-link: #1f6f5d;
+        --link: #1166cc;
+        --field-bg: #ffffff;
+        --field-ink: #1b2630;
+        --field-placeholder: #7b8c98;
+        --focus: rgba(125, 190, 176, 0.45);
+        --row-start: #d9e3e8;
+        --dash-line: #e1e8ed;
+        --badge: #60717e;
+        --merge-list-ink: #345;
+        --toggle-bg: rgba(255, 255, 255, 0.14);
+        --toggle-line: rgba(17, 83, 68, 0.16);
+        --toggle-dot: #f4fffb;
+        --toggle-ring: rgba(17, 83, 68, 0.08);
       }
       * {
         box-sizing: border-box;
+      }
+      html,
+      body {
+        min-height: 100%;
+      }
+      body,
+      .panel,
+      .hero,
+      .table-wrap,
+      table,
+      th,
+      td,
+      input,
+      select,
+      button,
+      a.link {
+        transition:
+          background-color 0.25s ease,
+          color 0.25s ease,
+          border-color 0.25s ease,
+          box-shadow 0.25s ease,
+          transform 0.25s ease;
       }
       body {
         margin: 0;
         font-family: "Trebuchet MS", "Segoe UI", "Noto Sans", sans-serif;
         color: var(--ink);
-        background: linear-gradient(160deg, var(--bg-top), var(--bg-bottom));
+        background:
+          radial-gradient(900px 460px at 0% 0%, var(--bg-spot-a), transparent 60%),
+          radial-gradient(860px 520px at 100% 0%, var(--bg-spot-b), transparent 52%),
+          linear-gradient(160deg, var(--bg-top), var(--bg-bottom));
+        background-attachment: fixed;
         min-height: 100vh;
+      }
+      ::selection {
+        background: var(--accent);
+        color: #02140f;
       }
       .page {
         max-width: 1600px;
@@ -32,12 +155,20 @@
         padding: 28px 18px 40px;
       }
       .hero {
-        background: linear-gradient(135deg, #0a664f, #0f8b6d);
-        color: #f8fdfb;
+        background:
+          radial-gradient(circle at top right, rgba(255, 255, 255, 0.14), transparent 34%),
+          linear-gradient(135deg, var(--hero-start), var(--hero-end));
+        color: var(--hero-ink);
         border-radius: 18px;
         padding: 20px 22px;
-        box-shadow: 0 12px 26px rgba(12, 71, 58, 0.22);
+        box-shadow: var(--shadow);
         animation: rise 0.45s ease;
+      }
+      .hero-top {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        gap: 18px;
       }
       @keyframes rise {
         from {
@@ -56,7 +187,38 @@
       }
       .hero p {
         margin: 8px 0 0;
-        color: #d2f5ea;
+        color: var(--hero-muted);
+      }
+      .theme-toggle {
+        display: inline-flex;
+        align-items: center;
+        gap: 10px;
+        border-radius: 999px;
+        border: 1px solid var(--toggle-line);
+        padding: 10px 14px;
+        background: var(--toggle-bg);
+        color: var(--hero-ink);
+        cursor: pointer;
+        backdrop-filter: blur(12px);
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+        white-space: nowrap;
+      }
+      .theme-toggle::before {
+        content: "";
+        width: 10px;
+        height: 10px;
+        flex: 0 0 auto;
+        border-radius: 999px;
+        background: var(--toggle-dot);
+        box-shadow: 0 0 0 6px var(--toggle-ring);
+      }
+      .theme-toggle:hover {
+        transform: translateY(-1px);
+        border-color: rgba(255, 255, 255, 0.3);
+      }
+      .theme-toggle:focus-visible {
+        outline: 2px solid rgba(255, 255, 255, 0.48);
+        outline-offset: 3px;
       }
       .panel {
         background: var(--panel);
@@ -64,12 +226,13 @@
         border: 1px solid var(--line);
         border-radius: 16px;
         padding: 16px;
-        box-shadow: 0 10px 24px rgba(18, 36, 48, 0.06);
+        box-shadow: var(--shadow-soft);
+        backdrop-filter: blur(18px);
       }
       .section-title {
         margin: 0;
         font-size: 1.05rem;
-        color: #18453b;
+        color: var(--section-title);
       }
       .section-note {
         margin: 6px 0 0;
@@ -94,23 +257,55 @@
         border: 1px solid var(--line);
         padding: 9px 10px;
         font: inherit;
+        background: var(--field-bg);
+        color: var(--field-ink);
+      }
+      input::placeholder {
+        color: var(--field-placeholder);
+      }
+      input[type="file"]::file-selector-button {
+        margin-right: 10px;
+        border-radius: 8px;
+        border: 1px solid var(--accent-soft-border);
+        padding: 7px 10px;
+        background: var(--accent-soft);
+        color: var(--accent-soft-ink);
+        font: inherit;
+        cursor: pointer;
       }
       input:focus,
       select:focus {
-        outline: 2px solid #8fd4c4;
-        border-color: #7dbeb0;
+        outline: 2px solid var(--focus);
+        border-color: var(--accent);
+      }
+      button:hover {
+        transform: translateY(-1px);
+      }
+      button:disabled {
+        opacity: 0.64;
+        cursor: not-allowed;
+        transform: none;
       }
       button.primary {
         background: var(--accent);
         color: #fff;
         border-color: var(--accent);
         cursor: pointer;
+        box-shadow: 0 10px 22px rgba(0, 0, 0, 0.14);
+      }
+      button.primary:hover {
+        background: var(--accent-hover);
+        border-color: var(--accent-hover);
       }
       button.secondary {
         background: var(--accent-soft);
-        color: #115344;
-        border-color: #b6dfd3;
+        color: var(--accent-soft-ink);
+        border-color: var(--accent-soft-border);
         cursor: pointer;
+      }
+      .filter-actions {
+        display: flex;
+        gap: 8px;
       }
       .meta {
         display: flex;
@@ -135,29 +330,33 @@
         overflow: auto;
         border: 1px solid var(--line);
         border-radius: 12px;
+        background: var(--table-bg);
       }
       table {
         width: 100%;
         min-width: 0;
         table-layout: fixed;
         border-collapse: collapse;
-        background: #fff;
+        background: var(--table-bg);
       }
       th,
       td {
         text-align: left;
         padding: 10px 12px;
-        border-bottom: 1px solid #edf1f4;
+        border-bottom: 1px solid var(--table-line);
         vertical-align: top;
         font-size: 0.93rem;
         overflow-wrap: anywhere;
         word-break: break-word;
       }
       th {
-        background: #f6faf8;
-        color: #2d5f55;
+        background: var(--table-head-bg);
+        color: var(--table-head-ink);
         position: sticky;
         top: 0;
+      }
+      tbody tr:hover td {
+        background: var(--table-row-hover);
       }
       td .spec {
         max-width: 420px;
@@ -170,14 +369,14 @@
         gap: 10px;
       }
       .record-subrow td {
-        background: #fff;
+        background: var(--table-row);
       }
       .device-row-start td {
-        border-top: 1px solid #d9e3e8;
+        border-top: 1px solid var(--row-start);
       }
       .device-block {
         padding-bottom: 8px;
-        border-bottom: 1px dashed #e1e8ed;
+        border-bottom: 1px dashed var(--dash-line);
       }
       .device-block:last-child {
         border-bottom: none;
@@ -185,7 +384,7 @@
       }
       .device-name {
         font-weight: 700;
-        color: #125848;
+        color: var(--device-name);
         margin-bottom: 6px;
       }
       .device-merge-note {
@@ -198,15 +397,26 @@
       }
       .device-merge-details summary {
         cursor: pointer;
-        color: #1f6f5d;
+        color: var(--summary-link);
         font-size: 0.83rem;
+      }
+      .spec-toggle {
+        margin-top: 2px;
+      }
+      .spec-toggle summary {
+        font-size: 0.84rem;
+        color: var(--summary-link);
+        margin-bottom: 0;
+      }
+      .spec-toggle[open] summary {
+        margin-bottom: 8px;
       }
       .device-merge-list {
         margin-top: 6px;
         display: flex;
         flex-direction: column;
         gap: 4px;
-        color: #345;
+        color: var(--merge-list-ink);
         font-size: 0.84rem;
       }
       .device-merge-item {
@@ -225,7 +435,7 @@
         gap: 6px;
       }
       .datasheet-entry {
-        border-top: 1px dotted #e5ecf1;
+        border-top: 1px dotted var(--table-line);
         padding-top: 6px;
       }
       .tech-column,
@@ -234,13 +444,17 @@
       }
       .datasheet-spec-column,
       .datasheet-spec-cell {
-        width: 48%;
+        width: 58%;
       }
       .datasheet-spec-cell .spec,
       .datasheet-spec-cell .datasheet-empty,
       .datasheet-spec-cell .entry-meta {
         max-width: none;
         width: 100%;
+      }
+      .datasheet-spec-cell .url-link {
+        display: inline-block;
+        margin-bottom: 6px;
       }
       .id-column,
       .id-cell {
@@ -262,31 +476,11 @@
         overflow-wrap: anywhere;
         word-break: break-word;
       }
-      .datasheet-url-column,
-      .datasheet-url-cell {
-        width: 200px;
-        min-width: 200px;
-        max-width: 200px;
-        overflow-wrap: anywhere;
-        word-break: break-word;
-      }
-      .datasheet-url-cell {
-        padding-top: 6px;
-        padding-bottom: 6px;
-      }
-      .datasheet-url-cell .datasheet-badge {
-        margin-bottom: 2px;
-      }
-      .datasheet-url-cell .url-link,
-      .datasheet-url-cell .datasheet-empty {
-        margin: 0;
-        line-height: 1.35;
-      }
       .datasheet-badge {
         font-size: 0.78rem;
         font-weight: 700;
         letter-spacing: 0.02em;
-        color: #60717e;
+        color: var(--badge);
         margin-bottom: 6px;
         text-transform: uppercase;
       }
@@ -294,6 +488,12 @@
         margin-bottom: 8px;
         color: var(--muted);
         font-size: 0.83rem;
+      }
+      .datasheet-title {
+        margin-bottom: 5px;
+        color: var(--section-title);
+        font-weight: 700;
+        line-height: 1.35;
       }
       .datasheet-entry:first-child {
         border-top: none;
@@ -311,10 +511,10 @@
       }
       details summary {
         cursor: pointer;
-        color: #1f6f5d;
+        color: var(--summary-link);
       }
       a.link {
-        color: #1166cc;
+        color: var(--link);
       }
       .status.error {
         color: var(--danger);
@@ -336,6 +536,12 @@
         .hero h1 {
           font-size: 1.2rem;
         }
+        .hero-top {
+          flex-direction: column;
+        }
+        .theme-toggle {
+          align-self: flex-start;
+        }
         .meta {
           flex-direction: column;
           align-items: flex-start;
@@ -356,35 +562,42 @@
   <body>
     <main class="page">
       <section class="hero">
-        <h1>TBMT Hardware Data Explorer</h1>
-        <p>Filter records, inspect technical specs, and open datasheet links.</p>
+        <div class="hero-top">
+          <div>
+            <h1>Tra cứu dữ liệu TBMT phần cứng</h1>
+            <p>Lọc hồ sơ, xem thông số kỹ thuật và mở liên kết tài liệu kỹ thuật.</p>
+          </div>
+          <button class="theme-toggle" type="button" id="themeToggle" aria-label="Đổi giao diện" aria-pressed="true">
+            <span id="themeToggleText">Giao diện tối</span>
+          </button>
+        </div>
       </section>
 
       <section class="panel">
-        <h2 class="section-title">Retrieve From Uploaded Technical File</h2>
+        <h2 class="section-title">Truy xuất từ tệp kỹ thuật tải lên</h2>
         <p class="section-note">
-          Upload `PDF`, `DOC`, `DOCX`, `XLS`, `XLSX`, or `ZIP` to extract technical requirements and search matching datasheets.
+          Tải lên `PDF`, `DOC`, `DOCX`, `XLS`, `XLSX` hoặc `ZIP` để trích xuất yêu cầu kỹ thuật và tìm tài liệu kỹ thuật phù hợp.
         </p>
 
         <form id="uploadSearchForm" class="upload-search">
           <input id="upload_file" type="file" accept=".pdf,.doc,.docx,.xls,.xlsx,.zip" required />
-          <input id="upload_product_type" placeholder="product_type (optional)" />
-          <input id="upload_supplier" placeholder="supplier (optional)" />
+          <input id="upload_product_type" placeholder="loại sản phẩm (tùy chọn)" />
+          <input id="upload_supplier" placeholder="nhà cung cấp (tùy chọn)" />
           <select id="upload_top_k">
             <option value="3">top_k = 3</option>
             <option value="5" selected>top_k = 5</option>
             <option value="10">top_k = 10</option>
           </select>
-          <button class="primary" type="submit" id="uploadSubmitBtn">Retrieve</button>
+          <button class="primary" type="submit" id="uploadSubmitBtn">Truy xuất</button>
         </form>
 
         <div class="upload-meta">
-          <div id="uploadStatus">Ready for upload</div>
+          <div id="uploadStatus">Sẵn sàng tải tệp</div>
           <div id="uploadSummary"></div>
         </div>
 
         <details id="uploadSpecDetails" class="details-block" hidden>
-          <summary>Extracted technical spec</summary>
+          <summary>Thông số kỹ thuật đã trích xuất</summary>
           <div id="uploadSpecText" class="spec"></div>
         </details>
 
@@ -392,10 +605,9 @@
           <table>
             <thead>
               <tr>
-                <th>Device</th>
-                <th class="tech-column">technical_spec_text</th>
-                <th class="datasheet-spec-column">datasheet technical specs</th>
-                <th class="datasheet-url-column">datasheet</th>
+                <th>Thiết bị</th>
+                <th class="tech-column">thông số kỹ thuật</th>
+                <th class="datasheet-spec-column">thông số từ tài liệu</th>
               </tr>
             </thead>
             <tbody id="uploadRows"></tbody>
@@ -407,8 +619,8 @@
         <form id="filters" class="filters">
           <input id="ma_tbmt" placeholder="ma_tbmt" />
           <select id="sort_dir">
-            <option value="desc" selected>created_at desc</option>
-            <option value="asc">created_at asc</option>
+            <option value="desc" selected>ngày tạo giảm dần</option>
+            <option value="asc">ngày tạo tăng dần</option>
           </select>
           <input id="from_date" type="date" />
           <input id="to_date" type="date" />
@@ -418,18 +630,18 @@
             <option value="50">50</option>
             <option value="100">100</option>
           </select>
-          <div style="display:flex; gap:8px;">
-            <button class="primary" type="submit">Search</button>
-            <button class="secondary" type="button" id="resetBtn">Reset</button>
+          <div class="filter-actions">
+            <button class="primary" type="submit">Tìm kiếm</button>
+            <button class="secondary" type="button" id="resetBtn">Đặt lại</button>
           </div>
         </form>
 
         <div class="meta">
-          <div id="summary">Ready</div>
+          <div id="summary">Sẵn sàng</div>
           <div class="pager">
-            <button type="button" id="prevBtn" class="secondary">Prev</button>
-            <span id="pageInfo">Page 1</span>
-            <button type="button" id="nextBtn" class="secondary">Next</button>
+            <button type="button" id="prevBtn" class="secondary">Trước</button>
+            <span id="pageInfo">Trang 1</span>
+            <button type="button" id="nextBtn" class="secondary">Sau</button>
           </div>
         </div>
 
@@ -439,10 +651,9 @@
               <tr>
                 <th class="id-column">ID</th>
                 <th class="tbmt-column">ma_tbmt</th>
-                <th class="title-column">title</th>
-                <th class="tech-column">technical_spec_text</th>
-                <th class="datasheet-spec-column">datasheet technical specs</th>
-                <th class="datasheet-url-column">datasheet</th>
+                <th class="title-column">tiêu đề</th>
+                <th class="tech-column">thông số kỹ thuật</th>
+                <th class="datasheet-spec-column">thông số từ tài liệu</th>
               </tr>
             </thead>
             <tbody id="rows"></tbody>
@@ -478,8 +689,39 @@
       const uploadSpecText = document.getElementById("uploadSpecText");
       const uploadResultsWrap = document.getElementById("uploadResultsWrap");
       const uploadRows = document.getElementById("uploadRows");
+      const themeToggle = document.getElementById("themeToggle");
+      const themeToggleText = document.getElementById("themeToggleText");
+      const themeStorageKey = "tbmt-ui-theme";
 
       document.getElementById("page_size").value = String(state.pageSize);
+
+      function storeTheme(theme) {
+        try {
+          localStorage.setItem(themeStorageKey, theme);
+        } catch (error) {
+          // Ignore storage failures and keep the current in-memory theme.
+        }
+      }
+
+      function updateThemeToggle(theme) {
+        const isDark = theme === "dark";
+        const nextTheme = isDark ? "light" : "dark";
+        const label = isDark ? "Giao diện tối" : "Giao diện sáng";
+        const nextLabel = nextTheme === "dark" ? "tối" : "sáng";
+        themeToggleText.textContent = label;
+        themeToggle.setAttribute("aria-pressed", isDark ? "true" : "false");
+        themeToggle.setAttribute("title", `Chuyển sang giao diện ${nextLabel}`);
+        themeToggle.setAttribute("aria-label", `Chuyển sang giao diện ${nextLabel}`);
+      }
+
+      function applyTheme(theme, { persist = true } = {}) {
+        const normalizedTheme = theme === "light" ? "light" : "dark";
+        document.documentElement.dataset.theme = normalizedTheme;
+        updateThemeToggle(normalizedTheme);
+        if (persist) {
+          storeTheme(normalizedTheme);
+        }
+      }
 
       function escapeHtml(value) {
         return (value || "")
@@ -489,9 +731,64 @@
           .replaceAll('"', "&quot;");
       }
 
-      function specCell(spec) {
+      const SPEC_TOGGLE_MIN_LINES = 5;
+      const SPEC_TOGGLE_MIN_LENGTH = 260;
+
+      function countMeaningfulSpecLines(spec) {
+        return String(spec || "")
+          .split(/\r?\n/)
+          .map((line) => line.trim())
+          .filter(Boolean).length;
+      }
+
+      function rowHasRealDatasheet(row) {
+        const datasheets = Array.isArray(row?.datasheets) ? row.datasheets : [];
+        return datasheets.some((entry) => {
+          if (String(entry?.empty_state || "").trim() === "no_datasheet") {
+            return false;
+          }
+          return Boolean(
+            String(entry?.url || "").trim() ||
+              String(entry?.datasheet_spec_text || "").trim() ||
+              String(entry?.product_name || "").trim() ||
+              String(entry?.supplier || "").trim() ||
+              String(entry?.source || "").trim()
+          );
+        });
+      }
+
+      function shouldCollapseTechnicalSpec(row) {
+        const specText = String(row?.display_technical_spec_text || row?.technical_spec_text || "");
+        if (!specText.trim() || rowHasRealDatasheet(row)) {
+          return false;
+        }
+        const lineCount = countMeaningfulSpecLines(specText);
+        return lineCount >= SPEC_TOGGLE_MIN_LINES || specText.trim().length >= SPEC_TOGGLE_MIN_LENGTH;
+      }
+
+      function specCell(spec, options = {}) {
         const text = spec || "";
-        return `<div class="spec">${escapeHtml(text)}</div>`;
+        const { collapsible = false, summaryLabel = "Xem thông số kỹ thuật" } = options;
+        const specHtml = `<div class="spec">${escapeHtml(text)}</div>`;
+        if (!collapsible || !String(text).trim()) {
+          return specHtml;
+        }
+        const lineCount = countMeaningfulSpecLines(text);
+        const detailLabel = lineCount ? `${summaryLabel} (${lineCount} dòng)` : summaryLabel;
+        return `
+          <details class="spec-toggle">
+            <summary>${escapeHtml(detailLabel)}</summary>
+            ${specHtml}
+          </details>
+        `;
+      }
+
+      function renderTechnicalSpecCell(row) {
+        const specText = row.display_technical_spec_text || row.technical_spec_text || "";
+        return specCell(specText, {
+          collapsible: shouldCollapseTechnicalSpec(row),
+          summaryLabel: "Xem thông số kỹ thuật",
+        });
       }
 
       function formatScore(value) {
@@ -501,20 +798,29 @@
         return value.toFixed(3);
       }
 
-      function renderEntryMeta(entry) {
+      function resolveDatasheetTitle(entry) {
+        const productName = (entry.product_name || "").trim();
+        if (productName) {
+          return productName;
+        }
+        return "";
+      }
+
+      function renderEntryMeta(entry, displayTitle = "") {
         const parts = [];
-        if ((entry.product_name || "").trim()) {
-          parts.push(`Product: ${escapeHtml(entry.product_name)}`);
+        const productName = (entry.product_name || "").trim();
+        if (productName && normalizeLabel(productName) !== normalizeLabel(displayTitle)) {
+          parts.push(`Sản phẩm: ${escapeHtml(entry.product_name)}`);
         }
         if ((entry.supplier || "").trim()) {
-          parts.push(`Supplier: ${escapeHtml(entry.supplier)}`);
+          parts.push(`Nhà cung cấp: ${escapeHtml(entry.supplier)}`);
         }
         if ((entry.source || "").trim()) {
-          parts.push(`Source: ${escapeHtml(entry.source)}`);
+          parts.push(`Nguồn: ${escapeHtml(entry.source)}`);
         }
         const scoreText = formatScore(entry.score);
         if (scoreText) {
-          parts.push(`Score: ${escapeHtml(scoreText)}`);
+          parts.push(`Điểm: ${escapeHtml(scoreText)}`);
         }
         if (!parts.length) {
           return "";
@@ -528,6 +834,21 @@
 
       function normalizeUrl(value) {
         return (value || "").trim().replace(/\/+$/, "").toLowerCase();
+      }
+
+      function stripTrailingUnitCount(value) {
+        const text = (value || "").replace(/\s+/g, " ").trim();
+        if (!text) {
+          return "";
+        }
+        let stripped = text.replace(
+          /\s+(?:chiếc|chiec|cái|cai|bộ|bo|thùng|thung|túi|tui|cuộn|cuon|mét|met|m|sợi|soi|hộp|hop|gói|goi|cây|cay|cặp|cap)\s+\d+(?:[.,]\d+)?(?:\s*x\s*\d+)?$/iu,
+          ""
+        ).trim();
+        if (/(?:\b(?:\d+(?:[.,]\d+)?(?:tb|gb|mb|kb|fo|u|mp|rpm|hz|w|v|a|mm|cm|m|inch|in)?|cat5e?|cat6a?|rj45))\s*[x×]\s*\d+$/iu.test(stripped)) {
+          stripped = stripped.replace(/\s*[x×]\s*\d+$/iu, "").trim();
+        }
+        return stripped || text;
       }
 
       function extractUrls(value) {
@@ -564,8 +885,9 @@
             }
             current = {
               index: Number(parsed[1]),
-              device_name: parsed[2].replace(/\s+/g, " ").trim() || `Item ${parsed[1]}`,
+              device_name: parsed[2].replace(/\s+/g, " ").trim() || `Mục ${parsed[1]}`,
               technical_spec_text: line,
+              product_type: (item.product_type || "").trim(),
               datasheets: [],
             };
             continue;
@@ -580,8 +902,9 @@
         if (!specRows.length && technicalText) {
           specRows.push({
             index: 1,
-            device_name: (item.product_type || "Device").trim() || "Device",
+            device_name: (item.product_type || "Thiết bị").trim() || "Thiết bị",
             technical_spec_text: technicalText,
+            product_type: (item.product_type || "").trim(),
             datasheets: [],
           });
         }
@@ -598,7 +921,7 @@
             continue;
           }
           const index = Number(parsed[1]);
-          const deviceName = parsed[2].replace(/\s+/g, " ").trim() || `Item ${index}`;
+          const deviceName = parsed[2].replace(/\s+/g, " ").trim() || `Mục ${index}`;
           const urls = extractUrls(parsed[3]);
           const existing = datasheetByIndex.get(index) || {
             index,
@@ -626,7 +949,7 @@
           if (fallbackUrls.length) {
             const entry = {
               index: 1,
-              device_name: "Item 1",
+              device_name: "Mục 1",
               datasheets: fallbackUrls.map((url) => ({ url, datasheet_spec_text: "" })),
             };
             datasheetByIndex.set(1, entry);
@@ -655,8 +978,9 @@
           }
           output.push({
             index: Number(entry.index),
-            device_name: entry.device_name || `Item ${entry.index}`,
+            device_name: entry.device_name || `Mục ${entry.index}`,
             technical_spec_text: "",
+            product_type: (item.product_type || "").trim(),
             datasheets: entry.datasheets || [],
           });
         }
@@ -691,24 +1015,24 @@
         if (datasheets.length) {
           return datasheets;
         }
-        return [{ url: "", datasheet_spec_text: "" }];
+        return [{ url: "", datasheet_spec_text: "", empty_state: "no_datasheet" }];
       }
 
       function getMergedDeviceNames(row) {
         const mergedNames = Array.isArray(row.merged_device_names)
-          ? row.merged_device_names.map((value) => String(value || "").trim()).filter(Boolean)
+          ? row.merged_device_names.map((value) => stripTrailingUnitCount(String(value || "").trim())).filter(Boolean)
           : [];
         if (mergedNames.length) {
           return mergedNames;
         }
-        const fallback = String(row.device_name || "").trim();
+        const fallback = stripTrailingUnitCount(String(row.device_name || "").trim());
         return fallback ? [fallback] : [];
       }
 
       function renderDeviceHeader(row, { includeProductType = false } = {}) {
         const mergedNames = getMergedDeviceNames(row);
         const mergedCount = Math.max(Number(row.merged_count || 0), mergedNames.length || 1);
-        const primaryName = (mergedNames[0] || row.device_name || `Item ${row.index || 1}`).trim();
+        const primaryName = (mergedNames[0] || row.device_name || `Mục ${row.index || 1}`).trim();
         const extraNames = mergedNames.slice(1);
         const summaryName =
           mergedCount > 1 && extraNames.length === 0 ? `${primaryName} x${mergedCount}` : primaryName;
@@ -716,17 +1040,17 @@
 
         return `
           <div class="device-name">${escapeHtml(summaryName)}</div>
-          ${productType ? `<div class="device-type">${escapeHtml(productType)}</div>` : ""}
+          ${productType ? `<div class="device-type">Loại suy luận: ${escapeHtml(productType)}</div>` : ""}
           ${
             mergedCount > 1
-              ? `<div class="device-merge-note">Merged ${mergedCount} items with the same tech spec</div>`
+              ? `<div class="device-merge-note">Đã gộp ${mergedCount} mục có cùng thông số kỹ thuật</div>`
               : ""
           }
           ${
             extraNames.length
               ? `
                 <details class="device-merge-details">
-                  <summary>Show merged items</summary>
+                  <summary>Xem các mục đã gộp</summary>
                   <div class="device-merge-list">
                     ${mergedNames.map((name) => `<div class="device-merge-item">${escapeHtml(name)}</div>`).join("")}
                   </div>
@@ -739,38 +1063,50 @@
 
       function renderTechnicalSpecBlock(row) {
         return `
-          ${renderDeviceHeader(row)}
-          ${specCell(row.display_technical_spec_text || row.technical_spec_text || "")}
+          ${renderDeviceHeader(row, { includeProductType: true })}
+          ${renderTechnicalSpecCell(row)}
         `;
       }
 
       function renderDatasheetSpecBlock(entry, entryIndex) {
         const specText = (entry.datasheet_spec_text || "").trim();
+        const emptyState = String(entry.empty_state || "").trim();
+        if (emptyState === "no_datasheet") {
+          return '<div class="datasheet-empty">Không có tài liệu phù hợp</div>';
+        }
+        const displayTitle = resolveDatasheetTitle(entry);
+        const url = (entry.url || "").trim();
+        const linkLabel = displayTitle || `Tài liệu ${entryIndex + 1}`;
         return `
-          <div class="datasheet-badge">Datasheet ${entryIndex + 1}</div>
-          ${renderEntryMeta(entry)}
+          <div class="datasheet-badge">Tài liệu ${entryIndex + 1}</div>
+          ${
+            url
+              ? `<a class="datasheet-title link url-link" href="${escapeHtml(url)}" target="_blank" rel="noreferrer noopener" title="${escapeHtml(url)}">${escapeHtml(linkLabel)}</a>`
+              : displayTitle
+              ? `<div class="datasheet-title">${escapeHtml(displayTitle)}</div>`
+              : ""
+          }
+          ${renderEntryMeta(entry, displayTitle)}
           ${
             specText
               ? specCell(specText)
-              : '<div class="datasheet-empty">Khong tim thay thong so tuong ung voi technical_spec_text</div>'
+              : '<div class="datasheet-empty">Không tìm thấy thông số tương ứng với yêu cầu kỹ thuật</div>'
           }
         `;
       }
 
-      function renderDatasheetUrlBlock(entry, label, entryIndex) {
+      function renderDatasheetUrlBlock(entry, entryIndex) {
         const url = (entry.url || "").trim();
         if (!url) {
           return `
-            <div class="datasheet-badge">Datasheet ${entryIndex + 1}</div>
-            <div class="datasheet-empty">N/A</div>
+            <div class="datasheet-badge">Tài liệu ${entryIndex + 1}</div>
+            <div class="datasheet-empty">Không có</div>
           `;
         }
-        const linkLabel = `Datasheet ${entryIndex + 1}`;
+        const linkLabel = resolveDatasheetTitle(entry) || `Tài liệu ${entryIndex + 1}`;
         return `
-          <div class="datasheet-badge">Datasheet ${entryIndex + 1}</div>
-          <a class="link url-link" href="${escapeHtml(url)}" target="_blank" rel="noreferrer noopener" title="${escapeHtml(url)}">
-            ${escapeHtml(linkLabel)}
-          </a>
+          <div class="datasheet-badge">Tài liệu ${entryIndex + 1}</div>
+          <a class="link url-link" href="${escapeHtml(url)}" target="_blank" rel="noreferrer noopener" title="${escapeHtml(url)}">${escapeHtml(linkLabel)}</a>
         `;
       }
 
@@ -781,9 +1117,10 @@
           : [
               {
                 index: 1,
-                device_name: (item.product_type || "Device").trim() || "Device",
+                device_name: (item.product_type || "Thiết bị").trim() || "Thiết bị",
                 technical_spec_text: item.technical_spec_text || "",
                 display_technical_spec_text: item.display_technical_spec_text || item.technical_spec_text || "",
+                product_type: (item.product_type || "").trim(),
                 datasheets: [],
               },
             ];
@@ -810,7 +1147,7 @@
             if (subRow.isFirstForDevice && subRow.deviceIndex > 0) {
               rowClasses.push("device-row-start");
             }
-            const label = (subRow.row.device_name || `Item ${subRow.row.index || subRowIndex + 1}`).trim();
+            const label = (subRow.row.device_name || `Mục ${subRow.row.index || subRowIndex + 1}`).trim();
             return `
               <tr class="${rowClasses.join(" ")}">
                 ${
@@ -828,7 +1165,6 @@
                     : ""
                 }
                 <td class="datasheet-spec-cell">${renderDatasheetSpecBlock(subRow.entry, subRow.entryIndex)}</td>
-                <td class="datasheet-url-cell">${renderDatasheetUrlBlock(subRow.entry, label, subRow.entryIndex)}</td>
               </tr>
             `;
           })
@@ -837,7 +1173,7 @@
 
       function renderUploadRows(deviceRows) {
         if (!deviceRows.length) {
-          return `<tr><td colspan="4">No retrieval results found.</td></tr>`;
+          return `<tr><td colspan="3">Không tìm thấy kết quả truy xuất.</td></tr>`;
         }
 
         const expandedRows = [];
@@ -869,12 +1205,11 @@
                       <td rowspan="${subRow.rowSpan}">
                         ${renderDeviceHeader(subRow.row, { includeProductType: true })}
                       </td>
-                      <td rowspan="${subRow.rowSpan}" class="tech-cell">${specCell(subRow.row.display_technical_spec_text || subRow.row.technical_spec_text || "")}</td>
+                      <td rowspan="${subRow.rowSpan}" class="tech-cell">${renderTechnicalSpecCell(subRow.row)}</td>
                     `
                     : ""
                 }
                 <td class="datasheet-spec-cell">${renderDatasheetSpecBlock(subRow.entry, subRow.entryIndex)}</td>
-                <td class="datasheet-url-cell">${renderDatasheetUrlBlock(subRow.entry, subRow.row.device_name || `Item ${subRow.row.index || 1}`, subRow.entryIndex)}</td>
               </tr>
             `;
           })
@@ -887,13 +1222,13 @@
         }
         return `<div class="device-stack">${deviceRows
           .map((row, index) => {
-            const label = (row.device_name || `Item ${row.index || index + 1}`).trim();
+            const label = (row.device_name || `Mục ${row.index || index + 1}`).trim();
             const datasheets = Array.isArray(row.datasheets) ? row.datasheets : [];
             if (!datasheets.length) {
               return `
                 <div class="device-block">
                   <div class="device-name">${escapeHtml(label)}</div>
-                  <div class="datasheet-empty">No datasheet</div>
+                  <div class="datasheet-empty">Không có tài liệu</div>
                 </div>
               `;
             }
@@ -903,7 +1238,7 @@
                 if (!specText) {
                   return "";
                 }
-                const title = `Datasheet ${entryIndex + 1}`;
+                const title = `Tài liệu ${entryIndex + 1}`;
                 return `
                   <div class="datasheet-entry">
                     <div class="datasheet-empty">${escapeHtml(title)}</div>
@@ -919,7 +1254,7 @@
                   ${
                     matchedEntries.length
                       ? matchedEntries.join("")
-                      : '<div class="datasheet-empty">Khong tim thay thong so tuong ung voi technical_spec_text</div>'
+                      : '<div class="datasheet-empty">Không tìm thấy thông số tương ứng với yêu cầu kỹ thuật</div>'
                   }
                 </div>
               </div>
@@ -934,13 +1269,13 @@
         }
         return `<div class="device-stack">${deviceRows
           .map((row, index) => {
-            const label = (row.device_name || `Item ${row.index || index + 1}`).trim();
+            const label = (row.device_name || `Mục ${row.index || index + 1}`).trim();
             const datasheets = Array.isArray(row.datasheets) ? row.datasheets : [];
             if (!datasheets.length) {
               return `
                 <div class="device-block">
                   <div class="device-name">${escapeHtml(label)}</div>
-                  <div class="datasheet-empty">N/A</div>
+                  <div class="datasheet-empty">Không có</div>
                 </div>
               `;
             }
@@ -950,13 +1285,11 @@
                 ${datasheets
                   .map((entry, entryIndex) => {
                     const url = (entry.url || "").trim();
-                    const linkLabel = `${label} - Datasheet ${entryIndex + 1}`;
+                    const linkLabel = `${label} - Tài liệu ${entryIndex + 1}`;
                     return `
                       <a class="link url-link" href="${escapeHtml(url)}" target="_blank" rel="noreferrer noopener" title="${escapeHtml(
                       url
-                    )}">
-                        ${escapeHtml(linkLabel)}
-                      </a>
+                    )}">${escapeHtml(linkLabel)}</a>
                     `;
                   })
                   .join("")}
@@ -1001,14 +1334,14 @@
           }
         }
         if (!res.ok) {
-          throw new Error(payload.error || `Request failed (${res.status})`);
+          throw new Error(payload.error || `Yêu cầu thất bại (${res.status})`);
         }
         return payload;
       }
 
       async function fetchRows() {
         try {
-          summary.textContent = "Loading...";
+          summary.textContent = "Đang tải...";
           summary.className = "";
           const params = getFilterParams();
           const res = await fetch(`/tbmt?${params.toString()}`);
@@ -1016,34 +1349,34 @@
           state.totalPages = data.total_pages || 0;
           state.totalItems = data.total_items || 0;
           renderRows(data.items || []);
-          pageInfo.textContent = `Page ${state.page} / ${state.totalPages || 1}`;
-          summary.textContent = `Total: ${state.totalItems} records`;
+          pageInfo.textContent = `Trang ${state.page} / ${state.totalPages || 1}`;
+          summary.textContent = `Tổng cộng: ${state.totalItems} hồ sơ`;
         } catch (error) {
           rows.innerHTML = "";
-          summary.textContent = `Error: ${error.message}`;
+          summary.textContent = `Lỗi: ${error.message}`;
           summary.className = "status error";
-          pageInfo.textContent = `Page ${state.page}`;
+          pageInfo.textContent = `Trang ${state.page}`;
         }
       }
 
       function renderRows(items) {
         if (!items.length) {
-          rows.innerHTML = `<tr><td colspan="6">No records found.</td></tr>`;
+          rows.innerHTML = `<tr><td colspan="5">Không tìm thấy hồ sơ.</td></tr>`;
           return;
         }
         rows.innerHTML = items.map((item) => renderRecordRows(item)).join("");
       }
 
       function renderUploadResult(data) {
-        const fileName = (data.file_name || "").trim() || "Uploaded file";
+        const fileName = (data.file_name || "").trim() || "Tệp tải lên";
         const deviceCount = Number(data.total_devices || 0);
         const itemCount = Number(data.total_items || 0);
         const productType = (data.product_type || "").trim();
-        const summaryParts = [`${fileName}`, `${deviceCount} device(s)`, `${itemCount} result(s)`];
+        const summaryParts = [`${fileName}`, `${deviceCount} thiết bị`, `${itemCount} kết quả`];
         if (productType) {
-          summaryParts.push(`product_type: ${productType}`);
+          summaryParts.push(`loại sản phẩm: ${productType}`);
         }
-        uploadStatus.textContent = "Retrieval completed";
+        uploadStatus.textContent = "Đã truy xuất xong";
         uploadStatus.className = "";
         uploadSummary.textContent = summaryParts.join(" | ");
 
@@ -1070,7 +1403,7 @@
         event.preventDefault();
         const file = uploadFileInput.files && uploadFileInput.files[0];
         if (!file) {
-          uploadStatus.textContent = "Please choose a file to upload";
+          uploadStatus.textContent = "Vui lòng chọn tệp để tải lên";
           uploadStatus.className = "status error";
           return;
         }
@@ -1088,7 +1421,7 @@
         }
 
         uploadSubmitBtn.disabled = true;
-        uploadStatus.textContent = "Extracting file and running retrieval...";
+        uploadStatus.textContent = "Đang trích xuất tệp và chạy truy xuất...";
         uploadStatus.className = "";
         uploadSummary.textContent = "";
         uploadResultsWrap.hidden = true;
@@ -1103,7 +1436,7 @@
           const data = await readApiPayload(res);
           renderUploadResult(data);
         } catch (error) {
-          uploadStatus.textContent = `Error: ${error.message}`;
+          uploadStatus.textContent = `Lỗi: ${error.message}`;
           uploadStatus.className = "status error";
           uploadSummary.textContent = "";
           uploadRows.innerHTML = "";
@@ -1135,6 +1468,12 @@
         fetchRows();
       });
 
+      themeToggle.addEventListener("click", () => {
+        const currentTheme = document.documentElement.dataset.theme === "light" ? "light" : "dark";
+        applyTheme(currentTheme === "dark" ? "light" : "dark");
+      });
+
+      applyTheme(document.documentElement.dataset.theme === "light" ? "light" : "dark", { persist: false });
       fetchRows();
     </script>
   </body>

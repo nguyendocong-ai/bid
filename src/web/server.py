@@ -18,12 +18,17 @@ from types import SimpleNamespace
 from typing import Any
 from urllib.parse import parse_qs, urlparse
 
-from src.ai.device_matcher import TbmtDeviceMatcher
+from src.ai.device_matcher import GENERIC_PRODUCT_TYPE, TbmtDeviceMatcher
 from src.config import Settings
+from src.services.datasheet_evidence import (
+    build_preferred_datasheet_spec_text,
+    dedupe_datasheet_spec_labels,
+    render_normalized_datasheet_specs,
+    render_structured_datasheet_specs,
+)
 from src.services.datasheet_relevance import (
     extract_relevant_datasheet_specs,
     format_technical_spec_text_for_display,
-    summarize_datasheet_content,
 )
 
 
@@ -386,10 +391,15 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
                     if normalized:
                         all_urls_by_key.setdefault(normalized, url)
 
+        datasheet_metadata_map = repository.get_datasheet_metadata_map(list(all_urls_by_key))
         datasheet_content_map = repository.get_datasheet_content_map(list(all_urls_by_key), max_chars=12000)
+        datasheet_raw_text_map = repository.get_datasheet_raw_text_map(list(all_urls_by_key), max_chars=0)
+        datasheet_structured_spec_map = repository.get_datasheet_structured_spec_map(list(all_urls_by_key))
         datasheet_content_map = self._prefetch_live_datasheet_contents(
             urls=list(all_urls_by_key.values()),
             datasheet_content_map=datasheet_content_map,
+            datasheet_raw_text_map=datasheet_raw_text_map,
+            datasheet_structured_spec_map=datasheet_structured_spec_map,
         )
 
         output: list[dict[str, Any]] = []
@@ -399,8 +409,12 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
                 fallback_label=str(item.get("product_type") or "Device"),
                 datasheet_groups=groups,
                 datasheet_content_map=datasheet_content_map,
+                datasheet_raw_text_map=datasheet_raw_text_map,
+                datasheet_structured_spec_map=datasheet_structured_spec_map,
+                datasheet_metadata_map=datasheet_metadata_map,
             )
             device_rows = self._merge_duplicate_device_rows(device_rows)
+            device_rows = self._sort_device_rows_for_display(device_rows)
             enriched = dict(item)
             enriched["device_rows"] = device_rows
             output.append(enriched)
@@ -413,7 +427,13 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
         fallback_label: str,
         datasheet_groups: list[dict[str, Any]],
         datasheet_content_map: dict[str, str],
+        datasheet_raw_text_map: dict[str, str] | None = None,
+        datasheet_structured_spec_map: dict[str, list[dict[str, str]]] | None = None,
+        datasheet_metadata_map: dict[str, dict[str, str]] | None = None,
     ) -> list[dict[str, Any]]:
+        datasheet_metadata_map = datasheet_metadata_map or {}
+        datasheet_raw_text_map = datasheet_raw_text_map or {}
+        datasheet_structured_spec_map = datasheet_structured_spec_map or {}
         spec_rows = self._parse_device_spec_rows(
             technical_spec_text=technical_spec_text,
             fallback_label=fallback_label,
@@ -439,6 +459,9 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
                         self._build_orphan_datasheet_row(
                             group=datasheet_groups[next_group_position],
                             datasheet_content_map=datasheet_content_map,
+                            datasheet_raw_text_map=datasheet_raw_text_map,
+                            datasheet_structured_spec_map=datasheet_structured_spec_map,
+                            datasheet_metadata_map=datasheet_metadata_map,
                         )
                     )
                     next_group_position += 1
@@ -448,18 +471,56 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
             datasheets = []
             if group is not None:
                 for url in group["urls"]:
-                    raw_datasheet_text = self._resolve_datasheet_content(
-                        url=url,
-                        datasheet_content_map=datasheet_content_map,
-                    )
+                    normalized_url = self._normalize_datasheet_url(url)
+                    structured_specs = datasheet_structured_spec_map.get(normalized_url, [])
+                    persisted_raw_text = datasheet_raw_text_map.get(normalized_url, "")
+                    stored_preview_text = datasheet_content_map.get(normalized_url, "")
+                    if structured_specs:
+                        raw_datasheet_text = persisted_raw_text or stored_preview_text
+                    else:
+                        raw_datasheet_text = persisted_raw_text
+                    if not raw_datasheet_text and not structured_specs:
+                        raw_datasheet_text = self._resolve_datasheet_content(
+                            url=url,
+                            datasheet_content_map=datasheet_content_map,
+                            datasheet_raw_text_map=datasheet_raw_text_map,
+                        )
                     datasheet_spec_text = self._build_datasheet_spec_text(
                         technical_spec_text=spec["technical_spec_text"],
-                        datasheet_content=raw_datasheet_text,
+                        datasheet_content=stored_preview_text,
+                        datasheet_raw_text=raw_datasheet_text,
+                        structured_specs=structured_specs,
                     )
+                    datasheet_metadata = self._build_datasheet_entry_metadata(
+                        url=url,
+                        datasheet_content=(
+                            raw_datasheet_text
+                            or stored_preview_text
+                            or self._render_structured_datasheet_specs(structured_specs)
+                        ),
+                        datasheet_metadata_map=datasheet_metadata_map,
+                    )
+                    compatibility_content = (
+                        datasheet_spec_text
+                        or self._render_structured_datasheet_specs(structured_specs)
+                        or str(datasheet_metadata.get("product_name") or "")
+                        or str(datasheet_metadata.get("supplier") or "")
+                        or raw_datasheet_text
+                        or stored_preview_text
+                    )
+                    if not self._is_datasheet_compatible_for_spec_row(
+                        technical_spec_text=spec["technical_spec_text"],
+                        device_name=spec["device_name"],
+                        datasheet_url=url,
+                        product_name=str(datasheet_metadata.get("product_name") or ""),
+                        datasheet_content=compatibility_content,
+                    ):
+                        continue
                     datasheets.append(
                         {
                             "url": url,
                             "datasheet_spec_text": datasheet_spec_text,
+                            **datasheet_metadata,
                         }
                     )
 
@@ -469,6 +530,7 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
                     "device_name": spec["device_name"],
                     "technical_spec_text": spec["technical_spec_text"],
                     "display_technical_spec_text": self._format_display_technical_spec_text(spec["technical_spec_text"]),
+                    "product_type": str(spec.get("product_type") or fallback_label or "Device").strip() or "Device",
                     "datasheets": datasheets,
                 }
             )
@@ -478,6 +540,9 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
                 self._build_orphan_datasheet_row(
                     group=datasheet_groups[next_group_position],
                     datasheet_content_map=datasheet_content_map,
+                    datasheet_raw_text_map=datasheet_raw_text_map,
+                    datasheet_structured_spec_map=datasheet_structured_spec_map,
+                    datasheet_metadata_map=datasheet_metadata_map,
                 )
             )
             next_group_position += 1
@@ -494,6 +559,7 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
                 "device_name": (fallback_label or "Device").strip() or "Device",
                 "technical_spec_text": fallback_text,
                 "display_technical_spec_text": self._format_display_technical_spec_text(fallback_text),
+                "product_type": (fallback_label or "Device").strip() or "Device",
                 "datasheets": [],
             }
         ]
@@ -503,7 +569,7 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
             return rows
 
         merged_rows: list[dict[str, Any]] = []
-        position_by_key: dict[tuple[str, tuple[tuple[str, str], ...], str], int] = {}
+        position_by_key: dict[tuple[str, str], int] = {}
 
         for row in rows:
             display_spec = re.sub(
@@ -511,15 +577,8 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
                 " ",
                 str(row.get("display_technical_spec_text") or row.get("technical_spec_text") or "").strip(),
             )
-            datasheet_signature = tuple(
-                (
-                    self._normalize_datasheet_url(str(entry.get("url") or "")),
-                    re.sub(r"\s+", " ", str(entry.get("datasheet_spec_text") or "").strip()),
-                )
-                for entry in (row.get("datasheets") or [])
-            )
             product_type = re.sub(r"\s+", " ", str(row.get("product_type") or "").strip())
-            merge_key = (display_spec, datasheet_signature, product_type)
+            merge_key = (display_spec, product_type)
 
             existing_position = position_by_key.get(merge_key)
             if existing_position is None:
@@ -546,7 +605,55 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
             if row_index and row_index not in merged_indexes:
                 merged_indexes.append(row_index)
 
+            merged_datasheets = merged_row.setdefault("datasheets", [])
+            existing_datasheet_keys = {
+                (
+                    self._normalize_datasheet_url(str(entry.get("url") or "")),
+                    re.sub(r"\s+", " ", str(entry.get("datasheet_spec_text") or "").strip()),
+                )
+                for entry in merged_datasheets
+            }
+            for entry in (row.get("datasheets") or []):
+                entry_key = (
+                    self._normalize_datasheet_url(str(entry.get("url") or "")),
+                    re.sub(r"\s+", " ", str(entry.get("datasheet_spec_text") or "").strip()),
+                )
+                if entry_key in existing_datasheet_keys:
+                    continue
+                merged_datasheets.append(dict(entry))
+                existing_datasheet_keys.add(entry_key)
+
         return merged_rows
+
+    @staticmethod
+    def _sort_device_rows_for_display(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        if not rows:
+            return rows
+
+        def normalized_type(row: dict[str, Any]) -> str:
+            return re.sub(r"\s+", " ", str(row.get("product_type") or "").strip()).lower()
+
+        def normalized_name(row: dict[str, Any]) -> str:
+            return re.sub(r"\s+", " ", str(row.get("device_name") or "").strip()).lower()
+
+        def normalized_index(row: dict[str, Any]) -> int:
+            try:
+                return int(row.get("index") or 0)
+            except (TypeError, ValueError):
+                return 0
+
+        generic_types = {"", "device", GENERIC_PRODUCT_TYPE.lower()}
+        decorated = list(enumerate(rows))
+        decorated.sort(
+            key=lambda entry: (
+                normalized_type(entry[1]) in generic_types,
+                normalized_type(entry[1]),
+                normalized_index(entry[1]),
+                normalized_name(entry[1]),
+                entry[0],
+            )
+        )
+        return [row for _, row in decorated]
 
     def _find_matching_datasheet_group_position(
         self,
@@ -577,31 +684,61 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
         *,
         group: dict[str, Any],
         datasheet_content_map: dict[str, str],
+        datasheet_raw_text_map: dict[str, str] | None = None,
+        datasheet_structured_spec_map: dict[str, list[dict[str, str]]] | None = None,
+        datasheet_metadata_map: dict[str, dict[str, str]] | None = None,
     ) -> dict[str, Any]:
+        datasheet_metadata_map = datasheet_metadata_map or {}
+        datasheet_raw_text_map = datasheet_raw_text_map or {}
+        datasheet_structured_spec_map = datasheet_structured_spec_map or {}
         group_index = int(group["index"])
         device_name = str(group.get("device_name") or f"Item {group_index}").strip() or f"Item {group_index}"
         datasheets = []
         for url in group["urls"]:
-            raw_datasheet_text = self._resolve_datasheet_content(
-                url=url,
-                datasheet_content_map=datasheet_content_map,
-            )
+            normalized_url = self._normalize_datasheet_url(url)
+            structured_specs = datasheet_structured_spec_map.get(normalized_url, [])
+            persisted_raw_text = datasheet_raw_text_map.get(normalized_url, "")
+            stored_preview_text = datasheet_content_map.get(normalized_url, "")
+            if structured_specs:
+                raw_datasheet_text = persisted_raw_text or stored_preview_text
+            else:
+                raw_datasheet_text = persisted_raw_text
+            if not raw_datasheet_text and not structured_specs:
+                raw_datasheet_text = self._resolve_datasheet_content(
+                    url=url,
+                    datasheet_content_map=datasheet_content_map,
+                    datasheet_raw_text_map=datasheet_raw_text_map,
+                )
             datasheet_spec_text = self._build_datasheet_spec_text(
                 technical_spec_text="",
-                datasheet_content=raw_datasheet_text,
+                datasheet_content=stored_preview_text,
+                datasheet_raw_text=raw_datasheet_text,
+                structured_specs=structured_specs,
+            )
+            datasheet_metadata = self._build_datasheet_entry_metadata(
+                url=url,
+                datasheet_content=(
+                    raw_datasheet_text
+                    or stored_preview_text
+                    or self._render_structured_datasheet_specs(structured_specs)
+                ),
+                datasheet_metadata_map=datasheet_metadata_map,
             )
             datasheets.append(
                 {
                     "url": url,
                     "datasheet_spec_text": datasheet_spec_text,
+                    **datasheet_metadata,
                 }
             )
         technical_spec_text = f"{group_index} {device_name}"
+        inferred_type = TbmtDeviceMatcher._infer_product_type_from_label(device_name) or "Device"
         return {
             "index": group_index,
             "device_name": device_name,
             "technical_spec_text": technical_spec_text,
             "display_technical_spec_text": self._format_display_technical_spec_text(technical_spec_text),
+            "product_type": inferred_type,
             "datasheets": datasheets,
         }
 
@@ -653,6 +790,7 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
                     "index": missing_index,
                     "device_name": split_result["device_name"],
                     "technical_spec_text": split_result["missing_text"],
+                    "product_type": TbmtDeviceMatcher._infer_product_type_from_label(split_result["device_name"]) or GENERIC_PRODUCT_TYPE,
                 },
             )
             index += 1
@@ -736,6 +874,7 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
                 "index": block.index,
                 "device_name": block.label,
                 "technical_spec_text": block.text,
+                "product_type": block.product_type,
             }
             for block in blocks
         ]
@@ -889,17 +1028,181 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
     def _extract_relevant_datasheet_specs(self, *, technical_spec_text: str, datasheet_content: str) -> str:
         return extract_relevant_datasheet_specs(technical_spec_text, datasheet_content)
 
-    def _build_datasheet_spec_text(self, *, technical_spec_text: str, datasheet_content: str) -> str:
-        datasheet_spec_text = self._extract_relevant_datasheet_specs(
+    @staticmethod
+    def _render_normalized_datasheet_specs(normalized_specs: Any) -> str:
+        return render_normalized_datasheet_specs(normalized_specs)
+
+    @staticmethod
+    def _render_structured_datasheet_specs(structured_specs: list[dict[str, str]] | None) -> str:
+        return render_structured_datasheet_specs(structured_specs)
+
+    def _build_datasheet_spec_text(
+        self,
+        *,
+        technical_spec_text: str,
+        datasheet_content: str,
+        datasheet_raw_text: str = "",
+        structured_specs: list[dict[str, str]] | None = None,
+        normalized_specs: Any = None,
+    ) -> str:
+        return build_preferred_datasheet_spec_text(
             technical_spec_text=technical_spec_text,
             datasheet_content=datasheet_content,
+            datasheet_raw_text=datasheet_raw_text,
+            structured_specs=structured_specs,
+            normalized_specs=normalized_specs,
         )
-        if datasheet_spec_text:
-            return datasheet_spec_text
-        return summarize_datasheet_content(datasheet_content)
 
-    def _resolve_datasheet_content(self, *, url: str, datasheet_content_map: dict[str, str]) -> str:
+    @staticmethod
+    def _dedupe_datasheet_spec_labels(value: str) -> str:
+        return dedupe_datasheet_spec_labels(value)
+
+    def _build_datasheet_entry_metadata(
+        self,
+        *,
+        url: str,
+        datasheet_content: str,
+        datasheet_metadata_map: dict[str, dict[str, str]],
+    ) -> dict[str, str]:
         normalized_url = self._normalize_datasheet_url(url)
+        stored_metadata = datasheet_metadata_map.get(normalized_url, {})
+        product_name = str(stored_metadata.get("product_name") or "").strip()
+        supplier = str(stored_metadata.get("supplier") or "").strip()
+        model_hint = self._extract_datasheet_content_field(datasheet_content, "model_hint")
+
+        if not product_name:
+            product_name = self._extract_datasheet_product_name(datasheet_content)
+        elif self._is_generic_datasheet_product_name(product_name):
+            extracted_name = self._extract_datasheet_product_name(datasheet_content)
+            if extracted_name and not self._is_generic_datasheet_product_name(extracted_name):
+                product_name = extracted_name
+            elif model_hint:
+                product_name = " ".join(value for value in (supplier, model_hint) if value).strip()
+
+        return {
+            "product_name": product_name,
+            "supplier": supplier,
+        }
+
+    def _is_datasheet_compatible_for_spec_row(
+        self,
+        *,
+        technical_spec_text: str,
+        device_name: str,
+        datasheet_url: str,
+        product_name: str,
+        datasheet_content: str,
+    ) -> bool:
+        from src.ai.device_matcher import TbmtDeviceMatcher
+        from src.services.pipeline import TbmtPipeline
+
+        inferred_type = TbmtDeviceMatcher._infer_product_type_from_label(device_name or "") or TbmtDeviceMatcher._infer_product_type_from_label(
+            " ".join(value for value in (device_name, technical_spec_text) if value)
+        )
+        if not inferred_type:
+            return True
+
+        block_context = TbmtPipeline._normalize_match_text(" ".join(value for value in (device_name, technical_spec_text) if value))
+        requires_compatibility_filter = (
+            inferred_type == "Camera accessory"
+        ) or (
+            inferred_type == "Computer accessory"
+        ) or (
+            inferred_type == "Camera" and TbmtPipeline._camera_block_prefers_accessory(block_context)
+        ) or (
+            inferred_type == "Cable"
+            and (
+                TbmtPipeline._cable_block_prefers_connector(block_context)
+                or TbmtPipeline._cable_block_prefers_electrical_cable(block_context)
+                or TbmtPipeline._cable_block_prefers_networking_cable(block_context)
+                or TbmtPipeline._cable_block_prefers_fiber_cable(block_context)
+            )
+        ) or (
+            inferred_type in {"Monitor", "Computer", "Storage device", "Video recorder", "Video converter", "Media converter", "Network cabinet", "Fiber enclosure", "Conduit", "Transceiver module", "Biometric terminal", "Measurement instrument", "Computer accessory"}
+        )
+        if not requires_compatibility_filter:
+            return True
+
+        compatibility_product_name = " ".join(value for value in (product_name, datasheet_content) if value).strip()
+        compatibility_content = datasheet_content
+        if inferred_type == "Monitor":
+            compatibility_product_name = product_name.strip() or datasheet_content.strip()
+            compatibility_content = ""
+
+        match = SimpleNamespace(
+            product_type=inferred_type,
+            product_name=compatibility_product_name,
+            datasheet_url=datasheet_url,
+        )
+        return TbmtPipeline._is_vector_match_compatible(
+            match=match,
+            block_label=device_name,
+            block_text=technical_spec_text,
+            product_type=inferred_type,
+        )
+
+    @staticmethod
+    def _extract_datasheet_product_name(datasheet_content: str) -> str:
+        content = datasheet_content or ""
+        generic_candidate = ""
+        for label in ("product_name", "icecat product", "summary"):
+            match = re.search(
+                rf"(?im)^\s*{re.escape(label)}\s*:\s*(?P<value>.+?)\s*$",
+                content,
+            )
+            if not match:
+                continue
+            value = re.sub(r"\s+", " ", match.group("value") or "").strip(" -:|")
+            if not value:
+                continue
+            if not TbmtRequestHandler._is_generic_datasheet_product_name(value):
+                return value
+            if not generic_candidate:
+                generic_candidate = value
+        return generic_candidate
+
+    @staticmethod
+    def _extract_datasheet_content_field(datasheet_content: str, *labels: str) -> str:
+        content = datasheet_content or ""
+        for label in labels:
+            match = re.search(
+                rf"(?im)^\s*{re.escape(label)}\s*:\s*(?P<value>.+?)\s*$",
+                content,
+            )
+            if not match:
+                continue
+            value = re.sub(r"\s+", " ", match.group("value") or "").strip(" -:|")
+            if value:
+                return value
+        return ""
+
+    @staticmethod
+    def _is_generic_datasheet_product_name(value: str) -> bool:
+        normalized = re.sub(r"\s+", " ", str(value or "").strip()).lower()
+        if not normalized:
+            return True
+        if re.fullmatch(r"\d+\s*/\s*\d+", normalized):
+            return True
+        return normalized in {
+            "best-fit applications",
+            "best fit applications",
+            "application guide",
+            "selection guide",
+            "product overview",
+            "contents page",
+        }
+
+    def _resolve_datasheet_content(
+        self,
+        *,
+        url: str,
+        datasheet_content_map: dict[str, str],
+        datasheet_raw_text_map: dict[str, str] | None = None,
+    ) -> str:
+        normalized_url = self._normalize_datasheet_url(url)
+        raw_text = (datasheet_raw_text_map or {}).get(normalized_url, "")
+        if raw_text:
+            return raw_text
         stored_content = datasheet_content_map.get(normalized_url, "")
         if not hasattr(self, "server"):
             return stored_content
@@ -909,9 +1212,18 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
         live_text = self._fetch_live_datasheet_text(url)
         return live_text or stored_content
 
-    def _prefetch_live_datasheet_contents(self, *, urls: list[str], datasheet_content_map: dict[str, str]) -> dict[str, str]:
+    def _prefetch_live_datasheet_contents(
+        self,
+        *,
+        urls: list[str],
+        datasheet_content_map: dict[str, str],
+        datasheet_raw_text_map: dict[str, str] | None = None,
+        datasheet_structured_spec_map: dict[str, list[dict[str, str]]] | None = None,
+    ) -> dict[str, str]:
         if not hasattr(self, "server") or not urls:
             return datasheet_content_map
+        datasheet_raw_text_map = datasheet_raw_text_map or {}
+        datasheet_structured_spec_map = datasheet_structured_spec_map or {}
 
         urls_by_key: dict[str, str] = {}
         for url in urls:
@@ -925,10 +1237,15 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
 
         candidates: list[tuple[str, str]] = []
         for normalized_url, url in urls_by_key.items():
+            if datasheet_raw_text_map.get(normalized_url):
+                continue
+            if datasheet_structured_spec_map.get(normalized_url):
+                continue
             stored_content = datasheet_content_map.get(normalized_url, "")
             cached = self.server.live_datasheet_text_cache.get(normalized_url)
             if cached is not None:
                 datasheet_content_map[normalized_url] = cached
+                datasheet_raw_text_map[normalized_url] = cached
                 continue
             if not self._should_fetch_live_datasheet_text(url=url, datasheet_content=stored_content):
                 continue
@@ -943,6 +1260,7 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
                 live_text = self._fetch_live_datasheet_text(url)
                 if live_text:
                     datasheet_content_map[normalized_url] = live_text
+                    datasheet_raw_text_map[normalized_url] = live_text
             return datasheet_content_map
 
         with ThreadPoolExecutor(max_workers=max_workers, thread_name_prefix="datasheet-live-fetch") as executor:
@@ -966,6 +1284,7 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
                     continue
                 if live_text:
                     datasheet_content_map[normalized_url] = live_text
+                    datasheet_raw_text_map[normalized_url] = live_text
         return datasheet_content_map
 
     def _should_fetch_live_datasheet_text(self, *, url: str, datasheet_content: str) -> bool:
@@ -1056,7 +1375,30 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
                 downloaded.path.unlink(missing_ok=True)
 
         self.server.live_datasheet_text_cache[normalized_url] = extracted_text
+        if extracted_text:
+            self._persist_live_datasheet_text(url=url, raw_text=extracted_text)
         return extracted_text
+
+    def _persist_live_datasheet_text(self, *, url: str, raw_text: str) -> None:
+        if not raw_text or not hasattr(self, "server") or not getattr(self.server, "session_factory", None):
+            return
+        try:
+            from src.db.repository import DatasheetTextCacheInsertData, TbmtHardwareRepository
+
+            with self.server.session_factory() as session:
+                repository = TbmtHardwareRepository(session)
+                repository.upsert_datasheet_text_cache(
+                    [DatasheetTextCacheInsertData(datasheet_url=url, raw_text=raw_text)]
+                )
+        except Exception as exc:  # pragma: no cover - defensive persistence fallback
+            self.server.logger.warning(
+                "live_datasheet_persist_failed",
+                extra={
+                    "event": "live_datasheet_persist_failed",
+                    "datasheet_url": url,
+                    "error": str(exc),
+                },
+            )
 
     @staticmethod
     def _should_fallback_to_datasheet_summary(datasheet_content: str) -> bool:
@@ -1254,6 +1596,16 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
             technical_spec_text=technical_spec_text,
             fallback_product_type=fallback_product_type,
         )
+        raw_upload_text = extracted_text.strip()
+        if raw_upload_text and raw_upload_text != technical_spec_text:
+            raw_device_blocks = device_matcher.extract_device_blocks(
+                technical_spec_text=raw_upload_text,
+                fallback_product_type=fallback_product_type,
+            )
+            device_blocks = self._merge_upload_device_blocks(
+                primary_blocks=device_blocks,
+                fallback_blocks=raw_device_blocks,
+            )
         if not device_blocks and technical_spec_text != extracted_text.strip():
             technical_spec_text = extracted_text.strip()
             device_blocks = device_matcher.extract_device_blocks(
@@ -1272,6 +1624,7 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
             generic_product_type=GENERIC_PRODUCT_TYPE,
         )
         device_rows = self._merge_duplicate_device_rows([entry["device_row"] for entry in block_results])
+        device_rows = self._sort_device_rows_for_display(device_rows)
         flattened_items = [item for entry in block_results for item in entry["items"]]
 
         payload = {
@@ -1373,6 +1726,100 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
 
         return [result for result in ordered_results if result is not None]
 
+    def _merge_upload_device_blocks(
+        self,
+        *,
+        primary_blocks: list[Any],
+        fallback_blocks: list[Any],
+    ) -> list[Any]:
+        if not primary_blocks:
+            return list(fallback_blocks)
+        if not fallback_blocks:
+            return list(primary_blocks)
+
+        merged_by_index: dict[int, Any] = {}
+        order: list[int] = []
+        for block in primary_blocks:
+            index = int(getattr(block, "index", 0) or 0)
+            if index not in merged_by_index:
+                order.append(index)
+            merged_by_index[index] = block
+
+        for candidate in fallback_blocks:
+            index = int(getattr(candidate, "index", 0) or 0)
+            if index in merged_by_index:
+                current = merged_by_index[index]
+                if self._should_prefer_upload_block(candidate=candidate, current=current):
+                    merged_by_index[index] = candidate
+                continue
+
+            if self._is_low_quality_upload_block(candidate):
+                continue
+            merged_by_index[index] = candidate
+            order.append(index)
+
+        ordered = [merged_by_index[idx] for idx in order if idx in merged_by_index]
+        return sorted(ordered, key=lambda item: int(getattr(item, "index", 0) or 0))
+
+    def _should_prefer_upload_block(self, *, candidate: Any, current: Any) -> bool:
+        candidate_label = str(getattr(candidate, "label", "") or "").strip()
+        current_label = str(getattr(current, "label", "") or "").strip()
+        if not candidate_label:
+            return False
+
+        candidate_type = str(getattr(candidate, "product_type", "") or "").strip()
+        current_type = str(getattr(current, "product_type", "") or "").strip()
+        if current_type == "Hardware equipment" and candidate_type and candidate_type != "Hardware equipment":
+            return True
+
+        candidate_noisy = self._is_noisy_upload_label(candidate_label)
+        current_noisy = self._is_noisy_upload_label(current_label)
+        if current_noisy and not candidate_noisy:
+            return True
+
+        if current_label and len(candidate_label) < int(len(current_label) * 0.7):
+            if len(candidate_label.split()) >= 2:
+                return True
+        return False
+
+    def _is_low_quality_upload_block(self, block: Any) -> bool:
+        label = str(getattr(block, "label", "") or "").strip()
+        if not label:
+            return True
+        product_type = str(getattr(block, "product_type", "") or "").strip()
+        if product_type != "Hardware equipment":
+            return False
+        if len(label.split()) > 14:
+            return True
+        if self._is_noisy_upload_label(label):
+            return True
+        return False
+
+    def _is_noisy_upload_label(self, label: str) -> bool:
+        normalized = self._normalize_for_match(label)
+        if not normalized:
+            return True
+        if len(normalized.split()) > 18:
+            return True
+        noisy_terms = (
+            "ghz",
+            "gb",
+            "mb",
+            "rpm",
+            "windows",
+            "intel core",
+            "nvidia",
+            "ddr",
+            "sata",
+            "throughput",
+            "vpn",
+            "fixed lan port",
+            "nat",
+            "psu",
+            "mt/s",
+        )
+        return any(term in normalized for term in noisy_terms)
+
     def _search_datasheets_by_technical_spec(
         self,
         *,
@@ -1450,9 +1897,13 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
             datasheet_urls = [item.datasheet_url for item in items if self._normalize_datasheet_url(item.datasheet_url)]
             normalized_urls = [self._normalize_datasheet_url(url) for url in datasheet_urls]
             datasheet_content_map = repository.get_datasheet_content_map(normalized_urls, max_chars=6000)
+            datasheet_raw_text_map = repository.get_datasheet_raw_text_map(normalized_urls, max_chars=0)
+            datasheet_structured_spec_map = repository.get_datasheet_structured_spec_map(normalized_urls)
             datasheet_content_map = self._prefetch_live_datasheet_contents(
                 urls=datasheet_urls,
                 datasheet_content_map=datasheet_content_map,
+                datasheet_raw_text_map=datasheet_raw_text_map,
+                datasheet_structured_spec_map=datasheet_structured_spec_map,
             )
 
         return {
@@ -1473,9 +1924,24 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
                     "source": "xnk" if self._is_xnk_spec_url(item.datasheet_url) else "datasheet",
                     "retrieval_spec_text": self._build_datasheet_spec_text(
                         technical_spec_text=technical_spec,
-                        datasheet_content=self._resolve_datasheet_content(
-                            url=item.datasheet_url,
-                            datasheet_content_map=datasheet_content_map,
+                        datasheet_content=datasheet_content_map.get(
+                            self._normalize_datasheet_url(item.datasheet_url),
+                            "",
+                        ),
+                        datasheet_raw_text=(
+                            datasheet_raw_text_map.get(self._normalize_datasheet_url(item.datasheet_url), "")
+                            or (
+                                ""
+                                if datasheet_structured_spec_map.get(self._normalize_datasheet_url(item.datasheet_url), [])
+                                else self._resolve_datasheet_content(
+                                    url=item.datasheet_url,
+                                    datasheet_content_map=datasheet_content_map,
+                                    datasheet_raw_text_map=datasheet_raw_text_map,
+                                )
+                            )
+                        ),
+                        structured_specs=datasheet_structured_spec_map.get(
+                            self._normalize_datasheet_url(item.datasheet_url), []
                         ),
                     ),
                     "score": round(item.score, 6),
