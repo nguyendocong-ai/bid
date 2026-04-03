@@ -9,6 +9,8 @@ _DOTENV_LOADED = False
 
 
 def _load_dotenv_file(path: Path | None = None) -> None:
+    # Tự nạp `.env` theo cách tối giản để project không phụ thuộc thêm vào python-dotenv.
+    # Chỉ gán biến chưa tồn tại trong `os.environ`, nên env truyền từ shell vẫn được ưu tiên.
     global _DOTENV_LOADED
     if _DOTENV_LOADED:
         return
@@ -39,12 +41,14 @@ def _load_dotenv_file(path: Path | None = None) -> None:
 
 
 def _as_bool(value: str, default: bool) -> bool:
+    # Chuẩn hóa các giá trị env kiểu bật/tắt về bool Python.
     if value is None:
         return default
     return value.strip().lower() in {"1", "true", "yes", "y", "on"}
 
 
 def _as_int(value: str, default: int) -> int:
+    # Nếu parse lỗi thì quay về default để tránh làm hỏng quá trình boot app.
     try:
         return int(value)
     except (TypeError, ValueError):
@@ -52,6 +56,7 @@ def _as_int(value: str, default: int) -> int:
 
 
 def _as_float(value: str, default: float) -> float:
+    # Cùng ý tưởng với `_as_int`, nhưng dùng cho các ngưỡng điểm/weight dạng số thực.
     try:
         return float(value)
     except (TypeError, ValueError):
@@ -59,6 +64,7 @@ def _as_float(value: str, default: float) -> float:
 
 
 def _as_csv_tuple(value: str | None, default: tuple[str, ...]) -> tuple[str, ...]:
+    # Dùng cho các env nhận danh sách dạng `a,b,c`.
     if value is None:
         return default
     items = tuple(part.strip() for part in value.split(",") if part.strip())
@@ -67,6 +73,8 @@ def _as_csv_tuple(value: str | None, default: tuple[str, ...]) -> tuple[str, ...
 
 @dataclass(frozen=True)
 class Settings:
+    # Đây là object cấu hình trung tâm của project.
+    # Các module khác thường chỉ cần gọi `Settings.from_env()` rồi đọc field tương ứng.
     base_url: str
     search_keyword: str
     database_url: str
@@ -127,10 +135,15 @@ class Settings:
 
     @classmethod
     def from_env(cls) -> "Settings":
+        # Quy ước chung:
+        # - ưu tiên giá trị từ biến môi trường
+        # - nếu không có thì dùng default an toàn cho local/dev
+        # - một số field kế thừa từ field khác, ví dụ web search con kế thừa web search tổng
         _load_dotenv_file()
         max_results = _as_int(os.getenv("TBMT_MAX_RESULTS"), 200)
         web_search_enabled = _as_bool(os.getenv("TBMT_WEB_SEARCH_ENABLED"), True)
         return cls(
+            # Crawl / runtime chung
             base_url=os.getenv("TBMT_BASE_URL", "https://muasamcong.mpi.gov.vn"),
             search_keyword=os.getenv("TBMT_SEARCH_KEYWORD", "camera"),
             database_url=os.getenv("TBMT_DATABASE_URL", "sqlite:///./tbmt_hardware.db"),
@@ -150,6 +163,8 @@ class Settings:
             max_tbmt_page_delay_ms=_as_int(os.getenv("TBMT_MAX_PAGE_DELAY_MS"), 2500),
             log_level=os.getenv("TBMT_LOG_LEVEL", "INFO").upper(),
             log_format=os.getenv("TBMT_LOG_FORMAT", "auto").lower(),
+
+            # Web search / supplier search
             web_search_enabled=web_search_enabled,
             web_search_supplier_discovery_enabled=_as_bool(
                 os.getenv("TBMT_WEB_SEARCH_SUPPLIER_DISCOVERY_ENABLED"),
@@ -190,6 +205,8 @@ class Settings:
             ),
             supplier_site_seed_cache_file=(os.getenv("TBMT_SUPPLIER_SITE_SEED_CACHE_FILE") or "./tmp/supplier_seed_url_cache.txt").strip()
             or "./tmp/supplier_seed_url_cache.txt",
+
+            # Catalog build / failed URL cache
             catalog_max_datasheets_per_pair=_as_int(os.getenv("TBMT_CATALOG_MAX_DATASHEETS_PER_PAIR"), 40),
             catalog_web_search_result_limit=_as_int(os.getenv("TBMT_CATALOG_WEB_SEARCH_RESULT_LIMIT"), 30),
             catalog_supplier_site_max_result_links=_as_int(
@@ -205,6 +222,8 @@ class Settings:
                 or "./tmp/catalog_failed_datasheet_urls.txt"
             ).strip()
             or "./tmp/catalog_failed_datasheet_urls.txt",
+
+            # Vector retrieval / ranking
             vector_catalog_only_matching=_as_bool(os.getenv("TBMT_VECTOR_CATALOG_ONLY_MATCHING"), True),
             vector_strict_product_type_matching=_as_bool(
                 os.getenv("TBMT_VECTOR_STRICT_PRODUCT_TYPE_MATCHING"),
@@ -216,12 +235,16 @@ class Settings:
             vector_url_quality_weight=_as_float(os.getenv("TBMT_VECTOR_URL_QUALITY_WEIGHT"), 0.35),
             vector_index_enabled=_as_bool(os.getenv("TBMT_VECTOR_INDEX_ENABLED"), True),
             vector_embedding_dimensions=_as_int(os.getenv("TBMT_VECTOR_EMBEDDING_DIMENSIONS"), 192),
+
+            # XNK enrichment / XNK vector hint
             xnk_vector_index_enabled=_as_bool(os.getenv("TBMT_XNK_VECTOR_INDEX_ENABLED"), True),
             xnk_retrieval_enabled=_as_bool(os.getenv("TBMT_XNK_RETRIEVAL_ENABLED"), True),
             xnk_spec_enrichment_enabled=_as_bool(os.getenv("TBMT_XNK_SPEC_ENRICHMENT_ENABLED"), False),
             xnk_spec_hints_file=(os.getenv("TBMT_XNK_SPEC_HINTS_FILE") or "./tmp/xnk_spec_hints.json").strip()
             or "./tmp/xnk_spec_hints.json",
             xnk_spec_enrichment_min_chars=_as_int(os.getenv("TBMT_XNK_SPEC_ENRICHMENT_MIN_CHARS"), 220),
+
+            # Web API / UI
             api_host=os.getenv("TBMT_API_HOST", "127.0.0.1"),
             api_port=_as_int(os.getenv("TBMT_API_PORT"), 8080),
             api_default_page_size=_as_int(os.getenv("TBMT_API_DEFAULT_PAGE_SIZE"), 20),
@@ -230,4 +253,5 @@ class Settings:
 
     @property
     def max_attachment_size_bytes(self) -> int:
+        # Convenience field để downloader không phải tự đổi MB -> bytes ở nơi khác.
         return self.max_attachment_size_mb * 1024 * 1024

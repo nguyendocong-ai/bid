@@ -129,6 +129,88 @@ FIELD_LABEL_TOKENS = {
     "width",
     "wireless",
 }
+ENERGY_LABEL_CONSUMPTION_PATTERN = re.compile(r"\b\d+(?:[.,]\d+)?\s*kWh/1000h\b", re.IGNORECASE)
+ENERGY_LABEL_RESOLUTION_PATTERN = re.compile(r"\b(?P<width>\d{3,5})\s*px\s+(?P<height>\d{3,5})\s*px\b", re.IGNORECASE)
+ENERGY_LABEL_DIAGONAL_PATTERN = re.compile(r"\b(?P<cm>\d{2,3})\s*cm\s+(?P<inch>\d{2,3}(?:[.,]\d+)?)\s*[\"″]")
+KNOWN_FLATTENED_SPEC_LABELS = (
+    "Horizontal field of view",
+    "Vertical field of view",
+    "Transmission Range(Free Space)",
+    "Standard Battery Life",
+    "Operation Temperature",
+    "Storage Temperature",
+    "Operation Humidity",
+    "Dimension(WxHxD)",
+    "Power Consumption",
+    "Application Scenario",
+    "Mounting Method",
+    "Mounting Height",
+    "Screen Size",
+    "Display resolution",
+    "Display diagonal",
+    "HDMI ports quantity",
+    "DisplayPorts quantity",
+    "Model Name",
+    "Cores/Threads",
+    "Audio out",
+    "Mic in",
+    "LAN (RJ45)",
+    "HDMI Out",
+    "DP Out",
+    "USB Type-C",
+    "Operation System",
+    "Dimensions (in)",
+    "Weight (lbs)",
+    "Battery Type",
+    "Power Supply",
+    "Typical Voltage",
+    "Transmission Method",
+    "Transmission Frequency",
+    "Transmission Security",
+    "Enrolling Method",
+    "Detection Method",
+    "Detection Range",
+    "Detection Angle",
+    "Detection Zones",
+    "Detectable Speed",
+    "White Light Filter",
+    "LED Indicator",
+    "Alarm Output",
+    "Image sensor",
+    "Lens",
+    "Minimum illumination",
+    "Shutter speed",
+    "Shutter time",
+    "Capacity",
+    "Length",
+    "Width",
+    "Depth",
+    "Dimensions",
+    "Weight",
+    "CPU",
+    "Memory",
+    "Graphics",
+    "Storage",
+    "USB",
+    "Connectors",
+    "Wiring",
+    "Mounting",
+    "Enclosure",
+    "Server Options",
+    "AI Acceleration",
+    "Networking",
+    "Management",
+    "Software",
+    "Service",
+    "Model",
+    "Available Model",
+)
+KNOWN_FLATTENED_SPEC_LABEL_PATTERN = re.compile(
+    r"(?<![A-Za-z0-9])(?P<label>"
+    + "|".join(re.escape(label) for label in sorted(KNOWN_FLATTENED_SPEC_LABELS, key=len, reverse=True))
+    + r")(?:\s*:)?\s+",
+    re.IGNORECASE,
+)
 STRUCTURED_SPEC_SKIP_LABELS = {
     "ma_tbmt",
     "device_index",
@@ -169,6 +251,10 @@ def extract_structured_datasheet_specs(
 
     output: list[StructuredDatasheetSpecEntry] = []
     seen: set[tuple[str, str]] = set()
+    icecat_entries = _extract_icecat_next_data_entries(text, max_items=max_items)
+    if icecat_entries:
+        return icecat_entries
+
     for raw_line in text.splitlines():
         cleaned_line = _strip_content_prefixes(raw_line)
         if not cleaned_line:
@@ -187,6 +273,17 @@ def extract_structured_datasheet_specs(
             output.append(entry)
             if len(output) >= max(1, int(max_items)):
                 return output
+    flattened_entries = _extract_known_flattened_entries(text, max_items=max_items)
+    for entry in flattened_entries:
+        key = (entry.normalized_label, entry.value.lower())
+        if key in seen:
+            continue
+        seen.add(key)
+        output.append(entry)
+        if len(output) >= max(1, int(max_items)):
+            return output
+    if not output:
+        return _extract_energy_label_monitor_entries(text, max_items=max_items)
     return output
 
 
@@ -318,6 +415,183 @@ def _parse_structured_spec_entry(chunk: str) -> StructuredDatasheetSpecEntry | N
         value=value,
         normalized_label=normalized_label,
     )
+
+
+def _extract_icecat_next_data_entries(
+    datasheet_content: str,
+    *,
+    max_items: int,
+) -> list[StructuredDatasheetSpecEntry]:
+    stripped = (datasheet_content or "").strip()
+    if not stripped.startswith("{") or '"pageProps"' not in stripped or '"featureGroups"' not in stripped:
+        return []
+    try:
+        payload = json.loads(stripped)
+    except json.JSONDecodeError:
+        return []
+
+    page_props = payload.get("props", {}).get("pageProps", {})
+    if not isinstance(page_props, dict):
+        return []
+    data = page_props.get("data")
+    if not isinstance(data, dict):
+        return []
+
+    feature_groups = data.get("featureGroups")
+    if not isinstance(feature_groups, list):
+        feature_groups = []
+
+    output: list[StructuredDatasheetSpecEntry] = []
+    seen: set[tuple[str, str]] = set()
+    for group in feature_groups:
+        if not isinstance(group, dict):
+            continue
+        features = group.get("features")
+        if not isinstance(features, list):
+            continue
+        for feature in features:
+            if not isinstance(feature, dict):
+                continue
+            label = _normalize_icecat_scalar(feature.get("name"))
+            value = _normalize_icecat_scalar(feature.get("value")) or _normalize_icecat_scalar(feature.get("rawValue"))
+            if not label or not value:
+                continue
+            entry = _parse_structured_spec_entry(f"{label}: {value}")
+            if entry is None:
+                continue
+            key = (entry.normalized_label, entry.value.lower())
+            if key in seen:
+                continue
+            seen.add(key)
+            output.append(entry)
+            if len(output) >= max(1, int(max_items)):
+                return output
+    if output:
+        return output
+
+    general = data.get("general")
+    if isinstance(general, dict):
+        for label, key in (
+            ("Product name", "title"),
+            ("Model", "name"),
+            ("Brand", "brandName"),
+            ("Series", "series"),
+            ("Product family", "familyName"),
+        ):
+            value = _normalize_icecat_scalar(general.get(key))
+            if not value:
+                continue
+            entry = _parse_structured_spec_entry(f"{label}: {value}")
+            if entry is None:
+                continue
+            key_tuple = (entry.normalized_label, entry.value.lower())
+            if key_tuple in seen:
+                continue
+            seen.add(key_tuple)
+            output.append(entry)
+            if len(output) >= max(1, int(max_items)):
+                return output
+    return output
+
+
+def _normalize_icecat_scalar(value) -> str:
+    if value is None:
+        return ""
+    if isinstance(value, str):
+        return re.sub(r"\s+", " ", value).strip()
+    if isinstance(value, bool):
+        return "Yes" if value else "No"
+    if isinstance(value, (int, float)):
+        return str(value)
+    if isinstance(value, list):
+        parts = [_normalize_icecat_scalar(item) for item in value]
+        cleaned = [item for item in parts if item]
+        return ", ".join(cleaned)
+    if isinstance(value, dict):
+        for key in ("value", "rawValue", "name", "label", "title", "text"):
+            normalized = _normalize_icecat_scalar(value.get(key))
+            if normalized:
+                return normalized
+    return ""
+
+
+def _extract_known_flattened_entries(
+    datasheet_content: str,
+    *,
+    max_items: int,
+) -> list[StructuredDatasheetSpecEntry]:
+    compact = re.sub(r"\s+", " ", (datasheet_content or "").strip())
+    if not compact:
+        return []
+    matches = list(KNOWN_FLATTENED_SPEC_LABEL_PATTERN.finditer(compact))
+    if len(matches) < 2:
+        return []
+
+    output: list[StructuredDatasheetSpecEntry] = []
+    seen: set[tuple[str, str]] = set()
+    for index, match in enumerate(matches):
+        label = re.sub(r"\s+", " ", match.group("label") or "").strip()
+        if not label:
+            continue
+        body_start = match.end()
+        body_end = matches[index + 1].start() if index + 1 < len(matches) else len(compact)
+        value = compact[body_start:body_end].strip(" \t,;:-")
+        if not value:
+            continue
+        entry = _parse_structured_spec_entry(f"{label}: {value}")
+        if entry is None:
+            continue
+        key = (entry.normalized_label, entry.value.lower())
+        if key in seen:
+            continue
+        seen.add(key)
+        output.append(entry)
+        if len(output) >= max(1, int(max_items)):
+            return output
+    return output
+
+
+def _extract_energy_label_monitor_entries(
+    datasheet_content: str,
+    *,
+    max_items: int,
+) -> list[StructuredDatasheetSpecEntry]:
+    compact = re.sub(r"\s+", " ", (datasheet_content or "").strip())
+    if not compact:
+        return []
+
+    consumptions = [match.group(0).strip() for match in ENERGY_LABEL_CONSUMPTION_PATTERN.finditer(compact)]
+    resolution_match = ENERGY_LABEL_RESOLUTION_PATTERN.search(compact)
+    diagonal_match = ENERGY_LABEL_DIAGONAL_PATTERN.search(compact)
+
+    candidates: list[str] = []
+    if consumptions:
+        candidates.append(f"Energy consumption (SDR): {consumptions[0]}")
+        if len(consumptions) > 1 and consumptions[1] != consumptions[0]:
+            candidates.append(f"Energy consumption (HDR): {consumptions[1]}")
+    if resolution_match is not None:
+        candidates.append(
+            f"Display resolution: {resolution_match.group('width')} x {resolution_match.group('height')} px"
+        )
+    if diagonal_match is not None:
+        candidates.append(
+            f"Display diagonal: {diagonal_match.group('cm')} cm ({diagonal_match.group('inch')} in)"
+        )
+
+    output: list[StructuredDatasheetSpecEntry] = []
+    seen: set[tuple[str, str]] = set()
+    for candidate in candidates:
+        entry = _parse_structured_spec_entry(candidate)
+        if entry is None:
+            continue
+        key = (entry.normalized_label, entry.value.lower())
+        if key in seen:
+            continue
+        seen.add(key)
+        output.append(entry)
+        if len(output) >= max(1, int(max_items)):
+            return output
+    return output
 
 
 def _normalize_label(label: str) -> str:

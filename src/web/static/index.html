@@ -1380,7 +1380,7 @@
         uploadStatus.className = "";
         uploadSummary.textContent = summaryParts.join(" | ");
 
-        const technicalSpecText = (data.technical_spec_text || "").trim();
+        const technicalSpecText = (data.display_technical_spec_text || data.technical_spec_text || "").trim();
         if (technicalSpecText) {
           uploadSpecDetails.hidden = false;
           uploadSpecText.innerHTML = escapeHtml(technicalSpecText);

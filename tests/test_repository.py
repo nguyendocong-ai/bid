@@ -8,18 +8,22 @@ from sqlalchemy import inspect, text
 
 from src.db.models import (
     DatasheetMetadata,
+    DatasheetNormalizedSpec,
     DatasheetStructuredSpec,
     DatasheetTextCache,
     ProductVectorIndex,
     TbmtHardware,
+    TbmtNormalizedSpec,
 )
 from src.db.repository import (
     DatasheetMetadataInsertData,
+    DatasheetNormalizedSpecInsertData,
     DatasheetStructuredSpecInsertData,
     DatasheetTextCacheInsertData,
     ProductVectorInsertData,
     TbmtHardwareRepository,
     TbmtInsertData,
+    TbmtNormalizedSpecInsertData,
 )
 from src.db.session import build_engine, build_session_factory, init_db
 from src.ai.vector_index import SimpleVectorIndexer
@@ -120,6 +124,8 @@ def test_init_db_auto_adds_raw_source_and_spec_version_columns() -> None:
     assert "datasheet_text_cache" in inspect(engine).get_table_names()
     assert "datasheet_metadata" in inspect(engine).get_table_names()
     assert "datasheet_structured_specs" in inspect(engine).get_table_names()
+    assert "datasheet_normalized_specs" in inspect(engine).get_table_names()
+    assert "tbmt_normalized_specs" in inspect(engine).get_table_names()
 
 
 def test_repository_upserts_product_vectors() -> None:
@@ -456,6 +462,128 @@ def test_repository_upserts_and_reads_datasheet_structured_specs() -> None:
         ]
     }
     assert hash_map == {"https://example.com/spec-a.pdf": "hash-b"}
+
+
+def test_repository_upserts_and_reads_datasheet_normalized_specs() -> None:
+    engine = build_engine("sqlite+pysqlite:///:memory:")
+    init_db(engine)
+    session_factory = build_session_factory(engine)
+
+    with session_factory() as session:
+        repo = TbmtHardwareRepository(session)
+        inserted = repo.upsert_datasheet_normalized_specs(
+            [
+                DatasheetNormalizedSpecInsertData(
+                    datasheet_url="https://example.com/spec-a.pdf",
+                    product_type="Monitor",
+                    entry_count=2,
+                    specs_json='[{"field_name":"screen_size_inch","display_label":"Screen Size","value":"27 inch","normalized_value":"27","value_kind":"number","comparator":"numeric_exactish","unit":"inch"}]',
+                    source_kind="backfill_structured_specs",
+                    content_hash="norm-hash-a",
+                )
+            ]
+        )
+        assert inserted == 1
+
+        updated = repo.upsert_datasheet_normalized_specs(
+            [
+                DatasheetNormalizedSpecInsertData(
+                    datasheet_url="https://example.com/spec-a.pdf/",
+                    product_type="Monitor",
+                    entry_count=1,
+                    specs_json='[{"field_name":"resolution","display_label":"Resolution","value":"3840 x 2160","normalized_value":"3840 x 2160","value_kind":"enum","comparator":"exact"}]',
+                    source_kind="vendor_catalog",
+                    content_hash="norm-hash-b",
+                )
+            ]
+        )
+        assert updated == 1
+
+        rows = session.query(DatasheetNormalizedSpec).all()
+        assert len(rows) == 1
+        assert rows[0].content_hash == "norm-hash-b"
+        assert rows[0].entry_count == 1
+
+        spec_map = repo.get_datasheet_normalized_spec_map(["https://example.com/spec-a.pdf"])
+        hash_map = repo.list_datasheet_normalized_spec_hashes()
+
+    assert spec_map == {
+        "https://example.com/spec-a.pdf": [
+            {
+                "field_name": "resolution",
+                "display_label": "Resolution",
+                "value": "3840 x 2160",
+                "normalized_value": "3840 x 2160",
+                "value_kind": "enum",
+                "comparator": "exact",
+            }
+        ]
+    }
+    assert hash_map == {"https://example.com/spec-a.pdf": "norm-hash-b"}
+
+
+def test_repository_replaces_and_reads_tbmt_normalized_specs() -> None:
+    engine = build_engine("sqlite+pysqlite:///:memory:")
+    init_db(engine)
+    session_factory = build_session_factory(engine)
+
+    with session_factory() as session:
+        repo = TbmtHardwareRepository(session)
+        inserted = repo.replace_tbmt_normalized_specs(
+            ma_tbmt="TBMT-001",
+            items=[
+                TbmtNormalizedSpecInsertData(
+                    ma_tbmt="TBMT-001",
+                    device_index=1,
+                    device_label="Monitor 27 inch",
+                    product_type="Monitor",
+                    technical_spec_text="Brightness: 300 nits",
+                    entry_count=1,
+                    specs_json='[{"field_name":"brightness_nits","display_label":"Brightness","value":"300 nits","normalized_value":"300","value_kind":"number","comparator":"numeric_min","unit":"nits"}]',
+                    source_kind="tbmt_device_block",
+                    content_hash="tbmt-hash-a",
+                )
+            ],
+        )
+        assert inserted == 1
+
+        updated = repo.replace_tbmt_normalized_specs(
+            ma_tbmt="TBMT-001",
+            items=[
+                TbmtNormalizedSpecInsertData(
+                    ma_tbmt="TBMT-001",
+                    device_index=2,
+                    device_label="Monitor 32 inch",
+                    product_type="Monitor",
+                    technical_spec_text="Resolution: 3840 x 2160",
+                    entry_count=1,
+                    specs_json='[{"field_name":"resolution","display_label":"Resolution","value":"3840 x 2160","normalized_value":"3840 x 2160","value_kind":"enum","comparator":"exact"}]',
+                    source_kind="tbmt_device_block",
+                    content_hash="tbmt-hash-b",
+                )
+            ],
+        )
+        assert updated == 1
+
+        rows = session.query(TbmtNormalizedSpec).order_by(TbmtNormalizedSpec.device_index.asc()).all()
+        assert len(rows) == 1
+        assert rows[0].device_index == 2
+        assert rows[0].content_hash == "tbmt-hash-b"
+
+        spec_map = repo.get_tbmt_normalized_spec_map("TBMT-001")
+
+    assert spec_map == {
+        2: [
+            {
+                "field_name": "resolution",
+                "display_label": "Resolution",
+                "value": "3840 x 2160",
+                "normalized_value": "3840 x 2160",
+                "value_kind": "enum",
+                "comparator": "exact",
+            }
+        ]
+    }
 
 
 def test_repository_finds_best_vector_match_by_similarity() -> None:

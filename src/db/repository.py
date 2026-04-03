@@ -13,15 +13,19 @@ from sqlalchemy.orm import Session
 
 from src.db.models import (
     DatasheetMetadata,
+    DatasheetNormalizedSpec,
     DatasheetStructuredSpec,
     DatasheetTextCache,
     ProductVectorIndex,
     TbmtHardware,
+    TbmtNormalizedSpec,
 )
 
 URL_PATTERN = re.compile(r"https?://\S+", re.IGNORECASE)
 
 
+# Các dataclass bên dưới đóng vai trò DTO:
+# tách phần dữ liệu vào/ra khỏi ORM row để service layer gọi repository rõ ràng hơn.
 @dataclass(frozen=True)
 class TbmtInsertData:
     ma_tbmt: str
@@ -71,6 +75,29 @@ class DatasheetStructuredSpecInsertData:
     datasheet_url: str
     specs_json: str
     product_type: str | None = None
+    entry_count: int = 0
+    source_kind: str | None = None
+    content_hash: str | None = None
+
+
+@dataclass(frozen=True)
+class DatasheetNormalizedSpecInsertData:
+    datasheet_url: str
+    specs_json: str
+    product_type: str | None = None
+    entry_count: int = 0
+    source_kind: str | None = None
+    content_hash: str | None = None
+
+
+@dataclass(frozen=True)
+class TbmtNormalizedSpecInsertData:
+    ma_tbmt: str
+    device_index: int
+    specs_json: str
+    device_label: str | None = None
+    product_type: str | None = None
+    technical_spec_text: str | None = None
     entry_count: int = 0
     source_kind: str | None = None
     content_hash: str | None = None
@@ -136,6 +163,8 @@ class TbmtHardwareRepository:
         return "sqlite" in message and "database is locked" in message
 
     def _execute_scalars_all_with_retry(self, stmt, *, max_attempts: int = 3):
+        # SQLite local có thể bị lock ngắn hạn khi nhiều luồng/process cùng đọc/ghi.
+        # Với read query, repository tự retry vài lần để giảm lỗi ngẫu nhiên.
         delay_seconds = 0.12
         for attempt in range(1, max_attempts + 1):
             try:
@@ -149,6 +178,7 @@ class TbmtHardwareRepository:
                 delay_seconds *= 2
 
     def _execute_all_with_retry(self, stmt, *, max_attempts: int = 3):
+        # Bản tương tự cho các query trả về `.all()` thay vì `.scalars().all()`.
         delay_seconds = 0.12
         for attempt in range(1, max_attempts + 1):
             try:
@@ -159,6 +189,21 @@ class TbmtHardwareRepository:
                 self._session.rollback()
                 time.sleep(delay_seconds)
                 delay_seconds *= 2
+
+    @staticmethod
+    def _normalize_tbmt_spec_key(ma_tbmt: str | None, device_index: int | None) -> str:
+        # Key chuẩn cho normalized specs của từng device trong 1 TBMT.
+        # Dùng để replace/upsert ổn định theo cặp `ma_tbmt + device_index`.
+        normalized_ma_tbmt = str(ma_tbmt or "").strip()
+        if not normalized_ma_tbmt:
+            return ""
+        try:
+            normalized_index = int(device_index or 0)
+        except (TypeError, ValueError):
+            return ""
+        if normalized_index <= 0:
+            return ""
+        return f"{normalized_ma_tbmt.lower()}::{normalized_index}"
 
     def exists_ma_tbmt(self, ma_tbmt: str) -> bool:
         stmt = select(TbmtHardware.id).where(TbmtHardware.ma_tbmt == ma_tbmt)
@@ -229,6 +274,8 @@ class TbmtHardwareRepository:
         self._session.close()
 
     def list_known_datasheet_urls(self) -> set[str]:
+        # Hợp nhất URL datasheet đã biết từ cả vector index và bản ghi TBMT,
+        # phục vụ dedupe trước khi crawl/build thêm catalog.
         urls: set[str] = set()
 
         vector_stmt = select(ProductVectorIndex.datasheet_url).where(ProductVectorIndex.datasheet_url.is_not(None))
@@ -251,6 +298,8 @@ class TbmtHardwareRepository:
         return urls
 
     def list_datasheet_urls(self) -> list[str]:
+        # Trả về danh sách raw URL nhưng vẫn dedupe theo normalized URL,
+        # để các bước backfill còn giữ được URL gốc nếu cần tải lại.
         output: list[str] = []
         seen: set[str] = set()
 
@@ -298,7 +347,50 @@ class TbmtHardwareRepository:
                 output[normalized] = str(content_hash).strip()
         return output
 
+    def list_datasheet_normalized_spec_hashes(self) -> dict[str, str]:
+        rows = self._session.execute(
+            select(DatasheetNormalizedSpec.normalized_url, DatasheetNormalizedSpec.content_hash)
+        ).all()
+        output: dict[str, str] = {}
+        for normalized_url, content_hash in rows:
+            normalized = self._normalize_datasheet_url(normalized_url)
+            if normalized and content_hash:
+                output[normalized] = str(content_hash).strip()
+        return output
+
+    def get_tbmt_normalized_spec_map(self, ma_tbmt: str) -> dict[int, list[dict[str, str]]]:
+        from src.services.datasheet_normalized_specs import deserialize_normalized_datasheet_specs
+
+        # Lấy normalized specs của từng device row trong 1 TBMT,
+        # dùng cho UI hoặc các bước enrich về sau.
+        normalized_ma_tbmt = str(ma_tbmt or "").strip()
+        if not normalized_ma_tbmt:
+            return {}
+
+        stmt = (
+            select(
+                TbmtNormalizedSpec.device_index,
+                TbmtNormalizedSpec.specs_json,
+            )
+            .where(TbmtNormalizedSpec.ma_tbmt == normalized_ma_tbmt)
+            .order_by(asc(TbmtNormalizedSpec.device_index))
+        )
+        rows = self._execute_all_with_retry(stmt)
+        output: dict[int, list[dict[str, str]]] = {}
+        for device_index, specs_json in rows:
+            try:
+                normalized_index = int(device_index or 0)
+            except (TypeError, ValueError):
+                continue
+            if normalized_index <= 0:
+                continue
+            specs = deserialize_normalized_datasheet_specs(specs_json)
+            if specs:
+                output[normalized_index] = specs
+        return output
+
     def list_datasheet_metadata_seed_items(self) -> list[DatasheetMetadataInsertData]:
+        # Seed metadata được rút từ vector index khi bảng metadata chuyên dụng còn chưa đầy đủ.
         stmt = (
             select(
                 ProductVectorIndex.datasheet_url,
@@ -342,6 +434,7 @@ class TbmtHardwareRepository:
         return list(output.values())
 
     def list_datasheet_metadata_items(self) -> list[DatasheetMetadataInsertData]:
+        # Đọc trực tiếp từ bảng metadata đã persist.
         stmt = (
             select(
                 DatasheetMetadata.datasheet_url,
@@ -374,6 +467,8 @@ class TbmtHardwareRepository:
         return output
 
     def get_datasheet_content_map(self, urls: list[str], max_chars: int = 600) -> dict[str, str]:
+        # Content preview ngắn gọn lấy từ `product_vector_index`.
+        # Mục tiêu là đủ để rerank, không phải full raw text.
         normalized_targets = {
             normalized
             for value in urls
@@ -404,6 +499,8 @@ class TbmtHardwareRepository:
         return output
 
     def get_datasheet_raw_text_map(self, urls: list[str], max_chars: int = 12000) -> dict[str, str]:
+        # Raw text cache là nguồn đầy đủ hơn content preview,
+        # thường dùng cho backfill, rerank sâu và parse structured specs.
         normalized_targets = {
             normalized
             for value in urls
@@ -438,6 +535,7 @@ class TbmtHardwareRepository:
         return output
 
     def get_datasheet_metadata_map(self, urls: list[str]) -> dict[str, dict[str, str]]:
+        # Ưu tiên đọc metadata từ bảng chuyên dụng; nếu thiếu thì fallback sang vector index.
         normalized_targets = {
             normalized
             for value in urls
@@ -510,6 +608,8 @@ class TbmtHardwareRepository:
     def get_datasheet_structured_spec_map(self, urls: list[str]) -> dict[str, list[dict[str, str]]]:
         from src.services.datasheet_structured_specs import deserialize_structured_datasheet_specs
 
+        # Structured specs là bản parse có cấu trúc từ raw text,
+        # giúp UI và relevance scorer đọc spec chính xác hơn.
         normalized_targets = {
             normalized
             for value in urls
@@ -537,10 +637,43 @@ class TbmtHardwareRepository:
                     output[normalized] = specs
         return output
 
+    def get_datasheet_normalized_spec_map(self, urls: list[str]) -> dict[str, list[dict[str, str]]]:
+        from src.services.datasheet_normalized_specs import deserialize_normalized_datasheet_specs
+
+        # Normalized specs là lớp chuẩn hóa sâu hơn structured specs,
+        # thường dùng khi cần so khớp theo field thay vì chỉ theo text tự do.
+        normalized_targets = {
+            normalized
+            for value in urls
+            if (normalized := self._normalize_datasheet_url(value))
+        }
+        if not normalized_targets:
+            return {}
+
+        output: dict[str, list[dict[str, str]]] = {}
+        for batch in self._iter_query_batches(normalized_targets):
+            stmt = (
+                select(
+                    DatasheetNormalizedSpec.normalized_url,
+                    DatasheetNormalizedSpec.specs_json,
+                )
+                .where(DatasheetNormalizedSpec.normalized_url.in_(batch))
+            )
+            rows = self._execute_all_with_retry(stmt)
+            for normalized_url, specs_json in rows:
+                normalized = self._normalize_datasheet_url(normalized_url)
+                if normalized not in normalized_targets:
+                    continue
+                specs = deserialize_normalized_datasheet_specs(specs_json)
+                if specs:
+                    output[normalized] = specs
+        return output
+
     def upsert_datasheet_metadata(self, items: list[DatasheetMetadataInsertData]) -> int:
         if not items:
             return 0
 
+        # Upsert theo normalized URL để nhiều biến thể cùng một link không sinh duplicate row.
         deduped: dict[str, DatasheetMetadataInsertData] = {}
         for item in items:
             normalized_url = self._normalize_datasheet_url(item.datasheet_url)
@@ -621,6 +754,7 @@ class TbmtHardwareRepository:
         if not items:
             return 0
 
+        # Mỗi normalized URL chỉ giữ 1 snapshot structured specs mới nhất.
         deduped: dict[str, DatasheetStructuredSpecInsertData] = {}
         for item in items:
             normalized_url = self._normalize_datasheet_url(item.datasheet_url)
@@ -670,10 +804,137 @@ class TbmtHardwareRepository:
             self._session.rollback()
             return 0
 
+    def upsert_datasheet_normalized_specs(self, items: list[DatasheetNormalizedSpecInsertData]) -> int:
+        if not items:
+            return 0
+
+        # Tương tự structured specs nhưng cho lớp spec đã normalize sâu hơn.
+        deduped: dict[str, DatasheetNormalizedSpecInsertData] = {}
+        for item in items:
+            normalized_url = self._normalize_datasheet_url(item.datasheet_url)
+            raw_url = str(item.datasheet_url or "").strip()
+            specs_json = str(item.specs_json or "").strip()
+            if not normalized_url or not raw_url or not specs_json:
+                continue
+            deduped[normalized_url] = DatasheetNormalizedSpecInsertData(
+                datasheet_url=raw_url,
+                specs_json=specs_json,
+                product_type=str(item.product_type or "").strip() or None,
+                entry_count=max(0, int(item.entry_count or 0)),
+                source_kind=str(item.source_kind or "").strip() or None,
+                content_hash=str(item.content_hash or "").strip() or None,
+            )
+
+        if not deduped:
+            return 0
+
+        for normalized_url, item in deduped.items():
+            row = self._session.execute(
+                select(DatasheetNormalizedSpec).where(DatasheetNormalizedSpec.normalized_url == normalized_url)
+            ).scalar_one_or_none()
+            if row is None:
+                row = DatasheetNormalizedSpec(
+                    normalized_url=normalized_url,
+                    datasheet_url=item.datasheet_url,
+                    product_type=item.product_type,
+                    entry_count=item.entry_count,
+                    specs_json=item.specs_json,
+                    source_kind=item.source_kind,
+                    content_hash=item.content_hash,
+                )
+                self._session.add(row)
+            else:
+                row.datasheet_url = item.datasheet_url
+                row.product_type = item.product_type or row.product_type
+                row.entry_count = item.entry_count
+                row.specs_json = item.specs_json
+                row.source_kind = item.source_kind or row.source_kind
+                row.content_hash = item.content_hash or row.content_hash
+
+        try:
+            self._session.commit()
+            return len(deduped)
+        except IntegrityError:
+            self._session.rollback()
+            return 0
+
+    def replace_tbmt_normalized_specs(self, *, ma_tbmt: str, items: list[TbmtNormalizedSpecInsertData]) -> int:
+        # Với normalized specs của TBMT, repository chọn chiến lược replace toàn bộ theo `ma_tbmt`
+        # để trạng thái DB phản ánh đúng snapshot mới nhất sau mỗi lần parse.
+        normalized_ma_tbmt = str(ma_tbmt or "").strip()
+        if not normalized_ma_tbmt:
+            return 0
+
+        deduped: dict[str, TbmtNormalizedSpecInsertData] = {}
+        for item in items:
+            normalized_key = self._normalize_tbmt_spec_key(
+                item.ma_tbmt or normalized_ma_tbmt,
+                item.device_index,
+            )
+            specs_json = str(item.specs_json or "").strip()
+            if not normalized_key or not specs_json:
+                continue
+            deduped[normalized_key] = TbmtNormalizedSpecInsertData(
+                ma_tbmt=normalized_ma_tbmt,
+                device_index=max(1, int(item.device_index or 0)),
+                specs_json=specs_json,
+                device_label=str(item.device_label or "").strip() or None,
+                product_type=str(item.product_type or "").strip() or None,
+                technical_spec_text=str(item.technical_spec_text or "").strip() or None,
+                entry_count=max(0, int(item.entry_count or 0)),
+                source_kind=str(item.source_kind or "").strip() or None,
+                content_hash=str(item.content_hash or "").strip() or None,
+            )
+
+        existing_rows = self._execute_scalars_all_with_retry(
+            select(TbmtNormalizedSpec).where(TbmtNormalizedSpec.ma_tbmt == normalized_ma_tbmt)
+        )
+        existing_by_key = {row.normalized_key: row for row in existing_rows}
+        keep_keys = set(deduped)
+
+        for row in existing_rows:
+            if row.normalized_key not in keep_keys:
+                self._session.delete(row)
+
+        for normalized_key, item in deduped.items():
+            row = existing_by_key.get(normalized_key)
+            if row is None:
+                row = TbmtNormalizedSpec(
+                    normalized_key=normalized_key,
+                    ma_tbmt=normalized_ma_tbmt,
+                    device_index=item.device_index,
+                    device_label=item.device_label,
+                    product_type=item.product_type,
+                    technical_spec_text=item.technical_spec_text,
+                    entry_count=item.entry_count,
+                    specs_json=item.specs_json,
+                    source_kind=item.source_kind,
+                    content_hash=item.content_hash,
+                )
+                self._session.add(row)
+            else:
+                row.device_index = item.device_index
+                row.device_label = item.device_label
+                row.product_type = item.product_type
+                row.technical_spec_text = item.technical_spec_text
+                row.entry_count = item.entry_count
+                row.specs_json = item.specs_json
+                row.source_kind = item.source_kind or row.source_kind
+                row.content_hash = item.content_hash or row.content_hash
+
+        try:
+            self._session.commit()
+            return len(deduped)
+        except IntegrityError:
+            self._session.rollback()
+            return 0
+
     def upsert_product_vectors(self, items: list[ProductVectorInsertData]) -> int:
         if not items:
             return 0
 
+        # Vector rows dùng `vector_key` làm identity chính.
+        # Nếu cùng key xuất hiện nhiều lần trong một batch, item cuối cùng sẽ thắng.
         deduped: dict[str, ProductVectorInsertData] = {}
         for item in items:
             if not item.vector_key.strip():
@@ -720,6 +981,7 @@ class TbmtHardwareRepository:
         if not items:
             return 0
 
+        # Raw text cache được dedupe theo normalized URL để tránh tải/lưu trùng cùng một datasheet.
         deduped: dict[str, DatasheetTextCacheInsertData] = {}
         for item in items:
             normalized_url = self._normalize_datasheet_url(item.datasheet_url)
@@ -797,6 +1059,8 @@ class TbmtHardwareRepository:
         if not query_embedding:
             return []
 
+        # Đây là bước search vector "thô":
+        # lọc theo product_type/supplier trước, sau đó mới tính cosine similarity ở Python.
         stmt = select(ProductVectorIndex)
         normalized_product_type = (product_type or "").strip()
         if normalized_product_type:
@@ -852,6 +1116,7 @@ class TbmtHardwareRepository:
         if not normalized_keywords:
             return []
 
+        # Fallback search theo keyword khi không dùng embedding hoặc muốn tìm nhanh theo text.
         stmt = select(ProductVectorIndex)
         normalized_product_type = (product_type or "").strip()
         if normalized_product_type:
@@ -911,6 +1176,8 @@ class TbmtHardwareRepository:
 
     @staticmethod
     def _expand_product_type_scope(product_type: str) -> tuple[str, ...]:
+        # Một số product_type được mở rộng scope để retrieval linh hoạt hơn
+        # giữa các nhóm gần nhau về nghiệp vụ.
         normalized = " ".join((product_type or "").split()).strip()
         if normalized == "Biometric terminal":
             return ("Biometric terminal", "Camera", "Electrical equipment", "Measurement instrument")
@@ -1033,6 +1300,8 @@ class TbmtHardwareRepository:
 
     @staticmethod
     def _normalize_datasheet_url(value: str | None) -> str:
+        # Normalize tối giản: trim + bỏ slash cuối + lowercase.
+        # Đây là nền tảng cho gần như mọi thao tác dedupe trong repository.
         candidate = (value or "").strip()
         if not candidate:
             return ""
@@ -1044,6 +1313,7 @@ class TbmtHardwareRepository:
         *,
         batch_size: int = 900,
     ):
+        # Chia nhỏ tập giá trị để tránh query `IN (...)` quá dài.
         ordered = list(dict.fromkeys(values))
         if not ordered:
             return
@@ -1076,6 +1346,8 @@ class TbmtHardwareRepository:
         page_size: int,
         sort_direction: str = "desc",
     ) -> tuple[list[TbmtRecord], int]:
+        # Query chính cho web UI:
+        # vừa trả danh sách record theo page, vừa trả tổng số item để phân trang.
         page = max(1, page)
         page_size = max(1, page_size)
 

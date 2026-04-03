@@ -315,9 +315,15 @@ def backfill_derived_fields(logger=None, *, only_outdated: bool = True) -> dict:
     from src.ai.vector_index import SimpleVectorIndexer
     from src.config import Settings
     from src.db.models import TbmtHardware
-    from src.db.repository import TbmtHardwareRepository
+    from src.db.repository import TbmtHardwareRepository, TbmtNormalizedSpecInsertData
     from src.db.session import build_engine, build_session_factory, init_db
     from src.services.pipeline import TbmtPipeline
+    from src.services.tbmt_normalized_specs import (
+        build_normalized_tbmt_query_text,
+        build_tbmt_normalized_specs_content_hash,
+        extract_normalized_tbmt_specs,
+        serialize_normalized_tbmt_specs,
+    )
 
     settings = Settings.from_env()
     backfill_logger = logger
@@ -411,6 +417,42 @@ def backfill_derived_fields(logger=None, *, only_outdated: bool = True) -> dict:
                 [block.product_type for block in blocks],
                 supplier_hints_by_product_type=supplier_hints_by_product_type,
             )
+            normalized_specs_by_block: dict[int, list] = {}
+            normalized_tbmt_items: list[TbmtNormalizedSpecInsertData] = []
+            for block in blocks:
+                block_index = int(getattr(block, "index", 0) or 0)
+                block_text = str(getattr(block, "text", "") or "").strip()
+                block_label = str(getattr(block, "label", "") or "").strip()
+                product_type = str(getattr(block, "product_type", "") or "").strip()
+                normalized_specs = extract_normalized_tbmt_specs(
+                    technical_spec_text=block_text,
+                    product_type=product_type,
+                    device_label=block_label,
+                )
+                normalized_specs_by_block[block_index] = normalized_specs
+                if not normalized_specs:
+                    continue
+                normalized_tbmt_items.append(
+                    TbmtNormalizedSpecInsertData(
+                        ma_tbmt=row.ma_tbmt,
+                        device_index=block_index,
+                        device_label=block_label or None,
+                        product_type=product_type or None,
+                        technical_spec_text=block_text or None,
+                        entry_count=len(normalized_specs),
+                        specs_json=serialize_normalized_tbmt_specs(normalized_specs),
+                        source_kind="backfill_derived_fields",
+                        content_hash=build_tbmt_normalized_specs_content_hash(
+                            product_type=product_type,
+                            device_label=block_label,
+                            technical_spec_text=block_text,
+                        ),
+                    )
+                )
+            repository.replace_tbmt_normalized_specs(
+                ma_tbmt=row.ma_tbmt,
+                items=normalized_tbmt_items,
+            )
             has_changes = False
             if (getattr(row, "raw_extracted_text", None) or "").strip() != source_text:
                 if not stored_source_text:
@@ -441,10 +483,16 @@ def backfill_derived_fields(logger=None, *, only_outdated: bool = True) -> dict:
                 getattr(settings, "vector_strict_product_type_matching", True)
             )
             for block in blocks:
+                normalized_specs = normalized_specs_by_block.get(int(getattr(block, "index", 0) or 0), [])
+                effective_block_text = build_normalized_tbmt_query_text(
+                    technical_spec_text=block.text,
+                    normalized_specs=normalized_specs,
+                )
                 query_text = TbmtPipeline.build_vector_query_text(
                     block_label=block.label,
                     block_text=block.text,
                     product_type=block.product_type,
+                    normalized_specs=normalized_specs,
                 )
                 query_embedding = vector_indexer.embed_text(query_text)
                 matches = TbmtPipeline._collect_compatible_vector_matches(
@@ -464,7 +512,7 @@ def backfill_derived_fields(logger=None, *, only_outdated: bool = True) -> dict:
                 )
                 matches = TbmtPipeline._rerank_matches_by_datasheet_relevance(
                     repository=repository,
-                    technical_spec_text=block.text,
+                    technical_spec_text=effective_block_text,
                     product_type=block.product_type,
                     matches=matches,
                 )
@@ -530,6 +578,7 @@ def build_datasheet_catalog(
     from src.config import Settings
     from src.db.repository import (
         DatasheetMetadataInsertData,
+        DatasheetNormalizedSpecInsertData,
         DatasheetStructuredSpecInsertData,
         DatasheetTextCacheInsertData,
         ProductVectorInsertData,
@@ -538,6 +587,12 @@ def build_datasheet_catalog(
     from src.db.session import build_engine, build_session_factory, init_db
     from src.files.downloader import FileDownloadError, FileDownloader
     from src.files.extractor import DocumentTextExtractor, UnsupportedFormatError
+    from src.services.datasheet_normalized_specs import (
+        build_normalized_specs_content_hash,
+        extract_normalized_datasheet_specs,
+        serialize_normalized_datasheet_specs,
+        supports_normalized_specs,
+    )
     from src.services.datasheet_structured_specs import (
         extract_structured_datasheet_specs,
         serialize_structured_datasheet_specs,
@@ -648,6 +703,7 @@ def build_datasheet_catalog(
         raw_text_rows: list[DatasheetTextCacheInsertData] = []
         metadata_rows: list[DatasheetMetadataInsertData] = []
         structured_spec_rows: list[DatasheetStructuredSpecInsertData] = []
+        normalized_spec_rows: list[DatasheetNormalizedSpecInsertData] = []
         known_datasheet_urls = repository.list_known_datasheet_urls()
         device_index = 0
         max_datasheets_per_pair = max(1, int(settings.catalog_max_datasheets_per_pair))
@@ -823,6 +879,7 @@ def build_datasheet_catalog(
                     )
                     structured_specs = extract_structured_datasheet_specs(datasheet_text)
                     if structured_specs:
+                        structured_spec_dicts = [entry.to_dict() for entry in structured_specs]
                         structured_spec_rows.append(
                             DatasheetStructuredSpecInsertData(
                                 datasheet_url=profile.datasheet_url or datasheet_url,
@@ -833,6 +890,25 @@ def build_datasheet_catalog(
                                 content_hash=hashlib.sha256(datasheet_text.encode("utf-8")).hexdigest(),
                             )
                         )
+                        if supports_normalized_specs(profile.product_type):
+                            normalized_specs = extract_normalized_datasheet_specs(
+                                product_type=profile.product_type,
+                                structured_specs=structured_spec_dicts,
+                            )
+                            if normalized_specs:
+                                normalized_spec_rows.append(
+                                    DatasheetNormalizedSpecInsertData(
+                                        datasheet_url=profile.datasheet_url or datasheet_url,
+                                        product_type=profile.product_type,
+                                        entry_count=len(normalized_specs),
+                                        specs_json=serialize_normalized_datasheet_specs(normalized_specs),
+                                        source_kind="vendor_catalog",
+                                        content_hash=build_normalized_specs_content_hash(
+                                            product_type=profile.product_type,
+                                            structured_specs=structured_spec_dicts,
+                                        ),
+                                    )
+                                )
                     prepare_elapsed = time.perf_counter() - prepare_started_at
                     prepare_elapsed_total += prepare_elapsed
                     pair_prepare_elapsed += prepare_elapsed
@@ -878,6 +954,8 @@ def build_datasheet_catalog(
             repository.upsert_datasheet_metadata(metadata_rows)
         if structured_spec_rows:
             repository.upsert_datasheet_structured_specs(structured_spec_rows)
+        if normalized_spec_rows:
+            repository.upsert_datasheet_normalized_specs(normalized_spec_rows)
         index_elapsed_total = time.perf_counter() - index_started_at
         if catalog_logger is not None:
             catalog_logger.info(
@@ -1731,6 +1809,302 @@ def backfill_datasheet_structured_specs(logger=None) -> dict:
     return result
 
 
+def backfill_datasheet_normalized_specs(logger=None) -> dict:
+    started_at = time.perf_counter()
+    from src.config import Settings
+    from src.db.repository import DatasheetNormalizedSpecInsertData, TbmtHardwareRepository
+    from src.db.session import build_engine, build_session_factory, init_db
+    from src.services.datasheet_normalized_specs import (
+        build_normalized_specs_content_hash,
+        extract_normalized_datasheet_specs,
+        serialize_normalized_datasheet_specs,
+        supports_normalized_specs,
+    )
+
+    settings = Settings.from_env()
+    backfill_logger = logger
+    engine = build_engine(settings.database_url)
+    init_db(engine)
+    session_factory = build_session_factory(engine)
+
+    total_urls = 0
+    candidate_urls = 0
+    processed_urls = 0
+    skipped_missing_schema = 0
+    skipped_missing_structured = 0
+    skipped_unchanged = 0
+    normalized_written = 0
+    empty_normalized = 0
+    progress_log_interval = 500
+    last_logged_processed = 0
+    last_logged_elapsed = 0.0
+
+    with session_factory() as session:
+        repository = TbmtHardwareRepository(session)
+        metadata_items = repository.list_datasheet_metadata_items()
+        if not metadata_items:
+            metadata_items = repository.list_datasheet_metadata_seed_items()
+        total_urls = len(metadata_items)
+        structured_spec_map = repository.get_datasheet_structured_spec_map(
+            [item.datasheet_url for item in metadata_items],
+        )
+        existing_hashes = repository.list_datasheet_normalized_spec_hashes()
+
+        if backfill_logger is not None:
+            backfill_logger.info(
+                "datasheet_normalized_specs_backfill_started",
+                extra={
+                    "event": "datasheet_normalized_specs_backfill_started",
+                    "total_urls": total_urls,
+                    "urls_with_structured_specs": len(structured_spec_map),
+                    "existing_normalized_specs": len(existing_hashes),
+                },
+            )
+
+        buffer: list[DatasheetNormalizedSpecInsertData] = []
+        for item in metadata_items:
+            normalized_url = repository._normalize_datasheet_url(item.datasheet_url)
+            if not normalized_url:
+                continue
+
+            if not supports_normalized_specs(item.product_type):
+                skipped_missing_schema += 1
+                continue
+            candidate_urls += 1
+
+            structured_specs = structured_spec_map.get(normalized_url, [])
+            if not structured_specs:
+                skipped_missing_structured += 1
+                continue
+
+            content_hash = build_normalized_specs_content_hash(
+                product_type=item.product_type,
+                structured_specs=structured_specs,
+            )
+            if existing_hashes.get(normalized_url) == content_hash:
+                skipped_unchanged += 1
+                processed_urls += 1
+                continue
+
+            normalized_specs = extract_normalized_datasheet_specs(
+                product_type=item.product_type,
+                structured_specs=structured_specs,
+            )
+            processed_urls += 1
+            if not normalized_specs:
+                empty_normalized += 1
+            else:
+                buffer.append(
+                    DatasheetNormalizedSpecInsertData(
+                        datasheet_url=item.datasheet_url,
+                        product_type=item.product_type,
+                        entry_count=len(normalized_specs),
+                        specs_json=serialize_normalized_datasheet_specs(normalized_specs),
+                        source_kind="backfill_structured_specs",
+                        content_hash=content_hash,
+                    )
+                )
+
+            if len(buffer) >= 25:
+                normalized_written += repository.upsert_datasheet_normalized_specs(buffer)
+                buffer = []
+
+            elapsed = time.perf_counter() - started_at
+            should_log_progress = (
+                backfill_logger is not None
+                and processed_urls > 0
+                and (processed_urls - last_logged_processed) >= progress_log_interval
+                and (elapsed - last_logged_elapsed) >= 1.0
+            )
+            if should_log_progress and backfill_logger is not None:
+                rate = round(processed_urls / elapsed, 2) if elapsed > 0 else 0.0
+                progress_pct = round((processed_urls / candidate_urls) * 100, 2) if candidate_urls else 100.0
+                backfill_logger.info(
+                    "datasheet_normalized_specs_backfill_progress",
+                    extra={
+                        "event": "datasheet_normalized_specs_backfill_progress",
+                        "total_urls": total_urls,
+                        "candidate_urls": candidate_urls,
+                        "processed_urls": processed_urls,
+                        "progress_pct": progress_pct,
+                        "skipped_missing_schema": skipped_missing_schema,
+                        "skipped_missing_structured": skipped_missing_structured,
+                        "skipped_unchanged": skipped_unchanged,
+                        "empty_normalized": empty_normalized,
+                        "normalized_written": normalized_written,
+                        "urls_per_second": rate,
+                        "elapsed_seconds": round(elapsed, 2),
+                    },
+                )
+                last_logged_processed = processed_urls
+                last_logged_elapsed = elapsed
+
+        if buffer:
+            normalized_written += repository.upsert_datasheet_normalized_specs(buffer)
+
+    elapsed_seconds = round(time.perf_counter() - started_at, 2)
+    result = {
+        "total_urls": total_urls,
+        "candidate_urls": candidate_urls,
+        "processed_urls": processed_urls,
+        "skipped_missing_schema": skipped_missing_schema,
+        "skipped_missing_structured": skipped_missing_structured,
+        "skipped_unchanged": skipped_unchanged,
+        "empty_normalized": empty_normalized,
+        "normalized_written": normalized_written,
+        "elapsed_seconds": elapsed_seconds,
+    }
+    if backfill_logger is not None:
+        backfill_logger.info(
+            "datasheet_normalized_specs_backfill_completed",
+            extra={"event": "datasheet_normalized_specs_backfill_completed", **result},
+        )
+    engine.dispose()
+    return result
+
+
+def backfill_tbmt_normalized_specs(logger=None) -> dict:
+    started_at = time.perf_counter()
+    from sqlalchemy import select
+
+    from src.ai.device_matcher import TbmtDeviceMatcher
+    from src.ai.spec_extractor import TechnicalSpecExtractor
+    from src.config import Settings
+    from src.db.models import TbmtHardware
+    from src.db.repository import TbmtHardwareRepository, TbmtNormalizedSpecInsertData
+    from src.db.session import build_engine, build_session_factory, init_db
+    from src.services.tbmt_normalized_specs import (
+        build_tbmt_normalized_specs_content_hash,
+        extract_normalized_tbmt_specs,
+        serialize_normalized_tbmt_specs,
+    )
+
+    settings = Settings.from_env()
+    backfill_logger = logger
+    engine = build_engine(settings.database_url)
+    init_db(engine)
+    session_factory = build_session_factory(engine)
+    device_matcher = TbmtDeviceMatcher(
+        spec_extractor=TechnicalSpecExtractor(),
+        product_matcher=None,
+    )
+
+    total_records = 0
+    processed_records = 0
+    candidate_blocks = 0
+    skipped_missing_spec = 0
+    skipped_missing_schema = 0
+    empty_normalized = 0
+    normalized_written = 0
+    progress_log_interval = 25
+
+    with session_factory() as session:
+        repository = TbmtHardwareRepository(session)
+        rows = session.execute(select(TbmtHardware).order_by(TbmtHardware.id.asc())).scalars().all()
+        total_records = len(rows)
+
+        if backfill_logger is not None:
+            backfill_logger.info(
+                "tbmt_normalized_specs_backfill_started",
+                extra={
+                    "event": "tbmt_normalized_specs_backfill_started",
+                    "total_records": total_records,
+                },
+            )
+
+        for row in rows:
+            technical_spec_text = str(getattr(row, "technical_spec_text", "") or "").strip()
+            fallback_product_type = str(getattr(row, "product_type", "") or "").strip()
+            if not technical_spec_text:
+                skipped_missing_spec += 1
+                continue
+
+            blocks = device_matcher.extract_device_blocks(
+                technical_spec_text=technical_spec_text,
+                fallback_product_type=fallback_product_type,
+            )
+            block_items: list[TbmtNormalizedSpecInsertData] = []
+            for block in blocks:
+                product_type = str(getattr(block, "product_type", "") or "").strip()
+                block_text = str(getattr(block, "text", "") or "").strip()
+                block_label = str(getattr(block, "label", "") or "").strip()
+                if not product_type:
+                    skipped_missing_schema += 1
+                    continue
+                candidate_blocks += 1
+                normalized_specs = extract_normalized_tbmt_specs(
+                    technical_spec_text=block_text,
+                    product_type=product_type,
+                    device_label=block_label,
+                )
+                if not normalized_specs:
+                    empty_normalized += 1
+                    continue
+                block_items.append(
+                    TbmtNormalizedSpecInsertData(
+                        ma_tbmt=row.ma_tbmt,
+                        device_index=int(getattr(block, "index", 0) or 0),
+                        device_label=block_label or None,
+                        product_type=product_type or None,
+                        technical_spec_text=block_text or None,
+                        entry_count=len(normalized_specs),
+                        specs_json=serialize_normalized_tbmt_specs(normalized_specs),
+                        source_kind="backfill_tbmt_specs",
+                        content_hash=build_tbmt_normalized_specs_content_hash(
+                            product_type=product_type,
+                            device_label=block_label,
+                            technical_spec_text=block_text,
+                        ),
+                    )
+                )
+
+            normalized_written += repository.replace_tbmt_normalized_specs(
+                ma_tbmt=row.ma_tbmt,
+                items=block_items,
+            )
+            processed_records += 1
+
+            if backfill_logger is not None and processed_records % progress_log_interval == 0:
+                elapsed = time.perf_counter() - started_at
+                rate = round(processed_records / elapsed, 2) if elapsed > 0 else 0.0
+                progress_pct = round((processed_records / total_records) * 100, 2) if total_records else 100.0
+                backfill_logger.info(
+                    "tbmt_normalized_specs_backfill_progress",
+                    extra={
+                        "event": "tbmt_normalized_specs_backfill_progress",
+                        "total_records": total_records,
+                        "processed_records": processed_records,
+                        "progress_pct": progress_pct,
+                        "candidate_blocks": candidate_blocks,
+                        "skipped_missing_spec": skipped_missing_spec,
+                        "skipped_missing_schema": skipped_missing_schema,
+                        "empty_normalized": empty_normalized,
+                        "normalized_written": normalized_written,
+                        "records_per_second": rate,
+                        "elapsed_seconds": round(elapsed, 2),
+                    },
+                )
+
+    elapsed_seconds = round(time.perf_counter() - started_at, 2)
+    result = {
+        "total_records": total_records,
+        "processed_records": processed_records,
+        "candidate_blocks": candidate_blocks,
+        "skipped_missing_spec": skipped_missing_spec,
+        "skipped_missing_schema": skipped_missing_schema,
+        "empty_normalized": empty_normalized,
+        "normalized_written": normalized_written,
+        "elapsed_seconds": elapsed_seconds,
+    }
+    if backfill_logger is not None:
+        backfill_logger.info(
+            "tbmt_normalized_specs_backfill_completed",
+            extra={"event": "tbmt_normalized_specs_backfill_completed", **result},
+        )
+    engine.dispose()
+    return result
+
+
 def build_icecat_catalog(
     logger=None,
     *,
@@ -2212,9 +2586,14 @@ async def run_once(
     from src.services.logging_service import setup_logger
     from src.services.pipeline import PipelineRuntime, TbmtPipeline
 
+    # Đây là helper chạy pipeline đúng 1 lần.
+    # `main()` sẽ gọi hàm này ở nhánh mặc định khi không có cờ CLI đặc biệt nào khác.
     settings = Settings.from_env()
     settings.download_dir.mkdir(parents=True, exist_ok=True)
     run_logger = logger if logger is not None else setup_logger(settings.log_level, settings.log_format)
+
+    # Có thể chọn build catalog trước rồi mới crawl TBMT.
+    # Cách này giúp retrieval dùng ngay vector catalog mới tạo trong cùng một lần chạy.
     catalog_result: dict | None = None
     if build_catalog_first:
         catalog_result = build_datasheet_catalog(
@@ -2227,16 +2606,23 @@ async def run_once(
             extra={"event": "catalog_build_completed_before_pipeline", **catalog_result},
         )
 
+    # Khởi tạo DB engine/session cho lần chạy hiện tại.
+    # Repository được truyền vào runtime để pipeline thao tác với dữ liệu đã lưu.
     engine = build_engine(settings.database_url)
     init_db(engine)
     session_factory = build_session_factory(engine)
 
     with session_factory() as session:
         repository = TbmtHardwareRepository(session)
+
+        # `PipelineRuntime` gom các dependency chính của pipeline vào một object duy nhất,
+        # sau đó `TbmtPipeline` dùng runtime này để chạy toàn bộ luồng nghiệp vụ.
         runtime = PipelineRuntime(settings=settings, repository=repository, logger=run_logger)
         pipeline = TbmtPipeline(runtime=runtime)
         metrics = await pipeline.run(keyword=keyword)
         output = metrics.to_dict()
+
+        # Nếu có build catalog ở đầu run, trả kèm summary để caller thấy cả 2 kết quả.
         if catalog_result is not None:
             output["catalog"] = catalog_result
         return output
@@ -2308,6 +2694,16 @@ def parse_args() -> argparse.Namespace:
         "--backfill-datasheet-structured-specs",
         action="store_true",
         help="Backfill structured datasheet specs from persisted raw text cache",
+    )
+    parser.add_argument(
+        "--backfill-datasheet-normalized-specs",
+        action="store_true",
+        help="Backfill normalized datasheet specs from persisted structured specs",
+    )
+    parser.add_argument(
+        "--backfill-tbmt-normalized-specs",
+        action="store_true",
+        help="Backfill normalized TBMT specs from persisted technical spec text",
     )
 
     # Nhóm build catalog:
@@ -2565,6 +2961,9 @@ def main() -> None:
     from src.config import Settings
     from src.services.logging_service import setup_logger
 
+    # Thứ tự trong `main()` rất quan trọng:
+    # mỗi nhánh CLI đặc biệt sẽ chạy xong rồi `return` ngay.
+    # Nếu không rơi vào nhánh nào bên dưới, chương trình mới chạy pipeline mặc định.
     settings = Settings.from_env()
     args = parse_args()
     logger = setup_logger(settings.log_level, settings.log_format)
@@ -2573,6 +2972,7 @@ def main() -> None:
     icecat_category_keywords = _parse_filter_values(args.icecat_category_keyword)
     xnk_crawl_result: dict | None = None
 
+    # Nhóm backfill cho dữ liệu TBMT đã có.
     if args.backfill_product_types or args.backfill_derived_fields:
         result = backfill_derived_fields(
             logger=logger,
@@ -2580,6 +2980,8 @@ def main() -> None:
         )
         print(json.dumps(result, ensure_ascii=True))
         return
+
+    # Build catalog datasheet nội bộ theo product_type + supplier.
     if args.build_datasheet_catalog:
         result = build_datasheet_catalog(
             logger=logger,
@@ -2588,6 +2990,9 @@ def main() -> None:
         )
         print(json.dumps(result, ensure_ascii=True))
         return
+
+    # Nhóm backfill dữ liệu datasheet để UI/retrieval tái sử dụng:
+    # raw text cache -> metadata -> structured specs.
     if args.backfill_datasheet_text_cache:
         result = backfill_datasheet_text_cache(
             logger=logger,
@@ -2612,6 +3017,16 @@ def main() -> None:
         result = backfill_datasheet_structured_specs(logger=logger)
         print(json.dumps(result, ensure_ascii=True))
         return
+    if args.backfill_datasheet_normalized_specs:
+        result = backfill_datasheet_normalized_specs(logger=logger)
+        print(json.dumps(result, ensure_ascii=True))
+        return
+    if args.backfill_tbmt_normalized_specs:
+        result = backfill_tbmt_normalized_specs(logger=logger)
+        print(json.dumps(result, ensure_ascii=True))
+        return
+
+    # Nhóm Icecat có thể chạy tách bước hoặc chạy full flow.
     if args.crawl_icecat_raw:
         result, _ = _crawl_icecat_raw_items(
             username=args.icecat_username,
@@ -2683,6 +3098,9 @@ def main() -> None:
         )
         print(json.dumps(result, ensure_ascii=True))
         return
+
+    # Nhóm XNK/Comtrade:
+    # có thể chỉ crawl raw, chỉ build spec, hoặc crawl rồi build spec trong cùng một lần chạy.
     if args.crawl_xnk:
         from src.services.xnk_crawler import crawl_un_comtrade
 
@@ -2727,12 +3145,15 @@ def main() -> None:
             print(json.dumps(result, ensure_ascii=True))
         return
 
+    # Nếu có `--serve` thì mở web server thay vì chạy pipeline crawl.
     if args.serve:
         from src.web.server import run_web_server
 
         run_web_server(settings=settings, logger=logger, host=args.host, port=args.port)
         return
 
+    # Đây là nhánh mặc định:
+    # không có cờ đặc biệt nào ở trên thì chạy pipeline TBMT một lần.
     metrics = asyncio.run(
         run_once(
             keyword=args.keyword,

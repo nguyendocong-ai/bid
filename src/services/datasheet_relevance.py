@@ -654,6 +654,13 @@ TECHNICAL_SPEC_LABEL_VARIANTS = {
 EMBEDDED_TECHNICAL_LABEL_SPLIT_PATTERN = re.compile(
     r"\s+(?=(?:"
     r"Do\s+phan\s+giai(?:\s+toi\s+da|\s+toi\s+thieu)?|"
+    r"Tan\s+so\s+quet|"
+    r"Ty\s+le\s+man\s+hinh|"
+    r"Ket\s+noi|"
+    r"Nguon\s+dien|"
+    r"Loa\s+tich\s+hop|"
+    r"Ho\s+tro\s+thiet\s+bi\s+lap\s+lich|"
+    r"Cong\s+nghe\s+phan\s+chieu\s+hinh\s+anh|"
     r"Thoi\s+gian\s+man\s+trap|"
     r"Do\s+sang\s+toi\s+thieu|"
     r"Bo\s+loc\s+cat\s+IR|"
@@ -1296,7 +1303,7 @@ def _looks_like_standalone_spec_line(line: str) -> bool:
         return True
     return bool(
         re.search(
-            r"\b(do phan giai|thoi gian man trap|do sang toi thieu|bo loc cat ir|dieu chinh goc|loai ong kinh|do dai tieu cu|cam bien|cmos|min illumination|toc do khung hinh|h\.265|h\.264|encoding|wdr|day night|3d nr|roi|awb|agc|blc|hlc|fixed lens|lens|ir|micro|audio input|audio output|giao thuc|protocol|onvif|alarm event|tripwire|intrusion|scene changing|audio detection|smd|sdk|api|chrome|firefox|internet explorer|ip67|ik10|ik08|poe)\b",
+            r"\b(do phan giai|thoi gian man trap|do sang toi thieu|bo loc cat ir|dieu chinh goc|loai ong kinh|do dai tieu cu|cam bien|cmos|min illumination|toc do khung hinh|loa tich hop|speaker|h\.265|h\.264|encoding|wdr|day night|3d nr|roi|awb|agc|blc|hlc|fixed lens|lens|ir|micro|audio input|audio output|giao thuc|protocol|onvif|alarm event|tripwire|intrusion|scene changing|audio detection|smd|sdk|api|chrome|firefox|internet explorer|ip67|ik10|ik08|poe)\b",
             normalized,
         )
     )
@@ -1517,10 +1524,196 @@ TRAILING_COUNT_MULTIPLIER_PATTERN = re.compile(
 )
 
 
+TRAILING_TABLE_HEADER_NOISE_PATTERNS = (
+    re.compile(
+        r"(?:^|[\s;,.|])(?:\d{1,4}\s+)?(?:stt|tt|hang\s*muc\s*so)\s+ten\s+hang\s+hoa(?:\s*/\s*(?:dich\s*vu|dịch\s*vụ)|\s+li[eê]n\s+quan)?\b.*$",
+        re.IGNORECASE,
+    ),
+    re.compile(
+        r"(?:^|[\s;,.|])(?:\d{1,4}\s+)?(?:yeu\s*cau|yêu\s*cầu|thong\s*so|thông\s*số)\s+ky\s*thuat(?:\s+va\s+cac\s+tieu\s*chuan|\s+và\s+các\s+tiêu\s*chuẩn)?\b.*$",
+        re.IGNORECASE,
+    ),
+)
+
+GENERIC_TRAILING_TABLE_CUTOFF_PATTERN = re.compile(
+    r"(?:^|[\s;,.|])(?:\d{1,4}\s+)?(?:stt|tt|hang\s*muc\s*so)\b.*$",
+    re.IGNORECASE,
+)
+
+
+def strip_trailing_table_header_noise(value: str) -> str:
+    cleaned = re.sub(r"\s+", " ", value or "").strip()
+    if not cleaned:
+        return ""
+    output = cleaned
+    for pattern in TRAILING_TABLE_HEADER_NOISE_PATTERNS:
+        stripped = pattern.sub("", output).strip(" -,:;.|")
+        if stripped != output:
+            output = stripped
+    fallback_match = GENERIC_TRAILING_TABLE_CUTOFF_PATTERN.search(output)
+    if fallback_match and fallback_match.start() >= 8:
+        output = output[: fallback_match.start()].strip(" -,:;.|")
+    return output or cleaned
+
+
+MONITOR_TV_NOISE_TERMS = (
+    "smart tivi",
+    "loai tivi",
+    "tivi",
+    "webos",
+    "lg thinq",
+    "alexa",
+    "airplay",
+    "google cast",
+    "youtube",
+    "netflix",
+    "vieon",
+    "tv 360",
+    "voice recognition",
+    "voice search",
+    "magic remote",
+    "remote thong minh",
+    "tien ich",
+    "tien ich thong minh",
+    "tinh nang ai",
+    "ai agent",
+    "ai concierge",
+    "ai chatbot",
+    "ai search",
+    "copilot",
+    "web browser",
+    "trinh duyet",
+    "sound sync",
+    "sound mode",
+    "sound pro",
+    "filmmaker mode",
+    "dynamic tone mapping",
+    "super upscaling",
+    "game mode",
+    "allm",
+    "hgig",
+    "hdr10",
+    "hdr10+",
+    "web browser",
+    "operating system",
+    "he dieu hanh",
+    "ket noi internet",
+    "kết nối internet",
+    "ung dung",
+    "ứng dụng",
+    "noi dung",
+    "nội dung",
+    "dien thoai",
+    "điện thoại",
+)
+
+MONITOR_TV_KEEP_TERMS = (
+    "kich co man hinh",
+    "kich thuoc man hinh",
+    "kich thuoc",
+    "do phan giai",
+    "loai man hinh",
+    "den nen",
+    "tan so quet",
+    "ty le man hinh",
+    "bo xu ly",
+    "ket noi",
+    "cong hdmi",
+    "displayport",
+    "usb c",
+    "usb-c",
+)
+
+MONITOR_DISPLAY_ALLOWED_TERMS = (
+    "kich co man hinh",
+    "kich thuoc man hinh",
+    "kich thuoc",
+    "do phan giai",
+    "tan so quet",
+    "ty le man hinh",
+    "ket noi",
+    "wifi",
+    "wi-fi",
+    "wireless",
+    "hdmi",
+    "displayport",
+    "display port",
+    "usb c",
+    "usb-c",
+    "rj45",
+    "nguon dien",
+    "dien ap",
+    "loa tich hop",
+    "speaker",
+    "do sang",
+    "brightness",
+    "cam ung",
+    "touch",
+    "panel",
+    "vesa",
+    "response time",
+)
+
+MONITOR_DISPLAY_PORT_VALUE_CUTOFF_PATTERN = re.compile(
+    r"\b(?:ho\s+tro|cong\s+nghe)\b.*$",
+    re.IGNORECASE,
+)
+
+
+def strip_monitor_tv_noise_from_display_text(technical_spec_text: str) -> str:
+    lines: list[str] = []
+    for raw_line in (technical_spec_text or "").splitlines():
+        line = re.sub(r"\s+", " ", raw_line or "").strip()
+        if not line:
+            continue
+        normalized = normalize_for_spec_match(line)
+
+        if "loai tivi" in normalized:
+            line = re.sub(
+                r"^\s*-?\s*loai\s*tivi\s*:\s*(?:smart\s*tivi\s*)?",
+                "",
+                line,
+                flags=re.IGNORECASE,
+            ).strip(" -,:;.|")
+            normalized = normalize_for_spec_match(line)
+
+        if not line:
+            continue
+
+        if any(term in normalized for term in MONITOR_TV_NOISE_TERMS) and not any(
+            term in normalized for term in MONITOR_TV_KEEP_TERMS
+        ):
+            continue
+
+        lines.append(line)
+
+    return "\n".join(lines).strip()
+
+
+def _trim_monitor_display_value(field_key: str, value: str) -> str:
+    cleaned = str(value or "").strip()
+    if not cleaned:
+        return ""
+    if field_key == "display_ports":
+        trimmed = MONITOR_DISPLAY_PORT_VALUE_CUTOFF_PATTERN.sub("", cleaned).strip(" ,;.|")
+        if trimmed:
+            cleaned = trimmed
+    return cleaned
+
+
+def _should_keep_monitor_display_entry(entry: str, field_key: str) -> bool:
+    normalized_entry = normalize_for_spec_match(entry)
+    if not normalized_entry:
+        return False
+    if field_key in {"display_size", "display_resolution", "display_ports"}:
+        return True
+    return any(term in normalized_entry for term in MONITOR_DISPLAY_ALLOWED_TERMS)
+
+
 def strip_trailing_procurement_unit(value: str) -> str:
     if "\n" in (value or ""):
         return (value or "").strip()
-    cleaned = re.sub(r"\s+", " ", value or "").strip()
+    cleaned = strip_trailing_table_header_noise(value)
     if not cleaned:
         return ""
     stripped = TRAILING_PROCUREMENT_UNIT_PATTERN.sub("", cleaned).strip()
@@ -1548,10 +1741,18 @@ def _extract_display_technical_spec_value(entry: str, field_key: str) -> str:
 
     if field_key not in {"resolution", "display_resolution"}:
         value = strip_trailing_procurement_unit(value)
+    value = strip_trailing_table_header_noise(value)
     return value.strip(" -,:;.")
 
 
-def format_technical_spec_text_for_display(technical_spec_text: str) -> str:
+def format_technical_spec_text_for_display(
+    technical_spec_text: str,
+    *,
+    product_type: str | None = None,
+) -> str:
+    is_monitor = normalize_for_spec_match(product_type or "") == "monitor"
+    if is_monitor:
+        technical_spec_text = strip_monitor_tv_noise_from_display_text(technical_spec_text)
     entries = split_technical_spec_entries(technical_spec_text)
     if not entries:
         return (technical_spec_text or "").strip()
@@ -1573,7 +1774,12 @@ def format_technical_spec_text_for_display(technical_spec_text: str) -> str:
             seen_fields.add(field_key)
             display_label = _format_technical_spec_label(cleaned_entry) or cleaned_entry
             display_value = _extract_display_technical_spec_value(cleaned_entry, field_key)
+            if is_monitor:
+                display_value = _trim_monitor_display_value(field_key, display_value)
             display_entry = f"{display_label} {display_value}".strip() if display_value else display_label
+
+        if is_monitor and not _should_keep_monitor_display_entry(display_entry, field_key):
+            continue
 
         normalized_entry = normalize_for_spec_match(display_entry)
         if not normalized_entry or normalized_entry in seen_entries:
@@ -2038,7 +2244,7 @@ def _identify_technical_spec_field(entry: str) -> str:
         return "display_size"
     if label_core in {"hd type"}:
         return "display_resolution"
-    if label_core in {"multiple inputs", "multiple input", "inputs", "input"}:
+    if label_core in {"multiple inputs", "multiple input", "inputs", "input", "ket noi", "kết nối"}:
         return "display_ports"
     if label_core == "ports":
         return "display_ports"

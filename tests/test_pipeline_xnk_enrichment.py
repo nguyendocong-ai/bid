@@ -1212,6 +1212,37 @@ def test_build_vector_query_text_does_not_strip_1u_server_specs() -> None:
     assert all(not line.startswith("U Rack server") for line in query_text.splitlines())
 
 
+def test_build_vector_query_text_includes_tbmt_normalized_monitor_specs() -> None:
+    query_text = TbmtPipeline.build_vector_query_text(
+        block_label="Màn hình giám sát",
+        block_text="Màn hình 27 inch\nĐộ sáng: 500 nits",
+        product_type="Monitor",
+        normalized_specs=[
+            {
+                "field_name": "screen_size_inch",
+                "display_label": "Screen Size",
+                "value": "27 inch",
+                "normalized_value": "27",
+                "value_kind": "number",
+                "comparator": "numeric_exactish",
+                "unit": "inch",
+            },
+            {
+                "field_name": "brightness_nits",
+                "display_label": "Brightness",
+                "value": "500 nits",
+                "normalized_value": "500",
+                "value_kind": "number",
+                "comparator": "numeric_min",
+                "unit": "nits",
+            },
+        ],
+    )
+
+    assert "Screen Size: 27 inch" in query_text
+    assert "Brightness: 500 nits" in query_text
+
+
 def test_pipeline_retrieve_vector_matches_can_keyword_match_sparse_named_device() -> None:
     pipeline = object.__new__(TbmtPipeline)
     pipeline._settings = SimpleNamespace(

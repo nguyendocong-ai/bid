@@ -274,6 +274,37 @@ def test_prefetch_live_datasheet_contents_skips_urls_that_already_have_structure
     assert content_map[normalized_url] == "summary-preview"
 
 
+def test_prefetch_live_datasheet_contents_skips_urls_that_already_have_normalized_specs() -> None:
+    logger = _FakeLogger()
+    normalized_url = "https://example.com/spec-a.pdf"
+    handler = object.__new__(TbmtRequestHandler)
+    handler.server = SimpleNamespace(
+        logger=logger,
+        live_datasheet_text_cache={},
+    )
+
+    def _raise_if_called(_url: str) -> str:
+        raise AssertionError("fetch should not be called when normalized specs already exist in DB")
+
+    handler._fetch_live_datasheet_text = _raise_if_called
+
+    content_map = handler._prefetch_live_datasheet_contents(
+        urls=["https://example.com/spec-a.pdf"],
+        datasheet_content_map={"https://example.com/spec-a.pdf": "summary-preview"},
+        datasheet_normalized_spec_map={
+            normalized_url: [
+                {
+                    "field_name": "brightness_nits",
+                    "display_label": "Brightness",
+                    "display_value": "500 nits",
+                }
+            ]
+        },
+    )
+
+    assert content_map[normalized_url] == "summary-preview"
+
+
 def test_resolve_datasheet_content_prefers_persisted_raw_text_without_live_fetch() -> None:
     handler = object.__new__(TbmtRequestHandler)
     handler.server = SimpleNamespace(live_datasheet_text_cache={})
@@ -867,6 +898,76 @@ def test_format_technical_spec_text_for_display_removes_inline_camera_quantity_n
     assert "Do phan giai:" in formatted
     assert "1920 x 1080" in formatted
     assert "Cai 56" not in formatted
+
+
+def test_format_technical_spec_text_for_display_strips_trailing_table_header_noise() -> None:
+    technical_spec = (
+        "Man hinh giam sat\n"
+        "- Kich thuoc: 65-inch\n"
+        "- Do phan giai: 4K Monitor (3840 x 2160)\n"
+        "- Multiple inputs: HDMI, USB, VGA, Display Port. 146 TT Ten hang hoa/dich vu Yeu cau ky thuat\n"
+        "- Bao hanh: 12 thang\n"
+    )
+
+    formatted = format_technical_spec_text_for_display(technical_spec)
+
+    assert "- Multiple inputs: HDMI, USB, VGA, Display Port" in formatted
+    assert "TT Ten hang hoa/dich vu Yeu cau ky thuat" not in formatted
+
+
+def test_format_technical_spec_text_for_display_strips_trailing_table_header_noise_with_row_prefix() -> None:
+    technical_spec = (
+        "Man hinh giam sat\n"
+        "- Multiple inputs: HDMI, USB, VGA, Display Port. 146 TT Ten hang hoa/dich vu Yeu cau ky thuat\n"
+    )
+
+    formatted = format_technical_spec_text_for_display(technical_spec)
+
+    assert "- Multiple inputs: HDMI, USB, VGA, Display Port" in formatted
+    assert "146 TT" not in formatted
+
+
+def test_format_technical_spec_text_for_display_removes_monitor_tv_noise_when_product_type_is_monitor() -> None:
+    technical_spec = (
+        "Man hinh quan Sat\n"
+        "- Loai Tivi: Smart Tivi Kich co man hinh: 75 inch\n"
+        "- Do phan giai: 4K (Ultra HD)\n"
+        "- He dieu hanh: webOS 25\n"
+        "- Tiện ích: LG ThinQ, Alexa\n"
+    )
+
+    formatted = format_technical_spec_text_for_display(technical_spec, product_type="Monitor")
+
+    assert "Loai Tivi" not in formatted
+    assert "webOS" not in formatted
+    assert "ThinQ" not in formatted
+    assert "Kich co man hinh: 75 inch" in formatted
+    assert "Do phan giai: 4K (Ultra HD)" in formatted
+
+
+def test_format_technical_spec_text_for_display_keeps_only_core_monitor_fields_from_mixed_tv_line() -> None:
+    technical_spec = (
+        "Man hinh hien thi 75inch\n"
+        "Kich thuoc man hinh: 75 inch\n"
+        "Do phan giai: 3840 x 2160 (UHD)\n"
+        "Tan so quet: 60 Hz native\n"
+        "Ty le man hinh: 16:9 Ket noi: >= 3 x HDMI in; >= 2 x USB 2.0 Type A; 1 x RJ45 in; wifi\n"
+        "Ho tro thiet bi lap lich Bat / tat man hinh, Cong nghe phan chieu hinh anh\n"
+        "Nguon dien: AC 100 - 240 V ~, 50 / 60 Hz\n"
+        "Loa tich hop 20w\n"
+    )
+
+    formatted = format_technical_spec_text_for_display(technical_spec, product_type="Monitor")
+
+    assert "Kich thuoc man hinh: 75 inch" in formatted
+    assert "Do phan giai: 3840 x 2160 (UHD)" in formatted
+    assert "Tan so quet: 60 Hz native" in formatted
+    assert "Ty le man hinh: 16:9" in formatted
+    assert "Ket noi: >= 3 x HDMI in; >= 2 x USB 2.0 Type A; 1 x RJ45 in; wifi" in formatted
+    assert "Ho tro thiet bi lap lich" not in formatted
+    assert "Cong nghe phan chieu hinh anh" not in formatted
+    assert "Nguon dien: AC 100 - 240 V ~, 50 / 60 Hz" in formatted
+    assert "Loa tich hop 20w" in formatted
 
 
 def test_format_technical_spec_text_for_display_uses_network_connector_label_for_rj45_entries() -> None:
@@ -3092,6 +3193,9 @@ def test_build_device_rows_keeps_monitor_datasheet_when_raw_icecat_html_contains
 
     assert len(rows) == 1
     assert rows[0]["product_type"] == "Monitor"
+    assert "Loai Tivi" not in rows[0]["display_technical_spec_text"]
+    assert "webOS" not in rows[0]["display_technical_spec_text"]
+    assert "Kich co man hinh: 75 inch" in rows[0]["display_technical_spec_text"]
     assert [entry["product_name"] for entry in rows[0]["datasheets"]] == [
         'Lenovo ThinkVision T75 computer monitor 190.5 cm (75") 3840 x 2160 pixels 4K Ultra HD LED Touchscreen Black'
     ]
@@ -3475,6 +3579,71 @@ def test_build_device_rows_prefers_structured_specs_without_live_fetch() -> None
     assert "- Resolution: 3840 x 2160" in datasheet["datasheet_spec_text"]
 
 
+def test_build_device_rows_uses_normalized_specs_without_live_fetch() -> None:
+    handler = object.__new__(TbmtRequestHandler)
+    handler.server = SimpleNamespace(
+        live_datasheet_text_cache={},
+        settings=SimpleNamespace(
+            download_dir=None,
+            max_attachment_size_bytes=10 * 1024 * 1024,
+            timeout_ms=5000,
+            keep_downloaded_files=False,
+        ),
+        logger=SimpleNamespace(warning=lambda *args, **kwargs: None),
+    )
+
+    def _raise_if_called(_url: str) -> str:
+        raise AssertionError("live fetch should not be called when normalized specs already exist")
+
+    handler._fetch_live_datasheet_text = _raise_if_called
+
+    rows = handler._build_device_rows(
+        technical_spec_text="""
+        1 Man hinh giam sat
+        - Brightness: 500 nits.
+        - Resolution: 3840 x 2160.
+        """,
+        fallback_label="Monitor",
+        datasheet_groups=[
+            {
+                "index": 1,
+                "device_name": "Man hinh giam sat",
+                "urls": ["https://example.com/spec-a.pdf"],
+            }
+        ],
+        datasheet_content_map={
+            "https://example.com/spec-a.pdf": "summary: monitor preview only",
+        },
+        datasheet_normalized_spec_map={
+            "https://example.com/spec-a.pdf": [
+                {
+                    "field_name": "brightness_nits",
+                    "display_label": "Brightness",
+                    "display_value": "500 nits",
+                },
+                {
+                    "field_name": "resolution",
+                    "display_label": "Resolution",
+                    "display_value": "3840 x 2160",
+                },
+            ]
+        },
+        datasheet_metadata_map={
+            "https://example.com/spec-a.pdf": {
+                "product_name": "LG 4K Monitor",
+                "supplier": "LG",
+            }
+        },
+    )
+
+    assert len(rows) == 1
+    datasheet = rows[0]["datasheets"][0]
+    assert datasheet["product_name"] == "LG 4K Monitor"
+    assert datasheet["supplier"] == "LG"
+    assert "- Brightness: 500 nits" in datasheet["datasheet_spec_text"]
+    assert "- Resolution: 3840 x 2160" in datasheet["datasheet_spec_text"]
+
+
 def test_build_device_rows_prefers_live_coc_icecat_html_when_stored_content_is_stale() -> None:
     handler = object.__new__(TbmtRequestHandler)
     handler.server = SimpleNamespace(
@@ -3782,12 +3951,12 @@ def test_build_device_rows_repairs_missing_row_from_datasheet_hints_and_skips_or
     assert [row["index"] for row in rows] == [10, 11, 12, 16, 17]
     assert rows[0]["device_name"] == "Thiet bi Radar"
     assert rows[0]["technical_spec_text"].endswith("- Goc phat hien ngang, doc: -45 den 45, -30\nden 30.")
-    assert rows[0]["display_technical_spec_text"].startswith("- Tan so lam viec:")
+    assert rows[0]["display_technical_spec_text"].startswith("Tan so lam viec:")
     assert rows[1]["device_name"] == "Cham cong khuon mat"
     assert rows[1]["product_type"] == "Biometric terminal"
     assert rows[1]["technical_spec_text"].startswith("11 Cham cong khuon mat\n- Man hinh cam ung: LCD 7 inch.")
     assert rows[1]["technical_spec_text"].endswith("- Do phan giai: Ong kinh goc rong, 2 Mega pixel.\nhien mat na.")
-    assert rows[1]["display_technical_spec_text"].startswith("- Man hinh cam ung: LCD 7 inch.")
+    assert rows[1]["display_technical_spec_text"].startswith("Man hinh cam ung: LCD 7 inch")
     assert rows[1]["datasheets"][0]["url"] == "https://example.com/face.pdf"
     assert rows[2]["device_name"] == "Tu Ky thuat trung"
     assert rows[2]["technical_spec_text"] == "12 Tu Ky thuat trung"

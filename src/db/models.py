@@ -29,6 +29,25 @@ class TbmtHardware(Base):
     )
 
 
+class TbmtNormalizedSpec(Base):
+    __tablename__ = "tbmt_normalized_specs"
+
+    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
+    normalized_key: Mapped[str] = mapped_column(String(255), unique=True, nullable=False, index=True)
+    ma_tbmt: Mapped[str] = mapped_column(String(128), nullable=False, index=True)
+    device_index: Mapped[int] = mapped_column(Integer, nullable=False)
+    device_label: Mapped[str | None] = mapped_column(Text, nullable=True)
+    product_type: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    technical_spec_text: Mapped[str | None] = mapped_column(Text, nullable=True)
+    entry_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    specs_json: Mapped[str] = mapped_column(Text, nullable=False)
+    source_kind: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    content_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=False), nullable=False, server_default=func.now()
+    )
+
+
 class ProductVectorIndex(Base):
     __tablename__ = "product_vector_index"
 
@@ -78,6 +97,22 @@ class DatasheetMetadata(Base):
 
 class DatasheetStructuredSpec(Base):
     __tablename__ = "datasheet_structured_specs"
+
+    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
+    normalized_url: Mapped[str] = mapped_column(String(2048), unique=True, nullable=False, index=True)
+    datasheet_url: Mapped[str] = mapped_column(Text, nullable=False)
+    product_type: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    entry_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    specs_json: Mapped[str] = mapped_column(Text, nullable=False)
+    source_kind: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    content_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=False), nullable=False, server_default=func.now()
+    )
+
+
+class DatasheetNormalizedSpec(Base):
+    __tablename__ = "datasheet_normalized_specs"
 
     id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
     normalized_url: Mapped[str] = mapped_column(String(2048), unique=True, nullable=False, index=True)

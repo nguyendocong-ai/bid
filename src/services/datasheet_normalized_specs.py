@@ -1,6 +1,12 @@
 from __future__ import annotations
 
-from dataclasses import dataclass
+import json
+import re
+from dataclasses import asdict, dataclass
+
+from src.services.datasheet_relevance import normalize_for_spec_match
+
+NORMALIZED_SPECS_VERSION = 1
 
 
 @dataclass(frozen=True)
@@ -13,6 +19,22 @@ class NormalizedSpecFieldDefinition:
     aliases: tuple[str, ...] = ()
     required: bool = False
     description: str = ""
+
+
+@dataclass(frozen=True)
+class NormalizedDatasheetSpecEntry:
+    field_name: str
+    display_label: str
+    value: str
+    normalized_value: str
+    value_kind: str
+    comparator: str
+    unit: str | None = None
+    source_label: str | None = None
+
+    def to_dict(self) -> dict[str, str]:
+        payload = asdict(self)
+        return {key: value for key, value in payload.items() if value not in (None, "")}
 
 
 MONITOR_NORMALIZED_SPEC_FIELDS: tuple[NormalizedSpecFieldDefinition, ...] = (
@@ -129,10 +151,121 @@ MONITOR_NORMALIZED_SPEC_FIELDS: tuple[NormalizedSpecFieldDefinition, ...] = (
     ),
 )
 
+CAMERA_NORMALIZED_SPEC_FIELDS: tuple[NormalizedSpecFieldDefinition, ...] = (
+    NormalizedSpecFieldDefinition(
+        field_name="sensor_format",
+        display_label="Sensor",
+        value_kind="text",
+        comparator="contains",
+        aliases=("image sensor", "sensor", "cmos"),
+        description="Sensor format such as 1/2.8 inch CMOS.",
+    ),
+    NormalizedSpecFieldDefinition(
+        field_name="resolution",
+        display_label="Resolution",
+        value_kind="enum",
+        comparator="exact",
+        aliases=("resolution", "max resolution", "4mp", "8mp", "2mp"),
+        description="Canonical camera resolution or megapixel class.",
+    ),
+    NormalizedSpecFieldDefinition(
+        field_name="min_illumination_lux",
+        display_label="Min Illumination",
+        value_kind="number",
+        canonical_unit="lux",
+        comparator="numeric_max",
+        aliases=("min illumination", "illumination", "lux", "do nhay sang"),
+        description="Lowest usable illumination level in lux.",
+    ),
+    NormalizedSpecFieldDefinition(
+        field_name="focal_length_mm",
+        display_label="Focal Length",
+        value_kind="number",
+        canonical_unit="mm",
+        comparator="numeric_exactish",
+        aliases=("lens", "focal length", "fixed lens", "do dai tieu cu"),
+        description="Lens focal length when clearly exposed as a millimeter value.",
+    ),
+    NormalizedSpecFieldDefinition(
+        field_name="ir_range_m",
+        display_label="IR Range",
+        value_kind="number",
+        canonical_unit="m",
+        comparator="numeric_min",
+        aliases=("ir range", "infrared", "hong ngoai", "smart ir"),
+        description="Infrared illumination distance in meters.",
+    ),
+    NormalizedSpecFieldDefinition(
+        field_name="frame_rate_fps",
+        display_label="Frame Rate",
+        value_kind="number",
+        canonical_unit="fps",
+        comparator="numeric_min",
+        aliases=("frame rate", "fps", "toc do khung hinh"),
+        description="Maximum supported frame rate.",
+    ),
+    NormalizedSpecFieldDefinition(
+        field_name="wdr_support",
+        display_label="WDR",
+        value_kind="boolean",
+        comparator="exact",
+        aliases=("wdr", "wide dynamic range", "chong nguoc sang"),
+        description="Whether the camera advertises WDR support.",
+    ),
+    NormalizedSpecFieldDefinition(
+        field_name="poe_support",
+        display_label="PoE",
+        value_kind="boolean",
+        comparator="exact",
+        aliases=("poe", "power over ethernet", "802.3af", "802.3at"),
+        description="Whether the camera supports PoE power delivery.",
+    ),
+    NormalizedSpecFieldDefinition(
+        field_name="protection_rating",
+        display_label="Protection",
+        value_kind="text",
+        comparator="contains",
+        aliases=("protection", "ip66", "ip67", "ik10", "ik08"),
+        description="Ingress and vandal ratings such as IP67 / IK10.",
+    ),
+)
+
 
 NORMALIZED_SPEC_SCHEMA_BY_PRODUCT_TYPE: dict[str, tuple[NormalizedSpecFieldDefinition, ...]] = {
     "Monitor": MONITOR_NORMALIZED_SPEC_FIELDS,
+    "Camera": CAMERA_NORMALIZED_SPEC_FIELDS,
 }
+
+_NUMBER_PATTERN = re.compile(r"\d+(?:[.,]\d+)?")
+_RESOLUTION_PATTERN = re.compile(r"(?P<width>\d{3,5})\s*[x×]\s*(?P<height>\d{3,5})", re.IGNORECASE)
+_RATIO_PATTERN = re.compile(r"\b\d{1,3}\s*:\s*\d{1,3}\b")
+_VESA_PATTERN = re.compile(r"\b\d{2,4}\s*[x×]\s*\d{2,4}\s*mm\b", re.IGNORECASE)
+_PANEL_TYPE_TOKENS = ("ips", "va", "tn", "oled", "qled")
+_SENSOR_PATTERN = re.compile(r"\b\d+\s*/\s*\d+(?:[.,]\d+)?\s*(?:inch|in\b|\"|”)?", re.IGNORECASE)
+_MEGAPIXEL_PATTERN = re.compile(r"\b\d+(?:[.,]\d+)?\s*mp\b", re.IGNORECASE)
+_LUX_PATTERN = re.compile(r"(\d+(?:[.,]\d+)?)\s*lux\b", re.IGNORECASE)
+_MM_PATTERN = re.compile(r"(\d+(?:[.,]\d+)?)\s*mm\b", re.IGNORECASE)
+_METER_PATTERN = re.compile(r"(\d+(?:[.,]\d+)?)\s*(?:m|meter|met)\b", re.IGNORECASE)
+_FPS_PATTERN = re.compile(r"(\d+(?:[.,]\d+)?)\s*fps\b", re.IGNORECASE)
+_DB_PATTERN = re.compile(r"\b\d+(?:[.,]\d+)?\s*d[bB]\b")
+_PROTECTION_TOKEN_PATTERN = re.compile(r"\b(?:IP\d{2,3}|IK\d{2})\b", re.IGNORECASE)
+_RESOLUTION_NAME_MAP = {
+    "full hd": "1920 x 1080",
+    "fhd": "1920 x 1080",
+    "uhd": "3840 x 2160",
+    "4k": "3840 x 2160",
+    "qhd": "2560 x 1440",
+    "wqhd": "3440 x 1440",
+    "hd": "1366 x 768",
+    "8mp": "8 MP",
+    "6mp": "6 MP",
+    "5mp": "5 MP",
+    "4mp": "4 MP",
+    "3mp": "3 MP",
+    "2mp": "2 MP",
+}
+_TRUE_TOKENS = ("yes", "supported", "true", "touch", "touchscreen", "pcap", "multi touch", "multi-touch")
+_FALSE_TOKENS = ("no", "unsupported", "false", "non-touch", "non touch")
 
 
 def get_normalized_spec_fields(product_type: str | None) -> tuple[NormalizedSpecFieldDefinition, ...]:
@@ -148,3 +281,451 @@ def supports_normalized_specs(product_type: str | None) -> bool:
 
 def list_normalized_field_names(product_type: str | None) -> tuple[str, ...]:
     return tuple(item.field_name for item in get_normalized_spec_fields(product_type))
+
+
+def serialize_normalized_datasheet_specs(entries: list[NormalizedDatasheetSpecEntry]) -> str:
+    return json.dumps([entry.to_dict() for entry in entries], ensure_ascii=True, separators=(",", ":"))
+
+
+def deserialize_normalized_datasheet_specs(payload: str | None) -> list[dict[str, str]]:
+    if not payload:
+        return []
+    try:
+        decoded = json.loads(payload)
+    except json.JSONDecodeError:
+        return []
+    if not isinstance(decoded, list):
+        return []
+    output: list[dict[str, str]] = []
+    for item in decoded:
+        if not isinstance(item, dict):
+            continue
+        field_name = str(item.get("field_name") or "").strip()
+        display_label = str(item.get("display_label") or "").strip()
+        value = str(item.get("value") or "").strip()
+        normalized_value = str(item.get("normalized_value") or "").strip()
+        value_kind = str(item.get("value_kind") or "").strip()
+        comparator = str(item.get("comparator") or "").strip()
+        unit = str(item.get("unit") or "").strip() or None
+        source_label = str(item.get("source_label") or "").strip() or None
+        if not field_name or not display_label or not value or not normalized_value or not value_kind or not comparator:
+            continue
+        payload_item = {
+            "field_name": field_name,
+            "display_label": display_label,
+            "value": value,
+            "normalized_value": normalized_value,
+            "value_kind": value_kind,
+            "comparator": comparator,
+        }
+        if unit:
+            payload_item["unit"] = unit
+        if source_label:
+            payload_item["source_label"] = source_label
+        output.append(payload_item)
+    return output
+
+
+def build_normalized_specs_content_hash(
+    *,
+    product_type: str | None,
+    structured_specs: list[dict[str, str]] | None,
+) -> str:
+    payload = {
+        "version": NORMALIZED_SPECS_VERSION,
+        "product_type": str(product_type or "").strip(),
+        "structured_specs": [
+            {
+                "label": str(item.get("label") or "").strip(),
+                "value": str(item.get("value") or "").strip(),
+                "normalized_label": str(item.get("normalized_label") or "").strip(),
+            }
+            for item in (structured_specs or [])
+            if isinstance(item, dict)
+        ],
+    }
+    encoded = json.dumps(payload, ensure_ascii=True, separators=(",", ":"), sort_keys=True)
+    import hashlib
+
+    return hashlib.sha256(encoded.encode("utf-8")).hexdigest()
+
+
+def extract_normalized_datasheet_specs(
+    *,
+    product_type: str | None,
+    structured_specs: list[dict[str, str]] | None,
+) -> list[NormalizedDatasheetSpecEntry]:
+    normalized_type = str(product_type or "").strip()
+    entries = [item for item in (structured_specs or []) if isinstance(item, dict)]
+    if not normalized_type or not entries or not supports_normalized_specs(normalized_type):
+        return []
+    if normalized_type == "Monitor":
+        return _extract_monitor_normalized_specs(entries)
+    if normalized_type == "Camera":
+        return _extract_camera_normalized_specs(entries)
+    return []
+
+
+def _extract_monitor_normalized_specs(structured_specs: list[dict[str, str]]) -> list[NormalizedDatasheetSpecEntry]:
+    field_defs = {item.field_name: item for item in MONITOR_NORMALIZED_SPEC_FIELDS}
+    best: dict[str, tuple[int, NormalizedDatasheetSpecEntry]] = {}
+
+    def add(field_name: str, raw_value: str, normalized_value: str, *, unit: str | None = None, source_label: str | None = None, priority: int = 10) -> None:
+        definition = field_defs[field_name]
+        entry = NormalizedDatasheetSpecEntry(
+            field_name=definition.field_name,
+            display_label=definition.display_label,
+            value=str(raw_value).strip(),
+            normalized_value=str(normalized_value).strip(),
+            value_kind=definition.value_kind,
+            comparator=definition.comparator,
+            unit=unit or definition.canonical_unit,
+            source_label=source_label or None,
+        )
+        existing = best.get(field_name)
+        if existing is None or priority > existing[0]:
+            best[field_name] = (priority, entry)
+
+    for item in structured_specs:
+        label = str(item.get("label") or "").strip()
+        value = str(item.get("value") or "").strip()
+        normalized_label = str(item.get("normalized_label") or "").strip()
+        if not label or not value:
+            continue
+        normalized_value = normalize_for_spec_match(value)
+        normalized_label_text = normalize_for_spec_match(label).replace("_", " ")
+
+        if normalized_label in {"display_diagonal", "screen_size"} or "diagonal" in normalized_label_text:
+            parsed = _parse_screen_size_inch(value)
+            if parsed:
+                add("screen_size_inch", value, parsed, source_label=label, priority=100)
+
+        if normalized_label in {"display_resolution", "resolution", "native_resolution", "hd_type"} or "resolution" in normalized_label_text or "hd type" in normalized_label_text:
+            parsed = _parse_resolution(value)
+            if parsed:
+                priority = 100 if _RESOLUTION_PATTERN.search(value) else 70
+                add("resolution", value, parsed, source_label=label, priority=priority)
+
+        if "brightness" in normalized_label_text or "luminance" in normalized_label_text:
+            parsed = _parse_numeric_value(value, unit_tokens=("nits", "nit", "cd/m", "cd/m2", "cd/m^2"))
+            if parsed:
+                add("brightness_nits", value, parsed, unit="nits", source_label=label, priority=100)
+
+        if "refresh" in normalized_label_text or normalized_label in {"vertical_frequency", "maximum_refresh_rate"}:
+            parsed = _parse_numeric_value(value, unit_tokens=("hz",))
+            if parsed:
+                add("refresh_rate_hz", value, parsed, unit="Hz", source_label=label, priority=100)
+
+        if "response_time" in normalized_label or normalized_label_text == "response time":
+            parsed = _parse_numeric_value(value, unit_tokens=("ms",))
+            if parsed:
+                add("response_time_ms", value, parsed, unit="ms", source_label=label, priority=100)
+
+        if normalized_label in {"panel_type", "display_technology", "display_type"} or "panel type" in normalized_label_text or "display technology" in normalized_label_text:
+            parsed = _parse_panel_type(value)
+            if parsed:
+                add("panel_type", value, parsed, source_label=label, priority=100)
+
+        if "contrast ratio" in normalized_label_text:
+            parsed = _parse_ratio(value)
+            if parsed:
+                add("contrast_ratio", value, parsed, source_label=label, priority=100)
+
+        if "aspect ratio" in normalized_label_text:
+            parsed = _parse_ratio(value)
+            if parsed:
+                add("aspect_ratio", value, parsed, source_label=label, priority=100)
+
+        if normalized_label in {"hdmi_ports_quantity", "hdmi_ports"} or normalized_label.startswith("hdmi"):
+            parsed = _parse_port_count(value)
+            if parsed:
+                add("hdmi_ports", value, parsed, unit="ports", source_label=label, priority=100)
+
+        if normalized_label in {"displayports_quantity", "displayport_ports_quantity", "displayport_ports"} or "displayport" in normalized_label_text:
+            parsed = _parse_port_count(value)
+            if parsed:
+                add("displayport_ports", value, parsed, unit="ports", source_label=label, priority=100)
+
+        if "usb c" in normalized_label_text or normalized_label in {"usb_type_c", "usb_c_ports"}:
+            parsed = _parse_port_count(value)
+            if parsed:
+                add("usb_c_ports", value, parsed, unit="ports", source_label=label, priority=100)
+
+        if "vesa" in normalized_label_text or "mount" in normalized_label_text:
+            parsed = _parse_vesa_mount(value)
+            if parsed:
+                add("vesa_mount", value, parsed, source_label=label, priority=90)
+
+        if "touch" in normalized_label_text or normalized_label == "touchscreen":
+            parsed = _parse_boolean(value)
+            if parsed is not None:
+                add("touch_support", value, parsed, source_label=label, priority=100 if parsed == "true" else 80)
+
+        if "ips" in normalized_value or "va" in normalized_value or "tn" in normalized_value or "oled" in normalized_value or "qled" in normalized_value:
+            parsed = _parse_panel_type(value)
+            if parsed:
+                add("panel_type", value, parsed, source_label=label, priority=60)
+
+    ordered = [field_defs[field].field_name for field in field_defs]
+    return [best[field][1] for field in ordered if field in best]
+
+
+def _extract_camera_normalized_specs(structured_specs: list[dict[str, str]]) -> list[NormalizedDatasheetSpecEntry]:
+    field_defs = {item.field_name: item for item in CAMERA_NORMALIZED_SPEC_FIELDS}
+    best: dict[str, tuple[int, NormalizedDatasheetSpecEntry]] = {}
+
+    def add(field_name: str, raw_value: str, normalized_value: str, *, unit: str | None = None, source_label: str | None = None, priority: int = 10) -> None:
+        definition = field_defs[field_name]
+        entry = NormalizedDatasheetSpecEntry(
+            field_name=definition.field_name,
+            display_label=definition.display_label,
+            value=str(raw_value).strip(),
+            normalized_value=str(normalized_value).strip(),
+            value_kind=definition.value_kind,
+            comparator=definition.comparator,
+            unit=unit or definition.canonical_unit,
+            source_label=source_label or None,
+        )
+        existing = best.get(field_name)
+        if existing is None or priority > existing[0]:
+            best[field_name] = (priority, entry)
+
+    for item in structured_specs:
+        label = str(item.get("label") or "").strip()
+        value = str(item.get("value") or "").strip()
+        normalized_label = str(item.get("normalized_label") or "").strip()
+        if not label or not value:
+            continue
+        normalized_value = normalize_for_spec_match(value)
+        normalized_label_text = normalize_for_spec_match(label).replace("_", " ")
+
+        if normalized_label in {"image_sensor", "sensor"} or "image sensor" in normalized_label_text or normalized_label_text == "cam bien":
+            parsed = _parse_sensor_format(value)
+            if parsed:
+                add("sensor_format", value, parsed, source_label=label, priority=100)
+
+        if normalized_label in {"resolution", "max_resolution"} or "resolution" in normalized_label_text or "do phan giai" in normalized_label_text:
+            parsed = _parse_camera_resolution(value)
+            if parsed:
+                add("resolution", value, parsed, source_label=label, priority=100)
+
+        if normalized_label in {"min_illumination"} or "illumination" in normalized_label_text or "do nhay sang" in normalized_label_text:
+            parsed = _parse_lux_value(value)
+            if parsed:
+                add("min_illumination_lux", value, parsed, unit="lux", source_label=label, priority=100)
+
+        if normalized_label in {"lens_fov", "focal_length"} or "focal" in normalized_label_text or "tieu cu" in normalized_label_text or "lens" in normalized_label_text:
+            parsed = _parse_millimeter_value(value)
+            if parsed:
+                add("focal_length_mm", value, parsed, unit="mm", source_label=label, priority=90)
+
+        if normalized_label in {"ir_range"} or normalized_label_text.startswith("ir") or "hong ngoai" in normalized_label_text:
+            parsed = _parse_meter_value(value)
+            if parsed:
+                add("ir_range_m", value, parsed, unit="m", source_label=label, priority=100)
+
+        if normalized_label in {"frame_rate"} or "frame rate" in normalized_label_text or "toc do khung hinh" in normalized_label_text:
+            parsed = _parse_fps_value(value)
+            if parsed:
+                add("frame_rate_fps", value, parsed, unit="fps", source_label=label, priority=100)
+
+        if normalized_label == "wdr" or "wdr" in normalized_label_text or "wide dynamic range" in normalized_value or "chong nguoc sang" in normalized_label_text:
+            parsed = _parse_camera_boolean(value, truthy_tokens=("wdr", "digital wdr", "true", "yes"))
+            if parsed is not None:
+                add("wdr_support", value, parsed, source_label=label, priority=100 if parsed == "true" else 70)
+
+        if normalized_label in {"poe_standard"} or "poe" in normalized_label_text or "power over ethernet" in normalized_value:
+            parsed = _parse_camera_boolean(value, truthy_tokens=("poe", "802.3af", "802.3at", "802.3bt", "true", "yes"))
+            if parsed is not None:
+                add("poe_support", value, parsed, source_label=label, priority=100 if parsed == "true" else 70)
+
+        if normalized_label in {"protection_rating"} or "protection" in normalized_label_text or "ip67" in normalized_value or "ik10" in normalized_value:
+            parsed = _parse_protection_rating(value)
+            if parsed:
+                add("protection_rating", value, parsed, source_label=label, priority=100)
+
+    ordered = [field_defs[field].field_name for field in field_defs]
+    return [best[field][1] for field in ordered if field in best]
+
+
+def _parse_screen_size_inch(value: str) -> str:
+    compact = re.sub(r"\s+", " ", value or "").strip()
+    if not compact:
+        return ""
+    inch_match = re.search(r"(\d{1,3}(?:[.,]\d+)?)\s*(?:inch|in\b|\"|″)", compact, re.IGNORECASE)
+    if inch_match:
+        return _normalize_decimal(inch_match.group(1))
+    cm_match = re.search(r"(\d{2,3}(?:[.,]\d+)?)\s*cm\b", compact, re.IGNORECASE)
+    if cm_match:
+        cm_value = float(cm_match.group(1).replace(",", "."))
+        inches = round(cm_value / 2.54, 1)
+        return _normalize_decimal(str(inches))
+    return ""
+
+
+def _parse_resolution(value: str) -> str:
+    compact = re.sub(r"\s+", " ", value or "").strip()
+    if not compact:
+        return ""
+    match = _RESOLUTION_PATTERN.search(compact)
+    if match:
+        return f"{match.group('width')} x {match.group('height')}"
+    lowered = normalize_for_spec_match(compact)
+    for token, canonical in _RESOLUTION_NAME_MAP.items():
+        if token in lowered:
+            return canonical
+    return ""
+
+
+def _parse_camera_resolution(value: str) -> str:
+    parsed = _parse_resolution(value)
+    if parsed:
+        return parsed
+    compact = re.sub(r"\s+", " ", value or "").strip()
+    match = _MEGAPIXEL_PATTERN.search(compact)
+    if not match:
+        return ""
+    return match.group(0).upper().replace(" ", "")
+
+
+def _parse_numeric_value(value: str, *, unit_tokens: tuple[str, ...]) -> str:
+    compact = normalize_for_spec_match(value)
+    if not compact:
+        return ""
+    if unit_tokens:
+        for token in unit_tokens:
+            token_pattern = re.escape(normalize_for_spec_match(token))
+            match = re.search(rf"(\d+(?:[.,]\d+)?)\s*{token_pattern}", compact)
+            if match:
+                return _normalize_decimal(match.group(1))
+    generic = _NUMBER_PATTERN.search(compact)
+    if generic:
+        return _normalize_decimal(generic.group(0))
+    return ""
+
+
+def _parse_sensor_format(value: str) -> str:
+    compact = re.sub(r"\s+", " ", value or "").strip()
+    match = _SENSOR_PATTERN.search(compact)
+    if not match:
+        return ""
+    output = match.group(0).replace("”", '"')
+    if not any(token in output.lower() for token in ('"', "inch", "in")):
+        output = f'{output}"'
+    return output.replace(" ", "")
+
+
+def _parse_lux_value(value: str) -> str:
+    numeric_values: list[float] = []
+    for match in _LUX_PATTERN.finditer(value or ""):
+        try:
+            numeric_values.append(float(match.group(1).replace(",", ".")))
+        except ValueError:
+            continue
+    if not numeric_values:
+        return ""
+    positive_values = [item for item in numeric_values if item > 0]
+    target = min(positive_values) if positive_values else min(numeric_values)
+    return _normalize_decimal(str(target))
+
+
+def _parse_millimeter_value(value: str) -> str:
+    match = _MM_PATTERN.search(value or "")
+    if not match:
+        return ""
+    return _normalize_decimal(match.group(1))
+
+
+def _parse_meter_value(value: str) -> str:
+    numeric_values: list[float] = []
+    for match in _METER_PATTERN.finditer(value or ""):
+        try:
+            numeric_values.append(float(match.group(1).replace(",", ".")))
+        except ValueError:
+            continue
+    if not numeric_values:
+        return ""
+    return _normalize_decimal(str(max(numeric_values)))
+
+
+def _parse_fps_value(value: str) -> str:
+    match = _FPS_PATTERN.search(value or "")
+    if match:
+        return _normalize_decimal(match.group(1))
+    return _parse_numeric_value(value, unit_tokens=())
+
+
+def _parse_ratio(value: str) -> str:
+    compact = re.sub(r"\s+", " ", value or "").strip()
+    match = _RATIO_PATTERN.search(compact)
+    return match.group(0).replace(" ", "") if match else ""
+
+
+def _parse_panel_type(value: str) -> str:
+    lowered = normalize_for_spec_match(value)
+    for token in _PANEL_TYPE_TOKENS:
+        if token in lowered:
+            return token.upper() if token != "oled" else "OLED"
+    return ""
+
+
+def _parse_port_count(value: str) -> str:
+    compact = normalize_for_spec_match(value)
+    if not compact:
+        return ""
+    if compact in {"yes", "supported"}:
+        return "1"
+    match = _NUMBER_PATTERN.search(compact)
+    return _normalize_decimal(match.group(0)) if match else ""
+
+
+def _parse_vesa_mount(value: str) -> str:
+    compact = re.sub(r"\s+", " ", value or "").strip()
+    match = _VESA_PATTERN.search(compact)
+    if match:
+        return match.group(0).replace("×", "x")
+    return ""
+
+
+def _parse_boolean(value: str) -> str | None:
+    lowered = normalize_for_spec_match(value)
+    if any(token in lowered for token in _TRUE_TOKENS):
+        return "true"
+    if any(token in lowered for token in _FALSE_TOKENS):
+        return "false"
+    return None
+
+
+def _parse_camera_boolean(value: str, *, truthy_tokens: tuple[str, ...]) -> str | None:
+    parsed = _parse_boolean(value)
+    if parsed is not None:
+        return parsed
+    lowered = normalize_for_spec_match(value)
+    if any(normalize_for_spec_match(token) in lowered for token in truthy_tokens):
+        return "true"
+    if _DB_PATTERN.search(value or ""):
+        return "true"
+    return None
+
+
+def _parse_protection_rating(value: str) -> str:
+    tokens: list[str] = []
+    seen: set[str] = set()
+    for match in _PROTECTION_TOKEN_PATTERN.finditer(value or ""):
+        token = match.group(0).upper()
+        if token in seen:
+            continue
+        seen.add(token)
+        tokens.append(token)
+    return ", ".join(tokens)
+
+
+def _normalize_decimal(value: str) -> str:
+    cleaned = str(value or "").strip().replace(",", ".")
+    try:
+        numeric = float(cleaned)
+    except ValueError:
+        return ""
+    if numeric.is_integer():
+        return str(int(numeric))
+    return str(round(numeric, 2)).rstrip("0").rstrip(".")

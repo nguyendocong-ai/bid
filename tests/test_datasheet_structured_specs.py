@@ -52,6 +52,104 @@ def test_extract_structured_datasheet_specs_skips_metadata_and_dedupes() -> None
     assert entries[0].normalized_label == "brightness"
 
 
+def test_extract_structured_datasheet_specs_reads_icecat_next_data_payload() -> None:
+    entries = extract_structured_datasheet_specs(
+        """
+        {"props":{"pageProps":{"data":{"featureGroups":[
+            {"id":"5","name":"Display","features":[
+                {"id":"944","name":"Display diagonal","value":"61 cm (24\\")"},
+                {"id":"1585","name":"Display resolution","value":"1920 x 1080 pixels"},
+                {"id":"11424","name":"HD type","value":"Full HD"}
+            ]},
+            {"id":"12","name":"Ports & interfaces","features":[
+                {"id":"3566","name":"HDMI ports quantity","value":"1"},
+                {"id":"6611","name":"DisplayPorts quantity","value":"1"},
+                {"id":"2319","name":"DVI port","value":true}
+            ]}
+        ]}}}}
+        """
+    )
+
+    assert [entry.normalized_label for entry in entries] == [
+        "display_diagonal",
+        "display_resolution",
+        "hd_type",
+        "hdmi_ports_quantity",
+        "displayports_quantity",
+        "dvi_port",
+    ]
+    assert [entry.value for entry in entries] == [
+        '61 cm (24")',
+        "1920 x 1080 pixels",
+        "Full HD",
+        "1",
+        "1",
+        "Yes",
+    ]
+
+
+def test_extract_structured_datasheet_specs_reads_flattened_axis_style_fields() -> None:
+    entries = extract_structured_datasheet_specs(
+        """
+        AXIS P3905-R Network Camera Camera Image sensor 1/2.8” Progressive scan RGB CMOS
+        Lens 3.6 mm, F2.0 Horizontal field of view 87° Vertical field of view 47°
+        Minimum illumination Color: 0.2 lux Shutter time 1/28000 s to 2 s
+        """
+    )
+
+    normalized_labels = [entry.normalized_label for entry in entries]
+    for expected in (
+        "image_sensor",
+        "lens",
+        "horizontal_field_of_view",
+        "vertical_field_of_view",
+        "minimum_illumination",
+        "shutter_time",
+    ):
+        assert expected in normalized_labels
+
+
+def test_extract_structured_datasheet_specs_reads_flattened_lg_ops_fields() -> None:
+    entries = extract_structured_datasheet_specs(
+        """
+        Specifications Model Name OPSP-5LENA CPU Intel Core i5-1340P
+        Cores/Threads 12 (P x 4 + E x 8) Memory DDR4 16GB Graphics Intel Iris Xe Graphics
+        Storage 256GB NVMe SSD LAN (RJ45) 1
+        """
+    )
+
+    normalized_labels = [entry.normalized_label for entry in entries]
+    for expected in (
+        "model_name",
+        "cpu",
+        "cores_threads",
+        "memory",
+        "graphics",
+        "storage",
+        "lan_rj45",
+    ):
+        assert expected in normalized_labels
+
+
+def test_extract_structured_datasheet_specs_reads_monitor_energy_label_summary() -> None:
+    entries = extract_structured_datasheet_specs(
+        "33 kWh/1000h 45 kWh/1000h 3840 px 2160px 80 cm 32″ HP, Inc. HP 732pk (HSD-0124-A)"
+    )
+
+    assert [entry.normalized_label for entry in entries] == [
+        "energy_consumption_sdr",
+        "energy_consumption_hdr",
+        "display_resolution",
+        "display_diagonal",
+    ]
+    assert [entry.value for entry in entries] == [
+        "33 kWh/1000h",
+        "45 kWh/1000h",
+        "3840 x 2160 px",
+        "80 cm (32 in)",
+    ]
+
+
 def test_serialize_and_deserialize_structured_datasheet_specs_roundtrip() -> None:
     entries = extract_structured_datasheet_specs("Brightness: 500 nits\nResolution: 3840 x 2160")
 

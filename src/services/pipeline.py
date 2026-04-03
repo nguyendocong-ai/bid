@@ -6,6 +6,7 @@ import re
 import unicodedata
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 from urllib.parse import urlparse
 
 from src.ai.classifier import (
@@ -23,13 +24,24 @@ from src.crawler.detail import TbmtDetailCrawler
 from src.crawler.guard import CrawlBlockedError
 from src.crawler.popup import PopupCloseError
 from src.crawler.search import SearchResult, TbmtSearchCrawler
-from src.db.repository import ProductVectorInsertData, TbmtHardwareRepository, TbmtInsertData
+from src.db.repository import (
+    ProductVectorInsertData,
+    TbmtHardwareRepository,
+    TbmtInsertData,
+    TbmtNormalizedSpecInsertData,
+)
 from src.files.downloader import FileDownloadError, FileDownloader
 from src.files.extractor import DocumentTextExtractor, UnsupportedFormatError
 from src.crawler.anti_detection import random_delay_ms
 from src.services.datasheet_evidence import build_datasheet_relevance_corpus
 from src.services.metrics import RunMetrics
 from src.services.datasheet_relevance import score_datasheet_relevance
+from src.services.tbmt_normalized_specs import (
+    build_normalized_tbmt_query_text,
+    build_tbmt_normalized_specs_content_hash,
+    extract_normalized_tbmt_specs,
+    serialize_normalized_tbmt_specs,
+)
 from src.services.xnk_spec import (
     load_xnk_spec_hint_profiles,
     load_xnk_spec_hints,
@@ -1736,11 +1748,20 @@ class TbmtPipeline:
             [item.product_type for item in device_blocks],
             supplier_hints_by_product_type=supplier_hints_by_product_type,
         )
+        normalized_specs_by_block = self._extract_tbmt_normalized_specs_by_block(device_blocks)
+        normalized_tbmt_count = self._replace_tbmt_normalized_specs(
+            ma_tbmt=result.ma_tbmt,
+            device_blocks=device_blocks,
+            normalized_specs_by_block=normalized_specs_by_block,
+        )
         vector_count = self._upsert_product_vectors(
             ma_tbmt=result.ma_tbmt,
             device_blocks=device_blocks,
         )
-        device_matches = self._retrieve_vector_matches(device_blocks)
+        device_matches = self._retrieve_vector_matches(
+            device_blocks,
+            normalized_specs_by_block=normalized_specs_by_block,
+        )
         matched_product_name = TbmtDeviceMatcher.format_matched_product_names(device_matches)
         datasheet_url = TbmtDeviceMatcher.format_datasheet_urls(device_matches)
         self._logger.info(
@@ -1751,6 +1772,7 @@ class TbmtPipeline:
                 "device_count": len(device_matches),
                 "matched_count": sum(1 for item in device_matches if item.matched_product_name),
                 "datasheet_count": sum(1 for item in device_matches if item.datasheet_url),
+                "normalized_tbmt_count": normalized_tbmt_count,
             },
         )
 
@@ -1780,6 +1802,7 @@ class TbmtPipeline:
                     "product_type": product_type_summary,
                     "matched_product_name": matched_product_name,
                     "vector_indexed_count": vector_count,
+                    "normalized_tbmt_count": normalized_tbmt_count,
                     "db_action": upsert_action,
                 },
             )
@@ -2016,10 +2039,81 @@ class TbmtPipeline:
         )
         return upserted_count
 
-    def _retrieve_vector_matches(self, device_blocks) -> list[DeviceMatch]:
+    def _extract_tbmt_normalized_specs_by_block(self, device_blocks) -> dict[int, list[Any]]:
+        output: dict[int, list[Any]] = {}
+        for block in device_blocks or []:
+            try:
+                block_index = int(getattr(block, "index", 0) or 0)
+            except (TypeError, ValueError):
+                continue
+            if block_index <= 0:
+                continue
+            normalized_specs = extract_normalized_tbmt_specs(
+                technical_spec_text=getattr(block, "text", ""),
+                product_type=getattr(block, "product_type", ""),
+                device_label=getattr(block, "label", ""),
+            )
+            if normalized_specs:
+                output[block_index] = normalized_specs
+        return output
+
+    def _replace_tbmt_normalized_specs(
+        self,
+        *,
+        ma_tbmt: str,
+        device_blocks,
+        normalized_specs_by_block: dict[int, list[Any]] | None = None,
+    ) -> int:
+        normalized_specs_by_block = normalized_specs_by_block or {}
+        items: list[TbmtNormalizedSpecInsertData] = []
+        for block in device_blocks or []:
+            try:
+                block_index = int(getattr(block, "index", 0) or 0)
+            except (TypeError, ValueError):
+                continue
+            if block_index <= 0:
+                continue
+            normalized_specs = normalized_specs_by_block.get(block_index, [])
+            if not normalized_specs:
+                continue
+            block_text = str(getattr(block, "text", "") or "").strip()
+            product_type = str(getattr(block, "product_type", "") or "").strip()
+            device_label = str(getattr(block, "label", "") or "").strip()
+            items.append(
+                TbmtNormalizedSpecInsertData(
+                    ma_tbmt=ma_tbmt,
+                    device_index=block_index,
+                    device_label=device_label or None,
+                    product_type=product_type or None,
+                    technical_spec_text=block_text or None,
+                    entry_count=len(normalized_specs),
+                    specs_json=serialize_normalized_tbmt_specs(normalized_specs),
+                    source_kind="tbmt_device_block",
+                    content_hash=build_tbmt_normalized_specs_content_hash(
+                        product_type=product_type,
+                        device_label=device_label,
+                        technical_spec_text=block_text,
+                    ),
+                )
+            )
+        written = self._repository.replace_tbmt_normalized_specs(ma_tbmt=ma_tbmt, items=items)
+        self._logger.info(
+            "tbmt_normalized_specs_updated",
+            extra={
+                "event": "tbmt_normalized_specs_updated",
+                "ma_tbmt": ma_tbmt,
+                "device_count": len(device_blocks or []),
+                "normalized_blocks": len(items),
+                "rows_written": written,
+            },
+        )
+        return written
+
+    def _retrieve_vector_matches(self, device_blocks, *, normalized_specs_by_block: dict[int, list[Any]] | None = None) -> list[DeviceMatch]:
         # Cho mỗi block thiết bị:
         # build query -> lấy candidate theo vector -> rerank theo datasheet -> format URL để hiển thị/lưu.
         output: list[DeviceMatch] = []
+        normalized_specs_by_block = normalized_specs_by_block or {}
         retrieval_top_k = max(1, int(self._settings.vector_retrieval_top_k))
         retrieval_min_score = float(self._settings.vector_retrieval_min_score)
         quality_min_score = float(self._settings.vector_url_quality_min_score)
@@ -2029,10 +2123,16 @@ class TbmtPipeline:
             getattr(self._settings, "vector_strict_product_type_matching", True)
         )
         for block in device_blocks:
+            normalized_specs = normalized_specs_by_block.get(int(getattr(block, "index", 0) or 0), [])
+            effective_block_text = build_normalized_tbmt_query_text(
+                technical_spec_text=block.text,
+                normalized_specs=normalized_specs,
+            )
             query_text = self.build_vector_query_text(
                 block_label=block.label,
                 block_text=block.text,
                 product_type=block.product_type,
+                normalized_specs=normalized_specs,
             )
             query_embedding = self._vector_indexer.embed_text(query_text)
             matches = self._collect_compatible_vector_matches(
@@ -2048,7 +2148,7 @@ class TbmtPipeline:
             )
             matches = self._rerank_matches_by_datasheet_relevance(
                 repository=self._repository,
-                technical_spec_text=block.text,
+                technical_spec_text=effective_block_text,
                 product_type=block.product_type,
                 matches=matches,
             )
@@ -4567,12 +4667,19 @@ class TbmtPipeline:
         block_label: str | None,
         block_text: str | None,
         product_type: str | None,
+        normalized_specs: list[Any] | None = None,
     ) -> str:
         raw_parts = [
             cleaned
             for cleaned in (
                 cls._clean_vector_query_part(block_label),
                 cls._clean_vector_query_part(block_text),
+                cls._clean_vector_query_part(
+                    build_normalized_tbmt_query_text(
+                        technical_spec_text="",
+                        normalized_specs=normalized_specs,
+                    )
+                ),
             )
             if cleaned
         ]

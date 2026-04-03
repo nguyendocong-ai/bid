@@ -13,9 +13,16 @@ pytest.importorskip("sqlalchemy")
 from sqlalchemy import select
 
 from src.ai.product_matcher import ProductMatcher
-from src.db.models import DatasheetMetadata, DatasheetStructuredSpec, DatasheetTextCache, ProductVectorIndex
+from src.db.models import (
+    DatasheetMetadata,
+    DatasheetNormalizedSpec,
+    DatasheetStructuredSpec,
+    DatasheetTextCache,
+    ProductVectorIndex,
+)
 from src.db.repository import (
     DatasheetMetadataInsertData,
+    DatasheetNormalizedSpecInsertData,
     DatasheetStructuredSpecInsertData,
     DatasheetTextCacheInsertData,
     ProductVectorInsertData,
@@ -26,6 +33,7 @@ from src.files.downloader import FileDownloader
 from src.files.extractor import DocumentTextExtractor
 from src.main import (
     backfill_datasheet_metadata,
+    backfill_datasheet_normalized_specs,
     backfill_datasheet_text_cache_parallel,
     backfill_datasheet_structured_specs,
     backfill_datasheet_text_cache,
@@ -87,6 +95,7 @@ def test_build_datasheet_catalog_persists_raw_text_cache_separately(monkeypatch,
     with session_factory() as session:
         cache_row = session.execute(select(DatasheetTextCache)).scalar_one()
         structured_row = session.execute(select(DatasheetStructuredSpec)).scalar_one()
+        normalized_row = session.execute(select(DatasheetNormalizedSpec)).scalar_one()
         vector_row = session.execute(select(ProductVectorIndex)).scalar_one()
 
         assert cache_row.normalized_url == "https://example.com/spec-a.pdf"
@@ -94,6 +103,8 @@ def test_build_datasheet_catalog_persists_raw_text_cache_separately(monkeypatch,
         assert structured_row.normalized_url == "https://example.com/spec-a.pdf"
         assert structured_row.entry_count > 0
         assert "brightness" in structured_row.specs_json.lower()
+        assert normalized_row.normalized_url == "https://example.com/spec-a.pdf"
+        assert normalized_row.entry_count > 0
         assert vector_row.datasheet_url == "https://example.com/spec-a.pdf"
         assert "datasheet_url: https://example.com/spec-a.pdf" in vector_row.content
 
@@ -714,3 +725,99 @@ def test_backfill_datasheet_structured_specs_uses_raw_text_cache_and_skips_uncha
     assert len(rows) == 2
     assert rows[0].entry_count == 2
     assert rows[1].entry_count == 2
+
+
+def test_backfill_datasheet_normalized_specs_uses_structured_specs_and_skips_unchanged(monkeypatch, tmp_path) -> None:
+    database_path = tmp_path / "catalog.db"
+
+    monkeypatch.setenv("TBMT_DATABASE_URL", f"sqlite+pysqlite:///{database_path.as_posix()}")
+
+    structured_specs = [
+        {"label": "Display diagonal", "value": '68.6 cm (27")', "normalized_label": "display_diagonal"},
+        {"label": "Display resolution", "value": "3840 x 2160 pixels", "normalized_label": "display_resolution"},
+        {"label": "Brightness", "value": "350 cd/m²", "normalized_label": "brightness"},
+        {"label": "HDMI ports quantity", "value": "2", "normalized_label": "hdmi_ports_quantity"},
+    ]
+
+    from src.services.datasheet_normalized_specs import (
+        build_normalized_specs_content_hash,
+        extract_normalized_datasheet_specs,
+        serialize_normalized_datasheet_specs,
+    )
+    norm_hash = build_normalized_specs_content_hash(product_type="Monitor", structured_specs=structured_specs)
+    normalized_entries = extract_normalized_datasheet_specs(product_type="Monitor", structured_specs=structured_specs)
+
+    engine = build_engine(f"sqlite+pysqlite:///{database_path.as_posix()}")
+    from src.db.session import init_db
+
+    init_db(engine)
+    session_factory = build_session_factory(engine)
+    with session_factory() as session:
+        repo = TbmtHardwareRepository(session)
+        repo.upsert_datasheet_metadata(
+            [
+                DatasheetMetadataInsertData(
+                    datasheet_url="https://example.com/spec-a.pdf",
+                    product_type="Monitor",
+                    supplier="Sony",
+                    product_name="Spec A",
+                    model_hint="A",
+                    source_kind="vendor_catalog",
+                ),
+                DatasheetMetadataInsertData(
+                    datasheet_url="https://example.com/spec-b.pdf",
+                    product_type="Monitor",
+                    supplier="Sony",
+                    product_name="Spec B",
+                    model_hint="B",
+                    source_kind="vendor_catalog",
+                ),
+            ]
+        )
+        repo.upsert_datasheet_structured_specs(
+            [
+                DatasheetStructuredSpecInsertData(
+                    datasheet_url="https://example.com/spec-a.pdf",
+                    product_type="Monitor",
+                    entry_count=len(structured_specs),
+                    specs_json=json.dumps(structured_specs, ensure_ascii=True, separators=(",", ":")),
+                    source_kind="backfill_raw_text",
+                    content_hash="legacy-hash-a",
+                ),
+                DatasheetStructuredSpecInsertData(
+                    datasheet_url="https://example.com/spec-b.pdf",
+                    product_type="Monitor",
+                    entry_count=len(structured_specs),
+                    specs_json=json.dumps(structured_specs, ensure_ascii=True, separators=(",", ":")),
+                    source_kind="backfill_raw_text",
+                    content_hash="legacy-hash-b",
+                ),
+            ]
+        )
+        repo.upsert_datasheet_normalized_specs(
+            [
+                DatasheetNormalizedSpecInsertData(
+                    datasheet_url="https://example.com/spec-a.pdf",
+                    product_type="Monitor",
+                    entry_count=len(normalized_entries),
+                    specs_json=serialize_normalized_datasheet_specs(normalized_entries),
+                    source_kind="backfill_structured_specs",
+                    content_hash=norm_hash,
+                )
+            ]
+        )
+
+    result = backfill_datasheet_normalized_specs()
+
+    assert result["total_urls"] == 2
+    assert result["candidate_urls"] == 2
+    assert result["processed_urls"] == 2
+    assert result["skipped_unchanged"] == 1
+    assert result["normalized_written"] == 1
+
+    with session_factory() as session:
+        rows = session.execute(select(DatasheetNormalizedSpec).order_by(DatasheetNormalizedSpec.datasheet_url.asc())).scalars().all()
+
+    assert len(rows) == 2
+    assert rows[0].entry_count > 0
+    assert rows[1].entry_count > 0

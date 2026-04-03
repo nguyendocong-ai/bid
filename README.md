@@ -158,6 +158,18 @@ Neu muon chia nho thanh nhieu dot de tranh run qua dai, co the chay theo batch x
 .\bidding-env\Scripts\python -m src.main --backfill-datasheet-structured-specs
 ```
 
+6ac. Backfill datasheet normalized specs tu structured specs da luu san:
+
+```bash
+.\bidding-env\Scripts\python -m src.main --backfill-datasheet-normalized-specs
+```
+
+6ad. Backfill TBMT normalized specs tu `technical_spec_text` de vector query va rerank dung field monitor da chuan hoa:
+
+```bash
+.\bidding-env\Scripts\python -m src.main --backfill-tbmt-normalized-specs
+```
+
 6b. Build catalog vector tu Open Icecat:
 
 ```bash
