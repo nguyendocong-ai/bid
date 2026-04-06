@@ -9,8 +9,8 @@ _DOTENV_LOADED = False
 
 
 def _load_dotenv_file(path: Path | None = None) -> None:
-    # Tự nạp `.env` theo cách tối giản để project không phụ thuộc thêm vào python-dotenv.
-    # Chỉ gán biến chưa tồn tại trong `os.environ`, nên env truyền từ shell vẫn được ưu tiên.
+    # T? n?p `.env` theo c�ch t?i gi?n d? project kh�ng ph? thu?c th�m v�o python-dotenv.
+    # Ch? g�n bi?n chua t?n t?i trong `os.environ`, n�n env truy?n t? shell v?n du?c uu ti�n.
     global _DOTENV_LOADED
     if _DOTENV_LOADED:
         return
@@ -41,14 +41,14 @@ def _load_dotenv_file(path: Path | None = None) -> None:
 
 
 def _as_bool(value: str, default: bool) -> bool:
-    # Chuẩn hóa các giá trị env kiểu bật/tắt về bool Python.
+    # Chu?n h�a c�c gi� tr? env ki?u b?t/t?t v? bool Python.
     if value is None:
         return default
     return value.strip().lower() in {"1", "true", "yes", "y", "on"}
 
 
 def _as_int(value: str, default: int) -> int:
-    # Nếu parse lỗi thì quay về default để tránh làm hỏng quá trình boot app.
+    # N?u parse l?i th� quay v? default d? tr�nh l�m h?ng qu� tr�nh boot app.
     try:
         return int(value)
     except (TypeError, ValueError):
@@ -56,7 +56,7 @@ def _as_int(value: str, default: int) -> int:
 
 
 def _as_float(value: str, default: float) -> float:
-    # Cùng ý tưởng với `_as_int`, nhưng dùng cho các ngưỡng điểm/weight dạng số thực.
+    # C�ng � tu?ng v?i `_as_int`, nhung d�ng cho c�c ngu?ng di?m/weight d?ng s? th?c.
     try:
         return float(value)
     except (TypeError, ValueError):
@@ -64,7 +64,7 @@ def _as_float(value: str, default: float) -> float:
 
 
 def _as_csv_tuple(value: str | None, default: tuple[str, ...]) -> tuple[str, ...]:
-    # Dùng cho các env nhận danh sách dạng `a,b,c`.
+    # D�ng cho c�c env nh?n danh s�ch d?ng `a,b,c`.
     if value is None:
         return default
     items = tuple(part.strip() for part in value.split(",") if part.strip())
@@ -73,8 +73,8 @@ def _as_csv_tuple(value: str | None, default: tuple[str, ...]) -> tuple[str, ...
 
 @dataclass(frozen=True)
 class Settings:
-    # Đây là object cấu hình trung tâm của project.
-    # Các module khác thường chỉ cần gọi `Settings.from_env()` rồi đọc field tương ứng.
+    # ��y l� object c?u h�nh trung t�m c?a project.
+    # C�c module kh�c thu?ng ch? c?n g?i `Settings.from_env()` r?i d?c field tuong ?ng.
     base_url: str
     search_keyword: str
     database_url: str
@@ -136,9 +136,9 @@ class Settings:
     @classmethod
     def from_env(cls) -> "Settings":
         # Quy ước chung:
-        # - ưu tiên giá trị từ biến môi trường
+        # - uu ti�n gi� tr? t? bi?n m�i tru?ng
         # - nếu không có thì dùng default an toàn cho local/dev
-        # - một số field kế thừa từ field khác, ví dụ web search con kế thừa web search tổng
+        # - m?t s? field k? th?a t? field kh�c, v� d? web search con k? th?a web search t?ng
         _load_dotenv_file()
         max_results = _as_int(os.getenv("TBMT_MAX_RESULTS"), 200)
         web_search_enabled = _as_bool(os.getenv("TBMT_WEB_SEARCH_ENABLED"), True)
@@ -253,5 +253,5 @@ class Settings:
 
     @property
     def max_attachment_size_bytes(self) -> int:
-        # Convenience field để downloader không phải tự đổi MB -> bytes ở nơi khác.
+        # Convenience field d? downloader kh�ng ph?i t? d?i MB -> bytes ? noi kh�c.
         return self.max_attachment_size_mb * 1024 * 1024

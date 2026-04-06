@@ -17,11 +17,11 @@ trích xuất thông số kỹ thuật phần cứng, và lưu kết quả hợp
 - Trích xuất product profile và index vector vào bảng `product_vector_index`
 - Build catalog datasheet theo `product_type + supplier`, sau đó retrieval theo `technical_spec`
 - Xử lý lỗi theo từng item, lỗi 1 item không làm dừng toàn bộ run
-- Logging có cấu trúc và thống kê tổng kết mỗi lần chạy
+- Ghi log có cấu trúc và thống kê tổng kết mỗi lần chạy
 - Có cơ chế giảm bị phát hiện bot (ngẫu nhiên profile, pacing, block detection)
 - Web UI + REST API để xem và lọc dữ liệu TBMT đã lưu
 
-## Logging
+## Ghi log
 
 - `TBMT_LOG_FORMAT=auto` (mặc định): hiển thị log dễ đọc trên terminal; nếu redirect ra file sẽ dùng JSON.
 - `TBMT_LOG_FORMAT=pretty`: bắt buộc định dạng dễ đọc cho người.
@@ -35,7 +35,7 @@ trích xuất thông số kỹ thuật phần cứng, và lưu kết quả hợp
   `/api/download/file/browser/public?fileId=...` trên cả proxy host và source host.
 - `TBMT_KEEP_DOWNLOADED_FILES=true`: giữ lại tệp đã tải trong `TBMT_DOWNLOAD_DIR` thay vì xóa sau khi trích xuất.
 
-## Web Search
+## Tìm kiếm web
 
 - Tìm kiếm web cho product matching dùng DuckDuckGo HTML endpoint.
 - `TBMT_WEB_SEARCH_ENABLED`: công tắc tổng cho web search.
@@ -45,7 +45,7 @@ trích xuất thông số kỹ thuật phần cứng, và lưu kết quả hợp
 - `TBMT_WEB_SEARCH_RESULT_LIMIT` giới hạn số link tối đa mỗi query (mặc định: `10`).
 - Khuyến nghị khi build catalog từ nguồn chính chủ: đặt `TBMT_WEB_SEARCH_SUPPLIER_DISCOVERY_ENABLED=false` để dùng curated supplier list theo `product_type`, giảm chậm và giảm nhiễu.
 
-## URL Seeding (Crawl4AI)
+## Nạp URL (Crawl4AI)
 
 - Catalog crawler ho tro URL seeding de lay danh sach URL tu sitemap/Common Crawl truoc khi crawl UI.
 - Seeding la optional; neu chua cai `crawl4ai` thi he thong se tu dong fallback ve crawl UI hien tai.
@@ -60,7 +60,7 @@ trích xuất thông số kỹ thuật phần cứng, và lưu kết quả hợp
   - `TBMT_SUPPLIER_SITE_SEED_CACHE_ENABLED` (mac dinh: `true`)
   - `TBMT_SUPPLIER_SITE_SEED_CACHE_FILE` (mac dinh: `./tmp/supplier_seed_url_cache.txt`)
 
-## Vector Index
+## Chỉ mục vector
 
 - `TBMT_VECTOR_INDEX_ENABLED=true|false`: bật/tắt vector index.
 - `TBMT_VECTOR_EMBEDDING_DIMENSIONS`: kích thước hash-embedding (mặc định: `192`).
@@ -363,7 +363,7 @@ Ví dụ:
 curl "http://127.0.0.1:8080/datasheet/search?technical_spec=4mp%20poe%20camera&product_type=Camera&top_k=5"
 ```
 
-## Scheduler (Cron)
+## Lập lịch (Cron)
 
 Xem tại:
 

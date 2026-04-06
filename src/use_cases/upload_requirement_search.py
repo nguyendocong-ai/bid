@@ -1,0 +1,570 @@
+from __future__ import annotations
+
+from concurrent.futures import ThreadPoolExecutor, as_completed
+from dataclasses import dataclass
+import hashlib
+import json
+import re
+import tempfile
+from pathlib import Path
+from typing import Any, Callable
+
+from src.services.datasheet_evidence import build_preferred_datasheet_spec_text
+from src.services.requirement_matcher import RequirementMatcher
+from src.services.requirement_parser import ParsedRequirementBlock, RequirementParseResult, TechnicalRequirementParser
+from src.services.requirement_schema import RequirementSourceFile
+from src.services.retrieval_service import DatasheetRetrievalResult
+
+SUPPORTED_UPLOAD_SUFFIXES = {".pdf", ".doc", ".docx", ".xls", ".xlsx", ".zip"}
+UPLOAD_REQUIREMENT_BLOCK_MAX_WORKERS = 4
+XNK_SPEC_URL_PREFIX = "https://xnk.local/spec/"
+
+
+@dataclass(frozen=True)
+class UploadRequirementSearchResult:
+    request_id: str
+    file_name: str
+    file_size_bytes: int
+    raw_text: str
+    technical_spec_text: str
+    display_technical_spec_text: str
+    product_type: str
+    requested_product_type: str | None
+    supplier: str | None
+    min_score: float
+    top_k: int
+    parse_confidence: float
+    requirement_blocks: tuple[dict[str, Any], ...]
+    device_rows: tuple[dict[str, Any], ...]
+    items: tuple[dict[str, Any], ...]
+
+    @property
+    def total_devices(self) -> int:
+        return len(self.device_rows)
+
+    @property
+    def total_items(self) -> int:
+        return len(self.items)
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "request_id": self.request_id,
+            "file_name": self.file_name,
+            "file_size_bytes": self.file_size_bytes,
+            "raw_text": self.raw_text,
+            "technical_spec_text": self.technical_spec_text,
+            "display_technical_spec_text": self.display_technical_spec_text,
+            "product_type": self.product_type,
+            "requested_product_type": self.requested_product_type,
+            "supplier": self.supplier,
+            "min_score": self.min_score,
+            "top_k": self.top_k,
+            "parse_confidence": self.parse_confidence,
+            "total_devices": self.total_devices,
+            "total_items": self.total_items,
+            "requirement_blocks": list(self.requirement_blocks),
+            "device_rows": list(self.device_rows),
+            "items": list(self.items),
+        }
+
+
+class UploadRequirementSearchUseCase:
+    def __init__(
+        self,
+        *,
+        settings: Any,
+        session_factory: Any | None = None,
+        logger: Any | None = None,
+        parser: TechnicalRequirementParser | None = None,
+        matcher: RequirementMatcher | None = None,
+        persist_audit: bool = True,
+        extract_text_fn: Callable[..., str] | None = None,
+        search_fn: Callable[..., DatasheetRetrievalResult] | None = None,
+        prefetch_datasheet_contents_fn: Callable[..., dict[str, str]] | None = None,
+    ) -> None:
+        self._settings = settings
+        self._session_factory = session_factory
+        self._logger = logger
+        self._parser = parser or TechnicalRequirementParser()
+        self._matcher = matcher or RequirementMatcher()
+        self._persist_audit = bool(persist_audit)
+        self._extract_text_fn = extract_text_fn
+        self._search_fn = search_fn
+        self._prefetch_datasheet_contents_fn = prefetch_datasheet_contents_fn
+
+    def execute(
+        self,
+        *,
+        filename: str,
+        content: bytes,
+        content_type: str | None = None,
+        requested_product_type: str | None = None,
+        supplier: str | None = None,
+        min_score: float | None = None,
+        top_k: int | None = None,
+        request_id: str | None = None,
+    ) -> UploadRequirementSearchResult:
+        cleaned_name = self._sanitize_upload_filename(filename)
+        file_bytes = content or b""
+        if not file_bytes:
+            raise ValueError("Uploaded file is empty")
+
+        max_upload_bytes = int(getattr(self._settings, "max_attachment_size_bytes", 25 * 1024 * 1024))
+        if len(file_bytes) > max_upload_bytes:
+            max_size_mb = int(getattr(self._settings, "max_attachment_size_mb", max(1, max_upload_bytes // (1024 * 1024))))
+            raise ValueError(f"Uploaded file is too large. Max size is {max_size_mb} MB.")
+
+        source_file = RequirementSourceFile(
+            name=cleaned_name,
+            type=self._resolve_file_type(filename=cleaned_name, content_type=content_type),
+            size_bytes=len(file_bytes),
+        )
+        extracted_text = self._extract_uploaded_file_text(
+            filename=cleaned_name,
+            content=file_bytes,
+        )
+        if not extracted_text.strip():
+            raise ValueError("Could not extract text from uploaded file")
+
+        effective_request_id = (request_id or "").strip() or self._build_request_id(
+            filename=cleaned_name,
+            content=file_bytes,
+        )
+        parse_result = self._parser.parse_text(
+            request_id=effective_request_id,
+            raw_text=extracted_text,
+            source_file=source_file,
+            requested_product_type=requested_product_type,
+        )
+
+        effective_min_score = float(
+            min_score
+            if min_score is not None
+            else getattr(self._settings, "vector_retrieval_min_score", 0.12)
+        )
+        effective_top_k = max(
+            1,
+            int(top_k if top_k is not None else getattr(self._settings, "vector_retrieval_top_k", 5)),
+        )
+
+        block_results = self._search_requirement_blocks(
+            parse_result=parse_result,
+            supplier=supplier,
+            min_score=effective_min_score,
+            top_k=effective_top_k,
+        )
+        device_rows = tuple(item["device_row"] for item in block_results)
+        flat_items = tuple(candidate for item in block_results for candidate in item["items"])
+
+        requirement_blocks = tuple(self._serialize_requirement_block(block) for block in parse_result.blocks)
+        result = UploadRequirementSearchResult(
+            request_id=effective_request_id,
+            file_name=cleaned_name,
+            file_size_bytes=len(file_bytes),
+            raw_text=parse_result.raw_text,
+            technical_spec_text=parse_result.technical_spec_text,
+            display_technical_spec_text=parse_result.display_technical_spec_text,
+            product_type=parse_result.product_type,
+            requested_product_type=requested_product_type,
+            supplier=supplier,
+            min_score=effective_min_score,
+            top_k=effective_top_k,
+            parse_confidence=parse_result.confidence,
+            requirement_blocks=requirement_blocks,
+            device_rows=device_rows,
+            items=flat_items,
+        )
+        self._persist_requirement_search_audit(
+            result=result,
+            source_file=source_file,
+            requirement_blocks=requirement_blocks,
+            device_rows=device_rows,
+        )
+        return result
+
+    def _extract_uploaded_file_text(self, *, filename: str, content: bytes) -> str:
+        if self._extract_text_fn is not None:
+            return str(self._extract_text_fn(filename=filename, content=content) or "")
+
+        from src.files.extractor import DocumentTextExtractor, UnsupportedFormatError
+
+        suffix = Path(filename).suffix.lower()
+        if suffix not in SUPPORTED_UPLOAD_SUFFIXES:
+            raise ValueError("Unsupported file type. Allowed: .pdf, .doc, .docx, .xls, .xlsx, .zip")
+
+        upload_dir = Path(getattr(self._settings, "download_dir", Path("."))) / "ui_uploads"
+        upload_dir.mkdir(parents=True, exist_ok=True)
+        temp_path: Path | None = None
+        try:
+            with tempfile.NamedTemporaryFile(
+                mode="wb",
+                delete=False,
+                dir=upload_dir,
+                prefix="use_case_upload_",
+                suffix=suffix,
+            ) as handle:
+                handle.write(content)
+                temp_path = Path(handle.name)
+            extractor = DocumentTextExtractor(logger=self._logger, enable_ocr_fallback=True)
+            return extractor.extract_text(temp_path)
+        except (UnsupportedFormatError, RuntimeError) as exc:
+            raise ValueError(f"Could not extract text from uploaded file: {exc}") from exc
+        finally:
+            if temp_path is not None:
+                temp_path.unlink(missing_ok=True)
+
+    def _search_requirement_blocks(
+        self,
+        *,
+        parse_result: RequirementParseResult,
+        supplier: str | None,
+        min_score: float,
+        top_k: int,
+    ) -> tuple[dict[str, Any], ...]:
+        blocks = list(parse_result.blocks)
+        if not blocks:
+            return ()
+
+        def process_block(position: int, block: ParsedRequirementBlock) -> tuple[int, dict[str, Any]]:
+            return position, self._search_requirement_block(
+                block=block,
+                supplier=supplier,
+                min_score=min_score,
+                top_k=top_k,
+            )
+
+        max_workers = min(UPLOAD_REQUIREMENT_BLOCK_MAX_WORKERS, len(blocks))
+        if max_workers <= 1:
+            return tuple(process_block(position, block)[1] for position, block in enumerate(blocks))
+
+        ordered_results: list[dict[str, Any] | None] = [None] * len(blocks)
+        with ThreadPoolExecutor(max_workers=max_workers, thread_name_prefix="upload-requirement-search") as executor:
+            future_to_position = {
+                executor.submit(process_block, position, block): position
+                for position, block in enumerate(blocks)
+            }
+            for future in as_completed(future_to_position):
+                position, payload = future.result()
+                ordered_results[position] = payload
+        return tuple(item for item in ordered_results if item is not None)
+
+    def _search_requirement_block(
+        self,
+        *,
+        block: ParsedRequirementBlock,
+        supplier: str | None,
+        min_score: float,
+        top_k: int,
+    ) -> dict[str, Any]:
+        retrieval_result = self._search_datasheets_by_requirement_block(
+            block=block,
+            supplier=supplier,
+            min_score=min_score,
+            top_k=top_k,
+        )
+        datasheet_content_map = dict(retrieval_result.datasheet_content_map)
+        datasheet_raw_text_map = dict(retrieval_result.datasheet_raw_text_map)
+        datasheet_structured_spec_map = dict(retrieval_result.datasheet_structured_spec_map)
+        datasheet_normalized_spec_map = dict(retrieval_result.datasheet_normalized_spec_map)
+
+        datasheet_urls = [
+            item.datasheet_url
+            for item in retrieval_result.matches
+            if self._normalize_datasheet_url(item.datasheet_url)
+        ]
+        if self._prefetch_datasheet_contents_fn is not None:
+            datasheet_content_map = self._prefetch_datasheet_contents_fn(
+                urls=datasheet_urls,
+                datasheet_content_map=datasheet_content_map,
+                datasheet_raw_text_map=datasheet_raw_text_map,
+                datasheet_structured_spec_map=datasheet_structured_spec_map,
+                datasheet_normalized_spec_map=datasheet_normalized_spec_map,
+            )
+
+        ranked_candidates: list[dict[str, Any]] = []
+        for match in retrieval_result.matches:
+            normalized_url = self._normalize_datasheet_url(match.datasheet_url)
+            candidate_normalized_specs = datasheet_normalized_spec_map.get(normalized_url, [])
+            evaluation = self._matcher.evaluate(
+                schema=block.schema,
+                candidate_normalized_specs=candidate_normalized_specs,
+            )
+            retrieval_spec_text = build_preferred_datasheet_spec_text(
+                technical_spec_text=block.technical_spec_text,
+                datasheet_content=datasheet_content_map.get(normalized_url, ""),
+                datasheet_raw_text=datasheet_raw_text_map.get(normalized_url, ""),
+                structured_specs=datasheet_structured_spec_map.get(normalized_url, []),
+                normalized_specs=candidate_normalized_specs,
+            )
+            candidate_payload = {
+                "vector_key": match.vector_key,
+                "product_type": match.product_type,
+                "supplier": match.supplier,
+                "product_name": match.product_name,
+                "datasheet_url": match.datasheet_url,
+                "source": "xnk" if self._is_xnk_spec_url(match.datasheet_url) else "datasheet",
+                "retrieval_spec_text": retrieval_spec_text,
+                "score": round(float(match.score or 0.0), 6),
+                "match": evaluation.to_dict(),
+            }
+            ranked_candidates.append(candidate_payload)
+
+        ranked_candidates.sort(
+            key=lambda item: (
+                bool(item["match"]["passed"]),
+                bool(item["match"].get("fully_matched")),
+                not bool(item["match"].get("has_unknown_constraints")),
+                int(item["match"]["matched_constraints"]),
+                -int(item["match"]["missing_constraints"]),
+                -int(item["match"]["mismatched_constraints"]),
+                -int(item["match"]["exclusion_violations"]),
+                float(item["match"]["soft_score"]),
+                float(item["score"]),
+            ),
+            reverse=True,
+        )
+
+        datasheets = [
+            {
+                "url": item["datasheet_url"],
+                "datasheet_spec_text": item["retrieval_spec_text"],
+                "source": item["source"],
+                "score": item["score"],
+                "supplier": item["supplier"],
+                "product_name": item["product_name"],
+                "vector_key": item["vector_key"],
+                "match": item["match"],
+            }
+            for item in ranked_candidates
+        ]
+        flattened_items = [
+            {
+                "device_index": block.index,
+                "device_name": block.label,
+                "technical_spec_text": block.technical_spec_text,
+                "display_technical_spec_text": block.display_technical_spec_text,
+                "product_type": block.product_type,
+                **item,
+            }
+            for item in ranked_candidates
+        ]
+        matched_count = sum(1 for item in ranked_candidates if item["match"]["passed"])
+        return {
+            "device_row": {
+                "index": block.index,
+                "device_name": block.label,
+                "product_type": block.product_type,
+                "technical_spec_text": block.technical_spec_text,
+                "display_technical_spec_text": block.display_technical_spec_text,
+                "requirement_schema": block.schema.to_dict(),
+                "requirement_match_count": matched_count,
+                "datasheets": datasheets,
+            },
+            "items": flattened_items,
+        }
+
+    def _search_datasheets_by_requirement_block(
+        self,
+        *,
+        block: ParsedRequirementBlock,
+        supplier: str | None,
+        min_score: float,
+        top_k: int,
+    ) -> DatasheetRetrievalResult:
+        if self._search_fn is not None:
+            return self._search_fn(
+                technical_spec=block.technical_spec_text,
+                product_type=block.product_type,
+                supplier=supplier,
+                min_score=min_score,
+                top_k=top_k,
+                normalized_specs=block.normalized_specs,
+            )
+
+        if self._session_factory is None:
+            raise ValueError("session_factory is required when search_fn is not provided")
+
+        from src.ai.vector_index import SimpleVectorIndexer
+        from src.db.repository import TbmtHardwareRepository
+        from src.services.retrieval_service import DatasheetRetrievalService
+
+        vector_indexer = SimpleVectorIndexer(
+            dimensions=int(getattr(self._settings, "vector_embedding_dimensions", 1536))
+        )
+        with self._session_factory() as session:
+            repository = TbmtHardwareRepository(session)
+            retrieval_service = DatasheetRetrievalService(
+                settings=self._settings,
+                repository=repository,
+                vector_indexer=vector_indexer,
+            )
+            return retrieval_service.search_datasheets_by_technical_spec(
+                technical_spec=block.technical_spec_text,
+                product_type=block.product_type,
+                supplier=supplier,
+                min_score=min_score,
+                top_k=top_k,
+                normalized_specs=block.normalized_specs,
+            )
+
+    def _persist_requirement_search_audit(
+        self,
+        *,
+        result: UploadRequirementSearchResult,
+        source_file: RequirementSourceFile,
+        requirement_blocks: tuple[dict[str, Any], ...],
+        device_rows: tuple[dict[str, Any], ...],
+    ) -> None:
+        if not self._persist_audit or self._session_factory is None:
+            return
+
+        from src.db.repository import (
+            RequirementSearchAuditBlockInsertData,
+            RequirementSearchAuditCandidateInsertData,
+            RequirementSearchAuditInsertData,
+            TbmtHardwareRepository,
+        )
+
+        run = RequirementSearchAuditInsertData(
+            request_id=result.request_id,
+            file_name=result.file_name,
+            file_type=source_file.type,
+            file_size_bytes=result.file_size_bytes,
+            raw_text=result.raw_text,
+            technical_spec_text=result.technical_spec_text,
+            display_technical_spec_text=result.display_technical_spec_text,
+            product_type=result.product_type,
+            requested_product_type=result.requested_product_type,
+            supplier=result.supplier,
+            min_score=result.min_score,
+            top_k=result.top_k,
+            parse_confidence=result.parse_confidence,
+            total_devices=result.total_devices,
+            total_items=result.total_items,
+        )
+
+        block_payloads = list(requirement_blocks)
+        block_rows = list(device_rows)
+        device_rows_by_index = {
+            int(item.get("index") or 0): item
+            for item in block_rows
+            if int(item.get("index") or 0) > 0
+        }
+
+        blocks: list[RequirementSearchAuditBlockInsertData] = []
+        candidates: list[RequirementSearchAuditCandidateInsertData] = []
+        for block in block_payloads:
+            block_index = int(block.get("index") or 0)
+            if block_index <= 0:
+                continue
+            device_row = device_rows_by_index.get(block_index, {})
+            blocks.append(
+                RequirementSearchAuditBlockInsertData(
+                    request_id=result.request_id,
+                    block_index=block_index,
+                    device_name=str(block.get("label") or "").strip() or None,
+                    product_type=str(block.get("product_type") or "").strip() or None,
+                    technical_spec_text=str(block.get("technical_spec_text") or "").strip() or None,
+                    display_technical_spec_text=str(block.get("display_technical_spec_text") or "").strip() or None,
+                    matched_candidate_count=max(0, int(device_row.get("requirement_match_count") or 0)),
+                    normalized_specs_json=json.dumps(
+                        block.get("normalized_specs") or [],
+                        ensure_ascii=True,
+                        separators=(",", ":"),
+                    ),
+                    requirement_schema_json=json.dumps(
+                        block.get("schema") or {},
+                        ensure_ascii=True,
+                        separators=(",", ":"),
+                    ),
+                )
+            )
+
+            for rank, candidate in enumerate(device_row.get("datasheets") or [], start=1):
+                match_payload = dict(candidate.get("match") or {})
+                candidates.append(
+                    RequirementSearchAuditCandidateInsertData(
+                        request_id=result.request_id,
+                        block_index=block_index,
+                        rank=rank,
+                        datasheet_url=str(candidate.get("url") or "").strip() or None,
+                        product_type=str(candidate.get("product_type") or block.get("product_type") or "").strip() or None,
+                        supplier=str(candidate.get("supplier") or "").strip() or None,
+                        product_name=str(candidate.get("product_name") or "").strip() or None,
+                        vector_key=str(candidate.get("vector_key") or "").strip() or None,
+                        source=str(candidate.get("source") or "").strip() or None,
+                        score=float(candidate.get("score") or 0.0),
+                        passed=bool(match_payload.get("passed")),
+                        matched_constraints=max(0, int(match_payload.get("matched_constraints") or 0)),
+                        missing_constraints=max(0, int(match_payload.get("missing_constraints") or 0)),
+                        mismatched_constraints=max(0, int(match_payload.get("mismatched_constraints") or 0)),
+                        exclusion_violations=max(0, int(match_payload.get("exclusion_violations") or 0)),
+                        soft_score=float(match_payload.get("soft_score") or 0.0),
+                        retrieval_spec_text=str(candidate.get("datasheet_spec_text") or "").strip() or None,
+                        match_json=json.dumps(match_payload, ensure_ascii=True, separators=(",", ":")),
+                    )
+                )
+
+        try:
+            with self._session_factory() as session:
+                repository = TbmtHardwareRepository(session)
+                with session.begin():
+                    repository.replace_requirement_search_audit(
+                        run=run,
+                        blocks=blocks,
+                        candidates=candidates,
+                        commit=False,
+                    )
+        except Exception:
+            if self._logger is not None and hasattr(self._logger, "warning"):
+                self._logger.warning(
+                    "requirement_search_audit_persist_failed",
+                    extra={
+                        "event": "requirement_search_audit_persist_failed",
+                        "request_id": result.request_id,
+                    },
+                )
+
+    @staticmethod
+    def _normalize_datasheet_url(value: str | None) -> str:
+        candidate = str(value or "").strip()
+        if not candidate:
+            return ""
+        return candidate.rstrip("/").lower()
+
+    @staticmethod
+    def _is_xnk_spec_url(value: str | None) -> bool:
+        return UploadRequirementSearchUseCase._normalize_datasheet_url(value).startswith(XNK_SPEC_URL_PREFIX)
+
+    @staticmethod
+    def _sanitize_upload_filename(value: str | None) -> str:
+        name = Path((value or "").strip()).name
+        normalized = re.sub(r"[^A-Za-z0-9._ -]+", "_", name).strip(" .")
+        return normalized or "upload"
+
+    @staticmethod
+    def _resolve_file_type(*, filename: str, content_type: str | None) -> str:
+        suffix = Path(filename).suffix.lower().lstrip(".")
+        if suffix:
+            return suffix
+        normalized_content_type = str(content_type or "").strip()
+        if normalized_content_type:
+            return normalized_content_type
+        raise ValueError("Could not determine uploaded file type")
+
+    @staticmethod
+    def _build_request_id(*, filename: str, content: bytes) -> str:
+        payload = f"{filename}:{hashlib.sha1(content).hexdigest()}".encode("utf-8")
+        return f"upload-{hashlib.sha1(payload).hexdigest()[:12]}"
+
+    @staticmethod
+    def _serialize_requirement_block(block: ParsedRequirementBlock) -> dict[str, Any]:
+        return {
+            "index": block.index,
+            "label": block.label,
+            "product_type": block.product_type,
+            "technical_spec_text": block.technical_spec_text,
+            "display_technical_spec_text": block.display_technical_spec_text,
+            "normalized_specs": [item.to_dict() for item in block.normalized_specs],
+            "schema": block.schema.to_dict(),
+        }

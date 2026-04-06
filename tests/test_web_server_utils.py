@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from io import BytesIO
 import threading
 import time
 from datetime import datetime
@@ -479,6 +480,112 @@ def test_parse_multipart_form_data_extracts_fields_and_file() -> None:
     assert files[0]["content"] == b"fake-docx-content"
 
 
+def test_serve_datasheet_search_upload_uses_upload_requirement_use_case_and_merges_rows() -> None:
+    body = (
+        b"--boundary123\r\n"
+        b'Content-Disposition: form-data; name="product_type"\r\n\r\n'
+        b"Monitor\r\n"
+        b"--boundary123\r\n"
+        b'Content-Disposition: form-data; name="supplier"\r\n\r\n'
+        b"ACME\r\n"
+        b"--boundary123\r\n"
+        b'Content-Disposition: form-data; name="file"; filename="yeu-cau.docx"\r\n'
+        b"Content-Type: application/vnd.openxmlformats-officedocument.wordprocessingml.document\r\n\r\n"
+        b"fake-docx-content\r\n"
+        b"--boundary123--\r\n"
+    )
+
+    handler = object.__new__(TbmtRequestHandler)
+    handler.headers = {
+        "Content-Length": str(len(body)),
+        "Content-Type": "multipart/form-data; boundary=boundary123",
+    }
+    handler.rfile = BytesIO(body)
+    handler.server = SimpleNamespace(
+        settings=SimpleNamespace(
+            max_attachment_size_bytes=1024 * 1024,
+            max_attachment_size_mb=1,
+            vector_retrieval_min_score=0.12,
+            vector_retrieval_top_k=5,
+        ),
+        session_factory=None,
+        logger=_FakeLogger(),
+    )
+
+    captured_call: dict[str, object] = {}
+    sent_payload: dict[str, object] = {}
+
+    class _FakeUseCase:
+        def execute(self, **kwargs):
+            captured_call.update(kwargs)
+            return SimpleNamespace(
+                to_dict=lambda: {
+                    "request_id": "upload-001",
+                    "file_name": "yeu-cau.docx",
+                    "file_size_bytes": len(b"fake-docx-content"),
+                    "raw_text": "raw text",
+                    "technical_spec_text": "1 Man hinh 27 inch",
+                    "display_technical_spec_text": "1 Man hinh 27 inch",
+                    "product_type": "Monitor",
+                    "requested_product_type": "Monitor",
+                    "supplier": "ACME",
+                    "min_score": 0.12,
+                    "top_k": 5,
+                    "parse_confidence": 0.9,
+                    "total_devices": 2,
+                    "total_items": 1,
+                    "requirement_blocks": [],
+                    "device_rows": [
+                        {
+                            "index": 2,
+                            "device_name": "Man hinh B",
+                            "product_type": "Monitor",
+                            "technical_spec_text": "Spec A",
+                            "display_technical_spec_text": "Spec A",
+                            "datasheets": [
+                                {
+                                    "url": "https://example.com/spec-a.pdf",
+                                    "datasheet_spec_text": "matched::A",
+                                }
+                            ],
+                        },
+                        {
+                            "index": 1,
+                            "device_name": "Man hinh A",
+                            "product_type": "Monitor",
+                            "technical_spec_text": "Spec A",
+                            "display_technical_spec_text": "Spec A",
+                            "datasheets": [
+                                {
+                                    "url": "https://example.com/spec-a.pdf",
+                                    "datasheet_spec_text": "matched::A",
+                                }
+                            ],
+                        },
+                    ],
+                    "items": [{"device_index": 1}],
+                }
+            )
+
+    handler._build_upload_requirement_search_use_case = lambda: _FakeUseCase()
+    handler._send_json = lambda _status, payload: sent_payload.update(payload)
+
+    handler._serve_datasheet_search_upload()
+
+    assert captured_call["filename"] == "yeu-cau.docx"
+    assert captured_call["content"] == b"fake-docx-content"
+    assert captured_call["content_type"] == "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+    assert captured_call["requested_product_type"] == "Monitor"
+    assert captured_call["supplier"] == "ACME"
+    assert sent_payload["request_id"] == "upload-001"
+    assert sent_payload["total_devices"] == 1
+    assert sent_payload["total_items"] == 1
+    assert sent_payload["product_type"] == "Monitor"
+    assert len(sent_payload["device_rows"]) == 1
+    assert sent_payload["device_rows"][0]["merged_count"] == 2
+    assert sent_payload["device_rows"][0]["merged_indexes"] == [2, 1]
+
+
 def test_sanitize_upload_filename_strips_paths() -> None:
     assert TbmtRequestHandler._sanitize_upload_filename("../tmp/spec.pdf") == "spec.pdf"
     assert TbmtRequestHandler._sanitize_upload_filename(r"..\\tmp\\thong-so.xlsx") == "thong-so.xlsx"
@@ -792,6 +899,21 @@ def test_split_technical_spec_entries_keeps_non_redundant_pipe_table_rows() -> N
 
     assert entries == [technical_spec]
     assert formatted == technical_spec
+
+
+def test_split_technical_spec_entries_keeps_switch_port_label_intact() -> None:
+    technical_spec = (
+        "1 Thiet bi chuyen mach\n"
+        "- Giao dien cong ket noi:\n"
+        "- Tieu chuan PoE:\n"
+    )
+
+    entries = split_technical_spec_entries(technical_spec)
+
+    assert entries == [
+        "- Giao dien cong ket noi:",
+        "- Tieu chuan PoE:",
+    ]
 
 
 def test_format_technical_spec_text_for_display_renders_short_labels_with_requirement_values() -> None:

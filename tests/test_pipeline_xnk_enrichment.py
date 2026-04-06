@@ -2802,6 +2802,299 @@ def test_pipeline_rerank_uses_structured_specs_when_preview_is_generic() -> None
     assert [match.vector_key for match in matches][:1] == ["monitor4k"]
 
 
+def test_pipeline_rerank_uses_normalized_schema_alignment_to_demote_mismatch() -> None:
+    class _RepositoryStub:
+        @staticmethod
+        def get_datasheet_content_map(urls, max_chars=6000):
+            return {
+                "https://example.com/monitor-a.pdf": "summary: Commercial display",
+                "https://example.com/monitor-b.pdf": "summary: Commercial display",
+            }
+
+        @staticmethod
+        def get_datasheet_normalized_spec_map(urls):
+            return {
+                "https://example.com/monitor-a.pdf": [
+                    {
+                        "field_name": "screen_size_inch",
+                        "display_label": "Screen Size",
+                        "value": "27 inch",
+                        "normalized_value": "27",
+                        "value_kind": "number",
+                        "comparator": "numeric_exactish",
+                        "unit": "inch",
+                    },
+                    {
+                        "field_name": "brightness_nits",
+                        "display_label": "Brightness",
+                        "value": "250 nits",
+                        "normalized_value": "250",
+                        "value_kind": "number",
+                        "comparator": "numeric_min",
+                        "unit": "nits",
+                    },
+                ],
+                "https://example.com/monitor-b.pdf": [
+                    {
+                        "field_name": "screen_size_inch",
+                        "display_label": "Screen Size",
+                        "value": "27 inch",
+                        "normalized_value": "27",
+                        "value_kind": "number",
+                        "comparator": "numeric_exactish",
+                        "unit": "inch",
+                    },
+                    {
+                        "field_name": "brightness_nits",
+                        "display_label": "Brightness",
+                        "value": "500 nits",
+                        "normalized_value": "500",
+                        "value_kind": "number",
+                        "comparator": "numeric_min",
+                        "unit": "nits",
+                    },
+                ],
+            }
+
+    matches = TbmtPipeline._rerank_matches_by_datasheet_relevance(
+        repository=_RepositoryStub(),
+        technical_spec_text="Man hinh 27 inch, do sang toi thieu 500 nits",
+        product_type="Monitor",
+        normalized_specs=[
+            {
+                "field_name": "screen_size_inch",
+                "display_label": "Screen Size",
+                "value": "27 inch",
+                "normalized_value": "27",
+                "value_kind": "number",
+                "comparator": "numeric_exactish",
+                "unit": "inch",
+            },
+            {
+                "field_name": "brightness_nits",
+                "display_label": "Brightness",
+                "value": "500 nits",
+                "normalized_value": "500",
+                "value_kind": "number",
+                "comparator": "numeric_min",
+                "unit": "nits",
+            },
+        ],
+        matches=[
+            ProductVectorMatch(
+                vector_key="monitor-a",
+                product_type="Monitor",
+                supplier="BrandA",
+                product_name="BrandA 27 inch monitor 250 nits",
+                datasheet_url="https://example.com/monitor-a.pdf",
+                score=0.93,
+            ),
+            ProductVectorMatch(
+                vector_key="monitor-b",
+                product_type="Monitor",
+                supplier="BrandB",
+                product_name="BrandB 27 inch monitor 500 nits",
+                datasheet_url="https://example.com/monitor-b.pdf",
+                score=0.81,
+            ),
+        ],
+    )
+
+    assert [match.vector_key for match in matches][:1] == ["monitor-b"]
+
+
+def test_pipeline_rerank_penalizes_missing_required_normalized_fields() -> None:
+    class _RepositoryStub:
+        @staticmethod
+        def get_datasheet_content_map(urls, max_chars=6000):
+            return {
+                "https://example.com/monitor-missing.pdf": "summary: Commercial display",
+                "https://example.com/monitor-complete.pdf": "summary: Commercial display",
+            }
+
+        @staticmethod
+        def get_datasheet_normalized_spec_map(urls):
+            return {
+                "https://example.com/monitor-missing.pdf": [
+                    {
+                        "field_name": "brightness_nits",
+                        "display_label": "Brightness",
+                        "value": "500 nits",
+                        "normalized_value": "500",
+                        "value_kind": "number",
+                        "comparator": "numeric_min",
+                        "unit": "nits",
+                    }
+                ],
+                "https://example.com/monitor-complete.pdf": [
+                    {
+                        "field_name": "screen_size_inch",
+                        "display_label": "Screen Size",
+                        "value": "27 inch",
+                        "normalized_value": "27",
+                        "value_kind": "number",
+                        "comparator": "numeric_exactish",
+                        "unit": "inch",
+                    },
+                    {
+                        "field_name": "resolution",
+                        "display_label": "Resolution",
+                        "value": "3840 x 2160",
+                        "normalized_value": "3840 x 2160",
+                        "value_kind": "enum",
+                        "comparator": "exact",
+                    },
+                ],
+            }
+
+    matches = TbmtPipeline._rerank_matches_by_datasheet_relevance(
+        repository=_RepositoryStub(),
+        technical_spec_text="Man hinh 27 inch, do phan giai 3840 x 2160",
+        product_type="Monitor",
+        normalized_specs=[
+            {
+                "field_name": "screen_size_inch",
+                "display_label": "Screen Size",
+                "value": "27 inch",
+                "normalized_value": "27",
+                "value_kind": "number",
+                "comparator": "numeric_exactish",
+                "unit": "inch",
+                "required": True,
+            },
+            {
+                "field_name": "resolution",
+                "display_label": "Resolution",
+                "value": "3840 x 2160",
+                "normalized_value": "3840 x 2160",
+                "value_kind": "enum",
+                "comparator": "exact",
+                "required": True,
+            },
+        ],
+        matches=[
+            ProductVectorMatch(
+                vector_key="monitor-missing",
+                product_type="Monitor",
+                supplier="BrandA",
+                product_name="BrandA monitor catalog page",
+                datasheet_url="https://example.com/monitor-missing.pdf",
+                score=0.95,
+            ),
+            ProductVectorMatch(
+                vector_key="monitor-complete",
+                product_type="Monitor",
+                supplier="BrandB",
+                product_name="BrandB 27 inch 4K monitor",
+                datasheet_url="https://example.com/monitor-complete.pdf",
+                score=0.80,
+            ),
+        ],
+    )
+
+    assert [match.vector_key for match in matches][:1] == ["monitor-complete"]
+
+
+def test_pipeline_rerank_rejects_candidate_with_two_required_schema_failures() -> None:
+    class _RepositoryStub:
+        @staticmethod
+        def get_datasheet_content_map(urls, max_chars=6000):
+            return {
+                "https://example.com/monitor-bad.pdf": "summary: Commercial display",
+                "https://example.com/monitor-good.pdf": "summary: Commercial display",
+            }
+
+        @staticmethod
+        def get_datasheet_normalized_spec_map(urls):
+            return {
+                "https://example.com/monitor-bad.pdf": [
+                    {
+                        "field_name": "screen_size_inch",
+                        "display_label": "Screen Size",
+                        "value": "43 inch",
+                        "normalized_value": "43",
+                        "value_kind": "number",
+                        "comparator": "numeric_exactish",
+                        "unit": "inch",
+                    },
+                    {
+                        "field_name": "resolution",
+                        "display_label": "Resolution",
+                        "value": "1920 x 1080",
+                        "normalized_value": "1920 x 1080",
+                        "value_kind": "enum",
+                        "comparator": "exact",
+                    },
+                ],
+                "https://example.com/monitor-good.pdf": [
+                    {
+                        "field_name": "screen_size_inch",
+                        "display_label": "Screen Size",
+                        "value": "27 inch",
+                        "normalized_value": "27",
+                        "value_kind": "number",
+                        "comparator": "numeric_exactish",
+                        "unit": "inch",
+                    },
+                    {
+                        "field_name": "resolution",
+                        "display_label": "Resolution",
+                        "value": "3840 x 2160",
+                        "normalized_value": "3840 x 2160",
+                        "value_kind": "enum",
+                        "comparator": "exact",
+                    },
+                ],
+            }
+
+    matches = TbmtPipeline._rerank_matches_by_datasheet_relevance(
+        repository=_RepositoryStub(),
+        technical_spec_text="Man hinh 27 inch, do phan giai 3840 x 2160",
+        product_type="Monitor",
+        normalized_specs=[
+            {
+                "field_name": "screen_size_inch",
+                "display_label": "Screen Size",
+                "value": "27 inch",
+                "normalized_value": "27",
+                "value_kind": "number",
+                "comparator": "numeric_exactish",
+                "unit": "inch",
+                "required": True,
+            },
+            {
+                "field_name": "resolution",
+                "display_label": "Resolution",
+                "value": "3840 x 2160",
+                "normalized_value": "3840 x 2160",
+                "value_kind": "enum",
+                "comparator": "exact",
+                "required": True,
+            },
+        ],
+        matches=[
+            ProductVectorMatch(
+                vector_key="monitor-bad",
+                product_type="Monitor",
+                supplier="BrandA",
+                product_name="BrandA 43 inch FHD monitor",
+                datasheet_url="https://example.com/monitor-bad.pdf",
+                score=0.97,
+            ),
+            ProductVectorMatch(
+                vector_key="monitor-good",
+                product_type="Monitor",
+                supplier="BrandB",
+                product_name="BrandB 27 inch 4K monitor",
+                datasheet_url="https://example.com/monitor-good.pdf",
+                score=0.78,
+            ),
+        ],
+    )
+
+    assert [match.vector_key for match in matches] == ["monitor-good"]
+
+
 def test_pipeline_retrieve_vector_matches_prefers_datasheet_with_better_spec_relevance() -> None:
     pipeline = object.__new__(TbmtPipeline)
     pipeline._settings = SimpleNamespace(

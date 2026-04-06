@@ -87,6 +87,8 @@ _DATASHEET_NEGATIVE_HINTS = (
 )
 _MODEL_TOKEN_PATTERN = re.compile(r"\b[a-z]{1,6}[-_ ]?\d{2,}[a-z0-9-]{0,}\b", re.IGNORECASE)
 _XNK_SPEC_URL_PREFIX = "https://xnk.local/spec/"
+_SCHEMA_NUMBER_PATTERN = re.compile(r"-?\d+(?:[.,]\d+)?")
+_SCHEMA_TOKEN_PATTERN = re.compile(r"[a-z0-9]+")
 _CAMERA_TERMS = (
     "camera",
     "ip camera",
@@ -1412,7 +1414,7 @@ class TbmtPipeline:
         self._repository = runtime.repository
         self._logger = runtime.logger
 
-        # Khởi tạo các thành phần theo thứ tự của pipeline:
+        # Kh?i t?o c�c th�nh ph?n theo th? t? c?a pipeline:
         # crawl TBMT -> tải/extract file -> classify/spec -> match/retrieve -> lưu DB.
         self._search_crawler = TbmtSearchCrawler(
             base_url=self._settings.base_url,
@@ -1573,7 +1575,7 @@ class TbmtPipeline:
         return metrics
 
     async def _process_one(self, result: SearchResult, metrics: RunMetrics) -> None:
-        # Bước 1: vào trang chi tiết để lấy danh sách tài liệu kỹ thuật của TBMT.
+        # Bu?c 1: v�o trang chi ti?t d? l?y danh s�ch t�i li?u k? thu?t c?a TBMT.
         try:
             detail = await self._detail_crawler.fetch_detail(
                 detail_url=result.detail_url,
@@ -1667,8 +1669,8 @@ class TbmtPipeline:
 
         raw_text = "\n\n".join(text_chunks)
 
-        # Chỉ tiếp tục những gói được classifier xác nhận là hardware.
-        # Đây là "cửa lọc" quan trọng để tránh đưa noise vào spec/matching/vector DB.
+        # Ch? ti?p t?c nh?ng g�i du?c classifier x�c nh?n l� hardware.
+        # ��y l� "c?a l?c" quan tr?ng d? tr�nh dua noise v�o spec/matching/vector DB.
         classification = self._classifier.classify(raw_text)
         if not classification.is_hardware:
             if classification.reason_code == NON_HARDWARE_PROCUREMENT:
@@ -1726,7 +1728,7 @@ class TbmtPipeline:
             )
             return
 
-        # Tách technical spec thành từng block thiết bị để retrieval theo từng item,
+        # T�ch technical spec th�nh t?ng block thi?t b? d? retrieval theo t?ng item,
         # đồng thời tổng hợp supplier hint cho mục đích hiển thị và lưu kết quả.
         device_blocks = self._device_matcher.extract_device_blocks(
             technical_spec_text=enriched_spec_text,
@@ -1749,21 +1751,43 @@ class TbmtPipeline:
             supplier_hints_by_product_type=supplier_hints_by_product_type,
         )
         normalized_specs_by_block = self._extract_tbmt_normalized_specs_by_block(device_blocks)
-        normalized_tbmt_count = self._replace_tbmt_normalized_specs(
-            ma_tbmt=result.ma_tbmt,
-            device_blocks=device_blocks,
-            normalized_specs_by_block=normalized_specs_by_block,
-        )
-        vector_count = self._upsert_product_vectors(
-            ma_tbmt=result.ma_tbmt,
-            device_blocks=device_blocks,
-        )
-        device_matches = self._retrieve_vector_matches(
-            device_blocks,
-            normalized_specs_by_block=normalized_specs_by_block,
-        )
-        matched_product_name = TbmtDeviceMatcher.format_matched_product_names(device_matches)
-        datasheet_url = TbmtDeviceMatcher.format_datasheet_urls(device_matches)
+        with self._repository.begin():
+            normalized_tbmt_count = self._replace_tbmt_normalized_specs(
+                ma_tbmt=result.ma_tbmt,
+                device_blocks=device_blocks,
+                normalized_specs_by_block=normalized_specs_by_block,
+                commit=False,
+            )
+            vector_count = self._upsert_product_vectors(
+                ma_tbmt=result.ma_tbmt,
+                device_blocks=device_blocks,
+                commit=False,
+            )
+            device_matches = self._retrieve_vector_matches(
+                device_blocks,
+                normalized_specs_by_block=normalized_specs_by_block,
+            )
+            matched_product_name = TbmtDeviceMatcher.format_matched_product_names(device_matches)
+            datasheet_url = TbmtDeviceMatcher.format_datasheet_urls(device_matches)
+
+            upsert_action = self._repository.upsert_record_by_ma_tbmt(
+                TbmtInsertData(
+                    ma_tbmt=result.ma_tbmt,
+                    title=result.title,
+                    product_type=product_type_summary,
+                    technical_spec_text=enriched_spec_text,
+                    matched_product_name=matched_product_name,
+                    datasheet_url=datasheet_url,
+                    source_url=result.detail_url,
+                    raw_extracted_text=raw_text,
+                    spec_extractor_version=TECHNICAL_SPEC_EXTRACTOR_VERSION,
+                    suppliers=suppliers,
+                ),
+                commit=False,
+            )
+
+        # B?n ghi TBMT luu summary c?p g�i th?u; vector rows d� du?c c?p nh?t ri�ng ? ph�a tr�n
+        # d? ph?c v? retrieval c?p thi?t b? cho c�c l?n ch?y sau.
         self._logger.info(
             "device_matching_completed",
             extra={
@@ -1774,23 +1798,6 @@ class TbmtPipeline:
                 "datasheet_count": sum(1 for item in device_matches if item.datasheet_url),
                 "normalized_tbmt_count": normalized_tbmt_count,
             },
-        )
-
-        # Bản ghi TBMT lưu summary cấp gói thầu; vector rows đã được cập nhật riêng ở phía trên
-        # để phục vụ retrieval cấp thiết bị cho các lần chạy sau.
-        upsert_action = self._repository.upsert_record_by_ma_tbmt(
-            TbmtInsertData(
-                ma_tbmt=result.ma_tbmt,
-                title=result.title,
-                product_type=product_type_summary,
-                technical_spec_text=enriched_spec_text,
-                matched_product_name=matched_product_name,
-                datasheet_url=datasheet_url,
-                source_url=result.detail_url,
-                raw_extracted_text=raw_text,
-                spec_extractor_version=TECHNICAL_SPEC_EXTRACTOR_VERSION,
-                suppliers=suppliers,
-            )
         )
         if upsert_action != "failed":
             metrics.success_count += 1
@@ -1828,8 +1835,8 @@ class TbmtPipeline:
 
         # XNK chỉ can thiệp theo 3 mode:
         # - fallback khi spec rỗng
-        # - append khi spec quá ngắn
-        # - chỉ sửa product_type nếu spec hiện tại đã đủ dài
+        # - append khi spec qu� ng?n
+        # - ch? s?a product_type n?u spec hi?n t?i d� d? d�i
         hint_product_type, hint_spec = select_xnk_spec_hint(
             hints_by_product_type=self._xnk_spec_hints_by_product_type,
             preferred_product_type=normalized_product_type,
@@ -1936,6 +1943,15 @@ class TbmtPipeline:
             )
         return upserted
 
+    def _build_retrieval_service(self):
+        from src.services.retrieval_service import DatasheetRetrievalService
+
+        return DatasheetRetrievalService(
+            settings=self._settings,
+            repository=self._repository,
+            vector_indexer=self._vector_indexer,
+        )
+
     @staticmethod
     def _build_xnk_spec_url(product_type: str) -> str:
         slug = re.sub(r"[^a-z0-9]+", "-", (product_type or "").strip().lower()).strip("-")
@@ -1964,7 +1980,7 @@ class TbmtPipeline:
                     extra={"event": "cleanup_failed", "file_path": str(file_path)},
                 )
 
-    def _upsert_product_vectors(self, ma_tbmt: str, device_blocks) -> int:
+    def _upsert_product_vectors(self, ma_tbmt: str, device_blocks, *, commit: bool = True) -> int:
         if not self._settings.vector_index_enabled:
             return 0
 
@@ -2028,7 +2044,7 @@ class TbmtPipeline:
 
         if not vector_rows:
             return 0
-        upserted_count = self._repository.upsert_product_vectors(vector_rows)
+        upserted_count = self._repository.upsert_product_vectors(vector_rows, commit=commit)
         self._logger.info(
             "product_vector_indexed",
             extra={
@@ -2063,6 +2079,7 @@ class TbmtPipeline:
         ma_tbmt: str,
         device_blocks,
         normalized_specs_by_block: dict[int, list[Any]] | None = None,
+        commit: bool = True,
     ) -> int:
         normalized_specs_by_block = normalized_specs_by_block or {}
         items: list[TbmtNormalizedSpecInsertData] = []
@@ -2096,7 +2113,7 @@ class TbmtPipeline:
                     ),
                 )
             )
-        written = self._repository.replace_tbmt_normalized_specs(ma_tbmt=ma_tbmt, items=items)
+        written = self._repository.replace_tbmt_normalized_specs(ma_tbmt=ma_tbmt, items=items, commit=commit)
         self._logger.info(
             "tbmt_normalized_specs_updated",
             extra={
@@ -2112,62 +2129,18 @@ class TbmtPipeline:
     def _retrieve_vector_matches(self, device_blocks, *, normalized_specs_by_block: dict[int, list[Any]] | None = None) -> list[DeviceMatch]:
         # Cho mỗi block thiết bị:
         # build query -> lấy candidate theo vector -> rerank theo datasheet -> format URL để hiển thị/lưu.
+        retrieval_service = self._build_retrieval_service()
         output: list[DeviceMatch] = []
         normalized_specs_by_block = normalized_specs_by_block or {}
-        retrieval_top_k = max(1, int(self._settings.vector_retrieval_top_k))
-        retrieval_min_score = float(self._settings.vector_retrieval_min_score)
-        quality_min_score = float(self._settings.vector_url_quality_min_score)
-        quality_weight = float(self._settings.vector_url_quality_weight)
-        xnk_retrieval_enabled = bool(getattr(self._settings, "xnk_retrieval_enabled", True))
-        strict_product_type_matching = bool(
-            getattr(self._settings, "vector_strict_product_type_matching", True)
-        )
         for block in device_blocks:
             normalized_specs = normalized_specs_by_block.get(int(getattr(block, "index", 0) or 0), [])
-            effective_block_text = build_normalized_tbmt_query_text(
-                technical_spec_text=block.text,
-                normalized_specs=normalized_specs,
-            )
-            query_text = self.build_vector_query_text(
-                block_label=block.label,
-                block_text=block.text,
-                product_type=block.product_type,
-                normalized_specs=normalized_specs,
-            )
-            query_embedding = self._vector_indexer.embed_text(query_text)
-            matches = self._collect_compatible_vector_matches(
-                repository=self._repository,
-                query_embedding=query_embedding,
-                product_type=block.product_type,
-                block_label=block.label,
-                block_text=block.text,
-                min_score=retrieval_min_score,
-                top_k=retrieval_top_k,
-                xnk_retrieval_enabled=xnk_retrieval_enabled,
-                strict_product_type_matching=strict_product_type_matching,
-            )
-            matches = self._rerank_matches_by_datasheet_relevance(
-                repository=self._repository,
-                technical_spec_text=effective_block_text,
-                product_type=block.product_type,
-                matches=matches,
-            )
-            matches = self._dedupe_ranked_matches(matches)
-            display_matches = matches[:retrieval_top_k]
-            matched = display_matches[0] if display_matches else None
-            ranked_urls = self._format_ranked_datasheet_urls(
-                matches=display_matches,
-                product_type=block.product_type,
-                min_quality_score=quality_min_score,
-                quality_weight=quality_weight,
-            )
             output.append(
-                DeviceMatch(
-                    index=block.index,
-                    label=block.label,
-                    product_type=block.product_type,
-                    matched_product_name=matched.product_name if matched is not None else None,
-                    datasheet_url=ranked_urls,
+                retrieval_service.build_device_match(
+                    index=int(getattr(block, "index", 0) or 0),
+                    label=str(getattr(block, "label", "") or ""),
+                    technical_spec_text=str(getattr(block, "text", "") or ""),
+                    product_type=getattr(block, "product_type", None),
+                    normalized_specs=normalized_specs,
                 )
             )
         return output
@@ -2225,7 +2198,7 @@ class TbmtPipeline:
         filtered: list = []
 
         # Quét candidate pool theo từng mức mở rộng dần.
-        # Cách này giữ retrieval nhanh ở case đơn giản, nhưng vẫn đủ room cho case khó.
+        # C�ch n�y gi? retrieval nhanh ? case don gi?n, nhung v?n d? room cho case kh�.
         for pool_size in cls._candidate_pool_sizes(candidate_pool_k, max_candidate_pool_k):
             scoped_matches = list(
                 repository.search_product_vector_matches(
@@ -2310,7 +2283,7 @@ class TbmtPipeline:
             return filtered
 
         # Chỉ fallback sang pool không scope product_type khi strict matching bị tắt.
-        # Đây là lựa chọn "mở rộng có kiểm soát", không phải mặc định.
+        # ��y l� l?a ch?n "m? r?ng c� ki?m so�t", kh�ng ph?i m?c d?nh.
         fallback_filtered: list = []
         fallback_pool_start = max(candidate_pool_k * 2, 40)
         fallback_pool_max = max(fallback_pool_start, 160)
@@ -2749,6 +2722,7 @@ class TbmtPipeline:
         technical_spec_text: str,
         product_type: str | None,
         matches,
+        normalized_specs: list[Any] | None = None,
     ):
         if not matches:
             return list(matches)
@@ -2782,15 +2756,16 @@ class TbmtPipeline:
         if not any((content_map, raw_text_map, structured_spec_map, normalized_spec_map)):
             return list(matches)
 
-        scored_items: list[tuple[int, int, int, float, float, int, object]] = []
+        scored_items: list[tuple[int, int, int, int, float, float, int, object]] = []
         for index, item in enumerate(matches):
             url = (getattr(item, "datasheet_url", "") or "").strip()
             normalized = cls._normalize_datasheet_url(url)
+            candidate_normalized_specs = normalized_spec_map.get(normalized, [])
             datasheet_content = build_datasheet_relevance_corpus(
                 datasheet_content=content_map.get(normalized, ""),
                 datasheet_raw_text=raw_text_map.get(normalized, ""),
                 structured_specs=structured_spec_map.get(normalized, []),
-                normalized_specs=normalized_spec_map.get(normalized),
+                normalized_specs=candidate_normalized_specs,
             )
             within_type_score = cls._score_within_type_compatibility(
                 technical_spec_text=technical_spec_text,
@@ -2808,6 +2783,13 @@ class TbmtPipeline:
             )
             if camera_subtype_score < 0:
                 continue
+            schema_score, _, _, schema_reject = cls._score_normalized_schema_alignment(
+                required_specs=normalized_specs,
+                candidate_specs=candidate_normalized_specs,
+                product_type=product_type,
+            )
+            if schema_reject:
+                continue
             relevance_score = score_datasheet_relevance(
                 technical_spec_text=technical_spec_text,
                 datasheet_content=datasheet_content,
@@ -2822,6 +2804,7 @@ class TbmtPipeline:
                 (
                     within_type_score,
                     camera_subtype_score,
+                    schema_score,
                     relevance_score,
                     quality_score,
                     vector_score,
@@ -2833,8 +2816,174 @@ class TbmtPipeline:
         if not scored_items:
             return list(matches)
 
-        scored_items.sort(key=lambda value: (value[0], value[1], value[2], value[3], value[4], value[5]), reverse=True)
+        scored_items.sort(
+            key=lambda value: (value[0], value[1], value[2], value[3], value[4], value[5], value[6]),
+            reverse=True,
+        )
         return [item[-1] for item in scored_items]
+
+    @staticmethod
+    def _normalized_spec_entry_value(item: Any, key: str) -> str:
+        if isinstance(item, dict):
+            value = item.get(key)
+        else:
+            value = getattr(item, key, None)
+        return str(value or "").strip()
+
+    @staticmethod
+    def _normalized_spec_entry_bool(item: Any, key: str) -> bool:
+        if isinstance(item, dict):
+            value = item.get(key)
+        else:
+            value = getattr(item, key, None)
+        if isinstance(value, bool):
+            return value
+        normalized = str(value or "").strip().lower()
+        return normalized in {"1", "true", "yes", "required", "must"}
+
+    @classmethod
+    def _parse_first_numeric_value(cls, value: str) -> float | None:
+        match = _SCHEMA_NUMBER_PATTERN.search(str(value or ""))
+        if not match:
+            return None
+        try:
+            return float(match.group(0).replace(",", "."))
+        except ValueError:
+            return None
+
+    @classmethod
+    def _schema_values_match(
+        cls,
+        *,
+        comparator: str,
+        required_value: str,
+        candidate_value: str,
+    ) -> bool:
+        normalized_required = cls._normalize_match_text(required_value)
+        normalized_candidate = cls._normalize_match_text(candidate_value)
+        if not normalized_required or not normalized_candidate:
+            return False
+
+        normalized_comparator = cls._normalize_match_text(comparator) or "exact"
+        if normalized_comparator in {"numeric_min", "numeric_max", "numeric_exactish"}:
+            required_number = cls._parse_first_numeric_value(normalized_required)
+            candidate_number = cls._parse_first_numeric_value(normalized_candidate)
+            if required_number is None or candidate_number is None:
+                return False
+            if normalized_comparator == "numeric_min":
+                return candidate_number + 1e-9 >= required_number
+            if normalized_comparator == "numeric_max":
+                return candidate_number <= required_number + 1e-9
+            tolerance = max(0.5, abs(required_number) * 0.15)
+            return abs(candidate_number - required_number) <= tolerance
+
+        if normalized_comparator == "contains":
+            if normalized_required in normalized_candidate:
+                return True
+            required_tokens = {token for token in _SCHEMA_TOKEN_PATTERN.findall(normalized_required) if len(token) >= 2}
+            candidate_tokens = {token for token in _SCHEMA_TOKEN_PATTERN.findall(normalized_candidate) if len(token) >= 2}
+            return bool(required_tokens) and required_tokens.issubset(candidate_tokens)
+
+        if normalized_comparator == "token_overlap":
+            required_tokens = {token for token in _SCHEMA_TOKEN_PATTERN.findall(normalized_required) if len(token) >= 2}
+            candidate_tokens = {token for token in _SCHEMA_TOKEN_PATTERN.findall(normalized_candidate) if len(token) >= 2}
+            return bool(required_tokens and candidate_tokens and required_tokens.intersection(candidate_tokens))
+
+        return normalized_required == normalized_candidate
+
+    @classmethod
+    def _score_normalized_schema_alignment(
+        cls,
+        *,
+        required_specs: list[Any] | None,
+        candidate_specs: list[Any] | None,
+        product_type: str | None = None,
+    ) -> tuple[int, int, int, bool]:
+        required_items = [item for item in (required_specs or []) if item is not None]
+        candidate_items = [item for item in (candidate_specs or []) if item is not None]
+        if not required_items or not candidate_items:
+            return 0, 0, 0, False
+
+        required_by_field: dict[str, dict[str, Any]] = {}
+        for item in required_items:
+            field_name = cls._normalized_spec_entry_value(item, "field_name")
+            normalized_value = cls._normalized_spec_entry_value(item, "normalized_value") or cls._normalized_spec_entry_value(item, "value")
+            comparator = cls._normalized_spec_entry_value(item, "comparator")
+            if not field_name or not normalized_value:
+                continue
+            required_by_field[field_name] = {
+                "value": normalized_value,
+                "comparator": comparator or "exact",
+                "required": cls._normalized_spec_entry_bool(item, "required"),
+            }
+
+        candidate_by_field: dict[str, dict[str, Any]] = {}
+        for item in candidate_items:
+            field_name = cls._normalized_spec_entry_value(item, "field_name")
+            normalized_value = cls._normalized_spec_entry_value(item, "normalized_value") or cls._normalized_spec_entry_value(item, "value")
+            comparator = cls._normalized_spec_entry_value(item, "comparator")
+            if not field_name or not normalized_value:
+                continue
+            candidate_by_field[field_name] = {
+                "value": normalized_value,
+                "comparator": comparator or "exact",
+            }
+
+        if not required_by_field or not candidate_by_field:
+            return 0, 0, 0, False
+
+        matched = 0
+        mismatched = 0
+        missing_required = 0
+        mismatched_required = 0
+        matched_required = 0
+        score = 0
+        for field_name, required_entry in required_by_field.items():
+            candidate_entry = candidate_by_field.get(field_name)
+            is_required = bool(required_entry.get("required"))
+            if candidate_entry is None:
+                if is_required:
+                    missing_required += 1
+                    score -= 8
+                continue
+
+            comparator = required_entry["comparator"] or candidate_entry["comparator"] or "exact"
+            if cls._schema_values_match(
+                comparator=comparator,
+                required_value=required_entry["value"],
+                candidate_value=candidate_entry["value"],
+            ):
+                matched += 1
+                score += 6 if is_required else 4
+                if is_required:
+                    matched_required += 1
+            else:
+                mismatched += 1
+                score -= 12 if is_required else 5
+                if is_required:
+                    mismatched_required += 1
+
+        if matched >= 2:
+            score += 1
+        if matched == 0 and (mismatched > 0 or missing_required > 0):
+            score -= 2
+        required_failures = missing_required + mismatched_required
+        should_reject = required_failures >= 2
+
+        normalized_product_type = cls._normalize_match_text(product_type)
+        if normalized_product_type == "monitor":
+            # Hard-fail when both monitor core fields are absent from candidate normalized specs.
+            if {
+                "resolution",
+                "screen_size_inch",
+            }.issubset(required_by_field.keys()) and not (
+                ("resolution" in candidate_by_field) or ("screen_size_inch" in candidate_by_field)
+            ):
+                should_reject = True
+
+        if matched_required == 0 and required_failures > 0:
+            score -= 2
+        return score, matched, mismatched, should_reject
 
     @classmethod
     def _score_within_type_compatibility(
@@ -5015,7 +5164,7 @@ class TbmtPipeline:
 
     def _extract_datasheet_text(self, *, ma_tbmt: str, product_type: str, datasheet_url: str) -> str | None:
         # Datasheet được tải và trích xuất theo luồng riêng, sau đó cắt ngưỡng
-        # để tránh đưa văn bản quá dài vào product profile/vector document.
+        # d? tr�nh dua van b?n qu� d�i v�o product profile/vector document.
         downloaded_path: Path | None = None
         try:
             downloaded = self._datasheet_downloader.download(datasheet_url)

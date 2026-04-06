@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import re
 from dataclasses import asdict, dataclass
+from typing import Any
 
 from src.services.datasheet_relevance import normalize_for_spec_match
 
@@ -31,10 +32,11 @@ class NormalizedDatasheetSpecEntry:
     comparator: str
     unit: str | None = None
     source_label: str | None = None
+    required: bool = False
 
-    def to_dict(self) -> dict[str, str]:
+    def to_dict(self) -> dict[str, Any]:
         payload = asdict(self)
-        return {key: value for key, value in payload.items() if value not in (None, "")}
+        return {key: value for key, value in payload.items() if value not in (None, "", False)}
 
 
 MONITOR_NORMALIZED_SPEC_FIELDS: tuple[NormalizedSpecFieldDefinition, ...] = (
@@ -45,6 +47,7 @@ MONITOR_NORMALIZED_SPEC_FIELDS: tuple[NormalizedSpecFieldDefinition, ...] = (
         canonical_unit="inch",
         comparator="numeric_exactish",
         aliases=("screen size", "display size", "diagonal", "display diagonal", "panel size", "inch"),
+        required=True,
         description="Primary panel diagonal used for direct size matching.",
     ),
     NormalizedSpecFieldDefinition(
@@ -53,6 +56,7 @@ MONITOR_NORMALIZED_SPEC_FIELDS: tuple[NormalizedSpecFieldDefinition, ...] = (
         value_kind="enum",
         comparator="exact",
         aliases=("resolution", "native resolution", "max resolution", "display resolution", "uhd", "4k", "fhd", "qhd"),
+        required=True,
         description="Canonical display resolution such as 3840 x 2160.",
     ),
     NormalizedSpecFieldDefinition(
@@ -158,6 +162,7 @@ CAMERA_NORMALIZED_SPEC_FIELDS: tuple[NormalizedSpecFieldDefinition, ...] = (
         value_kind="text",
         comparator="contains",
         aliases=("image sensor", "sensor", "cmos"),
+        required=True,
         description="Sensor format such as 1/2.8 inch CMOS.",
     ),
     NormalizedSpecFieldDefinition(
@@ -166,6 +171,7 @@ CAMERA_NORMALIZED_SPEC_FIELDS: tuple[NormalizedSpecFieldDefinition, ...] = (
         value_kind="enum",
         comparator="exact",
         aliases=("resolution", "max resolution", "4mp", "8mp", "2mp"),
+        required=True,
         description="Canonical camera resolution or megapixel class.",
     ),
     NormalizedSpecFieldDefinition(
@@ -230,10 +236,84 @@ CAMERA_NORMALIZED_SPEC_FIELDS: tuple[NormalizedSpecFieldDefinition, ...] = (
     ),
 )
 
+SERVER_NORMALIZED_SPEC_FIELDS: tuple[NormalizedSpecFieldDefinition, ...] = (
+    NormalizedSpecFieldDefinition(
+        field_name="cpu_model",
+        display_label="CPU",
+        value_kind="text",
+        comparator="contains",
+        aliases=("cpu", "processor", "xeon", "epyc"),
+        required=True,
+        description="Primary processor family or model.",
+    ),
+    NormalizedSpecFieldDefinition(
+        field_name="memory_ram_gb",
+        display_label="Memory",
+        value_kind="number",
+        canonical_unit="GB",
+        comparator="numeric_min",
+        aliases=("memory", "internal memory", "ram", "ddr4", "ddr5"),
+        required=True,
+        description="Installed memory normalized to gigabytes.",
+    ),
+    NormalizedSpecFieldDefinition(
+        field_name="storage_capacity_gb",
+        display_label="Storage Capacity",
+        value_kind="number",
+        canonical_unit="GB",
+        comparator="numeric_min",
+        aliases=("total storage capacity", "storage capacity", "hdd", "ssd", "nvme"),
+        description="Total storage capacity normalized to gigabytes.",
+    ),
+    NormalizedSpecFieldDefinition(
+        field_name="storage_type",
+        display_label="Storage Type",
+        value_kind="enum",
+        comparator="token_overlap",
+        aliases=("storage media", "ssd", "hdd", "nvme", "sas", "sata"),
+        description="Primary storage medium such as SSD or HDD.",
+    ),
+    NormalizedSpecFieldDefinition(
+        field_name="form_factor",
+        display_label="Form Factor",
+        value_kind="text",
+        comparator="contains",
+        aliases=("form factor", "chassis type", "rack", "tower", "1u", "2u"),
+        description="Server chassis form factor such as Rack (1U) or Tower.",
+    ),
+    NormalizedSpecFieldDefinition(
+        field_name="power_supply_w",
+        display_label="Power Supply",
+        value_kind="number",
+        canonical_unit="W",
+        comparator="numeric_min",
+        aliases=("power supply", "power", "watt"),
+        description="Nominal power supply capacity in watts.",
+    ),
+    NormalizedSpecFieldDefinition(
+        field_name="operating_system",
+        display_label="Operating System",
+        value_kind="text",
+        comparator="contains",
+        aliases=("operating system", "os", "windows server"),
+        description="Installed or supported operating system.",
+    ),
+    NormalizedSpecFieldDefinition(
+        field_name="warranty_months",
+        display_label="Warranty",
+        value_kind="number",
+        canonical_unit="months",
+        comparator="numeric_min",
+        aliases=("warranty", "warranty period", "bao hanh"),
+        description="Warranty duration normalized to months.",
+    ),
+)
+
 
 NORMALIZED_SPEC_SCHEMA_BY_PRODUCT_TYPE: dict[str, tuple[NormalizedSpecFieldDefinition, ...]] = {
     "Monitor": MONITOR_NORMALIZED_SPEC_FIELDS,
     "Camera": CAMERA_NORMALIZED_SPEC_FIELDS,
+    "Server": SERVER_NORMALIZED_SPEC_FIELDS,
 }
 
 _NUMBER_PATTERN = re.compile(r"\d+(?:[.,]\d+)?")
@@ -249,6 +329,11 @@ _METER_PATTERN = re.compile(r"(\d+(?:[.,]\d+)?)\s*(?:m|meter|met)\b", re.IGNOREC
 _FPS_PATTERN = re.compile(r"(\d+(?:[.,]\d+)?)\s*fps\b", re.IGNORECASE)
 _DB_PATTERN = re.compile(r"\b\d+(?:[.,]\d+)?\s*d[bB]\b")
 _PROTECTION_TOKEN_PATTERN = re.compile(r"\b(?:IP\d{2,3}|IK\d{2})\b", re.IGNORECASE)
+_CAPACITY_PATTERN = re.compile(r"(\d+(?:[.,]\d+)?)\s*(tb|gb|mb)\b", re.IGNORECASE)
+_MULTIPLIED_CAPACITY_PATTERN = re.compile(r"(\d+)\s*x\s*(\d+(?:[.,]\d+)?)\s*(tb|gb|mb)\b", re.IGNORECASE)
+_POWER_PATTERN = re.compile(r"(\d+(?:[.,]\d+)?)\s*w\b", re.IGNORECASE)
+_YEAR_PATTERN = re.compile(r"(\d+(?:[.,]\d+)?)\s*(?:years?|year\(s\)|nam|năm)\b", re.IGNORECASE)
+_MONTH_PATTERN = re.compile(r"(\d+(?:[.,]\d+)?)\s*(?:months?|month\(s\)|thang|tháng)\b", re.IGNORECASE)
 _RESOLUTION_NAME_MAP = {
     "full hd": "1920 x 1080",
     "fhd": "1920 x 1080",
@@ -287,7 +372,7 @@ def serialize_normalized_datasheet_specs(entries: list[NormalizedDatasheetSpecEn
     return json.dumps([entry.to_dict() for entry in entries], ensure_ascii=True, separators=(",", ":"))
 
 
-def deserialize_normalized_datasheet_specs(payload: str | None) -> list[dict[str, str]]:
+def deserialize_normalized_datasheet_specs(payload: str | None) -> list[dict[str, Any]]:
     if not payload:
         return []
     try:
@@ -296,7 +381,7 @@ def deserialize_normalized_datasheet_specs(payload: str | None) -> list[dict[str
         return []
     if not isinstance(decoded, list):
         return []
-    output: list[dict[str, str]] = []
+    output: list[dict[str, Any]] = []
     for item in decoded:
         if not isinstance(item, dict):
             continue
@@ -308,6 +393,7 @@ def deserialize_normalized_datasheet_specs(payload: str | None) -> list[dict[str
         comparator = str(item.get("comparator") or "").strip()
         unit = str(item.get("unit") or "").strip() or None
         source_label = str(item.get("source_label") or "").strip() or None
+        required = bool(item.get("required"))
         if not field_name or not display_label or not value or not normalized_value or not value_kind or not comparator:
             continue
         payload_item = {
@@ -322,6 +408,8 @@ def deserialize_normalized_datasheet_specs(payload: str | None) -> list[dict[str
             payload_item["unit"] = unit
         if source_label:
             payload_item["source_label"] = source_label
+        if required:
+            payload_item["required"] = True
         output.append(payload_item)
     return output
 
@@ -350,7 +438,7 @@ def build_normalized_specs_content_hash(
     return hashlib.sha256(encoded.encode("utf-8")).hexdigest()
 
 
-def extract_normalized_datasheet_specs(
+def extract_normalized_structured_specs(
     *,
     product_type: str | None,
     structured_specs: list[dict[str, str]] | None,
@@ -363,7 +451,22 @@ def extract_normalized_datasheet_specs(
         return _extract_monitor_normalized_specs(entries)
     if normalized_type == "Camera":
         return _extract_camera_normalized_specs(entries)
+    if normalized_type == "Server":
+        return _extract_server_normalized_specs(entries)
     return []
+
+
+def extract_normalized_datasheet_specs(
+    *,
+    product_type: str | None,
+    structured_specs: list[dict[str, str]] | None,
+) -> list[NormalizedDatasheetSpecEntry]:
+    # Datasheets already arrive as structured label/value pairs, so they can
+    # use the shared structured->normalized stage directly.
+    return extract_normalized_structured_specs(
+        product_type=product_type,
+        structured_specs=structured_specs,
+    )
 
 
 def _extract_monitor_normalized_specs(structured_specs: list[dict[str, str]]) -> list[NormalizedDatasheetSpecEntry]:
@@ -381,6 +484,7 @@ def _extract_monitor_normalized_specs(structured_specs: list[dict[str, str]]) ->
             comparator=definition.comparator,
             unit=unit or definition.canonical_unit,
             source_label=source_label or None,
+            required=definition.required,
         )
         existing = best.get(field_name)
         if existing is None or priority > existing[0]:
@@ -485,6 +589,7 @@ def _extract_camera_normalized_specs(structured_specs: list[dict[str, str]]) -> 
             comparator=definition.comparator,
             unit=unit or definition.canonical_unit,
             source_label=source_label or None,
+            required=definition.required,
         )
         existing = best.get(field_name)
         if existing is None or priority > existing[0]:
@@ -543,6 +648,90 @@ def _extract_camera_normalized_specs(structured_specs: list[dict[str, str]]) -> 
             parsed = _parse_protection_rating(value)
             if parsed:
                 add("protection_rating", value, parsed, source_label=label, priority=100)
+
+    ordered = [field_defs[field].field_name for field in field_defs]
+    return [best[field][1] for field in ordered if field in best]
+
+
+def _extract_server_normalized_specs(structured_specs: list[dict[str, str]]) -> list[NormalizedDatasheetSpecEntry]:
+    field_defs = {item.field_name: item for item in SERVER_NORMALIZED_SPEC_FIELDS}
+    best: dict[str, tuple[int, NormalizedDatasheetSpecEntry]] = {}
+
+    def add(field_name: str, raw_value: str, normalized_value: str, *, unit: str | None = None, source_label: str | None = None, priority: int = 10) -> None:
+        definition = field_defs[field_name]
+        entry = NormalizedDatasheetSpecEntry(
+            field_name=definition.field_name,
+            display_label=definition.display_label,
+            value=str(raw_value).strip(),
+            normalized_value=str(normalized_value).strip(),
+            value_kind=definition.value_kind,
+            comparator=definition.comparator,
+            unit=unit or definition.canonical_unit,
+            source_label=source_label or None,
+            required=definition.required,
+        )
+        existing = best.get(field_name)
+        if existing is None or priority > existing[0]:
+            best[field_name] = (priority, entry)
+
+    for item in structured_specs:
+        label = str(item.get("label") or "").strip()
+        value = str(item.get("value") or "").strip()
+        normalized_label = str(item.get("normalized_label") or "").strip()
+        if not label or not value:
+            continue
+        normalized_label_text = normalize_for_spec_match(label).replace("_", " ")
+        normalized_value = normalize_for_spec_match(value)
+
+        if normalized_label == "cpu" or "processor" in normalized_label_text or normalized_label_text == "cpu":
+            parsed = _parse_cpu_model(value)
+            if parsed:
+                priority = 100 if "model" in normalized_label_text or normalized_label == "cpu" else 70
+                add("cpu_model", value, parsed, source_label=label, priority=priority)
+
+        if normalized_label == "memory" or "memory" in normalized_label_text or normalized_label_text == "ram":
+            if "maximum internal memory" in normalized_label_text or "supported memory" in normalized_label_text:
+                pass
+            else:
+                parsed = _parse_capacity_gb(value)
+                if parsed:
+                    add("memory_ram_gb", value, parsed, unit="GB", source_label=label, priority=100)
+
+        if (
+            normalized_label in {"storage_capacity", "hard_disks"}
+            or normalized_label_text in {"storage capacity", "hard disks", "storage media"}
+            or "storage capacity" in normalized_label_text
+            or "storage" in normalized_label_text
+            or normalized_label_text in {"ssd", "hdd", "nvme"}
+        ):
+            parsed_capacity = _parse_capacity_gb(value)
+            if parsed_capacity:
+                priority = 100 if "total storage capacity" in normalized_label_text or normalized_label == "storage_capacity" else 70
+                add("storage_capacity_gb", value, parsed_capacity, unit="GB", source_label=label, priority=priority)
+            parsed_type = _parse_storage_type(value)
+            if parsed_type:
+                type_priority = 100 if "storage media" in normalized_label_text else 80
+                add("storage_type", value, parsed_type, source_label=label, priority=type_priority)
+
+        if normalized_label == "form_factor" or "form factor" in normalized_label_text or "chassis type" in normalized_label_text or "rack" in normalized_value or "tower" in normalized_value:
+            parsed = _parse_form_factor(value)
+            if parsed:
+                add("form_factor", value, parsed, source_label=label, priority=100)
+
+        if normalized_label == "power" or "power" in normalized_label_text:
+            parsed = _parse_power_watts(value)
+            if parsed:
+                add("power_supply_w", value, parsed, unit="W", source_label=label, priority=100)
+
+        if normalized_label == "window" or "operating system" in normalized_label_text or normalized_label_text == "os":
+            parsed = _parse_operating_system(value)
+            if parsed:
+                add("operating_system", value, parsed, source_label=label, priority=100)
+
+        if normalized_label == "warranty" or "warranty" in normalized_label_text or "bao hanh" in normalized_label_text:
+            parsed = _parse_warranty_months(value)
+            if parsed:
+                add("warranty_months", value, parsed, unit="months", source_label=label, priority=100)
 
     ordered = [field_defs[field].field_name for field in field_defs]
     return [best[field][1] for field in ordered if field in best]
@@ -718,6 +907,103 @@ def _parse_protection_rating(value: str) -> str:
         seen.add(token)
         tokens.append(token)
     return ", ".join(tokens)
+
+
+def _parse_cpu_model(value: str) -> str:
+    compact = re.sub(r"\s+", " ", value or "").strip()
+    return compact
+
+
+def _parse_capacity_gb(value: str) -> str:
+    compact = re.sub(r"\s+", " ", value or "").strip()
+    if not compact:
+        return ""
+
+    total_gb = 0.0
+    matched = False
+    for match in _MULTIPLIED_CAPACITY_PATTERN.finditer(compact):
+        try:
+            count = float(match.group(1))
+            amount = float(match.group(2).replace(",", "."))
+        except ValueError:
+            continue
+        total_gb += count * _capacity_to_gb(amount, match.group(3))
+        matched = True
+
+    if not matched:
+        unit_matches = list(_CAPACITY_PATTERN.finditer(compact))
+        if not unit_matches:
+            return ""
+        if len(unit_matches) == 1:
+            amount = float(unit_matches[0].group(1).replace(",", "."))
+            total_gb = _capacity_to_gb(amount, unit_matches[0].group(2))
+        else:
+            values = [
+                _capacity_to_gb(float(match.group(1).replace(",", ".")), match.group(2))
+                for match in unit_matches
+            ]
+            total_gb = max(values)
+
+    return _normalize_decimal(str(total_gb))
+
+
+def _capacity_to_gb(amount: float, unit: str) -> float:
+    normalized_unit = normalize_for_spec_match(unit)
+    if normalized_unit == "tb":
+        return amount * 1024.0
+    if normalized_unit == "mb":
+        return amount / 1024.0
+    return amount
+
+
+def _parse_storage_type(value: str) -> str:
+    lowered = normalize_for_spec_match(value)
+    if "nvme" in lowered:
+        return "NVMe"
+    if "ssd" in lowered:
+        return "SSD"
+    if "hdd" in lowered:
+        return "HDD"
+    if "sas" in lowered:
+        return "SAS"
+    if "sata" in lowered:
+        return "SATA"
+    return ""
+
+
+def _parse_form_factor(value: str) -> str:
+    compact = re.sub(r"\s+", " ", value or "").strip()
+    return compact
+
+
+def _parse_power_watts(value: str) -> str:
+    numeric_values: list[float] = []
+    for match in _POWER_PATTERN.finditer(value or ""):
+        try:
+            numeric_values.append(float(match.group(1).replace(",", ".")))
+        except ValueError:
+            continue
+    if not numeric_values:
+        return ""
+    return _normalize_decimal(str(max(numeric_values)))
+
+
+def _parse_operating_system(value: str) -> str:
+    compact = re.sub(r"\s+", " ", value or "").strip()
+    return compact
+
+
+def _parse_warranty_months(value: str) -> str:
+    for pattern, multiplier in ((_MONTH_PATTERN, 1.0), (_YEAR_PATTERN, 12.0)):
+        match = pattern.search(value or "")
+        if not match:
+            continue
+        try:
+            numeric = float(match.group(1).replace(",", "."))
+        except ValueError:
+            continue
+        return _normalize_decimal(str(numeric * multiplier))
+    return ""
 
 
 def _normalize_decimal(value: str) -> str:

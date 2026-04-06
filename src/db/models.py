@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from sqlalchemy import DateTime, Integer, String, Text, func
+from sqlalchemy import DateTime, Float, Integer, String, Text, func
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 
@@ -122,6 +122,88 @@ class DatasheetNormalizedSpec(Base):
     specs_json: Mapped[str] = mapped_column(Text, nullable=False)
     source_kind: Mapped[str | None] = mapped_column(String(64), nullable=True)
     content_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=False), nullable=False, server_default=func.now()
+    )
+
+
+class RequirementSearchAudit(Base):
+    __tablename__ = "requirement_search_audit"
+
+    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
+    request_id: Mapped[str] = mapped_column(String(255), unique=True, nullable=False, index=True)
+    file_name: Mapped[str] = mapped_column(String(255), nullable=False)
+    file_type: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    file_size_bytes: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    raw_text: Mapped[str | None] = mapped_column(Text, nullable=True)
+    technical_spec_text: Mapped[str | None] = mapped_column(Text, nullable=True)
+    display_technical_spec_text: Mapped[str | None] = mapped_column(Text, nullable=True)
+    product_type: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    requested_product_type: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    supplier: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    min_score: Mapped[float] = mapped_column(Float, nullable=False, default=0.0, server_default="0")
+    top_k: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    parse_confidence: Mapped[float] = mapped_column(Float, nullable=False, default=0.0, server_default="0")
+    total_devices: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    total_items: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=False), nullable=False, server_default=func.now()
+    )
+
+
+class RequirementSearchAuditBlock(Base):
+    __tablename__ = "requirement_search_audit_blocks"
+
+    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
+    request_id: Mapped[str] = mapped_column(String(255), nullable=False, index=True)
+    block_index: Mapped[int] = mapped_column(Integer, nullable=False)
+    device_name: Mapped[str | None] = mapped_column(Text, nullable=True)
+    product_type: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    technical_spec_text: Mapped[str | None] = mapped_column(Text, nullable=True)
+    display_technical_spec_text: Mapped[str | None] = mapped_column(Text, nullable=True)
+    matched_candidate_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    normalized_specs_json: Mapped[str] = mapped_column(Text, nullable=False)
+    requirement_schema_json: Mapped[str] = mapped_column(Text, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=False), nullable=False, server_default=func.now()
+    )
+
+
+class RequirementSearchAuditCandidate(Base):
+    __tablename__ = "requirement_search_audit_candidates"
+
+    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
+    request_id: Mapped[str] = mapped_column(String(255), nullable=False, index=True)
+    block_index: Mapped[int] = mapped_column(Integer, nullable=False)
+    rank: Mapped[int] = mapped_column(Integer, nullable=False)
+    datasheet_url: Mapped[str | None] = mapped_column(Text, nullable=True)
+    product_type: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    supplier: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    product_name: Mapped[str | None] = mapped_column(Text, nullable=True)
+    vector_key: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    source: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    score: Mapped[float] = mapped_column(Float, nullable=False, default=0.0, server_default="0")
+    passed: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    matched_constraints: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    missing_constraints: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    mismatched_constraints: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    exclusion_violations: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    soft_score: Mapped[float] = mapped_column(Float, nullable=False, default=0.0, server_default="0")
+    retrieval_spec_text: Mapped[str | None] = mapped_column(Text, nullable=True)
+    match_json: Mapped[str] = mapped_column(Text, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=False), nullable=False, server_default=func.now()
+    )
+
+
+class RequirementSearchAuditRelevantCandidate(Base):
+    __tablename__ = "requirement_search_audit_relevant_candidates"
+
+    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
+    request_id: Mapped[str] = mapped_column(String(255), nullable=False, index=True)
+    block_index: Mapped[int] = mapped_column(Integer, nullable=False)
+    normalized_url: Mapped[str] = mapped_column(String(2048), nullable=False, index=True)
+    datasheet_url: Mapped[str] = mapped_column(Text, nullable=False)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=False), nullable=False, server_default=func.now()
     )

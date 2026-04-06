@@ -30,10 +30,6 @@ from src.services.datasheet_relevance import (
     extract_relevant_datasheet_specs,
     format_technical_spec_text_for_display,
 )
-from src.services.tbmt_normalized_specs import (
-    build_normalized_tbmt_query_text,
-    extract_normalized_tbmt_specs,
-)
 
 
 ID_ROUTE = re.compile(r"^/tbmt/(?P<id>\d+)$")
@@ -1567,9 +1563,6 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
         self._send_json(HTTPStatus.OK, payload)
 
     def _serve_datasheet_search_upload(self) -> None:
-        from src.ai.device_matcher import GENERIC_PRODUCT_TYPE, TbmtDeviceMatcher
-        from src.ai.spec_extractor import TechnicalSpecExtractor
-
         content_length = parse_positive_int(
             self.headers.get("Content-Length"),
             default=0,
@@ -1620,75 +1613,44 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
             maximum=20,
         )
 
-        extracted_text = self._extract_uploaded_file_text(
+        use_case = self._build_upload_requirement_search_use_case()
+        result = use_case.execute(
             filename=str(uploaded.get("filename") or "upload"),
             content=file_bytes,
-        )
-        if not extracted_text.strip():
-            raise ValueError("Could not extract text from uploaded file")
-
-        spec_extractor = TechnicalSpecExtractor()
-        extracted_spec = spec_extractor.extract(extracted_text)
-        technical_spec_text = (extracted_spec.technical_spec_text or extracted_text).strip()
-        fallback_product_type = requested_product_type or extracted_spec.product_type or GENERIC_PRODUCT_TYPE
-        device_matcher = TbmtDeviceMatcher(spec_extractor=spec_extractor, product_matcher=None)
-        device_blocks = device_matcher.extract_device_blocks(
-            technical_spec_text=technical_spec_text,
-            fallback_product_type=fallback_product_type,
-        )
-        raw_upload_text = extracted_text.strip()
-        if raw_upload_text and raw_upload_text != technical_spec_text:
-            raw_device_blocks = device_matcher.extract_device_blocks(
-                technical_spec_text=raw_upload_text,
-                fallback_product_type=fallback_product_type,
-            )
-            device_blocks = self._merge_upload_device_blocks(
-                primary_blocks=device_blocks,
-                fallback_blocks=raw_device_blocks,
-            )
-        if not device_blocks and technical_spec_text != extracted_text.strip():
-            technical_spec_text = extracted_text.strip()
-            device_blocks = device_matcher.extract_device_blocks(
-                technical_spec_text=technical_spec_text,
-                fallback_product_type=fallback_product_type,
-            )
-        if not device_blocks:
-            raise ValueError("Could not extract meaningful technical requirements from uploaded file")
-
-        block_results = self._search_upload_device_blocks(
-            device_blocks=device_blocks,
+            content_type=str(uploaded.get("content_type") or ""),
             requested_product_type=requested_product_type,
             supplier=supplier,
             min_score=min_score,
             top_k=top_k,
-            generic_product_type=GENERIC_PRODUCT_TYPE,
         )
-        device_rows = self._merge_duplicate_device_rows([entry["device_row"] for entry in block_results])
+        payload = result.to_dict()
+        device_rows = self._merge_duplicate_device_rows(
+            [dict(row) for row in payload.get("device_rows", [])]
+        )
         device_rows = self._sort_device_rows_for_display(device_rows)
-        flattened_items = [item for entry in block_results for item in entry["items"]]
-
-        payload = {
-            "file_name": str(uploaded.get("filename") or "upload"),
-            "file_size_bytes": len(file_bytes),
-            "technical_spec_text": technical_spec_text,
-            "display_technical_spec_text": self._format_display_technical_spec_text(
-                technical_spec_text,
-                product_type=requested_product_type or fallback_product_type,
+        payload["device_rows"] = device_rows
+        payload["total_devices"] = len(device_rows)
+        payload["total_items"] = len(payload.get("items", []))
+        payload["product_type"] = TbmtDeviceMatcher.summarize_product_types(
+            [str(row.get("product_type") or "") for row in device_rows],
+            fallback_product_type=(
+                requested_product_type
+                or str(payload.get("product_type") or "").strip()
+                or GENERIC_PRODUCT_TYPE
             ),
-            "product_type": TbmtDeviceMatcher.summarize_product_types(
-                [str(row.get("product_type") or "") for row in device_rows],
-                fallback_product_type=fallback_product_type,
-            ),
-            "requested_product_type": requested_product_type,
-            "supplier": supplier,
-            "min_score": min_score,
-            "top_k": top_k,
-            "total_devices": len(device_rows),
-            "total_items": len(flattened_items),
-            "device_rows": device_rows,
-            "items": flattened_items,
-        }
+        )
         self._send_json(HTTPStatus.OK, payload)
+
+    def _build_upload_requirement_search_use_case(self):
+        from src.use_cases.upload_requirement_search import UploadRequirementSearchUseCase
+
+        return UploadRequirementSearchUseCase(
+            settings=self.server.settings,
+            session_factory=getattr(self.server, "session_factory", None),
+            logger=getattr(self.server, "logger", None),
+            extract_text_fn=self._extract_uploaded_file_text,
+            prefetch_datasheet_contents_fn=self._prefetch_live_datasheet_contents,
+        )
 
     def _search_upload_device_blocks(
         self,
@@ -1878,87 +1840,33 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
         min_score: float,
         top_k: int,
     ) -> dict[str, Any]:
-        from src.ai.device_matcher import TbmtDeviceMatcher
         from src.ai.vector_index import SimpleVectorIndexer
         from src.db.repository import TbmtHardwareRepository
-        from src.services.pipeline import TbmtPipeline
+        from src.services.retrieval_service import DatasheetRetrievalService
 
-        effective_product_type = product_type or TbmtDeviceMatcher._infer_product_type_from_label(technical_spec)
-        normalized_tbmt_specs = extract_normalized_tbmt_specs(
-            technical_spec_text=technical_spec,
-            product_type=effective_product_type,
-            device_label=technical_spec,
-        )
-        effective_technical_spec = build_normalized_tbmt_query_text(
-            technical_spec_text=technical_spec,
-            normalized_specs=normalized_tbmt_specs,
-        )
         vector_indexer = SimpleVectorIndexer(dimensions=self.server.settings.vector_embedding_dimensions)
-        query_text = TbmtPipeline.build_vector_query_text(
-            block_label=technical_spec,
-            block_text=technical_spec,
-            product_type=effective_product_type,
-            normalized_specs=normalized_tbmt_specs,
-        )
-        query_embedding = vector_indexer.embed_text(query_text)
 
         with self.server.session_factory() as session:
             repository = TbmtHardwareRepository(session)
-            xnk_retrieval_enabled = bool(getattr(self.server.settings, "xnk_retrieval_enabled", True))
-            strict_product_type_matching = bool(
-                getattr(self.server.settings, "vector_strict_product_type_matching", False)
-            )
-            if supplier:
-                search_top_k = max(top_k, 25)
-                items = repository.search_product_vector_matches(
-                    query_embedding=query_embedding,
-                    product_type=effective_product_type,
-                    supplier=supplier,
-                    min_score=min_score,
-                    top_k=search_top_k,
-                )
-                items = TbmtPipeline._filter_incompatible_matches(
-                    matches=items,
-                    block_label=technical_spec,
-                    block_text=technical_spec,
-                    product_type=effective_product_type,
-                )
-                items = TbmtPipeline._filter_disabled_sources(
-                    matches=items,
-                    xnk_retrieval_enabled=xnk_retrieval_enabled,
-                )
-                items = TbmtPipeline._dedupe_ranked_matches(items)
-                items = TbmtPipeline._select_pre_rerank_candidates(
-                    matches=items,
-                    technical_spec_text=effective_technical_spec,
-                    product_type=effective_product_type,
-                    limit=max(top_k, 8),
-                )
-            else:
-                items = TbmtPipeline._collect_compatible_vector_matches(
-                    repository=repository,
-                    query_embedding=query_embedding,
-                    product_type=effective_product_type,
-                    block_label=technical_spec,
-                    block_text=technical_spec,
-                    min_score=min_score,
-                    top_k=top_k,
-                    xnk_retrieval_enabled=xnk_retrieval_enabled,
-                    strict_product_type_matching=strict_product_type_matching,
-                )
-            items = TbmtPipeline._rerank_matches_by_datasheet_relevance(
+            retrieval_service = DatasheetRetrievalService(
+                settings=self.server.settings,
                 repository=repository,
-                technical_spec_text=effective_technical_spec,
-                product_type=effective_product_type,
-                matches=items,
+                vector_indexer=vector_indexer,
             )
-            items = TbmtPipeline._dedupe_ranked_matches(items)[:top_k]
-            datasheet_urls = [item.datasheet_url for item in items if self._normalize_datasheet_url(item.datasheet_url)]
-            normalized_urls = [self._normalize_datasheet_url(url) for url in datasheet_urls]
-            datasheet_content_map = repository.get_datasheet_content_map(normalized_urls, max_chars=6000)
-            datasheet_raw_text_map = repository.get_datasheet_raw_text_map(normalized_urls, max_chars=0)
-            datasheet_structured_spec_map = repository.get_datasheet_structured_spec_map(normalized_urls)
-            datasheet_normalized_spec_map = repository.get_datasheet_normalized_spec_map(normalized_urls)
+            result = retrieval_service.search_datasheets_by_technical_spec(
+                technical_spec=technical_spec,
+                product_type=product_type,
+                supplier=supplier,
+                min_score=min_score,
+                top_k=top_k,
+            )
+            datasheet_urls = [
+                item.datasheet_url for item in result.matches if self._normalize_datasheet_url(item.datasheet_url)
+            ]
+            datasheet_content_map = result.datasheet_content_map
+            datasheet_raw_text_map = result.datasheet_raw_text_map
+            datasheet_structured_spec_map = result.datasheet_structured_spec_map
+            datasheet_normalized_spec_map = result.datasheet_normalized_spec_map
             datasheet_content_map = self._prefetch_live_datasheet_contents(
                 urls=datasheet_urls,
                 datasheet_content_map=datasheet_content_map,
@@ -1969,13 +1877,13 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
 
         return {
             "technical_spec": technical_spec,
-            "effective_technical_spec": effective_technical_spec,
-            "product_type": effective_product_type,
-            "requested_product_type": product_type,
-            "supplier": supplier,
-            "min_score": min_score,
-            "top_k": top_k,
-            "total_items": len(items),
+            "effective_technical_spec": result.effective_technical_spec,
+            "product_type": result.product_type,
+            "requested_product_type": result.requested_product_type,
+            "supplier": result.supplier,
+            "min_score": result.min_score,
+            "top_k": result.top_k,
+            "total_items": len(result.matches),
             "items": [
                 {
                     "vector_key": item.vector_key,
@@ -1994,7 +1902,14 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
                             datasheet_raw_text_map.get(self._normalize_datasheet_url(item.datasheet_url), "")
                             or (
                                 ""
-                                if datasheet_structured_spec_map.get(self._normalize_datasheet_url(item.datasheet_url), [])
+                                if (
+                                    datasheet_structured_spec_map.get(
+                                        self._normalize_datasheet_url(item.datasheet_url), []
+                                    )
+                                    or datasheet_normalized_spec_map.get(
+                                        self._normalize_datasheet_url(item.datasheet_url), []
+                                    )
+                                )
                                 else self._resolve_datasheet_content(
                                     url=item.datasheet_url,
                                     datasheet_content_map=datasheet_content_map,
@@ -2005,13 +1920,11 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
                         structured_specs=datasheet_structured_spec_map.get(
                             self._normalize_datasheet_url(item.datasheet_url), []
                         ),
-                        normalized_specs=datasheet_normalized_spec_map.get(
-                            self._normalize_datasheet_url(item.datasheet_url), []
-                        ),
+                        normalized_specs=result.normalized_specs,
                     ),
                     "score": round(item.score, 6),
                 }
-                for item in items
+                for item in result.matches
             ],
         }
 

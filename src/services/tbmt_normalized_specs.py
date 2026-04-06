@@ -7,7 +7,7 @@ from typing import Any
 
 from src.services.datasheet_normalized_specs import (
     NormalizedDatasheetSpecEntry,
-    extract_normalized_datasheet_specs,
+    extract_normalized_structured_specs,
     serialize_normalized_datasheet_specs,
     supports_normalized_specs,
 )
@@ -68,7 +68,7 @@ def extract_normalized_tbmt_specs(
     )
     if not pseudo_structured_specs:
         return []
-    return extract_normalized_datasheet_specs(
+    return extract_normalized_structured_specs(
         product_type=normalized_type,
         structured_specs=pseudo_structured_specs,
     )

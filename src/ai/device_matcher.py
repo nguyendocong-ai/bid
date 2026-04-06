@@ -302,6 +302,68 @@ ELECTRICAL_CABLE_LABEL_TERMS = (
     "iec 60227",
     "iec 60228",
 )
+FIBER_CABLE_LABEL_TERMS = (
+    "day nhay quang",
+    "cap quang",
+    "cap soi quang",
+    "fiber optic cable",
+    "fibre optic cable",
+    "fiber cable",
+    "fibre cable",
+    "patch cord",
+    "jumper cord",
+    "single mode",
+    "singlemode",
+    "multi mode",
+    "multimode",
+    "duplex",
+    "simplex",
+    "sc-lc",
+    "lc-sc",
+    "lc lc",
+    "sc sc",
+)
+FIBER_ENCLOSURE_LABEL_TERMS = (
+    "odf",
+    "be phoi quang",
+    "tu be phoi quang",
+    "hop phoi quang",
+    "optical distribution frame",
+    "fiber distribution frame",
+    "fibre distribution frame",
+)
+FIBER_ENCLOSURE_STRONG_TERMS = (
+    "be phoi quang",
+    "tu be phoi quang",
+    "hop phoi quang",
+    "optical distribution frame",
+    "fiber distribution frame",
+    "fibre distribution frame",
+)
+STRONG_CONDUIT_LABEL_TERMS = (
+    "ong nhua gan xoan",
+    "ong nhua xoan",
+    "ong nhua hdpe",
+    "ong hdpe",
+    "conduit",
+    "trunking",
+    "corrugated pipe",
+    "corrugated conduit",
+    "hdpe pipe",
+)
+PROTECTIVE_CABLE_LABEL_TERMS = (
+    "ong bao ve day",
+    "ong luon day",
+    "ong luon mem",
+    "ong nhua luon",
+)
+FIBER_INSTALLATION_TERMS = (
+    "lap dat",
+    "han noi",
+    "han quang",
+    "keo day",
+    "soi quang",
+)
 MEASUREMENT_INSTRUMENT_LABEL_TERMS = (
     "ban toc do",
     "do toc do",
@@ -1255,37 +1317,19 @@ class TbmtDeviceMatcher:
             )
         ):
             return "Biometric terminal"
-        if any(
-            token in normalized
-            for token in (
-                "ong nhua gan xoan",
-                "ong nhua xoan",
-                "ong nhua hdpe",
-                "ong hdpe",
-                "ong bao ve day",
-                "ong luon day",
-                "ong luon mem",
-                "ong nhua luon",
-                "conduit",
-                "trunking",
-                "corrugated pipe",
-                "corrugated conduit",
-                "hdpe pipe",
-            )
-        ):
+        if any(token in normalized for token in STRONG_CONDUIT_LABEL_TERMS):
             return "Conduit"
-        if any(
-            token in normalized
-            for token in (
-                "odf",
-                "be phoi quang",
-                "tu be phoi quang",
-                "hop phoi quang",
-                "optical distribution frame",
-                "fiber distribution frame",
-                "fibre distribution frame",
-            )
-        ):
+        if any(token in normalized for token in PROTECTIVE_CABLE_LABEL_TERMS):
+            return "Cable"
+        has_fiber_cable_signal = any(token in normalized for token in FIBER_CABLE_LABEL_TERMS)
+        has_fiber_installation_signal = any(token in normalized for token in FIBER_INSTALLATION_TERMS)
+        if any(token in normalized for token in FIBER_ENCLOSURE_LABEL_TERMS):
+            if has_fiber_cable_signal or has_fiber_installation_signal:
+                return "Cable"
+            if any(token in normalized for token in FIBER_ENCLOSURE_STRONG_TERMS):
+                return "Fiber enclosure"
+            if "odf" in normalized:
+                return "Cable"
             return "Fiber enclosure"
         if any(
             token in normalized

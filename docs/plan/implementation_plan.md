@@ -152,7 +152,7 @@ Nghiệm thu:
 - UI hỗ trợ đầy đủ bộ lọc theo rules.
 - API trả metadata phân trang và thứ tự ổn định.
 
-### Pha 8 - Vận Hành, Logging Và Tăng Cứng
+### Pha 8 - Vận Hành, Ghi Log Và Tăng Cứng
 
 Phạm vi:
 - Chạy cron hằng ngày.
@@ -339,7 +339,7 @@ Kế hoạch triển khai Samsung trước:
      - không chạy site crawl sâu mặc định
      - chỉ cho phép probe hẹp khi có cờ cấu hình riêng
 
-Logging cần bổ sung:
+Ghi log cần bổ sung:
 - `vendor_strategy_started`
 - `vendor_strategy_completed`
 - `vendor_strategy_failed`
@@ -386,7 +386,7 @@ Thứ tự thực hiện:
 4. Giữ `VendorApiDiscoveryStrategy` hiện tại của Samsung như fallback phụ, không phải đường chính.
 5. Bổ sung log/test, rồi mới mở rộng mô hình này sang Sony hoặc các vendor dynamic khác.
 
-## 10) Ke Hoach Datasheet Normalized Specs
+## 10) Kế hoạch Datasheet Normalized Specs
 
 Muc tieu:
 - Them lop `datasheet_normalized_specs` de dua spec tu dang text/label-value sang field chuan hoa, phuc vu:

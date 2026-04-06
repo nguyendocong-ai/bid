@@ -1,11 +1,11 @@
 from __future__ import annotations
 
 import json
-import math
 import re
 import time
 from dataclasses import dataclass
 from datetime import datetime, timedelta
+from typing import Sequence
 
 from sqlalchemy import asc, desc, func, or_, select
 from sqlalchemy.exc import IntegrityError, OperationalError
@@ -14,6 +14,10 @@ from sqlalchemy.orm import Session
 from src.db.models import (
     DatasheetMetadata,
     DatasheetNormalizedSpec,
+    RequirementSearchAudit,
+    RequirementSearchAuditBlock,
+    RequirementSearchAuditCandidate,
+    RequirementSearchAuditRelevantCandidate,
     DatasheetStructuredSpec,
     DatasheetTextCache,
     ProductVectorIndex,
@@ -101,6 +105,67 @@ class TbmtNormalizedSpecInsertData:
     entry_count: int = 0
     source_kind: str | None = None
     content_hash: str | None = None
+
+
+@dataclass(frozen=True)
+class RequirementSearchAuditInsertData:
+    request_id: str
+    file_name: str
+    file_type: str | None = None
+    file_size_bytes: int = 0
+    raw_text: str | None = None
+    technical_spec_text: str | None = None
+    display_technical_spec_text: str | None = None
+    product_type: str | None = None
+    requested_product_type: str | None = None
+    supplier: str | None = None
+    min_score: float = 0.0
+    top_k: int = 0
+    parse_confidence: float = 0.0
+    total_devices: int = 0
+    total_items: int = 0
+
+
+@dataclass(frozen=True)
+class RequirementSearchAuditBlockInsertData:
+    request_id: str
+    block_index: int
+    device_name: str | None = None
+    product_type: str | None = None
+    technical_spec_text: str | None = None
+    display_technical_spec_text: str | None = None
+    matched_candidate_count: int = 0
+    normalized_specs_json: str = "[]"
+    requirement_schema_json: str = "{}"
+
+
+@dataclass(frozen=True)
+class RequirementSearchAuditCandidateInsertData:
+    request_id: str
+    block_index: int
+    rank: int
+    datasheet_url: str | None = None
+    product_type: str | None = None
+    supplier: str | None = None
+    product_name: str | None = None
+    vector_key: str | None = None
+    source: str | None = None
+    score: float = 0.0
+    passed: bool = False
+    matched_constraints: int = 0
+    missing_constraints: int = 0
+    mismatched_constraints: int = 0
+    exclusion_violations: int = 0
+    soft_score: float = 0.0
+    retrieval_spec_text: str | None = None
+    match_json: str = "{}"
+
+
+@dataclass(frozen=True)
+class RequirementSearchRelevantCandidateInsertData:
+    request_id: str
+    block_index: int
+    datasheet_url: str
 
 
 @dataclass(frozen=True)
@@ -205,11 +270,25 @@ class TbmtHardwareRepository:
             return ""
         return f"{normalized_ma_tbmt.lower()}::{normalized_index}"
 
+    @staticmethod
+    def _normalize_requirement_search_request_id(request_id: str | None) -> str:
+        return str(request_id or "").strip()
+
+    @staticmethod
+    def _decode_json_payload(payload: str | None, *, default):
+        raw = str(payload or "").strip()
+        if not raw:
+            return default
+        try:
+            return json.loads(raw)
+        except json.JSONDecodeError:
+            return default
+
     def exists_ma_tbmt(self, ma_tbmt: str) -> bool:
         stmt = select(TbmtHardware.id).where(TbmtHardware.ma_tbmt == ma_tbmt)
         return self._session.execute(stmt).first() is not None
 
-    def insert_record(self, item: TbmtInsertData) -> bool:
+    def insert_record(self, item: TbmtInsertData, *, commit: bool = True) -> bool:
         if self.exists_ma_tbmt(item.ma_tbmt):
             return False
         row = TbmtHardware(
@@ -225,14 +304,17 @@ class TbmtHardwareRepository:
             source_url=item.source_url,
         )
         self._session.add(row)
-        try:
-            self._session.commit()
-            return True
-        except IntegrityError:
-            self._session.rollback()
-            return False
+        if commit:
+            try:
+                self._session.commit()
+                return True
+            except IntegrityError:
+                self._session.rollback()
+                return False
+        self._session.flush()
+        return True
 
-    def upsert_record_by_ma_tbmt(self, item: TbmtInsertData) -> str:
+    def upsert_record_by_ma_tbmt(self, item: TbmtInsertData, *, commit: bool = True) -> str:
         row = self._session.execute(
             select(TbmtHardware).where(TbmtHardware.ma_tbmt == item.ma_tbmt)
         ).scalar_one_or_none()
@@ -263,15 +345,465 @@ class TbmtHardwareRepository:
             row.suppliers = item.suppliers
             row.source_url = item.source_url
 
-        try:
-            self._session.commit()
-            return action
-        except IntegrityError:
-            self._session.rollback()
-            return "failed"
+        if commit:
+            try:
+                self._session.commit()
+                return action
+            except IntegrityError:
+                self._session.rollback()
+                return "failed"
+        self._session.flush()
+        return action
 
     def close(self) -> None:
         self._session.close()
+
+    def begin(self):
+        return self._session.begin()
+
+    def replace_requirement_search_audit(
+        self,
+        *,
+        run: RequirementSearchAuditInsertData,
+        blocks: list[RequirementSearchAuditBlockInsertData],
+        candidates: list[RequirementSearchAuditCandidateInsertData],
+        commit: bool = True,
+    ) -> dict[str, int]:
+        request_id = self._normalize_requirement_search_request_id(run.request_id)
+        file_name = str(run.file_name or "").strip()
+        if not request_id or not file_name:
+            return {"runs": 0, "blocks": 0, "candidates": 0}
+
+        row = self._session.execute(
+            select(RequirementSearchAudit).where(RequirementSearchAudit.request_id == request_id)
+        ).scalar_one_or_none()
+        if row is None:
+            row = RequirementSearchAudit(
+                request_id=request_id,
+                file_name=file_name,
+                file_type=str(run.file_type or "").strip() or None,
+                file_size_bytes=max(0, int(run.file_size_bytes or 0)),
+                raw_text=str(run.raw_text or "").strip() or None,
+                technical_spec_text=str(run.technical_spec_text or "").strip() or None,
+                display_technical_spec_text=str(run.display_technical_spec_text or "").strip() or None,
+                product_type=str(run.product_type or "").strip() or None,
+                requested_product_type=str(run.requested_product_type or "").strip() or None,
+                supplier=str(run.supplier or "").strip() or None,
+                min_score=float(run.min_score or 0.0),
+                top_k=max(0, int(run.top_k or 0)),
+                parse_confidence=max(0.0, float(run.parse_confidence or 0.0)),
+                total_devices=max(0, int(run.total_devices or 0)),
+                total_items=max(0, int(run.total_items or 0)),
+            )
+            self._session.add(row)
+        else:
+            row.file_name = file_name
+            row.file_type = str(run.file_type or "").strip() or None
+            row.file_size_bytes = max(0, int(run.file_size_bytes or 0))
+            row.raw_text = str(run.raw_text or "").strip() or None
+            row.technical_spec_text = str(run.technical_spec_text or "").strip() or None
+            row.display_technical_spec_text = str(run.display_technical_spec_text or "").strip() or None
+            row.product_type = str(run.product_type or "").strip() or None
+            row.requested_product_type = str(run.requested_product_type or "").strip() or None
+            row.supplier = str(run.supplier or "").strip() or None
+            row.min_score = float(run.min_score or 0.0)
+            row.top_k = max(0, int(run.top_k or 0))
+            row.parse_confidence = max(0.0, float(run.parse_confidence or 0.0))
+            row.total_devices = max(0, int(run.total_devices or 0))
+            row.total_items = max(0, int(run.total_items or 0))
+
+        existing_blocks = self._execute_scalars_all_with_retry(
+            select(RequirementSearchAuditBlock).where(RequirementSearchAuditBlock.request_id == request_id)
+        )
+        for block_row in existing_blocks:
+            self._session.delete(block_row)
+
+        existing_candidates = self._execute_scalars_all_with_retry(
+            select(RequirementSearchAuditCandidate).where(RequirementSearchAuditCandidate.request_id == request_id)
+        )
+        for candidate_row in existing_candidates:
+            self._session.delete(candidate_row)
+
+        deduped_blocks: dict[int, RequirementSearchAuditBlockInsertData] = {}
+        for item in blocks:
+            if self._normalize_requirement_search_request_id(item.request_id) != request_id:
+                continue
+            try:
+                block_index = int(item.block_index or 0)
+            except (TypeError, ValueError):
+                continue
+            if block_index <= 0:
+                continue
+            deduped_blocks[block_index] = RequirementSearchAuditBlockInsertData(
+                request_id=request_id,
+                block_index=block_index,
+                device_name=str(item.device_name or "").strip() or None,
+                product_type=str(item.product_type or "").strip() or None,
+                technical_spec_text=str(item.technical_spec_text or "").strip() or None,
+                display_technical_spec_text=str(item.display_technical_spec_text or "").strip() or None,
+                matched_candidate_count=max(0, int(item.matched_candidate_count or 0)),
+                normalized_specs_json=str(item.normalized_specs_json or "").strip() or "[]",
+                requirement_schema_json=str(item.requirement_schema_json or "").strip() or "{}",
+            )
+
+        for item in deduped_blocks.values():
+            self._session.add(
+                RequirementSearchAuditBlock(
+                    request_id=request_id,
+                    block_index=item.block_index,
+                    device_name=item.device_name,
+                    product_type=item.product_type,
+                    technical_spec_text=item.technical_spec_text,
+                    display_technical_spec_text=item.display_technical_spec_text,
+                    matched_candidate_count=item.matched_candidate_count,
+                    normalized_specs_json=item.normalized_specs_json,
+                    requirement_schema_json=item.requirement_schema_json,
+                )
+            )
+
+        deduped_candidates: dict[tuple[int, int, str, str], RequirementSearchAuditCandidateInsertData] = {}
+        for item in candidates:
+            if self._normalize_requirement_search_request_id(item.request_id) != request_id:
+                continue
+            try:
+                block_index = int(item.block_index or 0)
+                rank = int(item.rank or 0)
+            except (TypeError, ValueError):
+                continue
+            if block_index <= 0 or rank <= 0:
+                continue
+            datasheet_url = str(item.datasheet_url or "").strip()
+            vector_key = str(item.vector_key or "").strip()
+            dedupe_key = (block_index, rank, datasheet_url.lower(), vector_key)
+            deduped_candidates[dedupe_key] = RequirementSearchAuditCandidateInsertData(
+                request_id=request_id,
+                block_index=block_index,
+                rank=rank,
+                datasheet_url=datasheet_url or None,
+                product_type=str(item.product_type or "").strip() or None,
+                supplier=str(item.supplier or "").strip() or None,
+                product_name=str(item.product_name or "").strip() or None,
+                vector_key=vector_key or None,
+                source=str(item.source or "").strip() or None,
+                score=float(item.score or 0.0),
+                passed=bool(item.passed),
+                matched_constraints=max(0, int(item.matched_constraints or 0)),
+                missing_constraints=max(0, int(item.missing_constraints or 0)),
+                mismatched_constraints=max(0, int(item.mismatched_constraints or 0)),
+                exclusion_violations=max(0, int(item.exclusion_violations or 0)),
+                soft_score=float(item.soft_score or 0.0),
+                retrieval_spec_text=str(item.retrieval_spec_text or "").strip() or None,
+                match_json=str(item.match_json or "").strip() or "{}",
+            )
+
+        for item in deduped_candidates.values():
+            self._session.add(
+                RequirementSearchAuditCandidate(
+                    request_id=request_id,
+                    block_index=item.block_index,
+                    rank=item.rank,
+                    datasheet_url=item.datasheet_url,
+                    product_type=item.product_type,
+                    supplier=item.supplier,
+                    product_name=item.product_name,
+                    vector_key=item.vector_key,
+                    source=item.source,
+                    score=item.score,
+                    passed=1 if item.passed else 0,
+                    matched_constraints=item.matched_constraints,
+                    missing_constraints=item.missing_constraints,
+                    mismatched_constraints=item.mismatched_constraints,
+                    exclusion_violations=item.exclusion_violations,
+                    soft_score=item.soft_score,
+                    retrieval_spec_text=item.retrieval_spec_text,
+                    match_json=item.match_json,
+                )
+            )
+
+        if commit:
+            try:
+                self._session.commit()
+            except IntegrityError:
+                self._session.rollback()
+                return {"runs": 0, "blocks": 0, "candidates": 0}
+        else:
+            self._session.flush()
+
+        return {
+            "runs": 1,
+            "blocks": len(deduped_blocks),
+            "candidates": len(deduped_candidates),
+        }
+
+    def replace_requirement_search_relevant_candidates(
+        self,
+        *,
+        request_id: str,
+        block_index: int,
+        items: list[RequirementSearchRelevantCandidateInsertData] | list[str],
+        commit: bool = True,
+    ) -> int:
+        normalized_request_id = self._normalize_requirement_search_request_id(request_id)
+        try:
+            normalized_block_index = int(block_index or 0)
+        except (TypeError, ValueError):
+            normalized_block_index = 0
+        if not normalized_request_id or normalized_block_index <= 0:
+            return 0
+
+        existing_rows = self._execute_scalars_all_with_retry(
+            select(RequirementSearchAuditRelevantCandidate).where(
+                RequirementSearchAuditRelevantCandidate.request_id == normalized_request_id,
+                RequirementSearchAuditRelevantCandidate.block_index == normalized_block_index,
+            )
+        )
+        for row in existing_rows:
+            self._session.delete(row)
+
+        deduped: dict[str, RequirementSearchRelevantCandidateInsertData] = {}
+        for item in items:
+            if isinstance(item, str):
+                candidate = RequirementSearchRelevantCandidateInsertData(
+                    request_id=normalized_request_id,
+                    block_index=normalized_block_index,
+                    datasheet_url=item,
+                )
+            else:
+                candidate = item
+            normalized_url = self._normalize_datasheet_url(candidate.datasheet_url)
+            raw_url = str(candidate.datasheet_url or "").strip()
+            if (
+                self._normalize_requirement_search_request_id(candidate.request_id) != normalized_request_id
+                or int(candidate.block_index or 0) != normalized_block_index
+                or not normalized_url
+                or not raw_url
+            ):
+                continue
+            deduped[normalized_url] = RequirementSearchRelevantCandidateInsertData(
+                request_id=normalized_request_id,
+                block_index=normalized_block_index,
+                datasheet_url=raw_url,
+            )
+
+        for normalized_url, item in deduped.items():
+            self._session.add(
+                RequirementSearchAuditRelevantCandidate(
+                    request_id=normalized_request_id,
+                    block_index=normalized_block_index,
+                    normalized_url=normalized_url,
+                    datasheet_url=item.datasheet_url,
+                )
+            )
+
+        if commit:
+            try:
+                self._session.commit()
+            except IntegrityError:
+                self._session.rollback()
+                return 0
+        else:
+            self._session.flush()
+        return len(deduped)
+
+    def get_requirement_search_metrics(self, request_id: str) -> dict[str, object] | None:
+        normalized_request_id = self._normalize_requirement_search_request_id(request_id)
+        if not normalized_request_id:
+            return None
+
+        block_rows = self._execute_scalars_all_with_retry(
+            select(RequirementSearchAuditBlock)
+            .where(RequirementSearchAuditBlock.request_id == normalized_request_id)
+            .order_by(RequirementSearchAuditBlock.block_index.asc(), RequirementSearchAuditBlock.id.asc())
+        )
+        if not block_rows:
+            return None
+
+        candidate_rows = self._execute_scalars_all_with_retry(
+            select(RequirementSearchAuditCandidate)
+            .where(RequirementSearchAuditCandidate.request_id == normalized_request_id)
+            .order_by(
+                RequirementSearchAuditCandidate.block_index.asc(),
+                RequirementSearchAuditCandidate.rank.asc(),
+                RequirementSearchAuditCandidate.id.asc(),
+            )
+        )
+        relevant_rows = self._execute_scalars_all_with_retry(
+            select(RequirementSearchAuditRelevantCandidate)
+            .where(RequirementSearchAuditRelevantCandidate.request_id == normalized_request_id)
+            .order_by(
+                RequirementSearchAuditRelevantCandidate.block_index.asc(),
+                RequirementSearchAuditRelevantCandidate.id.asc(),
+            )
+        )
+
+        candidate_urls_by_block: dict[int, set[str]] = {}
+        final_urls_by_block: dict[int, set[str]] = {}
+        for item in candidate_rows:
+            normalized_url = self._normalize_datasheet_url(item.datasheet_url)
+            if not normalized_url:
+                continue
+            candidate_urls_by_block.setdefault(int(item.block_index), set()).add(normalized_url)
+            if bool(item.passed):
+                final_urls_by_block.setdefault(int(item.block_index), set()).add(normalized_url)
+
+        relevant_urls_by_block: dict[int, set[str]] = {}
+        relevant_raw_urls_by_block: dict[int, list[str]] = {}
+        for item in relevant_rows:
+            block_key = int(item.block_index)
+            relevant_urls_by_block.setdefault(block_key, set()).add(item.normalized_url)
+            relevant_raw_urls_by_block.setdefault(block_key, []).append(item.datasheet_url)
+
+        block_metrics: list[dict[str, object]] = []
+        expected_total = 0
+        retrieved_total = 0
+        final_total = 0
+        labeled_block_count = 0
+
+        for block in block_rows:
+            block_index = int(block.block_index)
+            expected_urls = relevant_urls_by_block.get(block_index, set())
+            expected_count = len(expected_urls)
+            retrieved_urls = candidate_urls_by_block.get(block_index, set())
+            final_urls = final_urls_by_block.get(block_index, set())
+            retrieved_relevant = len(expected_urls.intersection(retrieved_urls))
+            final_relevant = len(expected_urls.intersection(final_urls))
+
+            candidate_recall = None
+            final_recall = None
+            if expected_count > 0:
+                labeled_block_count += 1
+                expected_total += expected_count
+                retrieved_total += retrieved_relevant
+                final_total += final_relevant
+                candidate_recall = round(retrieved_relevant / expected_count, 4)
+                final_recall = round(final_relevant / expected_count, 4)
+
+            block_metrics.append(
+                {
+                    "block_index": block_index,
+                    "device_name": block.device_name,
+                    "expected_relevant_count": expected_count,
+                    "expected_relevant_urls": relevant_raw_urls_by_block.get(block_index, []),
+                    "retrieved_relevant_count": retrieved_relevant,
+                    "final_relevant_count": final_relevant,
+                    "candidate_recall": candidate_recall,
+                    "final_recall": final_recall,
+                }
+            )
+
+        overall_candidate_recall = None
+        overall_final_recall = None
+        if expected_total > 0:
+            overall_candidate_recall = round(retrieved_total / expected_total, 4)
+            overall_final_recall = round(final_total / expected_total, 4)
+
+        return {
+            "request_id": normalized_request_id,
+            "labeled_block_count": labeled_block_count,
+            "expected_relevant_count": expected_total,
+            "retrieved_relevant_count": retrieved_total,
+            "final_relevant_count": final_total,
+            "candidate_recall": overall_candidate_recall,
+            "final_recall": overall_final_recall,
+            "blocks": block_metrics,
+        }
+
+    def get_requirement_search_snapshot(self, request_id: str) -> dict[str, object] | None:
+        normalized_request_id = self._normalize_requirement_search_request_id(request_id)
+        if not normalized_request_id:
+            return None
+
+        row = self._session.execute(
+            select(RequirementSearchAudit).where(RequirementSearchAudit.request_id == normalized_request_id)
+        ).scalar_one_or_none()
+        if row is None:
+            return None
+
+        block_rows = self._execute_scalars_all_with_retry(
+            select(RequirementSearchAuditBlock)
+            .where(RequirementSearchAuditBlock.request_id == normalized_request_id)
+            .order_by(RequirementSearchAuditBlock.block_index.asc(), RequirementSearchAuditBlock.id.asc())
+        )
+        candidate_rows = self._execute_scalars_all_with_retry(
+            select(RequirementSearchAuditCandidate)
+            .where(RequirementSearchAuditCandidate.request_id == normalized_request_id)
+            .order_by(
+                RequirementSearchAuditCandidate.block_index.asc(),
+                RequirementSearchAuditCandidate.rank.asc(),
+                RequirementSearchAuditCandidate.id.asc(),
+            )
+        )
+        metrics = self.get_requirement_search_metrics(normalized_request_id) or {}
+        metrics_by_block = {
+            int(item.get("block_index") or 0): item
+            for item in metrics.get("blocks", [])
+            if int(item.get("block_index") or 0) > 0
+        }
+
+        return {
+            "request_id": row.request_id,
+            "file_name": row.file_name,
+            "file_type": row.file_type,
+            "file_size_bytes": row.file_size_bytes,
+            "raw_text": row.raw_text,
+            "technical_spec_text": row.technical_spec_text,
+            "display_technical_spec_text": row.display_technical_spec_text,
+            "product_type": row.product_type,
+            "requested_product_type": row.requested_product_type,
+            "supplier": row.supplier,
+            "min_score": row.min_score,
+            "top_k": row.top_k,
+            "parse_confidence": row.parse_confidence,
+            "total_devices": row.total_devices,
+            "total_items": row.total_items,
+            "created_at": row.created_at.isoformat(),
+            "metrics": {
+                "labeled_block_count": metrics.get("labeled_block_count", 0),
+                "expected_relevant_count": metrics.get("expected_relevant_count", 0),
+                "retrieved_relevant_count": metrics.get("retrieved_relevant_count", 0),
+                "final_relevant_count": metrics.get("final_relevant_count", 0),
+                "candidate_recall": metrics.get("candidate_recall"),
+                "final_recall": metrics.get("final_recall"),
+            },
+            "blocks": [
+                {
+                    "block_index": item.block_index,
+                    "device_name": item.device_name,
+                    "product_type": item.product_type,
+                    "technical_spec_text": item.technical_spec_text,
+                    "display_technical_spec_text": item.display_technical_spec_text,
+                    "matched_candidate_count": item.matched_candidate_count,
+                    "normalized_specs": self._decode_json_payload(item.normalized_specs_json, default=[]),
+                    "requirement_schema": self._decode_json_payload(item.requirement_schema_json, default={}),
+                    "metrics": metrics_by_block.get(int(item.block_index), {}),
+                    "created_at": item.created_at.isoformat(),
+                }
+                for item in block_rows
+            ],
+            "candidates": [
+                {
+                    "block_index": item.block_index,
+                    "rank": item.rank,
+                    "datasheet_url": item.datasheet_url,
+                    "product_type": item.product_type,
+                    "supplier": item.supplier,
+                    "product_name": item.product_name,
+                    "vector_key": item.vector_key,
+                    "source": item.source,
+                    "score": item.score,
+                    "passed": bool(item.passed),
+                    "matched_constraints": item.matched_constraints,
+                    "missing_constraints": item.missing_constraints,
+                    "mismatched_constraints": item.mismatched_constraints,
+                    "exclusion_violations": item.exclusion_violations,
+                    "soft_score": item.soft_score,
+                    "retrieval_spec_text": item.retrieval_spec_text,
+                    "match": self._decode_json_payload(item.match_json, default={}),
+                    "created_at": item.created_at.isoformat(),
+                }
+                for item in candidate_rows
+            ],
+        }
 
     def list_known_datasheet_urls(self) -> set[str]:
         # Hợp nhất URL datasheet đã biết từ cả vector index và bản ghi TBMT,
@@ -669,7 +1201,7 @@ class TbmtHardwareRepository:
                     output[normalized] = specs
         return output
 
-    def upsert_datasheet_metadata(self, items: list[DatasheetMetadataInsertData]) -> int:
+    def upsert_datasheet_metadata(self, items: list[DatasheetMetadataInsertData], *, commit: bool = True) -> int:
         if not items:
             return 0
 
@@ -743,14 +1275,22 @@ class TbmtHardwareRepository:
                 row.source_kind = item.source_kind or row.source_kind
                 row.content_hash = item.content_hash or row.content_hash
 
-        try:
-            self._session.commit()
-            return len(deduped)
-        except IntegrityError:
-            self._session.rollback()
-            return 0
+        if commit:
+            try:
+                self._session.commit()
+                return len(deduped)
+            except IntegrityError:
+                self._session.rollback()
+                return 0
+        self._session.flush()
+        return len(deduped)
 
-    def upsert_datasheet_structured_specs(self, items: list[DatasheetStructuredSpecInsertData]) -> int:
+    def upsert_datasheet_structured_specs(
+        self,
+        items: list[DatasheetStructuredSpecInsertData],
+        *,
+        commit: bool = True,
+    ) -> int:
         if not items:
             return 0
 
@@ -797,14 +1337,22 @@ class TbmtHardwareRepository:
                 row.source_kind = item.source_kind or row.source_kind
                 row.content_hash = item.content_hash or row.content_hash
 
-        try:
-            self._session.commit()
-            return len(deduped)
-        except IntegrityError:
-            self._session.rollback()
-            return 0
+        if commit:
+            try:
+                self._session.commit()
+                return len(deduped)
+            except IntegrityError:
+                self._session.rollback()
+                return 0
+        self._session.flush()
+        return len(deduped)
 
-    def upsert_datasheet_normalized_specs(self, items: list[DatasheetNormalizedSpecInsertData]) -> int:
+    def upsert_datasheet_normalized_specs(
+        self,
+        items: list[DatasheetNormalizedSpecInsertData],
+        *,
+        commit: bool = True,
+    ) -> int:
         if not items:
             return 0
 
@@ -851,14 +1399,23 @@ class TbmtHardwareRepository:
                 row.source_kind = item.source_kind or row.source_kind
                 row.content_hash = item.content_hash or row.content_hash
 
-        try:
-            self._session.commit()
-            return len(deduped)
-        except IntegrityError:
-            self._session.rollback()
-            return 0
+        if commit:
+            try:
+                self._session.commit()
+                return len(deduped)
+            except IntegrityError:
+                self._session.rollback()
+                return 0
+        self._session.flush()
+        return len(deduped)
 
-    def replace_tbmt_normalized_specs(self, *, ma_tbmt: str, items: list[TbmtNormalizedSpecInsertData]) -> int:
+    def replace_tbmt_normalized_specs(
+        self,
+        *,
+        ma_tbmt: str,
+        items: list[TbmtNormalizedSpecInsertData],
+        commit: bool = True,
+    ) -> int:
         # Với normalized specs của TBMT, repository chọn chiến lược replace toàn bộ theo `ma_tbmt`
         # để trạng thái DB phản ánh đúng snapshot mới nhất sau mỗi lần parse.
         normalized_ma_tbmt = str(ma_tbmt or "").strip()
@@ -922,14 +1479,17 @@ class TbmtHardwareRepository:
                 row.source_kind = item.source_kind or row.source_kind
                 row.content_hash = item.content_hash or row.content_hash
 
-        try:
-            self._session.commit()
-            return len(deduped)
-        except IntegrityError:
-            self._session.rollback()
-            return 0
+        if commit:
+            try:
+                self._session.commit()
+                return len(deduped)
+            except IntegrityError:
+                self._session.rollback()
+                return 0
+        self._session.flush()
+        return len(deduped)
 
-    def upsert_product_vectors(self, items: list[ProductVectorInsertData]) -> int:
+    def upsert_product_vectors(self, items: list[ProductVectorInsertData], *, commit: bool = True) -> int:
         if not items:
             return 0
 
@@ -970,14 +1530,17 @@ class TbmtHardwareRepository:
                 row.content = item.content
                 row.embedding = item.embedding
 
-        try:
-            self._session.commit()
-            return len(deduped)
-        except IntegrityError:
-            self._session.rollback()
-            return 0
+        if commit:
+            try:
+                self._session.commit()
+                return len(deduped)
+            except IntegrityError:
+                self._session.rollback()
+                return 0
+        self._session.flush()
+        return len(deduped)
 
-    def upsert_datasheet_text_cache(self, items: list[DatasheetTextCacheInsertData]) -> int:
+    def upsert_datasheet_text_cache(self, items: list[DatasheetTextCacheInsertData], *, commit: bool = True) -> int:
         if not items:
             return 0
 
@@ -1010,12 +1573,66 @@ class TbmtHardwareRepository:
                 row.datasheet_url = item.datasheet_url.strip()
                 row.raw_text = item.raw_text
 
-        try:
-            self._session.commit()
-            return len(deduped)
-        except IntegrityError:
-            self._session.rollback()
-            return 0
+        if commit:
+            try:
+                self._session.commit()
+                return len(deduped)
+            except IntegrityError:
+                self._session.rollback()
+                return 0
+        self._session.flush()
+        return len(deduped)
+
+    def list_product_vector_rows(
+        self,
+        *,
+        product_types: Sequence[str] | None = None,
+        supplier: str | None = None,
+        keywords: Sequence[str] | None = None,
+    ) -> list[ProductVectorIndex]:
+        stmt = select(ProductVectorIndex).order_by(ProductVectorIndex.id.asc())
+
+        normalized_product_types = [
+            str(product_type or "").strip()
+            for product_type in (product_types or [])
+            if str(product_type or "").strip()
+        ]
+        if normalized_product_types:
+            if len(normalized_product_types) == 1:
+                stmt = stmt.where(ProductVectorIndex.product_type == normalized_product_types[0])
+            else:
+                stmt = stmt.where(ProductVectorIndex.product_type.in_(normalized_product_types))
+
+        normalized_supplier = (supplier or "").strip()
+        if normalized_supplier:
+            stmt = stmt.where(ProductVectorIndex.supplier.ilike(f"%{normalized_supplier}%"))
+
+        normalized_keywords = [
+            str(keyword or "").strip()
+            for keyword in (keywords or [])
+            if str(keyword or "").strip()
+        ]
+        if normalized_keywords:
+            keyword_clauses = []
+            for keyword in normalized_keywords:
+                like_pattern = f"%{keyword}%"
+                keyword_clauses.extend(
+                    (
+                        ProductVectorIndex.product_name.ilike(like_pattern),
+                        ProductVectorIndex.content.ilike(like_pattern),
+                        ProductVectorIndex.datasheet_url.ilike(like_pattern),
+                    )
+                )
+            if keyword_clauses:
+                stmt = stmt.where(or_(*keyword_clauses))
+
+        return self._execute_scalars_all_with_retry(stmt)
+
+    @staticmethod
+    def _expand_product_type_scope(product_type: str) -> tuple[str, ...]:
+        from src.services.product_vector_search import ProductVectorSearchService
+
+        return ProductVectorSearchService._expand_product_type_scope(product_type)
 
     def find_best_product_vector_match(
         self,
@@ -1025,27 +1642,14 @@ class TbmtHardwareRepository:
         min_score: float = 0.12,
         fallback_without_product_type: bool = True,
     ) -> ProductVectorMatch | None:
-        scoped = self.search_product_vector_matches(
+        from src.services.product_vector_search import ProductVectorSearchService
+
+        return ProductVectorSearchService(repository=self).find_best_product_vector_match(
             query_embedding=query_embedding,
             product_type=product_type,
-            supplier=None,
             min_score=min_score,
-            top_k=1,
+            fallback_without_product_type=fallback_without_product_type,
         )
-        if scoped:
-            return scoped[0]
-
-        if product_type and fallback_without_product_type:
-            fallback = self.search_product_vector_matches(
-                query_embedding=query_embedding,
-                product_type=None,
-                supplier=None,
-                min_score=min_score,
-                top_k=1,
-            )
-            if fallback:
-                return fallback[0]
-        return None
 
     def search_product_vector_matches(
         self,
@@ -1056,53 +1660,15 @@ class TbmtHardwareRepository:
         min_score: float = 0.12,
         top_k: int = 5,
     ) -> list[ProductVectorMatch]:
-        if not query_embedding:
-            return []
+        from src.services.product_vector_search import ProductVectorSearchService
 
-        # Đây là bước search vector "thô":
-        # lọc theo product_type/supplier trước, sau đó mới tính cosine similarity ở Python.
-        stmt = select(ProductVectorIndex)
-        normalized_product_type = (product_type or "").strip()
-        if normalized_product_type:
-            scoped_product_types = self._expand_product_type_scope(normalized_product_type)
-            if len(scoped_product_types) == 1:
-                stmt = stmt.where(ProductVectorIndex.product_type == scoped_product_types[0])
-            else:
-                stmt = stmt.where(ProductVectorIndex.product_type.in_(scoped_product_types))
-
-        normalized_supplier = (supplier or "").strip()
-        if normalized_supplier:
-            stmt = stmt.where(ProductVectorIndex.supplier.ilike(f"%{normalized_supplier}%"))
-
-        rows = self._execute_scalars_all_with_retry(stmt)
-        if not rows:
-            return []
-
-        matches: list[ProductVectorMatch] = []
-        for row in rows:
-            embedding = self._parse_embedding(row.embedding)
-            if not embedding:
-                continue
-            score = self._cosine_similarity(query_embedding, embedding)
-            if score < float(min_score):
-                continue
-            matches.append(
-                ProductVectorMatch(
-                    vector_key=row.vector_key,
-                    product_type=row.product_type,
-                    supplier=row.supplier,
-                    product_name=row.product_name,
-                    datasheet_url=row.datasheet_url,
-                    score=score,
-                )
-            )
-
-        if not matches:
-            return []
-
-        matches.sort(key=lambda value: value.score, reverse=True)
-        limit = max(1, int(top_k))
-        return matches[:limit]
+        return ProductVectorSearchService(repository=self).search_product_vector_matches(
+            query_embedding=query_embedding,
+            product_type=product_type,
+            supplier=supplier,
+            min_score=min_score,
+            top_k=top_k,
+        )
 
     def search_product_vector_matches_by_keyword(
         self,
@@ -1112,191 +1678,14 @@ class TbmtHardwareRepository:
         supplier: str | None = None,
         top_k: int = 5,
     ) -> list[ProductVectorMatch]:
-        normalized_keywords = [str(keyword or "").strip() for keyword in keywords if str(keyword or "").strip()]
-        if not normalized_keywords:
-            return []
+        from src.services.product_vector_search import ProductVectorSearchService
 
-        # Fallback search theo keyword khi không dùng embedding hoặc muốn tìm nhanh theo text.
-        stmt = select(ProductVectorIndex)
-        normalized_product_type = (product_type or "").strip()
-        if normalized_product_type:
-            scoped_product_types = self._expand_product_type_scope(normalized_product_type)
-            if len(scoped_product_types) == 1:
-                stmt = stmt.where(ProductVectorIndex.product_type == scoped_product_types[0])
-            else:
-                stmt = stmt.where(ProductVectorIndex.product_type.in_(scoped_product_types))
-
-        normalized_supplier = (supplier or "").strip()
-        if normalized_supplier:
-            stmt = stmt.where(ProductVectorIndex.supplier.ilike(f"%{normalized_supplier}%"))
-
-        keyword_clauses = []
-        for keyword in normalized_keywords:
-            like_pattern = f"%{keyword}%"
-            keyword_clauses.extend(
-                (
-                    ProductVectorIndex.product_name.ilike(like_pattern),
-                    ProductVectorIndex.content.ilike(like_pattern),
-                    ProductVectorIndex.datasheet_url.ilike(like_pattern),
-                )
-            )
-        if keyword_clauses:
-            stmt = stmt.where(or_(*keyword_clauses))
-
-        rows = self._execute_scalars_all_with_retry(stmt)
-        if not rows:
-            return []
-
-        matches: list[ProductVectorMatch] = []
-        for row in rows:
-            score = self._keyword_match_score(
-                keywords=normalized_keywords,
-                product_name=row.product_name,
-                content=row.content,
-                datasheet_url=row.datasheet_url,
-            )
-            if score <= 0.0:
-                continue
-            matches.append(
-                ProductVectorMatch(
-                    vector_key=row.vector_key,
-                    product_type=row.product_type,
-                    supplier=row.supplier,
-                    product_name=row.product_name,
-                    datasheet_url=row.datasheet_url,
-                    score=score,
-                )
-            )
-
-        if not matches:
-            return []
-
-        matches.sort(key=lambda value: value.score, reverse=True)
-        return matches[: max(1, int(top_k))]
-
-    @staticmethod
-    def _expand_product_type_scope(product_type: str) -> tuple[str, ...]:
-        # Một số product_type được mở rộng scope để retrieval linh hoạt hơn
-        # giữa các nhóm gần nhau về nghiệp vụ.
-        normalized = " ".join((product_type or "").split()).strip()
-        if normalized == "Biometric terminal":
-            return ("Biometric terminal", "Camera", "Electrical equipment", "Measurement instrument")
-        if normalized == "Measurement instrument":
-            return ("Measurement instrument", "Camera", "Electrical equipment", "PCB & electronic board")
-        if normalized == "Camera accessory":
-            return ("Camera accessory", "Camera")
-        if normalized == "Computer accessory":
-            return ("Computer accessory", "Computer")
-        if normalized == "Media converter":
-            return ("Media converter", "Video converter")
-        if normalized == "Video converter":
-            return ("Video converter", "Media converter")
-        if normalized == "Video recorder":
-            return ("Video recorder", "Storage device")
-        if normalized == "Transceiver module":
-            return ("Transceiver module", "Network switch")
-        if normalized == "Fiber enclosure":
-            return ("Fiber enclosure", "Network cabinet", "Cable")
-        if normalized == "Conduit":
-            return ("Conduit", "Cable")
-        return (normalized,)
-
-    @staticmethod
-    def _keyword_match_score(
-        *,
-        keywords: list[str],
-        product_name: str | None,
-        content: str | None,
-        datasheet_url: str | None,
-    ) -> float:
-        haystack_name = str(product_name or "")
-        haystack_content = str(content or "")
-        haystack_url = str(datasheet_url or "")
-        haystack = " ".join(part for part in (haystack_name, haystack_content, haystack_url) if part).lower()
-        if not haystack:
-            return 0.0
-
-        score = 0.0
-        lowered_name = haystack_name.lower()
-        lowered_url = haystack_url.lower()
-        for keyword in keywords:
-            lowered_keyword = keyword.lower()
-            if lowered_keyword not in haystack:
-                continue
-            score += 1.0
-            if lowered_keyword in lowered_name:
-                score += 1.5
-                if re.search(rf"(?<![a-z0-9]){re.escape(lowered_keyword)}(?![a-z0-9])", lowered_name):
-                    score += 1.0
-            if lowered_keyword in lowered_url:
-                score += 0.5
-        return score
-
-    def _find_best_from_scope(
-        self,
-        *,
-        query_embedding: list[float],
-        product_type: str | None,
-    ) -> ProductVectorMatch | None:
-        stmt = select(ProductVectorIndex)
-        if product_type:
-            stmt = stmt.where(ProductVectorIndex.product_type == product_type)
-        rows = self._session.execute(stmt).scalars().all()
-        if not rows:
-            return None
-
-        best_match: ProductVectorMatch | None = None
-        for row in rows:
-            embedding = self._parse_embedding(row.embedding)
-            if not embedding:
-                continue
-            score = self._cosine_similarity(query_embedding, embedding)
-            if best_match is None or score > best_match.score:
-                best_match = ProductVectorMatch(
-                    vector_key=row.vector_key,
-                    product_type=row.product_type,
-                    supplier=row.supplier,
-                    product_name=row.product_name,
-                    datasheet_url=row.datasheet_url,
-                    score=score,
-                )
-        return best_match
-
-    @staticmethod
-    def _parse_embedding(value: str) -> list[float]:
-        try:
-            parsed = json.loads(value or "[]")
-        except (TypeError, ValueError):
-            return []
-        if not isinstance(parsed, list):
-            return []
-        output: list[float] = []
-        for item in parsed:
-            try:
-                output.append(float(item))
-            except (TypeError, ValueError):
-                continue
-        return output
-
-    @staticmethod
-    def _cosine_similarity(left: list[float], right: list[float]) -> float:
-        if not left or not right:
-            return 0.0
-        size = min(len(left), len(right))
-        if size <= 0:
-            return 0.0
-        dot = 0.0
-        norm_left = 0.0
-        norm_right = 0.0
-        for index in range(size):
-            x = float(left[index])
-            y = float(right[index])
-            dot += x * y
-            norm_left += x * x
-            norm_right += y * y
-        if norm_left <= 0.0 or norm_right <= 0.0:
-            return 0.0
-        return dot / (math.sqrt(norm_left) * math.sqrt(norm_right))
+        return ProductVectorSearchService(repository=self).search_product_vector_matches_by_keyword(
+            keywords=keywords,
+            product_type=product_type,
+            supplier=supplier,
+            top_k=top_k,
+        )
 
     @staticmethod
     def _normalize_datasheet_url(value: str | None) -> str:

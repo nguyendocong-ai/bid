@@ -691,6 +691,12 @@ EMBEDDED_TECHNICAL_LABEL_SPLIT_PATTERN = re.compile(
     r"B\u1ea3o\s+h\u00e0nh)\s*:)",
     re.IGNORECASE,
 )
+PROTECTED_EMBEDDED_TECHNICAL_LABEL_PATTERNS = (
+    re.compile(re.escape("Giao diện cổng kết nối:"), re.IGNORECASE),
+    re.compile(re.escape("Giao dien cong ket noi:"), re.IGNORECASE),
+    re.compile(re.escape("Giao tiếp cổng kết nối:"), re.IGNORECASE),
+    re.compile(re.escape("Giao tiep cong ket noi:"), re.IGNORECASE),
+)
 EXTRA_DATASHEET_FIELDS = ("graphic_card", "window")
 DATASHEET_FIELD_LABELS = (
     "Processor family",
@@ -1325,9 +1331,37 @@ def _split_embedded_technical_spec_entry(entry: str) -> list[str]:
     if not cleaned or ":" not in cleaned:
         return [entry.strip()]
 
-    parts = [part.strip() for part in EMBEDDED_TECHNICAL_LABEL_SPLIT_PATTERN.split(cleaned) if part and part.strip()]
+    protected_cleaned = cleaned
+    protected_labels: dict[str, str] = {}
+    protected_index = 0
+
+    for pattern in PROTECTED_EMBEDDED_TECHNICAL_LABEL_PATTERNS:
+        def _protect_label(match: re.Match[str]) -> str:
+            nonlocal protected_index
+            placeholder = f"__TBMT_PROTECTED_LABEL_{protected_index}__:"
+            protected_index += 1
+            protected_labels[placeholder] = match.group(0)
+            return placeholder
+
+        protected_cleaned = pattern.sub(_protect_label, protected_cleaned)
+
+    parts = [
+        part.strip()
+        for part in EMBEDDED_TECHNICAL_LABEL_SPLIT_PATTERN.split(protected_cleaned)
+        if part and part.strip()
+    ]
     if len(parts) <= 1:
         return [entry.strip()]
+
+    if protected_labels:
+        parts = [
+            functools.reduce(
+                lambda current, replacement: current.replace(replacement[0], replacement[1]),
+                protected_labels.items(),
+                part,
+            )
+            for part in parts
+        ]
 
     first_part = parts[0]
     normalized_first_part = normalize_for_spec_match(first_part)

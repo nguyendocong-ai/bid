@@ -699,6 +699,13 @@ def test_infer_product_type_from_label_treats_hat_mang_lan_as_cable_connector() 
     assert TbmtDeviceMatcher._infer_product_type_from_label("Hat mang LAN") == "Cable"
 
 
+def test_infer_product_type_from_label_keeps_real_fiber_enclosure_rows_narrow() -> None:
+    assert (
+        TbmtDeviceMatcher._infer_product_type_from_label("Tu be phoi quang ngoai troi ODF 96FO")
+        == "Fiber enclosure"
+    )
+
+
 def test_infer_product_type_from_label_treats_swing_barrier_as_generic_hardware() -> None:
     assert (
         TbmtDeviceMatcher._infer_product_type_from_label(
