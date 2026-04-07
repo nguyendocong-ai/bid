@@ -615,6 +615,98 @@ def test_device_matcher_trims_compliance_and_tender_boilerplate_from_desktop_blo
     assert "2.3. Cac yeu cau khac" not in desktop_block.text
 
 
+def test_device_matcher_splits_hierarchical_ups_block_and_skips_duplicate_wrapped_label() -> None:
+    matcher = TbmtDeviceMatcher(spec_extractor=_AlwaysGenericSpecExtractor(), product_matcher=_FakeProductMatcher())
+    text = """
+    1.4 Man hinh hien thi 55 Inch
+    Man hinh hien thi
+    Kich co man hinh: 55 inch
+    Do phan giai: 4K (Ultra HD)
+    Den nen LED vien (Edge LED), Tam nen VA LCD
+    1.5 Bo Luu Dien UPS 10KVA/10KW Dang Rack Bo 1
+    Dai dien ap: 110-288Vac
+    Tan so 40/70Hz
+    """.strip()
+
+    blocks = matcher.extract_device_blocks(
+        technical_spec_text=text,
+        fallback_product_type="Hardware equipment",
+    )
+
+    assert [block.index for block in blocks] == [1, 2]
+    assert blocks[0].label == "Man hinh hien thi 55 Inch"
+    assert blocks[0].product_type == "Monitor"
+    assert "\nMan hinh hien thi\n" not in blocks[0].text
+    assert "1.5 Bo Luu Dien UPS" not in blocks[0].text
+    assert blocks[1].label == "Bo Luu Dien UPS 10KVA/10KW Dang Rack"
+    assert blocks[1].text.startswith("1.5 Bo Luu Dien UPS 10KVA/10KW Dang Rack Bo 1")
+
+
+def test_device_matcher_compacts_plain_numbered_item_labels_with_table_header_noise() -> None:
+    matcher = TbmtDeviceMatcher(spec_extractor=_AlwaysGenericSpecExtractor(), product_matcher=_FakeProductMatcher())
+    text = """
+    16 O cung HDD Dung luong: 8TB Cai 5 STT Danh muc hang hoa thiet bi
+    Toc do quay: 7200 RPM
+    Thoi gian trung binh giua cac lan hong hoc (MTBF, hours) >= 2.000.000 gio
+    17 Converter Bo chuyen doi quang dien 1 cong >= 10 / 100 / >= 1000Mbps Gigabit Ethernet
+    Khoang cach truyen cap quang: >= 20km
+    So loi quang Su dung 2 loi quang de truyen tin hieu.
+    """.strip()
+
+    blocks = matcher.extract_device_blocks(
+        technical_spec_text=text,
+        fallback_product_type="Hardware equipment",
+    )
+
+    assert [block.index for block in blocks] == [16, 17]
+    assert blocks[0].label == "O cung HDD Dung luong: 8TB"
+    assert "STT Danh muc hang hoa thiet bi" not in blocks[0].label
+    assert blocks[0].product_type == "Storage device"
+    assert blocks[1].label.startswith("Converter Bo chuyen doi quang dien")
+    assert blocks[1].product_type == "Media converter"
+
+
+def test_device_matcher_splits_inline_hierarchical_rows_after_decimal_spec_value() -> None:
+    matcher = TbmtDeviceMatcher(spec_extractor=_AlwaysGenericSpecExtractor(), product_matcher=_FakeProductMatcher())
+    text = """
+    1.6 O cung HDD Dung luong: 8TB Cai 5 STT Danh muc hang hoa thiet bi Mo ta Thong so ky thuat Don vi tinh So luong 8TB Toc do quay o cung (RPM) >= 7200 RPM Thoi gian trung binh giua cac lan hong hoc (MTBF, hours) >= 2.000.000 gio Gio bat nguon moi nam (Power-On Hours per Year) >= 8,760 Bytes per Sector >= 512 Non-recoverable Read Errors per Bits Read: 1 sector per 10E15 Toc do truyen lien tuc OD >= 255MB/s Do tre trung binh (ms) <= 4.16 1.7 Converter Bo chuyen doi quang dien 1 cong >= 10/ >= 100/ >= 1000Mbps Gigabit Ethernet. Cai 16 Khoang cach truyen cap quang: >= 20km. So loi quang Su dung 2 loi quang de truyen tin hieu. Ket noi cong mang RJ45. Cong ket noi quang SC. Buoc song quang 1310nm. Loai tin hieu Single-Mode. Toc do truyen du lieu 10/100/1000 Mbps Gigabit Ethernet. 1.8 Bo luu dien Dien ap dau vao: 110VAC-288VAC Bo 1 Pha: Mot pha vao, mot pha ra
+    """.strip()
+
+    blocks = matcher.extract_device_blocks(
+        technical_spec_text=text,
+        fallback_product_type="Hardware equipment",
+    )
+
+    assert [block.index for block in blocks] == [1, 2, 3]
+    assert blocks[0].label == "O cung HDD Dung luong: 8TB"
+    assert "1.7 Converter" not in blocks[0].text
+    assert "1.8 Bo luu dien" not in blocks[0].text
+    assert blocks[1].label.startswith("Converter Bo chuyen doi quang dien")
+    assert blocks[1].product_type == "Media converter"
+    assert blocks[2].label == "Bo luu dien Dien ap dau vao: 110VAC-288VAC"
+
+
+def test_device_matcher_compacts_unicode_hierarchical_label_and_splits_following_converter() -> None:
+    matcher = TbmtDeviceMatcher(spec_extractor=_AlwaysGenericSpecExtractor(), product_matcher=_FakeProductMatcher())
+    text = """
+    1.6 \u1ed4 c\u1ee9ng HDD Dung l\u01b0\u1ee3ng: 8TB C\u00e1i 5 STT Danh m\u1ee5c h\u00e0ng h\u00f3a thi\u1ebft b\u1ecb T\u1ed1c \u0111\u1ed9 quay \u1ed5 c\u1ee9ng (RPM) \u2265 7200 RPM Th\u1eddi gian trung b\u00ecnh gi\u1eefa c\u00e1c l\u1ea7n h\u1ecfng h\u00f3c (MTBF, hours) \u2265 2.000.000 gi\u1edd Gi\u1edd b\u1eadt ngu\u1ed3n m\u1ed7i n\u0103m (Power-On Hours per Year) \u2265 8,760 Bytes per Sector \u2265 512 Non-recoverable Read Errors per Bits Read: 1 sector per 10E15 T\u1ed1c \u0111\u1ed9 truy\u1ec1n li\u00ean t\u1ee5c OD \u2265 255MB/s \u0110\u1ed9 tr\u1ec5 trung b\u00ecnh (ms) \u2264 4.16 1.7 Converter B\u1ed9 chuy\u1ec3n \u0111\u1ed5i quang \u0111i\u1ec7n 1 c\u1ed5ng \u2265 10/ \u2265 100/ \u2265 1000Mbps Gigabit Ethernet Kho\u1ea3ng c\u00e1ch truy\u1ec1n c\u00e1p quang: \u2265 20km.
+    """.strip()
+
+    blocks = matcher.extract_device_blocks(
+        technical_spec_text=text,
+        fallback_product_type="Hardware equipment",
+    )
+
+    assert [block.index for block in blocks] == [1, 2]
+    assert blocks[0].label == "\u1ed4 c\u1ee9ng HDD Dung l\u01b0\u1ee3ng: 8TB"
+    assert "STT Danh m\u1ee5c h\u00e0ng h\u00f3a thi\u1ebft b\u1ecb" not in blocks[0].label
+    assert blocks[0].text.splitlines()[0] == "1.6 \u1ed4 c\u1ee9ng HDD Dung l\u01b0\u1ee3ng: 8TB"
+    assert "STT Danh m\u1ee5c h\u00e0ng h\u00f3a thi\u1ebft b\u1ecb" not in blocks[0].text
+    assert "1.7 Converter" not in blocks[0].text
+    assert blocks[1].label.startswith("Converter B\u1ed9 chuy\u1ec3n \u0111\u1ed5i quang \u0111i\u1ec7n")
+    assert blocks[1].product_type == "Media converter"
+
+
 def test_summarize_product_types_returns_unique_ordered_summary() -> None:
     summary = TbmtDeviceMatcher.summarize_product_types(
         [

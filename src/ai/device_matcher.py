@@ -32,7 +32,7 @@ ITEM_ROW_PIPE_PATTERN = re.compile(r"^\s*(\d+)\s*\|\s*([^|]+)\|")
 ITEM_ROW_TEXT_PATTERN = re.compile(r"^\s*(\d{1,2})\s+(.+?)\s*$")
 HIERARCHICAL_ITEM_ROW_PATTERN = re.compile(r"^\s*(\d{1,2}(?:\.\d{1,2}){1,2})\s+(.+?)\s*$")
 HIERARCHICAL_ITEM_MARKER_ONLY_PATTERN = re.compile(r"^\s*(\d{1,2}(?:\.\d{1,2}){1,2})\s*$")
-INLINE_HIERARCHICAL_ITEM_MARKER_PATTERN = re.compile(r"\s+(\d{1,2}(?:\.\d{1,2}){1,2})\s+")
+INLINE_HIERARCHICAL_ITEM_MARKER_PATTERN = re.compile(r"(?<!\S)(\d{1,2}(?:\.\d{1,2}){1,2})(?=\s+)")
 ITEM_ROW_PLUS_PATTERN = re.compile(r"^\s*\+\s*(.+?)\s*$")
 PAGE_NUMBER_LINE_PATTERN = re.compile(r"^\s*\d{2,4}\s*$")
 NON_ITEM_LABEL_PATTERN = re.compile(
@@ -55,7 +55,7 @@ LABEL_TECHNICAL_SIGNAL_PATTERN = re.compile(
     re.IGNORECASE,
 )
 LABEL_QUANTITY_SIGNAL_PATTERN = re.compile(
-    r"\b(cai|bo|goi|met|soi|thung|cuon|license|ban\s*quyen)\s+\d+\b",
+    r"\b(chiec|cai|bo|goi|met|soi|thung|cuon|license|ban\s*quyen)\s+\d+\b",
     re.IGNORECASE,
 )
 LABEL_FIELD_START_MARKERS: tuple[str, ...] = (
@@ -165,6 +165,12 @@ TABLE_HEADER_FRAGMENT_LINES = {
     "tinh so luong",
     "danh muc hang hoa thiet bi",
 }
+ITEM_LABEL_HEADER_NOISE_PHRASES: tuple[tuple[str, ...], ...] = (
+    tuple("stt danh muc hang hoa thiet bi".split()),
+    tuple("mo ta thong so ky thuat don vi tinh so luong".split()),
+    tuple("stt ten hang hoa yeu cau ve ky thuat toi thieu dvt so luong".split()),
+    tuple("stt ten hang hoa thong so ky thuat don vi tinh so luong".split()),
+)
 DEVICE_BLOCK_RESUME_FIELD_PATTERN = re.compile(r"^[a-z][a-z0-9 /()\"'.,+-]{0,60}:", re.IGNORECASE)
 SECTION_HEADING_START_PATTERNS = (
     re.compile(r"^\s*[a-z]\s*/\s+\S", re.IGNORECASE),
@@ -206,6 +212,8 @@ HARDWARE_SIGNAL_TERMS = (
     "tu ky thuat",
     "cabinet",
     "radar",
+    "ups",
+    "luu dien",
     "ong luon mem",
 )
 LARGE_GAP_ITEM_SIGNAL_TERMS = (
@@ -218,6 +226,8 @@ LARGE_GAP_ITEM_SIGNAL_TERMS = (
     "monitor",
     "dau ghi",
     "radar",
+    "ups",
+    "luu dien",
     "cham cong",
     "tu ky thuat",
     "tu rack",
@@ -600,9 +610,18 @@ class TbmtDeviceMatcher:
             if parsed is not None:
                 flush_current()
                 current_index, current_label = parsed
-                current_lines = [line]
+                current_lines = [self._normalize_block_header_line(line=line, parsed_label=current_label)]
                 continue
             if current_lines:
+                if (
+                    current_index is not None
+                    and len(current_lines) == 1
+                    and self._looks_like_duplicate_wrapped_item_label(
+                        current_lines=current_lines,
+                        continuation=line,
+                    )
+                ):
+                    continue
                 if current_index is not None and self._should_merge_wrapped_item_label(
                     current_lines=current_lines,
                     line=line,
@@ -896,6 +915,16 @@ class TbmtDeviceMatcher:
 
         original_words = cleaned.split()
         normalized_words = TbmtDeviceMatcher._normalize_text(cleaned).split()
+        quantity_start_index = TbmtDeviceMatcher._find_quantity_start_word_index(normalized_words)
+        if (
+            quantity_start_index is not None
+            and quantity_start_index > 0
+            and len(original_words) == len(normalized_words)
+        ):
+            candidate = " ".join(original_words[:quantity_start_index]).strip(" -,:;")
+            if candidate:
+                return candidate
+
         if original_words and normalized_words and len(original_words) == len(normalized_words):
             for marker in LABEL_FIELD_START_MARKERS:
                 marker_words = marker.split()
@@ -912,7 +941,47 @@ class TbmtDeviceMatcher:
                     if candidate:
                         return candidate
 
-        return cleaned
+        return TbmtDeviceMatcher._strip_inline_table_header_noise_from_label(cleaned)
+
+    @staticmethod
+    def _find_quantity_start_word_index(normalized_words: list[str]) -> int | None:
+        single_token_units = {"chiec", "cai", "bo", "goi", "met", "soi", "thung", "cuon", "license"}
+        for index, token in enumerate(normalized_words):
+            if token in single_token_units:
+                if index + 1 < len(normalized_words) and re.fullmatch(r"\d+(?:[.,]\d+)?", normalized_words[index + 1]):
+                    return index
+                continue
+            if token == "ban" and index + 2 < len(normalized_words):
+                if normalized_words[index + 1] == "quyen" and re.fullmatch(r"\d+(?:[.,]\d+)?", normalized_words[index + 2]):
+                    return index
+        return None
+
+    @staticmethod
+    def _strip_inline_table_header_noise_from_label(label: str) -> str:
+        cleaned = re.sub(r"\s+", " ", label or "").strip(" ,;")
+        if not cleaned:
+            return ""
+
+        original_words = cleaned.split()
+        normalized_words = TbmtDeviceMatcher._normalize_text(cleaned).split()
+        if len(original_words) != len(normalized_words):
+            return cleaned
+
+        cut_index = len(normalized_words)
+        for phrase in ITEM_LABEL_HEADER_NOISE_PHRASES:
+            phrase_len = len(phrase)
+            if phrase_len <= 0 or phrase_len > len(normalized_words):
+                continue
+            for start_index in range(0, len(normalized_words) - phrase_len + 1):
+                if tuple(normalized_words[start_index : start_index + phrase_len]) != phrase:
+                    continue
+                cut_index = min(cut_index, start_index)
+                break
+
+        if cut_index <= 0 or cut_index >= len(original_words):
+            return cleaned
+        candidate = " ".join(original_words[:cut_index]).strip(" -,:;")
+        return candidate or cleaned
 
     @staticmethod
     def _parse_item_row(line: str, *, next_implicit_index: int | None = None) -> tuple[int, str] | None:
@@ -921,6 +990,9 @@ class TbmtDeviceMatcher:
             index = int(pipe_match.group(1))
             label = re.sub(r"\s+", " ", pipe_match.group(2)).strip()
             if TbmtDeviceMatcher._is_probable_item_label(index, label):
+                compacted = TbmtDeviceMatcher._compact_item_label(label)
+                if TbmtDeviceMatcher._should_compact_plain_item_label(label):
+                    return index, compacted
                 return index, label
             return None
 
@@ -939,6 +1011,9 @@ class TbmtDeviceMatcher:
             index = int(text_match.group(1))
             label = re.sub(r"\s+", " ", text_match.group(2)).strip()
             if TbmtDeviceMatcher._is_probable_item_label(index, label):
+                compacted = TbmtDeviceMatcher._compact_item_label(label)
+                if TbmtDeviceMatcher._should_compact_plain_item_label(label):
+                    return index, compacted
                 return index, label
 
         if next_implicit_index is None:
@@ -985,7 +1060,11 @@ class TbmtDeviceMatcher:
             if suffix and suffix.isdigit():
                 return False
         if first_token in LARGE_GAP_SPEC_PREFIXES:
-            return False
+            if first_token != "bo" or not TbmtDeviceMatcher._is_bo_prefixed_hardware_label(
+                cleaned=cleaned,
+                normalized=normalized,
+            ):
+                return False
         if re.fullmatch(r"\d+(?:[.,]\d+)?", first_token):
             return False
         inferred = TbmtDeviceMatcher._infer_product_type_from_label(cleaned)
@@ -1056,6 +1135,11 @@ class TbmtDeviceMatcher:
             return False
 
         normalized = TbmtDeviceMatcher._normalize_text(cleaned)
+        if TbmtDeviceMatcher._looks_like_duplicate_wrapped_item_label(
+            current_lines=current_lines,
+            continuation=cleaned,
+        ):
+            return False
         if cleaned[0].islower():
             return True
 
@@ -1082,6 +1166,49 @@ class TbmtDeviceMatcher:
         return re.sub(r"\s+", " ", merged).strip()
 
     @staticmethod
+    def _should_compact_plain_item_label(label: str) -> bool:
+        normalized = TbmtDeviceMatcher._normalize_text(label)
+        if not normalized:
+            return False
+        if ":" in str(label or ""):
+            return True
+        if "stt" in normalized or "danh muc hang hoa thiet bi" in normalized:
+            return True
+        if LABEL_FIELD_START_PATTERN.search(normalized):
+            return True
+        return False
+
+    @staticmethod
+    def _looks_like_duplicate_wrapped_item_label(*, current_lines: list[str], continuation: str) -> bool:
+        if not current_lines:
+            return False
+        current_header = re.sub(
+            r"^\s*(?:\d{1,2}(?:\.\d{1,2}){0,2})\s+",
+            "",
+            str(current_lines[0] or "").strip(),
+        )
+        normalized_header = TbmtDeviceMatcher._normalize_text(current_header)
+        normalized_continuation = TbmtDeviceMatcher._normalize_text(continuation)
+        if not normalized_header or not normalized_continuation:
+            return False
+        if normalized_continuation == normalized_header:
+            return True
+        if normalized_continuation in normalized_header:
+            return True
+        header_tokens = normalized_header.split()
+        continuation_tokens = normalized_continuation.split()
+        return bool(continuation_tokens) and all(token in header_tokens for token in continuation_tokens)
+
+    @staticmethod
+    def _is_bo_prefixed_hardware_label(*, cleaned: str, normalized: str) -> bool:
+        if not normalized.startswith("bo "):
+            return False
+        inferred = TbmtDeviceMatcher._infer_product_type_from_label(cleaned)
+        if inferred and inferred != GENERIC_PRODUCT_TYPE:
+            return True
+        return any(term in normalized for term in HARDWARE_SIGNAL_TERMS)
+
+    @staticmethod
     def _should_accept_large_index_gap(*, current_index: int, next_index: int, label: str) -> bool:
         if next_index <= current_index + 3 or next_index > 99:
             return False
@@ -1092,9 +1219,57 @@ class TbmtDeviceMatcher:
 
         first_token = normalized.split()[0]
         if first_token in LARGE_GAP_SPEC_PREFIXES:
-            return False
+            if first_token != "bo" or not TbmtDeviceMatcher._is_bo_prefixed_hardware_label(
+                cleaned=label,
+                normalized=normalized,
+            ):
+                return False
 
         return any(term in normalized for term in LARGE_GAP_ITEM_SIGNAL_TERMS)
+
+    @staticmethod
+    def _normalize_block_header_line(*, line: str, parsed_label: str) -> str:
+        original = str(line or "").strip()
+        if not original:
+            return ""
+
+        pipe_match = ITEM_ROW_PIPE_PATTERN.match(original)
+        if pipe_match is not None:
+            index = pipe_match.group(1)
+            original_label = re.sub(r"\s+", " ", pipe_match.group(2)).strip()
+            if (
+                parsed_label
+                and parsed_label != original_label
+                and TbmtDeviceMatcher._should_compact_plain_item_label(original_label)
+            ):
+                return f"{index} {parsed_label}".strip()
+            return original
+
+        hierarchical_match = HIERARCHICAL_ITEM_ROW_PATTERN.match(original)
+        if hierarchical_match is not None:
+            marker = (hierarchical_match.group(1) or "").strip()
+            original_label = re.sub(r"\s+", " ", hierarchical_match.group(2)).strip()
+            if (
+                parsed_label
+                and parsed_label != original_label
+                and TbmtDeviceMatcher._should_compact_plain_item_label(original_label)
+            ):
+                return f"{marker} {parsed_label}".strip()
+            return original
+
+        text_match = ITEM_ROW_TEXT_PATTERN.match(original)
+        if text_match is not None:
+            index = text_match.group(1)
+            original_label = re.sub(r"\s+", " ", text_match.group(2)).strip()
+            if (
+                parsed_label
+                and parsed_label != original_label
+                and TbmtDeviceMatcher._should_compact_plain_item_label(original_label)
+            ):
+                return f"{index} {parsed_label}".strip()
+            return original
+
+        return original
 
     def _clean_block_lines(self, lines: list[str]) -> list[str]:
         if not lines:

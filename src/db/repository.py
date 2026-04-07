@@ -5,7 +5,7 @@ import re
 import time
 from dataclasses import dataclass
 from datetime import datetime, timedelta
-from typing import Sequence
+from typing import Mapping, Sequence
 
 from sqlalchemy import asc, desc, func, or_, select
 from sqlalchemy.exc import IntegrityError, OperationalError
@@ -17,6 +17,7 @@ from src.db.models import (
     RequirementSearchAudit,
     RequirementSearchAuditBlock,
     RequirementSearchAuditCandidate,
+    RequirementSearchAuditParserLabel,
     RequirementSearchAuditRelevantCandidate,
     DatasheetStructuredSpec,
     DatasheetTextCache,
@@ -169,6 +170,18 @@ class RequirementSearchRelevantCandidateInsertData:
 
 
 @dataclass(frozen=True)
+class RequirementSearchParserLabelInsertData:
+    request_id: str
+    block_index: int
+    constraint_index: int
+    expected_classification: str
+    field_name: str | None = None
+    predicted_classification: str | None = None
+    note: str | None = None
+    constraint_payload_json: str | None = None
+
+
+@dataclass(frozen=True)
 class ProductVectorMatch:
     vector_key: str
     product_type: str
@@ -283,6 +296,105 @@ class TbmtHardwareRepository:
             return json.loads(raw)
         except json.JSONDecodeError:
             return default
+
+    @staticmethod
+    def _normalize_requirement_constraint_classification(
+        value: str | None,
+        *,
+        allow_ignore: bool = False,
+    ) -> str:
+        normalized = re.sub(r"[\s-]+", "_", str(value or "").strip().lower())
+        aliases = {
+            "must": "must_have",
+            "must_have": "must_have",
+            "hard": "must_have",
+            "required": "must_have",
+            "required_constraint": "must_have",
+            "should": "should_have",
+            "should_have": "should_have",
+            "soft": "should_have",
+            "soft_preference": "should_have",
+            "preferred": "should_have",
+            "preference": "should_have",
+            "exclude": "exclusions",
+            "exclusion": "exclusions",
+            "exclusions": "exclusions",
+            "forbidden": "exclusions",
+        }
+        if allow_ignore:
+            aliases.update(
+                {
+                    "ignore": "ignore",
+                    "ignored": "ignore",
+                    "drop": "ignore",
+                    "skip": "ignore",
+                    "false_positive": "ignore",
+                    "not_a_constraint": "ignore",
+                }
+            )
+        candidate = aliases.get(normalized, normalized)
+        allowed = {"must_have", "should_have", "exclusions"}
+        if allow_ignore:
+            allowed.add("ignore")
+        return candidate if candidate in allowed else ""
+
+    @staticmethod
+    def _extract_requirement_schema_constraints(schema_payload: Mapping[str, object] | object) -> list[dict[str, object]]:
+        if not isinstance(schema_payload, Mapping):
+            return []
+
+        buckets = {
+            "must_have": list(schema_payload.get("must_have") or []),
+            "should_have": list(schema_payload.get("should_have") or []),
+            "exclusions": list(schema_payload.get("exclusions") or []),
+        }
+        metadata = schema_payload.get("metadata") if isinstance(schema_payload.get("metadata"), Mapping) else {}
+        classification_details = list(metadata.get("constraint_classification") or []) if isinstance(metadata, Mapping) else []
+        bucket_offsets = {key: 0 for key in buckets}
+        constraints: list[dict[str, object]] = []
+
+        for detail in classification_details:
+            if not isinstance(detail, Mapping):
+                continue
+            classification = TbmtHardwareRepository._normalize_requirement_constraint_classification(
+                str(detail.get("classification") or ""),
+            )
+            if classification not in buckets:
+                continue
+            bucket = buckets[classification]
+            offset = bucket_offsets[classification]
+            payload = bucket[offset] if offset < len(bucket) and isinstance(bucket[offset], Mapping) else {}
+            bucket_offsets[classification] = offset + 1
+            constraints.append(
+                {
+                    "constraint_index": len(constraints) + 1,
+                    "field_name": str(detail.get("field") or payload.get("field") or "").strip(),
+                    "predicted_classification": classification,
+                    "context_lines": list(detail.get("context_lines") or []),
+                    "constraint_payload": dict(payload) if isinstance(payload, Mapping) else {},
+                }
+            )
+
+        for classification in ("must_have", "should_have", "exclusions"):
+            bucket = buckets[classification]
+            offset = bucket_offsets[classification]
+            while offset < len(bucket):
+                payload = bucket[offset]
+                offset += 1
+                constraints.append(
+                    {
+                        "constraint_index": len(constraints) + 1,
+                        "field_name": (
+                            str(payload.get("field") or "").strip() if isinstance(payload, Mapping) else ""
+                        ),
+                        "predicted_classification": classification,
+                        "context_lines": [],
+                        "constraint_payload": dict(payload) if isinstance(payload, Mapping) else {},
+                    }
+                )
+            bucket_offsets[classification] = offset
+
+        return constraints
 
     def exists_ma_tbmt(self, ma_tbmt: str) -> bool:
         stmt = select(TbmtHardware.id).where(TbmtHardware.ma_tbmt == ma_tbmt)
@@ -423,6 +535,12 @@ class TbmtHardwareRepository:
         )
         for candidate_row in existing_candidates:
             self._session.delete(candidate_row)
+
+        existing_parser_labels = self._execute_scalars_all_with_retry(
+            select(RequirementSearchAuditParserLabel).where(RequirementSearchAuditParserLabel.request_id == request_id)
+        )
+        for label_row in existing_parser_labels:
+            self._session.delete(label_row)
 
         deduped_blocks: dict[int, RequirementSearchAuditBlockInsertData] = {}
         for item in blocks:
@@ -605,6 +723,284 @@ class TbmtHardwareRepository:
             self._session.flush()
         return len(deduped)
 
+    def replace_requirement_search_parser_labels(
+        self,
+        *,
+        request_id: str,
+        block_index: int,
+        items: list[RequirementSearchParserLabelInsertData],
+        commit: bool = True,
+    ) -> int:
+        normalized_request_id = self._normalize_requirement_search_request_id(request_id)
+        try:
+            normalized_block_index = int(block_index or 0)
+        except (TypeError, ValueError):
+            normalized_block_index = 0
+        if not normalized_request_id or normalized_block_index <= 0:
+            return 0
+
+        existing_rows = self._execute_scalars_all_with_retry(
+            select(RequirementSearchAuditParserLabel).where(
+                RequirementSearchAuditParserLabel.request_id == normalized_request_id,
+                RequirementSearchAuditParserLabel.block_index == normalized_block_index,
+            )
+        )
+        for row in existing_rows:
+            self._session.delete(row)
+
+        block_row = self._session.execute(
+            select(RequirementSearchAuditBlock).where(
+                RequirementSearchAuditBlock.request_id == normalized_request_id,
+                RequirementSearchAuditBlock.block_index == normalized_block_index,
+            )
+        ).scalar_one_or_none()
+        block_constraints: dict[int, dict[str, object]] = {}
+        if block_row is not None:
+            schema_payload = self._decode_json_payload(block_row.requirement_schema_json, default={})
+            block_constraints = {
+                int(item.get("constraint_index") or 0): item
+                for item in self._extract_requirement_schema_constraints(schema_payload)
+                if int(item.get("constraint_index") or 0) > 0
+            }
+
+        deduped: dict[int, RequirementSearchParserLabelInsertData] = {}
+        for item in items:
+            candidate_request_id = self._normalize_requirement_search_request_id(item.request_id)
+            try:
+                candidate_block_index = int(item.block_index or 0)
+                constraint_index = int(item.constraint_index or 0)
+            except (TypeError, ValueError):
+                continue
+            if (
+                candidate_request_id != normalized_request_id
+                or candidate_block_index != normalized_block_index
+                or constraint_index <= 0
+            ):
+                continue
+
+            predicted = block_constraints.get(constraint_index, {})
+            predicted_classification = self._normalize_requirement_constraint_classification(
+                item.predicted_classification or str(predicted.get("predicted_classification") or ""),
+            )
+            expected_classification = self._normalize_requirement_constraint_classification(
+                item.expected_classification,
+                allow_ignore=True,
+            )
+            field_name = str(item.field_name or predicted.get("field_name") or "").strip()
+            payload_json = str(item.constraint_payload_json or "").strip()
+            if not payload_json:
+                payload_json = json.dumps(
+                    predicted.get("constraint_payload") or {},
+                    ensure_ascii=True,
+                    separators=(",", ":"),
+                )
+            if not predicted_classification or not expected_classification or not field_name:
+                continue
+
+            deduped[constraint_index] = RequirementSearchParserLabelInsertData(
+                request_id=normalized_request_id,
+                block_index=normalized_block_index,
+                constraint_index=constraint_index,
+                field_name=field_name,
+                predicted_classification=predicted_classification,
+                expected_classification=expected_classification,
+                note=str(item.note or "").strip() or None,
+                constraint_payload_json=payload_json,
+            )
+
+        for item in deduped.values():
+            self._session.add(
+                RequirementSearchAuditParserLabel(
+                    request_id=normalized_request_id,
+                    block_index=normalized_block_index,
+                    constraint_index=item.constraint_index,
+                    field_name=item.field_name or "",
+                    predicted_classification=item.predicted_classification or "",
+                    expected_classification=item.expected_classification,
+                    is_correct=1 if item.predicted_classification == item.expected_classification else 0,
+                    note=item.note,
+                    constraint_payload_json=str(item.constraint_payload_json or "").strip() or "{}",
+                )
+            )
+
+        if commit:
+            try:
+                self._session.commit()
+            except IntegrityError:
+                self._session.rollback()
+                return 0
+        else:
+            self._session.flush()
+        return len(deduped)
+
+    def get_requirement_parser_metrics(self, request_id: str | None = None) -> dict[str, object] | None:
+        normalized_request_id = self._normalize_requirement_search_request_id(request_id) if request_id is not None else ""
+
+        block_stmt = select(RequirementSearchAuditBlock)
+        label_stmt = select(RequirementSearchAuditParserLabel)
+        if normalized_request_id:
+            block_stmt = block_stmt.where(RequirementSearchAuditBlock.request_id == normalized_request_id)
+            label_stmt = label_stmt.where(RequirementSearchAuditParserLabel.request_id == normalized_request_id)
+
+        block_rows = self._execute_scalars_all_with_retry(
+            block_stmt.order_by(
+                RequirementSearchAuditBlock.request_id.asc(),
+                RequirementSearchAuditBlock.block_index.asc(),
+                RequirementSearchAuditBlock.id.asc(),
+            )
+        )
+        label_rows = self._execute_scalars_all_with_retry(
+            label_stmt.order_by(
+                RequirementSearchAuditParserLabel.request_id.asc(),
+                RequirementSearchAuditParserLabel.block_index.asc(),
+                RequirementSearchAuditParserLabel.constraint_index.asc(),
+                RequirementSearchAuditParserLabel.id.asc(),
+            )
+        )
+        if not block_rows and not label_rows:
+            return None
+
+        predicted_by_block: dict[tuple[str, int], list[dict[str, object]]] = {}
+        predicted_total = 0
+        predicted_by_field: dict[str, int] = {}
+        predicted_by_classification: dict[str, int] = {}
+        request_ids: set[str] = set()
+
+        for block in block_rows:
+            block_key = (str(block.request_id or "").strip(), int(block.block_index))
+            request_ids.add(block_key[0])
+            schema_payload = self._decode_json_payload(block.requirement_schema_json, default={})
+            constraints = self._extract_requirement_schema_constraints(schema_payload)
+            predicted_by_block[block_key] = constraints
+            predicted_total += len(constraints)
+            for item in constraints:
+                field_name = str(item.get("field_name") or "").strip()
+                classification = str(item.get("predicted_classification") or "").strip()
+                if field_name:
+                    predicted_by_field[field_name] = predicted_by_field.get(field_name, 0) + 1
+                if classification:
+                    predicted_by_classification[classification] = predicted_by_classification.get(classification, 0) + 1
+
+        by_field: dict[str, dict[str, object]] = {}
+        by_classification: dict[str, dict[str, object]] = {}
+        by_block: dict[tuple[str, int], dict[str, object]] = {}
+        labeled_total = 0
+        correct_total = 0
+
+        for row in label_rows:
+            request_key = str(row.request_id or "").strip()
+            block_index_key = int(row.block_index)
+            block_key = (request_key, block_index_key)
+            request_ids.add(request_key)
+            labeled_total += 1
+            correct = bool(row.is_correct)
+            if correct:
+                correct_total += 1
+
+            field_bucket = by_field.setdefault(
+                row.field_name,
+                {
+                    "field_name": row.field_name,
+                    "predicted_constraint_count": predicted_by_field.get(row.field_name, 0),
+                    "labeled_constraint_count": 0,
+                    "correct_constraint_count": 0,
+                    "predicted_classifications": {},
+                    "expected_classifications": {},
+                    "confusion_pairs": {},
+                },
+            )
+            field_bucket["labeled_constraint_count"] = int(field_bucket["labeled_constraint_count"]) + 1
+            if correct:
+                field_bucket["correct_constraint_count"] = int(field_bucket["correct_constraint_count"]) + 1
+            predicted_map = dict(field_bucket["predicted_classifications"])
+            predicted_map[row.predicted_classification] = int(predicted_map.get(row.predicted_classification, 0)) + 1
+            field_bucket["predicted_classifications"] = predicted_map
+            expected_map = dict(field_bucket["expected_classifications"])
+            expected_map[row.expected_classification] = int(expected_map.get(row.expected_classification, 0)) + 1
+            field_bucket["expected_classifications"] = expected_map
+            confusion_map = dict(field_bucket["confusion_pairs"])
+            confusion_key = f"{row.predicted_classification}->{row.expected_classification}"
+            confusion_map[confusion_key] = int(confusion_map.get(confusion_key, 0)) + 1
+            field_bucket["confusion_pairs"] = confusion_map
+
+            classification_bucket = by_classification.setdefault(
+                row.predicted_classification,
+                {
+                    "predicted_classification": row.predicted_classification,
+                    "predicted_constraint_count": predicted_by_classification.get(row.predicted_classification, 0),
+                    "labeled_constraint_count": 0,
+                    "correct_constraint_count": 0,
+                },
+            )
+            classification_bucket["labeled_constraint_count"] = int(classification_bucket["labeled_constraint_count"]) + 1
+            if correct:
+                classification_bucket["correct_constraint_count"] = int(
+                    classification_bucket["correct_constraint_count"]
+                ) + 1
+
+            block_bucket = by_block.setdefault(
+                block_key,
+                {
+                    "request_id": request_key,
+                    "block_index": block_index_key,
+                    "predicted_constraint_count": len(predicted_by_block.get(block_key, [])),
+                    "labeled_constraint_count": 0,
+                    "correct_constraint_count": 0,
+                },
+            )
+            block_bucket["labeled_constraint_count"] = int(block_bucket["labeled_constraint_count"]) + 1
+            if correct:
+                block_bucket["correct_constraint_count"] = int(block_bucket["correct_constraint_count"]) + 1
+
+        for bucket in by_field.values():
+            labeled_count = int(bucket["labeled_constraint_count"])
+            correct_count = int(bucket["correct_constraint_count"])
+            bucket["precision"] = round(correct_count / labeled_count, 4) if labeled_count > 0 else None
+            bucket["unlabeled_constraint_count"] = max(
+                0,
+                int(bucket["predicted_constraint_count"]) - labeled_count,
+            )
+
+        for bucket in by_classification.values():
+            labeled_count = int(bucket["labeled_constraint_count"])
+            correct_count = int(bucket["correct_constraint_count"])
+            bucket["precision"] = round(correct_count / labeled_count, 4) if labeled_count > 0 else None
+            bucket["unlabeled_constraint_count"] = max(
+                0,
+                int(bucket["predicted_constraint_count"]) - labeled_count,
+            )
+
+        for bucket in by_block.values():
+            labeled_count = int(bucket["labeled_constraint_count"])
+            correct_count = int(bucket["correct_constraint_count"])
+            bucket["precision"] = round(correct_count / labeled_count, 4) if labeled_count > 0 else None
+            bucket["unlabeled_constraint_count"] = max(
+                0,
+                int(bucket["predicted_constraint_count"]) - labeled_count,
+            )
+
+        precision = round(correct_total / labeled_total, 4) if labeled_total > 0 else None
+        result: dict[str, object] = {
+            "request_id": normalized_request_id or None,
+            "request_count": len(request_ids),
+            "predicted_constraint_count": predicted_total,
+            "labeled_constraint_count": labeled_total,
+            "unlabeled_constraint_count": max(0, predicted_total - labeled_total),
+            "correct_constraint_count": correct_total,
+            "precision": precision,
+            "by_field": sorted(by_field.values(), key=lambda item: str(item.get("field_name") or "")),
+            "by_classification": sorted(
+                by_classification.values(),
+                key=lambda item: str(item.get("predicted_classification") or ""),
+            ),
+        }
+        if normalized_request_id:
+            result["blocks"] = sorted(
+                by_block.values(),
+                key=lambda item: int(item.get("block_index") or 0),
+            )
+        return result
+
     def get_requirement_search_metrics(self, request_id: str) -> dict[str, object] | None:
         normalized_request_id = self._normalize_requirement_search_request_id(request_id)
         if not normalized_request_id:
@@ -733,12 +1129,41 @@ class TbmtHardwareRepository:
                 RequirementSearchAuditCandidate.id.asc(),
             )
         )
+        parser_label_rows = self._execute_scalars_all_with_retry(
+            select(RequirementSearchAuditParserLabel)
+            .where(RequirementSearchAuditParserLabel.request_id == normalized_request_id)
+            .order_by(
+                RequirementSearchAuditParserLabel.block_index.asc(),
+                RequirementSearchAuditParserLabel.constraint_index.asc(),
+                RequirementSearchAuditParserLabel.id.asc(),
+            )
+        )
         metrics = self.get_requirement_search_metrics(normalized_request_id) or {}
         metrics_by_block = {
             int(item.get("block_index") or 0): item
             for item in metrics.get("blocks", [])
             if int(item.get("block_index") or 0) > 0
         }
+        parser_metrics = self.get_requirement_parser_metrics(normalized_request_id) or {}
+        parser_metrics_by_block = {
+            int(item.get("block_index") or 0): item
+            for item in parser_metrics.get("blocks", [])
+            if int(item.get("block_index") or 0) > 0
+        }
+        parser_labels_by_block: dict[int, list[dict[str, object]]] = {}
+        for item in parser_label_rows:
+            parser_labels_by_block.setdefault(int(item.block_index), []).append(
+                {
+                    "constraint_index": item.constraint_index,
+                    "field_name": item.field_name,
+                    "predicted_classification": item.predicted_classification,
+                    "expected_classification": item.expected_classification,
+                    "is_correct": bool(item.is_correct),
+                    "note": item.note,
+                    "constraint_payload": self._decode_json_payload(item.constraint_payload_json, default={}),
+                    "created_at": item.created_at.isoformat(),
+                }
+            )
 
         return {
             "request_id": row.request_id,
@@ -765,6 +1190,15 @@ class TbmtHardwareRepository:
                 "candidate_recall": metrics.get("candidate_recall"),
                 "final_recall": metrics.get("final_recall"),
             },
+            "parser_metrics": {
+                "predicted_constraint_count": parser_metrics.get("predicted_constraint_count", 0),
+                "labeled_constraint_count": parser_metrics.get("labeled_constraint_count", 0),
+                "unlabeled_constraint_count": parser_metrics.get("unlabeled_constraint_count", 0),
+                "correct_constraint_count": parser_metrics.get("correct_constraint_count", 0),
+                "precision": parser_metrics.get("precision"),
+                "by_field": parser_metrics.get("by_field", []),
+                "by_classification": parser_metrics.get("by_classification", []),
+            },
             "blocks": [
                 {
                     "block_index": item.block_index,
@@ -776,6 +1210,8 @@ class TbmtHardwareRepository:
                     "normalized_specs": self._decode_json_payload(item.normalized_specs_json, default=[]),
                     "requirement_schema": self._decode_json_payload(item.requirement_schema_json, default={}),
                     "metrics": metrics_by_block.get(int(item.block_index), {}),
+                    "parser_metrics": parser_metrics_by_block.get(int(item.block_index), {}),
+                    "parser_labels": parser_labels_by_block.get(int(item.block_index), []),
                     "created_at": item.created_at.isoformat(),
                 }
                 for item in block_rows

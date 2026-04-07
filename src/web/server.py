@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import html as html_module
 import json
 import re
 import tempfile
@@ -209,6 +210,8 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
     server: TbmtHttpServer
 
     def do_GET(self) -> None:  # noqa: N802
+        # `do_GET()` chỉ làm nhiệm vụ route request.
+        # Mỗi nhánh bên dưới sẽ tự gọi helper phù hợp để giữ handler gọn hơn.
         parsed = urlparse(self.path)
         try:
             if parsed.path in {"/", "/index.html"}:
@@ -225,6 +228,12 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
                 return
             if parsed.path == "/datasheet/search":
                 self._serve_datasheet_search(parsed.query)
+                return
+            if parsed.path == "/requirement/parser-metrics":
+                self._serve_requirement_parser_metrics(parsed.query)
+                return
+            if parsed.path == "/requirement/parser-metrics/ui":
+                self._serve_requirement_parser_metrics(parsed.query, as_html=True)
                 return
             detail_match = ID_ROUTE.match(parsed.path)
             if detail_match:
@@ -248,10 +257,15 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
             )
 
     def do_POST(self) -> None:  # noqa: N802
+        # POST chủ yếu phục vụ upload và các endpoint ghi audit/labels.
+        # Tách riêng theo path giúp phần xử lý body dễ đọc hơn.
         parsed = urlparse(self.path)
         try:
             if parsed.path == "/datasheet/search/upload":
                 self._serve_datasheet_search_upload()
+                return
+            if parsed.path == "/requirement/parser-labels":
+                self._serve_requirement_parser_labels()
                 return
             self._send_json_handling_disconnect(HTTPStatus.NOT_FOUND, {"error": "Not found"}, path=parsed.path)
         except ValueError as exc:
@@ -300,6 +314,8 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
     def _serve_tbmt_list(self, query: str) -> None:
         from src.db.repository import TbmtHardwareRepository, TbmtQueryFilters
 
+        # Endpoint danh sách TBMT:
+        # parse filter từ query string, query DB theo page, rồi gắn thêm device rows cho UI.
         params = parse_qs(query)
         page = parse_positive_int(
             params.get("page", [None])[0],
@@ -349,6 +365,8 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
         self._send_json(HTTPStatus.OK, payload)
 
     def _serialize_tbmt_record(self, record) -> dict[str, Any]:
+        # Response cho UI không chỉ trả raw row,
+        # mà còn refresh lại text hiển thị để spec dễ đọc hơn.
         payload = record.to_dict()
         payload["technical_spec_text"] = self._build_display_technical_spec_text(record)
         payload["display_technical_spec_text"] = self._format_display_technical_spec_text(
@@ -387,6 +405,8 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
         if not items:
             return items
 
+        # Sau khi có record TBMT, server gắn thêm các block thiết bị và datasheet tương ứng
+        # để UI có thể render dạng "1 TBMT -> nhiều thiết bị -> nhiều datasheet".
         parsed_datasheet_groups: list[list[dict[str, Any]]] = []
         all_urls_by_key: dict[str, str] = {}
         for item in items:
@@ -442,6 +462,9 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
         datasheet_normalized_spec_map: dict[str, list[dict[str, str]]] | None = None,
         datasheet_metadata_map: dict[str, dict[str, str]] | None = None,
     ) -> list[dict[str, Any]]:
+        # Đây là lõi hiển thị của trang detail:
+        # tách spec theo device block, ghép datasheet vào từng block,
+        # rồi lọc bỏ datasheet không còn phù hợp.
         datasheet_metadata_map = datasheet_metadata_map or {}
         datasheet_raw_text_map = datasheet_raw_text_map or {}
         datasheet_structured_spec_map = datasheet_structured_spec_map or {}
@@ -592,6 +615,8 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
         if not rows:
             return rows
 
+        # UI thường nhận nhiều nguồn cùng một block.
+        # Gom trùng ở đây để tránh lặp card và giữ datasheet list gọn hơn.
         merged_rows: list[dict[str, Any]] = []
         position_by_key: dict[tuple[str, str], int] = {}
 
@@ -713,6 +738,8 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
         datasheet_normalized_spec_map: dict[str, list[dict[str, str]]] | None = None,
         datasheet_metadata_map: dict[str, dict[str, str]] | None = None,
     ) -> dict[str, Any]:
+        # Nếu datasheet không khớp block nào, vẫn render nó như "orphan row"
+        # để người dùng không bị mất dữ liệu tham chiếu.
         datasheet_metadata_map = datasheet_metadata_map or {}
         datasheet_raw_text_map = datasheet_raw_text_map or {}
         datasheet_structured_spec_map = datasheet_structured_spec_map or {}
@@ -780,6 +807,8 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
         spec_rows: list[dict[str, Any]],
         datasheet_groups: list[dict[str, Any]],
     ) -> list[dict[str, Any]]:
+        # Một số file upload bị dính dòng của item kế bên.
+        # Hàm này dùng hint từ datasheet groups để sửa lại block bị dính.
         if not spec_rows or not datasheet_groups:
             return spec_rows
 
@@ -1096,20 +1125,17 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
         datasheet_content: str,
         datasheet_metadata_map: dict[str, dict[str, str]],
     ) -> dict[str, str]:
+        from src.services.datasheet_metadata import resolve_datasheet_display_product_name
+
         normalized_url = self._normalize_datasheet_url(url)
         stored_metadata = datasheet_metadata_map.get(normalized_url, {})
         product_name = str(stored_metadata.get("product_name") or "").strip()
         supplier = str(stored_metadata.get("supplier") or "").strip()
-        model_hint = self._extract_datasheet_content_field(datasheet_content, "model_hint")
-
-        if not product_name:
-            product_name = self._extract_datasheet_product_name(datasheet_content)
-        elif self._is_generic_datasheet_product_name(product_name):
-            extracted_name = self._extract_datasheet_product_name(datasheet_content)
-            if extracted_name and not self._is_generic_datasheet_product_name(extracted_name):
-                product_name = extracted_name
-            elif model_hint:
-                product_name = " ".join(value for value in (supplier, model_hint) if value).strip()
+        product_name = resolve_datasheet_display_product_name(
+            product_name=product_name,
+            supplier=supplier,
+            datasheet_content=datasheet_content,
+        )
 
         return {
             "product_name": product_name,
@@ -1175,54 +1201,21 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
 
     @staticmethod
     def _extract_datasheet_product_name(datasheet_content: str) -> str:
-        content = datasheet_content or ""
-        generic_candidate = ""
-        for label in ("product_name", "icecat product", "summary"):
-            match = re.search(
-                rf"(?im)^\s*{re.escape(label)}\s*:\s*(?P<value>.+?)\s*$",
-                content,
-            )
-            if not match:
-                continue
-            value = re.sub(r"\s+", " ", match.group("value") or "").strip(" -:|")
-            if not value:
-                continue
-            if not TbmtRequestHandler._is_generic_datasheet_product_name(value):
-                return value
-            if not generic_candidate:
-                generic_candidate = value
-        return generic_candidate
+        from src.services.datasheet_metadata import extract_datasheet_product_name
+
+        return extract_datasheet_product_name(datasheet_content)
 
     @staticmethod
     def _extract_datasheet_content_field(datasheet_content: str, *labels: str) -> str:
-        content = datasheet_content or ""
-        for label in labels:
-            match = re.search(
-                rf"(?im)^\s*{re.escape(label)}\s*:\s*(?P<value>.+?)\s*$",
-                content,
-            )
-            if not match:
-                continue
-            value = re.sub(r"\s+", " ", match.group("value") or "").strip(" -:|")
-            if value:
-                return value
-        return ""
+        from src.services.datasheet_metadata import extract_datasheet_content_field
+
+        return extract_datasheet_content_field(datasheet_content, *labels)
 
     @staticmethod
     def _is_generic_datasheet_product_name(value: str) -> bool:
-        normalized = re.sub(r"\s+", " ", str(value or "").strip()).lower()
-        if not normalized:
-            return True
-        if re.fullmatch(r"\d+\s*/\s*\d+", normalized):
-            return True
-        return normalized in {
-            "best-fit applications",
-            "best fit applications",
-            "application guide",
-            "selection guide",
-            "product overview",
-            "contents page",
-        }
+        from src.services.datasheet_metadata import is_generic_datasheet_product_name
+
+        return is_generic_datasheet_product_name(value)
 
     def _resolve_datasheet_content(
         self,
@@ -1231,6 +1224,8 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
         datasheet_content_map: dict[str, str],
         datasheet_raw_text_map: dict[str, str] | None = None,
     ) -> str:
+        # Ưu tiên raw text đã persist.
+        # Chỉ khi thiếu mới thử fetch live từ web.
         normalized_url = self._normalize_datasheet_url(url)
         raw_text = (datasheet_raw_text_map or {}).get(normalized_url, "")
         if raw_text:
@@ -1253,6 +1248,8 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
         datasheet_structured_spec_map: dict[str, list[dict[str, str]]] | None = None,
         datasheet_normalized_spec_map: dict[str, list[dict[str, str]]] | None = None,
     ) -> dict[str, str]:
+        # Đây là bước giảm latency cho UI:
+        # chỉ fetch live với URL chưa có cache/raw text/spec, và có thể chạy song song.
         if not hasattr(self, "server") or not urls:
             return datasheet_content_map
         datasheet_raw_text_map = datasheet_raw_text_map or {}
@@ -1324,6 +1321,8 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
         return datasheet_content_map
 
     def _should_fetch_live_datasheet_text(self, *, url: str, datasheet_content: str) -> bool:
+        # Chỉ fetch live khi nội dung hiện có đủ giống preview/cached placeholder,
+        # tránh tải lại những URL đã có text hữu ích.
         if self._is_icecat_html_page_url(url):
             return True
         if self._is_icecat_product_pdf_url(url):
@@ -1350,6 +1349,8 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
         from src.files.downloader import FileDownloadError, FileDownloader
         from src.files.extractor import DocumentTextExtractor, UnsupportedFormatError
 
+        # Fallback cuối cùng cho UI: tải live datasheet, extract text,
+        # rồi cache lại vào memory và DB nếu lấy được nội dung hợp lệ.
         normalized_url = self._normalize_datasheet_url(url)
         cached = self.server.live_datasheet_text_cache.get(normalized_url)
         if cached is not None:
@@ -1562,7 +1563,66 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
         )
         self._send_json(HTTPStatus.OK, payload)
 
+    def _serve_requirement_parser_metrics(self, query: str, *, as_html: bool = False) -> None:
+        params = parse_qs(query)
+        request_id = self._clean_param(params.get("request_id", [None])[0])
+        top_fields = parse_positive_int(
+            params.get("top_fields", [None])[0],
+            default=10,
+            minimum=1,
+            maximum=50,
+        )
+        report = self._get_requirement_parser_metrics_report(
+            request_id=request_id,
+            top_fields=top_fields,
+        )
+        if as_html:
+            self._send_html(
+                HTTPStatus.OK,
+                self._render_requirement_parser_metrics_html(report),
+            )
+            return
+        self._send_json(HTTPStatus.OK, report)
+
+    def _serve_requirement_parser_labels(self) -> None:
+        # Endpoint này nhận nhãn hồi cứu từ UI/admin,
+        # rồi trả lại report mới nhất để kiểm tra parser quality ngay.
+        payload = self._parse_json_request_body()
+        request_id = None
+        block_index = None
+        top_fields = 10
+        if isinstance(payload, dict):
+            request_id = self._clean_param(payload.get("request_id"))
+            block_index = self._parse_optional_positive_int(payload.get("block_index"))
+            top_fields = parse_positive_int(
+                str(payload.get("top_fields")) if payload.get("top_fields") is not None else None,
+                default=10,
+                minimum=1,
+                maximum=50,
+            )
+
+        apply_result = self._apply_requirement_parser_label_payload(
+            payload=payload,
+            request_id=request_id,
+            block_index=block_index,
+        )
+        effective_request_id = request_id
+        if not effective_request_id and int(apply_result.get("request_count") or 0) == 1:
+            requests = list(apply_result.get("requests") or [])
+            if requests:
+                effective_request_id = self._clean_param(requests[0].get("request_id"))
+
+        response_payload: dict[str, Any] = {"apply": apply_result}
+        if effective_request_id:
+            response_payload["report"] = self._get_requirement_parser_metrics_report(
+                request_id=effective_request_id,
+                top_fields=top_fields,
+            )
+        self._send_json(HTTPStatus.OK, response_payload)
+
     def _serve_datasheet_search_upload(self) -> None:
+        # Upload requirement/datasheet là luồng nặng nhất của UI:
+        # đọc multipart, validate kích thước, rồi gọi use case riêng để làm phần nghiệp vụ.
         content_length = parse_positive_int(
             self.headers.get("Content-Length"),
             default=0,
@@ -1644,12 +1704,46 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
     def _build_upload_requirement_search_use_case(self):
         from src.use_cases.upload_requirement_search import UploadRequirementSearchUseCase
 
+        # UI chỉ nên lo request/response.
+        # Phần orchestration upload/search được đẩy sang use case riêng.
         return UploadRequirementSearchUseCase(
             settings=self.server.settings,
             session_factory=getattr(self.server, "session_factory", None),
             logger=getattr(self.server, "logger", None),
             extract_text_fn=self._extract_uploaded_file_text,
             prefetch_datasheet_contents_fn=self._prefetch_live_datasheet_contents,
+        )
+
+    def _apply_requirement_parser_label_payload(
+        self,
+        *,
+        payload: object,
+        request_id: str | None = None,
+        block_index: int | None = None,
+    ) -> dict[str, Any]:
+        from src.use_cases.requirement_parser_audit import apply_requirement_parser_label_payload
+
+        return apply_requirement_parser_label_payload(
+            payload=payload,
+            request_id=request_id,
+            block_index=block_index,
+            settings=self.server.settings,
+            session_factory=getattr(self.server, "session_factory", None),
+        )
+
+    def _get_requirement_parser_metrics_report(
+        self,
+        *,
+        request_id: str | None = None,
+        top_fields: int = 10,
+    ) -> dict[str, Any]:
+        from src.use_cases.requirement_parser_audit import build_requirement_parser_metrics_report
+
+        return build_requirement_parser_metrics_report(
+            request_id=request_id,
+            top_fields=top_fields,
+            settings=self.server.settings,
+            session_factory=getattr(self.server, "session_factory", None),
         )
 
     def _search_upload_device_blocks(
@@ -1662,6 +1756,8 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
         top_k: int,
         generic_product_type: str,
     ) -> list[dict[str, Any]]:
+        # Mỗi block của file upload được search độc lập,
+        # sau đó ghép lại theo đúng thứ tự gốc để UI dễ đọc.
         if not device_blocks:
             return []
 
@@ -1844,6 +1940,8 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
         from src.db.repository import TbmtHardwareRepository
         from src.services.retrieval_service import DatasheetRetrievalService
 
+        # Search datasheet không đi thẳng qua repository:
+        # server dựng retrieval service, rồi lấy cả matches lẫn các map phụ trợ cho UI.
         vector_indexer = SimpleVectorIndexer(dimensions=self.server.settings.vector_embedding_dimensions)
 
         with self.server.session_factory() as session:
@@ -1931,6 +2029,8 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
     def _extract_uploaded_file_text(self, *, filename: str, content: bytes) -> str:
         from src.files.extractor import DocumentTextExtractor, UnsupportedFormatError
 
+        # Upload cần đi qua extractor như pipeline thật,
+        # nhưng dùng thư mục tạm riêng để không làm bẩn dữ liệu chạy nền.
         cleaned_name = self._sanitize_upload_filename(filename)
         suffix = Path(cleaned_name).suffix.lower()
         supported_suffixes = {".pdf", ".doc", ".docx", ".xls", ".xlsx", ".zip"}
@@ -1950,7 +2050,11 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
             ) as handle:
                 handle.write(content)
                 temp_path = Path(handle.name)
-            extractor = DocumentTextExtractor(logger=self.server.logger, enable_ocr_fallback=True)
+            extractor = DocumentTextExtractor(
+                logger=self.server.logger,
+                enable_ocr_fallback=True,
+                pdf_extraction_strategy="auto",
+            )
             return extractor.extract_text(temp_path)
         except (UnsupportedFormatError, RuntimeError) as exc:
             raise ValueError(f"Could not extract text from uploaded file: {exc}") from exc
@@ -1999,6 +2103,29 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
             fields[field_name] = payload.decode(charset, errors="replace")
         return fields, files
 
+    def _parse_json_request_body(self, *, max_bytes: int = 512 * 1024) -> object:
+        content_length = parse_positive_int(
+            self.headers.get("Content-Length"),
+            default=0,
+            minimum=0,
+        )
+        if content_length <= 0:
+            raise ValueError("Request body is empty")
+        if content_length > max_bytes:
+            raise ValueError("JSON request body is too large")
+
+        content_type = str(self.headers.get("Content-Type") or "").lower()
+        if "application/json" not in content_type:
+            raise ValueError("Content-Type must be application/json")
+
+        body = self.rfile.read(content_length)
+        try:
+            return json.loads(body.decode("utf-8"))
+        except UnicodeDecodeError as exc:
+            raise ValueError("Request body must be valid UTF-8 JSON") from exc
+        except json.JSONDecodeError as exc:
+            raise ValueError(f"Invalid JSON payload: {exc}") from exc
+
     @staticmethod
     def _clean_param(value: str | None) -> str | None:
         if value is None:
@@ -2007,8 +2134,106 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
         return cleaned if cleaned else None
 
     @staticmethod
+    def _parse_optional_positive_int(value: Any) -> int | None:
+        if value is None:
+            return None
+        cleaned = str(value).strip()
+        if not cleaned:
+            return None
+        return parse_positive_int(cleaned, default=1, minimum=1)
+
+    @staticmethod
     def _is_xnk_spec_url(value: str | None) -> bool:
         return (value or "").strip().lower().startswith(XNK_SPEC_URL_PREFIX)
+
+    @staticmethod
+    def _render_requirement_parser_metrics_html(report: dict[str, Any]) -> str:
+        def esc(value: Any) -> str:
+            return html_module.escape(str(value if value is not None else ""))
+
+        def render_rows(rows: list[dict[str, Any]], columns: list[tuple[str, str]]) -> str:
+            if not rows:
+                return "<tr><td colspan=\"%d\">No data</td></tr>" % len(columns)
+            rendered = []
+            for row in rows:
+                cells = "".join(f"<td>{esc(row.get(key))}</td>" for key, _ in columns)
+                rendered.append(f"<tr>{cells}</tr>")
+            return "".join(rendered)
+
+        summary_rows = "".join(
+            [
+                f"<tr><th>Request Id</th><td>{esc(report.get('request_id') or 'All')}</td></tr>",
+                f"<tr><th>Precision</th><td>{esc(report.get('precision'))}</td></tr>",
+                f"<tr><th>Predicted Constraints</th><td>{esc(report.get('predicted_constraint_count', 0))}</td></tr>",
+                f"<tr><th>Labeled Constraints</th><td>{esc(report.get('labeled_constraint_count', 0))}</td></tr>",
+                f"<tr><th>Unlabeled Constraints</th><td>{esc(report.get('unlabeled_constraint_count', 0))}</td></tr>",
+                f"<tr><th>Correct Constraints</th><td>{esc(report.get('correct_constraint_count', 0))}</td></tr>",
+            ]
+        )
+
+        focus_columns = [
+            ("field_name", "Field"),
+            ("precision", "Precision"),
+            ("labeled_constraint_count", "Labeled"),
+            ("predicted_constraint_count", "Predicted"),
+            ("unlabeled_constraint_count", "Unlabeled"),
+            ("confusion_pairs", "Confusion"),
+        ]
+        classification_columns = [
+            ("predicted_classification", "Predicted Classification"),
+            ("precision", "Precision"),
+            ("labeled_constraint_count", "Labeled"),
+            ("predicted_constraint_count", "Predicted"),
+            ("unlabeled_constraint_count", "Unlabeled"),
+        ]
+        block_columns = [
+            ("block_index", "Block"),
+            ("precision", "Precision"),
+            ("labeled_constraint_count", "Labeled"),
+            ("predicted_constraint_count", "Predicted"),
+            ("unlabeled_constraint_count", "Unlabeled"),
+        ]
+
+        return (
+            "<!doctype html><html><head><meta charset=\"utf-8\">"
+            "<title>Requirement Parser Metrics</title>"
+            "<style>"
+            "body{font-family:Segoe UI,Arial,sans-serif;margin:24px;color:#1f2937;background:#f8fafc;}"
+            "h1,h2{margin:0 0 12px;}section{margin:0 0 24px;padding:16px;background:#fff;border:1px solid #dbe2ea;border-radius:10px;}"
+            "table{width:100%;border-collapse:collapse;font-size:14px;}"
+            "th,td{border:1px solid #dbe2ea;padding:8px 10px;text-align:left;vertical-align:top;}"
+            "th{background:#eff6ff;font-weight:600;}code{background:#eef2ff;padding:2px 4px;border-radius:4px;}"
+            "a{color:#0f766e;text-decoration:none;}a:hover{text-decoration:underline;}"
+            "</style></head><body>"
+            "<h1>Requirement Parser Metrics</h1>"
+            f"<p><a href=\"/requirement/parser-metrics?request_id={esc(report.get('request_id') or '')}&top_fields={esc(report.get('top_fields') or 10)}\">View JSON</a></p>"
+            f"<section><h2>Summary</h2><table>{summary_rows}</table></section>"
+            "<section><h2>Focus Fields</h2><table><tr>"
+            + "".join(f"<th>{esc(label)}</th>" for _, label in focus_columns)
+            + "</tr>"
+            + render_rows(list(report.get("focus_fields") or []), focus_columns)
+            + "</table></section>"
+            "<section><h2>By Classification</h2><table><tr>"
+            + "".join(f"<th>{esc(label)}</th>" for _, label in classification_columns)
+            + "</tr>"
+            + render_rows(list(report.get("by_classification") or []), classification_columns)
+            + "</table></section>"
+            "<section><h2>By Block</h2><table><tr>"
+            + "".join(f"<th>{esc(label)}</th>" for _, label in block_columns)
+            + "</tr>"
+            + render_rows(list(report.get("blocks") or []), block_columns)
+            + "</table></section>"
+            "</body></html>"
+        )
+
+    def _send_html(self, status_code: HTTPStatus, content: str) -> None:
+        payload = content.encode("utf-8")
+        self.send_response(status_code.value)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Content-Length", str(len(payload)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(payload)
 
     def _send_json(self, status_code: HTTPStatus, payload: dict) -> None:
         content = json.dumps(payload, ensure_ascii=True).encode("utf-8")

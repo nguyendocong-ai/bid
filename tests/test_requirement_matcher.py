@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from typing import Any
+
 from src.services.requirement_matcher import RequirementMatcher
 from src.services.requirement_schema import RequirementConstraint, RequirementSchema
 
@@ -7,14 +9,24 @@ from src.services.requirement_schema import RequirementConstraint, RequirementSc
 def _candidate_entry(
     *,
     field_name: str,
-    value: str,
-    normalized_value: str | None = None,
-) -> dict[str, str]:
-    return {
+    value: Any,
+    normalized_value: Any | None = None,
+    display_label: str | None = None,
+    source_label: str | None = None,
+    unit: str | None = None,
+) -> dict[str, Any]:
+    payload: dict[str, Any] = {
         "field_name": field_name,
         "value": value,
-        "normalized_value": normalized_value or value,
+        "normalized_value": value if normalized_value is None else normalized_value,
     }
+    if display_label is not None:
+        payload["display_label"] = display_label
+    if source_label is not None:
+        payload["source_label"] = source_label
+    if unit is not None:
+        payload["unit"] = unit
+    return payload
 
 
 def test_requirement_matcher_passes_hard_constraints_and_scores_soft_preferences() -> None:
@@ -50,6 +62,7 @@ def test_requirement_matcher_passes_hard_constraints_and_scores_soft_preferences
     assert result.mismatched_constraints == 0
     assert result.exclusion_violations == 0
     assert result.soft_score == 1.0
+    assert result.evidence_quality > 0.0
     assert {item.status for item in result.details} >= {"matched", "soft_matched"}
 
 
@@ -137,3 +150,79 @@ def test_requirement_matcher_treats_missing_as_unknown_instead_of_immediate_fail
     assert result.matched_constraints == 1
     assert result.missing_constraints == 1
     assert result.mismatched_constraints == 0
+
+
+def test_requirement_matcher_uses_best_candidate_when_field_has_multiple_values() -> None:
+    matcher = RequirementMatcher()
+    schema = RequirementSchema(
+        request_id="req-5",
+        device_type="Monitor",
+        must_have=(
+            RequirementConstraint(field="brightness_nits", op="gte", value=350, unit="nits"),
+        ),
+    )
+
+    result = matcher.evaluate(
+        schema=schema,
+        candidate_normalized_specs=[
+            _candidate_entry(
+                field_name="brightness_nits",
+                value="300 nits typical",
+                normalized_value="300",
+                display_label="Brightness",
+                source_label="Marketing highlight",
+                unit="nits",
+            ),
+            _candidate_entry(
+                field_name="brightness_nits",
+                value="400 nits",
+                normalized_value="400",
+                display_label="Brightness",
+                source_label="Panel specification",
+                unit="nits",
+            ),
+        ],
+    )
+
+    assert result.passed is True
+    assert result.matched_constraints == 1
+    assert result.mismatched_constraints == 0
+    detail = next(item for item in result.details if item.field == "brightness_nits")
+    assert detail.status == "matched"
+    assert detail.actual_value == "400 nits"
+    assert detail.actual_normalized_value == "400"
+    assert detail.actual_source_label == "Panel specification"
+    assert detail.actual_display_label == "Brightness"
+    assert detail.actual_unit == "nits"
+    assert result.evidence_quality >= 0.95
+
+
+def test_requirement_matcher_preserves_boolean_candidate_values() -> None:
+    matcher = RequirementMatcher()
+    schema = RequirementSchema(
+        request_id="req-6",
+        device_type="Camera",
+        must_have=(
+            RequirementConstraint(field="poe_support", op="eq", value=True),
+        ),
+    )
+
+    result = matcher.evaluate(
+        schema=schema,
+        candidate_normalized_specs=[
+            _candidate_entry(
+                field_name="poe_support",
+                value="PoE",
+                normalized_value=True,
+                display_label="PoE",
+                source_label="Connectivity",
+            ),
+        ],
+    )
+
+    assert result.passed is True
+    detail = next(item for item in result.details if item.field == "poe_support")
+    assert detail.status == "matched"
+    assert detail.actual_value == "PoE"
+    assert detail.actual_normalized_value is True
+    assert result.evidence_quality > 0.0

@@ -207,3 +207,21 @@ class RequirementSearchAuditRelevantCandidate(Base):
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=False), nullable=False, server_default=func.now()
     )
+
+
+class RequirementSearchAuditParserLabel(Base):
+    __tablename__ = "requirement_search_audit_parser_labels"
+
+    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
+    request_id: Mapped[str] = mapped_column(String(255), nullable=False, index=True)
+    block_index: Mapped[int] = mapped_column(Integer, nullable=False)
+    constraint_index: Mapped[int] = mapped_column(Integer, nullable=False)
+    field_name: Mapped[str] = mapped_column(String(255), nullable=False, index=True)
+    predicted_classification: Mapped[str] = mapped_column(String(32), nullable=False)
+    expected_classification: Mapped[str] = mapped_column(String(32), nullable=False)
+    is_correct: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    note: Mapped[str | None] = mapped_column(Text, nullable=True)
+    constraint_payload_json: Mapped[str] = mapped_column(Text, nullable=False, default="{}", server_default="{}")
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=False), nullable=False, server_default=func.now()
+    )

@@ -153,7 +153,7 @@ NEGATIVE_CHUNK_PATTERN = re.compile(
     re.IGNORECASE,
 )
 
-# Patterns for cleaning up redundant/marketing text
+# Mẫu dùng để dọn text lặp và text marketing.
 MARKETING_TEXT_PATTERNS = [
     re.compile(r"feeling\s+protected", re.IGNORECASE),
     re.compile(r"from\s+the\s+bios\s+to\s+the\s+browser", re.IGNORECASE),
@@ -163,10 +163,13 @@ MARKETING_TEXT_PATTERNS = [
     re.compile(r"above,?\s+in,?\s+and\s+below\s+the\s+os", re.IGNORECASE),
 ]
 
-# Pattern for detecting redundant/repetitive specs
+# Mẫu nhận diện spec bị lặp hoặc lặp gần giống nhau.
 REDUNDANT_ELEMENT_PATTERN = re.compile(
     r"^([^;]+?)(?:;\s*\1)+", re.IGNORECASE
-)  # e.g., "512 GB; 512 GB" -> "512 GB"
+)  # ví dụ: "512 GB; 512 GB" -> "512 GB"
+
+# Cả module này là một pipeline heuristic:
+# chuẩn hóa text -> tách chunk -> chấm điểm -> ghép output dễ đọc.
 TECHNICAL_SPEC_FIELD_HINTS: dict[str, tuple[str, ...]] = {
     "cpu": (
         "processor family",
@@ -258,6 +261,43 @@ TECHNICAL_SPEC_FIELD_HINTS: dict[str, tuple[str, ...]] = {
         "workload rate",
         "hd cameras",
         "workloads",
+    ),
+    "mtbf": (
+        "mean time to failure",
+        "mean time between failures",
+        "mttf",
+        "mtbf",
+        "reliability",
+        "hours",
+    ),
+    "power_on_hours": (
+        "power-on hours per year",
+        "power on hours per year",
+        "power-on hours",
+        "annual power on hours",
+    ),
+    "bytes_per_sector": (
+        "bytes per sector",
+        "sector size",
+    ),
+    "nonrecoverable_read_errors": (
+        "non-recoverable read errors per bits read",
+        "nonrecoverable read errors per bits read",
+        "read errors per bits read",
+        "sector per 10e15",
+    ),
+    "sustained_transfer_rate": (
+        "sustained transfer rate",
+        "transfer rate",
+        "transfer rate od",
+        "max. sustained transfer rate",
+        "mb/s",
+    ),
+    "average_latency": (
+        "average latency",
+        "latency",
+        "rotational latency",
+        "ms",
     ),
     "graphic_card": (
         "on-board graphics card model",
@@ -545,6 +585,16 @@ TECHNICAL_SPEC_ENGLISH_HINTS: dict[str, tuple[str, ...]] = {
     "storage_capacity": ("storage capacity", "capacity", "hdd capacity"),
     "drive_size": ("drive size", "size", "form factor"),
     "spindle_speed": ("spindle speed", "rotation speed", "rpm"),
+    "mtbf": ("mtbf", "mttf", "mean time to failure", "mean time between failures"),
+    "power_on_hours": ("power-on hours", "power-on hours per year", "annual power on hours"),
+    "bytes_per_sector": ("bytes per sector", "sector size"),
+    "nonrecoverable_read_errors": (
+        "non-recoverable read errors per bits read",
+        "nonrecoverable read errors per bits read",
+        "read errors per bits read",
+    ),
+    "sustained_transfer_rate": ("sustained transfer rate", "transfer rate", "transfer rate od", "mb/s"),
+    "average_latency": ("average latency", "latency", "rotational latency"),
     "cache": ("cache", "buffer size", "buffer"),
     "interface": ("interface", "hdd interface", "storage drive interface"),
     "usage": ("usage", "surveillance", "camera"),
@@ -575,8 +625,8 @@ TECHNICAL_SPEC_ENGLISH_HINTS: dict[str, tuple[str, ...]] = {
     "switch_features": ("feature", "qos", "vlan", "snmp"),
     "network_connector": ("connector", "modular plug", "8p8c", "jack", "keystone", "rj45"),
 }
-# Reassign with stable Unicode-safe literals so formatter can emit short Vietnamese labels
-# even when earlier edits introduced mojibake in source control.
+# Gán lại bằng literal Unicode an toàn để formatter vẫn in ra nhãn tiếng Việt ngắn gọn,
+# kể cả khi lịch sử file từng có mojibake.
 TECHNICAL_SPEC_LABEL_VARIANTS = {
     "resolution": ("\u0110\u1ed9 ph\u00e2n gi\u1ea3i:", "Do phan giai:", "Resolution:"),
     "image_sensor": ("C\u1ea3m bi\u1ebfn:", "Cam bien:", "Image Sensor:"),
@@ -650,6 +700,24 @@ TECHNICAL_SPEC_LABEL_VARIANTS = {
         "Tinh nang khac:",
         "Other Features:",
     ),
+    "mtbf": ("MTBF:", "MTBF:", "MTBF:"),
+    "power_on_hours": (
+        "Gi\u1edd b\u1eadt ngu\u1ed3n m\u1ed7i n\u0103m:",
+        "Gio bat nguon moi nam:",
+        "Power-On Hours Per Year:",
+    ),
+    "bytes_per_sector": ("Bytes per Sector:", "Bytes per Sector:", "Bytes per Sector:"),
+    "nonrecoverable_read_errors": ("Read Errors:", "Read Errors:", "Read Errors:"),
+    "sustained_transfer_rate": (
+        "T\u1ed1c \u0111\u1ed9 truy\u1ec1n OD:",
+        "Toc do truyen OD:",
+        "Sustained Transfer Rate:",
+    ),
+    "average_latency": (
+        "\u0110\u1ed9 tr\u1ec5 trung b\u00ecnh:",
+        "Do tre trung binh:",
+        "Average Latency:",
+    ),
 }
 EMBEDDED_TECHNICAL_LABEL_SPLIT_PATTERN = re.compile(
     r"\s+(?=(?:"
@@ -675,20 +743,26 @@ EMBEDDED_TECHNICAL_LABEL_SPLIT_PATTERN = re.compile(
     r"Alarm\s+event|"
     r"Dung\s+l(?:u[oô]ng)\s+o\s+cung|"
     r"Kich\s+thuoc|"
-    r"Toc\s+do\s+quay|"
+    r"Toc\s+do\s+quay(?:\s+o\s+cung)?(?:\s*\(RPM\))?|"
     r"Bo\s+nho\s+Cache|"
     r"Chuan\s+giao\s+tiep|"
     r"Nhu\s+cau\s+su\s+dung|"
     r"Tinh\s+nang\s+khac|"
     r"Bao\s+hanh|"
+    r"Thoi\s+gian\s+trung\s+binh\s+giua\s+cac\s+lan\s+hong\s+hoc(?:\s*\(MTBF,\s*hours\))?|"
+    r"Gio\s+bat\s+nguon\s+moi\s+nam(?:\s*\(Power-On\s+Hours\s+per\s+Year\))?|"
+    r"Bytes\s+per\s+Sector|"
+    r"Non-recoverable\s+Read\s+Errors\s+per\s+Bits\s+Read|"
+    r"Toc\s+do\s+truyen\s+lien\s+tuc(?:\s+OD)?|"
+    r"Do\s+tre\s+trung\s+binh(?:\s*\(ms\))?|"
     r"Dung\s+l\u01b0\u1ee3ng\s+\u1ed5\s+c\u1ee9ng|"
     r"K\u00edch\s+th\u01b0\u1edbc|"
-    r"T\u1ed1c\s+\u0111\u1ed9\s+quay|"
+    r"T\u1ed1c\s+\u0111\u1ed9\s+quay(?:\s+\u1ed5\s+c\u1ee9ng)?(?:\s*\(RPM\))?|"
     r"B\u1ed9\s+nh\u1edb\s+Cache|"
     r"Chu\u1ea9n\s+giao\s+ti\u1ebfp|"
     r"Nhu\s+c\u1ea7u\s+s\u1eed\s+d\u1ee5ng|"
     r"T\u00ednh\s+n\u0103ng\s+kh\u00e1c|"
-    r"B\u1ea3o\s+h\u00e0nh)\s*:)",
+    r"B\u1ea3o\s+h\u00e0nh)(?:\s*:|\s*(?:>=|<=|=|>|<|\u2265|\u2264)))",
     re.IGNORECASE,
 )
 PROTECTED_EMBEDDED_TECHNICAL_LABEL_PATTERNS = (
@@ -718,6 +792,14 @@ DATASHEET_FIELD_LABELS = (
     "HDD interface",
     "HDD speed",
     "HDD size",
+    "Mean time to failure (MTTF)",
+    "Mean time between failures (MTBF)",
+    "Power-On Hours per Year",
+    "Bytes per Sector",
+    "Non-recoverable Read Errors per Bits Read",
+    "Sustained transfer rate OD",
+    "Maximum sustained transfer rate OD",
+    "Average latency",
     "On-board graphics card model",
     "Operating system installed",
     "Compatible operating systems",
@@ -832,8 +914,8 @@ def normalize_for_spec_match(value: str) -> str:
     return re.sub(r"\s+", " ", lowered).strip()
 
 
-# Keep a final single definition so later matching logic is deterministic even if
-# earlier duplicate normalize functions remain in the file history.
+# Giữ lại định nghĩa cuối cùng để logic match phía sau luôn nhất quán,
+# kể cả khi lịch sử file từng có nhiều bản normalize trùng nhau.
 def normalize_for_spec_match(value: str) -> str:
     normalized = unicodedata.normalize("NFD", value or "")
     without_marks = "".join(char for char in normalized if unicodedata.category(char) != "Mn")
@@ -851,6 +933,8 @@ def normalize_for_spec_match(value: str) -> str:
 
 @functools.lru_cache(maxsize=1)
 def _normalized_datasheet_field_labels() -> tuple[tuple[str, str], ...]:
+    # Chuẩn hóa label một lần rồi cache để mọi bước parse bảng PDF dùng cùng
+    # một danh sách ưu tiên.
     labels = tuple(
         (normalize_for_spec_match(label), label)
         for label in DATASHEET_FIELD_LABELS
@@ -860,6 +944,8 @@ def _normalized_datasheet_field_labels() -> tuple[tuple[str, str], ...]:
 
 
 def _normalize_datasheet_pdf_table_line(line: str) -> str:
+    # Nhiều datasheet PDF trộn bảng, bullet và label/body trên cùng dòng,
+    # nên helper này đưa về format `label: body` trước khi split tiếp.
     cleaned = re.sub(r"\s+", " ", line or "").strip(" \t-")
     cleaned = LEADING_SYMBOL_BULLETS_PATTERN.sub("", cleaned).strip()
     if not cleaned:
@@ -901,6 +987,7 @@ def _normalize_datasheet_pdf_table_line(line: str) -> str:
 
 
 def _should_append_value_only_line(current: str, next_line: str) -> bool:
+    # Quyết định xem dòng sau chỉ là phần value nối tiếp hay là một entry mới.
     current_cleaned = re.sub(r"\s+", " ", current or "").strip()
     next_cleaned = re.sub(r"\s+", " ", next_line or "").strip()
     if not current_cleaned or not next_cleaned:
@@ -918,6 +1005,7 @@ def _should_append_value_only_line(current: str, next_line: str) -> bool:
 
 
 def _merge_datasheet_value_only_lines(lines: list[str]) -> list[str]:
+    # Ghép các dòng value-only vào entry trước để tránh tách vụn dữ liệu bảng PDF.
     merged: list[str] = []
     index = 0
     while index < len(lines):
@@ -931,6 +1019,7 @@ def _merge_datasheet_value_only_lines(lines: list[str]) -> list[str]:
 
 
 def _extract_chunk_body(chunk: str) -> str:
+    # Bóc phần body ra khỏi chunk `label: body` nếu có.
     cleaned = re.sub(r"\s+", " ", chunk or "").strip()
     if ":" not in cleaned:
         return cleaned
@@ -938,6 +1027,7 @@ def _extract_chunk_body(chunk: str) -> str:
 
 
 def _is_empty_or_negative_field_value(value: str) -> bool:
+    # Nhận diện các giá trị rỗng hoặc phủ định để bỏ khỏi output cuối.
     stripped = re.sub(r"\s+", " ", value or "").strip()
     if not stripped:
         return True
@@ -950,6 +1040,7 @@ def _is_empty_or_negative_field_value(value: str) -> bool:
 
 
 def _extract_json_named_value_chunks(content: str) -> list[str]:
+    # Bóc các cặp name/value từ JSON-like text thành chunk có thể score được.
     chunks: list[str] = []
     seen: set[str] = set()
     for match in JSON_NAMED_VALUE_PATTERN.finditer(content or ""):
@@ -978,6 +1069,7 @@ def _extract_json_named_value_chunks(content: str) -> list[str]:
 
 
 def _looks_like_html_shell_line(line: str) -> bool:
+    # Nhận diện dòng chỉ là vỏ HTML/script để không đưa vào chunk spec.
     cleaned = re.sub(r"\s+", " ", line or "").strip().lower()
     if not cleaned:
         return False
@@ -1002,6 +1094,8 @@ def _looks_like_html_shell_line(line: str) -> bool:
 
 
 def extract_spec_match_tokens(technical_spec_text: str) -> tuple[set[str], set[str]]:
+    # Bóc token từ technical spec thành 2 nhóm:
+    # từ khóa và token số học để phục vụ scoring ở các bước sau.
     normalized_spec = normalize_for_spec_match(technical_spec_text)
     if not normalized_spec:
         return set(), set()
@@ -1041,6 +1135,7 @@ def extract_spec_match_tokens(technical_spec_text: str) -> tuple[set[str], set[s
 
 
 def detect_spec_categories(normalized_spec: str) -> set[str]:
+    # Suy ra nhóm spec lớn như display, power, storage... từ term gợi ý.
     categories: set[str] = set()
     if not normalized_spec:
         return categories
@@ -1052,6 +1147,7 @@ def detect_spec_categories(normalized_spec: str) -> set[str]:
 
 
 def split_datasheet_chunks(content: str) -> list[str]:
+    # Chuẩn hóa text thô thành các chunk nhỏ để scoring và summarize ổn định hơn.
     prepared = (content or "").replace("\r", "\n").replace("•", "\n")
     prepared = CONTENT_LABEL_SPLIT_PATTERN.sub("\n", prepared)
     json_named_value_chunks = _extract_json_named_value_chunks(prepared)
@@ -1101,6 +1197,7 @@ def split_datasheet_chunks(content: str) -> list[str]:
 
 
 def _split_flattened_field_chunks(line: str) -> list[str]:
+    # Một số nguồn dồn nhiều field trên cùng một dòng, nên tách thêm theo label.
     cleaned = re.sub(r"\s+", " ", line or "").strip()
     if cleaned.count(":") < 2:
         return [cleaned] if cleaned else []
@@ -1123,52 +1220,48 @@ def _split_flattened_field_chunks(line: str) -> list[str]:
 
 def _clean_datasheet_chunk(chunk: str) -> str:
     """
-    Clean up redundant and marketing content within a chunk.
-    E.g., "512 GB; SSD; 512 GB SSD storage" -> "512 GB SSD storage"
+    Dọn nội dung lặp và marketing trong một chunk.
+    Ví dụ: "512 GB; SSD; 512 GB SSD storage" -> "512 GB SSD storage"
     """
     if not chunk:
         return chunk
-    
-    # Remove marketing text - aggressive: remove matching phrases
+
+    # Bỏ các đoạn marketing để giữ lại spec thật.
     for pattern in MARKETING_TEXT_PATTERNS:
-        chunk = pattern.sub(" ", chunk)  # Replace with space to avoid word joining
-    
-    # Clean up extra spaces and punctuation
-    chunk = re.sub(r"\s*;+\s*;+", " ", chunk)  # Remove multiple semicolons
-    chunk = re.sub(r"\s+", " ", chunk)  # Collapse whitespace
+
+        chunk = pattern.sub(" ", chunk)  # Thay bằng khoảng trắng để tránh dính từ.
+
+    # Dọn khoảng trắng và dấu câu thừa.
+    chunk = re.sub(r"\s*;+\s*;+", " ", chunk)  # Bỏ semicolon lặp.
+    chunk = re.sub(r"\s+", " ", chunk)  # Gộp whitespace.
     chunk = chunk.strip()
-    
+
     if not chunk:
         return chunk
-    
-    # Remove full product descriptions (very long with many semicolons)
+
+    # Nếu chunk giống mô tả sản phẩm dài hơn là spec, chỉ giữ phần có ích nhất.
     if ";" in chunk:
         word_count = len(chunk.split())
         semicolon_count = chunk.count(";")
         if word_count > 30 and semicolon_count > 3:
-            # This looks like a full product description, not a spec
-            # Try to extract just the most meaningful parts
             parts = [p.strip() for p in chunk.split(";") if p.strip() and len(p.strip()) > 3]
             if parts:
-                # Keep first 2-3 parts (usually the actual spec)
                 chunk = "; ".join(parts[:min(3, len(parts))])
-    
-    # Clean up redundant parts within semicolon-separated list
+
+    # Gỡ các phần lặp trong chuỗi ngăn cách bằng semicolon.
     if ";" in chunk:
         parts = [p.strip() for p in chunk.split(";") if p.strip()]
         cleaned_parts = []
         seen_exact = set()
-        seen_storage_units = set()  # Track storage values only (GB, TB, MB)
-        
+        seen_storage_units = set()  # Chỉ theo dõi các giá trị storage (GB/TB/MB).
+
         for part in parts:
             part_lower = part.lower()
-            
-            # Skip if exact duplicate
+
             if part_lower in seen_exact:
                 continue
-            
-            # For storage specs (GB, TB, MB), track numeric values to avoid duplication
-            # But don't apply this to frame rates (fps, hz)
+
+            # Với storage thì tránh lặp cùng dung lượng; không áp dụng cho fps/hz.
             is_storage_spec = any(unit in part_lower for unit in ["gb", "tb", "mb", "storage", "disk", "ssd"])
             if is_storage_spec:
                 numeric_vals = re.findall(r"(\d+(?:\.\d+)?)\s*(gb|tb|mb)", part_lower)
@@ -1181,37 +1274,37 @@ def _clean_datasheet_chunk(chunk: str) -> str:
                 
                 if is_duplicate_storage:
                     continue
-                
-                # Register storage values
+
                 for num, unit in numeric_vals:
                     val_key = f"{num}{unit}"
                     seen_storage_units.add(val_key)
-            
-            # Skip if this part is a substring of another part (keep longer one)
+
+            # Giữ bản mô tả dài hơn nếu hai phần chỉ khác nhau ở mức bao hàm.
             is_substring = False
             for i, existing_part in enumerate(cleaned_parts):
                 existing_lower = existing_part.lower()
                 if part_lower in existing_lower and part_lower != existing_lower:
                     is_substring = True
                     break
-                # Also check reverse: if existing is substring of new, replace it
                 elif existing_lower in part_lower and existing_lower != part_lower:
-                    cleaned_parts[i] = part  # Replace with longer version
+                    cleaned_parts[i] = part  # Thay bằng bản dài hơn.
                     is_substring = "skip_adding"
                     break
-            
+
             if is_substring != "skip_adding" and not is_substring:
                 cleaned_parts.append(part)
                 seen_exact.add(part_lower)
-        
+
         if cleaned_parts:
             chunk = "; ".join(cleaned_parts)
-    
+
     return chunk.strip()
 
 
 def split_technical_spec_entries(technical_spec_text: str) -> list[str]:
+    # Chia technical_spec thành từng entry/spec line riêng để align từng field.
     def _strip_table_row_prefix(line: str) -> str:
+        # Bỏ prefix kiểu bảng nhiều cột để giữ lại phần spec thật ở cuối dòng.
         cleaned_line = re.sub(r"\s+", " ", line or "").strip()
         if not cleaned_line:
             return ""
@@ -1274,6 +1367,7 @@ def split_technical_spec_entries(technical_spec_text: str) -> list[str]:
 
 
 def _should_skip_first_technical_line(lines: list[str]) -> bool:
+    # Một số file có dòng đầu chỉ là header phụ, nên bỏ nếu nó không phải spec thật.
     if len(lines) <= 1:
         return False
     first_line = re.sub(r"\s+", " ", lines[0]).strip()
@@ -1288,6 +1382,7 @@ def _should_skip_first_technical_line(lines: list[str]) -> bool:
 
 
 def _looks_like_standalone_spec_line(line: str) -> bool:
+    # Nhận diện dòng spec độc lập để tránh dính sang entry trước đó khi ghép multiline.
     cleaned = re.sub(r"\s+", " ", line or "").strip()
     if not cleaned:
         return False
@@ -1316,6 +1411,7 @@ def _looks_like_standalone_spec_line(line: str) -> bool:
 
 
 def _split_technical_spec_bullet_prefix(entry: str) -> tuple[str, str]:
+    # Tách prefix bullet để phần còn lại có thể so khớp label/body dễ hơn.
     cleaned = re.sub(r"\s+", " ", entry or "").strip()
     if not cleaned:
         return "", ""
@@ -1327,6 +1423,7 @@ def _split_technical_spec_bullet_prefix(entry: str) -> tuple[str, str]:
 
 
 def _split_embedded_technical_spec_entry(entry: str) -> list[str]:
+    # Một entry đôi khi chứa nhiều field gộp lại, nên tách thêm trước khi dedupe.
     bullet_prefix, cleaned = _split_technical_spec_bullet_prefix(entry)
     if not cleaned or ":" not in cleaned:
         return [entry.strip()]
@@ -1337,6 +1434,7 @@ def _split_embedded_technical_spec_entry(entry: str) -> list[str]:
 
     for pattern in PROTECTED_EMBEDDED_TECHNICAL_LABEL_PATTERNS:
         def _protect_label(match: re.Match[str]) -> str:
+            # Tạm thay label "khó cắt" bằng placeholder để split không làm vỡ cụm đó.
             nonlocal protected_index
             placeholder = f"__TBMT_PROTECTED_LABEL_{protected_index}__:"
             protected_index += 1
@@ -1378,6 +1476,7 @@ def _split_embedded_technical_spec_entry(entry: str) -> list[str]:
 
 
 def _extract_raw_technical_spec_label(entry: str) -> tuple[str, str]:
+    # Bóc phần label thô từ một entry để quyết định còn giữ nguyên hay chuẩn hóa lại.
     bullet_prefix, cleaned = _split_technical_spec_bullet_prefix(entry)
     if not cleaned:
         return bullet_prefix, ""
@@ -1389,6 +1488,7 @@ def _extract_raw_technical_spec_label(entry: str) -> tuple[str, str]:
 
 
 def _looks_like_english_technical_label(normalized_label: str) -> bool:
+    # Một số label tiếng Anh nên giữ nguyên dạng English thay vì ép sang nhãn Việt.
     english_prefixes = (
         "resolution",
         "image sensor",
@@ -1408,6 +1508,7 @@ def _looks_like_english_technical_label(normalized_label: str) -> bool:
 
 
 def _should_preserve_raw_technical_label(field_key: str, raw_label: str) -> bool:
+    # Giữ nguyên label gốc nếu nó đã ngắn, rõ và không phải dạng label phụ.
     if NUMBERED_OR_HIERARCHICAL_ITEM_PREFIX_PATTERN.match(normalize_for_spec_match(raw_label)):
         return False
     normalized_label = normalize_for_spec_match(raw_label)
@@ -1434,6 +1535,7 @@ def _should_preserve_raw_technical_label(field_key: str, raw_label: str) -> bool
 
 
 def _preferred_technical_spec_label(field_key: str, raw_label: str) -> str | None:
+    # Chọn label hiển thị tốt nhất cho field: ưu tiên canonical, rồi label Việt/Anh phù hợp.
     variants = TECHNICAL_SPEC_LABEL_VARIANTS.get(field_key)
     normalized_label = normalize_for_spec_match(raw_label)
     if raw_label.endswith(":") and _should_preserve_raw_technical_label(field_key, raw_label):
@@ -1456,6 +1558,7 @@ def _preferred_technical_spec_label(field_key: str, raw_label: str) -> str | Non
 
 
 def _format_technical_spec_label(entry: str) -> str:
+    # Ghép bullet prefix + label đã chuẩn hóa để render lại technical spec cho UI.
     bullet_prefix, raw_label = _extract_raw_technical_spec_label(entry)
     if not raw_label:
         return ""
@@ -1478,7 +1581,25 @@ TECHNICAL_SPEC_DISPLAY_VALUE_PREFIX_PATTERNS: dict[str, tuple[str, ...]] = {
     "hard_disks": (r"^(?:hard disks?|storage|ssd|hdd|nvme|m\.?2)\s*[:,-]?\s*",),
     "storage_capacity": (r"^(?:dung luong o cung|storage capacity|capacity)\s*[:,-]?\s*",),
     "drive_size": (r"^(?:kich thuoc|drive size|size)\s*[:,-]?\s*",),
-    "spindle_speed": (r"^(?:toc do quay|spindle speed|rotation speed)\s*[:,-]?\s*",),
+    "spindle_speed": (
+        r"^(?:toc do quay(?:\s+o\s+cung)?(?:\s*\(rpm\))?|spindle speed|rotation speed)\s*[:<>=,\-]*\s*",
+    ),
+    "mtbf": (
+        r"^(?:thoi\s+gian\s+trung\s+binh\s+giua\s+cac\s+lan\s+hong\s+hoc(?:\s*\(mtbf,\s*hours\))?|mtbf|mttf|mean time to (?:failure|between failures))\s*[:<>=,\-]*\s*",
+    ),
+    "power_on_hours": (
+        r"^(?:gio\s+bat\s+nguon\s+moi\s+nam(?:\s*\(power-on\s+hours\s+per\s+year\))?|power-on hours per year|power on hours per year)\s*[:<>=,\-]*\s*",
+    ),
+    "bytes_per_sector": (r"^(?:bytes per sector|sector size)\s*[:<>=,\-]*\s*",),
+    "nonrecoverable_read_errors": (
+        r"^(?:non-recoverable read errors per bits read|nonrecoverable read errors per bits read|read errors per bits read)\s*[:<>=,\-]*\s*",
+    ),
+    "sustained_transfer_rate": (
+        r"^(?:toc\s+do\s+truyen\s+lien\s+tuc(?:\s+od)?|sustained transfer rate(?:\s+od)?|maximum sustained transfer rate(?:\s+od)?)\s*[:<>=,\-]*\s*",
+    ),
+    "average_latency": (
+        r"^(?:do\s+tre\s+trung\s+binh(?:\s*\(ms\))?|average latency|latency|rotational latency)\s*[:<>=,\-]*\s*",
+    ),
     "cache": (r"^(?:bo nho cache|cache|buffer size|buffer)\s*[:,-]?\s*",),
     "interface": (r"^(?:chuan giao tiep|interface|hdd interface|storage drive interface)\s*[:,-]?\s*",),
     "usage": (r"^(?:nhu cau su dung|usage)\s*[:,-]?\s*",),
@@ -1576,6 +1697,7 @@ GENERIC_TRAILING_TABLE_CUTOFF_PATTERN = re.compile(
 
 
 def strip_trailing_table_header_noise(value: str) -> str:
+    # Cắt các đoạn header/table noise ở cuối giá trị spec.
     cleaned = re.sub(r"\s+", " ", value or "").strip()
     if not cleaned:
         return ""
@@ -1695,6 +1817,7 @@ MONITOR_DISPLAY_PORT_VALUE_CUTOFF_PATTERN = re.compile(
 
 
 def strip_monitor_tv_noise_from_display_text(technical_spec_text: str) -> str:
+    # Với monitor/tv, lọc bớt noise marketing và các dòng display phụ để UI dễ đọc.
     lines: list[str] = []
     for raw_line in (technical_spec_text or "").splitlines():
         line = re.sub(r"\s+", " ", raw_line or "").strip()
@@ -1725,6 +1848,7 @@ def strip_monitor_tv_noise_from_display_text(technical_spec_text: str) -> str:
 
 
 def _trim_monitor_display_value(field_key: str, value: str) -> str:
+    # Một số field display có thể kéo theo đoạn mô tả thừa, nên cắt gọn lại.
     cleaned = str(value or "").strip()
     if not cleaned:
         return ""
@@ -1736,6 +1860,7 @@ def _trim_monitor_display_value(field_key: str, value: str) -> str:
 
 
 def _should_keep_monitor_display_entry(entry: str, field_key: str) -> bool:
+    # Với monitor, chỉ giữ các entry thật sự thuộc nhóm display/spec chính.
     normalized_entry = normalize_for_spec_match(entry)
     if not normalized_entry:
         return False
@@ -1745,6 +1870,7 @@ def _should_keep_monitor_display_entry(entry: str, field_key: str) -> bool:
 
 
 def strip_trailing_procurement_unit(value: str) -> str:
+    # Bỏ các hậu tố procurement/unit/case thường xuất hiện ở datasheet nguồn thô.
     if "\n" in (value or ""):
         return (value or "").strip()
     cleaned = strip_trailing_table_header_noise(value)
@@ -1757,6 +1883,7 @@ def strip_trailing_procurement_unit(value: str) -> str:
 
 
 def _extract_display_technical_spec_value(entry: str, field_key: str) -> str:
+    # Khi render ra UI, lấy phần value ngắn gọn thay vì giữ toàn bộ câu mô tả dài.
     _bullet_prefix, cleaned = _split_technical_spec_bullet_prefix(entry)
     if not cleaned:
         return ""
@@ -1784,6 +1911,7 @@ def format_technical_spec_text_for_display(
     *,
     product_type: str | None = None,
 ) -> str:
+    # Format lại technical_spec để hiển thị: gộp, lọc noise, giữ field quan trọng.
     is_monitor = normalize_for_spec_match(product_type or "") == "monitor"
     if is_monitor:
         technical_spec_text = strip_monitor_tv_noise_from_display_text(technical_spec_text)
@@ -1825,6 +1953,7 @@ def format_technical_spec_text_for_display(
 
 
 def _parse_content_label(chunk: str) -> tuple[str | None, str]:
+    # Tách các chunk có prefix dạng `label: body` để phân loại metadata/spec.
     cleaned = re.sub(r"\s+", " ", chunk or "").strip()
     if not cleaned:
         return None, ""
@@ -1837,6 +1966,7 @@ def _parse_content_label(chunk: str) -> tuple[str | None, str]:
 
 
 def _format_chunk_for_output(*, label: str | None, body: str) -> str:
+    # Định dạng lại chunk theo label; label metadata thì thường chỉ giữ body.
     cleaned_body = re.sub(r"\s+", " ", body or "").strip()
     if not cleaned_body:
         return ""
@@ -1850,6 +1980,7 @@ def _format_chunk_for_output(*, label: str | None, body: str) -> str:
 
 
 def _term_in_normalized_text(normalized_text: str, term: str) -> bool:
+    # Match term theo biên từ để tránh dính substring giả.
     normalized_term = normalize_for_spec_match(term)
     if not normalized_term:
         return False
@@ -1857,6 +1988,7 @@ def _term_in_normalized_text(normalized_text: str, term: str) -> bool:
 
 
 def _extract_output_chunk_label(chunk: str) -> str:
+    # Bóc label từ chunk đã format để biết nó thuộc field nào.
     cleaned = re.sub(r"\s+", " ", chunk or "").strip()
     colon_index = cleaned.find(":")
     if 0 < colon_index <= 80:
@@ -1865,6 +1997,7 @@ def _extract_output_chunk_label(chunk: str) -> str:
 
 
 def _field_match_chunk_limit(field_key: str) -> int:
+    # Mỗi field có giới hạn chunk khác nhau để output không bị loãng quá mức.
     return {
         "cpu": 7,
         "memory": 4,
@@ -1872,6 +2005,12 @@ def _field_match_chunk_limit(field_key: str) -> int:
         "storage_capacity": 2,
         "drive_size": 1,
         "spindle_speed": 1,
+        "mtbf": 1,
+        "power_on_hours": 1,
+        "bytes_per_sector": 1,
+        "nonrecoverable_read_errors": 1,
+        "sustained_transfer_rate": 1,
+        "average_latency": 1,
         "cache": 1,
         "interface": 2,
         "usage": 2,
@@ -1910,6 +2049,7 @@ def _field_match_chunk_limit(field_key: str) -> int:
 
 
 def _compact_chunk_for_display(field_key: str, chunk: str) -> str:
+    # Rút gọn chunk theo field để output hiển thị ngắn, đúng trọng tâm hơn.
     cleaned = re.sub(r"\s+", " ", chunk or "").strip()
     cleaned = LEADING_SYMBOL_BULLETS_PATTERN.sub("", cleaned).strip()
     if not cleaned:
@@ -1976,6 +2116,12 @@ def _compact_chunk_for_display(field_key: str, chunk: str) -> str:
         "storage_capacity",
         "drive_size",
         "spindle_speed",
+        "mtbf",
+        "power_on_hours",
+        "bytes_per_sector",
+        "nonrecoverable_read_errors",
+        "sustained_transfer_rate",
+        "average_latency",
         "cache",
         "interface",
         "usage",
@@ -2013,6 +2159,7 @@ def _compact_chunk_for_display(field_key: str, chunk: str) -> str:
 
 
 def _compact_match_for_display(field_key: str, match: str) -> str:
+    # Nén lại toàn bộ match nhiều dòng thành chuỗi ngắn gọn, không lặp.
     if not match:
         return ""
 
@@ -2036,6 +2183,7 @@ def _compact_match_for_display(field_key: str, match: str) -> str:
 
 
 def _preferred_chunk_order(field_key: str, chunk: str) -> int:
+    # Thứ tự càng nhỏ thì chunk càng khớp với hint field chính.
     preferred_terms = TECHNICAL_SPEC_FIELD_HINTS.get(field_key, ())
     if not preferred_terms:
         return 999
@@ -2054,6 +2202,7 @@ def _preferred_chunk_order(field_key: str, chunk: str) -> int:
 
 
 def _field_chunk_matches_terms(field_key: str, chunk: str) -> bool:
+    # Kiểm tra chunk có thật sự thuộc field_key đang xét hay chỉ là noise gần giống.
     preferred_terms = TECHNICAL_SPEC_FIELD_HINTS.get(field_key, ())
     if not preferred_terms:
         return False
@@ -2073,6 +2222,7 @@ def _field_chunk_matches_terms(field_key: str, chunk: str) -> bool:
 
 
 def _clean_selected_chunk(field_key: str, chunk: str) -> str:
+    # Dọn chunk được chọn cuối cùng: bỏ noise, cắt phần lạc field và giữ câu liên quan.
     cleaned = re.sub(r"\s+", " ", chunk or "").strip().rstrip(" .")
     if not cleaned:
         return ""
@@ -2137,6 +2287,7 @@ def _clean_selected_chunk(field_key: str, chunk: str) -> str:
 
 
 def _identify_technical_spec_field(entry: str) -> str:
+    # Suy ra field_key chuẩn từ label thô trong technical spec.
     _, raw_label = _extract_raw_technical_spec_label(entry)
     label = normalize_for_spec_match(raw_label)
     normalized_entry = normalize_for_spec_match(re.sub(r"\s+", " ", entry or "").strip())
@@ -2153,6 +2304,18 @@ def _identify_technical_spec_field(entry: str) -> str:
         return "display_size"
     if "toc do quay" in label_core or "spindle speed" in label_core or "rotation speed" in label_core:
         return "spindle_speed"
+    if "thoi gian trung binh giua cac lan hong hoc" in label_core or "mtbf" in label_core or "mttf" in label_core:
+        return "mtbf"
+    if "gio bat nguon moi nam" in label_core or "power-on hours per year" in label_core or "power on hours per year" in label_core:
+        return "power_on_hours"
+    if "bytes per sector" in label_core or "sector size" in label_core:
+        return "bytes_per_sector"
+    if "non-recoverable read errors per bits read" in label_core or "nonrecoverable read errors per bits read" in label_core:
+        return "nonrecoverable_read_errors"
+    if "toc do truyen lien tuc" in label_core or "sustained transfer rate" in label_core:
+        return "sustained_transfer_rate"
+    if "do tre trung binh" in label_core or "average latency" in label_core or label_core == "latency":
+        return "average_latency"
     if "bo nho cache" in label_core or label_core == "cache":
         return "cache"
     if "chuan giao tiep" in label_core or (
@@ -2336,6 +2499,7 @@ def _identify_technical_spec_field(entry: str) -> str:
 
 
 def _extract_overlap_terms(normalized_text: str, terms: tuple[str, ...]) -> set[str]:
+    # Lấy các term gốc nào thật sự xuất hiện trong text đã normalize.
     found: set[str] = set()
     for term in terms:
         normalized_term = normalize_for_spec_match(term)
@@ -2350,6 +2514,7 @@ def _score_datasheet_chunks(
     *,
     include_non_spec_labels: bool = False,
 ) -> list[tuple[int, int, int, int, tuple[str, ...], str]]:
+    # Đây là bộ máy chấm điểm chính: đối chiếu token từ technical spec với từng chunk.
     source_spec = (technical_spec_text or "").strip()
     content = (datasheet_content or "").strip()
     if not source_spec or not content:
@@ -2479,6 +2644,7 @@ def _combine_preferred_scored_chunks(
     technical_spec_line: str,
     scored: list[tuple[int, int, int, int, tuple[str, ...], str]],
 ) -> str:
+    # Ưu tiên chunk có label/term khớp field hiện tại rồi ghép thành một chuỗi ngắn.
     field_key = _identify_technical_spec_field(technical_spec_line)
     if not field_key:
         return ""
@@ -2553,6 +2719,7 @@ def _extract_direct_field_chunks(
     *,
     skip_negative: bool = False,
 ) -> list[str]:
+    # Khi cần, lấy thẳng các chunk khớp field thay vì chỉ dựa vào score tổng hợp.
     preferred_terms = TECHNICAL_SPEC_FIELD_HINTS.get(field_key, ())
     if not preferred_terms:
         return []
@@ -2629,6 +2796,7 @@ def _merge_field_match_with_direct_chunks(
     match: str,
     datasheet_content: str,
 ) -> str:
+    # Nếu match chính còn thiếu, ghép thêm các chunk trực tiếp cùng field để bù tín hiệu.
     if field_key not in {
         "cpu",
         "memory",
@@ -2636,6 +2804,12 @@ def _merge_field_match_with_direct_chunks(
         "storage_capacity",
         "drive_size",
         "spindle_speed",
+        "mtbf",
+        "power_on_hours",
+        "bytes_per_sector",
+        "nonrecoverable_read_errors",
+        "sustained_transfer_rate",
+        "average_latency",
         "cache",
         "interface",
         "usage",
@@ -2741,6 +2915,7 @@ def _merge_field_match_with_direct_chunks(
 
 
 def _find_default_bullet_prefix(entries: list[str]) -> str:
+    # Lấy bullet prefix mặc định từ entry đầu tiên có bullet để giữ format đồng nhất.
     for entry in entries:
         bullet_prefix, _ = _split_technical_spec_bullet_prefix(entry)
         if bullet_prefix:
@@ -2749,6 +2924,7 @@ def _find_default_bullet_prefix(entries: list[str]) -> str:
 
 
 def _format_aligned_entry_block(entry: str, match: str) -> str:
+    # Ghép label technical_spec với match datasheet thành một block hiển thị ngắn gọn.
     cleaned_entry = (entry or "").strip()
     if not cleaned_entry:
         return ""
@@ -2766,6 +2942,7 @@ def _format_aligned_entry_block(entry: str, match: str) -> str:
 
 
 def _should_append_extra_datasheet_fields(existing_fields: set[str]) -> bool:
+    # Chỉ thêm field phụ nếu technical_spec đã có đủ tín hiệu gốc từ nhóm chính.
     return bool(existing_fields & {"cpu", "memory", "hard_disks", "form_factor", "power", "warranty"})
 
 
@@ -2775,6 +2952,7 @@ def _build_missing_datasheet_extra_blocks(
     datasheet_content: str,
     bullet_prefix: str = "",
 ) -> list[str]:
+    # Bổ sung thêm field liên quan nếu datasheet có sẵn nhưng technical_spec chưa nhắc tới.
     if not _should_append_extra_datasheet_fields(existing_fields):
         return []
 
@@ -2799,6 +2977,7 @@ def _build_aligned_datasheet_blocks(
     max_lines: int,
     include_non_spec_labels: bool = False,
 ) -> tuple[list[str], bool]:
+    # Ghép từng entry của technical_spec với chunk khớp nhất bên datasheet.
     entries = split_technical_spec_entries(technical_spec_text)
     if not entries:
         return [], False
@@ -2842,6 +3021,7 @@ def _build_aligned_datasheet_blocks(
 
 
 def _extract_model_like_tokens(value: str) -> set[str]:
+    # Tách các token trông giống model code để hỗ trợ match theo tên máy.
     normalized = normalize_for_spec_match(value)
     if not normalized:
         return set()
@@ -2857,6 +3037,7 @@ def _extract_model_like_tokens(value: str) -> set[str]:
 
 
 def extract_relevant_datasheet_specs(technical_spec_text: str, datasheet_content: str, *, max_chunks: int = 8) -> str:
+    # Entry point chính: ưu tiên align theo field, rồi mới fallback sang scoring chunk.
     entries = split_technical_spec_entries(technical_spec_text)
     if len(entries) >= 2:
         aligned_blocks, has_match = _build_aligned_datasheet_blocks(
@@ -2884,7 +3065,7 @@ def extract_relevant_datasheet_specs(technical_spec_text: str, datasheet_content
 
     for prioritize_new_categories in (True, False):
         for _, _, _, _, category_hits, chunk in scored:
-            # Clean chunk first
+            # Dọn chunk trước khi xét đưa vào kết quả.
             cleaned_chunk = _clean_datasheet_chunk(chunk)
             if not cleaned_chunk:
                 continue
@@ -2916,6 +3097,7 @@ def extract_best_matching_datasheet_chunk(
     *,
     include_non_spec_labels: bool = False,
 ) -> str:
+    # Trả về chunk khớp nhất cho một dòng spec đơn lẻ, có fallback nếu field chưa khớp.
     field_key = _identify_technical_spec_field(technical_spec_line)
     scored = _score_datasheet_chunks(
         technical_spec_line,
@@ -2972,6 +3154,7 @@ def extract_aligned_datasheet_specs(
     max_lines: int = 8,
     include_non_spec_labels: bool = False,
 ) -> str:
+    # Dùng khi cần output theo thứ tự field của technical_spec, không chỉ theo score.
     blocks, _ = _build_aligned_datasheet_blocks(
         technical_spec_text,
         datasheet_content,
@@ -2982,6 +3165,7 @@ def extract_aligned_datasheet_specs(
 
 
 def score_datasheet_relevance(technical_spec_text: str, datasheet_content: str) -> int:
+    # Điểm tổng hợp dùng cho ranking / debug nhanh, lấy từ vài chunk tốt nhất.
     scored = _score_datasheet_chunks(technical_spec_text, datasheet_content)
     if not scored:
         return 0
@@ -2989,6 +3173,7 @@ def score_datasheet_relevance(technical_spec_text: str, datasheet_content: str) 
 
 
 def summarize_datasheet_content(datasheet_content: str, *, max_chunks: int = 4) -> str:
+    # Tóm tắt datasheet theo thứ tự ưu tiên: metadata hữu ích -> spec-like -> neutral.
     content = (datasheet_content or "").strip()
     if not content:
         return ""
@@ -3011,7 +3196,7 @@ def summarize_datasheet_content(datasheet_content: str, *, max_chunks: int = 4) 
         if len(cleaned) < 12:
             continue
         
-        # Apply cleanup to remove redundant/marketing text
+        # Dọn lại chunk trước khi đưa vào summary để bỏ phần marketing/lặp.
         cleaned = _clean_datasheet_chunk(cleaned)
         if not cleaned or len(cleaned) < 12:
             continue

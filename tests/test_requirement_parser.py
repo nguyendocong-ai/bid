@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from src.services.datasheet_normalized_specs import NormalizedDatasheetSpecEntry
 from src.services.requirement_parser import TechnicalRequirementParser
 from src.services.requirement_schema import RequirementSourceFile
 
@@ -96,7 +97,7 @@ def test_technical_requirement_parser_uses_requested_product_type_for_generic_bl
     assert {item.field for item in block.schema.must_have} >= {"resolution", "brightness_nits"}
 
 
-def test_technical_requirement_parser_classifies_soft_constraints_into_should_have() -> None:
+def test_technical_requirement_parser_keeps_soft_cue_technical_specs_as_must_have() -> None:
     parser = TechnicalRequirementParser()
 
     result = parser.parse_text(
@@ -110,18 +111,16 @@ def test_technical_requirement_parser_classifies_soft_constraints_into_should_ha
     )
 
     block = result.blocks[0]
-    must_have_fields = {item.field for item in block.schema.must_have}
-    should_have = {item.field: item for item in block.schema.should_have}
+    must_have = {item.field: item for item in block.schema.must_have}
 
-    assert "refresh_rate_hz" not in must_have_fields
-    assert should_have["refresh_rate_hz"].op == "gte"
-    assert should_have["refresh_rate_hz"].value == 75
-    assert should_have["refresh_rate_hz"].weight == 0.6
+    assert must_have["refresh_rate_hz"].op == "gte"
+    assert must_have["refresh_rate_hz"].value == 75
     assert not block.schema.exclusions
-    assert block.schema.metadata["constraint_classification"][-1]["classification"] == "should_have"
+    assert not block.schema.should_have
+    assert block.schema.metadata["constraint_classification"][-1]["classification"] == "must_have"
 
 
-def test_technical_requirement_parser_recognizes_additional_soft_cues() -> None:
+def test_technical_requirement_parser_keeps_additional_soft_cues_on_specs_as_must_have() -> None:
     parser = TechnicalRequirementParser()
 
     result = parser.parse_text(
@@ -136,13 +135,37 @@ def test_technical_requirement_parser_recognizes_additional_soft_cues() -> None:
     )
 
     block = result.blocks[0]
-    should_have = {item.field: item for item in block.schema.should_have}
-    must_have_fields = {item.field for item in block.schema.must_have}
+    must_have = {item.field: item for item in block.schema.must_have}
 
-    assert "refresh_rate_hz" not in must_have_fields
-    assert "brightness_nits" not in must_have_fields
-    assert should_have["refresh_rate_hz"].weight == 0.5
-    assert should_have["brightness_nits"].weight == 0.6
+    assert must_have["refresh_rate_hz"].value == 75
+    assert must_have["brightness_nits"].value == 350
+    assert not block.schema.should_have
+
+
+def test_technical_requirement_parser_only_uses_should_have_for_explicit_brand_preferences() -> None:
+    parser = TechnicalRequirementParser()
+
+    must_have, should_have, exclusions, classification_details = parser._classify_constraints(
+        normalized_specs=(
+            NormalizedDatasheetSpecEntry(
+                field_name="brand",
+                display_label="Brand",
+                value="LG",
+                normalized_value="LG",
+                value_kind="enum",
+                comparator="exact",
+                source_label="Thuong hieu",
+            ),
+        ),
+        technical_spec_text="- Uu tien thuong hieu: LG",
+    )
+
+    assert not must_have
+    assert not exclusions
+    assert should_have[0].field == "brand"
+    assert should_have[0].value == "LG"
+    assert should_have[0].weight == 0.6
+    assert classification_details[0]["classification"] == "should_have"
 
 
 def test_technical_requirement_parser_classifies_exclusion_constraints_conservatively() -> None:

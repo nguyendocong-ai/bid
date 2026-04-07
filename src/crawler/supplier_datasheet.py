@@ -156,8 +156,8 @@ PRODUCT_TYPE_QUERY_ALIASES: dict[str, tuple[str, ...]] = {
     "Media converter": ("media converter", "ethernet media converter", "fiber media converter"),
     "Video converter": ("video converter", "hdmi adapter", "media converter"),
 }
-# Reserved for future targeted site-crawl fallbacks when a supplier/product_type pair
-# has been validated to produce useful documents without excessive latency.
+# Dành cho các fallback crawl có chủ đích trong tương lai,
+# khi một cặp `supplier + product_type` đã được xác nhận là có tài liệu hữu ích và đủ nhanh.
 SEED_ONLY_CRAWL_FALLBACK_QUERIES: dict[str, str] = {}
 SUPPLIER_PRODUCT_TYPE_CRAWL_FALLBACK_QUERIES: dict[tuple[str, str], str] = {
     ("Monitor", "LG"): "commercial display",
@@ -380,6 +380,8 @@ class SupplierDatasheetCrawler:
         seed_cache_file: str | None = None,
         logger=None,
     ) -> None:
+        # Crawler này giữ toàn bộ policy chạy vendor-specific:
+        # timeout, headless, pacing, seeding, cache và logger.
         self._timeout_ms = max(5000, int(timeout_ms))
         self._headless = bool(headless)
         self._max_result_links = max(1, int(max_result_links))
@@ -406,6 +408,8 @@ class SupplierDatasheetCrawler:
 
     @staticmethod
     def _build_discovery_strategy_registry() -> dict[tuple[str, str] | str, tuple[SupplierDiscoveryStrategy, ...]]:
+        # Mỗi vendor/product_type có thể đi theo một chuỗi strategy khác nhau.
+        # Registry này gom toàn bộ strategy đã khai báo vào một chỗ.
         return build_supplier_discovery_strategy_registry()
 
     def _resolve_discovery_strategies(
@@ -414,6 +418,8 @@ class SupplierDatasheetCrawler:
         product_type: str | None,
         supplier: str | None,
     ) -> tuple[SupplierDiscoveryStrategy, ...]:
+        # Chọn đúng chuỗi strategy theo cặp `product_type + supplier`,
+        # nếu không có rule riêng thì rơi về default strategy set.
         normalized_product_type = " ".join((product_type or "").split()).strip()
         normalized_supplier = " ".join((supplier or "").split()).strip()
         resolved = self._discovery_strategy_registry.get((normalized_product_type, normalized_supplier))
@@ -432,6 +438,8 @@ class SupplierDatasheetCrawler:
         max_results: int,
         allowed_document_domains: tuple[str, ...],
     ) -> list[SupplierDiscoveryResult]:
+        # Chạy từng strategy và ghép candidate URL lại theo thứ tự ưu tiên.
+        # Nếu đã đủ URL thì dừng sớm để tránh crawl dư.
         request = SupplierDiscoveryRequest(
             product_type=product_type,
             supplier=supplier,
@@ -541,6 +549,8 @@ class SupplierDatasheetCrawler:
         excluded_urls: set[str] | None = None,
         max_results: int | None = None,
     ) -> list[str]:
+        # Public entrypoint: trả về danh sách datasheet URL đã được
+        # sắp xếp và lọc theo `product_type` cùng supplier hints.
         queries = self._query_variants_for_product_type(product_type)
         if not queries:
             return []
@@ -611,6 +621,7 @@ class SupplierDatasheetCrawler:
 
     @staticmethod
     def _query_variants_for_product_type(product_type: str | None) -> tuple[str, ...]:
+        # Từ một product_type, sinh ra tập query gốc + alias để mở rộng khả năng tìm được datasheet.
         query = " ".join((product_type or "").split()).strip()
         if not query:
             return ()
@@ -630,6 +641,8 @@ class SupplierDatasheetCrawler:
 
     @staticmethod
     def _homepage_for_supplier(*, product_type: str | None, supplier: str | None) -> str | None:
+        # Ưu tiên homepage override theo cặp `product_type + supplier`,
+        # nếu không có thì dùng homepage mặc định của supplier.
         normalized_product_type = " ".join((product_type or "").split()).strip()
         normalized_supplier = " ".join((supplier or "").split()).strip()
         if not normalized_supplier:
@@ -646,6 +659,7 @@ class SupplierDatasheetCrawler:
         supplier: str | None = None,
         queries: tuple[str, ...] | list[str],
     ) -> str | None:
+        # Một số vendor chỉ nên dừng ở seed/direct-discovery, không nên crawl site sâu.
         normalized_product_type = " ".join((product_type or "").split()).strip()
         normalized_supplier = " ".join((supplier or "").split()).strip()
         if SupplierDatasheetCrawler._should_skip_site_crawl_for_supplier(
@@ -676,6 +690,7 @@ class SupplierDatasheetCrawler:
         supplier: str | None,
         queries: tuple[str, ...] | list[str],
     ) -> tuple[str, ...]:
+        # Một số vendor chỉ cần query chính, số khác cần thêm alias theo từng nhóm sản phẩm.
         normalized_product_type = " ".join((product_type or "").split()).strip()
         normalized_supplier = " ".join((supplier or "").split()).strip()
         if (normalized_product_type, normalized_supplier) in SUPPLIER_PRODUCT_TYPE_PRIMARY_QUERY_ONLY:
@@ -690,6 +705,7 @@ class SupplierDatasheetCrawler:
         homepage: str,
         query: str,
     ) -> str | None:
+        # Helper đơn giản: lấy 1 URL datasheet đầu tiên nếu có.
         urls = self._search_datasheets_for_supplier(
             product_type=product_type,
             supplier=supplier,
@@ -713,6 +729,8 @@ class SupplierDatasheetCrawler:
         max_results: int,
         force_site_crawl: bool = False,
     ) -> list[str]:
+        # Đây là nhánh điều phối chính cho một vendor:
+        # seed URL -> direct discovery -> site crawl fallback -> cache kết quả.
         def cache_and_return(urls: list[str]) -> list[str]:
             self._cache_crawled_seed_urls(urls)
             return urls
@@ -916,6 +934,8 @@ class SupplierDatasheetCrawler:
         crawl_limit_override: int | None = None,
         progress_state: dict[str, object] | None = None,
     ) -> list[str]:
+        # Nhánh Playwright nặng nhất: mở homepage/vendor page, xử lý popup,
+        # crawl theo prefix cho phép, rồi rút ra datasheet candidate.
         self._update_progress(
             progress_state,
             stage="init",
@@ -1161,6 +1181,7 @@ class SupplierDatasheetCrawler:
 
     @staticmethod
     def _is_running_in_event_loop() -> bool:
+        # Dùng để biết có cần chuyển sang thread riêng khi chạy Playwright/async seeding không.
         try:
             asyncio.get_running_loop()
             return True
@@ -1168,6 +1189,7 @@ class SupplierDatasheetCrawler:
             return False
 
     def _run_in_thread(self, callback, /, **kwargs):
+        # Khi đang ở event loop, bọc callback sync vào thread riêng để tránh block loop chính.
         holder: dict[str, object] = {"result": None}
         errors: list[Exception] = []
         progress_state = kwargs.get("progress_state") if isinstance(kwargs, dict) else None
@@ -1233,6 +1255,7 @@ class SupplierDatasheetCrawler:
 
     @staticmethod
     def _seeded_fallback_urls(*, progress_state: dict[str, object] | None, max_results: int | None) -> list[str]:
+        # Nếu crawl chính timeout, trả về seed candidates đã tích lũy sẵn như một fallback an toàn.
         if not isinstance(progress_state, dict):
             return []
         seeded = progress_state.get("seeded_candidates")
@@ -1257,6 +1280,7 @@ class SupplierDatasheetCrawler:
         return output
 
     def _load_seed_url_cache(self) -> None:
+        # Nạp cache seed URL từ đĩa để tránh lặp lại các nguồn đã crawl trước đó.
         if not self._seed_cache_enabled:
             return
         try:
@@ -1274,6 +1298,7 @@ class SupplierDatasheetCrawler:
             self._seed_url_cache.update(loaded)
 
     def _filter_cached_seed_urls(self, urls: list[str]) -> tuple[list[str], int]:
+        # Loại các seed URL đã có trong cache và trả thêm số lượng URL bị bỏ qua.
         if not self._seed_cache_enabled:
             return list(urls or []), 0
         cached: set[str]
@@ -1292,6 +1317,7 @@ class SupplierDatasheetCrawler:
         return output, skipped
 
     def _cache_crawled_seed_urls(self, urls: list[str]) -> None:
+        # Ghi ngược seed URL mới vào cache để lần chạy sau không crawl lại cùng nguồn.
         if not self._seed_cache_enabled:
             return
         pending: list[str] = []
@@ -1317,6 +1343,7 @@ class SupplierDatasheetCrawler:
             )
 
     def _submit_search(self, page, *, query: str) -> bool:
+        # Cố gắng submit query vào các ô search phổ biến nhất trên trang vendor.
         for selector in SEARCH_INPUT_SELECTORS:
             locator = page.locator(selector)
             count = min(locator.count(), 3)
@@ -1339,6 +1366,7 @@ class SupplierDatasheetCrawler:
         return False
 
     def _click_search_button(self, page) -> bool:
+        # Fallback nếu nhập Enter không hoạt động thì click nút search rõ ràng.
         for selector in SEARCH_BUTTON_SELECTORS:
             locator = page.locator(selector)
             if locator.count() <= 0:
@@ -1352,6 +1380,7 @@ class SupplierDatasheetCrawler:
         return False
 
     def _collect_result_urls(self, page, *, base_url: str, supplier_domain: str, max_links: int | None = None) -> list[str]:
+        # Lấy các link ứng viên từ trang kết quả, ưu tiên document link rồi tới product link.
         links = page.locator("a[href]")
         total = min(links.count(), 250)
         product_candidates: list[str] = []
@@ -1398,6 +1427,8 @@ class SupplierDatasheetCrawler:
         max_pages: int,
         progress_state: dict[str, object] | None = None,
     ) -> tuple[list[str], list[str]]:
+        # Crawl kiểu BFS trên site vendor: tích lũy page đã ghé, URL datasheet,
+        # và dừng sớm nếu crawl bắt đầu "đứng" mà không sinh thêm candidate.
         normalized_start_urls = tuple(
             value
             for value in start_urls
@@ -1559,6 +1590,7 @@ class SupplierDatasheetCrawler:
         supplier: str | None,
         homepage: str,
     ) -> tuple[str, ...]:
+        # Điểm khởi đầu crawl thường gồm homepage + các entrypoint đã curated sẵn.
         output: list[str] = []
         seen: set[str] = set()
         for value in (homepage, *SupplierDatasheetCrawler._repo_entrypoints_for_supplier(
@@ -1593,6 +1625,7 @@ class SupplierDatasheetCrawler:
         datasheet_seen: set[str],
         queue_limit: int,
     ) -> None:
+        # Quét link trên page, rồi đẩy các URL có ích vào queue/candidate tương ứng.
         links = page.locator("a[href]")
         total = min(links.count(), 700)
         for index in range(total):
@@ -1654,6 +1687,8 @@ class SupplierDatasheetCrawler:
         query: str,
         progress_state: dict[str, object] | None = None,
     ) -> list[str]:
+        # Seeding là bước rẻ nhất: tận dụng sitemap/repo entrypoint/common crawl
+        # trước khi đụng Playwright crawl thật.
         if not self._url_seeding_enabled:
             return []
         normalized_allowed_document_domains = tuple(
@@ -1763,6 +1798,7 @@ class SupplierDatasheetCrawler:
         query: str,
         allowed_document_domains: tuple[str, ...],
     ) -> list[str]:
+        # Quét thẳng các entrypoint đã biết của vendor để lấy URL seed chất lượng cao.
         entrypoints = self._repo_entrypoints_for_supplier(
             product_type=product_type,
             supplier=supplier,
@@ -1806,6 +1842,8 @@ class SupplierDatasheetCrawler:
         excluded_urls: set[str],
         max_results: int,
     ) -> list[str]:
+        # Wrapper cho direct discovery:
+        # bỏ qua strategy PDF trực tiếp và chỉ lấy candidate từ các strategy còn lại.
         allowed_document_domains = self._allowed_document_domains_for_supplier(
             supplier=supplier,
             homepage=homepage,
@@ -1839,6 +1877,8 @@ class SupplierDatasheetCrawler:
         max_results: int,
         allowed_document_domains: tuple[str, ...],
     ) -> SupplierDiscoveryResult:
+        # Case đặc thù cho Samsung Monitor:
+        # đi từ category page -> product/support page -> document center để gom datasheet.
         category_urls = self._samsung_monitor_category_urls(homepage=homepage)
         product_urls: list[str] = []
         support_urls: list[str] = []
@@ -1942,6 +1982,8 @@ class SupplierDatasheetCrawler:
         excluded_urls: set[str],
         max_results: int,
     ) -> list[str]:
+        # Samsung có download center riêng nên strategy này fetch model list
+        # rồi lấy filePath trực tiếp thay vì crawl site generic.
         site_code = SAMSUNG_DOWNLOAD_CENTER_SITE_CODE
         model_limit = self._direct_discovery_model_limit_for_supplier(
             product_type="Monitor",
@@ -2008,6 +2050,7 @@ class SupplierDatasheetCrawler:
         excluded_urls: set[str],
         max_results: int,
     ) -> list[str]:
+        # Samsung Monitor ưu tiên download center docs trước, sau đó mới tới fallback khác.
         return self._discover_samsung_monitor_download_center_docs(
             homepage=homepage,
             query=query,
@@ -2017,6 +2060,8 @@ class SupplierDatasheetCrawler:
 
     @staticmethod
     def _samsung_monitor_category_urls(*, homepage: str) -> tuple[str, ...]:
+        # Samsung có vài entrypoint category cố định nên gom vào helper này
+        # để các strategy phía trên tái sử dụng cùng một danh sách nguồn.
         output: list[str] = []
         seen: set[str] = set()
         for value in (
@@ -2041,6 +2086,8 @@ class SupplierDatasheetCrawler:
         excluded_urls: set[str],
         max_results: int,
     ) -> SupplierDiscoveryResult:
+        # Sony Monitor cũng có luồng riêng: quét category page,
+        # lấy PDF công khai rồi lọc lại theo tiêu chí datasheet chính.
         category_urls = self._sony_monitor_category_urls(homepage=homepage)
         product_urls: list[str] = []
         candidate_urls: list[str] = []
@@ -2149,6 +2196,7 @@ class SupplierDatasheetCrawler:
 
     @staticmethod
     def _sony_monitor_pdf_url_for_product_url(product_url: str) -> str:
+        # Sony monitor dùng path PDF riêng, nên biến đổi từ product URL sang PDF URL trực tiếp.
         parsed = urllib.parse.urlparse((product_url or "").strip())
         path = (parsed.path or "").strip()
         if not path:
@@ -2166,6 +2214,7 @@ class SupplierDatasheetCrawler:
         )
 
     def _safe_fetch_page_html_with_playwright(self, *, url: str) -> str:
+        # Wrapper an toàn cho Playwright HTML fetch: lỗi thì trả chuỗi rỗng.
         try:
             return self._fetch_page_html_with_playwright(url=url)
         except Exception:
@@ -2178,6 +2227,7 @@ class SupplierDatasheetCrawler:
         query_params: dict[str, object] | None = None,
         headers: dict[str, str] | None = None,
     ) -> str:
+        # Wrapper an toàn cho HTTP text fetch: lỗi thì trả chuỗi rỗng.
         try:
             return self._request_text_url(url=url, query_params=query_params, headers=headers)
         except Exception:
@@ -2185,6 +2235,7 @@ class SupplierDatasheetCrawler:
 
     @staticmethod
     def _extract_urls_from_html_document(body: str) -> list[str]:
+        # Quét toàn bộ URL thô từ HTML/text để feed cho các bộ lọc chuyên biệt phía sau.
         output: list[str] = []
         seen: set[str] = set()
         for raw_url in (
@@ -2204,6 +2255,7 @@ class SupplierDatasheetCrawler:
         body: str,
         base_url: str,
     ) -> list[str]:
+        # Samsung monitor có path rất riêng, nên lọc thêm bằng heuristic theo path.
         output: list[str] = []
         seen: set[str] = set()
         for raw_url in self._extract_urls_from_html_document(body):
@@ -2247,6 +2299,7 @@ class SupplierDatasheetCrawler:
         body: str,
         base_url: str,
     ) -> list[str]:
+        # Support/resource-center là nơi dễ lộ datasheet nên gom riêng thành một helper.
         output: list[str] = []
         seen: set[str] = set()
         for raw_url in self._extract_urls_from_html_document(body):
@@ -2284,6 +2337,7 @@ class SupplierDatasheetCrawler:
         base_url: str,
         allowed_document_domains: tuple[str, ...],
     ) -> list[str]:
+        # Từ HTML chung, chỉ giữ các URL có domain được phép và có dấu hiệu datasheet.
         output: list[str] = []
         seen: set[str] = set()
         for raw_url in self._extract_urls_from_html_document(body):
@@ -2310,6 +2364,7 @@ class SupplierDatasheetCrawler:
         query: str,
         limit: int,
     ) -> list[str]:
+        # Tìm model theo keyword trên Samsung download center để lấy tập candidate ban đầu.
         payload = self._request_json_url(
             url=f"{SAMSUNG_DOWNLOAD_CENTER_API_BASE}/productModelListByKeyword",
             query_params={
@@ -2340,6 +2395,7 @@ class SupplierDatasheetCrawler:
         return output
 
     def _extract_samsung_download_center_popular_models(self, *, homepage: str) -> list[str]:
+        # Bóc danh sách model phổ biến từ homepage download center để seed thêm candidate.
         body = self._request_text_url(url=SAMSUNG_DOWNLOAD_CENTER_BASE_URL or homepage)
         if not body:
             return []
@@ -2379,6 +2435,7 @@ class SupplierDatasheetCrawler:
         site_code: str,
         model_names: list[str],
     ) -> list[dict[str, object]]:
+        # Lấy tài liệu cho nhiều model song song để không phải query từng model tuần tự.
         workers = self._direct_discovery_worker_count_for_supplier(
             product_type="Monitor",
             supplier="Samsung",
@@ -2414,6 +2471,7 @@ class SupplierDatasheetCrawler:
         site_code: str,
         model_name: str,
     ) -> list[dict[str, object]]:
+        # Gọi API modelDetailConts để lấy danh sách tài liệu/raw filePath cho một model.
         payload = self._request_json_url(
             url=f"{SAMSUNG_DOWNLOAD_CENTER_API_BASE}/modelDetailConts",
             query_params={
@@ -2434,6 +2492,7 @@ class SupplierDatasheetCrawler:
 
     @staticmethod
     def _is_samsung_download_center_primary_doc(doc: dict[str, object]) -> bool:
+        # Chỉ giữ tài liệu thật sự là datasheet/brochure chính, loại manual/guide phụ.
         text = " ".join(
             str(doc.get(key) or "")
             for key in ("category", "name", "realFileName")
@@ -2455,6 +2514,7 @@ class SupplierDatasheetCrawler:
         supplier: str | None,
         homepage: str,
     ) -> tuple[str, ...]:
+        # Các entrypoint curated sẵn trong repo để seed nhanh hơn crawl tự do.
         normalized_product_type = " ".join((product_type or "").split()).strip()
         normalized_supplier = " ".join((supplier or "").split()).strip()
         output: list[str] = []
@@ -2471,6 +2531,7 @@ class SupplierDatasheetCrawler:
         return tuple(output)
 
     def _collect_candidate_urls_from_repo_entrypoint(self, *, entrypoint: str) -> list[str]:
+        # Bóc URL candidate từ sitemap, HTML hoặc text của entrypoint đã biết.
         import urllib.request
 
         request = urllib.request.Request(
@@ -2494,6 +2555,7 @@ class SupplierDatasheetCrawler:
         return candidate_urls
 
     async def _seed_datasheet_urls_async(self, *, homepage: str, query: str) -> list[str]:
+        # Chạy seeding async để tận dụng nguồn URL rẻ trước khi crawl sâu.
         try:
             from crawl4ai import AsyncUrlSeeder, SeedingConfig
         except Exception as exc:
@@ -2554,6 +2616,7 @@ class SupplierDatasheetCrawler:
         return self._extract_urls_from_seed_result(seed_result)
 
     async def _invoke_async_url_seeder(self, seeder, *, homepage: str, config) -> object:
+        # Gọi seeder theo nhiều tên method khác nhau vì mỗi version library có API hơi khác.
         methods = ("urls", "seed_urls", "run")
         errors: list[str] = []
         domain = self._extract_domain(homepage) or homepage
@@ -2589,6 +2652,7 @@ class SupplierDatasheetCrawler:
         timeout_event: str,
         timeout_extra: dict[str, object] | None = None,
     ) -> list[str]:
+        # Chạy coroutine trong thread riêng và cắt timeout để không làm kẹt crawler.
         holder: dict[str, object] = {"result": []}
         errors: list[Exception] = []
 
@@ -2616,6 +2680,7 @@ class SupplierDatasheetCrawler:
 
     @staticmethod
     def _build_seeding_config(config_cls, config_kwargs: dict[str, object]):
+        # Tạo config seeding theo kiểu mềm: thử full kwargs trước, rồi lọc theo signature nếu cần.
         try:
             return config_cls(**config_kwargs)
         except TypeError:
@@ -2641,6 +2706,7 @@ class SupplierDatasheetCrawler:
 
     @classmethod
     def _extract_urls_from_seed_result(cls, value) -> list[str]:
+        # Kéo URL ra khỏi result dạng list/dict/object lồng nhau mà seeder có thể trả về.
         output: list[str] = []
         if value is None:
             return output
@@ -2670,6 +2736,7 @@ class SupplierDatasheetCrawler:
 
     @staticmethod
     def _extract_url_from_seed_item(value) -> str | None:
+        # Cố gắng bóc URL từ từng item đơn lẻ bất kể là dict hay object.
         if isinstance(value, dict):
             for key in ("url", "loc", "href", "link"):
                 candidate = value.get(key)
@@ -2683,6 +2750,7 @@ class SupplierDatasheetCrawler:
         return None
 
     def _merge_urls(self, left: list[str], right: list[str]) -> list[str]:
+        # Hợp nhất hai danh sách URL và giữ thứ tự xuất hiện đầu tiên của mỗi URL.
         output: list[str] = []
         seen: set[str] = set()
         for group in (left or [], right or []):
@@ -2695,6 +2763,8 @@ class SupplierDatasheetCrawler:
         return output
 
     def _select_output_urls(self, *, urls: list[str], excluded_urls: set[str], max_results: int) -> list[str]:
+        # Lọc cuối cùng trước khi trả ra:
+        # bỏ URL trùng, bỏ URL đã loại và cắt theo `max_results`.
         limit = max(1, int(max_results))
         output: list[str] = []
         seen: set[str] = set()
@@ -2710,6 +2780,7 @@ class SupplierDatasheetCrawler:
 
     @staticmethod
     def _sort_urls_by_query_relevance(*, urls: list[str], query: str) -> list[str]:
+        # Sắp xếp URL theo độ khớp với query để datasheet gần nhất đứng trước.
         if not urls:
             return []
         query_tokens = SupplierDatasheetCrawler._query_tokens(query)
@@ -2721,6 +2792,7 @@ class SupplierDatasheetCrawler:
 
     @staticmethod
     def _score_url_relevance(url: str, query_tokens: tuple[str, ...]) -> int:
+        # Chấm điểm URL theo dấu hiệu datasheet/spec và token từ query.
         lowered = (url or "").lower()
         score = 0
         if ".pdf" in lowered:
@@ -2738,6 +2810,7 @@ class SupplierDatasheetCrawler:
 
     @staticmethod
     def _query_tokens(query: str | None) -> tuple[str, ...]:
+        # Tách query thành token ngắn gọn để dùng khi tính relevance URL.
         parts = re.findall(r"[a-z0-9]+", (query or "").lower())
         filtered = [part for part in parts if len(part) >= 3]
         seen: set[str] = set()
@@ -2751,6 +2824,7 @@ class SupplierDatasheetCrawler:
 
     @staticmethod
     def _is_crawlable_page_url(url: str) -> bool:
+        # Chỉ crawl các URL có vẻ là page HTML, không phải file tĩnh hay PDF.
         parsed = urllib.parse.urlparse((url or "").strip())
         path = (parsed.path or "").lower()
         if not path:
@@ -2764,6 +2838,7 @@ class SupplierDatasheetCrawler:
 
     @staticmethod
     def _is_low_value_path(url: str) -> bool:
+        # Path giá trị thấp thường là category phụ, legal, or trợ giúp nên ưu tiên bỏ qua.
         parsed = urllib.parse.urlparse((url or "").strip())
         path = (parsed.path or "").strip()
         if not path:
@@ -2772,6 +2847,7 @@ class SupplierDatasheetCrawler:
 
     @staticmethod
     def _queue_priority_score(*, url: str, hint: str) -> int:
+        # Ưu tiên queue theo URL/hint có tín hiệu datasheet mạnh hơn.
         score = 0
         lowered_url = (url or "").lower()
         lowered_hint = (hint or "").lower()
@@ -2815,6 +2891,8 @@ class SupplierDatasheetCrawler:
         allowed_document_domains: tuple[str, ...],
         max_results: int | None = None,
     ) -> list[str]:
+        # Khi đã vào product/support page, bước này bóc link tài liệu từ DOM/text
+        # thay vì chỉ dựa vào URL seed ban đầu.
         limit = max(1, int(max_results if max_results is not None else self._max_result_links))
         if (
             self._is_probable_datasheet_url(product_url)
@@ -2839,7 +2917,7 @@ class SupplierDatasheetCrawler:
             )
             output: list[str] = list(direct)
 
-            # Some supplier pages reveal datasheet links after clicking download/spec buttons.
+            # Một số trang vendor chỉ hiện datasheet sau khi click nút download/spec.
             self._trigger_download_sections(page)
             self._wait_after_action(page)
             revealed = self._extract_datasheet_links_on_page(
@@ -2895,6 +2973,7 @@ class SupplierDatasheetCrawler:
         return output
 
     def _trigger_download_sections(self, page) -> None:
+        # Click các nút download/spec phổ biến để lộ thêm tài liệu ẩn sau DOM động.
         for selector in DOWNLOAD_TRIGGER_SELECTORS:
             locator = page.locator(selector)
             count = min(locator.count(), 3)
@@ -2908,6 +2987,7 @@ class SupplierDatasheetCrawler:
 
     @staticmethod
     def _normalize_url(*, base_url: str, raw_url: str) -> str | None:
+        # Chuẩn hóa URL tương đối thành URL tuyệt đối và bỏ các link không crawl được.
         candidate = (raw_url or "").strip()
         if not candidate:
             return None
@@ -2921,6 +3001,7 @@ class SupplierDatasheetCrawler:
 
     @staticmethod
     def _extract_domain(url: str | None) -> str:
+        # Chuẩn hóa domain để so khớp ổn định, bỏ tiền tố www nếu có.
         parsed = urllib.parse.urlparse((url or "").strip())
         domain = (parsed.netloc or "").lower().strip()
         if domain.startswith("www."):
@@ -2929,6 +3010,7 @@ class SupplierDatasheetCrawler:
 
     @staticmethod
     def _url_matches_any_domain(url: str, domains: tuple[str, ...]) -> bool:
+        # So khớp domain với một danh sách domain cho phép, tính cả subdomain.
         candidate_domain = SupplierDatasheetCrawler._extract_domain(url)
         if not candidate_domain:
             return False
@@ -2942,6 +3024,7 @@ class SupplierDatasheetCrawler:
 
     @staticmethod
     def _url_matches_any_prefix(url: str, prefixes: tuple[str, ...]) -> bool:
+        # Kiểm tra URL có nằm trong một prefix đã cho hay không.
         if not prefixes:
             return True
         candidate = SupplierDatasheetCrawler._normalize_compare_url(url)
@@ -2963,6 +3046,7 @@ class SupplierDatasheetCrawler:
 
     @staticmethod
     def _url_matches_domain(url: str, domain: str) -> bool:
+        # So khớp domain đơn lẻ, cho phép subdomain.
         candidate_domain = SupplierDatasheetCrawler._extract_domain(url)
         if not candidate_domain:
             return False
@@ -2970,6 +3054,8 @@ class SupplierDatasheetCrawler:
 
     @staticmethod
     def _allowed_document_domains_for_supplier(*, supplier: str | None, homepage: str | None) -> tuple[str, ...]:
+        # Một số vendor dùng domain tài liệu riêng,
+        # nên không thể giới hạn chỉ theo domain homepage.
         output: list[str] = []
         seen: set[str] = set()
         homepage_domain = SupplierDatasheetCrawler._extract_domain(homepage)
@@ -2988,6 +3074,7 @@ class SupplierDatasheetCrawler:
         supplier: str | None,
         homepage: str | None,
     ) -> tuple[str, ...]:
+        # Chỉ cho crawl trong các prefix đã curate sẵn để tránh lan sang khu vực ngoài ý định.
         normalized_product_type = " ".join((product_type or "").split()).strip()
         normalized_supplier = " ".join((supplier or "").split()).strip()
         output: list[str] = []
@@ -3011,6 +3098,7 @@ class SupplierDatasheetCrawler:
         supplier: str | None,
         max_results: int,
     ) -> int:
+        # Giới hạn số model đem đi direct discovery cho từng vendor.
         limit = max(1, int(max_results))
         normalized_product_type = " ".join((product_type or "").split()).strip()
         normalized_supplier = " ".join((supplier or "").split()).strip()
@@ -3023,6 +3111,7 @@ class SupplierDatasheetCrawler:
 
     @staticmethod
     def _direct_discovery_worker_count_for_supplier(*, product_type: str | None, supplier: str | None) -> int:
+        # Số worker song song cho direct discovery, có thể hạ/tăng theo vendor.
         normalized_product_type = " ".join((product_type or "").split()).strip()
         normalized_supplier = " ".join((supplier or "").split()).strip()
         return max(
@@ -3037,6 +3126,7 @@ class SupplierDatasheetCrawler:
 
     @staticmethod
     def _should_skip_site_crawl_for_supplier(*, product_type: str | None, supplier: str | None) -> bool:
+        # Một số cặp vendor/product_type chỉ nên dừng ở direct discovery, không crawl site sâu.
         normalized_product_type = " ".join((product_type or "").split()).strip()
         normalized_supplier = " ".join((supplier or "").split()).strip()
         return (normalized_product_type, normalized_supplier) in SUPPLIER_PRODUCT_TYPE_DIRECT_DISCOVERY_ONLY
@@ -3048,6 +3138,7 @@ class SupplierDatasheetCrawler:
         query_params: dict[str, object] | None = None,
         headers: dict[str, str] | None = None,
     ) -> str:
+        # Wrapper HTTP đơn giản bằng urllib để lấy text mà không cần Playwright.
         import urllib.request
 
         target = self._build_request_url(url=url, query_params=query_params)
@@ -3069,6 +3160,7 @@ class SupplierDatasheetCrawler:
         query_params: dict[str, object] | None = None,
         headers: dict[str, str] | None = None,
     ) -> dict[str, object]:
+        # Parse JSON từ text wrapper ở trên và giữ fallback an toàn về dict rỗng.
         body = self._request_text_url(url=url, query_params=query_params, headers=headers)
         payload = json.loads(body)
         if not isinstance(payload, dict):
@@ -3076,6 +3168,7 @@ class SupplierDatasheetCrawler:
         return payload
 
     def _fetch_page_html_with_playwright(self, *, url: str) -> str:
+        # Fallback nặng hơn: dùng Playwright khi HTML tĩnh không đủ để bóc link.
         try:
             from playwright.sync_api import sync_playwright
         except Exception:
@@ -3124,6 +3217,7 @@ class SupplierDatasheetCrawler:
 
     @staticmethod
     def _build_request_url(*, url: str, query_params: dict[str, object] | None = None) -> str:
+        # Ghép query string vào URL nhưng bỏ các tham số rỗng/None.
         if not query_params:
             return url
         encoded = urllib.parse.urlencode(
@@ -3147,6 +3241,7 @@ class SupplierDatasheetCrawler:
         max_results: int,
         max_crawl_pages: int | None = None,
     ) -> int:
+        # Giới hạn crawl fallback để không đi quá sâu ngoài ý định của vendor.
         limit = min(
             max(10, int(max_crawl_pages if max_crawl_pages is not None else 1200)),
             max(8, int(max_results) * 4),
@@ -3167,6 +3262,7 @@ class SupplierDatasheetCrawler:
         supplier: str | None,
         max_results: int,
     ) -> int:
+        # Mỗi vendor có thể có trần output riêng, luôn lấy min với max_results.
         limit = max(1, int(max_results))
         normalized_product_type = " ".join((product_type or "").split()).strip()
         normalized_supplier = " ".join((supplier or "").split()).strip()
@@ -3179,6 +3275,7 @@ class SupplierDatasheetCrawler:
 
     @staticmethod
     def _crawl_stall_limit_for_supplier(*, product_type: str | None, supplier: str | None) -> int:
+        # Số page đứng yên liên tiếp trước khi xem là crawl bị khựng.
         normalized_product_type = " ".join((product_type or "").split()).strip()
         normalized_supplier = " ".join((supplier or "").split()).strip()
         return max(
@@ -3193,6 +3290,7 @@ class SupplierDatasheetCrawler:
 
     @staticmethod
     def _fallback_extract_page_limit_for_supplier(*, product_type: str | None, supplier: str | None) -> int:
+        # Số page tối đa cho nhánh fallback extract khi crawl chính không đủ dữ liệu.
         normalized_product_type = " ".join((product_type or "").split()).strip()
         normalized_supplier = " ".join((supplier or "").split()).strip()
         return max(
@@ -3212,12 +3310,14 @@ class SupplierDatasheetCrawler:
         stagnant_pages: int,
         stall_limit: int,
     ) -> bool:
+        # Khi đã có đủ candidate mà crawl cứ đứng lại, dừng sớm để tiết kiệm thời gian.
         if datasheet_candidate_count < 40:
             return False
         return stagnant_pages >= max(4, int(stall_limit))
 
     @staticmethod
     def _is_denied_crawl_path(*, url: str, product_type: str | None, supplier: str | None) -> bool:
+        # Chặn những path đã biết là không có giá trị cho vendor/product_type này.
         parsed = urllib.parse.urlparse((url or "").strip())
         path = (parsed.path or "").lower().strip()
         if not path:
@@ -3241,6 +3341,7 @@ class SupplierDatasheetCrawler:
         product_type: str | None,
         supplier: str | None,
     ) -> list[str]:
+        # Loại các URL datasheet mà mình biết chắc là không phù hợp cho vendor/product_type này.
         normalized_product_type = " ".join((product_type or "").split()).strip()
         normalized_supplier = " ".join((supplier or "").split()).strip()
         fragments = SUPPLIER_PRODUCT_TYPE_DENIED_DATASHEET_URL_FRAGMENTS.get(
@@ -3259,6 +3360,7 @@ class SupplierDatasheetCrawler:
 
     @staticmethod
     def _is_probable_datasheet_url(url: str) -> bool:
+        # Heuristic nhẹ để nhận diện URL gần như chắc chắn là datasheet/doc chính.
         lowered = (url or "").lower()
         for pattern in PRIMARY_DATASHEET_URL_PATTERNS:
             if pattern.search(lowered):
@@ -3267,6 +3369,7 @@ class SupplierDatasheetCrawler:
 
     @staticmethod
     def _is_allowed_seed_language_url(url: str) -> bool:
+        # Chỉ giữ các URL có ngôn ngữ seed phù hợp với luồng crawl hiện tại.
         parsed = urllib.parse.urlparse((url or "").strip())
         source = " ".join(
             part
@@ -3292,6 +3395,7 @@ class SupplierDatasheetCrawler:
 
     @staticmethod
     def _is_primary_datasheet_url(url: str) -> bool:
+        # URL primary là URL tài liệu chính, không phải manual hay tài liệu phụ.
         lowered = (url or "").lower()
         if not lowered:
             return False
@@ -3307,6 +3411,7 @@ class SupplierDatasheetCrawler:
     def _filter_primary_datasheet_urls(self, urls: list[str]) -> list[str]:
         if not urls:
             return []
+        # Ưu tiên URL "primary" trước để UI và pipeline dùng datasheet chính thay vì tài liệu phụ.
         output: list[str] = []
         seen: set[str] = set()
         for url in urls:
@@ -3321,12 +3426,15 @@ class SupplierDatasheetCrawler:
 
     @staticmethod
     def _normalize_compare_url(url: str | None) -> str:
+        # Chuẩn hóa URL để so trùng ổn định: lowercase và bỏ slash cuối.
         candidate = (url or "").strip().lower()
         if not candidate:
             return ""
         return candidate.rstrip("/")
 
     def _wait_after_action(self, page, *, min_delay_ms: int | None = None, max_delay_ms: int | None = None) -> None:
+        # Sau mỗi click hoặc chuyển trang, chừa một khoảng nghỉ ngắn để DOM
+        # kịp render và giảm rủi ro gặp race condition.
         wait_for_timeout = getattr(page, "wait_for_timeout", None)
         if callable(wait_for_timeout):
             lower = self._min_action_delay_ms if min_delay_ms is None else max(0, int(min_delay_ms))
@@ -3334,6 +3442,7 @@ class SupplierDatasheetCrawler:
             wait_for_timeout(random_delay_ms(lower, upper))
 
     def _dismiss_popups(self, page) -> None:
+        # Đóng các popup/consent thường gặp để overlay không chặn thao tác crawl.
         selectors = (
             "button:has-text('Accept')",
             "button:has-text('I Agree')",
@@ -3354,6 +3463,8 @@ class SupplierDatasheetCrawler:
                 continue
 
     def _log_info(self, event: str, **extra_fields) -> None:
+        # Wrapper nhỏ cho log có cấu trúc; nếu logger lỗi thì bỏ qua
+        # để crawler không bị dừng giữa chừng.
         if self._logger is None:
             return
         try:
@@ -3363,6 +3474,8 @@ class SupplierDatasheetCrawler:
 
     @staticmethod
     def _update_progress(progress_state: dict[str, object] | None, **fields) -> None:
+        # Cập nhật trạng thái progress theo kiểu an toàn: bỏ field rỗng,
+        # chuẩn hóa error về `last_error`, rồi merge vào state hiện có.
         if not isinstance(progress_state, dict):
             return
         sanitized: dict[str, object] = {}

@@ -4,6 +4,7 @@ import pytest
 from src.services.datasheet_relevance import (
     summarize_datasheet_content,
     extract_relevant_datasheet_specs,
+    format_technical_spec_text_for_display,
 )
 
 
@@ -91,6 +92,48 @@ Graphics: NVIDIA T600 4GB"""
         assert any(term in text_lower for term in ["i7", "intel", "core"])
         assert "16 gb" in text_lower or "16gb" in text_lower.replace(" ", "")
         assert "512 gb" in text_lower or "512gb" in text_lower.replace(" ", "")
+
+    def test_extract_relevant_datasheet_specs_keeps_inline_flattened_hdd_reliability_fields(self):
+        """Flattened HDD requirement lines should still surface reliability/performance specs."""
+        technical_spec = (
+            "1.6 O cung HDD Dung luong: 8TB Cai 5 STT Danh muc hang hoa thiet bi "
+            "Toc do quay o cung (RPM) >= 7200 RPM "
+            "Thoi gian trung binh giua cac lan hong hoc (MTBF, hours) >= 2.000.000 gio "
+            "Gio bat nguon moi nam (Power-On Hours per Year) >= 8,760 "
+            "Bytes per Sector >= 512 "
+            "Non-recoverable Read Errors per Bits Read: 1 sector per 10E15 "
+            "Toc do truyen lien tuc OD >= 255MB/s "
+            "Do tre trung binh (ms) <= 4.16"
+        )
+        datasheet_content = """
+        HDD capacity: 8 TB
+        HDD speed: 7200 RPM
+        Mean time to failure (MTTF): 2000000 h
+        Power-On Hours per Year: 8760
+        Bytes per Sector: 512
+        Non-recoverable Read Errors per Bits Read: 1 sector per 10E15
+        Sustained transfer rate OD: 255 MB/s
+        Average latency: 4.16 ms
+        """
+
+        formatted = format_technical_spec_text_for_display(technical_spec)
+        extracted = extract_relevant_datasheet_specs(technical_spec, datasheet_content)
+
+        assert "Toc do quay:" in formatted
+        assert "MTBF:" in formatted
+        assert "Gio bat nguon moi nam:" in formatted
+        assert "Bytes per Sector:" in formatted
+        assert "Read Errors:" in formatted or "Non-recoverable Read Errors per Bits Read:" in formatted
+        assert "Toc do truyen OD:" in formatted
+        assert "Do tre trung binh:" in formatted
+
+        assert "7200 RPM" in extracted
+        assert "2000000" in extracted
+        assert "8760" in extracted
+        assert "Bytes per Sector: 512" in extracted
+        assert "1 sector per 10E15" in extracted
+        assert "255 MB/s" in extracted
+        assert "4.16 ms" in extracted
 
 
 if __name__ == "__main__":

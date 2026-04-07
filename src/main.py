@@ -55,6 +55,10 @@ from src.use_cases.workflows import (
 from src.use_cases.datasheet_catalog import build_datasheet_catalog
 from src.use_cases.icecat_catalog import build_icecat_catalog
 from src.use_cases.pipeline_run import run_once
+from src.use_cases.requirement_parser_audit import (
+    apply_requirement_parser_labels,
+    build_requirement_parser_metrics_report,
+)
 
 
 def parse_args() -> argparse.Namespace:
@@ -137,6 +141,38 @@ def parse_args() -> argparse.Namespace:
 
     # Nhóm build catalog:
     # gồm catalog datasheet nội bộ và catalog Open Icecat để phục vụ retrieval.
+    parser.add_argument(
+        "--apply-requirement-parser-labels",
+        action="store_true",
+        help="Load parser classification labels from a JSON file and persist them into requirement search audit",
+    )
+    parser.add_argument(
+        "--parser-labels-input",
+        default=None,
+        help="Path to parser label JSON file used with --apply-requirement-parser-labels",
+    )
+    parser.add_argument(
+        "--report-requirement-parser-metrics",
+        action="store_true",
+        help="Report parser precision metrics from requirement search audit",
+    )
+    parser.add_argument(
+        "--requirement-request-id",
+        default=None,
+        help="Optional request_id scope for requirement parser labels or metrics report",
+    )
+    parser.add_argument(
+        "--requirement-block-index",
+        type=int,
+        default=None,
+        help="Optional default block index when applying parser labels from JSON",
+    )
+    parser.add_argument(
+        "--parser-report-top-fields",
+        type=int,
+        default=10,
+        help="Maximum number of parser fields to include in the metrics report",
+    )
     parser.add_argument(
         "--build-icecat-catalog",
         action="store_true",
@@ -456,6 +492,29 @@ def main() -> None:
         return
 
     # Nhóm Icecat có thể chạy tách bước hoặc chạy full flow.
+    if args.apply_requirement_parser_labels or args.report_requirement_parser_metrics:
+        apply_result: dict | None = None
+        if args.apply_requirement_parser_labels:
+            if not args.parser_labels_input:
+                raise SystemExit("--parser-labels-input is required with --apply-requirement-parser-labels")
+            apply_result = apply_requirement_parser_labels(
+                input_path=args.parser_labels_input,
+                request_id=args.requirement_request_id,
+                block_index=args.requirement_block_index,
+            )
+        if args.report_requirement_parser_metrics:
+            report_result = build_requirement_parser_metrics_report(
+                request_id=args.requirement_request_id,
+                top_fields=args.parser_report_top_fields,
+            )
+            if apply_result is not None:
+                print(json.dumps({"apply": apply_result, "report": report_result}, ensure_ascii=True))
+            else:
+                print(json.dumps(report_result, ensure_ascii=True))
+            return
+        print(json.dumps(apply_result or {}, ensure_ascii=True))
+        return
+
     if args.crawl_icecat_raw:
         result, _ = _crawl_icecat_raw_items(
             username=args.icecat_username,

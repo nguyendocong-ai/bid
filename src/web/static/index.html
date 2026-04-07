@@ -601,6 +601,11 @@
           <div id="uploadSpecText" class="spec"></div>
         </details>
 
+        <details id="uploadRawTextDetails" class="details-block" hidden>
+          <summary>Nội dung trích xuất gốc</summary>
+          <div id="uploadRawText" class="spec"></div>
+        </details>
+
         <div class="table-wrap" id="uploadResultsWrap" hidden>
           <table>
             <thead>
@@ -687,6 +692,8 @@
       const uploadSummary = document.getElementById("uploadSummary");
       const uploadSpecDetails = document.getElementById("uploadSpecDetails");
       const uploadSpecText = document.getElementById("uploadSpecText");
+      const uploadRawTextDetails = document.getElementById("uploadRawTextDetails");
+      const uploadRawText = document.getElementById("uploadRawText");
       const uploadResultsWrap = document.getElementById("uploadResultsWrap");
       const uploadRows = document.getElementById("uploadRows");
       const themeToggle = document.getElementById("themeToggle");
@@ -826,6 +833,129 @@
           return "";
         }
         return `<div class="entry-meta">${parts.join(" | ")}</div>`;
+      }
+
+      function getMatchObject(entry) {
+        if (!entry || typeof entry !== "object") {
+          return null;
+        }
+        const match = entry.match;
+        if (!match || typeof match !== "object") {
+          return null;
+        }
+        return match;
+      }
+
+      function getMatchStatusLabel(match) {
+        if (!match) {
+          return "";
+        }
+        if (match.passed) {
+          return match.fully_matched ? "Doi chieu: dat" : "Doi chieu: dat nhung con thieu evidence";
+        }
+        if (Number(match.exclusion_violations || 0) > 0) {
+          return "Doi chieu: bi loai";
+        }
+        if (Number(match.mismatched_constraints || 0) > 0) {
+          return "Doi chieu: khong dat";
+        }
+        if (match.has_unknown_constraints) {
+          return "Doi chieu: chua du du lieu";
+        }
+        return "";
+      }
+
+      function formatEvidenceValue(detail) {
+        if (!detail || typeof detail !== "object") {
+          return "";
+        }
+        const normalizedValue = detail.actual_normalized_value;
+        if (normalizedValue !== null && normalizedValue !== undefined && String(normalizedValue).trim()) {
+          const unit = (detail.actual_unit || detail.unit || "").trim();
+          return unit ? `${normalizedValue} ${unit}` : String(normalizedValue).trim();
+        }
+        const rawValue = detail.actual_value;
+        if (rawValue !== null && rawValue !== undefined) {
+          return String(rawValue).trim();
+        }
+        return "";
+      }
+
+      function getMatchEvidenceHighlights(match, limit = 2) {
+        if (!match || !Array.isArray(match.details)) {
+          return [];
+        }
+        const priority = { matched: 0, soft_matched: 1, violation: 2, mismatched: 3 };
+        return match.details
+          .filter((detail) => detail && typeof detail === "object")
+          .filter((detail) => Object.prototype.hasOwnProperty.call(priority, String(detail.status || "")))
+          .sort((left, right) => priority[String(left.status || "")] - priority[String(right.status || "")])
+          .map((detail) => {
+            const label = (detail.actual_display_label || detail.description || detail.field || "").trim();
+            const sourceLabel = (detail.actual_source_label || "").trim();
+            const value = formatEvidenceValue(detail);
+            const parts = [];
+            if (label) {
+              parts.push(label);
+            }
+            if (value) {
+              parts.push(value);
+            }
+            let line = parts.join(": ");
+            if (!line) {
+              line = (detail.field || "").trim();
+            }
+            if (sourceLabel) {
+              line += ` (${sourceLabel})`;
+            }
+            return line.trim();
+          })
+          .filter(Boolean)
+          .slice(0, limit);
+      }
+
+      function renderEntryMeta(entry, displayTitle = "") {
+        const parts = [];
+        const productName = (entry.product_name || "").trim();
+        if (productName && normalizeLabel(productName) !== normalizeLabel(displayTitle)) {
+          parts.push(`San pham: ${escapeHtml(entry.product_name)}`);
+        }
+        if ((entry.supplier || "").trim()) {
+          parts.push(`Nha cung cap: ${escapeHtml(entry.supplier)}`);
+        }
+        if ((entry.source || "").trim()) {
+          parts.push(`Nguon: ${escapeHtml(entry.source)}`);
+        }
+        const scoreText = formatScore(entry.score);
+        if (scoreText) {
+          parts.push(`Diem: ${escapeHtml(scoreText)}`);
+        }
+        const match = getMatchObject(entry);
+        if (match) {
+          const statusLabel = getMatchStatusLabel(match);
+          if (statusLabel) {
+            parts.push(escapeHtml(statusLabel));
+          }
+          if (Number.isFinite(Number(match.matched_constraints)) && Number.isFinite(Number(match.total_constraints))) {
+            parts.push(`Khop: ${escapeHtml(String(Number(match.matched_constraints || 0)))} / ${escapeHtml(String(Number(match.total_constraints || 0)))}`);
+          }
+          const evidenceQualityText = formatScore(match.evidence_quality);
+          if (evidenceQualityText) {
+            parts.push(`Evidence: ${escapeHtml(evidenceQualityText)}`);
+          }
+        }
+        const evidenceHighlights = getMatchEvidenceHighlights(match);
+        if (!parts.length && !evidenceHighlights.length) {
+          return "";
+        }
+        return `
+          ${parts.length ? `<div class="entry-meta">${parts.join(" | ")}</div>` : ""}
+          ${
+            evidenceHighlights.length
+              ? `<div class="entry-meta">Bang chung dung de doi chieu: ${evidenceHighlights.map((item) => escapeHtml(item)).join(" | ")}</div>`
+              : ""
+          }
+        `;
       }
 
       function normalizeLabel(value) {
@@ -1389,6 +1519,15 @@
           uploadSpecText.innerHTML = "";
         }
 
+        const rawText = (data.raw_text || "").trim();
+        if (rawText && rawText !== technicalSpecText) {
+          uploadRawTextDetails.hidden = false;
+          uploadRawText.innerHTML = escapeHtml(rawText);
+        } else {
+          uploadRawTextDetails.hidden = true;
+          uploadRawText.innerHTML = "";
+        }
+
         uploadRows.innerHTML = renderUploadRows(data.device_rows || []);
         uploadResultsWrap.hidden = false;
       }
@@ -1427,6 +1566,8 @@
         uploadResultsWrap.hidden = true;
         uploadSpecDetails.hidden = true;
         uploadSpecText.innerHTML = "";
+        uploadRawTextDetails.hidden = true;
+        uploadRawText.innerHTML = "";
 
         try {
           const res = await fetch("/datasheet/search/upload", {
@@ -1443,6 +1584,8 @@
           uploadResultsWrap.hidden = true;
           uploadSpecDetails.hidden = true;
           uploadSpecText.innerHTML = "";
+          uploadRawTextDetails.hidden = true;
+          uploadRawText.innerHTML = "";
         } finally {
           uploadSubmitBtn.disabled = false;
         }

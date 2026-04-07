@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from io import BytesIO
+import json
 import threading
 import time
 from datetime import datetime
@@ -584,6 +585,152 @@ def test_serve_datasheet_search_upload_uses_upload_requirement_use_case_and_merg
     assert len(sent_payload["device_rows"]) == 1
     assert sent_payload["device_rows"][0]["merged_count"] == 2
     assert sent_payload["device_rows"][0]["merged_indexes"] == [2, 1]
+
+
+def test_serve_requirement_parser_labels_uses_parser_audit_use_case_and_returns_report() -> None:
+    body = json.dumps(
+        {
+            "request_id": "req-parser-001",
+            "block_index": 1,
+            "labels": [
+                {"constraint_index": 1, "expected_classification": "must_have"},
+                {"constraint_index": 2, "expected_classification": "exclusions"},
+            ],
+        }
+    ).encode("utf-8")
+
+    handler = object.__new__(TbmtRequestHandler)
+    handler.headers = {
+        "Content-Length": str(len(body)),
+        "Content-Type": "application/json; charset=utf-8",
+    }
+    handler.rfile = BytesIO(body)
+    handler.server = SimpleNamespace(
+        settings=SimpleNamespace(),
+        session_factory=None,
+        logger=_FakeLogger(),
+    )
+
+    captured_call: dict[str, object] = {}
+    sent_payload: dict[str, object] = {}
+
+    def _fake_apply(**kwargs):
+        captured_call.update(kwargs)
+        return {
+            "request_count": 1,
+            "block_count": 1,
+            "applied_label_count": 2,
+            "requests": [{"request_id": "req-parser-001", "precision": 0.5}],
+        }
+
+    handler._apply_requirement_parser_label_payload = _fake_apply
+    handler._get_requirement_parser_metrics_report = lambda **kwargs: {
+        "request_id": kwargs["request_id"],
+        "precision": 0.5,
+        "top_fields": kwargs["top_fields"],
+        "focus_fields": [],
+        "by_classification": [],
+        "blocks": [],
+    }
+    handler._send_json = lambda _status, payload: sent_payload.update(payload)
+
+    handler._serve_requirement_parser_labels()
+
+    assert captured_call["request_id"] == "req-parser-001"
+    assert captured_call["block_index"] == 1
+    assert captured_call["payload"]["labels"][1]["expected_classification"] == "exclusions"
+    assert sent_payload["apply"]["applied_label_count"] == 2
+    assert sent_payload["report"]["request_id"] == "req-parser-001"
+    assert sent_payload["report"]["precision"] == 0.5
+
+
+def test_serve_requirement_parser_metrics_returns_json_report() -> None:
+    handler = object.__new__(TbmtRequestHandler)
+    handler.server = SimpleNamespace(
+        settings=SimpleNamespace(),
+        session_factory=None,
+        logger=_FakeLogger(),
+    )
+
+    captured_call: dict[str, object] = {}
+    sent_payload: dict[str, object] = {}
+
+    def _fake_report(**kwargs):
+        captured_call.update(kwargs)
+        return {
+            "request_id": kwargs["request_id"],
+            "precision": 0.75,
+            "top_fields": kwargs["top_fields"],
+            "focus_fields": [{"field_name": "refresh_rate_hz", "precision": 0.0}],
+            "by_classification": [],
+            "blocks": [],
+        }
+
+    handler._get_requirement_parser_metrics_report = _fake_report
+    handler._send_json = lambda _status, payload: sent_payload.update(payload)
+
+    handler._serve_requirement_parser_metrics("request_id=req-parser-001&top_fields=7")
+
+    assert captured_call == {"request_id": "req-parser-001", "top_fields": 7}
+    assert sent_payload["request_id"] == "req-parser-001"
+    assert sent_payload["precision"] == 0.75
+    assert sent_payload["top_fields"] == 7
+
+
+def test_serve_requirement_parser_metrics_supports_html_report() -> None:
+    handler = object.__new__(TbmtRequestHandler)
+    handler.server = SimpleNamespace(
+        settings=SimpleNamespace(),
+        session_factory=None,
+        logger=_FakeLogger(),
+    )
+
+    sent_html: dict[str, object] = {}
+    handler._get_requirement_parser_metrics_report = lambda **kwargs: {
+        "request_id": kwargs["request_id"],
+        "precision": 0.75,
+        "top_fields": kwargs["top_fields"],
+        "predicted_constraint_count": 4,
+        "labeled_constraint_count": 4,
+        "unlabeled_constraint_count": 0,
+        "correct_constraint_count": 3,
+        "focus_fields": [
+            {
+                "field_name": "refresh_rate_hz",
+                "precision": 0.0,
+                "labeled_constraint_count": 1,
+                "predicted_constraint_count": 1,
+                "unlabeled_constraint_count": 0,
+                "confusion_pairs": {"should_have->must_have": 1},
+            }
+        ],
+        "by_classification": [
+            {
+                "predicted_classification": "should_have",
+                "precision": 0.0,
+                "labeled_constraint_count": 1,
+                "predicted_constraint_count": 1,
+                "unlabeled_constraint_count": 0,
+            }
+        ],
+        "blocks": [
+            {
+                "block_index": 1,
+                "precision": 0.75,
+                "labeled_constraint_count": 4,
+                "predicted_constraint_count": 4,
+                "unlabeled_constraint_count": 0,
+            }
+        ],
+    }
+    handler._send_html = lambda _status, content: sent_html.update({"content": content})
+
+    handler._serve_requirement_parser_metrics("request_id=req-parser-001&top_fields=3", as_html=True)
+
+    assert "Requirement Parser Metrics" in sent_html["content"]
+    assert "req-parser-001" in sent_html["content"]
+    assert "refresh_rate_hz" in sent_html["content"]
+    assert "should_have-&gt;must_have" in sent_html["content"]
 
 
 def test_sanitize_upload_filename_strips_paths() -> None:
@@ -2012,6 +2159,26 @@ def test_build_datasheet_entry_metadata_uses_model_hint_when_title_is_generic() 
 
     assert metadata["product_name"] == "Seagate ST10000VX0008"
     assert metadata["supplier"] == "Seagate"
+
+
+def test_build_datasheet_entry_metadata_blanks_fragment_like_titles_without_model_hint() -> None:
+    handler = object.__new__(TbmtRequestHandler)
+
+    metadata = handler._build_datasheet_entry_metadata(
+        url="https://example.com/fragment.pdf",
+        datasheet_content="""
+        product_name: Gen1 ports (2 ports at mid-board, 2 at back panel)
+        """,
+        datasheet_metadata_map={
+            "https://example.com/fragment.pdf": {
+                "product_name": "kg Gia treo",
+                "supplier": "ACME",
+            }
+        },
+    )
+
+    assert metadata["product_name"] == ""
+    assert metadata["supplier"] == "ACME"
 
 
 def test_build_device_rows_infers_transceiver_module_type_for_sfp_rows() -> None:

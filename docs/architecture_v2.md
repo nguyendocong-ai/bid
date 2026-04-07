@@ -151,8 +151,13 @@ Phạm vi:
 - Trang thai: requirement matching core da duoc tach vao `src/services/requirement_matcher.py`, va `src/use_cases/upload_requirement_search.py` gio chi con dieu phoi.
 - Trang thai: requirement search audit da duoc persist vao DB de truy lai file upload, requirement blocks va candidate pass/fail.
 - Trang thai: co the gan `relevant datasheet URLs` cho tung block audit de tinh `candidate_recall` va `final_recall` truoc/sau matcher.
-- Trang thai: `src/services/requirement_parser.py` da phan loai constraint theo huong bao thu thanh `must_have`, `should_have`, va `exclusions` thay vi dua tat ca vao `must_have`.
-- Trang thai: parser da mo rong nhan dien cue terms thuong gap trong ho so ky thuat cho soft preference va exclusion, giam bot nhu cau hardcode theo tung mau file.
+- Trang thai: `src/services/requirement_matcher.py` hien danh gia tat ca normalized spec cung mot `field`, chon evidence tot nhat thay vi chi lay gia tri dau tien, va giu lai metadata cua evidence de giai thich ket qua.
+- Trang thai: upload requirement ranking hien uu tien them `evidence_quality` truoc khi so den vector score, va UI upload da hien metadata evidence (`actual_display_label`, `actual_source_label`) de giai thich vi sao candidate duoc chon.
+- Trang thai: `src/services/requirement_parser.py` hien coi technical spec trich xuat duoc la `must_have` theo mac dinh; `should_have` chi mo cho truong hop uu tien thuong hieu/nha san xuat rat ro, va `exclusions` chi dung khi co cau loai tru minh bach.
+- Trang thai: parser da duoc dieu chinh sat hon voi domain hien tai, noi ho so ky thuat chu yeu la tap dieu kien can dat thay vi danh sach soft preference.
+- Trang thai: da co storage cho parser feedback labels theo tung constraint/block, va repository da tinh duoc `precision` tong quan, theo block, theo field, va theo predicted classification.
+- Trang thai: CLI da ho tro nap parser labels tu file JSON va in requirement parser metrics report truc tiep tu DB audit.
+- Trang thai: web server da ho tro `POST /requirement/parser-labels`, `GET /requirement/parser-metrics`, va `GET /requirement/parser-metrics/ui` de review parser quality ngay tren browser/API.
 
 Lợi ích:
 

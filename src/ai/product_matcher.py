@@ -9,9 +9,12 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+# `ProductMatcher` là lớp nối giữa search web, nhận diện model,
+# và chọn datasheet/product URL phù hợp nhất.
 from dataclasses import dataclass
 
 
+# Fallback domain theo product_type để ưu tiên nguồn chính hãng khi tìm product URL.
 OFFICIAL_DOMAIN_HINTS = {
     "Camera": ("axis.com", "hikvision.com", "hanwhavision.com", "dahuasecurity.com", "dahuatech.com"),
     "Network switch": ("cisco.com", "meraki.com", "juniper.net", "arubanetworks.com", "hpe.com"),
@@ -26,6 +29,7 @@ OFFICIAL_DOMAIN_HINTS = {
     "Network cabinet": ("apc.com", "rittal.com", "legrand.com"),
     "Video converter": ("kramerav.com", "aten.com", "crestron.com"),
 }
+# Một số product_type cần alias query rộng hơn để search ra datasheet dễ hơn.
 PRODUCT_TYPE_DATASHEET_QUERY_ALIASES = {
     "Monitor": (
         "commercial display",
@@ -57,6 +61,7 @@ PRODUCT_TYPE_DATASHEET_QUERY_ALIASES = {
         "nas",
     ),
 }
+# Gợi ý supplier mặc định cho từng product_type khi người dùng không cung cấp hint.
 SUPPLIER_HINTS_BY_PRODUCT_TYPE = {
     "Camera": ("Axis", "Hikvision", "Dahua", "Hanwha Vision", "Bosch"),
     "Network switch": ("Cisco", "Juniper", "HPE Aruba", "Ruijie", "MikroTik"),
@@ -71,6 +76,7 @@ SUPPLIER_HINTS_BY_PRODUCT_TYPE = {
     "Network cabinet": ("APC", "Rittal", "Legrand", "Schneider Electric", "Dintek"),
     "Video converter": ("Kramer", "ATEN", "Crestron", "Aurora Multimedia", "WyreStorm"),
 }
+# Map supplier -> domain chính hãng để filter search result tốt hơn.
 SUPPLIER_DOMAIN_HINTS = {
     "Axis": ("axis.com",),
     "Hikvision": ("hikvision.com",),
@@ -233,6 +239,8 @@ class ProductMatcher:
         search_providers: tuple[str, ...] | None = None,
         search_result_limit: int = 20,
     ) -> None:
+        # Constructor này gom 3 nhóm cấu hình chính:
+        # bật/tắt web search, cấu hình supplier-site crawler, và tham số retry/cooldown cho search engine.
         self._enable_web_search = bool(enable_web_search)
         self._enable_supplier_discovery_web_search = (
             self._enable_web_search and bool(enable_supplier_discovery_web_search)
@@ -286,6 +294,7 @@ class ProductMatcher:
 
     @staticmethod
     def supplier_hints_for_product_type(product_type: str | None) -> tuple[str, ...]:
+        # Lấy danh sách supplier gợi ý theo product_type nếu người gọi không truyền hint riêng.
         if not product_type:
             return ()
         return SUPPLIER_HINTS_BY_PRODUCT_TYPE.get(product_type, ())
@@ -296,6 +305,7 @@ class ProductMatcher:
         technical_spec_text: str,
         supplier_hints: tuple[str, ...] | list[str] | None = None,
     ) -> ProductMatchResult:
+        # Entry point chính: rút model hint từ spec rồi thử tìm datasheet URL phù hợp.
         search_text = self._sanitize_search_text(technical_spec_text)
         model_hint = self._extract_model_hint(search_text)
         normalized_suppliers = self._normalize_supplier_hints(supplier_hints, product_type=product_type)
@@ -318,6 +328,7 @@ class ProductMatcher:
         supplier_hints: tuple[str, ...] | list[str] | None = None,
         excluded_urls: set[str] | None = None,
     ) -> str | None:
+        # Wrapper tiện dụng: lấy 1 datasheet URL tốt nhất cho product_type.
         urls = self.search_datasheets_by_product_type(
             product_type=product_type,
             supplier_hints=supplier_hints,
@@ -335,6 +346,8 @@ class ProductMatcher:
         excluded_urls: set[str] | None = None,
         max_results: int = 20,
     ) -> list[str]:
+        # Luồng chính để lấy nhiều datasheet URL:
+        # ưu tiên supplier-site search, rồi mới fallback sang web search tổng quát.
         limit = max(1, int(max_results))
         excluded = self._normalize_excluded_urls(excluded_urls)
         seen: set[str] = set()
@@ -387,6 +400,7 @@ class ProductMatcher:
         product_type: str,
         max_suppliers: int = 5,
     ) -> tuple[str, ...]:
+        # Tìm supplier khả dĩ cho product_type bằng web search, rồi trộn với hint mặc định.
         normalized_product_type = " ".join((product_type or "").split()).strip()
         if not normalized_product_type:
             return ()
@@ -439,6 +453,7 @@ class ProductMatcher:
         return result[:limit]
 
     def _extract_model_hint(self, text: str) -> str | None:
+        # Rút model code đầu tiên đủ "giống model" từ text đã sanitize.
         for match in MODEL_PATTERN.findall(text or ""):
             candidate = match.strip().upper()
             if not candidate:
@@ -455,6 +470,7 @@ class ProductMatcher:
         model_hint: str | None,
         supplier_hints: tuple[str, ...],
     ) -> str | None:
+        # Dùng search engine để suy ra product name từ query + model hint.
         queries = self._build_product_name_queries(
             search_text=search_text,
             supplier_hints=supplier_hints,
@@ -479,6 +495,7 @@ class ProductMatcher:
         model_hint: str | None,
         supplier_hints: tuple[str, ...],
     ) -> str | None:
+        # Tìm URL datasheet tốt nhất cho một product name đã xác định.
         preferred_domains = self._preferred_domains_for_suppliers(
             product_type=product_type,
             supplier_hints=supplier_hints,
@@ -510,6 +527,7 @@ class ProductMatcher:
         product_type: str,
         supplier_hints: tuple[str, ...],
     ) -> str | None:
+        # Lấy 1 URL datasheet đầu tiên từ luồng supplier-site search.
         urls = self._search_datasheets_from_supplier_site(
             product_type=product_type,
             supplier_hints=supplier_hints,
@@ -528,6 +546,7 @@ class ProductMatcher:
         excluded_urls: set[str],
         max_results: int,
     ) -> list[str]:
+        # Wrapper cho crawler supplier-site, có guard khi feature bị tắt hoặc crawler chưa khởi tạo.
         if not self._supplier_site_search_enabled:
             return []
         if self._supplier_site_crawler is None:
@@ -556,6 +575,7 @@ class ProductMatcher:
 
     @staticmethod
     def _build_product_name_queries(search_text: str, supplier_hints: tuple[str, ...]) -> list[str]:
+        # Tạo query ngắn gọn cho bài toán đoán product name.
         normalized = " ".join((search_text or "").split())
         if not normalized:
             return []
@@ -571,6 +591,7 @@ class ProductMatcher:
         supplier_hints: tuple[str, ...],
         preferred_domains: tuple[str, ...] = (),
     ) -> list[str]:
+        # Tạo query nhiều lớp: tên model, product_type, supplier, rồi domain site:.
         queries = [
             f"\"{matched_product_name}\" datasheet",
             f"{product_type} {matched_product_name} datasheet pdf",
@@ -590,6 +611,7 @@ class ProductMatcher:
         supplier_hints: tuple[str, ...],
         preferred_domains: tuple[str, ...] = (),
     ) -> list[str]:
+        # Khi chưa có model cụ thể, dùng product_type + alias + supplier/domain để search datasheet.
         query_terms: list[str] = []
         for alias in PRODUCT_TYPE_DATASHEET_QUERY_ALIASES.get(product_type, ()):
             normalized = " ".join((alias or "").split()).strip()
@@ -618,6 +640,7 @@ class ProductMatcher:
         product_type: str,
         supplier_hints: tuple[str, ...],
     ) -> list[str]:
+        # Tạo query để suy ra supplier tiềm năng từ product_type.
         queries = [
             f"{product_type} manufacturer",
             f"{product_type} supplier",
@@ -628,6 +651,7 @@ class ProductMatcher:
         return ProductMatcher._dedupe_queries(queries)
 
     def _search_urls(self, query: str) -> list[str]:
+        # Chạy qua các search provider theo thứ tự ưu tiên.
         for index, provider in enumerate(self._search_providers):
             urls = self._search_urls_by_provider(provider=provider, query=query)
             if not urls:
@@ -645,6 +669,7 @@ class ProductMatcher:
         return []
 
     def _search_urls_by_provider(self, provider: str, query: str) -> list[str]:
+        # Điều phối Brave/DuckDuckGo và bỏ qua provider đang cooldown.
         if self._is_search_provider_in_cooldown(provider):
             if self._logger is not None:
                 self._logger.info(
@@ -672,6 +697,7 @@ class ProductMatcher:
         return []
 
     def _search_urls_brave_html(self, query: str) -> list[str]:
+        # Search Brave bằng HTML response để tránh phụ thuộc API không ổn định.
         endpoint = f"https://search.brave.com/search?q={urllib.parse.quote_plus(query)}"
         cache_key = f"brave:{endpoint}:count={self._search_result_limit}"
         cached = self._search_cache.get(cache_key)
@@ -745,6 +771,7 @@ class ProductMatcher:
         return []
 
     def _search_urls_duckduckgo_html(self, query: str) -> list[str]:
+        # Search DuckDuckGo HTML fallback khi Brave không có hoặc bị rate limit.
         endpoint = f"https://duckduckgo.com/html/?q={urllib.parse.quote_plus(query)}"
         cache_key = f"duckduckgo:{endpoint}:count={self._search_result_limit}"
         cached = self._search_cache.get(cache_key)
@@ -817,6 +844,7 @@ class ProductMatcher:
         return []
 
     def _extract_urls_from_duckduckgo_html(self, body: str) -> list[str]:
+        # Bóc URL kết quả từ HTML DuckDuckGo và giới hạn theo search_result_limit.
         links: list[str] = []
         seen: set[str] = set()
         for raw_url in URL_PATTERN.findall(body or ""):
@@ -832,6 +860,7 @@ class ProductMatcher:
         return links
 
     def _extract_urls_from_brave_html(self, body: str) -> list[str]:
+        # Bóc URL kết quả từ HTML Brave và lọc lại link quảng cáo/assets.
         links: list[str] = []
         seen: set[str] = set()
         for raw_url in URL_PATTERN.findall(body or ""):
@@ -848,6 +877,7 @@ class ProductMatcher:
 
     @staticmethod
     def _normalize_brave_search_url(raw_url: str) -> str | None:
+        # Brave trả nhiều URL trung gian/assets, nên cần normalize và loại bỏ link rác.
         candidate = html.unescape((raw_url or "").strip())
         if not candidate:
             return None
@@ -870,6 +900,7 @@ class ProductMatcher:
 
     @staticmethod
     def _normalize_search_url(raw_url: str) -> str | None:
+        # DuckDuckGo có redirect URL `/l/?uddg=...`, nên phải resolve target thật.
         candidate = (raw_url or "").strip()
         if not candidate:
             return None
@@ -894,6 +925,7 @@ class ProductMatcher:
 
     @staticmethod
     def _normalize_search_providers(search_providers: tuple[str, ...] | None) -> tuple[str, ...]:
+        # Chuẩn hóa alias provider và giữ thứ tự duy nhất.
         if not search_providers:
             return ("duckduckgo",)
         alias = {
@@ -918,6 +950,7 @@ class ProductMatcher:
         return tuple(normalized)
 
     def _wait_for_search_interval(self) -> None:
+        # Chèn khoảng nghỉ tối thiểu giữa hai search request.
         if self._search_min_interval_seconds <= 0:
             return
         now = time.monotonic()
@@ -927,9 +960,11 @@ class ProductMatcher:
         time.sleep(self._search_min_interval_seconds - elapsed)
 
     def _mark_search_request_time(self) -> None:
+        # Ghi nhận thời điểm request search gần nhất để tính interval.
         self._last_search_request_monotonic = time.monotonic()
 
     def _is_search_provider_in_cooldown(self, provider: str) -> bool:
+        # Kiểm tra provider còn trong cooldown hay đã dùng lại được.
         cooldown_until = self._search_provider_cooldown_until.get(provider)
         if cooldown_until is None:
             return False
@@ -939,6 +974,7 @@ class ProductMatcher:
         return True
 
     def _mark_search_provider_cooldown(self, provider: str, retry_after_seconds: float | None = None) -> None:
+        # Đưa provider vào cooldown khi bị 429/503 hoặc retry-after.
         duration_seconds = retry_after_seconds if retry_after_seconds is not None else 60.0
         duration_seconds = max(10.0, min(300.0, float(duration_seconds)))
         self._search_provider_cooldown_until[provider] = time.monotonic() + duration_seconds
@@ -950,6 +986,7 @@ class ProductMatcher:
         attempt: int,
         retry_after_seconds: float | None,
     ) -> None:
+        # Sleep trước lần retry tiếp theo với log đầy đủ để dễ debug rate limit.
         backoff_seconds = self._compute_backoff_seconds(attempt=attempt, retry_after_seconds=retry_after_seconds)
         if self._logger is not None:
             self._logger.info(
@@ -966,6 +1003,7 @@ class ProductMatcher:
         time.sleep(backoff_seconds)
 
     def _compute_backoff_seconds(self, attempt: int, retry_after_seconds: float | None) -> float:
+        # Tính backoff exponential + jitter, hoặc dùng retry-after nếu server trả về.
         if retry_after_seconds is not None:
             base = retry_after_seconds
         else:
@@ -976,6 +1014,7 @@ class ProductMatcher:
 
     @staticmethod
     def _parse_retry_after_seconds(value: str | None) -> float | None:
+        # Parse Retry-After theo cả dạng số giây và HTTP date.
         if not value:
             return None
         stripped = value.strip()
@@ -995,6 +1034,7 @@ class ProductMatcher:
         return max(0.0, retry_at.timestamp() - now)
 
     def _select_best_product_url(self, product_type: str, urls: list[str], model_hint: str | None) -> str | None:
+        # Ưu tiên URL từ domain chính hãng, rồi mới tới URL còn lại.
         preferred_domains = OFFICIAL_DOMAIN_HINTS.get(product_type, ())
         official_hits: list[str] = []
         non_official_hits: list[str] = []
@@ -1034,6 +1074,7 @@ class ProductMatcher:
         model_hint: str | None,
         preferred_domains: tuple[str, ...] | None = None,
     ) -> str | None:
+        # Chọn datasheet URL tốt nhất: official domain trước, datasheet/pdf trước, rồi mới theo model_hint.
         domains = preferred_domains if preferred_domains is not None else OFFICIAL_DOMAIN_HINTS.get(product_type, ())
         official_hits: list[str] = []
         non_official_hits: list[str] = []
@@ -1063,11 +1104,13 @@ class ProductMatcher:
 
     @staticmethod
     def _is_probable_datasheet(url: str) -> bool:
+        # Heuristic nhẹ để nhận diện URL gần như chắc chắn là datasheet.
         lowered = url.lower()
         return any(token in lowered for token in ("datasheet", "specification", ".pdf"))
 
     @staticmethod
     def _normalize_excluded_urls(urls: set[str] | None) -> set[str]:
+        # Chuẩn hóa tập excluded URL để so trùng ổn định hơn.
         output: set[str] = set()
         for value in urls or set():
             normalized = ProductMatcher._normalize_url_for_compare(value)
@@ -1077,6 +1120,7 @@ class ProductMatcher:
 
     @staticmethod
     def _normalize_url_for_compare(url: str | None) -> str:
+        # Chuẩn hóa URL phục vụ so sánh: lowercase và bỏ slash cuối.
         candidate = (url or "").strip().lower()
         if not candidate:
             return ""
@@ -1084,6 +1128,7 @@ class ProductMatcher:
 
     @staticmethod
     def _is_probable_product_url(url: str) -> bool:
+        # Tránh nhầm datasheet/download URL với product page thật.
         lowered = url.lower()
         if any(token in lowered for token in ("datasheet", ".pdf", "/download/")):
             return False
@@ -1091,6 +1136,7 @@ class ProductMatcher:
 
     @staticmethod
     def _infer_name_from_url(url: str) -> str | None:
+        # Suy ra tên sản phẩm từ path URL khi không có title/model rõ ràng.
         parsed = urllib.parse.urlparse(url)
         parts = [part for part in parsed.path.split("/") if part]
         if not parts:
@@ -1108,6 +1154,7 @@ class ProductMatcher:
 
     @staticmethod
     def _is_valid_model_hint(candidate: str) -> bool:
+        # Chỉ nhận model hint trông giống mã máy thật, không phải ký hiệu kỹ thuật chung.
         normalized = re.sub(r"[^A-Z0-9\-]", "", candidate.upper())
         if len(normalized) < 5:
             return False
@@ -1124,6 +1171,7 @@ class ProductMatcher:
 
     @staticmethod
     def _is_valid_matched_name(name: str) -> bool:
+        # Loại các matched name quá ngắn hoặc quá chung chung.
         if not name:
             return False
         normalized = re.sub(r"\s+", " ", name).strip()
@@ -1143,6 +1191,7 @@ class ProductMatcher:
         datasheet_text: str | None = None,
         supplier_hints: tuple[str, ...] | list[str] | None = None,
     ) -> ProductProfile:
+        # Gom mọi tín hiệu đã match thành một profile duy nhất để caller ghi log/render.
         normalized_suppliers = self._normalize_supplier_hints(supplier_hints, product_type=product_type)
         product_name = self._resolve_product_name(
             matched_product_name=matched_product_name,
@@ -1188,6 +1237,7 @@ class ProductMatcher:
 
     @staticmethod
     def _dedupe_queries(queries: list[str]) -> list[str]:
+        # Chuẩn hóa query, loại trùng và giữ thứ tự xuất hiện đầu tiên.
         output: list[str] = []
         seen: set[str] = set()
         for query in queries:
@@ -1207,6 +1257,7 @@ class ProductMatcher:
         product_type: str,
         supplier_hints: tuple[str, ...],
     ) -> tuple[str, ...]:
+        # Lấy domain ưu tiên từ supplier hints, nếu không có thì fallback sang domain theo product_type.
         output: list[str] = []
         seen: set[str] = set()
         supplier_domains_found = False
@@ -1233,6 +1284,7 @@ class ProductMatcher:
 
     @staticmethod
     def _normalize_domain_hint(value: str | None) -> str:
+        # Chuẩn hóa domain hint thành dạng so sánh ổn định.
         candidate = (value or "").strip().lower()
         if not candidate:
             return ""
@@ -1242,6 +1294,7 @@ class ProductMatcher:
 
     @staticmethod
     def _filter_urls_by_domains(urls: list[str], preferred_domains: tuple[str, ...]) -> list[str]:
+        # Giữ lại URL thuộc domain ưu tiên để giảm nhiễu search engine.
         if not preferred_domains:
             return urls
         output: list[str] = []
@@ -1255,6 +1308,7 @@ class ProductMatcher:
 
     @staticmethod
     def _extract_domain(url: str | None) -> str | None:
+        # Bóc domain thuần từ URL bất kỳ.
         candidate = (url or "").strip()
         if not candidate:
             return None
@@ -1268,6 +1322,7 @@ class ProductMatcher:
 
     @staticmethod
     def _supplier_from_domain(domain: str | None) -> str | None:
+        # Map domain ngược về supplier bằng bảng hint đã khai báo ở đầu file.
         normalized_domain = ProductMatcher._normalize_domain_hint(domain)
         if not normalized_domain:
             return None
@@ -1286,6 +1341,7 @@ class ProductMatcher:
         datasheet_url: str | None,
         datasheet_text: str | None = None,
     ) -> str | None:
+        # Ưu tiên tên đã match sẵn, rồi datasheet text, cuối cùng là suy từ URL.
         explicit_name = " ".join((matched_product_name or "").split()).strip()
         if explicit_name:
             return explicit_name
@@ -1305,6 +1361,7 @@ class ProductMatcher:
         return cleaned or None
 
     def _extract_product_name_from_datasheet_text(self, datasheet_text: str | None) -> str | None:
+        # Bóc product name từ metadata hoặc các dòng đầu của datasheet text.
         normalized = self._normalize_datasheet_text(datasheet_text)
         if not normalized:
             return None
@@ -1325,6 +1382,7 @@ class ProductMatcher:
         return None
 
     def _extract_datasheet_highlights(self, datasheet_text: str | None, max_items: int = 5) -> list[str]:
+        # Lấy các dòng highlight ngắn để đưa vào summary/profile.
         normalized = self._normalize_datasheet_text(datasheet_text)
         if not normalized:
             return []
@@ -1350,6 +1408,7 @@ class ProductMatcher:
         return output
 
     def _extract_datasheet_spec_lines(self, datasheet_text: str | None, max_items: int = 20) -> list[str]:
+        # Lấy các dòng spec có số liệu/đơn vị để làm mô tả kỹ thuật ngắn.
         normalized = self._normalize_datasheet_text(datasheet_text)
         if not normalized:
             return []
@@ -1377,6 +1436,7 @@ class ProductMatcher:
         return output
 
     def _clean_candidate_name(self, value: str) -> str | None:
+        # Làm sạch tên ứng viên trước khi dùng làm product name.
         candidate = re.sub(r"\s+", " ", (value or "").strip())
         candidate = re.sub(r"[|]+", " ", candidate)
         candidate = re.sub(r"\b(datasheet|specification|download)\b", "", candidate, flags=re.IGNORECASE)
@@ -1396,6 +1456,7 @@ class ProductMatcher:
 
     @staticmethod
     def _normalize_datasheet_text(datasheet_text: str | None) -> str:
+        # Chuẩn hóa text datasheet để dễ tách dòng và giới hạn độ dài.
         text = (datasheet_text or "").strip()
         if not text:
             return ""
@@ -1414,6 +1475,7 @@ class ProductMatcher:
         datasheet_text: str | None,
         supplier_hints: tuple[str, ...],
     ) -> str | None:
+        # Suy ra supplier từ name/url/text; nếu không có tín hiệu rõ thì dùng hint đầu tiên.
         if not supplier_hints:
             return None
         lowered_name = (matched_product_name or "").lower()
@@ -1435,6 +1497,7 @@ class ProductMatcher:
         *,
         product_type: str,
     ) -> tuple[str, ...]:
+        # Chuẩn hóa supplier hints và bổ sung default hints theo product_type khi cần.
         base = tuple(supplier_hints or ()) or self.supplier_hints_for_product_type(product_type)
         normalized: list[str] = []
         seen: set[str] = set()
@@ -1451,6 +1514,7 @@ class ProductMatcher:
 
     @staticmethod
     def _sanitize_search_text(text: str) -> str:
+        # Chuẩn hóa text đầu vào để search query bớt noise từ bullet/table numbering.
         lines = [line.strip() for line in (text or "").splitlines() if line.strip()]
         cleaned_lines: list[str] = []
         for line in lines:
@@ -1468,6 +1532,7 @@ class ProductMatcher:
 
     @staticmethod
     def _extract_item_label_from_row(line: str) -> str | None:
+        # Một số input là bảng pipe-delimited; helper này lấy cột label ra trước.
         parts = [part.strip() for part in line.split("|")]
         if len(parts) < 4:
             return None

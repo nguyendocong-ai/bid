@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import re
 import subprocess
+import unicodedata
 import zipfile
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -13,11 +14,31 @@ class UnsupportedFormatError(RuntimeError):
     """Raised when attachment format is unsupported."""
 
 
+INLINE_PDF_HIERARCHICAL_ITEM_PATTERN = re.compile(r"(?<=\S)\s+(\d{1,2}(?:\.\d{1,2}){1,2})(?=\s+[^\W\d_])", re.UNICODE)
+BLOCK_HEADER_NOISE_PHRASES: tuple[str, ...] = (
+    "stt danh muc hang hoa thiet bi",
+    "mo ta thong so ky thuat don vi tinh so luong",
+    "stt ten hang hoa yeu cau ve ky thuat toi thieu dvt so luong",
+    "stt ten hang hoa thong so ky thuat don vi tinh so luong",
+)
+INLINE_TABLE_HEADER_TOKEN_SEQUENCES: tuple[tuple[str, ...], ...] = (
+    tuple("stt danh muc hang hoa thiet bi".split()),
+    tuple("mo ta thong so ky thuat don vi tinh so luong".split()),
+    tuple("stt danh muc hang hoa thiet bi mo ta thong so ky thuat don vi tinh so luong".split()),
+    tuple("stt ten hang hoa yeu cau ve ky thuat toi thieu dvt so luong".split()),
+    tuple("stt ten hang hoa thong so ky thuat don vi tinh so luong".split()),
+)
+
+
 class DocumentTextExtractor:
-    def __init__(self, logger, enable_ocr_fallback: bool = True) -> None:
+    def __init__(self, logger, enable_ocr_fallback: bool = True, pdf_extraction_strategy: str = "plain") -> None:
         self._logger = logger
         self._enable_ocr_fallback = enable_ocr_fallback
         self._ocr_extractor = OcrExtractor(logger=logger) if enable_ocr_fallback else None
+        normalized_strategy = str(pdf_extraction_strategy or "plain").strip().lower()
+        if normalized_strategy not in {"plain", "layout", "auto"}:
+            raise ValueError("pdf_extraction_strategy must be one of: plain, layout, auto")
+        self._pdf_extraction_strategy = normalized_strategy
 
     def extract_text(self, file_path: Path) -> str:
         suffix = file_path.suffix.lower()
@@ -27,7 +48,7 @@ class DocumentTextExtractor:
                 return self._normalize_text(text)
             if self._ocr_extractor is not None:
                 try:
-                    return self._normalize_text(self._ocr_extractor.extract_pdf(file_path))
+                    return self._normalize_text(self._repair_pdf_text(self._ocr_extractor.extract_pdf(file_path)))
                 except OcrUnavailableError:
                     self._logger.warning(
                         "ocr_unavailable",
@@ -53,12 +74,187 @@ class DocumentTextExtractor:
             raise RuntimeError("pypdf is not installed") from exc
 
         reader = PdfReader(str(file_path))
+        if self._pdf_extraction_strategy == "plain":
+            return self._repair_pdf_text(self._extract_pdf_text_with_mode(reader, extraction_mode="plain"))
+        if self._pdf_extraction_strategy == "layout":
+            return self._repair_pdf_text(self._extract_pdf_text_with_mode(reader, extraction_mode="layout"))
+
+        plain_pages = self._extract_pdf_pages_with_mode(reader, extraction_mode="plain")
+        layout_pages = self._extract_pdf_pages_with_mode(reader, extraction_mode="layout")
+        return self._select_best_pdf_page_candidates(
+            plain_pages=plain_pages,
+            layout_pages=layout_pages,
+            file_path=file_path,
+        )
+
+    def _extract_pdf_pages_with_mode(self, reader, *, extraction_mode: str) -> list[str]:
         texts: list[str] = []
         for page in reader.pages:
-            page_text = page.extract_text() or ""
-            if page_text.strip():
-                texts.append(page_text)
+            page_text = self._extract_pdf_page_text(page, extraction_mode=extraction_mode)
+            texts.append(self._repair_pdf_text(page_text))
+        return texts
+
+    @staticmethod
+    def _extract_pdf_page_text(page, *, extraction_mode: str) -> str:
+        if extraction_mode == "layout":
+            try:
+                return page.extract_text(
+                    extraction_mode="layout",
+                    layout_mode_space_vertically=False,
+                ) or ""
+            except TypeError:
+                return page.extract_text(extraction_mode="layout") or ""
+        return page.extract_text() or ""
+
+    def _extract_pdf_text_with_mode(self, reader, *, extraction_mode: str) -> str:
+        texts = [
+            page_text.strip()
+            for page_text in self._extract_pdf_pages_with_mode(
+                reader,
+                extraction_mode=extraction_mode,
+            )
+            if page_text.strip()
+        ]
         return "\n".join(texts).strip()
+
+    def _select_best_pdf_page_candidates(
+        self,
+        *,
+        plain_pages: list[str],
+        layout_pages: list[str],
+        file_path: Path | None = None,
+    ) -> str:
+        max_pages = max(len(plain_pages), len(layout_pages))
+        if max_pages <= 0:
+            return ""
+
+        selected_pages: list[str] = []
+        for page_index in range(max_pages):
+            plain_text = plain_pages[page_index] if page_index < len(plain_pages) else ""
+            layout_text = layout_pages[page_index] if page_index < len(layout_pages) else ""
+            selected = self._select_best_pdf_text_candidate(
+                plain_text=plain_text,
+                layout_text=layout_text,
+                file_path=file_path,
+                page_number=page_index + 1,
+            )
+            if selected.strip():
+                selected_pages.append(selected.strip())
+        return "\n".join(selected_pages).strip()
+
+    def _select_best_pdf_text_candidate(
+        self,
+        *,
+        plain_text: str,
+        layout_text: str,
+        file_path: Path | None = None,
+        page_number: int | None = None,
+    ) -> str:
+        candidates = {
+            "plain": str(plain_text or "").strip(),
+            "layout": str(layout_text or "").strip(),
+        }
+        if candidates["plain"] and not candidates["layout"]:
+            return candidates["plain"]
+        if candidates["layout"] and not candidates["plain"]:
+            return candidates["layout"]
+        if not candidates["plain"] and not candidates["layout"]:
+            return ""
+
+        scored: list[tuple[int, int, int, str]] = []
+        metrics_by_strategy: dict[str, dict[str, int]] = {}
+        for strategy, candidate_text in candidates.items():
+            score, metrics = self._score_pdf_text_candidate(candidate_text)
+            metrics_by_strategy[strategy] = metrics
+            scored.append((score, len(candidate_text), 1 if strategy == "layout" else 0, strategy))
+
+        scored.sort(reverse=True)
+        selected_strategy = scored[0][3]
+        if hasattr(self._logger, "info"):
+            try:
+                self._logger.info(
+                    "pdf_extraction_strategy_selected",
+                    extra={
+                        "event": "pdf_extraction_strategy_selected",
+                        "file_path": str(file_path) if file_path is not None else None,
+                        "page_number": page_number,
+                        "selected_strategy": selected_strategy,
+                        "plain_metrics": metrics_by_strategy.get("plain"),
+                        "layout_metrics": metrics_by_strategy.get("layout"),
+                    },
+                )
+            except Exception:
+                pass
+        return candidates[selected_strategy]
+
+    @staticmethod
+    def _score_pdf_text_candidate(text: str) -> tuple[int, dict[str, int]]:
+        candidate = str(text or "").strip()
+        if not candidate:
+            return -10_000, {
+                "score": -10_000,
+                "line_count": 0,
+                "block_count": 0,
+                "inline_header_hits": 0,
+                "extra_marker_hits": 0,
+                "noisy_block_hits": 0,
+            }
+
+        normalized_text = DocumentTextExtractor._normalize_text_for_match(candidate)
+        lines = [line.strip() for line in candidate.splitlines() if line.strip()]
+        inline_header_hits = sum(normalized_text.count(phrase) for phrase in BLOCK_HEADER_NOISE_PHRASES)
+        overly_long_lines = sum(1 for line in lines if len(line) >= 240)
+
+        score = len(lines)
+        score -= inline_header_hits * 18
+        score -= overly_long_lines * 2
+
+        block_count = 0
+        extra_marker_hits = 0
+        noisy_block_hits = 0
+        try:
+            from src.ai.device_matcher import GENERIC_PRODUCT_TYPE, TbmtDeviceMatcher
+            from src.ai.spec_extractor import TechnicalSpecExtractor
+
+            spec_extractor = TechnicalSpecExtractor()
+            extracted = spec_extractor.extract(candidate)
+            technical_spec_text = str(extracted.technical_spec_text or candidate).strip()
+            matcher = TbmtDeviceMatcher(spec_extractor=spec_extractor, product_matcher=None)
+            blocks = matcher.extract_device_blocks(
+                technical_spec_text=technical_spec_text,
+                fallback_product_type=extracted.product_type or GENERIC_PRODUCT_TYPE,
+            )
+            block_count = len(blocks)
+            score += block_count * 15
+            for block in blocks:
+                normalized_label = DocumentTextExtractor._normalize_text_for_match(block.label)
+                normalized_block = DocumentTextExtractor._normalize_text_for_match(block.text)
+                if any(phrase in normalized_label for phrase in BLOCK_HEADER_NOISE_PHRASES):
+                    noisy_block_hits += 1
+                    score -= 12
+                if any(phrase in normalized_block for phrase in BLOCK_HEADER_NOISE_PHRASES):
+                    noisy_block_hits += 1
+                    score -= 8
+                block_lines = [line.strip() for line in str(block.text or "").splitlines() if line.strip()]
+                extra_markers = sum(
+                    1
+                    for line in block_lines[1:]
+                    if re.match(r"^\d{1,2}(?:\.\d{1,2}){1,2}\s+", line)
+                )
+                extra_marker_hits += extra_markers
+                score -= extra_markers * 15
+        except Exception:
+            score -= 5
+
+        metrics = {
+            "score": score,
+            "line_count": len(lines),
+            "block_count": block_count,
+            "inline_header_hits": inline_header_hits,
+            "extra_marker_hits": extra_marker_hits,
+            "noisy_block_hits": noisy_block_hits,
+        }
+        return score, metrics
 
     def _extract_docx_text(self, file_path: Path) -> str:
         try:
@@ -149,6 +345,63 @@ class DocumentTextExtractor:
         text = re.sub(r"[ \t]+", " ", text)
         text = re.sub(r"\n{3,}", "\n\n", text)
         return text.strip()
+
+    @staticmethod
+    def _repair_pdf_text(text: str) -> str:
+        if not text:
+            return ""
+
+        output_lines: list[str] = []
+        for raw_line in str(text).splitlines():
+            line = DocumentTextExtractor._strip_inline_table_header_tokens(raw_line)
+            line = INLINE_PDF_HIERARCHICAL_ITEM_PATTERN.sub(r"\n\1", line)
+            for segment in line.splitlines():
+                cleaned = re.sub(r"\s+", " ", segment or "").strip()
+                if cleaned:
+                    output_lines.append(cleaned)
+        return "\n".join(output_lines).strip()
+
+    @staticmethod
+    def _strip_inline_table_header_tokens(line: str) -> str:
+        tokens = str(line or "").split()
+        if not tokens:
+            return ""
+
+        raw_tokens = list(tokens)
+        normalized_tokens = [DocumentTextExtractor._normalize_token_for_match(token) for token in raw_tokens]
+
+        changed = True
+        while changed and raw_tokens:
+            changed = False
+            for sequence in INLINE_TABLE_HEADER_TOKEN_SEQUENCES:
+                seq_len = len(sequence)
+                if seq_len <= 0 or seq_len > len(normalized_tokens):
+                    continue
+                for start_index in range(0, len(normalized_tokens) - seq_len + 1):
+                    if tuple(normalized_tokens[start_index : start_index + seq_len]) != sequence:
+                        continue
+                    del raw_tokens[start_index : start_index + seq_len]
+                    del normalized_tokens[start_index : start_index + seq_len]
+                    changed = True
+                    break
+                if changed:
+                    break
+
+        return " ".join(raw_tokens).strip()
+
+    @staticmethod
+    def _normalize_token_for_match(token: str) -> str:
+        decomposed = unicodedata.normalize("NFD", str(token or ""))
+        ascii_like = "".join(char for char in decomposed if unicodedata.category(char) != "Mn")
+        ascii_like = ascii_like.replace("đ", "d").replace("Đ", "D")
+        return re.sub(r"[^a-z0-9]+", "", ascii_like.lower())
+
+    @staticmethod
+    def _normalize_text_for_match(value: str) -> str:
+        decomposed = unicodedata.normalize("NFD", str(value or ""))
+        ascii_like = "".join(char for char in decomposed if unicodedata.category(char) != "Mn")
+        ascii_like = ascii_like.replace("đ", "d").replace("Đ", "D")
+        return re.sub(r"[^a-z0-9]+", " ", ascii_like.lower()).strip()
 
     @staticmethod
     def _is_safe_zip_member(member_path: str) -> bool:

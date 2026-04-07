@@ -15,7 +15,7 @@ from src.services.requirement_schema import (
 )
 from src.services.tbmt_normalized_specs import extract_normalized_tbmt_specs
 
-TECHNICAL_REQUIREMENT_PARSER_VERSION = 3
+TECHNICAL_REQUIREMENT_PARSER_VERSION = 4
 
 _COMPARATOR_TO_OPERATOR = {
     "contains": "contains",
@@ -84,6 +84,16 @@ _EXCLUSION_CONSTRAINT_TERMS = (
     "not acceptable",
     "not permitted",
     "reject",
+)
+
+_SOFT_PREFERENCE_FIELD_TERMS = (
+    "brand",
+    "supplier",
+    "manufacturer",
+    "vendor",
+    "thuong hieu",
+    "hang san xuat",
+    "nha san xuat",
 )
 
 
@@ -324,7 +334,7 @@ class TechnicalRequirementParser:
             if self._is_exclusion_context(normalized_context) and self._can_classify_as_exclusion(entry):
                 classification = "exclusions"
                 exclusions.append(base_constraint)
-            elif self._is_soft_context(normalized_context):
+            elif self._is_soft_context(normalized_context) and self._can_classify_as_soft_preference(entry):
                 classification = "should_have"
                 should_have.append(self._build_soft_constraint(base_constraint, normalized_context=normalized_context))
             else:
@@ -476,6 +486,23 @@ class TechnicalRequirementParser:
         if normalized_value in {"true", "false", "yes", "no", "1", "0"}:
             return False
         return TechnicalRequirementParser._map_operator(entry.comparator) in {"eq", "contains"}
+
+    @staticmethod
+    def _can_classify_as_soft_preference(entry: NormalizedDatasheetSpecEntry) -> bool:
+        if entry.value_kind not in {"enum", "text"}:
+            return False
+        if TechnicalRequirementParser._map_operator(entry.comparator) not in {"eq", "contains"}:
+            return False
+        normalized_entry_signals = " ".join(
+            normalize_for_spec_match(candidate or "")
+            for candidate in (
+                entry.field_name.replace("_", " "),
+                entry.display_label,
+                entry.source_label,
+            )
+            if candidate
+        )
+        return any(term in normalized_entry_signals for term in _SOFT_PREFERENCE_FIELD_TERMS)
 
     @staticmethod
     def _map_operator(comparator: str) -> str:

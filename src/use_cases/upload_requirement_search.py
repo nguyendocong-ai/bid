@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 from src.services.datasheet_evidence import build_preferred_datasheet_spec_text
+from src.services.datasheet_metadata import resolve_datasheet_display_product_name
 from src.services.requirement_matcher import RequirementMatcher
 from src.services.requirement_parser import ParsedRequirementBlock, RequirementParseResult, TechnicalRequirementParser
 from src.services.requirement_schema import RequirementSourceFile
@@ -205,7 +206,11 @@ class UploadRequirementSearchUseCase:
             ) as handle:
                 handle.write(content)
                 temp_path = Path(handle.name)
-            extractor = DocumentTextExtractor(logger=self._logger, enable_ocr_fallback=True)
+            extractor = DocumentTextExtractor(
+                logger=self._logger,
+                enable_ocr_fallback=True,
+                pdf_extraction_strategy="auto",
+            )
             return extractor.extract_text(temp_path)
         except (UnsupportedFormatError, RuntimeError) as exc:
             raise ValueError(f"Could not extract text from uploaded file: {exc}") from exc
@@ -296,11 +301,16 @@ class UploadRequirementSearchUseCase:
                 structured_specs=datasheet_structured_spec_map.get(normalized_url, []),
                 normalized_specs=candidate_normalized_specs,
             )
+            display_product_name = resolve_datasheet_display_product_name(
+                product_name=match.product_name,
+                supplier=match.supplier,
+                datasheet_content=datasheet_content_map.get(normalized_url, ""),
+            )
             candidate_payload = {
                 "vector_key": match.vector_key,
                 "product_type": match.product_type,
                 "supplier": match.supplier,
-                "product_name": match.product_name,
+                "product_name": display_product_name,
                 "datasheet_url": match.datasheet_url,
                 "source": "xnk" if self._is_xnk_spec_url(match.datasheet_url) else "datasheet",
                 "retrieval_spec_text": retrieval_spec_text,
@@ -319,6 +329,7 @@ class UploadRequirementSearchUseCase:
                 -int(item["match"]["mismatched_constraints"]),
                 -int(item["match"]["exclusion_violations"]),
                 float(item["match"]["soft_score"]),
+                float(item["match"].get("evidence_quality") or 0.0),
                 float(item["score"]),
             ),
             reverse=True,

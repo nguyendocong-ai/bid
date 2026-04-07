@@ -231,3 +231,161 @@ def test_upload_requirement_search_preserves_block_order_when_search_runs_in_par
     assert [block["index"] for block in result.requirement_blocks] == [1, 2]
     assert result.total_devices == 2
     assert result.total_items == 0
+
+
+def test_upload_requirement_search_prefers_better_evidence_quality_before_vector_score() -> None:
+    settings = SimpleNamespace(
+        max_attachment_size_bytes=1024 * 1024,
+        max_attachment_size_mb=1,
+        vector_retrieval_min_score=0.12,
+        vector_retrieval_top_k=5,
+    )
+
+    def fake_extract_text(*, filename: str, content: bytes) -> str:
+        return content.decode("utf-8")
+
+    def fake_search_fn(**kwargs) -> DatasheetRetrievalResult:
+        return DatasheetRetrievalResult(
+            technical_spec=kwargs["technical_spec"],
+            effective_technical_spec=kwargs["technical_spec"],
+            product_type=kwargs["product_type"],
+            requested_product_type=kwargs["product_type"],
+            supplier=kwargs["supplier"],
+            min_score=kwargs["min_score"],
+            top_k=kwargs["top_k"],
+            normalized_specs=list(kwargs["normalized_specs"]),
+            matches=[
+                ProductVectorMatch(
+                    vector_key="vec-weak",
+                    product_type="Monitor",
+                    supplier="ACME",
+                    product_name="ACME Monitor Weak Evidence",
+                    datasheet_url="https://example.com/weak.pdf",
+                    score=0.97,
+                ),
+                ProductVectorMatch(
+                    vector_key="vec-strong",
+                    product_type="Monitor",
+                    supplier="ACME",
+                    product_name="ACME Monitor Strong Evidence",
+                    datasheet_url="https://example.com/strong.pdf",
+                    score=0.91,
+                ),
+            ],
+            datasheet_content_map={
+                "https://example.com/weak.pdf": "Brightness 400 nits",
+                "https://example.com/strong.pdf": "Brightness 400 nits",
+            },
+            datasheet_raw_text_map={},
+            datasheet_structured_spec_map={},
+            datasheet_normalized_spec_map={
+                "https://example.com/weak.pdf": [
+                    {
+                        "field_name": "brightness_nits",
+                        "value": "400 nits",
+                        "normalized_value": "400",
+                    }
+                ],
+                "https://example.com/strong.pdf": [
+                    {
+                        "field_name": "brightness_nits",
+                        "display_label": "Brightness",
+                        "source_label": "Panel specification",
+                        "value": "400 nits",
+                        "normalized_value": "400",
+                        "unit": "nits",
+                    }
+                ],
+            },
+        )
+
+    use_case = UploadRequirementSearchUseCase(
+        settings=settings,
+        extract_text_fn=fake_extract_text,
+        search_fn=fake_search_fn,
+    )
+
+    result = use_case.execute(
+        filename="spec.pdf",
+        content=(
+            "YEU CAU KY THUAT\n"
+            "1 Man hinh 27 inch\n"
+            "- Do sang: 350 nits\n"
+        ).encode("utf-8"),
+        requested_product_type="Monitor",
+        supplier="ACME",
+    )
+
+    datasheets = result.device_rows[0]["datasheets"]
+    assert [item["url"] for item in datasheets] == [
+        "https://example.com/strong.pdf",
+        "https://example.com/weak.pdf",
+    ]
+    assert datasheets[0]["match"]["evidence_quality"] > datasheets[1]["match"]["evidence_quality"]
+    assert datasheets[0]["score"] < datasheets[1]["score"]
+
+
+def test_upload_requirement_search_sanitizes_fragment_like_product_names() -> None:
+    settings = SimpleNamespace(
+        max_attachment_size_bytes=1024 * 1024,
+        max_attachment_size_mb=1,
+        vector_retrieval_min_score=0.12,
+        vector_retrieval_top_k=5,
+    )
+
+    def fake_extract_text(*, filename: str, content: bytes) -> str:
+        return content.decode("utf-8")
+
+    def fake_search_fn(**kwargs) -> DatasheetRetrievalResult:
+        return DatasheetRetrievalResult(
+            technical_spec=kwargs["technical_spec"],
+            effective_technical_spec=kwargs["technical_spec"],
+            product_type=kwargs["product_type"],
+            requested_product_type=kwargs["product_type"],
+            supplier=kwargs["supplier"],
+            min_score=kwargs["min_score"],
+            top_k=kwargs["top_k"],
+            normalized_specs=list(kwargs["normalized_specs"]),
+            matches=[
+                ProductVectorMatch(
+                    vector_key="vec-fragment-1",
+                    product_type="Network switch",
+                    supplier="ACME",
+                    product_name="kg Gia treo",
+                    datasheet_url="https://example.com/frag1.pdf",
+                    score=0.91,
+                ),
+                ProductVectorMatch(
+                    vector_key="vec-fragment-2",
+                    product_type="Server",
+                    supplier="ACME",
+                    product_name="Gen1 ports (2 ports at mid-board, 2 at back panel)",
+                    datasheet_url="https://example.com/frag2.pdf",
+                    score=0.90,
+                ),
+            ],
+            datasheet_content_map={
+                "https://example.com/frag1.pdf": "datasheet_spec: Mounting accessory",
+                "https://example.com/frag2.pdf": "datasheet_spec: Internal expansion layout",
+            },
+            datasheet_raw_text_map={},
+            datasheet_structured_spec_map={},
+            datasheet_normalized_spec_map={},
+        )
+
+    use_case = UploadRequirementSearchUseCase(
+        settings=settings,
+        extract_text_fn=fake_extract_text,
+        search_fn=fake_search_fn,
+    )
+
+    result = use_case.execute(
+        filename="spec.pdf",
+        content=("1 Bo chuyen mach\n- Cong: 24\n").encode("utf-8"),
+        requested_product_type="Network switch",
+        supplier="ACME",
+    )
+
+    datasheets = result.device_rows[0]["datasheets"]
+    assert datasheets[0]["product_name"] == ""
+    assert datasheets[1]["product_name"] == ""

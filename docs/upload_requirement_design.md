@@ -162,6 +162,8 @@ Trách nhiệm:
 - tạo evidence cho từng ứng viên
 - Trang thai: da duoc implement de danh gia candidate theo `RequirementSchema`.
 - Ghi chu: `missing evidence` hien duoc xem la `unknown`, khong auto-fail ngay; metric `final_recall` duoc dung de do tac dong cua matcher sau khi gan nhan relevant.
+- Ghi chu: matcher hien danh gia tat ca normalized spec cung `field`, chon evidence tot nhat thay vi chi lay gia tri dau tien, va detail match tra them thong tin label/source/unit cua evidence duoc chon.
+- Ghi chu: matcher hien tinh them `evidence_quality` de phan biet candidate co evidence "sach" hon; upload search dung diem nay de uu tien ranking truoc khi fallback ve vector score.
 
 ### 5. `src/use_cases/upload_requirement_search.py`
 
@@ -215,8 +217,38 @@ Với MVP, có thể lưu tối thiểu. Nếu cần audit trail thì nên có c
 Trang thai:
 
 - da persist audit snapshot cho `requirement_search` vao DB, gom request run, requirement blocks va candidate pass/fail.
-- `src/services/requirement_parser.py` da phan loai constraint theo cue terms bao thu thanh `must_have`, `should_have`, va `exclusions`, giup giam rui ro ep nham soft preference thanh hard filter.
-- Parser hien nhan them cac cue terms thuong gap trong ho so ky thuat nhu `khuyen nghi`, `de xuat`, `nen co`, `khong duoc phep`, `khong su dung`, `loai bo`.
+- `src/services/requirement_parser.py` hien xem technical spec trich xuat duoc la `must_have` theo mac dinh; `should_have` chi dung cho truong hop uu tien thuong hieu/nha san xuat rat ro, con `exclusions` chi bat khi co cau loai tru minh bach.
+- Huong nay phu hop hon voi domain hien tai: ho so ky thuat chu yeu la tap yeu cau can dat, khong phai danh sach soft preference.
+- Da co bang audit cho parser feedback labels, cho phep gan expected classification theo tung constraint de do `precision` tong quan va `precision theo field`.
+
+Vi du file JSON de gan parser labels:
+
+```json
+{
+  "request_id": "req-parser-001",
+  "block_index": 1,
+  "labels": [
+    {"constraint_index": 1, "expected_classification": "must_have"},
+    {"constraint_index": 2, "expected_classification": "must_have"},
+    {"constraint_index": 3, "expected_classification": "exclusions", "note": "Khong duoc chap nhan"}
+  ]
+}
+```
+
+CLI hien co:
+
+```bash
+python -m src.main --apply-requirement-parser-labels --parser-labels-input ./tmp/parser_labels.json
+python -m src.main --report-requirement-parser-metrics --requirement-request-id req-parser-001
+```
+
+Web/API hien co:
+
+```text
+POST /requirement/parser-labels
+GET  /requirement/parser-metrics?request_id=req-parser-001
+GET  /requirement/parser-metrics/ui?request_id=req-parser-001
+```
 
 ## Dạng response
 
