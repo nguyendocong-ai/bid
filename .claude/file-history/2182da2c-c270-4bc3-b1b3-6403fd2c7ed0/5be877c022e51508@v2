@@ -1,0 +1,3 @@
+# Copy file này thành .env.local và điền giá trị thực
+NODE_ENV=production
+NEXT_PUBLIC_APP_NAME="THPT Quốc Học Huế"

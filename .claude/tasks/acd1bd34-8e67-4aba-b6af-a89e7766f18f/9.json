@@ -1,0 +1,8 @@
+{
+  "id": "9",
+  "subject": "Viết báo cáo vào 01_auth_dashboard_report.md",
+  "description": "Tổng hợp tất cả kết quả từ 8 nhóm test vào file docs/test_v1/01_auth_dashboard_report.md với format: bảng PASS/FAIL/SKIP, ghi chú lỗi chi tiết, tỉ lệ pass, và khuyến nghị fix.",
+  "status": "pending",
+  "blocks": [],
+  "blockedBy": []
+}

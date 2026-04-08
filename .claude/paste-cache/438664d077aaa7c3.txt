@@ -1,0 +1,249 @@
+[11:25:57] Agent 91b58901 started model=claude-sonnet-4.6
+[11:25:58] Agent started model=claude-sonnet-4.6 subnet=192.168.6.0/24
+I'll execute a full RTSP camera discovery scan on 192.168.6.0/24. Starting with port scanning now. **⚠️ Note: My rules prohibit trying ANY credentials — not even defaults. I will probe all routes without credentials, register cameras needing auth as pending, and you can supply credentials via the UI later.** --- ### Step 1 — Port Scan
+[TOOL] scan_ports {"subnet": "192.168.6.0/24", "ports": [554, 8554, 5554, 1935, 7447, 8080, 10554]}
+· scan_ports: {"hosts":[{"ip":"192.168.6.14","port":1935},{"ip":"192.168.6.16","port":1935},{"ip":"192.168.6.18","port":8554},{"ip":"192.168.6.18","port":1935},{"ip":"192.168.6.28","port":8554},{"ip":"192.168.6.30"
+**29 open ports across 22 unique hosts.** Now fingerprinting all hosts in parallel. --- ### Step 2 — Device Fingerprinting (All Hosts Parallel)
+[TOOL] get_device_info {"ip": "192.168.6.14"}
+· get_device_info: {"ip":"192.168.6.14","brand":"Unknown","model":"","firmware":"","server":"","isapi":false,"suggested_routes":["/Streaming/Channels/101","/cam/realmonitor?channel=1&subtype=0","/live","/stream","/strea
+[TOOL] get_device_info {"ip": "192.168.6.16"}
+· get_device_info: {"ip":"192.168.6.16","brand":"Unknown","model":"","firmware":"","server":"","isapi":false,"suggested_routes":["/Streaming/Channels/101","/cam/realmonitor?channel=1&subtype=0","/live","/stream","/strea
+[TOOL] get_device_info {"ip": "192.168.6.18"}
+· get_device_info: {"ip":"192.168.6.18","brand":"Unknown","model":"","firmware":"","server":"gortsplib","isapi":false,"suggested_routes":["/Streaming/Channels/101","/cam/realmonitor?channel=1&subtype=0","/live","/stream
+[TOOL] get_device_info {"ip": "192.168.6.28"}
+· get_device_info: {"ip":"192.168.6.28","brand":"Unknown","model":"","firmware":"","server":"gortsplib","isapi":false,"suggested_routes":["/Streaming/Channels/101","/cam/realmonitor?channel=1&subtype=0","/live","/stream
+[TOOL] get_device_info {"ip": "192.168.6.30"}
+· get_device_info: {"ip":"192.168.6.30","brand":"Unknown","model":"","firmware":"","server":"","isapi":false,"suggested_routes":["/Streaming/Channels/101","/cam/realmonitor?channel=1&subtype=0","/live","/stream","/strea
+[TOOL] get_device_info {"ip": "192.168.6.37"}
+· get_device_info: {"ip":"192.168.6.37","brand":"Unknown","model":"","firmware":"","server":"","isapi":false,"suggested_routes":["/Streaming/Channels/101","/cam/realmonitor?channel=1&subtype=0","/live","/stream","/strea
+[TOOL] get_device_info {"ip": "192.168.6.42"}
+· get_device_info: {"ip":"192.168.6.42","brand":"Unknown","model":"","firmware":"","server":"","isapi":false,"suggested_routes":["/Streaming/Channels/101","/cam/realmonitor?channel=1&subtype=0","/live","/stream","/strea
+[TOOL] get_device_info {"ip": "192.168.6.49"}
+· get_device_info: {"ip":"192.168.6.49","brand":"Unknown","model":"","firmware":"","server":"gortsplib","isapi":false,"suggested_routes":["/Streaming/Channels/101","/cam/realmonitor?channel=1&subtype=0","/live","/stream
+[TOOL] get_device_info {"ip": "192.168.6.65"}
+· get_device_info: {"ip":"192.168.6.65","brand":"Unknown","model":"","firmware":"","server":"","isapi":false,"suggested_routes":["/Streaming/Channels/101","/cam/realmonitor?channel=1&subtype=0","/live","/stream","/strea
+[TOOL] get_device_info {"ip": "192.168.6.132"}
+· get_device_info: {"ip":"192.168.6.132","brand":"Unknown","model":"","firmware":"","server":"","isapi":false,"suggested_routes":["/Streaming/Channels/101","/cam/realmonitor?channel=1&subtype=0","/live","/stream","/stre
+[TOOL] get_device_info {"ip": "192.168.6.137"}
+· get_device_info: {"ip":"192.168.6.137","brand":"Unknown","model":"","firmware":"","server":"","isapi":false,"suggested_routes":["/Streaming/Channels/101","/cam/realmonitor?channel=1&subtype=0","/live","/stream","/stre
+[TOOL] get_device_info {"ip": "192.168.6.142"}
+· get_device_info: {"ip":"192.168.6.142","brand":"Unknown","model":"","firmware":"","server":"","isapi":false,"suggested_routes":["/Streaming/Channels/101","/cam/realmonitor?channel=1&subtype=0","/live","/stream","/stre
+[TOOL] get_device_info {"ip": "192.168.6.146"}
+· get_device_info: {"ip":"192.168.6.146","brand":"Unknown","model":"","firmware":"","server":"","isapi":false,"suggested_routes":["/Streaming/Channels/101","/cam/realmonitor?channel=1&subtype=0","/live","/stream","/stre
+[TOOL] get_device_info {"ip": "192.168.6.157"}
+· get_device_info: {"ip":"192.168.6.157","brand":"Unknown","model":"","firmware":"","server":"","isapi":false,"suggested_routes":["/Streaming/Channels/101","/cam/realmonitor?channel=1&subtype=0","/live","/stream","/stre
+[TOOL] get_device_info {"ip": "192.168.6.163"}
+· get_device_info: {"ip":"192.168.6.163","brand":"Unknown","model":"","firmware":"","server":"","isapi":false,"suggested_routes":["/Streaming/Channels/101","/cam/realmonitor?channel=1&subtype=0","/live","/stream","/stre
+[TOOL] get_device_info {"ip": "192.168.6.188"}
+· get_device_info: {"ip":"192.168.6.188","brand":"Unknown","model":"","firmware":"","server":"","isapi":false,"suggested_routes":["/Streaming/Channels/101","/cam/realmonitor?channel=1&subtype=0","/live","/stream","/stre
+[TOOL] get_device_info {"ip": "192.168.6.198"}
+· get_device_info: {"ip":"192.168.6.198","brand":"Unknown","model":"","firmware":"","server":"","isapi":false,"suggested_routes":["/Streaming/Channels/101","/cam/realmonitor?channel=1&subtype=0","/live","/stream","/stre
+[TOOL] get_device_info {"ip": "192.168.6.199"}
+· get_device_info: {"ip":"192.168.6.199","brand":"Unknown","model":"","firmware":"","server":"","isapi":false,"suggested_routes":["/Streaming/Channels/101","/cam/realmonitor?channel=1&subtype=0","/live","/stream","/stre
+[TOOL] get_device_info {"ip": "192.168.6.211"}
+· get_device_info: {"ip":"192.168.6.211","brand":"Unknown","model":"","firmware":"","server":"","isapi":false,"suggested_routes":["/Streaming/Channels/101","/cam/realmonitor?channel=1&subtype=0","/live","/stream","/stre
+[TOOL] get_device_info {"ip": "192.168.6.215"}
+· get_device_info: {"ip":"192.168.6.215","brand":"Unknown","model":"","firmware":"","server":"","isapi":false,"suggested_routes":["/Streaming/Channels/101","/cam/realmonitor?channel=1&subtype=0","/live","/stream","/stre
+[TOOL] get_device_info {"ip": "192.168.6.229"}
+· get_device_info: {"ip":"192.168.6.229","brand":"Unknown","model":"","firmware":"","server":"gortsplib","isapi":false,"suggested_routes":["/Streaming/Channels/101","/cam/realmonitor?channel=1&subtype=0","/live","/strea
+[TOOL] get_device_info {"ip": "192.168.6.242"}
+· get_device_info: {"ip":"192.168.6.242","brand":"Unknown","model":"","firmware":"","server":"","isapi":false,"suggested_routes":["/Streaming/Channels/101","/cam/realmonitor?channel=1&subtype=0","/live","/stream","/stre
+[TOOL] get_device_info {"ip": "192.168.6.247"}
+· get_device_info: {"ip":"192.168.6.247","brand":"Unknown","model":"","firmware":"","server":"","isapi":false,"suggested_routes":["/Streaming/Channels/101","/cam/realmonitor?channel=1&subtype=0","/live","/stream","/stre
+All 23 hosts are **Unknown** brand. 5 hosts report `gortsplib` server (`.18`, `.28`, `.49`, `.229` — likely RTSP relay/proxy). Now probing all hosts concurrently with Unknown routes — no credentials. --- ### Step 3 — RTSP Route Probing (All Hosts, All Routes, No Credentials, Parallel)
+[TOOL] probe_rtsp {"ip": "192.168.6.14", "port": 1935, "route": "/Streaming/Channels/101"}
+· probe_rtsp: {"success":false,"status":0,"error":"timeout","url":"rtsp://192.168.6.14:1935/Streaming/Channels/101"}
+[TOOL] probe_rtsp {"ip": "192.168.6.14", "port": 1935, "route": "/live"}
+· probe_rtsp: {"success":false,"status":0,"error":"timeout","url":"rtsp://192.168.6.14:1935/live"}
+[TOOL] probe_rtsp {"ip": "192.168.6.14", "port": 1935, "route": "/stream"}
+· probe_rtsp: {"success":false,"status":0,"error":"timeout","url":"rtsp://192.168.6.14:1935/stream"}
+[TOOL] probe_rtsp {"ip": "192.168.6.14", "port": 1935, "route": "/cam/realmonitor?channel=1&subtype=0"}
+· probe_rtsp: {"success":false,"status":0,"error":"timeout","url":"rtsp://192.168.6.14:1935/cam/realmonitor?channel=1&subtype=0"}
+[TOOL] probe_rtsp {"ip": "192.168.6.14", "port": 1935, "route": "/h264Preview_01_main"}
+· probe_rtsp: {"success":false,"status":0,"error":"timeout","url":"rtsp://192.168.6.14:1935/h264Preview_01_main"}
+[TOOL] probe_rtsp {"ip": "192.168.6.16", "port": 1935, "route": "/Streaming/Channels/101"}
+· probe_rtsp: {"success":false,"status":0,"error":"timeout","url":"rtsp://192.168.6.16:1935/Streaming/Channels/101"}
+[TOOL] probe_rtsp {"ip": "192.168.6.16", "port": 1935, "route": "/live"}
+· probe_rtsp: {"success":false,"status":0,"error":"timeout","url":"rtsp://192.168.6.16:1935/live"}
+[TOOL] probe_rtsp {"ip": "192.168.6.16", "port": 1935, "route": "/stream"}
+· probe_rtsp: {"success":false,"status":0,"error":"timeout","url":"rtsp://192.168.6.16:1935/stream"}
+[TOOL] probe_rtsp {"ip": "192.168.6.16", "port": 1935, "route": "/cam/realmonitor?channel=1&subtype=0"}
+· probe_rtsp: {"success":false,"status":0,"error":"timeout","url":"rtsp://192.168.6.16:1935/cam/realmonitor?channel=1&subtype=0"}
+[TOOL] probe_rtsp {"ip": "192.168.6.16", "port": 1935, "route": "/h264Preview_01_main"}
+· probe_rtsp: {"success":false,"status":0,"error":"timeout","url":"rtsp://192.168.6.16:1935/h264Preview_01_main"}
+[TOOL] probe_rtsp {"ip": "192.168.6.18", "port": 8554, "route": "/Streaming/Channels/101"}
+· probe_rtsp: {"success":false,"status":404,"url":"rtsp://192.168.6.18:8554/Streaming/Channels/101"}
+[TOOL] probe_rtsp {"ip": "192.168.6.18", "port": 8554, "route": "/live"}
+· probe_rtsp: {"success":false,"status":404,"url":"rtsp://192.168.6.18:8554/live"}
+[TOOL] probe_rtsp {"ip": "192.168.6.18", "port": 8554, "route": "/stream"}
+· probe_rtsp: {"success":false,"status":404,"url":"rtsp://192.168.6.18:8554/stream"}
+[TOOL] probe_rtsp {"ip": "192.168.6.18", "port": 1935, "route": "/Streaming/Channels/101"}
+· probe_rtsp: {"success":false,"status":0,"error":"timeout","url":"rtsp://192.168.6.18:1935/Streaming/Channels/101"}
+[TOOL] probe_rtsp {"ip": "192.168.6.18", "port": 1935, "route": "/live"}
+· probe_rtsp: {"success":false,"status":0,"error":"timeout","url":"rtsp://192.168.6.18:1935/live"}
+[TOOL] probe_rtsp {"ip": "192.168.6.18", "port": 1935, "route": "/stream"}
+· probe_rtsp: {"success":false,"status":0,"error":"timeout","url":"rtsp://192.168.6.18:1935/stream"}
+[TOOL] probe_rtsp {"ip": "192.168.6.28", "port": 8554, "route": "/Streaming/Channels/101"}
+· probe_rtsp: {"success":false,"status":404,"url":"rtsp://192.168.6.28:8554/Streaming/Channels/101"}
+[TOOL] probe_rtsp {"ip": "192.168.6.28", "port": 8554, "route": "/live"}
+· probe_rtsp: {"success":false,"status":404,"url":"rtsp://192.168.6.28:8554/live"}
+[TOOL] probe_rtsp {"ip": "192.168.6.28", "port": 8554, "route": "/stream"}
+· probe_rtsp: {"success":false,"status":404,"url":"rtsp://192.168.6.28:8554/stream"}
+[TOOL] probe_rtsp {"ip": "192.168.6.28", "port": 8554, "route": "/cam/realmonitor?channel=1&subtype=0"}
+· probe_rtsp: {"success":false,"status":404,"url":"rtsp://192.168.6.28:8554/cam/realmonitor?channel=1&subtype=0"}
+[TOOL] probe_rtsp {"ip": "192.168.6.28", "port": 8554, "route": "/h264Preview_01_main"}
+· probe_rtsp: {"success":false,"status":404,"url":"rtsp://192.168.6.28:8554/h264Preview_01_main"}
+[TOOL] probe_rtsp {"ip": "192.168.6.30", "port": 8554, "route": "/Streaming/Channels/101"}
+· probe_rtsp: {"success":false,"status":404,"url":"rtsp://192.168.6.30:8554/Streaming/Channels/101"}
+[TOOL] probe_rtsp {"ip": "192.168.6.30", "port": 8554, "route": "/live"}
+· probe_rtsp: {"success":false,"status":404,"url":"rtsp://192.168.6.30:8554/live"}
+[TOOL] probe_rtsp {"ip": "192.168.6.30", "port": 8554, "route": "/stream"}
+· probe_rtsp: {"success":false,"status":404,"url":"rtsp://192.168.6.30:8554/stream"}
+[TOOL] probe_rtsp {"ip": "192.168.6.30", "port": 8554, "route": "/cam/realmonitor?channel=1&subtype=0"}
+· probe_rtsp: {"success":false,"status":404,"url":"rtsp://192.168.6.30:8554/cam/realmonitor?channel=1&subtype=0"}
+[TOOL] probe_rtsp {"ip": "192.168.6.30", "port": 8554, "route": "/h264Preview_01_main"}
+· probe_rtsp: {"success":false,"status":404,"url":"rtsp://192.168.6.30:8554/h264Preview_01_main"}
+[TOOL] probe_rtsp {"ip": "192.168.6.37", "port": 8080, "route": "/Streaming/Channels/101"}
+· probe_rtsp: {"success":false,"status":0,"error":"timeout","url":"rtsp://192.168.6.37:8080/Streaming/Channels/101"}
+[TOOL] probe_rtsp {"ip": "192.168.6.37", "port": 8080, "route": "/live"}
+· probe_rtsp: {"success":false,"status":0,"error":"timeout","url":"rtsp://192.168.6.37:8080/live"}
+[TOOL] probe_rtsp {"ip": "192.168.6.37", "port": 8080, "route": "/stream"}
+· probe_rtsp: {"success":false,"status":0,"error":"timeout","url":"rtsp://192.168.6.37:8080/stream"}
+[TOOL] probe_rtsp {"ip": "192.168.6.37", "port": 8080, "route": "/cam/realmonitor?channel=1&subtype=0"}
+· probe_rtsp: {"success":false,"status":0,"error":"timeout","url":"rtsp://192.168.6.37:8080/cam/realmonitor?channel=1&subtype=0"}
+[TOOL] probe_rtsp {"ip": "192.168.6.37", "port": 8080, "route": "/h264Preview_01_main"}
+· probe_rtsp: {"success":false,"status":0,"error":"timeout","url":"rtsp://192.168.6.37:8080/h264Preview_01_main"}
+[TOOL] probe_rtsp {"ip": "192.168.6.42", "port": 8080, "route": "/Streaming/Channels/101"}
+· probe_rtsp: {"success":false,"status":404,"url":"rtsp://192.168.6.42:8080/Streaming/Channels/101"}
+[TOOL] probe_rtsp {"ip": "192.168.6.42", "port": 8080, "route": "/live"}
+· probe_rtsp: {"success":false,"status":404,"url":"rtsp://192.168.6.42:8080/live"}
+[TOOL] probe_rtsp {"ip": "192.168.6.42", "port": 8080, "route": "/stream"}
+✓ probe_rtsp: {"success":true,"status":200,"auth":"none","url":"rtsp://192.168.6.42:8080/stream","server":""}
+[TOOL] probe_rtsp {"ip": "192.168.6.42", "port": 8080, "route": "/cam/realmonitor?channel=1&subtype=0"}
+· probe_rtsp: {"success":false,"status":404,"url":"rtsp://192.168.6.42:8080/cam/realmonitor?channel=1&subtype=0"}
+[TOOL] probe_rtsp {"ip": "192.168.6.42", "port": 8080, "route": "/h264Preview_01_main"}
+· probe_rtsp: {"success":false,"status":404,"url":"rtsp://192.168.6.42:8080/h264Preview_01_main"}
+[TOOL] probe_rtsp {"ip": "192.168.6.49", "port": 8554, "route": "/Streaming/Channels/101"}
+· probe_rtsp: {"success":false,"status":404,"url":"rtsp://192.168.6.49:8554/Streaming/Channels/101"}
+[TOOL] probe_rtsp {"ip": "192.168.6.49", "port": 8554, "route": "/live"}
+· probe_rtsp: {"success":false,"status":404,"url":"rtsp://192.168.6.49:8554/live"}
+[TOOL] probe_rtsp {"ip": "192.168.6.49", "port": 8554, "route": "/stream"}
+· probe_rtsp: {"success":false,"status":404,"url":"rtsp://192.168.6.49:8554/stream"}
+[TOOL] probe_rtsp {"ip": "192.168.6.49", "port": 8554, "route": "/cam/realmonitor?channel=1&subtype=0"}
+· probe_rtsp: {"success":false,"status":404,"url":"rtsp://192.168.6.49:8554/cam/realmonitor?channel=1&subtype=0"}
+[TOOL] probe_rtsp {"ip": "192.168.6.49", "port": 8554, "route": "/h264Preview_01_main"}
+· probe_rtsp: {"success":false,"status":404,"url":"rtsp://192.168.6.49:8554/h264Preview_01_main"}
+[TOOL] probe_rtsp {"ip": "192.168.6.65", "port": 8554, "route": "/Streaming/Channels/101"}
+· probe_rtsp: {"success":false,"status":404,"url":"rtsp://192.168.6.65:8554/Streaming/Channels/101"}
+[TOOL] probe_rtsp {"ip": "192.168.6.65", "port": 8554, "route": "/live"}
+· probe_rtsp: {"success":false,"status":404,"url":"rtsp://192.168.6.65:8554/live"}
+[TOOL] probe_rtsp {"ip": "192.168.6.65", "port": 8554, "route": "/stream"}
+· probe_rtsp: {"success":false,"status":404,"url":"rtsp://192.168.6.65:8554/stream"}
+[TOOL] probe_rtsp {"ip": "192.168.6.65", "port": 8080, "route": "/Streaming/Channels/101"}
+· probe_rtsp: {"success":false,"status":0,"url":"rtsp://192.168.6.65:8080/Streaming/Channels/101"}
+[TOOL] probe_rtsp {"ip": "192.168.6.65", "port": 8080, "route": "/live"}
+· probe_rtsp: {"success":false,"status":0,"url":"rtsp://192.168.6.65:8080/live"}
+[TOOL] probe_rtsp {"ip": "192.168.6.65", "port": 8080, "route": "/stream"}
+· probe_rtsp: {"success":false,"status":0,"url":"rtsp://192.168.6.65:8080/stream"}
+[TOOL] probe_rtsp {"ip": "192.168.6.132", "port": 1935, "route": "/Streaming/Channels/101"}
+· probe_rtsp: {"success":false,"status":0,"error":"timeout","url":"rtsp://192.168.6.132:1935/Streaming/Channels/101"}
+[TOOL] probe_rtsp {"ip": "192.168.6.132", "port": 1935, "route": "/live"}
+· probe_rtsp: {"success":false,"status":0,"error":"timeout","url":"rtsp://192.168.6.132:1935/live"}
+[TOOL] probe_rtsp {"ip": "192.168.6.132", "port": 1935, "route": "/stream"}
+· probe_rtsp: {"success":false,"status":0,"error":"timeout","url":"rtsp://192.168.6.132:1935/stream"}
+[TOOL] probe_rtsp {"ip": "192.168.6.132", "port": 1935, "route": "/cam/realmonitor?channel=1&subtype=0"}
+· probe_rtsp: {"success":false,"status":0,"error":"timeout","url":"rtsp://192.168.6.132:1935/cam/realmonitor?channel=1&subtype=0"}
+[TOOL] probe_rtsp {"ip": "192.168.6.132", "port": 1935, "route": "/h264Preview_01_main"}
+· probe_rtsp: {"success":false,"status":0,"error":"timeout","url":"rtsp://192.168.6.132:1935/h264Preview_01_main"}
+[TOOL] probe_rtsp {"ip": "192.168.6.137", "port": 8554, "route": "/Streaming/Channels/101"}
+· probe_rtsp: {"success":false,"status":404,"url":"rtsp://192.168.6.137:8554/Streaming/Channels/101"}
+[TOOL] probe_rtsp {"ip": "192.168.6.137", "port": 8554, "route": "/live"}
+· probe_rtsp: {"success":false,"status":404,"url":"rtsp://192.168.6.137:8554/live"}
+[TOOL] probe_rtsp {"ip": "192.168.6.137", "port": 8554, "route": "/stream"}
+· probe_rtsp: {"success":false,"status":404,"url":"rtsp://192.168.6.137:8554/stream"}
+[TOOL] probe_rtsp {"ip": "192.168.6.137", "port": 8554, "route": "/cam/realmonitor?channel=1&subtype=0"}
+· probe_rtsp: {"success":false,"status":404,"url":"rtsp://192.168.6.137:8554/cam/realmonitor?channel=1&subtype=0"}
+[TOOL] probe_rtsp {"ip": "192.168.6.137", "port": 8554, "route": "/h264Preview_01_main"}
+· probe_rtsp: {"success":false,"status":404,"url":"rtsp://192.168.6.137:8554/h264Preview_01_main"}
+[TOOL] probe_rtsp {"ip": "192.168.6.142", "port": 554, "route": "/Streaming/Channels/101"}
+· probe_rtsp: {"success":false,"status":401,"auth":"digest","route_exists":true,"url":"rtsp://192.168.6.142:554/Streaming/Channels/101","server":"","note":"route exists — needs credentials"}
+[TOOL] probe_rtsp {"ip": "192.168.6.142", "port": 554, "route": "/live"}
+· probe_rtsp: {"success":false,"status":401,"auth":"digest","route_exists":true,"url":"rtsp://192.168.6.142:554/live","server":"","note":"route exists — needs credentials"}
+[TOOL] probe_rtsp {"ip": "192.168.6.142", "port": 554, "route": "/stream"}
+· probe_rtsp: {"success":false,"status":401,"auth":"digest","route_exists":true,"url":"rtsp://192.168.6.142:554/stream","server":"","note":"route exists — needs credentials"}
+[TOOL] probe_rtsp {"ip": "192.168.6.142", "port": 554, "route": "/cam/realmonitor?channel=1&subtype=0"}
+· probe_rtsp: {"success":false,"status":401,"auth":"digest","route_exists":true,"url":"rtsp://192.168.6.142:554/cam/realmonitor?channel=1&subtype=0","server":"","note":"route exists — needs credentials"}
+[TOOL] probe_rtsp {"ip": "192.168.6.142", "port": 554, "route": "/h264Preview_01_main"}
+· probe_rtsp: {"success":false,"status":401,"auth":"digest","route_exists":true,"url":"rtsp://192.168.6.142:554/h264Preview_01_main","server":"","note":"route exists — needs credentials"}
+[TOOL] probe_rtsp {"ip": "192.168.6.146", "port": 8554, "route": "/Streaming/Channels/101"}
+· probe_rtsp: {"success":false,"status":404,"url":"rtsp://192.168.6.146:8554/Streaming/Channels/101"}
+[TOOL] probe_rtsp {"ip": "192.168.6.146", "port": 8554, "route": "/live"}
+· probe_rtsp: {"success":false,"status":404,"url":"rtsp://192.168.6.146:8554/live"}
+[TOOL] probe_rtsp {"ip": "192.168.6.146", "port": 8554, "route": "/stream"}
+· probe_rtsp: {"success":false,"status":404,"url":"rtsp://192.168.6.146:8554/stream"}
+[TOOL] probe_rtsp {"ip": "192.168.6.146", "port": 1935, "route": "/Streaming/Channels/101"}
+· probe_rtsp: {"success":false,"status":0,"error":"timeout","url":"rtsp://192.168.6.146:1935/Streaming/Channels/101"}
+[TOOL] probe_rtsp {"ip": "192.168.6.146", "port": 1935, "route": "/live"}
+· probe_rtsp: {"success":false,"status":0,"error":"timeout","url":"rtsp://192.168.6.146:1935/live"}
+[TOOL] probe_rtsp {"ip": "192.168.6.146", "port": 1935, "route": "/stream"}
+· probe_rtsp: {"success":false,"status":0,"error":"timeout","url":"rtsp://192.168.6.146:1935/stream"}
+[TOOL] probe_rtsp {"ip": "192.168.6.157", "port": 8554, "route": "/Streaming/Channels/101"}
+· probe_rtsp: {"success":false,"status":404,"url":"rtsp://192.168.6.157:8554/Streaming/Channels/101"}
+[TOOL] probe_rtsp {"ip": "192.168.6.157", "port": 8554, "route": "/live"}
+· probe_rtsp: {"success":false,"status":404,"url":"rtsp://192.168.6.157:8554/live"}
+[TOOL] probe_rtsp {"ip": "192.168.6.157", "port": 8554, "route": "/stream"}
+· probe_rtsp: {"success":false,"status":404,"url":"rtsp://192.168.6.157:8554/stream"}
+[TOOL] probe_rtsp {"ip": "192.168.6.157", "port": 1935, "route": "/Streaming/Channels/101"}
+· probe_rtsp: {"success":false,"status":0,"error":"timeout","url":"rtsp://192.168.6.157:1935/Streaming/Channels/101"}
+[TOOL] probe_rtsp {"ip": "192.168.6.157", "port": 1935, "route": "/live"}
+· probe_rtsp: {"success":false,"status":0,"error":"timeout","url":"rtsp://192.168.6.157:1935/live"}
+[TOOL] probe_rtsp {"ip": "192.168.6.157", "port": 1935, "route": "/stream"}
+· probe_rtsp: {"success":false,"status":0,"error":"timeout","url":"rtsp://192.168.6.157:1935/stream"}
+[TOOL] probe_rtsp {"ip": "192.168.6.163", "port": 8080, "route": "/Streaming/Channels/101"}
+· probe_rtsp: {"success":false,"status":0,"url":"rtsp://192.168.6.163:8080/Streaming/Channels/101"}
+[TOOL] probe_rtsp {"ip": "192.168.6.163", "port": 8080, "route": "/live"}
+· probe_rtsp: {"success":false,"status":0,"url":"rtsp://192.168.6.163:8080/live"}
+[TOOL] probe_rtsp {"ip": "192.168.6.163", "port": 8080, "route": "/stream"}
+· probe_rtsp: {"success":false,"status":0,"url":"rtsp://192.168.6.163:8080/stream"}
+[TOOL] probe_rtsp {"ip": "192.168.6.163", "port": 8080, "route": "/cam/realmonitor?channel=1&subtype=0"}
+· probe_rtsp: {"success":false,"status":0,"url":"rtsp://192.168.6.163:8080/cam/realmonitor?channel=1&subtype=0"}
+[TOOL] probe_rtsp {"ip": "192.168.6.163", "port": 8080, "route": "/h264Preview_01_main"}
+· probe_rtsp: {"success":false,"status":0,"url":"rtsp://192.168.6.163:8080/h264Preview_01_main"}
+[TOOL] probe_rtsp {"ip": "192.168.6.188", "port": 554, "route": "/Streaming/Channels/101"}
+· probe_rtsp: {"success":false,"status":401,"auth":"digest","route_exists":true,"url":"rtsp://192.168.6.188:554/Streaming/Channels/101","server":"","note":"route exists — needs credentials"}
+[TOOL] probe_rtsp {"ip": "192.168.6.188", "port": 554, "route": "/live"}
+· probe_rtsp: {"success":false,"status":401,"auth":"digest","route_exists":true,"url":"rtsp://192.168.6.188:554/live","server":"","note":"route exists — needs credentials"}
+[TOOL] probe_rtsp {"ip": "192.168.6.188", "port": 554, "route": "/stream"}
+· probe_rtsp: {"success":false,"status":401,"auth":"digest","route_exists":true,"url":"rtsp://192.168.6.188:554/stream","server":"","note":"route exists — needs credentials"}
+[TOOL] probe_rtsp {"ip": "192.168.6.188", "port": 554, "route": "/cam/realmonitor?channel=1&subtype=0"}
+· probe_rtsp: {"success":false,"status":401,"auth":"digest","route_exists":true,"url":"rtsp://192.168.6.188:554/cam/realmonitor?channel=1&subtype=0","server":"","note":"route exists — needs credentials"}
+[TOOL] probe_rtsp {"ip": "192.168.6.188", "port": 554, "route": "/h264Preview_01_main"}
+· probe_rtsp: {"success":false,"status":401,"auth":"digest","route_exists":true,"url":"rtsp://192.168.6.188:554/h264Preview_01_main","server":"","note":"route exists — needs credentials"}
+[TOOL] probe_rtsp {"ip": "192.168.6.198", "port": 554, "route": "/Streaming/Channels/101"}
+· probe_rtsp: {"success":false,"status":401,"auth":"digest","route_exists":true,"url":"rtsp://192.168.6.198:554/Streaming/Channels/101","server":"","note":"route exists — needs credentials"}
+[TOOL] probe_rtsp {"ip": "192.168.6.198", "port": 554, "route": "/live"}
+· probe_rtsp: {"success":false,"status":401,"auth":"digest","route_exists":true,"url":"rtsp://192.168.6.198:554/live","server":"","note":"route exists — needs credentials"}
+[TOOL] probe_rtsp {"ip": "192.168.6.198", "port": 554, "route": "/stream"}
+· probe_rtsp: {"success":false,"status":401,"auth":"digest","route_exists":true,"url":"rtsp://192.168.6.198:554/stream","server":"","note":"route exists — needs credentials"}
+[TOOL] probe_rtsp {"ip": "192.168.6.198", "port": 554, "route": "/cam/realmonitor?channel=1&subtype=0"}
+· probe_rtsp: {"success":false,"status":401,"auth":"digest","route_exists":true,"url":"rtsp://192.168.6.198:554/cam/realmonitor?channel=1&subtype=0","server":"","note":"route exists — needs credentials"}
+[TOOL] probe_rtsp {"ip": "192.168.6.198", "port": 554, "route": "/h264Preview_01_main"}
+· probe_rtsp: {"success":false,"status":401,"auth":"digest","route_exists":true,"url":"rtsp://192.168.6.198:554/h264Preview_01_main","server":"","note":"route exists — needs credentials"}
+[TOOL] probe_rtsp {"ip": "192.168.6.199", "port": 554, "route": "/Streaming/Channels/101"}
+· probe_rtsp: {"success":false,"status":401,"auth":"digest","route_exists":true,"url":"rtsp://192.168.6.199:554/Streaming/Channels/101","server":"","note":"route exists — needs credentials"}
+[TOOL] probe_rtsp {"ip": "192.168.6.199", "port": 554, "route": "/live"}
+· probe_rtsp: {"success":false,"status":401,"auth":"digest","route_exists":true,"url":"rtsp://192.168.6.199:554/live","server":"","note":"route exists — needs credentials"}
+[TOOL] probe_rtsp {"ip": "192.168.6.199", "port": 554, "route": "/stream"}
+· probe_rtsp: {"success":false,"status":401,"auth":"digest","route_exists":true,"url":"rtsp://192.168.6.199:554/stream","server":"","note":"route exists — needs credentials"}
+[TOOL] probe_rtsp {"ip": "192.168.6.199", "port": 554, "route": "/cam/realmonitor?channel=1&subtype=0"}
+· probe_rtsp: {"success":false,"status":401,"auth":"digest","route_exists":true,"url":"rtsp://192.168.6.199:554/cam/realmonitor?channel=1&subtype=0","server":"","note":"route exists — needs credentials"}
+[TOOL] probe_rtsp {"ip": "192.168.6.199", "port": 554, "route": "/h264Preview_01_main"}
+· probe_rtsp: {"success":false,"status":401,"auth":"digest","route_exists":true,"url":"rtsp://192.168.6.199:554/h264Preview_01_main","server":"","note":"route exists — needs credentials"}
+[TOOL] probe_rtsp {"ip": "192.168.6.211", "port": 554, "route": "/Streaming/Channels/101"}
+· probe_rtsp: {"success":false,"status":401,"auth":"basic","route_exists":true,"url":"rtsp://192.168.6.211:554/Streaming/Channels/101","server":"","note":"route exists — needs credentials"}
+[TOOL] probe_rtsp {"ip": "192.168.6.211", "port": 554, "route": "/live"}
+· probe_rtsp: {"success":false,"status":401,"auth":"basic","route_exists":true,"url":"rtsp://192.168.6.211:554/live","server":"","note":"route exists — needs credentials"}
+[TOOL] probe_rtsp {"ip": "192.168.6.211", "port": 554, "route": "/stream"}
+· probe_rtsp: {"success":false,"status":401,"auth":"basic","route_exists":true,"url":"rtsp://192.168.6.211:554/stream","server":"","note":"route exists — needs credentials"}
+[TOOL] probe_rtsp {}
+[ERROR] 'ip' t call last): File "/home/qv/rtsp-scanner/agent.py", line 485, in run result = await self._exec_tool(name, inp) ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ File "/home/qv/rtsp-scanner/agent.py", line 318, in _exec_tool inp["ip"], inp["port"], inp["route"], ~~~^^^^^^ KeyError: 'ip'

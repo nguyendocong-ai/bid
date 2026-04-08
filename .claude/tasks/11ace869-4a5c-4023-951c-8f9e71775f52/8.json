@@ -1,0 +1,8 @@
+{
+  "id": "8",
+  "subject": "Fix exam room and exam result pages",
+  "description": "Check exam room and result pages. Tests navigate to /student/exams/exam1/room and /student/exams/exam1/result. Check if exam room needs a 'Bắt đầu thi' button, timer, and navigation panel for TC-03-066 through TC-03-086.",
+  "status": "in_progress",
+  "blocks": [],
+  "blockedBy": []
+}

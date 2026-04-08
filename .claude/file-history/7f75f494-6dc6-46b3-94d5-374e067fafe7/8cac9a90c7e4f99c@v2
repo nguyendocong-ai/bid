@@ -1,0 +1,262 @@
+import type { Config } from 'tailwindcss'
+
+const config: Config = {
+  content: [
+    './src/**/*.{ts,tsx}',
+  ],
+  theme: {
+    extend: {
+
+      // ================================================
+      // COLORS
+      // ================================================
+      colors: {
+        // Brand — Teal (Primary)
+        brand: {
+          50:  '#F0FDFA',
+          100: '#CCFBF1',
+          200: '#99F6E4',
+          300: '#5EEAD4',
+          400: '#2DD4BF',
+          500: '#14B8A6',
+          600: '#0D9488',
+          700: '#0F766E',  // PRIMARY
+          800: '#115E59',
+          900: '#134E4A',
+          950: '#0D2F2C',
+        },
+
+        // CTA / Info — Sky Blue
+        cta: {
+          50:  '#F0F9FF',
+          100: '#E0F2FE',
+          200: '#BAE6FD',
+          300: '#7DD3FC',
+          400: '#38BDF8',
+          500: '#0EA5E9',
+          600: '#0284C7',
+          700: '#0369A1',  // PRIMARY CTA
+          800: '#075985',
+          900: '#0C4A6E',
+          950: '#082F49',
+        },
+
+        // Semantic
+        success: {
+          surface: '#F0FDF4',
+          light:   '#DCFCE7',
+          border:  '#86EFAC',
+          DEFAULT: '#16A34A',
+          dark:    '#14532D',
+        },
+        warning: {
+          surface: '#FFFBEB',
+          light:   '#FEF3C7',
+          border:  '#FCD34D',
+          DEFAULT: '#D97706',
+          dark:    '#78350F',
+        },
+        error: {
+          surface: '#FEF2F2',
+          light:   '#FEE2E2',
+          border:  '#FCA5A5',
+          DEFAULT: '#DC2626',
+          dark:    '#7F1D1D',
+        },
+        info: {
+          surface: '#F0F9FF',
+          light:   '#E0F2FE',
+          border:  '#7DD3FC',
+          DEFAULT: '#0369A1',
+          dark:    '#0C4A6E',
+        },
+
+        // Module Accents
+        'lms':       '#2563EB',   // Blue-600   — Học tập
+        'exam':      '#4F46E5',   // Indigo-600 — Thi kiểm tra
+        'ai-cam':    '#0891B2',   // Cyan-600   — AI Điểm danh
+        'library':   '#B45309',   // Amber-700  — Thư viện số
+        'dashboard': '#0F766E',   // Teal-700   — Dashboard
+        'dept':      '#475569',   // Slate-600  — Sở GDĐT
+
+        // Module Surfaces
+        'surface-lms':     '#EFF6FF',
+        'surface-exam':    '#EEF2FF',
+        'surface-ai':      '#ECFEFF',
+        'surface-library': '#FFFBEB',
+        'surface-dept':    '#F8FAFC',
+
+        // Role Colors
+        'role-student':   '#0EA5E9',
+        'role-teacher':   '#10B981',
+        'role-principal': '#0F766E',
+        'role-admin':     '#7C3AED',
+        'role-dept':      '#475569',
+      },
+
+      // ================================================
+      // TYPOGRAPHY
+      // ================================================
+      fontFamily: {
+        heading: ['Lexend', 'system-ui', '-apple-system', 'sans-serif'],
+        body:    ['Source Sans 3', 'system-ui', '-apple-system', 'sans-serif'],
+        mono:    ['Fira Code', 'Courier New', 'Courier', 'monospace'],
+        sans:    ['Source Sans 3', 'system-ui', '-apple-system', 'sans-serif'],
+      },
+
+      fontSize: {
+        '2xs': ['0.625rem',  { lineHeight: '1.4', letterSpacing: '0.02em' }],
+        'xs':  ['0.75rem',   { lineHeight: '1.4', letterSpacing: '0.01em' }],
+        'sm':  ['0.875rem',  { lineHeight: '1.5', letterSpacing: '0' }],
+        'base':['1rem',      { lineHeight: '1.6', letterSpacing: '0' }],
+        'lg':  ['1.125rem',  { lineHeight: '1.6', letterSpacing: '-0.01em' }],
+        'xl':  ['1.25rem',   { lineHeight: '1.4', letterSpacing: '-0.01em' }],
+        '2xl': ['1.5rem',    { lineHeight: '1.3', letterSpacing: '-0.02em' }],
+        '3xl': ['1.875rem',  { lineHeight: '1.25',letterSpacing: '-0.02em' }],
+        '4xl': ['2.25rem',   { lineHeight: '1.2', letterSpacing: '-0.03em' }],
+        '5xl': ['3rem',      { lineHeight: '1.1', letterSpacing: '-0.04em' }],
+        '6xl': ['3.75rem',   { lineHeight: '1.05',letterSpacing: '-0.05em' }],
+      },
+
+      fontWeight: {
+        thin:      '100',
+        light:     '300',
+        regular:   '400',
+        medium:    '500',
+        semibold:  '600',
+        bold:      '700',
+        extrabold: '800',
+      },
+
+      // ================================================
+      // SPACING
+      // ================================================
+      spacing: {
+        // Semantic component
+        'comp-xs': '0.25rem',
+        'comp-sm': '0.5rem',
+        'comp-md': '0.75rem',
+        'comp-lg': '1rem',
+        'comp-xl': '1.5rem',
+        // Layout
+        'layout-sm': '1.5rem',
+        'layout-md': '2rem',
+        'layout-lg': '3rem',
+        'layout-xl': '4rem',
+        // Sidebar
+        'sidebar':    '16rem',
+        'sidebar-sm': '4rem',
+        // Navbar
+        'navbar':        '4rem',
+        'navbar-mobile': '3.5rem',
+      },
+
+      // ================================================
+      // BORDER RADIUS
+      // ================================================
+      borderRadius: {
+        'none': '0px',
+        'xs':   '2px',
+        'sm':   '4px',
+        DEFAULT:'6px',
+        'md':   '6px',
+        'lg':   '8px',
+        'xl':   '12px',
+        '2xl':  '16px',
+        '3xl':  '24px',
+        'full': '9999px',
+      },
+
+      // ================================================
+      // BOX SHADOW
+      // ================================================
+      boxShadow: {
+        'none':  'none',
+        'xs':    '0 1px 2px rgba(0,0,0,0.05)',
+        'sm':    '0 1px 3px rgba(0,0,0,0.10), 0 1px 2px -1px rgba(0,0,0,0.06)',
+        DEFAULT: '0 1px 3px rgba(0,0,0,0.10), 0 1px 2px -1px rgba(0,0,0,0.06)',
+        'md':    '0 4px 6px -1px rgba(0,0,0,0.10), 0 2px 4px -2px rgba(0,0,0,0.06)',
+        'lg':    '0 10px 15px -3px rgba(0,0,0,0.10), 0 4px 6px -4px rgba(0,0,0,0.06)',
+        'xl':    '0 20px 25px -5px rgba(0,0,0,0.10), 0 8px 10px -6px rgba(0,0,0,0.06)',
+        '2xl':   '0 25px 50px -12px rgba(0,0,0,0.25)',
+        'inner': 'inset 0 2px 4px rgba(0,0,0,0.05)',
+        'focus':         '0 0 0 3px rgba(15,118,110,0.40)',
+        'focus-visible': '0 0 0 3px rgba(15,118,110,0.50), 0 0 0 1px #0F766E',
+        'focus-error':   '0 0 0 3px rgba(220,38,38,0.40)',
+        'focus-success': '0 0 0 3px rgba(22,163,74,0.40)',
+        'focus-info':    '0 0 0 3px rgba(3,105,161,0.40)',
+        'lms':       '0 4px 12px rgba(37,99,235,0.15)',
+        'exam':      '0 4px 12px rgba(79,70,229,0.15)',
+        'ai':        '0 4px 12px rgba(8,145,178,0.15)',
+        'library':   '0 4px 12px rgba(180,83,9,0.15)',
+        'dashboard': '0 4px 12px rgba(15,118,110,0.15)',
+      },
+
+      // ================================================
+      // TRANSITION
+      // ================================================
+      transitionDuration: {
+        'instant':    '0ms',
+        'fast':       '100ms',
+        'normal':     '200ms',
+        'moderate':   '300ms',
+        'slow':       '400ms',
+        'slower':     '600ms',
+        'deliberate': '800ms',
+      },
+
+      transitionTimingFunction: {
+        'linear':    'linear',
+        'in':        'cubic-bezier(0.4, 0, 1, 1)',
+        'out':       'cubic-bezier(0, 0, 0.2, 1)',
+        'in-out':    'cubic-bezier(0.4, 0, 0.2, 1)',
+        'spring':    'cubic-bezier(0.34, 1.56, 0.64, 1)',
+        'overshoot': 'cubic-bezier(0.175, 0.885, 0.32, 1.275)',
+        'sharp':     'cubic-bezier(0.4, 0, 0.6, 1)',
+      },
+
+      // ================================================
+      // Z-INDEX
+      // ================================================
+      zIndex: {
+        'base':     '0',
+        'raised':   '10',
+        'dropdown': '100',
+        'sticky':   '200',
+        'overlay':  '300',
+        'modal':    '400',
+        'toast':    '500',
+        'tooltip':  '600',
+        'max':      '9999',
+      },
+
+      // ================================================
+      // SCREENS (BREAKPOINTS)
+      // ================================================
+      screens: {
+        'xs':  '375px',
+        'sm':  '640px',
+        'md':  '768px',
+        'lg':  '1024px',
+        'xl':  '1280px',
+        '2xl': '1536px',
+      },
+
+      // ================================================
+      // LINE HEIGHT
+      // ================================================
+      lineHeight: {
+        'tight':    '1.05',
+        'snug':     '1.2',
+        'normal':   '1.4',
+        'relaxed':  '1.5',
+        'loose':    '1.6',
+        'looser':   '1.7',
+      },
+
+    },
+  },
+  plugins: [],
+}
+
+export default config

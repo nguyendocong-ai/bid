@@ -1,0 +1,21 @@
+  const projectRoot = process.cwd();
+
+  // All sessions get their session folder as working directory (read-write)
+  mounts.push({
+    hostPath: path.join(SESSIONS_DIR, session.folder),
+    containerPath: '/workspace/session',
+    readonly: false,
+  });
+
+  // Global memory directory (READ-ONLY for ALL sessions)
+  // All sessions can read shared CLAUDE.md but cannot modify it
+  const globalDir = path.join(SESSIONS_DIR, 'global');
+  fs.mkdirSync(globalDir, { recursive: true });
+  mounts.push({
+    hostPath: globalDir,
+    containerPath: '/workspace/global',
+    readonly: true,
+  });
+
+  // Per-session Claude sessions directory (isolated from other sessions)
+  // Each session gets their own .claude/ to prevent cross-session access

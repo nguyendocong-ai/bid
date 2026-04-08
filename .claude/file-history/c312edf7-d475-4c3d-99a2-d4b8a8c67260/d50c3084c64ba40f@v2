@@ -1,0 +1,137 @@
+# Phase 1 – Core Foundation: Kết Quả Triển Khai
+
+> **Ngày hoàn thành:** 16/03/2026
+> **Môi trường:** Next.js 15 · TypeScript · Tailwind CSS · next-auth v5 beta · Zustand · TanStack Table
+> **Chiến lược:** Mock SSO (chưa có credential HUE-S thật) + Mock API data (chưa có .NET backend)
+
+---
+
+## Tổng quan
+
+| Hạng mục | Tổng | Hoàn thành | Ghi chú |
+|----------|:----:|:----------:|---------|
+| Files/modules | 29 | 29 | 100% |
+| F01 – SSO Login | 10 | 10 | ✅ |
+| F02 – Admin User/Role/Permission | 19 | 19 | ✅ |
+| TypeScript errors | — | 0 | `tsc --noEmit` sạch |
+| Số role | 3 | 3 | QTHT · GV · HV |
+| Tài khoản test | 3 | 3 | Xem bảng cuối file |
+
+---
+
+## F01 — Đăng nhập SSO
+
+### Nền tảng Auth
+
+- [x] `src/types/auth.ts` — Định nghĩa `RoleKey`, `User`, `Role`, `Permission`, `AuditLog`; extend next-auth Session/JWT types
+- [x] `src/lib/auth.config.ts` — Edge-compatible config: `session` callback map JWT→session, `authorized` middleware callback bảo vệ route
+- [x] `src/lib/auth.ts` — NextAuth + `CredentialsProvider` mock SSO (password mặc định `"password"` cho tất cả user)
+- [x] `src/app/api/auth/[...nextauth]/route.ts` — Export `GET`, `POST` handlers
+- [x] `src/middleware.ts` — Bảo vệ `/dashboard/*` và `/admin/*`; chỉ QTHT vào `/admin/*`; redirect về `/login?callbackUrl=...`
+- [x] `src/app/layout.tsx` — Wrap `<SessionProvider>` toàn app
+- [x] `src/app/page.tsx` — Redirect theo role: QTHT→`/admin/users`, GV/HV→`/dashboard`, chưa login→`/login`
+- [x] `.env.local` — `NEXTAUTH_SECRET` + `NEXT_PUBLIC_API_URL`
+
+### Trang đăng nhập (SCR-F01-01)
+
+- [x] `src/app/(auth)/login/page.tsx` — Server Component: kiểm tra session, đọc `?error` / `?callbackUrl` từ URL
+- [x] `src/components/auth/LoginCard.tsx` — Giao diện đầy đủ:
+  - [x] Nút **Đăng nhập qua HUE-S** (mock, redirect admin vào `/admin/users`)
+  - [x] Form local: email + password, React Hook Form + Zod validation
+  - [x] Error banner hiển thị đúng mã lỗi (`ERR_SSO_001`→`ERR_SSO_004`, `CredentialsSignin`)
+  - [x] Sử dụng `redirect: false` để bắt lỗi phía client, manual `router.push` sau khi login thành công
+  - [x] Bảng tài khoản thử nghiệm hiển thị trực tiếp trên card
+  - [x] Spinner loading khi đang xử lý
+
+### AppShell & Navigation
+
+- [x] `src/components/layout/AppShell.tsx` — Wrapper: Sidebar cố định bên trái + Navbar sticky top + vùng content chính
+- [x] `src/components/layout/Sidebar.tsx` — Nav phân quyền theo role: Dashboard (tất cả), menu Quản trị (chỉ QTHT); active state highlight; role badge ở bottom
+- [x] `src/components/layout/Navbar.tsx` — Logo, tên trường, avatar user, tên + role badge, nút đăng xuất (`signOut()`)
+- [x] `src/app/(dashboard)/layout.tsx` — Server Component: kiểm tra session, render AppShell
+- [x] `src/app/(dashboard)/dashboard/page.tsx` — Trang chủ sau login: lời chào + tên user, role badge, module cards hiển thị theo role
+
+---
+
+## F02 — Quản lý Người Dùng / Vai Trò / Phân Quyền
+
+### Dữ liệu & Logic
+
+- [x] `src/lib/mock-data.ts` — Dữ liệu mock đầy đủ:
+  - 3 system roles: `QTHT`, `GV`, `HV`
+  - 22 permissions chia theo 6 module: LMS · Thi kiểm tra · AI Điểm danh · Thư viện · Quản trị · Dashboard
+  - 5 users test (1 QTHT, 2 GV, 2 HV — 1 user bị khóa)
+  - 10 audit log entries mẫu
+- [x] `src/lib/permissions.ts` — `ROLE_CONFIG` (label + màu badge), `hasPermission()`, `getRoleLabel()`, `getRoleBadgeClass()`
+- [x] `src/stores/auth-store.ts` — Zustand store: `users`, `roles`, `auditLogs`; actions: `addUser`, `updateUser`, `toggleUserStatus`, `updateRolePermissions`, `addAuditLog` (tự động ghi log khi có thay đổi)
+
+### Quản lý User (SCR-F02-01, F02-02)
+
+- [x] `src/components/admin/UserTable.tsx` — TanStack Table v8:
+  - [x] Columns: STT · Họ tên · Username · Email · Vai trò (badge) · Trạng thái (badge) · Ngày tạo · Thao tác
+  - [x] Search full-text theo tên / username / email (client-side)
+  - [x] Filter dropdown: Vai trò (QTHT / GV / HV) + Trạng thái (Hoạt động / Không HĐ / Bị khóa)
+  - [x] Pagination 20 user/trang
+  - [x] Actions: ✏️ Sửa → `/admin/users/[id]`, 🔒/🔓 Khóa/Mở khóa + toast thông báo
+  - [x] Nút **+ Thêm người dùng** → `/admin/users/new`
+- [x] `src/components/admin/UserForm.tsx` — React Hook Form + Zod:
+  - [x] Fields: Họ tên · Username (disabled khi edit) · Email · Vai trò (Select) · Trạng thái · Mã HUE-S (optional)
+  - [x] Validate: min length, email format, duplicate email check
+  - [x] Toast success/error khi submit
+  - [x] Mode create / edit tự động qua prop `user`
+- [x] `src/app/(dashboard)/admin/users/page.tsx`
+- [x] `src/app/(dashboard)/admin/users/new/page.tsx`
+- [x] `src/app/(dashboard)/admin/users/[id]/page.tsx` — Load user theo ID, 404 nếu không tìm thấy
+
+### Quản lý Role & Permission (SCR-F02-03, F02-04)
+
+- [x] `src/components/admin/RoleTable.tsx` — Bảng roles: tên · mô tả · số lượng quyền · badge "Hệ thống" · nút Cấu hình quyền
+- [x] `src/components/admin/PermissionMatrix.tsx` — Checkbox grid:
+  - [x] Rows: permissions nhóm theo module
+  - [x] Columns: view / create / update / delete
+  - [x] Warning khi sửa system role
+  - [x] Nút Lưu + Khôi phục mặc định → cập nhật Zustand store + ghi audit log
+- [x] `src/app/(dashboard)/admin/roles/page.tsx`
+- [x] `src/app/(dashboard)/admin/roles/[id]/page.tsx` — Load role theo ID, render PermissionMatrix
+
+### Audit Log (SCR-F02-05)
+
+- [x] `src/components/admin/AuditLogTable.tsx`:
+  - [x] Columns: Thời gian · Người thực hiện · Hành động (badge màu) · Đối tượng · IP
+  - [x] Search theo email người thực hiện
+  - [x] Filter theo loại hành động
+  - [x] Pagination 20 bản ghi/trang
+  - [x] Read-only — không có nút xóa (BR-F02-005)
+- [x] `src/app/(dashboard)/admin/audit-log/page.tsx`
+
+---
+
+## Tài khoản thử nghiệm
+
+| Email | Mật khẩu | Vai trò | Redirect sau login |
+|-------|----------|---------|-------------------|
+| `admin@qhue.edu.vn` | `password` | Quản trị hệ thống | `/admin/users` |
+| `teacher@qhue.edu.vn` | `password` | Giáo viên | `/dashboard` |
+| `student@qhue.edu.vn` | `password` | Học sinh | `/dashboard` |
+
+---
+
+## Giới hạn hiện tại (Mock)
+
+> Những hạng mục này sẽ được replace khi có backend thật:
+
+- **SSO HUE-S thật** — Hiện dùng `CredentialsProvider` giả lập, chưa kết nối OAuth2 HUE-S/LGSP thật
+- **API backend** — Toàn bộ CRUD đang ghi vào Zustand in-memory (mất khi refresh trang), chưa có `.NET` API
+- **Session persistence** — JWT cookie tồn tại, nhưng dữ liệu users/roles reset về mock khi reload
+- **Reset password** — Chưa implement (UI placeholder)
+- **Upload avatar** — Chưa implement
+
+---
+
+## Sẵn sàng cho Phase 2
+
+- [x] Auth middleware hoạt động — các phase tiếp theo chỉ cần thêm route vào Sidebar
+- [x] `hasPermission(role, permissionId)` sẵn sàng dùng trong mọi component
+- [x] Zustand store pattern đã thiết lập — các module mới thêm slice tương tự
+- [x] Design token (màu, spacing, font) đã có trong `tailwind.config.ts` + `globals.css`
+- [x] shadcn/ui components đã cài: `button input label card badge table dialog dropdown-menu form toast separator avatar alert checkbox select`

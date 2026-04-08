@@ -1,0 +1,54 @@
+flowchart LR
+
+    CAM["[ CAMERA IP / O CUNG ]
+    Video nen H.264 — ~5 MB/s / camera"]
+
+    subgraph SYSRAM ["SYSTEM RAM"]
+        direction TB
+        S1["[ Bo dem Video Nen ]
+        H.264 bitstream — ~5 MB/s"]
+        S2["[ KHUNG HINH THO (cv::Mat) ]
+        6.22 MB — keo ve tu GPU, nam trong RAM"]
+        S3["[ TENSOR cho AI ]
+        6.22 MB — copy tu cv::Mat, chuan bi day len GPU"]
+    end
+
+    subgraph PCIE ["BUS PCIe"]
+        direction TB
+        P1["[ (1) Upload bitstream ]
+        ~5 MB/s"]
+        P2["[ (2) Download frame tho ]
+        ~1.86 GB/s"]
+        P3["[ (3) Upload tensor ]
+        ~1.86 GB/s"]
+    end
+
+    subgraph GPUVRAM ["GPU VRAM"]
+        direction TB
+        G1["[ NVDEC Hardware Decode ]
+        GPU tu giai ma — CPU khong ton suc"]
+        G2["[ KHUNG HINH THO sau decode ]
+        6.22 MB — bi keo ve RAM ngay sau do"]
+        G3["[ TENSOR nhan lai tu CPU ]
+        6.22 MB — y het G2, di mot vong vo ich"]
+        G4["[ GPU Cores chay AI ]
+        TensorRT / PyTorch"]
+        G5["[ Ket qua AI ]
+        Toa do, BBox — vai chuc KB"]
+    end
+
+    CAM --> S1
+    S1  --> |"(1) upload bitstream"| P1
+    P1  --> G1
+    G1  --> G2
+    G2  --> |"(2) download ~1.86 GB/s"| P2
+    P2  --> S2
+    S2  --> S3
+    S3  --> |"(3) upload ~1.86 GB/s"| P3
+    P3  --> G3
+    G3  --> G4
+    G4  --> G5
+
+    style SYSRAM  fill:#dce8f5,stroke:#555
+    style GPUVRAM fill:#dff0e0,stroke:#555
+    style PCIE    fill:#f5dcdc,stroke:#555

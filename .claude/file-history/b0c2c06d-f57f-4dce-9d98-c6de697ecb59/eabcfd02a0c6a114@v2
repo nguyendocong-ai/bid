@@ -1,0 +1,277 @@
+# DE XUAT GIAI PHAP KY THUAT
+# HE THONG GIAM SAT AN NINH TICH HOP AI
+## VMS + AI Video Analytics
+
+Danh cho: KEFICO-HYUNDAI
+
+Phien ban: 1.0 | Ngay lap: 12-03-2026
+
+Phan loai: Tai lieu ky thuat cho khach
+
+---
+
+# 1. TONG QUAN DU AN
+
+## 1.1. Hien trang he thong
+
+Khach hang hien dang van hanh he thong giam sat an ninh voi cac thanh phan sau:
+
+| Thanh phan | Mo ta hien trang |
+|---|---|
+| So luong camera | 360 camera Hanwha -- camera thong thuong (khong tich hop AI) |
+| Vi tri lap dat | 20 camera outdoor lap tai hang rao va xung quanh nha may; > 300 camera indoor lap trong nha may |
+| He thong luu tru | 1 he thong trung tam ghi hinh tap trung (NVR/VMS) |
+| Thoi gian luu tru | 90 ngay |
+| Hien thi | Man hinh giam sat trung tam |
+| Phuong thuc theo doi | Nhan vien quan sat truc tiep -- phat hien bat thuong thu cong |
+
+## 1.2. Yeu cau cua khach hang
+
+Khach hang yeu cau nang cap he thong voi cac tinh nang AI nhan dien va canh bao tu dong:
+
+| STT | Yeu cau | Mo ta chi tiet |
+|---|---|---|
+| 1 | Phat hien con nguoi | Phan biet nguoi voi dong vat, khong bao dong gia do cay coi, gio xao xac |
+| 2 | Phat hien phuong tien | Nhan dien xe co, do/uoc luong toc do (neu kha thi), phat hien thung xe mo |
+| 3 | Phat hien xam nhap vung | Canh bao khi co nguoi di vao vung cam duoc ve san tren giao dien |
+| 4 | Vuot hang rao ao | Phat hien khi nguoi/vat vuot qua duong ranh gioi ao duoc dinh nghia truoc |
+| 5 | Tu tap dong nguoi | Canh bao khi so luong nguoi vuot nguong trong mot khu vuc |
+| 6 | Phat hien lua & khoi | Nhan dien dam chay, khoi boc len trong khung hinh camera |
+
+Yeu cau dau ra he thong:
+
+- Khoanh vung mau do/xanh truc quan xung quanh doi tuong/khu vuc co su co
+- Phat am thanh canh bao (coi, tieng bip) khi phat hien su kien
+- Luu tru toan bo su kien phat hien duoc (hinh anh, video clip, timestamp)
+
+---
+
+# 2. GIAI PHAP DE XUAT: VMS + AI VIDEO ANALYTICS
+
+## 2.1. Tong quan kien truc giai phap
+
+Giai phap de xuat xay dung mot he thong VMS (Video Management System) tich hop module AI phan tich video theo thoi gian thuc. He thong nhan luong RTSP tu cac camera Hanwha hien co, dua qua engine AI xu ly, sau do hien thi ket qua va phat canh bao tuc thi.
+
+```
+  +-------------------+                                                        [Operator]
+  |  Camera Hanwha    |                                                             |
+  |  (360 cameras)    |                                                          Monitor
+  |                   |                                                             |
+  |  [cam]  [cam]     |  RTSP    +-------------------+  Video  +------------------+ v  +------------------+
+  |                   |--------->|    VMS Server     |-------->| AI Video         |--->|  Dashboard /     |
+  |  [cam]  [cam]     |  Stream  | [Video Management |         | Analytics Server |    |  Monitor Wall    |
+  |                   |          |      System]      |         | [Software System]|    |                  |
+  |  [cam]  [cam]     |          |                   |         |                  |    | [cam1] [cam2]    |
+  +-------------------+          | - Camera mgmt     |         | - Person detect  |    | [cam3] [cam4]    |
+                                 | - Live monitoring |         | - Vehicle detect |    +------------------+
+                                 +-------------------+         | - Intrusion det  |
+                                          |                    | - Fire/Smoke det |
+                                        Save                   +------------------+
+                                          |                             |
+                                          v                           Save
+                                 +-------------------+                 |
+                                 |   NVR Storage     |                 v
+                                 | Video recording   |        +------------------+
+                                 |     90 days       |        |    Database      |
+                                 +-------------------+        |  Event detection |
+                                                              +------------------+
+```
+
+Kien truc tong the bao gom 3 lop chinh:
+
+- **Lop thu thap (Ingest Layer):** Camera Hanwha → RTSP Stream → VMS Server
+- **Lop xu ly AI (Analytics Layer):** AI Engine phan tich tung frame video, nhan dien doi tuong va su kien
+- **Lop hien thi & canh bao (Output Layer):** Dashboard truc quan, canh bao am thanh, luu tru su kien
+
+## 2.2. Thanh phan he thong
+
+### 2.2.1. VMS Server (Video Management System)
+
+Phan mem VMS dong vai tro trung tam dieu phoi toan bo he thong:
+
+- Ket noi va quan ly tat ca 20 camera qua giao thuc RTSP/ONVIF
+- Nhan stream video lien tuc va phan phoi den module AI
+- Ghi hinh lien tuc hoac theo su kien, luu tru 90 ngay
+- Quan ly su kien, lich su canh bao va bao cao
+- Ho tro da man hinh, phan quyen nguoi dung
+
+### 2.2.2. AI Video Analytics Engine
+
+Module AI la thanh phan cot loi, xu ly video theo thoi gian thuc va thuc hien cac tac vu nhan dien:
+
+| Tinh nang AI | Cong nghe su dung | Do chinh xac ky vong |
+|---|---|---|
+| Phat hien & phan loai nguoi | Object Detection (YOLOv8 / Faster R-CNN) | > 95% |
+| Phan biet nguoi / dong vat | Multi-class Classification CNN | > 92% |
+| Loc canh bao gia (cay, gio) | Background Subtraction + Motion Filter | Giam > 80% false alarm |
+| Phat hien phuong tien | Vehicle Detection + Tracking | > 95% |
+| Uoc luong toc do | Object Tracking + Optical Flow / Calibration | +-10-15% sai so |
+| Phat hien thung xe mo | Fine-grained Object Detection | > 85% |
+| Xam nhap vung cam | Zone Intrusion Detection (polygon zone) | > 98% |
+| Vuot hang rao ao | Virtual Tripwire / Line Crossing | > 98% |
+| Tu tap dong nguoi | Crowd Counting / Density Estimation | > 90% |
+| Phat hien lua & khoi | Fire/Smoke Detection CNN | > 93% |
+
+### 2.2.3. Hardware Server AI
+
+De xu ly AI real-time cho 20 luong camera HD/Full HD dong thoi, he thong yeu cau:
+
+| Thanh phan | Yeu cau toi thieu |
+|---|---|
+| CPU | Intel Xeon 8 Core hoac AMD |
+| GPU | NVIDIA RTX 4090 (24GB VRAM) |
+| RAM | 32 GB DDR4 |
+| Storage | Re-use |
+| Network | Gigabit LAN / 10GbE |
+| OS | Ubuntu 22.04 LTS / Windows Server 2022 |
+
+### 2.2.4. Giao dien giam sat & canh bao
+
+- Dashboard web-based hoac desktop application: Hien thi live feed tat ca camera
+- Bounding box mau do/xanh theo loai su kien: do = nguy hiem cao, xanh = canh bao
+- Pop-up canh bao tuc thi voi thong tin: Camera ID, loai su kien, thoi gian, anh chup
+- Am thanh: Coi canh bao phan theo muc do, tich hop loa IP hoac relay buzzer
+- Lich su su kien: Luu toan bo voi video clip 30 giay truoc/sau su kien
+- Bao cao thong ke: Theo ngay, tuan, thang theo tung loai su kien va tung camera
+
+---
+
+# 3. SO DO LUONG HE THONG
+
+Luong xu ly tong the cua he thong duoc mo ta nhu sau:
+
+| Buoc | Thanh phan | Mo ta xu ly |
+|---|---|---|
+| 1 | 20x Camera Hanwha | Thu hinh lien tuc, stream RTSP qua mang LAN noi bo |
+| 2 | VMS Server -- Ingest | Nhan va decode 20 luong RTSP song song, phan phoi frame den AI engine |
+| 3 | AI Analytics Engine | Phan tich tung frame: nhan dien doi tuong, su kien theo cac tinh nang da cau hinh |
+| 4 | Event Processor | Phan loai su kien, loc false alarm, sinh metadata (loai, toa do, confidence score) |
+| 5 | Alert & Output | Hien thi bounding box, phat am thanh, gui thong bao, luu video clip su kien |
+| 6 | Storage & Archive | Luu video 90 ngay, luu su kien vao database, ho tro tim kiem/xuat bao cao |
+
+---
+
+# 4. MO TA CHI TIET CAC TINH NANG AI
+
+## 4.1. Phat hien & phan loai con nguoi / dong vat
+
+He thong su dung mo hinh deep learning duoc huan luyen tren tap du lieu lon de nhan dien chinh xac con nguoi trong dieu kien anh sang thuc te (ngay, dem voi ho tro IR camera). Bo loc motion va background separation loai bo nhieu tu cay coi, bong do, giam ti le bao dong gia xuong muc toi thieu.
+
+## 4.2. Phat hien phuong tien & toc do
+
+Module nhan dien phuong tien (xe may, o to, xe tai) ket hop thuat toan tracking da khung hinh (DeepSORT / ByteTrack). Toc do duoc uoc tinh thong qua calibration camera (nhap thong so tieu cu, goc cai dat, chieu cao lap dat) ket hop optical flow hoac marker reference tren mat dat. Phat hien thung xe mo thong qua so sanh shape profile cua xe voi model chuan.
+
+## 4.3. Phat hien xam nhap vung cam
+
+Nguoi quan tri ve truc tiep cac vung polygon tren giao dien cho tung camera. AI kiem tra theo thoi gian thuc xem centroid hoac bounding box cua doi tuong co nam trong vung cam hay khong. Ho tro thiet lap thoi gian trigger (chi canh bao sau N giay xam nhap) de giam false alarm.
+
+## 4.4. Phat hien vuot hang rao ao
+
+Nguoi dung dinh nghia cac duong thang hoac duong gap khuc (virtual tripwire) tren giao dien. He thong phat hien khi doi tuong di qua duong nay, co the cau hinh theo huong (chi phat hien chieu vao, chieu ra, hoac ca hai chieu).
+
+## 4.5. Phat hien tu tap dong nguoi
+
+Su dung crowd counting model (CSRNet / MCNN) de uoc luong mat do nguoi trong vung quan sat. Nguoi dung dat nguong canh bao (vi du: > 5 nguoi trong khu vuc, > 10 nguoi trong 60 giay). He thong hien thi heatmap mat do theo thoi gian thuc.
+
+## 4.6. Phat hien lua va khoi
+
+Mo hinh CNN chuyen biet cho nhan dien lua/khoi duoc toi uu hoa de hoat dong trong dieu kien camera giam sat ngoai troi (mau sac bien doi theo anh sang, flicker). Ti le phat hien som cao, ket hop voi canh bao uu tien cao nhat trong he thong (mau do, am thanh khan cap).
+
+---
+
+# 5. SO SANH PHUONG AN: VMS+AI vs CAMERA AI CHUYEN DUNG
+
+Co 2 phuong an chinh de dap ung yeu cau cua khach hang. Tai lieu nay so sanh chi tiet ca hai phuong an de khach hang co co so ra quyet dinh dau tu phu hop.
+
+## 5.1. Phuong an A: VMS + AI Video Analytics (De xuat chinh)
+
+Tai su dung 20 camera Hanwha hien co, bo sung Server AI va phan mem VMS/Analytics.
+
+| Hang muc | Thong so | Don gia (VND) | Thanh tien (VND) |
+|---|---|---|---|
+| AI Analytics Server (GPU NVIDIA A10/RTX) | 1 bo | To-be update | To-be update |
+| Phan mem VMS (ban quyen 20 kenh) | 1 license | | |
+| Module AI Video Analytics (20 kenh) | 1 license | | |
+| Loa IP canh bao (outdoor) (tuy chon) | 4 bo | | |
+| Cai dat, tich hop, training van hanh | Tron goi | | |
+| **TONG CONG PHUONG AN A** | | | |
+
+## 5.2. Phuong an B: Thay the bang Camera AI chuyen dung
+
+Thay toan bo 20 camera Hanwha hien tai bang camera AI tich hop san tinh nang phan tich truc tiep tren thiet bi (Edge AI).
+
+Chi phi uoc luong gia cho phuong an su dung camera va hang muc di kem, thuc te co the lon hon tuy thoi diem lap dat va cac phat sinh thi cong co the xay ra:
+
+| Hang muc | Thong so | Don gia (VND) | Thanh tien (VND) |
+|---|---|---|---|
+| Camera AI chuyen dung (Edge AI, 8MP) | 20 chiec | | |
+| NVR/VMS quan ly camera AI | 1 he thong | | |
+| Loa IP canh bao (outdoor) | 4 bo | | |
+| Chi phi thao lap, di day lai | 20 diem | | |
+| Cai dat, tich hop, training van hanh | Tron goi | | |
+| **TONG CONG PHUONG AN B** | | | |
+
+## 5.3. Bang so sanh tong hop
+
+| Tieu chi so sanh | Phuong an A: VMS+AI | Phuong an B: Camera AI |
+|---|---|---|
+| Tong chi phi dau tu | To-be update | To-be update |
+| Tai su dung ha tang hien co | Tai su dung 100% camera Hanwha | Phai thay toan bo 20 camera |
+| Chat luong AI phan tich | AI server tap trung -- model cao cap, linh hoat cap nhat | AI edge tren tung camera -- phu thuoc firmware hang |
+| Kha nang tuy chinh AI | Cao -- co the train lai model theo yeu cau dac thu | Thap -- phu thuoc hang camera |
+| Kha nang mo rong | De -- them camera, cap nhat AI khong can doi HW camera | Han che -- phai mua them camera AI |
+| Quan ly tap trung | Co -- 1 giao dien VMS cho toan bo he thong | Phu thuoc NVR/VMS ho tro |
+| Thoi gian trien khai | 2-4 tuan (khong can thao lap camera) | 4-8 tuan (thay camera, di day lai) |
+| Rui ro gian doan he thong | Thap -- camera hien tai van hoat dong trong qua trinh nang cap | Cao -- gian doan toan bo trong thoi gian thi cong |
+| Bao tri & van hanh | Cap nhat AI tap trung tren server, don gian | Cap nhat firmware tung camera, phuc tap hon |
+| Phu hop voi yeu cau KH | Dap ung 100% 6 yeu cau de ra va tuy bien theo yeu cau | Khong chac chan dap ung 100% du 6 yeu cau |
+| Phan mem | De nang cap mo rong tinh nang moi, tich hop voi cac he thong khac | Kho, phu thuoc vao hang hoac phai mua them he thong moi |
+
+## 5.4. Khuyen nghi
+
+**Khuyen nghi lua chon Phuong an A (VMS + AI Video Analytics) vi tai su dung toan bo ha tang camera hien co, do do se tiet kiem chi phi, trien khai nhanh hon, va linh hoat hon trong viec cap nhat/nang cap AI trong tuong lai.**
+
+---
+
+# 6. LO TRINH TRIEN KHAI
+
+| Giai doan | Thoi gian | Noi dung cong viec | Ket qua ban giao |
+|---|---|---|---|
+| Giai doan 1 | Tuan 1 | Khao sat hien truong, kiem tra ha tang mang, camera stream; Thiet ke chi tiet he thong | Tai lieu thiet ke ky thuat chi tiet |
+| Giai doan 2 | Tuan 2-6 | Tuy chinh, phat trien may do phu hop voi nhu cau cua Kefico | He thong Camera AI |
+| Giai doan 3 | Tuan 7 | Lap dat AI Server, cai dat OS va drivers; Cai dat VMS va ket noi camera | He thong VMS van hanh, 20 camera online |
+| Giai doan 3 (tt) | Tuan 8 | Cai dat AI Analytics Engine; Cau hinh cac tinh nang AI (vung cam, tripwire, nguong canh bao...) | AI nhan dien & canh bao hoat dong |
+| Giai doan 4 | Tuan 9 | Fine-tuning tham so AI theo thuc te hien truong; Test tong the, nghiem thu | He thong on dinh, vuot nguong KPI |
+| Ho tro sau trien khai | 3 thang dau | Ho tro ky thuat tu xa; Dieu chinh tham so AI neu can; Training van hanh cho nhan vien | He thong van hanh on dinh |
+
+---
+
+# 7. KPI VA CAM KET CHAT LUONG
+
+| Chi so KPI | Muc tieu | Phuong phap do luong |
+|---|---|---|
+| Ti le phat hien dung (True Positive Rate) | > 95% | Test voi 200 tinh huong mau moi tinh nang |
+| Ti le bao dong gia (False Positive Rate) | < 5% | Thong ke trong 30 ngay van hanh thuc te |
+| Do tre canh bao (Alert Latency) | < 3 giay | Do thoi gian tu khi su kien xay ra den khi canh bao hien thi |
+| Uptime he thong | > 99.5% | Monitoring he thong 24/7 trong 3 thang dau |
+| Xu ly dong thoi | 20 luong camera realtime | Load test toan bo 20 camera cung luc |
+
+---
+
+# 8. BAO HANH VA HO TRO KY THUAT
+
+- Bao hanh phan cung Server AI: 12 thang tai cho, next-business-day replacement
+- Bao tri phan mem VMS & AI: 12 thang cap nhat mien phi, hotfix trong 48 gio
+- Ho tro ky thuat: 8x5 qua hotline va remote support; tuy chon nang cap 24x7
+- Dao tao: 2 ngay training van hanh cho doi ngu ky thuat va bao ve cua khach hang
+- Tuy chon hop dong bao tri nam 2+ voi uu dai 10-15% so voi nam dau
+
+---
+
+# 9. KET LUAN
+
+Giai phap VMS + AI Video Analytics duoc de xuat la phuong an toi uu nhat cho nhu cau nang cap he thong giam sat an ninh cua Kefico, dac biet trong boi canh ha tang camera Hanwha hien co van con chat luong tot va chua khau hao het.
+
+Giai phap nay mang lai loi the ro rang tren cac phuong dien: chi phi dau tu thap hon so voi phuong an thay camera AI, thoi gian trien khai nhanh, linh hoat tuy chinh va nang cap AI, dong thoi dap ung day du 100% cac yeu cau ky thuat de ra.
+
+Chung toi san sang trinh bay truc tiep, demo he thong va thao luan chi tiet hon ve giai phap ky thuat theo lich hen cua quy khach hang.

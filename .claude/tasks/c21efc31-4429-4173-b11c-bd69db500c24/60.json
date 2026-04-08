@@ -1,0 +1,8 @@
+{
+  "id": "60",
+  "subject": "Re-run admin tests 06 và implement Question Bank feature",
+  "description": "Chạy lại run_admin_06_tests.mjs, ghi lại kết quả, implement Question Bank feature cho TC-ADM-120/121/122: Thêm modal ngân hàng câu hỏi trong CreateExamDialog bước 2",
+  "status": "completed",
+  "blocks": [],
+  "blockedBy": []
+}

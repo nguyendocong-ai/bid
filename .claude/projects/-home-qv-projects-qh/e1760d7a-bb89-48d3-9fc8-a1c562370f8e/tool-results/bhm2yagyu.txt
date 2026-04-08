@@ -1,0 +1,1469 @@
+# COMPLETE AUTH & DASHBOARD MODULES DOCUMENTATION
+
+This is a comprehensive extraction of all Auth and Dashboard module documentation from:
+1. `docs/wireframe/WF-01_auth_dashboard.md` - Wireframe specifications
+2. `docs/frontend_implement/PHASE-01_auth_dashboard.md` - Implementation specifications
+3. `sections/13_dang_nhap_sso.md` - Business requirements (SSO specification)
+
+---
+
+## SECTION 1: OVERVIEW & FLOW
+
+### Authentication System Overview
+The system supports TWO authentication methods:
+
+1. **SSO HUE-S (Primary)** - OAuth2/OIDC integration with HUE-S (Sở GD&ĐT Thừa Thiên Huế)
+   - Users redirected to HUE-S authentication portal
+   - HUE-S returns token and redirects back to callback endpoint
+   - System validates token and creates internal session
+
+2. **Internal Fallback** - For system admin or technical accounts not synced with HUE-S
+   - Username/password form on login page
+   - Limited to admin/system accounts in production
+
+### Role-Based Dashboard Routing
+After authentication, system reads `role` from token/session and auto-redirects:
+
+| Role | Dashboard | Screen |
+|------|-----------|--------|
+| QTHT (Quản trị hệ thống / System Admin) | Admin Dashboard | SCR-01-003 |
+| CBQL (Cán bộ quản lý / Manager) | Admin Dashboard (limited perms) | SCR-01-003 |
+| GV (Giáo viên / Teacher) | Teacher Dashboard | SCR-01-004 |
+| HV (Học sinh / Student) | Student Dashboard | SCR-01-005 |
+
+---
+
+## SECTION 2: AUTHENTICATION FLOW DIAGRAMS
+
+### Main Flow
+```
+[User accesses URL]
+         │
+         ▼
+[Has valid session?]
+    │         │
+   Yes       No
+    │         │
+    │         ▼
+    │    SCR-01-001 (Login page)
+    │         │
+    │    ┌────┴─────────────────┐
+    │    │ SSO or Internal Form │
+    │    └────┬─────────────────┘
+    │        │
+    │        ├─► [SSO] → Redirect HUE-S → SCR-01-002 (Callback)
+    │        │
+    │        └─► [Internal Form] → POST /api/auth/login
+    │
+    └────────────────────────────────────────────┐
+                                                  │
+                                    [Verify token]
+                                         │
+                                    ┌────┴──────┐
+                                   OK         FAIL
+                                    │           │
+                                    │           ▼
+                                    │      SCR-01-006 (Error)
+                                    │
+                                [Read role]
+                                    │
+        ┌───────────────────────────┼───────────────────────┐
+        │                           │                       │
+       QTHT/CBQL                   GV                      HV
+        │                           │                       │
+        ▼                           ▼                       ▼
+   SCR-01-003               SCR-01-004                SCR-01-005
+   Admin Dashboard      Teacher Dashboard       Student Dashboard
+```
+
+---
+
+## SECTION 3: SCREEN SPECIFICATIONS
+
+### SCR-01-001: LOGIN PAGE
+
+**Purpose:** Single entry point. Supports both SSO and internal authentication.
+
+**Layout Components:**
+- Logo (SVG/PNG) - School logo at top
+- System title heading - "Hệ thống Quản lý Trường học Thông minh"
+- School name - "Trường THPT Quốc Học Huế"
+- Primary button: "Đăng nhập với tài khoản HUE-S" (SSO redirect)
+- Divider: "hoặc đăng nhập nội bộ"
+- Input fields (internal form):
+  - Username (text input, min 3 chars)
+  - Password (password input with show/hide toggle)
+- Submit button: "Đăng nhập" (secondary style)
+- Links:
+  - "Quên mật khẩu?" (modal or redirect)
+  - "Liên hệ hỗ trợ" (support contact info)
+- Loading overlay (spinner + text during redirect)
+- Error toast (for failed internal login)
+- Footer: Copyright, version info
+
+**Key Features:**
+- SSO button is prominent (primary color, larger size)
+- Form validation:
+  - Username: required, trim, min 3 chars
+  - Password: required, min 6 chars
+- Error handling:
+  - `?error=Credentials` → "Tên đăng nhập hoặc mật khẩu không đúng"
+  - `?error=AccessDenied` → "Tài khoản không có quyền truy cập"
+  - Network error → toast notification
+- Password field shows/hides on click
+- Enter key submits form
+- Responsive: centered card (max-w-md) on mobile
+
+**Business Rules:**
+- BR-01-001: SSO is priority (button more prominent)
+- BR-01-002: If already logged in, auto-redirect to dashboard
+- BR-01-003: Username cannot be empty (trim before validate)
+- BR-01-004: Password cannot be empty, hidden by default
+- BR-01-005: Lock form 15 minutes after 5 failed attempts
+- BR-01-006: Session timeout max 8 hours; warn 5 minutes before expiry
+- BR-01-007: HTTPS mandatory; auto redirect HTTP → HTTPS
+- BR-01-008: Generate random `state` for CSRF protection
+- BR-01-009: Internal login form may be hidden in production
+
+**API Calls:**
+- `GET /api/auth/sso/redirect` - Get HUE-S OAuth2 URL
+- `POST /api/auth/login` - Internal login: `{ username, password }`
+- `GET /api/auth/session/status` - Check current session
+
+**Navigation:**
+- To: SCR-01-002 (SSO success), SCR-01-003/004/005 (internal success), SCR-01-006 (error)
+- From: App root `/`, HTTP 401 redirect, SCR-01-006 retry link
+
+---
+
+### SCR-01-002: SSO CALLBACK / REDIRECT
+
+**Purpose:** Intermediate screen during SSO processing. User doesn't directly interact. Auto-redirects after token verification.
+
+**Layout Components:**
+- Logo (smaller than login page)
+- Animated spinner
+- Progress bar or indeterminate progress
+- Step indicator: 3 steps
+  - Step 1: "Nhận token" (Receive token)
+  - Step 2: "Xác minh" (Verify)
+  - Step 3: "Tạo phiên" (Create session)
+- Status text (updates per step): "Đang xác thực tài khoản..."
+- Progress message: "Vui lòng chờ trong giây lát"
+- Fallback link (after 10 seconds): Manual continue link + back to login
+
+**Error State:**
+- Warning icon + error message
+- "Xác thực không thành công"
+- Retry button, Support link
+
+**Key Features:**
+- Fully automated processing
+- Timeout handling: If no redirect after 10s, show fallback link
+- No user input required
+- Handles all validation internally
+
+**Business Rules:**
+- BR-02-001: Verify `state` parameter (CSRF protection)
+- BR-02-002: Exchange authorization_code for access_token + id_token
+- BR-02-003: Verify JWT signature with HUE-S public key (JWKS)
+- BR-02-004: Check token expiry (`exp` claim)
+- BR-02-005: Map token `role`/`groups` claim to internal role
+- BR-02-006: Create internal session with HttpOnly cookie
+- BR-02-007: 10-second timeout for processing
+- BR-02-008: authorization_code single-use only
+- BR-02-009: Auto-create user in DB if not exists (sync from token)
+
+**API Calls:**
+- `POST /api/auth/sso/callback` - Process callback: `{ code, state }`
+- `GET [HUE-S]/oauth2/token` - Exchange code for token (backend)
+- `GET [HUE-S]/.well-known/jwks.json` - Fetch public key (backend)
+- `GET /api/auth/me` - Get user info after session created
+
+**Navigation:**
+- To: SCR-01-003 (role=QTHT/CBQL), SCR-01-004 (role=GV), SCR-01-005 (role=HV), SCR-01-006 (error)
+- From: HUE-S portal redirect with `code` and `state` parameters
+
+---
+
+### SCR-01-003: ADMIN / MANAGER DASHBOARD
+
+**Purpose:** System overview for System Admins (QTHT) and Managers (CBQL). Shows system statistics, alerts, charts, recent activity, and quick actions.
+
+**Layout Structure:**
+```
+┌─ HEADER ─────────────────────────────────────────────────────┐
+│ Logo | Title | Notification Bell | User Dropdown             │
+├─ SIDEBAR ─────────────────────────────────────────────────────┤
+│ Toggle ≡                                                      │
+│ 🏠 Tổng quan (Dashboard)                                      │
+│ 👥 Quản lý HS (Student Management)                           │
+│ 👩‍🏫 Quản lý GV (Teacher Management)                           │
+│ 🏫 Lớp học (Class Management)                                 │
+│ 📋 Điểm danh (Attendance)                                     │
+│ 📚 Thư viện (Library)                                         │
+│ 📊 Báo cáo (Reports)                                          │
+│ 🔧 Cấu hình (Settings)                                        │
+│ 📷 Camera (Camera Module)                                     │
+│ 🤖 AI (AI Module)                                             │
+│ 📜 Nhật ký (Audit Log)                                        │
+│ ─────────                                                      │
+│ ⚙ Cài đặt (Settings)                                          │
+│ 🚪 Đăng xuất (Logout)                                         │
+├─ MAIN CONTENT ────────────────────────────────────────────────┤
+│                                                                │
+│ Greeting: "Chào mừng, Nguyễn Văn A • Thứ Tư, 11/03/2026"     │
+│                                                                │
+│ [STAT CARDS — ROW 1 (4 columns)]                              │
+│ ┌─────────────┐ ┌─────────────┐ ┌─────────────┐ ┌──────────┐│
+│ │ 👨‍🎓HS       │ │ 👩‍🏫GV       │ │ 🏛 Lớp học  │ │📋Điểm    ││
+│ │ 1,248       │ │ 87          │ │ 32          │ │danh hôm  ││
+│ │ ▲ +5/month  │ │ ▲ +2/month  │ │             │ │nay: 94.2%││
+│ └─────────────┘ └─────────────┘ └─────────────┘ └──────────┘│
+│                                                                │
+│ [STAT CARDS — ROW 2 (4 columns)]                              │
+│ ┌─────────────┐ ┌─────────────┐ ┌─────────────┐ ┌──────────┐│
+│ │ 📚 Thư viện │ │ 📝 Kỳ thi   │ │📊 Khảo sát │ │🔴Cảnh báo││
+│ │ 2,345       │ │ 3           │ │ 2           │ │hệ thống: ││
+│ │ tài liệu    │ │ (7 ngày)    │ │             │ │1          ││
+│ └─────────────┘ └─────────────┘ └─────────────┘ └──────────┘│
+│                                                                │
+│ [ROW 3 — 2 columns]                                            │
+│ ┌──────────────────────────────┐  ┌────────────────────────┐ │
+│ │ Biểu đồ Điểm danh 7 ngày    │  │ Cảnh báo & Thông báo  │ │
+│ │ % ▲                          │  │                        │ │
+│ │100│ ■ ■   ■                 │  │ 🔴 Camera C3 offline  │ │
+│ │ 95│   ■ ■  ■ ■              │  │    From: 10/03 08:30  │ │
+│ │ 90│────────────► Days       │  │ [Handle]              │ │
+│ │   └──────────────────────────┘  │                        │ │
+│ │                                  │ 🟡 15 HS absent today │ │
+│ │                                  │ [See details]         │ │
+│ │                                  │                        │ │
+│ │                                  │ 🟢 HUE-S sync: OK    │ │
+│ │                                  │    Last: 06:00 today  │ │
+│ │                                  └────────────────────────┘ │
+│                                                                │
+│ [QUICK ACCESS SHORTCUTS — 3×2 grid]                          │
+│ ┌──────────────┐ ┌──────────────┐ ┌──────────────┐          │
+│ │📚 Quản lý LS │ │👤 User Mgmt  │ │📷 Attendance │          │
+│ └──────────────┘ └──────────────┘ └──────────────┘          │
+│ ┌──────────────┐ ┌──────────────┐ ┌──────────────┐          │
+│ │📝 Question   │ │📖 Library    │ │⚙️ Settings  │          │
+│ │  Bank        │ │             │ │              │          │
+│ └──────────────┘ └──────────────┘ └──────────────┘          │
+│                                                                │
+│ [RECENT ACTIVITY]                                             │
+│ ┌────────────────────────────────────────────┐              │
+│ │ Recent Activity              [See all ▼]   │              │
+│ ├────────────────────────────────────────────┤              │
+│ │ 🔵 09:12 admin: Updated HS info (Trần Thị B - 12A1) │
+│ │ 🟢 08:55 system: HUE-S sync completed (1,248) │
+│ │ 🟡 08:30 admin: Added new teacher (Lê Văn C - Math) │
+│ │ 🔵 07:45 system: Auto backup completed │
+│ └────────────────────────────────────────────┘              │
+│                                                                │
+└──────────────────────────────────────────────────────────────┘
+```
+
+**Stat Cards Details:**
+- Row 1:
+  - Students: Total count + monthly change
+  - Teachers: Total count + monthly change
+  - Classes: Total active classes
+  - Attendance Today: Percentage + trend
+- Row 2:
+  - Library: Total items on loan
+  - Upcoming Exams: Count within 7 days
+  - Open Surveys: Count of active surveys
+  - System Alerts: Count with alert status
+
+**Charts:**
+1. **Attendance Line Chart (7 days)**
+   - X-axis: Days (T2-CN)
+   - Y-axis: Percentage (0-100%)
+   - Color: Module-specific
+   - Hover tooltip
+
+2. **Class Students Bar Chart (coming)**
+   - X-axis: Class names
+   - Y-axis: Student count
+   - Color by class
+
+**Alerts Panel:**
+- Show 3 severity levels: 🔴 (critical), 🟡 (warning), 🟢 (info)
+- Display most recent first
+- Each item has action button
+
+**Quick Shortcuts (6 buttons):**
+- Add Student, Add Teacher, Create Class
+- Export Report, Attendance, Configure AI
+
+**Recent Activity:**
+- Show 4 most recent entries
+- Display: timestamp, actor, action, resource
+- "See all" link to full audit log
+
+**Key Features:**
+- Real-time stat card updates (refresh every 5 min or WebSocket)
+- Responsive grid: 4 cols → 2 cols (tablet) → 1 col (mobile)
+- Export button (CSV or PDF)
+- Module-colored cards
+
+**Permissions:**
+- QTHT: Full access to all features
+- CBQL: Limited access (no system settings, AI config, camera tech, audit log)
+
+**Business Rules:**
+- BR-03-001: Only QTHT and CBQL can access
+- BR-03-002: CBQL has narrower permissions
+- BR-03-003: Stat cards auto-refresh every 5 minutes
+- BR-03-004: Critical alerts (red) displayed prominently
+- BR-03-005: Quick access filtered by role
+- BR-03-006: Recent activity shows 4 entries only
+- BR-03-007: Show HUE-S sync status; yellow alert if error
+
+**API Calls:**
+- `GET /api/dashboard/admin/summary` - All stat cards
+- `GET /api/dashboard/admin/alerts` - Current system alerts
+- `GET /api/dashboard/admin/attendance-chart` - 7-day attendance data
+- `GET /api/audit-log/recent?limit=4` - 4 recent activities
+- `GET /api/sync/hues/status` - HUE-S sync status
+- `GET /api/notifications?unread=true` - Unread notification count
+
+**Navigation:**
+- Sidebar: All management modules
+- Stat cards: Drill down to respective modules
+- Alerts: See alert details
+- Quick shortcuts: Module direct access
+- User dropdown: Profile, Change password, Logout
+- Notification bell: View/manage notifications
+
+---
+
+### SCR-01-004: TEACHER DASHBOARD
+
+**Purpose:** Daily teaching view for teachers. Shows schedule, classes, attendance, and assignments needing grading.
+
+**Layout Structure:**
+```
+┌─ HEADER ─────────────────────────────────────────────────────┐
+│ Logo | Title | Bell (2) | User "Nguyễn Thị Hương (GV)" ▾     │
+├─ SIDEBAR ─────────────────────────────────────────────────────┤
+│ 🏠 Tổng quan (Dashboard)                                      │
+│ 📅 Lịch dạy (Schedule)                                        │
+│ 🏫 Lớp của tôi (My Classes)                                   │
+│ 📋 Điểm danh (Attendance)                                     │
+│ 📝 Bài tập (Assignments)                                      │
+│ 📊 Báo cáo (Reports)                                          │
+│ 💬 Nhắn tin (Messaging)                                       │
+│ 🚪 Đăng xuất (Logout)                                         │
+├─ MAIN CONTENT ────────────────────────────────────────────────┤
+│                                                                │
+│ Greeting: "Xin chào, cô Hương! • Thứ Tư, 11/03/2026 • 07:45" │
+│                                                                │
+│ [STAT CARDS — 4 columns]                                       │
+│ ┌──────────────┐ ┌──────────────┐ ┌──────────────┐ ┌────────┐│
+│ │🏫 Lớp phụ   │ │📋 Tiết hôm   │ │👨‍🎓HS vắng   │ │📝Bài   ││
+│ │ trách       │ │  nay         │ │ hôm nay      │ │cần chấm││
+│ │ 4 lớp       │ │ 3 tiết       │ │ 5 HS         │ │ 12 bài││
+│ └──────────────┘ └──────────────┘ └──────────────┘ └────────┘│
+│                                                                │
+│ [ROW 2 — 2 columns]                                            │
+│ ┌──────────────────────────────┐  ┌────────────────────────┐ │
+│ │ Lịch dạy hôm nay (11/03)    │  │ Thông báo từ NHT      │ │
+│ ├──────────────────────────────┤  ├────────────────────────┤ │
+│ │ ⏰ 07:15 Toán 11 - Lớp 11A1 │  │ 📌 11/03 Họp HĐ GD   │ │
+│ │ Phòng 201                   │  │ lúc 16:00             │ │
+│ │ [● Attend now]              │  │                        │ │
+│ │ ───────────────────────     │  │ 📌 12/03 Submit grade │ │
+│ │ ⏰ 09:00 Toán 12 - Lớp 12A3 │  │ book by 17:00         │ │
+│ │ Phòng 305                   │  │                        │ │
+│ │ [Preview]                   │  │ 📌 15/03 1-hour exam  │ │
+│ │ ───────────────────────     │  │ Math 11 - Enter score │ │
+│ │ ⏰ 13:30 Toán 10 - Lớp 10A2 │  └────────────────────────┘ │
+│ │ Phòng 102                   │                                │
+│ │ [Preview]                   │  ┌────────────────────────┐ │
+│ └──────────────────────────────┘  │ My Classes            │ │
+│                                    ├────────────────────────┤ │
+│ [QUICK ATTENDANCE]                │ 10A2  Math   45HS [►] │ │
+│ ┌──────────────────────────────┐  │ 11A1  Math   43HS [►] │ │
+│ │ Class: [10A2 ▾] Period: [1▾]│  │ 12A3  Math   42HS [►] │ │
+│ │                              │  │ 11A3  Science 44HS [►]│ │
+│ │ ┌──┬────────────┬──────────┐ │  └────────────────────────┘ │
+│ │ │#│ Student    │ Status   │ │                                │
+│ │ ├──┼────────────┼──────────┤ │                                │
+│ │ │1 │ Nguyễn V An│ ✅ Có   │ │                                │
+│ │ │2 │ Trần Thị B │ ✅ Có   │ │                                │
+│ │ │3 │ Lê M Cương │ ❌ Vắng │ │                                │
+│ │ │..│ ...        │ ...     │ │                                │
+│ │ └──┴────────────┴──────────┘ │                                │
+│ │ [Save attendance] [Full view] │                                │
+│ └──────────────────────────────┘                                │
+│                                                                │
+└──────────────────────────────────────────────────────────────┘
+```
+
+**Stat Cards:**
+- Classes Teaching: Total count
+- Periods Today: Today's lesson count
+- Students Absent Today: Count without excuse
+- Assignments Needing Grading: Count of ungraded submissions
+
+**Schedule Section:**
+- Timeline of today's lessons in order
+- Display: Time - Subject - Class - Room
+- Action buttons:
+  - [● Attend now] - For current/upcoming period (30 min window)
+  - [Preview] - View class details
+- Expandable to show full day schedule
+
+**Announcements Panel:**
+- Display recent announcements from school administration
+- Pin important ones (📌 prefix)
+- Latest first
+
+**Quick Attendance:**
+- Dropdown: Select class + period
+- Student checklist table
+- Checkbox/toggle per student
+- Timestamp tracking
+- [Save] button (auto-complete in Firebase)
+- [Full view] link to full attendance module
+- Only available 30 min before/after lesson time
+
+**My Classes Widget:**
+- List of all classes taught
+- Display: Class code - Subject - Student count - [►] link to class
+
+**Key Features:**
+- Gender-aware greeting ("cô/thầy" based on teacher record)
+- Today-focused (auto-loads today's schedule)
+- Quick actions for current periods only
+- Real-time absence tracking
+
+**Business Rules:**
+- BR-04-001: Only teachers can access
+- BR-04-002: Schedule loads current day automatically
+- BR-04-003: Absent count only includes unexcused absences for taught classes
+- BR-04-004: Quick attendance saves temporarily, needs EOD confirmation
+- BR-04-005: Ungraded assignment count only includes submitted assignments
+- BR-04-006: Pinned announcements displayed prominently
+- BR-04-007: Quick attendance only available 30 min before/after lesson
+
+**API Calls:**
+- `GET /api/dashboard/teacher/summary` - Stat cards
+- `GET /api/schedule/today?teacherId={id}` - Today's schedule
+- `GET /api/classes?teacherId={id}` - All taught classes
+- `GET /api/announcements?target=teacher&limit=5` - School announcements
+- `GET /api/attendance/class/{classId}?date=today` - Class attendance today
+- `POST /api/attendance/submit` - Submit quick attendance
+- `GET /api/notifications?unread=true` - Unread count
+
+**Navigation:**
+- Full schedule: sidebar or schedule section
+- Class details: [►] in My Classes
+- Full attendance: [Full view] button
+- Assignments/grading: sidebar
+- Reports: sidebar
+- Messaging: bell icon or sidebar
+
+---
+
+### SCR-01-005: STUDENT DASHBOARD
+
+**Purpose:** Personal learning hub for students. Shows schedule, attendance status, library books, assignments due, and grades.
+
+**Layout Structure:**
+```
+┌─ HEADER ─────────────────────────────────────────────────────┐
+│ Logo | Title | Bell (5) | User "Trần Thị Mai (12A1)" ▾       │
+├─ SIDEBAR ─────────────────────────────────────────────────────┤
+│ 🏠 Trang chủ (Home)                                            │
+│ 📅 Lịch học (Schedule)                                        │
+│ 📋 Điểm danh (Attendance)                                     │
+│ 📚 Thư viện (Library)                                         │
+│ 📝 Bài tập (Assignments)                                      │
+│ 📊 Kết quả (Results)                                          │
+│ 💬 Thông báo (Notifications)                                  │
+│ 🏅 Thành tích (Achievements)                                  │
+│ 🚪 Đăng xuất (Logout)                                         │
+├─ MAIN CONTENT ────────────────────────────────────────────────┤
+│                                                                │
+│ Greeting: "👋 Xin chào, Mai! | Lớp 12A1 | Thứ Tư, 11/03/2026"│
+│                                                                │
+│ [STAT CARDS — 4 columns]                                       │
+│ ┌──────────────┐ ┌──────────────┐ ┌──────────────┐ ┌────────┐│
+│ │✅ Điểm danh │ │📚 Thư viện  │ │📝 Bài tập  │ │🏆Xếp   ││
+│ │ hôm nay     │ │ đã mượn     │ │ sắp đến hạn│ │ loại HK1││
+│ │ Có mặt      │ │ 2 cuốn     │ │ 3 bài      │ │ Giỏi   ││
+│ │ 5/5 tiết    │ │(hạn 5 ngày)│ │ (2 ngày)   │ │ 8.7 ĐTB││
+│ └──────────────┘ └──────────────┘ └──────────────┘ └────────┘│
+│                                                                │
+│ [ROW 2 — 2 columns]                                            │
+│ ┌───────────────────────────────┐  ┌──────────────────────┐│
+│ │ Lịch học hôm nay (11/03)    │  │ Điểm danh tuần này  ││
+│ ├───────────────────────────────┤  ├──────────────────────┤│
+│ │ T1 07:15 Toán - GV Hương    │  │ T2  T3  T4  T5  T6  ││
+│ │ Phòng 201 ✅ Đã điểm danh   │  │ ✅  ✅  ✅  ✅  ✅  ││
+│ │ ───────────────────────────  │  │                      ││
+│ │ T2 08:55 Văn - GV Lan       │  │ 5/5 tiết có mặt HN  ││
+│ │ Phòng 103 ✅ Đã điểm danh   │  │ Chuỗi có mặt: 12 d  ││
+│ │ ───────────────────────────  │  └──────────────────────┘│
+│ │ T3 10:50 Anh - GV Minh      │                             │
+│ │ Phòng 405 🕐 Sắp tới        │  ┌──────────────────────┐│
+│ │ ───────────────────────────  │  │ Thông báo / Bài tập││
+│ │ T4 13:30 Lý - GV Dũng       │  ├──────────────────────┤│
+│ │ Phòng 201 ○ Chưa đến        │  │ 📌 GV Hương: Submit││
+│ │ ───────────────────────────  │  │    Math ch3 by 13/03││
+│ │ T5 15:20 Hóa - GV Thu       │  │    23:59            ││
+│ │ Phòng 302 ○ Chưa đến        │  │ [Do assignment]     ││
+│ │                             │  │ ─────────────────   ││
+│ │                             │  │ 📌 School: Exam on  ││
+│ │                             │  │    20/03 - See sched││
+│ │                             │  │ [View schedule]     ││
+│ │                             │  └──────────────────────┘│
+│ └───────────────────────────────┘                             │
+│                                                                │
+│ [RECENT LEARNING RESULTS]                                     │
+│ ┌────────────────────────────────────────────┐               │
+│ │ Kết quả học tập gần đây      [Xem thêm ▼]│               │
+│ ├─────────┬────────┬────────┬───────────────┤               │
+│ │ Môn     │ Loại   │ Điểm   │ Xếp loại    │               │
+│ ├─────────┼────────┼────────┼───────────────┤               │
+│ │ Toán    │ 15 phút│ 8.5    │ Giỏi        │               │
+│ │ Văn     │ 1 tiết│ 7.5    │ Khá         │               │
+│ │ Anh     │ 15 phút│ 9.0    │ Giỏi        │               │
+│ │         │       │        │ [See more ▼]│               │
+│ └─────────┴────────┴────────┴───────────────┘               │
+│                                                                │
+└──────────────────────────────────────────────────────────────┘
+```
+
+**Stat Cards:**
+- Attendance Today: Status (present/absent/excused) + period count
+- Library Books Borrowed: Count + due date
+- Assignments Due Soon: Count within deadline + days remaining
+- Term Grade / Ranking: GPA + rank/classification
+
+**Schedule Section:**
+- Today's lessons in order
+- Display: Period - Time - Subject - Teacher - Classroom - Attendance Status
+- Status indicators:
+  - ✅ Đã điểm danh (Attended - past)
+  - 🕐 Sắp tới (Upcoming - within 30 min)
+  - ○ Chưa đến (Not yet - future)
+
+**Attendance Week Panel:**
+- Calendar grid: Monday-Sunday
+- Color coding:
+  - ✅ Green: Present
+  - ❌ Red: Absent
+  - ⚠️ Yellow: Excused
+  - ○ Gray: No class
+- Show attendance streak (gamification)
+
+**Notifications & Assignments Panel:**
+- Mixed notifications and assignment deadlines
+- Priority sorting: Urgent (red badge) first
+- Pinned announcements (📌)
+- Action links: [Do assignment], [View schedule], etc.
+
+**Recent Grades Table:**
+- Display: Subject - Test Type - Score - Classification
+- Link [See more] to full grades page
+- Latest 5 entries only
+
+**Key Features:**
+- Student-friendly, encouraging tone
+- Attendance streak badge (gamification)
+- Clear deadline indicators (color-coded badges)
+- Personal data isolation (no cross-student viewing)
+- Mobile-optimized layout
+- Achievement badges
+
+**Permissions:**
+- Students only see their own data
+- Cannot modify any data (read-only)
+
+**Business Rules:**
+- BR-05-001: Only students can access
+- BR-05-002: All API calls filtered by student ID
+- BR-05-003: Schedule auto-loads current day
+- BR-05-004: Attendance updates real-time (WebSocket or 2-min polling)
+- BR-05-005: Assignment badge: orange if ≤2 days, red if overdue
+- BR-05-006: Attendance streak resets on unexcused absence
+- BR-05-007: Cannot access other student data
+- BR-05-008: Cannot modify own attendance record
+
+**API Calls:**
+- `GET /api/dashboard/student/summary` - Stat cards
+- `GET /api/schedule/today?studentId={id}` - Today's schedule
+- `GET /api/attendance/student/{id}?week=current` - Current week attendance
+- `GET /api/assignments/upcoming?studentId={id}&days=7` - Assignments due in 7 days
+- `GET /api/grades/recent?studentId={id}&limit=5` - Recent test scores
+- `GET /api/announcements?target=student&classId={id}&limit=5` - Class announcements
+- `GET /api/library/borrowed?studentId={id}` - Borrowed books
+- `GET /api/notifications?unread=true` - Unread notification count
+
+**Navigation:**
+- Full schedule: Click schedule section or sidebar
+- Attendance details: Click attendance stat or sidebar
+- Library: Click books stat or sidebar
+- Assignments: [Do assignment] buttons or sidebar
+- Grades: [See more] link or sidebar
+- Notifications: Bell icon or sidebar
+
+---
+
+### SCR-01-006: ERROR PAGE
+
+**Purpose:** Display authentication/authorization errors with user-friendly messages and recovery options.
+
+**Layout Structure:**
+```
+┌────────────────────────────────────┐
+│ Small Logo (top)                   │
+├────────────────────────────────────┤
+│ [ERROR ICON — varies by type]     │
+│                                    │
+│ 🔐 Không có quyền truy cập       │
+│ (403 / 401 / SSO Error)           │
+│                                    │
+│ Error Code: AUTH-403              │
+│                                    │
+│ Friendly error message:           │
+│ "Tài khoản của bạn không có      │
+│  quyền truy cập trang này.       │
+│  Vui lòng liên hệ quản trị viên." │
+│                                    │
+│ [🏠 About home] [primary]         │
+│ [🔑 Login again] [secondary]      │
+│ [📞 Contact support] [outline]    │
+│                                    │
+│ [▶ View technical details]        │
+│ (collapsed by default)            │
+│ ┌────────────────────────────┐   │
+│ │ Error: invalid_token       │   │
+│ │ TraceID: abc123-def456     │   │
+│ │ Time: 2026-03-11 07:45 UTC │   │
+│ └────────────────────────────┘   │
+└────────────────────────────────────┘
+
+Footer: Support contact info
+```
+
+**Error Type Variations:**
+
+| Error Type | Icon | Message | Status |
+|-----------|------|---------|--------|
+| Wrong password | 🔑 | "Username or password incorrect" | 401 |
+| Account locked | 🔒 | "Account locked - Try again in: 14m 32s" [countdown] | 401 |
+| Token expired | ⏰ | "Session expired. Please login again." | 401 |
+| SSO failed | 🏛 | "Could not connect HUE-S. Try again or use internal login." | 503 |
+| Access denied | 🔐 | "Your account does not have access to this page." | 403 |
+| State mismatch | ⚠️ | "Session invalid (security error). Please try again." | 400 |
+| Account inactive | 👤 | "Account not activated. Contact admin." | 403 |
+| Not found | ❌ | "Page not found. Return to home." | 404 |
+
+**Components:**
+- Logo (small, top)
+- Icon (large, color-coded)
+- Title heading (H2)
+- Error code badge
+- Friendly explanation paragraph
+- Action buttons: Primary (Go home), Secondary (Login again), Outline (Contact support)
+- Technical details accordion (collapsed)
+- Support modal (phone, email, hours)
+- Footer
+
+**Key Features:**
+- No technical jargon in main message
+- Countdown timer for locked accounts (server-side calculated)
+- Technical details hidden by default
+- Trace ID for IT support
+- Contact support modal
+
+**Business Rules:**
+- BR-06-001: No stack traces or sensitive info exposed
+- BR-06-002: Technical details accordion collapsed by default
+- BR-06-003: Every error must have Trace ID
+- BR-06-004: Countdown for locked accounts calculated server-side
+- BR-06-005: "Go home" button smart: if session valid → dashboard, else → login
+- BR-06-006: Don't expose security mechanism details
+- BR-06-007: Audit log all auth errors (IP, timestamp, user agent)
+- BR-06-008: Normal 401 auto-redirects to login (doesn't show error page)
+- BR-06-009: Error page is public (no session required)
+
+**API Calls:**
+- `POST /api/auth/logout` - Clear session for "Login again"
+- `GET /api/auth/session/status` - Check session for "Go home" button
+- `POST /api/audit-log/error` - Log error from client
+
+**Navigation:**
+- To: SCR-01-001 (login), SCR-01-003/004/005 (dashboard if session valid)
+- From: Failed login, failed callback, 403/401 errors, page not found
+
+---
+
+## SECTION 4: AUTHENTICATION DATA FLOW
+
+### Session Lifecycle
+
+```
+[Login attempt]
+      │
+      ├─► SSO Flow:
+      │   ├─ Generate state (CSRF token)
+      │   ├─ Redirect to HUE-S with state
+      │   ├─ HUE-S returns: code + state
+      │   ├─ Server validates state
+      │   ├─ Exchange code for token
+      │   ├─ Verify JWT signature
+      │   ├─ Extract role, userID, email
+      │   ├─ Create/update user in DB
+      │   ├─ Generate session ID
+      │   ├─ Set HttpOnly cookie
+      │   └─ Redirect to dashboard
+      │
+      └─► Internal Flow:
+          ├─ POST /api/auth/login
+          ├─ Validate credentials
+          ├─ Check account status (active, not locked)
+          ├─ Verify password hash
+          ├─ Generate session ID
+          ├─ Set HttpOnly cookie
+          └─ Redirect to dashboard
+
+[Session Active]
+      │
+      ├─ Every request includes cookie
+      ├─ Middleware validates session
+      ├─ Route guard checks role
+      └─ Render page
+
+[Session Expiry]
+      │
+      └─► On any request:
+          ├─ Session not found or expired
+          ├─ Delete session from store
+          ├─ Clear cookie
+          ├─ Redirect to login page
+          └─ Show optional error toast
+```
+
+### JWT Token Structure (HUE-S)
+
+```json
+{
+  "header": {
+    "alg": "RS256",
+    "typ": "JWT"
+  },
+  "payload": {
+    "sub": "huesId-123",
+    "name": "Nguyễn Văn A",
+    "email": "nguyenvana@hue.edu.vn",
+    "role": "teacher",
+    "groups": ["GV", "THPT"],
+    "unit_id": "unit-001",
+    "iat": 1234567890,
+    "exp": 1234571490
+  },
+  "signature": "..."
+}
+```
+
+### Role Mapping (HUE-S → Internal)
+
+| HUE-S Claim | Internal Role | Dashboard | Permissions |
+|------------|---------------|-----------|------------|
+| admin, system_admin | QTHT | Admin (SCR-01-003) | All systems |
+| manager, cbql, principal | CBQL | Admin (SCR-01-003) | Limited (no system config) |
+| teacher, giaovien | GV | Teacher (SCR-01-004) | Teaching only |
+| student, hocsinh | HV | Student (SCR-01-005) | Student features only |
+| (undefined) | — | Error (SCR-01-006) | None |
+
+---
+
+## SECTION 5: IMPLEMENTATION ARCHITECTURE
+
+### File Structure
+
+```
+src/
+├── app/
+│   ├── (auth)/
+│   │   └── login/
+│   │       └── page.tsx                    # SCR-01-001
+│   ├── (dashboard)/
+│   │   └── page.tsx                        # Role-based routing to SCR-01-003/004/005
+│   ├── auth/
+│   │   └── callback/
+│   │       └── page.tsx                    # SCR-01-002 callback
+│   ├── unauthorized/
+│   │   └── page.tsx                        # SCR-01-006 (403)
+│   ├── error.tsx                           # Global error boundary
+│   ├── not-found.tsx                       # 404 page
+│   ├── api/
+│   │   └── auth/
+│   │       └── [...nextauth]/
+│   │           └── route.ts                # NextAuth handlers
+│   ├── layout.tsx                          # Root layout
+│   └── middleware.ts                       # Session validation + role guard
+│
+├── lib/
+│   ├── auth.ts                             # NextAuth v5 configuration
+│   └── auth-client.ts                      # Client-side auth utilities
+│
+├── features/
+│   ├── auth/
+│   │   ├── components/
+│   │   │   ├── LoginForm.tsx               # Internal form
+│   │   │   ├── SSOButton.tsx               # HUE-S button
+│   │   │   ├── AuthError.tsx               # Error messages
+│   │   │   └── PasswordField.tsx           # Show/hide toggle
+│   │   ├── hooks/
+│   │   │   └── useAuth.ts                  # Session + role info
+│   │   └── types/
+│   │       └── auth.types.ts               # TypeScript interfaces
+│   │
+│   └── dashboard/
+│       ├── components/
+│       │   ├── AdminDashboard.tsx          # SCR-01-003
+│       │   ├── TeacherDashboard.tsx        # SCR-01-004
+│       │   ├── StudentDashboard.tsx        # SCR-01-005
+│       │   ├── StatCard.tsx                # Reusable stat card
+│       │   ├── RecentActivity.tsx          # Activity list
+│       │   ├── QuickShortcuts.tsx          # Shortcut grid
+│       │   └── Charts.tsx                  # ECharts wrappers
+│       ├── api/
+│       │   └── dashboard.api.ts            # API calls (TanStack Query)
+│       ├── hooks/
+│       │   ├── useDashboardSummary.ts      # Query hook
+│       │   ├── useDashboardCharts.ts       # Chart data query
+│       │   └── useRecentActivity.ts        # Activity query
+│       └── types/
+│           └── dashboard.types.ts          # Interfaces
+│
+└── middleware.ts                            # NextAuth + role middleware
+```
+
+### NextAuth v5 Configuration
+
+```typescript
+// lib/auth.ts
+export const auth = new NextAuth({
+  providers: [
+    // HUE-S OAuth2/OIDC
+    {
+      id: 'hues',
+      name: 'HUE-S Portal',
+      type: 'oidc',
+      issuer: process.env.HUES_ISSUER,
+      clientId: process.env.HUES_CLIENT_ID,
+      clientSecret: process.env.HUES_CLIENT_SECRET,
+      authorization: { params: { scope: 'openid profile email' } },
+    },
+    // Internal credentials fallback
+    {
+      id: 'credentials',
+      name: 'Internal Login',
+      type: 'credentials',
+      credentials: {
+        username: { label: 'Username', type: 'text' },
+        password: { label: 'Password', type: 'password' },
+      },
+      authorize: async (credentials) => {
+        // Verify username/password against DB
+        // Return user object or null
+      },
+    },
+  ],
+  callbacks: {
+    async jwt({ token, account, profile }) {
+      if (account?.provider === 'hues') {
+        // Fetch user role from internal API
+        const userInfo = await fetchUserFromHUES(profile?.sub)
+        token.role = userInfo.role
+        token.unitId = userInfo.unitId
+        token.huesId = profile?.sub
+      }
+      return token
+    },
+    async session({ session, token }) {
+      session.user.role = token.role
+      session.user.unitId = token.unitId
+      session.user.huesId = token.huesId
+      return session
+    },
+    async redirect({ url, baseUrl }) {
+      // Redirect based on role
+      if (url.startsWith(baseUrl)) return url
+      return '/dashboard'
+    },
+  },
+  pages: {
+    signIn: '/login',
+    error: '/login',
+  },
+  session: {
+    strategy: 'jwt',
+    maxAge: 8 * 60 * 60, // 8 hours
+  },
+  events: {
+    async signIn({ user, isNewUser }) {
+      // Audit log
+    },
+    async signOut() {
+      // Cleanup
+    },
+  },
+})
+
+export const { handlers, auth } = NextAuth(config)
+```
+
+### Middleware (Route Protection)
+
+```typescript
+// middleware.ts
+import { auth } from '@/lib/auth'
+
+export const middleware = auth((req) => {
+  const { pathname } = req.nextUrl
+  
+  // Public routes
+  if (pathname.startsWith('/login') || pathname.startsWith('/public')) {
+    return
+  }
+  
+  // Protected routes
+  if (pathname.startsWith('/dashboard')) {
+    if (!req.auth) {
+      return Response.redirect(new URL('/login', req.nextUrl))
+    }
+    
+    // Role guard
+    const role = req.auth?.user?.role
+    if (pathname.startsWith('/dashboard/admin') && !['QTHT', 'CBQL'].includes(role)) {
+      return Response.redirect(new URL('/unauthorized', req.nextUrl))
+    }
+  }
+})
+
+export const config = {
+  matcher: ['/(dashboard)/:path*', '/(gddt)/:path*'],
+}
+```
+
+### useAuth Hook
+
+```typescript
+// features/auth/hooks/useAuth.ts
+import { useSession, signOut } from 'next-auth/react'
+
+export function useAuth() {
+  const { data: session, status } = useSession()
+  
+  return {
+    user: session?.user,
+    role: session?.user?.role,
+    isAuthenticated: status === 'authenticated',
+    isLoading: status === 'loading',
+    isAdmin: session?.user?.role === 'QTHT',
+    isManager: session?.user?.role === 'CBQL',
+    isTeacher: session?.user?.role === 'GV',
+    isStudent: session?.user?.role === 'HV',
+    hasRole: (roles: Role[]) => roles.includes(session?.user?.role),
+    signOut: () => signOut({ callbackUrl: '/login' }),
+  }
+}
+```
+
+### Dashboard API Layer
+
+```typescript
+// features/dashboard/api/dashboard.api.ts
+import { queryClient } from '@/lib/query-client'
+
+const BASE_URL = '/api/dashboard'
+
+export const dashboardAPI = {
+  // Admin
+  getAdminSummary: async () => {
+    const res = await fetch(`${BASE_URL}/admin/summary`)
+    return res.json()
+  },
+  
+  // Teacher
+  getTeacherSummary: async () => {
+    const res = await fetch(`${BASE_URL}/teacher/summary`)
+    return res.json()
+  },
+  
+  // Student
+  getStudentSummary: async () => {
+    const res = await fetch(`${BASE_URL}/student/summary`)
+    return res.json()
+  },
+  
+  // Charts
+  getAttendanceChart: async (days = 7) => {
+    const res = await fetch(`${BASE_URL}/charts/attendance?days=${days}`)
+    return res.json()
+  },
+  
+  // Activity
+  getRecentActivity: async (limit = 5) => {
+    const res = await fetch(`${BASE_URL}/activity?limit=${limit}`)
+    return res.json()
+  },
+}
+
+// TanStack Query hooks
+export function useDashboardSummary() {
+  const { data: session } = useSession()
+  
+  return useQuery({
+    queryKey: ['dashboard', 'summary', session?.user?.role],
+    queryFn: async () => {
+      const role = session?.user?.role
+      if (role === 'QTHT' || role === 'CBQL') {
+        return dashboardAPI.getAdminSummary()
+      } else if (role === 'GV') {
+        return dashboardAPI.getTeacherSummary()
+      } else if (role === 'HV') {
+        return dashboardAPI.getStudentSummary()
+      }
+    },
+    staleTime: 5 * 60 * 1000, // 5 minutes
+    enabled: !!session,
+  })
+}
+```
+
+---
+
+## SECTION 6: ENVIRONMENT VARIABLES
+
+```env
+# NextAuth
+NEXTAUTH_URL=http://localhost:3000
+NEXTAUTH_SECRET=<generated-secret>
+
+# HUE-S OAuth2/OIDC
+HUES_CLIENT_ID=your-client-id
+HUES_CLIENT_SECRET=your-client-secret
+HUES_ISSUER=https://sso.hue.edu.vn
+
+# Internal Auth
+INTERNAL_AUTH_ENABLED=true
+
+# API
+NEXT_PUBLIC_API_URL=http://localhost:3000/api
+
+# Features
+NEXT_PUBLIC_SSO_ENABLED=true
+NEXT_PUBLIC_INTERNAL_LOGIN_ENABLED=true
+```
+
+---
+
+## SECTION 7: VALIDATION & BUSINESS RULES
+
+### Comprehensive Business Rules Matrix
+
+#### Authentication (SCR-01-001)
+
+| Rule ID | Category | Description | Enforcement |
+|---------|----------|-------------|------------|
+| BR-01-001 | UI/UX | SSO button more prominent | Primary color, larger size |
+| BR-01-002 | Behavior | Auto-redirect if session valid | Middleware check |
+| BR-01-003 | Input | Username required + trim | Zod validation |
+| BR-01-004 | Input | Password required, hidden | Zod validation, input type |
+| BR-01-005 | Security | Rate limiting: 5 attempts = 15 min lock | Server-side counter + Redis |
+| BR-01-006 | Session | Max session 8 hours | JWT exp claim |
+| BR-01-007 | Security | HTTPS mandatory | Redirect middleware |
+| BR-01-008 | Security | CSRF state generation | Random crypto bytes |
+| BR-01-009 | Deployment | Hide internal form in production | ENV var toggle |
+
+#### SSO Callback (SCR-01-002)
+
+| Rule ID | Category | Description | Enforcement |
+|---------|----------|-------------|------------|
+| BR-02-001 | Security | State parameter validation | String comparison |
+| BR-02-002 | Auth Flow | Authorization code exchange | POST to HUE-S token endpoint |
+| BR-02-003 | Security | JWT signature verification | JWKS endpoint validation |
+| BR-02-004 | Security | Token expiry check | exp claim validation |
+| BR-02-005 | Mapping | Role claim extraction | Token payload parsing |
+| BR-02-006 | Session | HttpOnly cookie creation | NextAuth session config |
+| BR-02-007 | UX | 10-second timeout with fallback | Client-side timer |
+| BR-02-008 | Security | Single-use code enforcement | Backend tracking |
+| BR-02-009 | Data | Auto-create user if not exists | DB insert on first SSO |
+
+#### Admin Dashboard (SCR-01-003)
+
+| Rule ID | Category | Description | Enforcement |
+|---------|----------|-------------|------------|
+| BR-03-001 | Access | QTHT + CBQL only | Route guard middleware |
+| BR-03-002 | Permissions | CBQL limited (no system, AI, camera, audit) | Role-based conditional render |
+| BR-03-003 | Refresh | Auto-update stat cards 5 min | React Query polling |
+| BR-03-004 | Urgency | Critical alerts (red) emphasized | CSS styling + panel order |
+| BR-03-005 | Filters | Shortcuts filtered by role | Conditional render |
+| BR-03-006 | Limits | Recent activity: 4 entries max | API limit param |
+| BR-03-007 | Status | Show HUE-S sync status | Separate API call |
+
+#### Teacher Dashboard (SCR-01-004)
+
+| Rule ID | Category | Description | Enforcement |
+|---------|----------|-------------|------------|
+| BR-04-001 | Access | GV only | Route guard |
+| BR-04-002 | Default View | Today's schedule auto-loads | useEffect with today date |
+| BR-04-003 | Counting | Absent count = unexcused, taught classes only | API filter |
+| BR-04-004 | Attendance | Quick save is temp; confirm by EOD | DB flags: draft/confirmed |
+| BR-04-005 | Counting | Ungraded = submitted + not reviewed | API filter |
+| BR-04-006 | Display | Pin announcements | Priority field in DB |
+| BR-04-007 | Time Window | Quick attendance only 30 min before/after | Server-side validation |
+
+#### Student Dashboard (SCR-01-005)
+
+| Rule ID | Category | Description | Enforcement |
+|---------|----------|-------------|------------|
+| BR-05-001 | Access | HV only | Route guard |
+| BR-05-002 | Privacy | All API filtered by student ID | JWT payload user check |
+| BR-05-003 | Default | Today's schedule auto-loads | useEffect |
+| BR-05-004 | Real-time | Attendance updates real-time | WebSocket or 2-min poll |
+| BR-05-005 | Badge | ≤2 days: orange; overdue: red | CSS conditional |
+| BR-05-006 | Streak | Resets on unexcused absence | DB reset logic |
+| BR-05-007 | Privacy | Cannot access other student data | Route + API guard |
+| BR-05-008 | Read-only | Cannot modify attendance | No PATCH/POST endpoints |
+
+#### Error Page (SCR-01-006)
+
+| Rule ID | Category | Description | Enforcement |
+|---------|----------|-------------|------------|
+| BR-06-001 | UX | No technical jargon | Plain language templates |
+| BR-06-002 | Security | Tech details hidden by default | Accordion collapsed |
+| BR-06-003 | Logging | Trace ID on every error | UUID generation |
+| BR-06-004 | UX | Countdown server-calculated | Backend timestamp |
+| BR-06-005 | UX | Smart "home" button | Session check logic |
+| BR-06-006 | Security | No CSRF mechanism details | Generic "security error" msg |
+| BR-06-007 | Audit | Log all auth errors | Audit log table |
+| BR-06-008 | Flow | Normal 401 → auto-redirect | Middleware redirect |
+| BR-06-009 | Access | Error page is public | No auth required |
+
+---
+
+## SECTION 8: ERROR CODES & STATUS CODES
+
+### Error Code Format
+- 3 chars: System code (AUTH, SSO, GDDT, etc.)
+- Dash
+- 3 digits: HTTP status
+- Dash
+- Description (optional)
+
+### Complete Error Mapping
+
+| Code | HTTP | Type | User Message | Next Action |
+|------|------|------|--------------|------------|
+| AUTH-401-SESSION | 401 | Session expired | "Please login again" | SCR-01-001 |
+| AUTH-401-INVALID | 401 | Bad credentials | "Username or password incorrect" | Retry (SCR-01-001) |
+| AUTH-401-LOCKED | 401 | Account locked | "Account locked. Try again in: MM:SS" | Wait or contact support |
+| AUTH-403-ROLE | 403 | Wrong role for route | "No access to this page" | SCR-01-006 |
+| AUTH-403-INACTIVE | 403 | Account inactive | "Account not activated. Contact admin." | SCR-01-006 |
+| SSO-ERR-STATE | 400 | CSRF failure | "Session invalid (security error)" | Retry from SCR-01-001 |
+| SSO-ERR-TOKEN | 400 | Invalid token | "Cannot verify authentication token" | SCR-01-006 |
+| SSO-ERR-CONNECT | 503 | HUE-S unreachable | "Cannot connect HUE-S" | Try again or use internal |
+| APP-404 | 404 | Page not found | "Page not found" | Go home (SCR-01-001) |
+
+---
+
+## SECTION 9: TESTING SCENARIOS
+
+### Happy Paths
+
+**SSO Login:**
+1. Visit `/login`
+2. Click "Đăng nhập với HUE-S"
+3. Enter HUE-S credentials
+4. Redirect back with code + state
+5. Verify token, create session
+6. Redirect to dashboard (by role)
+✓ Dashboard loads with correct role
+
+**Internal Login (Admin):**
+1. Visit `/login`
+2. Enter username + password
+3. Click "Đăng nhập"
+4. Verify credentials, create session
+5. Redirect to admin dashboard
+✓ AdminDashboard renders
+
+**Session Persistence:**
+1. Login successfully
+2. Hard refresh page
+3. Session cookie still valid
+✓ Dashboard persists
+
+### Error Paths
+
+**SSO Token Expiry:**
+1. Login via SSO
+2. Wait for token expiry (simulate)
+3. Next request to protected route
+4. Middleware detects invalid token
+5. Redirect to `/login`
+✓ Session cleared, login page shown
+
+**Wrong Credentials:**
+1. Visit `/login`
+2. Enter wrong username/password
+3. Submit form
+4. Error toast displays
+5. Form still visible for retry
+✓ No redirect, error message shown
+
+**Role Mismatch:**
+1. Login as student
+2. Manually navigate to `/admin`
+3. Middleware checks role
+4. Redirect to `/unauthorized`
+✓ SCR-01-006 error page shown
+
+**Account Locked:**
+1. 5 failed login attempts
+2. 6th attempt shows countdown
+3. Form disabled during countdown
+4. After countdown expires, can try again
+✓ Countdown timer works
+
+### Dashboard Rendering
+
+**Admin Dashboard:**
+1. Login as QTHT
+2. Navigate to dashboard
+3. Verify 8 stat cards render
+4. Verify 2 charts load
+5. Verify recent activity shows
+6. Verify quick shortcuts visible
+✓ All elements render correctly
+
+**Teacher Dashboard:**
+1. Login as GV
+2. Navigate to dashboard
+3. Verify 4 stat cards (different from admin)
+4. Verify today's schedule loads
+5. Verify quick attendance widget present
+6. Verify only teaching classes shown
+✓ All teacher-specific elements present
+
+**Student Dashboard:**
+1. Login as HV
+2. Navigate to dashboard
+3. Verify 4 stat cards (student-specific)
+4. Verify today's schedule loads
+5. Verify week attendance calendar shows
+6. Verify only personal data shown
+✓ No access to other student data
+
+---
+
+## SECTION 10: COMMON IMPLEMENTATION ISSUES & SOLUTIONS
+
+### Issue 1: CORS on HUE-S Token Exchange
+**Problem:** Frontend can't call HUE-S token endpoint directly (CORS)
+**Solution:** Make token exchange server-side only (NextAuth callback)
+
+### Issue 2: Session Persistence Across Tabs
+**Problem:** Session valid in one tab, expired in another
+**Solution:** Store session expiry in localStorage, sync across tabs via storage event
+
+### Issue 3: Race Condition on Auto-Redirect
+**Problem:** Dashboard page renders before role check completes
+**Solution:** Use `useSession({ required: true })` + skeleton loaders
+
+### Issue 4: Deep Linking to Protected Routes
+**Problem:** User links to `/lms/classes`, but middleware doesn't verify role for LMS-specific paths
+**Solution:** Create comprehensive middleware matcher pattern for all protected routes
+
+### Issue 5: WebSocket Reconnection After SSO
+**Problem:** WebSocket connection established before auth, loses after SSO
+**Solution:** Initialize WebSocket after session confirmed, implement reconnect logic
+
+### Issue 6: Mobile Login Form Submit
+**Problem:** Enter key on password field doesn't submit on iOS Safari
+**Solution:** Explicitly handle onKeyDown Enter event on form
+
+### Issue 7: Stat Card API Timeout
+**Problem:** One slow API call delays entire dashboard render
+**Solution:** Load stat cards in parallel with Promise.all(), use Suspense + skeleton
+
+### Issue 8: Avatar Image 404
+**Problem:** User avatar URL missing/broken, broken image shows
+**Solution:** Provide fallback avatar component with user initials
+
+---
+
+## SECTION 11: SECURITY CONSIDERATIONS
+
+### HTTPS Enforcement
+- Redirect all HTTP to HTTPS
+- Set HSTS header: `max-age=31536000; includeSubDomains`
+- Cookie secure flag: `Secure; HttpOnly; SameSite=Strict`
+
+### CSRF Protection
+- Generate random `state` for OAuth2
+- Verify `state` in callback
+- CSRF token on all forms
+
+### JWT Validation
+- Verify signature with HUE-S public key
+- Check expiry (`exp` claim)
+- Check audience (`aud` claim) if provided
+- Check not-before (`nbf` claim)
+
+### Session Security
+- HttpOnly cookies (no JS access)
+- Max age 8 hours
+- Rotate session ID on sensitive operations
+- Invalidate on logout
+- Rate limit failed attempts (5 attempts = 15 min lock)
+
+### Password Security
+- Min 6 characters (for internal login)
+- Hash with bcrypt or similar (not MD5)
+- Never store plaintext
+- Force HTTPS for login form
+
+### Data Privacy
+- Students only see own data
+- Teachers see classes + students they teach
+- Admins see all (with role restrictions)
+- No cross-student data access
+
+### Audit Logging
+- Log all login attempts (success + failure)
+- Include IP address, user agent, timestamp
+- Log all role changes
+- Log access to sensitive dashboards
+- Encrypt audit logs if containing sensitive info
+
+---
+
+## SECTION 12: PERFORMANCE CONSIDERATIONS
+
+### Page Load Optimization
+
+**SCR-01-001 (Login):**
+- Pre-load form JS (no code splitting)
+- Minimize CSS (critical path only)
+- Target: < 2s FCP
+
+**SCR-01-002 (Callback):**
+- Minimal render (spinner only)
+- Async token validation (don't block render)
+- Auto-redirect on completion
+- Target: < 5s until dashboard
+
+**Admin Dashboard (SCR-01-003):**
+- Load stat cards in parallel
+- Defer charts (lazy load)
+- Defer activity list
+- Suspense boundary + skeleton
+- Target: < 3s LCP
+
+**Teacher Dashboard (SCR-01-004):**
+- Load schedule synchronously
+- Defer attendance details
+- Quick attendance widget interactive fast
+- Suspense for announcements
+- Target: < 3s LCP
+
+**Student Dashboard (SCR-01-005):**
+- Load schedule synchronously
+- Defer grades table
+- Attendance calendar interactive fast
+- Defer notifications
+- Target: < 2s LCP (simpler than admin)
+
+### API Optimization
+
+**Caching Strategy:**
+- Admin summary: stale-time 5 min, cache-time 10 min
+- Charts: stale-time 10 min
+- Recent activity: stale-time 1 min
+- Attendance: stale-time 2 min, real-time updates via WebSocket if available
+- Grades: stale-time 30 min (less frequent changes)
+
+**Data Reduction:**
+- Pagination on long lists
+- Limit recent activity to 5 items max
+- Defer non-critical fields
+- Compress images (avatars)
+
+### Frontend Optimization
+- Code splitting per dashboard variant
+- Lazy load charts library (ECharts on demand)
+- Memoize components (memo, useMemo)
+- Virtual scrolling for long lists
+- Image optimization (next/image)
+
+---
+
+## SECTION 13: DEPLOYMENT CHECKLIST
+
+### Pre-Deployment
+
+- [ ] Environment variables configured
+- [ ] HUE-S OAuth2 credentials obtained
+- [ ] HTTPS certificate valid
+- [ ] Database migrations run
+- [ ] Audit log table created
+- [ ] NextAuth secret generated
+- [ ] Build succeeds: `npm run build`
+- [ ] Type check passes: `npm run type-check`
+- [ ] Tests pass: `npm test`
+- [ ] Linting passes: `npm run lint`
+- [ ] E2E tests pass on auth flow
+- [ ] Manual testing: SSO login + internal login
+- [ ] Manual testing: All 3 dashboards load
+- [ ] Error pages tested (404, 403, 500)
+- [ ] Mobile responsive verified
+- [ ] Accessibility audit (WCAG 2.1 AA)
+- [ ] Performance audit (LCP, FID, CLS targets)
+- [ ] Security headers configured
+- [ ] CORS properly scoped
+- [ ] Rate limiting configured
+
+### Post-Deployment
+
+- [ ] Monitor error logs (Sentry/similar)
+- [ ] Monitor performance metrics
+- [ ] Check 401/403 audit logs
+- [ ] Verify SSO connectivity
+- [ ] Test internal login fallback
+- [ ] Verify session expiry behavior
+- [ ] Test account lockout after failed attempts
+- [ ] Confirm HSTS header set
+- [ ] Confirm cookies HttpOnly + Secure
+
+---
+
+## END OF DOCUMENTATION
+
+This document provides complete specifications for Auth and Dashboard modules including:
+- 6 screens (login, callback, 3 dashboards, error)
+- Authentication flows (SSO + internal)
+- Role-based routing and permissions
+- Component specifications and layouts
+- API contracts and data structures
+- Business rules and validation
+- Error handling and codes
+- Security considerations
+- Performance optimization
+- Testing scenarios
+- Deployment checklist
+
+**Last Updated:** 2026-03-11
+**Version:** 1.0

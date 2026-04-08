@@ -1,0 +1,7 @@
+# NEXTAUTH_URL không cần set nữa vì dùng trustHost: true
+# NextAuth v5 tự đọc Host header → hoạt động với mọi URL (localhost / IP / Cloudflare / domain)
+NEXT_PUBLIC_API_URL=http://localhost:5000
+NEXTAUTH_SECRET=dev-secret-change-in-prod
+HUES_CLIENT_ID=dev-client-id
+HUES_CLIENT_SECRET=dev-client-secret
+HUES_ISSUER=https://sso.hue-s.vn

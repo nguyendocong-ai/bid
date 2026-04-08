@@ -1,0 +1,74 @@
+qv@qv:~/projects/qh/frontend$ ./scripts/start.sh 
+Checking image frontend-prod:latest...
+Image not found, building production image...
+[+] Building 76.3s (13/16)                                                     docker:default
+ => [internal] load build definition from Dockerfile                                     0.0s
+ => => transferring dockerfile: 626B                                                     0.0s
+ => [internal] load metadata for docker.io/library/node:20-alpine                        1.5s
+ => [auth] library/node:pull token for registry-1.docker.io                              0.0s
+ => [internal] load .dockerignore                                                        0.0s
+ => => transferring context: 100B                                                        0.0s
+ => [internal] load build context                                                        0.2s
+ => => transferring context: 3.29MB                                                      0.2s
+ => [deps 1/4] FROM docker.io/library/node:20-alpine@sha256:b88333c42c23fbd91596ebd7fd1  0.0s
+ => CACHED [deps 2/4] WORKDIR /app                                                       0.0s
+ => [runner 3/6] RUN addgroup --system nodejs && adduser --system nextjs                 0.3s
+ => [deps 3/4] COPY package*.json ./                                                     0.1s
+ => [deps 4/4] RUN npm ci --only=production                                             30.7s
+ => [builder 3/5] COPY --from=deps /app/node_modules ./node_modules                      8.5s 
+ => [builder 4/5] COPY . .                                                               0.2s 
+ => ERROR [builder 5/5] RUN npm run build                                               29.2s 
+------                                                                                        
+ > [builder 5/5] RUN npm run build:                                                           
+0.596                                                                                         
+0.596 > frontend@0.1.0 build                                                                  
+0.596 > next build                                                                            
+0.596                                                                                         
+1.651 ▲ Next.js 16.1.6 (Turbopack)
+1.651 
+1.655 ⚠ The "middleware" file convention is deprecated. Please use "proxy" instead. Learn more: https://nextjs.org/docs/messages/middleware-to-proxy
+1.749   Creating an optimized production build ...
+28.61 
+28.61 > Build error occurred
+28.62 Error: Turbopack build failed with 1 errors:
+28.62 ./src/app/globals.css
+28.62 Error evaluating Node.js code
+28.62 Error: Cannot find module '@tailwindcss/postcss'
+28.62 Require stack:
+28.62 - /app/.next/build/chunks/[root-of-the-server]__51225daf._.js
+28.62 - /app/.next/build/chunks/[turbopack]_runtime.js
+28.62 - /app/.next/build/postcss.js
+28.62     [at Module._resolveFilename (node:internal/modules/cjs/loader:1207:15)]
+28.62     [at Module._load (node:internal/modules/cjs/loader:1038:27)]
+28.62     [at Module.require (node:internal/modules/cjs/loader:1289:19)]
+28.62     [at require (node:internal/modules/helpers:182:18)]
+28.62     at turbopack:///[turbopack-node]/transforms/postcss.ts:49:25 [/app/.next/build/chunks/[root-of-the-server]__51225daf._.js:134:33]
+28.62     [at <anonymous>]
+28.62     at Module.init (turbopack:///[turbopack-node]/transforms/postcss.ts:43:33) [/app/.next/build/chunks/[root-of-the-server]__51225daf._.js:129:35]
+28.62     at run (turbopack:///[turbopack-node]/ipc/evaluate.ts:77:20) [/app/.next/build/chunks/[root-of-the-server]__974941ed._.js:429:26]
+28.62     [at process.processTicksAndRejections (node:internal/process/task_queues:95:5)]
+28.62 
+28.62 Import trace:
+28.62   Client Component Browser:
+28.62     ./src/app/globals.css [Client Component Browser]
+28.62     ./src/app/layout.tsx [Server Component]
+28.62 
+28.62 
+28.62     at Module.init (turbopack:///[turbopack-node]/transforms/postcss.ts:43:33) [/app/.next/build/chunks/[root-of-the-server]__51225daf._.js:129:35])
+28.62     at run (turbopack:///[turbopack-node]/ipc/evaluate.ts:77:20) [/app/.next/build/chunks/[root-of-the-server]__974941ed._.js:429:26])
+28.83 npm notice
+28.83 npm notice New major version of npm available! 10.8.2 -> 11.11.1
+28.83 npm notice Changelog: https://github.com/npm/cli/releases/tag/v11.11.1
+28.83 npm notice To update run: npm install -g npm@11.11.1
+28.83 npm notice
+------
+Dockerfile:11
+--------------------
+   9 |     COPY . .
+  10 |     ENV NEXT_TELEMETRY_DISABLED=1
+  11 | >>> RUN npm run build
+  12 |     
+  13 |     FROM node:20-alpine AS runner
+--------------------
+ERROR: failed to build: failed to solve: process "/bin/sh -c npm run build" did not complete successfully: exit code: 1
+qv@qv:~/projects/qh/frontend$ 

@@ -1,0 +1,68 @@
+1. Phát hiện con người, phân biệt với động vật, không báo động giả (cây cối xào xạc)
+    - Cần thêm 1-2 tuần tuning CAM
+    - Rulebase: Có thể tùy chỉnh alert detection
+        - Threshold
+        - Góc cam
+        - Traking: Người 
+        - Tùy chỉnh thời gian alert: 2 - 5
+    - ??? Phát hiện động vật: 
+        Chó mèo: precision: 90%
+        Trâu bò: Chưa
+2. phát hiện phương tiện di chuyển, nếu đo được tốc độ thì càng tốt, phát hiện nguy cơ thùng xe mở
+    - Phân biệt ô tô, xe máy: 
+        - Xe máy
+        - Car, truck
+    - Tốc độ: Chưa làm được ở phase 1. Deetect được nhanh chậm
+    - Thùng xe mở: 
+        - Khảo sát thêm để tìm hiều data đặc thù
+3. phát hiện xâm nhập khi có người đi vào vùng vẽ sẵn
+    - OK 
+4. phát hiện vượt qua hàng rào ảo vẽ sẵn
+    - OK
+    - Có đưa đồ đưa ra/ đưa vào đồ được không?
+        + Xác định trong và ngoài hàng rào -> đưa ra cảnh báo
+5. Phát hiện tụ tập đông người
+    - Tùy chỉnh số lượng người
+    - Theo cam, theo giờ? phân tích thêm
+6. phát hiện lửa khói
+    - Đã phát hiện ra lửa, khói: Cần chuẩn bị thêm mẫu ???    
+    => yêu cầu khoanh đỏ hoặc xanh vùng có sự vụ, phát tiếng kêu báo động hoặc bíp bíp..., lưu được sự kiện lại
+
+-----
+7. Giám sát liên tục nhiệt độ max- min:
+    - Khảo sát camera, SDK tích hợp
+8. Giao diện có thể thay đổi theo các chế độ: đen / trắng, màu
+    - Nếu tác động đến encode: a/h lớn đến solution
+    - Cần khảo sát đề xác định số cam support, đề xuất 2-3 cam
+9. Cảnh báo 2 mức: 
+    - Tùy theo accuracy để khoanh theo màu sắc
+10. Kiểm tra được nhiệt bằng cách click vào điểm bất kỳ:
+    - Khảo sát camera hiện tại: Màu sắc đi theo phổ nhiệt như nào?
+    - Hiện chưa có solution
+11. Thêm ngoại lệ không cảnh báo trong vùng đã vẽ:
+    - OK
+12. Cảnh báo phát ra tiếng Bíp, ghi nhận lại vấn đề cảnh báo
+    - OK
+
+-- Non-functional:
+1. Tỷ lệ chính xác: > 95%
+2. Performance: 40 ms (25 fps)
+3. User:
+    - Operation: Monitor trực tiếp tại phòng cam
+    - Manager: Xem thống kê
+    - Admin: Thiết lập thông số
+4. Security:
+    - Nội bộ, không public internet
+    - Authen, authorize
+5. License/ copy right
+    - Yolo: 
+    - Alternative: DFINE model
+6. Procument:
+    - Thuê: ???
+    - Mua: ???
+    
+    
+QA:
+    - Phát hiện động vật: Là những loại động vật nào?
+
+Ghi vao file brainstorming/req/v1.md 

@@ -1,0 +1,163 @@
+2026-02-25T04:55:20.417Z [DEBUG] detectFileEncoding failed for expected reason: ENOENT
+2026-02-25T04:55:20.418Z [DEBUG] MDM settings load completed in 2ms
+2026-02-25T04:55:20.427Z [DEBUG] [init] configureGlobalMTLS starting
+2026-02-25T04:55:20.427Z [DEBUG] [init] configureGlobalMTLS complete
+2026-02-25T04:55:20.427Z [DEBUG] [init] configureGlobalAgents starting
+2026-02-25T04:55:20.427Z [DEBUG] [init] configureGlobalAgents complete
+2026-02-25T04:55:20.440Z [DEBUG] [STARTUP] Loading MCP configs...
+2026-02-25T04:55:20.446Z [DEBUG] [ToolSearch:optimistic] mode=standard, ENABLE_TOOL_SEARCH=undefined, result=false
+2026-02-25T04:55:20.447Z [DEBUG] [STARTUP] Running setup()...
+2026-02-25T04:55:20.459Z [DEBUG] [TeammateModeSnapshot] Captured from config: auto
+2026-02-25T04:55:20.459Z [DEBUG] Git remote URL: null
+2026-02-25T04:55:20.459Z [DEBUG] No git remote URL found
+2026-02-25T04:55:20.461Z [DEBUG] Loading skills from: managed=/etc/claude-code/.claude/skills, user=/home/qv/.claude/skills, project=[]
+2026-02-25T04:55:20.472Z [DEBUG] Error log sink initialized
+2026-02-25T04:55:20.500Z [DEBUG] [STARTUP] setup() completed in 53ms
+2026-02-25T04:55:20.500Z [DEBUG] [STARTUP] Loading commands and agents...
+2026-02-25T04:55:20.503Z [DEBUG] Loaded 5 unique skills (5 unconditional, 0 conditional, managed: 0, user: 5, project: 0, additional: 0, legacy commands: 0)
+2026-02-25T04:55:20.504Z [DEBUG] [Claude in Chrome] Found chrome profiles: Default, Profile 8
+2026-02-25T04:55:20.504Z [DEBUG] Found 0 plugins (0 enabled, 0 disabled)
+2026-02-25T04:55:20.504Z [DEBUG] getPluginSkills: Processing 0 enabled plugins
+2026-02-25T04:55:20.504Z [DEBUG] Total plugin skills loaded: 0
+2026-02-25T04:55:20.504Z [DEBUG] Total plugin commands loaded: 0
+2026-02-25T04:55:20.504Z [DEBUG] Registered 0 hooks from 0 plugins
+2026-02-25T04:55:20.504Z [DEBUG] Total plugin agents loaded: 0
+2026-02-25T04:55:20.505Z [DEBUG] getSkills returning: 5 skill dir commands, 0 plugin skills, 3 bundled skills
+2026-02-25T04:55:20.508Z [DEBUG] Writing to temp file: /home/qv/.claude.json.tmp.577489.1771995320508
+2026-02-25T04:55:20.508Z [DEBUG] Preserving file permissions: 100600
+2026-02-25T04:55:20.508Z [DEBUG] Temp file written successfully, size: 56634 bytes
+2026-02-25T04:55:20.508Z [DEBUG] Applied original permissions to temp file
+2026-02-25T04:55:20.508Z [DEBUG] Renaming /home/qv/.claude.json.tmp.577489.1771995320508 to /home/qv/.claude.json
+2026-02-25T04:55:20.508Z [DEBUG] File /home/qv/.claude.json written atomically
+2026-02-25T04:55:20.510Z [DEBUG] [STARTUP] Commands and agents loaded in 10ms
+2026-02-25T04:55:20.548Z [DEBUG] [STARTUP] Running showSetupScreens()...
+2026-02-25T04:55:20.580Z [DEBUG] Not in a GitHub repository, skipping path mapping update
+2026-02-25T04:55:20.581Z [DEBUG] [Perfetto] initializePerfettoTracing called, env value: undefined
+2026-02-25T04:55:20.581Z [DEBUG] [3P telemetry] isTelemetryEnabled=false (CLAUDE_CODE_ENABLE_TELEMETRY=undefined)
+2026-02-25T04:55:20.592Z [DEBUG] [STARTUP] showSetupScreens() completed in 44ms
+2026-02-25T04:55:20.592Z [DEBUG] [LSP MANAGER] initializeLspServerManager() called
+2026-02-25T04:55:20.592Z [DEBUG] [LSP MANAGER] Created manager instance, state=pending
+2026-02-25T04:55:20.592Z [DEBUG] [LSP MANAGER] Starting async initialization (generation 1)
+2026-02-25T04:55:20.593Z [DEBUG] Total LSP servers loaded: 0
+2026-02-25T04:55:20.593Z [DEBUG] Failed to fetch org fast mode status, defaulting to disabled
+2026-02-25T04:55:20.593Z [DEBUG] [STARTUP] MCP configs loaded in 153ms
+2026-02-25T04:55:20.596Z [DEBUG] [LSP SERVER MANAGER] getAllLspServers returned 0 server(s)
+2026-02-25T04:55:20.596Z [DEBUG] LSP manager initialized with 0 servers
+2026-02-25T04:55:20.598Z [DEBUG] Getting matching hook commands for SessionStart with query: startup
+2026-02-25T04:55:20.598Z [DEBUG] Found 0 hook matchers in settings
+2026-02-25T04:55:20.598Z [DEBUG] Matched 0 unique hooks for query "startup" (0 before deduplication)
+2026-02-25T04:55:20.598Z [DEBUG] installed_plugins.json doesn't exist, returning empty V2 object
+2026-02-25T04:55:20.598Z [DEBUG] Initialized versioned plugins system with 0 plugins
+2026-02-25T04:55:20.599Z [DEBUG] LSP server manager initialized successfully
+2026-02-25T04:55:20.599Z [DEBUG] LSP notification handlers registered successfully for all 0 server(s)
+2026-02-25T04:55:20.600Z [DEBUG] [Reconnection] computeInitialTeamContext: No teammate context set (not a teammate)
+2026-02-25T04:55:20.602Z [DEBUG] Writing to temp file: /home/qv/.claude.json.tmp.577489.1771995320602
+2026-02-25T04:55:20.602Z [DEBUG] Preserving file permissions: 100600
+2026-02-25T04:55:20.602Z [DEBUG] Temp file written successfully, size: 56634 bytes
+2026-02-25T04:55:20.602Z [DEBUG] Applied original permissions to temp file
+2026-02-25T04:55:20.602Z [DEBUG] Renaming /home/qv/.claude.json.tmp.577489.1771995320602 to /home/qv/.claude.json
+2026-02-25T04:55:20.602Z [DEBUG] File /home/qv/.claude.json written atomically
+2026-02-25T04:55:20.765Z [DEBUG] [keybindings] KeybindingSetup initialized with 103 bindings, 0 warnings
+2026-02-25T04:55:20.790Z [DEBUG] [BackendRegistry] isInProcessEnabled: true (mode=auto, insideTmux=false)
+2026-02-25T04:55:20.801Z [DEBUG] [BackendRegistry] isInProcessEnabled: true (mode=auto, insideTmux=false)
+2026-02-25T04:55:20.846Z [DEBUG] [REPL:mount] REPL mounted, disabled=false
+2026-02-25T04:55:20.849Z [DEBUG] Official marketplace auto-install skipped: already_attempted
+2026-02-25T04:55:20.850Z [DEBUG] performStartupChecks called
+2026-02-25T04:55:20.851Z [DEBUG] Starting background plugin installations
+2026-02-25T04:55:20.851Z [DEBUG] performBackgroundPluginInstallations called
+2026-02-25T04:55:20.855Z [DEBUG] No CLAUDE.md/rules files found
+2026-02-25T04:55:20.865Z [DEBUG] Watching for changes in setting files /home/qv/.claude/settings.json...
+2026-02-25T04:55:20.881Z [DEBUG] [FileIndex] getProjectFiles called, respectGitignore=true
+2026-02-25T04:55:20.882Z [DEBUG] [FileIndex] getFilesUsingGit called
+2026-02-25T04:55:20.882Z [DEBUG] AutoUpdaterWrapper: Installation type: npm-global
+2026-02-25T04:55:20.884Z [DEBUG] [FileIndex] not a git repo, returning null
+2026-02-25T04:55:20.892Z [DEBUG] [claudeai-mcp] Checking gate (cached)...
+2026-02-25T04:55:20.892Z [DEBUG] [claudeai-mcp] Gate returned: true
+2026-02-25T04:55:20.892Z [DEBUG] [claudeai-mcp] No access token
+2026-02-25T04:55:20.893Z [DEBUG] [FileIndex] git ls-files returned null, falling back to ripgrep
+2026-02-25T04:55:20.919Z [DEBUG] [BackendRegistry] isInProcessEnabled: true (mode=auto, insideTmux=false)
+2026-02-25T04:55:20.941Z [DEBUG] [keybindings] Watching for changes to /home/qv/.claude/keybindings.json
+2026-02-25T04:55:20.942Z [DEBUG] Setting installation status: 0 marketplaces, 0 installable plugins, 0 uninstallable plugins
+2026-02-25T04:55:20.953Z [DEBUG] Ripgrep first use test: PASSED (mode=builtin, path=/home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/vendor/ripgrep/x64-linux/rg)
+2026-02-25T04:55:20.963Z [DEBUG] [FileIndex] ripgrep: 11 files in 70ms
+2026-02-25T04:55:20.990Z [DEBUG] [Claude in Chrome] Found chromium profiles: Default
+2026-02-25T04:55:20.992Z [DEBUG] Watching for changes in skill/command directories: /home/qv/.claude/skills...
+2026-02-25T04:55:20.999Z [DEBUG] [FileIndex] Not in bundled mode, using Fuse.js fallback
+2026-02-25T04:55:21.000Z [DEBUG] [FileIndex] cache refresh completed in 119ms (25 files)
+2026-02-25T04:55:21.000Z [DEBUG] [Claude in Chrome] Found opera profiles: Default
+2026-02-25T04:55:21.000Z [DEBUG] [Claude in Chrome] Extension not found in any browser
+2026-02-25T04:55:21.001Z [DEBUG] Security messages are fresh (<1h old), skipping fetch
+2026-02-25T04:55:21.002Z [DEBUG] Loaded plugins - Enabled: 0, Disabled: 0, Commands: 0, Agents: 0, Errors: 0
+2026-02-25T04:55:21.173Z [DEBUG] [BackendRegistry] isInProcessEnabled: true (mode=auto, insideTmux=false)
+2026-02-25T04:55:21.512Z [DEBUG] LSP Diagnostics: getLSPDiagnosticAttachments called
+2026-02-25T04:55:21.513Z [DEBUG] LSP Diagnostics: Checking registry - 0 pending
+2026-02-25T04:55:21.513Z [DEBUG] Hooks: Found 0 total hooks in registry
+2026-02-25T04:55:21.513Z [DEBUG] Hooks: checkForNewResponses returning 0 responses
+2026-02-25T04:55:21.515Z [DEBUG] Sending 3 skills via attachment (initial, 3 total sent)
+2026-02-25T04:55:21.518Z [WARN] [3P telemetry] Event dropped (no event logger initialized): user_prompt
+2026-02-25T04:55:21.519Z [DEBUG] Getting matching hook commands for UserPromptSubmit with query: undefined
+2026-02-25T04:55:21.519Z [DEBUG] Found 0 hook matchers in settings
+2026-02-25T04:55:21.519Z [DEBUG] Matched 0 unique hooks for query "no match query" (0 before deduplication)
+2026-02-25T04:55:21.521Z [DEBUG] FileHistory: Added snapshot for 10bc08a6-35b6-4ebd-a68d-6d100ef2ee1d, tracking 0 files
+2026-02-25T04:55:21.524Z [DEBUG] [useDeferredValue] Messages deferred by 2 (0→2)
+2026-02-25T04:55:21.537Z [DEBUG] [BackendRegistry] isInProcessEnabled: true (mode=auto, insideTmux=false)
+2026-02-25T04:55:21.583Z [DEBUG] Total plugin output styles loaded: 0
+2026-02-25T04:55:21.583Z [DEBUG] Tool search disabled for model 'claude-haiku-4.5': model does not support tool_reference blocks. This feature is only available on Claude Sonnet 4+, Opus 4+, and newer models.
+2026-02-25T04:55:21.587Z [DEBUG] [API:request] Creating client, ANTHROPIC_CUSTOM_HEADERS present: false, has Authorization header: false
+2026-02-25T04:55:21.587Z [DEBUG] [API:auth] OAuth token check starting
+2026-02-25T04:55:21.588Z [DEBUG] [API:auth] OAuth token check complete
+2026-02-25T04:55:21.610Z [DEBUG] Writing to temp file: /home/qv/.claude.json.tmp.577489.1771995321610
+2026-02-25T04:55:21.610Z [DEBUG] Preserving file permissions: 100600
+2026-02-25T04:55:21.610Z [DEBUG] Temp file written successfully, size: 56634 bytes
+2026-02-25T04:55:21.610Z [DEBUG] Applied original permissions to temp file
+2026-02-25T04:55:21.610Z [DEBUG] Renaming /home/qv/.claude.json.tmp.577489.1771995321610 to /home/qv/.claude.json
+2026-02-25T04:55:21.610Z [DEBUG] File /home/qv/.claude.json written atomically
+2026-02-25T04:55:21.614Z [DEBUG] autocompact: tokens=351 threshold=167000 effectiveWindow=180000
+2026-02-25T04:55:21.615Z [DEBUG] Tool search disabled: ToolSearchTool is not available (may have been disallowed via disallowedTools).
+2026-02-25T04:55:21.626Z [DEBUG] Writing to temp file: /home/qv/.claude.json.tmp.577489.1771995321626
+2026-02-25T04:55:21.626Z [DEBUG] Preserving file permissions: 100600
+2026-02-25T04:55:21.626Z [DEBUG] Temp file written successfully, size: 56634 bytes
+2026-02-25T04:55:21.627Z [DEBUG] Applied original permissions to temp file
+2026-02-25T04:55:21.627Z [DEBUG] Renaming /home/qv/.claude.json.tmp.577489.1771995321626 to /home/qv/.claude.json
+2026-02-25T04:55:21.627Z [DEBUG] File /home/qv/.claude.json written atomically
+2026-02-25T04:55:21.629Z [DEBUG] [API:request] Creating client, ANTHROPIC_CUSTOM_HEADERS present: false, has Authorization header: false
+2026-02-25T04:55:21.629Z [DEBUG] [API:auth] OAuth token check starting
+2026-02-25T04:55:21.630Z [DEBUG] [API:auth] OAuth token check complete
+2026-02-25T04:55:21.635Z [DEBUG] [useDeferredValue] Messages deferred by 2 (0→2)
+2026-02-25T04:55:21.639Z [DEBUG] [BackendRegistry] isInProcessEnabled: true (mode=auto, insideTmux=false)
+2026-02-25T04:55:23.813Z [DEBUG] Stream started - received first chunk
+2026-02-25T04:55:23.861Z [ERROR] SyntaxError: SyntaxError: Unexpected token '`', "```json
+{
+"... is not valid JSON
+    at JSON.parse (<anonymous>)
+    at file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:110:1086
+    at K (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:8:7852)
+    at YY4 (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:1846:20224)
+    at process.processTicksAndRejections (node:internal/process/task_queues:105:5)
+2026-02-25T04:55:24.206Z [DEBUG] Stream started - received first chunk
+2026-02-25T04:55:24.277Z [DEBUG] [useDeferredValue] Messages deferred by 1 (2→3)
+2026-02-25T04:55:24.309Z [DEBUG] Getting matching hook commands for Stop with query: undefined
+2026-02-25T04:55:24.309Z [DEBUG] Found 0 hook matchers in settings
+2026-02-25T04:55:24.309Z [DEBUG] Matched 0 unique hooks for query "no match query" (0 before deduplication)
+2026-02-25T04:55:24.313Z [DEBUG] [BackendRegistry] isInProcessEnabled: true (mode=auto, insideTmux=false)
+2026-02-25T04:55:25.420Z [DEBUG] [onCancel] focusedInputDialog=undefined streamMode=tool-use
+2026-02-25T04:55:25.580Z [DEBUG] LSP server manager shut down successfully
+2026-02-25T04:55:25.582Z [DEBUG] Failed to check metrics opt-out status: Auth error: No API key available
+2026-02-25T04:55:25.582Z [ERROR] Error: Error: Auth error: No API key available
+    at QF4 (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:2475:35154)
+    at zCY (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:2475:35432)
+    at Y (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:110:19579)
+    at AG1 (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:2475:36127)
+    at oR8.doExport (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:2475:36945)
+    at oR8.export (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:2475:36646)
+    at file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:117:169642
+    at mWA.with (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:117:70403)
+    at fc1.with (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:117:70979)
+    at file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:117:169582
+2026-02-25T04:55:25.582Z [DEBUG] Metrics export disabled by organization setting
+2026-02-25T04:55:25.582Z [DEBUG] BigQuery metrics exporter flush complete
+2026-02-25T04:55:25.582Z [DEBUG] BigQuery metrics exporter flush complete
+2026-02-25T04:55:25.582Z [DEBUG] BigQuery metrics exporter shutdown complete
+2026-02-25T04:55:25.583Z [DEBUG] Getting matching hook commands for SessionEnd with query: prompt_input_exit
+2026-02-25T04:55:25.583Z [DEBUG] Found 0 hook matchers in settings
+2026-02-25T04:55:25.583Z [DEBUG] Matched 0 unique hooks for query "prompt_input_exit" (0 before deduplication)

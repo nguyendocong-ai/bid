@@ -1,0 +1,18 @@
+{
+  "dev-browser-marketplace": {
+    "source": {
+      "source": "github",
+      "repo": "sawyerhood/dev-browser"
+    },
+    "installLocation": "/home/qv/.claude/plugins/marketplaces/dev-browser-marketplace",
+    "lastUpdated": "2026-03-12T15:12:17.202Z"
+  },
+  "claude-mermaid": {
+    "source": {
+      "source": "github",
+      "repo": "veelenga/claude-mermaid"
+    },
+    "installLocation": "/home/qv/.claude/plugins/marketplaces/claude-mermaid",
+    "lastUpdated": "2026-03-19T02:31:47.965Z"
+  }
+}

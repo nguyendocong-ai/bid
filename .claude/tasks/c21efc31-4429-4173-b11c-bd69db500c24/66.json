@@ -1,0 +1,9 @@
+{
+  "id": "66",
+  "subject": "Chạy test lần đầu và ghi kết quả PASS/FAIL/SKIP",
+  "description": "Chạy run_admin_02_03_tests.mjs và ghi lại kết quả baseline",
+  "activeForm": "Chạy test lần đầu",
+  "status": "completed",
+  "blocks": [],
+  "blockedBy": []
+}

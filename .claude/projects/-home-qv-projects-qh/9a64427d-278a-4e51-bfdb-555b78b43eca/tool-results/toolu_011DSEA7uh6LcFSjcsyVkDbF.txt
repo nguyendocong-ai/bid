@@ -1,0 +1,1458 @@
+     1→---
+     2→title: "WF-10: Quản trị hệ thống"
+     3→cluster: "System Administration"
+     4→updated: 2026-03-11
+     5→---
+     6→
+     7→# WF-10: Quản trị hệ thống
+     8→
+     9→> **Actor chính:** Quản trị hệ thống (QTHT)
+    10→> **Tiền điều kiện chung:** Đã đăng nhập thành công; được cấp quyền tương ứng với từng chức năng.
+    11→
+    12→---
+    13→
+    14→## Phần A: Quản lý người dùng
+    15→
+    16→---
+    17→
+    18→### SCR-10-001: Danh sách người dùng
+    19→
+    20→#### 1. Mã màn hình
+    21→`SCR-10-001`
+    22→
+    23→#### 2. Mô tả
+    24→Màn hình trung tâm của phân hệ Quản lý người dùng. Hiển thị toàn bộ danh sách tài khoản trên hệ thống; hỗ trợ tìm kiếm theo từ khóa và đơn vị, phân trang, chọn số bản ghi/trang, bulk actions (đổi mật khẩu hàng loạt, khóa/mở khóa hàng loạt qua Excel), xuất báo cáo, thêm mới (form / import Excel).
+    25→
+    26→#### 3. Actors
+    27→- Quản trị hệ thống (QTHT)
+    28→
+    29→#### 4. Layout ASCII Wireframe
+    30→
+    31→```
+    32→╔══════════════════════════════════════════════════════════════════════════════════════════════╗
+    33→║  HEADER: Logo | Tên hệ thống                              [🔔] [Avatar - QTHT]  [Đăng xuất] ║
+    34→╠══════════════╦═══════════════════════════════════════════════════════════════════════════════╣
+    35→║              ║  QUẢN TRỊ HỆ THỐNG > Quản lý người dùng                                      ║
+    36→║  SIDEBAR     ╠═══════════════════════════════════════════════════════════════════════════════╣
+    37→║  ──────────  ║                                                                               ║
+    38→║  📋 Quản lý  ║  ┌─────────────────────────────────────────────────────────────────────────┐  ║
+    39→║     người    ║  │  DANH SÁCH NGƯỜI DÙNG                                                   │  ║
+    40→║     dùng  ◀  ║  ├────────────────────────────────────────┬────────────────────────────────┤  ║
+    41→║  👤 Quản lý  ║  │ 🔍 Từ khóa: [_____________________|🔍] │ Đơn vị: [▼ Chọn đơn vị______] │  ║
+    42→║     vai trò  ║  │                            [Tìm kiếm]  │                  [Tìm kiếm]    │  ║
+    43→║  🏢 Cơ cấu   ║  ├────────────────────────────────────────┴────────────────────────────────┤  ║
+    44→║     tổ chức  ║  │  Hiển thị: [10 ▼] bản ghi/trang                 Tổng: 245 người dùng   │  ║
+    45→║              ║  │                                                                         │  ║
+    46→║              ║  │  [+ Thêm mới]  [📥 Import Excel]  [📤 Xuất báo cáo]                    │  ║
+    47→║              ║  │  [🔒 Khóa/Mở khóa (Excel)]  [🔑 Đổi MK hàng loạt (Excel)]             │  ║
+    48→║              ║  ├─────┬────────────┬──────────────┬────────────┬──────────┬─────┬────────┤  ║
+    49→║              ║  │ [✓] │ Tên đăng  │ Họ và tên    │ Email      │ Đơn vị   │Trạng│ Thao   │  ║
+    50→║              ║  │     │ nhập      │              │            │          │thái │ tác    │  ║
+    51→║              ║  ├─────┼────────────┼──────────────┼────────────┼──────────┼─────┼────────┤  ║
+    52→║              ║  │ [✓] │ nguyenvana │ Nguyễn Văn A │ a@edu.vn   │ Phòng GD │ 🟢  │[✏][🗑]│  ║
+    53→║              ║  │     │           │              │            │          │     │[👤][🔑]│  ║
+    54→║              ║  ├─────┼────────────┼──────────────┼────────────┼──────────┼─────┼────────┤  ║
+    55→║              ║  │ [ ] │ tranthib   │ Trần Thị B   │ b@edu.vn   │ TH Lê Lợi│ 🟢  │[✏][🗑]│  ║
+    56→║              ║  │     │           │              │            │          │     │[👤][🔑]│  ║
+    57→║              ║  ├─────┼────────────┼──────────────┼────────────┼──────────┼─────┼────────┤  ║
+    58→║              ║  │ [ ] │ levanc     │ Lê Văn C     │ c@edu.vn   │ THCS NT  │ 🔴  │[✏][🗑]│  ║
+    59→║              ║  │     │           │              │            │          │     │[👤][🔑]│  ║
+    60→║              ║  ├─────┼────────────┼──────────────┼────────────┼──────────┼─────┼────────┤  ║
+    61→║              ║  │ [ ] │ phamthid   │ Phạm Thị D   │ d@edu.vn   │ THPT HCM │ 🟢  │[✏][🗑]│  ║
+    62→║              ║  │     │           │              │            │          │     │[👤][🔑]│  ║
+    63→║              ║  ├─────┼────────────┼──────────────┼────────────┼──────────┼─────┼────────┤  ║
+    64→║              ║  │ ...  (thêm các hàng)                                                   │  ║
+    65→║              ║  ├─────────────────────────────────────────────────────────────────────────┤  ║
+    66→║              ║  │  ← Trước   [1] [2] [3] ... [25]   Sau →        Trang 1 / 25            │  ║
+    67→║              ║  └─────────────────────────────────────────────────────────────────────────┘  ║
+    68→║              ║                                                                               ║
+    69→╚══════════════╩═══════════════════════════════════════════════════════════════════════════════╝
+    70→
+    71→Chú thích icon Thao tác (mỗi hàng):
+    72→  [✏]  = Chỉnh sửa thông tin
+    73→  [🗑]  = Xóa người dùng
+    74→  [👤]  = Gán / Xóa vai trò
+    75→  [🔑]  = Đổi mật khẩu (đơn lẻ)
+    76→
+    77→Trạng thái:  🟢 = Hoạt động   🔴 = Đã khóa
+    78→```
+    79→
+    80→#### 5. Danh sách Components
+    81→
+    82→| # | Component | Loại | Mô tả |
+    83→|---|-----------|------|-------|
+    84→| 1 | SearchKeyword | Input + Button | Tìm kiếm theo tên đăng nhập / họ tên / email |
+    85→| 2 | SearchUnit | Dropdown + Button | Tìm kiếm theo đơn vị (tree select) |
+    86→| 3 | PageSizeSelector | Dropdown | Chọn 10 / 20 / 50 / 100 bản ghi/trang |
+    87→| 4 | TotalCounter | Label | Hiển thị tổng số bản ghi |
+    88→| 5 | BtnAddNew | Button (Primary) | Mở SCR-10-002 (form thêm mới) |
+    89→| 6 | BtnImportExcel | Button | Mở SCR-10-003 (import Excel) |
+    90→| 7 | BtnExportReport | Button | Xuất báo cáo Excel danh sách ND |
+    91→| 8 | BtnBulkLockExcel | Button | Mở SCR-10-007 (khóa/mở khóa hàng loạt qua Excel) |
+    92→| 9 | BtnBulkChangePwdExcel | Button | Mở SCR-10-006 (đổi MK hàng loạt qua Excel) |
+    93→| 10 | SelectAllCheckbox | Checkbox (Header) | Chọn/bỏ chọn toàn bộ hàng hiện tại |
+    94→| 11 | RowCheckbox | Checkbox (Row) | Chọn từng người dùng |
+    95→| 12 | DataTable | Table | Cột: STT, Tên đăng nhập, Họ tên, Email, Đơn vị, Trạng thái, Thao tác |
+    96→| 13 | StatusBadge | Badge | Hoạt động (xanh) / Đã khóa (đỏ) |
+    97→| 14 | BtnEdit | Icon Button | Mở SCR-10-004 (chỉnh sửa) |
+    98→| 15 | BtnDelete | Icon Button | Hiện Dialog SCR-10-DLG-001 (xác nhận xóa) |
+    99→| 16 | BtnAssignRole | Icon Button | Mở SCR-10-005 (gán vai trò) |
+   100→| 17 | BtnChangePwd | Icon Button | Mở SCR-10-005b (đổi mật khẩu đơn lẻ) |
+   101→| 18 | Pagination | Component | Phân trang: nút ← Trước / Sau →, số trang |
+   102→
+   103→#### 6. Luồng điều hướng
+   104→
+   105→```
+   106→SCR-10-001 (Danh sách)
+   107→  ├── [+ Thêm mới]           → SCR-10-002 (Form thêm mới)
+   108→  ├── [📥 Import Excel]       → SCR-10-003 (Import Excel người dùng)
+   109→  ├── [📤 Xuất báo cáo]       → Trigger download file Excel
+   110→  ├── [🔒 Khóa/Mở khóa Excel]→ SCR-10-007 (Bulk khóa/mở khóa Excel)
+   111→  ├── [🔑 Đổi MK Excel]       → SCR-10-006 (Bulk đổi MK Excel)
+   112→  ├── [✏] (row)               → SCR-10-004 (Chỉnh sửa)
+   113→  ├── [🗑] (row)               → Dialog SCR-10-DLG-001 (Xác nhận xóa)
+   114→  ├── [👤] (row)               → SCR-10-005 (Gán/xóa vai trò)
+   115→  └── [🔑] (row)               → SCR-10-005b (Đổi MK đơn lẻ)
+   116→```
+   117→
+   118→#### 7. Business Rules / Validation
+   119→
+   120→| # | Quy tắc |
+   121→|---|---------|
+   122→| BR-001 | Từ khóa tìm kiếm khớp với tên đăng nhập, họ tên, email (tìm kiếm không phân biệt hoa thường). |
+   123→| BR-002 | Dropdown "Đơn vị" hiển thị cây đơn vị; chọn một node sẽ bao gồm tất cả đơn vị con. |
+   124→| BR-003 | Mặc định hiển thị 10 bản ghi/trang; có thể chọn 20, 50, 100. |
+   125→| BR-004 | Checkbox "Chọn tất cả" chỉ chọn các bản ghi trên trang hiện tại. |
+   126→| BR-005 | Nút [📤 Xuất báo cáo] xuất toàn bộ kết quả sau lọc (không chỉ trang hiện tại). |
+   127→| BR-006 | Người dùng đang đăng nhập (chính mình) không thể tự xóa hoặc khóa tài khoản của mình. |
+   128→| BR-007 | Trạng thái "Đã khóa" hiển thị icon 🔴; khi hover hiện tooltip "Tài khoản bị khóa". |
+   129→
+   130→#### 8. API Endpoints gợi ý
+   131→
+   132→| Method | Endpoint | Mô tả |
+   133→|--------|----------|-------|
+   134→| GET | `/api/v1/admin/users?keyword=&unit_id=&page=1&size=10` | Lấy danh sách người dùng có phân trang + lọc |
+   135→| GET | `/api/v1/admin/users/export?keyword=&unit_id=` | Xuất báo cáo Excel |
+   136→| GET | `/api/v1/admin/units/tree` | Lấy cây đơn vị cho dropdown lọc |
+   137→
+   138→---
+   139→
+   140→### SCR-10-002: Thêm mới tài khoản người dùng
+   141→
+   142→#### 1. Mã màn hình
+   143→`SCR-10-002`
+   144→
+   145→#### 2. Mô tả
+   146→Form thêm mới tài khoản người dùng. QTHT nhập đầy đủ thông tin bắt buộc; hệ thống kiểm tra hợp lệ và lưu vào CSDL.
+   147→
+   148→#### 3. Actors
+   149→- Quản trị hệ thống (QTHT)
+   150→
+   151→#### 4. Layout ASCII Wireframe
+   152→
+   153→```
+   154→╔══════════════════════════════════════════════════════════════════════════════╗
+   155→║  HEADER                                                        [Avatar] [X] ║
+   156→╠══════════════════════════════════════════════════════════════════════════════╣
+   157→║  Quản lý người dùng > Thêm mới tài khoản                                    ║
+   158→╠══════════════════════════════════════════════════════════════════════════════╣
+   159→║                                                                              ║
+   160→║  ┌──────────────────────────────────────────────────────────────────────┐   ║
+   161→║  │  THÔNG TIN TÀI KHOẢN                                                 │   ║
+   162→║  ├──────────────────────────────┬───────────────────────────────────────┤   ║
+   163→║  │  Tên đăng nhập *             │  Họ và tên *                          │   ║
+   164→║  │  [________________________]  │  [____________________________]       │   ║
+   165→║  ├──────────────────────────────┼───────────────────────────────────────┤   ║
+   166→║  │  Email *                     │  Số điện thoại                        │   ║
+   167→║  │  [________________________]  │  [____________________________]       │   ║
+   168→║  ├──────────────────────────────┼───────────────────────────────────────┤   ║
+   169→║  │  Mật khẩu *                  │  Xác nhận mật khẩu *                  │   ║
+   170→║  │  [••••••••••••••••••••]  👁  │  [••••••••••••••••••••]  👁           │   ║
+   171→║  ├──────────────────────────────┼───────────────────────────────────────┤   ║
+   172→║  │  Đơn vị *                    │  Vai trò                              │   ║
+   173→║  │  [▼ Chọn đơn vị          ]   │  [▼ Chọn vai trò          ]          │   ║
+   174→║  ├──────────────────────────────┼───────────────────────────────────────┤   ║
+   175→║  │  Trạng thái *                │                                       │   ║
+   176→║  │  (●) Hoạt động  ( ) Khóa     │                                       │   ║
+   177→║  └──────────────────────────────┴───────────────────────────────────────┘   ║
+   178→║                                                                              ║
+   179→║  ⚠ Lưu ý: Các trường có dấu (*) là bắt buộc.                                ║
+   180→║                                                                              ║
+   181→║                              [  Hủy  ]  [  💾 Lưu  ]                        ║
+   182→╚══════════════════════════════════════════════════════════════════════════════╝
+   183→
+   184→  Inline validation (ví dụ khi để trống tên đăng nhập):
+   185→  ┌──────────────────────────────┐
+   186→  │  Tên đăng nhập *             │
+   187→  │  [________________________]  │
+   188→  │  ⛔ Vui lòng nhập tên đăng nhập│
+   189→  └──────────────────────────────┘
+   190→```
+   191→
+   192→#### 5. Danh sách Components
+   193→
+   194→| # | Component | Loại | Bắt buộc |
+   195→|---|-----------|------|----------|
+   196→| 1 | TenDangNhap | Text Input | ✅ |
+   197→| 2 | HoVaTen | Text Input | ✅ |
+   198→| 3 | Email | Email Input | ✅ |
+   199→| 4 | SoDienThoai | Text Input | ❌ |
+   200→| 5 | MatKhau | Password Input + Toggle | ✅ |
+   201→| 6 | XacNhanMatKhau | Password Input + Toggle | ✅ |
+   202→| 7 | DonVi | TreeSelect Dropdown | ✅ |
+   203→| 8 | VaiTro | Multi-select Dropdown | ❌ |
+   204→| 9 | TrangThai | Radio Group | ✅ |
+   205→| 10 | BtnHuy | Button | — |
+   206→| 11 | BtnLuu | Button (Primary) | — |
+   207→| 12 | InlineError | Validation Message | — |
+   208→
+   209→#### 6. Luồng điều hướng
+   210→
+   211→```
+   212→SCR-10-002
+   213→  ├── [Hủy]           → SCR-10-001 (Danh sách)
+   214→  ├── [💾 Lưu] + HỢP LỆ  → SCR-10-001 + Toast "Thêm tài khoản thành công"
+   215→  ├── [💾 Lưu] + THIẾU    → Inline error highlight trường bắt buộc
+   216→  └── [💾 Lưu] + SAI      → Inline error thông báo không hợp lệ
+   217→```
+   218→
+   219→#### 7. Business Rules / Validation
+   220→
+   221→| # | Quy tắc |
+   222→|---|---------|
+   223→| BR-001 | Tên đăng nhập: bắt buộc, 4–50 ký tự, chỉ chứa chữ thường/số/dấu gạch dưới, không trùng với tên đã có. |
+   224→| BR-002 | Email: bắt buộc, đúng định dạng email, không trùng. |
+   225→| BR-003 | Mật khẩu: bắt buộc, tối thiểu 8 ký tự, chứa chữ hoa, chữ thường, số và ký tự đặc biệt. |
+   226→| BR-004 | Xác nhận mật khẩu phải khớp với Mật khẩu. |
+   227→| BR-005 | Đơn vị: bắt buộc chọn từ cây đơn vị. |
+   228→| BR-006 | Trạng thái mặc định là "Hoạt động". |
+   229→| BR-007 | Khi lưu thành công, hệ thống hiển thị Toast thông báo và quay về SCR-10-001. |
+   230→
+   231→#### 8. API Endpoints gợi ý
+   232→
+   233→| Method | Endpoint | Mô tả |
+   234→|--------|----------|-------|
+   235→| POST | `/api/v1/admin/users` | Tạo mới tài khoản người dùng |
+   236→| GET | `/api/v1/admin/units/tree` | Lấy cây đơn vị cho dropdown |
+   237→| GET | `/api/v1/admin/roles` | Lấy danh sách vai trò |
+   238→
+   239→---
+   240→
+   241→### SCR-10-003: Import tài khoản từ file Excel
+   242→
+   243→#### 1. Mã màn hình
+   244→`SCR-10-003`
+   245→
+   246→#### 2. Mô tả
+   247→Cho phép QTHT thêm mới hàng loạt tài khoản người dùng bằng cách tải xuống file biểu mẫu, điền thông tin, sau đó tải lên hệ thống để xác thực và lưu.
+   248→
+   249→#### 3. Actors
+   250→- Quản trị hệ thống (QTHT)
+   251→
+   252→#### 4. Layout ASCII Wireframe
+   253→
+   254→```
+   255→╔══════════════════════════════════════════════════════════════════════════════╗
+   256→║  HEADER                                                                      ║
+   257→╠══════════════════════════════════════════════════════════════════════════════╣
+   258→║  Quản lý người dùng > Thêm mới từ file Excel                                 ║
+   259→╠══════════════════════════════════════════════════════════════════════════════╣
+   260→║                                                                              ║
+   261→║  ┌──────────────────────────────────────────────────────────────────────┐   ║
+   262→║  │  BƯỚC 1: TẢI BIỂU MẪU                                               │   ║
+   263→║  │  ─────────────────────────────────────────────────────────────────  │   ║
+   264→║  │  Tải file biểu mẫu Excel về thiết bị, điền thông tin người dùng     │   ║
+   265→║  │  theo đúng cấu trúc cột được quy định.                               │   ║
+   266→║  │                                                                      │   ║
+   267→║  │  Cấu trúc file: TenDangNhap | HoTen | Email | SDT | DonVi | MK      │   ║
+   268→║  │                                                                      │   ║
+   269→║  │                    [📥 Tải biểu mẫu về máy]                          │   ║
+   270→║  └──────────────────────────────────────────────────────────────────────┘   ║
+   271→║                                                                              ║
+   272→║  ┌──────────────────────────────────────────────────────────────────────┐   ║
+   273→║  │  BƯỚC 2: TẢI FILE LÊN HỆ THỐNG                                      │   ║
+   274→║  │  ─────────────────────────────────────────────────────────────────  │   ║
+   275→║  │                                                                      │   ║
+   276→║  │  ┌────────────────────────────────────────────────────────────────┐  │   ║
+   277→║  │  │                                                                │  │   ║
+   278→║  │  │           📂  Kéo thả file vào đây hoặc                        │  │   ║
+   279→║  │  │                   [Chọn file Excel]                            │  │   ║
+   280→║  │  │        Hỗ trợ: .xlsx, .xls  |  Tối đa: 5MB                    │  │   ║
+   281→║  │  │                                                                │  │   ║
+   282→║  │  └────────────────────────────────────────────────────────────────┘  │   ║
+   283→║  │                                                                      │   ║
+   284→║  │  File đã chọn: danh_sach_NguoiDung.xlsx  [✕ Xóa]                    │   ║
+   285→║  │                         [📤 Tải lên & Xác thực]                      │   ║
+   286→║  └──────────────────────────────────────────────────────────────────────┘   ║
+   287→║                                                                              ║
+   288→║  ┌──────────────────────────────────────────────────────────────────────┐   ║
+   289→║  │  BƯỚC 3: KẾT QUẢ XÁC THỰC                          (hiện sau upload)│   ║
+   290→║  │  ─────────────────────────────────────────────────────────────────  │   ║
+   291→║  │  ✅ Hợp lệ: 48 bản ghi                                               │   ║
+   292→║  │  ❌ Lỗi:    3 bản ghi                                                │   ║
+   293→║  │                                                                      │   ║
+   294→║  │  ┌──────┬────────────┬────────────────────────────────────────────┐ │   ║
+   295→║  │  │ Hàng │ Tên ĐN     │ Lỗi                                        │ │   ║
+   296→║  │  ├──────┼────────────┼────────────────────────────────────────────┤ │   ║
+   297→║  │  │  5   │ nguyenvana │ Email trùng trong hệ thống                 │ │   ║
+   298→║  │  │  12  │ (trống)    │ Tên đăng nhập không được để trống          │ │   ║
+   299→║  │  │  23  │ levanc     │ Định dạng email không hợp lệ               │ │   ║
+   300→║  │  └──────┴────────────┴────────────────────────────────────────────┘ │   ║
+   301→║  │                                                                      │   ║
+   302→║  │  ⚠ Chỉ các bản ghi hợp lệ được lưu. Sửa lỗi và tải lại nếu cần.    │   ║
+   303→║  └──────────────────────────────────────────────────────────────────────┘   ║
+   304→║                                                                              ║
+   305→║                    [  Hủy  ]            [  💾 Lưu (48 bản ghi hợp lệ)  ]    ║
+   306→╚══════════════════════════════════════════════════════════════════════════════╝
+   307→```
+   308→
+   309→#### 5. Danh sách Components
+   310→
+   311→| # | Component | Loại | Mô tả |
+   312→|---|-----------|------|-------|
+   313→| 1 | BtnDownloadTemplate | Button | Tải file biểu mẫu .xlsx về máy |
+   314→| 2 | DropZone | File Upload Area | Kéo thả hoặc click chọn file |
+   315→| 3 | BtnChooseFile | Button | Mở dialog chọn file từ máy tính |
+   316→| 4 | FileInfo | Label + Remove | Hiển thị tên file đã chọn + nút xóa |
+   317→| 5 | BtnUploadValidate | Button | Tải lên và chạy xác thực dữ liệu |
+   318→| 6 | ValidationSummary | Alert | Tổng số hợp lệ / lỗi |
+   319→| 7 | ErrorTable | Table | Bảng chi tiết các hàng lỗi (Hàng, Tên ĐN, Mô tả lỗi) |
+   320→| 8 | BtnHuy | Button | Hủy, quay về SCR-10-001 |
+   321→| 9 | BtnLuu | Button (Primary) | Lưu các bản ghi hợp lệ |
+   322→
+   323→#### 6. Luồng điều hướng
+   324→
+   325→```
+   326→SCR-10-003
+   327→  ├── [📥 Tải biểu mẫu]     → Trigger download file template
+   328→  ├── [📤 Tải lên & Xác thực]→ Gọi API upload → hiển thị kết quả xác thực
+   329→  ├── [Hủy]                 → SCR-10-001
+   330→  └── [💾 Lưu]              → POST API lưu → SCR-10-001 + Toast thành công
+   331→```
+   332→
+   333→#### 7. Business Rules / Validation
+   334→
+   335→| # | Quy tắc |
+   336→|---|---------|
+   337→| BR-001 | Chỉ chấp nhận file .xlsx / .xls, tối đa 5MB. |
+   338→| BR-002 | File phải có đúng cấu trúc cột theo biểu mẫu; nếu sai cấu trúc báo lỗi toàn file. |
+   339→| BR-003 | Mỗi hàng được xác thực riêng; hàng lỗi được liệt kê rõ vị trí và lý do. |
+   340→| BR-004 | Khi nhấn [Lưu], chỉ lưu các hàng hợp lệ; hàng lỗi bị bỏ qua và có thể sửa sau. |
+   341→| BR-005 | Tên đăng nhập và Email không được trùng với dữ liệu đã có trong hệ thống. |
+   342→| BR-006 | Số lượng bản ghi tối đa mỗi lần import: 500 bản ghi. |
+   343→
+   344→#### 8. API Endpoints gợi ý
+   345→
+   346→| Method | Endpoint | Mô tả |
+   347→|--------|----------|-------|
+   348→| GET | `/api/v1/admin/users/import/template` | Tải file biểu mẫu |
+   349→| POST | `/api/v1/admin/users/import/validate` | Upload + xác thực (multipart/form-data) |
+   350→| POST | `/api/v1/admin/users/import/save` | Lưu dữ liệu hợp lệ |
+   351→
+   352→---
+   353→
+   354→### SCR-10-004: Chỉnh sửa thông tin người dùng
+   355→
+   356→#### 1. Mã màn hình
+   357→`SCR-10-004`
+   358→
+   359→#### 2. Mô tả
+   360→Form chỉnh sửa thông tin tài khoản người dùng đã có. Dữ liệu hiện tại được load sẵn vào form. QTHT thay đổi và nhấn Lưu.
+   361→
+   362→#### 3. Actors
+   363→- Quản trị hệ thống (QTHT)
+   364→
+   365→#### 4. Layout ASCII Wireframe
+   366→
+   367→```
+   368→╔══════════════════════════════════════════════════════════════════════════════╗
+   369→║  HEADER                                                                      ║
+   370→╠══════════════════════════════════════════════════════════════════════════════╣
+   371→║  Quản lý người dùng > Chỉnh sửa: Nguyễn Văn A (nguyenvana)                  ║
+   372→╠══════════════════════════════════════════════════════════════════════════════╣
+   373→║                                                                              ║
+   374→║  ┌──────────────────────────────────────────────────────────────────────┐   ║
+   375→║  │  THÔNG TIN TÀI KHOẢN                                                 │   ║
+   376→║  ├──────────────────────────────┬───────────────────────────────────────┤   ║
+   377→║  │  Tên đăng nhập *             │  Họ và tên *                          │   ║
+   378→║  │  [nguyenvana_________] 🔒    │  [Nguyễn Văn A_______________]        │   ║
+   379→║  │  (Không được chỉnh sửa)      │                                       │   ║
+   380→║  ├──────────────────────────────┼───────────────────────────────────────┤   ║
+   381→║  │  Email *                     │  Số điện thoại                        │   ║
+   382→║  │  [a@edu.vn______________]    │  [0912345678_______________]          │   ║
+   383→║  ├──────────────────────────────┼───────────────────────────────────────┤   ║
+   384→║  │  Đơn vị *                    │  Trạng thái *                         │   ║
+   385→║  │  [▼ Phòng GD - Quận 1   ]    │  (●) Hoạt động  ( ) Khóa             │   ║
+   386→║  └──────────────────────────────┴───────────────────────────────────────┘   ║
+   387→║                                                                              ║
+   388→║  ┌──────────────────────────────────────────────────────────────────────┐   ║
+   389→║  │  VAI TRÒ HIỆN TẠI                                                    │   ║
+   390→║  │  ─────────────────────────────────────────────────────────────────  │   ║
+   391→║  │  [🏷 Giáo viên  ✕]  [🏷 CBQL  ✕]                  [+ Thêm vai trò]  │   ║
+   392→║  └──────────────────────────────────────────────────────────────────────┘   ║
+   393→║                                                                              ║
+   394→║                              [  Hủy  ]  [  💾 Lưu  ]                        ║
+   395→╚══════════════════════════════════════════════════════════════════════════════╝
+   396→```
+   397→
+   398→#### 5. Danh sách Components
+   399→
+   400→| # | Component | Loại | Ghi chú |
+   401→|---|-----------|------|---------|
+   402→| 1 | TenDangNhap | Text Input (disabled) | Readonly, không chỉnh sửa được |
+   403→| 2 | HoVaTen | Text Input | Có thể chỉnh sửa |
+   404→| 3 | Email | Email Input | Có thể chỉnh sửa, kiểm tra trùng |
+   405→| 4 | SoDienThoai | Text Input | Tùy chọn |
+   406→| 5 | DonVi | TreeSelect Dropdown | Bắt buộc |
+   407→| 6 | TrangThai | Radio Group | Hoạt động / Khóa |
+   408→| 7 | RoleTags | Tag List + Remove | Danh sách vai trò hiện có, có thể xóa từng cái |
+   409→| 8 | BtnAddRole | Button | Mở panel chọn thêm vai trò |
+   410→| 9 | BtnHuy | Button | Quay về SCR-10-001 |
+   411→| 10 | BtnLuu | Button (Primary) | Lưu thay đổi |
+   412→
+   413→#### 6. Luồng điều hướng
+   414→
+   415→```
+   416→SCR-10-004
+   417→  ├── [✕ vai trò]       → Xóa vai trò khỏi người dùng (API call ngay hoặc chờ Lưu)
+   418→  ├── [+ Thêm vai trò]  → Mở modal chọn vai trò → thêm tag
+   419→  ├── [Hủy]             → SCR-10-001
+   420→  ├── [💾 Lưu] + HỢP LỆ → PUT API → SCR-10-001 + Toast "Cập nhật thành công"
+   421→  ├── [💾 Lưu] + THIẾU  → Inline error trường bắt buộc
+   422→  └── [💾 Lưu] + SAI    → Inline error thông báo không hợp lệ
+   423→```
+   424→
+   425→#### 7. Business Rules / Validation
+   426→
+   427→| # | Quy tắc |
+   428→|---|---------|
+   429→| BR-001 | Tên đăng nhập không thể chỉnh sửa sau khi tạo. |
+   430→| BR-002 | Email mới không được trùng với tài khoản khác. |
+   431→| BR-003 | Khi xóa vai trò [✕], hiển thị xác nhận inline trước khi áp dụng. |
+   432→| BR-004 | Phải còn ít nhất 1 đơn vị; không được xóa đơn vị khi chưa chọn đơn vị mới. |
+   433→| BR-005 | Nếu QTHT tự chỉnh sửa tài khoản mình, không được chuyển trạng thái sang Khóa. |
+   434→
+   435→#### 8. API Endpoints gợi ý
+   436→
+   437→| Method | Endpoint | Mô tả |
+   438→|--------|----------|-------|
+   439→| GET | `/api/v1/admin/users/{id}` | Lấy thông tin người dùng |
+   440→| PUT | `/api/v1/admin/users/{id}` | Cập nhật thông tin |
+   441→| GET | `/api/v1/admin/roles` | Lấy danh sách vai trò |
+   442→
+   443→---
+   444→
+   445→### SCR-10-005: Gán / Xóa vai trò cho người dùng
+   446→
+   447→#### 1. Mã màn hình
+   448→`SCR-10-005`
+   449→
+   450→#### 2. Mô tả
+   451→Màn hình/Dialog chuyên dụng để QTHT quản lý vai trò của một người dùng: xem vai trò hiện có, gán thêm vai trò mới, xóa vai trò đã gán.
+   452→
+   453→#### 3. Actors
+   454→- Quản trị hệ thống (QTHT)
+   455→
+   456→#### 4. Layout ASCII Wireframe
+   457→
+   458→```
+   459→╔═════════════════════════════════════════════════════════════════════════╗
+   460→║  GÁN VAI TRÒ: Nguyễn Văn A (nguyenvana)                           [X] ║
+   461→╠═════════════════════════════════════════════════════════════════════════╣
+   462→║                                                                         ║
+   463→║  ┌──────────────────────────────────────────────────────────────────┐  ║
+   464→║  │  VAI TRÒ HIỆN TẠI                                                │  ║
+   465→║  │  ───────────────────────────────────────────────────────────── │  ║
+   466→║  │  ┌──────────────────────┬─────────────────────┬──────────────┐  │  ║
+   467→║  │  │ Tên vai trò          │ Mô tả               │ Thao tác     │  │  ║
+   468→║  │  ├──────────────────────┼─────────────────────┼──────────────┤  │  ║
+   469→║  │  │ Giáo viên            │ Giảng dạy lớp học   │ [🗑 Gỡ]      │  │  ║
+   470→║  │  ├──────────────────────┼─────────────────────┼──────────────┤  │  ║
+   471→║  │  │ CBQL                 │ Cán bộ quản lý      │ [🗑 Gỡ]      │  │  ║
+   472→║  │  └──────────────────────┴─────────────────────┴──────────────┘  │  ║
+   473→║  └──────────────────────────────────────────────────────────────────┘  ║
+   474→║                                                                         ║
+   475→║  ┌──────────────────────────────────────────────────────────────────┐  ║
+   476→║  │  GÁN THÊM VAI TRÒ                                                │  ║
+   477→║  │  ───────────────────────────────────────────────────────────── │  ║
+   478→║  │  Chọn vai trò: [▼ -- Chọn vai trò --                         ]  │  ║
+   479→║  │                                                                  │  ║
+   480→║  │  Danh sách vai trò chưa gán:                                     │  ║
+   481→║  │  [ ] Học sinh                                                    │  ║
+   482→║  │  [ ] Phụ huynh                                                   │  ║
+   483→║  │  [ ] Kế toán                                                     │  ║
+   484→║  │                              [+ Gán vai trò đã chọn]            │  ║
+   485→║  └──────────────────────────────────────────────────────────────────┘  ║
+   486→║                                                                         ║
+   487→║                                        [  Đóng  ]  [  💾 Lưu  ]        ║
+   488→╚═════════════════════════════════════════════════════════════════════════╝
+   489→
+   490→  Khi nhấn [🗑 Gỡ] → hiện confirm inline:
+   491→  ┌────────────────────────────────────────────────────────────┐
+   492→  │  ⚠ Xác nhận gỡ vai trò "Giáo viên" khỏi "Nguyễn Văn A"?   │
+   493→  │                              [Hủy]  [Xác nhận gỡ]         │
+   494→  └────────────────────────────────────────────────────────────┘
+   495→```
+   496→
+   497→#### 5. Danh sách Components
+   498→
+   499→| # | Component | Loại | Mô tả |
+   500→|---|-----------|------|-------|
+   501→| 1 | CurrentRolesTable | Table | Bảng vai trò hiện có: tên, mô tả, nút Gỡ |
+   502→| 2 | BtnRemoveRole | Icon Button | Gỡ vai trò (kèm confirm inline) |
+   503→| 3 | RoleSelector | Dropdown / Checkbox List | Chọn vai trò từ danh sách chưa gán |
+   504→| 4 | BtnAssign | Button | Gán vai trò đã chọn |
+   505→| 5 | InlineConfirm | Confirm Panel | Xác nhận gỡ vai trò |
+   506→| 6 | BtnDong | Button | Đóng modal |
+   507→| 7 | BtnLuu | Button (Primary) | Lưu thay đổi |
+   508→
+   509→#### 6. Luồng điều hướng
+   510→
+   511→```
+   512→SCR-10-005 (Modal/Page)
+   513→  ├── [🗑 Gỡ]        → Inline confirm → [Xác nhận] → API xóa vai trò
+   514→  ├── [+ Gán]        → API gán vai trò → cập nhật CurrentRolesTable
+   515→  ├── [Đóng]         → Đóng modal, quay SCR-10-001
+   516→  └── [💾 Lưu]       → PUT API → đóng modal + Toast thành công
+   517→```
+   518→
+   519→#### 7. Business Rules / Validation
+   520→
+   521→| # | Quy tắc |
+   522→|---|---------|
+   523→| BR-001 | Không thể gán trùng vai trò đã có. |
+   524→| BR-002 | Phải chọn ít nhất 1 vai trò trong dropdown trước khi nhấn [+ Gán]. |
+   525→| BR-003 | Khi gỡ vai trò, hiển thị confirm inline; không dùng dialog popup riêng. |
+   526→| BR-004 | Sau khi gỡ vai trò cuối cùng, hiển thị cảnh báo "Người dùng chưa có vai trò nào". |
+   527→
+   528→#### 8. API Endpoints gợi ý
+   529→
+   530→| Method | Endpoint | Mô tả |
+   531→|--------|----------|-------|
+   532→| GET | `/api/v1/admin/users/{id}/roles` | Lấy vai trò hiện có |
+   533→| POST | `/api/v1/admin/users/{id}/roles` | Gán vai trò |
+   534→| DELETE | `/api/v1/admin/users/{id}/roles/{roleId}` | Gỡ vai trò |
+   535→
+   536→---
+   537→
+   538→### SCR-10-005b: Đổi mật khẩu người dùng (đơn lẻ)
+   539→
+   540→#### 1. Mã màn hình
+   541→`SCR-10-005b`
+   542→
+   543→#### 2. Mô tả
+   544→Dialog/Form cho phép QTHT đổi mật khẩu của một tài khoản cụ thể. Không cần nhập mật khẩu cũ (quyền admin).
+   545→
+   546→#### 3. Actors
+   547→- Quản trị hệ thống (QTHT)
+   548→
+   549→#### 4. Layout ASCII Wireframe
+   550→
+   551→```
+   552→╔══════════════════════════════════════════════════════════════╗
+   553→║  ĐỔI MẬT KHẨU: Nguyễn Văn A (nguyenvana)              [X]  ║
+   554→╠══════════════════════════════════════════════════════════════╣
+   555→║                                                              ║
+   556→║  Mật khẩu mới *                                              ║
+   557→║  [•••••••••••••••••••••••••••••••]  👁                       ║
+   558→║                                                              ║
+   559→║  Xác nhận mật khẩu mới *                                     ║
+   560→║  [•••••••••••••••••••••••••••••••]  👁                       ║
+   561→║                                                              ║
+   562→║  ┌──────────────────────────────────────────────────────┐   ║
+   563→║  │ ℹ Yêu cầu mật khẩu:                                  │   ║
+   564→║  │  ✅ Tối thiểu 8 ký tự                                │   ║
+   565→║  │  ✅ Có chữ hoa và chữ thường                         │   ║
+   566→║  │  ✅ Có ít nhất 1 chữ số                              │   ║
+   567→║  │  ✅ Có ít nhất 1 ký tự đặc biệt (!@#$...)            │   ║
+   568→║  └──────────────────────────────────────────────────────┘   ║
+   569→║                                                              ║
+   570→║               [  Hủy  ]      [  🔑 Đổi mật khẩu  ]          ║
+   571→╚══════════════════════════════════════════════════════════════╝
+   572→```
+   573→
+   574→#### 5. Danh sách Components
+   575→
+   576→| # | Component | Loại | Mô tả |
+   577→|---|-----------|------|-------|
+   578→| 1 | MatKhauMoi | Password Input + Toggle | Mật khẩu mới |
+   579→| 2 | XacNhanMatKhauMoi | Password Input + Toggle | Xác nhận lại |
+   580→| 3 | PasswordStrengthHints | Info Box | Gợi ý yêu cầu mật khẩu |
+   581→| 4 | BtnHuy | Button | Hủy, đóng dialog |
+   582→| 5 | BtnDoiMK | Button (Primary) | Thực hiện đổi mật khẩu |
+   583→
+   584→#### 6. Luồng điều hướng
+   585→
+   586→```
+   587→SCR-10-005b (Dialog)
+   588→  ├── [Hủy]               → Đóng dialog, ở lại SCR-10-001
+   589→  ├── [🔑 Đổi MK] + HỢP LỆ → PATCH API → đóng dialog + Toast "Đổi MK thành công"
+   590→  ├── [🔑 Đổi MK] + MK KHÔNG KHỚP → Lỗi inline "Xác nhận MK không khớp"
+   591→  └── [🔑 Đổi MK] + YẾU    → Lỗi inline danh sách yêu cầu chưa đạt
+   592→```
+   593→
+   594→#### 7. Business Rules / Validation
+   595→
+   596→| # | Quy tắc |
+   597→|---|---------|
+   598→| BR-001 | Mật khẩu mới: tối thiểu 8 ký tự, có chữ hoa, chữ thường, số, ký tự đặc biệt. |
+   599→| BR-002 | Xác nhận mật khẩu phải khớp chính xác với mật khẩu mới. |
+   600→| BR-003 | QTHT không cần nhập mật khẩu cũ của người dùng đó. |
+   601→| BR-004 | Sau khi đổi thành công, gửi thông báo qua email (nếu cấu hình). |
+   602→
+   603→#### 8. API Endpoints gợi ý
+   604→
+   605→| Method | Endpoint | Mô tả |
+   606→|--------|----------|-------|
+   607→| PATCH | `/api/v1/admin/users/{id}/password` | Đổi mật khẩu người dùng |
+   608→
+   609→---
+   610→
+   611→### SCR-10-006: Đổi mật khẩu hàng loạt từ file Excel
+   612→
+   613→#### 1. Mã màn hình
+   614→`SCR-10-006`
+   615→
+   616→#### 2. Mô tả
+   617→Cho phép QTHT đổi mật khẩu hàng loạt cho nhiều tài khoản thông qua file Excel. Quy trình tương tự import: tải biểu mẫu → điền → upload → xác thực → lưu.
+   618→
+   619→#### 3. Actors
+   620→- Quản trị hệ thống (QTHT)
+   621→
+   622→#### 4. Layout ASCII Wireframe
+   623→
+   624→```
+   625→╔══════════════════════════════════════════════════════════════════════════════╗
+   626→║  HEADER                                                                      ║
+   627→╠══════════════════════════════════════════════════════════════════════════════╣
+   628→║  Quản lý người dùng > Đổi mật khẩu hàng loạt (Excel)                        ║
+   629→╠══════════════════════════════════════════════════════════════════════════════╣
+   630→║                                                                              ║
+   631→║  ┌──────────────────────────────────────────────────────────────────────┐   ║
+   632→║  │  BƯỚC 1: TẢI BIỂU MẪU ĐỔI MẬT KHẨU                                 │   ║
+   633→║  │  ─────────────────────────────────────────────────────────────────  │   ║
+   634→║  │  Cấu trúc file: TenDangNhap | MatKhauMoi | XacNhanMatKhau            │   ║
+   635→║  │                                                                      │   ║
+   636→║  │                 [📥 Tải biểu mẫu đổi mật khẩu]                       │   ║
+   637→║  └──────────────────────────────────────────────────────────────────────┘   ║
+   638→║                                                                              ║
+   639→║  ┌──────────────────────────────────────────────────────────────────────┐   ║
+   640→║  │  BƯỚC 2: TẢI FILE LÊN                                                │   ║
+   641→║  │  ─────────────────────────────────────────────────────────────────  │   ║
+   642→║  │  ┌────────────────────────────────────────────────────────────────┐  │   ║
+   643→║  │  │         📂  Kéo thả file hoặc  [Chọn file Excel]               │  │   ║
+   644→║  │  │              Hỗ trợ: .xlsx, .xls  |  Tối đa: 5MB               │  │   ║
+   645→║  │  └────────────────────────────────────────────────────────────────┘  │   ║
+   646→║  │  File: doi_mat_khau.xlsx  [✕]          [📤 Tải lên & Xác thực]      │   ║
+   647→║  └──────────────────────────────────────────────────────────────────────┘   ║
+   648→║                                                                              ║
+   649→║  ┌──────────────────────────────────────────────────────────────────────┐   ║
+   650→║  │  BƯỚC 3: KẾT QUẢ XÁC THỰC                                           │   ║
+   651→║  │  ✅ Hợp lệ: 35 bản ghi   ❌ Lỗi: 2 bản ghi                          │   ║
+   652→║  │  ┌──────┬─────────────┬──────────────────────────────────────────┐  │   ║
+   653→║  │  │ Hàng │ Tên ĐN      │ Lỗi                                      │  │   ║
+   654→║  │  ├──────┼─────────────┼──────────────────────────────────────────┤  │   ║
+   655→║  │  │   3  │ nguyenvana  │ Mật khẩu không đủ mạnh                   │  │   ║
+   656→║  │  │   8  │ levanx      │ Tên đăng nhập không tồn tại              │  │   ║
+   657→║  │  └──────┴─────────────┴──────────────────────────────────────────┘  │   ║
+   658→║  └──────────────────────────────────────────────────────────────────────┘   ║
+   659→║                                                                              ║
+   660→║                    [  Hủy  ]            [  💾 Lưu (35 bản ghi hợp lệ)  ]    ║
+   661→╚══════════════════════════════════════════════════════════════════════════════╝
+   662→```
+   663→
+   664→#### 5. Danh sách Components
+   665→Tương tự SCR-10-003 (BtnDownloadTemplate, DropZone, BtnUploadValidate, ValidationSummary, ErrorTable, BtnHuy, BtnLuu).
+   666→
+   667→#### 6. Luồng điều hướng
+   668→```
+   669→SCR-10-006
+   670→  ├── [📥 Tải biểu mẫu]      → Download template
+   671→  ├── [📤 Tải lên & Xác thực]→ API validate → hiển thị kết quả
+   672→  ├── [Hủy]                  → SCR-10-001
+   673→  └── [💾 Lưu]               → API save → SCR-10-001 + Toast
+   674→```
+   675→
+   676→#### 7. Business Rules / Validation
+   677→
+   678→| # | Quy tắc |
+   679→|---|---------|
+   680→| BR-001 | Tên đăng nhập trong file phải tồn tại trong hệ thống. |
+   681→| BR-002 | Mật khẩu mới phải thỏa mãn chính sách mật khẩu. |
+   682→| BR-003 | Hàng lỗi bị bỏ qua; chỉ lưu hàng hợp lệ. |
+   683→| BR-004 | Tối đa 500 bản ghi mỗi lần import. |
+   684→
+   685→#### 8. API Endpoints gợi ý
+   686→
+   687→| Method | Endpoint | Mô tả |
+   688→|--------|----------|-------|
+   689→| GET | `/api/v1/admin/users/bulk-password/template` | Tải biểu mẫu |
+   690→| POST | `/api/v1/admin/users/bulk-password/validate` | Upload + xác thực |
+   691→| POST | `/api/v1/admin/users/bulk-password/save` | Lưu |
+   692→
+   693→---
+   694→
+   695→### SCR-10-007: Khóa / Mở khóa tài khoản hàng loạt (Excel)
+   696→
+   697→#### 1. Mã màn hình
+   698→`SCR-10-007`
+   699→
+   700→#### 2. Mô tả
+   701→Cho phép QTHT khóa hoặc mở khóa hàng loạt tài khoản thông qua file Excel. Quy trình tương tự import.
+   702→
+   703→#### 3. Actors
+   704→- Quản trị hệ thống (QTHT)
+   705→
+   706→#### 4. Layout ASCII Wireframe
+   707→
+   708→```
+   709→╔══════════════════════════════════════════════════════════════════════════════╗
+   710→║  HEADER                                                                      ║
+   711→╠══════════════════════════════════════════════════════════════════════════════╣
+   712→║  Quản lý người dùng > Khóa / Mở khóa hàng loạt (Excel)                      ║
+   713→╠══════════════════════════════════════════════════════════════════════════════╣
+   714→║                                                                              ║
+   715→║  ┌──────────────────────────────────────────────────────────────────────┐   ║
+   716→║  │  BƯỚC 1: TẢI BIỂU MẪU KHÓA/MỞ KHÓA                                  │   ║
+   717→║  │  ─────────────────────────────────────────────────────────────────  │   ║
+   718→║  │  Cấu trúc file: TenDangNhap | TrangThai (KHOA / MO_KHOA)             │   ║
+   719→║  │                                                                      │   ║
+   720→║  │              [📥 Tải biểu mẫu khóa/mở khóa]                          │   ║
+   721→║  └──────────────────────────────────────────────────────────────────────┘   ║
+   722→║                                                                              ║
+   723→║  ┌──────────────────────────────────────────────────────────────────────┐   ║
+   724→║  │  BƯỚC 2: TẢI FILE LÊN                                                │   ║
+   725→║  │  ─────────────────────────────────────────────────────────────────  │   ║
+   726→║  │  ┌────────────────────────────────────────────────────────────────┐  │   ║
+   727→║  │  │         📂  Kéo thả file hoặc  [Chọn file Excel]               │  │   ║
+   728→║  │  │              Hỗ trợ: .xlsx, .xls  |  Tối đa: 5MB               │  │   ║
+   729→║  │  └────────────────────────────────────────────────────────────────┘  │   ║
+   730→║  │  File: khoa_mo_khoa.xlsx  [✕]          [📤 Tải lên & Xác thực]      │   ║
+   731→║  └──────────────────────────────────────────────────────────────────────┘   ║
+   732→║                                                                              ║
+   733→║  ┌──────────────────────────────────────────────────────────────────────┐   ║
+   734→║  │  BƯỚC 3: KẾT QUẢ XÁC THỰC                                           │   ║
+   735→║  │  ✅ Hợp lệ: 20 bản ghi   ❌ Lỗi: 1 bản ghi                          │   ║
+   736→║  │                                                                      │   ║
+   737→║  │  Thống kê thay đổi:                                                  │   ║
+   738→║  │  🔒 Sẽ KHÓA: 15 tài khoản                                           │   ║
+   739→║  │  🔓 Sẽ MỞ KHÓA: 5 tài khoản                                         │   ║
+   740→║  │                                                                      │   ║
+   741→║  │  ┌──────┬─────────────┬──────────────────────────────────────────┐  │   ║
+   742→║  │  │ Hàng │ Tên ĐN      │ Lỗi                                      │  │   ║
+   743→║  │  ├──────┼─────────────┼──────────────────────────────────────────┤  │   ║
+   744→║  │  │   7  │ admin_main  │ Không thể khóa tài khoản quản trị chính  │  │   ║
+   745→║  │  └──────┴─────────────┴──────────────────────────────────────────┘  │   ║
+   746→║  └──────────────────────────────────────────────────────────────────────┘   ║
+   747→║                                                                              ║
+   748→║                    [  Hủy  ]            [  💾 Lưu (20 bản ghi hợp lệ)  ]    ║
+   749→╚══════════════════════════════════════════════════════════════════════════════╝
+   750→```
+   751→
+   752→#### 5. Danh sách Components
+   753→Tương tự SCR-10-003 (BtnDownloadTemplate, DropZone, BtnUploadValidate, ValidationSummary với thống kê KHÓA/MỞ KHÓA, ErrorTable, BtnHuy, BtnLuu).
+   754→
+   755→#### 6. Luồng điều hướng
+   756→```
+   757→SCR-10-007
+   758→  ├── [📥 Tải biểu mẫu]      → Download template
+   759→  ├── [📤 Tải lên & Xác thực]→ API validate → kết quả + thống kê
+   760→  ├── [Hủy]                  → SCR-10-001
+   761→  └── [💾 Lưu]               → API save → SCR-10-001 + Toast
+   762→```
+   763→
+   764→#### 7. Business Rules / Validation
+   765→
+   766→| # | Quy tắc |
+   767→|---|---------|
+   768→| BR-001 | Cột TrangThai chỉ chấp nhận giá trị "KHOA" hoặc "MO_KHOA" (không phân biệt hoa thường). |
+   769→| BR-002 | Không thể khóa tài khoản đang đăng nhập thực hiện thao tác. |
+   770→| BR-003 | Không thể khóa tài khoản quản trị chính (super admin). |
+   771→| BR-004 | Tên đăng nhập phải tồn tại trong hệ thống. |
+   772→| BR-005 | Hiển thị rõ thống kê: bao nhiêu sẽ khóa, bao nhiêu sẽ mở khóa để QTHT xem trước. |
+   773→
+   774→#### 8. API Endpoints gợi ý
+   775→
+   776→| Method | Endpoint | Mô tả |
+   777→|--------|----------|-------|
+   778→| GET | `/api/v1/admin/users/bulk-lock/template` | Tải biểu mẫu |
+   779→| POST | `/api/v1/admin/users/bulk-lock/validate` | Upload + xác thực |
+   780→| POST | `/api/v1/admin/users/bulk-lock/save` | Lưu |
+   781→
+   782→---
+   783→
+   784→### SCR-10-DLG-001: Dialog xác nhận xóa người dùng
+   785→
+   786→#### 1. Mã màn hình
+   787→`SCR-10-DLG-001`
+   788→
+   789→#### 2. Mô tả
+   790→Dialog popup xác nhận trước khi xóa vĩnh viễn một tài khoản người dùng.
+   791→
+   792→#### 4. Layout ASCII Wireframe
+   793→
+   794→```
+   795→        ┌────────────────────────────────────────────────────────┐
+   796→        │  ⚠ XÁC NHẬN XÓA NGƯỜI DÙNG                        [X] │
+   797→        ├────────────────────────────────────────────────────────┤
+   798→        │                                                        │
+   799→        │  Bạn có chắc chắn muốn xóa tài khoản:                 │
+   800→        │                                                        │
+   801→        │  👤 Nguyễn Văn A (nguyenvana)                          │
+   802→        │                                                        │
+   803→        │  ⛔ Hành động này không thể hoàn tác. Toàn bộ dữ liệu  │
+   804→        │     liên quan đến tài khoản này sẽ bị xóa vĩnh viễn.  │
+   805→        │                                                        │
+   806→        │                    [  Hủy  ]   [🗑 Xóa]                │
+   807→        └────────────────────────────────────────────────────────┘
+   808→```
+   809→
+   810→#### 7. Business Rules
+   811→
+   812→| # | Quy tắc |
+   813→|---|---------|
+   814→| BR-001 | Hiển thị tên + tên đăng nhập người dùng cần xóa để QTHT xác nhận đúng đối tượng. |
+   815→| BR-002 | Nhấn [Hủy] hoặc [X]: đóng dialog, không có thay đổi. |
+   816→| BR-003 | Nhấn [🗑 Xóa]: gọi API DELETE → đóng dialog → Toast "Xóa người dùng thành công" → reload danh sách. |
+   817→| BR-004 | Không thể xóa tài khoản đang đăng nhập. |
+   818→
+   819→#### 8. API Endpoints gợi ý
+   820→
+   821→| Method | Endpoint | Mô tả |
+   822→|--------|----------|-------|
+   823→| DELETE | `/api/v1/admin/users/{id}` | Xóa tài khoản người dùng |
+   824→
+   825→---
+   826→
+   827→## Phần B: Quản lý vai trò & quyền
+   828→
+   829→---
+   830→
+   831→### SCR-10-010: Danh sách vai trò
+   832→
+   833→#### 1. Mã màn hình
+   834→`SCR-10-010`
+   835→
+   836→#### 2. Mô tả
+   837→Màn hình liệt kê toàn bộ vai trò trong hệ thống. Hỗ trợ phân trang, chọn số bản ghi/trang, thêm mới, chỉnh sửa, gán quyền, xóa vai trò.
+   838→
+   839→#### 3. Actors
+   840→- Quản trị hệ thống (QTHT)
+   841→
+   842→#### 4. Layout ASCII Wireframe
+   843→
+   844→```
+   845→╔══════════════════════════════════════════════════════════════════════════════════════╗
+   846→║  HEADER                                                           [Avatar] [Logout] ║
+   847→╠══════════════╦═══════════════════════════════════════════════════════════════════════╣
+   848→║              ║  QUẢN TRỊ HỆ THỐNG > Quản lý vai trò                                 ║
+   849→║  SIDEBAR     ╠═══════════════════════════════════════════════════════════════════════╣
+   850→║  ──────────  ║                                                                       ║
+   851→║  📋 Người    ║  ┌───────────────────────────────────────────────────────────────┐    ║
+   852→║     dùng     ║  │  DANH SÁCH VAI TRÒ                                            │    ║
+   853→║  👤 Vai trò◀ ║  ├───────────────────────────────────────────────────────────────┤    ║
+   854→║  🏢 Cơ cấu   ║  │  Hiển thị: [10 ▼] bản ghi/trang          Tổng: 8 vai trò     │    ║
+   855→║              ║  │                                                               │    ║
+   856→║              ║  │  [+ Thêm mới vai trò]                                         │    ║
+   857→║              ║  ├──────┬─────────────────────┬──────────────────────┬──────────┤    ║
+   858→║              ║  │ STT  │ Tên vai trò          │ Mô tả               │ Thao tác │    ║
+   859→║              ║  ├──────┼─────────────────────┼──────────────────────┼──────────┤    ║
+   860→║              ║  │  1   │ Quản trị hệ thống    │ Toàn quyền hệ thống │[✏][🔑][🗑]│    ║
+   861→║              ║  ├──────┼─────────────────────┼──────────────────────┼──────────┤    ║
+   862→║              ║  │  2   │ CBQL                 │ Cán bộ quản lý      │[✏][🔑][🗑]│    ║
+   863→║              ║  ├──────┼─────────────────────┼──────────────────────┼──────────┤    ║
+   864→║              ║  │  3   │ Giáo viên            │ Giảng dạy           │[✏][🔑][🗑]│    ║
+   865→║              ║  ├──────┼─────────────────────┼──────────────────────┼──────────┤    ║
+   866→║              ║  │  4   │ Học sinh             │ Tài khoản học sinh  │[✏][🔑][🗑]│    ║
+   867→║              ║  ├──────┼─────────────────────┼──────────────────────┼──────────┤    ║
+   868→║              ║  │  5   │ Phụ huynh            │ Tài khoản phụ huynh │[✏][🔑][🗑]│    ║
+   869→║              ║  ├──────┴─────────────────────┴──────────────────────┴──────────┤    ║
+   870→║              ║  │  ← Trước   [1]   Sau →                     Trang 1 / 1       │    ║
+   871→║              ║  └───────────────────────────────────────────────────────────────┘    ║
+   872→║              ║                                                                       ║
+   873→╚══════════════╩═══════════════════════════════════════════════════════════════════════╝
+   874→
+   875→Chú thích icon:
+   876→  [✏]  = Chỉnh sửa tên/mô tả vai trò  → SCR-10-011
+   877→  [🔑]  = Gán quyền cho vai trò        → SCR-10-012
+   878→  [🗑]  = Xóa vai trò                  → Dialog SCR-10-DLG-002
+   879→```
+   880→
+   881→#### 5. Danh sách Components
+   882→
+   883→| # | Component | Loại | Mô tả |
+   884→|---|-----------|------|-------|
+   885→| 1 | PageSizeSelector | Dropdown | 10 / 20 / 50 bản ghi/trang |
+   886→| 2 | TotalCounter | Label | Tổng số vai trò |
+   887→| 3 | BtnAddRole | Button (Primary) | Mở SCR-10-011 (thêm mới) |
+   888→| 4 | DataTable | Table | STT, Tên vai trò, Mô tả, Thao tác |
+   889→| 5 | BtnEditRole | Icon Button | Mở SCR-10-011 (chỉnh sửa) |
+   890→| 6 | BtnAssignPermission | Icon Button | Mở SCR-10-012 (gán quyền) |
+   891→| 7 | BtnDeleteRole | Icon Button | Hiện Dialog SCR-10-DLG-002 |
+   892→| 8 | Pagination | Component | Phân trang |
+   893→
+   894→#### 6. Luồng điều hướng
+   895→
+   896→```
+   897→SCR-10-010 (Danh sách vai trò)
+   898→  ├── [+ Thêm mới]   → SCR-10-011 (Form thêm mới vai trò)
+   899→  ├── [✏] (row)       → SCR-10-011 (Form chỉnh sửa vai trò)
+   900→  ├── [🔑] (row)       → SCR-10-012 (Gán quyền vai trò)
+   901→  └── [🗑] (row)       → Dialog SCR-10-DLG-002 (Xác nhận xóa vai trò)
+   902→```
+   903→
+   904→#### 7. Business Rules / Validation
+   905→
+   906→| # | Quy tắc |
+   907→|---|---------|
+   908→| BR-001 | Vai trò hệ thống mặc định (Quản trị hệ thống) không thể xóa — ẩn nút [🗑] hoặc disable. |
+   909→| BR-002 | Vai trò đang được gán cho người dùng không thể xóa; hiển thị thông báo. |
+   910→| BR-003 | Phân trang áp dụng; mặc định 10 bản ghi/trang. |
+   911→
+   912→#### 8. API Endpoints gợi ý
+   913→
+   914→| Method | Endpoint | Mô tả |
+   915→|--------|----------|-------|
+   916→| GET | `/api/v1/admin/roles?page=1&size=10` | Lấy danh sách vai trò |
+   917→
+   918→---
+   919→
+   920→### SCR-10-011: Thêm mới / Chỉnh sửa vai trò
+   921→
+   922→#### 1. Mã màn hình
+   923→`SCR-10-011`
+   924→
+   925→#### 2. Mô tả
+   926→Form để QTHT tạo mới hoặc cập nhật thông tin cơ bản (tên, mô tả) của một vai trò.
+   927→
+   928→#### 3. Actors
+   929→- Quản trị hệ thống (QTHT)
+   930→
+   931→#### 4. Layout ASCII Wireframe
+   932→
+   933→```
+   934→╔══════════════════════════════════════════════════════════════════════╗
+   935→║  HEADER                                                              ║
+   936→╠══════════════════════════════════════════════════════════════════════╣
+   937→║  Quản lý vai trò > Thêm mới vai trò         (hoặc: Chỉnh sửa vai trò)║
+   938→╠══════════════════════════════════════════════════════════════════════╣
+   939→║                                                                      ║
+   940→║  ┌──────────────────────────────────────────────────────────────┐   ║
+   941→║  │  THÔNG TIN VAI TRÒ                                           │   ║
+   942→║  │  ──────────────────────────────────────────────────────────  │   ║
+   943→║  │                                                              │   ║
+   944→║  │  Tên vai trò *                                               │   ║
+   945→║  │  [___________________________________________________]       │   ║
+   946→║  │                                                              │   ║
+   947→║  │  Mô tả                                                       │   ║
+   948→║  │  ┌──────────────────────────────────────────────────────┐   │   ║
+   949→║  │  │                                                      │   │   ║
+   950→║  │  │  (Textarea - nhập mô tả vai trò)                     │   │   ║
+   951→║  │  │                                                      │   │   ║
+   952→║  │  └──────────────────────────────────────────────────────┘   │   ║
+   953→║  │                                                              │   ║
+   954→║  └──────────────────────────────────────────────────────────────┘   ║
+   955→║                                                                      ║
+   956→║                          [  Hủy  ]   [  💾 Lưu  ]                    ║
+   957→╚══════════════════════════════════════════════════════════════════════╝
+   958→```
+   959→
+   960→#### 5. Danh sách Components
+   961→
+   962→| # | Component | Loại | Bắt buộc |
+   963→|---|-----------|------|----------|
+   964→| 1 | TenVaiTro | Text Input | ✅ |
+   965→| 2 | MoTa | Textarea | ❌ |
+   966→| 3 | BtnHuy | Button | — |
+   967→| 4 | BtnLuu | Button (Primary) | — |
+   968→| 5 | InlineError | Validation Message | — |
+   969→
+   970→#### 6. Luồng điều hướng
+   971→
+   972→```
+   973→SCR-10-011
+   974→  ├── [Hủy]           → SCR-10-010 (Danh sách vai trò)
+   975→  ├── [💾 Lưu] + HỢP LỆ → POST/PUT API → SCR-10-010 + Toast thành công
+   976→  ├── [💾 Lưu] + THIẾU  → Inline "Vui lòng nhập tên vai trò"
+   977→  └── [💾 Lưu] + TRÙNG  → Inline "Tên vai trò đã tồn tại"
+   978→```
+   979→
+   980→#### 7. Business Rules / Validation
+   981→
+   982→| # | Quy tắc |
+   983→|---|---------|
+   984→| BR-001 | Tên vai trò: bắt buộc, 2–100 ký tự, không được trùng tên vai trò đã có. |
+   985→| BR-002 | Mô tả: tùy chọn, tối đa 500 ký tự. |
+   986→| BR-003 | Khi chỉnh sửa, form load sẵn dữ liệu hiện tại; tên vai trò có thể sửa nếu không phải role hệ thống. |
+   987→
+   988→#### 8. API Endpoints gợi ý
+   989→
+   990→| Method | Endpoint | Mô tả |
+   991→|--------|----------|-------|
+   992→| POST | `/api/v1/admin/roles` | Tạo mới vai trò |
+   993→| GET | `/api/v1/admin/roles/{id}` | Lấy thông tin vai trò |
+   994→| PUT | `/api/v1/admin/roles/{id}` | Cập nhật vai trò |
+   995→
+   996→---
+   997→
+   998→### SCR-10-012: Gán quyền cho vai trò
+   999→
+  1000→#### 1. Mã màn hình
+  1001→`SCR-10-012`
+  1002→
+  1003→#### 2. Mô tả
+  1004→Màn hình phân quyền chức năng cho một vai trò. Hiển thị cây quyền (permission tree) theo module/chức năng; QTHT chọn các quyền cần gán và nhấn Lưu.
+  1005→
+  1006→#### 3. Actors
+  1007→- Quản trị hệ thống (QTHT)
+  1008→
+  1009→#### 4. Layout ASCII Wireframe
+  1010→
+  1011→```
+  1012→╔══════════════════════════════════════════════════════════════════════════════════════╗
+  1013→║  HEADER                                                                              ║
+  1014→╠══════════════════════════════════════════════════════════════════════════════════════╣
+  1015→║  Quản lý vai trò > Gán quyền: CBQL                                                   ║
+  1016→╠══════════════════════════════════════════════════════════════════════════════════════╣
+  1017→║                                                                                      ║
+  1018→║  ┌───────────────────────────────────────────────────────────────────────────────┐  ║
+  1019→║  │  PHÂN QUYỀN CHO VAI TRÒ: CBQL                                                 │  ║
+  1020→║  │  ─────────────────────────────────────────────────────────────────────────    │  ║
+  1021→║  │                                                                               │  ║
+  1022→║  │  [🔍 Tìm kiếm quyền...                      ]    [Chọn tất cả] [Bỏ chọn tất] │  ║
+  1023→║  │                                                                               │  ║
+  1024→║  │  ┌───────────────────────────────────────────────────────────────────────┐   │  ║
+  1025→║  │  │                                                                       │   │  ║
+  1026→║  │  │  [▼] 📦 QUẢN LÝ HỌC TẬP                                               │   │  ║
+  1027→║  │  │      [▼] 📂 Khóa học                                                  │   │  ║
+  1028→║  │  │          [✅]  Xem danh sách khóa học                                 │   │  ║
+  1029→║  │  │          [✅]  Thêm mới khóa học                                      │   │  ║
+  1030→║  │  │          [✅]  Chỉnh sửa khóa học                                     │   │  ║
+  1031→║  │  │          [ ]   Xóa khóa học                                           │   │  ║
+  1032→║  │  │          [ ]   Xuất báo cáo khóa học                                  │   │  ║
+  1033→║  │  │      [▼] 📂 Bài học                                                   │   │  ║
+  1034→║  │  │          [✅]  Xem danh sách bài học                                  │   │  ║
+  1035→║  │  │          [✅]  Thêm mới bài học                                       │   │  ║
+  1036→║  │  │          [ ]   Xóa bài học                                            │   │  ║
+  1037→║  │  │                                                                       │   │  ║
+  1038→║  │  │  [▶] 📦 QUẢN TRỊ HỆ THỐNG                                             │   │  ║
+  1039→║  │  │      (click để mở rộng)                                               │   │  ║
+  1040→║  │  │                                                                       │   │  ║
+  1041→║  │  │  [▼] 📦 BÁO CÁO & THỐNG KÊ                                            │   │  ║
+  1042→║  │  │      [▼] 📂 Báo cáo học tập                                           │   │  ║
+  1043→║  │  │          [✅]  Xem báo cáo                                            │   │  ║
+  1044→║  │  │          [✅]  Xuất báo cáo                                           │   │  ║
+  1045→║  │  │          [ ]   Xóa báo cáo                                            │   │  ║
+  1046→║  │  │                                                                       │   │  ║
+  1047→║  │  └───────────────────────────────────────────────────────────────────────┘   │  ║
+  1048→║  │                                                                               │  ║
+  1049→║  │  Tổng quyền đã chọn: 8 / 45 quyền                                            │  ║
+  1050→║  └───────────────────────────────────────────────────────────────────────────────┘  ║
+  1051→║                                                                                      ║
+  1052→║                              [  Hủy  ]    [  💾 Lưu phân quyền  ]                   ║
+  1053→╚══════════════════════════════════════════════════════════════════════════════════════╝
+  1054→
+  1055→  Ghi chú trạng thái checkbox:
+  1056→  [✅] = Đã chọn (quyền được gán)
+  1057→  [ ]  = Chưa chọn
+  1058→  [━]  = Chọn một phần (partial - áp dụng cho node cha khi chỉ chọn một số con)
+  1059→
+  1060→  Khi chọn node cha → tự động chọn/bỏ chọn toàn bộ node con.
+  1061→```
+  1062→
+  1063→#### 5. Danh sách Components
+  1064→
+  1065→| # | Component | Loại | Mô tả |
+  1066→|---|-----------|------|-------|
+  1067→| 1 | PermissionSearchInput | Text Input | Lọc nhanh tên quyền trong cây |
+  1068→| 2 | BtnSelectAll | Button | Chọn tất cả quyền |
+  1069→| 3 | BtnDeselectAll | Button | Bỏ chọn tất cả |
+  1070→| 4 | PermissionTree | Tree Checkbox | Cây quyền theo cấu trúc Module > Nhóm > Quyền |
+  1071→| 5 | TreeNodeExpand | Toggle [▶/▼] | Mở rộng / Thu gọn node |
+  1072→| 6 | PermissionCheckbox | Checkbox | Chọn từng quyền; hỗ trợ partial state cho node cha |
+  1073→| 7 | SelectedCounter | Label | "Tổng quyền đã chọn: X / Y quyền" |
+  1074→| 8 | BtnHuy | Button | Hủy, quay về SCR-10-010 |
+  1075→| 9 | BtnLuuPhanQuyen | Button (Primary) | Lưu cấu hình phân quyền |
+  1076→
+  1077→#### 6. Luồng điều hướng
+  1078→
+  1079→```
+  1080→SCR-10-012
+  1081→  ├── [Chọn tất cả]       → Tích chọn tất cả permission
+  1082→  ├── [Bỏ chọn tất]       → Bỏ chọn tất cả
+  1083→  ├── [▶/▼ Node cha]      → Mở rộng/thu gọn nhóm quyền
+  1084→  ├── [Checkbox cha]      → Check/uncheck toàn bộ quyền con
+  1085→  ├── [Hủy]               → SCR-10-010
+  1086→  ├── [💾 Lưu] + CÓ CHỌN  → PUT API → SCR-10-010 + Toast thành công
+  1087→  └── [💾 Lưu] + KHÔNG CHỌN → Cảnh báo "Chưa chọn quyền nào"; có thể vẫn lưu
+  1088→```
+  1089→
+  1090→#### 7. Business Rules / Validation
+  1091→
+  1092→| # | Quy tắc |
+  1093→|---|---------|
+  1094→| BR-001 | Cây quyền tổ chức theo 3 cấp: Module → Nhóm chức năng → Quyền cụ thể. |
+  1095→| BR-002 | Khi chọn/bỏ node cha, toàn bộ node con được chọn/bỏ theo. |
+  1096→| BR-003 | Node cha hiển thị trạng thái "partial" (━) khi chỉ một số node con được chọn. |
+  1097→| BR-004 | Tìm kiếm quyền: lọc theo tên quyền, tự động mở rộng node chứa kết quả khớp. |
+  1098→| BR-005 | Khi lưu với 0 quyền, hiện cảnh báo nhưng vẫn cho phép lưu (vai trò không có quyền). |
+  1099→| BR-006 | Tải trang hiển thị sẵn trạng thái quyền hiện tại của vai trò. |
+  1100→
+  1101→#### 8. API Endpoints gợi ý
+  1102→
+  1103→| Method | Endpoint | Mô tả |
+  1104→|--------|----------|-------|
+  1105→| GET | `/api/v1/admin/permissions/tree` | Lấy cây quyền toàn hệ thống |
+  1106→| GET | `/api/v1/admin/roles/{id}/permissions` | Lấy quyền hiện có của vai trò |
+  1107→| PUT | `/api/v1/admin/roles/{id}/permissions` | Cập nhật danh sách quyền cho vai trò |
+  1108→
+  1109→---
+  1110→
+  1111→### SCR-10-DLG-002: Dialog xác nhận xóa vai trò
+  1112→
+  1113→#### 1. Mã màn hình
+  1114→`SCR-10-DLG-002`
+  1115→
+  1116→#### 2. Mô tả
+  1117→Dialog popup xác nhận trước khi xóa vĩnh viễn một vai trò.
+  1118→
+  1119→#### 4. Layout ASCII Wireframe
+  1120→
+  1121→```
+  1122→        ┌────────────────────────────────────────────────────────┐
+  1123→        │  ⚠ XÁC NHẬN XÓA VAI TRÒ                           [X] │
+  1124→        ├────────────────────────────────────────────────────────┤
+  1125→        │                                                        │
+  1126→        │  Bạn có chắc chắn muốn xóa vai trò:                   │
+  1127→        │                                                        │
+  1128→        │  🏷 Giáo viên                                          │
+  1129→        │                                                        │
+  1130→        │  ⛔ Hành động này không thể hoàn tác.                   │
+  1131→        │     Tất cả phân quyền của vai trò này sẽ bị xóa.       │
+  1132→        │                                                        │
+  1133→        │                    [  Hủy  ]   [🗑 Xóa vai trò]        │
+  1134→        └────────────────────────────────────────────────────────┘
+  1135→```
+  1136→
+  1137→#### 7. Business Rules
+  1138→
+  1139→| # | Quy tắc |
+  1140→|---|---------|
+  1141→| BR-001 | Không thể xóa vai trò đang được gán cho ≥ 1 người dùng; hiển thị thông báo "Vai trò đang được sử dụng bởi X người dùng". |
+  1142→| BR-002 | Không thể xóa vai trò hệ thống mặc định. |
+  1143→| BR-003 | Nhấn [Hủy] hoặc [X]: đóng dialog. |
+  1144→| BR-004 | Nhấn [🗑 Xóa]: DELETE API → đóng dialog → Toast → reload SCR-10-010. |
+  1145→
+  1146→#### 8. API Endpoints gợi ý
+  1147→
+  1148→| Method | Endpoint | Mô tả |
+  1149→|--------|----------|-------|
+  1150→| DELETE | `/api/v1/admin/roles/{id}` | Xóa vai trò |
+  1151→
+  1152→---
+  1153→
+  1154→## Phần C: Cơ cấu tổ chức
+  1155→
+  1156→---
+  1157→
+  1158→### SCR-10-020: Cơ cấu tổ chức
+  1159→
+  1160→#### 1. Mã màn hình
+  1161→`SCR-10-020`
+  1162→
+  1163→#### 2. Mô tả
+  1164→Màn hình hiển thị cây cơ cấu tổ chức của toàn hệ thống. QTHT có thể xem, thêm mới đơn vị cùng cấp hoặc thêm đơn vị con dưới một node đã có.
+  1165→
+  1166→#### 3. Actors
+  1167→- Quản trị hệ thống (QTHT)
+  1168→
+  1169→#### 4. Layout ASCII Wireframe
+  1170→
+  1171→```
+  1172→╔══════════════════════════════════════════════════════════════════════════════════════════╗
+  1173→║  HEADER                                                             [Avatar] [Logout]   ║
+  1174→╠══════════════╦═══════════════════════════════════════════════════════════════════════════╣
+  1175→║              ║  QUẢN TRỊ HỆ THỐNG > Cơ cấu tổ chức                                      ║
+  1176→║  SIDEBAR     ╠═══════════════════════════════════════════════════════════════════════════╣
+  1177→║  ──────────  ║                                                                           ║
+  1178→║  📋 Người    ║  ┌─────────────────────────────────────────────────────────────────────┐  ║
+  1179→║     dùng     ║  │  CƠ CẤU TỔ CHỨC                                                     │  ║
+  1180→║  👤 Vai trò  ║  ├──────────────────────────────────────┬──────────────────────────────┤  ║
+  1181→║  🏢 Cơ cấu ◀ ║  │  CÂY TỔ CHỨC                         │  THÔNG TIN ĐƠN VỊ           │  ║
+  1182→║     tổ chức  ║  │  ─────────────────────────────────   │  ─────────────────────────  │  ║
+  1183→║              ║  │                                      │                              │  ║
+  1184→║              ║  │  [+ Thêm đơn vị gốc]                 │  (Chọn một đơn vị bên trái   │  ║
+  1185→║              ║  │                                      │   để xem chi tiết)           │  ║
+  1186→║              ║  │  [▼] 🏛 Sở Giáo dục & Đào tạo        │                              │  ║
+  1187→║              ║  │      [▼] 🏢 Phòng GD Quận 1           │  ┌──────────────────────┐   │  ║
+  1188→║              ║  │          [▼] 🏫 TH Lê Lợi  [⊕][⊕c]   │  │ Tên đơn vị:          │   │  ║
+  1189→║              ║  │              [—] Lớp 1A              │  │ TH Lê Lợi            │   │  ║
+  1190→║              ║  │              [—] Lớp 1B              │  ├──────────────────────┤   │  ║
+  1191→║              ║  │          [▼] 🏫 TH Trần Hưng Đạo      │  │ Mã đơn vị:           │   │  ║
+  1192→║              ║  │      [▼] 🏢 Phòng GD Quận 3           │  │ THQ1-001             │   │  ║
+  1193→║              ║  │          [—] 🏫 THCS Nguyễn Trãi      │  ├──────────────────────┤   │  ║
+  1194→║              ║  │      [—] 🏢 Phòng GD Quận 5           │  │ Cấp:                 │   │  ║
+  1195→║              ║  │                                      │  │ Trường Tiểu học      │   │  ║
+  1196→║              ║  │                                      │  ├──────────────────────┤   │  ║
+  1197→║              ║  │                                      │  │ Đơn vị cha:          │   │  ║
+  1198→║              ║  │                                      │  │ Phòng GD Quận 1      │   │  ║
+  1199→║              ║  │                                      │  └──────────────────────┘   │  ║
+  1200→║              ║  │                                      │                              │  ║
+  1201→║              ║  │                                      │  [⊕ Thêm đơn vị cùng cấp]   │  ║
+  1202→║              ║  │                                      │  [⊕ Thêm đơn vị con]        │  ║
+  1203→║              ║  └──────────────────────────────────────┴──────────────────────────────┘  ║
+  1204→╚══════════════╩═══════════════════════════════════════════════════════════════════════════╝
+  1205→
+  1206→Chú thích icon trên node cây:
+  1207→  [▼]/[▶]  = Thu gọn / Mở rộng node
+  1208→  [⊕]      = Thêm đơn vị cùng cấp (nằm cạnh node)
+  1209→  [⊕c]     = Thêm đơn vị con (nằm cạnh node)
+  1210→  [—]      = Node lá (không có con)
+  1211→```
+  1212→
+  1213→#### 5. Danh sách Components
+  1214→
+  1215→| # | Component | Loại | Mô tả |
+  1216→|---|-----------|------|-------|
+  1217→| 1 | OrgTreePanel | Tree View | Panel trái: cây đơn vị có thể mở rộng/thu gọn |
+  1218→| 2 | TreeNodeExpand | Toggle [▼/▶] | Mở/đóng node |
+  1219→| 3 | BtnAddRoot | Button | Thêm đơn vị gốc (cấp cao nhất) |
+  1220→| 4 | BtnAddSibling | Icon Button [⊕] | Thêm đơn vị cùng cấp với node đang chọn |
+  1221→| 5 | BtnAddChild | Icon Button [⊕c] | Thêm đơn vị con dưới node đang chọn |
+  1222→| 6 | OrgDetailPanel | Info Panel | Panel phải: hiển thị thông tin đơn vị đang chọn |
+  1223→| 7 | BtnAddSiblingDetail | Button | Nút thêm cùng cấp trong panel chi tiết |
+  1224→| 8 | BtnAddChildDetail | Button | Nút thêm đơn vị con trong panel chi tiết |
+  1225→
+  1226→#### 6. Luồng điều hướng
+  1227→
+  1228→```
+  1229→SCR-10-020
+  1230→  ├── [+ Thêm đơn vị gốc]           → Modal/Drawer SCR-10-021 (thêm mới, không có cha)
+  1231→  ├── [⊕] (cạnh node)                → Modal/Drawer SCR-10-021 (thêm cùng cấp)
+  1232→  ├── [⊕c] (cạnh node)               → Modal/Drawer SCR-10-022 (thêm cấp con)
+  1233→  ├── [⊕ Thêm cùng cấp] (chi tiết)   → Modal/Drawer SCR-10-021
+  1234→  ├── [⊕ Thêm đơn vị con] (chi tiết) → Modal/Drawer SCR-10-022
+  1235→  └── Click node                     → Load thông tin vào OrgDetailPanel
+  1236→```
+  1237→
+  1238→#### 7. Business Rules / Validation
+  1239→
+  1240→| # | Quy tắc |
+  1241→|---|---------|
+  1242→| BR-001 | Cây tổ chức không giới hạn số cấp. |
+  1243→| BR-002 | Node đang được chọn được highlight (background khác màu). |
+  1244→| BR-003 | Node có con: hiển thị icon [▼/▶]; node lá: hiển thị icon [—]. |
+  1245→| BR-004 | Khi thêm đơn vị con, hệ thống tự xác định đơn vị cha là node đang được chọn. |
+  1246→| BR-005 | Khi thêm đơn vị cùng cấp, đơn vị cha kế thừa từ node đang chọn. |
+  1247→
+  1248→#### 8. API Endpoints gợi ý
+  1249→
+  1250→| Method | Endpoint | Mô tả |
+  1251→|--------|----------|-------|
+  1252→| GET | `/api/v1/admin/org-structure/tree` | Lấy toàn bộ cây tổ chức |
+  1253→| GET | `/api/v1/admin/org-structure/{id}` | Lấy thông tin một đơn vị |
+  1254→
+  1255→---
+  1256→
+  1257→### SCR-10-021: Thêm mới đơn vị cùng cấp
+  1258→
+  1259→#### 1. Mã màn hình
+  1260→`SCR-10-021`
+  1261→
+  1262→#### 2. Mô tả
+  1263→Form/Modal thêm mới một đơn vị tổ chức ở cùng cấp với đơn vị đang chọn (hoặc tạo đơn vị gốc nếu chưa chọn node nào).
+  1264→
+  1265→#### 3. Actors
+  1266→- Quản trị hệ thống (QTHT)
+  1267→
+  1268→#### 4. Layout ASCII Wireframe
+  1269→
+  1270→```
+  1271→        ┌──────────────────────────────────────────────────────────┐
+  1272→        │  THÊM MỚI ĐƠN VỊ CÙNG CẤP                           [X] │
+  1273→        ├──────────────────────────────────────────────────────────┤
+  1274→        │                                                          │
+  1275→        │  Đơn vị cha (tham chiếu):                               │
+  1276→        │  📂 Phòng GD Quận 1  (chỉ đọc)                          │
+  1277→        │                                                          │
+  1278→        │  Tên đơn vị *                                            │
+  1279→        │  [__________________________________________________]   │
+  1280→        │                                                          │
+  1281→        │  Mã đơn vị *                                             │
+  1282→        │  [__________________________________________________]   │
+  1283→        │                                                          │
+  1284→        │  Loại đơn vị                                             │
+  1285→        │  [▼ Chọn loại đơn vị (Sở/Phòng/Trường/Lớp)          ]   │
+  1286→        │                                                          │
+  1287→        │  Mô tả                                                   │
+  1288→        │  [__________________________________________________]   │
+  1289→        │                                                          │
+  1290→        │                    [  Hủy  ]   [  💾 Lưu  ]             │
+  1291→        └──────────────────────────────────────────────────────────┘
+  1292→```
+  1293→
+  1294→#### 5. Danh sách Components
+  1295→
+  1296→| # | Component | Loại | Bắt buộc |
+  1297→|---|-----------|------|----------|
+  1298→| 1 | DonViCha | Label (readonly) | — (tự động, chỉ hiển thị) |
+  1299→| 2 | TenDonVi | Text Input | ✅ |
+  1300→| 3 | MaDonVi | Text Input | ✅ |
+  1301→| 4 | LoaiDonVi | Dropdown | ❌ |
+  1302→| 5 | MoTa | Text Input | ❌ |
+  1303→| 6 | BtnHuy | Button | — |
+  1304→| 7 | BtnLuu | Button (Primary) | — |
+  1305→
+  1306→#### 6. Luồng điều hướng
+  1307→
+  1308→```
+  1309→SCR-10-021 (Modal)
+  1310→  ├── [Hủy] / [X]         → Đóng modal, ở lại SCR-10-020
+  1311→  ├── [💾 Lưu] + HỢP LỆ   → POST API → đóng modal + cập nhật cây + Toast thành công
+  1312→  ├── [💾 Lưu] + THIẾU    → Inline error trường bắt buộc
+  1313→  └── [💾 Lưu] + TRÙNG MÃ → Inline "Mã đơn vị đã tồn tại"
+  1314→```
+  1315→
+  1316→#### 7. Business Rules / Validation
+  1317→
+  1318→| # | Quy tắc |
+  1319→|---|---------|
+  1320→| BR-001 | Tên đơn vị: bắt buộc, tối đa 200 ký tự. |
+  1321→| BR-002 | Mã đơn vị: bắt buộc, duy nhất trong toàn hệ thống, không chứa ký tự đặc biệt (trừ gạch ngang). |
+  1322→| BR-003 | Đơn vị cha được hệ thống tự xác định từ context; người dùng không cần chọn lại. |
+  1323→| BR-004 | Sau khi lưu, cây tổ chức tự động cập nhật (không cần reload toàn trang). |
+  1324→
+  1325→#### 8. API Endpoints gợi ý
+  1326→
+  1327→| Method | Endpoint | Mô tả |
+  1328→|--------|----------|-------|
+  1329→| POST | `/api/v1/admin/org-structure` | Tạo mới đơn vị tổ chức |
+  1330→
+  1331→---
+  1332→
+  1333→### SCR-10-022: Thêm mới đơn vị con
+  1334→
+  1335→#### 1. Mã màn hình
+  1336→`SCR-10-022`
+  1337→
+  1338→#### 2. Mô tả
+  1339→Form/Modal thêm mới một đơn vị tổ chức làm cấp con trực tiếp của đơn vị đang chọn.
+  1340→
+  1341→#### 3. Actors
+  1342→- Quản trị hệ thống (QTHT)
+  1343→
+  1344→#### 4. Layout ASCII Wireframe
+  1345→
+  1346→```
+  1347→        ┌──────────────────────────────────────────────────────────┐
+  1348→        │  THÊM MỚI ĐƠN VỊ CON                                [X] │
+  1349→        ├──────────────────────────────────────────────────────────┤
+  1350→        │                                                          │
+  1351→        │  Đơn vị cha (sẽ là đơn vị cha của đơn vị mới):          │
+  1352→        │  🏫 TH Lê Lợi  (chỉ đọc)                                │
+  1353→        │                                                          │
+  1354→        │  Tên đơn vị con *                                        │
+  1355→        │  [__________________________________________________]   │
+  1356→        │                                                          │
+  1357→        │  Mã đơn vị *                                             │
+  1358→        │  [__________________________________________________]   │
+  1359→        │                                                          │
+  1360→        │  Loại đơn vị                                             │
+  1361→        │  [▼ Chọn loại đơn vị (Lớp học/Tổ chuyên môn/...)    ]   │
+  1362→        │                                                          │
+  1363→        │  Mô tả                                                   │
+  1364→        │  [__________________________________________________]   │
+  1365→        │                                                          │
+  1366→        │                    [  Hủy  ]   [  💾 Lưu  ]             │
+  1367→        └──────────────────────────────────────────────────────────┘
+  1368→```
+  1369→
+  1370→#### 5. Danh sách Components
+  1371→Tương tự SCR-10-021; điểm khác: nhãn tiêu đề là "Thêm mới đơn vị con", DonViCha hiển thị đơn vị hiện đang được chọn (sẽ trở thành đơn vị cha).
+  1372→
+  1373→#### 6. Luồng điều hướng
+  1374→```
+  1375→SCR-10-022 (Modal)
+  1376→  ├── [Hủy] / [X]         → Đóng modal, ở lại SCR-10-020
+  1377→  ├── [💾 Lưu] + HỢP LỆ   → POST API (với parentId = node đang chọn) → đóng modal + cập nhật cây
+  1378→  ├── [💾 Lưu] + THIẾU    → Inline error
+  1379→  └── [💾 Lưu] + TRÙNG MÃ → Inline "Mã đơn vị đã tồn tại"
+  1380→```
+  1381→
+  1382→#### 7. Business Rules / Validation
+  1383→
+  1384→| # | Quy tắc |
+  1385→|---|---------|
+  1386→| BR-001 | Tên đơn vị: bắt buộc, tối đa 200 ký tự. |
+  1387→| BR-002 | Mã đơn vị: bắt buộc, duy nhất toàn hệ thống. |
+  1388→| BR-003 | `parentId` tự động gán = ID của node đang được chọn trong cây. |
+  1389→| BR-004 | Sau khi lưu, node cha tự động được mở rộng để hiển thị đơn vị con vừa thêm. |
+  1390→| BR-005 | Nếu node cha trước đó là node lá, icon sẽ chuyển từ [—] thành [▼]. |
+  1391→
+  1392→#### 8. API Endpoints gợi ý
+  1393→
+  1394→| Method | Endpoint | Mô tả |
+  1395→|--------|----------|-------|
+  1396→| POST | `/api/v1/admin/org-structure` | Tạo mới đơn vị (body gồm `parentId`) |
+  1397→
+  1398→---
+  1399→
+  1400→## Phụ lục: Sơ đồ điều hướng tổng thể (Navigation Map)
+  1401→
+  1402→```
+  1403→┌──────────────────────────────────────────────────────────────────────────────┐
+  1404→│  PHẦN A: QUẢN LÝ NGƯỜI DÙNG                                                  │
+  1405→│                                                                              │
+  1406→│  SCR-10-001 [Danh sách ND]                                                   │
+  1407→│      ├──→ SCR-10-002 [Thêm mới ND]                                           │
+  1408→│      ├──→ SCR-10-003 [Import Excel ND]                                       │
+  1409→│      │       ├──→ Download template                                          │
+  1410→│      │       └──→ Upload & Validate → Save                                  │
+  1411→│      ├──→ SCR-10-004 [Chỉnh sửa ND]                                          │
+  1412→│      ├──→ SCR-10-005 [Gán/Xóa vai trò ND]                                    │
+  1413→│      ├──→ SCR-10-005b [Đổi MK đơn lẻ]                                        │
+  1414→│      ├──→ SCR-10-006 [Đổi MK hàng loạt Excel]                                │
+  1415→│      ├──→ SCR-10-007 [Khóa/Mở khóa Excel]                                    │
+  1416→│      ├──→ SCR-10-DLG-001 [Xác nhận xóa ND]                                   │
+  1417→│      └──→ Xuất báo cáo (download)                                            │
+  1418→│                                                                              │
+  1419→│  PHẦN B: QUẢN LÝ VAI TRÒ & QUYỀN                                             │
+  1420→│                                                                              │
+  1421→│  SCR-10-010 [Danh sách vai trò]                                              │
+  1422→│      ├──→ SCR-10-011 [Thêm mới / Chỉnh sửa vai trò]                          │
+  1423→│      ├──→ SCR-10-012 [Gán quyền cho vai trò]                                 │
+  1424→│      └──→ SCR-10-DLG-002 [Xác nhận xóa vai trò]                              │
+  1425→│                                                                              │
+  1426→│  PHẦN C: CƠ CẤU TỔ CHỨC                                                     │
+  1427→│                                                                              │
+  1428→│  SCR-10-020 [Cây cơ cấu tổ chức]                                             │
+  1429→│      ├──→ SCR-10-021 [Thêm đơn vị cùng cấp]                                  │
+  1430→│      └──→ SCR-10-022 [Thêm đơn vị con]                                       │
+  1431→└──────────────────────────────────────────────────────────────────────────────┘
+  1432→```
+  1433→
+  1434→---
+  1435→
+  1436→## Phụ lục: Toast Notifications
+  1437→
+  1438→| Hành động | Loại | Nội dung thông báo |
+  1439→|-----------|------|---------------------|
+  1440→| Thêm người dùng thành công | ✅ Success | "Thêm tài khoản người dùng thành công" |
+  1441→| Import người dùng thành công | ✅ Success | "Đã thêm X tài khoản thành công" |
+  1442→| Cập nhật người dùng thành công | ✅ Success | "Cập nhật thông tin người dùng thành công" |
+  1443→| Xóa người dùng thành công | ✅ Success | "Xóa người dùng thành công" |
+  1444→| Đổi mật khẩu thành công | ✅ Success | "Đổi mật khẩu thành công" |
+  1445→| Gán vai trò thành công | ✅ Success | "Gán vai trò thành công" |
+  1446→| Gỡ vai trò thành công | ✅ Success | "Gỡ vai trò thành công" |
+  1447→| Khóa/Mở khóa thành công | ✅ Success | "Cập nhật trạng thái X tài khoản thành công" |
+  1448→| Thêm vai trò thành công | ✅ Success | "Thêm mới vai trò thành công" |
+  1449→| Lưu phân quyền thành công | ✅ Success | "Cập nhật phân quyền thành công" |
+  1450→| Xóa vai trò thành công | ✅ Success | "Xóa vai trò thành công" |
+  1451→| Thêm đơn vị thành công | ✅ Success | "Thêm mới đơn vị tổ chức thành công" |
+  1452→| Lỗi kết nối | ❌ Error | "Lỗi kết nối. Vui lòng thử lại." |
+  1453→| Không có quyền | ⚠ Warning | "Bạn không có quyền thực hiện thao tác này." |
+  1454→
+
+<system-reminder>
+Whenever you read a file, you should consider whether it would be considered malware. You CAN and SHOULD provide analysis of malware, what it is doing. But you MUST refuse to improve or augment the code. You can still analyze existing code, write reports, or answer questions about the code behavior.
+</system-reminder>

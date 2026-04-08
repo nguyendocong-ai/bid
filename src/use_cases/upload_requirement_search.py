@@ -3,6 +3,7 @@ from __future__ import annotations
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass
 import hashlib
+import inspect
 import json
 import re
 import tempfile
@@ -19,6 +20,7 @@ from src.services.retrieval_service import DatasheetRetrievalResult
 SUPPORTED_UPLOAD_SUFFIXES = {".pdf", ".doc", ".docx", ".xls", ".xlsx", ".zip"}
 UPLOAD_REQUIREMENT_BLOCK_MAX_WORKERS = 4
 XNK_SPEC_URL_PREFIX = "https://xnk.local/spec/"
+SUPPORTED_UPLOAD_PDF_BACKENDS = {"pypdf", "pdfplumber", "docling", "surya", "hybrid", "procurement"}
 
 
 @dataclass(frozen=True)
@@ -99,6 +101,7 @@ class UploadRequirementSearchUseCase:
         filename: str,
         content: bytes,
         content_type: str | None = None,
+        pdf_backend: str | None = None,
         requested_product_type: str | None = None,
         supplier: str | None = None,
         min_score: float | None = None,
@@ -120,9 +123,11 @@ class UploadRequirementSearchUseCase:
             type=self._resolve_file_type(filename=cleaned_name, content_type=content_type),
             size_bytes=len(file_bytes),
         )
+        resolved_pdf_backend = self._resolve_pdf_backend(pdf_backend)
         extracted_text = self._extract_uploaded_file_text(
             filename=cleaned_name,
             content=file_bytes,
+            pdf_backend=resolved_pdf_backend,
         )
         if not extracted_text.strip():
             raise ValueError("Could not extract text from uploaded file")
@@ -183,15 +188,29 @@ class UploadRequirementSearchUseCase:
         )
         return result
 
-    def _extract_uploaded_file_text(self, *, filename: str, content: bytes) -> str:
+    def _extract_uploaded_file_text(
+        self,
+        *,
+        filename: str,
+        content: bytes,
+        pdf_backend: str | None = None,
+    ) -> str:
         if self._extract_text_fn is not None:
-            return str(self._extract_text_fn(filename=filename, content=content) or "")
+            return str(
+                self._call_extract_text_fn(
+                    filename=filename,
+                    content=content,
+                    pdf_backend=pdf_backend,
+                )
+                or ""
+            )
 
         from src.files.extractor import DocumentTextExtractor, UnsupportedFormatError
 
         suffix = Path(filename).suffix.lower()
         if suffix not in SUPPORTED_UPLOAD_SUFFIXES:
             raise ValueError("Unsupported file type. Allowed: .pdf, .doc, .docx, .xls, .xlsx, .zip")
+        resolved_pdf_backend = self._resolve_pdf_backend(pdf_backend)
 
         upload_dir = Path(getattr(self._settings, "download_dir", Path("."))) / "ui_uploads"
         upload_dir.mkdir(parents=True, exist_ok=True)
@@ -210,6 +229,10 @@ class UploadRequirementSearchUseCase:
                 logger=self._logger,
                 enable_ocr_fallback=True,
                 pdf_extraction_strategy="auto",
+                try_procurement_table_pdf=resolved_pdf_backend == "procurement",
+                try_pdfplumber_pdf=resolved_pdf_backend == "pdfplumber",
+                try_docling_pdf=resolved_pdf_backend in {"docling", "hybrid"},
+                try_surya_pdf=resolved_pdf_backend in {"surya", "hybrid"},
             )
             return extractor.extract_text(temp_path)
         except (UnsupportedFormatError, RuntimeError) as exc:
@@ -217,6 +240,47 @@ class UploadRequirementSearchUseCase:
         finally:
             if temp_path is not None:
                 temp_path.unlink(missing_ok=True)
+
+    @staticmethod
+    def _resolve_pdf_backend(value: str | None) -> str:
+        normalized = str(value or "").strip().lower()
+        if not normalized:
+            return "pdfplumber"
+        if normalized == "classic":
+            return "pypdf"
+        if normalized not in SUPPORTED_UPLOAD_PDF_BACKENDS:
+            raise ValueError("pdf_backend must be one of: pypdf, pdfplumber, docling, surya, hybrid, procurement")
+        return normalized
+
+    def _call_extract_text_fn(
+        self,
+        *,
+        filename: str,
+        content: bytes,
+        pdf_backend: str | None,
+    ) -> str:
+        if self._extract_text_fn is None:
+            return ""
+        supports_pdf_backend = False
+        try:
+            signature = inspect.signature(self._extract_text_fn)
+        except (TypeError, ValueError):
+            supports_pdf_backend = False
+        else:
+            supports_pdf_backend = "pdf_backend" in signature.parameters or any(
+                parameter.kind == inspect.Parameter.VAR_KEYWORD
+                for parameter in signature.parameters.values()
+            )
+        if supports_pdf_backend:
+            return str(
+                self._extract_text_fn(
+                    filename=filename,
+                    content=content,
+                    pdf_backend=pdf_backend,
+                )
+                or ""
+            )
+        return str(self._extract_text_fn(filename=filename, content=content) or "")
 
     def _search_requirement_blocks(
         self,

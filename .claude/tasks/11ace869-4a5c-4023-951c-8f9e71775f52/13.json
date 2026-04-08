@@ -1,0 +1,9 @@
+{
+  "id": "13",
+  "subject": "Fix layout SSR: Pass initial session to avoid auth loading flash",
+  "description": "Root cause: DashboardLayout is 'use client' và kiểm tra useAuth().isLoading. Khi isLoading=true, layout chỉ render skeleton, KHÔNG render children (page content). Điều này khiến TẤT CẢ tests check element ngay sau domcontentloaded đều fail vì page content chưa có trong HTML.\n\nFix: \n1. Sửa app/layout.tsx (Server Component) - thêm await auth() và pass session xuống Providers\n2. Sửa components/providers.tsx - nhận session prop và pass vào SessionProvider\n3. Với initialSession, useSession() của layout sẽ trả về status='authenticated' ngay lập tức → layout render AppShell + children ngay → SSR có page content",
+  "activeForm": "Fixing layout auth SSR",
+  "status": "completed",
+  "blocks": [],
+  "blockedBy": []
+}

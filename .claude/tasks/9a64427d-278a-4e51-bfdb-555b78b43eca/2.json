@@ -1,0 +1,8 @@
+{
+  "id": "2",
+  "subject": "Run E2E tests: 03_hoc_tap_nguoi_hoc",
+  "description": "Write and run Playwright test script for Student Learning module, write results to 03_hoc_tap_nguoi_hoc_report.md",
+  "status": "in_progress",
+  "blocks": [],
+  "blockedBy": []
+}

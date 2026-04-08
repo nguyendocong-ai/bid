@@ -1,0 +1,137 @@
+# Phân tích hiện trạng & yêu cầu
+
+> **Chương 2 — Problem Analysis**
+> VMS AI-Powered Surveillance System | KEFICO-HYUNDAI
+
+---
+
+## 2.1 Hệ thống giám sát hiện có
+
+KEFICO-HYUNDAI hiện sử dụng hệ thống camera giám sát Hanwha với quy mô lớn, phục vụ an ninh toàn nhà máy sản xuất ô tô.
+
+### Bảng thành phần hệ thống
+
+| Thành phần | Mô tả | Số lượng / Thông số |
+|-----------|-------|---------------------|
+| Camera outdoor | Hanwha 360, lắp tại hàng rào & khu vực ngoài trời | 20 camera |
+| Camera indoor | Hanwha 360, lắp tại xưởng sản xuất & khu vực nội bộ | 300+ camera |
+| NVR (Network Video Recorder) | Lưu trữ video liên tục | Lưu trữ 90 ngày |
+| Phần mềm giám sát | Hanwha native CMS | Chỉ hiển thị & playback |
+| Nhân lực giám sát | Bảo vệ theo dõi thủ công | 3 ca/ngày, 2–3 người/ca |
+| Phân tích AI | Không có | — |
+
+### Sơ đồ luồng hiện tại
+
+```
+Camera Hanwha --> NVR (lưu 90 ngày) --> Màn hình giám sát --> Bảo vệ theo dõi thủ công
+                                                                    |
+                                                            Phát hiện sự cố bằng mắt
+                                                                    |
+                                                            Gọi điện / Chạy đến hiện trường
+```
+
+**Hạn chế chính:** Toàn bộ chuỗi phát hiện — phản ứng phụ thuộc vào con người. Không có bất kỳ lớp phân tích tự động nào giữa camera và người vận hành.
+
+---
+
+## 2.2 Scope AI Phase 1: 20 Camera Outdoor
+
+### Phạm vi triển khai
+
+Phase 1 tập trung vào **20 camera outdoor** hiện có, bao gồm:
+
+- Khu vực hàng rào bao quanh nhà máy
+- Khu vực nguy hiểm (bãi hóa chất, trạm điện, khu vực cấm)
+- Cổng ra vào phụ và khu vực tải hàng
+
+### Lý do chọn 20 camera outdoor cho Phase 1
+
+| Tiêu chí | Giải thích |
+|----------|-----------|
+| **Rủi ro an ninh cao nhất** | Khu vực outdoor/hàng rào là tuyến phòng thủ đầu tiên — nơi xâm nhập trái phép xảy ra |
+| **ROI rõ ràng** | Giảm ngay nhân lực giám sát outdoor, kết quả đo lường được trong 1–2 tháng |
+| **Đã kiểm chứng hiệu năng** | Benchmark thực tế: server xử lý 25+ camera realtime đồng thời. 20 camera = 80% công suất đã test — vùng an toàn vận hành |
+| **Không gián đoạn sản xuất** | Camera outdoor hoạt động độc lập, triển khai không ảnh hưởng dây chuyền sản xuất |
+| **Nền tảng mở rộng** | Kiến trúc Phase 1 thiết kế sẵn để scale lên 300+ camera indoor ở các phase sau |
+
+---
+
+## 2.3 Pain Points — Phân tích định lượng
+
+### 2.3.1 False Alarm
+
+| Chỉ số | Giá trị hiện tại | Ghi chú |
+|--------|-------------------|---------|
+| Tổng cảnh báo/ngày (ước tính) | 80–120 lần | Motion detection cơ bản từ NVR |
+| Cảnh báo thực sự (true positive) | ~30–40% | Phần còn lại do động vật, thời tiết, cây cối |
+| Cảnh báo sai (false positive) | ~60–70% | Bảo vệ phải kiểm tra từng cảnh báo, mất thời gian |
+| Thời gian xử lý mỗi false alarm | 3–5 phút | Xem lại camera, xác minh, ghi nhận |
+| Tổng thời gian lãng phí/ngày | 3–6 giờ | Chỉ tính riêng việc xử lý false alarm |
+
+### 2.3.2 Chi phí nhân công giám sát
+
+| Hạng mục | Giá trị |
+|----------|---------|
+| Số ca giám sát/ngày | 3 ca (sáng — chiều — đêm) |
+| Nhân lực mỗi ca (giám sát camera) | 2–3 người |
+| Tổng nhân lực giám sát/ngày | 6–9 người |
+| Chi phí ước tính/tháng | Lương bảo vệ x 6–9 người + phụ cấp ca đêm |
+| Hiệu quả giám sát thực tế | Giảm dần sau 2–3 giờ liên tục (mệt mỏi, mất tập trung) |
+
+### 2.3.3 Thời gian phản ứng sự cố
+
+| Giai đoạn | Thời gian | Vấn đề |
+|-----------|-----------|--------|
+| Sự cố xảy ra → bảo vệ nhận biết | 2–10 phút | Phụ thuộc vào việc bảo vệ đang nhìn đúng camera |
+| Bảo vệ nhận biết → xác minh | 1–3 phút | Zoom, playback, đánh giá tình huống |
+| Xác minh → tiếp cận hiện trường | 2–5 phút | Di chuyển vật lý đến vị trí |
+| **Tổng thời gian phản ứng** | **5–15 phút** | Quá chậm cho xâm nhập, cháy nổ |
+
+---
+
+## 2.4 Yêu cầu AI — 6 tính năng phân tích
+
+| # | Tính năng | Mô tả chi tiết | Độ ưu tiên | Kịch bản áp dụng |
+|---|----------|-----------------|-----------|-------------------|
+| 1 | **Phát hiện người** (Person Detection) | Nhận diện người xuất hiện trong vùng giám sát, phân biệt với vật thể khác (xe, động vật) | Cao | Giám sát hàng rào, phát hiện người lạ ngoài giờ làm việc |
+| 2 | **Phát hiện phương tiện** (Vehicle Detection) | Nhận diện xe ô tô, xe tải, xe máy ra vào khu vực | Cao | Kiểm soát xe ra vào cổng phụ, phát hiện xe lạ |
+| 3 | **Xâm nhập vùng cấm** (Intrusion Detection) | Cảnh báo khi người/phương tiện đi vào vùng hạn chế đã cấu hình | Cao | Khu vực hóa chất, trạm điện, vùng cấm |
+| 4 | **Vượt hàng rào ảo** (Virtual Tripwire) | Phát hiện đối tượng vượt qua đường ranh giới ảo theo hướng xác định | Cao | Hàng rào nhà máy, ranh giới khu vực sản xuất |
+| 5 | **Tụ tập đông người** (Crowd Detection) | Cảnh báo khi phát hiện nhóm người tập trung bất thường vượt ngưỡng | Trung bình | Phát hiện biểu tình, tụ tập trái phép gần cổng |
+| 6 | **Phát hiện lửa & khói** (Fire & Smoke Detection) | Nhận diện ngọn lửa hoặc cột khói trong khung hình | Cao | Cảnh báo cháy nổ sớm tại kho, bãi xe, khu vực ngoài trời |
+
+---
+
+## 2.5 Yêu cầu đầu ra hệ thống
+
+Hệ thống AI sau khi triển khai phải đáp ứng các yêu cầu đầu ra sau:
+
+### Cảnh báo realtime
+
+| Yêu cầu | Thông số |
+|----------|---------|
+| Độ trễ phát hiện (latency) | < 3 giây từ lúc sự kiện xảy ra đến khi cảnh báo hiển thị |
+| Kênh cảnh báo | Dashboard web, push notification, tích hợp Alarm relay |
+| Nội dung cảnh báo | Loại sự kiện, camera ID, vị trí, ảnh chụp, timestamp, mức độ nghiêm trọng |
+| Hoạt động 24/7 | Hệ thống AI chạy liên tục, không cần can thiệp thủ công |
+
+### Ghi nhận & truy vết
+
+| Yêu cầu | Thông số |
+|----------|---------|
+| Lưu trữ sự kiện | Toàn bộ event log lưu database, tìm kiếm theo thời gian/loại/camera |
+| Ảnh & video clip | Tự động lưu snapshot + video clip 10–30 giây trước và sau sự kiện |
+| Báo cáo | Thống kê sự kiện theo ngày/tuần/tháng, phân loại theo loại cảnh báo |
+
+### Tích hợp & vận hành
+
+| Yêu cầu | Thông số |
+|----------|---------|
+| Tương thích camera | Kết nối trực tiếp với hệ thống Hanwha hiện có qua RTSP |
+| Giao diện quản trị | Web-based dashboard, cấu hình vùng giám sát kéo thả |
+| Uptime | >= 99.5% |
+| Khả năng mở rộng | Kiến trúc hỗ trợ scale lên 300+ camera cho các phase tiếp theo |
+
+---
+
+[<< Quay về Mục lục](index.md) | [Tiếp: Kiến trúc hệ thống >>](02-system-architecture.md)

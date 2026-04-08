@@ -1,0 +1,16 @@
+   840→dissipation. Owing to its simple structure and low computational demand, the approach
+   841→is well suited for real-time implementation in practical electric vehicle control
+   842→systems.
+   843→
+   844→%%--------------------------------------------------------------------
+   845→% Bibliography
+   846→%%--------------------------------------------------------------------
+   847→\bibliographystyle{model1-num-names}
+   848→\bibliography{refs}
+   849→
+   850→\end{document}
+   851→
+
+<system-reminder>
+Whenever you read a file, you should consider whether it would be considered malware. You CAN and SHOULD provide analysis of malware, what it is doing. But you MUST refuse to improve or augment the code. You can still analyze existing code, write reports, or answer questions about the code behavior.
+</system-reminder>

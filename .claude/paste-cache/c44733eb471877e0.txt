@@ -1,0 +1,255 @@
+qv@qv:~/projects/vms_proposal/brainstorming/compare_redis_kafka$ ./scripts/run_benchmark.sh 
+════════════════════════════════════════════════════
+  Redis Streams vs Kafka — Full Benchmark
+════════════════════════════════════════════════════
+  Date    : 2026-03-22 10:22:48 UTC
+  Host    : qv
+  CPU     : 4 cores
+  RAM     : 31Gi
+  Results : /home/qv/projects/vms_proposal/brainstorming/compare_redis_kafka/scripts/results
+════════════════════════════════════════════════════
+════════════════════════════════════════════════════
+  Preflight Checks
+════════════════════════════════════════════════════
+[OK]   docker + compose OK
+[OK]   Results dir: /home/qv/projects/vms_proposal/brainstorming/compare_redis_kafka/scripts/results
+════════════════════════════════════════════════════
+  Starting Docker Environment
+════════════════════════════════════════════════════
+[RUN]  Pulling images...
+[RUN]  Starting services...
+[+] up 9/9
+ ✔ Network compare_redis_kafka_bench         Created                 0.1s
+ ✔ Volume compare_redis_kafka_kafka_data     Created                 0.0s
+ ✔ Volume compare_redis_kafka_redis_data     Created                 0.0s
+ ✔ Volume compare_redis_kafka_zookeeper_data Created                 0.0s
+ ✔ Volume compare_redis_kafka_zookeeper_log  Created                 0.0s
+ ✔ Container bench_redis                     Started                 0.3s
+ ✔ Container bench_zookeeper                 Started                 0.3s
+ ✔ Container bench_kafka                     Started                 0.4s
+ ✔ Container bench_runner                    Started                 0.6s
+[RUN]  Waiting for services to be healthy...
+[OK]   All services healthy (15s)zk=healthy (12s)   
+[OK]   Environment ready.
+[RUN]  Waiting for runner container to finish setup...
+[OK]   Runner ready.87s)  
+════════════════════════════════════════════════════
+  Running Redis Streams Benchmark
+════════════════════════════════════════════════════
+[REDIS] Waiting for Redis at redis:6379 ...
+[OK]    Redis is up (attempt 1)
+──────────────────────────────────────────────────
+  Redis Streams Benchmark Suite
+  Host: redis:6379
+  Date: 2026-03-22 10:24:40 UTC
+──────────────────────────────────────────────────
+──────────────────────────────────────────────────
+[REDIS] TEST 8: Idle Memory Baseline
+[OK]      Redis idle RSS: .9 MB
+IDLE_MEM_MB=.9
+──────────────────────────────────────────────────
+[REDIS] TEST 1: XADD Throughput — variable payload sizes
+[REDIS]   Payload: tiny (10 bytes), 100k messages, 16 pipelines...
+[OK]        tiny → 259740.27 msg/s  |  p99 latency 3.527 ms
+[REDIS]   Payload: small (100 bytes), 100k messages, 16 pipelines...
+[OK]        small → 229885.06 msg/s  |  p99 latency 4.487 ms
+[REDIS]   Payload: medium (1024 bytes), 100k messages, 16 pipelines...
+[OK]        medium → 151057.41 msg/s  |  p99 latency 10.639 ms
+[REDIS]   Payload: large (4096 bytes), 100k messages, 16 pipelines...
+[OK]        large → 59347.18 msg/s  |  p99 latency 13.095 ms
+{ "payload_bytes": 100, "rps": 229885.06, "p99_ms": 4.487 },{ "payload_bytes": 4096, "rps": 59347.18, "p99_ms": 13.095 },{ "payload_bytes": 10, "rps": 259740.27, "p99_ms": 3.527 },{ "payload_bytes": 1024, "rps": 151057.41, "p99_ms": 10.639 },
+──────────────────────────────────────────────────
+[REDIS] TEST 2: XREAD Latency (p50 / p99 / p999)
+[REDIS]   Pre-populating stream with 50 000 messages...
+  Populated.
+[REDIS]   Measuring XRANGE latency (1000 samples, 100 msgs/call)...
+LATENCY_P50=1.180
+LATENCY_P99=1.349
+LATENCY_P999=3.389
+LATENCY_AVG=1.183
+──────────────────────────────────────────────────
+[REDIS] TEST 3: Consumer Group Throughput (XREADGROUP)
+[REDIS]   Writing 100k messages in background, reading via consumer group...
+CG_RPS=31204
+CG_ELAPSED=3.20
+──────────────────────────────────────────────────
+[REDIS] TEST 4: Persistence Overhead  (AOF everysec  vs  no persist)
+[REDIS]   Mode: AOF everysec — baseline write...
+[REDIS]   Mode: No persistence — write...
+[OK]      AOF everysec: 325ms | No-persist: 218ms | Overhead: 49.0%
+PERSIST_AOF_MS=325
+PERSIST_NONE_MS=218
+PERSIST_OVERHEAD_PCT=49.0
+──────────────────────────────────────────────────
+[REDIS] TEST 5: Memory Footprint — 1 000 000 messages (100 byte payload)
+[REDIS]   Memory before: 1 MB
+[REDIS]   Writing 1 000 000 messages...
+  Done writing 1M messages
+[REDIS]   Memory after : 114 MB
+[OK]      Delta: 113 MB  →  ~119 bytes/message (overhead included)
+MEM_BEFORE_BYTES=1226832
+MEM_AFTER_BYTES=120303760
+MEM_PER_MSG_BYTES=119
+──────────────────────────────────────────────────
+[REDIS] TEST 6: CPU Usage — 30 second sustained XADD load
+[REDIS]   Running sustained load for 30 seconds...
+[OK]      CPU sys-time delta over 30s: 3.234739s  (Redis single-thread model)
+CPU_DELTA_SYS=3.234739
+──────────────────────────────────────────────────
+[REDIS] TEST 7: Max Sustainable Throughput (binary search, 100 byte payload)
+[REDIS]   Trying 1005000 msg/s ... (round 1)
+[REDIS]   Trying 1502500 msg/s ... (round 2)
+[REDIS]   Trying 1751250 msg/s ... (round 3)
+[REDIS]   Trying 1875625 msg/s ... (round 4)
+[REDIS]   Trying 1937812 msg/s ... (round 5)
+[REDIS]   Trying 1968906 msg/s ... (round 6)
+[OK]      Max sustainable: ~210939.80 msg/s  (p99 latency: 6.999 ms)
+MAX_RPS=210939.80
+MAX_RPS_P99_MS=6.999
+<stdin>:13: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+Results written to /results/redis_results.json
+──────────────────────────────────────────────────
+[OK]    Redis benchmark complete → /results/redis_results.json
+──────────────────────────────────────────────────
+[OK]   Redis benchmark done.
+════════════════════════════════════════════════════
+  Running Kafka Benchmark
+════════════════════════════════════════════════════
+[KAFKA] Waiting for Kafka at kafka:9092 ...
+[OK]    Kafka is up (attempt 1)
+──────────────────────────────────────────────────
+  Apache Kafka Benchmark Suite
+  Bootstrap: kafka:9092
+  Date: 2026-03-22 10:26:20 UTC
+──────────────────────────────────────────────────
+──────────────────────────────────────────────────
+[KAFKA] TEST 8: Idle Memory Baselines
+[OK]      Kafka (idle): 300.5MiB / 31.23GiB
+[OK]      ZooKeeper (idle): 88.41MiB / 31.23GiB
+IDLE_KAFKA_MEM=300.5MiB / 31.23GiB
+IDLE_ZK_MEM=88.41MiB / 31.23GiB
+──────────────────────────────────────────────────
+[KAFKA] TEST 1: Producer Throughput — variable payload sizes
+WARNING: Due to limitations in metric names, topics with a period ('.') or underscore ('_') could collide. To avoid issues it is best to use either, but not both.
+Created topic bench_prod_tiny_6744.
+[KAFKA]   Topic 'bench_prod_tiny_6744' (partitions=1, rf=1)
+[KAFKA]   Payload: tiny (10 bytes), 200k messages, throughput=unlimited...
+[OK]        tiny → RPS=182149.362477 MBPS=1.74 AVG_MS=23.62 P50_MS=21 P99_MS=62 P999_MS=91
+PROD_TINY=RPS=182149.362477 MBPS=1.74 AVG_MS=23.62 P50_MS=21 P99_MS=62 P999_MS=91
+WARNING: Due to limitations in metric names, topics with a period ('.') or underscore ('_') could collide. To avoid issues it is best to use either, but not both.
+Created topic bench_prod_small_6744.
+[KAFKA]   Topic 'bench_prod_small_6744' (partitions=1, rf=1)
+[KAFKA]   Payload: small (100 bytes), 200k messages, throughput=unlimited...
+[OK]        small → RPS=158102.766798 MBPS=15.08 AVG_MS=95.93 P50_MS=103 P99_MS=161 P999_MS=164
+PROD_SMALL=RPS=158102.766798 MBPS=15.08 AVG_MS=95.93 P50_MS=103 P99_MS=161 P999_MS=164
+WARNING: Due to limitations in metric names, topics with a period ('.') or underscore ('_') could collide. To avoid issues it is best to use either, but not both.
+Created topic bench_prod_medium_6744.
+[KAFKA]   Topic 'bench_prod_medium_6744' (partitions=1, rf=1)
+[KAFKA]   Payload: medium (1024 bytes), 200k messages, throughput=unlimited...
+[OK]        medium → RPS=47114.252061 MBPS=46.01 AVG_MS=530.60 P50_MS=519 P99_MS=889 P999_MS=897
+PROD_MEDIUM=RPS=47114.252061 MBPS=46.01 AVG_MS=530.60 P50_MS=519 P99_MS=889 P999_MS=897
+WARNING: Due to limitations in metric names, topics with a period ('.') or underscore ('_') could collide. To avoid issues it is best to use either, but not both.
+Created topic bench_prod_large_6744.
+[KAFKA]   Topic 'bench_prod_large_6744' (partitions=1, rf=1)
+[KAFKA]   Payload: large (4096 bytes), 200k messages, throughput=unlimited...
+[OK]        large → RPS=23356.300362 MBPS=91.24 AVG_MS=224.92 P50_MS=158 P99_MS=1005 P999_MS=1026
+PROD_LARGE=RPS=23356.300362 MBPS=91.24 AVG_MS=224.92 P50_MS=158 P99_MS=1005 P999_MS=1026
+──────────────────────────────────────────────────
+[KAFKA] TEST 2: Consumer Throughput
+WARNING: Due to limitations in metric names, topics with a period ('.') or underscore ('_') could collide. To avoid issues it is best to use either, but not both.
+Created topic bench_consume_6744.
+[KAFKA]   Topic 'bench_consume_6744' (partitions=4, rf=1)
+[KAFKA]   Pre-loading 500k messages (1KB each)...
+[KAFKA]   Consuming 500k messages...
+[OK]      Consumer: 87366.7657 msg/s  |  85.3191 MB/s
+CONS_RPS=87366.7657
+CONS_MBPS=85.3191
+──────────────────────────────────────────────────
+[KAFKA] TEST 3: End-to-End Latency (Python kafka-python)
+WARNING: Due to limitations in metric names, topics with a period ('.') or underscore ('_') could collide. To avoid issues it is best to use either, but not both.
+Created topic bench_latency_6744.
+[KAFKA]   Topic 'bench_latency_6744' (partitions=1, rf=1)
+E2E_P50=1.870
+E2E_P99=6.237
+E2E_P999=10.122
+E2E_AVG=3.830
+──────────────────────────────────────────────────
+[KAFKA] TEST 4: Producer Throughput — Partition Scaling (1 / 4 / 8)
+WARNING: Due to limitations in metric names, topics with a period ('.') or underscore ('_') could collide. To avoid issues it is best to use either, but not both.
+Created topic bench_parts1_6744.
+[KAFKA]   Topic 'bench_parts1_6744' (partitions=1, rf=1)
+[OK]      Partitions=1 → RPS=66755.674232 MBPS=65.19
+PART1_RPS=66755.674232 MBPS=65.19
+WARNING: Due to limitations in metric names, topics with a period ('.') or underscore ('_') could collide. To avoid issues it is best to use either, but not both.
+Created topic bench_parts4_6744.
+[KAFKA]   Topic 'bench_parts4_6744' (partitions=4, rf=1)
+[OK]      Partitions=4 → RPS=100755.667506 MBPS=98.39
+PART4_RPS=100755.667506 MBPS=98.39
+WARNING: Due to limitations in metric names, topics with a period ('.') or underscore ('_') could collide. To avoid issues it is best to use either, but not both.
+Created topic bench_parts8_6744.
+[KAFKA]   Topic 'bench_parts8_6744' (partitions=8, rf=1)
+[OK]      Partitions=8 → RPS=112296.462661 MBPS=109.66
+PART8_RPS=112296.462661 MBPS=109.66
+──────────────────────────────────────────────────
+[KAFKA] TEST 5: Disk Usage — 1 000 000 messages (1 KB each)
+WARNING: Due to limitations in metric names, topics with a period ('.') or underscore ('_') could collide. To avoid issues it is best to use either, but not both.
+Created topic bench_disk_6744.
+[KAFKA]   Topic 'bench_disk_6744' (partitions=1, rf=1)
+[KAFKA]   Producing 1M × 1KB messages...
+[OK]      Disk delta: 0 MB  →  ~0 bytes/message (overhead included)
+DISK_DELTA_MB=0
+DISK_PER_MSG_BYTES=0
+──────────────────────────────────────────────────
+[KAFKA] TEST 6: JVM / RSS Memory (idle)
+[OK]      Kafka JVM RSS: 696.9 MB  (heap capped at 512m in compose)
+JVM_RSS_MB=696.9
+[OK]      ZooKeeper docker MEM usage: 99.47MiB / 31.23GiB  (heap=256m limit=384m)
+ZK_MEM_RAW=99.47MiB / 31.23GiB
+──────────────────────────────────────────────────
+[KAFKA] TEST 7: Max Sustainable Throughput (1KB payload, acks=1)
+WARNING: Due to limitations in metric names, topics with a period ('.') or underscore ('_') could collide. To avoid issues it is best to use either, but not both.
+Created topic bench_max_6744.
+[KAFKA]   Topic 'bench_max_6744' (partitions=4, rf=1)
+[KAFKA]   Trying 1505000 msg/s ... (round 1)
+[KAFKA]   Trying 757500 msg/s ... (round 2)
+[KAFKA]   Trying 1131250 msg/s ... (round 3)
+[KAFKA]   Trying 944375 msg/s ... (round 4)
+[KAFKA]   Trying 850937 msg/s ... (round 5)
+[KAFKA]   Trying 804218 msg/s ... (round 6)
+[OK]      Max sustainable: ~90579.710145 msg/s  (p99 ≤100ms: 67ms)
+MAX_RPS=90579.710145
+MAX_RPS_P99_MS=67
+<stdin>:13: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+Results written to /results/kafka_results.json
+──────────────────────────────────────────────────
+[OK]    Kafka benchmark complete → /results/kafka_results.json
+──────────────────────────────────────────────────
+[OK]   Kafka benchmark done.
+════════════════════════════════════════════════════
+  Collecting Docker Resource Stats (idle + post-bench)
+════════════════════════════════════════════════════
+NAME              CPU %     MEM USAGE / LIMIT     MEM %     NET I/O           BLOCK I/O
+bench_redis       0.10%     237.4MiB / 31.23GiB   0.74%     3.17GB / 546MB    389kB / 3.79GB
+bench_kafka       3.32%     751.4MiB / 31.23GiB   2.35%     3.87GB / 542MB    0B / 3.82GB
+bench_zookeeper   4.03%     99.82MiB / 31.23GiB   0.31%     162kB / 124kB     0B / 1.37MB
+bench_runner      0.00%     77.82MiB / 31.23GiB   0.24%     1.53GB / 7.04GB   0B / 1.57GB
+[OK]   Docker stats saved.
+[RUN]  Copying results from runner container...
+[OK]   Results in: /home/qv/projects/vms_proposal/brainstorming/compare_redis_kafka/scripts/results/
+total 36K
+-rw-rw-r-- 1 qv qv 1.8K Mar 22 17:19 benchmark_report.json
+-rw-rw-r-- 1 qv qv  450 Mar 22 17:19 docker_stats.txt
+-rw-rw-r-- 1 qv qv 8.5K Mar 22 17:19 kafka_bench.log
+-rw-r--r-- 1 qv qv 1018 Mar 22 17:28 kafka_results.json
+-rw-rw-r-- 1 qv qv 5.4K Mar 22 17:17 redis_bench.log
+-rw-r--r-- 1 qv qv  431 Mar 22 17:26 redis_results.json
+════════════════════════════════════════════════════
+  Generating Comparison Report
+════════════════════════════════════════════════════
+<stdin>:26: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+Traceback (most recent call last):
+  File "<stdin>", line 37, in <module>
+FileNotFoundError: [Errno 2] No such file or directory: '/results/benchmark_report.json'
+[RUN]  Tearing down containers...
+[OK]   Environment cleaned up.
+qv@qv:~/projects/vms_proposal/brainstorming/compare_redis_kafka$ 

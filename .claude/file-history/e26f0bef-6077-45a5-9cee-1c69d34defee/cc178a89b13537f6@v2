@@ -1,0 +1,560 @@
+# VMSx — Hệ Thống Phân Tích Video Thông Minh
+### *"Biến mỗi camera thành một trợ lý an ninh thông minh"*
+
+---
+
+|  |  |
+|--|--|
+| **Sản phẩm** | VMSx Video Analytics Platform |
+| **Phiên bản tài liệu** | v1.0 — Proposal Doanh Nghiệp |
+| **Ngày** | Tháng 3, 2026 |
+| **Mức độ bảo mật** | Confidential — Dành cho khách hàng tiềm năng |
+
+---
+
+## Mục Lục
+
+1. [Tóm Tắt Điều Hành](#1-tóm-tắt-điều-hành)
+2. [Vấn Đề & Thách Thức](#2-vấn-đề--thách-thức)
+3. [Giải Pháp: VMSx Video Analytics Platform](#3-giải-pháp-vmsx-video-analytics-platform)
+4. [Tính Năng & Khả Năng AI](#4-tính-năng--khả-năng-ai)
+5. [Hiệu Năng & Khả Năng Mở Rộng](#5-hiệu-năng--khả-năng-mở-rộng)
+6. [Tích Hợp & Triển Khai](#6-tích-hợp--triển-khai)
+7. [So Sánh Cạnh Tranh](#7-so-sánh-cạnh-tranh)
+8. [Use Cases Thực Tế](#8-use-cases-thực-tế)
+9. [Yêu Cầu Hạ Tầng](#9-yêu-cầu-hạ-tầng)
+10. [Lộ Trình Triển Khai](#10-lộ-trình-triển-khai)
+11. [Kết Luận & Bước Tiếp Theo](#11-kết-luận--bước-tiếp-theo)
+12. [Thông Tin Liên Hệ](#12-thông-tin-liên-hệ)
+
+---
+
+## 1. Tóm Tắt Điều Hành
+
+### Vấn đề hiện tại
+
+Phần lớn hệ thống camera an ninh tại các doanh nghiệp Việt Nam hiện nay **chỉ ghi hình — không suy nghĩ**. Khi xảy ra sự cố, đội ngũ bảo vệ phải xem lại hàng giờ footage thủ công. Không có cảnh báo tự động. Không có nhận diện. Không có phân tích. Hệ thống camera đắt tiền nhưng chỉ là "nhân chứng im lặng" sau mỗi vụ việc.
+
+### Giải pháp của chúng tôi
+
+**VMSx** là nền tảng phân tích video AI được xây dựng trên NVIDIA DeepStream — công nghệ xử lý video GPU hàng đầu thế giới. VMSx biến luồng camera RTSP thông thường thành **dữ liệu có cấu trúc, hành động được** trong thời gian thực:
+
+- ✅ Nhận diện khuôn mặt — biết ai đang vào, ai không được phép
+- ✅ Phát hiện cháy/khói — cảnh báo trước khi thiệt hại xảy ra
+- ✅ Nhận diện biển số — mở cổng tự động, kiểm soát phương tiện
+- ✅ Giám sát vùng cấm — phát cảnh báo ngay khi có xâm nhập
+
+### Lợi ích kinh doanh
+
+| Lợi ích | Ước tính tác động |
+|---------|-----------------|
+| Giảm nhân sự giám sát camera | 60–80% |
+| Phản ứng sự cố nhanh hơn | Từ phút → giây |
+| Tích hợp không cần đổi camera | 100% camera RTSP/ONVIF hiện có |
+| Triển khai nhanh | 1–2 tuần đầu tiên |
+
+### Đề xuất hành động
+
+> **Chúng tôi mời quý doanh nghiệp tham gia chương trình POC (Proof of Concept) 30 ngày miễn phí** — kết nối 2–4 camera thực tế, trải nghiệm toàn bộ tính năng AI trước khi quyết định đầu tư.
+
+---
+
+## 2. Vấn Đề & Thách Thức
+
+### 2.1 Camera truyền thống: Công cụ "xem lại" chứ không phải "ngăn chặn"
+
+```
+Sự cố xảy ra → Nhân viên phát hiện → Xem lại camera → Ghi nhận → Báo cáo
+      ↑
+   QUÁ MUỘN
+```
+
+Hệ thống camera analog hoặc IP truyền thống hoạt động theo mô hình **reactive** (phản ứng sau sự việc). Không có khả năng cảnh báo real-time, không nhận diện, không phân loại sự kiện.
+
+### 2.2 Nhân sự giám sát: Chi phí cao, hiệu quả thấp
+
+Nghiên cứu cho thấy:
+- Một nhân viên giám sát chỉ có thể tập trung hiệu quả theo dõi **tối đa 4 màn hình** liên tục
+- Sau **20 phút**, khả năng phát hiện sự kiện bất thường giảm xuống dưới 50%
+- Chi phí nhân sự bảo vệ + giám sát cho hệ thống 16 camera: **~4–8 triệu đồng/tháng/ca**
+
+### 2.3 Giải pháp AI "vá víu": Không hiệu quả theo quy mô
+
+Nhiều doanh nghiệp thử thêm AI sau vào hệ thống VMS có sẵn:
+- **Bottleneck decode**: Mỗi camera cần decode riêng → CPU/GPU tăng vọt khi scale
+- **Latency cao**: Pipeline rời rạc, mỗi AI xử lý độc lập → chậm, tốn tài nguyên
+- **Không quản lý được real-time**: Thêm/xóa camera phải restart toàn bộ hệ thống
+- **Khó bảo trì**: Code script custom, không có API chuẩn, khó tích hợp với ERP/BMS
+
+### 2.4 Chi phí phần cứng tăng tuyến tính theo số camera
+
+```
+Giải pháp cũ:  8 camera → 1 server
+              16 camera → 2 server
+              32 camera → 4 server (x3 GPU T4)
+VMSx:         32 camera → 1 GPU (T4)
+```
+
+---
+
+## 3. Giải Pháp: VMSx Video Analytics Platform
+
+### 3.1 Kiến Trúc Tổng Quan
+
+VMSx được xây dựng trên nguyên lý **"decode một lần, phân tích nhiều lần"** — giải quyết trực tiếp vấn đề hiệu năng của các giải pháp AI rời rạc:
+
+```
+┌──────────────────────────────────────────────────────────┐
+│                    HẠ TẦNG HIỆN CÓ                       │
+│  Camera IP 1 (RTSP) ──┐                                  │
+│  Camera IP 2 (RTSP) ──┤                                  │
+│  Camera IP N (RTSP) ──┘                                  │
+└────────────────────────┬─────────────────────────────────┘
+                         │ Kết nối qua mạng nội bộ
+                         ▼
+┌──────────────────────────────────────────────────────────┐
+│                   VMSx CORE ENGINE                        │
+│                                                           │
+│  ┌─────────────┐    ┌──────────────────────────────────┐ │
+│  │ GPU Decoder │───▶│     Multi-Branch Tee Router      │ │
+│  │ (1 lần)     │    │  (1 luồng → nhiều AI song song)  │ │
+│  └─────────────┘    └──────────────┬───────────────────┘ │
+│                                    │                      │
+│              ┌─────────────────────┼──────────────────┐  │
+│              ▼                     ▼                   ▼  │
+│   ┌──────────────────┐ ┌──────────────────┐ ┌───────────┐│
+│   │ Nhánh Detection  │ │ Nhánh Face Recog │ │ Nhánh LPR ││
+│   │ (Người/phương   │ │ (Nhận diện       │ │ (Biển số) ││
+│   │  tiện/vật thể)  │ │  khuôn mặt)      │ │           ││
+│   └────────┬─────────┘ └────────┬─────────┘ └─────┬─────┘│
+│            │                    │                  │      │
+│            ▼                    ▼                  ▼      │
+│   ┌──────────────────────────────────────────────────────┐│
+│   │              Output Layer                            ││
+│   │  RTSP Streams (annotated)  +  REST API Events        ││
+│   └──────────────────────────────────────────────────────┘│
+└──────────────────────────────────────────────────────────┘
+                         │
+                         ▼
+┌──────────────────────────────────────────────────────────┐
+│              HỆ THỐNG BACKEND DOANH NGHIỆP               │
+│  NVR / VMS Frontend   +   ERP / BMS / Chấm công         │
+└──────────────────────────────────────────────────────────┘
+```
+
+### 3.2 Điểm Khác Biệt Cốt Lõi (USP)
+
+#### ① Xử lý song song — không lãng phí tài nguyên
+Hệ thống truyền thống decode mỗi camera nhiều lần cho mỗi AI model. VMSx chỉ **decode 1 lần**, sau đó phân phối frame đến tất cả các nhánh AI đồng thời thông qua kiến trúc Multi-Branch Tee. Kết quả: tiêu thụ GPU thấp hơn 40–60% so với cách tiếp cận thông thường.
+
+#### ② Quản lý camera real-time — không cần restart
+Thêm camera mới, xóa camera cũ, bật/tắt từng nhánh AI — tất cả thực hiện qua REST API trong **runtime**, không ảnh hưởng đến các camera đang hoạt động. Đây là tính năng hiếm có trong các VMS thương mại.
+
+```bash
+# Ví dụ: Thêm camera mới trong 1 lệnh, không downtime
+POST /api/cameras
+{"camera_id": "lobby_cam3", "uri": "rtsp://10.0.1.50/stream"}
+```
+
+#### ③ AI Pluggable — mở rộng không giới hạn
+Mỗi tính năng AI là một module độc lập. Thêm AI mới (phát hiện mũ bảo hộ, đếm người, phân tích cảm xúc) **không cần sửa core system** — chỉ cần đăng ký module mới.
+
+#### ④ Dual Deployment — datacenter lẫn edge
+VMSx chạy trên GPU server truyền thống (T4, A100) cho hệ thống tập trung, **hoặc** trên NVIDIA Jetson Orin cho triển khai tại điểm (edge) — cùng một codebase, cùng một API.
+
+---
+
+## 4. Tính Năng & Khả Năng AI
+
+### 4.1 VÍ DỤ 5 Module AI
+
+#### 🔍 Module 1: Phát Hiện Đối Tượng (Object Detection)
+- **Công nghệ**: SCRFD 2.5G (State-of-the-art face detector) + custom object models
+- **Khả năng**: Phát hiện người, phương tiện, vật thể bất thường
+- **Ứng dụng**: Đếm lượng người vào/ra, phát hiện vật thể bỏ quên, phát hiện xâm nhập
+- **Output**: Bounding box + class label + confidence score theo thời gian thực
+
+#### 👤 Module 2: Nhận Diện Khuôn Mặt (Face Recognition)
+- **Công nghệ**: SCRFD 2.5G (detection) + ArcFace ResNet-100 (recognition)
+- **Độ chính xác**: Embedding vector 512 chiều, matching L2 distance
+- **Khả năng**: Nhận diện nhân viên đã đăng ký, phát hiện khuôn mặt lạ, blacklist matching
+- **Ứng dụng**: Chấm công không thẻ, kiểm soát truy cập, cảnh báo khách VIP
+
+#### 🚗 Module 3: Nhận Diện Biển Số (License Plate Recognition)
+- **Công nghệ**: YOLOv8-Pose (phát hiện 4 góc biển số) + PPOCRv4 TensorRT (đọc chữ)
+- **Khả năng**: Nhận diện biển số xe máy, ô tô trong điều kiện ban ngày/đêm
+- **Ứng dụng**: Bãi đỗ xe tự động, kiểm soát phương tiện vào khu vực, whitelist/blacklist xe
+- **Output**: Chuỗi ký tự biển số + confidence + timestamp
+
+#### 🔥 Module 4: Phát Hiện Cháy & Khói (Fire & Smoke Detection)
+- **Công nghệ**: Multi-class classification model (fire / smoke / person)
+- **Tích hợp**: Phát hiện kết hợp — khi có người + khói → cảnh báo ưu tiên cao
+- **Ứng dụng**: Khu công nghiệp, kho bãi, trung tâm dữ liệu, nhà hàng
+- **SLA**: Phát hiện trong vòng <2 giây từ khi khói/lửa xuất hiện trong frame
+
+#### 📍 Module 5: Giám Sát Vùng (Area Monitoring)
+- **Công nghệ**: ROI (Region of Interest) polygon với configurable rules
+- **Khả năng**: Định nghĩa vùng cấm, vùng giới hạn số người, vùng theo dõi hành trình
+- **Ứng dụng**: Khu vực máy móc nguy hiểm, phòng server, kho hàng quan trọng
+- **Cấu hình**: Dynamic — thay đổi vùng giám sát không cần restart
+
+### 4.2 Tóm Tắt Nhanh
+
+| Module AI | Model sử dụng | Latency | Ứng dụng chính |
+|-----------|--------------|---------|----------------|
+| Object Detection | SCRFD 2.5G | <15ms | Đếm người, phát hiện xâm nhập |
+| Face Recognition | ArcFace ResNet-100 | <30ms | Chấm công, kiểm soát truy cập |
+| License Plate | YOLOv8 + PPOCRv4 | <50ms | Bãi xe, kiểm soát phương tiện |
+| Fire & Smoke | Multi-class model | <20ms | An toàn công nghiệp |
+| Area Monitoring | ROI-based rules | <10ms | Vùng cấm, khu vực nguy hiểm |
+
+---
+
+## 5. Hiệu Năng & Khả Năng Mở Rộng
+
+### 5.1 Chỉ Số Hiệu Năng
+
+```
+✅ Latency xử lý:   < 30ms mỗi frame (end-to-end)
+✅ GPU Memory:       Zero-copy sharing giữa các nhánh AI
+✅ Video Encoding:   Hardware H.264/h.265 (NVENC) — không tốn CPU
+✅ API Response:     < 100ms cho mọi thao tác quản lý
+✅ Uptime target:    99.9% (với watchdog + auto-recovery)
+```
+
+### 5.3 So Sánh Tài Nguyên GPU
+
+```
+Giải pháp AI rời rạc (cách cũ):
+Camera 1 → AI-1 decode → AI-2 decode → AI-3 decode  (3x tài nguyên)
+
+VMSx Multi-Branch:
+Camera 1 → 1x decode → AI-1 │
+                        AI-2 ├─ (1x tài nguyên, 3x output)
+                        AI-3 │
+```
+
+> **VMSx tiết kiệm 40–60% GPU so với kiến trúc AI rời rạc truyền thống ở cùng số lượng camera và AI model.**
+
+---
+
+## 6. Tích Hợp & Triển Khai
+
+### 6.1 Tích Hợp Đầu Vào — Không Cần Đổi Camera
+
+VMSx nhận luồng RTSP/ONVIF tiêu chuẩn từ **bất kỳ camera IP nào** trên thị trường:
+- Hikvision, Dahua, Axis, Hanwha, Bosch — tất cả đều tương thích
+- Không cần firmware update, không cần SDK riêng của nhà sản xuất
+- Hỗ trợ H.264, H.265, MJPEG
+
+### 6.2 Tích Hợp Đầu Ra — Nhiều Kênh Output
+
+```
+VMSx Output Options:
+├── RTSP Streams (annotated)  → Kết nối với VMS/NVR hiện có
+├── REST API Events           → Tích hợp với ERP, BMS, HR system
+├── Webhook (push)            → Cảnh báo realtime đến mobile app
+└── Database records          → Lưu trữ sự kiện, báo cáo thống kê
+```
+
+### 6.3 REST API Chuẩn — Tích Hợp Với Bất Kỳ Hệ Thống Nào
+
+VMSx cung cấp REST API hoàn chỉnh để quản lý và nhận dữ liệu:
+
+```
+Quản lý Camera:
+  POST   /api/cameras              → Thêm camera mới
+  DELETE /api/cameras/{id}         → Xóa camera
+  GET    /api/cameras              → Danh sách camera
+
+Quản lý AI Branch:
+  POST   /api/cameras/{id}/branches/{branch}    → Thêm nhánh AI
+  DELETE /api/cameras/{id}/branches/{branch}    → Xóa nhánh AI
+
+Quản lý Stream:
+  POST   /api/cameras/{id}/branches/{branch}/stream/start  → Bắt đầu publish RTSP
+  POST   /api/cameras/{id}/branches/{branch}/stream/stop   → Dừng publish
+  GET    /api/streams              → Trạng thái tất cả streams
+
+Giám sát Hệ thống:
+  GET    /api/health               → Health check
+  GET    /api/status               → Chi tiết trạng thái pipeline
+  GET    /api/operations/{op_id}   → Kết quả thao tác + lỗi nếu có
+```
+
+### 6.4 Triển Khai Container — Nhanh, Nhất Quán
+
+VMSx đóng gói hoàn toàn trong Docker container:
+- **Triển khai mới**: Setup trong 2–4 giờ
+- **Không xung đột**: Container isolate hoàn toàn với OS
+- **Rollback dễ dàng**: Quay về phiên bản cũ trong 5 phút
+- **Multi-server**: Deploy nhiều node, cân bằng tải theo khu vực camera
+
+---
+
+## 7. So Sánh Cạnh Tranh
+
+| Tiêu chí đánh giá | VMSx | VMS Truyền Thống | AI Script Tùy Chỉnh | Cloud AI |
+|-------------------|------|-----------------|---------------------|----------|
+| **AI native tích hợp** | ✅ Có sẵn | ❌ Không | ✅ Tùy biến | ✅ Có |
+| **Xử lý GPU đa camera** | ✅ Tối ưu | ❌ Không | ❌ Kém | ✅ Có |
+| **Quản lý runtime (không restart)** | ✅ Có | ⚠️ Hạn chế | ❌ Không | ⚠️ Phụ thuộc |
+| **On-premise (dữ liệu nội bộ)** | ✅ Hoàn toàn | ✅ Có | ✅ Có | ❌ Cloud |
+| **Edge deployment (Jetson)** | ✅ Có | ❌ Không | ⚠️ Khó | ❌ Không |
+| **REST API quản lý** | ✅ Đầy đủ | ⚠️ Hạn chế | ❌ Không | ✅ Có |
+| **Thêm AI module mới** | ✅ Plugin dễ | ❌ Không | ⚠️ Tốn công | ⚠️ Phụ thuộc vendor |
+| **Chi phí dữ liệu** | ✅ Không phát sinh | ✅ Không | ✅ Không | ❌ Tính theo frame |
+| **Latency thấp** | ✅ <30ms | ✅ N/A | ⚠️ Tùy | ❌ Network latency |
+| **Production-ready** | ✅ Có | ✅ Có | ❌ Rủi ro | ✅ Có |
+
+### Tại Sao Không Chọn Cloud AI?
+
+> Hệ thống camera kho hàng 16 camera, 30fps, 1080p sẽ truyền lên cloud **~130GB dữ liệu mỗi ngày**. Chi phí bandwidth + API call có thể lên đến **50–150 triệu đồng/tháng**. VMSx xử lý hoàn toàn on-premise — **chi phí bandwidth bằng 0**.
+
+---
+
+## 8. Use Cases Thực Tế
+
+### 🏢 Tòa Nhà Văn Phòng & Tòa Nhà Cho Thuê
+
+**Vấn đề**: Nhân viên quên thẻ, khách vào tự do, nhân viên check-in hộ nhau
+
+**VMSx giải quyết**:
+- Face Recognition tại cổng ra/vào → chấm công tự động, không thẻ từ
+- Phát hiện khuôn mặt lạ → cảnh báo bảo vệ ngay lập tức
+- Blacklist matching → người đã bị cấm vào tự động kích hoạt alarm
+
+**ROI dự kiến**: Thay thế 2–3 nhân viên chấm công thủ công, giảm sự cố xâm nhập 80%
+
+---
+
+### 🏭 Khu Công Nghiệp & Nhà Máy
+
+**Vấn đề**: Tai nạn lao động, cháy nổ không phát hiện kịp, công nhân vào vùng nguy hiểm
+
+**VMSx giải quyết**:
+- Fire & Smoke Detection → cảnh báo trong vòng 2 giây, kích hoạt sprinkler/alarm
+- Area Monitoring → vùng máy móc nguy hiểm, cảnh báo khi có người tiếp cận
+- Helmet Detection (add-on) → giám sát tuân thủ bảo hộ lao động 24/7
+
+**ROI dự kiến**: Giảm thiểu rủi ro tai nạn, đáp ứng tiêu chuẩn an toàn ISO, tiết kiệm chi phí bảo hiểm
+
+---
+
+### 🚗 Bãi Đỗ Xe Thông Minh
+
+**Vấn đề**: Ùn tắc tại barrier, thẻ xe thất lạc, tính phí sai, xe không có quyền vào
+
+**VMSx giải quyết**:
+- LPR tự động → nhận biển số, tra cứu database, mở barrier <1 giây
+- Whitelist/Blacklist → xe đã đăng ký vào tự động, xe lạ yêu cầu xác nhận
+- Thống kê realtime → số lượng xe trong bãi, lịch sử vào/ra
+
+**ROI dự kiến**: Loại bỏ 100% nhân viên thu phí thủ công, tăng throughput bãi xe 3x
+
+---
+
+### 🛍️ Trung Tâm Thương Mại & Bán Lẻ
+
+**Vấn đề**: Không biết lượng khách thực tế, không phát hiện hành vi bất thường, không tối ưu staffing
+
+**VMSx giải quyết**:
+- People Counting → đếm khách vào/ra mỗi cửa theo giờ, ngày, khu vực
+- Behavior Analytics → phát hiện tụ tập đông người, hành vi khả nghi
+- Heat Map → khu vực nào khách đi nhiều nhất → tối ưu bố trí hàng hóa
+
+**ROI dự kiến**: Dữ liệu traffic thực tế để tối ưu marketing, nhân sự, và layout cửa hàng
+
+---
+
+### 🏛️ Cơ Quan Chính Phủ & Tòa Nhà Quan Trọng
+
+**Vấn đề**: Kiểm soát truy cập nghiêm ngặt, đối tượng trong danh sách đen
+
+**VMSx giải quyết**:
+- Multi-camera Face Recognition → theo dõi hành trình đối tượng qua nhiều điểm
+- Real-time Blacklist Matching → cảnh báo ngay khi phát hiện đối tượng trong danh sách
+- Access Control Integration → kết nối với hệ thống cửa điện tử, thang máy
+
+**ROI dự kiến**: Bảo mật tăng đáng kể, giảm rủi ro sự cố an ninh nghiêm trọng
+
+---
+
+## 9. Yêu Cầu Hạ Tầng
+
+### 9.1 Cấu Hình Server GPU (Datacenter)
+
+| Thành phần | Tối thiểu (Entry) | Khuyến nghị (Standard) | Enterprise |
+|-----------|-------------------|----------------------|------------|
+| **GPU** | NVIDIA T4 8GB | NVIDIA T4 16GB | NVIDIA A100 40GB |
+| **CPU** | 8 cores | 16 cores | 32 cores |
+| **RAM hệ thống** | 16 GB | 32 GB | 64 GB |
+| **Lưu trữ** | 50 GB SSD | 200 GB NVMe | 1 TB NVMe RAID |
+| **Băng thông mạng** | 100 Mbps | 1 Gbps | 10 Gbps |
+| **Hệ điều hành** | Ubuntu 22.04 | Ubuntu 22.04 | Ubuntu 22.04 |
+
+### 9.2 Cấu Hình Edge (Triển Khai Tại Điểm)
+
+| Thành phần | Jetson Orin NX | Jetson AGX Orin |
+|-----------|----------------|-----------------|
+| **GPU** | 1024-core Ampere | 2048-core Ampere |
+| **AI Performance** | 100 TOPS | 275 TOPS |
+| **RAM** | 16 GB unified | 32 GB unified |
+| **Số camera** | 2–4 (720p) | 4–8 (1080p) |
+| **Phù hợp** | Chi nhánh nhỏ | Hub khu vực |
+
+### 9.3 Yêu Cầu Mạng
+
+```
+Camera Zone ←──── LAN/VLAN riêng ────→ VMSx Server
+VMSx Server ←──── Internal LAN ───────→ Backend Systems
+Backend     ←──── Internet (HTTPS) ───→ Mobile App / Dashboard
+```
+
+> **Lưu ý bảo mật**: Camera RTSP stream chỉ đi trong mạng nội bộ. AI xử lý hoàn toàn on-premise. Không có dữ liệu video nào rời khỏi hạ tầng của khách hàng.
+
+---
+
+## 10. Lộ Trình Triển Khai
+
+### Phase 0: POC (Tuần 1–4) — *Miễn Phí*
+
+```
+Tuần 1:  ■ Khảo sát hạ tầng hiện có (camera, mạng, server)
+         ■ Setup môi trường Docker + kết nối 2–4 camera thử nghiệm
+         ■ Cấu hình nhánh AI theo use case ưu tiên
+
+Tuần 2:  ■ Demo Face Recognition hoặc Object Detection live
+         ■ Tích hợp API demo với hệ thống có sẵn (nếu cần)
+         ■ Thu thập phản hồi, điều chỉnh threshold/config
+
+Tuần 3:  ■ Mở rộng thêm AI module theo yêu cầu
+         ■ Test tải: thêm camera, stress test
+
+Tuần 4:  ■ Báo cáo kết quả POC
+         ■ Đề xuất kiến trúc production
+         ■ Thảo luận thương mại
+```
+
+### Phase 1: Triển Khai Production (Tháng 2–3)
+
+```
+Tháng 2, Tuần 1–2:  Setup hạ tầng production
+                     Kết nối toàn bộ camera khu vực pilot
+                     Tích hợp API với hệ thống backend
+
+Tháng 2, Tuần 3–4:  Fine-tune AI model theo dữ liệu thực tế
+                     Cấu hình cảnh báo, ngưỡng phát hiện
+                     Đào tạo đội vận hành IT
+```
+
+### Phase 2: Scale Up (Tháng 4+)
+
+```
+Mở rộng sang các khu vực camera còn lại
+Thêm AI module mới theo nhu cầu phát sinh
+Tích hợp sâu với ERP/BMS/HR
+Dashboard báo cáo tổng hợp
+```
+
+### Cam Kết SLA Dịch Vụ
+
+| Hạng mục | Cam kết |
+|---------|---------|
+| Uptime hệ thống | 99.5% |
+| Response time hỗ trợ (critical) | < 2 giờ |
+| Response time hỗ trợ (normal) | < 24 giờ |
+| Bảo trì định kỳ | Hàng tháng (ngoài giờ hành chính) |
+| Update tính năng | Theo lộ trình sản phẩm |
+
+---
+
+## 11. Kết Luận & Bước Tiếp Theo
+
+### Tại Sao Chọn VMSx Ngay Bây Giờ?
+
+**1. Không cần thay thế hạ tầng camera hiện có**
+Mọi camera IP/ONVIF đang có đều hoạt động ngay với VMSx. Không có chi phí ẩn cho phần cứng camera.
+
+**2. ROI rõ ràng, đo lường được**
+- Giảm 60–80% nhân sự giám sát camera
+- Phát hiện sự cố trong giây thay vì phút
+- Tự động hóa kiểm soát truy cập, bãi xe
+
+**3. Công nghệ đã được kiểm chứng**
+Xây dựng trên NVIDIA DeepStream 7.1 — nền tảng AI video được triển khai tại hàng nghìn hệ thống trên toàn cầu.
+
+**4. Rủi ro thấp — POC miễn phí**
+Trải nghiệm thực tế 30 ngày trước khi cam kết đầu tư. Không có điều khoản ràng buộc trong giai đoạn POC.
+
+---
+
+### ✅ Bước Tiếp Theo — Chúng Tôi Đề Xuất
+
+```
+Bước 1:  Họp kỹ thuật (60 phút)
+         → Khảo sát hạ tầng camera, mạng, use case ưu tiên
+
+Bước 2:  Demo live (30 phút)
+         → Xem VMSx chạy thực tế với camera của quý doanh nghiệp
+
+Bước 3:  Đề xuất POC
+         → Phạm vi, timeline, KPI cụ thể cho 30 ngày thử nghiệm
+
+Bước 4:  Khởi động POC miễn phí
+         → Kết quả đo lường rõ ràng, không ràng buộc
+```
+
+> **Để đặt lịch Demo hoặc họp kỹ thuật, vui lòng liên hệ theo thông tin dưới đây.**
+
+---
+
+## 12. Thông Tin Liên Hệ
+
+| | |
+|--|--|
+| **Công ty** | *(Tên công ty)* |
+| **Bộ phận** | Giải pháp AI & Video Analytics |
+| **Email** | *(email@company.com)* |
+| **Điện thoại** | *(+84 xxx xxx xxx)* |
+| **Website** | *(www.company.com)* |
+
+---
+
+*Tài liệu này được chuẩn bị riêng cho quý doanh nghiệp. Vui lòng không phân phối nội dung mà không có sự đồng ý bằng văn bản.*
+
+*© 2026 — VMSx Video Analytics Platform. All rights reserved.*
+
+---
+
+### Phụ Lục A: Thuật Ngữ Kỹ Thuật
+
+| Thuật ngữ | Giải thích |
+|-----------|-----------|
+| RTSP | Real-Time Streaming Protocol — giao thức stream video tiêu chuẩn |
+| ONVIF | Tiêu chuẩn giao tiếp camera IP quốc tế |
+| GPU | Graphics Processing Unit — chip xử lý song song cho AI |
+| DeepStream | Nền tảng xử lý video AI của NVIDIA |
+| Edge deployment | Triển khai xử lý tại điểm (không cần server trung tâm) |
+| REST API | Giao diện lập trình chuẩn để tích hợp hệ thống |
+| POC | Proof of Concept — thử nghiệm thực tế để xác minh giá trị |
+| ROI | Return on Investment — tỷ suất hoàn vốn đầu tư |
+| LPR | License Plate Recognition — nhận diện biển số xe |
+| ROI (vùng) | Region of Interest — vùng quan sát được định nghĩa trên camera |
+
+### Phụ Lục B: Câu Hỏi Thường Gặp
+
+**Q: VMSx có thể xử lý camera analog (AHD, TVI) không?**
+A: VMSx nhận luồng RTSP. Với camera analog, cần thêm encoder chuyển đổi tín hiệu sang IP — thiết bị phổ biến, giá thành thấp (~500k–1 triệu/kênh).
+
+**Q: Dữ liệu khuôn mặt có được lưu trữ không? Tuân thủ PDPA/GDPR như thế nào?**
+A: VMSx không lưu ảnh gốc trong quá trình vận hành. Chỉ embedding vector (dữ liệu số) được sử dụng cho matching. Chính sách lưu trữ do khách hàng quyết định và kiểm soát hoàn toàn.
+
+**Q: Nếu mất điện/server crash, hệ thống phục hồi như thế nào?**
+A: VMSx có watchdog tự động restart. Cấu hình camera và branch được lưu persistent — sau khi server khởi động lại, hệ thống tự phục hồi không cần can thiệp thủ công.
+
+**Q: Có thể tích hợp với phần mềm chấm công/ERP hiện có không?**
+A: Có. VMSx cung cấp REST API chuẩn với event webhook. Đội kỹ thuật của chúng tôi sẽ hỗ trợ tích hợp với hệ thống hiện có trong giai đoạn triển khai.
+
+**Q: Chi phí license tính theo camera hay theo server?**
+A: Mô hình tính phí sẽ được thảo luận cụ thể sau khi khảo sát nhu cầu. Chúng tôi có nhiều tier phù hợp với quy mô từ SMB đến Enterprise.

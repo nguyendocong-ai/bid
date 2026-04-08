@@ -1,0 +1,151 @@
+# project.md — Conventions & Rules (Mọi agent đọc trước khi làm bất cứ việc gì)
+
+---
+
+## Tech Stack
+
+- React 18
+- TypeScript (strict mode — không dùng `any`)
+- React Router v6
+- Zustand (global state — chỉ dùng cho auth, không dùng cho module state)
+- Tailwind CSS
+- shadcn/ui (component library)
+- Vite (bundler)
+
+---
+
+## Cấu trúc thư mục gốc
+
+```
+src/
+├── core/         Hạ tầng dùng chung — không sửa khi thêm module mới
+├── mocks/        Toàn bộ data giả — tập trung 1 chỗ duy nhất
+├── modules/      Tất cả module chức năng
+└── docs/         Tài liệu spec cho agent (không phải code)
+```
+
+---
+
+## Import Alias
+
+```
+@/core      → src/core
+@/modules   → src/modules
+@/mocks     → src/mocks
+@/ui        → src/core/ui
+```
+
+Không dùng đường dẫn tương đối quá 2 cấp (`../../`). Dùng alias thay thế.
+
+---
+
+## Naming Convention
+
+### File & Thư mục
+```
+Thư mục module      kebab-case          modules/exam-management/
+Thư mục role        kebab-case          teacher/, student/, cbql/
+File component      PascalCase.tsx      ExamListPage.tsx
+File hook           camelCase.ts        useExamList.ts
+File types          kebab-case.ts       exam.types.ts
+File mock           kebab-case.ts       exam.mock.ts
+```
+
+### Component
+```
+Page component      PascalCase + suffix Page    ExamListPage
+UI component        PascalCase                  ExamCard, GradeTable
+Hook                use + PascalCase            useExamList, useCreateExam
+```
+
+### Biến & Hàm
+```
+Biến thông thường   camelCase           examList, isLoading
+Hằng số             SCREAMING_SNAKE     MAX_PAGE_SIZE, ROLES
+Type / Interface    PascalCase          Exam, ExamSession
+```
+
+---
+
+## Quy tắc tuyệt đối — Không được vi phạm
+
+```
+1. KHÔNG import chéo giữa các module
+   modules/exam không được import từ modules/course
+
+2. KHÔNG đặt logic trong Page component
+   Page chỉ được gọi hook và compose component
+
+3. KHÔNG tự bịa data trong component hoặc hook
+   Data giả phải đọc từ mocks/
+
+4. KHÔNG dùng `any` trong TypeScript
+
+5. KHÔNG đặt state global cho dữ liệu của module
+   Zustand chỉ dùng cho auth
+
+6. KHÔNG sửa core/ khi thêm module mới
+   Module mới chỉ thêm file khai báo + import vào App.tsx
+```
+
+---
+
+## Cấu trúc bên trong mỗi module
+
+```
+modules/{ten-module}/
+├── _module.config.ts     Khai báo route + menu — bắt buộc có
+├── _shared/              Chỉ để thứ 3+ role dùng chung
+├── {role-1}/
+│   ├── pages/
+│   ├── components/
+│   └── hooks/
+└── {role-2}/
+    ├── pages/
+    ├── components/
+    └── hooks/
+```
+
+---
+
+## Cấu trúc Hook — Shape bắt buộc
+
+Mọi hook trả về data phải có shape:
+
+```
+{
+  data: ...,
+  isLoading: boolean,
+  ...actions
+}
+```
+
+Lý do: khi thay bằng React Query thật, shape này không đổi, UI không cần sửa.
+
+---
+
+## Cách đăng ký module mới
+
+```
+Bước 1   Tạo thư mục modules/{ten-module}/
+Bước 2   Tạo file _module.config.ts trong thư mục đó
+         — khai báo routes và menu items
+Bước 3   Thêm 1 dòng import vào src/app/App.tsx
+         import '@/modules/{ten-module}/_module.config'
+```
+
+Không được sửa bất kỳ file nào khác trong core/ hoặc App.tsx ngoài dòng import đó.
+
+---
+
+## Thứ tự đọc tài liệu trước khi làm việc
+
+```
+Bước 1   Đọc file này (project.md)
+Bước 2   Đọc docs/modules/{module}/phase1-foundation.md
+Bước 3   Đọc docs/modules/{module}/phase2-contract.md
+Bước 4   Đọc docs/modules/{module}/{role}/phase3-behaviour.md   (nếu làm phase 3)
+Bước 5   Đọc docs/modules/{module}/{role}/phase4-compose.md     (nếu làm phase 4)
+```
+
+Không được bỏ qua bước nào.

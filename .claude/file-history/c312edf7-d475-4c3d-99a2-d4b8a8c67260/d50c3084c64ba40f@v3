@@ -1,0 +1,136 @@
+# Phase 1 – Kết quả triển khai: Màn hình & Use Case
+
+> **Ngày:** 16/03/2026 · **Môi trường:** Mock SSO + Mock data (in-memory)
+> **Ghi chú:** ⚠️ = hoạt động nhưng có giới hạn mock · ❌ = chưa làm · ✅ = hoàn chỉnh
+
+---
+
+## Màn hình đã có
+
+| Screen | URL | Trạng thái |
+|--------|-----|:----------:|
+| SCR-F01-01 Trang đăng nhập | `/login` | ✅ |
+| SCR-F01-02 Trang HUE-S (external) | redirect external | ❌ chưa có HUE-S thật |
+| SCR-F01-03 Trang chủ sau đăng nhập | `/dashboard` | ✅ |
+| SCR-F01-04 Trang lỗi đăng nhập | `/login?error=...` | ✅ |
+| SCR-F02-01 Danh sách người dùng | `/admin/users` | ✅ |
+| SCR-F02-02 Thêm người dùng | `/admin/users/new` | ✅ |
+| SCR-F02-02 Sửa người dùng | `/admin/users/[id]` | ✅ |
+| SCR-F02-03 Danh sách vai trò | `/admin/roles` | ✅ |
+| SCR-F02-04 Cấu hình quyền | `/admin/roles/[id]` | ✅ |
+| SCR-F02-05 Nhật ký hệ thống | `/admin/audit-log` | ✅ |
+
+**9/10 màn hình** · SCR-F01-02 bỏ qua vì không có credential HUE-S thật
+
+---
+
+## F01 – Đăng nhập SSO
+
+### Nhóm 1: Đăng nhập thành công
+
+| # | Use case | Kết quả |
+|---|----------|:-------:|
+| TC-F01-001 | Đăng nhập với tài khoản **HV** → redirect đúng `/dashboard` | ✅ |
+| TC-F01-002 | Đăng nhập với tài khoản **GV** → redirect đúng `/dashboard` | ✅ |
+| TC-F01-003 | Đăng nhập với tài khoản **CBQL** | ❌ role đã bỏ khỏi hệ thống |
+| TC-F01-004 | Đăng nhập với tài khoản **QTHT** → redirect `/admin/users` | ✅ |
+| TC-F01-005 | Truy cập URL protected khi chưa login → sau login quay về đúng URL | ✅ |
+
+### Nhóm 2: Xử lý lỗi
+
+| # | Use case | Kết quả |
+|---|----------|:-------:|
+| TC-F01-010 | Sai mật khẩu → hiển thị "Sai email hoặc mật khẩu" | ✅ |
+| TC-F01-011 | Tài khoản bị khóa → hiển thị "Tài khoản bị khóa" (ERR_SSO_003) | ✅ |
+| TC-F01-012 | HUE-S không phản hồi (timeout) | ❌ chưa có HUE-S thật |
+| TC-F01-013 | Token giả mạo → next-auth từ chối (JWT ký bằng NEXTAUTH_SECRET) | ✅ |
+| TC-F01-014 | Token hết hạn → tự động logout | ⚠️ next-auth xử lý nhưng không có message tùy chỉnh |
+| TC-F01-015 | CSRF attack → next-auth bảo vệ tự động | ✅ |
+
+### Nhóm 3: Session Management
+
+| # | Use case | Kết quả |
+|---|----------|:-------:|
+| TC-F01-020 | Idle timeout 30 phút tự động logout | ❌ chưa implement |
+| TC-F01-021 | Session timeout 8 giờ | ❌ chưa set custom session duration |
+| TC-F01-022 | Đăng nhập 2 thiết bị → thiết bị cũ bị kick | ❌ chưa implement |
+| TC-F01-023 | Click **Đăng xuất** → session xóa, redirect `/login` | ✅ |
+| TC-F01-024 | Single Log-out đồng thời với HUE-S | ❌ chưa có HUE-S thật |
+
+### Nhóm 4: Bảo mật
+
+| # | Use case | Kết quả |
+|---|----------|:-------:|
+| TC-F01-030 | Enforce HTTPS | ❌ dev mode, chưa config |
+| TC-F01-031 | Cookie có flag HttpOnly + SameSite | ✅ next-auth set tự động |
+| TC-F01-032 | Ghi log khi đăng nhập thành công | ❌ chưa tự động append audit log khi login |
+| TC-F01-033 | Ghi log khi đăng nhập thất bại | ❌ chưa implement |
+
+### Nhóm 5: UI/UX
+
+| # | Use case | Kết quả |
+|---|----------|:-------:|
+| TC-F01-040 | Giao diện responsive trên mobile | ✅ Tailwind breakpoints |
+| TC-F01-041 | Spinner loading khi đang đăng nhập | ✅ |
+| TC-F01-042 | Thông báo lỗi tiếng Việt, không lộ stack trace | ✅ |
+
+---
+
+## F02 – Quản trị hệ thống
+
+### Nhóm 1: Quản lý người dùng
+
+| # | Use case | Kết quả |
+|---|----------|:-------:|
+| TC-F02-001 | Tạo user mới → xuất hiện ngay trong danh sách | ⚠️ in-memory, mất khi reload trang |
+| TC-F02-002 | Tạo user trùng **email** → báo lỗi | ✅ |
+| TC-F02-002 | Tạo user trùng **username** → báo lỗi | ❌ chỉ check email, chưa check username |
+| TC-F02-003 | Bỏ trống trường bắt buộc → validation highlight | ✅ |
+| TC-F02-004 | Sửa thông tin user → cập nhật thành công + toast | ⚠️ in-memory, mất khi reload |
+| TC-F02-005 | Khóa tài khoản → badge đổi "Bị khóa" + toast | ✅ |
+| TC-F02-005 | Khóa tài khoản → force logout session hiện tại của user đó | ❌ chưa implement |
+| TC-F02-006 | Mở khóa tài khoản → badge về "Hoạt động" | ✅ |
+| TC-F02-007 | Reset mật khẩu → gửi email | ❌ chưa implement |
+| TC-F02-008 | Tìm kiếm theo tên / username / email | ✅ |
+| TC-F02-009 | Lọc danh sách theo vai trò | ✅ |
+| TC-F02-010 | QTHT không thể đổi role của chính mình | ❌ chưa guard |
+
+### Nhóm 2: Quản lý vai trò & phân quyền
+
+| # | Use case | Kết quả |
+|---|----------|:-------:|
+| TC-F02-020 | Tạo vai trò mới | ❌ chưa có form tạo role |
+| TC-F02-021 | Xóa vai trò không có user | ❌ chưa implement |
+| TC-F02-022 | Xóa vai trò đang có user → cảnh báo | ❌ chưa implement |
+| TC-F02-023 | Gán quyền cho vai trò qua checkbox grid → lưu | ⚠️ in-memory, mất khi reload |
+| TC-F02-024 | Gỡ quyền → checkbox bỏ tick | ⚠️ in-memory, mất khi reload |
+| TC-F02-025 | Không thể xóa system role (QTHT/GV/HV) | ✅ không có nút xóa |
+| TC-F02-026 | Đổi role user → quyền áp dụng ngay phiên tiếp theo | ⚠️ in-memory, reload mất |
+
+### Nhóm 3: Nhật ký & bảo mật
+
+| # | Use case | Kết quả |
+|---|----------|:-------:|
+| TC-F02-030 | Tạo user → log ghi: actor, action, target, thời gian, IP | ✅ |
+| TC-F02-031 | Khóa tài khoản → log ghi nhận | ✅ |
+| TC-F02-032 | HV hoặc GV truy cập `/admin/*` → redirect + 403 | ✅ |
+| TC-F02-033 | Nhật ký không có nút xóa | ✅ |
+| TC-F02-034 | Lưu trữ log 1 năm | ❌ in-memory, không persist |
+
+---
+
+## Tóm tắt
+
+| Nhóm | Tổng TC | ✅ Hoàn chỉnh | ⚠️ Có giới hạn | ❌ Chưa làm |
+|------|:-------:|:-------------:|:--------------:|:-----------:|
+| F01 – Đăng nhập | 19 | 11 | 1 | 7 |
+| F02 – Quản trị | 20 | 8 | 5 | 7 |
+| **Tổng** | **39** | **19 (49%)** | **6 (15%)** | **14 (36%)** |
+
+### Lý do chính của các ❌
+
+| Nhóm | Lý do |
+|------|-------|
+| Cần HUE-S thật | TC-F01-012, TC-F01-024 — chờ credential OAuth2 từ HUE-S/LGSP |
+| Cần backend API | TC-F02-001, F02-004, F02-023 bị ⚠️ — dữ liệu mất sau reload vì chưa có DB |
+| Chưa implement | TC-F01-020 idle timeout · TC-F02-007 reset password · TC-F02-020 tạo role mới · TC-F02-010 guard self-edit |

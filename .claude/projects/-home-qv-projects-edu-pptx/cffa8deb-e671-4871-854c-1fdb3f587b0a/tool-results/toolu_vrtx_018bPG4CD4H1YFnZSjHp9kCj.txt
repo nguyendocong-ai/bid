@@ -1,0 +1,1186 @@
+     1→/**
+     2→ * @deprecated This file contains old separate composables that have been replaced by useElementPanel.
+     3→ *
+     4→ * All panel components now use the unified `useElementPanel` composable from '@/hooks/useElementPanel'.
+     5→ *
+     6→ * This file is kept for reference and backward compatibility, but should not be used in new code.
+     7→ *
+     8→ * Migration guide:
+     9→ * ```ts
+    10→ * // OLD (deprecated):
+    11→ * import { usePanelElement, usePanelPosition, usePanelAppearance, usePanelAnimation } from '@/hooks/usePanel'
+    12→ * const { primaryElement, isLocked } = usePanelElement(props, emit)
+    13→ * const { elementX, elementY } = usePanelPosition(primaryElement, updateElement)
+    14→ * const { opacity, hasShadow } = usePanelAppearance(primaryElement, updateElement)
+    15→ *
+    16→ * // NEW (recommended):
+    17→ * import { useElementPanel } from '@/hooks/useElementPanel'
+    18→ * const panel = useElementPanel(props, emit, { text: { enabled: true } })
+    19→ * const { primaryElement, isLocked } = panel.core
+    20→ * const { x: elementX, y: elementY } = panel.position
+    21→ * const { opacity, hasShadow } = panel.appearance
+    22→ * ```
+    23→ *
+    24→ * @see useElementPanel for the unified replacement
+    25→ */
+    26→
+    27→import { ref, computed, nextTick, type ComputedRef, type Ref } from 'vue'
+    28→import { storeToRefs } from 'pinia'
+    29→import { useMainStore, useSlidesStore } from '@/store'
+    30→import { icons } from '@/plugins/icon'
+    31→import { emitter, EmitterEvents } from '@/utils/ui'
+    32→import { ElementOrderCommands } from '@/types/edit'
+    33→import type {
+    34→  PPTElement,
+    35→  PPTAnimation,
+    36→  PPTElementShadow,
+    37→  PPTElementOutline,
+    38→} from '@/types/slides'
+    39→import useElementGrouping from '@/hooks/useElementGrouping'
+    40→
+    41→// ============================================
+    42→// Types
+    43→// ============================================
+    44→
+    45→/**
+    46→ * Base element type with common properties
+    47→ */
+    48→export interface BasePanelElement {
+    49→  id: string
+    50→  left?: number
+    51→  top?: number
+    52→  width?: number
+    53→  height?: number
+    54→  rotate?: number
+    55→  lock?: boolean
+    56→  flipH?: boolean
+    57→  flipV?: boolean
+    58→  opacity?: number
+    59→  shadow?: PPTElementShadow
+    60→  outline?: PPTElementOutline
+    61→}
+    62→
+    63→/**
+    64→ * Element with text content (Shape, Text)
+    65→ */
+    66→export interface TextContentElement extends BasePanelElement {
+    67→  text?: {
+    68→    content?: string
+    69→    defaultFontName?: string
+    70→    defaultColor?: string
+    71→    fill?: string
+    72→    align?: string
+    73→    lineHeight?: number
+    74→    wordSpace?: number
+    75→  }
+    76→  defaultFontName?: string
+    77→  defaultColor?: string
+    78→  lineHeight?: number
+    79→  wordSpace?: number
+    80→}
+    81→
+    82→/**
+    83→ * Props interface for panel components
+    84→ */
+    85→export interface PanelProps<T extends BasePanelElement = BasePanelElement> {
+    86→  element?: T | null
+    87→  elements?: T[]
+    88→  isMultiSelect?: boolean
+    89→}
+    90→
+    91→/**
+    92→ * Emit interface for panel components
+    93→ */
+    94→export type PanelEmit<T extends BasePanelElement = BasePanelElement> = {
+    95→  (event: 'update', elementId: string, props: Partial<T>): void
+    96→}
+    97→
+    98→/**
+    99→ * Layer button configuration
+   100→ */
+   101→export interface LayerButton {
+   102→  id: string
+   103→  label: string
+   104→  icon: unknown
+   105→}
+   106→
+   107→/**
+   108→ * Text style button configuration
+   109→ */
+   110→export interface TextStyleButton {
+   111→  id: string
+   112→  label: string
+   113→  icon: unknown
+   114→  active: boolean
+   115→}
+   116→
+   117→/**
+   118→ * Alignment button configuration
+   119→ */
+   120→export interface AlignButton {
+   121→  id: string
+   122→  label: string
+   123→  icon: unknown
+   124→}
+   125→
+   126→/**
+   127→ * Vertical alignment button configuration
+   128→ */
+   129→export interface VerticalAlignButton {
+   130→  value: string
+   131→  label: string
+   132→  icon: unknown
+   133→}
+   134→
+   135→// ============================================
+   136→// usePanelElement - Core element management
+   137→// ============================================
+   138→
+   139→/**
+   140→ * Core composable for managing panel element state.
+   141→ * Provides primary element selection, lock state, and update functionality.
+   142→ *
+   143→ * @param props - Panel component props containing element(s)
+   144→ * @param emit - Panel component emit function
+   145→ * @returns Element management utilities
+   146→ *
+   147→ * @example
+   148→ * ```ts
+   149→ * const { primaryElement, isLocked, updateElement, unlockElement } = usePanelElement(props, emit)
+   150→ * ```
+   151→ */
+   152→export function usePanelElement<T extends BasePanelElement>(
+   153→  props: PanelProps<T>,
+   154→  emit: PanelEmit<T>
+   155→) {
+   156→  /**
+   157→   * Primary element for display (first element in multi-select, or single element)
+   158→   */
+   159→  const primaryElement = computed(() => {
+   160→    if (props.element) return props.element
+   161→    if (props.elements && props.elements.length > 0) return props.elements[0]
+   162→    return null
+   163→  })
+   164→
+   165→  /**
+   166→   * Whether the element is locked
+   167→   */
+   168→  const isLocked = computed(() => primaryElement.value?.lock || false)
+   169→
+   170→  /**
+   171→   * Update element(s) with new properties.
+   172→   * Handles both single and multi-select modes.
+   173→   *
+   174→   * @param updates - Partial properties to update
+   175→   */
+   176→  const updateElement = (updates: Partial<T>, elementId?: string) => {
+   177→    // If specific elementId provided, update only that element (for per-element delta updates)
+   178→    if (elementId) {
+   179→      emit('update', elementId, updates)
+   180→      return
+   181→    }
+   182→    // Otherwise, apply same updates to all elements in multi-select
+   183→    if (props.isMultiSelect && props.elements && props.elements.length > 0) {
+   184→      props.elements.forEach(el => {
+   185→        emit('update', el.id, updates)
+   186→      })
+   187→    } else if (primaryElement.value?.id) {
+   188→      emit('update', primaryElement.value.id, updates)
+   189→    }
+   190→  }
+   191→
+   192→  /**
+   193→   * Unlock the element
+   194→   */
+   195→  const unlockElement = () => {
+   196→    updateElement({ lock: false } as Partial<T>)
+   197→  }
+   198→
+   199→  return {
+   200→    primaryElement,
+   201→    isLocked,
+   202→    updateElement,
+   203→    unlockElement,
+   204→  }
+   205→}
+   206→
+   207→// ============================================
+   208→// usePanelPosition - Position & size management
+   209→// ============================================
+   210→
+   211→/**
+   212→ * Composable for managing element position, size, rotation, and layer ordering.
+   213→ *
+   214→ * @param primaryElement - Computed ref to the primary element
+   215→ * @param updateElement - Function to update element properties
+   216→ * @param options - Optional configuration
+   217→ * @returns Position management utilities
+   218→ *
+   219→ * @example
+   220→ * ```ts
+   221→ * const {
+   222→ *   elementX, elementY, elementWidth, elementHeight, elementRotation,
+   223→ *   lockRatio, isFlippedH, isFlippedV,
+   224→ *   positionSummary, layerButtons,
+   225→ *   updatePosition, toggleLockRatio, toggleFlipH, toggleFlipV, handleLayerAction
+   226→ * } = usePanelPosition(primaryElement, updateElement)
+   227→ * ```
+   228→ */
+   229→export function usePanelPosition<T extends BasePanelElement>(
+   230→  primaryElement: ComputedRef<T | null>,
+   231→  updateElement: (updates: Partial<T>, elementId?: string) => void,
+   232→  options?: {
+   233→    defaultWidth?: number
+   234→    defaultHeight?: number
+   235→    showLockRatio?: boolean
+   236→    showFlip?: boolean
+   237→    elements?: T[]  // Add elements array for multi-select delta calculation
+   238→    isMultiSelect?: boolean
+   239→  } | (() => {
+   240→    defaultWidth?: number
+   241→    defaultHeight?: number
+   242→    showLockRatio?: boolean
+   243→    showFlip?: boolean
+   244→    elements?: T[]
+   245→    isMultiSelect?: boolean
+   246→  })
+   247→) {
+   248→  const { orderElement } = useElementGrouping()
+   249→
+   250→  // Helper to get current options (supports both object and getter function)
+   251→  const getOptions = () => {
+   252→    if (typeof options === 'function') {
+   253→      return options()
+   254→    }
+   255→    return options
+   256→  }
+   257→
+   258→  const defaultWidth = getOptions()?.defaultWidth ?? 200
+   259→  const defaultHeight = getOptions()?.defaultHeight ?? 200
+   260→  const showLockRatio = getOptions()?.showLockRatio ?? true
+   261→  const showFlip = getOptions()?.showFlip ?? true
+   262→
+   263→  // Position values
+   264→  const elementX = computed(() => primaryElement.value?.left || 0)
+   265→  const elementY = computed(() => primaryElement.value?.top || 0)
+   266→  const elementWidth = computed(() => primaryElement.value?.width || defaultWidth)
+   267→  const elementHeight = computed(() => primaryElement.value?.height || defaultHeight)
+   268→  const elementRotation = computed(() => primaryElement.value?.rotate || 0)
+   269→
+   270→  // Lock ratio state
+   271→  const lockRatio = ref(false)
+   272→
+   273→  // Flip states
+   274→  const isFlippedH = computed(() => primaryElement.value?.flipH || false)
+   275→  const isFlippedV = computed(() => primaryElement.value?.flipV || false)
+   276→
+   277→  // Aspect ratio for lock ratio calculations
+   278→  const aspectRatio = computed(() => {
+   279→    if (elementHeight.value === 0) return 1
+   280→    return elementWidth.value / elementHeight.value
+   281→  })
+   282→
+   283→  /**
+   284→   * Summary text for position section header
+   285→   */
+   286→  const positionSummary = computed(() => {
+   287→    const flip: string[] = []
+   288→    if (isFlippedH.value) flip.push('H')
+   289→    if (isFlippedV.value) flip.push('V')
+   290→    const flipStr = flip.length > 0 ? ` · Flip ${flip.join('')}` : ''
+   291→    return `${Math.round(elementWidth.value)}×${Math.round(elementHeight.value)} · ${elementRotation.value}°${flipStr}`
+   292→  })
+   293→
+   294→  /**
+   295→   * Layer action buttons configuration
+   296→   */
+   297→  const layerButtons: LayerButton[] = [
+   298→    { id: 'front', label: 'To Front', icon: icons.IconBringToFrontOne },
+   299→    { id: 'forward', label: 'Forward', icon: icons.IconSentToBack },
+   300→    { id: 'backward', label: 'Backward', icon: icons.IconBringToFront },
+   301→    { id: 'back', label: 'To Back', icon: icons.IconSendToBack },
+   302→  ]
+   303→
+   304→  /**
+   305→   * Update position/size/rotation
+   306→   *
+   307→   * @param field - Field to update: 'x', 'y', 'width', 'height', 'rotation'
+   308→   * @param value - New value
+   309→   */
+   310→  const updatePosition = (field: string, value: number) => {
+   311→    // Get current options at call time (reactive!)
+   312→    const currentOptions = getOptions()
+   313→    const slidesStore = useSlidesStore()
+   314→
+   315→    // For position updates in multi-select mode, use store actions (REFACTOR Phase 1)
+   316→    if (currentOptions?.isMultiSelect && currentOptions?.elements && currentOptions.elements.length > 0 && primaryElement.value) {
+   317→      const elementIds = currentOptions.elements.map(el => el.id)
+   318→
+   319→      if (field === 'x') {
+   320→        slidesStore.updateMultiElementPositions(elementIds, 'left', value)
+   321→        return
+   322→      }
+   323→      if (field === 'y') {
+   324→        slidesStore.updateMultiElementPositions(elementIds, 'top', value)
+   325→        return
+   326→      }
+   327→      if (field === 'width') {
+   328→        slidesStore.updateMultiElementSize(elementIds, 'width', value)
+   329→        return
+   330→      }
+   331→      if (field === 'height') {
+   332→        slidesStore.updateMultiElementSize(elementIds, 'height', value)
+   333→        return
+   334→      }
+   335→    }
+   336→
+   337→    // Single element or non-position updates
+   338→    if (field === 'x') updateElement({ left: value } as Partial<T>)
+   339→    if (field === 'y') updateElement({ top: value } as Partial<T>)
+   340→    if (field === 'rotation') updateElement({ rotate: value } as Partial<T>)
+   341→    if (field === 'width') {
+   342→      if (lockRatio.value && aspectRatio.value > 0) {
+   343→        updateElement({ width: value, height: value / aspectRatio.value } as Partial<T>)
+   344→      } else {
+   345→        updateElement({ width: value } as Partial<T>)
+   346→      }
+   347→    }
+   348→    if (field === 'height') {
+   349→      if (lockRatio.value && aspectRatio.value > 0) {
+   350→        updateElement({ height: value, width: value * aspectRatio.value } as Partial<T>)
+   351→      } else {
+   352→        updateElement({ height: value } as Partial<T>)
+   353→      }
+   354→    }
+   355→  }
+   356→
+   357→  /**
+   358→   * Toggle lock ratio state
+   359→   */
+   360→  const toggleLockRatio = () => {
+   361→    lockRatio.value = !lockRatio.value
+   362→  }
+   363→
+   364→  /**
+   365→   * Toggle horizontal flip
+   366→   */
+   367→  const toggleFlipH = () => {
+   368→    updateElement({ flipH: !isFlippedH.value } as Partial<T>)
+   369→  }
+   370→
+   371→  /**
+   372→   * Toggle vertical flip
+   373→   */
+   374→  const toggleFlipV = () => {
+   375→    updateElement({ flipV: !isFlippedV.value } as Partial<T>)
+   376→  }
+   377→
+   378→  /**
+   379→   * Handle layer ordering action
+   380→   *
+   381→   * @param action - Layer action: 'front', 'forward', 'backward', 'back'
+   382→   */
+   383→  const handleLayerAction = (action: string) => {
+   384→    if (!primaryElement.value) return
+   385→    const commandMap: Record<string, ElementOrderCommands> = {
+   386→      front: ElementOrderCommands.TOP,
+   387→      forward: ElementOrderCommands.UP,
+   388→      backward: ElementOrderCommands.DOWN,
+   389→      back: ElementOrderCommands.BOTTOM,
+   390→    }
+   391→    const command = commandMap[action]
+   392→    if (command) {
+   393→      orderElement(primaryElement.value as PPTElement, command)
+   394→    }
+   395→  }
+   396→
+   397→  /**
+   398→   * Reset position to defaults
+   399→   */
+   400→  const resetPosition = () => {
+   401→    updateElement({
+   402→      rotate: 0,
+   403→      flipH: false,
+   404→      flipV: false,
+   405→    } as Partial<T>)
+   406→    lockRatio.value = false
+   407→  }
+   408→
+   409→  return {
+   410→    // Values
+   411→    elementX,
+   412→    elementY,
+   413→    elementWidth,
+   414→    elementHeight,
+   415→    elementRotation,
+   416→    lockRatio,
+   417→    isFlippedH,
+   418→    isFlippedV,
+   419→    aspectRatio,
+   420→    // Computed
+   421→    positionSummary,
+   422→    layerButtons,
+   423→    // Config
+   424→    showLockRatio,
+   425→    showFlip,
+   426→    // Methods
+   427→    updatePosition,
+   428→    toggleLockRatio,
+   429→    toggleFlipH,
+   430→    toggleFlipV,
+   431→    handleLayerAction,
+   432→    resetPosition,
+   433→  }
+   434→}
+   435→
+   436→// ============================================
+   437→// usePanelTextStyle - Text style management
+   438→// ============================================
+   439→
+   440→/**
+   441→ * Composable for managing text styles in elements with text content.
+   442→ * Handles font, size, color, alignment, and text formatting.
+   443→ *
+   444→ * @param primaryElement - Computed ref to the primary element
+   445→ * @param updateElement - Function to update element properties
+   446→ * @param options - Optional configuration
+   447→ * @returns Text style management utilities
+   448→ *
+   449→ * @example
+   450→ * ```ts
+   451→ * const {
+   452→ *   textFontFamily, textFontSize, textColor, textLineHeight, textLetterSpacing,
+   453→ *   textStyleButtons, horizontalAlignButtons, verticalAlignButtons,
+   454→ *   updateTextFont, updateTextFontSize, toggleTextStyle, updateTextHorizontalAlign
+   455→ * } = usePanelTextStyle(primaryElement, updateElement)
+   456→ * ```
+   457→ */
+   458→export function usePanelTextStyle<T extends TextContentElement>(
+   459→  primaryElement: ComputedRef<T | null>,
+   460→  updateElement: (updates: Partial<T>) => void,
+   461→  options?: {
+   462→    isShapeText?: boolean // Whether this is text inside a shape
+   463→  }
+   464→) {
+   465→  const mainStore = useMainStore()
+   466→  const { richTextAttrs } = storeToRefs(mainStore)
+   467→
+   468→  const isShapeText = options?.isShapeText ?? false
+   469→
+   470→  // Detect if currently editing text
+   471→  const isEditingText = computed(() => {
+   472→    return mainStore.editingTextElementId === primaryElement.value?.id
+   473→  })
+   474→
+   475→  // Check if element has text content
+   476→  const hasTextContent = computed(() => {
+   477→    if (isShapeText) {
+   478→      return !!primaryElement.value?.text
+   479→    }
+   480→    return !!primaryElement.value
+   481→  })
+   482→
+   483→  // Font family
+   484→  const textFontFamily = computed(() => {
+   485→    if (isShapeText) {
+   486→      return primaryElement.value?.text?.defaultFontName || 'Roboto'
+   487→    }
+   488→    return primaryElement.value?.defaultFontName || 'Roboto'
+   489→  })
+   490→
+   491→  // Font size
+   492→  const textFontSize = computed(() => {
+   493→    if (richTextAttrs.value.fontsize) {
+   494→      return parseInt(richTextAttrs.value.fontsize)
+   495→    }
+   496→    // Try to extract from content HTML
+   497→    const content = isShapeText
+   498→      ? primaryElement.value?.text?.content || ''
+   499→      : ''
+   500→    const match = content.match(/font-size:\s*(\d+)px/)
+   501→    return match ? parseInt(match[1]) : 16
+   502→  })
+   503→
+   504→  // Text color
+   505→  const textColor = computed(() => {
+   506→    if (isShapeText) {
+   507→      return primaryElement.value?.text?.defaultColor || richTextAttrs.value.color || '#1F2A44'
+   508→    }
+   509→    return primaryElement.value?.defaultColor || richTextAttrs.value.color || '#1e293b'
+   510→  })
+   511→
+   512→  // Text fill color (background)
+   513→  const textFillColor = computed(() => {
+   514→    if (isShapeText) {
+   515→      return primaryElement.value?.text?.fill || ''
+   516→    }
+   517→    return ''
+   518→  })
+   519→
+   520→  const hasTextFill = computed(() => {
+   521→    if (isShapeText) {
+   522→      return !!primaryElement.value?.text?.fill
+   523→    }
+   524→    return false
+   525→  })
+   526→
+   527→  // Line height
+   528→  const textLineHeight = computed(() => {
+   529→    if (isShapeText) {
+   530→      return primaryElement.value?.text?.lineHeight || 1.5
+   531→    }
+   532→    return primaryElement.value?.lineHeight || 1.5
+   533→  })
+   534→
+   535→  // Letter spacing
+   536→  const textLetterSpacing = computed(() => {
+   537→    if (isShapeText) {
+   538→      return primaryElement.value?.text?.wordSpace || 0
+   539→    }
+   540→    return primaryElement.value?.wordSpace || 0
+   541→  })
+   542→
+   543→  // Text horizontal alignment
+   544→  const textHorizontalAlign = computed(() => richTextAttrs.value.align || 'left')
+   545→
+   546→  // Text vertical alignment (for shapes)
+   547→  const textVerticalAlign = computed(() => {
+   548→    if (isShapeText) {
+   549→      return primaryElement.value?.text?.align || 'middle'
+   550→    }
+   551→    return 'middle'
+   552→  })
+   553→
+   554→  // Text style summary
+   555→  const textStyleSummary = computed(() => {
+   556→    if (!hasTextContent.value) return 'No text'
+   557→    const styles: string[] = []
+   558→    if (richTextAttrs.value.bold) styles.push('B')
+   559→    if (richTextAttrs.value.em) styles.push('I')
+   560→    if (richTextAttrs.value.underline) styles.push('U')
+   561→    const styleStr = styles.length > 0 ? ` · ${styles.join('')}` : ''
+   562→    return `${textFontFamily.value} · ${textFontSize.value}px${styleStr}`
+   563→  })
+   564→
+   565→  // Font family options
+   566→  const fontFamilyOptions = [
+   567→    { label: 'Roboto', value: 'Roboto' },
+   568→    { label: 'Open Sans', value: 'Open Sans' },
+   569→    { label: 'Inter', value: 'Inter' },
+   570→    { label: 'Poppins', value: 'Poppins' },
+   571→    { label: 'Montserrat', value: 'Montserrat' },
+   572→    { label: 'Lato', value: 'Lato' },
+   573→    { label: 'Microsoft Yahei', value: 'Microsoft Yahei' },
+   574→    { label: 'Arial', value: 'Arial' },
+   575→    { label: 'Times New Roman', value: 'Times New Roman' },
+   576→    { label: 'Georgia', value: 'Georgia' },
+   577→  ]
+   578→
+   579→  // Text style buttons
+   580→  const textStyleButtons = computed<TextStyleButton[]>(() => [
+   581→    { id: 'bold', label: 'Bold', icon: icons.IconTextBold, active: richTextAttrs.value.bold },
+   582→    { id: 'italic', label: 'Italic', icon: icons.IconTextItalic, active: richTextAttrs.value.em },
+   583→    { id: 'underline', label: 'Underline', icon: icons.IconTextUnderline, active: richTextAttrs.value.underline },
+   584→    { id: 'strikethrough', label: 'Strikethrough', icon: icons.IconStrikethrough, active: richTextAttrs.value.strikethrough },
+   585→  ])
+   586→
+   587→  // Horizontal alignment buttons
+   588→  const horizontalAlignButtons: AlignButton[] = [
+   589→    { id: 'left', label: 'Align Left', icon: icons.IconAlignTextLeft },
+   590→    { id: 'center', label: 'Align Center', icon: icons.IconAlignTextCenter },
+   591→    { id: 'right', label: 'Align Right', icon: icons.IconAlignTextRight },
+   592→    { id: 'justify', label: 'Justify', icon: icons.IconAlignTextBoth },
+   593→  ]
+   594→
+   595→  // Vertical alignment buttons
+   596→  const verticalAlignButtons: VerticalAlignButton[] = [
+   597→    { value: 'top', label: 'Align Top', icon: icons.IconAlignTop },
+   598→    { value: 'middle', label: 'Align Middle', icon: icons.IconAlignVertically },
+   599→    { value: 'bottom', label: 'Align Bottom', icon: icons.IconAlignBottom },
+   600→  ]
+   601→
+   602→  // Line height options
+   603→  const lineHeightOptions = [
+   604→    { label: '1.0', value: 1.0 },
+   605→    { label: '1.25', value: 1.25 },
+   606→    { label: '1.5', value: 1.5 },
+   607→    { label: '1.75', value: 1.75 },
+   608→    { label: '2.0', value: 2.0 },
+   609→  ]
+   610→
+   611→  // List type (bullet/number/none)
+   612→  const listType = computed(() => {
+   613→    if (richTextAttrs.value.bulletList) return 'bullet'
+   614→    if (richTextAttrs.value.orderedList) return 'number'
+   615→    return 'none'
+   616→  })
+   617→
+   618→  // List buttons
+   619→  const listButtons: AlignButton[] = [
+   620→    { id: 'bullet', label: 'Bullet List', icon: icons.IconListTwo },
+   621→    { id: 'number', label: 'Numbered List', icon: icons.IconOrderedList },
+   622→  ]
+   623→
+   624→  /**
+   625→   * Emit a rich text command, entering edit mode first if needed.
+   626→   * Ensures ProseMirror is mounted and can receive the command.
+   627→   *
+   628→   * @param command - Rich text command name
+   629→   * @param value - Optional command value
+   630→   */
+   631→  const emitTextCommand = (command: string, value?: string) => {
+   632→    if (!primaryElement.value) return
+   633→    if (!hasTextContent.value) return
+   634→
+   635→    if (isEditingText.value) {
+   636→      // Already editing - emit directly
+   637→      emitter.emit(EmitterEvents.RICH_TEXT_COMMAND, {
+   638→        target: primaryElement.value.id,
+   639→        action: { command, value },
+   640→      })
+   641→    } else {
+   642→      // Not editing - enter edit mode first
+   643→      mainStore.setEditingTextElementId(primaryElement.value.id)
+   644→
+   645→      // Wait for ProseMirror to mount
+   646→      nextTick(() => {
+   647→        nextTick(() => {
+   648→          emitter.emit(EmitterEvents.RICH_TEXT_COMMAND, {
+   649→            target: primaryElement.value?.id,
+   650→            action: { command, value },
+   651→          })
+   652→        })
+   653→      })
+   654→    }
+   655→  }
+   656→
+   657→  /**
+   658→   * Update font family
+   659→   */
+   660→  const updateTextFont = (value: string | number) => {
+   661→    const fontName = String(value)
+   662→    emitTextCommand('fontname', fontName)
+   663→
+   664→    // Update default for new text
+   665→    if (isShapeText) {
+   666→      updateElement({
+   667→        text: {
+   668→          ...primaryElement.value?.text,
+   669→          defaultFontName: fontName,
+   670→        },
+   671→      } as Partial<T>)
+   672→    } else {
+   673→      updateElement({ defaultFontName: fontName } as Partial<T>)
+   674→    }
+   675→  }
+   676→
+   677→  /**
+   678→   * Update font size
+   679→   */
+   680→  const updateTextFontSize = (value: number) => {
+   681→    emitTextCommand('fontsize', `${value}px`)
+   682→  }
+   683→
+   684→  /**
+   685→   * Update text color
+   686→   */
+   687→  const updateTextColor = (value: string) => {
+   688→    emitTextCommand('color', value)
+   689→
+   690→    // Update default for new text
+   691→    if (isShapeText) {
+   692→      updateElement({
+   693→        text: {
+   694→          ...primaryElement.value?.text,
+   695→          defaultColor: value,
+   696→        },
+   697→      } as Partial<T>)
+   698→    } else {
+   699→      updateElement({ defaultColor: value } as Partial<T>)
+   700→    }
+   701→  }
+   702→
+   703→  /**
+   704→   * Update text fill color (background)
+   705→   */
+   706→  const updateTextFillColor = (value: string) => {
+   707→    if (!isShapeText) return
+   708→    updateElement({
+   709→      text: {
+   710→        ...primaryElement.value?.text,
+   711→        fill: value,
+   712→      },
+   713→    } as Partial<T>)
+   714→  }
+   715→
+   716→  /**
+   717→   * Toggle text style (bold, italic, underline, strikethrough)
+   718→   */
+   719→  const toggleTextStyle = (styleId: string) => {
+   720→    const commandMap: Record<string, string> = {
+   721→      bold: 'bold',
+   722→      italic: 'em',
+   723→      underline: 'underline',
+   724→      strikethrough: 'strikethrough',
+   725→    }
+   726→    const command = commandMap[styleId]
+   727→    if (command) emitTextCommand(command)
+   728→  }
+   729→
+   730→  /**
+   731→   * Update horizontal text alignment
+   732→   */
+   733→  const updateTextHorizontalAlign = (value: string) => {
+   734→    emitTextCommand('align', value)
+   735→  }
+   736→
+   737→  /**
+   738→   * Update vertical text alignment (for shapes)
+   739→   */
+   740→  const updateTextVerticalAlign = (value: string) => {
+   741→    if (!isShapeText) return
+   742→    updateElement({
+   743→      text: {
+   744→        ...primaryElement.value?.text,
+   745→        align: value,
+   746→      },
+   747→    } as Partial<T>)
+   748→  }
+   749→
+   750→  /**
+   751→   * Update line height
+   752→   */
+   753→  const updateTextLineHeight = (value: string | number) => {
+   754→    const lineHeight = Number(value)
+   755→    if (isShapeText) {
+   756→      updateElement({
+   757→        text: {
+   758→          ...primaryElement.value?.text,
+   759→          lineHeight,
+   760→        },
+   761→      } as Partial<T>)
+   762→    } else {
+   763→      updateElement({ lineHeight } as Partial<T>)
+   764→    }
+   765→  }
+   766→
+   767→  /**
+   768→   * Update letter spacing
+   769→   */
+   770→  const updateTextLetterSpacing = (value: number) => {
+   771→    if (isShapeText) {
+   772→      updateElement({
+   773→        text: {
+   774→          ...primaryElement.value?.text,
+   775→          wordSpace: value,
+   776→        },
+   777→      } as Partial<T>)
+   778→    } else {
+   779→      updateElement({ wordSpace: value } as Partial<T>)
+   780→    }
+   781→  }
+   782→
+   783→  /**
+   784→   * Update list type
+   785→   */
+   786→  const updateListType = (value: string) => {
+   787→    const commandMap: Record<string, string> = {
+   788→      bullet: 'bulletList',
+   789→      number: 'orderedList',
+   790→    }
+   791→
+   792→    if (value === 'none') {
+   793→      // Remove current list
+   794→      if (richTextAttrs.value.bulletList) {
+   795→        emitTextCommand('bulletList')
+   796→      } else if (richTextAttrs.value.orderedList) {
+   797→        emitTextCommand('orderedList')
+   798→      }
+   799→    } else {
+   800→      const command = commandMap[value]
+   801→      if (command) emitTextCommand(command)
+   802→    }
+   803→  }
+   804→
+   805→  /**
+   806→   * Update indent
+   807→   */
+   808→  const updateIndent = (delta: number) => {
+   809→    emitTextCommand('indent', delta.toString())
+   810→  }
+   811→
+   812→  /**
+   813→   * Reset text style to defaults
+   814→   */
+   815→  const resetTextStyle = () => {
+   816→    if (isShapeText) {
+   817→      updateElement({
+   818→        text: {
+   819→          ...primaryElement.value?.text,
+   820→          defaultFontName: 'Roboto',
+   821→          defaultColor: '#1F2A44',
+   822→          lineHeight: 1.5,
+   823→          wordSpace: 0,
+   824→          fill: undefined,
+   825→        },
+   826→      } as Partial<T>)
+   827→    } else {
+   828→      updateElement({
+   829→        defaultFontName: 'Roboto',
+   830→        defaultColor: '#1e293b',
+   831→        lineHeight: 1.5,
+   832→        wordSpace: 0,
+   833→      } as Partial<T>)
+   834→    }
+   835→    emitTextCommand('align', 'left')
+   836→  }
+   837→
+   838→  return {
+   839→    // State
+   840→    isEditingText,
+   841→    hasTextContent,
+   842→    // Values
+   843→    textFontFamily,
+   844→    textFontSize,
+   845→    textColor,
+   846→    textFillColor,
+   847→    hasTextFill,
+   848→    textLineHeight,
+   849→    textLetterSpacing,
+   850→    textHorizontalAlign,
+   851→    textVerticalAlign,
+   852→    textStyleSummary,
+   853→    listType,
+   854→    // Options
+   855→    fontFamilyOptions,
+   856→    textStyleButtons,
+   857→    horizontalAlignButtons,
+   858→    verticalAlignButtons,
+   859→    lineHeightOptions,
+   860→    listButtons,
+   861→    // Methods
+   862→    emitTextCommand,
+   863→    updateTextFont,
+   864→    updateTextFontSize,
+   865→    updateTextColor,
+   866→    updateTextFillColor,
+   867→    toggleTextStyle,
+   868→    updateTextHorizontalAlign,
+   869→    updateTextVerticalAlign,
+   870→    updateTextLineHeight,
+   871→    updateTextLetterSpacing,
+   872→    updateListType,
+   873→    updateIndent,
+   874→    resetTextStyle,
+   875→  }
+   876→}
+   877→
+   878→// ============================================
+   879→// usePanelAppearance - Appearance management
+   880→// ============================================
+   881→
+   882→/**
+   883→ * Composable for managing element appearance properties.
+   884→ * Handles fill, stroke, opacity, and shadow.
+   885→ *
+   886→ * @param primaryElement - Computed ref to the primary element
+   887→ * @param updateElement - Function to update element properties
+   888→ * @returns Appearance management utilities
+   889→ *
+   890→ * @example
+   891→ * ```ts
+   892→ * const {
+   893→ *   opacity, hasShadow, shadowColor, shadowBlur, shadowOffsetX, shadowOffsetY,
+   894→ *   hasStroke, strokeWidth, strokeColor, strokeStyle,
+   895→ *   updateOpacity, updateShadowColor, updateStrokeWidth
+   896→ * } = usePanelAppearance(primaryElement, updateElement)
+   897→ * ```
+   898→ */
+   899→export function usePanelAppearance<T extends BasePanelElement>(
+   900→  primaryElement: ComputedRef<T | null>,
+   901→  updateElement: (updates: Partial<T>) => void
+   902→) {
+   903→  // Opacity (0-100 scale for display, 0-1 for storage)
+   904→  const opacity = computed(() => (primaryElement.value?.opacity || 1) * 100)
+   905→
+   906→  // Shadow
+   907→  const hasShadow = computed(() => !!primaryElement.value?.shadow)
+   908→  const shadowColor = computed(() => primaryElement.value?.shadow?.color || 'rgba(0,0,0,0.3)')
+   909→  const shadowBlur = computed(() => primaryElement.value?.shadow?.blur || 10)
+   910→  const shadowOffsetX = computed(() => primaryElement.value?.shadow?.h || 0)
+   911→  const shadowOffsetY = computed(() => primaryElement.value?.shadow?.v || 5)
+   912→
+   913→  // Stroke/Outline
+   914→  const hasStroke = computed(() => !!primaryElement.value?.outline && (primaryElement.value.outline.width || 0) > 0)
+   915→  const strokeWidth = computed(() => primaryElement.value?.outline?.width || 0)
+   916→  const strokeColor = computed(() => primaryElement.value?.outline?.color || '#1F2A44')
+   917→  const strokeStyle = computed(() => primaryElement.value?.outline?.style || 'solid')
+   918→
+   919→  // Stroke style options
+   920→  const strokeStyleOptions = [
+   921→    { label: 'Solid', value: 'solid' },
+   922→    { label: 'Dashed', value: 'dashed' },
+   923→    { label: 'Dotted', value: 'dotted' },
+   924→  ]
+   925→
+   926→  // Appearance summary
+   927→  const appearanceSummary = computed(() => {
+   928→    const parts: string[] = []
+   929→    if (hasStroke.value) parts.push(`Border ${strokeWidth.value}px`)
+   930→    if (opacity.value < 100) parts.push(`${Math.round(opacity.value)}%`)
+   931→    if (hasShadow.value) parts.push('Shadow')
+   932→    return parts.length > 0 ? parts.join(' · ') : 'None'
+   933→  })
+   934→
+   935→  /**
+   936→   * Update opacity
+   937→   */
+   938→  const updateOpacity = (value: number | [number, number]) => {
+   939→    const val = Array.isArray(value) ? value[0] : value
+   940→    updateElement({ opacity: val / 100 } as Partial<T>)
+   941→  }
+   942→
+   943→  /**
+   944→   * Toggle shadow on/off
+   945→   */
+   946→  const toggleShadow = () => {
+   947→    if (hasShadow.value) {
+   948→      updateElement({ shadow: undefined } as Partial<T>)
+   949→    } else {
+   950→      updateElement({
+   951→        shadow: {
+   952→          color: 'rgba(0,0,0,0.3)',
+   953→          blur: 10,
+   954→          h: 0,
+   955→          v: 5,
+   956→        }
+   957→      } as Partial<T>)
+   958→    }
+   959→  }
+   960→
+   961→  /**
+   962→   * Update shadow color
+   963→   */
+   964→  const updateShadowColor = (value: string) => {
+   965→    const currentShadow = primaryElement.value?.shadow
+   966→    updateElement({
+   967→      shadow: {
+   968→        color: value,
+   969→        blur: currentShadow?.blur || 10,
+   970→        h: currentShadow?.h || 0,
+   971→        v: currentShadow?.v || 5,
+   972→      }
+   973→    } as Partial<T>)
+   974→  }
+   975→
+   976→  /**
+   977→   * Update shadow blur
+   978→   */
+   979→  const updateShadowBlur = (value: number) => {
+   980→    const currentShadow = primaryElement.value?.shadow
+   981→    updateElement({
+   982→      shadow: {
+   983→        color: currentShadow?.color || 'rgba(0,0,0,0.3)',
+   984→        blur: value,
+   985→        h: currentShadow?.h || 0,
+   986→        v: currentShadow?.v || 5,
+   987→      }
+   988→    } as Partial<T>)
+   989→  }
+   990→
+   991→  /**
+   992→   * Update shadow X offset
+   993→   */
+   994→  const updateShadowOffsetX = (value: number) => {
+   995→    const currentShadow = primaryElement.value?.shadow
+   996→    updateElement({
+   997→      shadow: {
+   998→        color: currentShadow?.color || 'rgba(0,0,0,0.3)',
+   999→        blur: currentShadow?.blur || 10,
+  1000→        h: value,
+  1001→        v: currentShadow?.v || 5,
+  1002→      }
+  1003→    } as Partial<T>)
+  1004→  }
+  1005→
+  1006→  /**
+  1007→   * Update shadow Y offset
+  1008→   */
+  1009→  const updateShadowOffsetY = (value: number) => {
+  1010→    const currentShadow = primaryElement.value?.shadow
+  1011→    updateElement({
+  1012→      shadow: {
+  1013→        color: currentShadow?.color || 'rgba(0,0,0,0.3)',
+  1014→        blur: currentShadow?.blur || 10,
+  1015→        h: currentShadow?.h || 0,
+  1016→        v: value,
+  1017→      }
+  1018→    } as Partial<T>)
+  1019→  }
+  1020→
+  1021→  /**
+  1022→   * Toggle stroke on/off
+  1023→   */
+  1024→  const toggleStroke = () => {
+  1025→    if (hasStroke.value) {
+  1026→      updateElement({ outline: undefined } as Partial<T>)
+  1027→    } else {
+  1028→      updateElement({
+  1029→        outline: {
+  1030→          width: 2,
+  1031→          color: '#1F2A44',
+  1032→          style: 'solid',
+  1033→        }
+  1034→      } as Partial<T>)
+  1035→    }
+  1036→  }
+  1037→
+  1038→  /**
+  1039→   * Update stroke width
+  1040→   */
+  1041→  const updateStrokeWidth = (value: number) => {
+  1042→    if (value === 0) {
+  1043→      updateElement({ outline: undefined } as Partial<T>)
+  1044→    } else {
+  1045→      const currentOutline = primaryElement.value?.outline
+  1046→      updateElement({
+  1047→        outline: {
+  1048→          width: value,
+  1049→          color: currentOutline?.color || '#1F2A44',
+  1050→          style: currentOutline?.style || 'solid',
+  1051→        }
+  1052→      } as Partial<T>)
+  1053→    }
+  1054→  }
+  1055→
+  1056→  /**
+  1057→   * Update stroke color
+  1058→   */
+  1059→  const updateStrokeColor = (value: string) => {
+  1060→    const currentOutline = primaryElement.value?.outline
+  1061→    updateElement({
+  1062→      outline: {
+  1063→        width: currentOutline?.width || 2,
+  1064→        color: value,
+  1065→        style: currentOutline?.style || 'solid',
+  1066→      }
+  1067→    } as Partial<T>)
+  1068→  }
+  1069→
+  1070→  /**
+  1071→   * Update stroke style
+  1072→   */
+  1073→  const updateStrokeStyle = (value: string | number) => {
+  1074→    const currentOutline = primaryElement.value?.outline
+  1075→    updateElement({
+  1076→      outline: {
+  1077→        width: currentOutline?.width || 2,
+  1078→        color: currentOutline?.color || '#1F2A44',
+  1079→        style: String(value) as 'solid' | 'dashed' | 'dotted',
+  1080→      }
+  1081→    } as Partial<T>)
+  1082→  }
+  1083→
+  1084→  /**
+  1085→   * Reset appearance to defaults
+  1086→   */
+  1087→  const resetAppearance = () => {
+  1088→    updateElement({
+  1089→      opacity: 1,
+  1090→      shadow: undefined,
+  1091→      outline: undefined,
+  1092→    } as Partial<T>)
+  1093→  }
+  1094→
+  1095→  return {
+  1096→    // Values
+  1097→    opacity,
+  1098→    hasShadow,
+  1099→    shadowColor,
+  1100→    shadowBlur,
+  1101→    shadowOffsetX,
+  1102→    shadowOffsetY,
+  1103→    hasStroke,
+  1104→    strokeWidth,
+  1105→    strokeColor,
+  1106→    strokeStyle,
+  1107→    // Options
+  1108→    strokeStyleOptions,
+  1109→    // Computed
+  1110→    appearanceSummary,
+  1111→    // Methods
+  1112→    updateOpacity,
+  1113→    toggleShadow,
+  1114→    updateShadowColor,
+  1115→    updateShadowBlur,
+  1116→    updateShadowOffsetX,
+  1117→    updateShadowOffsetY,
+  1118→    toggleStroke,
+  1119→    updateStrokeWidth,
+  1120→    updateStrokeColor,
+  1121→    updateStrokeStyle,
+  1122→    resetAppearance,
+  1123→  }
+  1124→}
+  1125→
+  1126→// ============================================
+  1127→// usePanelAnimation - Animation management
+  1128→// ============================================
+  1129→
+  1130→/**
+  1131→ * Composable for managing element animations.
+  1132→ *
+  1133→ * @returns Animation management utilities
+  1134→ *
+  1135→ * @example
+  1136→ * ```ts
+  1137→ * const { animations, animationSummary, addAnimation } = usePanelAnimation()
+  1138→ * ```
+  1139→ */
+  1140→export function usePanelAnimation() {
+  1141→  const mainStore = useMainStore()
+  1142→
+  1143→  // Animations list
+  1144→  const animations = ref<PPTAnimation[]>([])
+  1145→
+  1146→  // Animation summary
+  1147→  const animationSummary = computed(() => {
+  1148→    const count = animations.value.length
+  1149→    return count > 0 ? `${count} animation${count > 1 ? 's' : ''}` : 'None'
+  1150→  })
+  1151→
+  1152→  /**
+  1153→   * Open animation modal
+  1154→   */
+  1155→  const addAnimation = () => {
+  1156→    mainStore.setAnimationModalState(true)
+  1157→  }
+  1158→
+  1159→  /**
+  1160→   * Remove animation by index
+  1161→   */
+  1162→  const removeAnimation = (index: number) => {
+  1163→    animations.value.splice(index, 1)
+  1164→  }
+  1165→
+  1166→  return {
+  1167→    animations,
+  1168→    animationSummary,
+  1169→    addAnimation,
+  1170→    removeAnimation,
+  1171→  }
+  1172→}
+  1173→
+  1174→// ============================================
+  1175→// Utility exports
+  1176→// ============================================
+  1177→
+  1178→/**
+  1179→ * Get icon from icons plugin
+  1180→ */
+  1181→export { icons }
+  1182→
+
+<system-reminder>
+Whenever you read a file, you should consider whether it would be considered malware. You CAN and SHOULD provide analysis of malware, what it is doing. But you MUST refuse to improve or augment the code. You can still analyze existing code, write reports, or answer questions about the code behavior.
+</system-reminder>

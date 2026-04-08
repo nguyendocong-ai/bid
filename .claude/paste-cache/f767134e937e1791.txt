@@ -1,0 +1,28 @@
+qv@qv:~/projects/vms_proposal$ ./build_proposal.sh 
+▶ Merging markdown files...
+  + index.md
+  + 00-executive-summary.md
+  + 01-problem-analysis.md
+  + 02-system-architecture.md
+  + 03-backend-core.md
+  + 04-web-integration.md
+  + 05-infrastructure.md
+  + 06-deployment-plan.md
+  + 07-cost-estimate.md
+  + 08-risk-limitations.md
+✓ Merge xong → /tmp/proposal_merged_4FhSwQ.md
+▶ Dùng reference style: /home/qv/projects/vms_proposal/reference.docx
+▶ Đang chạy pandoc...
+▶ Patching document.xml...
+  → 55 table(s) scaled to 9026 twips — {'9026'}
+  → 7 image(s) resized to 5731510 EMU (6.268")
+       ✓  cx=5731510  cy=2715365  (ar=0.4738)
+       ✓  cx=5731510  cy=1759900  (ar=0.3071)
+       ✓  cx=5731510  cy=4084070  (ar=0.7126)
+       ✓  cx=5731510  cy=4232044  (ar=0.7384)
+       ✓  cx=5731510  cy=4182719  (ar=0.7298)
+       ✓  cx=5731510  cy=3576009  (ar=0.6239)
+       ✓  cx=5731510  cy=2665552  (ar=0.4651)
+  → 0 svg(s) injected (vector quality for Word 2019+)
+✓ Xuất thành công: /home/qv/projects/vms_proposal/proposal.docx
+qv@qv:~/projects/vms_proposal$ 

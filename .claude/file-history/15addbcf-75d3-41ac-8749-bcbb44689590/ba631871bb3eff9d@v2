@@ -1,0 +1,347 @@
+---
+title: "Skeleton — Cấu trúc thư mục dự án THPT Quốc Học Huế"
+updated: 2026-03-14
+stack: "Next.js 15 (App Router + React 19) · shadcn/ui · TanStack · next-auth v5"
+---
+
+# 🗂️ Skeleton — Cấu trúc thư mục dự án
+
+> **Stack:** Next.js 15 · App Router · TypeScript · Tailwind CSS · shadcn/ui
+> **Nguồn:** `docs/framework_compare.md` + phân tích 13 module từ `raw/`
+
+---
+
+## 📦 Bootstrap
+
+```bash
+npx create-next-app@latest qhue-app \
+  --typescript --tailwind --app --src-dir --eslint
+
+cd qhue-app
+
+# shadcn/ui
+npx shadcn@latest init
+npx shadcn@latest add button input table dialog badge card \
+  dropdown-menu sidebar avatar skeleton tabs form select \
+  toast alert dialog sheet
+
+# Dependencies
+npm install @tanstack/react-query @tanstack/react-table
+npm install react-hook-form zod @hookform/resolvers
+npm install zustand
+npm install next-auth@beta
+npm install echarts echarts-for-react
+npm install @tanstack/react-query-devtools
+```
+
+---
+
+## 🌳 Cấu trúc thư mục đầy đủ
+
+```
+qhue-app/
+├── src/
+│   ├── app/
+│   │   │
+│   │   ├── (auth)/                          # 🔐 Auth group — không có sidebar
+│   │   │   └── login/
+│   │   │       └── page.tsx                 # Trang đăng nhập SSO HUE-S
+│   │   │
+│   │   ├── (public)/                        # 🌐 Public group — không cần auth
+│   │   │   └── opac/                        # Thư viện OPAC public (SEO SSR)
+│   │   │       ├── page.tsx                 # Trang chủ tra cứu tài liệu
+│   │   │       └── [id]/
+│   │   │           └── page.tsx             # Chi tiết tài liệu
+│   │   │
+│   │   ├── (dashboard)/                     # 🏠 Dashboard group — cần auth
+│   │   │   ├── layout.tsx                   # AppShell: Sidebar + Topbar
+│   │   │   │
+│   │   │   ├── page.tsx                     # Dashboard tổng quan BGH
+│   │   │   │
+│   │   │   ├── gddt/                        # 📋 Phân hệ 1: Tích hợp GDĐT / Quản lý trường
+│   │   │   │   ├── lop-hoc/
+│   │   │   │   │   ├── page.tsx             # Danh sách lớp học (filter: năm học, khối, tên)
+│   │   │   │   │   └── [id]/
+│   │   │   │   │       └── page.tsx         # Chi tiết lớp học
+│   │   │   │   └── dong-bo/
+│   │   │   │       └── page.tsx             # Đồng bộ dữ liệu với HUE-S / Sở GDĐT
+│   │   │   │
+│   │   │   ├── lms/                         # 📚 Phân hệ 2: Học tập trực tuyến & trực tiếp
+│   │   │   │   ├── layout.tsx
+│   │   │   │   │
+│   │   │   │   ├── lop-hoc/                 # ── Quản lý lớp học (CBQL / GV)
+│   │   │   │   │   ├── page.tsx             # Danh sách lớp học
+│   │   │   │   │   ├── new/
+│   │   │   │   │   │   └── page.tsx         # Tạo lớp học mới
+│   │   │   │   │   └── [id]/
+│   │   │   │   │       ├── page.tsx         # Tổng quan lớp học
+│   │   │   │   │       ├── hoc-sinh/        # Quản lý học sinh trong lớp
+│   │   │   │   │       │   └── page.tsx
+│   │   │   │   │       ├── noi-dung/        # Quản lý nội dung lớp học
+│   │   │   │   │       │   ├── page.tsx     # Danh sách nhóm nội dung
+│   │   │   │   │       │   ├── scorm/       # Nội dung SCORM
+│   │   │   │   │       │   │   └── page.tsx
+│   │   │   │   │       │   ├── video/       # Nội dung Video
+│   │   │   │   │       │   │   └── page.tsx
+│   │   │   │   │       │   ├── van-ban/     # Nội dung văn bản / hình ảnh / file
+│   │   │   │   │       │   │   └── page.tsx
+│   │   │   │   │       │   └── offline/     # Nội dung buổi học offline
+│   │   │   │   │       │       └── page.tsx
+│   │   │   │   │       ├── bai-tap/         # Quản lý bài tập
+│   │   │   │   │       │   └── page.tsx
+│   │   │   │   │       ├── khao-sat/        # Quản lý khảo sát
+│   │   │   │   │       │   └── page.tsx
+│   │   │   │   │       ├── thao-luan/       # Thảo luận
+│   │   │   │   │       │   └── page.tsx
+│   │   │   │   │       ├── giang-vien/      # Thiết lập giảng viên
+│   │   │   │   │       │   └── page.tsx
+│   │   │   │   │       ├── ket-qua/         # Kết quả học tập người học
+│   │   │   │   │       │   └── page.tsx
+│   │   │   │   │       └── bao-cao/         # Báo cáo lớp học
+│   │   │   │   │           └── page.tsx
+│   │   │   │   │
+│   │   │   │   ├── hoc-tap/                 # ── Người học (HV) — học trực tuyến
+│   │   │   │   │   ├── page.tsx             # Danh sách lớp học của tôi
+│   │   │   │   │   └── [id]/
+│   │   │   │   │       ├── page.tsx         # Trang học trực tuyến
+│   │   │   │   │       └── thi/
+│   │   │   │   │           └── page.tsx     # Tham gia thi trực tuyến
+│   │   │   │   │
+│   │   │   │   └── ngan-hang-cau-hoi/       # ── Ngân hàng câu hỏi / đề thi dùng chung
+│   │   │   │       ├── page.tsx
+│   │   │   │       └── [id]/
+│   │   │   │           └── page.tsx
+│   │   │   │
+│   │   │   ├── thi/                         # 📝 Phân hệ 3: Tổ chức thi kiểm tra
+│   │   │   │   ├── page.tsx                 # Danh sách kỳ thi
+│   │   │   │   ├── new/
+│   │   │   │   │   └── page.tsx             # Tạo kỳ thi mới
+│   │   │   │   └── [id]/
+│   │   │   │       ├── page.tsx             # Chi tiết kỳ thi
+│   │   │   │       ├── de-thi/              # Quản lý đề thi
+│   │   │   │       │   └── page.tsx
+│   │   │   │       ├── thi-sinh/            # Danh sách thí sinh
+│   │   │   │       │   └── page.tsx
+│   │   │   │       └── ket-qua/             # Kết quả thi
+│   │   │   │           └── page.tsx
+│   │   │   │
+│   │   │   ├── ai-diem-danh/                # 🤖 Phân hệ 4: AI Điểm danh
+│   │   │   │   ├── layout.tsx
+│   │   │   │   │
+│   │   │   │   ├── tai-khoan-camera/        # Quản lý tài khoản & thiết bị camera
+│   │   │   │   │   ├── page.tsx             # Danh sách tài khoản camera
+│   │   │   │   │   └── [id]/
+│   │   │   │   │       └── page.tsx         # Chi tiết camera
+│   │   │   │   │
+│   │   │   │   ├── khuon-mat/               # Quản lý dữ liệu khuôn mặt học sinh
+│   │   │   │   │   ├── page.tsx             # Danh sách khuôn mặt
+│   │   │   │   │   └── [id]/
+│   │   │   │   │       └── page.tsx         # Chi tiết khuôn mặt
+│   │   │   │   │
+│   │   │   │   ├── phan-tich/               # Nền tảng phân tích hình ảnh (AI)
+│   │   │   │   │   └── page.tsx             # Real-time feed + kết quả nhận diện
+│   │   │   │   │
+│   │   │   │   ├── bao-cao-camera/          # Báo cáo vào/ra theo địa điểm camera
+│   │   │   │   │   └── page.tsx
+│   │   │   │   │
+│   │   │   │   └── thong-ke/                # Thống kê & phân tích dữ liệu điểm danh
+│   │   │   │       └── page.tsx
+│   │   │   │
+│   │   │   ├── thu-vien/                    # 📖 Phân hệ 5: Thư viện số (internal)
+│   │   │   │   ├── page.tsx                 # Trang chủ thư viện (nội bộ)
+│   │   │   │   ├── tai-lieu/                # Quản lý tài liệu
+│   │   │   │   │   ├── page.tsx
+│   │   │   │   │   ├── new/
+│   │   │   │   │   │   └── page.tsx
+│   │   │   │   │   └── [id]/
+│   │   │   │   │       └── page.tsx
+│   │   │   │   ├── muon-tra/                # Quản lý mượn/trả
+│   │   │   │   │   └── page.tsx
+│   │   │   │   └── bao-cao/                 # Báo cáo thư viện
+│   │   │   │       └── page.tsx
+│   │   │   │
+│   │   │   └── admin/                       # ⚙️ Phân hệ 6: Quản trị hệ thống
+│   │   │       ├── layout.tsx
+│   │   │       ├── page.tsx                 # Dashboard admin
+│   │   │       ├── tai-khoan/               # Quản lý tài khoản người dùng
+│   │   │       │   ├── page.tsx
+│   │   │       │   └── [id]/
+│   │   │       │       └── page.tsx
+│   │   │       ├── phan-quyen/              # Phân quyền theo role
+│   │   │       │   └── page.tsx
+│   │   │       ├── cau-hinh/                # Cấu hình hệ thống (email, ngôn ngữ...)
+│   │   │       │   └── page.tsx
+│   │   │       └── nhat-ky/                 # Nhật ký sử dụng hệ thống
+│   │   │           └── page.tsx
+│   │   │
+│   │   └── api/                             # 🔌 API Route Handlers
+│   │       ├── auth/
+│   │       │   └── [...nextauth]/
+│   │       │       └── route.ts             # next-auth handler (SSO HUE-S)
+│   │       └── [...proxy]/
+│   │           └── route.ts                 # Proxy → .NET Core backend
+│   │
+│   ├── components/
+│   │   ├── ui/                              # shadcn/ui (auto-generated, không sửa)
+│   │   │   ├── button.tsx
+│   │   │   ├── card.tsx
+│   │   │   ├── dialog.tsx
+│   │   │   ├── form.tsx
+│   │   │   ├── input.tsx
+│   │   │   ├── select.tsx
+│   │   │   ├── table.tsx
+│   │   │   ├── tabs.tsx
+│   │   │   └── ...
+│   │   │
+│   │   ├── layout/                          # Layout components
+│   │   │   ├── app-sidebar.tsx              # Sidebar chính (shadcn Sidebar)
+│   │   │   ├── topbar.tsx                   # Topbar + user menu
+│   │   │   ├── breadcrumb.tsx               # Breadcrumb tự động
+│   │   │   └── page-header.tsx              # Header chuẩn cho mỗi page
+│   │   │
+│   │   ├── shared/                          # Custom components dùng chung
+│   │   │   ├── data-table.tsx               # TanStack Table wrapper (sorting, filter, pagination)
+│   │   │   ├── confirm-dialog.tsx           # Dialog xác nhận xóa/action
+│   │   │   ├── file-upload.tsx              # Upload file (SCORM, Video, Word, PDF)
+│   │   │   ├── rich-text-editor.tsx         # Trình soạn thảo văn bản
+│   │   │   ├── status-badge.tsx             # Badge trạng thái
+│   │   │   ├── empty-state.tsx              # UI khi danh sách rỗng
+│   │   │   └── loading-skeleton.tsx         # Loading placeholder
+│   │   │
+│   │   ├── charts/                          # ECharts wrappers
+│   │   │   ├── bar-chart.tsx
+│   │   │   ├── line-chart.tsx
+│   │   │   ├── pie-chart.tsx
+│   │   │   └── attendance-heatmap.tsx       # Heatmap điểm danh
+│   │   │
+│   │   ├── lms/                             # Components riêng phân hệ LMS
+│   │   │   ├── class-card.tsx               # Card lớp học
+│   │   │   ├── content-list.tsx             # Danh sách nội dung
+│   │   │   ├── scorm-viewer.tsx             # SCORM player
+│   │   │   ├── video-player.tsx             # Video player
+│   │   │   ├── quiz-form.tsx                # Form thi/khảo sát
+│   │   │   ├── timer.tsx                    # Đồng hồ đếm ngược khi thi
+│   │   │   └── discussion-thread.tsx        # Thread thảo luận
+│   │   │
+│   │   └── ai-attendance/                   # Components riêng AI điểm danh
+│   │       ├── camera-feed.tsx              # Live stream camera
+│   │       ├── face-match-card.tsx          # Kết quả nhận diện khuôn mặt
+│   │       └── attendance-timeline.tsx      # Timeline điểm danh theo buổi
+│   │
+│   ├── lib/
+│   │   ├── auth.ts                          # next-auth config (HUE-S SSO provider)
+│   │   ├── api.ts                           # HTTP client (fetch wrapper → .NET Core)
+│   │   ├── query-client.ts                  # TanStack Query client setup
+│   │   ├── utils.ts                         # cn(), formatDate(), formatVND()...
+│   │   └── constants.ts                     # ROLES, STATUS, API_ENDPOINTS...
+│   │
+│   ├── hooks/                               # Custom React hooks
+│   │   ├── use-auth.ts                      # Lấy session / check role
+│   │   ├── use-table.ts                     # DataTable state wrapper
+│   │   └── use-realtime.ts                  # SSE / WebSocket cho AI điểm danh
+│   │
+│   ├── services/                            # API call functions (dùng với TanStack Query)
+│   │   ├── auth.service.ts
+│   │   ├── lop-hoc.service.ts
+│   │   ├── noi-dung.service.ts
+│   │   ├── thi.service.ts
+│   │   ├── diem-danh.service.ts
+│   │   ├── thu-vien.service.ts
+│   │   └── admin.service.ts
+│   │
+│   ├── stores/                              # Zustand stores (client state)
+│   │   ├── auth.store.ts                    # User info, role, permissions
+│   │   ├── ui.store.ts                      # Sidebar collapsed, theme...
+│   │   └── attendance.store.ts              # Real-time attendance state
+│   │
+│   ├── types/                               # TypeScript types / interfaces
+│   │   ├── auth.types.ts
+│   │   ├── lms.types.ts
+│   │   ├── exam.types.ts
+│   │   ├── attendance.types.ts
+│   │   ├── library.types.ts
+│   │   └── api.types.ts                     # API response wrappers
+│   │
+│   ├── middleware.ts                        # Auth middleware (bảo vệ routes)
+│   │
+│   └── styles/
+│       └── globals.css                      # Tailwind base + shadcn CSS vars (design token)
+│
+├── public/
+│   ├── logo-quoc-hoc.svg
+│   └── favicon.ico
+│
+├── tailwind.config.ts                       # ← Copy từ docs/design_token/
+├── components.json                          # shadcn/ui config
+├── next.config.ts
+└── tsconfig.json
+```
+
+---
+
+## 🗺️ Route map theo module
+
+| URL | Module | Tác nhân |
+|---|---|---|
+| `/login` | Đăng nhập SSO HUE-S | Tất cả |
+| `/` | Dashboard tổng quan | BGH / CBQL |
+| `/gddt/lop-hoc` | Quản lý lớp học (GDĐT) | CBQL |
+| `/gddt/dong-bo` | Đồng bộ dữ liệu HUE-S | CBQL / QTHT |
+| `/lms/lop-hoc` | Danh sách lớp học | GV / CBQL |
+| `/lms/lop-hoc/[id]/noi-dung` | Quản lý nội dung SCORM/Video/File | GV |
+| `/lms/lop-hoc/[id]/khao-sat` | Khảo sát trong lớp | GV |
+| `/lms/hoc-tap` | Học trực tuyến | HV |
+| `/lms/hoc-tap/[id]/thi` | Thi trực tuyến | HV |
+| `/lms/ngan-hang-cau-hoi` | Ngân hàng câu hỏi dùng chung | GV / CBQL |
+| `/thi` | Tổ chức thi kiểm tra | GV / CBQL |
+| `/ai-diem-danh/tai-khoan-camera` | Quản lý camera | QTHT |
+| `/ai-diem-danh/khuon-mat` | Dữ liệu khuôn mặt | QTHT |
+| `/ai-diem-danh/phan-tich` | Phân tích hình ảnh real-time | HT / QTHT |
+| `/ai-diem-danh/bao-cao-camera` | Báo cáo vào/ra camera | CBQL |
+| `/ai-diem-danh/thong-ke` | Thống kê điểm danh | CBQL / GV |
+| `/thu-vien` | Thư viện số (nội bộ) | HV / GV / CBQL |
+| `/opac` | Thư viện OPAC public (SSR) | Public |
+| `/admin/tai-khoan` | Quản lý tài khoản | QTHT |
+| `/admin/phan-quyen` | Phân quyền | QTHT |
+| `/admin/cau-hinh` | Cấu hình hệ thống | QTHT |
+| `/admin/nhat-ky` | Nhật ký hệ thống | QTHT |
+
+---
+
+## 🔐 Middleware — phân quyền route
+
+```ts
+// src/middleware.ts
+// Bảo vệ tất cả routes trong (dashboard)
+// Public: /login, /opac/**
+// Role-based redirect:
+//   QTHT   → /admin/**  có thể truy cập
+//   CBQL   → /gddt/**, /lms/lop-hoc/**, /ai-diem-danh/**
+//   GV     → /lms/lop-hoc/[id]/**, /thi/**
+//   HV     → /lms/hoc-tap/**, /thu-vien/**
+```
+
+---
+
+## 🔗 Tích hợp key
+
+| Tích hợp | Thư viện | File config |
+|---|---|---|
+| SSO HUE-S | `next-auth v5` | `src/lib/auth.ts` |
+| .NET Core API | `fetch` + TanStack Query | `src/lib/api.ts` |
+| Real-time AI | `SSE` / `WebSocket` | `src/hooks/use-realtime.ts` |
+| SCORM Player | custom iframe wrapper | `src/components/lms/scorm-viewer.tsx` |
+| Charts | `echarts-for-react` | `src/components/charts/` |
+
+---
+
+## 🚀 Next Steps
+
+1. ✅ Design Token — `docs/design_token/`
+2. ✅ Framework — Next.js 15 — `docs/framework_compare.md`
+3. ✅ Skeleton — tài liệu này
+4. → **Tiếp theo:** Bootstrap project theo cấu trúc trên, cấu hình `next-auth` SSO HUE-S
+
+---
+
+*Cập nhật: 2026-03-14 · Dựa trên 13 module raw + framework_compare.md*

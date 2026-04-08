@@ -1,0 +1,8 @@
+{
+  "id": "7",
+  "subject": "Add search to discussions page and fix thread page",
+  "description": "Add search input to discussions page (TC-03-045 needs Search input) and check/update discussion thread page for TC-03-054/055/056",
+  "status": "completed",
+  "blocks": [],
+  "blockedBy": []
+}

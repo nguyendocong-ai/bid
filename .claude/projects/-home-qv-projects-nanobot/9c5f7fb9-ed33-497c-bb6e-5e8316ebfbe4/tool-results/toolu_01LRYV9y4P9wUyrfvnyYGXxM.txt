@@ -1,0 +1,2 @@
+/home/qv/projects/nanobot/src/container
+build.sh

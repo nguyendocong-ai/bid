@@ -1,0 +1,50 @@
+flowchart LR
+
+    CAM["[ CAMERA IP / O CUNG ]
+    Video nen H.264 — ~5 MB/s / camera"]
+
+    subgraph SYSRAM ["SYSTEM RAM"]
+        direction TB
+        S1["[ Bo dem Video Nen ]
+        H.264 bitstream — ~5 MB/s"]
+        S2["[ Con tro DMA-BUF / NVMM ]
+        Dia chi vung VRAM — vai byte, khong co pixel"]
+        S3["[ Ket qua AI (Metadata) ]
+        BBox, Class, Confidence — vai KB"]
+        S1 --> S2 --> S3
+    end
+
+    subgraph PCIE ["BUS PCIe"]
+        direction TB
+        P1["[ Upload bitstream ]
+        ~50 MB/s
+        --- GAN NHU RANH ---"]
+        P2["[ Download metadata ]
+        vai KB"]
+        P1 --> P2
+    end
+
+    subgraph GPUVRAM ["GPU VRAM"]
+        direction TB
+        G1["[ NVDEC Hardware Decode ]
+        Giai ma H.264 — giu ket qua trong VRAM"]
+        G2["[ KHUNG HINH THO ]
+        6.22 MB — ZERO-COPY, khong ra khoi VRAM"]
+        G3["[ TensorRT doc truc tiep ]
+        Nhan con tro NVMM — khong copy du lieu"]
+        G4["[ GPU Cores chay AI ]
+        GPU internal bus ~900 GB/s"]
+        G5["[ Ket qua AI ]
+        Toa do, BBox — vai chuc KB"]
+        G1 --> G2 --> G3 --> G4 --> G5
+    end
+
+    CAM --> S1
+    S1  --> |"upload bitstream"| P1
+    P1  --> G1
+    G1  -.-> |"tra con tro NVMM"| S2
+    G5  --> |"download metadata"| P2
+    P2  --> S3
+
+    style SYSRAM  fill:#dce8f5,stroke:#555
+    style GPUVRAM fill:#dff0e0,stroke:#555

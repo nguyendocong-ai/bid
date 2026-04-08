@@ -1,0 +1,179 @@
+# 7. KẾ HOẠCH TRIỂN KHAI (DEPLOYMENT PLAN)
+
+[← Quay về Mục lục](index.md)
+
+---
+
+## 7.1. Tổng quan lộ trình
+
+Dự án được triển khai trong **10 tuần**, chia thành 6 giai đoạn. Bảng Gantt-style dưới đây tóm tắt toàn bộ timeline:
+
+| Giai đoạn | Nội dung | T1 | T2 | T3 | T4 | T5 | T6 | T7 | T8 | T9 | T10 |
+|---|---|:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|
+| **GĐ1** — Khảo sát & Thiết kế | Khảo sát hiện trường, thiết kế chi tiết | ██ | | | | | | | | | |
+| **GĐ2** — Core Development | VMS Core + AI models + business logic | | ██ | ██ | ██ | | | | | | |
+| **GĐ3** — Web UI & Integration | Frontend, BFF API, Auth, Notification | | | | | ██ | ██ | ██ | | | |
+| **GĐ4** — On-site Installation | Lắp đặt server, kết nối camera thực | | | | | | | | ██ | | |
+| **GĐ5** — Fine-tuning & Testing | Fine-tune AI, UAT | | | | | | | | | ██ | |
+| **GĐ6** — Go-live & Handover | Training, go-live, bàn giao | | | | | | | | | | ██ |
+
+> **Ghi chú:** T = Tuần. ██ = thời gian thực hiện giai đoạn.
+
+---
+
+## 7.2. Giai đoạn 1 — Tuần 1: Khảo sát & Thiết kế chi tiết
+
+**Mục tiêu:** Đánh giá toàn diện hiện trạng hạ tầng tại nhà máy Kefico-Hyundai và hoàn thiện bản thiết kế kỹ thuật chi tiết.
+
+### Công việc thực hiện
+
+| # | Hạng mục | Mô tả chi tiết |
+|---|---|---|
+| 1 | Kiểm tra camera RTSP stream | Kết nối thử nghiệm 20 camera outdoor Hanwha, xác nhận giao thức RTSP/ONVIF, codec (H.264/H.265), độ phân giải, FPS thực tế, chất lượng IR ban đêm |
+| 2 | Khảo sát network | Đo băng thông switch hiện tại (100Mbps/1GbE), topology mạng, VLAN configuration, latency giữa camera và phòng server |
+| 3 | Khảo sát phòng server | Kiểm tra nguồn điện, UPS, hệ thống làm mát, rack space, kết nối internet/VPN |
+| 4 | Thiết kế kiến trúc hệ thống | Thiết kế chi tiết: network diagram, software architecture, database schema, API design |
+| 5 | Lập danh sách camera | Tạo bảng chi tiết 20 camera: ID, model, vị trí, IP, codec, resolution, tình trạng IR |
+
+### Deliverables
+
+- Technical Design Document (kiến trúc phần mềm, database schema, API spec)
+- Network Diagram (sơ đồ mạng chi tiết kèm VLAN plan)
+- Camera List (bảng 20 camera với đầy đủ thông số kỹ thuật)
+
+---
+
+## 7.3. Giai đoạn 2 — Tuần 2–4: Core Development & Integration
+
+**Mục tiêu:** Triển khai VMS Core với DeepStream pipeline, cấu hình các AI models và phát triển business logic cho 6 tính năng nhận diện.
+
+### Công việc thực hiện
+
+| # | Hạng mục | Tuần | Mô tả chi tiết |
+|---|---|:---:|---|
+| 1 | Setup Docker environment | T2 | Cài đặt Ubuntu 22.04, Docker, NVIDIA Container Toolkit, CUDA drivers trên server dev |
+| 2 | VMS Core deployment | T2 | Deploy VMS Core (DeepStream pipeline + REST API + RTSP streaming) trong Docker containers |
+| 3 | Cấu hình AI models | T2–T3 | Tích hợp và tối ưu các models: YOLOv8 (person/vehicle detection), Fire/Smoke CNN, Crowd Counting. Convert sang TensorRT FP16 |
+| 4 | Zone & Tripwire engine | T3 | Phát triển module vẽ polygon zone (xâm nhập vùng cấm) và virtual tripwire (vượt hàng rào ảo) |
+| 5 | Business logic — Event rules | T3–T4 | Phát triển rule engine: ngưỡng cảnh báo, thời gian trigger, mức độ ưu tiên, lọc false alarm |
+| 6 | Alert configuration | T4 | Cấu hình hệ thống alert: phân loại sự kiện (Critical/Warning/Info), âm thanh, video clip capture (30s trước/sau) |
+| 7 | Integration testing | T4 | Test end-to-end với simulated RTSP streams (5–10 camera mô phỏng) |
+
+### Deliverables
+
+- VMS Core chạy ổn định với test cameras (simulated RTSP streams)
+- 6 tính năng AI hoạt động: Person/Vehicle Detection, Zone Intrusion, Tripwire, Crowd Detection, Fire/Smoke Detection
+- TensorRT-optimized models (FP16) cho NVIDIA RTX A4000
+
+---
+
+## 7.4. Giai đoạn 3 — Tuần 5–7: Web UI & Integration
+
+**Mục tiêu:** Phát triển giao diện Dashboard web, BFF API, hệ thống xác thực và phân quyền, cùng dịch vụ thông báo cảnh báo.
+
+### Công việc thực hiện
+
+| # | Hạng mục | Tuần | Mô tả chi tiết |
+|---|---|:---:|---|
+| 1 | Frontend Dashboard | T5–T6 | Phát triển web-based dashboard: live camera grid, bounding box overlay (đỏ/xanh), event timeline, heatmap mật độ |
+| 2 | BFF API + WebSocket | T5–T6 | Backend-for-Frontend API: real-time event push qua WebSocket, REST endpoints cho camera management, event history, reports |
+| 3 | Authentication & RBAC | T6 | Hệ thống xác thực (JWT), Role-Based Access Control: Admin, Operator, Viewer. Quản lý user accounts |
+| 4 | Notification service | T6–T7 | Dịch vụ cảnh báo đa kênh: âm thanh trên dashboard, pop-up notification, tích hợp loa IP (tùy chọn), email alerts |
+| 5 | Event management | T7 | Lịch sử sự kiện: tìm kiếm, lọc theo loại/camera/thời gian, xuất báo cáo thống kê (ngày/tuần/tháng) |
+| 6 | Monitoring setup | T7 | Cài đặt hệ thống monitoring: system health (CPU/GPU/RAM/Disk), camera status, pipeline performance metrics |
+
+### Deliverables
+
+- Full system demo (Dashboard + API + Auth + Notification) chạy hoàn chỉnh
+- Báo cáo thống kê sự kiện theo ngày/tuần/tháng
+- Monitoring dashboard cho system health
+
+---
+
+## 7.5. Giai đoạn 4 — Tuần 8: On-site Installation
+
+**Mục tiêu:** Lắp đặt server AI tại nhà máy Kefico-Hyundai, kết nối 20 camera thực tế và cấu hình hạ tầng mạng.
+
+### Công việc thực hiện
+
+| # | Hạng mục | Mô tả chi tiết |
+|---|---|---|
+| 1 | Lắp đặt server | Lắp đặt AI Server (i7-13700K + RTX A4000 + 32GB RAM) vào rack tại phòng server Kefico. Cài đặt Ubuntu 22.04, drivers, Docker |
+| 2 | Cấu hình network/VLAN | Thiết lập VLAN riêng cho hệ thống AI, cấu hình firewall rules, đảm bảo băng thông cho 20 camera streams |
+| 3 | Kết nối 20 camera | Kết nối lần lượt 20 camera outdoor Hanwha qua RTSP, verify stream quality từng camera |
+| 4 | Deploy production stack | Deploy toàn bộ Docker containers (VMS Core, Web UI, BFF API, Database, Monitoring) lên server production |
+| 5 | Vẽ zone & tripwire | Cấu hình polygon zones và virtual tripwires cho từng camera theo yêu cầu vận hành thực tế |
+| 6 | Smoke test | Kiểm tra nhanh toàn bộ 20 camera: stream quality, AI detection, alert trigger, dashboard display |
+
+### Deliverables
+
+- System live với 20 camera thực tế tại nhà máy Kefico
+- Network VLAN configured và firewall rules applied
+- Tất cả zone/tripwire được cấu hình theo layout thực tế
+
+---
+
+## 7.6. Giai đoạn 5 — Tuần 9: Fine-tuning & Testing
+
+**Mục tiêu:** Tối ưu hóa tham số AI theo điều kiện thực tế tại hiện trường, thực hiện kiểm thử toàn diện và User Acceptance Test (UAT).
+
+### Công việc thực hiện
+
+| # | Hạng mục | Mô tả chi tiết |
+|---|---|---|
+| 1 | Fine-tune AI parameters | Điều chỉnh confidence threshold, NMS threshold, trigger delay cho từng camera dựa trên điều kiện ánh sáng, góc camera, khoảng cách thực tế |
+| 2 | Night-time calibration | Kiểm tra và tối ưu nhận diện ban đêm với IR camera: điều chỉnh model parameters cho điều kiện thiếu sáng |
+| 3 | Speed estimation calibration | Calibrate camera parameters (focal length, mounting height, angle) cho tính năng ước lượng tốc độ xe |
+| 4 | Test toàn diện 6 tính năng | Test từng tính năng AI với kịch bản thực: phát hiện người, xe, xâm nhập vùng, vượt hàng rào, tụ tập, lửa/khói |
+| 5 | Performance & stress test | Test tải 20 camera đồng thời 24h liên tục: kiểm tra memory leak, CPU/GPU usage, latency, uptime |
+| 6 | User Acceptance Test (UAT) | Đội ngũ Kefico test trực tiếp: kiểm tra chức năng, giao diện, cảnh báo, báo cáo theo checklist nghiệm thu |
+
+### Deliverables
+
+- UAT sign-off từ phía Kefico-Hyundai
+- Báo cáo KPI: True Positive Rate, False Positive Rate, Alert Latency, System Uptime
+- Fine-tuned parameters document cho từng camera
+
+---
+
+## 7.7. Giai đoạn 6 — Tuần 10: Go-live & Handover
+
+**Mục tiêu:** Đưa hệ thống vào vận hành chính thức, đào tạo nhân viên và bàn giao đầy đủ tài liệu.
+
+### Công việc thực hiện
+
+| # | Hạng mục | Mô tả chi tiết |
+|---|---|---|
+| 1 | Training nhân viên (2 ngày) | **Ngày 1:** Đào tạo đội ngũ bảo vệ — sử dụng dashboard, xử lý cảnh báo, quy trình vận hành hàng ngày. **Ngày 2:** Đào tạo đội ngũ IT — quản trị hệ thống, troubleshooting, backup/restore |
+| 2 | Go-live chính thức | Chuyển hệ thống sang chế độ production, bật tất cả cảnh báo, kích hoạt monitoring 24/7 |
+| 3 | Bàn giao tài liệu vận hành | Bàn giao bộ tài liệu đầy đủ: System Admin Guide, User Manual, Troubleshooting Guide, Network Diagram, Camera Configuration |
+| 4 | Thiết lập kênh hỗ trợ | Cung cấp hotline, email support, remote access cho giai đoạn post-launch |
+
+### Deliverables
+
+- System production — hoạt động chính thức 24/7
+- Handover documents (trọn bộ 5 tài liệu)
+- Training completion certificate cho nhân viên Kefico
+
+---
+
+## 7.8. Post-launch Support
+
+Sau khi go-live, đội ngũ kỹ thuật tiếp tục hỗ trợ trong **12 tháng** để đảm bảo hệ thống vận hành ổn định.
+
+| Hạng mục | Chi tiết |
+|---|---|
+| **Bảo hành phần cứng** | 12 tháng tại chỗ, next-business-day replacement |
+| **Bảo trì phần mềm** | 12 tháng cập nhật miễn phí (bug fix, patch, minor feature) |
+| **SLA** | 8×5 (8 giờ/ngày, 5 ngày/tuần — Thứ 2 đến Thứ 6, 8:00–17:00) |
+| **Kênh hỗ trợ** | Hotline, Email, Remote access (TeamViewer/VPN) |
+| **Hotfix response** | Trong vòng **48 giờ** kể từ khi nhận báo cáo lỗi |
+| **On-site support** | Khi cần thiết, kỹ thuật viên đến trực tiếp trong vòng 24h |
+| **Nội dung hỗ trợ** | Điều chỉnh tham số AI, xử lý sự cố hệ thống, cập nhật phần mềm, tư vấn vận hành |
+| **Báo cáo định kỳ** | Báo cáo tình trạng hệ thống hàng tháng: uptime, số sự kiện, false positive rate |
+
+> **Sau 12 tháng:** Khách hàng có thể gia hạn hợp đồng bảo trì theo năm với ưu đãi 10–15% so với năm đầu. Tùy chọn nâng cấp SLA lên 24×7.
+
+---
+
+[← Quay về Mục lục](index.md)

@@ -1,0 +1,51 @@
+flowchart TD
+    CAM(["📷 Camera IP / Ổ Cứng"])
+
+    subgraph SYSRAM ["🖥️  SYSTEM RAM  —  CPU Domain"]
+        direction TB
+        BUF["📦 Bộ đệm Video Nén
+        (H.264 bitstream)
+        ~5 MB/s / camera"]
+
+        DEC(["⚙️ CPU Software Decode
+        Gánh toàn bộ việc giải nén
+        CPU Load: 80–100% 🔴"])
+
+        RAW_CPU["🖼️ Khung Hình Thô
+        1920 × 1080 × 3 byte (RGB)
+        = 6,22 MB / frame"]
+    end
+
+    PCIE{{"⚠️  PCIe Bus  ⚠️
+    Upload: 6,22 MB × 30fps × 10 cams
+    = ~1,86 GB/s liên tục
+    ── BOTTLENECK ──"}}
+
+    subgraph GPUVRAM ["🎮  GPU VRAM  —  GPU Domain"]
+        direction TB
+        RAW_GPU["🖼️ Khung Hình Thô
+        (CUDA Tensor — 6,22 MB)
+        Copy y chang từ RAM sang"]
+
+        INF(["🤖 AI Inference
+        TensorRT / YOLO / ...
+        GPU Cores xử lý"])
+
+        RES["✅ Kết quả AI
+        BBox, Class ID, Confidence
+        (chỉ vài chục KB)"]
+    end
+
+    CAM         -->|"Video nén H.264 — ~5 MB/s"| BUF
+    BUF         --> DEC
+    DEC         -->|"Giải nén xong → frame thô"| RAW_CPU
+    RAW_CPU     -->|"📤 Đẩy toàn bộ 6,22 MB/frame lên GPU"| PCIE
+    PCIE        -->|"Frame thô đến VRAM"| RAW_GPU
+    RAW_GPU     --> INF
+    INF         --> RES
+
+    style CAM       fill:#2980b9,color:#fff,stroke:#1a5276
+    style PCIE      fill:#e74c3c,color:#fff,stroke:#922b21,stroke-width:3px
+    style DEC       fill:#f39c12,color:#fff,stroke:#d35400
+    style SYSRAM    fill:#eaf2ff,stroke:#2980b9,stroke-width:2px
+    style GPUVRAM   fill:#eafaf1,stroke:#27ae60,stroke-width:2px

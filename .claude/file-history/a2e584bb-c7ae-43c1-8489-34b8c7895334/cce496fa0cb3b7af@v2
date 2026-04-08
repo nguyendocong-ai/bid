@@ -1,0 +1,231 @@
+# Test Cases: Module Auth & Dashboard (WF-01)
+
+> **Phạm vi:** SCR-01-001 ÷ SCR-01-006 — Đăng nhập SSO, Callback, Dashboard Admin, Dashboard Giáo viên, Dashboard Học sinh, Trang Lỗi.
+> **Ngày lập:** 2026-03-12
+> **Tài liệu gốc:** `docs/wireframe/WF-01_auth_dashboard.md`
+
+---
+
+## Mục lục
+
+1. [SCR-01-001 — Trang Đăng nhập SSO](#1-scr-01-001--trang-đăng-nhập-sso)
+2. [SCR-01-002 — Callback SSO](#2-scr-01-002--callback-sso)
+3. [SCR-01-003 — Dashboard Admin / CBQL](#3-scr-01-003--dashboard-admin--cbql)
+4. [SCR-01-004 — Dashboard Giáo viên](#4-scr-01-004--dashboard-giáo-viên)
+5. [SCR-01-005 — Dashboard Học sinh](#5-scr-01-005--dashboard-học-sinh)
+6. [SCR-01-006 — Trang Lỗi / Không có quyền](#6-scr-01-006--trang-lỗi--không-có-quyền)
+7. [Luồng E2E xuyên suốt](#7-luồng-e2e-xuyên-suốt)
+8. [Bảo mật & Phân quyền (Cross-cutting)](#8-bảo-mật--phân-quyền-cross-cutting)
+
+---
+
+## 1. SCR-01-001 — Trang Đăng nhập SSO
+
+| # | Feature / Component | Tên Test Case | Phân loại | Công cụ đề xuất | Mục đích kiểm tra |
+|---|---------------------|---------------|-----------|-----------------|-------------------|
+| 1.01 | Trang Login — Khởi tạo | Trang đăng nhập render đúng các thành phần cốt lõi (logo, tiêu đề, nút SSO, form nội bộ, footer) | Visual/E2E | **dev-browser headless** | Cần trình duyệt để xác nhận DOM thực, CSS layout, và thứ tự hiển thị các thành phần trực quan. |
+| 1.02 | Button "Đăng nhập với HUE-S" | Nút SSO có style PRIMARY / LARGE, nổi bật hơn nút đăng nhập nội bộ (font-size, color, height) | Visual/E2E | **dev-browser headless** | Kiểm tra CSS computed style để xác nhận BR-01-001 (SSO là luồng ưu tiên — nổi bật hơn). |
+| 1.03 | Button "Đăng nhập với HUE-S" | Click nút SSO → hiển thị loading overlay "Đang kết nối HUE-S..." và nút bị disabled | Logic/State | **Vitest + RTL + MSW** | Kiểm tra state transition (idle → loading) ngay sau click; mock network để không redirect thật. |
+| 1.04 | Button "Đăng nhập với HUE-S" | Click nút SSO → gọi `GET /api/auth/sso/redirect` đúng endpoint, request chứa header xác thực | Logic/State | **Vitest + RTL + MSW** | Intercept request bằng MSW, xác minh endpoint và params trước khi redirect. |
+| 1.05 | Button "Đăng nhập với HUE-S" | Click nút SSO → redirect đến URL HUE-S portal thực tế (trình duyệt chuyển trang) | Visual/E2E | **dev-browser headless** | Playwright kiểm tra `page.url()` thay đổi sang domain HUE-S sau khi click; không thể mock redirect thật bằng RTL. |
+| 1.06 | Form nội bộ — Input Username | Ô "Tên đăng nhập" hiển thị placeholder text, maxLength=100, không bị overflow | Visual/E2E | **dev-browser headless** | Kiểm tra attribute HTML và visual overflow trong DOM thực. |
+| 1.07 | Form nội bộ — Input Password | Mặc định ô mật khẩu ẩn ký tự (type="password"); click icon 👁 → chuyển sang type="text" | Logic/State | **Vitest + RTL + MSW** | Toggle state của input type; không cần trình duyệt thật vì chỉ là DOM attribute change. |
+| 1.08 | Form nội bộ — Validation | Submit form khi bỏ trống "Tên đăng nhập" → hiện thông báo lỗi "Tên đăng nhập không được để trống" | Logic/State | **Vitest + RTL + MSW** | Kiểm tra validation rule BR-01-003; không cần API thật. |
+| 1.09 | Form nội bộ — Validation | Submit form khi bỏ trống "Mật khẩu" → hiện thông báo lỗi yêu cầu nhập mật khẩu | Logic/State | **Vitest + RTL + MSW** | Kiểm tra validation rule BR-01-004. |
+| 1.10 | Form nội bộ — Validation | Submit form với username chứa khoảng trắng đầu/cuối → hệ thống trim() trước khi gửi request | Logic/State | **Vitest + RTL + MSW** | Xác minh BR-01-003 (trim() trước khi validate); MSW xem payload thực tế gửi đi. |
+| 1.11 | Form nội bộ — API | Đăng nhập nội bộ thành công (mock 200) → không hiển thị toast lỗi, bắt đầu redirect | Logic/State | **Vitest + RTL + MSW** | MSW trả 200 với mock session; kiểm tra không có error state và navigation được trigger. |
+| 1.12 | Form nội bộ — API | Đăng nhập nội bộ thất bại (mock 401 sai mật khẩu) → hiển thị Alert lỗi với nội dung phù hợp | Logic/State | **Vitest + RTL + MSW** | MSW trả 401; kiểm tra toast/alert error xuất hiện và nội dung đúng AUTH-401-INVALID. |
+| 1.13 | Giới hạn đăng nhập | Sau 5 lần đăng nhập sai liên tiếp → form bị disabled, hiện đếm ngược 15 phút (BR-01-005) | Logic/State | **Vitest + RTL + MSW** | Simulate 5 lần gọi API thất bại liên tiếp bằng MSW; kiểm tra state lockout và countdown timer. |
+| 1.14 | Giới hạn đăng nhập | Trong lúc bị khóa, nút "Đăng nhập" disabled và không gửi request khi click | Logic/State | **Vitest + RTL + MSW** | Kiểm tra button disabled attribute; đảm bảo không gọi API khi form locked. |
+| 1.15 | Session đã tồn tại | Load trang login khi đã có session hợp lệ (mock session check 200) → tự động redirect, không hiện form | Logic/State | **Vitest + RTL + MSW** | MSW mock `GET /api/auth/session/status` trả session valid; kiểm tra BR-01-002 (không hiện trang login). |
+| 1.16 | Link "Quên mật khẩu?" | Click "Quên mật khẩu?" → mở modal reset hoặc redirect đúng trang (không 404) | Visual/E2E | **dev-browser headless** | Playwright kiểm tra navigation hoặc modal mở thực tế trên trình duyệt. |
+| 1.17 | Link "Liên hệ hỗ trợ" | Click "Liên hệ hỗ trợ" → hiển thị thông tin liên hệ IT | Visual/E2E | **dev-browser headless** | Kiểm tra modal/panel liên hệ xuất hiện với nội dung thực. |
+| 1.18 | Responsive Layout | Trang login hiển thị đúng trên mobile (375px) và tablet (768px) — không overflow, card vẫn center | Visual/E2E | **dev-browser headless** | Playwright setViewportSize(); kiểm tra layout không bị vỡ theo breakpoint. |
+| 1.19 | Divider "hoặc" | Divider giữa 2 phương thức đăng nhập hiển thị đúng vị trí, text "hoặc" visible | Visual/E2E | **dev-browser headless** | Xác nhận thành phần phân tách 2 luồng hiển thị đúng trong DOM thực. |
+| 1.20 | Footer | Footer hiện đúng năm copyright, số phiên bản "1.0.0", không bị che khuất | Visual/E2E | **dev-browser headless** | Kiểm tra footer trong scroll viewport thực; đặc biệt trên màn hình nhỏ. |
+
+---
+
+## 2. SCR-01-002 — Callback SSO
+
+| # | Feature / Component | Tên Test Case | Phân loại | Công cụ đề xuất | Mục đích kiểm tra |
+|---|---------------------|---------------|-----------|-----------------|-------------------|
+| 2.01 | Callback Page — Render | Trang callback hiển thị spinner + progress bar + step indicator (3 bước) ngay khi load | Visual/E2E | **dev-browser headless** | Playwright điều hướng đến `/auth/callback?code=xxx&state=yyy`; xác minh spinner và UI loading xuất hiện. |
+| 2.02 | Step Indicator | Các bước "Nhận token → Xác minh → Tạo phiên" hiển thị đúng thứ tự và active state chuyển đúng | Visual/E2E | **dev-browser headless** | Xác minh CSS active/completed class của step component khi xử lý diễn tiến. |
+| 2.03 | Callback — Luồng thành công | Gọi `POST /api/auth/sso/callback` với code+state hợp lệ (mock 200) → redirect đến dashboard đúng theo role | Logic/State | **Vitest + RTL + MSW** | MSW mock callback API trả user với role=QTHT/GV/HV; kiểm tra navigation đến đúng route. |
+| 2.04 | Callback — Role QTHT | Callback thành công với role=QTHT → redirect đến `/dashboard/admin` (SCR-01-003) | Logic/State | **Vitest + RTL + MSW** | Kiểm tra role mapping theo bảng phụ lục: `admin` → SCR-01-003. |
+| 2.05 | Callback — Role GV | Callback thành công với role=GV → redirect đến `/dashboard/teacher` (SCR-01-004) | Logic/State | **Vitest + RTL + MSW** | Kiểm tra role mapping: `teacher` → SCR-01-004. |
+| 2.06 | Callback — Role HV | Callback thành công với role=HV → redirect đến `/dashboard/student` (SCR-01-005) | Logic/State | **Vitest + RTL + MSW** | Kiểm tra role mapping: `student` → SCR-01-005. |
+| 2.07 | Callback — Token lỗi | Callback với JWT không hợp lệ (mock lỗi SSO-ERR-TOKEN) → hiển thị Alert lỗi, ẩn spinner | Logic/State | **Vitest + RTL + MSW** | MSW mock trả error; kiểm tra UI chuyển từ loading → error state với thông điệp đúng. |
+| 2.08 | Callback — State mismatch | Callback với state param không khớp (mock lỗi SSO-ERR-STATE) → redirect đến SCR-01-006 | Logic/State | **Vitest + RTL + MSW** | Kiểm tra BR-02-001 CSRF protection; đảm bảo không tạo session khi state sai. |
+| 2.09 | Callback — Token hết hạn | Callback với token đã hết hạn (mock lỗi 400 exp) → điều hướng đến trang lỗi SCR-01-006 | Logic/State | **Vitest + RTL + MSW** | Kiểm tra BR-02-004 (kiểm tra exp claim); không được tạo session từ token hết hạn. |
+| 2.10 | Callback — Role không xác định | Token hợp lệ nhưng claim role không thuộc danh sách → redirect SCR-01-006 với thông báo phù hợp | Logic/State | **Vitest + RTL + MSW** | Kiểm tra xử lý edge case: role không map được → lỗi AUTH-403-ROLE. |
+| 2.11 | Link dự phòng (timeout) | Sau 10 giây không redirect → hiện link "nhấn vào đây để tiếp tục" (BR-02-007) | Logic/State | **Vitest + RTL + MSW** | Dùng fake timers (vi.useFakeTimers); kiểm tra link fallback xuất hiện sau 10 giây. |
+| 2.12 | Link dự phòng — Click | Click link dự phòng "quay lại đăng nhập" → điều hướng về SCR-01-001 | Visual/E2E | **dev-browser headless** | Playwright xác minh navigation thực khi click link fallback. |
+| 2.13 | One-time code | Gửi lại cùng authorization_code (mock 400 one-time-use) → lỗi, không tạo session trùng | Logic/State | **Vitest + RTL + MSW** | Kiểm tra BR-02-008; ngăn replay attack. |
+| 2.14 | Callback UI — Progress animation | Spinner và progress bar có animation CSS chạy trong khi đang xử lý | Visual/E2E | **dev-browser headless** | Playwright kiểm tra class `animate-spin` hoặc tương đương có tồn tại trên element. |
+
+---
+
+## 3. SCR-01-003 — Dashboard Admin / CBQL
+
+| # | Feature / Component | Tên Test Case | Phân loại | Công cụ đề xuất | Mục đích kiểm tra |
+|---|---------------------|---------------|-----------|-----------------|-------------------|
+| 3.01 | Dashboard Admin — Render | Dashboard Admin hiển thị đầy đủ: Header, Sidebar, 8 stat cards (2 hàng), biểu đồ, panel cảnh báo, truy cập nhanh, hoạt động gần đây | Visual/E2E | **dev-browser headless** | Playwright xác minh layout tổng thể có đủ thành phần sau khi đăng nhập với role QTHT. |
+| 3.02 | Route Guard — QTHT | Truy cập `/dashboard/admin` khi chưa đăng nhập → redirect về `/login` (SCR-01-001) | Logic/State | **Vitest + RTL + MSW** | Kiểm tra route guard middleware; mock session=null; xác minh navigation về login. |
+| 3.03 | Route Guard — HV/GV | Truy cập `/dashboard/admin` với role=HV hoặc role=GV → redirect về dashboard tương ứng của họ | Logic/State | **Vitest + RTL + MSW** | Kiểm tra BR-03-001; đảm bảo HV không thể access admin dashboard. |
+| 3.04 | Stat Cards — Hàng 1 | 4 stat cards (Học sinh, Giáo viên, Lớp học, Điểm danh) render đúng số liệu từ mock API | Logic/State | **Vitest + RTL + MSW** | MSW mock `GET /api/dashboard/admin/summary`; kiểm tra giá trị 1,248 / 87 / 32 / 94.2% render đúng. |
+| 3.05 | Stat Cards — Hàng 2 | 4 stat cards (Thư viện, Kỳ thi, Khảo sát, Cảnh báo HT) render đúng số liệu từ mock API | Logic/State | **Vitest + RTL + MSW** | MSW mock API summary; kiểm tra giá trị cho 4 card hàng 2. |
+| 3.06 | Stat Cards — Skeleton Loading | Trong khi gọi API, stat cards hiển thị skeleton placeholder (không hiện số liệu cũ) | Logic/State | **Vitest + RTL + MSW** | Delay MSW response; kiểm tra skeleton/loading state tồn tại trước khi data về. |
+| 3.07 | Stat Cards — Responsive Grid | Trên màn hình 1280px: 4 cards/hàng; tablet 768px: 2 cards/hàng; mobile 375px: 1 card/hàng | Visual/E2E | **dev-browser headless** | Playwright setViewportSize nhiều kích cỡ; kiểm tra grid layout thay đổi đúng breakpoint. |
+| 3.08 | Biểu đồ điểm danh | Biểu đồ đường 7 ngày render đúng: trục X là ngày, trục Y là %, có tooltip khi hover vào điểm dữ liệu | Visual/E2E | **dev-browser headless** | Playwright hover vào điểm trên chart; xác minh tooltip xuất hiện với dữ liệu đúng ngày/%. |
+| 3.09 | Biểu đồ điểm danh — Loading | Biểu đồ hiển thị skeleton/placeholder trong khi gọi `GET /api/dashboard/admin/attendance-chart` | Logic/State | **Vitest + RTL + MSW** | Delay API response; kiểm tra chart area không hiện dữ liệu lỗi khi đang loading. |
+| 3.10 | Panel Cảnh báo — Render | Panel cảnh báo hiển thị đúng 3 mức (🔴/🟡/🟢) theo dữ liệu mock API alerts | Logic/State | **Vitest + RTL + MSW** | MSW mock `GET /api/dashboard/admin/alerts`; kiểm tra màu sắc badge và text đúng với mức độ. |
+| 3.11 | Panel Cảnh báo — Nút "Xử lý" | Click nút "Xử lý" trên cảnh báo → điều hướng đến trang chi tiết cảnh báo | Visual/E2E | **dev-browser headless** | Playwright click "Xử lý"; xác minh URL thay đổi đến trang chi tiết cảnh báo đúng ID. |
+| 3.12 | Panel Cảnh báo — Badge đỏ | Khi có cảnh báo đỏ trong alerts, notification bell trên header hiển thị badge đỏ nổi bật (BR-03-004) | Logic/State | **Vitest + RTL + MSW** | Kiểm tra conditional rendering badge trên bell icon khi có alert level=error. |
+| 3.13 | Sidebar — Collapsible | Click icon ≡ → sidebar thu gọn (chỉ còn icon); click lại → mở ra đầy đủ text + icon | Visual/E2E | **dev-browser headless** | Playwright click toggle; kiểm tra sidebar width thay đổi và text bị ẩn/hiện. |
+| 3.14 | Sidebar — Highlight active | Khi đang ở trang Dashboard, mục "Tổng quan" trong sidebar được highlight (active state) | Visual/E2E | **dev-browser headless** | Playwright kiểm tra CSS active class trên sidebar nav item tương ứng với route hiện tại. |
+| 3.15 | Sidebar — CBQL permissions | Login với role=CBQL → sidebar không hiện: "Cấu hình", "Camera kỹ thuật", "Nhật ký kỹ thuật" (BR-03-002) | Logic/State | **Vitest + RTL + MSW** | Mock session role=CBQL; kiểm tra các menu item bị ẩn/disabled đúng với permission CBQL. |
+| 3.16 | Truy cập nhanh — CBQL | Login với role=CBQL → panel Truy cập nhanh không hiện "Cấu hình AI" (BR-03-005) | Logic/State | **Vitest + RTL + MSW** | Tương tự 3.15 nhưng cho Quick Access panel. |
+| 3.17 | Panel Hoạt động gần đây | Bảng hoạt động gần đây hiển thị đúng 4 dòng gần nhất, mỗi dòng có timestamp + actor + action | Logic/State | **Vitest + RTL + MSW** | MSW mock `GET /api/audit-log/recent?limit=4`; kiểm tra chính xác 4 rows với đủ 3 cột thông tin. |
+| 3.18 | Panel Hoạt động — "Xem tất cả" | Click "Xem tất cả" → điều hướng đến trang nhật ký đầy đủ | Visual/E2E | **dev-browser headless** | Playwright click link; xác minh navigation đến audit log page. |
+| 3.19 | User Dropdown | Click avatar/tên người dùng → dropdown menu mở với các tùy chọn: Hồ sơ, Đổi MK, Đăng xuất | Visual/E2E | **dev-browser headless** | Playwright click user menu; xác minh dropdown xuất hiện với đủ các mục. |
+| 3.20 | Đăng xuất | Click "Đăng xuất" → gọi POST /api/auth/logout, xóa session, redirect về SCR-01-001 | Logic/State | **Vitest + RTL + MSW** | MSW intercept logout call; kiểm tra session được xóa và navigation về login. |
+| 3.21 | Notification Bell | Bell icon hiển thị badge số đúng với `unread` count từ API | Logic/State | **Vitest + RTL + MSW** | MSW mock `GET /api/notifications?unread=true` trả count=3; kiểm tra badge "3" xuất hiện. |
+| 3.22 | Greeting Bar | Greeting bar hiển thị đúng tên user và ngày giờ hiện tại (không phải hardcode) | Logic/State | **Vitest + RTL + MSW** | Mock user session với tên cụ thể; mock Date; kiểm tra giá trị động trong greeting text. |
+| 3.23 | Dashboard Admin — Full layout E2E | Luồng đăng nhập Admin → hiển thị Dashboard đầy đủ → click stat card → vào đúng trang quản lý | Visual/E2E | **dev-browser headless** | Playwright E2E test đầy đủ luồng từ login → dashboard → điều hướng; xác minh không có lỗi console. |
+
+---
+
+## 4. SCR-01-004 — Dashboard Giáo viên
+
+| # | Feature / Component | Tên Test Case | Phân loại | Công cụ đề xuất | Mục đích kiểm tra |
+|---|---------------------|---------------|-----------|-----------------|-------------------|
+| 4.01 | Dashboard GV — Render | Dashboard Giáo viên hiển thị đầy đủ: Header (hiện role GV), Sidebar GV, 4 stat cards, Lịch dạy hôm nay, Panel thông báo, Widget điểm danh nhanh, Panel lớp học | Visual/E2E | **dev-browser headless** | Playwright sau khi login role=GV; xác minh đủ các thành phần đặc thù của GV. |
+| 4.02 | Route Guard — GV | Truy cập `/dashboard/teacher` với role=HV → redirect về `/dashboard/student` | Logic/State | **Vitest + RTL + MSW** | Kiểm tra BR-04-001 route guard; HV không được vào dashboard GV. |
+| 4.03 | Route Guard — GV | Truy cập `/dashboard/teacher` khi chưa đăng nhập → redirect về `/login` | Logic/State | **Vitest + RTL + MSW** | Mock session=null; kiểm tra navigation về login page. |
+| 4.04 | Stat Cards GV | 4 stat cards (Lớp phụ trách=4, Tiết hôm nay=3, HS vắng=5, Bài cần chấm=12) render đúng từ mock API | Logic/State | **Vitest + RTL + MSW** | MSW mock `GET /api/dashboard/teacher/summary`; xác minh giá trị từng card đúng. |
+| 4.05 | Stat Card "HS vắng" | Stat card "HS vắng hôm nay" chỉ đếm lớp GV phụ trách, chưa có phép (BR-04-003) | Logic/State | **Vitest + RTL + MSW** | MSW mock trả số vắng; kiểm tra data binding và không hiển thị số vắng toàn trường. |
+| 4.06 | Lịch dạy hôm nay — Render | Lịch dạy hôm nay hiển thị đúng các tiết theo thứ tự thời gian, mỗi tiết có giờ, tên lớp, phòng | Visual/E2E | **dev-browser headless** | Playwright xác minh timeline list hiển thị đúng vị trí, không bị chồng lên nhau, đủ thông tin. |
+| 4.07 | Lịch dạy — API theo ngày hiện tại | API lịch dạy gọi với tham số ngày hiện tại (BR-04-002) | Logic/State | **Vitest + RTL + MSW** | MSW intercept `GET /api/schedule/today?teacherId=...`; kiểm tra query param date = ngày hôm nay. |
+| 4.08 | Lịch dạy — Nút "Điểm danh ngay" | Tiết học hiện tại (trong khoảng 30 phút trước/sau giờ) hiện nút "● Điểm danh ngay" (BR-04-007) | Logic/State | **Vitest + RTL + MSW** | Mock current time trùng với giờ tiết học; kiểm tra nút xuất hiện đúng tiết, không hiện cho tiết khác. |
+| 4.09 | Lịch dạy — Nút "Xem trước" | Tiết chưa đến giờ hiển thị nút "Xem trước" thay vì "Điểm danh ngay" | Logic/State | **Vitest + RTL + MSW** | Mock current time < giờ tiết học; kiểm tra nút "Xem trước" xuất hiện. |
+| 4.10 | Widget Điểm danh nhanh — Dropdown | Dropdown chọn lớp hiển thị đúng danh sách lớp GV phụ trách từ API | Logic/State | **Vitest + RTL + MSW** | MSW mock `GET /api/classes?teacherId=...`; kiểm tra option list dropdown khớp dữ liệu mock. |
+| 4.11 | Widget Điểm danh nhanh — Bảng HS | Chọn lớp + tiết → bảng HS cập nhật đúng danh sách học sinh của lớp đó | Logic/State | **Vitest + RTL + MSW** | MSW mock `GET /api/attendance/class/{classId}?date=today`; kiểm tra table re-render đúng. |
+| 4.12 | Widget Điểm danh nhanh — Toggle trạng thái | Click toggle từng HS để đánh dấu Có mặt/Vắng → state cập nhật ngay trong UI | Logic/State | **Vitest + RTL + MSW** | Kiểm tra toggle interaction và state update không gọi API ngay (lưu local state). |
+| 4.13 | Widget Điểm danh — Lưu | Click "Lưu điểm danh" → gọi `POST /api/attendance/submit` với đúng payload (classId, tiết, trạng thái từng HS) | Logic/State | **Vitest + RTL + MSW** | MSW intercept POST; kiểm tra payload đúng format và các giá trị toggle được gửi đúng. |
+| 4.14 | Widget Điểm danh — Giới hạn giờ | Ngoài khoảng 30 phút trước/sau giờ học → nút "Lưu điểm danh" disabled hoặc ẩn (BR-04-007) | Logic/State | **Vitest + RTL + MSW** | Mock thời gian ngoài window; kiểm tra button state hoặc widget ẩn. |
+| 4.15 | Panel Thông báo từ trường | Thông báo từ BGH/CBQL hiển thị icon 📌 và nổi bật hơn thông báo thường (BR-04-006) | Logic/State | **Vitest + RTL + MSW** | MSW mock announcements với loại pin=true; kiểm tra CSS class nổi bật và icon 📌 xuất hiện. |
+| 4.16 | Panel Lớp học | Danh sách lớp phụ trách hiển thị đúng tên lớp, môn, số HS; mỗi dòng có link [►] | Visual/E2E | **dev-browser headless** | Playwright xác minh render đầy đủ bảng lớp; click [►] → điều hướng đến trang chi tiết lớp. |
+| 4.17 | Header — Role label | Header hiển thị rõ "(GV)" bên cạnh tên người dùng | Visual/E2E | **dev-browser headless** | Playwright kiểm tra text content trong user menu header sau khi login GV. |
+| 4.18 | Sidebar GV — Giới hạn menu | Sidebar GV không hiện các module Admin như: Cấu hình hệ thống, Camera, AI, Nhật ký kỹ thuật | Logic/State | **Vitest + RTL + MSW** | Mock session role=GV; kiểm tra các nav item admin bị ẩn khỏi sidebar. |
+| 4.19 | Dashboard GV — Full E2E | Luồng: Login GV → Dashboard → click "Điểm danh ngay" → vào trang điểm danh đầy đủ | Visual/E2E | **dev-browser headless** | Playwright E2E test luồng GV đầy đủ từ login đến thao tác điểm danh. |
+
+---
+
+## 5. SCR-01-005 — Dashboard Học sinh
+
+| # | Feature / Component | Tên Test Case | Phân loại | Công cụ đề xuất | Mục đích kiểm tra |
+|---|---------------------|---------------|-----------|-----------------|-------------------|
+| 5.01 | Dashboard HS — Render | Dashboard Học sinh hiển thị đầy đủ: Header (tên + lớp), Sidebar HS, 4 stat cards, Lịch học hôm nay, Panel điểm danh tuần, Panel thông báo, Bảng kết quả | Visual/E2E | **dev-browser headless** | Playwright sau khi login role=HV; xác minh layout và thành phần đặc thù của HS. |
+| 5.02 | Route Guard — HV | Truy cập `/dashboard/student` với role=GV → redirect về `/dashboard/teacher` | Logic/State | **Vitest + RTL + MSW** | Kiểm tra BR-05-001 route guard. |
+| 5.03 | Route Guard — HV | Truy cập `/dashboard/student` khi chưa đăng nhập → redirect về `/login` | Logic/State | **Vitest + RTL + MSW** | Mock session=null; kiểm tra redirect. |
+| 5.04 | Data isolation — HS | Tất cả API calls từ dashboard HS đều filter theo studentId của session hiện tại (BR-05-002) | Logic/State | **Vitest + RTL + MSW** | MSW intercept tất cả request từ dashboard; kiểm tra KHÔNG có request nào thiếu `studentId` param. |
+| 5.05 | Data isolation — HS | HS không thể truy cập thông tin HS khác bằng cách thay đổi studentId trong URL | Visual/E2E | **dev-browser headless** | Playwright thử navigate đến route với studentId khác; kiểm tra bị redirect hoặc trả 403. |
+| 5.06 | Stat Cards HS | 4 stat cards (Điểm danh: Có mặt 5/5, Thư viện: 2 cuốn, Bài tập: 3 bài, Xếp loại: Giỏi 8.7) render đúng | Logic/State | **Vitest + RTL + MSW** | MSW mock `GET /api/dashboard/student/summary`; kiểm tra giá trị từng card đúng. |
+| 5.07 | Stat Card "Bài tập" — Badge cảnh báo | Bài tập còn ≤ 2 ngày hiển thị badge màu cam; bài tập đã trễ hạn hiển thị badge đỏ (BR-05-005) | Logic/State | **Vitest + RTL + MSW** | Mock data bài tập với deadline trong 1 ngày và deadline đã qua; kiểm tra màu badge. |
+| 5.08 | Lịch học hôm nay — Render | Danh sách tiết học hiển thị đúng thứ tự giờ, tên môn, tên GV, phòng học | Visual/E2E | **dev-browser headless** | Playwright xác minh timeline không bị chồng, đủ thông tin cho mỗi tiết. |
+| 5.09 | Lịch học — Trạng thái điểm danh | Tiết đã qua hiện ✅ "Đã điểm danh" hoặc ❌ "Vắng"; tiết sắp tới hiện 🕐 "Sắp tới"; tiết chưa đến hiện ○ "Chưa đến" | Logic/State | **Vitest + RTL + MSW** | Mock lịch học với các trạng thái khác nhau; kiểm tra icon và text status đúng từng tiết. |
+| 5.10 | Lịch học — Điểm danh read-only | HS không thể click để thay đổi trạng thái điểm danh của mình (BR-05-008) | Logic/State | **Vitest + RTL + MSW** | Kiểm tra không có button/toggle nào cho phép HS tự sửa điểm danh; trạng thái chỉ hiển thị. |
+| 5.11 | Panel Điểm danh tuần — Grid | Calendar grid 7 ngày trong tuần hiển thị đúng: ✅ có mặt (xanh), ❌ vắng (đỏ), - không có tiết (xám) | Visual/E2E | **dev-browser headless** | Playwright xác minh màu sắc ô ngày và icon đúng theo dữ liệu mock. |
+| 5.12 | Panel Điểm danh tuần — API | Gọi đúng `GET /api/attendance/student/{id}?week=current` để lấy dữ liệu tuần hiện tại | Logic/State | **Vitest + RTL + MSW** | MSW intercept; kiểm tra endpoint và query param `week=current`. |
+| 5.13 | Badge chuỗi có mặt | Badge "Chuỗi có mặt: X ngày" hiển thị đúng số ngày liên tục từ dữ liệu API (BR-05-006) | Logic/State | **Vitest + RTL + MSW** | Mock data chuỗi 12 ngày; kiểm tra giá trị badge = 12. |
+| 5.14 | Badge chuỗi có mặt — Reset | Khi mock data có vắng không phép → chuỗi = 0 hoặc tính lại từ lần vắng gần nhất | Logic/State | **Vitest + RTL + MSW** | Mock data có ngày vắng không phép; kiểm tra chuỗi bị reset đúng. |
+| 5.15 | Panel Thông báo/Bài tập | Thông báo hiển thị đúng danh sách; link "Làm bài ngay" điều hướng đến module bài tập đúng | Visual/E2E | **dev-browser headless** | Playwright click "Làm bài ngay"; xác minh route chuyển đến đúng trang bài tập với ID bài đó. |
+| 5.16 | Bảng Kết quả gần đây | Bảng hiển thị đúng Môn - Loại bài - Điểm - Xếp loại từ mock API | Logic/State | **Vitest + RTL + MSW** | MSW mock `GET /api/grades/recent`; kiểm tra giá trị từng ô trong bảng. |
+| 5.17 | Bảng Kết quả — "Xem +" | Click "Xem +" → điều hướng đến trang kết quả học tập đầy đủ | Visual/E2E | **dev-browser headless** | Playwright click link; xác minh navigation đến trang grades. |
+| 5.18 | Header — Tên + Lớp | Header hiển thị tên HS và lớp học (vd: "Trần Thị Mai (12A1)") | Visual/E2E | **dev-browser headless** | Playwright kiểm tra text content trong header sau khi login với session HS cụ thể. |
+| 5.19 | Sidebar HS — Không có module admin | Sidebar HS không hiện: Quản lý HS, Quản lý GV, Cấu hình, Camera, AI, Nhật ký, Báo cáo tổng thể | Logic/State | **Vitest + RTL + MSW** | Mock session role=HV; kiểm tra các nav item admin/GV bị ẩn. |
+| 5.20 | Điểm danh real-time | Khi GV lưu điểm danh, trạng thái tiết học của HS cập nhật (polling 2 phút hoặc WebSocket) (BR-05-004) | Logic/State | **Vitest + RTL + MSW** | Mock WebSocket event hoặc advance timer 2 phút; kiểm tra state điểm danh được cập nhật. |
+| 5.21 | Dashboard HS — Full E2E | Luồng: Login HS → Dashboard → click stat card Bài tập → vào trang bài tập đúng | Visual/E2E | **dev-browser headless** | Playwright E2E đầy đủ luồng HS từ login đến điều hướng module bài tập. |
+
+---
+
+## 6. SCR-01-006 — Trang Lỗi / Không có quyền
+
+| # | Feature / Component | Tên Test Case | Phân loại | Công cụ đề xuất | Mục đích kiểm tra |
+|---|---------------------|---------------|-----------|-----------------|-------------------|
+| 6.01 | Error Page — Lỗi 401 sai mật khẩu | Hiển thị icon 🔑, thông điệp "Tên đăng nhập hoặc mật khẩu không chính xác", mã AUTH-401-INVALID | Logic/State | **Vitest + RTL + MSW** | Render trang lỗi với prop errorCode=AUTH-401-INVALID; kiểm tra đúng icon + message. |
+| 6.02 | Error Page — Tài khoản bị khóa | Hiển thị icon 🔒, thông điệp khóa, và đếm ngược thời gian mở khóa | Logic/State | **Vitest + RTL + MSW** | Render với errorCode=AUTH-401-LOCKED, lockUntil=timestamp; kiểm tra countdown timer hoạt động đúng. |
+| 6.03 | Error Page — Đếm ngược khóa | Đếm ngược từ server-side timestamp, giảm đúng 1 giây mỗi giây, dừng khi về 0 | Logic/State | **Vitest + RTL + MSW** | Dùng fake timers; kiểm tra countdown logic dùng server timestamp (không phải client Date.now()). |
+| 6.04 | Error Page — Token hết hạn | Hiển thị icon ⏰ và thông điệp "Phiên làm việc đã hết hạn. Vui lòng đăng nhập lại." | Logic/State | **Vitest + RTL + MSW** | Render với errorCode=AUTH-401-SESSION; kiểm tra đúng icon và text. |
+| 6.05 | Error Page — SSO thất bại | Hiển thị icon 🏛 và thông điệp kết nối HUE-S thất bại, gợi ý dùng đăng nhập nội bộ | Logic/State | **Vitest + RTL + MSW** | Render với errorCode=SSO-ERR-CONNECT; kiểm tra icon + message + gợi ý alternative. |
+| 6.06 | Error Page — 403 Forbidden | Hiển thị icon 🔐, mã AUTH-403-ROLE, thông điệp "Tài khoản không có quyền truy cập trang này." | Logic/State | **Vitest + RTL + MSW** | Render với errorCode=AUTH-403-ROLE; kiểm tra đúng icon và message. |
+| 6.07 | Error Page — State mismatch | Hiển thị icon ⚠ và thông điệp "lỗi bảo mật" mà không lộ cơ chế CSRF (BR-06-006) | Logic/State | **Vitest + RTL + MSW** | Render với errorCode=SSO-ERR-STATE; kiểm tra message KHÔNG chứa từ "CSRF", "state parameter", v.v. |
+| 6.08 | Error Page — Tài khoản chưa kích hoạt | Hiển thị icon 👤 và hướng dẫn liên hệ quản trị viên | Logic/State | **Vitest + RTL + MSW** | Render với errorCode=AUTH-403-INACTIVE; kiểm tra message và hướng dẫn đúng. |
+| 6.09 | Trace ID | Mọi trang lỗi đều hiển thị Trace ID (có thể ẩn trong accordion, nhưng phải có) (BR-06-003) | Logic/State | **Vitest + RTL + MSW** | Kiểm tra trang lỗi luôn render Trace ID element trong DOM (kể cả khi accordion đóng). |
+| 6.10 | Accordion chi tiết kỹ thuật | Mặc định accordion "Xem chi tiết lỗi" đóng; click mở ra hiển thị errorCode, traceId, timestamp | Logic/State | **Vitest + RTL + MSW** | Kiểm tra default state=closed; click → open; kiểm tra nội dung kỹ thuật hiển thị đúng 3 field. |
+| 6.11 | Thông điệp không lộ kỹ thuật | Thông điệp lỗi chính không chứa stack trace, tên class, query SQL, hoặc thông tin nhạy cảm (BR-06-001) | Logic/State | **Vitest + RTL + MSW** | Kiểm tra main message text không match các pattern kỹ thuật (regex: stack trace, at Function, SQL). |
+| 6.12 | Button "Đăng nhập lại" | Click "Đăng nhập lại" → gọi POST /api/auth/logout để xóa session cũ → redirect về SCR-01-001 | Logic/State | **Vitest + RTL + MSW** | MSW intercept logout; kiểm tra logout được gọi trước khi navigate về login. |
+| 6.13 | Button "Về trang chủ" — có session | Click "Về trang chủ" khi session còn hợp lệ (mock 200) → redirect về dashboard tương ứng (BR-06-005) | Logic/State | **Vitest + RTL + MSW** | MSW mock session check 200 + role=GV; kiểm tra redirect đến `/dashboard/teacher`. |
+| 6.14 | Button "Về trang chủ" — không có session | Click "Về trang chủ" khi không có session (mock 401) → redirect về `/login` | Logic/State | **Vitest + RTL + MSW** | MSW mock session check 401; kiểm tra redirect về trang login. |
+| 6.15 | Modal "Liên hệ hỗ trợ" | Click "Liên hệ hỗ trợ" → modal mở với thông tin SĐT, email IT, giờ làm việc | Visual/E2E | **dev-browser headless** | Playwright click button; xác minh modal hiển thị với nội dung liên hệ đúng. |
+| 6.16 | Error Page — Public access | Trang lỗi có thể xem mà không cần session (BR-06-009) | Logic/State | **Vitest + RTL + MSW** | Mock session=null; render trang lỗi; kiểm tra không bị redirect và render thành công. |
+| 6.17 | Error Page — Visual render | Trang lỗi hiển thị đẹp trên cả desktop và mobile; icon lỗi đúng kích cỡ, card center-aligned | Visual/E2E | **dev-browser headless** | Playwright setViewportSize desktop + mobile; screenshot so sánh hoặc kiểm tra không overflow. |
+| 6.18 | Audit Log — Lỗi auth | Mỗi lần gặp lỗi 401/403, hệ thống gọi `POST /api/audit-log/error` với đủ thông tin (BR-06-007) | Logic/State | **Vitest + RTL + MSW** | MSW intercept audit log POST; kiểm tra body chứa: errorType, traceId, timestamp, userAgent. |
+
+---
+
+## 7. Luồng E2E xuyên suốt
+
+| # | Feature / Component | Tên Test Case | Phân loại | Công cụ đề xuất | Mục đích kiểm tra |
+|---|---------------------|---------------|-----------|-----------------|-------------------|
+| 7.01 | Luồng SSO đầy đủ — Admin | SSO Login → Callback → Role QTHT → Dashboard Admin load thành công với đầy đủ data | Visual/E2E | **dev-browser headless** | Playwright E2E: mock HUE-S OAuth redirect + callback; xác minh toàn bộ luồng từ click SSO → dashboard. |
+| 7.02 | Luồng SSO đầy đủ — GV | SSO Login → Callback → Role GV → Dashboard Giáo viên load thành công | Visual/E2E | **dev-browser headless** | Playwright E2E tương tự 7.01 nhưng role=GV → dashboard teacher. |
+| 7.03 | Luồng SSO đầy đủ — HV | SSO Login → Callback → Role HV → Dashboard Học sinh load thành công | Visual/E2E | **dev-browser headless** | Playwright E2E tương tự 7.01 nhưng role=HV → dashboard student. |
+| 7.04 | Luồng đăng nhập nội bộ — Admin | Nhập username/password QTHT đúng → Dashboard Admin | Visual/E2E | **dev-browser headless** | Playwright fill form + submit; xác minh redirect đến admin dashboard. |
+| 7.05 | Session hết hạn trong khi dùng | Đang ở Dashboard, session hết hạn (simulate HTTP 401 từ API polling) → tự redirect về login | Visual/E2E | **dev-browser headless** | Playwright: đang ở dashboard → mock API polling trả 401 → kiểm tra auto-redirect về login. |
+| 7.06 | Đăng xuất từ Dashboard | Click Đăng xuất ở Dashboard → xóa session → redirect về SCR-01-001 → không thể back lại Dashboard | Visual/E2E | **dev-browser headless** | Playwright: logout → click back button trình duyệt → xác minh vẫn ở trang login (session đã xóa). |
+| 7.07 | Truy cập URL bảo vệ không session | Trực tiếp navigate đến `/dashboard/admin` không có session → redirect về `/login` | Visual/E2E | **dev-browser headless** | Playwright điều hướng URL trực tiếp trong session mới (không có cookie); xác minh redirect. |
+| 7.08 | SSO Callback lỗi → Trang Lỗi | Callback SSO trả lỗi token → trang SCR-01-006 hiển thị đúng loại lỗi → click "Thử lại" → về SCR-01-001 | Visual/E2E | **dev-browser headless** | Playwright mock callback error; xác minh SCR-01-006 hiển thị; click "Đăng nhập lại" → về login. |
+| 7.09 | Role sai dashboard (403) | Login thành công với role=HV → thử navigate đến `/dashboard/admin` → SCR-01-006 với lỗi 403 | Visual/E2E | **dev-browser headless** | Playwright: login HV → navigate admin URL → xác minh trang lỗi 403 xuất hiện. |
+| 7.10 | Deep link sau đăng nhập | Truy cập deep link `/dashboard/admin/students` khi chưa login → redirect login → đăng nhập → redirect về deep link ban đầu | Visual/E2E | **dev-browser headless** | Playwright kiểm tra `returnUrl` được lưu và restore đúng sau khi đăng nhập thành công. |
+
+---
+
+## 8. Bảo mật & Phân quyền (Cross-cutting)
+
+| # | Feature / Component | Tên Test Case | Phân loại | Công cụ đề xuất | Mục đích kiểm tra |
+|---|---------------------|---------------|-----------|-----------------|-------------------|
+| 8.01 | CSRF Protection | State parameter được tạo ngẫu nhiên mỗi lần click SSO (không bị reuse) (BR-01-008) | Logic/State | **Vitest + RTL + MSW** | Spy vào SSO redirect function; gọi 2 lần; kiểm tra state value khác nhau. |
+| 8.02 | CSRF Validation | Callback với state không khớp storage → lỗi SSO-ERR-STATE, không tạo session | Logic/State | **Vitest + RTL + MSW** | Mock callback với state khác; kiểm tra không có session được tạo và redirect đến trang lỗi. |
+| 8.03 | HTTPS Enforcement | Mọi API call đều dùng HTTPS; không có request plain HTTP nào | Logic/State | **Vitest + RTL + MSW** | MSW kiểm tra tất cả request URL bắt đầu bằng `https://` trong test environment. |
+| 8.04 | JWT — Không hết hạn | Chỉ tạo session khi JWT token còn hiệu lực (`exp` claim > now) | Logic/State | **Vitest + RTL + MSW** | Mock JWT với exp = now - 1 giây; kiểm tra bị từ chối và redirect lỗi. |
+| 8.05 | JWT — Không cho phép none algorithm | Hệ thống từ chối JWT với algorithm=none (tấn công JWT None Algorithm) | Logic/State | **Vitest + RTL + MSW** | Mock token với alg=none; kiểm tra backend/frontend validation từ chối. |
+| 8.06 | Session — HttpOnly Cookie | Session cookie được set với HttpOnly flag (không accessible bởi JavaScript) | Logic/State | **Vitest + RTL + MSW** | Kiểm tra response header `Set-Cookie` chứa `HttpOnly`; hoặc mock và xác minh không có `document.cookie` access. |
+| 8.07 | One-time authorization code | Sử dụng authorization_code đã dùng một lần → lỗi, không tạo session mới (BR-02-008) | Logic/State | **Vitest + RTL + MSW** | MSW mock second use của cùng code trả 400; kiểm tra không navigate đến dashboard. |
+| 8.08 | Role isolation trong API | API của Admin không trả dữ liệu khi gọi từ session GV/HV | Logic/State | **Vitest + RTL + MSW** | MSW mock `GET /api/dashboard/admin/summary` trả 403 khi session=GV; kiểm tra component hiển thị lỗi, không crash. |
+| 8.09 | Sensitive data — Error message | Trang lỗi không hiển thị stack trace, SQL query, hay internal server path trong UI | Logic/State | **Vitest + RTL + MSW** | Render SCR-01-006 với mọi loại error; kiểm tra text content không match regex pattern kỹ thuật nhạy cảm. |
+| 8.10 | Session Timeout Warning | 5 phút trước khi session hết hạn (8 giờ), hiển thị cảnh báo cho người dùng (BR-01-006) | Logic/State | **Vitest + RTL + MSW** | Fake timer advance đến T-5min trước expiry; kiểm tra warning toast/modal xuất hiện. |
+
+---
+
+## Tóm tắt thống kê
+
+| Nhóm | Logic/State (Vitest+RTL+MSW) | Visual/E2E (dev-browser headless) | Tổng |
+|------|------------------------------|-----------------------------------|------|
+| SCR-01-001 Trang Đăng nhập | 13 | 7 | **20** |
+| SCR-01-002 Callback SSO | 12 | 2 | **14** |
+| SCR-01-003 Dashboard Admin | 14 | 9 | **23** |
+| SCR-01-004 Dashboard GV | 13 | 6 | **19** |
+| SCR-01-005 Dashboard HS | 15 | 6 | **21** |
+| SCR-01-006 Trang Lỗi | 16 | 2 | **18** |
+| Luồng E2E xuyên suốt | 0 | 10 | **10** |
+| Bảo mật & Phân quyền | 10 | 0 | **10** |
+| **TỔNG** | **93** | **42** | **135** |
+
+---
+
+> **Ghi chú công cụ:**
+> - **Vitest + RTL + MSW** — Dùng cho các case kiểm tra logic state, form validation, API contract, và rendering điều kiện. Chạy nhanh, ổn định, không cần browser thật. MSW mock network ở service worker level.
+> - **dev-browser headless (Playwright)** — Dùng cho các case cần DOM thực trong trình duyệt: CSS layout, animation, responsive breakpoints, navigation thật, và luồng E2E end-to-end liên quan đến nhiều trang.

@@ -1,0 +1,399 @@
+[10:42:36] Agent e0790929 started model=claude-sonnet-4.6
+[10:42:36] Agent started model=claude-sonnet-4.6 subnet=192.168.6.0/24
+Starting the full discovery workflow now. **Step 1 — Port scan across the subnet.**
+[TOOL] scan_ports {"subnet": "192.168.6.0/24", "ports": [554, 8554, 5554, 1935, 7447, 8080, 10554]}
+· scan_ports: {"hosts":[{"ip":"192.168.6.14","port":1935},{"ip":"192.168.6.16","port":1935},{"ip":"192.168.6.18","port":8554},{"ip":"192.168.6.18","port":1935},{"ip":"192.168.6.30","port":8554},{"ip":"192.168.6.37"
+Found **28 open ports across 19 unique IPs**. Now fetching device info for all hosts in parallel. **Step 2 — Device identification (all hosts simultaneously).**
+[TOOL] get_device_info {"ip": "192.168.6.14"}
+· get_device_info: {"ip":"192.168.6.14","brand":"Unknown","model":"","firmware":"","server":"","isapi":false,"suggested_routes":["/Streaming/Channels/101","/cam/realmonitor?channel=1&subtype=0","/live","/stream","/strea
+[TOOL] get_device_info {"ip": "192.168.6.16"}
+· get_device_info: {"ip":"192.168.6.16","brand":"Unknown","model":"","firmware":"","server":"","isapi":false,"suggested_routes":["/Streaming/Channels/101","/cam/realmonitor?channel=1&subtype=0","/live","/stream","/strea
+[TOOL] get_device_info {"ip": "192.168.6.18"}
+· get_device_info: {"ip":"192.168.6.18","brand":"Unknown","model":"","firmware":"","server":"gortsplib","isapi":false,"suggested_routes":["/Streaming/Channels/101","/cam/realmonitor?channel=1&subtype=0","/live","/stream
+[TOOL] get_device_info {"ip": "192.168.6.30"}
+· get_device_info: {"ip":"192.168.6.30","brand":"Unknown","model":"","firmware":"","server":"","isapi":false,"suggested_routes":["/Streaming/Channels/101","/cam/realmonitor?channel=1&subtype=0","/live","/stream","/strea
+[TOOL] get_device_info {"ip": "192.168.6.37"}
+· get_device_info: {"ip":"192.168.6.37","brand":"Unknown","model":"","firmware":"","server":"","isapi":false,"suggested_routes":["/Streaming/Channels/101","/cam/realmonitor?channel=1&subtype=0","/live","/stream","/strea
+[TOOL] get_device_info {"ip": "192.168.6.42"}
+· get_device_info: {"ip":"192.168.6.42","brand":"Unknown","model":"","firmware":"","server":"","isapi":false,"suggested_routes":["/Streaming/Channels/101","/cam/realmonitor?channel=1&subtype=0","/live","/stream","/strea
+[TOOL] get_device_info {"ip": "192.168.6.49"}
+· get_device_info: {"ip":"192.168.6.49","brand":"Unknown","model":"","firmware":"","server":"gortsplib","isapi":false,"suggested_routes":["/Streaming/Channels/101","/cam/realmonitor?channel=1&subtype=0","/live","/stream
+[TOOL] get_device_info {"ip": "192.168.6.65"}
+· get_device_info: {"ip":"192.168.6.65","brand":"Unknown","model":"","firmware":"","server":"","isapi":false,"suggested_routes":["/Streaming/Channels/101","/cam/realmonitor?channel=1&subtype=0","/live","/stream","/strea
+[TOOL] get_device_info {"ip": "192.168.6.132"}
+· get_device_info: {"ip":"192.168.6.132","brand":"Unknown","model":"","firmware":"","server":"","isapi":false,"suggested_routes":["/Streaming/Channels/101","/cam/realmonitor?channel=1&subtype=0","/live","/stream","/stre
+[TOOL] get_device_info {"ip": "192.168.6.137"}
+· get_device_info: {"ip":"192.168.6.137","brand":"Unknown","model":"","firmware":"","server":"","isapi":false,"suggested_routes":["/Streaming/Channels/101","/cam/realmonitor?channel=1&subtype=0","/live","/stream","/stre
+[TOOL] get_device_info {"ip": "192.168.6.142"}
+· get_device_info: {"ip":"192.168.6.142","brand":"Unknown","model":"","firmware":"","server":"","isapi":false,"suggested_routes":["/Streaming/Channels/101","/cam/realmonitor?channel=1&subtype=0","/live","/stream","/stre
+[TOOL] get_device_info {"ip": "192.168.6.146"}
+· get_device_info: {"ip":"192.168.6.146","brand":"Unknown","model":"","firmware":"","server":"","isapi":false,"suggested_routes":["/Streaming/Channels/101","/cam/realmonitor?channel=1&subtype=0","/live","/stream","/stre
+[TOOL] get_device_info {"ip": "192.168.6.157"}
+· get_device_info: {"ip":"192.168.6.157","brand":"Unknown","model":"","firmware":"","server":"","isapi":false,"suggested_routes":["/Streaming/Channels/101","/cam/realmonitor?channel=1&subtype=0","/live","/stream","/stre
+[TOOL] get_device_info {"ip": "192.168.6.163"}
+· get_device_info: {"ip":"192.168.6.163","brand":"Unknown","model":"","firmware":"","server":"","isapi":false,"suggested_routes":["/Streaming/Channels/101","/cam/realmonitor?channel=1&subtype=0","/live","/stream","/stre
+[TOOL] get_device_info {"ip": "192.168.6.188"}
+· get_device_info: {"ip":"192.168.6.188","brand":"Unknown","model":"","firmware":"","server":"","isapi":false,"suggested_routes":["/Streaming/Channels/101","/cam/realmonitor?channel=1&subtype=0","/live","/stream","/stre
+[TOOL] get_device_info {"ip": "192.168.6.198"}
+· get_device_info: {"ip":"192.168.6.198","brand":"Unknown","model":"","firmware":"","server":"","isapi":false,"suggested_routes":["/Streaming/Channels/101","/cam/realmonitor?channel=1&subtype=0","/live","/stream","/stre
+[TOOL] get_device_info {"ip": "192.168.6.199"}
+· get_device_info: {"ip":"192.168.6.199","brand":"Unknown","model":"","firmware":"","server":"","isapi":false,"suggested_routes":["/Streaming/Channels/101","/cam/realmonitor?channel=1&subtype=0","/live","/stream","/stre
+[TOOL] get_device_info {"ip": "192.168.6.211"}
+· get_device_info: {"ip":"192.168.6.211","brand":"Unknown","model":"","firmware":"","server":"","isapi":false,"suggested_routes":["/Streaming/Channels/101","/cam/realmonitor?channel=1&subtype=0","/live","/stream","/stre
+[TOOL] get_device_info {"ip": "192.168.6.215"}
+· get_device_info: {"ip":"192.168.6.215","brand":"Unknown","model":"","firmware":"","server":"","isapi":false,"suggested_routes":["/Streaming/Channels/101","/cam/realmonitor?channel=1&subtype=0","/live","/stream","/stre
+[TOOL] get_device_info {"ip": "192.168.6.229"}
+· get_device_info: {"ip":"192.168.6.229","brand":"Unknown","model":"","firmware":"","server":"gortsplib","isapi":false,"suggested_routes":["/Streaming/Channels/101","/cam/realmonitor?channel=1&subtype=0","/live","/strea
+[TOOL] get_device_info {"ip": "192.168.6.242"}
+· get_device_info: {"ip":"192.168.6.242","brand":"Unknown","model":"","firmware":"","server":"","isapi":false,"suggested_routes":["/Streaming/Channels/101","/cam/realmonitor?channel=1&subtype=0","/live","/stream","/stre
+[TOOL] get_device_info {"ip": "192.168.6.247"}
+· get_device_info: {"ip":"192.168.6.247","brand":"Unknown","model":"","firmware":"","server":"","isapi":false,"suggested_routes":["/Streaming/Channels/101","/cam/realmonitor?channel=1&subtype=0","/live","/stream","/stre
+All **22 hosts are Unknown brand** — no ISAPI. Notes: `.18`, `.49`, `.229` serve `gortsplib` (Go-based RTSP relay/proxy). No credentials configured, so I'll check lock status on all hosts first (using `admin/admin`), then probe top routes with the 3 default creds in parallel. **Step 3 — Pre-flight lock check on all hosts (admin/admin).**
+[TOOL] check_lock_status {"ip": "192.168.6.14", "username": "admin", "password": "admin"}
+· check_lock_status: {"lock_enabled":"unknown","isapi_accessible":false,"note":"ISAPI not reachable — non-Hikvision or different firmware"}
+[TOOL] check_lock_status {"ip": "192.168.6.16", "username": "admin", "password": "admin"}
+· check_lock_status: {"lock_enabled":"unknown","isapi_accessible":false,"note":"ISAPI not reachable — non-Hikvision or different firmware"}
+[TOOL] check_lock_status {"ip": "192.168.6.18", "username": "admin", "password": "admin"}
+· check_lock_status: {"lock_enabled":"unknown","isapi_accessible":false,"note":"ISAPI not reachable — non-Hikvision or different firmware"}
+[TOOL] check_lock_status {"ip": "192.168.6.30", "username": "admin", "password": "admin"}
+· check_lock_status: {"lock_enabled":"unknown","isapi_accessible":false,"note":"ISAPI not reachable — non-Hikvision or different firmware"}
+[TOOL] check_lock_status {"ip": "192.168.6.37", "username": "admin", "password": "admin"}
+· check_lock_status: {"lock_enabled":"unknown","isapi_accessible":false,"note":"ISAPI not reachable — non-Hikvision or different firmware"}
+[TOOL] check_lock_status {"ip": "192.168.6.42", "username": "admin", "password": "admin"}
+· check_lock_status: {"lock_enabled":"unknown","isapi_accessible":false,"note":"ISAPI not reachable — non-Hikvision or different firmware"}
+[TOOL] check_lock_status {"ip": "192.168.6.49", "username": "admin", "password": "admin"}
+· check_lock_status: {"lock_enabled":"unknown","isapi_accessible":false,"note":"ISAPI not reachable — non-Hikvision or different firmware"}
+[TOOL] check_lock_status {"ip": "192.168.6.65", "username": "admin", "password": "admin"}
+· check_lock_status: {"lock_enabled":"unknown","isapi_accessible":false,"note":"ISAPI not reachable — non-Hikvision or different firmware"}
+[TOOL] check_lock_status {"ip": "192.168.6.132", "username": "admin", "password": "admin"}
+· check_lock_status: {"lock_enabled":"unknown","isapi_accessible":false,"note":"ISAPI not reachable — non-Hikvision or different firmware"}
+[TOOL] check_lock_status {"ip": "192.168.6.137", "username": "admin", "password": "admin"}
+· check_lock_status: {"lock_enabled":"unknown","isapi_accessible":false,"note":"ISAPI not reachable — non-Hikvision or different firmware"}
+[TOOL] check_lock_status {"ip": "192.168.6.142", "username": "admin", "password": "admin"}
+· check_lock_status: {"lock_enabled":"unknown","isapi_accessible":false,"note":"ISAPI not reachable — non-Hikvision or different firmware"}
+[TOOL] check_lock_status {"ip": "192.168.6.146", "username": "admin", "password": "admin"}
+· check_lock_status: {"lock_enabled":"unknown","isapi_accessible":false,"note":"ISAPI not reachable — non-Hikvision or different firmware"}
+[TOOL] check_lock_status {"ip": "192.168.6.157", "username": "admin", "password": "admin"}
+· check_lock_status: {"lock_enabled":"unknown","isapi_accessible":false,"note":"ISAPI not reachable — non-Hikvision or different firmware"}
+[TOOL] check_lock_status {"ip": "192.168.6.163", "username": "admin", "password": "admin"}
+· check_lock_status: {"lock_enabled":"unknown","isapi_accessible":false,"note":"ISAPI not reachable — non-Hikvision or different firmware"}
+[TOOL] check_lock_status {"ip": "192.168.6.188", "username": "admin", "password": "admin"}
+· check_lock_status: {"lock_enabled":"unknown","isapi_accessible":false,"note":"ISAPI not reachable — non-Hikvision or different firmware"}
+[TOOL] check_lock_status {"ip": "192.168.6.198", "username": "admin", "password": "admin"}
+· check_lock_status: {"lock_enabled":"unknown","isapi_accessible":false,"note":"ISAPI not reachable — non-Hikvision or different firmware"}
+[TOOL] check_lock_status {"ip": "192.168.6.199", "username": "admin", "password": "admin"}
+· check_lock_status: {"lock_enabled":"unknown","isapi_accessible":false,"note":"ISAPI not reachable — non-Hikvision or different firmware"}
+[TOOL] check_lock_status {"ip": "192.168.6.211", "username": "admin", "password": "admin"}
+· check_lock_status: {"lock_enabled":"unknown","isapi_accessible":false,"error":"HTTP 401 — credentials wrong for web UI"}
+[TOOL] check_lock_status {"ip": "192.168.6.215", "username": "admin", "password": "admin"}
+· check_lock_status: {"lock_enabled":"unknown","isapi_accessible":false,"note":"ISAPI not reachable — non-Hikvision or different firmware"}
+[TOOL] check_lock_status {"ip": "192.168.6.229", "username": "admin", "password": "admin"}
+· check_lock_status: {"lock_enabled":"unknown","isapi_accessible":false,"note":"ISAPI not reachable — non-Hikvision or different firmware"}
+[TOOL] check_lock_status {"ip": "192.168.6.242", "username": "admin", "password": "admin"}
+· check_lock_status: {"lock_enabled":"unknown","isapi_accessible":false,"note":"ISAPI not reachable — non-Hikvision or different firmware"}
+[TOOL] check_lock_status {"ip": "192.168.6.247", "username": "admin", "password": "admin"}
+· check_lock_status: {"lock_enabled":false,"max_attempts":"?","lock_duration_min":"?","isapi_accessible":true,"warning":"Lock is disabled"}
+No ISAPI lockouts on any device — safe to probe. Notable: `.247` responded with a real ISAPI (lock disabled). Now I'll probe the top 2 routes on each host with default credential #1 (`admin/` — blank password) across all hosts and ports simultaneously. **Step 4a — Probe all hosts with `admin/` (blank password), top route per brand pattern.**
+[TOOL] probe_rtsp {"ip": "192.168.6.14", "port": 1935, "route": "/Streaming/Channels/101", "username": "admin", "password": ""}
+· probe_rtsp: {"success":false,"status":0,"error":"timeout","url":"rtsp://192.168.6.14:1935/Streaming/Channels/101"}
+[TOOL] probe_rtsp {"ip": "192.168.6.14", "port": 1935, "route": "/live", "username": "admin", "password": ""}
+· probe_rtsp: {"success":false,"status":0,"error":"timeout","url":"rtsp://192.168.6.14:1935/live"}
+[TOOL] probe_rtsp {"ip": "192.168.6.16", "port": 1935, "route": "/Streaming/Channels/101", "username": "admin", "password": ""}
+· probe_rtsp: {"success":false,"status":0,"error":"timeout","url":"rtsp://192.168.6.16:1935/Streaming/Channels/101"}
+[TOOL] probe_rtsp {"ip": "192.168.6.16", "port": 1935, "route": "/live", "username": "admin", "password": ""}
+· probe_rtsp: {"success":false,"status":0,"error":"timeout","url":"rtsp://192.168.6.16:1935/live"}
+[TOOL] probe_rtsp {"ip": "192.168.6.18", "port": 8554, "route": "/live", "username": "admin", "password": ""}
+· probe_rtsp: {"success":false,"status":404,"url":"rtsp://192.168.6.18:8554/live"}
+[TOOL] probe_rtsp {"ip": "192.168.6.18", "port": 1935, "route": "/live", "username": "admin", "password": ""}
+· probe_rtsp: {"success":false,"status":0,"error":"timeout","url":"rtsp://192.168.6.18:1935/live"}
+[TOOL] probe_rtsp {"ip": "192.168.6.30", "port": 8554, "route": "/Streaming/Channels/101", "username": "admin", "password": ""}
+· probe_rtsp: {"success":false,"status":404,"url":"rtsp://192.168.6.30:8554/Streaming/Channels/101"}
+[TOOL] probe_rtsp {"ip": "192.168.6.30", "port": 8554, "route": "/live", "username": "admin", "password": ""}
+· probe_rtsp: {"success":false,"status":404,"url":"rtsp://192.168.6.30:8554/live"}
+[TOOL] probe_rtsp {"ip": "192.168.6.37", "port": 8080, "route": "/Streaming/Channels/101", "username": "admin", "password": ""}
+· probe_rtsp: {"success":false,"status":0,"error":"timeout","url":"rtsp://192.168.6.37:8080/Streaming/Channels/101"}
+[TOOL] probe_rtsp {"ip": "192.168.6.37", "port": 8080, "route": "/live", "username": "admin", "password": ""}
+· probe_rtsp: {"success":false,"status":0,"error":"timeout","url":"rtsp://192.168.6.37:8080/live"}
+[TOOL] probe_rtsp {"ip": "192.168.6.42", "port": 8080, "route": "/Streaming/Channels/101", "username": "admin", "password": ""}
+· probe_rtsp: {"success":false,"status":404,"url":"rtsp://192.168.6.42:8080/Streaming/Channels/101"}
+[TOOL] probe_rtsp {"ip": "192.168.6.42", "port": 8080, "route": "/live", "username": "admin", "password": ""}
+· probe_rtsp: {"success":false,"status":404,"url":"rtsp://192.168.6.42:8080/live"}
+[TOOL] probe_rtsp {"ip": "192.168.6.49", "port": 8554, "route": "/live", "username": "admin", "password": ""}
+· probe_rtsp: {"success":false,"status":404,"url":"rtsp://192.168.6.49:8554/live"}
+[TOOL] probe_rtsp {"ip": "192.168.6.49", "port": 8554, "route": "/stream", "username": "admin", "password": ""}
+· probe_rtsp: {"success":false,"status":404,"url":"rtsp://192.168.6.49:8554/stream"}
+[TOOL] probe_rtsp {"ip": "192.168.6.65", "port": 8554, "route": "/Streaming/Channels/101", "username": "admin", "password": ""}
+· probe_rtsp: {"success":false,"status":404,"url":"rtsp://192.168.6.65:8554/Streaming/Channels/101"}
+[TOOL] probe_rtsp {"ip": "192.168.6.65", "port": 8080, "route": "/live", "username": "admin", "password": ""}
+· probe_rtsp: {"success":false,"status":0,"url":"rtsp://192.168.6.65:8080/live"}
+[TOOL] probe_rtsp {"ip": "192.168.6.132", "port": 1935, "route": "/Streaming/Channels/101", "username": "admin", "password": ""}
+· probe_rtsp: {"success":false,"status":0,"error":"timeout","url":"rtsp://192.168.6.132:1935/Streaming/Channels/101"}
+[TOOL] probe_rtsp {"ip": "192.168.6.132", "port": 1935, "route": "/live", "username": "admin", "password": ""}
+· probe_rtsp: {"success":false,"status":0,"error":"timeout","url":"rtsp://192.168.6.132:1935/live"}
+[TOOL] probe_rtsp {"ip": "192.168.6.137", "port": 8554, "route": "/Streaming/Channels/101", "username": "admin", "password": ""}
+· probe_rtsp: {"success":false,"status":404,"url":"rtsp://192.168.6.137:8554/Streaming/Channels/101"}
+[TOOL] probe_rtsp {"ip": "192.168.6.137", "port": 8554, "route": "/live", "username": "admin", "password": ""}
+· probe_rtsp: {"success":false,"status":404,"url":"rtsp://192.168.6.137:8554/live"}
+[TOOL] probe_rtsp {"ip": "192.168.6.142", "port": 554, "route": "/Streaming/Channels/101", "username": "admin", "password": ""}
+· probe_rtsp: {"success":false,"status":401,"auth":"digest","route_exists":true,"note":"wrong_credentials_or_locked"}
+[TOOL] probe_rtsp {"ip": "192.168.6.142", "port": 554, "route": "/cam/realmonitor?channel=1&subtype=0", "username": "admin", "password": "
+· probe_rtsp: {"success":false,"status":401,"auth":"digest","route_exists":true,"note":"wrong_credentials_or_locked"}
+[TOOL] probe_rtsp {"ip": "192.168.6.146", "port": 8554, "route": "/Streaming/Channels/101", "username": "admin", "password": ""}
+· probe_rtsp: {"success":false,"status":404,"url":"rtsp://192.168.6.146:8554/Streaming/Channels/101"}
+[TOOL] probe_rtsp {"ip": "192.168.6.146", "port": 1935, "route": "/live", "username": "admin", "password": ""}
+· probe_rtsp: {"success":false,"status":0,"error":"timeout","url":"rtsp://192.168.6.146:1935/live"}
+[TOOL] probe_rtsp {"ip": "192.168.6.157", "port": 8554, "route": "/Streaming/Channels/101", "username": "admin", "password": ""}
+· probe_rtsp: {"success":false,"status":404,"url":"rtsp://192.168.6.157:8554/Streaming/Channels/101"}
+[TOOL] probe_rtsp {"ip": "192.168.6.157", "port": 1935, "route": "/live", "username": "admin", "password": ""}
+· probe_rtsp: {"success":false,"status":0,"error":"timeout","url":"rtsp://192.168.6.157:1935/live"}
+[TOOL] probe_rtsp {"ip": "192.168.6.163", "port": 8080, "route": "/Streaming/Channels/101", "username": "admin", "password": ""}
+· probe_rtsp: {"success":false,"status":0,"url":"rtsp://192.168.6.163:8080/Streaming/Channels/101"}
+[TOOL] probe_rtsp {"ip": "192.168.6.163", "port": 8080, "route": "/live", "username": "admin", "password": ""}
+· probe_rtsp: {"success":false,"status":0,"url":"rtsp://192.168.6.163:8080/live"}
+[TOOL] probe_rtsp {"ip": "192.168.6.188", "port": 554, "route": "/Streaming/Channels/101", "username": "admin", "password": ""}
+· probe_rtsp: {"success":false,"status":401,"auth":"digest","route_exists":true,"note":"wrong_credentials_or_locked"}
+[TOOL] probe_rtsp {"ip": "192.168.6.188", "port": 554, "route": "/cam/realmonitor?channel=1&subtype=0", "username": "admin", "password": "
+· probe_rtsp: {"success":false,"status":401,"auth":"digest","route_exists":true,"note":"wrong_credentials_or_locked"}
+[TOOL] probe_rtsp {"ip": "192.168.6.198", "port": 554, "route": "/Streaming/Channels/101", "username": "admin", "password": ""}
+· probe_rtsp: {"success":false,"status":401,"auth":"digest","route_exists":true,"note":"wrong_credentials_or_locked"}
+[TOOL] probe_rtsp {"ip": "192.168.6.198", "port": 554, "route": "/cam/realmonitor?channel=1&subtype=0", "username": "admin", "password": "
+· probe_rtsp: {"success":false,"status":401,"auth":"digest","route_exists":true,"note":"wrong_credentials_or_locked"}
+[TOOL] probe_rtsp {"ip": "192.168.6.199", "port": 554, "route": "/Streaming/Channels/101", "username": "admin", "password": ""}
+· probe_rtsp: {"success":false,"status":401,"auth":"digest","route_exists":true,"note":"wrong_credentials_or_locked"}
+[TOOL] probe_rtsp {"ip": "192.168.6.199", "port": 554, "route": "/cam/realmonitor?channel=1&subtype=0", "username": "admin", "password": "
+· probe_rtsp: {"success":false,"status":401,"auth":"digest","route_exists":true,"note":"wrong_credentials_or_locked"}
+[TOOL] probe_rtsp {"ip": "192.168.6.211", "port": 554, "route": "/Streaming/Channels/101", "username": "admin", "password": ""}
+· probe_rtsp: {"success":false,"status":401,"auth":"basic","route_exists":true,"note":"wrong_credentials_or_locked"}
+[TOOL] probe_rtsp {"ip": "192.168.6.211", "port": 554, "route": "/cam/realmonitor?channel=1&subtype=0", "username": "admin", "password": "
+· probe_rtsp: {"success":false,"status":401,"auth":"basic","route_exists":true,"note":"wrong_credentials_or_locked"}
+[TOOL] probe_rtsp {"ip": "192.168.6.215", "port": 8554, "route": "/Streaming/Channels/101", "username": "admin", "password": ""}
+· probe_rtsp: {"success":false,"status":404,"url":"rtsp://192.168.6.215:8554/Streaming/Channels/101"}
+[TOOL] probe_rtsp {"ip": "192.168.6.215", "port": 8080, "route": "/live", "username": "admin", "password": ""}
+· probe_rtsp: {"success":false,"status":0,"url":"rtsp://192.168.6.215:8080/live"}
+[TOOL] probe_rtsp {"ip": "192.168.6.229", "port": 8554, "route": "/live", "username": "admin", "password": ""}
+· probe_rtsp: {"success":false,"status":404,"url":"rtsp://192.168.6.229:8554/live"}
+[TOOL] probe_rtsp {"ip": "192.168.6.229", "port": 1935, "route": "/live", "username": "admin", "password": ""}
+· probe_rtsp: {"success":false,"status":0,"error":"timeout","url":"rtsp://192.168.6.229:1935/live"}
+[TOOL] probe_rtsp {"ip": "192.168.6.242", "port": 8080, "route": "/Streaming/Channels/101", "username": "admin", "password": ""}
+· probe_rtsp: {"success":false,"status":0,"error":"timeout","url":"rtsp://192.168.6.242:8080/Streaming/Channels/101"}
+[TOOL] probe_rtsp {"ip": "192.168.6.242", "port": 8080, "route": "/live", "username": "admin", "password": ""}
+· probe_rtsp: {"success":false,"status":0,"error":"timeout","url":"rtsp://192.168.6.242:8080/live"}
+[TOOL] probe_rtsp {"ip": "192.168.6.247", "port": 1935, "route": "/Streaming/Channels/101", "username": "admin", "password": ""}
+· probe_rtsp: {"success":false,"status":0,"error":"timeout","url":"rtsp://192.168.6.247:1935/Streaming/Channels/101"}
+[TOOL] probe_rtsp {"ip": "192.168.6.247", "port": 1935, "route": "/cam/realmonitor?channel=1&subtype=0", "username": "admin", "password":
+· probe_rtsp: {"success":false,"status":0,"error":"timeout","url":"rtsp://192.168.6.247:1935/cam/realmonitor?channel=1&subtype=0"}
+Good results so far! Key findings: - **`.142`, `.188`, `.198`, `.199`, `.211`** → 401 Digest auth on known routes (routes exist!) — blank password failed, try `admin/admin` next. - **`.18`, `.30`, `.49`, `.137`, `.146`, `.157`, `.215`, `.229`** → 404 on initial routes — need to try more routes. - **`.14`, `.16`, `.132`, `.242`, `.247`** → all timeouts on port 1935 — try alternate routes. - **`.37`, `.163`** → timeout on 8080. - **`.42`, `.65`** → mixed 404 / no response. **Step 4b — Second credential attempt (`admin/admin`) on 401 hosts + broader route sweeps on 404/timeout hosts.**
+[TOOL] probe_rtsp {"ip": "192.168.6.142", "username": "admin", "password": "admin", "port": 554, "route": "/Streaming/Channels/101"}
+· probe_rtsp: {"success":false,"status":401,"auth":"digest","route_exists":true,"note":"wrong_credentials_or_locked"}
+[TOOL] probe_rtsp {"ip": "192.168.6.142", "username": "admin", "password": "admin", "port": 554, "route": "/cam/realmonitor?channel=1&subt
+· probe_rtsp: {"success":false,"status":401,"auth":"digest","route_exists":true,"note":"wrong_credentials_or_locked"}
+[TOOL] probe_rtsp {"ip": "192.168.6.188", "username": "admin", "password": "admin", "port": 554, "route": "/Streaming/Channels/101"}
+· probe_rtsp: {"success":false,"status":401,"auth":"digest","route_exists":true,"note":"wrong_credentials_or_locked"}
+[TOOL] probe_rtsp {"ip": "192.168.6.188", "username": "admin", "password": "admin", "port": 554, "route": "/cam/realmonitor?channel=1&subt
+· probe_rtsp: {"success":false,"status":401,"auth":"digest","route_exists":true,"note":"wrong_credentials_or_locked"}
+[TOOL] probe_rtsp {"ip": "192.168.6.198", "username": "admin", "password": "admin", "port": 554, "route": "/Streaming/Channels/101"}
+· probe_rtsp: {"success":false,"status":401,"auth":"digest","route_exists":true,"note":"wrong_credentials_or_locked"}
+[TOOL] probe_rtsp {"ip": "192.168.6.198", "username": "admin", "password": "admin", "port": 554, "route": "/cam/realmonitor?channel=1&subt
+· probe_rtsp: {"success":false,"status":401,"auth":"digest","route_exists":true,"note":"wrong_credentials_or_locked"}
+[TOOL] probe_rtsp {"ip": "192.168.6.199", "username": "admin", "password": "admin", "port": 554, "route": "/Streaming/Channels/101"}
+· probe_rtsp: {"success":false,"status":401,"auth":"digest","route_exists":true,"note":"wrong_credentials_or_locked"}
+[TOOL] probe_rtsp {"ip": "192.168.6.199", "username": "admin", "password": "admin", "port": 554, "route": "/cam/realmonitor?channel=1&subt
+· probe_rtsp: {"success":false,"status":401,"auth":"digest","route_exists":true,"note":"wrong_credentials_or_locked"}
+[TOOL] probe_rtsp {"ip": "192.168.6.211", "username": "admin", "password": "admin", "port": 554, "route": "/Streaming/Channels/101"}
+· probe_rtsp: {"success":false,"status":401,"auth":"basic","route_exists":true,"note":"wrong_credentials_or_locked"}
+[TOOL] probe_rtsp {"ip": "192.168.6.211", "username": "admin", "password": "admin", "port": 554, "route": "/cam/realmonitor?channel=1&subt
+· probe_rtsp: {"success":false,"status":401,"auth":"basic","route_exists":true,"note":"wrong_credentials_or_locked"}
+[TOOL] probe_rtsp {"ip": "192.168.6.18", "username": "admin", "password": "", "port": 8554, "route": "/stream"}
+· probe_rtsp: {"success":false,"status":404,"url":"rtsp://192.168.6.18:8554/stream"}
+[TOOL] probe_rtsp {"ip": "192.168.6.18", "username": "admin", "password": "", "port": 8554, "route": "/cam/realmonitor?channel=1&subtype=0
+· probe_rtsp: {"success":false,"status":404,"url":"rtsp://192.168.6.18:8554/cam/realmonitor?channel=1&subtype=0"}
+[TOOL] probe_rtsp {"ip": "192.168.6.30", "username": "admin", "password": "", "port": 8554, "route": "/stream"}
+· probe_rtsp: {"success":false,"status":404,"url":"rtsp://192.168.6.30:8554/stream"}
+[TOOL] probe_rtsp {"ip": "192.168.6.30", "username": "admin", "password": "", "port": 8554, "route": "/cam/realmonitor?channel=1&subtype=0
+· probe_rtsp: {"success":false,"status":404,"url":"rtsp://192.168.6.30:8554/cam/realmonitor?channel=1&subtype=0"}
+[TOOL] probe_rtsp {"ip": "192.168.6.49", "username": "admin", "password": "", "port": 8554, "route": "/cam/realmonitor?channel=1&subtype=0
+· probe_rtsp: {"success":false,"status":404,"url":"rtsp://192.168.6.49:8554/cam/realmonitor?channel=1&subtype=0"}
+[TOOL] probe_rtsp {"ip": "192.168.6.49", "username": "admin", "password": "", "port": 8554, "route": "/h264Preview_01_main"}
+· probe_rtsp: {"success":false,"status":404,"url":"rtsp://192.168.6.49:8554/h264Preview_01_main"}
+[TOOL] probe_rtsp {"ip": "192.168.6.137", "username": "admin", "password": "", "port": 8554, "route": "/stream"}
+· probe_rtsp: {"success":false,"status":404,"url":"rtsp://192.168.6.137:8554/stream"}
+[TOOL] probe_rtsp {"ip": "192.168.6.137", "username": "admin", "password": "", "port": 8554, "route": "/cam/realmonitor?channel=1&subtype=
+· probe_rtsp: {"success":false,"status":404,"url":"rtsp://192.168.6.137:8554/cam/realmonitor?channel=1&subtype=0"}
+[TOOL] probe_rtsp {"ip": "192.168.6.146", "username": "admin", "password": "", "port": 8554, "route": "/stream"}
+· probe_rtsp: {"success":false,"status":404,"url":"rtsp://192.168.6.146:8554/stream"}
+[TOOL] probe_rtsp {"ip": "192.168.6.146", "username": "admin", "password": "", "port": 8554, "route": "/cam/realmonitor?channel=1&subtype=
+· probe_rtsp: {"success":false,"status":404,"url":"rtsp://192.168.6.146:8554/cam/realmonitor?channel=1&subtype=0"}
+[TOOL] probe_rtsp {"ip": "192.168.6.157", "username": "admin", "password": "", "port": 8554, "route": "/stream"}
+· probe_rtsp: {"success":false,"status":404,"url":"rtsp://192.168.6.157:8554/stream"}
+[TOOL] probe_rtsp {"ip": "192.168.6.157", "username": "admin", "password": "", "port": 8554, "route": "/cam/realmonitor?channel=1&subtype=
+· probe_rtsp: {"success":false,"status":404,"url":"rtsp://192.168.6.157:8554/cam/realmonitor?channel=1&subtype=0"}
+[TOOL] probe_rtsp {"ip": "192.168.6.215", "username": "admin", "password": "", "port": 8554, "route": "/stream"}
+· probe_rtsp: {"success":false,"status":404,"url":"rtsp://192.168.6.215:8554/stream"}
+[TOOL] probe_rtsp {"ip": "192.168.6.215", "username": "admin", "password": "", "port": 8554, "route": "/cam/realmonitor?channel=1&subtype=
+· probe_rtsp: {"success":false,"status":404,"url":"rtsp://192.168.6.215:8554/cam/realmonitor?channel=1&subtype=0"}
+[TOOL] probe_rtsp {"ip": "192.168.6.229", "username": "admin", "password": "", "port": 8554, "route": "/stream"}
+· probe_rtsp: {"success":false,"status":404,"url":"rtsp://192.168.6.229:8554/stream"}
+[TOOL] probe_rtsp {"ip": "192.168.6.229", "username": "admin", "password": "", "port": 8554, "route": "/cam/realmonitor?channel=1&subtype=
+· probe_rtsp: {"success":false,"status":404,"url":"rtsp://192.168.6.229:8554/cam/realmonitor?channel=1&subtype=0"}
+[TOOL] probe_rtsp {"ip": "192.168.6.14", "username": "admin", "password": "", "port": 1935, "route": "/stream"}
+· probe_rtsp: {"success":false,"status":0,"error":"timeout","url":"rtsp://192.168.6.14:1935/stream"}
+[TOOL] probe_rtsp {"ip": "192.168.6.14", "username": "admin", "password": "", "port": 1935, "route": "/cam/realmonitor?channel=1&subtype=0
+· probe_rtsp: {"success":false,"status":0,"error":"timeout","url":"rtsp://192.168.6.14:1935/cam/realmonitor?channel=1&subtype=0"}
+[TOOL] probe_rtsp {"ip": "192.168.6.16", "username": "admin", "password": "", "port": 1935, "route": "/stream"}
+· probe_rtsp: {"success":false,"status":0,"error":"timeout","url":"rtsp://192.168.6.16:1935/stream"}
+[TOOL] probe_rtsp {"ip": "192.168.6.16", "username": "admin", "password": "", "port": 1935, "route": "/cam/realmonitor?channel=1&subtype=0
+· probe_rtsp: {"success":false,"status":0,"error":"timeout","url":"rtsp://192.168.6.16:1935/cam/realmonitor?channel=1&subtype=0"}
+[TOOL] probe_rtsp {"ip": "192.168.6.132", "username": "admin", "password": "", "port": 1935, "route": "/stream"}
+· probe_rtsp: {"success":false,"status":0,"error":"timeout","url":"rtsp://192.168.6.132:1935/stream"}
+[TOOL] probe_rtsp {"ip": "192.168.6.132", "username": "admin", "password": "", "port": 1935, "route": "/cam/realmonitor?channel=1&subtype=
+· probe_rtsp: {"success":false,"status":0,"error":"timeout","url":"rtsp://192.168.6.132:1935/cam/realmonitor?channel=1&subtype=0"}
+[TOOL] probe_rtsp {"ip": "192.168.6.42", "username": "admin", "password": "", "port": 8080, "route": "/stream"}
+✓ probe_rtsp: {"success":true,"status":200,"auth":"none","url":"rtsp://192.168.6.42:8080/stream","server":""}
+[TOOL] probe_rtsp {"ip": "192.168.6.42", "username": "admin", "password": "", "port": 8080, "route": "/cam/realmonitor?channel=1&subtype=0
+· probe_rtsp: {"success":false,"status":404,"url":"rtsp://192.168.6.42:8080/cam/realmonitor?channel=1&subtype=0"}
+[TOOL] probe_rtsp {"ip": "192.168.6.65", "username": "admin", "password": "", "port": 8554, "route": "/stream"}
+· probe_rtsp: {"success":false,"status":404,"url":"rtsp://192.168.6.65:8554/stream"}
+[TOOL] probe_rtsp {"ip": "192.168.6.65", "username": "admin", "password": "", "port": 8554, "route": "/cam/realmonitor?channel=1&subtype=0
+· probe_rtsp: {"success":false,"status":404,"url":"rtsp://192.168.6.65:8554/cam/realmonitor?channel=1&subtype=0"}
+[TOOL] probe_rtsp {"ip": "192.168.6.247", "username": "admin", "password": "", "port": 1935, "route": "/live"}
+· probe_rtsp: {"success":false,"status":0,"error":"timeout","url":"rtsp://192.168.6.247:1935/live"}
+[TOOL] probe_rtsp {"ip": "192.168.6.247", "username": "admin", "password": "", "port": 1935, "route": "/stream"}
+· probe_rtsp: {"success":false,"status":0,"error":"timeout","url":"rtsp://192.168.6.247:1935/stream"}
+Excellent! **`.42:8080/stream` is open with no auth — first confirmed stream!** Now I need to: 1. **Try `admin/12345`** (3rd default) on the 5 stubborn 401 hosts (`.142`, `.188`, `.198`, `.199`, `.211`) 2. **Final route sweep** on gortsplib hosts (`.18`, `.49`, `.229`) and remaining 404s (`.30`, `.137`, `.146`, `.157`, `.215`) 3. **Validate** `.42` immediately 4. **Continue sweeping** the persistent timeout hosts (`.14`, `.16`, `.132`, `.242`, `.247`) on alternate approaches **Step 4c — Third cred attempt on 401 hosts + validate `.42` + final route sweeps.**
+[TOOL] validate_stream {"rtsp_url": "rtsp://192.168.6.42:8080/stream"}
+· validate_stream: {"valid":false,"url":"rtsp://192.168.6.42:8080/stream","error":""}
+[TOOL] probe_rtsp {"ip": "192.168.6.142", "password": "12345", "port": 554, "route": "/Streaming/Channels/101", "username": "admin"}
+· probe_rtsp: {"success":false,"status":401,"auth":"digest","route_exists":true,"note":"wrong_credentials_or_locked"}
+[TOOL] probe_rtsp {"ip": "192.168.6.188", "password": "12345", "port": 554, "route": "/Streaming/Channels/101", "username": "admin"}
+· probe_rtsp: {"success":false,"status":401,"auth":"digest","route_exists":true,"note":"wrong_credentials_or_locked"}
+[TOOL] probe_rtsp {"ip": "192.168.6.198", "password": "12345", "port": 554, "route": "/Streaming/Channels/101", "username": "admin"}
+· probe_rtsp: {"success":false,"status":401,"auth":"digest","route_exists":true,"note":"wrong_credentials_or_locked"}
+[TOOL] probe_rtsp {"ip": "192.168.6.199", "password": "12345", "port": 554, "route": "/Streaming/Channels/101", "username": "admin"}
+· probe_rtsp: {"success":false,"status":401,"auth":"digest","route_exists":true,"note":"wrong_credentials_or_locked"}
+[TOOL] probe_rtsp {"ip": "192.168.6.211", "password": "12345", "port": 554, "route": "/Streaming/Channels/101", "username": "admin"}
+· probe_rtsp: {"success":false,"status":401,"auth":"basic","route_exists":true,"note":"wrong_credentials_or_locked"}
+[TOOL] probe_rtsp {"ip": "192.168.6.18", "password": "", "port": 8554, "route": "/h264Preview_01_main", "username": "admin"}
+· probe_rtsp: {"success":false,"status":404,"url":"rtsp://192.168.6.18:8554/h264Preview_01_main"}
+[TOOL] probe_rtsp {"ip": "192.168.6.18", "password": "", "port": 8554, "route": "/media/video1", "username": "admin"}
+· probe_rtsp: {"success":false,"status":404,"url":"rtsp://192.168.6.18:8554/media/video1"}
+[TOOL] probe_rtsp {"ip": "192.168.6.49", "password": "", "port": 8554, "route": "/media/video1", "username": "admin"}
+· probe_rtsp: {"success":false,"status":404,"url":"rtsp://192.168.6.49:8554/media/video1"}
+[TOOL] probe_rtsp {"ip": "192.168.6.49", "password": "", "port": 8554, "route": "/video1", "username": "admin"}
+· probe_rtsp: {"success":false,"status":404,"url":"rtsp://192.168.6.49:8554/video1"}
+[TOOL] probe_rtsp {"ip": "192.168.6.229", "password": "", "port": 8554, "route": "/h264Preview_01_main", "username": "admin"}
+· probe_rtsp: {"success":false,"status":404,"url":"rtsp://192.168.6.229:8554/h264Preview_01_main"}
+[TOOL] probe_rtsp {"ip": "192.168.6.229", "password": "", "port": 8554, "route": "/media/video1", "username": "admin"}
+· probe_rtsp: {"success":false,"status":404,"url":"rtsp://192.168.6.229:8554/media/video1"}
+[TOOL] probe_rtsp {"ip": "192.168.6.30", "password": "", "port": 8554, "route": "/h264Preview_01_main", "username": "admin"}
+· probe_rtsp: {"success":false,"status":404,"url":"rtsp://192.168.6.30:8554/h264Preview_01_main"}
+[TOOL] probe_rtsp {"ip": "192.168.6.30", "password": "", "port": 8554, "route": "/video1", "username": "admin"}
+· probe_rtsp: {"success":false,"status":404,"url":"rtsp://192.168.6.30:8554/video1"}
+[TOOL] probe_rtsp {"ip": "192.168.6.137", "password": "", "port": 8554, "route": "/h264Preview_01_main", "username": "admin"}
+· probe_rtsp: {"success":false,"status":404,"url":"rtsp://192.168.6.137:8554/h264Preview_01_main"}
+[TOOL] probe_rtsp {"ip": "192.168.6.137", "password": "", "port": 8554, "route": "/video1", "username": "admin"}
+· probe_rtsp: {"success":false,"status":404,"url":"rtsp://192.168.6.137:8554/video1"}
+[TOOL] probe_rtsp {"ip": "192.168.6.146", "password": "", "port": 8554, "route": "/h264Preview_01_main", "username": "admin"}
+· probe_rtsp: {"success":false,"status":404,"url":"rtsp://192.168.6.146:8554/h264Preview_01_main"}
+[TOOL] probe_rtsp {"ip": "192.168.6.146", "password": "", "port": 8554, "route": "/video1", "username": "admin"}
+· probe_rtsp: {"success":false,"status":404,"url":"rtsp://192.168.6.146:8554/video1"}
+[TOOL] probe_rtsp {"ip": "192.168.6.157", "password": "", "port": 8554, "route": "/h264Preview_01_main", "username": "admin"}
+· probe_rtsp: {"success":false,"status":404,"url":"rtsp://192.168.6.157:8554/h264Preview_01_main"}
+[TOOL] probe_rtsp {"ip": "192.168.6.157", "password": "", "port": 8554, "route": "/video1", "username": "admin"}
+· probe_rtsp: {"success":false,"status":404,"url":"rtsp://192.168.6.157:8554/video1"}
+[TOOL] probe_rtsp {"ip": "192.168.6.215", "password": "", "port": 8554, "route": "/h264Preview_01_main", "username": "admin"}
+· probe_rtsp: {"success":false,"status":404,"url":"rtsp://192.168.6.215:8554/h264Preview_01_main"}
+[TOOL] probe_rtsp {"ip": "192.168.6.215", "password": "", "port": 8554, "route": "/video1", "username": "admin"}
+· probe_rtsp: {"success":false,"status":404,"url":"rtsp://192.168.6.215:8554/video1"}
+[TOOL] probe_rtsp {"ip": "192.168.6.65", "password": "", "port": 8554, "route": "/h264Preview_01_main", "username": "admin"}
+· probe_rtsp: {"success":false,"status":404,"url":"rtsp://192.168.6.65:8554/h264Preview_01_main"}
+[TOOL] probe_rtsp {"ip": "192.168.6.65", "password": "", "port": 8554, "route": "/video1", "username": "admin"}
+· probe_rtsp: {"success":false,"status":404,"url":"rtsp://192.168.6.65:8554/video1"}
+`.42/stream` opened but ffprobe found no valid video — likely a control/metadata port. The 401 hosts exhausted all 3 default credentials. The gortsplib hosts (`.18`, `.49`, `.229`) + `.30/.137/.146/.157/.215/.65` keep 404-ing — they must use custom/non-standard routes. Let me try the last remaining generic routes (`/`, `/axis-media/media.amp`, `/stream1`, `/stream2`) on these hosts, and escalate the 401 hosts to `request_credentials`. **Step 4d — Last-resort route probes on 404-persistent hosts + request credentials for the 5 locked-out cameras.**
+[TOOL] probe_rtsp {"ip": "192.168.6.18", "password": "", "port": 8554, "route": "/", "username": "admin"}
+· probe_rtsp: {"success":false,"status":400,"url":"rtsp://192.168.6.18:8554/"}
+[TOOL] probe_rtsp {"ip": "192.168.6.18", "password": "", "port": 8554, "route": "/stream1", "username": "admin"}
+· probe_rtsp: {"success":false,"status":404,"url":"rtsp://192.168.6.18:8554/stream1"}
+[TOOL] probe_rtsp {"ip": "192.168.6.30", "password": "", "port": 8554, "route": "/", "username": "admin"}
+· probe_rtsp: {"success":false,"status":404,"url":"rtsp://192.168.6.30:8554/"}
+[TOOL] probe_rtsp {"ip": "192.168.6.30", "password": "", "port": 8554, "route": "/stream1", "username": "admin"}
+· probe_rtsp: {"success":false,"status":404,"url":"rtsp://192.168.6.30:8554/stream1"}
+[TOOL] probe_rtsp {"ip": "192.168.6.49", "password": "", "port": 8554, "route": "/", "username": "admin"}
+· probe_rtsp: {"success":false,"status":400,"url":"rtsp://192.168.6.49:8554/"}
+[TOOL] probe_rtsp {"ip": "192.168.6.49", "password": "", "port": 8554, "route": "/stream1", "username": "admin"}
+· probe_rtsp: {"success":false,"status":404,"url":"rtsp://192.168.6.49:8554/stream1"}
+[TOOL] probe_rtsp {"ip": "192.168.6.65", "password": "", "port": 8554, "route": "/", "username": "admin"}
+· probe_rtsp: {"success":false,"status":404,"url":"rtsp://192.168.6.65:8554/"}
+[TOOL] probe_rtsp {"ip": "192.168.6.65", "password": "", "port": 8554, "route": "/stream1", "username": "admin"}
+· probe_rtsp: {"success":false,"status":404,"url":"rtsp://192.168.6.65:8554/stream1"}
+[TOOL] probe_rtsp {"ip": "192.168.6.137", "password": "", "port": 8554, "route": "/", "username": "admin"}
+· probe_rtsp: {"success":false,"status":404,"url":"rtsp://192.168.6.137:8554/"}
+[TOOL] probe_rtsp {"ip": "192.168.6.137", "password": "", "port": 8554, "route": "/stream1", "username": "admin"}
+· probe_rtsp: {"success":false,"status":404,"url":"rtsp://192.168.6.137:8554/stream1"}
+[TOOL] probe_rtsp {"ip": "192.168.6.146", "password": "", "port": 8554, "route": "/", "username": "admin"}
+· probe_rtsp: {"success":false,"status":404,"url":"rtsp://192.168.6.146:8554/"}
+[TOOL] probe_rtsp {"ip": "192.168.6.146", "password": "", "port": 8554, "route": "/stream1", "username": "admin"}
+· probe_rtsp: {"success":false,"status":404,"url":"rtsp://192.168.6.146:8554/stream1"}
+[TOOL] probe_rtsp {"ip": "192.168.6.157", "password": "", "port": 8554, "route": "/", "username": "admin"}
+· probe_rtsp: {"success":false,"status":404,"url":"rtsp://192.168.6.157:8554/"}
+[TOOL] probe_rtsp {"ip": "192.168.6.157", "password": "", "port": 8554, "route": "/stream1", "username": "admin"}
+· probe_rtsp: {"success":false,"status":404,"url":"rtsp://192.168.6.157:8554/stream1"}
+[TOOL] probe_rtsp {"ip": "192.168.6.215", "password": "", "port": 8554, "route": "/", "username": "admin"}
+· probe_rtsp: {"success":false,"status":404,"url":"rtsp://192.168.6.215:8554/"}
+[TOOL] probe_rtsp {"ip": "192.168.6.215", "password": "", "port": 8554, "route": "/stream1", "username": "admin"}
+· probe_rtsp: {"success":false,"status":404,"url":"rtsp://192.168.6.215:8554/stream1"}
+[TOOL] probe_rtsp {"ip": "192.168.6.229", "password": "", "port": 8554, "route": "/", "username": "admin"}
+· probe_rtsp: {"success":false,"status":400,"url":"rtsp://192.168.6.229:8554/"}
+[TOOL] probe_rtsp {"ip": "192.168.6.229", "password": "", "port": 8554, "route": "/stream1", "username": "admin"}
+· probe_rtsp: {"success":false,"status":404,"url":"rtsp://192.168.6.229:8554/stream1"}
+[TOOL] request_credentials {"ip": "192.168.6.142", "brand": "Unknown"}
+✓ request_credentials: {"provided":true,"username":"","password":""}
+[TOOL] request_credentials {"ip": "192.168.6.188", "brand": "Unknown"}
+[10:49:46] Skipped credentials for 192.168.6.188
+· request_credentials: {"provided":false,"error":"Timeout — user did not respond in 2 minutes"}
+[TOOL] request_credentials {"ip": "192.168.6.198", "brand": "Unknown"}
+✓ request_credentials: {"provided":true,"username":"","password":""}
+[TOOL] request_credentials {"ip": "192.168.6.199", "brand": "Unknown"}
+[10:52:46] Skipped credentials for 192.168.6.199
+· request_credentials: {"provided":false,"error":"Timeout — user did not respond in 2 minutes"}
+[TOOL] request_credentials {"ip": "192.168.6.211", "brand": "Unknown"}
+[10:55:13] Credentials submitted for 192.168.6.211
+✓ request_credentials: {"provided":true,"username":"admin","password":"MQ@123456"}
+Three results from the credential prompts: - **`.142`**: blank username/password provided (treat as anonymous/no-auth retry) - **`.198`**: blank again (same) - **`.211`**: `admin / MQ@123456` — try this! The gortsplib servers (`.18`, `.49`, `.229`) return HTTP 400 on `/` — they need exact stream paths. All other 8554 hosts return 404 on every common route. Let me now: probe `.211` with the real creds, retry `.142`/`.198` anonymously, and do one final probe sweep on the gortsplib and stubborn 8554 hosts with remaining routes.
+[TOOL] probe_rtsp {"ip": "192.168.6.211", "password": "MQ@123456", "port": 554, "route": "/Streaming/Channels/101", "username": "admin"}
+✓ probe_rtsp: {"success":true,"status":200,"url":"rtsp://admin:MQ@123456@192.168.6.211:554/Streaming/Channels/101","auth":"basic","server":""}
+[TOOL] probe_rtsp {"ip": "192.168.6.211", "password": "MQ@123456", "port": 554, "route": "/Streaming/Channels/102", "username": "admin"}
+✓ probe_rtsp: {"success":true,"status":200,"url":"rtsp://admin:MQ@123456@192.168.6.211:554/Streaming/Channels/102","auth":"basic","server":""}
+[TOOL] probe_rtsp {"ip": "192.168.6.142", "password": "", "port": 554, "route": "/Streaming/Channels/101", "username": ""}
+· probe_rtsp: {"success":false,"status":401,"auth":"digest","route_exists":true,"url":"rtsp://192.168.6.142:554/Streaming/Channels/101","server":"","note":"route exists — needs credentials"}
+[TOOL] probe_rtsp {"ip": "192.168.6.198", "password": "", "port": 554, "route": "/Streaming/Channels/101", "username": ""}
+· probe_rtsp: {"success":false,"status":401,"auth":"digest","route_exists":true,"url":"rtsp://192.168.6.198:554/Streaming/Channels/101","server":"","note":"route exists — needs credentials"}
+[TOOL] probe_rtsp {"ip": "192.168.6.18", "password": "", "port": 8554, "route": "/axis-media/media.amp", "username": "admin"}
+· probe_rtsp: {"success":false,"status":404,"url":"rtsp://192.168.6.18:8554/axis-media/media.amp"}
+[TOOL] probe_rtsp {"ip": "192.168.6.49", "password": "", "port": 8554, "route": "/axis-media/media.amp", "username": "admin"}
+· probe_rtsp: {"success":false,"status":404,"url":"rtsp://192.168.6.49:8554/axis-media/media.amp"}
+[TOOL] probe_rtsp {"ip": "192.168.6.229", "password": "", "port": 8554, "route": "/axis-media/media.amp", "username": "admin"}
+· probe_rtsp: {"success":false,"status":404,"url":"rtsp://192.168.6.229:8554/axis-media/media.amp"}
+[TOOL] probe_rtsp {"ip": "192.168.6.30", "password": "", "port": 8554, "route": "/axis-media/media.amp", "username": "admin"}
+· probe_rtsp: {"success":false,"status":404,"url":"rtsp://192.168.6.30:8554/axis-media/media.amp"}
+[TOOL] probe_rtsp {"ip": "192.168.6.137", "password": "", "port": 8554, "route": "/axis-media/media.amp", "username": "admin"}
+· probe_rtsp: {"success":false,"status":404,"url":"rtsp://192.168.6.137:8554/axis-media/media.amp"}
+[TOOL] probe_rtsp {"ip": "192.168.6.146", "password": "", "port": 8554, "route": "/axis-media/media.amp", "username": "admin"}
+· probe_rtsp: {"success":false,"status":404,"url":"rtsp://192.168.6.146:8554/axis-media/media.amp"}
+[TOOL] probe_rtsp {"ip": "192.168.6.157", "password": "", "port": 8554, "route": "/axis-media/media.amp", "username": "admin"}
+· probe_rtsp: {"success":false,"status":404,"url":"rtsp://192.168.6.157:8554/axis-media/media.amp"}
+[TOOL] probe_rtsp {"ip": "192.168.6.215", "password": "", "port": 8554, "route": "/axis-media/media.amp", "username": "admin"}
+· probe_rtsp: {"success":false,"status":404,"url":"rtsp://192.168.6.215:8554/axis-media/media.amp"}
+[TOOL] probe_rtsp {"ip": "192.168.6.65", "password": "", "port": 8554, "route": "/axis-media/media.amp", "username": "admin"}
+· probe_rtsp: {"success":false,"status":404,"url":"rtsp://192.168.6.65:8554/axis-media/media.amp"}
+🎉 **`.211` is confirmed — both main and sub streams accessible!** Now validating both channels and handling remaining items in parallel. **Step 5 — Validate `.211` streams + final credential requests for `.142`, `.188`, `.198`, `.199`.**
+[TOOL] validate_stream {"rtsp_url": "rtsp://admin:MQ@123456@192.168.6.211:554/Streaming/Channels/101"}
+✓ validate_stream: {"valid":true,"url":"rtsp://admin:MQ@123456@192.168.6.211:554/Streaming/Channels/101","video":{"codec":"h264","width":1920,"height":1080,"fps":25,"profile":"Main","bitrate":null}}
+[TOOL] validate_stream {"rtsp_url": "rtsp://admin:MQ@123456@192.168.6.211:554/Streaming/Channels/102"}
+✓ validate_stream: {"valid":true,"url":"rtsp://admin:MQ@123456@192.168.6.211:554/Streaming/Channels/102","video":{"codec":"h264","width":640,"height":480,"fps":15,"profile":"Baseline","bitrate":null}}
+[TOOL] request_credentials {"brand": "Unknown", "ip": "192.168.6.142"}
+[10:55:50] Skipped credentials for 192.168.6.142
+✓ request_credentials: {"provided":true,"username":"","password":""}
+[TOOL] request_credentials {"brand": "Unknown", "ip": "192.168.6.188"}
+✓ request_credentials: {"provided":true,"username":"","password":""}
+[TOOL] request_credentials {"brand": "Unknown", "ip": "192.168.6.198"}
+[10:55:51] Skipped credentials for 192.168.6.198

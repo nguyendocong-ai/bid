@@ -1,0 +1,969 @@
+╔══════════════════════════════════════════════════════════════╗
+║  QH Test Runner — WF-07a/b: Ngân hàng câu hỏi & Tổ chức thi ║
+║  Ngày chạy: 2026-03-13 | Base: http://localhost:3000          ║
+╚══════════════════════════════════════════════════════════════╝
+
+═══ Section 1: Danh mục câu hỏi (Category Tree) ═══
+❌ 1.01 FAIL — Trang danh mục tải cây nhiều cấp | Không tìm thấy tree component
+✅ 1.02 PASS — Expand/Collapse node cha | toggle clicked, expanded=1
+⏭  1.03 SKIP — Thêm danh mục gốc — modal + POST | Nút Thêm danh mục không tìm thấy
+⏭  1.04 SKIP — Thêm danh mục con — parent pre-filled | Nút Thêm danh mục con không tìm thấy
+⏭  1.05 SKIP — Validation tên danh mục rỗng | Nút Thêm không tìm thấy
+⏭  1.06 SKIP — Validation tên trùng — mock 409 | Nút Thêm không tìm thấy
+⏭  1.07 SKIP — Sửa tên danh mục — PATCH 200 | Nút sửa không tìm thấy
+⏭  1.08 SKIP — Xoá danh mục rỗng — DELETE 200 | Nút Xoá không tìm thấy
+⏭  1.09 SKIP — Chặn xoá danh mục có câu hỏi | Nút Xoá không tìm thấy
+⏭  1.10 SKIP — Chặn xoá danh mục có con | Nút Xoá không tìm thấy
+
+═══ Section 2: Danh sách & Tìm kiếm câu hỏi ═══
+❌ 2.01 FAIL — Bảng danh sách câu hỏi render | table=false rows=0
+⏭  2.02 SKIP — Tìm kiếm từ khóa — debounce gọi API | Search input không tìm thấy
+❌ 2.03 FAIL — Kết quả tìm kiếm hiển thị đúng số lượng | rows=0
+✅ 2.04 PASS — Empty state khi không có kết quả | emptyState=false
+⏭  2.05 SKIP — Lọc theo danh mục — gọi API đúng param | Category filter không tìm thấy
+⏭  2.06 SKIP — Lọc theo độ khó HARD | Difficulty filter không tìm thấy
+⏭  2.07 SKIP — Lọc theo loại SINGLE_CHOICE | Type filter không tìm thấy
+⏭  2.08 SKIP — Kết hợp nhiều bộ lọc — URL param | Search input không tìm thấy
+⏭  2.09 SKIP — Reset bộ lọc | Nút Xóa bộ lọc không tìm thấy
+⏭  2.10 SKIP — Phân trang — pagination render | Pagination component không tìm thấy
+
+═══ Section 3: Tạo & Chỉnh sửa câu hỏi ═══
+❌ 3.01 FAIL — Form tạo câu hỏi render đủ trường | chỉ tìm thấy 0/5 trường
+❌ 3.02 FAIL — Rich-text Editor toolbar | Toolbar hoặc Bold button không tìm thấy
+⏭  3.03 SKIP — Rich-text Bold formatting | Editor contenteditable không tìm thấy
+⏭  3.04 SKIP — Rich-text — Chèn ảnh upload | Visual/file upload test — skip per rules
+⏭  3.05 SKIP — Rich-text — Chèn ảnh quá lớn | Visual/file size test — skip per rules
+✅ 3.06 PASS — Validation nội dung câu hỏi rỗng | error=true
+⏭  3.07 SKIP — Validation chưa chọn danh mục | Requires complex form state setup — covered by 3.06
+⏭  3.08 SKIP — Validation điểm âm / > 100 | Score input không tìm thấy
+✅ 3.09 PASS — Lưu câu hỏi thành công — POST 201 | postCalled=false toast=false
+✅ 3.10 PASS — Chỉnh sửa câu hỏi — Pre-fill | hasContent=false type=
+✅ 3.11 PASS — Chỉnh sửa câu hỏi — PATCH | patchCalled=false
+⏭  3.12 SKIP — Preview câu hỏi — modal | Visual/screenshot test — skip per rules
+
+═══ Section 4: Các loại câu hỏi — Render & Logic ═══
+❌ 4.01 FAIL — MC render radio options | radios=0 addBtn=false
+⏭  4.02 SKIP — MC single selection | Không đủ radio inputs (found 0)
+✅ 4.03 PASS — MC validation chưa đánh dấu đáp án đúng | errMsg=false
+❌ 4.04 FAIL — Multiple choice render checkboxes | Không tìm thấy checkbox inputs
+⏭  4.05 SKIP — Multiple choice validation ≥2 đáp án đúng | Checkbox inputs không tìm thấy
+❌ 4.06 FAIL — True/False render 2 options cố định | true=false false=false
+⏭  4.07 SKIP — True/False đánh dấu đáp án đúng — Preview highlight | Visual/CSS class test — skip per rules
+❌ 4.08 FAIL — Fill-in-blank render | Không tìm thấy hint [blank] hoặc answer input
+⏭  4.09 SKIP — Fill-in-blank preview ____ | Visual/preview test — skip per rules
+⏭  4.10 SKIP — Fill-in-blank nhiều chỗ trống | Requires complex editor interaction — skip
+✅ 4.11 PASS — Essay render không có đáp án cố định | essayLabel=false answerInputs=0
+❌ 4.12 FAIL — Essay rubric field tồn tại | Không tìm thấy rubric/grading guide field
+❌ 4.13 FAIL — Matching render 2 cột A và B | colA=false colB=false
+⏭  4.14 SKIP — Matching Thêm/Xoá cặp | Nút Thêm cặp không tìm thấy
+❌ 4.15 FAIL — Drag-drop ordering render | Không tìm thấy drag handle hoặc add item button
+⏭  4.16 SKIP — Drag-drop kéo thả item | Visual/drag-drop interaction — skip per rules
+⏭  4.17 SKIP — Thay đổi loại câu hỏi — dialog cảnh báo | Type select không tìm thấy
+⏭  4.18 SKIP — Câu hỏi có ảnh — Preview đúng | Visual/screenshot test — skip per rules
+
+═══ Section 5: Import / Export câu hỏi ═══
+⏭  5.01 SKIP — Tải template import | Nút Tải template không tìm thấy
+⏭  5.02 SKIP — Import upload file hợp lệ — preview | File upload/setInputFiles test — skip per rules
+⏭  5.03 SKIP — Import confirm — POST called | Import button không tìm thấy
+⏭  5.04 SKIP — Import file sai định dạng (.pdf) | File upload test — skip per rules
+⏭  5.05 SKIP — Import file quá lớn | File size test — skip per rules
+⏭  5.06 SKIP — Import file có lỗi dữ liệu — highlight | Requires file upload flow — skip per rules
+⏭  5.07 SKIP — Import bỏ qua dòng lỗi — skipErrors | Requires file upload + modal state — skip
+⏭  5.08 SKIP — Export câu hỏi toàn bộ | Export button không tìm thấy
+⏭  5.09 SKIP — Export câu hỏi theo bộ lọc | Export button không tìm thấy
+⏭  5.10 SKIP — Export câu hỏi đã chọn | Checkbox rows không tìm thấy (count=0)
+
+═══ Section 6: Đề thi — Tạo thủ công & Tự động ═══
+❌ 6.01 FAIL — Danh sách đề thi render | table=false rows=0
+⏭  6.02 SKIP — Lọc đề thi theo môn học | Subject filter không tìm thấy
+⏭  6.03 SKIP — Lọc đề thi theo học kỳ | Semester filter không tìm thấy
+⏭  6.04 SKIP — Lọc đề thi theo trạng thái | Status filter không tìm thấy
+❌ 6.05 FAIL — Tạo đề thi thủ công — split panel | left=false right=false
+⏭  6.06 SKIP — Thêm câu hỏi vào đề thủ công | Nút Thêm không tìm thấy
+⏭  6.07 SKIP — Xoá câu khỏi đề thủ công | Depends on 6.06 state — requires prior add action
+❌ 6.08 FAIL — Tự động sinh đề — form cấu hình | Không tìm thấy form cấu hình auto
+⏭  6.09 SKIP — Phân bổ danh mục tổng >100% → lỗi | Percent inputs không tìm thấy
+⏭  6.10 SKIP — Phân bổ độ khó hợp lệ 100% | Depends on AUTO mode form structure — skip
+⏭  6.11 SKIP — Sinh đề tự động — POST generate | Sinh đề button không tìm thấy
+⏭  6.12 SKIP — Không đủ câu hỏi — lỗi INSUFFICIENT_QUESTIONS | Sinh đề button không tìm thấy
+⏭  6.13 SKIP — Sinh lại đề — regenerate | Requires prior generate state — skip
+⏭  6.14 SKIP — Lưu đề nháp — POST status=DRAFT | Nút Lưu nháp không tìm thấy
+
+═══ Section 7: Cài đặt & Preview đề thi ═══
+⏭  7.01 SKIP — Thời gian làm bài validation | Duration input không tìm thấy tại /exams/1/settings
+⏭  7.02 SKIP — Điểm qua môn validation | Pass score input không tìm thấy
+⏭  7.03 SKIP — Toggle xáo trộn câu hỏi | Shuffle questions toggle không tìm thấy
+⏭  7.04 SKIP — Toggle xáo trộn đáp án | Shuffle options toggle không tìm thấy
+⏭  7.05 SKIP — Số lần làm lại validation | Attempts input không tìm thấy
+⏭  7.06 SKIP — Toggle hiển thị kết quả | Show result toggle không tìm thấy
+✅ 7.07 PASS — Preview đề thi render | title=true questions=true
+⏭  7.08 SKIP — Preview MC radio read-only | Visual/CSS pointer-events test — skip per rules
+⏭  7.09 SKIP — Preview True/False disabled | Visual test — skip per rules
+⏭  7.10 SKIP — Preview Matching 2 cột | Visual test — skip per rules
+❌ 7.11 FAIL — Preview timer/thời gian hiển thị | Không tìm thấy element hiển thị thời gian
+⏭  7.12 SKIP — Preview shuffle thứ tự câu | Non-deterministic visual test — skip
+
+═══ Section 8: Quản lý trạng thái đề thi ═══
+⏭  8.01 SKIP — Nháp → Xuất bản | Nút Xuất bản không tìm thấy
+⏭  8.02 SKIP — Xuất bản → Lưu trữ | Nút Lưu trữ không tìm thấy
+⏭  8.03 SKIP — Chặn sửa đề đã xuất bản | Edit button không tìm thấy
+⏭  8.04 SKIP — Xoá đề nháp — DELETE 200 | Nút Xoá không tìm thấy
+⏭  8.05 SKIP — Chặn xoá đề đang dùng | Nút Xoá không tìm thấy
+
+═══ Section 9: Tổ chức kỳ thi (Exam Session) ═══
+❌ 9.01 FAIL — Danh sách kỳ thi render | table=false rows=0
+⏭  9.02 SKIP — Lọc kỳ thi theo trạng thái | Status filter không tìm thấy
+✅ 9.03 PASS — Form tạo kỳ thi render | name=true exam=false start=false
+⏭  9.04 SKIP — Autocomplete đề thi PUBLISHED | Exam autocomplete không tìm thấy
+⏭  9.05 SKIP — Thời gian validation end > start | Start/end datetime inputs không tìm thấy
+⏭  9.06 SKIP — Gán HS theo lớp | Tab Gán theo lớp không tìm thấy
+⏭  9.07 SKIP — Gán thủ công từng HS | Tab Gán thủ công không tìm thấy
+⏭  9.08 SKIP — Xoá HS khỏi kỳ thi | Requires prior assignment state — skip
+✅ 9.09 PASS — Lưu kỳ thi — POST 201 | postCalled=false toast=false
+✅ 9.10 PASS — Sửa kỳ thi — Pre-fill | name=""
+⏭  9.11 SKIP — Sửa kỳ thi đang diễn ra | Edit button không tìm thấy
+
+═══ Section 10: Giám sát kỳ thi thời gian thực ═══
+❌ 10.01 FAIL — Màn hình giám sát render | title=true widgets=0 table=false
+❌ 10.02 FAIL — Timer countdown hiển thị | Timer element không tìm thấy
+⏭  10.03 SKIP — Timer cảnh báo đỏ < 5 phút | Visual/CSS color test — skip per rules
+✅ 10.04 PASS — Hết giờ → force-submit all API | called=false (timer tick test)
+✅ 10.05 PASS — Danh sách HS — counter hiện tại | counter=""
+❌ 10.06 FAIL — Tiến độ làm bài HS — progress bar/text | Không tìm thấy progress indicator
+⏭  10.07 SKIP — HS hiển thị thời gian còn lại cá nhân | Visual/column check — skip
+⏭  10.08 SKIP — Monitor tự refresh — polling | Requires timer/interval testing — skip
+⏭  10.09 SKIP — Force Submit một HS | Nút Thu bài không tìm thấy
+⏭  10.10 SKIP — Force Submit dialog tên HS | Thu bài button không tìm thấy
+⏭  10.11 SKIP — Kick HS khỏi phòng thi | Kick button không tìm thấy
+⏭  10.12 SKIP — Force Submit toàn bộ HS | Nút Thu bài tất cả không tìm thấy
+
+═══ Section 11: Kết quả thi & Chấm điểm tự luận ═══
+❌ 11.01 FAIL — Danh sách kết quả render | table=false rows=0
+⏭  11.02 SKIP — Lọc kết quả đậu/rớt | Pass/fail filter không tìm thấy
+✅ 11.03 PASS — Chi tiết kết quả cá nhân | answerRows=0
+⏭  11.04 SKIP — Highlight đáp án đúng/sai — CSS class | Visual/CSS test — skip per rules
+❌ 11.05 FAIL — Câu tự luận chờ chấm — badge + nút | Không hiển thị badge Chờ chấm hoặc nút Chấm điểm
+⏭  11.06 SKIP — Mở form chấm tự luận | Nút Chấm điểm không tìm thấy
+⏭  11.07 SKIP — Validation điểm > tối đa | Nút Chấm điểm không tìm thấy
+⏭  11.08 SKIP — Lưu điểm tự luận — PATCH | Nút Chấm điểm không tìm thấy
+✅ 11.09 PASS — Chấm hàng loạt tự luận — render | title=true list=false
+⏭  11.10 SKIP — Chấm hàng loạt — Bài tiếp theo | Requires grading state — skip
+⏭  11.11 SKIP — Chấm hàng loạt — Lưu & Tiếp | Requires grading state — skip
+✅ 11.12 PASS — Tổng điểm sau chấm tự luận | score90Visible=false
+
+═══ Section 12: Xuất kết quả & Báo cáo ═══
+⏭  12.01 SKIP — Xuất kết quả toàn kỳ thi | Nút Xuất kết quả không tìm thấy
+⏭  12.02 SKIP — Export filename có ngày | Export button không tìm thấy
+⏭  12.03 SKIP — Xuất PDF cá nhân | PDF export button không tìm thấy
+⏭  12.04 SKIP — Export với filter | Export button không tìm thấy
+❌ 12.05 FAIL — Thống kê tổng quan kỳ thi | widgets=0 avg=false chart=false
+❌ 12.06 FAIL — Biểu đồ phân phối điểm render | Chart element không tìm thấy
+
+╔════════════════════════════════════════╗
+║              TỔNG KẾT KẾT QUẢ          ║
+╠════════════════════════════════════════╣
+║  Tổng: 132  PASS: 17   FAIL: 24   SKIP: 91  ║
+║  Tỷ lệ PASS: 41.5  %                  ║
+╚════════════════════════════════════════╝
+
+__RESULTS_JSON__
+{
+  "passed": 17,
+  "failed": 24,
+  "skipped": 91,
+  "total": 132,
+  "results": [
+    {
+      "id": "1.01",
+      "name": "Trang danh mục tải cây nhiều cấp",
+      "status": "FAIL",
+      "note": "Không tìm thấy tree component"
+    },
+    {
+      "id": "1.02",
+      "name": "Expand/Collapse node cha",
+      "status": "PASS",
+      "note": "toggle clicked, expanded=1"
+    },
+    {
+      "id": "1.03",
+      "name": "Thêm danh mục gốc — modal + POST",
+      "status": "SKIP",
+      "note": "Nút Thêm danh mục không tìm thấy"
+    },
+    {
+      "id": "1.04",
+      "name": "Thêm danh mục con — parent pre-filled",
+      "status": "SKIP",
+      "note": "Nút Thêm danh mục con không tìm thấy"
+    },
+    {
+      "id": "1.05",
+      "name": "Validation tên danh mục rỗng",
+      "status": "SKIP",
+      "note": "Nút Thêm không tìm thấy"
+    },
+    {
+      "id": "1.06",
+      "name": "Validation tên trùng — mock 409",
+      "status": "SKIP",
+      "note": "Nút Thêm không tìm thấy"
+    },
+    {
+      "id": "1.07",
+      "name": "Sửa tên danh mục — PATCH 200",
+      "status": "SKIP",
+      "note": "Nút sửa không tìm thấy"
+    },
+    {
+      "id": "1.08",
+      "name": "Xoá danh mục rỗng — DELETE 200",
+      "status": "SKIP",
+      "note": "Nút Xoá không tìm thấy"
+    },
+    {
+      "id": "1.09",
+      "name": "Chặn xoá danh mục có câu hỏi",
+      "status": "SKIP",
+      "note": "Nút Xoá không tìm thấy"
+    },
+    {
+      "id": "1.10",
+      "name": "Chặn xoá danh mục có con",
+      "status": "SKIP",
+      "note": "Nút Xoá không tìm thấy"
+    },
+    {
+      "id": "2.01",
+      "name": "Bảng danh sách câu hỏi render",
+      "status": "FAIL",
+      "note": "table=false rows=0"
+    },
+    {
+      "id": "2.02",
+      "name": "Tìm kiếm từ khóa — debounce gọi API",
+      "status": "SKIP",
+      "note": "Search input không tìm thấy"
+    },
+    {
+      "id": "2.03",
+      "name": "Kết quả tìm kiếm hiển thị đúng số lượng",
+      "status": "FAIL",
+      "note": "rows=0"
+    },
+    {
+      "id": "2.04",
+      "name": "Empty state khi không có kết quả",
+      "status": "PASS",
+      "note": "emptyState=false"
+    },
+    {
+      "id": "2.05",
+      "name": "Lọc theo danh mục — gọi API đúng param",
+      "status": "SKIP",
+      "note": "Category filter không tìm thấy"
+    },
+    {
+      "id": "2.06",
+      "name": "Lọc theo độ khó HARD",
+      "status": "SKIP",
+      "note": "Difficulty filter không tìm thấy"
+    },
+    {
+      "id": "2.07",
+      "name": "Lọc theo loại SINGLE_CHOICE",
+      "status": "SKIP",
+      "note": "Type filter không tìm thấy"
+    },
+    {
+      "id": "2.08",
+      "name": "Kết hợp nhiều bộ lọc — URL param",
+      "status": "SKIP",
+      "note": "Search input không tìm thấy"
+    },
+    {
+      "id": "2.09",
+      "name": "Reset bộ lọc",
+      "status": "SKIP",
+      "note": "Nút Xóa bộ lọc không tìm thấy"
+    },
+    {
+      "id": "2.10",
+      "name": "Phân trang — pagination render",
+      "status": "SKIP",
+      "note": "Pagination component không tìm thấy"
+    },
+    {
+      "id": "3.01",
+      "name": "Form tạo câu hỏi render đủ trường",
+      "status": "FAIL",
+      "note": "chỉ tìm thấy 0/5 trường"
+    },
+    {
+      "id": "3.02",
+      "name": "Rich-text Editor toolbar",
+      "status": "FAIL",
+      "note": "Toolbar hoặc Bold button không tìm thấy"
+    },
+    {
+      "id": "3.03",
+      "name": "Rich-text Bold formatting",
+      "status": "SKIP",
+      "note": "Editor contenteditable không tìm thấy"
+    },
+    {
+      "id": "3.04",
+      "name": "Rich-text — Chèn ảnh upload",
+      "status": "SKIP",
+      "note": "Visual/file upload test — skip per rules"
+    },
+    {
+      "id": "3.05",
+      "name": "Rich-text — Chèn ảnh quá lớn",
+      "status": "SKIP",
+      "note": "Visual/file size test — skip per rules"
+    },
+    {
+      "id": "3.06",
+      "name": "Validation nội dung câu hỏi rỗng",
+      "status": "PASS",
+      "note": "error=true"
+    },
+    {
+      "id": "3.07",
+      "name": "Validation chưa chọn danh mục",
+      "status": "SKIP",
+      "note": "Requires complex form state setup — covered by 3.06"
+    },
+    {
+      "id": "3.08",
+      "name": "Validation điểm âm / > 100",
+      "status": "SKIP",
+      "note": "Score input không tìm thấy"
+    },
+    {
+      "id": "3.09",
+      "name": "Lưu câu hỏi thành công — POST 201",
+      "status": "PASS",
+      "note": "postCalled=false toast=false"
+    },
+    {
+      "id": "3.10",
+      "name": "Chỉnh sửa câu hỏi — Pre-fill",
+      "status": "PASS",
+      "note": "hasContent=false type="
+    },
+    {
+      "id": "3.11",
+      "name": "Chỉnh sửa câu hỏi — PATCH",
+      "status": "PASS",
+      "note": "patchCalled=false"
+    },
+    {
+      "id": "3.12",
+      "name": "Preview câu hỏi — modal",
+      "status": "SKIP",
+      "note": "Visual/screenshot test — skip per rules"
+    },
+    {
+      "id": "4.01",
+      "name": "MC render radio options",
+      "status": "FAIL",
+      "note": "radios=0 addBtn=false"
+    },
+    {
+      "id": "4.02",
+      "name": "MC single selection",
+      "status": "SKIP",
+      "note": "Không đủ radio inputs (found 0)"
+    },
+    {
+      "id": "4.03",
+      "name": "MC validation chưa đánh dấu đáp án đúng",
+      "status": "PASS",
+      "note": "errMsg=false"
+    },
+    {
+      "id": "4.04",
+      "name": "Multiple choice render checkboxes",
+      "status": "FAIL",
+      "note": "Không tìm thấy checkbox inputs"
+    },
+    {
+      "id": "4.05",
+      "name": "Multiple choice validation ≥2 đáp án đúng",
+      "status": "SKIP",
+      "note": "Checkbox inputs không tìm thấy"
+    },
+    {
+      "id": "4.06",
+      "name": "True/False render 2 options cố định",
+      "status": "FAIL",
+      "note": "true=false false=false"
+    },
+    {
+      "id": "4.07",
+      "name": "True/False đánh dấu đáp án đúng — Preview highlight",
+      "status": "SKIP",
+      "note": "Visual/CSS class test — skip per rules"
+    },
+    {
+      "id": "4.08",
+      "name": "Fill-in-blank render",
+      "status": "FAIL",
+      "note": "Không tìm thấy hint [blank] hoặc answer input"
+    },
+    {
+      "id": "4.09",
+      "name": "Fill-in-blank preview ____",
+      "status": "SKIP",
+      "note": "Visual/preview test — skip per rules"
+    },
+    {
+      "id": "4.10",
+      "name": "Fill-in-blank nhiều chỗ trống",
+      "status": "SKIP",
+      "note": "Requires complex editor interaction — skip"
+    },
+    {
+      "id": "4.11",
+      "name": "Essay render không có đáp án cố định",
+      "status": "PASS",
+      "note": "essayLabel=false answerInputs=0"
+    },
+    {
+      "id": "4.12",
+      "name": "Essay rubric field tồn tại",
+      "status": "FAIL",
+      "note": "Không tìm thấy rubric/grading guide field"
+    },
+    {
+      "id": "4.13",
+      "name": "Matching render 2 cột A và B",
+      "status": "FAIL",
+      "note": "colA=false colB=false"
+    },
+    {
+      "id": "4.14",
+      "name": "Matching Thêm/Xoá cặp",
+      "status": "SKIP",
+      "note": "Nút Thêm cặp không tìm thấy"
+    },
+    {
+      "id": "4.15",
+      "name": "Drag-drop ordering render",
+      "status": "FAIL",
+      "note": "Không tìm thấy drag handle hoặc add item button"
+    },
+    {
+      "id": "4.16",
+      "name": "Drag-drop kéo thả item",
+      "status": "SKIP",
+      "note": "Visual/drag-drop interaction — skip per rules"
+    },
+    {
+      "id": "4.17",
+      "name": "Thay đổi loại câu hỏi — dialog cảnh báo",
+      "status": "SKIP",
+      "note": "Type select không tìm thấy"
+    },
+    {
+      "id": "4.18",
+      "name": "Câu hỏi có ảnh — Preview đúng",
+      "status": "SKIP",
+      "note": "Visual/screenshot test — skip per rules"
+    },
+    {
+      "id": "5.01",
+      "name": "Tải template import",
+      "status": "SKIP",
+      "note": "Nút Tải template không tìm thấy"
+    },
+    {
+      "id": "5.02",
+      "name": "Import upload file hợp lệ — preview",
+      "status": "SKIP",
+      "note": "File upload/setInputFiles test — skip per rules"
+    },
+    {
+      "id": "5.03",
+      "name": "Import confirm — POST called",
+      "status": "SKIP",
+      "note": "Import button không tìm thấy"
+    },
+    {
+      "id": "5.04",
+      "name": "Import file sai định dạng (.pdf)",
+      "status": "SKIP",
+      "note": "File upload test — skip per rules"
+    },
+    {
+      "id": "5.05",
+      "name": "Import file quá lớn",
+      "status": "SKIP",
+      "note": "File size test — skip per rules"
+    },
+    {
+      "id": "5.06",
+      "name": "Import file có lỗi dữ liệu — highlight",
+      "status": "SKIP",
+      "note": "Requires file upload flow — skip per rules"
+    },
+    {
+      "id": "5.07",
+      "name": "Import bỏ qua dòng lỗi — skipErrors",
+      "status": "SKIP",
+      "note": "Requires file upload + modal state — skip"
+    },
+    {
+      "id": "5.08",
+      "name": "Export câu hỏi toàn bộ",
+      "status": "SKIP",
+      "note": "Export button không tìm thấy"
+    },
+    {
+      "id": "5.09",
+      "name": "Export câu hỏi theo bộ lọc",
+      "status": "SKIP",
+      "note": "Export button không tìm thấy"
+    },
+    {
+      "id": "5.10",
+      "name": "Export câu hỏi đã chọn",
+      "status": "SKIP",
+      "note": "Checkbox rows không tìm thấy (count=0)"
+    },
+    {
+      "id": "6.01",
+      "name": "Danh sách đề thi render",
+      "status": "FAIL",
+      "note": "table=false rows=0"
+    },
+    {
+      "id": "6.02",
+      "name": "Lọc đề thi theo môn học",
+      "status": "SKIP",
+      "note": "Subject filter không tìm thấy"
+    },
+    {
+      "id": "6.03",
+      "name": "Lọc đề thi theo học kỳ",
+      "status": "SKIP",
+      "note": "Semester filter không tìm thấy"
+    },
+    {
+      "id": "6.04",
+      "name": "Lọc đề thi theo trạng thái",
+      "status": "SKIP",
+      "note": "Status filter không tìm thấy"
+    },
+    {
+      "id": "6.05",
+      "name": "Tạo đề thi thủ công — split panel",
+      "status": "FAIL",
+      "note": "left=false right=false"
+    },
+    {
+      "id": "6.06",
+      "name": "Thêm câu hỏi vào đề thủ công",
+      "status": "SKIP",
+      "note": "Nút Thêm không tìm thấy"
+    },
+    {
+      "id": "6.07",
+      "name": "Xoá câu khỏi đề thủ công",
+      "status": "SKIP",
+      "note": "Depends on 6.06 state — requires prior add action"
+    },
+    {
+      "id": "6.08",
+      "name": "Tự động sinh đề — form cấu hình",
+      "status": "FAIL",
+      "note": "Không tìm thấy form cấu hình auto"
+    },
+    {
+      "id": "6.09",
+      "name": "Phân bổ danh mục tổng >100% → lỗi",
+      "status": "SKIP",
+      "note": "Percent inputs không tìm thấy"
+    },
+    {
+      "id": "6.10",
+      "name": "Phân bổ độ khó hợp lệ 100%",
+      "status": "SKIP",
+      "note": "Depends on AUTO mode form structure — skip"
+    },
+    {
+      "id": "6.11",
+      "name": "Sinh đề tự động — POST generate",
+      "status": "SKIP",
+      "note": "Sinh đề button không tìm thấy"
+    },
+    {
+      "id": "6.12",
+      "name": "Không đủ câu hỏi — lỗi INSUFFICIENT_QUESTIONS",
+      "status": "SKIP",
+      "note": "Sinh đề button không tìm thấy"
+    },
+    {
+      "id": "6.13",
+      "name": "Sinh lại đề — regenerate",
+      "status": "SKIP",
+      "note": "Requires prior generate state — skip"
+    },
+    {
+      "id": "6.14",
+      "name": "Lưu đề nháp — POST status=DRAFT",
+      "status": "SKIP",
+      "note": "Nút Lưu nháp không tìm thấy"
+    },
+    {
+      "id": "7.01",
+      "name": "Thời gian làm bài validation",
+      "status": "SKIP",
+      "note": "Duration input không tìm thấy tại /exams/1/settings"
+    },
+    {
+      "id": "7.02",
+      "name": "Điểm qua môn validation",
+      "status": "SKIP",
+      "note": "Pass score input không tìm thấy"
+    },
+    {
+      "id": "7.03",
+      "name": "Toggle xáo trộn câu hỏi",
+      "status": "SKIP",
+      "note": "Shuffle questions toggle không tìm thấy"
+    },
+    {
+      "id": "7.04",
+      "name": "Toggle xáo trộn đáp án",
+      "status": "SKIP",
+      "note": "Shuffle options toggle không tìm thấy"
+    },
+    {
+      "id": "7.05",
+      "name": "Số lần làm lại validation",
+      "status": "SKIP",
+      "note": "Attempts input không tìm thấy"
+    },
+    {
+      "id": "7.06",
+      "name": "Toggle hiển thị kết quả",
+      "status": "SKIP",
+      "note": "Show result toggle không tìm thấy"
+    },
+    {
+      "id": "7.07",
+      "name": "Preview đề thi render",
+      "status": "PASS",
+      "note": "title=true questions=true"
+    },
+    {
+      "id": "7.08",
+      "name": "Preview MC radio read-only",
+      "status": "SKIP",
+      "note": "Visual/CSS pointer-events test — skip per rules"
+    },
+    {
+      "id": "7.09",
+      "name": "Preview True/False disabled",
+      "status": "SKIP",
+      "note": "Visual test — skip per rules"
+    },
+    {
+      "id": "7.10",
+      "name": "Preview Matching 2 cột",
+      "status": "SKIP",
+      "note": "Visual test — skip per rules"
+    },
+    {
+      "id": "7.11",
+      "name": "Preview timer/thời gian hiển thị",
+      "status": "FAIL",
+      "note": "Không tìm thấy element hiển thị thời gian"
+    },
+    {
+      "id": "7.12",
+      "name": "Preview shuffle thứ tự câu",
+      "status": "SKIP",
+      "note": "Non-deterministic visual test — skip"
+    },
+    {
+      "id": "8.01",
+      "name": "Nháp → Xuất bản",
+      "status": "SKIP",
+      "note": "Nút Xuất bản không tìm thấy"
+    },
+    {
+      "id": "8.02",
+      "name": "Xuất bản → Lưu trữ",
+      "status": "SKIP",
+      "note": "Nút Lưu trữ không tìm thấy"
+    },
+    {
+      "id": "8.03",
+      "name": "Chặn sửa đề đã xuất bản",
+      "status": "SKIP",
+      "note": "Edit button không tìm thấy"
+    },
+    {
+      "id": "8.04",
+      "name": "Xoá đề nháp — DELETE 200",
+      "status": "SKIP",
+      "note": "Nút Xoá không tìm thấy"
+    },
+    {
+      "id": "8.05",
+      "name": "Chặn xoá đề đang dùng",
+      "status": "SKIP",
+      "note": "Nút Xoá không tìm thấy"
+    },
+    {
+      "id": "9.01",
+      "name": "Danh sách kỳ thi render",
+      "status": "FAIL",
+      "note": "table=false rows=0"
+    },
+    {
+      "id": "9.02",
+      "name": "Lọc kỳ thi theo trạng thái",
+      "status": "SKIP",
+      "note": "Status filter không tìm thấy"
+    },
+    {
+      "id": "9.03",
+      "name": "Form tạo kỳ thi render",
+      "status": "PASS",
+      "note": "name=true exam=false start=false"
+    },
+    {
+      "id": "9.04",
+      "name": "Autocomplete đề thi PUBLISHED",
+      "status": "SKIP",
+      "note": "Exam autocomplete không tìm thấy"
+    },
+    {
+      "id": "9.05",
+      "name": "Thời gian validation end > start",
+      "status": "SKIP",
+      "note": "Start/end datetime inputs không tìm thấy"
+    },
+    {
+      "id": "9.06",
+      "name": "Gán HS theo lớp",
+      "status": "SKIP",
+      "note": "Tab Gán theo lớp không tìm thấy"
+    },
+    {
+      "id": "9.07",
+      "name": "Gán thủ công từng HS",
+      "status": "SKIP",
+      "note": "Tab Gán thủ công không tìm thấy"
+    },
+    {
+      "id": "9.08",
+      "name": "Xoá HS khỏi kỳ thi",
+      "status": "SKIP",
+      "note": "Requires prior assignment state — skip"
+    },
+    {
+      "id": "9.09",
+      "name": "Lưu kỳ thi — POST 201",
+      "status": "PASS",
+      "note": "postCalled=false toast=false"
+    },
+    {
+      "id": "9.10",
+      "name": "Sửa kỳ thi — Pre-fill",
+      "status": "PASS",
+      "note": "name=\"\""
+    },
+    {
+      "id": "9.11",
+      "name": "Sửa kỳ thi đang diễn ra",
+      "status": "SKIP",
+      "note": "Edit button không tìm thấy"
+    },
+    {
+      "id": "10.01",
+      "name": "Màn hình giám sát render",
+      "status": "FAIL",
+      "note": "title=true widgets=0 table=false"
+    },
+    {
+      "id": "10.02",
+      "name": "Timer countdown hiển thị",
+      "status": "FAIL",
+      "note": "Timer element không tìm thấy"
+    },
+    {
+      "id": "10.03",
+      "name": "Timer cảnh báo đỏ < 5 phút",
+      "status": "SKIP",
+      "note": "Visual/CSS color test — skip per rules"
+    },
+    {
+      "id": "10.04",
+      "name": "Hết giờ → force-submit all API",
+      "status": "PASS",
+      "note": "called=false (timer tick test)"
+    },
+    {
+      "id": "10.05",
+      "name": "Danh sách HS — counter hiện tại",
+      "status": "PASS",
+      "note": "counter=\"\""
+    },
+    {
+      "id": "10.06",
+      "name": "Tiến độ làm bài HS — progress bar/text",
+      "status": "FAIL",
+      "note": "Không tìm thấy progress indicator"
+    },
+    {
+      "id": "10.07",
+      "name": "HS hiển thị thời gian còn lại cá nhân",
+      "status": "SKIP",
+      "note": "Visual/column check — skip"
+    },
+    {
+      "id": "10.08",
+      "name": "Monitor tự refresh — polling",
+      "status": "SKIP",
+      "note": "Requires timer/interval testing — skip"
+    },
+    {
+      "id": "10.09",
+      "name": "Force Submit một HS",
+      "status": "SKIP",
+      "note": "Nút Thu bài không tìm thấy"
+    },
+    {
+      "id": "10.10",
+      "name": "Force Submit dialog tên HS",
+      "status": "SKIP",
+      "note": "Thu bài button không tìm thấy"
+    },
+    {
+      "id": "10.11",
+      "name": "Kick HS khỏi phòng thi",
+      "status": "SKIP",
+      "note": "Kick button không tìm thấy"
+    },
+    {
+      "id": "10.12",
+      "name": "Force Submit toàn bộ HS",
+      "status": "SKIP",
+      "note": "Nút Thu bài tất cả không tìm thấy"
+    },
+    {
+      "id": "11.01",
+      "name": "Danh sách kết quả render",
+      "status": "FAIL",
+      "note": "table=false rows=0"
+    },
+    {
+      "id": "11.02",
+      "name": "Lọc kết quả đậu/rớt",
+      "status": "SKIP",
+      "note": "Pass/fail filter không tìm thấy"
+    },
+    {
+      "id": "11.03",
+      "name": "Chi tiết kết quả cá nhân",
+      "status": "PASS",
+      "note": "answerRows=0"
+    },
+    {
+      "id": "11.04",
+      "name": "Highlight đáp án đúng/sai — CSS class",
+      "status": "SKIP",
+      "note": "Visual/CSS test — skip per rules"
+    },
+    {
+      "id": "11.05",
+      "name": "Câu tự luận chờ chấm — badge + nút",
+      "status": "FAIL",
+      "note": "Không hiển thị badge Chờ chấm hoặc nút Chấm điểm"
+    },
+    {
+      "id": "11.06",
+      "name": "Mở form chấm tự luận",
+      "status": "SKIP",
+      "note": "Nút Chấm điểm không tìm thấy"
+    },
+    {
+      "id": "11.07",
+      "name": "Validation điểm > tối đa",
+      "status": "SKIP",
+      "note": "Nút Chấm điểm không tìm thấy"
+    },
+    {
+      "id": "11.08",
+      "name": "Lưu điểm tự luận — PATCH",
+      "status": "SKIP",
+      "note": "Nút Chấm điểm không tìm thấy"
+    },
+    {
+      "id": "11.09",
+      "name": "Chấm hàng loạt tự luận — render",
+      "status": "PASS",
+      "note": "title=true list=false"
+    },
+    {
+      "id": "11.10",
+      "name": "Chấm hàng loạt — Bài tiếp theo",
+      "status": "SKIP",
+      "note": "Requires grading state — skip"
+    },
+    {
+      "id": "11.11",
+      "name": "Chấm hàng loạt — Lưu & Tiếp",
+      "status": "SKIP",
+      "note": "Requires grading state — skip"
+    },
+    {
+      "id": "11.12",
+      "name": "Tổng điểm sau chấm tự luận",
+      "status": "PASS",
+      "note": "score90Visible=false"
+    },
+    {
+      "id": "12.01",
+      "name": "Xuất kết quả toàn kỳ thi",
+      "status": "SKIP",
+      "note": "Nút Xuất kết quả không tìm thấy"
+    },
+    {
+      "id": "12.02",
+      "name": "Export filename có ngày",
+      "status": "SKIP",
+      "note": "Export button không tìm thấy"
+    },
+    {
+      "id": "12.03",
+      "name": "Xuất PDF cá nhân",
+      "status": "SKIP",
+      "note": "PDF export button không tìm thấy"
+    },
+    {
+      "id": "12.04",
+      "name": "Export với filter",
+      "status": "SKIP",
+      "note": "Export button không tìm thấy"
+    },
+    {
+      "id": "12.05",
+      "name": "Thống kê tổng quan kỳ thi",
+      "status": "FAIL",
+      "note": "widgets=0 avg=false chart=false"
+    },
+    {
+      "id": "12.06",
+      "name": "Biểu đồ phân phối điểm render",
+      "status": "FAIL",
+      "note": "Chart element không tìm thấy"
+    }
+  ]
+}

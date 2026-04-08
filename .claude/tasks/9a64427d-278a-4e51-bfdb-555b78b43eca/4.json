@@ -1,0 +1,8 @@
+{
+  "id": "4",
+  "subject": "Run E2E tests: 05_quan_ly_noi_dung",
+  "description": "Write and run Playwright test script for Content Management module, write results to 05_quan_ly_noi_dung_report.md",
+  "status": "completed",
+  "blocks": [],
+  "blockedBy": []
+}

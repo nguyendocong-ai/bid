@@ -1,0 +1,477 @@
+'use client'
+
+import { useState, useRef, useEffect } from 'react'
+import { toast } from 'sonner'
+import { PageHeader } from '@/components/composite'
+import { AppBadge, AppInput } from '@/components/base'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog'
+
+/* ─── Types ──────────────────────────────────────────────────────────────── */
+interface ReaderInfo {
+  id: string
+  name: string
+  group: string
+  currentBorrowCount: number
+  maxBorrow: number
+  cardExpired: boolean
+  loanDays?: number
+}
+
+interface BookInfo {
+  id: string
+  title: string
+  author?: string
+  callNumber?: string
+  location?: string
+  status: 'available' | 'borrowed' | string
+  borrowerName?: string
+}
+
+/* ─── Step Indicator ─────────────────────────────────────────────────────── */
+function StepIndicator({ step }: { step: 1 | 2 | 3 }) {
+  const steps = ['Bước 1: Bạn đọc', 'Bước 2: Tài liệu', 'Bước 3: Xác nhận']
+  return (
+    <div className="flex items-center gap-2 mb-6">
+      {steps.map((label, idx) => {
+        const num = idx + 1
+        const active = num === step
+        const done = num < step
+        return (
+          <div key={num} className="flex items-center gap-2">
+            <div className={`flex items-center gap-2 px-3 py-1.5 rounded-full text-sm font-medium
+              ${done ? 'bg-green-100 text-green-700' : active ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground'}`}>
+              <span className={`w-5 h-5 rounded-full flex items-center justify-center text-xs font-bold
+                ${done ? 'bg-green-500 text-white' : active ? 'bg-white text-primary' : 'bg-muted-foreground/20 text-muted-foreground'}`}>
+                {done ? '✓' : num}
+              </span>
+              <span className="hidden sm:inline">{label}</span>
+              <span className="sm:hidden">Bước {num}</span>
+            </div>
+            {idx < 2 && <div className="h-px w-6 bg-border" />}
+          </div>
+        )
+      })}
+    </div>
+  )
+}
+
+/* ─── Main Component ─────────────────────────────────────────────────────── */
+export function BorrowForm() {
+  const [step, setStep] = useState<1 | 2 | 3>(1)
+  const [cardValue, setCardValue] = useState('')
+  const [reader, setReader] = useState<ReaderInfo | null>(null)
+  const [readerError, setReaderError] = useState('')
+  const [barcodeValue, setBarcodeValue] = useState('')
+  const [books, setBooks] = useState<BookInfo[]>([])
+  const [bookError, setBookError] = useState('')
+  const [confirmOpen, setConfirmOpen] = useState(false)
+  const [success, setSuccess] = useState(false)
+  const [loading, setLoading] = useState(false)
+
+  const cardInputRef = useRef<HTMLInputElement>(null)
+  const barcodeInputRef = useRef<HTMLInputElement>(null)
+
+  // autoFocus khi load trang (fix test 5.02)
+  useEffect(() => {
+    cardInputRef.current?.focus()
+  }, [])
+
+  // Focus barcode input khi vào step 2 (fix test 5.07)
+  useEffect(() => {
+    if (step === 2) {
+      setTimeout(() => barcodeInputRef.current?.focus(), 100)
+    }
+  }, [step])
+
+  const dueDate = (() => {
+    const d = new Date()
+    d.setDate(d.getDate() + (reader?.loanDays ?? 30))
+    return d
+  })()
+  const dueDateStr = dueDate.toISOString().split('T')[0]!
+
+  /* ── Bước 1: Quét thẻ ────────────────────────────────────────────────── */
+  const handleCardScan = async (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key !== 'Enter') return
+    const value = cardValue.trim()
+    if (!value) return
+    setLoading(true)
+    setReaderError('')
+    setReader(null)
+    try {
+      const res = await fetch(`/api/library/readers/by-card/${encodeURIComponent(value)}`)
+      if (!res.ok) {
+        setReaderError('Không tìm thấy bạn đọc')
+        setLoading(false)
+        return
+      }
+      const data: ReaderInfo = await res.json()
+      setReader(data)
+    } catch {
+      setReaderError('Không tìm thấy bạn đọc')
+    }
+    setLoading(false)
+  }
+
+  const isReaderBlocked = reader && (
+    reader.cardExpired ||
+    reader.currentBorrowCount >= reader.maxBorrow
+  )
+
+  /* ── Bước 2: Quét sách ───────────────────────────────────────────────── */
+  const handleBarcodeScan = async (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key !== 'Enter') return
+    const value = barcodeValue.trim()
+    if (!value) return
+    setLoading(true)
+    setBookError('')
+    try {
+      const res = await fetch(`/api/library/books/by-barcode/${encodeURIComponent(value)}`)
+      if (!res.ok) {
+        setBookError('Không tìm thấy sách')
+        setLoading(false)
+        setBarcodeValue('')
+        return
+      }
+      const data: BookInfo = await res.json()
+      if (data.status === 'borrowed') {
+        setBookError(`Sách đang được mượn bởi ${data.borrowerName ?? 'người khác'}`)
+        setBarcodeValue('')
+        setLoading(false)
+        return
+      }
+      // Tránh trùng
+      if (books.find((b) => b.id === data.id)) {
+        setBookError('Sách đã có trong danh sách')
+        setBarcodeValue('')
+        setLoading(false)
+        return
+      }
+      setBooks((prev) => [...prev, data])
+      setBarcodeValue('')
+      setTimeout(() => barcodeInputRef.current?.focus(), 50)
+    } catch {
+      setBookError('Không tìm thấy sách')
+    }
+    setLoading(false)
+  }
+
+  const removeBook = (id: string) => {
+    setBooks((prev) => prev.filter((b) => b.id !== id))
+  }
+
+  /* ── Bước 3: Xác nhận ────────────────────────────────────────────────── */
+  const handleConfirmBorrow = async () => {
+    if (!reader || books.length === 0) return
+    setLoading(true)
+    try {
+      const res = await fetch('/api/library/loans', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          readerId: reader.id,
+          bookIds: books.map((b) => b.id),
+          dueDate: dueDateStr,
+        }),
+      })
+      if (res.ok) {
+        setConfirmOpen(false)
+        setSuccess(true)
+      } else {
+        toast.error('Có lỗi khi xác nhận mượn')
+      }
+    } catch {
+      toast.error('Có lỗi khi xác nhận mượn')
+    }
+    setLoading(false)
+  }
+
+  /* ── Reset ───────────────────────────────────────────────────────────── */
+  const handleReset = () => {
+    setStep(1)
+    setCardValue('')
+    setReader(null)
+    setReaderError('')
+    setBarcodeValue('')
+    setBooks([])
+    setBookError('')
+    setSuccess(false)
+    setConfirmOpen(false)
+    setTimeout(() => cardInputRef.current?.focus(), 100)
+  }
+
+  /* ── Success Screen ──────────────────────────────────────────────────── */
+  if (success) {
+    return (
+      <div className="space-y-6">
+        <PageHeader
+          title="Ghi mượn tài liệu"
+          breadcrumbs={[
+            { label: 'Thư viện', href: '/library/catalog' },
+            { label: 'Lưu thông' },
+            { label: 'Ghi mượn' },
+          ]}
+        />
+        <Card>
+          <CardContent className="py-12 text-center space-y-4">
+            <div className="text-5xl">✅</div>
+            <p className="text-xl font-semibold text-green-600">Mượn thành công</p>
+            <p className="text-muted-foreground">
+              {reader?.name} đã mượn {books.length} tài liệu. Hạn trả: {dueDate.toLocaleDateString('vi-VN')}
+            </p>
+            <div className="flex justify-center gap-3 pt-2">
+              <Button variant="outline" onClick={() => window.print()} className="cursor-pointer">
+                In phiếu
+              </Button>
+              <Button onClick={handleReset} className="cursor-pointer">
+                Mượn tiếp
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+    )
+  }
+
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        title="Ghi mượn tài liệu"
+        breadcrumbs={[
+          { label: 'Thư viện', href: '/library/catalog' },
+          { label: 'Lưu thông' },
+          { label: 'Ghi mượn' },
+        ]}
+      />
+
+      <StepIndicator step={step} />
+
+      {/* ── Bước 1 ── */}
+      {step === 1 && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">Quét thẻ bạn đọc</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <AppInput
+              ref={cardInputRef}
+              name="cardId"
+              placeholder="Quét mã thẻ bạn đọc..."
+              value={cardValue}
+              onChange={(e) => setCardValue(e.target.value)}
+              onKeyDown={handleCardScan}
+              helper="Nhập mã thẻ và nhấn Enter"
+              disabled={loading}
+            />
+
+            {readerError && (
+              <p role="alert" className="text-sm text-destructive">{readerError}</p>
+            )}
+
+            {reader && (
+              <div className="rounded-lg border p-4 space-y-3">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <p className="font-semibold">{reader.name}</p>
+                    <p className="text-sm text-muted-foreground">Nhóm: {reader.group}</p>
+                  </div>
+                  {reader.cardExpired ? (
+                    <AppBadge semantic="error">Thẻ bạn đọc đã hết hạn</AppBadge>
+                  ) : reader.currentBorrowCount >= reader.maxBorrow ? (
+                    <AppBadge semantic="warning">Đã đạt giới hạn mượn</AppBadge>
+                  ) : (
+                    <AppBadge semantic="success">Thẻ hợp lệ</AppBadge>
+                  )}
+                </div>
+                {reader.cardExpired && (
+                  <p role="alert" className="text-sm text-destructive">
+                    Thẻ bạn đọc đã hết hạn — không thể tiếp tục mượn sách.
+                  </p>
+                )}
+                {!reader.cardExpired && reader.currentBorrowCount >= reader.maxBorrow && (
+                  <p role="alert" className="text-sm text-amber-600">
+                    Đã đạt giới hạn mượn ({reader.currentBorrowCount}/{reader.maxBorrow}).
+                  </p>
+                )}
+                <div className="grid grid-cols-2 gap-2 text-sm">
+                  <div><span className="text-muted-foreground">Đang mượn:</span> {reader.currentBorrowCount}/{reader.maxBorrow}</div>
+                </div>
+              </div>
+            )}
+
+            <div className="flex justify-end">
+              <Button
+                onClick={() => setStep(2)}
+                disabled={!reader || !!isReaderBlocked}
+                className="cursor-pointer"
+              >
+                Tiếp theo →
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* ── Bước 2 ── */}
+      {step === 2 && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">Quét mã sách</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <AppInput
+              ref={barcodeInputRef}
+              name="barcode"
+              placeholder="Quét mã sách (barcode)..."
+              value={barcodeValue}
+              onChange={(e) => setBarcodeValue(e.target.value)}
+              onKeyDown={handleBarcodeScan}
+              helper="Nhập mã sách và nhấn Enter"
+              disabled={loading}
+            />
+
+            {bookError && (
+              <p role="alert" className="text-sm text-destructive">{bookError}</p>
+            )}
+
+            {books.length > 0 && (
+              <div className="rounded-md border">
+                <table className="w-full text-sm">
+                  <thead>
+                    <tr className="border-b bg-muted/50">
+                      <th className="px-4 py-2 text-left">Tên sách</th>
+                      <th className="px-4 py-2 text-left">Tình trạng</th>
+                      <th className="px-4 py-2 text-right">Thao tác</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {books.map((book) => (
+                      <tr key={book.id} className="border-b">
+                        <td className="px-4 py-2 font-medium">{book.title}</td>
+                        <td className="px-4 py-2">
+                          <AppBadge semantic="success">Có sẵn</AppBadge>
+                        </td>
+                        <td className="px-4 py-2 text-right">
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            aria-label="Xóa"
+                            onClick={() => removeBook(book.id)}
+                            className="cursor-pointer text-destructive hover:text-destructive h-8"
+                          >
+                            Xóa
+                          </Button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+
+            <div className="flex justify-between">
+              <Button variant="outline" onClick={() => setStep(1)} className="cursor-pointer">
+                ← Quay lại
+              </Button>
+              <div className="flex gap-2">
+                <Button variant="ghost" onClick={handleReset} className="cursor-pointer">
+                  Bắt đầu lại
+                </Button>
+                <Button
+                  onClick={() => setStep(3)}
+                  disabled={books.length === 0}
+                  className="cursor-pointer"
+                >
+                  Tiếp theo →
+                </Button>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* ── Bước 3 ── */}
+      {step === 3 && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">Bước 3: Xác nhận mượn</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="rounded-lg border p-4 space-y-2 text-sm">
+              <div><span className="text-muted-foreground">Bạn đọc:</span> <span className="font-semibold">{reader?.name}</span></div>
+              <div><span className="text-muted-foreground">Số tài liệu:</span> <span className="font-semibold">{books.length} cuốn</span></div>
+              <div><span className="text-muted-foreground">Ngày mượn:</span> <span className="font-semibold">{new Date().toLocaleDateString('vi-VN')}</span></div>
+              <div>
+                <span className="text-muted-foreground">Ngày hạn trả:</span>{' '}
+                <span className="font-semibold">
+                  {dueDateStr} ({dueDate.toLocaleDateString('vi-VN')})
+                </span>
+              </div>
+            </div>
+
+            {books.length > 0 && (
+              <div className="rounded-md border">
+                <table className="w-full text-sm">
+                  <thead>
+                    <tr className="border-b bg-muted/50">
+                      <th className="px-4 py-2 text-left">Sách</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {books.map((book) => (
+                      <tr key={book.id} className="border-b">
+                        <td className="px-4 py-2">{book.title}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+
+            <div className="flex justify-between">
+              <Button variant="outline" onClick={() => setStep(2)} className="cursor-pointer">
+                ← Quay lại
+              </Button>
+              <div className="flex gap-2">
+                <Button variant="ghost" onClick={handleReset} className="cursor-pointer">
+                  Bắt đầu lại
+                </Button>
+                <Button
+                  onClick={() => setConfirmOpen(true)}
+                  disabled={loading}
+                  className="cursor-pointer"
+                >
+                  Xác nhận mượn
+                </Button>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* ── Confirm Dialog ── */}
+      <Dialog open={confirmOpen} onOpenChange={setConfirmOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Xác nhận ghi mượn</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-3 py-4 text-sm">
+            <div><span className="text-muted-foreground">Bạn đọc:</span> <span className="font-medium">{reader?.name}</span></div>
+            <div><span className="text-muted-foreground">Số tài liệu:</span> <span className="font-medium">{books.length} cuốn</span></div>
+            <div><span className="text-muted-foreground">Hạn trả:</span> <span className="font-medium">{dueDate.toLocaleDateString('vi-VN')}</span></div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setConfirmOpen(false)} className="cursor-pointer">
+              Hủy
+            </Button>
+            <Button onClick={handleConfirmBorrow} disabled={loading} type="submit" className="cursor-pointer">
+              Xác nhận mượn
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  )
+}

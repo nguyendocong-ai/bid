@@ -1,0 +1,496 @@
+# 5. WEB & INTEGRATION LAYER
+
+---
+
+## 5.1. Tổng quan Web & Integration Layer
+
+Lớp Web & Integration đóng vai trò **cầu nối** giữa VMS Core (DeepStream pipeline + REST API) và người vận hành. Lớp này cung cấp:
+
+- **Dashboard trực quan** hiển thị live feed với bounding box overlay real-time
+- **API Gateway** tập trung xác thực, phân quyền và điều phối request
+- **Notification service** đẩy cảnh báo qua nhiều kênh (browser, email, webhook)
+- **Monitoring stack** giám sát sức khỏe toàn hệ thống 24/7
+
+```
+┌─────────────────────────────────────────────────────────────────────┐
+│                        OPERATOR / BROWSER                          │
+│  ┌──────────────┐  ┌──────────────┐  ┌──────────────────────────┐  │
+│  │ Live Camera  │  │  Event Feed  │  │  Zone Config / Reports   │  │
+│  │  Grid (WebRTC│  │  & Alerts    │  │  & Analytics             │  │
+│  │  /HLS)       │  │  (WebSocket) │  │                          │  │
+│  └──────┬───────┘  └──────┬───────┘  └────────────┬─────────────┘  │
+└─────────┼─────────────────┼───────────────────────┼────────────────┘
+          │                 │                       │
+     ┌────▼─────────────────▼───────────────────────▼─────┐
+     │               NGINX REVERSE PROXY (:443)           │
+     │          TLS termination · rate limiting            │
+     └────┬─────────────────┬───────────────────────┬─────┘
+          │                 │                       │
+  ┌───────▼──────┐  ┌───────▼──────┐  ┌─────────────▼──────┐
+  │  Frontend    │  │  BFF / API   │  │  MediaMTX           │
+  │  (Next.js)   │  │  Gateway     │  │  (WebRTC/HLS)       │
+  │  :3000       │  │  :8080       │  │  :8554 RTSP         │
+  └──────────────┘  └───────┬──────┘  │  :8889 WebRTC       │
+                            │         └─────────────────────┘
+                    ┌───────▼──────┐
+                    │  VMS Core    │
+                    │  REST API    │
+                    │  :8083       │
+                    └──────────────┘
+```
+
+---
+
+## 5.2. Frontend Dashboard Architecture
+
+### 5.2.1. Tech Stack
+
+| Thành phần | Công nghệ | Lý do chọn |
+|---|---|---|
+| Framework | **Next.js 14 (React)** | SSR/SSG, API routes tích hợp, ecosystem lớn |
+| State management | Zustand hoặc Redux Toolkit | Quản lý trạng thái camera grid, events, filters |
+| Real-time events | **WebSocket** (socket.io) | Nhận event push từ BFF, latency < 100ms |
+| Live video | **WebRTC** (ưu tiên) / HLS fallback | WebRTC: latency < 500ms; HLS: tương thích rộng |
+| UI Components | Tailwind CSS + shadcn/ui | Responsive, dark mode, phù hợp control room |
+| Canvas overlay | HTML5 Canvas / Konva.js | Vẽ bounding box, polygon zone, tripwire |
+| Charts | Recharts hoặc Chart.js | Báo cáo thống kê sự kiện |
+
+### 5.2.2. Live Camera Grid
+
+Dashboard hiển thị video live từ tất cả 20 camera qua MediaMTX:
+
+```
+Luồng video:
+  Camera RTSP → DeepStream → MediaMTX (RTSP out :8554)
+                                 ↓
+                        MediaMTX WebRTC (:8889)
+                                 ↓
+                        Browser <video> element
+```
+
+| Tính năng | Mô tả |
+|---|---|
+| Grid layout | 1×1, 2×2, 3×3, 4×4, 5×4 (20 cam), tùy chỉnh |
+| Full-screen | Click camera để phóng to toàn màn hình |
+| Auto-cycle | Tự động xoay vòng nhóm camera theo chu kỳ cấu hình |
+| Adaptive quality | Tự giảm chất lượng khi bandwidth thấp (WebRTC ABR) |
+| Multi-monitor | Hỗ trợ kéo camera sang màn hình thứ 2 (pop-out window) |
+
+### 5.2.3. Bounding Box Overlay Real-time
+
+- BFF đẩy metadata detection (bbox coordinates, class, confidence) qua **WebSocket** tới frontend
+- Frontend render bounding box bằng **HTML5 Canvas** phủ lên `<video>` element
+- Đồng bộ timestamp giữa video frame và detection metadata
+- Màu sắc phân loại: **đỏ** = nguy hiểm (lửa/khói, xâm nhập), **vàng** = cảnh báo (tụ tập), **xanh** = thông tin (person/vehicle detected)
+
+### 5.2.4. Event Feed & Alert Panel
+
+| Thành phần | Chức năng |
+|---|---|
+| Event timeline | Danh sách sự kiện real-time, scroll infinite, filter theo camera/loại/thời gian |
+| Alert popup | Toast notification khi có sự kiện critical (lửa, xâm nhập) |
+| Event detail | Click event → hiển thị snapshot, video clip 30s trước/sau, metadata |
+| Acknowledge | Operator đánh dấu "đã xử lý" cho từng event |
+| Sound alert | Âm thanh cảnh báo phân cấp (critical/warning/info) qua browser audio API |
+
+### 5.2.5. Zone Config UI
+
+Giao diện cho phép Admin/Operator vẽ trực tiếp trên camera feed:
+
+- **Polygon zone** (vùng cấm): Vẽ đa giác trên canvas, lưu tọa độ normalized
+- **Virtual tripwire** (hàng rào ảo): Vẽ đường thẳng/gấp khúc, chọn hướng phát hiện
+- **Crowd zone**: Khoanh vùng đếm người, đặt ngưỡng cảnh báo
+- Lưu cấu hình zone → gửi API về VMS Core → DeepStream reload analytics config
+- Hỗ trợ import/export cấu hình zone (JSON)
+
+### 5.2.6. Reports & Analytics
+
+| Báo cáo | Nội dung |
+|---|---|
+| Event summary | Thống kê số lượng sự kiện theo ngày/tuần/tháng, phân loại theo type |
+| Camera heatmap | Heatmap hiển thị vùng phát hiện nhiều nhất trên mỗi camera |
+| Trend analysis | Biểu đồ xu hướng sự kiện theo thời gian (line chart) |
+| Top alerts | Camera có nhiều cảnh báo nhất, loại sự kiện phổ biến nhất |
+| Export | Xuất báo cáo ra **CSV** và **PDF** |
+
+---
+
+## 5.3. API Gateway / Backend-for-Frontend (BFF)
+
+### 5.3.1. Tổng quan
+
+BFF đóng vai trò trung gian giữa Frontend và VMS Core API, cung cấp:
+
+- **Aggregation**: Gộp nhiều request tới VMS Core thành 1 response cho frontend
+- **Auth enforcement**: Xác thực JWT, kiểm tra RBAC trước khi forward request
+- **Real-time bridge**: WebSocket server push event tới browser
+- **Rate limiting**: Bảo vệ VMS Core khỏi request flood
+
+### 5.3.2. Tech Stack
+
+| Thành phần | Công nghệ |
+|---|---|
+| Runtime | **FastAPI (Python)** hoặc Node.js (Express) |
+| WebSocket | FastAPI WebSocket / socket.io |
+| Cache | Redis (session, event dedup, rate limit) |
+| Database | PostgreSQL (users, events, audit log, zone config) |
+| ORM | SQLAlchemy (Python) hoặc Prisma (Node.js) |
+| Task queue | Redis + Celery (notification delivery) |
+
+### 5.3.3. API Endpoints chính
+
+```
+# Camera & Video
+GET    /api/v1/cameras                  # Danh sách camera + trạng thái
+GET    /api/v1/cameras/:id/snapshot     # Ảnh snapshot hiện tại
+GET    /api/v1/cameras/:id/stream-url   # URL WebRTC/HLS từ MediaMTX
+
+# Events
+GET    /api/v1/events                   # Lịch sử sự kiện (pagination, filter)
+GET    /api/v1/events/:id               # Chi tiết sự kiện + video clip
+PATCH  /api/v1/events/:id/acknowledge   # Đánh dấu đã xử lý
+WS     /api/v1/events/live              # WebSocket stream real-time events
+
+# Zone Config
+GET    /api/v1/zones                    # Danh sách zone config
+POST   /api/v1/zones                    # Tạo zone mới (polygon/tripwire)
+PUT    /api/v1/zones/:id                # Cập nhật zone
+DELETE /api/v1/zones/:id                # Xóa zone
+
+# Analytics & Reports
+GET    /api/v1/analytics/summary        # Thống kê tổng hợp
+GET    /api/v1/analytics/export         # Export CSV/PDF
+
+# System
+GET    /api/v1/system/health            # Health check
+GET    /api/v1/system/gpu-status        # GPU metrics (nvidia-smi)
+
+# Auth
+POST   /api/v1/auth/login               # Đăng nhập → JWT
+POST   /api/v1/auth/refresh             # Refresh token
+POST   /api/v1/auth/logout              # Đăng xuất
+```
+
+### 5.3.4. Bridge với VMS Core API
+
+```
+Browser Request                    BFF (:8080)                  VMS Core (:8083)
+       │                              │                              │
+       │  GET /api/v1/cameras         │                              │
+       ├─────────────────────────────►│                              │
+       │                              │  GET /api/cameras            │
+       │                              ├─────────────────────────────►│
+       │                              │◄─────────────────────────────┤
+       │                              │  Enrich + Transform          │
+       │◄─────────────────────────────┤                              │
+       │                              │                              │
+```
+
+BFF thực hiện:
+- **Forward** request tới VMS Core REST API (port 8083)
+- **Enrich** response với dữ liệu từ PostgreSQL (user permissions, event history)
+- **Transform** response format phù hợp frontend (pagination, localization)
+- **Cache** response phù hợp trong Redis (camera list: 30s TTL, events: no cache)
+
+---
+
+## 5.4. Authentication & Authorization
+
+### 5.4.1. JWT-based Authentication
+
+```
+Login Flow:
+  1. User → POST /auth/login {username, password}
+  2. BFF → validate credentials against PostgreSQL
+  3. BFF → issue JWT access_token (15 min) + refresh_token (7 days)
+  4. Browser → store access_token in memory, refresh_token in httpOnly cookie
+  5. Mọi request kèm header: Authorization: Bearer <access_token>
+  6. Token hết hạn → tự động refresh bằng refresh_token
+```
+
+### 5.4.2. RBAC — Role-Based Access Control
+
+| Permission | Admin | Operator | Viewer |
+|---|:---:|:---:|:---:|
+| Xem live camera feed | ✅ | ✅ | ✅ |
+| Xem event history | ✅ | ✅ | ✅ |
+| Acknowledge events | ✅ | ✅ | ❌ |
+| Cấu hình zone (polygon/tripwire) | ✅ | ✅ | ❌ |
+| Quản lý camera | ✅ | ❌ | ❌ |
+| Quản lý user accounts | ✅ | ❌ | ❌ |
+| Xem system metrics (GPU/CPU) | ✅ | ❌ | ❌ |
+| Export báo cáo | ✅ | ✅ | ❌ |
+| Cấu hình notification rules | ✅ | ❌ | ❌ |
+| Xem audit log | ✅ | ❌ | ❌ |
+
+### 5.4.3. Session Management
+
+| Chính sách | Giá trị |
+|---|---|
+| Access token TTL | 15 phút |
+| Refresh token TTL | 7 ngày |
+| Max concurrent sessions / user | 3 |
+| Idle timeout | 30 phút (auto-logout) |
+| Password policy | Tối thiểu 8 ký tự, chữ hoa + số + ký tự đặc biệt |
+| Brute-force protection | Lock account sau 5 lần sai liên tiếp (15 phút) |
+
+### 5.4.4. Audit Log
+
+Mọi hành động quan trọng được ghi lại trong bảng `audit_logs`:
+
+| Trường | Mô tả |
+|---|---|
+| `timestamp` | Thời điểm hành động (UTC) |
+| `user_id` | ID người thực hiện |
+| `action` | Loại hành động: `LOGIN`, `LOGOUT`, `CREATE_ZONE`, `ACK_EVENT`, `EXPORT_REPORT`, ... |
+| `resource` | Tài nguyên bị tác động: `camera:5`, `zone:12`, `event:8834` |
+| `ip_address` | IP nguồn request |
+| `details` | JSON chi tiết thay đổi (old_value, new_value) |
+
+Audit log được lưu **tối thiểu 12 tháng** và hỗ trợ filter/search trên dashboard (chỉ Admin).
+
+---
+
+## 5.5. Notification & Alerting Service
+
+### 5.5.1. Kiến trúc Notification
+
+```
+VMS Core (Detection Event)
+       │
+       ▼
+  BFF receives event via internal API / message queue
+       │
+       ▼
+  ┌─────────────────────────┐
+  │  Notification Engine    │
+  │  (Celery worker)        │
+  │                         │
+  │  ┌───────────────────┐  │
+  │  │ Rule Evaluator    │  │    Rules: camera_id + event_type + severity → channels
+  │  └────────┬──────────┘  │
+  │           │             │
+  │  ┌────────▼──────────┐  │
+  │  │ Channel Dispatcher│  │
+  │  └──┬──┬──┬──┬──┬────┘  │
+  └─────┼──┼──┼──┼──┼───────┘
+        │  │  │  │  │
+        ▼  ▼  ▼  ▼  ▼
+     Browser Email SMS Webhook Loa IP
+     (WS)                       (SIP)
+```
+
+### 5.5.2. Kênh cảnh báo
+
+| Kênh | Phương thức | Độ trễ | Ghi chú |
+|---|---|---|---|
+| **Browser alert** | WebSocket push + Audio API | < 1s | Mặc định cho mọi event |
+| **Webhook outbound** | HTTP POST tới URL đích | < 3s | Tích hợp SCADA, access control, Slack, Teams |
+| **Email** | SMTP (SendGrid / local MTA) | < 30s | Tùy chọn, cho event critical |
+| **SMS** | API gateway (Twilio / local) | < 30s | Tùy chọn, cho event fire/smoke |
+| **Loa IP / Còi** | SIP call hoặc HTTP trigger relay | < 2s | Phát âm thanh cảnh báo outdoor |
+| **Push notification** | Web Push API (ServiceWorker) | < 5s | Cho operator mobile/remote |
+
+### 5.5.3. Âm thanh cảnh báo
+
+| Mức độ | Âm thanh | Kích hoạt bởi |
+|---|---|---|
+| **Critical** | Còi liên tục, tần số cao | Lửa/khói, xâm nhập vùng cấm |
+| **Warning** | 3 tiếng bíp ngắn | Vượt hàng rào, tụ tập đông người |
+| **Info** | 1 tiếng bíp nhẹ | Phát hiện người/xe (nếu bật) |
+
+- Phát qua **Browser Web Audio API** trên dashboard
+- Tùy chọn: trigger **loa IP outdoor** qua SIP/HTTP relay cho cảnh báo critical
+
+---
+
+## 5.6. Monitoring & Observability
+
+### 5.6.1. Stack giám sát
+
+```
+nvidia-smi ──► node_exporter ──┐
+                               ├──► Prometheus (:9090) ──► Grafana (:3001)
+dcgm-exporter ────────────────┘              │
+                                             │
+Pipeline health ──► /api/v1/system/health ───┘
+Camera status   ──► /api/v1/cameras/status ──┘
+```
+
+### 5.6.2. Metrics thu thập
+
+| Nhóm | Metric | Nguồn | Ngưỡng cảnh báo |
+|---|---|---|---|
+| **GPU** | GPU utilization (%) | dcgm-exporter | > 90% trong 5 phút |
+| **GPU** | VRAM usage (MB) | dcgm-exporter | > 14 GB (87.5% of 16GB) |
+| **GPU** | GPU temperature (°C) | dcgm-exporter | > 85°C |
+| **CPU** | CPU utilization (%) | node_exporter | > 80% trong 5 phút |
+| **RAM** | Memory usage (%) | node_exporter | > 85% |
+| **Disk** | Disk usage (%) | node_exporter | > 90% |
+| **Pipeline** | FPS per camera | VMS Core API | < 15 FPS |
+| **Pipeline** | Inference latency (ms) | VMS Core API | > 100ms |
+| **Camera** | Connection status | VMS Core API | Disconnect > 60s |
+| **Network** | Bandwidth in/out (Mbps) | node_exporter | > 80% capacity |
+
+### 5.6.3. Grafana Dashboards
+
+| Dashboard | Nội dung |
+|---|---|
+| **System Overview** | CPU, RAM, GPU utilization tổng quan, disk I/O |
+| **GPU Detail** | VRAM usage, temperature, power draw, NVDEC sessions |
+| **Pipeline Health** | FPS per camera, inference latency, detection count/min |
+| **Camera Status** | Trạng thái kết nối 20 camera, uptime, reconnect count |
+| **Alert History** | Số lượng event/phút, phân loại theo severity |
+
+---
+
+## 5.7. Deployment Architecture
+
+### 5.7.1. Docker Compose — Single Server
+
+Toàn bộ hệ thống deploy trên **1 server AI** sử dụng Docker Compose:
+
+```yaml
+# docker-compose.yml (simplified)
+services:
+  vmsx-core:          # DeepStream pipeline + REST API
+    image: vmsx-core:latest
+    runtime: nvidia
+    ports: ["8083:8083"]
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+
+  mediamtx:           # RTSP → WebRTC/HLS
+    image: bluenviron/mediamtx:latest
+    ports: ["8554:8554", "8889:8889"]
+
+  backend-api:        # BFF / API Gateway
+    image: vmsx-backend:latest
+    ports: ["8080:8080"]
+    depends_on: [postgresql, redis, vmsx-core]
+
+  frontend:           # Next.js Dashboard
+    image: vmsx-frontend:latest
+    ports: ["3000:3000"]
+
+  postgresql:         # Database
+    image: postgres:16-alpine
+    volumes: ["pgdata:/var/lib/postgresql/data"]
+
+  redis:              # Cache, session, pub/sub
+    image: redis:7-alpine
+
+  prometheus:         # Metrics collection
+    image: prom/prometheus:latest
+    ports: ["9090:9090"]
+
+  grafana:            # Metrics visualization
+    image: grafana/grafana:latest
+    ports: ["3001:3001"]
+
+  nginx:              # Reverse proxy + TLS
+    image: nginx:alpine
+    ports: ["80:80", "443:443"]
+    depends_on: [frontend, backend-api, mediamtx, grafana]
+```
+
+### 5.7.2. Service Map
+
+```
+                    ┌──────────────────────────────────────┐
+                    │        NGINX (:80, :443)             │
+                    │   Reverse Proxy + TLS Termination    │
+                    └──┬──────┬──────────┬──────────┬──────┘
+                       │      │          │          │
+           ┌───────────▼┐  ┌──▼────────┐ │  ┌───────▼──────┐
+           │ Frontend   │  │ Backend   │ │  │  Grafana     │
+           │ Next.js    │  │ API (BFF) │ │  │  :3001       │
+           │ :3000      │  │ :8080     │ │  └──────────────┘
+           └────────────┘  └──┬───┬────┘ │
+                              │   │      │
+                    ┌─────────▼┐ ┌▼──────▼───────┐
+                    │PostgreSQL│ │  MediaMTX      │
+                    │ :5432    │ │  :8554 (RTSP)  │
+                    └──────────┘ │  :8889 (WebRTC)│
+                    ┌──────────┐ └───────▲────────┘
+                    │  Redis   │         │ RTSP
+                    │  :6379   │  ┌──────┴────────┐
+                    └──────────┘  │  VMS Core     │
+                    ┌──────────┐  │  (DeepStream) │
+                    │Prometheus│  │  :8083 (API)  │
+                    │ :9090    │  └───────────────┘
+                    └──────────┘
+```
+
+### 5.7.3. Nginx Reverse Proxy
+
+| Path | Upstream | Ghi chú |
+|---|---|---|
+| `/` | frontend:3000 | Dashboard UI |
+| `/api/` | backend-api:8080 | REST API + WebSocket |
+| `/stream/` | mediamtx:8889 | WebRTC signaling |
+| `/grafana/` | grafana:3001 | Monitoring dashboard |
+
+Cấu hình Nginx bao gồm:
+- **TLS termination** với Let's Encrypt hoặc self-signed certificate
+- **WebSocket upgrade** cho `/api/v1/events/live`
+- **Rate limiting**: 100 req/s per IP cho API, không giới hạn cho stream
+- **CORS headers** cho frontend cross-origin requests
+- **Gzip compression** cho API response
+
+---
+
+## 5.8. External Integration
+
+### 5.8.1. Webhook Outbound
+
+Hệ thống hỗ trợ gửi webhook HTTP POST tới các hệ thống bên ngoài khi có sự kiện:
+
+**Payload mẫu:**
+
+```json
+{
+  "event_id": "evt_20260320_143052_001",
+  "timestamp": "2026-03-20T14:30:52+07:00",
+  "camera_id": "cam-05",
+  "camera_name": "Hàng rào phía Bắc",
+  "event_type": "intrusion_detected",
+  "severity": "critical",
+  "confidence": 0.97,
+  "bbox": {"x": 320, "y": 180, "w": 120, "h": 280},
+  "zone_id": "zone-03",
+  "zone_name": "Khu vực cấm A",
+  "snapshot_url": "https://vms.local/api/v1/events/evt_.../snapshot.jpg",
+  "clip_url": "https://vms.local/api/v1/events/evt_.../clip.mp4"
+}
+```
+
+**Tích hợp điển hình:**
+
+| Hệ thống đích | Mục đích | Giao thức |
+|---|---|---|
+| Access Control System | Khóa cổng khi phát hiện xâm nhập | Webhook → relay API |
+| SCADA / BMS | Kích hoạt còi, đèn cảnh báo khu vực | Webhook → Modbus gateway |
+| Slack / Microsoft Teams | Gửi alert cho team bảo vệ | Webhook → Incoming webhook URL |
+| ERP / HR System | Log sự kiện an ninh vào hệ thống quản lý | Webhook → REST API |
+
+### 5.8.2. Export Events
+
+| Định dạng | Nội dung | Sử dụng |
+|---|---|---|
+| **CSV** | Danh sách sự kiện với filter (camera, thời gian, loại) | Import vào Excel, phân tích thống kê |
+| **PDF** | Báo cáo formatted với biểu đồ, snapshot, thông tin sự kiện | Báo cáo cho ban giám đốc, lưu hồ sơ |
+
+Hỗ trợ lên lịch tự động xuất báo cáo (daily/weekly/monthly) và gửi qua email.
+
+---
+
+*Tài liệu kỹ thuật — VMS + AI Video Analytics — KEFICO-HYUNDAI*
+*Phiên bản 2.0 | Ngày lập: 20-03-2026*
+
+[← Quay về Mục lục](index.md) | [← Backend Core](03-backend-core.md) | [Tiếp: Hạ tầng & Infrastructure →](05-infrastructure.md)

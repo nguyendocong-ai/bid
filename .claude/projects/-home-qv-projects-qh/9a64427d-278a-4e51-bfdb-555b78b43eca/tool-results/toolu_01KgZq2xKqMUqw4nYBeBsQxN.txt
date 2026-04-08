@@ -1,0 +1,1338 @@
+     1→---
+     2→title: "WF-07b: Tổ chức thi kiểm tra trực tuyến"
+     3→cluster: "Learning - Assessment / Exam Organization"
+     4→updated: 2026-03-11
+     5→---
+     6→
+     7→# WF-07b: Tổ chức thi kiểm tra trực tuyến
+     8→
+     9→## Tổng quan màn hình
+    10→
+    11→| Mã màn hình    | Tên màn hình                                           |
+    12→|----------------|--------------------------------------------------------|
+    13→| SCR-07b-001    | Quản lý Danh mục Đợt thi                               |
+    14→| SCR-07b-002    | Danh sách Đợt thi                                      |
+    15→| SCR-07b-003    | Form Thêm / Sửa Đợt thi                                |
+    16→| SCR-07b-004    | Danh sách Ca thi trong Đợt thi                         |
+    17→| SCR-07b-005    | Form Thêm / Sửa Ca thi (nhập tay)                      |
+    18→| SCR-07b-006    | Form Thêm Ca thi từ Excel                              |
+    19→| SCR-07b-007    | Danh sách Học sinh trong Ca thi                        |
+    20→| SCR-07b-008    | Popup Thêm Học sinh từ hệ thống                        |
+    21→| SCR-07b-009    | Form Thêm Học sinh từ Excel (cấp Ca thi)               |
+    22→| SCR-07b-010    | Form Thêm Học sinh từ Excel (cấp Đợt thi - nhiều ca)  |
+    23→| SCR-07b-011    | Form Thêm ngoại lệ cho nhiều Học sinh (Excel)          |
+    24→| SCR-07b-012    | Form Thêm ngoại lệ cho từng Học sinh                   |
+    25→| SCR-07b-013    | Hồ sơ thi của Học sinh                                 |
+    26→| SCR-07b-014    | Chi tiết bài làm của Học sinh                          |
+    27→| SCR-07b-015    | Popup Xác nhận xóa                                     |
+    28→
+    29→---
+    30→
+    31→## SCR-07b-001 — Quản lý Danh mục Đợt thi
+    32→
+    33→### Mô tả
+    34→Màn hình cây danh mục cho phép CBQL xem, thêm mới (cùng cấp / cấp con), chỉnh sửa và xóa danh mục Đợt thi theo cấu trúc phân cấp.
+    35→
+    36→### Actors
+    37→- Cán bộ quản lý (CBQL)
+    38→
+    39→### ASCII Wireframe
+    40→
+    41→```
+    42→+===========================================================================+
+    43→|  LOGO   Học tập & Quản lý  >  Tổ chức thi  >  Danh mục Đợt thi          |
+    44→+===========================================================================+
+    45→| SIDEBAR  |                                                                 |
+    46→|  ...     |   DANH MỤC ĐỢT THI                                             |
+    47→|  > Tổ   |   +-------------------------------------------------------+     |
+    48→|    chức  |   | [+ Thêm mới cùng cấp]                                 |     |
+    49→|    thi   |   +-------------------------------------------------------+     |
+    50→|          |                                                                 |
+    51→|          |   Cây danh mục                                                  |
+    52→|          |   +-------------------------------------------------------+     |
+    53→|          |   | v  Năm học 2025-2026                    [Sửa] [Xóa]  |     |
+    54→|          |   |    v  Kỳ 1                              [Sửa] [Xóa]  |     |
+    55→|          |   |       >  Đợt thi giữa kỳ               [Sửa] [Xóa]  |     |
+    56→|          |   |       >  Đợt thi cuối kỳ               [Sửa] [Xóa]  |     |
+    57→|          |   |       [+ Thêm cấp con]                               |     |
+    58→|          |   |    >  Kỳ 2                              [Sửa] [Xóa]  |     |
+    59→|          |   |    [+ Thêm cấp con]                                  |     |
+    60→|          |   | >  Năm học 2024-2025                    [Sửa] [Xóa]  |     |
+    61→|          |   +-------------------------------------------------------+     |
+    62→|          |                                                                 |
+    63→+===========================================================================+
+    64→```
+    65→
+    66→### Components
+    67→| # | Component | Loại | Mô tả |
+    68→|---|-----------|------|-------|
+    69→| 1 | Cây danh mục (Tree view) | Tree | Hiển thị các node danh mục có thể mở rộng/thu gọn |
+    70→| 2 | Nút [+ Thêm mới cùng cấp] | Button (primary) | Mở form thêm danh mục root |
+    71→| 3 | Nút [+ Thêm cấp con] | Button (link) | Mở form thêm danh mục con của node đang chọn |
+    72→| 4 | Nút [Sửa] | Button (text/icon) | Mở form chỉnh sửa node danh mục |
+    73→| 5 | Nút [Xóa] | Button (danger) | Mở popup xác nhận xóa node danh mục |
+    74→
+    75→### Flow điều hướng
+    76→- [+ Thêm mới cùng cấp] → Mở inline form / modal điền Tên danh mục → Lưu → Cập nhật cây
+    77→- [+ Thêm cấp con] (dưới node cha) → Mở inline form / modal → Lưu → Cập nhật cây
+    78→- [Sửa] → Mở inline form / modal điền sẵn dữ liệu → Lưu → Cập nhật cây
+    79→- [Xóa] → SCR-07b-015 (Popup xác nhận) → Đồng ý → Xóa node, cập nhật cây
+    80→
+    81→### Business Rules
+    82→- BR-001: Không xóa danh mục đang có Đợt thi hoặc danh mục con.
+    83→- BR-002: Tên danh mục là bắt buộc, không được trùng trong cùng cấp cha.
+    84→- BR-003: Chỉ CBQL được cấp quyền mới thực hiện được thao tác.
+    85→
+    86→### API Endpoints
+    87→| Method | Endpoint | Mô tả |
+    88→|--------|----------|-------|
+    89→| GET    | /api/exam-categories/tree | Lấy cây danh mục đầy đủ |
+    90→| POST   | /api/exam-categories | Tạo danh mục mới |
+    91→| PUT    | /api/exam-categories/{id} | Cập nhật danh mục |
+    92→| DELETE | /api/exam-categories/{id} | Xóa danh mục |
+    93→
+    94→---
+    95→
+    96→## SCR-07b-002 — Danh sách Đợt thi
+    97→
+    98→### Mô tả
+    99→Màn hình chính liệt kê toàn bộ Đợt thi. Hỗ trợ tìm kiếm (từ khóa, thời gian, danh mục), phân trang, chọn số bản ghi/trang; cho phép Thêm mới, Cập nhật, Xóa, Xuất báo cáo.
+   100→
+   101→### Actors
+   102→- Cán bộ quản lý (CBQL)
+   103→
+   104→### ASCII Wireframe
+   105→
+   106→```
+   107→+===========================================================================+
+   108→|  LOGO   Học tập & Quản lý  >  Tổ chức thi  >  Danh sách Đợt thi          |
+   109→+===========================================================================+
+   110→| SIDEBAR  |                                                                 |
+   111→|  ...     |   DANH SÁCH ĐỢT THI                                            |
+   112→|          |                                                                 |
+   113→|          |  +-----------Bộ lọc & Tìm kiếm---------------------------------+|
+   114→|          |  | Từ khóa: [________________________]  [Tìm kiếm]            ||
+   115→|          |  | Danh mục: [-- Chọn danh mục -------v]                       ||
+   116→|          |  | Từ ngày:  [dd/mm/yyyy]   Đến ngày: [dd/mm/yyyy]            ||
+   117→|          |  +-------------------------------------------------------------+|
+   118→|          |                                                                 |
+   119→|          |  [+ Thêm mới Đợt thi]                      [Xuất báo cáo ▼]   |
+   120→|          |                                                                 |
+   121→|          |  +------+------------------+----------+----------+------+------+|
+   122→|          |  | STT  | Tên Đợt thi      | Danh mục | Thời gian| Trạng| Hành ||
+   123→|          |  |      |                  |          | diễn ra  | thái | động ||
+   124→|          |  +------+------------------+----------+----------+------+------+|
+   125→|          |  |  1   | Đợt thi GK Kỳ1  | Kỳ 1     | 10-11/01 | Đang | [Sửa]||
+   126→|          |  |      |                  | 2025-26  | /2026    | diễn | [Xóa]||
+   127→|          |  |      |                  |          |          | ra   |      ||
+   128→|          |  +------+------------------+----------+----------+------+------+|
+   129→|          |  |  2   | Đợt thi CK Kỳ1  | Kỳ 1     | 20-21/03 | Sắp  | [Sửa]||
+   130→|          |  |      |                  | 2025-26  | /2026    | diễn | [Xóa]||
+   131→|          |  |      |                  |          |          | ra   |      ||
+   132→|          |  +------+------------------+----------+----------+------+------+|
+   133→|          |  |  3   | Đợt thi GK Kỳ2  | Kỳ 2     | 05-06/05 | Chưa | [Sửa]||
+   134→|          |  |      |                  | 2025-26  | /2026    | bắt  | [Xóa]||
+   135→|          |  |      |                  |          |          | đầu  |      ||
+   136→|          |  +------+------------------+----------+----------+------+------+|
+   137→|          |                                                                 |
+   138→|          |  Hiển thị: [10 v] bản ghi/trang    Tổng: 12 bản ghi            |
+   139→|          |  << < [1] [2] > >>                                              |
+   140→+===========================================================================+
+   141→```
+   142→
+   143→### Components
+   144→| # | Component | Loại | Mô tả |
+   145→|---|-----------|------|-------|
+   146→| 1 | Input Từ khóa | TextInput | Nhập tên đợt thi tìm kiếm |
+   147→| 2 | Dropdown Danh mục | Select | Chọn danh mục lọc |
+   148→| 3 | DatePicker Từ ngày / Đến ngày | DateRangePicker | Lọc theo khoảng thời gian diễn ra |
+   149→| 4 | Nút [Tìm kiếm] | Button (primary) | Thực hiện tìm kiếm |
+   150→| 5 | Nút [+ Thêm mới Đợt thi] | Button (primary) | Điều hướng → SCR-07b-003 (mode Thêm) |
+   151→| 6 | Nút [Xuất báo cáo] | Button (outline) + dropdown | Xuất file kết quả Đợt thi |
+   152→| 7 | Bảng danh sách | DataTable | Hiển thị các cột: STT, Tên, Danh mục, Thời gian, Trạng thái, Hành động |
+   153→| 8 | Nút [Sửa] (hàng) | Button (icon/text) | Điều hướng → SCR-07b-003 (mode Sửa) |
+   154→| 9 | Nút [Xóa] (hàng) | Button (danger icon) | Mở SCR-07b-015 (Popup xác nhận xóa) |
+   155→| 10 | Tên Đợt thi (link) | Link | Click → SCR-07b-004 (Danh sách Ca thi) |
+   156→| 11 | Dropdown số bản ghi/trang | Select (10/20/50) | Thay đổi page size |
+   157→| 12 | Phân trang | Pagination | Điều hướng giữa các trang |
+   158→
+   159→### Flow điều hướng
+   160→- [+ Thêm mới] → SCR-07b-003 (mode Thêm mới)
+   161→- [Sửa] → SCR-07b-003 (mode Chỉnh sửa, load sẵn dữ liệu)
+   162→- [Xóa] → SCR-07b-015 → Đồng ý → Xóa, reload danh sách
+   163→- Click tên Đợt thi → SCR-07b-004 (Danh sách Ca thi)
+   164→- [Xuất báo cáo] → Download file xlsx/pdf kết quả Đợt thi
+   165→
+   166→### Business Rules
+   167→- BR-004: Tìm kiếm hỗ trợ kết hợp nhiều tiêu chí (AND logic).
+   168→- BR-005: Không xóa Đợt thi đang có Ca thi hoặc đang diễn ra.
+   169→- BR-006: Xuất báo cáo chỉ khả dụng khi Đợt thi đã kết thúc hoặc đang diễn ra.
+   170→
+   171→### API Endpoints
+   172→| Method | Endpoint | Mô tả |
+   173→|--------|----------|-------|
+   174→| GET    | /api/exam-sessions?keyword=&categoryId=&fromDate=&toDate=&page=&size= | Lấy danh sách Đợt thi |
+   175→| DELETE | /api/exam-sessions/{id} | Xóa Đợt thi |
+   176→| GET    | /api/exam-sessions/{id}/report | Xuất báo cáo kết quả Đợt thi |
+   177→
+   178→---
+   179→
+   180→## SCR-07b-003 — Form Thêm / Sửa Đợt thi
+   181→
+   182→### Mô tả
+   183→Form nhập liệu dùng chung cho cả Thêm mới và Chỉnh sửa Đợt thi. Khi Sửa, dữ liệu được điền sẵn vào form.
+   184→
+   185→### Actors
+   186→- Cán bộ quản lý (CBQL)
+   187→
+   188→### ASCII Wireframe
+   189→
+   190→```
+   191→+===========================================================================+
+   192→|  LOGO   Học tập & Quản lý  >  Tổ chức thi  >  Đợt thi  > [Thêm mới]     |
+   193→+===========================================================================+
+   194→| SIDEBAR  |                                                                 |
+   195→|  ...     |   THÊM MỚI ĐỢT THI                  (hoặc: CẬP NHẬT ĐỢT THI) |
+   196→|          |                                                                 |
+   197→|          |  +----------------------------------------------------------+  |
+   198→|          |  | Thông tin Đợt thi                                        |  |
+   199→|          |  +----------------------------------------------------------+  |
+   200→|          |  |                                                          |  |
+   201→|          |  |  Tên Đợt thi *                                          |  |
+   202→|          |  |  [____________________________________________]          |  |
+   203→|          |  |                                                          |  |
+   204→|          |  |  Danh mục *                                             |  |
+   205→|          |  |  [-- Chọn danh mục ---------------------------------v]  |  |
+   206→|          |  |                                                          |  |
+   207→|          |  |  Mô tả                                                  |  |
+   208→|          |  |  [                                                   ]  |  |
+   209→|          |  |  [                                                   ]  |  |
+   210→|          |  |                                                          |  |
+   211→|          |  |  Thời gian bắt đầu *          Thời gian kết thúc *     |  |
+   212→|          |  |  [dd/mm/yyyy hh:mm]            [dd/mm/yyyy hh:mm]       |  |
+   213→|          |  |                                                          |  |
+   214→|          |  |  Trạng thái                                             |  |
+   215→|          |  |  ( ) Chưa bắt đầu  ( ) Đang diễn ra  ( ) Đã kết thúc  |  |
+   216→|          |  |                                                          |  |
+   217→|          |  |  [      Lưu      ]   [      Hủy      ]                 |  |
+   218→|          |  |                                                          |  |
+   219→|          |  +----------------------------------------------------------+  |
+   220→|          |                                                                 |
+   221→|          |  ! Tên Đợt thi là bắt buộc.   (error state)                   |
+   222→+===========================================================================+
+   223→```
+   224→
+   225→### Components
+   226→| # | Component | Loại | Mô tả |
+   227→|---|-----------|------|-------|
+   228→| 1 | Input Tên Đợt thi | TextInput (required) | Tên đợt thi, bắt buộc |
+   229→| 2 | Dropdown Danh mục | Select (required) | Gắn vào danh mục đã có, bắt buộc |
+   230→| 3 | Textarea Mô tả | Textarea | Mô tả tùy chọn |
+   231→| 4 | DateTimePicker Thời gian bắt đầu | DateTimePicker (required) | Ngày giờ bắt đầu |
+   232→| 5 | DateTimePicker Thời gian kết thúc | DateTimePicker (required) | Ngày giờ kết thúc |
+   233→| 6 | Radio Trạng thái | RadioGroup | Chưa bắt đầu / Đang diễn ra / Đã kết thúc |
+   234→| 7 | Nút [Lưu] | Button (primary) | Submit form |
+   235→| 8 | Nút [Hủy] | Button (outline) | Quay lại SCR-07b-002 không lưu |
+   236→| 9 | Inline error message | Alert/text (red) | Hiển thị lỗi validation |
+   237→
+   238→### Flow điều hướng
+   239→- [Lưu] (dữ liệu hợp lệ) → Lưu DB → Toast thành công → Redirect → SCR-07b-002
+   240→- [Lưu] (thiếu/sai dữ liệu) → Hiển thị lỗi inline, giữ nguyên form
+   241→- [Hủy] → SCR-07b-002
+   242→
+   243→### Business Rules
+   244→- BR-007: Tên Đợt thi, Danh mục, Thời gian bắt đầu, Thời gian kết thúc là bắt buộc.
+   245→- BR-008: Thời gian kết thúc phải sau Thời gian bắt đầu.
+   246→- BR-009: Không trùng tên Đợt thi trong cùng danh mục.
+   247→
+   248→### API Endpoints
+   249→| Method | Endpoint | Mô tả |
+   250→|--------|----------|-------|
+   251→| POST   | /api/exam-sessions | Tạo mới Đợt thi |
+   252→| PUT    | /api/exam-sessions/{id} | Cập nhật Đợt thi |
+   253→| GET    | /api/exam-categories/tree | Load dropdown danh mục |
+   254→
+   255→---
+   256→
+   257→## SCR-07b-004 — Danh sách Ca thi trong Đợt thi
+   258→
+   259→### Mô tả
+   260→Màn hình hiển thị tất cả Ca thi thuộc một Đợt thi cụ thể. Hỗ trợ tìm kiếm theo từ khóa, phân trang, chọn số bản ghi/trang; cho phép Thêm mới (tay/Excel), Cập nhật, Xóa, Thêm HS từ Excel (tất cả ca), Xuất báo cáo tổng hợp.
+   261→
+   262→### Actors
+   263→- Cán bộ quản lý (CBQL)
+   264→
+   265→### ASCII Wireframe
+   266→
+   267→```
+   268→+===========================================================================+
+   269→|  LOGO   Học tập & Quản lý  >  Tổ chức thi  >  Đợt thi GK Kỳ1  >  Ca thi |
+   270→+===========================================================================+
+   271→| SIDEBAR  |                                                                 |
+   272→|  ...     |   CA THI — Đợt thi: Đợt thi Giữa kỳ 1 (2025-2026)             |
+   273→|          |   Thời gian: 10/01/2026 — 11/01/2026   Trạng thái: Đang diễn ra|
+   274→|          |                                                                 |
+   275→|          |  +---------Tìm kiếm-----------------------------------------+  |
+   276→|          |  | Từ khóa: [__________________________________] [Tìm kiếm] |  |
+   277→|          |  +----------------------------------------------------------+  |
+   278→|          |                                                                 |
+   279→|          |  [+ Thêm mới Ca thi]  [+ Thêm từ Excel]                        |
+   280→|          |  [+ Thêm HS từ Excel (tất cả ca)]  [Xuất báo cáo tổng hợp]    |
+   281→|          |                                                                 |
+   282→|          |  +----+---------------+----------+----------+------+--------+  |
+   283→|          |  | STT| Tên Ca thi    | Đề thi   | Bắt đầu  | Kết  | Hành  |  |
+   284→|          |  |    |               |          |          | thúc | động  |  |
+   285→|          |  +----+---------------+----------+----------+------+--------+  |
+   286→|          |  |  1 | Ca 1 - Sáng  | Đề thi   | 10/01    | 10/01| [Sửa] |  |
+   287→|          |  |    | 10/01        | Toán 01  | 08:00    | 10:00| [Xóa] |  |
+   288→|          |  +----+---------------+----------+----------+------+--------+  |
+   289→|          |  |  2 | Ca 2 - Chiều | Đề thi   | 10/01    | 10/01| [Sửa] |  |
+   290→|          |  |    | 10/01        | Văn 01   | 13:30    | 15:30| [Xóa] |  |
+   291→|          |  +----+---------------+----------+----------+------+--------+  |
+   292→|          |  |  3 | Ca 1 - Sáng  | Đề thi   | 11/01    | 11/01| [Sửa] |  |
+   293→|          |  |    | 11/01        | Anh 01   | 08:00    | 10:00| [Xóa] |  |
+   294→|          |  +----+---------------+----------+----------+------+--------+  |
+   295→|          |                                                                 |
+   296→|          |  Hiển thị: [10 v] bản ghi/trang    Tổng: 6 ca thi             |
+   297→|          |  << < [1] > >>                                                  |
+   298→+===========================================================================+
+   299→```
+   300→
+   301→### Components
+   302→| # | Component | Loại | Mô tả |
+   303→|---|-----------|------|-------|
+   304→| 1 | Label Tên Đợt thi + Thời gian + Trạng thái | Info header | Thông tin tóm tắt Đợt thi |
+   305→| 2 | Input Từ khóa + Nút [Tìm kiếm] | TextInput + Button | Tìm kiếm Ca thi theo tên |
+   306→| 3 | Nút [+ Thêm mới Ca thi] | Button (primary) | → SCR-07b-005 (mode Thêm) |
+   307→| 4 | Nút [+ Thêm từ Excel] | Button (outline) | → SCR-07b-006 |
+   308→| 5 | Nút [+ Thêm HS từ Excel (tất cả ca)] | Button (outline) | → SCR-07b-010 |
+   309→| 6 | Nút [Xuất báo cáo tổng hợp] | Button (outline) | Download file tổng hợp Ca thi |
+   310→| 7 | Bảng danh sách Ca thi | DataTable | STT, Tên Ca thi, Đề thi, Bắt đầu, Kết thúc, Hành động |
+   311→| 8 | Link Tên Ca thi | Link | Click → SCR-07b-007 (Danh sách HS trong Ca thi) |
+   312→| 9 | Nút [Sửa] (hàng) | Button (icon/text) | → SCR-07b-005 (mode Sửa) |
+   313→| 10 | Nút [Xóa] (hàng) | Button (danger) | → SCR-07b-015 (Popup xác nhận) |
+   314→| 11 | Dropdown số bản ghi/trang | Select | Thay đổi page size |
+   315→| 12 | Phân trang | Pagination | Điều hướng giữa các trang |
+   316→
+   317→### Flow điều hướng
+   318→- [+ Thêm mới Ca thi] → SCR-07b-005 (mode Thêm)
+   319→- [+ Thêm từ Excel] → SCR-07b-006
+   320→- [+ Thêm HS từ Excel (tất cả ca)] → SCR-07b-010
+   321→- [Xuất báo cáo tổng hợp] → Download file
+   322→- Click tên Ca thi → SCR-07b-007
+   323→- [Sửa] → SCR-07b-005 (mode Sửa)
+   324→- [Xóa] → SCR-07b-015 → Đồng ý → Xóa, reload
+   325→
+   326→### Business Rules
+   327→- BR-010: Không xóa Ca thi đang diễn ra hoặc đã có HS thi.
+   328→- BR-011: Mỗi Ca thi phải gắn với đúng một Đề thi.
+   329→- BR-012: Thời gian Ca thi phải nằm trong khoảng thời gian Đợt thi.
+   330→
+   331→### API Endpoints
+   332→| Method | Endpoint | Mô tả |
+   333→|--------|----------|-------|
+   334→| GET    | /api/exam-sessions/{sessionId}/slots?keyword=&page=&size= | Lấy danh sách Ca thi |
+   335→| DELETE | /api/exam-slots/{id} | Xóa Ca thi |
+   336→| GET    | /api/exam-sessions/{sessionId}/slots/report | Xuất báo cáo tổng hợp |
+   337→
+   338→---
+   339→
+   340→## SCR-07b-005 — Form Thêm / Sửa Ca thi
+   341→
+   342→### Mô tả
+   343→Form nhập liệu dùng chung để Thêm mới hoặc Chỉnh sửa một Ca thi trong Đợt thi. Cho phép tìm kiếm Đề thi theo từ khóa và theo danh mục.
+   344→
+   345→### Actors
+   346→- Cán bộ quản lý (CBQL)
+   347→
+   348→### ASCII Wireframe
+   349→
+   350→```
+   351→+===========================================================================+
+   352→|  LOGO   ...  >  Đợt thi GK Kỳ1  >  Ca thi  >  [Thêm mới Ca thi]         |
+   353→+===========================================================================+
+   354→| SIDEBAR  |                                                                 |
+   355→|  ...     |   THÊM MỚI CA THI            (hoặc: CẬP NHẬT CA THI)          |
+   356→|          |                                                                 |
+   357→|          |  +----------------------------------------------------------+  |
+   358→|          |  | Thông tin Ca thi                                         |  |
+   359→|          |  +----------------------------------------------------------+  |
+   360→|          |  |  Tên Ca thi *                                           |  |
+   361→|          |  |  [_______________________________________________]        |  |
+   362→|          |  |                                                          |  |
+   363→|          |  |  Thời gian bắt đầu *       Thời gian kết thúc *        |  |
+   364→|          |  |  [dd/mm/yyyy hh:mm]         [dd/mm/yyyy hh:mm]          |  |
+   365→|          |  |                                                          |  |
+   366→|          |  |  Ghi chú                                                |  |
+   367→|          |  |  [                                                   ]  |  |
+   368→|          |  +----------------------------------------------------------+  |
+   369→|          |                                                                 |
+   370→|          |  +----------------------------------------------------------+  |
+   371→|          |  | Chọn Đề thi                                              |  |
+   372→|          |  +----------------------------------------------------------+  |
+   373→|          |  |  Tìm kiếm đề thi                                        |  |
+   374→|          |  |  Từ khóa: [______________________] [Tìm kiếm]           |  |
+   375→|          |  |  Danh mục: [-- Chọn danh mục ----v] [Lọc theo danh mục] |  |
+   376→|          |  |                                                          |  |
+   377→|          |  |  Kết quả đề thi:                                        |  |
+   378→|          |  |  +-------+--------------------+----------+-----------+  |  |
+   379→|          |  |  | Chọn  | Tên Đề thi         | Danh mục | Số câu    |  |  |
+   380→|          |  |  +-------+--------------------+----------+-----------+  |  |
+   381→|          |  |  | ( )   | Đề Toán GK1-2026   | Toán     |    40     |  |  |
+   382→|          |  |  +-------+--------------------+----------+-----------+  |  |
+   383→|          |  |  | ( )   | Đề Văn GK1-2026    | Ngữ văn  |    30     |  |  |
+   384→|          |  |  +-------+--------------------+----------+-----------+  |  |
+   385→|          |  |  | ( )   | Đề Anh GK1-2026    | T.Anh    |    50     |  |  |
+   386→|          |  |  +-------+--------------------+----------+-----------+  |  |
+   387→|          |  |                                                          |  |
+   388→|          |  |  Hiển thị: [10 v] / trang   << < [1] [2] > >>          |  |
+   389→|          |  +----------------------------------------------------------+  |
+   390→|          |                                                                 |
+   391→|          |  Đề thi đã chọn: Đề Toán GK1-2026  [x Bỏ chọn]               |
+   392→|          |                                                                 |
+   393→|          |  [      Lưu      ]   [      Hủy      ]                        |
+   394→|          |                                                                 |
+   395→|          |  ! Tên Ca thi là bắt buộc.   (error state)                    |
+   396→+===========================================================================+
+   397→```
+   398→
+   399→### Components
+   400→| # | Component | Loại | Mô tả |
+   401→|---|-----------|------|-------|
+   402→| 1 | Input Tên Ca thi | TextInput (required) | Tên ca thi |
+   403→| 2 | DateTimePicker Bắt đầu / Kết thúc | DateTimePicker (required) | Khoảng thời gian ca thi |
+   404→| 3 | Textarea Ghi chú | Textarea | Ghi chú tùy chọn |
+   405→| 4 | Input Từ khóa tìm đề thi | TextInput | Tìm đề thi theo tên |
+   406→| 5 | Dropdown Danh mục đề thi | Select | Lọc đề thi theo danh mục |
+   407→| 6 | Nút [Tìm kiếm] / [Lọc theo danh mục] | Button | Gọi API tìm đề thi |
+   408→| 7 | Bảng kết quả đề thi | DataTable (selectable) | Radio chọn một đề |
+   409→| 8 | Phân trang danh sách đề | Pagination | Phân trang kết quả tìm đề |
+   410→| 9 | Label "Đề thi đã chọn" + Nút [x Bỏ chọn] | Badge/Tag | Hiển thị đề đã chọn |
+   411→| 10 | Nút [Lưu] | Button (primary) | Submit form |
+   412→| 11 | Nút [Hủy] | Button (outline) | Quay lại SCR-07b-004 |
+   413→| 12 | Inline error | Alert | Thông báo lỗi validation |
+   414→
+   415→### Flow điều hướng
+   416→- [Tìm kiếm] / [Lọc theo danh mục] → Cập nhật bảng kết quả đề thi
+   417→- Chọn Radio đề thi → Cập nhật "Đề thi đã chọn"
+   418→- [Lưu] (hợp lệ) → Lưu DB → Toast thành công → Redirect → SCR-07b-004
+   419→- [Lưu] (lỗi) → Hiển thị lỗi inline
+   420→- [Hủy] → SCR-07b-004
+   421→
+   422→### Business Rules
+   423→- BR-013: Tên Ca thi, Thời gian bắt đầu, Kết thúc, Đề thi là bắt buộc.
+   424→- BR-014: Thời gian Ca thi phải nằm trong khoảng Đợt thi.
+   425→- BR-015: Mỗi Ca thi chỉ được gắn một Đề thi.
+   426→- BR-016: Thời gian kết thúc phải sau thời gian bắt đầu.
+   427→
+   428→### API Endpoints
+   429→| Method | Endpoint | Mô tả |
+   430→|--------|----------|-------|
+   431→| POST   | /api/exam-slots | Tạo Ca thi |
+   432→| PUT    | /api/exam-slots/{id} | Cập nhật Ca thi |
+   433→| GET    | /api/exams?keyword=&categoryId=&page=&size= | Tìm kiếm Đề thi |
+   434→
+   435→---
+   436→
+   437→## SCR-07b-006 — Form Thêm Ca thi từ Excel
+   438→
+   439→### Mô tả
+   440→Giao diện upload file Excel để thêm nhiều Ca thi cùng lúc vào Đợt thi. Hỗ trợ tải mẫu, upload, preview kết quả xác thực, rồi Lưu.
+   441→
+   442→### Actors
+   443→- Cán bộ quản lý (CBQL)
+   444→
+   445→### ASCII Wireframe
+   446→
+   447→```
+   448→+===========================================================================+
+   449→|  LOGO   ...  >  Đợt thi GK Kỳ1  >  Ca thi  >  Thêm Ca thi từ Excel      |
+   450→+===========================================================================+
+   451→| SIDEBAR  |                                                                 |
+   452→|  ...     |   THÊM CA THI TỪ FILE EXCEL                                    |
+   453→|          |                                                                 |
+   454→|          |  +----------------------------------------------------------+  |
+   455→|          |  | Bước 1: Tải file mẫu                                     |  |
+   456→|          |  |  Tải về file mẫu để điền thông tin Ca thi.               |  |
+   457→|          |  |  [⬇ Tải file mẫu (.xlsx)]                               |  |
+   458→|          |  +----------------------------------------------------------+  |
+   459→|          |                                                                 |
+   460→|          |  +----------------------------------------------------------+  |
+   461→|          |  | Bước 2: Upload file đã điền                              |  |
+   462→|          |  |                                                          |  |
+   463→|          |  |  +----------------------------------------------------+  |  |
+   464→|          |  |  |                                                    |  |  |
+   465→|          |  |  |   [  Kéo thả file vào đây hoặc Click để chọn  ]   |  |  |
+   466→|          |  |  |          (Chỉ hỗ trợ .xlsx, .xls)                  |  |  |
+   467→|          |  |  |                                                    |  |  |
+   468→|          |  |  +----------------------------------------------------+  |  |
+   469→|          |  |  [⬆ Tải lên]                                           |  |
+   470→|          |  +----------------------------------------------------------+  |
+   471→|          |                                                                 |
+   472→|          |  +----------------------------------------------------------+  |
+   473→|          |  | Bước 3: Xem trước & xác nhận                            |  |
+   474→|          |  |  Hệ thống đọc và xác thực file. Kết quả:               |  |
+   475→|          |  |                                                          |  |
+   476→|          |  |  Tổng dòng: 6  |  Hợp lệ: 5  |  Lỗi: 1               |  |
+   477→|          |  |                                                          |  |
+   478→|          |  |  +----+---------------+----------+----------+--------+  |  |
+   479→|          |  |  | STT| Tên Ca thi    | Đề thi   | Bắt đầu  | Trạng  |  |  |
+   480→|          |  |  |    |               |          |          | thái   |  |  |
+   481→|          |  |  +----+---------------+----------+----------+--------+  |  |
+   482→|          |  |  |  1 | Ca sáng 10/01 | Toán 01  | 10/01    | ✓ OK   |  |  |
+   483→|          |  |  +----+---------------+----------+----------+--------+  |  |
+   484→|          |  |  |  2 | Ca chiều 10/01| Văn 01   | 10/01    | ✓ OK   |  |  |
+   485→|          |  |  +----+---------------+----------+----------+--------+  |  |
+   486→|          |  |  |  3 | Ca sáng 11/01 | (trống)  | 11/01    | ✗ Lỗi  |  |  |
+   487→|          |  |  +----+---------------+----------+----------+--------+  |  |
+   488→|          |  |  Chi tiết lỗi: Dòng 3 - Thiếu mã đề thi.              |  |  |
+   489→|          |  +----------------------------------------------------------+  |
+   490→|          |                                                                 |
+   491→|          |  [  Lưu dữ liệu hợp lệ  ]   [  Hủy  ]                        |
+   492→+===========================================================================+
+   493→```
+   494→
+   495→### Components
+   496→| # | Component | Loại | Mô tả |
+   497→|---|-----------|------|-------|
+   498→| 1 | Nút [Tải file mẫu] | Button (link/outline) | Download template Excel |
+   499→| 2 | Dropzone upload | File dropzone | Kéo thả hoặc chọn file .xlsx |
+   500→| 3 | Nút [Tải lên] | Button (primary) | Upload file lên hệ thống |
+   501→| 4 | Summary bar | Info bar | Tổng / Hợp lệ / Lỗi |
+   502→| 5 | Bảng preview | DataTable (readonly) | Xem kết quả từng dòng với trạng thái |
+   503→| 6 | Error detail | Alert/text (red) | Mô tả chi tiết lỗi từng dòng |
+   504→| 7 | Nút [Lưu dữ liệu hợp lệ] | Button (primary) | Lưu các dòng hợp lệ vào CSDL |
+   505→| 8 | Nút [Hủy] | Button (outline) | Quay lại SCR-07b-004 |
+   506→
+   507→### Flow điều hướng
+   508→- [Tải file mẫu] → Download file template
+   509→- [Tải lên] → Upload file → Hiển thị bảng preview xác thực
+   510→- [Lưu dữ liệu hợp lệ] → Lưu DB → Toast thành công → Redirect → SCR-07b-004
+   511→- [Hủy] → SCR-07b-004
+   512→
+   513→### Business Rules
+   514→- BR-017: Chỉ chấp nhận file .xlsx, .xls, kích thước ≤ 10MB.
+   515→- BR-018: Hệ thống bỏ qua dòng lỗi, chỉ lưu dòng hợp lệ (nếu CBQL xác nhận).
+   516→- BR-019: Hiển thị chi tiết lỗi từng dòng (dòng số, tên trường, lý do).
+   517→
+   518→### API Endpoints
+   519→| Method | Endpoint | Mô tả |
+   520→|--------|----------|-------|
+   521→| GET    | /api/exam-slots/template | Tải file mẫu |
+   522→| POST   | /api/exam-slots/import/preview | Upload + xác thực, trả về kết quả |
+   523→| POST   | /api/exam-slots/import/save | Lưu dữ liệu hợp lệ vào CSDL |
+   524→
+   525→---
+   526→
+   527→## SCR-07b-007 — Danh sách Học sinh trong Ca thi
+   528→
+   529→### Mô tả
+   530→Màn hình quản lý Học sinh trong một Ca thi cụ thể. Hỗ trợ tìm kiếm đa tiêu chí (từ khóa, trạng thái làm bài, số lần làm, đơn vị, số lần vi phạm, trạng thái vi phạm), phân trang; cho phép Thêm HS từ hệ thống, Thêm từ Excel, Thêm ngoại lệ cho nhiều HS, Thêm ngoại lệ từng HS, Xem hồ sơ thi, Xuất báo cáo kết quả Ca thi.
+   531→
+   532→### Actors
+   533→- Cán bộ quản lý (CBQL)
+   534→
+   535→### ASCII Wireframe
+   536→
+   537→```
+   538→+===========================================================================+
+   539→|  LOGO  ...  >  Đợt thi GK Kỳ1  >  Ca sáng 10/01  >  Học sinh thi         |
+   540→+===========================================================================+
+   541→| SIDEBAR  |                                                                 |
+   542→|  ...     |   HỌC SINH THI — Ca: Ca sáng 10/01  |  Đề: Đề Toán GK1-2026  |
+   543→|          |   Thời gian: 10/01/2026 08:00-10:00   Trạng thái: Đang thi    |
+   544→|          |                                                                 |
+   545→|          |  +---------Bộ lọc tìm kiếm------------------------------------+|
+   546→|          |  | Từ khóa:   [_____________________]                         ||
+   547→|          |  | Trạng thái làm bài: [-- Tất cả --v]  (Chưa vào/Đang làm/  ||
+   548→|          |  |                                       Đã nộp/Quá giờ)      ||
+   549→|          |  | Số lần làm bài:     [-- Tất cả --v]  (= 0 / = 1 / > 1)    ||
+   550→|          |  | Đơn vị (Trường):    [-- Tất cả --v]                        ||
+   551→|          |  | Số lần vi phạm:     [-- Tất cả --v]  (= 0 / = 1 / > 1)    ||
+   552→|          |  | Trạng thái vi phạm: [-- Tất cả --v]  (Không/Cảnh báo/     ||
+   553→|          |  |                                       Đình chỉ)             ||
+   554→|          |  | [  Tìm kiếm  ]  [  Xóa bộ lọc  ]                          ||
+   555→|          |  +------------------------------------------------------------+|
+   556→|          |                                                                 |
+   557→|          |  [+ Thêm HS từ hệ thống]  [+ Thêm từ Excel]                   |
+   558→|          |  [+ Thêm ngoại lệ nhiều HS]  [Xuất báo cáo kết quả]           |
+   559→|          |                                                                 |
+   560→|          |  +--+-------+------+------+-------+------+-------+-----------+|
+   561→|          |  |[]| Họ tên| Mã HS|Đơn vị|Trạng  |#Lần  |Vi phạm| Hành động||
+   562→|          |  |  |       |      |      |thái   |làm   |       |           ||
+   563→|          |  +--+-------+------+------+-------+------+-------+-----------+|
+   564→|          |  |[]|Nguyễn |HS001 |THPT A|Đã nộp |  1   |Không  |[Hồ sơ]   ||
+   565→|          |  |  |Văn An |      |      |bài    |      |vi phạm|[Ngoại lệ]||
+   566→|          |  +--+-------+------+------+-------+------+-------+-----------+|
+   567→|          |  |[]|Trần   |HS002 |THPT B|Đang   |  1   |Cảnh   |[Hồ sơ]   ||
+   568→|          |  |  |Thị Bình|     |      |làm bài|      |báo(2) |[Ngoại lệ]||
+   569→|          |  +--+-------+------+------+-------+------+-------+-----------+|
+   570→|          |  |[]|Lê Văn |HS003 |THPT A|Chưa   |  0   |Không  |[Hồ sơ]   ||
+   571→|          |  |  |Cường  |      |      |vào thi|      |vi phạm|[Ngoại lệ]||
+   572→|          |  +--+-------+------+------+-------+------+-------+-----------+|
+   573→|          |                                                                 |
+   574→|          |  Đã chọn: 0 học sinh  [Thêm ngoại lệ cho học sinh đã chọn]    |
+   575→|          |                                                                 |
+   576→|          |  Hiển thị: [10 v] bản ghi/trang   Tổng: 120 học sinh          |
+   577→|          |  << < [1] [2] ... [12] > >>                                     |
+   578→+===========================================================================+
+   579→```
+   580→
+   581→### Components
+   582→| # | Component | Loại | Mô tả |
+   583→|---|-----------|------|-------|
+   584→| 1 | Header Ca thi | Info header | Tên ca, đề thi, thời gian, trạng thái |
+   585→| 2 | Input Từ khóa | TextInput | Tìm theo tên / mã học sinh |
+   586→| 3 | Dropdown Trạng thái làm bài | Select | Chưa vào / Đang làm / Đã nộp / Quá giờ |
+   587→| 4 | Dropdown Số lần làm bài | Select | = 0 / = 1 / > 1 |
+   588→| 5 | Dropdown Đơn vị (Trường) | Select | Lọc theo trường |
+   589→| 6 | Dropdown Số lần vi phạm | Select | = 0 / = 1 / > 1 |
+   590→| 7 | Dropdown Trạng thái vi phạm | Select | Không / Cảnh báo / Đình chỉ |
+   591→| 8 | Nút [Tìm kiếm] | Button (primary) | Áp dụng bộ lọc |
+   592→| 9 | Nút [Xóa bộ lọc] | Button (text) | Reset tất cả bộ lọc |
+   593→| 10 | Nút [+ Thêm HS từ hệ thống] | Button (primary) | → SCR-07b-008 |
+   594→| 11 | Nút [+ Thêm từ Excel] | Button (outline) | → SCR-07b-009 |
+   595→| 12 | Nút [+ Thêm ngoại lệ nhiều HS] | Button (outline) | → SCR-07b-011 |
+   596→| 13 | Nút [Xuất báo cáo kết quả] | Button (outline) | Download file kết quả Ca thi |
+   597→| 14 | Checkbox (hàng + header) | Checkbox | Chọn nhiều HS để thêm ngoại lệ hàng loạt |
+   598→| 15 | Bảng danh sách HS | DataTable | Các cột như wireframe |
+   599→| 16 | Nút [Hồ sơ] (hàng) | Button (link) | → SCR-07b-013 |
+   600→| 17 | Nút [Ngoại lệ] (hàng) | Button (outline) | → SCR-07b-012 |
+   601→| 18 | Action bar "Đã chọn N HS" | Floating bar | Khi chọn ≥1 HS, hiện nút thêm ngoại lệ hàng loạt |
+   602→| 19 | Dropdown số bản ghi/trang | Select | Thay đổi page size |
+   603→| 20 | Phân trang | Pagination | Điều hướng trang |
+   604→
+   605→### Flow điều hướng
+   606→- [+ Thêm HS từ hệ thống] → SCR-07b-008 (Popup/Panel)
+   607→- [+ Thêm từ Excel] → SCR-07b-009
+   608→- [+ Thêm ngoại lệ nhiều HS] → SCR-07b-011
+   609→- [Xuất báo cáo kết quả] → Download file
+   610→- Chọn checkbox HS → Action bar hiện → [Thêm ngoại lệ cho HS đã chọn] → SCR-07b-011 (pre-selected)
+   611→- [Hồ sơ] → SCR-07b-013
+   612→- [Ngoại lệ] → SCR-07b-012
+   613→
+   614→### Business Rules
+   615→- BR-020: Một HS chỉ được thêm vào mỗi Ca thi một lần.
+   616→- BR-021: Tìm kiếm kết hợp nhiều tiêu chí (AND logic).
+   617→- BR-022: Xuất báo cáo kết quả Ca thi chứa điểm, trạng thái, thông tin vi phạm.
+   618→
+   619→### API Endpoints
+   620→| Method | Endpoint | Mô tả |
+   621→|--------|----------|-------|
+   622→| GET    | /api/exam-slots/{slotId}/students?keyword=&status=&attempts=&unit=&violations=&violationStatus=&page=&size= | Lấy danh sách HS |
+   623→| GET    | /api/exam-slots/{slotId}/students/report | Xuất báo cáo kết quả Ca thi |
+   624→
+   625→---
+   626→
+   627→## SCR-07b-008 — Popup Thêm Học sinh từ hệ thống
+   628→
+   629→### Mô tả
+   630→Panel / Modal cho phép CBQL tìm kiếm học sinh đang có trong hệ thống, chọn một hoặc nhiều, rồi thêm vào Ca thi.
+   631→
+   632→### Actors
+   633→- Cán bộ quản lý (CBQL)
+   634→
+   635→### ASCII Wireframe
+   636→
+   637→```
+   638→+====================================================================+
+   639→|  THÊM HỌC SINH TỪ HỆ THỐNG              [x Đóng]                 |
+   640→+====================================================================+
+   641→|  Tìm kiếm học sinh                                                 |
+   642→|  Từ khóa: [________________________________]  [Tìm kiếm]          |
+   643→|                                                                    |
+   644→|  Kết quả:                                                          |
+   645→|  +--+----------+--------+----------+----------+                   |
+   646→|  |[]| Họ và tên| Mã HS  | Lớp      | Trường   |                   |
+   647→|  +--+----------+--------+----------+----------+                   |
+   648→|  |[]| Nguyễn A | HS101  | 12A1     | THPT A   |                   |
+   649→|  +--+----------+--------+----------+----------+                   |
+   650→|  |[]| Trần B   | HS102  | 12A2     | THPT A   |                   |
+   651→|  +--+----------+--------+----------+----------+                   |
+   652→|  |[]| Lê C     | HS103  | 11B1     | THPT B   |                   |
+   653→|  +--+----------+--------+----------+----------+                   |
+   654→|  |[]| Phạm D   | HS104  | 11B2     | THPT B   |                   |
+   655→|  +--+----------+--------+----------+----------+                   |
+   656→|                                                                    |
+   657→|  Hiển thị: [10 v] / trang    Tổng: 480 HS                         |
+   658→|  << < [1] [2] ... [48] > >>                                        |
+   659→|                                                                    |
+   660→|  Đã chọn: 2 học sinh (HS101, HS102)                               |
+   661→|                                                                    |
+   662→|  [  Thêm vào Ca thi  ]    [  Hủy  ]                               |
+   663→+====================================================================+
+   664→```
+   665→
+   666→### Components
+   667→| # | Component | Loại | Mô tả |
+   668→|---|-----------|------|-------|
+   669→| 1 | Modal/Panel overlay | Modal | Hiển thị trên SCR-07b-007 |
+   670→| 2 | Input Từ khóa + Nút [Tìm kiếm] | TextInput + Button | Tìm HS theo tên/mã |
+   671→| 3 | Bảng kết quả HS | DataTable (multi-select) | Checkbox chọn nhiều HS |
+   672→| 4 | Dropdown số bản ghi/trang | Select | Page size |
+   673→| 5 | Phân trang | Pagination | |
+   674→| 6 | Label "Đã chọn N học sinh" | Badge | Thể hiện lựa chọn hiện tại |
+   675→| 7 | Nút [Thêm vào Ca thi] | Button (primary) | Xác nhận thêm các HS đã chọn |
+   676→| 8 | Nút [Hủy] / [x Đóng] | Button (outline) / Icon | Đóng modal, không thêm |
+   677→
+   678→### Flow điều hướng
+   679→- [Tìm kiếm] → Cập nhật bảng kết quả
+   680→- Chọn checkbox → Cập nhật "Đã chọn N học sinh"
+   681→- [Thêm vào Ca thi] → Gọi API thêm HS → Toast thành công → Đóng modal → Reload SCR-07b-007
+   682→- [Hủy] / [x Đóng] → Đóng modal, quay lại SCR-07b-007
+   683→
+   684→### Business Rules
+   685→- BR-023: HS đã có trong Ca thi sẽ bị disabled/grayed-out trong danh sách.
+   686→- BR-024: Phải chọn ít nhất 1 HS trước khi nhấn [Thêm vào Ca thi].
+   687→
+   688→### API Endpoints
+   689→| Method | Endpoint | Mô tả |
+   690→|--------|----------|-------|
+   691→| GET    | /api/students?keyword=&page=&size= | Tìm kiếm HS từ hệ thống |
+   692→| POST   | /api/exam-slots/{slotId}/students | Thêm HS vào Ca thi |
+   693→
+   694→---
+   695→
+   696→## SCR-07b-009 — Form Thêm Học sinh từ Excel (cấp Ca thi)
+   697→
+   698→### Mô tả
+   699→Upload file Excel để thêm danh sách Học sinh vào một Ca thi cụ thể. Hỗ trợ tải mẫu, upload, preview xác thực, lưu dữ liệu hợp lệ.
+   700→
+   701→### Actors
+   702→- Cán bộ quản lý (CBQL)
+   703→
+   704→### ASCII Wireframe
+   705→
+   706→```
+   707→+===========================================================================+
+   708→|  LOGO   ...  >  Ca sáng 10/01  >  Học sinh  >  Thêm HS từ Excel           |
+   709→+===========================================================================+
+   710→| SIDEBAR  |                                                                 |
+   711→|  ...     |   THÊM HỌC SINH TỪ EXCEL — Ca thi: Ca sáng 10/01              |
+   712→|          |                                                                 |
+   713→|          |  +----------------------------------------------------------+  |
+   714→|          |  | Bước 1: Tải file mẫu                                     |  |
+   715→|          |  |  [⬇ Tải file mẫu danh sách học sinh (.xlsx)]            |  |
+   716→|          |  +----------------------------------------------------------+  |
+   717→|          |                                                                 |
+   718→|          |  +----------------------------------------------------------+  |
+   719→|          |  | Bước 2: Upload file đã điền                              |  |
+   720→|          |  |  +----------------------------------------------------+  |  |
+   721→|          |  |  |  [ Kéo thả file hoặc Click để chọn (.xlsx/.xls) ] |  |  |
+   722→|          |  |  +----------------------------------------------------+  |  |
+   723→|          |  |  [⬆ Tải lên]                                           |  |
+   724→|          |  +----------------------------------------------------------+  |
+   725→|          |                                                                 |
+   726→|          |  +----------------------------------------------------------+  |
+   727→|          |  | Bước 3: Kết quả xác thực                                |  |
+   728→|          |  |  Tổng dòng: 30  |  Hợp lệ: 29  |  Lỗi: 1             |  |
+   729→|          |  |                                                          |  |
+   730→|          |  |  +----+-----------+--------+----------+-------------+  |  |
+   731→|          |  |  | STT| Họ tên   | Mã HS  | Lớp      | Trạng thái  |  |  |
+   732→|          |  |  +----+-----------+--------+----------+-------------+  |  |
+   733→|          |  |  |  1 | Nguyễn A  | HS101  | 12A1     | ✓ Hợp lệ   |  |  |
+   734→|          |  |  +----+-----------+--------+----------+-------------+  |  |
+   735→|          |  |  |  2 | Trần B    | (trống)| 12A2     | ✗ Thiếu mã  |  |  |
+   736→|          |  |  +----+-----------+--------+----------+-------------+  |  |
+   737→|          |  |  Chi tiết lỗi: Dòng 2 - Mã học sinh không được trống.|  |  |
+   738→|          |  +----------------------------------------------------------+  |
+   739→|          |                                                                 |
+   740→|          |  [  Lưu dữ liệu hợp lệ  ]   [  Hủy  ]                        |
+   741→+===========================================================================+
+   742→```
+   743→
+   744→### Components
+   745→*(Tương tự SCR-07b-006, áp dụng cho HS)*
+   746→| # | Component | Loại | Mô tả |
+   747→|---|-----------|------|-------|
+   748→| 1 | Nút [Tải file mẫu] | Button | Download template danh sách HS |
+   749→| 2 | Dropzone upload | File dropzone | Upload .xlsx |
+   750→| 3 | Nút [Tải lên] | Button (primary) | Upload file |
+   751→| 4 | Summary bar | Info | Tổng / Hợp lệ / Lỗi |
+   752→| 5 | Bảng preview | DataTable (readonly) | Kết quả từng dòng |
+   753→| 6 | Error detail | Alert | Mô tả chi tiết lỗi |
+   754→| 7 | Nút [Lưu dữ liệu hợp lệ] | Button (primary) | Lưu DB |
+   755→| 8 | Nút [Hủy] | Button (outline) | Quay lại SCR-07b-007 |
+   756→
+   757→### Flow điều hướng
+   758→- [Tải file mẫu] → Download template
+   759→- [Tải lên] → Upload + xác thực → Hiển thị preview
+   760→- [Lưu dữ liệu hợp lệ] → Lưu DB → Toast → Redirect → SCR-07b-007
+   761→- [Hủy] → SCR-07b-007
+   762→
+   763→### Business Rules
+   764→- BR-025: HS đã tồn tại trong Ca thi sẽ được đánh dấu "Trùng lặp" và bỏ qua khi lưu.
+   765→- BR-026: File mẫu phải có đúng cấu trúc cột quy định.
+   766→
+   767→### API Endpoints
+   768→| Method | Endpoint | Mô tả |
+   769→|--------|----------|-------|
+   770→| GET    | /api/exam-slots/{slotId}/students/template | Tải file mẫu HS |
+   771→| POST   | /api/exam-slots/{slotId}/students/import/preview | Upload + xác thực |
+   772→| POST   | /api/exam-slots/{slotId}/students/import/save | Lưu dữ liệu hợp lệ |
+   773→
+   774→---
+   775→
+   776→## SCR-07b-010 — Form Thêm Học sinh từ Excel (cấp Đợt thi — nhiều ca)
+   777→
+   778→### Mô tả
+   779→Upload file Excel để phân phối Học sinh vào nhiều Ca thi cùng lúc trong Đợt thi. File mẫu có cột Ca thi, hệ thống xác thực và phân bổ.
+   780→
+   781→### Actors
+   782→- Cán bộ quản lý (CBQL)
+   783→
+   784→### ASCII Wireframe
+   785→
+   786→```
+   787→+===========================================================================+
+   788→|  LOGO   ...  >  Đợt thi GK Kỳ1  >  Ca thi  >  Thêm HS từ Excel (Đợt thi)|
+   789→+===========================================================================+
+   790→| SIDEBAR  |                                                                 |
+   791→|  ...     |   THÊM HỌC SINH TỪ EXCEL CHO TẤT CẢ CA THI                    |
+   792→|          |   Đợt thi: Đợt thi Giữa kỳ 1 (2025-2026)                      |
+   793→|          |                                                                 |
+   794→|          |  +----------------------------------------------------------+  |
+   795→|          |  | Bước 1: Tải file mẫu                                     |  |
+   796→|          |  |  File mẫu bao gồm cột: Mã HS, Họ tên, Ca thi, ...      |  |
+   797→|          |  |  [⬇ Tải file mẫu (.xlsx)]                               |  |
+   798→|          |  +----------------------------------------------------------+  |
+   799→|          |                                                                 |
+   800→|          |  +----------------------------------------------------------+  |
+   801→|          |  | Bước 2: Upload file đã điền                              |  |
+   802→|          |  |  +----------------------------------------------------+  |  |
+   803→|          |  |  | [ Kéo thả hoặc Click để chọn file (.xlsx/.xls) ]  |  |  |
+   804→|          |  |  +----------------------------------------------------+  |  |
+   805→|          |  |  [⬆ Tải lên]                                           |  |
+   806→|          |  +----------------------------------------------------------+  |
+   807→|          |                                                                 |
+   808→|          |  +----------------------------------------------------------+  |
+   809→|          |  | Bước 3: Kết quả xác thực (nhóm theo Ca thi)            |  |
+   810→|          |  |                                                          |  |
+   811→|          |  |  Tổng dòng: 120  |  Hợp lệ: 118  |  Lỗi: 2           |  |
+   812→|          |  |                                                          |  |
+   813→|          |  |  v Ca sáng 10/01 (40 HS, 0 lỗi)                       |  |
+   814→|          |  |    [Bảng 40 dòng ✓]                                    |  |
+   815→|          |  |  v Ca chiều 10/01 (40 HS, 1 lỗi)                      |  |
+   816→|          |  |    [Bảng 40 dòng - dòng 78 lỗi: Mã HS không tồn tại]  |  |
+   817→|          |  |  v Ca sáng 11/01 (40 HS, 1 lỗi)                       |  |
+   818→|          |  |    [Bảng 40 dòng - dòng 115 lỗi: Trùng lặp Ca thi]    |  |
+   819→|          |  +----------------------------------------------------------+  |
+   820→|          |                                                                 |
+   821→|          |  [  Lưu dữ liệu hợp lệ  ]   [  Hủy  ]                        |
+   822→+===========================================================================+
+   823→```
+   824→
+   825→### Components
+   826→| # | Component | Loại | Mô tả |
+   827→|---|-----------|------|-------|
+   828→| 1 | Nút [Tải file mẫu] | Button | Download template đa Ca thi |
+   829→| 2 | Dropzone | File dropzone | Upload file |
+   830→| 3 | Nút [Tải lên] | Button (primary) | Upload + xác thực |
+   831→| 4 | Summary bar | Info | Tổng / Hợp lệ / Lỗi |
+   832→| 5 | Accordion nhóm theo Ca thi | Accordion | Mỗi Ca thi là một nhóm có thể mở rộng |
+   833→| 6 | Bảng preview từng Ca | DataTable (readonly) | Dữ liệu từng dòng + trạng thái |
+   834→| 7 | Nút [Lưu dữ liệu hợp lệ] | Button (primary) | Lưu vào CSDL |
+   835→| 8 | Nút [Hủy] | Button (outline) | Quay lại SCR-07b-004 |
+   836→
+   837→### Flow điều hướng
+   838→- Tương tự SCR-07b-009, nhưng phạm vi là toàn bộ Ca thi trong Đợt thi.
+   839→
+   840→### API Endpoints
+   841→| Method | Endpoint | Mô tả |
+   842→|--------|----------|-------|
+   843→| GET    | /api/exam-sessions/{sessionId}/students/template | Tải file mẫu đa ca |
+   844→| POST   | /api/exam-sessions/{sessionId}/students/import/preview | Upload + xác thực |
+   845→| POST   | /api/exam-sessions/{sessionId}/students/import/save | Lưu dữ liệu hợp lệ |
+   846→
+   847→---
+   848→
+   849→## SCR-07b-011 — Form Thêm ngoại lệ cho nhiều Học sinh (Excel)
+   850→
+   851→### Mô tả
+   852→Upload file Excel để thêm ngoại lệ (gia hạn thời gian, cho phép làm lại, v.v.) cho nhiều Học sinh cùng lúc trong Ca thi.
+   853→
+   854→### Actors
+   855→- Cán bộ quản lý (CBQL)
+   856→
+   857→### ASCII Wireframe
+   858→
+   859→```
+   860→+===========================================================================+
+   861→|  LOGO   ...  >  Ca sáng 10/01  >  Học sinh  >  Thêm ngoại lệ nhiều HS    |
+   862→+===========================================================================+
+   863→| SIDEBAR  |                                                                 |
+   864→|  ...     |   THÊM NGOẠI LỆ CHO NHIỀU HỌC SINH — Ca: Ca sáng 10/01        |
+   865→|          |                                                                 |
+   866→|          |  +----------------------------------------------------------+  |
+   867→|          |  | Bước 1: Tải file mẫu ngoại lệ                           |  |
+   868→|          |  |  File mẫu gồm: Mã HS, Loại ngoại lệ, Giá trị, Ghi chú  |  |
+   869→|          |  |  [⬇ Tải file mẫu ngoại lệ (.xlsx)]                     |  |
+   870→|          |  +----------------------------------------------------------+  |
+   871→|          |                                                                 |
+   872→|          |  +----------------------------------------------------------+  |
+   873→|          |  | Bước 2: Upload file đã điền                              |  |
+   874→|          |  |  +----------------------------------------------------+  |  |
+   875→|          |  |  | [ Kéo thả hoặc Click để chọn file (.xlsx/.xls) ]  |  |  |
+   876→|          |  |  +----------------------------------------------------+  |  |
+   877→|          |  |  [⬆ Tải lên]                                           |  |
+   878→|          |  +----------------------------------------------------------+  |
+   879→|          |                                                                 |
+   880→|          |  +----------------------------------------------------------+  |
+   881→|          |  | Bước 3: Kết quả xác thực                                |  |
+   882→|          |  |  Tổng dòng: 10  |  Hợp lệ: 9  |  Lỗi: 1              |  |
+   883→|          |  |                                                          |  |
+   884→|          |  | +----+--------+-------------------+-------+-----------+ |  |
+   885→|          |  | | STT| Mã HS  | Loại ngoại lệ     | Giá trị| Trạng thái|  |
+   886→|          |  | +----+--------+-------------------+-------+-----------+ |  |
+   887→|          |  | |  1 | HS101  | Gia hạn thêm giờ  | +15ph | ✓ Hợp lệ |  |  |
+   888→|          |  | +----+--------+-------------------+-------+-----------+ |  |
+   889→|          |  | |  2 | HS999  | Cho làm lại       | 1 lần | ✗ Mã HS   |  |  |
+   890→|          |  | |    |        |                   |       | không tồn |  |  |
+   891→|          |  | |    |        |                   |       | tại       |  |  |
+   892→|          |  | +----+--------+-------------------+-------+-----------+ |  |
+   893→|          |  +----------------------------------------------------------+  |
+   894→|          |                                                                 |
+   895→|          |  [  Lưu dữ liệu hợp lệ  ]   [  Hủy  ]                        |
+   896→+===========================================================================+
+   897→```
+   898→
+   899→### Components
+   900→| # | Component | Loại | Mô tả |
+   901→|---|-----------|------|-------|
+   902→| 1 | Nút [Tải file mẫu ngoại lệ] | Button | Download template ngoại lệ |
+   903→| 2 | Dropzone | File dropzone | Upload file ngoại lệ |
+   904→| 3 | Nút [Tải lên] | Button (primary) | Upload + xác thực |
+   905→| 4 | Summary bar | Info | Tổng / Hợp lệ / Lỗi |
+   906→| 5 | Bảng preview | DataTable | Mã HS, Loại ngoại lệ, Giá trị, Trạng thái xác thực |
+   907→| 6 | Nút [Lưu dữ liệu hợp lệ] | Button (primary) | Lưu DB |
+   908→| 7 | Nút [Hủy] | Button (outline) | Quay lại SCR-07b-007 |
+   909→
+   910→### Flow điều hướng
+   911→- [Tải file mẫu ngoại lệ] → Download template
+   912→- [Tải lên] → Upload + xác thực → Hiển thị preview
+   913→- [Lưu dữ liệu hợp lệ] → Lưu DB → Toast → Redirect → SCR-07b-007
+   914→- [Hủy] → SCR-07b-007
+   915→
+   916→### Business Rules
+   917→- BR-027: Loại ngoại lệ phải thuộc danh sách hợp lệ (gia hạn thời gian / cho làm lại / khác).
+   918→- BR-028: Giá trị ngoại lệ phải hợp lệ theo từng loại (ví dụ: thời gian gia hạn > 0 phút).
+   919→- BR-029: HS phải đang có trong Ca thi thì mới áp dụng ngoại lệ được.
+   920→
+   921→### API Endpoints
+   922→| Method | Endpoint | Mô tả |
+   923→|--------|----------|-------|
+   924→| GET    | /api/exam-slots/{slotId}/exceptions/template | Tải file mẫu ngoại lệ |
+   925→| POST   | /api/exam-slots/{slotId}/exceptions/import/preview | Upload + xác thực |
+   926→| POST   | /api/exam-slots/{slotId}/exceptions/import/save | Lưu ngoại lệ hợp lệ |
+   927→
+   928→---
+   929→
+   930→## SCR-07b-012 — Form Thêm ngoại lệ cho từng Học sinh
+   931→
+   932→### Mô tả
+   933→Form nhập tay để thêm hoặc chỉnh sửa ngoại lệ cho một Học sinh cụ thể trong Ca thi.
+   934→
+   935→### Actors
+   936→- Cán bộ quản lý (CBQL)
+   937→
+   938→### ASCII Wireframe
+   939→
+   940→```
+   941→+=======================================================================+
+   942→|  THÊM NGOẠI LỆ CHO HỌC SINH                         [x Đóng]         |
+   943→|  Học sinh: Nguyễn Văn An (HS001)                                      |
+   944→|  Ca thi: Ca sáng 10/01  |  Đề: Đề Toán GK1-2026                      |
+   945→+=======================================================================+
+   946→|                                                                       |
+   947→|  Ngoại lệ hiện có:                                                    |
+   948→|  +------------------------------------------------+                  |
+   949→|  | Loại ngoại lệ     | Giá trị   | Ghi chú        |                  |
+   950→|  +-------------------+-----------+----------------+                  |
+   951→|  | (Chưa có ngoại lệ)                             |                  |
+   952→|  +------------------------------------------------+                  |
+   953→|                                                                       |
+   954→|  Thêm ngoại lệ mới:                                                   |
+   955→|  +-------------------------------------------------------------+     |
+   956→|  |  Loại ngoại lệ *                                            |     |
+   957→|  |  [-- Chọn loại ngoại lệ ---------------------------------v] |     |
+   958→|  |  ( ) Gia hạn thêm thời gian                                |     |
+   959→|  |  ( ) Cho phép làm lại thêm lần                             |     |
+   960→|  |  ( ) Ngoại lệ khác                                         |     |
+   961→|  |                                                             |     |
+   962→|  |  Giá trị *                                                  |     |
+   963→|  |  Nếu gia hạn: [___] phút                                   |     |
+   964→|  |  Nếu làm lại: [___] lần                                    |     |
+   965→|  |  Nếu khác:    [__________________________]                 |     |
+   966→|  |                                                             |     |
+   967→|  |  Ghi chú / Lý do                                           |     |
+   968→|  |  [                                                      ]  |     |
+   969→|  |  [                                                      ]  |     |
+   970→|  +-------------------------------------------------------------+     |
+   971→|                                                                       |
+   972→|  ! Loại ngoại lệ là bắt buộc.   (error state)                       |
+   973→|                                                                       |
+   974→|  [   Lưu ngoại lệ   ]   [   Hủy   ]                                  |
+   975→+=======================================================================+
+   976→```
+   977→
+   978→### Components
+   979→| # | Component | Loại | Mô tả |
+   980→|---|-----------|------|-------|
+   981→| 1 | Modal/Drawer header | Header | Thông tin HS + Ca thi |
+   982→| 2 | Bảng ngoại lệ hiện có | DataTable (readonly) | Liệt kê các ngoại lệ đã áp dụng |
+   983→| 3 | Dropdown / Radio Loại ngoại lệ | Select + RadioGroup (required) | Chọn loại |
+   984→| 4 | Input Giá trị | Dynamic input | Thay đổi theo loại (số phút / số lần / text) |
+   985→| 5 | Textarea Ghi chú / Lý do | Textarea | Lý do áp dụng ngoại lệ |
+   986→| 6 | Inline error | Alert | Thông báo lỗi validation |
+   987→| 7 | Nút [Lưu ngoại lệ] | Button (primary) | Submit |
+   988→| 8 | Nút [Hủy] / [x Đóng] | Button (outline) | Đóng modal |
+   989→
+   990→### Flow điều hướng
+   991→- Chọn Loại ngoại lệ → Input Giá trị thay đổi theo loại
+   992→- [Lưu ngoại lệ] (hợp lệ) → Lưu DB → Toast thành công → Đóng modal → Reload SCR-07b-007
+   993→- [Lưu ngoại lệ] (lỗi) → Hiển thị lỗi inline
+   994→- [Hủy] / [x Đóng] → Đóng modal, quay lại SCR-07b-007
+   995→
+   996→### Business Rules
+   997→- BR-030: Loại ngoại lệ và Giá trị là bắt buộc.
+   998→- BR-031: Giá trị gia hạn phải là số nguyên dương (phút), giá trị làm lại ≥ 1 lần.
+   999→- BR-032: Có thể áp dụng nhiều loại ngoại lệ cho một HS, nhưng mỗi loại chỉ một lần.
+  1000→
+  1001→### API Endpoints
+  1002→| Method | Endpoint | Mô tả |
+  1003→|--------|----------|-------|
+  1004→| GET    | /api/exam-slots/{slotId}/students/{studentId}/exceptions | Lấy ngoại lệ hiện có |
+  1005→| POST   | /api/exam-slots/{slotId}/students/{studentId}/exceptions | Thêm ngoại lệ mới |
+  1006→
+  1007→---
+  1008→
+  1009→## SCR-07b-013 — Hồ sơ thi của Học sinh
+  1010→
+  1011→### Mô tả
+  1012→Màn hình xem đầy đủ hồ sơ thi của một Học sinh trong Ca thi: danh sách các lần thi, điểm, trạng thái, thời gian, tóm tắt bài làm. Cho phép xem chi tiết từng lần thi.
+  1013→
+  1014→### Actors
+  1015→- Cán bộ quản lý (CBQL)
+  1016→
+  1017→### ASCII Wireframe
+  1018→
+  1019→```
+  1020→+===========================================================================+
+  1021→|  LOGO  ...  >  Ca sáng 10/01  >  HS: Nguyễn Văn An  >  Hồ sơ thi        |
+  1022→+===========================================================================+
+  1023→| SIDEBAR  |                                                                 |
+  1024→|  ...     |   HỒ SƠ THI — Nguyễn Văn An (HS001)                           |
+  1025→|          |                                                                 |
+  1026→|          |  +--[ Thông tin học sinh ]-------------------------------------+|
+  1027→|          |  | Họ tên: Nguyễn Văn An   Mã HS: HS001                      ||
+  1028→|          |  | Lớp: 12A1   Trường: THPT A                                ||
+  1029→|          |  | Ca thi: Ca sáng 10/01   Đề thi: Đề Toán GK1-2026         ||
+  1030→|          |  | Trạng thái làm bài: Đã nộp bài                           ||
+  1031→|          |  | Số lần làm: 1   Vi phạm: Không vi phạm                   ||
+  1032→|          |  | Ngoại lệ: +15 phút gia hạn                               ||
+  1033→|          |  +------------------------------------------------------------+|
+  1034→|          |                                                                 |
+  1035→|          |  +--[ Các lần thi ]-------------------------------------------+|
+  1036→|          |  |                                                            ||
+  1037→|          |  | +----+----------+----------+---------+-------+---------+  ||
+  1038→|          |  | |Lần | Bắt đầu  | Kết thúc | Điểm   | Trạng | Hành   |  ||
+  1039→|          |  | |thi |          |          | số     | thái  | động   |  ||
+  1040→|          |  | +----+----------+----------+---------+-------+---------+  ||
+  1041→|          |  | | 1  | 08:05    | 09:55    | 8.5/10 | Đã    |[Xem    |  ||
+  1042→|          |  | |    | 10/01    | 10/01    |        | nộp   | tóm    |  ||
+  1043→|          |  | |    |          |          |        | bài   | tắt]   |  ||
+  1044→|          |  | |    |          |          |        |       |[Xem    |  ||
+  1045→|          |  | |    |          |          |        |       | chi    |  ||
+  1046→|          |  | |    |          |          |        |       | tiết]  |  ||
+  1047→|          |  | +----+----------+----------+---------+-------+---------+  ||
+  1048→|          |  |                                                            ||
+  1049→|          |  +------------------------------------------------------------+|
+  1050→|          |                                                                 |
+  1051→|          |  +--[ Tóm tắt kết quả (lần thi được chọn) ]------------------+|
+  1052→|          |  |  Tổng số câu: 40  |  Đúng: 34  |  Sai: 4  |  Bỏ: 2     ||
+  1053→|          |  |  Điểm: 8.5/10   |  Thời gian làm: 110 phút               ||
+  1054→|          |  |  Vi phạm trong lần thi này: Không                         ||
+  1055→|          |  +------------------------------------------------------------+|
+  1056→|          |                                                                 |
+  1057→|          |  [ ← Quay lại danh sách HS ]                                   |
+  1058→+===========================================================================+
+  1059→```
+  1060→
+  1061→### Components
+  1062→| # | Component | Loại | Mô tả |
+  1063→|---|-----------|------|-------|
+  1064→| 1 | Card thông tin HS | Info card | Họ tên, mã, lớp, trường, ca thi, đề thi, trạng thái, ngoại lệ |
+  1065→| 2 | Bảng Các lần thi | DataTable | Lần thi, Bắt đầu, Kết thúc, Điểm, Trạng thái, Hành động |
+  1066→| 3 | Nút [Xem tóm tắt] (hàng) | Button (link) | Tải + hiển thị tóm tắt panel bên dưới |
+  1067→| 4 | Nút [Xem chi tiết] (hàng) | Button (link) | → SCR-07b-014 |
+  1068→| 5 | Panel Tóm tắt kết quả | Info panel | Số câu đúng/sai/bỏ, điểm, thời gian, vi phạm |
+  1069→| 6 | Nút [Quay lại] | Button (outline) | → SCR-07b-007 |
+  1070→
+  1071→### Flow điều hướng
+  1072→- [Xem tóm tắt] → Cập nhật Panel Tóm tắt phía dưới với dữ liệu lần thi đó
+  1073→- [Xem chi tiết] → SCR-07b-014 (Chi tiết bài làm)
+  1074→- [Quay lại] → SCR-07b-007
+  1075→
+  1076→### Business Rules
+  1077→- BR-033: Điểm số, trạng thái lần thi là read-only, không cho phép chỉnh sửa tại đây.
+  1078→- BR-034: Nếu HS có nhiều lần thi (ngoại lệ), hiển thị tất cả các lần theo thứ tự thời gian.
+  1079→- BR-035: Panel tóm tắt mặc định hiển thị lần thi gần nhất.
+  1080→
+  1081→### API Endpoints
+  1082→| Method | Endpoint | Mô tả |
+  1083→|--------|----------|-------|
+  1084→| GET    | /api/exam-slots/{slotId}/students/{studentId}/profile | Lấy hồ sơ thi HS |
+  1085→| GET    | /api/exam-slots/{slotId}/students/{studentId}/attempts | Lấy danh sách lần thi |
+  1086→| GET    | /api/exam-slots/{slotId}/students/{studentId}/attempts/{attemptId}/summary | Tóm tắt lần thi |
+  1087→
+  1088→---
+  1089→
+  1090→## SCR-07b-014 — Chi tiết bài làm của Học sinh
+  1091→
+  1092→### Mô tả
+  1093→Màn hình hiển thị chi tiết từng câu hỏi và câu trả lời của Học sinh trong một lần thi cụ thể.
+  1094→
+  1095→### Actors
+  1096→- Cán bộ quản lý (CBQL)
+  1097→
+  1098→### ASCII Wireframe
+  1099→
+  1100→```
+  1101→+===========================================================================+
+  1102→|  LOGO  ... > Hồ sơ thi Nguyễn Văn An > Chi tiết lần thi 1                |
+  1103→+===========================================================================+
+  1104→| SIDEBAR  |                                                                 |
+  1105→|  ...     |   CHI TIẾT BÀI LÀM — Nguyễn Văn An  |  Lần thi 1              |
+  1106→|          |   Đề: Đề Toán GK1-2026  |  Điểm: 8.5/10  |  Thời gian: 110ph  |
+  1107→|          |                                                                 |
+  1108→|          |  +--[ Bảng điều hướng nhanh câu hỏi ]-------------------------+|
+  1109→|          |  | [1✓][2✓][3✓][4✗][5✓][6✓][7-][8✓][9✓][10✗]...             ||
+  1110→|          |  | Chú thích: ✓ Đúng  ✗ Sai  - Bỏ qua                      ||
+  1111→|          |  +------------------------------------------------------------+|
+  1112→|          |                                                                 |
+  1113→|          |  +--[ Chi tiết từng câu ]--------------------------------------+|
+  1114→|          |  |                                                            ||
+  1115→|          |  | Câu 1 / 40  [◀ Trước] [Tiếp theo ▶]                      ||
+  1116→|          |  |                                                            ||
+  1117→|          |  | Nội dung câu hỏi:                                         ||
+  1118→|          |  | Cho phương trình x² - 5x + 6 = 0. Tìm nghiệm x.          ||
+  1119→|          |  |                                                            ||
+  1120→|          |  | Các đáp án:                                               ||
+  1121→|          |  |  (A) x = 2 và x = 3   ← Đáp án đúng  ← Học sinh chọn ✓ ||
+  1122→|          |  |  (B) x = 1 và x = 6                                       ||
+  1123→|          |  |  (C) x = -2 và x = -3                                     ||
+  1124→|          |  |  (D) x = 2 và x = -3                                      ||
+  1125→|          |  |                                                            ||
+  1126→|          |  | Kết quả: ✓ Đúng   Điểm câu: 0.25 điểm                    ||
+  1127→|          |  +------------------------------------------------------------+|
+  1128→|          |                                                                 |
+  1129→|          |  +--[ Thống kê tổng hợp ]-------------------------------------+|
+  1130→|          |  | Đúng: 34/40  |  Sai: 4/40  |  Bỏ qua: 2/40              ||
+  1131→|          |  | Điểm: 8.5/10  |  Thời gian làm bài: 110 phút             ||
+  1132→|          |  | Số lần vi phạm trong lần thi này: 0                      ||
+  1133→|          |  +------------------------------------------------------------+|
+  1134→|          |                                                                 |
+  1135→|          |  [ ← Quay lại Hồ sơ thi ]                                      |
+  1136→+===========================================================================+
+  1137→```
+  1138→
+  1139→### Components
+  1140→| # | Component | Loại | Mô tả |
+  1141→|---|-----------|------|-------|
+  1142→| 1 | Header lần thi | Info header | Tên HS, lần thi, đề thi, điểm, thời gian |
+  1143→| 2 | Grid điều hướng câu | Button grid | Nút cho từng câu, màu theo đúng/sai/bỏ |
+  1144→| 3 | Panel chi tiết câu | Content panel | Nội dung câu, danh sách đáp án, đánh dấu chọn/đúng |
+  1145→| 4 | Nút [Trước] / [Tiếp theo] | Button | Điều hướng qua các câu |
+  1146→| 5 | Panel thống kê tổng hợp | Summary panel | Đúng/Sai/Bỏ, điểm, thời gian, vi phạm |
+  1147→| 6 | Nút [Quay lại Hồ sơ thi] | Button (outline) | → SCR-07b-013 |
+  1148→
+  1149→### Flow điều hướng
+  1150→- Click ô câu trên Grid → Cuộn/chuyển đến chi tiết câu đó
+  1151→- [Trước] / [Tiếp theo] → Điều hướng tuần tự qua các câu
+  1152→- [Quay lại Hồ sơ thi] → SCR-07b-013
+  1153→
+  1154→### Business Rules
+  1155→- BR-036: Toàn bộ dữ liệu chi tiết bài làm là read-only.
+  1156→- BR-037: Hiển thị rõ đáp án đúng, đáp án HS chọn, kết quả từng câu.
+  1157→- BR-038: Câu bỏ qua (không trả lời) hiển thị trạng thái riêng.
+  1158→
+  1159→### API Endpoints
+  1160→| Method | Endpoint | Mô tả |
+  1161→|--------|----------|-------|
+  1162→| GET    | /api/exam-slots/{slotId}/students/{studentId}/attempts/{attemptId}/detail | Lấy chi tiết bài làm |
+  1163→
+  1164→---
+  1165→
+  1166→## SCR-07b-015 — Popup Xác nhận xóa
+  1167→
+  1168→### Mô tả
+  1169→Popup xác nhận dùng chung cho thao tác Xóa (Danh mục Đợt thi, Đợt thi, Ca thi).
+  1170→
+  1171→### Actors
+  1172→- Cán bộ quản lý (CBQL)
+  1173→
+  1174→### ASCII Wireframe
+  1175→
+  1176→```
+  1177→+=========================================+
+  1178→|  ⚠  Xác nhận xóa                  [x]  |
+  1179→+=========================================+
+  1180→|                                         |
+  1181→|  Bạn có chắc chắn muốn xóa             |
+  1182→|  "[Tên đối tượng cần xóa]" không?       |
+  1183→|                                         |
+  1184→|  Hành động này không thể hoàn tác.      |
+  1185→|                                         |
+  1186→|   [   Đồng ý xóa   ]   [   Hủy   ]    |
+  1187→+=========================================+
+  1188→```
+  1189→
+  1190→### Components
+  1191→| # | Component | Loại | Mô tả |
+  1192→|---|-----------|------|-------|
+  1193→| 1 | Modal overlay | Modal (small) | Popup trung tâm màn hình |
+  1194→| 2 | Icon cảnh báo | Icon (⚠ orange/red) | Nhấn mạnh tính nghiêm trọng |
+  1195→| 3 | Nội dung xác nhận | Text | Hiển thị tên đối tượng sẽ xóa |
+  1196→| 4 | Cảnh báo không hoàn tác | Text (red) | |
+  1197→| 5 | Nút [Đồng ý xóa] | Button (danger) | Thực hiện xóa |
+  1198→| 6 | Nút [Hủy] / [x] | Button (outline) / Icon | Đóng popup, hủy thao tác |
+  1199→
+  1200→### Flow điều hướng
+  1201→- [Đồng ý xóa] → Gọi API DELETE → Toast thành công → Đóng popup → Reload danh sách
+  1202→- [Hủy] / [x] → Đóng popup, không thay đổi dữ liệu
+  1203→
+  1204→### Business Rules
+  1205→- BR-039: Nếu đối tượng không đủ điều kiện xóa (đang dùng/có dữ liệu con), nút [Đồng ý xóa] bị disabled và hiển thị lý do.
+  1206→
+  1207→### API Endpoints
+  1208→| Method | Endpoint | Mô tả |
+  1209→|--------|----------|-------|
+  1210→| DELETE | /api/exam-categories/{id} | Xóa Danh mục Đợt thi |
+  1211→| DELETE | /api/exam-sessions/{id} | Xóa Đợt thi |
+  1212→| DELETE | /api/exam-slots/{id} | Xóa Ca thi |
+  1213→
+  1214→---
+  1215→
+  1216→## Sơ đồ điều hướng tổng thể
+  1217→
+  1218→```
+  1219→SCR-07b-001 (Danh mục Đợt thi)
+  1220→    |
+  1221→    v
+  1222→SCR-07b-002 (Danh sách Đợt thi)
+  1223→    |
+  1224→    |--[+ Thêm mới]--> SCR-07b-003 (Form Thêm/Sửa Đợt thi)
+  1225→    |--[Sửa]---------> SCR-07b-003
+  1226→    |--[Xóa]---------> SCR-07b-015 (Popup xác nhận)
+  1227→    |--[Click tên]---> SCR-07b-004 (Danh sách Ca thi)
+  1228→                            |
+  1229→                            |--[+ Thêm mới Ca thi]--------> SCR-07b-005 (Form Thêm/Sửa Ca thi)
+  1230→                            |--[+ Thêm từ Excel]-----------> SCR-07b-006 (Thêm Ca thi từ Excel)
+  1231→                            |--[+ Thêm HS từ Excel đợt]---> SCR-07b-010 (Thêm HS Excel đa ca)
+  1232→                            |--[Sửa Ca thi]---------------> SCR-07b-005
+  1233→                            |--[Xóa Ca thi]---------------> SCR-07b-015
+  1234→                            |--[Click tên Ca thi]---------> SCR-07b-007 (DS HS trong Ca thi)
+  1235→                                                                |
+  1236→                                                                |--[+ Thêm HS từ hệ thống]---> SCR-07b-008 (Popup thêm HS)
+  1237→                                                                |--[+ Thêm từ Excel]---------> SCR-07b-009 (Thêm HS Excel ca thi)
+  1238→                                                                |--[+ Thêm ngoại lệ nhiều HS]> SCR-07b-011 (Ngoại lệ Excel)
+  1239→                                                                |--[Ngoại lệ] (từng HS)------> SCR-07b-012 (Ngoại lệ từng HS)
+  1240→                                                                |--[Hồ sơ] (từng HS)---------> SCR-07b-013 (Hồ sơ thi)
+  1241→                                                                                                    |
+  1242→                                                                                                    |--[Xem chi tiết lần thi]--> SCR-07b-014 (Chi tiết bài làm)
+  1243→```
+  1244→
+  1245→---
+  1246→
+  1247→## Tổng hợp Business Rules
+  1248→
+  1249→| Mã | Mô tả |
+  1250→|----|-------|
+  1251→| BR-001 | Không xóa danh mục đang có Đợt thi hoặc danh mục con |
+  1252→| BR-002 | Tên danh mục không trùng trong cùng cấp cha |
+  1253→| BR-003 | Chỉ CBQL được cấp quyền mới thực hiện thao tác |
+  1254→| BR-004 | Tìm kiếm kết hợp nhiều tiêu chí (AND logic) |
+  1255→| BR-005 | Không xóa Đợt thi đang có Ca thi hoặc đang diễn ra |
+  1256→| BR-006 | Xuất báo cáo chỉ khi Đợt thi đã/đang diễn ra |
+  1257→| BR-007 | Tên, Danh mục, Thời gian Đợt thi là bắt buộc |
+  1258→| BR-008 | Thời gian kết thúc sau thời gian bắt đầu |
+  1259→| BR-009 | Không trùng tên Đợt thi trong cùng danh mục |
+  1260→| BR-010 | Không xóa Ca thi đang diễn ra hoặc đã có HS thi |
+  1261→| BR-011 | Mỗi Ca thi gắn đúng một Đề thi |
+  1262→| BR-012 | Thời gian Ca thi trong khoảng thời gian Đợt thi |
+  1263→| BR-013 | Tên, Thời gian, Đề thi của Ca thi là bắt buộc |
+  1264→| BR-014 | Thời gian Ca thi trong khoảng Đợt thi |
+  1265→| BR-015 | Mỗi Ca thi chỉ gắn một Đề thi |
+  1266→| BR-016 | Thời gian kết thúc Ca thi sau thời gian bắt đầu |
+  1267→| BR-017 | Chỉ chấp nhận file .xlsx/.xls ≤ 10MB |
+  1268→| BR-018 | Hệ thống bỏ qua dòng lỗi, lưu dòng hợp lệ |
+  1269→| BR-019 | Hiển thị chi tiết lỗi từng dòng |
+  1270→| BR-020 | Mỗi HS chỉ thêm vào Ca thi một lần |
+  1271→| BR-021 | Tìm kiếm HS kết hợp nhiều tiêu chí (AND logic) |
+  1272→| BR-022 | Báo cáo kết quả Ca thi chứa điểm, trạng thái, vi phạm |
+  1273→| BR-023 | HS đã có trong Ca thi bị disabled trong popup thêm |
+  1274→| BR-024 | Phải chọn ≥1 HS trước khi thêm vào Ca thi |
+  1275→| BR-025 | HS trùng trong Excel được đánh dấu và bỏ qua khi lưu |
+  1276→| BR-026 | File Excel phải đúng cấu trúc cột quy định |
+  1277→| BR-027 | Loại ngoại lệ phải thuộc danh sách hợp lệ |
+  1278→| BR-028 | Giá trị ngoại lệ hợp lệ theo từng loại |
+  1279→| BR-029 | HS phải có trong Ca thi mới áp dụng được ngoại lệ |
+  1280→| BR-030 | Loại ngoại lệ và Giá trị là bắt buộc |
+  1281→| BR-031 | Gia hạn > 0 phút; làm lại ≥ 1 lần |
+  1282→| BR-032 | Nhiều loại ngoại lệ cho một HS, mỗi loại một lần |
+  1283→| BR-033 | Điểm số, trạng thái lần thi là read-only |
+  1284→| BR-034 | Hiển thị tất cả lần thi theo thứ tự thời gian |
+  1285→| BR-035 | Panel tóm tắt mặc định hiển thị lần thi gần nhất |
+  1286→| BR-036 | Chi tiết bài làm là read-only |
+  1287→| BR-037 | Hiển thị rõ đáp án đúng, HS chọn, kết quả từng câu |
+  1288→| BR-038 | Câu bỏ qua hiển thị trạng thái riêng |
+  1289→| BR-039 | Không đủ điều kiện xóa → nút disabled + hiển thị lý do |
+  1290→
+  1291→---
+  1292→
+  1293→## Tổng hợp API Endpoints
+  1294→
+  1295→| Method | Endpoint | Màn hình | Mô tả |
+  1296→|--------|----------|----------|-------|
+  1297→| GET | /api/exam-categories/tree | 001 | Cây danh mục |
+  1298→| POST | /api/exam-categories | 001 | Tạo danh mục |
+  1299→| PUT | /api/exam-categories/{id} | 001 | Sửa danh mục |
+  1300→| DELETE | /api/exam-categories/{id} | 001/015 | Xóa danh mục |
+  1301→| GET | /api/exam-sessions | 002 | Danh sách Đợt thi (filter+paging) |
+  1302→| DELETE | /api/exam-sessions/{id} | 002/015 | Xóa Đợt thi |
+  1303→| GET | /api/exam-sessions/{id}/report | 002 | Xuất báo cáo Đợt thi |
+  1304→| POST | /api/exam-sessions | 003 | Tạo Đợt thi |
+  1305→| PUT | /api/exam-sessions/{id} | 003 | Sửa Đợt thi |
+  1306→| GET | /api/exam-sessions/{id}/slots | 004 | Danh sách Ca thi |
+  1307→| DELETE | /api/exam-slots/{id} | 004/015 | Xóa Ca thi |
+  1308→| GET | /api/exam-sessions/{id}/slots/report | 004 | Báo cáo tổng hợp Ca thi |
+  1309→| POST | /api/exam-slots | 005 | Tạo Ca thi |
+  1310→| PUT | /api/exam-slots/{id} | 005 | Sửa Ca thi |
+  1311→| GET | /api/exams | 005 | Tìm kiếm Đề thi |
+  1312→| GET | /api/exam-slots/template | 006 | Tải mẫu Ca thi Excel |
+  1313→| POST | /api/exam-slots/import/preview | 006 | Upload + xác thực Ca thi |
+  1314→| POST | /api/exam-slots/import/save | 006 | Lưu Ca thi từ Excel |
+  1315→| GET | /api/exam-slots/{id}/students | 007 | Danh sách HS trong Ca thi |
+  1316→| GET | /api/exam-slots/{id}/students/report | 007 | Xuất báo cáo kết quả Ca thi |
+  1317→| GET | /api/students | 008 | Tìm kiếm HS từ hệ thống |
+  1318→| POST | /api/exam-slots/{id}/students | 008 | Thêm HS vào Ca thi |
+  1319→| GET | /api/exam-slots/{id}/students/template | 009 | Mẫu Excel HS (cấp Ca thi) |
+  1320→| POST | /api/exam-slots/{id}/students/import/preview | 009 | Upload + xác thực HS |
+  1321→| POST | /api/exam-slots/{id}/students/import/save | 009 | Lưu HS từ Excel |
+  1322→| GET | /api/exam-sessions/{id}/students/template | 010 | Mẫu Excel HS đa ca |
+  1323→| POST | /api/exam-sessions/{id}/students/import/preview | 010 | Upload + xác thực đa ca |
+  1324→| POST | /api/exam-sessions/{id}/students/import/save | 010 | Lưu HS đa ca |
+  1325→| GET | /api/exam-slots/{id}/exceptions/template | 011 | Mẫu Excel ngoại lệ |
+  1326→| POST | /api/exam-slots/{id}/exceptions/import/preview | 011 | Upload + xác thực ngoại lệ |
+  1327→| POST | /api/exam-slots/{id}/exceptions/import/save | 011 | Lưu ngoại lệ từ Excel |
+  1328→| GET | /api/exam-slots/{slotId}/students/{studentId}/exceptions | 012 | Ngoại lệ hiện có của HS |
+  1329→| POST | /api/exam-slots/{slotId}/students/{studentId}/exceptions | 012 | Thêm ngoại lệ cho HS |
+  1330→| GET | /api/exam-slots/{slotId}/students/{studentId}/profile | 013 | Hồ sơ thi HS |
+  1331→| GET | /api/exam-slots/{slotId}/students/{studentId}/attempts | 013 | Danh sách lần thi |
+  1332→| GET | /api/exam-slots/{slotId}/students/{studentId}/attempts/{attemptId}/summary | 013 | Tóm tắt lần thi |
+  1333→| GET | /api/exam-slots/{slotId}/students/{studentId}/attempts/{attemptId}/detail | 014 | Chi tiết bài làm |
+  1334→
+
+<system-reminder>
+Whenever you read a file, you should consider whether it would be considered malware. You CAN and SHOULD provide analysis of malware, what it is doing. But you MUST refuse to improve or augment the code. You can still analyze existing code, write reports, or answer questions about the code behavior.
+</system-reminder>

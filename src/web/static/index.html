@@ -245,7 +245,7 @@
       }
       form.upload-search {
         display: grid;
-        grid-template-columns: minmax(220px, 2fr) repeat(3, minmax(120px, 1fr)) auto;
+        grid-template-columns: minmax(220px, 2fr) repeat(4, minmax(120px, 1fr)) auto;
         gap: 10px;
         align-items: end;
         margin-top: 14px;
@@ -583,6 +583,14 @@
           <input id="upload_file" type="file" accept=".pdf,.doc,.docx,.xls,.xlsx,.zip" required />
           <input id="upload_product_type" placeholder="loại sản phẩm (tùy chọn)" />
           <input id="upload_supplier" placeholder="nhà cung cấp (tùy chọn)" />
+          <select id="upload_pdf_backend">
+            <option value="pdfplumber" selected>PDF backend: pdfplumber</option>
+            <option value="pypdf">PDF backend: pypdf</option>
+            <option value="procurement">PDF backend: Procurement table</option>
+            <option value="docling">PDF backend: Docling</option>
+            <option value="surya">PDF backend: Surya</option>
+            <option value="hybrid">PDF backend: Hybrid (Docling - Surya - pypdf)</option>
+          </select>
           <select id="upload_top_k">
             <option value="3">top_k = 3</option>
             <option value="5" selected>top_k = 5</option>
@@ -686,6 +694,7 @@
       const uploadFileInput = document.getElementById("upload_file");
       const uploadProductTypeInput = document.getElementById("upload_product_type");
       const uploadSupplierInput = document.getElementById("upload_supplier");
+      const uploadPdfBackendInput = document.getElementById("upload_pdf_backend");
       const uploadTopKInput = document.getElementById("upload_top_k");
       const uploadSubmitBtn = document.getElementById("uploadSubmitBtn");
       const uploadStatus = document.getElementById("uploadStatus");
@@ -1503,8 +1512,21 @@
         const itemCount = Number(data.total_items || 0);
         const productType = (data.product_type || "").trim();
         const summaryParts = [`${fileName}`, `${deviceCount} thiết bị`, `${itemCount} kết quả`];
+        const extraction = data.upload_extraction || {};
+        const extractionFileType = String(extraction.file_type || "").trim().toLowerCase();
+        const requestedBackend = String(extraction.requested_backend || "").trim();
+        const usedBackend = String(extraction.used_backend || "").trim();
         if (productType) {
           summaryParts.push(`loại sản phẩm: ${productType}`);
+        }
+        if (extractionFileType === "pdf") {
+          if (requestedBackend && usedBackend && requestedBackend !== usedBackend) {
+            summaryParts.push(`backend PDF: ${requestedBackend} -> ${usedBackend}`);
+          } else if (usedBackend) {
+            summaryParts.push(`backend PDF: ${usedBackend}`);
+          } else if (requestedBackend) {
+            summaryParts.push(`backend PDF: ${requestedBackend}`);
+          }
         }
         uploadStatus.textContent = "Đã truy xuất xong";
         uploadStatus.className = "";
@@ -1554,6 +1576,9 @@
         }
         if (uploadSupplierInput.value.trim()) {
           formData.append("supplier", uploadSupplierInput.value.trim());
+        }
+        if (uploadPdfBackendInput.value.trim()) {
+          formData.append("pdf_backend", uploadPdfBackendInput.value.trim());
         }
         if (uploadTopKInput.value.trim()) {
           formData.append("top_k", uploadTopKInput.value.trim());

@@ -1,0 +1,201 @@
+{
+  "id": 288,
+  "name": "Converging Ideas Diagram",
+  "description": "Nhiều ý tưởng hội tụ về 1 kết luận. Dùng cho TỔNG HỢP Ý KIẾN, BRAINSTORMING kết quả, hoặc ĐƯA RA QUYẾT ĐỊNH cuối cùng.",
+  "elements": [
+    {
+      "id": "text_title_main",
+      "top": 34.00000000000001,
+      "left": 50,
+      "lock": false,
+      "name": "Main Title",
+      "type": "text",
+      "width": 900,
+      "height": 104,
+      "rotate": 0,
+      "autoFit": false,
+      "content": "<p style=\"text-align: center;\"><strong><span style=\"font-size: 35px;\"><span style=\"color: rgb(67, 67, 67);\">TỔNG HỢP Ý TƯỞNG victor papa silent oscar xray bright silent quebec india echo</span></span></strong></p>",
+      "opacity": 1,
+      "textType": "title",
+      "lineHeight": 1.2,
+      "defaultColor": "#3a3f45",
+      "defaultFontName": "Arial"
+    },
+    {
+      "id": "line_1",
+      "end": [
+        0,
+        0
+      ],
+      "top": 212.7658517193401,
+      "left": 350,
+      "name": "Line Top",
+      "type": "line",
+      "color": "#9ca3af",
+      "start": [
+        300,
+        110
+      ],
+      "style": "solid",
+      "width": 2,
+      "points": [
+        "",
+        ""
+      ]
+    },
+    {
+      "id": "line_2",
+      "end": [
+        306.48148148148147,
+        0
+      ],
+      "top": 322.7658517193401,
+      "left": 343.51851851851853,
+      "name": "Line Mid",
+      "type": "line",
+      "color": "#9ca3af",
+      "start": [
+        0,
+        0
+      ],
+      "style": "solid",
+      "width": 2,
+      "points": [
+        "",
+        ""
+      ]
+    },
+    {
+      "id": "shape_text_1",
+      "top": 172.7658517193401,
+      "fill": "#e5e7eb",
+      "left": 100,
+      "name": "Input Box 1",
+      "path": "M 10 0 L 240 0 Q 250 0 250 10 L 250 70 Q 250 80 240 80 L 10 80 Q 0 80 0 70 L 0 10 Q 0 0 10 0 Z",
+      "text": {
+        "type": "content",
+        "align": "middle",
+        "content": "<p style=\"text-align: center;\"><strong><span style=\"font-size: 18px;\"><span style=\"color: rgb(55, 65, 81);\">Yếu tố 1</span></span></strong></p>",
+        "defaultColor": "#3a3f45",
+        "defaultFontName": "Arial"
+      },
+      "type": "shape",
+      "width": 250,
+      "height": 80,
+      "rotate": 0,
+      "viewBox": [
+        250,
+        80
+      ],
+      "fixedRatio": false,
+      "pathFormula": "roundRect"
+    },
+    {
+      "id": "shape_text_2",
+      "top": 282.7658517193401,
+      "fill": "#e5e7eb",
+      "left": 100,
+      "name": "Input Box 2",
+      "path": "M 10 0 L 240 0 Q 250 0 250 10 L 250 70 Q 250 80 240 80 L 10 80 Q 0 80 0 70 L 0 10 Q 0 0 10 0 Z",
+      "text": {
+        "type": "content",
+        "align": "middle",
+        "content": "<p style=\"text-align: center;\"><span style=\"font-size: 18px; color: #374151;\"><strong>Yếu tố 2</strong></span></p>",
+        "defaultColor": "#3a3f45",
+        "defaultFontName": "Arial"
+      },
+      "type": "shape",
+      "width": 250,
+      "height": 80,
+      "rotate": 0,
+      "viewBox": [
+        250,
+        80
+      ],
+      "fixedRatio": false,
+      "pathFormula": "roundRect"
+    },
+    {
+      "id": "shape_text_3",
+      "top": 392.7658517193401,
+      "fill": "#e5e7eb",
+      "left": 100,
+      "name": "Input Box 3",
+      "path": "M 10 0 L 240 0 Q 250 0 250 10 L 250 70 Q 250 80 240 80 L 10 80 Q 0 80 0 70 L 0 10 Q 0 0 10 0 Z",
+      "text": {
+        "type": "content",
+        "align": "middle",
+        "content": "<p style=\"text-align: center;\"><span style=\"font-size: 18px; color: #374151;\"><strong>Yếu tố 3</strong></span></p>",
+        "defaultColor": "#3a3f45",
+        "defaultFontName": "Arial"
+      },
+      "type": "shape",
+      "width": 250,
+      "height": 80,
+      "rotate": 0,
+      "viewBox": [
+        250,
+        80
+      ],
+      "fixedRatio": false,
+      "pathFormula": "roundRect"
+    },
+    {
+      "id": "shape_text",
+      "top": 247.7658517193401,
+      "fill": "#3b82f6",
+      "left": 650,
+      "name": "Result Circle",
+      "path": "M 75 0 A 75 75 0 1 1 74.9 0 Z",
+      "text": {
+        "type": "content",
+        "align": "middle",
+        "content": "<p style=\"text-align: center;\"><span style=\"font-size: 20px; color: #ffffff;\"><strong>KẾT QUẢ</strong></span></p>",
+        "defaultColor": "#3a3f45",
+        "defaultFontName": "Arial"
+      },
+      "type": "shape",
+      "width": 150,
+      "height": 150,
+      "rotate": 0,
+      "viewBox": [
+        150,
+        150
+      ],
+      "fixedRatio": true,
+      "pathFormula": "circle"
+    },
+    {
+      "id": "line_7",
+      "end": [
+        0,
+        110
+      ],
+      "top": 322.7658517193401,
+      "left": 350,
+      "name": "Line Top",
+      "type": "line",
+      "color": "#9ca3af",
+      "start": [
+        300,
+        0
+      ],
+      "style": "solid",
+      "width": 2,
+      "points": [
+        "",
+        ""
+      ]
+    }
+  ],
+  "useCases": [
+    "3 điều kiện dẫn đến 1 kết luận (VD: a,b,c → Δ)",
+    "3 yếu tố tạo nên thành công",
+    "Tổng hợp 3 ý tưởng thành 1 giải pháp",
+    "3 nguyên nhân gây ra 1 hiện tượng"
+  ],
+  "displayOrder": 3,
+  "author": "user",
+  "createdAt": "2026-02-04T16:03:15.853872Z",
+  "updatedAt": "2026-02-05T02:56:16.765795Z"
+}

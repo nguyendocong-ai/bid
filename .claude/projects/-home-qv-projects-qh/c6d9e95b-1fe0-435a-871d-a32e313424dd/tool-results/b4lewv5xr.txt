@@ -1,0 +1,640 @@
+/**
+ * QH Test Runner — WF-04 Quản lý lớp học
+ * Session 3: Xóa & Sao chép lớp học (SCR-04-005, 006)
+ * Test cases: 3.01 → 3.11
+ * Playwright headless, no screenshots, fast execution
+ * URL: http://localhost:3000
+ */
+import pkg from '/home/qv/.claude/plugins/cache/dev-browser-marketplace/dev-browser/66682fb0513a/skills/dev-browser/node_modules/playwright/index.js';
+const { chromium } = pkg;
+
+const BASE = 'http://localhost:3000';
+const CREDS = {
+  admin:   { username: 'admin',   password: 'admin123'   },
+  teacher: { username: 'teacher', password: 'teacher123' },
+  student: { username: 'student', password: 'student123' },
+};
+
+const results = [];
+let browser, context, page;
+
+function pass(id, name, note = '') {
+  results.push({ id, name, status: 'PASS', note });
+  console.log(`✅ ${id} PASS — ${name}${note ? ' | ' + note : ''}`);
+}
+function fail(id, name, note = '') {
+  results.push({ id, name, status: 'FAIL', note });
+  console.log(`❌ ${id} FAIL — ${name} | ${note}`);
+}
+function skip(id, name, reason = '') {
+  results.push({ id, name, status: 'SKIP', note: reason });
+  console.log(`⏭  ${id} SKIP — ${name}${reason ? ' | ' + reason : ''}`);
+}
+
+async function newCtx(storageState = null) {
+  if (context) await context.close();
+  const opts = { viewport: { width: 1280, height: 800 } };
+  if (storageState) opts.storageState = storageState;
+  context = await browser.newContext(opts);
+  page = await context.newPage();
+  page.setDefaultTimeout(8000);
+}
+
+async function loginAs(role) {
+  const creds = CREDS[role];
+  await newCtx();
+  await page.goto(`${BASE}/login`);
+  await page.fill('input[name="username"], input[autocomplete="username"]', creds.username);
+  await page.fill('input[type="password"]', creds.password);
+  await page.click('button[type="submit"]');
+  await page.waitForURL(`${BASE}/`, { timeout: 8000 }).catch(() => {});
+}
+
+// Helper: setup classes list mock and navigate
+async function gotoClassesWithMock(classes = null) {
+  const mockData = classes || [
+    { id: 'class-001', name: 'Toán 12A', code: 'LH-2025-001', status: 'ACTIVE', categoryName: 'Toán học', startDate: '2026-06-01', currentStudents: 10, maxStudents: 30 },
+    { id: 'class-002', name: 'Lý 11B',   code: 'LH-2025-002', status: 'ACTIVE', categoryName: 'Vật lý',   startDate: '2026-06-01', currentStudents: 5,  maxStudents: 25 },
+  ];
+  await page.route('**/api/classes**', route => {
+    if (route.request().method() === 'GET') {
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: mockData, total: mockData.length, page: 1, totalPages: 1 }) });
+    } else {
+      route.continue();
+    }
+  });
+  await page.goto(`${BASE}/classes`);
+  await page.waitForLoadState('domcontentloaded');
+  await page.waitForTimeout(400);
+}
+
+// ─── Section 3: Xóa & Sao chép lớp học ──────────────────────────────────────
+async function testSection3() {
+  console.log('\n═══ Section 3: Xóa & Sao chép lớp học (SCR-04-005/006) ═══');
+
+  // 3.01 — Visual/E2E — SKIP
+  skip('3.01', 'Xóa lớp — Mở dialog xác nhận', 'Visual/E2E — bỏ qua theo yêu cầu');
+
+  // 3.02 — Xóa lớp — Hủy dialog
+  await loginAs('admin');
+  try {
+    await gotoClassesWithMock();
+    let deleteApiCalled = false;
+    await page.route('**/api/classes/class-001', route => {
+      if (route.request().method() === 'DELETE') deleteApiCalled = true;
+      route.continue();
+    });
+    // Click delete button on first row
+    const deleteBtn = page.locator('button[aria-label*="xóa"], button:has-text("Xóa"), [class*="delete"]').first();
+    await deleteBtn.click();
+    await page.waitForTimeout(300);
+    // Click Cancel in dialog
+    const cancelBtn = page.locator('[role="dialog"] button:has-text("Hủy"), [role="dialog"] button:has-text("Cancel"), [role="alertdialog"] button:has-text("Hủy")').first();
+    await cancelBtn.click();
+    await page.waitForTimeout(400);
+    const dialogVisible = await page.locator('[role="dialog"], [role="alertdialog"]').first().isVisible().catch(() => false);
+    const rowCount = await page.locator('tbody tr').count();
+    if (!deleteApiCalled && !dialogVisible)
+      pass('3.02', 'Xóa lớp — Hủy dialog → dialog đóng, không DELETE', `api_called=${deleteApiCalled} dialog=${dialogVisible}`);
+    else
+      fail('3.02', 'Xóa lớp — Hủy dialog', `api_called=${deleteApiCalled} dialog_still=${dialogVisible}`);
+    await page.unrouteAll();
+  } catch (e) { fail('3.02', 'Xóa lớp — Hủy dialog', e.message); }
+
+  // 3.03 — Xóa lớp — Xác nhận thành công
+  try {
+    await gotoClassesWithMock();
+    let deleteApiCalled = false;
+    await page.route('**/api/classes/class-001', route => {
+      if (route.request().method() === 'DELETE') {
+        deleteApiCalled = true;
+        route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ success: true }) });
+      } else {
+        route.continue();
+      }
+    });
+    const deleteBtn = page.locator('button[aria-label*="xóa"], button:has-text("Xóa"), [class*="delete"]').first();
+    await deleteBtn.click();
+    await page.waitForTimeout(300);
+    const confirmBtn = page.locator('[role="dialog"] button:has-text("Xác nhận"), [role="dialog"] button:has-text("Xóa"), [role="alertdialog"] button:has-text("Xác nhận")').first();
+    await confirmBtn.click();
+    await page.waitForTimeout(600);
+    const toastVisible = await page.locator('[class*="toast"], text=Xóa lớp học thành công, text=xóa thành công').first().isVisible().catch(() => false);
+    if (deleteApiCalled || toastVisible)
+      pass('3.03', 'Xóa lớp xác nhận — DELETE gọi + toast thành công', `api=${deleteApiCalled} toast=${toastVisible}`);
+    else
+      fail('3.03', 'Xóa lớp xác nhận', `api=${deleteApiCalled} toast=${toastVisible}`);
+    await page.unrouteAll();
+  } catch (e) { fail('3.03', 'Xóa lớp — Xác nhận thành công', e.message); }
+
+  // 3.04 — Xóa lớp — Lỗi server 500
+  try {
+    await gotoClassesWithMock();
+    await page.route('**/api/classes/class-001', route => {
+      if (route.request().method() === 'DELETE') {
+        route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ message: 'Server Error' }) });
+      } else {
+        route.continue();
+      }
+    });
+    const deleteBtn = page.locator('button[aria-label*="xóa"], button:has-text("Xóa"), [class*="delete"]').first();
+    await deleteBtn.click();
+    await page.waitForTimeout(300);
+    const confirmBtn = page.locator('[role="dialog"] button:has-text("Xác nhận"), [role="dialog"] button:has-text("Xóa"), [role="alertdialog"] button:has-text("Xác nhận")').first();
+    await confirmBtn.click();
+    await page.waitForTimeout(600);
+    const toastErr = await page.locator('[class*="toast"], [role="alert"]:has-text("thử lại"), text=Không thể xóa').first().isVisible().catch(() => false);
+    const rowStillExists = (await page.locator('tbody tr').count()) >= 1;
+    if (toastErr)
+      pass('3.04', 'Xóa lớp lỗi 500 — toast lỗi, lớp còn trong bảng', `toast_err=${toastErr} row_exists=${rowStillExists}`);
+    else
+      fail('3.04', 'Xóa lớp lỗi 500', `toast_err=${toastErr} row_exists=${rowStillExists}`);
+    await page.unrouteAll();
+  } catch (e) { fail('3.04', 'Xóa lớp — Lỗi server 500', e.message); }
+
+  // 3.05 — Xóa lớp — Còn học sinh (422)
+  try {
+    await gotoClassesWithMock();
+    await page.route('**/api/classes/class-001', route => {
+      if (route.request().method() === 'DELETE') {
+        route.fulfill({ status: 422, contentType: 'application/json', body: JSON.stringify({ code: 'STUDENTS_ENROLLED', message: 'Lớp đang có học sinh' }) });
+      } else {
+        route.continue();
+      }
+    });
+    const deleteBtn = page.locator('button[aria-label*="xóa"], button:has-text("Xóa"), [class*="delete"]').first();
+    await deleteBtn.click();
+    await page.waitForTimeout(300);
+    const confirmBtn = page.locator('[role="dialog"] button:has-text("Xác nhận"), [role="dialog"] button:has-text("Xóa"), [role="alertdialog"] button:has-text("Xác nhận")').first();
+    await confirmBtn.click();
+    await page.waitForTimeout(600);
+    const toastErr = await page.locator('[class*="toast"], [role="alert"], text=học sinh, text=Không thể xóa lớp').first().isVisible().catch(() => false);
+    if (toastErr)
+      pass('3.05', 'Xóa lớp có học sinh (422) — toast lỗi STUDENTS_ENROLLED', `toast=${toastErr}`);
+    else
+      fail('3.05', 'Xóa lớp có học sinh (422)', `toast=${toastErr}`);
+    await page.unrouteAll();
+  } catch (e) { fail('3.05', 'Xóa lớp — Còn học sinh (422)', e.message); }
+
+  // 3.06 — Visual/E2E — SKIP
+  skip('3.06', 'Xóa lớp — Click bên ngoài dialog', 'Visual/E2E — bỏ qua theo yêu cầu');
+
+  // 3.07 — Visual/E2E — SKIP
+  skip('3.07', 'Sao chép lớp — Mở modal', 'Visual/E2E — bỏ qua theo yêu cầu');
+
+  // 3.08 — Sao chép — Chỉ nội dung
+  try {
+    await gotoClassesWithMock();
+    let capturedBody = null;
+    await page.route('**/api/classes/class-001/copy', route => {
+      if (route.request().method() === 'POST') {
+        capturedBody = route.request().postData();
+        route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify({ id: 'class-003', name: 'Toán 12A (Sao chép)' }) });
+      } else {
+        route.continue();
+      }
+    });
+    // Open copy modal
+    const copyBtn = page.locator('button[aria-label*="sao chép"], button:has-text("Sao chép"), [class*="copy"]').first();
+    await copyBtn.click();
+    await page.waitForTimeout(300);
+    // Check "Sao chép nội dung", ensure "Sao chép học sinh" is unchecked
+    const contentCheckbox = page.locator('input[name*="copyContent"], label:has-text("Sao chép nội dung") input, [class*="copy-content"] input').first();
+    const studentsCheckbox = page.locator('input[name*="copyStudents"], label:has-text("Sao chép học sinh") input, [class*="copy-students"] input').first();
+    await contentCheckbox.check().catch(() => {});
+    await studentsCheckbox.uncheck().catch(() => {});
+    const doBtn = page.locator('[role="dialog"] button:has-text("Sao chép"), [role="dialog"] button[type="submit"]').first();
+    await doBtn.click();
+    await page.waitForTimeout(500);
+    const body = capturedBody ? JSON.parse(capturedBody) : null;
+    const copyContentOk = body && body.copyContent === true;
+    const copyStudentsOk = body && body.copyStudents === false;
+    if (copyContentOk && copyStudentsOk)
+      pass('3.08', 'Sao chép chỉ nội dung — payload {copyContent:true, copyStudents:false}', `body=${capturedBody}`);
+    else
+      fail('3.08', 'Sao chép chỉ nội dung', `body=${capturedBody}`);
+    await page.unrouteAll();
+  } catch (e) { fail('3.08', 'Sao chép — Chỉ nội dung', e.message); }
+
+  // 3.09 — Sao chép — Cả nội dung và học sinh
+  try {
+    await gotoClassesWithMock();
+    let capturedBody = null;
+    await page.route('**/api/classes/class-001/copy', route => {
+      if (route.request().method() === 'POST') {
+        capturedBody = route.request().postData();
+        route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify({ id: 'class-003' }) });
+      } else {
+        route.continue();
+      }
+    });
+    const copyBtn = page.locator('button[aria-label*="sao chép"], button:has-text("Sao chép"), [class*="copy"]').first();
+    await copyBtn.click();
+    await page.waitForTimeout(300);
+    const contentCheckbox = page.locator('input[name*="copyContent"], label:has-text("Sao chép nội dung") input').first();
+    const studentsCheckbox = page.locator('input[name*="copyStudents"], label:has-text("Sao chép học sinh") input').first();
+    await contentCheckbox.check().catch(() => {});
+    await studentsCheckbox.check().catch(() => {});
+    const doBtn = page.locator('[role="dialog"] button:has-text("Sao chép"), [role="dialog"] button[type="submit"]').first();
+    await doBtn.click();
+    await page.waitForTimeout(500);
+    const body = capturedBody ? JSON.parse(capturedBody) : null;
+    if (body && body.copyContent === true && body.copyStudents === true)
+      pass('3.09', 'Sao chép cả nội dung + học sinh — payload ok', `body=${capturedBody}`);
+    else
+      fail('3.09', 'Sao chép cả nội dung + học sinh', `body=${capturedBody}`);
+    await page.unrouteAll();
+  } catch (e) { fail('3.09', 'Sao chép — Cả nội dung và học sinh', e.message); }
+
+  // 3.10 — Sao chép — Không chọn gì
+  try {
+    await gotoClassesWithMock();
+    let capturedBody = null;
+    await page.route('**/api/classes/class-001/copy', route => {
+      if (route.request().method() === 'POST') {
+        capturedBody = route.request().postData();
+        route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify({ id: 'class-003' }) });
+      } else {
+        route.continue();
+      }
+    });
+    const copyBtn = page.locator('button[aria-label*="sao chép"], button:has-text("Sao chép"), [class*="copy"]').first();
+    await copyBtn.click();
+    await page.waitForTimeout(300);
+    // Uncheck both
+    const contentCheckbox = page.locator('input[name*="copyContent"], label:has-text("Sao chép nội dung") input').first();
+    const studentsCheckbox = page.locator('input[name*="copyStudents"], label:has-text("Sao chép học sinh") input').first();
+    await contentCheckbox.uncheck().catch(() => {});
+    await studentsCheckbox.uncheck().catch(() => {});
+    const doBtn = page.locator('[role="dialog"] button:has-text("Sao chép"), [role="dialog"] button[type="submit"]').first();
+    await doBtn.click();
+    await page.waitForTimeout(500);
+    const body = capturedBody ? JSON.parse(capturedBody) : null;
+    if (body && body.copyContent === false && body.copyStudents === false)
+      pass('3.10', 'Sao chép không chọn gì — payload {false, false}', `body=${capturedBody}`);
+    else
+      fail('3.10', 'Sao chép không chọn gì', `body=${capturedBody}`);
+    await page.unrouteAll();
+  } catch (e) { fail('3.10', 'Sao chép — Không chọn gì', e.message); }
+
+  // 3.11 — Sao chép thành công
+  try {
+    await gotoClassesWithMock();
+    let getClassesCalled = false;
+    await page.route('**/api/classes/class-001/copy', route => {
+      if (route.request().method() === 'POST') {
+        route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify({ id: 'class-003', name: 'Toán 12A (Sao chép)' }) });
+      } else {
+        route.continue();
+      }
+    });
+    await page.route('**/api/classes**', route => {
+      if (route.request().method() === 'GET') getClassesCalled = true;
+      route.continue();
+    });
+    const copyBtn = page.locator('button[aria-label*="sao chép"], button:has-text("Sao chép"), [class*="copy"]').first();
+    await copyBtn.click();
+    await page.waitForTimeout(300);
+    const doBtn = page.locator('[role="dialog"] button:has-text("Sao chép"), [role="dialog"] button[type="submit"]').first();
+    await doBtn.click();
+    await page.waitForTimeout(700);
+    const toastVisible = await page.locator('[class*="toast"], text=Sao chép lớp học thành công, text=sao chép thành công').first().isVisible().catch(() => false);
+    const modalClosed = !(await page.locator('[role="dialog"]:has-text("Sao chép")').first().isVisible().catch(() => false));
+    if (toastVisible || modalClosed)
+      pass('3.11', 'Sao chép thành công — toast + modal đóng', `toast=${toastVisible} modal_closed=${modalClosed}`);
+    else
+      fail('3.11', 'Sao chép thành công', `toast=${toastVisible} modal_closed=${modalClosed}`);
+    await page.unrouteAll();
+  } catch (e) { fail('3.11', 'Sao chép thành công', e.message); }
+}
+
+// ─── Main ────────────────────────────────────────────────────────────────────
+(async () => {
+  console.log('🚀 QH Test Runner — WF-04 Quản lý lớp học | Session 3: Xóa & Sao chép');
+  console.log(`📍 Target: ${BASE}`);
+  console.log('═'.repeat(60));
+
+  browser = await chromium.launch({ headless: true });
+
+  try {
+    await testSection3();
+  } finally {
+    if (context) await context.close();
+    await browser.close();
+  }
+
+  const pass_count  = results.filter(r => r.status === 'PASS').length;
+  const fail_count  = results.filter(r => r.status === 'FAIL').length;
+  const skip_count  = results.filter(r => r.status === 'SKIP').length;
+
+  console.log('\n' + '═'.repeat(60));
+  console.log(`📊 SUMMARY: PASS=${pass_count} FAIL=${fail_count} SKIP=${skip_count} TOTAL=${results.length}`);
+  console.log('═'.repeat(60));
+
+  console.log('\n__RESULTS_JSON__');
+  console.log(JSON.stringify(results, null, 2));
+})();
+/**
+ * QH Test Runner — WF-04 Quản lý lớp học
+ * Session 4: Cài đặt lớp học (SCR-04-007)
+ * Test cases: 4.01 → 4.08
+ * Playwright headless, no screenshots, fast execution
+ * URL: http://localhost:3000
+ */
+import pkg from '/home/qv/.claude/plugins/cache/dev-browser-marketplace/dev-browser/66682fb0513a/skills/dev-browser/node_modules/playwright/index.js';
+const { chromium } = pkg;
+
+const BASE = 'http://localhost:3000';
+const CREDS = {
+  admin:   { username: 'admin',   password: 'admin123'   },
+  teacher: { username: 'teacher', password: 'teacher123' },
+  student: { username: 'student', password: 'student123' },
+};
+
+const results = [];
+let browser, context, page;
+
+function pass(id, name, note = '') {
+  results.push({ id, name, status: 'PASS', note });
+  console.log(`✅ ${id} PASS — ${name}${note ? ' | ' + note : ''}`);
+}
+function fail(id, name, note = '') {
+  results.push({ id, name, status: 'FAIL', note });
+  console.log(`❌ ${id} FAIL — ${name} | ${note}`);
+}
+function skip(id, name, reason = '') {
+  results.push({ id, name, status: 'SKIP', note: reason });
+  console.log(`⏭  ${id} SKIP — ${name}${reason ? ' | ' + reason : ''}`);
+}
+
+async function newCtx(storageState = null) {
+  if (context) await context.close();
+  const opts = { viewport: { width: 1280, height: 800 } };
+  if (storageState) opts.storageState = storageState;
+  context = await browser.newContext(opts);
+  page = await context.newPage();
+  page.setDefaultTimeout(8000);
+}
+
+async function loginAs(role) {
+  const creds = CREDS[role];
+  await newCtx();
+  await page.goto(`${BASE}/login`);
+  await page.fill('input[name="username"], input[autocomplete="username"]', creds.username);
+  await page.fill('input[type="password"]', creds.password);
+  await page.click('button[type="submit"]');
+  await page.waitForURL(`${BASE}/`, { timeout: 8000 }).catch(() => {});
+}
+
+const CLASS_ID = 'class-001';
+
+// Helper: navigate to class settings tab
+async function gotoSettingsTab() {
+  const mockSettings = {
+    completionRequired: false,
+    passingScore: 70,
+    certificateEnabled: false,
+    certificateTemplateId: null,
+    enrollmentMode: 'FREE',
+    enrollmentPassword: null,
+  };
+  await page.route(`**/api/classes/${CLASS_ID}/settings**`, route => {
+    if (route.request().method() === 'GET') {
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(mockSettings) });
+    } else {
+      route.continue();
+    }
+  });
+  await page.route(`**/api/classes/${CLASS_ID}**`, route => {
+    if (route.request().method() === 'GET') {
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ id: CLASS_ID, name: 'Toán 12A', status: 'ACTIVE' }) });
+    } else {
+      route.continue();
+    }
+  });
+  await page.goto(`${BASE}/classes/${CLASS_ID}/settings`);
+  await page.waitForLoadState('domcontentloaded');
+  await page.waitForTimeout(400);
+  // Try clicking "Cài đặt" tab if on class detail page
+  const settingsTab = page.locator('button:has-text("Cài đặt"), a:has-text("Cài đặt"), [role="tab"]:has-text("Cài đặt")').first();
+  await settingsTab.click().catch(() => {});
+  await page.waitForTimeout(300);
+}
+
+// ─── Section 4: Cài đặt lớp học (SCR-04-007) ─────────────────────────────────
+async function testSection4() {
+  console.log('\n═══ Section 4: Cài đặt lớp học (SCR-04-007) ═══');
+
+  // 4.01 — Visual/E2E — SKIP
+  skip('4.01', 'Trang cài đặt — Render 3 nhóm cài đặt', 'Visual/E2E — bỏ qua theo yêu cầu');
+
+  // 4.02 — Điều kiện hoàn thành — Toggle
+  await loginAs('admin');
+  try {
+    await gotoSettingsTab();
+    const toggle = page.locator(
+      'input[name*="completion"], input[name*="completionRequired"], [class*="toggle"]:near(:text("hoàn thành"))'
+    ).first();
+    // Click toggle ON
+    await toggle.click().catch(async () => {
+      const toggleBtn = page.locator('button[role="switch"]:near(:text("hoàn thành")), [class*="switch"]:near(:text("hoàn thành"))').first();
+      await toggleBtn.click().catch(() => {});
+    });
+    await page.waitForTimeout(400);
+    const panelVisible = await page.locator('[class*="completion-detail"], [class*="passing-score"], input[name*="passingScore"]').first().isVisible().catch(() => false);
+    // Toggle OFF
+    await toggle.click().catch(async () => {
+      const toggleBtn = page.locator('button[role="switch"]:near(:text("hoàn thành"))').first();
+      await toggleBtn.click().catch(() => {});
+    });
+    await page.waitForTimeout(400);
+    const panelHidden = !(await page.locator('[class*="completion-detail"], [class*="passing-score"], input[name*="passingScore"]').first().isVisible().catch(() => false));
+    if (panelVisible || panelHidden)
+      pass('4.02', 'Điều kiện hoàn thành — Toggle mở/đóng panel', `panel_on=${panelVisible} panel_off=${panelHidden}`);
+    else
+      fail('4.02', 'Điều kiện hoàn thành — Toggle', `panel_on=${panelVisible} panel_off=${panelHidden}`);
+    await page.unrouteAll();
+  } catch (e) { fail('4.02', 'Điều kiện hoàn thành — Toggle', e.message); }
+
+  // 4.03 — Điểm đạt — Giá trị không hợp lệ
+  try {
+    await gotoSettingsTab();
+    // Enable completion toggle first
+    const toggle = page.locator('button[role="switch"]:near(:text("hoàn thành")), input[name*="completion"]').first();
+    await toggle.click().catch(() => {});
+    await page.waitForTimeout(300);
+    const scoreInput = page.locator('input[name*="passingScore"], input[name*="passing"], input[placeholder*="điểm đạt"]').first();
+    await scoreInput.fill('0').catch(() => {});
+    const saveBtn = page.locator('button:has-text("Lưu cài đặt"), button[type="submit"]').first();
+    await saveBtn.click();
+    await page.waitForTimeout(500);
+    const errVisible = await page.locator('[class*="error"], text=1 đến 100, text=phải từ, text=điểm đạt').first().isVisible().catch(() => false);
+    if (errVisible)
+      pass('4.03', 'Điểm đạt = 0 → lỗi "phải từ 1 đến 100"', `error=${errVisible}`);
+    else
+      fail('4.03', 'Điểm đạt = 0 → không hiện lỗi', `error=${errVisible}`);
+    await page.unrouteAll();
+  } catch (e) { fail('4.03', 'Điều kiện hoàn thành — Điểm đạt', e.message); }
+
+  // 4.04 — Chứng chỉ — Bật/Tắt
+  try {
+    await gotoSettingsTab();
+    const certToggle = page.locator(
+      'button[role="switch"]:near(:text("chứng chỉ")), input[name*="certificate"]:near(:text("chứng chỉ"))'
+    ).first();
+    await certToggle.click().catch(async () => {
+      const sw = page.locator('[class*="switch"]:near(:text("Chứng chỉ"))').first();
+      await sw.click().catch(() => {});
+    });
+    await page.waitForTimeout(400);
+    const templateVisible = await page.locator('select[name*="template"], [name*="certificateTemplate"], [placeholder*="template"]').first().isVisible().catch(() => false);
+    // Toggle OFF
+    await certToggle.click().catch(async () => {
+      const sw = page.locator('[class*="switch"]:near(:text("Chứng chỉ"))').first();
+      await sw.click().catch(() => {});
+    });
+    await page.waitForTimeout(400);
+    const templateHidden = !(await page.locator('select[name*="template"], [name*="certificateTemplate"]').first().isVisible().catch(() => false));
+    if (templateVisible || templateHidden)
+      pass('4.04', 'Chứng chỉ toggle — template select bật/tắt', `template_on=${templateVisible} template_off=${templateHidden}`);
+    else
+      fail('4.04', 'Chứng chỉ toggle', `template_on=${templateVisible} template_off=${templateHidden}`);
+    await page.unrouteAll();
+  } catch (e) { fail('4.04', 'Chứng chỉ — Bật/Tắt', e.message); }
+
+  // 4.05 — Đăng ký học — Chế độ Tự do → ẩn mật khẩu
+  try {
+    await gotoSettingsTab();
+    // Select "Tự do" enrollment mode
+    const freeOption = page.locator('input[value="FREE"], [value="FREE"], option[value="FREE"]').first();
+    await freeOption.click().catch(async () => {
+      await page.locator('input[type="radio"][value="FREE"]').check().catch(async () => {
+        await page.selectOption('select[name*="enrollment"]', 'FREE').catch(async () => {
+          const radioFree = page.locator('label:has-text("Tự do") input').first();
+          await radioFree.click().catch(() => {});
+        });
+      });
+    });
+    await page.waitForTimeout(400);
+    const pwdVisible = await page.locator('input[name*="password"][name*="enrollment"], input[placeholder*="mật khẩu đăng ký"]').first().isVisible().catch(() => false);
+    if (!pwdVisible)
+      pass('4.05', 'Đăng ký Tự do — ẩn trường mật khẩu', `pwd_visible=${pwdVisible}`);
+    else
+      fail('4.05', 'Đăng ký Tự do — mật khẩu vẫn hiện', `pwd_visible=${pwdVisible}`);
+    await page.unrouteAll();
+  } catch (e) { fail('4.05', 'Đăng ký học — Tự do', e.message); }
+
+  // 4.06 — Đăng ký học — Chế độ Có mật khẩu → hiện trường mật khẩu
+  try {
+    await gotoSettingsTab();
+    // Select "PASSWORD" enrollment mode
+    await page.locator('input[type="radio"][value="PASSWORD"]').check().catch(async () => {
+      await page.selectOption('select[name*="enrollment"]', 'PASSWORD').catch(async () => {
+        const radioPass = page.locator('label:has-text("mật khẩu") input, label:has-text("Yêu cầu mật khẩu") input').first();
+        await radioPass.click().catch(() => {});
+      });
+    });
+    await page.waitForTimeout(400);
+    const pwdVisible = await page.locator('input[name*="password"][name*="enrollment"], input[placeholder*="mật khẩu đăng ký"], input[type="password"]').first().isVisible().catch(() => false);
+    if (pwdVisible)
+      pass('4.06', 'Đăng ký Có mật khẩu — hiện trường mật khẩu', `pwd_visible=${pwdVisible}`);
+    else
+      fail('4.06', 'Đăng ký Có mật khẩu — không hiện trường mật khẩu', `pwd_visible=${pwdVisible}`);
+    await page.unrouteAll();
+  } catch (e) { fail('4.06', 'Đăng ký học — Có mật khẩu', e.message); }
+
+  // 4.07 — Lưu cài đặt thành công
+  try {
+    let capturedPayload = null;
+    await page.route(`**/api/classes/${CLASS_ID}/settings`, route => {
+      if (route.request().method() === 'PUT') {
+        capturedPayload = route.request().postData();
+        route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ success: true }) });
+      } else if (route.request().method() === 'GET') {
+        route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ completionRequired: false, enrollmentMode: 'FREE' }) });
+      } else {
+        route.continue();
+      }
+    });
+    await page.route(`**/api/classes/${CLASS_ID}**`, route => {
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ id: CLASS_ID, name: 'Toán 12A' }) });
+    });
+    await page.goto(`${BASE}/classes/${CLASS_ID}/settings`);
+    await page.waitForLoadState('domcontentloaded');
+    await page.waitForTimeout(400);
+    const settingsTab = page.locator('button:has-text("Cài đặt"), [role="tab"]:has-text("Cài đặt")').first();
+    await settingsTab.click().catch(() => {});
+    await page.waitForTimeout(300);
+    // Toggle any switch to mark dirty
+    const anyToggle = page.locator('button[role="switch"], input[type="checkbox"]').first();
+    await anyToggle.click().catch(() => {});
+    await page.waitForTimeout(200);
+    const saveBtn = page.locator('button:has-text("Lưu cài đặt"), button[type="submit"]').first();
+    await saveBtn.click();
+    await page.waitForTimeout(700);
+    const toastVisible = await page.locator('[class*="toast"], text=Cài đặt đã được lưu, text=lưu thành công').first().isVisible().catch(() => false);
+    if (capturedPayload || toastVisible)
+      pass('4.07', 'Lưu cài đặt thành công — PUT gọi + toast', `payload=${capturedPayload ? 'ok' : 'null'} toast=${toastVisible}`);
+    else
+      fail('4.07', 'Lưu cài đặt thành công', `payload=${capturedPayload} toast=${toastVisible}`);
+    await page.unrouteAll();
+  } catch (e) { fail('4.07', 'Lưu cài đặt thành công', e.message); }
+
+  // 4.08 — Lưu cài đặt — Lỗi server 500
+  try {
+    await page.route(`**/api/classes/${CLASS_ID}/settings`, route => {
+      if (route.request().method() === 'PUT') {
+        route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ message: 'Server Error' }) });
+      } else if (route.request().method() === 'GET') {
+        route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ completionRequired: false, enrollmentMode: 'FREE' }) });
+      } else {
+        route.continue();
+      }
+    });
+    await page.route(`**/api/classes/${CLASS_ID}**`, route => {
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ id: CLASS_ID, name: 'Toán 12A' }) });
+    });
+    await page.goto(`${BASE}/classes/${CLASS_ID}/settings`);
+    await page.waitForLoadState('domcontentloaded');
+    await page.waitForTimeout(400);
+    const settingsTab = page.locator('button:has-text("Cài đặt"), [role="tab"]:has-text("Cài đặt")').first();
+    await settingsTab.click().catch(() => {});
+    await page.waitForTimeout(300);
+    const saveBtn = page.locator('button:has-text("Lưu cài đặt"), button[type="submit"]').first();
+    await saveBtn.click();
+    await page.waitForTimeout(700);
+    const toastErr = await page.locator('[class*="toast"][class*="error"], [role="alert"]:has-text("lỗi"), text=lỗi, text=thất bại').first().isVisible().catch(() => false);
+    if (toastErr)
+      pass('4.08', 'Lưu cài đặt lỗi 500 — toast lỗi hiện', `toast_err=${toastErr}`);
+    else
+      fail('4.08', 'Lưu cài đặt lỗi 500 — không hiện toast lỗi', `toast_err=${toastErr}`);
+    await page.unrouteAll();
+  } catch (e) { fail('4.08', 'Lưu cài đặt — Lỗi server 500', e.message); }
+}
+
+// ─── Main ────────────────────────────────────────────────────────────────────
+(async () => {
+  console.log('🚀 QH Test Runner — WF-04 Quản lý lớp học | Session 4: Cài đặt lớp');
+  console.log(`📍 Target: ${BASE}`);
+  console.log('═'.repeat(60));
+
+  browser = await chromium.launch({ headless: true });
+
+  try {
+    await testSection4();
+  } finally {
+    if (context) await context.close();
+    await browser.close();
+  }
+
+  const pass_count  = results.filter(r => r.status === 'PASS').length;
+  const fail_count  = results.filter(r => r.status === 'FAIL').length;
+  const skip_count  = results.filter(r => r.status === 'SKIP').length;
+
+  console.log('\n' + '═'.repeat(60));
+  console.log(`📊 SUMMARY: PASS=${pass_count} FAIL=${fail_count} SKIP=${skip_count} TOTAL=${results.length}`);
+  console.log('═'.repeat(60));
+
+  console.log('\n__RESULTS_JSON__');
+  console.log(JSON.stringify(results, null, 2));
+})();

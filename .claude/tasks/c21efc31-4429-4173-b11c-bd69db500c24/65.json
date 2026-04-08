@@ -1,0 +1,9 @@
+{
+  "id": "65",
+  "subject": "Fix các SKIP còn lại trong admin_04 và admin_05",
+  "description": "Fix các SKIP trong admin_04 (lop-hoc, truong) và admin_05 dựa trên spec",
+  "activeForm": "Fix các SKIP còn lại",
+  "status": "completed",
+  "blocks": [],
+  "blockedBy": []
+}

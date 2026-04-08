@@ -1,0 +1,202 @@
+'use client'
+
+import { useState, useMemo } from 'react'
+import { useAuthStore } from '@/stores/auth-store'
+import { Input } from '@/components/ui/input'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table'
+
+const PAGE_SIZE = 20
+
+const ACTION_BADGE_CLASS: Record<string, string> = {
+  LOGIN: 'bg-green-100 text-green-700 border-green-300',
+  CREATE_USER: 'bg-blue-100 text-blue-700 border-blue-300',
+  UPDATE_USER: 'bg-yellow-100 text-yellow-700 border-yellow-300',
+  UPDATE_PERMISSION: 'bg-yellow-100 text-yellow-700 border-yellow-300',
+  LOCK_USER: 'bg-red-100 text-red-700 border-red-300',
+  UNLOCK_USER: 'bg-emerald-100 text-emerald-700 border-emerald-300',
+}
+
+function getActionBadgeClass(action: string): string {
+  return (
+    ACTION_BADGE_CLASS[action] ?? 'bg-gray-100 text-gray-700 border-gray-300'
+  )
+}
+
+function formatTimestamp(ts: string): string {
+  const d = new Date(ts)
+  return (
+    d.toLocaleDateString('vi-VN') + ' ' + d.toLocaleTimeString('vi-VN')
+  )
+}
+
+const ACTION_TYPES = [
+  'LOGIN',
+  'CREATE_USER',
+  'UPDATE_USER',
+  'UPDATE_PERMISSION',
+  'LOCK_USER',
+  'UNLOCK_USER',
+  'ASSIGN_ROLE',
+  'VIEW_AUDIT_LOG',
+]
+
+export default function AuditLogTable() {
+  const { auditLogs } = useAuthStore()
+
+  const [search, setSearch] = useState('')
+  const [actionFilter, setActionFilter] = useState<string>('all')
+  const [page, setPage] = useState(0)
+
+  const filtered = useMemo(() => {
+    let data = auditLogs
+    if (search.trim()) {
+      const q = search.toLowerCase()
+      data = data.filter((l) => l.actor.toLowerCase().includes(q))
+    }
+    if (actionFilter !== 'all') {
+      data = data.filter((l) => l.action === actionFilter)
+    }
+    return data
+  }, [auditLogs, search, actionFilter])
+
+  const pageCount = Math.ceil(filtered.length / PAGE_SIZE)
+  const paginated = filtered.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE)
+
+  // Reset to page 0 when filters change
+  const handleSearch = (v: string) => {
+    setSearch(v)
+    setPage(0)
+  }
+  const handleActionFilter = (v: string) => {
+    setActionFilter(v)
+    setPage(0)
+  }
+
+  return (
+    <div className="space-y-4">
+      {/* BR-F02-005 note */}
+      <div className="rounded-md border border-amber-200 bg-amber-50 px-4 py-2 text-sm text-amber-700">
+        <strong>Lưu ý:</strong> Nhật ký không thể xóa (BR-F02-005)
+      </div>
+
+      {/* Filters */}
+      <div className="flex flex-wrap items-center gap-3">
+        <Input
+          placeholder="Tìm theo người thực hiện..."
+          value={search}
+          onChange={(e) => handleSearch(e.target.value)}
+          className="max-w-xs"
+        />
+        <Select value={actionFilter} onValueChange={handleActionFilter}>
+          <SelectTrigger className="w-52">
+            <SelectValue placeholder="Tất cả hành động" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">Tất cả hành động</SelectItem>
+            {ACTION_TYPES.map((a) => (
+              <SelectItem key={a} value={a}>
+                {a}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <span className="text-sm text-slate-500">{filtered.length} bản ghi</span>
+      </div>
+
+      {/* Table */}
+      <div className="rounded-md border bg-white">
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead className="w-12">STT</TableHead>
+              <TableHead>Thời gian</TableHead>
+              <TableHead>Người thực hiện</TableHead>
+              <TableHead>Hành động</TableHead>
+              <TableHead>Đối tượng</TableHead>
+              <TableHead>IP</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {paginated.length === 0 ? (
+              <TableRow>
+                <TableCell
+                  colSpan={6}
+                  className="py-10 text-center text-slate-400"
+                >
+                  Không có nhật ký nào
+                </TableCell>
+              </TableRow>
+            ) : (
+              paginated.map((log, idx) => (
+                <TableRow key={log.id} className="hover:bg-slate-50">
+                  <TableCell className="text-slate-500">
+                    {page * PAGE_SIZE + idx + 1}
+                  </TableCell>
+                  <TableCell className="whitespace-nowrap text-sm text-slate-600">
+                    {formatTimestamp(log.timestamp)}
+                  </TableCell>
+                  <TableCell className="font-medium">{log.actor}</TableCell>
+                  <TableCell>
+                    <Badge
+                      variant="outline"
+                      className={getActionBadgeClass(log.action)}
+                    >
+                      {log.action}
+                    </Badge>
+                  </TableCell>
+                  <TableCell className="text-sm text-slate-600">
+                    {log.target}
+                  </TableCell>
+                  <TableCell className="font-mono text-sm text-slate-500">
+                    {log.ip}
+                  </TableCell>
+                </TableRow>
+              ))
+            )}
+          </TableBody>
+        </Table>
+      </div>
+
+      {/* Pagination */}
+      <div className="flex items-center justify-between text-sm text-slate-600">
+        <span>
+          Trang {pageCount === 0 ? 0 : page + 1} / {pageCount}
+        </span>
+        <div className="flex gap-2">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setPage((p) => Math.max(0, p - 1))}
+            disabled={page === 0}
+          >
+            Trước
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setPage((p) => Math.min(pageCount - 1, p + 1))}
+            disabled={page >= pageCount - 1}
+          >
+            Sau
+          </Button>
+        </div>
+      </div>
+    </div>
+  )
+}

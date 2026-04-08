@@ -1,0 +1,23 @@
+commit 07f9315fd3607a98858e726669c176a5d18355ed
+Author: quangvan99 <vanquang.tpa@gmail.com>
+Date:   Mon Feb 9 23:11:43 2026 +0700
+
+    modier api
+
+ .env.example                            |   6 -
+ api_guide.md                            | 634 ++++++++++++++++++++++++++++++++
+ docs/REQUIREMENTS.md                    | 196 ----------
+ docs/SECURITY.md                        | 119 ------
+ docs/SPEC.md                            | 625 -------------------------------
+ docs/flow.md                            | 578 -----------------------------
+ package.json                            |   1 -
+ public/index.html                       | 532 ---------------------------
+ src/config.ts                           |  11 -
+ src/container-runner.ts                 |  72 ++--
+ src/container/agent-runner/src/index.ts |   2 +-
+ src/db.ts                               |  61 +--
+ src/index.ts                            |  51 ++-
+ src/mount-security.ts                   |   6 +-
+ src/quick-setup.ts                      |  49 ---
+ src/session-queue.ts                    | 134 +++----
+ 16 files changed, 792 insertions(+), 2285 deletions(-)

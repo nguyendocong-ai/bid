@@ -1,3 +1,5 @@
+"""Dịch technical_spec của TBMT thành luồng retrieval và map dữ liệu hỗ trợ."""
+
 from __future__ import annotations
 
 from dataclasses import dataclass, field, replace
@@ -12,6 +14,7 @@ from src.services.tbmt_normalized_specs import (
 
 
 def _pipeline_cls():
+    # Tránh import vòng lặp bằng cách nạp pipeline theo kiểu lazy.
     from src.services.pipeline import TbmtPipeline
 
     return TbmtPipeline
@@ -35,6 +38,8 @@ class DatasheetRetrievalResult:
 
 
 class DatasheetRetrievalService:
+    # Service này là lớp điều phối: chuẩn hóa spec, search vector, rồi nạp thêm
+    # các map hỗ trợ để UI và pipeline dùng lại.
     def __init__(self, *, settings: Any, repository: Any, vector_indexer: Any) -> None:
         self._settings = settings
         self._repository = repository
@@ -49,6 +54,7 @@ class DatasheetRetrievalService:
         product_type: str | None,
         normalized_specs: Sequence[Any] | None = None,
     ) -> DeviceMatch:
+        # Dùng khi cần match một block TBMT đơn lẻ để hiển thị nhanh.
         result = self._build_search_result(
             technical_spec=technical_spec_text,
             product_type=product_type,
@@ -87,6 +93,7 @@ class DatasheetRetrievalService:
         top_k: int,
         normalized_specs: Sequence[Any] | None = None,
     ) -> DatasheetRetrievalResult:
+        # Đây là API chính cho luồng tìm datasheet từ technical_spec thô.
         result = self._build_search_result(
             technical_spec=technical_spec,
             product_type=product_type,
@@ -111,6 +118,7 @@ class DatasheetRetrievalService:
         block_text: str | None,
         normalized_specs: Sequence[Any] | None,
     ) -> DatasheetRetrievalResult:
+        # Chuẩn hóa input trước, sau đó mới đi vào vector retrieval.
         effective_product_type = product_type or TbmtDeviceMatcher._infer_product_type_from_label(technical_spec)
         normalized_spec_items = self._resolve_normalized_specs(
             technical_spec=technical_spec,
@@ -164,6 +172,8 @@ class DatasheetRetrievalService:
         top_k: int,
         normalized_specs: Sequence[Any],
     ) -> list[ProductVectorMatch]:
+        # Có supplier thì search hẹp hơn, không có thì dùng luồng compatible
+        # match rộng hơn của pipeline.
         pipeline = _pipeline_cls()
         xnk_retrieval_enabled = bool(getattr(self._settings, "xnk_retrieval_enabled", True))
         strict_product_type_matching = bool(getattr(self._settings, "vector_strict_product_type_matching", True))
@@ -219,6 +229,7 @@ class DatasheetRetrievalService:
         return pipeline._dedupe_ranked_matches(matches)[:effective_top_k]
 
     def _load_supporting_maps(self, matches: Sequence[ProductVectorMatch]) -> dict[str, dict[str, Any]]:
+        # Lấy thêm content/raw/spec maps cho các URL đã được match.
         pipeline = _pipeline_cls()
         urls = []
         seen: set[str] = set()
@@ -255,6 +266,7 @@ class DatasheetRetrievalService:
         product_type: str | None,
         normalized_specs: Sequence[Any] | None,
     ) -> list[Any]:
+        # Nếu caller đã chuẩn bị normalized specs thì dùng luôn, không tính lại.
         if normalized_specs is not None:
             return list(normalized_specs)
         return extract_normalized_tbmt_specs(

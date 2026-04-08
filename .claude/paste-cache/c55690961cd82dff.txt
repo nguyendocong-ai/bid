@@ -1,0 +1,38 @@
+qv@qv:~/projects/vms_proposal$ ./build_proposal.sh 
+▶ Pre-converting SVG images → PNG...
+✓ SVG conversion done
+▶ Merging markdown files...
+  + index.md
+  + 00-executive-summary.md
+  + 01-problem-analysis.md
+  + 02-system-architecture.md
+  + 03-backend-core.md
+  + 04-web-integration.md
+  + 05-infrastructure.md
+  + 06-deployment-plan.md
+  + 07-cost-estimate.md
+  + 08-risk-limitations.md
+✓ Merge xong → /tmp/proposal_merged_Wvvbj7.md
+▶ Dùng reference style: /home/qv/projects/vms_proposal/reference.docx
+▶ Đang chạy pandoc...
+[WARNING] Could not fetch resource /home/qv/projects/vms_proposal/docs/problem.drawio.svg: /home/qv/projects/vms_proposal/docs/problem.drawio.svg: withBinaryFile: does not exist (No such file or directory)
+  Replacing image with description.
+[WARNING] Could not fetch resource /home/qv/projects/vms_proposal/docs/arch_overview.drawio.svg: /home/qv/projects/vms_proposal/docs/arch_overview.drawio.svg: withBinaryFile: does not exist (No such file or directory)
+  Replacing image with description.
+[WARNING] Could not fetch resource /home/qv/projects/vms_proposal/docs/kb1.drawio.svg: /home/qv/projects/vms_proposal/docs/kb1.drawio.svg: withBinaryFile: does not exist (No such file or directory)
+  Replacing image with description.
+[WARNING] Could not fetch resource /home/qv/projects/vms_proposal/docs/kb2.drawio.svg: /home/qv/projects/vms_proposal/docs/kb2.drawio.svg: withBinaryFile: does not exist (No such file or directory)
+  Replacing image with description.
+[WARNING] Could not fetch resource /home/qv/projects/vms_proposal/docs/kb3.drawio.svg: /home/qv/projects/vms_proposal/docs/kb3.drawio.svg: withBinaryFile: does not exist (No such file or directory)
+  Replacing image with description.
+[WARNING] Could not fetch resource /home/qv/projects/vms_proposal/docs/pipe.drawio.svg: /home/qv/projects/vms_proposal/docs/pipe.drawio.svg: withBinaryFile: does not exist (No such file or directory)
+  Replacing image with description.
+[WARNING] Could not fetch resource /home/qv/projects/vms_proposal/docs/plan.drawio.svg: /home/qv/projects/vms_proposal/docs/plan.drawio.svg: withBinaryFile: does not exist (No such file or directory)
+  Replacing image with description.
+▶ Patching document.xml...
+  → page content width: 9026 twips  (A4 11906 − 2×1440)
+  → 62 table(s) patched,  tblW dxa: {'9026'}
+  → 1291 cell(s) border injected
+  → 0 image(s) resized to 5731510 EMU (6.268")
+✓ Xuất thành công: /home/qv/projects/vms_proposal/proposal.docx
+qv@qv:~/projects/vms_proposal$ 

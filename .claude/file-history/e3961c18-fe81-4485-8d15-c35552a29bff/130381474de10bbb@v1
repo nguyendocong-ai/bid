@@ -1,0 +1,219 @@
+'use client'
+
+import * as React from 'react'
+import { useParams } from 'next/navigation'
+import { Pencil, Trash2, Lock, Unlock, ThumbsUp, Upload, X } from 'lucide-react'
+import { formatDistanceToNow } from 'date-fns'
+import { vi } from 'date-fns/locale'
+import { toast } from 'sonner'
+
+import { PageHeader } from '@/components/composite/page-header'
+import { ConfirmDialog } from '@/components/composite/confirm-dialog'
+import { AppAvatar } from '@/components/base/app-avatar'
+import { AppBadge } from '@/components/base/app-badge'
+import { AppButton } from '@/components/base/app-button'
+import { RichEditor } from '@/components/base/rich-editor'
+import { Card, CardContent } from '@/components/ui/card'
+import { Separator } from '@/components/ui/separator'
+import { MOCK_DISCUSSIONS, MOCK_REPLIES, type Reply } from '@/features/lms/discussions/api/discussions.mock'
+
+export default function DiscussionThreadPage() {
+  const params = useParams<{ id: string; threadId: string }>()
+
+  const discussion = MOCK_DISCUSSIONS.find((d) => d.id === params.threadId) ?? MOCK_DISCUSSIONS[0]
+  const [replies, setReplies] = React.useState<Reply[]>(MOCK_REPLIES.filter((r) => r.threadId === discussion.id))
+  const [isClosed, setIsClosed] = React.useState(discussion.isClosed)
+  const [replyContent, setReplyContent] = React.useState('')
+  const [replyFiles, setReplyFiles] = React.useState<{ name: string }[]>([])
+  const [submitting, setSubmitting] = React.useState(false)
+  const [deleteReply, setDeleteReply] = React.useState<Reply | null>(null)
+  const fileRef = React.useRef<HTMLInputElement>(null)
+
+  const handleSubmitReply = async () => {
+    if (!replyContent || replyContent === '<p></p>') { toast.error('Vui lòng nhập nội dung'); return }
+    setSubmitting(true)
+    await new Promise((r) => setTimeout(r, 600))
+    const newReply: Reply = {
+      id: `r${Date.now()}`,
+      threadId: discussion.id,
+      authorId: 'teacher1',
+      authorName: 'Nguyễn Thị Mai',
+      authorRole: 'teacher',
+      content: replyContent,
+      createdAt: new Date().toISOString(),
+      likeCount: 0,
+    }
+    setReplies((prev) => [...prev, newReply])
+    setReplyContent('')
+    setReplyFiles([])
+    setSubmitting(false)
+    toast.success('Đã gửi phản hồi')
+  }
+
+  const handleDeleteReply = async () => {
+    if (!deleteReply) return
+    await new Promise((r) => setTimeout(r, 400))
+    setReplies((prev) => prev.filter((r) => r.id !== deleteReply.id))
+    toast.success('Đã xóa phản hồi')
+    setDeleteReply(null)
+  }
+
+  return (
+    <div className="space-y-6 max-w-3xl">
+      <PageHeader
+        title={discussion.title}
+        breadcrumbs={[
+          { label: 'LMS', href: '/lms' },
+          { label: 'Thảo luận', href: `/lms/classes/${params.id}/discussions` },
+          { label: discussion.title },
+        ]}
+        actions={[
+          { label: 'Sửa', variant: 'outline', icon: <Pencil className="h-4 w-4" />, onClick: () => toast.info('Chức năng đang phát triển') },
+          { label: isClosed ? 'Mở lại' : 'Đóng', variant: 'outline', icon: isClosed ? <Unlock className="h-4 w-4" /> : <Lock className="h-4 w-4" />, onClick: () => { setIsClosed((c) => !c); toast.success(isClosed ? 'Đã mở thảo luận' : 'Đã đóng thảo luận') } },
+        ]}
+      />
+
+      {/* Original post */}
+      <Card>
+        <CardContent className="pt-6 space-y-4">
+          <div className="flex items-center gap-3">
+            <AppAvatar name={discussion.authorName} size="md" />
+            <div>
+              <div className="flex items-center gap-2">
+                <span className="font-semibold">{discussion.authorName}</span>
+                {discussion.authorRole === 'teacher' && <AppBadge role="teacher" size="sm">GV</AppBadge>}
+              </div>
+              <p className="text-xs text-muted-foreground">
+                {formatDistanceToNow(new Date(discussion.createdAt), { addSuffix: true, locale: vi })}
+              </p>
+            </div>
+          </div>
+
+          <div
+            className="prose prose-sm max-w-none text-sm"
+            dangerouslySetInnerHTML={{ __html: discussion.content }}
+          />
+
+          {discussion.files && discussion.files.length > 0 && (
+            <div className="space-y-1.5">
+              <Separator />
+              {discussion.files.map((f, i) => (
+                <a key={i} href={f.url} className="flex items-center gap-2 text-sm text-primary hover:underline">
+                  <Upload className="h-3.5 w-3.5" />{f.name}
+                </a>
+              ))}
+            </div>
+          )}
+
+          <div className="flex items-center gap-3 pt-2">
+            <button className="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground cursor-pointer transition-colors">
+              <ThumbsUp className="h-4 w-4" />Thích
+            </button>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Replies */}
+      {replies.length > 0 && (
+        <div className="space-y-4">
+          <div className="flex items-center gap-2">
+            <Separator className="flex-1" />
+            <span className="text-sm text-muted-foreground px-2">{replies.length} phản hồi</span>
+            <Separator className="flex-1" />
+          </div>
+
+          {replies.map((reply) => (
+            <Card key={reply.id} className="ml-6">
+              <CardContent className="pt-4 space-y-3">
+                <div className="flex items-center gap-3">
+                  <AppAvatar name={reply.authorName} size="sm" />
+                  <div className="flex-1">
+                    <div className="flex items-center gap-2">
+                      <span className="font-medium text-sm">{reply.authorName}</span>
+                      {reply.authorRole === 'teacher' && <AppBadge role="teacher" size="sm">GV</AppBadge>}
+                    </div>
+                    <p className="text-xs text-muted-foreground">
+                      {formatDistanceToNow(new Date(reply.createdAt), { addSuffix: true, locale: vi })}
+                    </p>
+                  </div>
+                  <AppButton
+                    variant="ghost"
+                    size="sm"
+                    className="h-7 px-2 text-destructive hover:text-destructive"
+                    onClick={() => setDeleteReply(reply)}
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </AppButton>
+                </div>
+                <div
+                  className="prose prose-sm max-w-none text-sm"
+                  dangerouslySetInnerHTML={{ __html: reply.content }}
+                />
+                <div className="flex items-center gap-3">
+                  <button className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground cursor-pointer">
+                    <ThumbsUp className="h-3.5 w-3.5" />{reply.likeCount > 0 ? reply.likeCount : ''} Thích
+                  </button>
+                </div>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      )}
+
+      {/* Reply form */}
+      {!isClosed && (
+        <Card>
+          <CardContent className="pt-6 space-y-4">
+            <h3 className="font-medium text-sm">Gửi phản hồi</h3>
+            <RichEditor
+              value={replyContent}
+              onChange={setReplyContent}
+              lite
+              minHeight={100}
+              placeholder="Nhập phản hồi..."
+            />
+            <div className="space-y-1.5">
+              {replyFiles.map((f, i) => (
+                <div key={i} className="flex items-center gap-2 text-sm bg-muted/50 rounded-md px-3 py-1.5">
+                  <span className="flex-1 truncate">{f.name}</span>
+                  <button type="button" onClick={() => setReplyFiles((p) => p.filter((_, j) => j !== i))} className="text-muted-foreground hover:text-destructive cursor-pointer">
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              ))}
+            </div>
+            <div className="flex items-center gap-2">
+              <AppButton loading={submitting} onClick={handleSubmitReply}>
+                Gửi phản hồi
+              </AppButton>
+              <AppButton variant="ghost" size="sm" onClick={() => fileRef.current?.click()} type="button">
+                <Upload className="h-3.5 w-3.5 mr-1.5" />Đính kèm
+              </AppButton>
+              <input ref={fileRef} type="file" className="hidden" onChange={(e) => {
+                const f = e.target.files?.[0]
+                if (f) setReplyFiles((p) => [...p, { name: f.name }])
+                e.target.value = ''
+              }} aria-label="Đính kèm file" />
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {isClosed && (
+        <div className="text-center py-4 text-sm text-muted-foreground bg-muted/30 rounded-lg">
+          <Lock className="h-4 w-4 mx-auto mb-1" />Thảo luận đã đóng
+        </div>
+      )}
+
+      <ConfirmDialog
+        open={!!deleteReply}
+        onOpenChange={(o) => { if (!o) setDeleteReply(null) }}
+        onConfirm={handleDeleteReply}
+        title="Xóa phản hồi"
+        description="Bạn có chắc muốn xóa phản hồi này?"
+        confirmLabel="Xóa"
+        variant="danger"
+      />
+    </div>
+  )
+}

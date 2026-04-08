@@ -1,0 +1,251 @@
+# 8. Ước tính Chi phí (Cost Estimate)
+
+> **VMS AI-Powered Surveillance System — Phase 1**
+> KEFICO-HYUNDAI Manufacturing Plant
+
+---
+
+## 8.1 Tổng quan chi phí
+
+Chi phí triển khai hệ thống VMS AI được phân thành hai nhóm chính:
+
+| Loại chi phí | Mô tả |
+|---|---|
+| **CAPEX** (Chi phí đầu tư ban đầu) | Phần cứng server, thiết bị mạng, phụ kiện, chi phí phát triển & triển khai |
+| **OPEX** (Chi phí vận hành hàng năm) | Điện năng, bảo trì phần mềm/phần cứng, hỗ trợ kỹ thuật |
+
+**Tỷ giá tham chiếu:** 1 USD ≈ 25.500 VND (tháng 3/2026)
+
+Đề xuất bao gồm **2 phương án** để Ban Giám đốc lựa chọn:
+
+- **Phương án A:** Tận dụng phần cứng hiện có (i7-13700K + Tesla T4 + 32GB RAM đã benchmark thành công)
+- **Phương án B:** Đầu tư server mới hoàn toàn
+
+---
+
+## 8.2 Phương án A: Tận dụng phần cứng hiện có
+
+> ✅ **Khuyến nghị** — Tiết kiệm chi phí tối đa, tận dụng hệ thống đã được benchmark xử lý 25+ camera realtime.
+
+### Phần cứng đã có (không phát sinh chi phí)
+
+| Hạng mục | Thông số | Giá trị tham khảo | Ghi chú |
+|---|---|---|---|
+| CPU | Intel Core i7-13700K | ~9.200.000 ₫ | Đã có sẵn |
+| GPU | NVIDIA Tesla T4 16GB | ~15.300.000 ₫ | Đã có sẵn |
+| RAM | 32GB DDR4 (2×16GB) | ~2.000.000 ₫ | Đã có sẵn |
+| **Tổng giá trị HW hiện có** | | **~26.500.000 ₫** | **Không phát sinh** |
+
+### Phần cứng cần mua thêm
+
+| # | Hạng mục | Thông số | Đơn giá (VND) | SL | Thành tiền (VND) | Nguồn tham khảo |
+|---|---|---|---|---|---|---|
+| 1 | HDD NAS | WD Red Plus 4TB | 3.200.000 | 2 | 6.400.000 | Giá tham khảo VN Q1/2026 |
+| 2 | SSD NVMe OS | Samsung 970 EVO Plus 512GB | 1.500.000 | 1 | 1.500.000 | Giá tham khảo VN |
+| 3 | Network Switch | TP-Link TL-SG1024DE 24-port Gigabit Managed | 4.500.000 | 1 | 4.500.000 | ~$175 USD |
+| 4 | Cáp mạng Cat6 | Cat6 UTP, cuộn 100m | 800.000 | 2 | 1.600.000 | Giá tham khảo |
+| 5 | UPS | APC Back-UPS 1500VA | 5.500.000 | 1 | 5.500.000 | Giá tham khảo VN |
+| 6 | Phụ kiện lắp đặt | Đầu bấm RJ45, patch panel, ống luồn | 1.500.000 | 1 | 1.500.000 | Trọn gói |
+| | **Tổng phần cứng mua thêm** | | | | **21.000.000** | |
+
+### Chi phí phát triển phần mềm (Phương án A)
+
+| # | Hạng mục | Đơn vị | Đơn giá | Thành tiền (VND) |
+|---|---|---|---|---|
+| 1 | Phát triển VMS Core + AI Pipeline | 2 dev × 6 tuần | 25.000.000/dev/tháng | 75.000.000 |
+| 2 | Phát triển Web UI + Dashboard | 1 dev × 4 tuần | 25.000.000/dev/tháng | 25.000.000 |
+| 3 | Tích hợp BFF + API Gateway | 1 dev × 3 tuần | 25.000.000/dev/tháng | 18.750.000 |
+| 4 | Testing & QA | 1 QA × 2 tuần | 20.000.000/QA/tháng | 10.000.000 |
+| | **Tổng phát triển phần mềm** | | | **128.750.000** |
+
+### Tổng CAPEX Phương án A
+
+| Hạng mục | Chi phí (VND) |
+|---|---|
+| Phần cứng mua thêm | 21.000.000 |
+| Phát triển phần mềm | 128.750.000 |
+| Triển khai & đào tạo (xem mục 8.6) | 18.500.000 |
+| **Tổng CAPEX Phương án A** | **168.250.000** |
+
+---
+
+## 8.3 Phương án B: Mua server mới hoàn toàn
+
+### Bảng chi tiết phần cứng
+
+| # | Hạng mục | Thông số | Đơn giá (VND) | SL | Thành tiền (VND) | Nguồn tham khảo |
+|---|---|---|---|---|---|---|
+| 1 | CPU | Intel Core i7-13700K | 9.200.000 | 1 | 9.200.000 | ~$360 USD, Newegg/Amazon |
+| 2 | Mainboard | ASUS PRIME B660-PLUS LGA1700 | 4.100.000 | 1 | 4.100.000 | ~$160 USD |
+| 3 | GPU | NVIDIA Tesla T4 16GB (Refurbished) | 15.300.000 | 1 | 15.300.000 | ~$600 USD, eBay refurb |
+| 4 | RAM | 32GB DDR4 3200MHz (2×16GB) Kingston/Corsair | 2.000.000 | 1 | 2.000.000 | Giá tham khảo VN |
+| 5 | SSD NVMe OS | Samsung 970 EVO Plus 512GB | 1.500.000 | 1 | 1.500.000 | ~$55 USD |
+| 6 | HDD NAS | WD Red Plus 4TB | 3.200.000 | 2 | 6.400.000 | Giá tham khảo VN |
+| 7 | PSU | Corsair RM750 750W 80+ Gold | 2.800.000 | 1 | 2.800.000 | ~$110 USD |
+| 8 | Case/Chassis | Chassis 2U Rackmount (Supermicro hoặc tương đương) | 6.400.000 | 1 | 6.400.000 | ~$250 USD |
+| 9 | Network Switch | TP-Link TL-SG1024DE 24-port Gigabit Managed | 4.500.000 | 1 | 4.500.000 | ~$175 USD |
+| 10 | UPS | APC Back-UPS 1500VA | 5.500.000 | 1 | 5.500.000 | Giá tham khảo VN |
+| 11 | Cáp mạng + phụ kiện | Cat6, RJ45, patch panel, ống luồn | 3.100.000 | 1 | 3.100.000 | Trọn gói |
+| | **Tổng phần cứng (PA-B)** | | | | **60.800.000** | |
+
+### Tổng CAPEX Phương án B
+
+| Hạng mục | Chi phí (VND) |
+|---|---|
+| Phần cứng mới | 60.800.000 |
+| Phát triển phần mềm (giống PA-A) | 128.750.000 |
+| Triển khai & đào tạo (xem mục 8.6) | 18.500.000 |
+| **Tổng CAPEX Phương án B** | **208.050.000** |
+
+---
+
+## 8.4 So sánh Phương án A vs B
+
+| Hạng mục | PA-A (Tận dụng HW) | PA-B (Server mới) | Chênh lệch |
+|---|---|---|---|
+| Phần cứng | 21.000.000 ₫ | 60.800.000 ₫ | +39.800.000 ₫ |
+| Phần mềm | 128.750.000 ₫ | 128.750.000 ₫ | 0 |
+| Triển khai | 18.500.000 ₫ | 18.500.000 ₫ | 0 |
+| **Tổng CAPEX** | **168.250.000 ₫** | **208.050.000 ₫** | **+39.800.000 ₫** |
+| Bảo hành HW | Hết bảo hành gốc | Bảo hành 3 năm | PA-B có lợi thế |
+| Rủi ro | HW cũ, có thể lỗi | HW mới, ổn định | PA-B ít rủi ro hơn |
+| Thời gian triển khai | Nhanh (HW sẵn) | Chờ mua sắm 1–2 tuần | PA-A nhanh hơn |
+
+> **Khuyến nghị:** Phương án A tiết kiệm ~39.800.000 ₫ và triển khai nhanh hơn. Phần cứng đã được benchmark thực tế xử lý 25+ camera, đảm bảo hiệu năng cho scope 20 camera Phase 1.
+
+---
+
+## 8.5 Chi phí phần mềm
+
+### License & SDK
+
+| # | Phần mềm | License | Chi phí | Ghi chú |
+|---|---|---|---|---|
+| 1 | VMS Core (tự phát triển) | Proprietary | 0 ₫ | Sở hữu hoàn toàn |
+| 2 | NVIDIA DeepStream SDK | Free (với GPU NVIDIA) | 0 ₫ | Yêu cầu GPU NVIDIA |
+| 3 | MediaMTX (RTSP server) | MIT Open Source | 0 ₫ | Community edition |
+| 4 | Ubuntu Server 22.04 LTS | Open Source | 0 ₫ | LTS support đến 2027 |
+| 5 | PostgreSQL / TimescaleDB | Open Source | 0 ₫ | |
+| 6 | Docker + Docker Compose | Open Source | 0 ₫ | |
+| | **Tổng license phần mềm** | | **0 ₫** | |
+
+### Chi phí phát triển phần mềm (Chi tiết)
+
+| # | Module | Nhân sự | Thời gian | Chi phí (VND) |
+|---|---|---|---|---|
+| 1 | AI Pipeline (DeepStream + custom models) | 1 AI Engineer | 6 tuần | 37.500.000 |
+| 2 | VMS Core Backend (Go/Rust) | 1 Backend Dev | 6 tuần | 37.500.000 |
+| 3 | Web UI + Dashboard (React) | 1 Frontend Dev | 4 tuần | 25.000.000 |
+| 4 | BFF + API Gateway + Integration | 1 Backend Dev | 3 tuần | 18.750.000 |
+| 5 | Testing, QA & Documentation | 1 QA Engineer | 2 tuần | 10.000.000 |
+| | **Tổng phát triển** | **3–4 người** | **~8 tuần** | **128.750.000** |
+
+### Bảo trì phần mềm năm 1
+
+| Hạng mục | Chi phí/năm (VND) |
+|---|---|
+| Bug fix & patch updates | 15.000.000 |
+| Nâng cấp tính năng nhỏ | 10.000.000 |
+| **Tổng bảo trì PM năm 1** | **25.000.000** |
+
+---
+
+## 8.6 Chi phí triển khai
+
+| # | Hạng mục | Đơn vị | Đơn giá (VND) | Thành tiền (VND) |
+|---|---|---|---|---|
+| 1 | Lắp đặt server & cấu hình mạng | 2 KTV × 3 ngày | 1.500.000/người/ngày | 9.000.000 |
+| 2 | Đi lại & công tác phí | 2 người × 3 ngày | 500.000/người/ngày | 3.000.000 |
+| 3 | Đào tạo vận hành cho khách hàng | 1 trainer × 2 ngày | 2.000.000/ngày | 4.000.000 |
+| 4 | Tài liệu hướng dẫn sử dụng | 1 bộ | 2.500.000 | 2.500.000 |
+| | **Tổng chi phí triển khai** | | | **18.500.000** |
+
+---
+
+## 8.7 Chi phí vận hành hàng năm (OPEX)
+
+### Điện năng tiêu thụ
+
+| Thiết bị | Công suất | Thời gian | Chi phí điện | Thành tiền/năm (VND) |
+|---|---|---|---|---|
+| GPU Tesla T4 | 70W | 24h × 365 ngày | 3.000 ₫/kWh (*) | 1.839.600 |
+| CPU i7-13700K (trung bình) | 100W | 24h × 365 ngày | 3.000 ₫/kWh | 2.628.000 |
+| RAM + SSD + HDD + Quạt | ~50W | 24h × 365 ngày | 3.000 ₫/kWh | 1.314.000 |
+| Network Switch | 20W | 24h × 365 ngày | 3.000 ₫/kWh | 525.600 |
+| **Tổng điện năng/năm** | **~240W** | | | **6.307.200** |
+
+> (*) Giá điện sản xuất tham khảo: ~3.000 ₫/kWh (bậc giá doanh nghiệp, ước tính 2026). Giá thực tế tùy hợp đồng điện của nhà máy.
+
+### Tổng OPEX hàng năm
+
+| # | Hạng mục | Chi phí/năm (VND) |
+|---|---|---|
+| 1 | Điện năng | 6.307.200 |
+| 2 | Bảo trì phần mềm | 25.000.000 |
+| 3 | Bảo trì phần cứng (thay thế linh kiện dự phòng) | 5.000.000 |
+| 4 | Support contract (remote) | 12.000.000 |
+| | **Tổng OPEX/năm** | **48.307.200** |
+
+---
+
+## 8.8 Tổng hợp & Phân tích ROI
+
+### Tổng chi phí sở hữu (TCO) — 3 năm
+
+| Hạng mục | PA-A (VND) | PA-B (VND) |
+|---|---|---|
+| CAPEX (đầu tư ban đầu) | 168.250.000 | 208.050.000 |
+| OPEX năm 1 | 48.307.200 | 48.307.200 |
+| OPEX năm 2 | 48.307.200 | 48.307.200 |
+| OPEX năm 3 | 48.307.200 | 48.307.200 |
+| **TCO 3 năm** | **313.171.600** | **352.971.600** |
+
+### So sánh với chi phí nhân sự bảo vệ
+
+Nếu không triển khai AI, nhà máy cần duy trì **ít nhất 2 nhân viên bảo vệ bổ sung** để giám sát camera 24/7:
+
+| Hạng mục | Chi phí (VND) |
+|---|---|
+| Lương 1 bảo vệ (bao gồm BHXH, phụ cấp ca đêm) | 8.000.000 ₫/tháng |
+| Chi phí 2 bảo vệ × 12 tháng | 192.000.000 ₫/năm |
+| Chi phí 2 bảo vệ × 3 năm | **576.000.000 ₫** |
+
+### Phân tích tiết kiệm
+
+| Chỉ số | PA-A | PA-B |
+|---|---|---|
+| TCO 3 năm (VMS AI) | 313.171.600 ₫ | 352.971.600 ₫ |
+| Chi phí bảo vệ 3 năm | 576.000.000 ₫ | 576.000.000 ₫ |
+| **Tiết kiệm sau 3 năm** | **262.828.400 ₫** | **223.028.400 ₫** |
+| Tỷ lệ tiết kiệm | ~46% | ~39% |
+
+### Payback Period (Thời gian hoàn vốn)
+
+| Phương án | CAPEX | Tiết kiệm/năm (*) | Payback Period |
+|---|---|---|---|
+| PA-A | 168.250.000 ₫ | 143.692.800 ₫ | **~14 tháng** |
+| PA-B | 208.050.000 ₫ | 143.692.800 ₫ | **~17 tháng** |
+
+> (*) Tiết kiệm/năm = Chi phí 2 bảo vệ/năm (192.000.000) − OPEX VMS/năm (48.307.200) = 143.692.800 ₫
+
+> 💡 **Kết luận:** Hệ thống VMS AI hoàn vốn trong khoảng **14–17 tháng**. Từ năm thứ 2 trở đi, nhà máy tiết kiệm ròng ~**143 triệu đồng/năm** so với phương án thuê thêm bảo vệ.
+
+---
+
+## 8.9 Disclaimer
+
+> ⚠️ **Lưu ý quan trọng về giá:**
+>
+> - Tất cả giá trong tài liệu này là **giá tham khảo tại tháng 3/2026** và có thể biến động theo thị trường.
+> - Tỷ giá USD/VND tham chiếu: **1 USD ≈ 25.500 VND**. Tỷ giá thực tế tại thời điểm mua có thể khác.
+> - Giá GPU Tesla T4 dựa trên thị trường refurbished/used ($500–$800 USD). Giá mới có thể cao hơn đáng kể.
+> - Giá nhân công phát triển phần mềm là ước tính dựa trên mặt bằng lương IT tại Việt Nam Q1/2026.
+> - Chi phí điện năng tính theo giá điện sản xuất ước tính ~3.000 ₫/kWh. Giá thực tế phụ thuộc vào hợp đồng mua điện của nhà máy.
+> - Lương bảo vệ tham khảo khu vực công nghiệp miền Bắc, bao gồm BHXH và phụ cấp.
+> - Báo giá chính thức sẽ được cập nhật sau khi khảo sát hiện trường và xác nhận yêu cầu cụ thể.
+>
+> Để nhận báo giá chính xác, vui lòng liên hệ team kỹ thuật để tiến hành khảo sát chi tiết.
+
+---
+
+[<< Quay về Mục lục](index.md) | [Tiếp theo >>](08-appendix.md)

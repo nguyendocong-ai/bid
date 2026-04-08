@@ -1,0 +1,145 @@
+import type { Permission, Role, User, AuditLog } from '@/types/auth'
+
+// ─── Permissions grouped by module ──────────────────────────────────────────
+export const MOCK_PERMISSIONS: Permission[] = [
+  // LMS
+  { id: 'lms.view',    module: 'LMS',           action: 'view',   label: 'Xem nội dung học tập' },
+  { id: 'lms.create',  module: 'LMS',           action: 'create', label: 'Tạo nội dung học tập' },
+  { id: 'lms.update',  module: 'LMS',           action: 'update', label: 'Cập nhật nội dung học tập' },
+  { id: 'lms.delete',  module: 'LMS',           action: 'delete', label: 'Xóa nội dung học tập' },
+  // Thi & Kiểm tra
+  { id: 'exam.view',   module: 'Thi kiểm tra',  action: 'view',   label: 'Xem đề thi / kết quả' },
+  { id: 'exam.create', module: 'Thi kiểm tra',  action: 'create', label: 'Tạo đề thi' },
+  { id: 'exam.update', module: 'Thi kiểm tra',  action: 'update', label: 'Cập nhật đề thi' },
+  { id: 'exam.delete', module: 'Thi kiểm tra',  action: 'delete', label: 'Xóa đề thi' },
+  // AI Điểm danh
+  { id: 'ai.view',     module: 'AI Điểm danh',  action: 'view',   label: 'Xem điểm danh' },
+  { id: 'ai.create',   module: 'AI Điểm danh',  action: 'create', label: 'Tạo phiên điểm danh' },
+  { id: 'ai.update',   module: 'AI Điểm danh',  action: 'update', label: 'Cập nhật điểm danh' },
+  { id: 'ai.delete',   module: 'AI Điểm danh',  action: 'delete', label: 'Xóa dữ liệu điểm danh' },
+  // Thư viện
+  { id: 'lib.view',    module: 'Thư viện',      action: 'view',   label: 'Xem tài liệu thư viện' },
+  { id: 'lib.create',  module: 'Thư viện',      action: 'create', label: 'Thêm tài liệu thư viện' },
+  { id: 'lib.update',  module: 'Thư viện',      action: 'update', label: 'Cập nhật tài liệu' },
+  { id: 'lib.delete',  module: 'Thư viện',      action: 'delete', label: 'Xóa tài liệu thư viện' },
+  // Quản trị hệ thống
+  { id: 'admin.view',   module: 'Quản trị',     action: 'view',   label: 'Xem cấu hình hệ thống' },
+  { id: 'admin.create', module: 'Quản trị',     action: 'create', label: 'Tạo người dùng / vai trò' },
+  { id: 'admin.update', module: 'Quản trị',     action: 'update', label: 'Cập nhật người dùng / vai trò' },
+  { id: 'admin.delete', module: 'Quản trị',     action: 'delete', label: 'Xóa người dùng / vai trò' },
+  // Dashboard / Báo cáo
+  { id: 'dash.view',    module: 'Dashboard',    action: 'view',   label: 'Xem bảng điều khiển' },
+  { id: 'dash.create',  module: 'Dashboard',    action: 'create', label: 'Tạo / xuất báo cáo' },
+]
+
+// ─── Roles (3 system roles) ──────────────────────────────────────────────────
+export const MOCK_ROLES: Role[] = [
+  {
+    id: 'role-qtht',
+    key: 'QTHT',
+    name: 'Quản trị hệ thống',
+    description: 'Toàn quyền: quản lý người dùng, phân quyền, cấu hình hệ thống, xem audit log',
+    permissions: MOCK_PERMISSIONS.map(p => p.id), // full access
+    isSystem: true,
+  },
+  {
+    id: 'role-gv',
+    key: 'GV',
+    name: 'Giáo viên',
+    description: 'Tạo và quản lý nội dung giảng dạy, đề thi, xem điểm danh, tài liệu thư viện',
+    permissions: [
+      'lms.view', 'lms.create', 'lms.update',
+      'exam.view', 'exam.create', 'exam.update',
+      'ai.view',
+      'lib.view',
+      'dash.view',
+    ],
+    isSystem: true,
+  },
+  {
+    id: 'role-hv',
+    key: 'HV',
+    name: 'Học sinh',
+    description: 'Xem nội dung học tập, làm bài kiểm tra, tra cứu thư viện, xem kết quả cá nhân',
+    permissions: [
+      'lms.view',
+      'exam.view',
+      'lib.view',
+      'dash.view',
+    ],
+    isSystem: true,
+  },
+]
+
+// ─── Users (test accounts) ───────────────────────────────────────────────────
+export const MOCK_USERS: User[] = [
+  {
+    id: 'user-001',
+    name: 'Nguyễn Quản Trị',
+    username: 'admin',
+    email: 'admin@qhue.edu.vn',
+    roleKey: 'QTHT',
+    status: 'active',
+    huesId: 'HUES-ADMIN-001',
+    createdAt: '2024-01-01T08:00:00Z',
+    lastLoginAt: '2026-03-16T07:30:00Z',
+  },
+  {
+    id: 'user-002',
+    name: 'Lê Thị Giáo Viên',
+    username: 'teacher',
+    email: 'teacher@qhue.edu.vn',
+    roleKey: 'GV',
+    status: 'active',
+    huesId: 'HUES-GV-002',
+    createdAt: '2024-02-01T08:00:00Z',
+    lastLoginAt: '2026-03-16T06:45:00Z',
+  },
+  {
+    id: 'user-003',
+    name: 'Trần Văn Giáo',
+    username: 'teacher2',
+    email: 'teacher2@qhue.edu.vn',
+    roleKey: 'GV',
+    status: 'active',
+    huesId: 'HUES-GV-003',
+    createdAt: '2024-02-15T08:00:00Z',
+    lastLoginAt: '2026-03-15T08:00:00Z',
+  },
+  {
+    id: 'user-004',
+    name: 'Phạm Thị Học Sinh',
+    username: 'student',
+    email: 'student@qhue.edu.vn',
+    roleKey: 'HV',
+    status: 'active',
+    huesId: 'HUES-HV-004',
+    createdAt: '2024-09-05T08:00:00Z',
+    lastLoginAt: '2026-03-14T10:00:00Z',
+  },
+  {
+    id: 'user-005',
+    name: 'Hoàng Văn Sinh',
+    username: 'hvansinh',
+    email: 'hvansinh@qhue.edu.vn',
+    roleKey: 'HV',
+    status: 'locked',
+    huesId: 'HUES-HV-005',
+    createdAt: '2024-09-05T08:00:00Z',
+    lastLoginAt: undefined,
+  },
+]
+
+// ─── Audit Logs ───────────────────────────────────────────────────────────────
+export const MOCK_AUDIT_LOGS: AuditLog[] = [
+  { id: 'log-001', actor: 'admin@qhue.edu.vn', action: 'CREATE_USER',       target: 'teacher@qhue.edu.vn',   timestamp: '2026-03-10T09:00:00Z', ip: '192.168.1.10' },
+  { id: 'log-002', actor: 'admin@qhue.edu.vn', action: 'ASSIGN_ROLE',       target: 'teacher@qhue.edu.vn',   timestamp: '2026-03-10T09:05:00Z', ip: '192.168.1.10' },
+  { id: 'log-003', actor: 'admin@qhue.edu.vn', action: 'CREATE_USER',       target: 'student@qhue.edu.vn',   timestamp: '2026-03-11T10:00:00Z', ip: '192.168.1.10' },
+  { id: 'log-004', actor: 'admin@qhue.edu.vn', action: 'UPDATE_PERMISSION', target: 'role-gv',               timestamp: '2026-03-12T08:30:00Z', ip: '192.168.1.10' },
+  { id: 'log-005', actor: 'admin@qhue.edu.vn', action: 'LOCK_USER',         target: 'hvansinh@qhue.edu.vn',  timestamp: '2026-03-12T11:00:00Z', ip: '192.168.1.10' },
+  { id: 'log-006', actor: 'teacher@qhue.edu.vn', action: 'LOGIN',           target: 'system',                timestamp: '2026-03-14T06:50:00Z', ip: '192.168.1.30' },
+  { id: 'log-007', actor: 'student@qhue.edu.vn', action: 'LOGIN',           target: 'system',                timestamp: '2026-03-14T10:00:00Z', ip: '192.168.1.40' },
+  { id: 'log-008', actor: 'admin@qhue.edu.vn', action: 'UPDATE_USER',       target: 'teacher2@qhue.edu.vn',  timestamp: '2026-03-15T09:20:00Z', ip: '192.168.1.10' },
+  { id: 'log-009', actor: 'admin@qhue.edu.vn', action: 'LOGIN',             target: 'system',                timestamp: '2026-03-16T07:30:00Z', ip: '192.168.1.10' },
+  { id: 'log-010', actor: 'admin@qhue.edu.vn', action: 'VIEW_AUDIT_LOG',    target: 'system',                timestamp: '2026-03-16T07:35:00Z', ip: '192.168.1.10' },
+]

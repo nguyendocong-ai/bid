@@ -1,0 +1,8 @@
+{
+  "id": "4",
+  "subject": "Viết & chạy test Section 5: SCR-01-005 Dashboard HS (21 TCs)",
+  "description": "Viết script qh_test_runner_section5.mjs và chạy trên Docker frontend-dev. Test các TC 5.01–5.21 về Dashboard Học sinh.",
+  "status": "pending",
+  "blocks": [],
+  "blockedBy": []
+}

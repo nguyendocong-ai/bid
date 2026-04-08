@@ -1,0 +1,246 @@
+#!/usr/bin/env bash
+# ============================================================
+#  run_benchmark.sh  —  Orchestrator
+#  Spins up Docker environment, runs all benchmarks,
+#  generates unified JSON + Markdown report, tears down.
+#
+#  Usage:
+#    chmod +x run_benchmark.sh
+#    ./run_benchmark.sh
+#
+#  Options (env vars):
+#    SKIP_BUILD=1      skip docker compose pull
+#    KEEP_UP=1         leave containers running after bench
+#    RESULTS_DIR=./results  where to write output
+# ============================================================
+
+set -euo pipefail
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+COMPOSE_FILE="${COMPOSE_FILE:-$SCRIPT_DIR/../docker-compose.yml}"
+RESULTS_DIR="${RESULTS_DIR:-$SCRIPT_DIR/results}"
+SKIP_BUILD="${SKIP_BUILD:-0}"
+KEEP_UP="${KEEP_UP:-0}"
+
+# ── colours ──────────────────────────────────────────────────
+RED='\033[0;31m'; GREEN='\033[0;32m'; YELLOW='\033[1;33m'
+CYAN='\033[0;36m'; BOLD='\033[1m'; NC='\033[0m'
+
+log()   { echo -e "${CYAN}[RUN]${NC}  $*"; }
+ok()    { echo -e "${GREEN}[OK]${NC}   $*"; }
+warn()  { echo -e "${YELLOW}[WARN]${NC} $*"; }
+err()   { echo -e "${RED}[ERR]${NC}  $*" >&2; }
+sep()   { echo -e "${BOLD}════════════════════════════════════════════════════${NC}"; }
+banner(){ sep; echo -e "${BOLD}  $*${NC}"; sep; }
+
+# ── cleanup on exit ───────────────────────────────────────────
+cleanup() {
+  if [ "${KEEP_UP}" != "1" ]; then
+    log "Tearing down containers..."
+    docker compose -f "$COMPOSE_FILE" down -v --remove-orphans 2>/dev/null || true
+    ok "Environment cleaned up."
+  else
+    warn "Containers left running (KEEP_UP=1). Run 'docker compose down -v' to clean up."
+  fi
+}
+trap cleanup EXIT
+
+# ── preflight ─────────────────────────────────────────────────
+preflight() {
+  banner "Preflight Checks"
+  command -v docker  &>/dev/null || { err "docker not found"; exit 1; }
+  docker compose version &>/dev/null || { err "docker compose plugin not found"; exit 1; }
+  ok "docker + compose OK"
+  mkdir -p "$RESULTS_DIR"
+  ok "Results dir: $RESULTS_DIR"
+}
+
+# ── start environment ─────────────────────────────────────────
+start_env() {
+  banner "Starting Docker Environment"
+
+  if [ "${SKIP_BUILD}" != "1" ]; then
+    log "Pulling images..."
+    docker compose -f "$COMPOSE_FILE" pull --quiet 2>/dev/null || true
+  fi
+
+  log "Starting services..."
+  docker compose -f "$COMPOSE_FILE" up -d --remove-orphans
+
+  log "Waiting for services to be healthy..."
+  local max_wait=180
+  local elapsed=0
+  while [ $elapsed -lt $max_wait ]; do
+    redis_health=$(docker inspect --format='{{.State.Health.Status}}' bench_redis  2>/dev/null || echo "missing")
+    kafka_health=$(docker inspect --format='{{.State.Health.Status}}' bench_kafka  2>/dev/null || echo "missing")
+    zk_health=$(docker inspect --format='{{.State.Health.Status}}' bench_zookeeper 2>/dev/null || echo "missing")
+
+    if [ "$redis_health" = "healthy" ] && [ "$kafka_health" = "healthy" ] && [ "$zk_health" = "healthy" ]; then
+      ok "All services healthy (${elapsed}s)"
+      break
+    fi
+    echo -n "  . redis=$redis_health kafka=$kafka_health zk=$zk_health (${elapsed}s)  "
+    printf "\r"
+    sleep 3
+    elapsed=$((elapsed + 3))
+  done
+
+  if [ $elapsed -ge $max_wait ]; then
+    err "Services did not become healthy in ${max_wait}s"
+    docker compose -f "$COMPOSE_FILE" ps
+    docker compose -f "$COMPOSE_FILE" logs --tail=30
+    exit 1
+  fi
+
+  sleep 3  # let JVM warm up
+  ok "Environment ready."
+}
+
+# ── wait for runner container ─────────────────────────────────
+wait_for_runner() {
+  log "Waiting for runner container to finish setup..."
+  local max=180; local elapsed=0
+  while [ $elapsed -lt $max ]; do
+    status=$(docker inspect --format='{{.State.Status}}' bench_runner 2>/dev/null || echo "missing")
+    if [ "$status" = "running" ]; then
+      # Check if kafka tools are installed
+      if docker exec bench_runner test -f /opt/kafka/bin/kafka-producer-perf-test.sh 2>/dev/null; then
+        ok "Runner ready."
+        return 0
+      fi
+    fi
+    sleep 3; elapsed=$((elapsed+3))
+    echo -n "  . runner=$status (${elapsed}s)  "; printf "\r"
+  done
+  warn "Runner setup may not be complete, proceeding anyway."
+}
+
+# ── run Redis benchmark ───────────────────────────────────────
+run_redis_bench() {
+  banner "Running Redis Streams Benchmark"
+  docker exec -e RESULTS_DIR=/results bench_runner \
+    bash /scripts/benchmark_redis.sh 2>&1 | tee "$RESULTS_DIR/redis_bench.log"
+  ok "Redis benchmark done."
+}
+
+# ── run Kafka benchmark ───────────────────────────────────────
+run_kafka_bench() {
+  banner "Running Kafka Benchmark"
+  docker exec -e RESULTS_DIR=/results \
+              -e KAFKA_HOST=kafka \
+              bench_runner \
+    bash /scripts/benchmark_kafka.sh 2>&1 | tee "$RESULTS_DIR/kafka_bench.log"
+  ok "Kafka benchmark done."
+}
+
+# ── collect docker stats snapshots ───────────────────────────
+collect_docker_stats() {
+  banner "Collecting Docker Resource Stats (idle + post-bench)"
+  docker stats --no-stream \
+    bench_redis bench_kafka bench_zookeeper bench_runner \
+    --format "table {{.Name}}\t{{.CPUPerc}}\t{{.MemUsage}}\t{{.MemPerc}}\t{{.NetIO}}\t{{.BlockIO}}" \
+    | tee "$RESULTS_DIR/docker_stats.txt"
+  ok "Docker stats saved."
+}
+
+# ── generate unified comparison report ───────────────────────
+generate_report() {
+  banner "Generating Comparison Report"
+
+  python3 - <<'PYEOF'
+import json, os, datetime
+
+RESULTS_DIR = os.environ.get('RESULTS_DIR', '/results')
+
+def load(path):
+    try:
+        with open(path) as f:
+            return json.load(f)
+    except Exception as e:
+        return {"engine": path, "metrics": {}, "error": str(e)}
+
+redis_data = load(f'{RESULTS_DIR}/redis_results.json')
+kafka_data = load(f'{RESULTS_DIR}/kafka_results.json')
+
+rm = redis_data.get("metrics", {})
+km = kafka_data.get("metrics", {})
+
+def fmt(val, unit="", fallback="N/A"):
+    if val is None or val == "N/A": return fallback
+    try:
+        if isinstance(val, float): return f"{val:,.1f}{unit}"
+        return f"{val:,}{unit}"
+    except: return str(val)
+
+report = {
+    "generated_at": datetime.datetime.utcnow().isoformat(),
+    "redis": redis_data,
+    "kafka": kafka_data,
+    "summary": {
+        "xadd_throughput_rps": rm.get("MAX_RPS"),
+        "kafka_throughput_rps": km.get("MAX_RPS"),
+        "redis_idle_mem_mb": rm.get("IDLE_MEM_MB"),
+        "kafka_e2e_p99_ms": km.get("E2E_P99"),
+    }
+}
+
+with open(f'{RESULTS_DIR}/benchmark_report.json', 'w') as f:
+    json.dump(report, f, indent=2)
+
+print(f"Unified report → {RESULTS_DIR}/benchmark_report.json")
+print(f"\nQuick Summary:")
+print(f"  Redis max throughput : {fmt(rm.get('MAX_RPS'), ' msg/s')}")
+print(f"  Kafka max throughput : {fmt(km.get('MAX_RPS'), ' msg/s')}")
+print(f"  Redis idle memory    : {fmt(rm.get('IDLE_MEM_MB'), ' MB')}")
+print(f"  Kafka e2e p99 latency: {fmt(km.get('E2E_P99'), ' ms')}")
+PYEOF
+}
+
+# ── copy results out of runner ────────────────────────────────
+copy_results() {
+  log "Copying results from runner container..."
+  docker cp bench_runner:/results/. "$RESULTS_DIR/" 2>/dev/null || true
+  ok "Results in: $RESULTS_DIR/"
+  ls -lh "$RESULTS_DIR/" 2>/dev/null || true
+}
+
+# ── print final summary ───────────────────────────────────────
+print_summary() {
+  sep
+  echo -e "${BOLD}  Benchmark Complete${NC}"
+  echo -e "  Results: $RESULTS_DIR/"
+  echo ""
+  echo "  Files generated:"
+  for f in redis_results.json kafka_results.json benchmark_report.json redis_bench.log kafka_bench.log docker_stats.txt; do
+    fpath="$RESULTS_DIR/$f"
+    if [ -f "$fpath" ]; then
+      size=$(du -sh "$fpath" | awk '{print $1}')
+      echo -e "    ${GREEN}✓${NC} $f  ($size)"
+    else
+      echo -e "    ${RED}✗${NC} $f  (not found)"
+    fi
+  done
+  sep
+}
+
+# ── main ──────────────────────────────────────────────────────
+main() {
+  banner "Redis Streams vs Kafka — Full Benchmark"
+  echo "  Date    : $(date -u '+%Y-%m-%d %H:%M:%S UTC')"
+  echo "  Host    : $(uname -n)"
+  echo "  CPU     : $(nproc) cores"
+  echo "  RAM     : $(free -h | awk '/^Mem:/{print $2}')"
+  echo "  Results : $RESULTS_DIR"
+  sep
+
+  preflight
+  start_env
+  wait_for_runner
+  run_redis_bench
+  run_kafka_bench
+  collect_docker_stats
+  copy_results
+  generate_report
+  print_summary
+}
+
+main "$@"

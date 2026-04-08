@@ -1,0 +1,337 @@
+# 4. BACKEND CORE — VMS AI Engine
+
+[← Quay về Mục lục](index.md)
+
+---
+
+## 4.1. Tổng quan VMS Core
+
+VMS Core (VMSx) là engine xử lý video AI **đã được phát triển và vận hành production-ready**, xây dựng trên nền tảng NVIDIA DeepStream SDK 7.1. Hệ thống cung cấp kiến trúc pipeline đa nhánh (multi-branch) cho phân tích video realtime bao gồm: phát hiện đối tượng, nhận dạng khuôn mặt, tracking, và streaming RTSP.
+
+### Trạng thái hiện tại
+
+| Thành phần | Trạng thái | Ghi chú |
+|---|---|---|
+| Multi-branch Pipeline Engine | ✅ Production-ready | Đã benchmark 25+ camera |
+| Face Detection + Recognition | ✅ Production-ready | SCRFD + ArcFace, L2 matching |
+| Object Detection + Tracking | ✅ Production-ready | YOLOv8 + NvDCF/ByteTrack |
+| REST API (Camera Management) | ✅ Production-ready | FastAPI/aiohttp, dynamic CRUD |
+| RTSP Streaming (MediaMTX) | ✅ Production-ready | rtspclientsink, multi-stream |
+| Docker Deployment | ✅ Production-ready | docker-compose, GPU passthrough |
+| Web Dashboard | 🔧 Cần phát triển | Giao diện quản lý cho end-user |
+| Event/Alert Business Logic | 🔧 Cần phát triển | Rule engine, notification service |
+| Database Schema (Events) | 🔧 Cần phát triển | PostgreSQL + TimescaleDB |
+| Long-term Video Storage | 🔧 Cần phát triển | 90-day retention policy |
+
+---
+
+## 4.2. Software Stack
+
+### Công nghệ lõi
+
+| Layer | Công nghệ | Phiên bản | Vai trò |
+|---|---|---|---|
+| **GPU Runtime** | CUDA | 12.6 | GPU computing framework |
+| **AI Inference** | TensorRT | 10.x | Optimized inference (INT8/FP16) |
+| **Video Pipeline** | NVIDIA DeepStream SDK | 7.1 | Zero-copy video analytics pipeline |
+| **Multimedia** | GStreamer | 1.20+ | Pipeline orchestration framework |
+| **Language** | Python | 3.10 | Application logic, API server |
+| **API Framework** | FastAPI / aiohttp | Latest | REST API, async request handling |
+| **Streaming** | MediaMTX | Latest | RTSP re-streaming server |
+| **Container** | Docker + NVIDIA Container Toolkit | Latest | GPU-enabled containerization |
+| **OS** | Ubuntu | 22.04 LTS | Host operating system |
+
+### Dependency Stack Diagram
+
+```
+┌──────────────────────────────────────────────────────┐
+│                   VMS Application                     │
+│         (Python 3.10: API, Business Logic)            │
+├──────────────────────────────────────────────────────┤
+│              DeepStream SDK 7.1 (Python)              │
+│     Pipeline Builder │ Camera Manager │ Probes        │
+├──────────────────────────────────────────────────────┤
+│                  GStreamer 1.20+                       │
+│  nvurisrcbin │ nvstreammux │ nvinfer │ nvtracker      │
+├──────────────────────────────────────────────────────┤
+│        TensorRT 10.x    │     NVDEC / NVENC           │
+├──────────────────────────────────────────────────────┤
+│                   CUDA 12.6                           │
+├──────────────────────────────────────────────────────┤
+│             NVIDIA Driver + GPU (Tesla T4)            │
+├──────────────────────────────────────────────────────┤
+│           Ubuntu 22.04 LTS (Docker Host)              │
+└──────────────────────────────────────────────────────┘
+```
+
+---
+
+## 4.3. Multi-Branch Pipeline (Tee Fanout Architecture)
+
+### Nguyên lý hoạt động
+
+VMS Core sử dụng kiến trúc **"Single Decode, Multi-Branch Processing"**: mỗi camera chỉ giải mã (decode) video **một lần duy nhất**, sau đó phân phối buffer thông qua GStreamer `tee` element sang nhiều nhánh xử lý song song — **không sao chép pixel** (zero-copy distribution via NVMM buffer sharing).
+
+### Sơ đồ Pipeline chi tiết
+
+```
+                                    ┌─── Branch A: FACE RECOGNITION ───────────────────┐
+                                    │                                                    │
+                                    │  nvvideoconvert → nvinfer(SCRFD) → nvtracker(NvDCF)│
+                                    │  → nvinfer(ArcFace SGIE) → OSD → nvv4l2h264enc    │
+                                    │  → rtspclientsink (MediaMTX)                       │
+                                    │         │                                          │
+                                    │    [GstBuffer Probe]                               │
+                                    │    → Face embedding extraction                     │
+                                    │    → L2 matching vs features.json                  │
+                                    │    → Voting-based confirmation                     │
+                                    │    → Recognition Event emit                        │
+Camera RTSP ──► nvurisrcbin ──► tee─┤                                                    │
+ (H.264/H.265    (NVDEC             │                                                    │
+  1080p@30fps)    Hardware           ├─── Branch B: OBJECT DETECTION ───────────────────┐│
+                  Decode)            │                                                   ││
+                                    │  nvvideoconvert → nvinfer(YOLOv8) → nvtracker      ││
+                                    │  → OSD → nvv4l2h264enc → rtspclientsink/filesink   ││
+                                    │         │                                          ││
+                                    │    [GstBuffer Probe]                               ││
+                                    │    → BBox extraction (person, vehicle, etc.)        ││
+                                    │    → Zone intrusion check                          ││
+                                    │    → Line crossing detection                       ││
+                                    │                                                    ││
+                                    ├─── Branch C: RECORDING ───────────────────────────┐││
+                                    │                                                   │││
+                                    │  nvvideoconvert → nvv4l2h264enc → splitmuxsink    │││
+                                    │  → MP4 files (segment by time/size)               │││
+                                    │                                                   │││
+                                    └───────────────────────────────────────────────────┘┘┘
+```
+
+### Đặc điểm kiến trúc
+
+| Đặc điểm | Mô tả |
+|---|---|
+| **Single Decode** | 1 camera = 1 NVDEC session. Tiết kiệm decode resource. |
+| **Zero-Copy Fanout** | `tee` element chia sẻ NVMM buffer pointer, không copy pixel. |
+| **Per-Camera Isolation** | Mỗi camera có pipeline độc lập. Add/remove không ảnh hưởng camera khác. |
+| **Dynamic Branch Control** | Có thể start/stop từng branch qua REST API mà không restart pipeline. |
+| **nvvideoconvert** | Hardware-accelerated buffer copy tại đầu mỗi branch — ngăn tearing khi xử lý song song. |
+| **Independent Models** | Mỗi branch có thể dùng model AI, tracker, và output sink khác nhau. |
+
+---
+
+## 4.4. AI Models & Analytics Engine
+
+### Bảng Models đang sử dụng
+
+| Model | Task | Input Size | Precision | Accuracy | Latency (T4) | Ghi chú |
+|---|---|---|---|---|---|---|
+| **SCRFD 2.5G** | Face Detection (PGIE) | 640×640 | FP16 | mAP 93.8% (WiderFace) | ~3ms | Lightweight, high accuracy |
+| **ArcFace ResNet-100** | Face Recognition (SGIE) | 112×112 | FP16 | 99.77% (LFW) | ~5ms | 512-dim L2 embedding |
+| **YOLOv8m** | Object Detection (PGIE) | 640×640 | INT8 (TRT) | mAP 50.2% (COCO) | ~4ms | Person, vehicle, 80 classes |
+| **NvDCF** | Visual Tracker | — | — | — | ~1ms | Per-camera isolation, NVIDIA proprietary |
+| **Fire/Smoke (custom)** | Fire Detection | 640×640 | FP16 | ~95% (custom dataset) | ~4ms | Fine-tuned YOLOv8 |
+
+### Analytics Capabilities
+
+```
+┌──────────────────────────────────────────────────────────────────┐
+│                    ANALYTICS ENGINE                               │
+│                                                                   │
+│  PRIMARY INFERENCE (PGIE) ─── chạy liên tục trên mọi frame      │
+│  ├── Object Detection (YOLOv8): person, vehicle, animal          │
+│  ├── Face Detection (SCRFD): face bounding box                   │
+│  └── Fire/Smoke Detection: flame, smoke regions                  │
+│                                                                   │
+│  TRACKER ─── gán ID duy nhất cho mỗi đối tượng qua các frame    │
+│  ├── NvDCF (visual tracker, per-camera)                          │
+│  ├── ByteTrack (optional, motion-based)                          │
+│  └── DeepSORT (optional, appearance-based)                       │
+│                                                                   │
+│  SECONDARY INFERENCE (SGIE) ─── on-demand khi PGIE phát hiện    │
+│  ├── Face Recognition (ArcFace): identify WHO                    │
+│  ├── License Plate OCR: read plate text                          │
+│  └── Attribute Classification: gender, age, clothing             │
+│                                                                   │
+│  POST-PROCESSING ─── logic nghiệp vụ trên metadata              │
+│  ├── Zone Intrusion: point-in-polygon check                      │
+│  ├── Line Crossing: trajectory vs virtual line                   │
+│  ├── Crowd Counting: count objects in ROI                        │
+│  ├── Loitering Detection: dwell time threshold                   │
+│  └── Speed Estimation: pixel displacement / calibration          │
+└──────────────────────────────────────────────────────────────────┘
+```
+
+### Face Recognition Pipeline chi tiết
+
+```
+Frame (NVMM) → SCRFD detect face → NvDCF track face
+                                         │
+                                    face crop (112×112)
+                                         │
+                                    ArcFace SGIE
+                                    → 512-dim embedding
+                                         │
+                                    L2 distance matching
+                                    vs features.json DB
+                                         │
+                              ┌───────────┴───────────┐
+                              │                       │
+                        L2 < 1.20              L2 >= 1.20
+                        (MATCH)                (UNKNOWN)
+                              │
+                        Voting System
+                        (vote_threshold=3,
+                         window=90 frames)
+                              │
+                        CONFIRMED IDENTITY
+                        → Emit Recognition Event
+```
+
+---
+
+### 4.5. REST API (Hiện có)
+
+**Base URL:** `http://<server-ip>:8083`
+
+| Method | Endpoint | Mô tả |
+|---|---|---|
+| `GET` | `/api/health` | Health check |
+| `GET` | `/api/status` | Pipeline status, camera count, GPU metrics |
+| `POST` | `/api/cameras` | Thêm camera mới (dynamic, không cần restart) |
+| `DELETE` | `/api/cameras/{id}` | Xóa camera và giải phóng tài nguyên |
+| `POST` | `/api/cameras/{id}/branches/{branch}/stream/start` | Bắt đầu RTSP output stream cho 1 branch |
+
+> API mở rộng (event query, rule config, zone config, reports) sẽ được phát triển trong giai đoạn BFF — xem [Chương 4 — Web & Integration](04-web-integration.md).
+
+---
+
+## 4.6. Phần cần Phát triển thêm (Roadmap)
+
+Dưới đây là các module cần xây dựng để biến VMS Core thành sản phẩm hoàn chỉnh cho khách hàng:
+
+### 4.6.1. Event Rule Engine
+
+Rule engine hỗ trợ cấu hình linh hoạt: camera_id, trigger type, time schedule, cooldown, và action. Mỗi rule có thể gắn nhiều action cùng lúc (push notification, save clip, webhook).
+
+**Supported Triggers:** `zone_intrusion`, `line_crossing`, `face_recognized`, `face_unknown`, `crowd_threshold`, `fire_detected`, `loitering`, `vehicle_speed`
+
+### 4.6.2. Notification Service
+
+| Kênh | Giao thức | Use case |
+|---|---|---|
+| Push Notification | Firebase Cloud Messaging (FCM) | Mobile app alerts |
+| Webhook | HTTP POST (JSON payload) | Tích hợp hệ thống bên thứ 3 |
+| Email | SMTP | Daily report, critical alerts |
+| SMS | Twilio / API gateway | Emergency alerts |
+| Alarm Output | GPIO / Relay | Còi báo động, đèn cảnh báo |
+
+### 4.6.3. API mở rộng (cần phát triển)
+
+| Endpoint | Mô tả |
+|---|---|
+| `GET /api/events` | Query events (filter by camera, type, time range) |
+| `POST /api/rules` | Tạo/sửa alert rules |
+| `GET /api/analytics/summary` | Thống kê: số event/ngày, top cameras, heatmap |
+| `POST /api/zones` | Định nghĩa vùng giám sát (polygon coordinates) |
+| `GET /api/recordings/{camera_id}` | Truy xuất video recordings |
+| `POST /api/faces` | Đăng ký khuôn mặt mới vào database |
+| `GET /api/system/gpu` | GPU utilization, temperature, memory |
+
+---
+
+## 4.7. Storage Design
+
+### Kiến trúc lưu trữ
+
+```
+┌────────────────────────────────────────────────────────────────────┐
+│                        STORAGE ARCHITECTURE                        │
+│                                                                    │
+│  ┌─────────────────────────────────────────────────────────────┐  │
+│  │  VIDEO STORAGE (NAS/SAN)                                    │  │
+│  │                                                             │  │
+│  │  Continuous Recording: H.265 @1-2Mbps per camera            │  │
+│  │  Retention: 90 ngày (theo yêu cầu khách hàng)              │  │
+│  │  Segment: 15-minute MP4 files (splitmuxsink)                │  │
+│  │                                                             │  │
+│  │  Tính toán dung lượng (20 camera):                          │  │
+│  │  20 cam × 1 Mbps × 86400s × 90 ngày ÷ 8 × 1.15 = ~23 TB          │  │
+│  │                                                             │  │
+│  │  Tính toán dung lượng (360 camera, full):                   │  │
+│  │  360 cam × 1 Mbps × 86400s × 90 ngày ÷ 8 × 1.15 = ~415 TB      │  │
+│  └─────────────────────────────────────────────────────────────┘  │
+│                                                                    │
+│  ┌─────────────────────────────────────────────────────────────┐  │
+│  │  EVENT DATABASE (PostgreSQL + TimescaleDB)                  │  │
+│  │                                                             │  │
+│  │  Tables:                                                    │  │
+│  │  • events (id, camera_id, event_type, timestamp,            │  │
+│  │           confidence, bbox, metadata_json)                  │  │
+│  │  • event_clips (event_id, video_path, thumbnail_path)       │  │
+│  │  • alert_rules (id, name, trigger_type, config_json)        │  │
+│  │  • alert_history (id, rule_id, event_id, sent_at, channel)  │  │
+│  │  • cameras (id, name, uri, location, status)                │  │
+│  │  • faces (id, name, department, embedding_512d)             │  │
+│  │                                                             │  │
+│  │  Estimated size: ~10 GB/year (metadata only)                │  │
+│  │  TimescaleDB hypertable for time-series queries             │  │
+│  └─────────────────────────────────────────────────────────────┘  │
+│                                                                    │
+│  ┌─────────────────────────────────────────────────────────────┐  │
+│  │  OBJECT STORAGE (Thumbnails + Event Clips)                  │  │
+│  │                                                             │  │
+│  │  • Thumbnail: JPEG 320×240, ~30KB per event                 │  │
+│  │  • Event Clip: 15-30s H.264, ~5MB per clip                  │  │
+│  │  • Retention: 180 ngày (longer than raw video)              │  │
+│  │  • Storage: Local SSD hoặc MinIO (S3-compatible)            │  │
+│  │                                                             │  │
+│  │  Estimated: ~500 events/day × 5MB = ~2.5 GB/day             │  │
+│  │  180 ngày: ~450 GB                                          │  │
+│  └─────────────────────────────────────────────────────────────┘  │
+└────────────────────────────────────────────────────────────────────┘
+```
+
+### Bảng tổng hợp dung lượng lưu trữ
+
+| Loại | 20 camera (Phase 1) | 360 camera (Full) | Retention |
+|---|---|---|---|
+| Video liên tục (H.265) | ~23 TB | ~415 TB | 90 ngày |
+| Event clips + thumbnails | ~450 GB | ~8 TB | 180 ngày |
+| Event database | ~10 GB | ~50 GB | Không giới hạn |
+| **Tổng Phase 1** | **~23.5 TB** | — | — |
+
+---
+
+## 4.8. MediaMTX RTSP Streaming
+
+### Kiến trúc Streaming
+
+```
+┌──────────────┐     RTSP Push        ┌──────────────┐     RTSP Pull      ┌──────────┐
+│  DeepStream  │────(rtspclientsink)──►│  MediaMTX    │◄───(rtsp://...)────│ Dashboard│
+│  Pipeline    │     H.264 @4Mbps      │  Server      │                    │ Web UI   │
+│              │                       │  :8554       │◄───────────────────│ VLC      │
+│  Branch A ───┤     /cam01-face       │              │     Multiple       │ Mobile   │
+│  Branch B ───┤     /cam01-detect     │  • Auto-     │     concurrent     └──────────┘
+│  Branch C ───┤     /cam01-record     │    create    │     viewers
+└──────────────┘                       │    paths     │
+                                       │  • Low       │
+                                       │    latency   │
+                                       │  • WebRTC    │
+                                       │    support   │
+                                       └──────────────┘
+```
+
+### Đặc điểm MediaMTX
+
+| Tính năng | Mô tả |
+|---|---|
+| **Auto-path creation** | Stream path tự động tạo khi DeepStream push lên |
+| **Multi-protocol** | RTSP, RTMP, HLS, WebRTC — client chọn protocol phù hợp |
+| **Multi-viewer** | Nhiều client xem cùng 1 stream không tăng tải GPU |
+| **Low latency** | RTSP: ~200ms, WebRTC: ~100ms (LAN) |
+| **Authentication** | Hỗ trợ user/password per path |
+
+---
+
+[← Quay về Mục lục](index.md) | [← System Architecture](02-system-architecture.md) | [Tiếp: Web & Integration Layer →](04-web-integration.md)

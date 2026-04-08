@@ -1,0 +1,8 @@
+{
+  "id": "11",
+  "subject": "Fix ExamRoom: API mock path không khớp, exam taking page không render data",
+  "description": "Session 6: test mock **/api/student/exams/exam1/session** nhưng frontend gọi /api/v1/student/exams/{sessionId}/attempt. Data mock không match vào ExamRoom component (questions, timer, nav panel)",
+  "status": "pending",
+  "blocks": [],
+  "blockedBy": []
+}

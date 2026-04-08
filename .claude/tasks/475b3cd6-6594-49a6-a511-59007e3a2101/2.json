@@ -1,0 +1,9 @@
+{
+  "id": "2",
+  "subject": "Tạo test files cho SCR-01-001 đến SCR-01-006, Luồng E2E, và Bảo mật",
+  "description": "Viết toàn bộ test cases (Logic/State) cho module Auth & Dashboard: LoginForm, SSOButton, AuthError, DashboardLayout, AdminDashboard, TeacherDashboard, StudentDashboard, Error Page, route guards, security. Chỉ test Logic/State với Vitest + RTL + MSW (bỏ qua Visual/E2E cần screenshot).",
+  "activeForm": "Tạo test files",
+  "status": "in_progress",
+  "blocks": [],
+  "blockedBy": []
+}

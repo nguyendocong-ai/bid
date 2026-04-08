@@ -1,0 +1,9 @@
+{
+  "id": "8",
+  "subject": "Viết test plan: Admin + AI Attendance",
+  "description": "Viết file 07_admin.md và 08_ai_attendance.md vào docs/test_v1",
+  "activeForm": "Đang viết test plan Admin/AI",
+  "status": "pending",
+  "blocks": [],
+  "blockedBy": []
+}

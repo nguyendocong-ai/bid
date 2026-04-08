@@ -7,8 +7,10 @@ from dataclasses import dataclass
 from src.ai.product_matcher import ProductMatchResult
 
 
+# Bộ rule này tách `technical_spec_text` thành từng block thiết bị rồi ghép với product matcher.
 GENERIC_PRODUCT_TYPE = "Hardware equipment"
 DEFAULT_SUPPLIER_LIMIT = 5
+# Gợi ý nhà cung cấp theo từng `product_type` để product matcher có thêm hướng tìm kiếm.
 SUPPLIER_HINTS_BY_PRODUCT_TYPE: dict[str, tuple[str, ...]] = {
     "Camera": ("Axis", "Hikvision", "Dahua", "Bosch", "Hanwha Vision"),
     "Camera accessory": ("Axis", "Hikvision", "Dahua", "TP-Link", "D-Link"),
@@ -28,7 +30,7 @@ SUPPLIER_HINTS_BY_PRODUCT_TYPE: dict[str, tuple[str, ...]] = {
     "Media converter": ("WINTOP", "TP-Link", "Planet", "D-Link", "Allied Telesis"),
     "Video converter": ("Kramer", "ATEN", "Crestron", "WyreStorm", "Aurora Multimedia"),
 }
-ITEM_ROW_PIPE_PATTERN = re.compile(r"^\s*(\d+)\s*\|\s*([^|]+)\|")
+ITEM_ROW_PIPE_PATTERN = re.compile(r"^\s*((?:\d{1,2}(?:\.\d{1,2}){0,2}))\s*\|\s*([^|]+)\|")
 ITEM_ROW_TEXT_PATTERN = re.compile(r"^\s*(\d{1,2})\s+(.+?)\s*$")
 HIERARCHICAL_ITEM_ROW_PATTERN = re.compile(r"^\s*(\d{1,2}(?:\.\d{1,2}){1,2})\s+(.+?)\s*$")
 HIERARCHICAL_ITEM_MARKER_ONLY_PATTERN = re.compile(r"^\s*(\d{1,2}(?:\.\d{1,2}){1,2})\s*$")
@@ -482,6 +484,7 @@ COMPUTER_STRONG_ANCHOR_TERMS = (
 
 @dataclass(frozen=True)
 class DeviceSpecBlock:
+    # Một block thiết bị đã được tách ra từ technical spec.
     index: int
     label: str
     text: str
@@ -490,6 +493,7 @@ class DeviceSpecBlock:
 
 @dataclass(frozen=True)
 class DeviceMatch:
+    # Kết quả ghép cho từng block thiết bị.
     index: int
     label: str
     product_type: str
@@ -498,11 +502,14 @@ class DeviceMatch:
 
 
 class TbmtDeviceMatcher:
+    """Tách từng block thiết bị từ technical spec rồi ghép sang datasheet/product phù hợp."""
+
     def __init__(self, spec_extractor, product_matcher) -> None:
         self._spec_extractor = spec_extractor
         self._product_matcher = product_matcher
 
     def match_devices(self, technical_spec_text: str, fallback_product_type: str) -> list[DeviceMatch]:
+        # Bước cuối: mỗi block được đưa qua product matcher rồi gom lại thành danh sách kết quả.
         blocks = self.extract_device_blocks(
             technical_spec_text=technical_spec_text,
             fallback_product_type=fallback_product_type,
@@ -531,6 +538,7 @@ class TbmtDeviceMatcher:
         return output
 
     def extract_device_blocks(self, technical_spec_text: str, fallback_product_type: str) -> list[DeviceSpecBlock]:
+        # Bước giữa: biến raw technical spec thành các block có index/label/text riêng.
         lines = [
             line.strip()
             for line in (technical_spec_text or "").splitlines()
@@ -597,8 +605,7 @@ class TbmtDeviceMatcher:
                 parsed = None
             if parsed is not None and current_index is not None:
                 parsed_index = parsed[0]
-                # Ignore numeric spec lines that accidentally look like item headers
-                # (e.g., "24 cong PoE") by enforcing near-sequential indices.
+                # Bỏ các dòng spec số tình cờ giống header item nếu index nhảy quá xa.
                 if parsed_index <= current_index:
                     parsed = None
                 elif parsed_index > current_index + 3 and not self._should_accept_large_index_gap(
@@ -654,6 +661,7 @@ class TbmtDeviceMatcher:
 
     @staticmethod
     def format_matched_product_names(device_matches: list[DeviceMatch]) -> str | None:
+        # Render danh sách tên sản phẩm đã ghép để đưa vào UI/log.
         if not device_matches:
             return None
         lines = [
@@ -664,6 +672,7 @@ class TbmtDeviceMatcher:
 
     @staticmethod
     def format_datasheet_urls(device_matches: list[DeviceMatch]) -> str | None:
+        # Render danh sách URL datasheet song song với label từng block.
         if not device_matches:
             return None
         lines = [
@@ -674,6 +683,7 @@ class TbmtDeviceMatcher:
 
     @staticmethod
     def summarize_product_types(product_types: list[str], fallback_product_type: str) -> str:
+        # Gộp nhiều product_type thành một chuỗi ngắn, ổn định để hiển thị hoặc lưu log.
         unique_types: list[str] = []
         seen: set[str] = set()
         for value in product_types:
@@ -706,6 +716,7 @@ class TbmtDeviceMatcher:
         max_suppliers_per_type: int = DEFAULT_SUPPLIER_LIMIT,
         supplier_hints_by_product_type: dict[str, tuple[str, ...]] | None = None,
     ) -> str | None:
+        # Sinh chuỗi gợi ý nhà cung cấp theo từng loại sản phẩm để product matcher ưu tiên đúng vendor.
         unique_types: list[str] = []
         seen: set[str] = set()
         for value in product_types:
@@ -750,6 +761,7 @@ class TbmtDeviceMatcher:
         *,
         use_global_fallback: bool,
     ) -> str:
+        # Ưu tiên label trước, rồi đến extractor, cuối cùng mới rơi về fallback chung.
         label_inferred = self._infer_product_type_from_label(label)
         inferred = self._spec_extractor.extract(text).product_type
 
@@ -786,6 +798,7 @@ class TbmtDeviceMatcher:
         label_inferred: str | None,
         spec_inferred: str | None,
     ) -> bool:
+        # Một số item biometric có chữ khóa/cổng ra vào nhưng vẫn nên giữ type chung thay vì ép sang biometric terminal.
         if label_inferred == GENERIC_PRODUCT_TYPE:
             return True
         if label_inferred != "Biometric terminal" and spec_inferred != "Biometric terminal":
@@ -803,6 +816,7 @@ class TbmtDeviceMatcher:
         label_inferred: str | None,
         spec_inferred: str | None,
     ) -> bool:
+        # Khi label/spec có nhiều tín hiệu máy tính hơn biometric thì ưu tiên Computer.
         if label_inferred != "Biometric terminal" and spec_inferred != "Biometric terminal":
             return False
 
@@ -834,6 +848,7 @@ class TbmtDeviceMatcher:
 
     @staticmethod
     def _split_inline_hierarchical_item_rows(lines: list[str]) -> list[str]:
+        # Tách các dòng có nhiều marker item dính liền nhau thành từng dòng riêng.
         output: list[str] = []
         for raw_line in lines:
             line = re.sub(r"\s+", " ", raw_line or "").strip()
@@ -862,6 +877,7 @@ class TbmtDeviceMatcher:
 
     @staticmethod
     def _merge_standalone_hierarchical_item_markers(lines: list[str]) -> list[str]:
+        # Ghép marker đứng một mình với dòng kế tiếp nếu chúng thực sự là cùng một item phân cấp.
         if not lines:
             return []
 
@@ -903,6 +919,7 @@ class TbmtDeviceMatcher:
 
     @staticmethod
     def _compact_item_label(label: str) -> str:
+        # Rút gọn label item để bỏ phần số lượng/metadata dư thừa lẫn trong cùng một dòng.
         cleaned = re.sub(r"\s+", " ", label or "").strip(" ,;")
         if not cleaned:
             return ""
@@ -945,6 +962,7 @@ class TbmtDeviceMatcher:
 
     @staticmethod
     def _find_quantity_start_word_index(normalized_words: list[str]) -> int | None:
+        # Tìm vị trí bắt đầu của cụm số lượng trong label để cắt bớt phần hậu tố thừa.
         single_token_units = {"chiec", "cai", "bo", "goi", "met", "soi", "thung", "cuon", "license"}
         for index, token in enumerate(normalized_words):
             if token in single_token_units:
@@ -958,6 +976,7 @@ class TbmtDeviceMatcher:
 
     @staticmethod
     def _strip_inline_table_header_noise_from_label(label: str) -> str:
+        # Cắt phần header bảng/tiêu đề cột bị dính vào label item.
         cleaned = re.sub(r"\s+", " ", label or "").strip(" ,;")
         if not cleaned:
             return ""
@@ -985,15 +1004,39 @@ class TbmtDeviceMatcher:
 
     @staticmethod
     def _parse_item_row(line: str, *, next_implicit_index: int | None = None) -> tuple[int, str] | None:
+        # Parse cả dạng bảng, dạng text thường và dạng dấu cộng để nhận item label/index.
         pipe_match = ITEM_ROW_PIPE_PATTERN.match(line or "")
         if pipe_match is not None:
-            index = int(pipe_match.group(1))
-            label = re.sub(r"\s+", " ", pipe_match.group(2)).strip()
+            marker = (pipe_match.group(1) or "").strip()
+            cells = TbmtDeviceMatcher._split_pipe_row_cells(line)
+            raw_label = re.sub(r"\s+", " ", pipe_match.group(2)).strip()
+            spec_hint = TbmtDeviceMatcher._build_pipe_row_spec_hint(cells[2] if len(cells) > 2 else "")
+            label = raw_label
+            if "." in marker:
+                if TbmtDeviceMatcher._is_probable_hierarchical_item_label(marker, label):
+                    compact_label = TbmtDeviceMatcher._compact_item_label(label)
+                    if next_implicit_index is not None:
+                        return next_implicit_index, compact_label
+                    return int(marker.split(".", 1)[0]), compact_label
+                combined_label = TbmtDeviceMatcher._combine_pipe_row_label(raw_label, spec_hint)
+                if combined_label and TbmtDeviceMatcher._is_probable_hierarchical_item_label(marker, combined_label):
+                    compact_label = TbmtDeviceMatcher._compact_item_label(combined_label)
+                    if next_implicit_index is not None:
+                        return next_implicit_index, compact_label
+                    return int(marker.split(".", 1)[0]), compact_label
+                return None
+            index = int(marker)
             if TbmtDeviceMatcher._is_probable_item_label(index, label):
                 compacted = TbmtDeviceMatcher._compact_item_label(label)
                 if TbmtDeviceMatcher._should_compact_plain_item_label(label):
                     return index, compacted
                 return index, label
+            combined_label = TbmtDeviceMatcher._combine_pipe_row_label(raw_label, spec_hint)
+            if combined_label and TbmtDeviceMatcher._is_probable_item_label(index, combined_label):
+                compacted = TbmtDeviceMatcher._compact_item_label(combined_label)
+                if TbmtDeviceMatcher._should_compact_plain_item_label(combined_label):
+                    return index, compacted
+                return index, combined_label
             return None
 
         hierarchical_match = HIERARCHICAL_ITEM_ROW_PATTERN.match(line or "")
@@ -1029,6 +1072,7 @@ class TbmtDeviceMatcher:
 
     @staticmethod
     def _is_probable_hierarchical_item_label(marker: str, label: str) -> bool:
+        # Chỉ nhận marker phân cấp khi label đủ giống một item thiết bị thực sự.
         marker_parts = [part for part in (marker or "").split(".") if part]
         if len(marker_parts) < 2:
             return False
@@ -1074,6 +1118,7 @@ class TbmtDeviceMatcher:
 
     @staticmethod
     def _is_probable_item_label(index: int, label: str) -> bool:
+        # Dùng cho item đánh số đơn giản, tránh nhầm heading chung hoặc câu mô tả.
         if index <= 0 or index > 99:
             return False
         cleaned = re.sub(r"\s+", " ", label or "").strip(" -:+*")
@@ -1090,6 +1135,7 @@ class TbmtDeviceMatcher:
 
     @staticmethod
     def _is_probable_plus_item_label(label: str) -> bool:
+        # Dạng "+ ..." thường là item phụ, nhưng chỉ giữ khi nó giống label phần cứng.
         cleaned = TbmtDeviceMatcher._sanitize_fallback_label(label)
         if not cleaned or TbmtDeviceMatcher._is_generic_heading_label(cleaned):
             return False
@@ -1115,6 +1161,7 @@ class TbmtDeviceMatcher:
 
     @staticmethod
     def _should_merge_wrapped_item_label(*, current_lines: list[str], line: str) -> bool:
+        # Quyết định xem dòng kế tiếp có phải là phần nối tiếp của label item hiện tại không.
         if len(current_lines) != 1:
             return False
 
@@ -1147,9 +1194,9 @@ class TbmtDeviceMatcher:
         if len(parts) == 1 and any(char.isdigit() for char in cleaned):
             return True
 
-        # Some tender tables wrap the device name into the next visual row,
-        # e.g. "Thiet bi xu ly" + "AI Khuon mat". Keep short uppercase
-        # continuations as part of the label, but avoid merging spec fields.
+        # Một số bảng gói tên thiết bị sang dòng hiển thị tiếp theo, ví dụ
+        # "Thiet bi xu ly" + "AI Khuon mat". Giữ continuation ngắn như một phần của label,
+        # nhưng tránh nhập nhầm các field kỹ thuật riêng biệt.
         if len(parts) <= 4 and not any(char.isdigit() for char in cleaned):
             if NON_ITEM_LABEL_PATTERN.search(normalized):
                 return False
@@ -1167,6 +1214,7 @@ class TbmtDeviceMatcher:
 
     @staticmethod
     def _should_compact_plain_item_label(label: str) -> bool:
+        # Xác định label dạng text thường nào cần rút gọn trước khi hiển thị/ghép.
         normalized = TbmtDeviceMatcher._normalize_text(label)
         if not normalized:
             return False
@@ -1180,6 +1228,7 @@ class TbmtDeviceMatcher:
 
     @staticmethod
     def _looks_like_duplicate_wrapped_item_label(*, current_lines: list[str], continuation: str) -> bool:
+        # Bỏ qua continuation nếu nó chỉ lặp lại gần như nguyên xi label đã có.
         if not current_lines:
             return False
         current_header = re.sub(
@@ -1201,6 +1250,7 @@ class TbmtDeviceMatcher:
 
     @staticmethod
     def _is_bo_prefixed_hardware_label(*, cleaned: str, normalized: str) -> bool:
+        # "Bo ..." chỉ nên giữ nếu thật sự là cụm hardware chứ không phải cụm mô tả chung.
         if not normalized.startswith("bo "):
             return False
         inferred = TbmtDeviceMatcher._infer_product_type_from_label(cleaned)
@@ -1210,6 +1260,7 @@ class TbmtDeviceMatcher:
 
     @staticmethod
     def _should_accept_large_index_gap(*, current_index: int, next_index: int, label: str) -> bool:
+        # Cho phép nhảy index lớn hơn khi label có tín hiệu mạnh rằng đây vẫn là item hardware hợp lệ.
         if next_index <= current_index + 3 or next_index > 99:
             return False
 
@@ -1229,6 +1280,7 @@ class TbmtDeviceMatcher:
 
     @staticmethod
     def _normalize_block_header_line(*, line: str, parsed_label: str) -> str:
+        # Chuẩn hóa dòng header item để dùng label đã compact thay cho label thô nếu cần.
         original = str(line or "").strip()
         if not original:
             return ""
@@ -1271,7 +1323,42 @@ class TbmtDeviceMatcher:
 
         return original
 
+    @staticmethod
+    def _split_pipe_row_cells(line: str) -> list[str]:
+        # Tách từng cột trong dòng bảng pipe-delimited.
+        stripped = str(line or "").strip().strip("|")
+        if not stripped:
+            return []
+        return [re.sub(r"\s+", " ", cell).strip() for cell in stripped.split("|")]
+
+    @staticmethod
+    def _build_pipe_row_spec_hint(value: str) -> str:
+        # Lấy một cụm ngắn từ cột spec để hỗ trợ nhận diện label thật của dòng bảng.
+        cleaned = re.sub(r"\s+", " ", value or "").strip(" -|")
+        if not cleaned:
+            return ""
+        before_colon = cleaned.split(":", 1)[0].strip()
+        if before_colon and len(before_colon.split()) <= 6:
+            return before_colon
+        return " ".join(cleaned.split()[:6]).strip()
+
+    @staticmethod
+    def _combine_pipe_row_label(label: str, spec_hint: str) -> str:
+        # Ghép label và hint spec khi cột bảng bị tách ngữ nghĩa nhưng vẫn là cùng một item.
+        left = re.sub(r"\s+", " ", label or "").strip(" -|")
+        right = re.sub(r"\s+", " ", spec_hint or "").strip(" -|")
+        if not right:
+            return left
+        if not left:
+            return right
+        normalized_left = TbmtDeviceMatcher._normalize_text(left)
+        normalized_right = TbmtDeviceMatcher._normalize_text(right)
+        if normalized_right and normalized_right in normalized_left:
+            return left
+        return f"{left} {right}".strip()
+
     def _clean_block_lines(self, lines: list[str]) -> list[str]:
+        # Dọn block trước khi match: bỏ header bảng, compliance block và boilerplate thừa.
         if not lines:
             return []
 

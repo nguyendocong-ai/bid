@@ -1,0 +1,9 @@
+{
+  "id": "2",
+  "subject": "Viết test plan: Auth + Dashboard + Shared Components",
+  "description": "Viết file 01_auth_dashboard.md và 00_shared_components.md vào docs/test_v1",
+  "activeForm": "Đang viết test plan Auth/Dashboard",
+  "status": "pending",
+  "blocks": [],
+  "blockedBy": []
+}

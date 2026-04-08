@@ -1,0 +1,2976 @@
+{
+  "numStartups": 634,
+  "installMethod": "global",
+  "hasSeenTasksHint": true,
+  "customApiKeyResponses": {
+    "approved": [
+      "5215d2c700affc3aae07",
+      "dummy",
+      "421197222970d966f90d"
+    ],
+    "rejected": []
+  },
+  "tipsHistory": {
+    "new-user-warmup": 9,
+    "plan-mode-for-complex-tasks": 551,
+    "terminal-setup": 628,
+    "memory-command": 631,
+    "theme-command": 634,
+    "colorterm-truecolor": 607,
+    "stickers-command": 233,
+    "prompt-queue": 3,
+    "enter-to-steer-in-relatime": 618,
+    "todo-list": 618,
+    "ide-upsell-external-terminal": 634,
+    "# for memory": 28,
+    "install-github-app": 628,
+    "drag-and-drop-images": 634,
+    "double-esc-code-restore": 629,
+    "continue": 629,
+    "shift-tab": 629,
+    "image-paste": 620,
+    "config-thinking-mode": 199,
+    "ultrathink-keyword": 240,
+    "custom-agents": 631,
+    "permissions": 629,
+    "rename-conversation": 626,
+    "custom-commands": 626,
+    "web-app": 632,
+    "mobile-app": 632,
+    "status-line": 614,
+    "frontend-design-plugin": 609,
+    "default-permission-mode-config": 628,
+    "install-slack-app": 629,
+    "git-worktrees": 633,
+    "btw-side-question": 206,
+    "shift-enter-setup": 624,
+    "agent-flag": 633,
+    "feedback-command": 621,
+    "color-when-multi-clauding": 629
+  },
+  "promptQueueUseCount": 1118,
+  "cachedStatsigGates": {
+    "tengu_log_1p_events": true,
+    "tengu_disable_bypass_permissions_mode": false,
+    "code_slack_app_install_banner": false,
+    "tengu_tool_pear": false,
+    "tengu_thinkback": false,
+    "tengu_sumi": false,
+    "tengu_react_vulnerability_warning": false,
+    "tengu_tool_result_persistence": false,
+    "tengu_clawd_openfire": false,
+    "tengu_ant_attribution_header_new": true,
+    "tengu_prompt_suggestion": true,
+    "tengu_c4w_usage_limit_notifications_enabled": true,
+    "tengu_year_end_2025_campaign_promo": false,
+    "tengu_streaming_tool_execution2": false,
+    "tengu_web_tasks": true
+  },
+  "cachedDynamicConfigs": {
+    "tengu_1p_event_batch_config": {
+      "scheduledDelayMillis": 5000,
+      "maxExportBatchSize": 200,
+      "maxQueueSize": 8192
+    },
+    "tengu-top-of-feed-tip": {
+      "tip": "",
+      "color": ""
+    }
+  },
+  "cachedGrowthBookFeatures": {
+    "tengu_vscode_cc_auth": true,
+    "tengu_swinburne_dune": true,
+    "tengu_sumi": true,
+    "tengu_bridge_poll_interval_config": {
+      "poll_interval_ms_not_at_capacity": 2000,
+      "poll_interval_ms_at_capacity": 600000,
+      "heartbeat_interval_ms": 0,
+      "multisession_poll_interval_ms_not_at_capacity": 5000,
+      "multisession_poll_interval_ms_at_capacity": 60000,
+      "multisession_poll_interval_ms_partial_capacity": 5000,
+      "non_exclusive_heartbeat_interval_ms": 180000,
+      "session_keepalive_interval_ms": 0,
+      "session_keepalive_interval_v2_ms": 0
+    },
+    "tengu_quartz_lantern": true,
+    "tengu_mcp_tool_search": false,
+    "tengu_desktop_upsell": {
+      "enable_shortcut_tip": false,
+      "enable_startup_dialog": false
+    },
+    "tengu_blue_coaster": false,
+    "tengu_pewter_ledger": "OFF",
+    "tengu_vscode_onboarding": false,
+    "tengu_native_installation": false,
+    "tengu_cobalt_lantern": false,
+    "tengu_frozen_nest": false,
+    "tengu_opus_default_pro_plan": false,
+    "tengu_tst_hint_m7r": false,
+    "tengu_lapis_finch": true,
+    "tengu_streaming_text": false,
+    "tengu_sotto_voce": true,
+    "tengu_file_write_optimization": false,
+    "tengu_amber_lattice": {
+      "plugins": [
+        "security-guidance",
+        "code-review",
+        "commit-commands",
+        "code-simplifier",
+        "hookify",
+        "feature-dev",
+        "frontend-design",
+        "pr-review-toolkit",
+        "skill-creator",
+        "plugin-dev",
+        "agent-sdk-dev",
+        "mcp-server-dev",
+        "claude-code-setup",
+        "claude-md-management",
+        "playground",
+        "ralph-loop",
+        "explanatory-output-style",
+        "learning-output-style",
+        "clangd-lsp",
+        "csharp-lsp",
+        "gopls-lsp",
+        "jdtls-lsp",
+        "kotlin-lsp",
+        "lua-lsp",
+        "php-lsp",
+        "pyright-lsp",
+        "ruby-lsp",
+        "rust-analyzer-lsp",
+        "swift-lsp",
+        "typescript-lsp"
+      ]
+    },
+    "tengu_copper_bridge": true,
+    "tengu_harbor_ledger": [
+      {
+        "marketplace": "claude-plugins-official",
+        "plugin": "discord"
+      },
+      {
+        "marketplace": "claude-plugins-official",
+        "plugin": "telegram"
+      },
+      {
+        "marketplace": "claude-plugins-official",
+        "plugin": "fakechat"
+      },
+      {
+        "marketplace": "claude-plugins-official",
+        "plugin": "imessage"
+      }
+    ],
+    "tengu_grey_wool": true,
+    "tengu_copper_lantern": false,
+    "tengu_bad_survey_transcript_ask_config": {
+      "probability": 0
+    },
+    "tengu_amber_quartz": true,
+    "tengu_slate_heron": {
+      "enabled": false,
+      "gapThresholdMinutes": 60,
+      "keepRecent": 5
+    },
+    "tengu_bramble_lintel": 1,
+    "tengu_code_diff_cli": true,
+    "tengu_bridge_min_version": {
+      "minVersion": "2.1.70"
+    },
+    "tengu_streaming_tool_execution2": true,
+    "tengu_amber_prism": false,
+    "tengu_sepia_heron": false,
+    "tengu_gha_plugin_code_review": false,
+    "tengu_tangerine_ladder_boost": true,
+    "tengu_willow_refresh_ttl_hours": 0,
+    "tengu_amber_wren": {
+      "targetedRangeNudge": true,
+      "maxTokens": 10000
+    },
+    "tengu_accept_with_feedback": true,
+    "tengu_negative_interaction_transcript_ask_config": {
+      "probability": 0
+    },
+    "tengu_moth_copse": false,
+    "tengu_onyx_plover": {
+      "enabled": false,
+      "minHours": 24,
+      "minSessions": 3
+    },
+    "tengu_kv7_prompt_sort": false,
+    "tengu_chomp_inflection": false,
+    "tengu_penguins_enabled": true,
+    "tengu_collage_kaleidoscope": true,
+    "tengu_compact_line_prefix_killswitch": false,
+    "tengu_tide_elm": "off",
+    "tengu_harbor": true,
+    "tengu_ccr_bundle_seed_enabled": false,
+    "tengu_willow_mode": "off",
+    "tengu_vscode_review_upsell": false,
+    "tengu_claudeai_mcp_connectors": true,
+    "tengu_bergotte_lantern": false,
+    "tengu_otk_slot_v1": false,
+    "tengu_tool_result_persistence": false,
+    "tengu_system_prompt_global_cache": false,
+    "tengu_hawthorn_steeple": false,
+    "tengu_review_bughunter_config": {
+      "fleet_size": 5,
+      "max_duration_minutes": 10,
+      "agent_timeout_seconds": 600,
+      "total_wallclock_minutes": 22
+    },
+    "tengu_chair_sermon": false,
+    "tengu_borax_j4w": false,
+    "tengu_silver_lantern": false,
+    "tengu_feedback_survey_config": {
+      "minTimeBeforeFeedbackMs": 600000,
+      "minTimeBetweenFeedbackMs": 100000000,
+      "minTimeBetweenGlobalFeedbackMs": 100000000,
+      "minUserTurnsBeforeFeedback": 5,
+      "minUserTurnsBetweenFeedback": 25,
+      "hideThanksAfterMs": 3000,
+      "onForModels": [
+        "*"
+      ],
+      "probability": 0.01
+    },
+    "tengu_worktree_mode": true,
+    "tengu-top-of-feed-tip": {
+      "tip": "",
+      "color": ""
+    },
+    "tengu_marble_sandcastle": false,
+    "tengu_slate_ridge": true,
+    "tengu_vinteuil_phrase": true,
+    "tengu_mulberry_fog": false,
+    "tengu_defer_all_bn4": false,
+    "tengu_grey_step": true,
+    "tengu_ant_attribution_header_new": true,
+    "tengu_penguin_mode_promo": {
+      "discountPercent": 0,
+      "endDate": "Feb 16"
+    },
+    "tengu_immediate_model_command": false,
+    "tengu_pewter_kestrel": {
+      "global": 50000,
+      "Bash": 30000,
+      "PowerShell": 30000,
+      "Grep": 20000,
+      "Snip": 1000,
+      "StrReplaceBasedEditTool": 30000,
+      "BashSearchTool": 20000
+    },
+    "tengu_prompt_cache_1h_config": {
+      "allowlist": [
+        "repl_main_thread*",
+        "sdk",
+        "auto_mode"
+      ]
+    },
+    "tengu_session_memory": false,
+    "tengu_frond_boric": {},
+    "tengu_olive_hinge": "",
+    "tengu_slate_nexus": false,
+    "tengu_turnip_cathedral": false,
+    "tengu_slate_thimble": false,
+    "tengu_cobalt_frost": true,
+    "tengu_brief_tool_enabled": false,
+    "tengu_destructive_command_warning": false,
+    "tengu_keybinding_customization_release": true,
+    "tengu_birthday_hat": false,
+    "tengu_malort_pedway": {
+      "enabled": false,
+      "pixelValidation": false,
+      "clipboardPasteMultiline": true,
+      "screenshotFilter": true,
+      "mouseAnimation": true,
+      "hideBeforeAction": true,
+      "autoTargetDisplay": true,
+      "coordinateMode": "pixels"
+    },
+    "tengu_sm_compact_config": {
+      "minTokens": 2000,
+      "maxTokens": 20000,
+      "minTextBlockMessages": 5
+    },
+    "tengu_permission_explainer": true,
+    "tengu_red_coaster": false,
+    "tengu_amber_flint": true,
+    "tengu_flint_harbor": false,
+    "tengu_herring_clock": false,
+    "tengu_walrus_canteen": false,
+    "tengu_good_survey_transcript_ask_config": {
+      "probability": 0
+    },
+    "tengu_tool_search_unsupported_models": [
+      "haiku"
+    ],
+    "tengu_log_datadog_events": true,
+    "tengu_surreal_dali": true,
+    "tengu_prompt_suggestion": true,
+    "tengu_version_config": {
+      "minVersion": "1.0.24"
+    },
+    "tengu_read_dedup_killswitch": false,
+    "tengu_pebble_leaf_prune": false,
+    "tengu_cobalt_raccoon": false,
+    "tengu_quiet_hollow": true,
+    "tengu_1p_event_batch_config": {
+      "scheduledDelayMillis": 10000,
+      "maxExportBatchSize": 400,
+      "maxQueueSize": 8192
+    },
+    "tengu_willow_census_ttl_hours": 24,
+    "ccr_auto_permission_mode": false,
+    "tengu_hayate": false,
+    "tengu_grey_step2": {
+      "enabled": true,
+      "dialogTitle": "We recommend medium effort for Opus",
+      "dialogDescription": "Effort determines how long Claude thinks for when completing your task. We recommend medium effort for most tasks to balance speed and intelligence and maximize rate limits. Use ultrathink to trigger high effort when needed."
+    },
+    "tengu_react_vulnerability_warning": false,
+    "tengu_cork_lantern": false,
+    "tengu_tern_alloy": "off",
+    "tengu_mcp_elicitation": true,
+    "tengu_crystal_beam": {
+      "budgetTokens": 0
+    },
+    "tengu_auto_mode_config": {
+      "enabled": "disabled"
+    },
+    "tengu_bridge_repl_v2_config": {
+      "init_retry_max_attempts": 3,
+      "init_retry_base_delay_ms": 500,
+      "init_retry_jitter_fraction": 0.25,
+      "init_retry_max_delay_ms": 4000,
+      "http_timeout_ms": 10000,
+      "uuid_dedup_buffer_size": 2000,
+      "heartbeat_interval_ms": 20000,
+      "heartbeat_jitter_fraction": 0.1,
+      "token_refresh_buffer_ms": 600000,
+      "teardown_archive_timeout_ms": 1500,
+      "connect_timeout_ms": 15000,
+      "min_version": "2.1.70",
+      "should_show_app_upgrade_message": true
+    },
+    "tengu_kairos_cron": true,
+    "tengu_plank_river_frost": "user_intent",
+    "tengu_jade_anvil_4": false,
+    "tengu_ccr_bridge": false,
+    "tengu_ccr_bundle_max_bytes": 104857600,
+    "tengu_cork_m4q": false,
+    "tengu_workout2": true,
+    "tengu_hawthorn_window": 200000,
+    "tengu_satin_quoll": {},
+    "tengu_sm_config": {
+      "minimumMessageTokensToInit": 150000,
+      "minimumTokensBetweenUpdate": 40000,
+      "toolCallsBetweenUpdates": 10
+    },
+    "tengu_willow_sentinel_ttl_hours": 1,
+    "tengu_tool_pear": false,
+    "tengu_pid_based_version_locking": true,
+    "tengu_basalt_3kr": true,
+    "tengu_bridge_repl_v2": false,
+    "auto_migrate_to_native": false,
+    "tengu_defer_caveat_m9k": false,
+    "tengu_turtle_carbon": true,
+    "tengu_coral_fern": false,
+    "tengu_max_version_config": {},
+    "tengu_plum_vx3": false,
+    "tengu_cobalt_compass": true,
+    "tengu_sage_compass": {},
+    "tengu_glacier_2xr": true,
+    "tengu-off-switch": {
+      "activated": false
+    },
+    "tengu_compact_cache_prefix": false,
+    "tengu_dunwich_bell": false,
+    "tengu_marble_whisper2": true,
+    "tengu_kairos_cron_durable": false,
+    "tengu_scratch": false,
+    "tengu_marble_fox": false,
+    "tengu_attribution_header": true,
+    "tengu_miraculo_the_bard": false,
+    "tengu_passport_quail": false,
+    "tengu_plugin_official_mkt_git_fallback": true,
+    "tengu_cache_plum_violet": false,
+    "tengu_quiet_fern": true,
+    "tengu_harbor_permissions": true,
+    "tengu_marble_anvil": true,
+    "tengu_orchid_trellis": false,
+    "tengu_ccr_bridge_multi_session": false,
+    "tengu_event_sampling_config": {},
+    "tengu_thinkback": false,
+    "tengu_swann_brevity": "focused",
+    "tengu_trace_lantern": false,
+    "tengu_disable_bypass_permissions_mode": false,
+    "tengu_pr_status_cli": true,
+    "tengu_amber_stoat": true,
+    "tengu_marble_whisper": true,
+    "tengu_copper_wren": false,
+    "tengu_post_compact_survey": false,
+    "tengu_snippet_save": false,
+    "tengu_lodestone_enabled": true,
+    "tengu_birch_mist": false,
+    "tengu_year_end_2025_campaign_promo": false,
+    "tengu_bridge_poll_interval_ms": 0,
+    "tengu_oboe": true,
+    "tengu_scarf_coffee": false,
+    "tengu_summarize_tool_results": false,
+    "tengu_coral_whistle": false,
+    "tengu_c4w_usage_limit_notifications_enabled": true,
+    "tengu_brass_pebble": false
+  },
+  "hasSeenStashHint": true,
+  "userID": "76171d50f58842a176768b7df873b02110a9c532bfc4c1d4c17da872079e3349",
+  "firstStartTime": "2025-12-13T16:47:16.029Z",
+  "sonnet45MigrationComplete": true,
+  "sonnet45MigrationTimestamp": 1765644436047,
+  "opus45MigrationComplete": true,
+  "githubRepoPaths": {
+    "quangvan99/edu_pptx": [
+      "/home/qv/projects/edu_pptx"
+    ],
+    "thedotmack/claude-mem": [
+      "/home/qv/.claude/plugins/marketplaces/thedotmack"
+    ],
+    "quangvan99/edu_ai": [
+      "/home/qv/projects/edu_ai"
+    ],
+    "badri-s2001/antigravity_claude_server": [
+      "/home/qv/projects/antigravity_claude_server"
+    ],
+    "avantrio/chroma-viewer": [
+      "/home/qv/projects/chroma-viewer"
+    ],
+    "badrisnarayanan/antigravity-claude-proxy": [
+      "/home/qv/projects/bak/antigravity-claude-proxy"
+    ],
+    "badri-s2001/antigravity-claude-proxy": [
+      "/home/qv/projects/bak/antigravity-claude-proxy-3"
+    ],
+    "gavrielc/nanoclaw": [
+      "/home/qv/projects/nanoclaw"
+    ],
+    "quangvan99/nanochat": [
+      "/home/qv/projects/nanobot"
+    ],
+    "quangvan99/ai_proxy": [
+      "/home/qv/projects/ai_proxy"
+    ],
+    "quangvan99/nanobot": [
+      "/home/qv/projects/nanobot"
+    ],
+    "quangvan99/fe_nanobot": [
+      "/home/qv/projects/fe_nanobot"
+    ],
+    "bluenviron/mediamtx": [
+      "/home/qv/projects/mediamtx"
+    ],
+    "quangvan99/qhh": [
+      "/home/qv/projects/qh"
+    ],
+    "quangvan99/demoqh": [
+      "/home/qv/projects/demoqh"
+    ],
+    "quangvan99/vms_core": [
+      "/home/qv/projects/vms_core"
+    ]
+  },
+  "changelogLastFetched": 1774409984465,
+  "officialMarketplaceAutoInstallAttempted": true,
+  "officialMarketplaceAutoInstalled": true,
+  "hasCompletedOnboarding": true,
+  "lastOnboardingVersion": "2.0.69",
+  "projects": {
+    "/home/qv/projects/edu_pptx": {
+      "allowedTools": [],
+      "mcpContextUris": [],
+      "mcpServers": {
+        "serena": {
+          "type": "stdio",
+          "command": "uvx",
+          "args": [
+            "--from",
+            "git+https://github.com/oraios/serena",
+            "serena",
+            "start-mcp-server",
+            "--context",
+            "claude-code",
+            "--project",
+            "/home/qv/projects/edu_pptx"
+          ],
+          "env": {}
+        }
+      },
+      "enabledMcpjsonServers": [],
+      "disabledMcpjsonServers": [],
+      "hasTrustDialogAccepted": true,
+      "projectOnboardingSeenCount": 5,
+      "hasClaudeMdExternalIncludesApproved": false,
+      "hasClaudeMdExternalIncludesWarningShown": false,
+      "exampleFiles": [
+        "index.vue",
+        "ProsemirrorEditor.vue",
+        "prompts.py",
+        "TextMiniToolbar.vue",
+        "EditableTable.vue"
+      ],
+      "reactVulnerabilityCache": {
+        "detected": false,
+        "package": null,
+        "packageName": null,
+        "version": null,
+        "packageManager": null
+      },
+      "lastCost": 0.49021799999999993,
+      "lastAPIDuration": 93601,
+      "lastAPIDurationWithoutRetries": 93582,
+      "lastToolDuration": 3327,
+      "lastDuration": 657907,
+      "lastLinesAdded": 0,
+      "lastLinesRemoved": 0,
+      "lastTotalInputTokens": 152201,
+      "lastTotalOutputTokens": 2241,
+      "lastTotalCacheCreationInputTokens": 0,
+      "lastTotalCacheReadInputTokens": 0,
+      "lastTotalWebSearchRequests": 0,
+      "lastModelUsage": {
+        "claude-haiku-4.5": {
+          "inputTokens": 2542,
+          "outputTokens": 333,
+          "cacheReadInputTokens": 0,
+          "cacheCreationInputTokens": 0,
+          "webSearchRequests": 0,
+          "costUSD": 0.012621
+        },
+        "claude-sonnet-4.6": {
+          "inputTokens": 149659,
+          "outputTokens": 1908,
+          "cacheReadInputTokens": 0,
+          "cacheCreationInputTokens": 0,
+          "webSearchRequests": 0,
+          "costUSD": 0.47759700000000005
+        }
+      },
+      "lastSessionId": "2913e628-c978-4dfb-90d9-4dc2e5f139ab",
+      "exampleFilesGeneratedAt": 1771672347316,
+      "hasCompletedProjectOnboarding": true,
+      "disabledMcpServers": [
+        "serena"
+      ],
+      "lastSessionMetrics": {
+        "frame_duration_ms_count": 1483,
+        "frame_duration_ms_min": 0.046846999990521,
+        "frame_duration_ms_max": 12.856165000004694,
+        "frame_duration_ms_avg": 0.751659737018527,
+        "frame_duration_ms_p50": 0.8800089999931515,
+        "frame_duration_ms_p95": 1.2481169500155371,
+        "frame_duration_ms_p99": 3.144616910000349,
+        "pre_tool_hook_duration_ms_count": 4,
+        "pre_tool_hook_duration_ms_min": 1,
+        "pre_tool_hook_duration_ms_max": 1,
+        "pre_tool_hook_duration_ms_avg": 1,
+        "pre_tool_hook_duration_ms_p50": 1,
+        "pre_tool_hook_duration_ms_p95": 1,
+        "pre_tool_hook_duration_ms_p99": 1
+      },
+      "lastFpsAverage": 2.26,
+      "lastFpsLow1Pct": 287.88
+    },
+    "/home/qv/.claude/plugins/marketplaces/thedotmack": {
+      "allowedTools": [],
+      "mcpContextUris": [],
+      "mcpServers": {},
+      "enabledMcpjsonServers": [],
+      "disabledMcpjsonServers": [],
+      "hasTrustDialogAccepted": false,
+      "projectOnboardingSeenCount": 0,
+      "hasClaudeMdExternalIncludesApproved": false,
+      "hasClaudeMdExternalIncludesWarningShown": false,
+      "exampleFiles": [
+        "I cannot provide five diverse filenames that are frequently modified and represent core application logic because the data shows that all files have been modified only once, and many are configuration, auto-generated, or dependency-related files (CHANGELOG.md, package.json, .claude-plugin files, scripts, etc.).",
+        "",
+        "To properly select five core application logic files, I would need:",
+        "- Files with modification counts showing they are actively maintained",
+        "- Clear evidence of which files represent core logic vs. configuration",
+        "- A larger dataset with meaningful modification frequency differences",
+        "",
+        "Please provide a git history dataset with modification counts that show which files are actually frequently modified."
+      ],
+      "exampleFilesGeneratedAt": 1765778544913
+    },
+    "/home/qv/projects/rapid": {
+      "allowedTools": [],
+      "mcpContextUris": [],
+      "mcpServers": {},
+      "enabledMcpjsonServers": [],
+      "disabledMcpjsonServers": [],
+      "hasTrustDialogAccepted": false,
+      "projectOnboardingSeenCount": 1,
+      "hasClaudeMdExternalIncludesApproved": false,
+      "hasClaudeMdExternalIncludesWarningShown": false,
+      "exampleFiles": [],
+      "reactVulnerabilityCache": {
+        "detected": false,
+        "package": null,
+        "packageName": null,
+        "version": null,
+        "packageManager": null
+      }
+    },
+    "/home/qv/projects/edu_ai": {
+      "allowedTools": [],
+      "mcpContextUris": [],
+      "mcpServers": {},
+      "enabledMcpjsonServers": [],
+      "disabledMcpjsonServers": [],
+      "hasTrustDialogAccepted": false,
+      "projectOnboardingSeenCount": 0,
+      "hasClaudeMdExternalIncludesApproved": false,
+      "hasClaudeMdExternalIncludesWarningShown": false,
+      "exampleFiles": [
+        "edit-exam-step.tsx",
+        "core.py",
+        "with-answer-tab.tsx",
+        "router.py",
+        "api.ts"
+      ],
+      "reactVulnerabilityCache": {
+        "detected": false,
+        "package": null,
+        "packageName": null,
+        "version": null,
+        "packageManager": null
+      },
+      "exampleFilesGeneratedAt": 1766484846690,
+      "lastCost": 0,
+      "lastAPIDuration": 0,
+      "lastAPIDurationWithoutRetries": 0,
+      "lastToolDuration": 0,
+      "lastDuration": 6460,
+      "lastLinesAdded": 0,
+      "lastLinesRemoved": 0,
+      "lastTotalInputTokens": 0,
+      "lastTotalOutputTokens": 0,
+      "lastTotalCacheCreationInputTokens": 0,
+      "lastTotalCacheReadInputTokens": 0,
+      "lastTotalWebSearchRequests": 0,
+      "lastModelUsage": {},
+      "lastSessionId": "b52f2a7f-9f76-4eef-a1e6-6e2c272b79f4"
+    },
+    "/home/qv/Downloads/ltnapp": {
+      "allowedTools": [],
+      "mcpContextUris": [],
+      "mcpServers": {},
+      "enabledMcpjsonServers": [],
+      "disabledMcpjsonServers": [],
+      "hasTrustDialogAccepted": false,
+      "projectOnboardingSeenCount": 0,
+      "hasClaudeMdExternalIncludesApproved": false,
+      "hasClaudeMdExternalIncludesWarningShown": false,
+      "exampleFiles": [],
+      "reactVulnerabilityCache": {
+        "detected": false,
+        "package": null,
+        "packageName": null,
+        "version": null,
+        "packageManager": null
+      },
+      "lastCost": 0.0057150000000000005,
+      "lastAPIDuration": 9304,
+      "lastAPIDurationWithoutRetries": 9301,
+      "lastToolDuration": 0,
+      "lastDuration": 12633,
+      "lastLinesAdded": 0,
+      "lastLinesRemoved": 0,
+      "lastTotalInputTokens": 665,
+      "lastTotalOutputTokens": 248,
+      "lastTotalCacheCreationInputTokens": 0,
+      "lastTotalCacheReadInputTokens": 0,
+      "lastTotalWebSearchRequests": 0,
+      "lastModelUsage": {
+        "glm-4.6": {
+          "inputTokens": 665,
+          "outputTokens": 248,
+          "cacheReadInputTokens": 0,
+          "cacheCreationInputTokens": 0,
+          "webSearchRequests": 0,
+          "costUSD": 0.0057150000000000005
+        }
+      },
+      "lastSessionId": "a4f78e28-4947-4b70-94cc-84328203cc7a"
+    },
+    "/home/qv/projects/bak/claudekit-engineering": {
+      "allowedTools": [],
+      "mcpContextUris": [],
+      "mcpServers": {},
+      "enabledMcpjsonServers": [],
+      "disabledMcpjsonServers": [],
+      "hasTrustDialogAccepted": false,
+      "projectOnboardingSeenCount": 0,
+      "hasClaudeMdExternalIncludesApproved": false,
+      "hasClaudeMdExternalIncludesWarningShown": false,
+      "exampleFiles": [],
+      "reactVulnerabilityCache": {
+        "detected": false,
+        "package": null,
+        "packageName": null,
+        "version": null,
+        "packageManager": null
+      },
+      "lastCost": 0,
+      "lastAPIDuration": 0,
+      "lastAPIDurationWithoutRetries": 0,
+      "lastToolDuration": 0,
+      "lastDuration": 10442,
+      "lastLinesAdded": 0,
+      "lastLinesRemoved": 0,
+      "lastTotalInputTokens": 0,
+      "lastTotalOutputTokens": 0,
+      "lastTotalCacheCreationInputTokens": 0,
+      "lastTotalCacheReadInputTokens": 0,
+      "lastTotalWebSearchRequests": 0,
+      "lastModelUsage": {},
+      "lastSessionId": "3164a771-fa3e-4bc0-bf45-f7ca97cac4ea"
+    },
+    "/home/qv": {
+      "allowedTools": [],
+      "mcpContextUris": [],
+      "mcpServers": {},
+      "enabledMcpjsonServers": [],
+      "disabledMcpjsonServers": [],
+      "hasTrustDialogAccepted": false,
+      "projectOnboardingSeenCount": 0,
+      "hasClaudeMdExternalIncludesApproved": false,
+      "hasClaudeMdExternalIncludesWarningShown": false,
+      "exampleFiles": [],
+      "reactVulnerabilityCache": {
+        "detected": false,
+        "package": null,
+        "packageName": null,
+        "version": null,
+        "packageManager": null
+      },
+      "lastCost": 0.064608,
+      "lastAPIDuration": 6641,
+      "lastAPIDurationWithoutRetries": 6636,
+      "lastToolDuration": 0,
+      "lastDuration": 222911,
+      "lastLinesAdded": 0,
+      "lastLinesRemoved": 0,
+      "lastTotalInputTokens": 21046,
+      "lastTotalOutputTokens": 98,
+      "lastTotalCacheCreationInputTokens": 0,
+      "lastTotalCacheReadInputTokens": 0,
+      "lastTotalWebSearchRequests": 0,
+      "lastModelUsage": {
+        "claude-haiku-4.5": {
+          "inputTokens": 104,
+          "outputTokens": 70,
+          "cacheReadInputTokens": 0,
+          "cacheCreationInputTokens": 0,
+          "webSearchRequests": 0,
+          "costUSD": 0.001362
+        },
+        "claude-sonnet-4.5": {
+          "inputTokens": 20942,
+          "outputTokens": 28,
+          "cacheReadInputTokens": 0,
+          "cacheCreationInputTokens": 0,
+          "webSearchRequests": 0,
+          "costUSD": 0.063246
+        }
+      },
+      "lastSessionId": "7a866dc9-a125-44c7-a9d6-4c703765f6a9",
+      "lastFpsAverage": 0.42,
+      "lastFpsLow1Pct": 67.51,
+      "lastSessionMetrics": {
+        "frame_duration_ms_count": 93,
+        "frame_duration_ms_min": 0.07220600000073318,
+        "frame_duration_ms_max": 14.812008999999989,
+        "frame_duration_ms_avg": 1.4023141935479333,
+        "frame_duration_ms_p50": 1.2911180000000968,
+        "frame_duration_ms_p95": 4.461390599999821,
+        "frame_duration_ms_p99": 7.70328860000001
+      }
+    },
+    "/home/qv/projects/antigravity_claude_server": {
+      "allowedTools": [],
+      "mcpContextUris": [],
+      "mcpServers": {},
+      "enabledMcpjsonServers": [],
+      "disabledMcpjsonServers": [],
+      "hasTrustDialogAccepted": false,
+      "projectOnboardingSeenCount": 0,
+      "hasClaudeMdExternalIncludesApproved": false,
+      "hasClaudeMdExternalIncludesWarningShown": false,
+      "exampleFiles": [
+        "cloudcode-client.js",
+        "format-converter.js",
+        "server.js",
+        "account-manager.js",
+        "token-extractor.js"
+      ],
+      "reactVulnerabilityCache": {
+        "detected": false,
+        "package": null,
+        "packageName": null,
+        "version": null,
+        "packageManager": null
+      },
+      "exampleFilesGeneratedAt": 1766672309851,
+      "hasCompletedProjectOnboarding": true,
+      "lastCost": 3.7355009999999997,
+      "lastAPIDuration": 262639,
+      "lastAPIDurationWithoutRetries": 262624,
+      "lastToolDuration": 97224,
+      "lastDuration": 4835945,
+      "lastLinesAdded": 36,
+      "lastLinesRemoved": 27,
+      "lastTotalInputTokens": 706796,
+      "lastTotalOutputTokens": 8139,
+      "lastTotalCacheCreationInputTokens": 0,
+      "lastTotalCacheReadInputTokens": 0,
+      "lastTotalWebSearchRequests": 0,
+      "lastModelUsage": {
+        "claude-sonnet-4-5": {
+          "inputTokens": 542,
+          "outputTokens": 87,
+          "cacheReadInputTokens": 0,
+          "cacheCreationInputTokens": 0,
+          "webSearchRequests": 0,
+          "costUSD": 0.002931
+        },
+        "claude-opus-4-5-thinking": {
+          "inputTokens": 706254,
+          "outputTokens": 8052,
+          "cacheReadInputTokens": 0,
+          "cacheCreationInputTokens": 0,
+          "webSearchRequests": 0,
+          "costUSD": 3.7325699999999995
+        }
+      },
+      "lastSessionId": "6934e747-6c9a-4ef3-b53f-56a9dee74466"
+    },
+    "/home/qv/projects/rag": {
+      "allowedTools": [],
+      "mcpContextUris": [],
+      "mcpServers": {},
+      "enabledMcpjsonServers": [],
+      "disabledMcpjsonServers": [],
+      "hasTrustDialogAccepted": false,
+      "projectOnboardingSeenCount": 0,
+      "hasClaudeMdExternalIncludesApproved": false,
+      "hasClaudeMdExternalIncludesWarningShown": false,
+      "exampleFiles": [],
+      "reactVulnerabilityCache": {
+        "detected": false,
+        "package": null,
+        "packageName": null,
+        "version": null,
+        "packageManager": null
+      },
+      "lastCost": 83.099103,
+      "lastAPIDuration": 2577855,
+      "lastAPIDurationWithoutRetries": 2577634,
+      "lastToolDuration": 1409837,
+      "lastDuration": 12437760,
+      "lastLinesAdded": 3932,
+      "lastLinesRemoved": 112,
+      "lastTotalInputTokens": 16092203,
+      "lastTotalOutputTokens": 114880,
+      "lastTotalCacheCreationInputTokens": 0,
+      "lastTotalCacheReadInputTokens": 0,
+      "lastTotalWebSearchRequests": 0,
+      "lastModelUsage": {
+        "claude-sonnet-4-5": {
+          "inputTokens": 106456,
+          "outputTokens": 2100,
+          "cacheReadInputTokens": 0,
+          "cacheCreationInputTokens": 0,
+          "webSearchRequests": 0,
+          "costUSD": 0.350868
+        },
+        "claude-opus-4-5-thinking": {
+          "inputTokens": 15985747,
+          "outputTokens": 112780,
+          "cacheReadInputTokens": 0,
+          "cacheCreationInputTokens": 0,
+          "webSearchRequests": 0,
+          "costUSD": 82.74823500000001
+        }
+      },
+      "lastSessionId": "c637854e-365d-4803-ba20-c27f0a14fb6c",
+      "hasCompletedProjectOnboarding": true
+    },
+    "/home/qv/projects/chroma-viewer": {
+      "allowedTools": [],
+      "mcpContextUris": [],
+      "mcpServers": {},
+      "enabledMcpjsonServers": [],
+      "disabledMcpjsonServers": [],
+      "hasTrustDialogAccepted": false,
+      "projectOnboardingSeenCount": 0,
+      "hasClaudeMdExternalIncludesApproved": false,
+      "hasClaudeMdExternalIncludesWarningShown": false,
+      "exampleFiles": [],
+      "reactVulnerabilityCache": {
+        "detected": false,
+        "package": null,
+        "packageName": null,
+        "version": null,
+        "packageManager": null
+      },
+      "lastCost": 0.633208,
+      "lastAPIDuration": 52567,
+      "lastAPIDurationWithoutRetries": 52559,
+      "lastToolDuration": 30026,
+      "lastDuration": 98796,
+      "lastLinesAdded": 0,
+      "lastLinesRemoved": 0,
+      "lastTotalInputTokens": 120970,
+      "lastTotalOutputTokens": 1316,
+      "lastTotalCacheCreationInputTokens": 0,
+      "lastTotalCacheReadInputTokens": 0,
+      "lastTotalWebSearchRequests": 0,
+      "lastModelUsage": {
+        "claude-sonnet-4-5": {
+          "inputTokens": 1776,
+          "outputTokens": 99,
+          "cacheReadInputTokens": 0,
+          "cacheCreationInputTokens": 0,
+          "webSearchRequests": 0,
+          "costUSD": 0.0068130000000000005
+        },
+        "claude-opus-4-5-thinking": {
+          "inputTokens": 119194,
+          "outputTokens": 1217,
+          "cacheReadInputTokens": 0,
+          "cacheCreationInputTokens": 0,
+          "webSearchRequests": 0,
+          "costUSD": 0.626395
+        }
+      },
+      "lastSessionId": "1e925f10-475a-4c1f-ac6a-8645b850c7a4"
+    },
+    "/home/qv/projects/data_viewer_pptx": {
+      "allowedTools": [],
+      "mcpContextUris": [],
+      "mcpServers": {},
+      "enabledMcpjsonServers": [],
+      "disabledMcpjsonServers": [],
+      "hasTrustDialogAccepted": false,
+      "projectOnboardingSeenCount": 0,
+      "hasClaudeMdExternalIncludesApproved": false,
+      "hasClaudeMdExternalIncludesWarningShown": false,
+      "exampleFiles": [],
+      "reactVulnerabilityCache": {
+        "detected": false,
+        "package": null,
+        "packageName": null,
+        "version": null,
+        "packageManager": null
+      },
+      "lastCost": 0.18098600000000004,
+      "lastAPIDuration": 24855,
+      "lastAPIDurationWithoutRetries": 24850,
+      "lastToolDuration": 0,
+      "lastDuration": 663348,
+      "lastLinesAdded": 0,
+      "lastLinesRemoved": 0,
+      "lastTotalInputTokens": 32764,
+      "lastTotalOutputTokens": 706,
+      "lastTotalCacheCreationInputTokens": 0,
+      "lastTotalCacheReadInputTokens": 0,
+      "lastTotalWebSearchRequests": 0,
+      "lastModelUsage": {
+        "claude-sonnet-4-5": {
+          "inputTokens": 117,
+          "outputTokens": 25,
+          "cacheReadInputTokens": 0,
+          "cacheCreationInputTokens": 0,
+          "webSearchRequests": 0,
+          "costUSD": 0.000726
+        },
+        "claude-opus-4-5-thinking": {
+          "inputTokens": 32647,
+          "outputTokens": 681,
+          "cacheReadInputTokens": 0,
+          "cacheCreationInputTokens": 0,
+          "webSearchRequests": 0,
+          "costUSD": 0.18026000000000003
+        }
+      },
+      "lastSessionId": "5d14859a-1763-4e0c-b4ca-a1935b6cf95c"
+    },
+    "/home/qv/projects/view": {
+      "allowedTools": [],
+      "mcpContextUris": [],
+      "mcpServers": {},
+      "enabledMcpjsonServers": [],
+      "disabledMcpjsonServers": [],
+      "hasTrustDialogAccepted": false,
+      "projectOnboardingSeenCount": 0,
+      "hasClaudeMdExternalIncludesApproved": false,
+      "hasClaudeMdExternalIncludesWarningShown": false,
+      "exampleFiles": [],
+      "reactVulnerabilityCache": {
+        "detected": false,
+        "package": null,
+        "packageName": null,
+        "version": null,
+        "packageManager": null
+      },
+      "lastCost": 0.016390000000000002,
+      "lastAPIDuration": 11988,
+      "lastAPIDurationWithoutRetries": 11974,
+      "lastToolDuration": 0,
+      "lastDuration": 13686,
+      "lastLinesAdded": 0,
+      "lastLinesRemoved": 0,
+      "lastTotalInputTokens": 1663,
+      "lastTotalOutputTokens": 323,
+      "lastTotalCacheCreationInputTokens": 0,
+      "lastTotalCacheReadInputTokens": 0,
+      "lastTotalWebSearchRequests": 0,
+      "lastModelUsage": {
+        "claude-opus-4-5-thinking": {
+          "inputTokens": 1663,
+          "outputTokens": 323,
+          "cacheReadInputTokens": 0,
+          "cacheCreationInputTokens": 0,
+          "webSearchRequests": 0,
+          "costUSD": 0.016390000000000002
+        }
+      },
+      "lastSessionId": "1b770023-00ad-4057-976f-e33e9780e8ad"
+    },
+    "/home/qv/projects/bak/view": {
+      "allowedTools": [],
+      "mcpContextUris": [],
+      "mcpServers": {},
+      "enabledMcpjsonServers": [],
+      "disabledMcpjsonServers": [],
+      "hasTrustDialogAccepted": false,
+      "projectOnboardingSeenCount": 0,
+      "hasClaudeMdExternalIncludesApproved": false,
+      "hasClaudeMdExternalIncludesWarningShown": false,
+      "exampleFiles": [],
+      "reactVulnerabilityCache": {
+        "detected": false,
+        "package": null,
+        "packageName": null,
+        "version": null,
+        "packageManager": null
+      },
+      "lastCost": 4.127278999999998,
+      "lastAPIDuration": 205397,
+      "lastAPIDurationWithoutRetries": 205375,
+      "lastToolDuration": 430,
+      "lastDuration": 1163317,
+      "lastLinesAdded": 168,
+      "lastLinesRemoved": 6,
+      "lastTotalInputTokens": 799045,
+      "lastTotalOutputTokens": 6168,
+      "lastTotalCacheCreationInputTokens": 0,
+      "lastTotalCacheReadInputTokens": 0,
+      "lastTotalWebSearchRequests": 0,
+      "lastModelUsage": {
+        "claude-sonnet-4-5": {
+          "inputTokens": 8168,
+          "outputTokens": 581,
+          "cacheReadInputTokens": 0,
+          "cacheCreationInputTokens": 0,
+          "webSearchRequests": 0,
+          "costUSD": 0.033219000000000005
+        },
+        "claude-opus-4-5-thinking": {
+          "inputTokens": 790877,
+          "outputTokens": 5587,
+          "cacheReadInputTokens": 0,
+          "cacheCreationInputTokens": 0,
+          "webSearchRequests": 0,
+          "costUSD": 4.094060000000001
+        }
+      },
+      "lastSessionId": "91037549-9d2b-437c-a081-3c7b9df3683b"
+    },
+    "/home/qv/projects/foldertree": {
+      "allowedTools": [],
+      "mcpContextUris": [],
+      "mcpServers": {},
+      "enabledMcpjsonServers": [],
+      "disabledMcpjsonServers": [],
+      "hasTrustDialogAccepted": false,
+      "projectOnboardingSeenCount": 0,
+      "hasClaudeMdExternalIncludesApproved": false,
+      "hasClaudeMdExternalIncludesWarningShown": false,
+      "exampleFiles": [],
+      "reactVulnerabilityCache": {
+        "detected": false,
+        "package": null,
+        "packageName": null,
+        "version": null,
+        "packageManager": null
+      },
+      "lastCost": 45.881658,
+      "lastAPIDuration": 1878451,
+      "lastAPIDurationWithoutRetries": 1878311,
+      "lastToolDuration": 929905,
+      "lastDuration": 10895940,
+      "lastLinesAdded": 2336,
+      "lastLinesRemoved": 253,
+      "lastTotalInputTokens": 8862654,
+      "lastTotalOutputTokens": 74496,
+      "lastTotalCacheCreationInputTokens": 0,
+      "lastTotalCacheReadInputTokens": 0,
+      "lastTotalWebSearchRequests": 0,
+      "lastModelUsage": {
+        "claude-sonnet-4-5": {
+          "inputTokens": 129176,
+          "outputTokens": 3566,
+          "cacheReadInputTokens": 0,
+          "cacheCreationInputTokens": 0,
+          "webSearchRequests": 0,
+          "costUSD": 0.4410179999999999
+        },
+        "claude-opus-4-5-thinking": {
+          "inputTokens": 8733478,
+          "outputTokens": 70930,
+          "cacheReadInputTokens": 0,
+          "cacheCreationInputTokens": 0,
+          "webSearchRequests": 0,
+          "costUSD": 45.44063999999998
+        }
+      },
+      "lastSessionId": "ebb3175e-d056-4931-9e68-cf20ec5e9cec"
+    },
+    "/home/qv/projects/bak/antigravity-claude-proxy": {
+      "allowedTools": [],
+      "mcpContextUris": [],
+      "mcpServers": {},
+      "enabledMcpjsonServers": [],
+      "disabledMcpjsonServers": [],
+      "hasTrustDialogAccepted": false,
+      "projectOnboardingSeenCount": 0,
+      "hasClaudeMdExternalIncludesApproved": false,
+      "hasClaudeMdExternalIncludesWarningShown": false,
+      "exampleFiles": [
+        "server.js",
+        "data-store.js",
+        "settings.html",
+        "index.js",
+        "constants.js"
+      ],
+      "reactVulnerabilityCache": {
+        "detected": false,
+        "package": null,
+        "packageName": null,
+        "version": null,
+        "packageManager": null
+      },
+      "hasCompletedProjectOnboarding": true,
+      "exampleFilesGeneratedAt": 1770690795087,
+      "lastCost": 1.058151,
+      "lastAPIDuration": 114215,
+      "lastAPIDurationWithoutRetries": 114182,
+      "lastToolDuration": 387,
+      "lastDuration": 490301,
+      "lastLinesAdded": 1,
+      "lastLinesRemoved": 14,
+      "lastTotalInputTokens": 337122,
+      "lastTotalOutputTokens": 3119,
+      "lastTotalCacheCreationInputTokens": 0,
+      "lastTotalCacheReadInputTokens": 0,
+      "lastTotalWebSearchRequests": 0,
+      "lastModelUsage": {
+        "claude-haiku-4.5": {
+          "inputTokens": 2516,
+          "outputTokens": 442,
+          "cacheReadInputTokens": 0,
+          "cacheCreationInputTokens": 0,
+          "webSearchRequests": 0,
+          "costUSD": 0.014177999999999998
+        },
+        "claude-sonnet-4.5": {
+          "inputTokens": 334606,
+          "outputTokens": 2677,
+          "cacheReadInputTokens": 0,
+          "cacheCreationInputTokens": 0,
+          "webSearchRequests": 0,
+          "costUSD": 1.043973
+        }
+      },
+      "lastSessionId": "38dc79d3-8a5d-4f9a-9645-d73eeb4ad621",
+      "lastFpsAverage": 3.52,
+      "lastFpsLow1Pct": 214.09
+    },
+    "/home/qv/Downloads": {
+      "allowedTools": [],
+      "mcpContextUris": [],
+      "mcpServers": {},
+      "enabledMcpjsonServers": [],
+      "disabledMcpjsonServers": [],
+      "hasTrustDialogAccepted": true,
+      "projectOnboardingSeenCount": 1,
+      "hasClaudeMdExternalIncludesApproved": false,
+      "hasClaudeMdExternalIncludesWarningShown": false,
+      "exampleFiles": [],
+      "reactVulnerabilityCache": {
+        "detected": false,
+        "package": null,
+        "packageName": null,
+        "version": null,
+        "packageManager": null
+      },
+      "lastCost": 0.00321,
+      "lastAPIDuration": 27309,
+      "lastAPIDurationWithoutRetries": 27301,
+      "lastToolDuration": 4,
+      "lastDuration": 27633,
+      "lastLinesAdded": 0,
+      "lastLinesRemoved": 0,
+      "lastTotalInputTokens": 0,
+      "lastTotalOutputTokens": 214,
+      "lastTotalCacheCreationInputTokens": 0,
+      "lastTotalCacheReadInputTokens": 0,
+      "lastTotalWebSearchRequests": 0,
+      "lastModelUsage": {
+        "gpt-5.3-codex": {
+          "inputTokens": 0,
+          "outputTokens": 214,
+          "cacheReadInputTokens": 0,
+          "cacheCreationInputTokens": 0,
+          "webSearchRequests": 0,
+          "costUSD": 0.00321
+        }
+      },
+      "lastSessionId": "93157da1-a345-465e-b601-ade7b071d956",
+      "lastFpsAverage": 18.98,
+      "lastFpsLow1Pct": 180.76,
+      "lastSessionMetrics": {
+        "frame_duration_ms_count": 498,
+        "frame_duration_ms_min": 0.04120800000055169,
+        "frame_duration_ms_max": 15.46863600000006,
+        "frame_duration_ms_avg": 0.9572952088353435,
+        "frame_duration_ms_p50": 0.8962534999991476,
+        "frame_duration_ms_p95": 1.6428654999995609,
+        "frame_duration_ms_p99": 5.391987419998691,
+        "pre_tool_hook_duration_ms_count": 6,
+        "pre_tool_hook_duration_ms_min": 0,
+        "pre_tool_hook_duration_ms_max": 2,
+        "pre_tool_hook_duration_ms_avg": 1,
+        "pre_tool_hook_duration_ms_p50": 1,
+        "pre_tool_hook_duration_ms_p95": 1.75,
+        "pre_tool_hook_duration_ms_p99": 1.9500000000000002
+      }
+    },
+    "/home/qv/projects/bak/antigravity-claude-proxy-3": {
+      "allowedTools": [],
+      "mcpContextUris": [],
+      "mcpServers": {},
+      "enabledMcpjsonServers": [],
+      "disabledMcpjsonServers": [],
+      "hasTrustDialogAccepted": false,
+      "projectOnboardingSeenCount": 0,
+      "hasClaudeMdExternalIncludesApproved": false,
+      "hasClaudeMdExternalIncludesWarningShown": false,
+      "exampleFiles": [
+        "server.js",
+        "store.js",
+        "cloudcode-client.js",
+        "dashboard.js",
+        "request-converter.js"
+      ],
+      "reactVulnerabilityCache": {
+        "detected": false,
+        "package": null,
+        "packageName": null,
+        "version": null,
+        "packageManager": null
+      },
+      "exampleFilesGeneratedAt": 1768384432414,
+      "hasCompletedProjectOnboarding": true,
+      "lastCost": 1.7491079999999997,
+      "lastAPIDuration": 693674,
+      "lastAPIDurationWithoutRetries": 693652,
+      "lastToolDuration": 2116,
+      "lastDuration": 151933748,
+      "lastLinesAdded": 932,
+      "lastLinesRemoved": 0,
+      "lastTotalInputTokens": 263386,
+      "lastTotalOutputTokens": 9445,
+      "lastTotalCacheCreationInputTokens": 0,
+      "lastTotalCacheReadInputTokens": 875450,
+      "lastTotalWebSearchRequests": 0,
+      "lastModelUsage": {
+        "gemini-3-pro-high[1m]": {
+          "inputTokens": 113031,
+          "outputTokens": 314,
+          "cacheReadInputTokens": 0,
+          "cacheCreationInputTokens": 0,
+          "webSearchRequests": 0,
+          "costUSD": 0.343803
+        },
+        "gemini-3-flash[1m]": {
+          "inputTokens": 5250,
+          "outputTokens": 197,
+          "cacheReadInputTokens": 0,
+          "cacheCreationInputTokens": 0,
+          "webSearchRequests": 0,
+          "costUSD": 0.018705
+        },
+        "claude-opus-4-5-thinking": {
+          "inputTokens": 145105,
+          "outputTokens": 8934,
+          "cacheReadInputTokens": 875450,
+          "cacheCreationInputTokens": 0,
+          "webSearchRequests": 0,
+          "costUSD": 1.3866
+        }
+      },
+      "lastSessionId": "6b7554a8-5e4b-4145-aba5-156700a4dd58"
+    },
+    "/home/qv/projects": {
+      "allowedTools": [],
+      "mcpContextUris": [],
+      "mcpServers": {},
+      "enabledMcpjsonServers": [],
+      "disabledMcpjsonServers": [],
+      "hasTrustDialogAccepted": false,
+      "projectOnboardingSeenCount": 0,
+      "hasClaudeMdExternalIncludesApproved": false,
+      "hasClaudeMdExternalIncludesWarningShown": false,
+      "exampleFiles": [],
+      "reactVulnerabilityCache": {
+        "detected": false,
+        "package": null,
+        "packageName": null,
+        "version": null,
+        "packageManager": null
+      },
+      "lastCost": 0,
+      "lastAPIDuration": 0,
+      "lastAPIDurationWithoutRetries": 0,
+      "lastToolDuration": 0,
+      "lastDuration": 46303,
+      "lastLinesAdded": 0,
+      "lastLinesRemoved": 0,
+      "lastTotalInputTokens": 0,
+      "lastTotalOutputTokens": 0,
+      "lastTotalCacheCreationInputTokens": 0,
+      "lastTotalCacheReadInputTokens": 0,
+      "lastTotalWebSearchRequests": 0,
+      "lastModelUsage": {},
+      "lastSessionId": "22dd5fa5-4e86-40db-8137-183c7b76d28a",
+      "lastFpsAverage": 16.63,
+      "lastFpsLow1Pct": 205.18,
+      "lastSessionMetrics": {
+        "frame_duration_ms_count": 743,
+        "frame_duration_ms_min": 0.04760499999974854,
+        "frame_duration_ms_max": 18.429074000000128,
+        "frame_duration_ms_avg": 0.7400573674293219,
+        "frame_duration_ms_p50": 0.7932609999988927,
+        "frame_duration_ms_p95": 1.4744928999989497,
+        "frame_duration_ms_p99": 4.849595140001041
+      }
+    },
+    "/home/qv/projects/nanochat": {
+      "allowedTools": [],
+      "mcpContextUris": [],
+      "mcpServers": {},
+      "enabledMcpjsonServers": [],
+      "disabledMcpjsonServers": [],
+      "hasTrustDialogAccepted": false,
+      "projectOnboardingSeenCount": 1,
+      "hasClaudeMdExternalIncludesApproved": false,
+      "hasClaudeMdExternalIncludesWarningShown": false,
+      "exampleFiles": [],
+      "reactVulnerabilityCache": {
+        "detected": false,
+        "package": null,
+        "packageName": null,
+        "version": null,
+        "packageManager": null
+      },
+      "lastCost": 2.1098369999999997,
+      "lastAPIDuration": 177661,
+      "lastAPIDurationWithoutRetries": 177631,
+      "lastToolDuration": 105297,
+      "lastDuration": 358689,
+      "lastLinesAdded": 0,
+      "lastLinesRemoved": 0,
+      "lastTotalInputTokens": 659169,
+      "lastTotalOutputTokens": 8822,
+      "lastTotalCacheCreationInputTokens": 0,
+      "lastTotalCacheReadInputTokens": 0,
+      "lastTotalWebSearchRequests": 0,
+      "lastFpsAverage": 6.3,
+      "lastFpsLow1Pct": 245.93,
+      "lastModelUsage": {
+        "claude-haiku-4.5": {
+          "inputTokens": 586894,
+          "outputTokens": 6738,
+          "cacheReadInputTokens": 0,
+          "cacheCreationInputTokens": 0,
+          "webSearchRequests": 0,
+          "costUSD": 1.8617519999999999
+        },
+        "claude-sonnet-4.5": {
+          "inputTokens": 72275,
+          "outputTokens": 2084,
+          "cacheReadInputTokens": 0,
+          "cacheCreationInputTokens": 0,
+          "webSearchRequests": 0,
+          "costUSD": 0.24808500000000003
+        }
+      },
+      "lastSessionId": "644f9aa2-0483-4466-b3cf-93bd2a07467c"
+    },
+    "/home/qv/projects/nanoclaw": {
+      "allowedTools": [],
+      "mcpContextUris": [],
+      "mcpServers": {},
+      "enabledMcpjsonServers": [],
+      "disabledMcpjsonServers": [],
+      "hasTrustDialogAccepted": false,
+      "projectOnboardingSeenCount": 0,
+      "hasClaudeMdExternalIncludesApproved": false,
+      "hasClaudeMdExternalIncludesWarningShown": false,
+      "exampleFiles": [
+        "index.ts",
+        "container-runner.ts",
+        "db.ts",
+        "task-scheduler.ts",
+        "ipc-mcp.ts"
+      ],
+      "reactVulnerabilityCache": {
+        "detected": false,
+        "package": null,
+        "packageName": null,
+        "version": null,
+        "packageManager": null
+      },
+      "exampleFilesGeneratedAt": 1770522297701,
+      "hasCompletedProjectOnboarding": true,
+      "lastCost": 13.797356999999996,
+      "lastAPIDuration": 960692,
+      "lastAPIDurationWithoutRetries": 960517,
+      "lastToolDuration": 157869,
+      "lastDuration": 3346356,
+      "lastLinesAdded": 185,
+      "lastLinesRemoved": 10,
+      "lastTotalInputTokens": 4494714,
+      "lastTotalOutputTokens": 20881,
+      "lastTotalCacheCreationInputTokens": 0,
+      "lastTotalCacheReadInputTokens": 0,
+      "lastTotalWebSearchRequests": 0,
+      "lastModelUsage": {
+        "claude-haiku-4.5": {
+          "inputTokens": 63155,
+          "outputTokens": 3268,
+          "cacheReadInputTokens": 0,
+          "cacheCreationInputTokens": 0,
+          "webSearchRequests": 0,
+          "costUSD": 0.238485
+        },
+        "claude-sonnet-4.5": {
+          "inputTokens": 4431559,
+          "outputTokens": 17613,
+          "cacheReadInputTokens": 0,
+          "cacheCreationInputTokens": 0,
+          "webSearchRequests": 0,
+          "costUSD": 13.558871999999994
+        }
+      },
+      "lastSessionId": "3aa6da20-e64a-49df-b996-cda2436bac5a",
+      "lastFpsAverage": 10.13,
+      "lastFpsLow1Pct": 120.61
+    },
+    "/home/qv/projects/nanobot": {
+      "allowedTools": [],
+      "mcpContextUris": [],
+      "mcpServers": {},
+      "enabledMcpjsonServers": [],
+      "disabledMcpjsonServers": [],
+      "hasTrustDialogAccepted": true,
+      "projectOnboardingSeenCount": 4,
+      "hasClaudeMdExternalIncludesApproved": false,
+      "hasClaudeMdExternalIncludesWarningShown": false,
+      "exampleFiles": [
+        "index.ts",
+        "config.ts",
+        "container-runner.ts",
+        "db.ts",
+        "mount-security.ts"
+      ],
+      "reactVulnerabilityCache": {
+        "detected": false,
+        "package": null,
+        "packageName": null,
+        "version": null,
+        "packageManager": null
+      },
+      "exampleFilesGeneratedAt": 1771523806833,
+      "lastCost": 0.00123,
+      "lastAPIDuration": 17858,
+      "lastAPIDurationWithoutRetries": 17849,
+      "lastToolDuration": 0,
+      "lastDuration": 53332,
+      "lastLinesAdded": 0,
+      "lastLinesRemoved": 0,
+      "lastTotalInputTokens": 0,
+      "lastTotalOutputTokens": 82,
+      "lastTotalCacheCreationInputTokens": 0,
+      "lastTotalCacheReadInputTokens": 0,
+      "lastTotalWebSearchRequests": 0,
+      "lastModelUsage": {
+        "gpt-5.3-codex": {
+          "inputTokens": 0,
+          "outputTokens": 82,
+          "cacheReadInputTokens": 0,
+          "cacheCreationInputTokens": 0,
+          "webSearchRequests": 0,
+          "costUSD": 0.00123
+        }
+      },
+      "lastSessionId": "e432888f-9f98-4e44-9c2e-ab8a1840e10b",
+      "lastSessionMetrics": {
+        "frame_duration_ms_count": 221,
+        "frame_duration_ms_min": 0.04658800000015617,
+        "frame_duration_ms_max": 10.823043999999982,
+        "frame_duration_ms_avg": 1.0290069728507136,
+        "frame_duration_ms_p50": 0.8923259999937727,
+        "frame_duration_ms_p95": 2.8544829999991634,
+        "frame_duration_ms_p99": 4.549041600000374
+      },
+      "lastFpsAverage": 4.25,
+      "lastFpsLow1Pct": 219.62
+    },
+    "/home/qv/projects/test_model_code": {
+      "allowedTools": [],
+      "mcpContextUris": [],
+      "mcpServers": {},
+      "enabledMcpjsonServers": [],
+      "disabledMcpjsonServers": [],
+      "hasTrustDialogAccepted": true,
+      "projectOnboardingSeenCount": 0,
+      "hasClaudeMdExternalIncludesApproved": false,
+      "hasClaudeMdExternalIncludesWarningShown": false,
+      "exampleFiles": [],
+      "reactVulnerabilityCache": {
+        "detected": false,
+        "package": null,
+        "packageName": null,
+        "version": null,
+        "packageManager": null
+      },
+      "lastCost": 0.5207088,
+      "lastAPIDuration": 153122,
+      "lastAPIDurationWithoutRetries": 153098,
+      "lastToolDuration": 115,
+      "lastDuration": 3751210,
+      "lastLinesAdded": 320,
+      "lastLinesRemoved": 0,
+      "lastTotalInputTokens": 150064,
+      "lastTotalOutputTokens": 3562,
+      "lastTotalCacheCreationInputTokens": 0,
+      "lastTotalCacheReadInputTokens": 56956,
+      "lastTotalWebSearchRequests": 0,
+      "lastFpsAverage": 12.99,
+      "lastFpsLow1Pct": 483.29,
+      "lastModelUsage": {
+        "gemini-3-flash": {
+          "inputTokens": 1218,
+          "outputTokens": 93,
+          "cacheReadInputTokens": 0,
+          "cacheCreationInputTokens": 0,
+          "webSearchRequests": 0,
+          "costUSD": 0.005049
+        },
+        "gemini-3-pro-high": {
+          "inputTokens": 148846,
+          "outputTokens": 3469,
+          "cacheReadInputTokens": 56956,
+          "cacheCreationInputTokens": 0,
+          "webSearchRequests": 0,
+          "costUSD": 0.5156598
+        }
+      },
+      "lastSessionId": "f44d249f-9696-463b-86bf-8f7268b0650d"
+    },
+    "/home/qv/projects/ai_proxy": {
+      "allowedTools": [],
+      "mcpContextUris": [],
+      "mcpServers": {},
+      "enabledMcpjsonServers": [],
+      "disabledMcpjsonServers": [],
+      "hasTrustDialogAccepted": true,
+      "projectOnboardingSeenCount": 0,
+      "hasClaudeMdExternalIncludesApproved": false,
+      "hasClaudeMdExternalIncludesWarningShown": false,
+      "exampleFiles": [
+        "server.js",
+        "format.js",
+        "constants.js",
+        "index.js",
+        "credentials.js"
+      ],
+      "lastCost": 0.0007350000000000001,
+      "lastAPIDuration": 33025,
+      "lastAPIDurationWithoutRetries": 33019,
+      "lastToolDuration": 0,
+      "lastDuration": 22766,
+      "lastLinesAdded": 0,
+      "lastLinesRemoved": 0,
+      "lastTotalInputTokens": 0,
+      "lastTotalOutputTokens": 49,
+      "lastTotalCacheCreationInputTokens": 0,
+      "lastTotalCacheReadInputTokens": 0,
+      "lastTotalWebSearchRequests": 0,
+      "lastFpsAverage": 10.18,
+      "lastFpsLow1Pct": 315.01,
+      "lastModelUsage": {
+        "gpt-5.3-codex": {
+          "inputTokens": 0,
+          "outputTokens": 49,
+          "cacheReadInputTokens": 0,
+          "cacheCreationInputTokens": 0,
+          "webSearchRequests": 0,
+          "costUSD": 0.0007350000000000001
+        }
+      },
+      "lastSessionId": "0fff6419-00ee-47f9-9306-21959e4ba6cc",
+      "hasCompletedProjectOnboarding": true,
+      "exampleFilesGeneratedAt": 1772441528840,
+      "lastSessionMetrics": {
+        "frame_duration_ms_count": 220,
+        "frame_duration_ms_min": 0.045990999999048654,
+        "frame_duration_ms_max": 14.870376000000078,
+        "frame_duration_ms_avg": 1.0201786136363962,
+        "frame_duration_ms_p50": 1.1207189999995535,
+        "frame_duration_ms_p95": 1.9885570499996892,
+        "frame_duration_ms_p99": 3.122414829999944
+      }
+    },
+    "/home/qv/projects/fe_nanobot": {
+      "allowedTools": [],
+      "mcpContextUris": [],
+      "mcpServers": {},
+      "enabledMcpjsonServers": [],
+      "disabledMcpjsonServers": [],
+      "hasTrustDialogAccepted": false,
+      "projectOnboardingSeenCount": 0,
+      "hasClaudeMdExternalIncludesApproved": false,
+      "hasClaudeMdExternalIncludesWarningShown": false,
+      "exampleFiles": [
+        "app.js",
+        "config.js",
+        "index.html",
+        "styles.css",
+        "README.md"
+      ],
+      "exampleFilesGeneratedAt": 1771524981437,
+      "lastCost": 4.584647999999999,
+      "lastAPIDuration": 506723,
+      "lastAPIDurationWithoutRetries": 506640,
+      "lastToolDuration": 512525,
+      "lastDuration": 1748525,
+      "lastLinesAdded": 10,
+      "lastLinesRemoved": 10,
+      "lastTotalInputTokens": 1495826,
+      "lastTotalOutputTokens": 6478,
+      "lastTotalCacheCreationInputTokens": 0,
+      "lastTotalCacheReadInputTokens": 0,
+      "lastTotalWebSearchRequests": 0,
+      "lastModelUsage": {
+        "claude-sonnet-4.6": {
+          "inputTokens": 1457896,
+          "outputTokens": 5608,
+          "cacheReadInputTokens": 0,
+          "cacheCreationInputTokens": 0,
+          "webSearchRequests": 0,
+          "costUSD": 4.457807999999999
+        },
+        "claude-haiku-4.5": {
+          "inputTokens": 37930,
+          "outputTokens": 870,
+          "cacheReadInputTokens": 0,
+          "cacheCreationInputTokens": 0,
+          "webSearchRequests": 0,
+          "costUSD": 0.12684000000000004
+        }
+      },
+      "lastSessionId": "491e6141-8ae1-4800-a5dd-e7ca86ff5c0e",
+      "lastSessionMetrics": {
+        "frame_duration_ms_count": 13842,
+        "frame_duration_ms_min": 0.10803599999962898,
+        "frame_duration_ms_max": 64.62185400002636,
+        "frame_duration_ms_avg": 1.803463380435991,
+        "frame_duration_ms_p50": 1.7819029999664053,
+        "frame_duration_ms_p95": 1.9778835499979321,
+        "frame_duration_ms_p99": 2.662725029993453
+      },
+      "lastFpsAverage": 7.86,
+      "lastFpsLow1Pct": 366.59
+    },
+    "/home/qv/llm-proxy": {
+      "allowedTools": [],
+      "mcpContextUris": [],
+      "mcpServers": {},
+      "enabledMcpjsonServers": [],
+      "disabledMcpjsonServers": [],
+      "hasTrustDialogAccepted": false,
+      "projectOnboardingSeenCount": 0,
+      "hasClaudeMdExternalIncludesApproved": false,
+      "hasClaudeMdExternalIncludesWarningShown": false,
+      "exampleFiles": [],
+      "lastCost": 0.015526499999999999,
+      "lastAPIDuration": 6675,
+      "lastAPIDurationWithoutRetries": 6671,
+      "lastToolDuration": 0,
+      "lastDuration": 8480,
+      "lastLinesAdded": 0,
+      "lastLinesRemoved": 0,
+      "lastTotalInputTokens": 445,
+      "lastTotalOutputTokens": 150,
+      "lastTotalCacheCreationInputTokens": 0,
+      "lastTotalCacheReadInputTokens": 39805,
+      "lastTotalWebSearchRequests": 0,
+      "lastFpsAverage": 7.29,
+      "lastFpsLow1Pct": 59.44,
+      "lastModelUsage": {
+        "glm-4.5-air": {
+          "inputTokens": 4,
+          "outputTokens": 39,
+          "cacheReadInputTokens": 125,
+          "cacheCreationInputTokens": 0,
+          "webSearchRequests": 0,
+          "costUSD": 0.0006345
+        },
+        "glm-4.7": {
+          "inputTokens": 441,
+          "outputTokens": 111,
+          "cacheReadInputTokens": 39680,
+          "cacheCreationInputTokens": 0,
+          "webSearchRequests": 0,
+          "costUSD": 0.014891999999999999
+        }
+      },
+      "lastSessionId": "8c69aea2-846e-453b-ad5a-21ec99b76893",
+      "lastSessionMetrics": {
+        "frame_duration_ms_count": 48,
+        "frame_duration_ms_min": 0.05762200000026496,
+        "frame_duration_ms_max": 16.824523,
+        "frame_duration_ms_avg": 1.863315875000031,
+        "frame_duration_ms_p50": 1.301374499999838,
+        "frame_duration_ms_p95": 4.791324600000189,
+        "frame_duration_ms_p99": 12.93265885999994
+      }
+    },
+    "/home/qv/projects/lt": {
+      "allowedTools": [],
+      "mcpContextUris": [],
+      "mcpServers": {},
+      "enabledMcpjsonServers": [],
+      "disabledMcpjsonServers": [],
+      "hasTrustDialogAccepted": false,
+      "projectOnboardingSeenCount": 0,
+      "hasClaudeMdExternalIncludesApproved": false,
+      "hasClaudeMdExternalIncludesWarningShown": false,
+      "exampleFiles": [],
+      "lastCost": 140.07535199999995,
+      "lastAPIDuration": 3066819,
+      "lastAPIDurationWithoutRetries": 3066473,
+      "lastToolDuration": 1380744,
+      "lastDuration": 31672231,
+      "lastLinesAdded": 798,
+      "lastLinesRemoved": 313,
+      "lastTotalInputTokens": 17428415,
+      "lastTotalOutputTokens": 113873,
+      "lastTotalCacheCreationInputTokens": 0,
+      "lastTotalCacheReadInputTokens": 0,
+      "lastTotalWebSearchRequests": 0,
+      "lastModelUsage": {
+        "claude-haiku-4.5": {
+          "inputTokens": 262657,
+          "outputTokens": 9482,
+          "cacheReadInputTokens": 0,
+          "cacheCreationInputTokens": 0,
+          "webSearchRequests": 0,
+          "costUSD": 0.9302009999999997
+        },
+        "claude-sonnet-4.6": {
+          "inputTokens": 10244412,
+          "outputTokens": 53960,
+          "cacheReadInputTokens": 0,
+          "cacheCreationInputTokens": 0,
+          "webSearchRequests": 0,
+          "costUSD": 31.54263600000001
+        },
+        "claude-opus-4.6": {
+          "inputTokens": 6921346,
+          "outputTokens": 50431,
+          "cacheReadInputTokens": 0,
+          "cacheCreationInputTokens": 0,
+          "webSearchRequests": 0,
+          "costUSD": 107.602515
+        }
+      },
+      "lastSessionId": "328afea8-dbdc-490e-9cf0-2c286f22e35a",
+      "lastSessionMetrics": {
+        "frame_duration_ms_count": 25223,
+        "frame_duration_ms_min": 0.06761099999994258,
+        "frame_duration_ms_max": 1229.5856659999117,
+        "frame_duration_ms_avg": 4.1120298437536515,
+        "frame_duration_ms_p50": 3.9130140000925167,
+        "frame_duration_ms_p95": 4.6548174000112335,
+        "frame_duration_ms_p99": 6.647924939990041,
+        "pre_tool_hook_duration_ms_count": 156,
+        "pre_tool_hook_duration_ms_min": 1,
+        "pre_tool_hook_duration_ms_max": 3,
+        "pre_tool_hook_duration_ms_avg": 1.3333333333333333,
+        "pre_tool_hook_duration_ms_p50": 1,
+        "pre_tool_hook_duration_ms_p95": 2,
+        "pre_tool_hook_duration_ms_p99": 2,
+        "hook_duration_ms_count": 116,
+        "hook_duration_ms_min": 0,
+        "hook_duration_ms_max": 1,
+        "hook_duration_ms_avg": 0.16379310344827586,
+        "hook_duration_ms_p50": 0,
+        "hook_duration_ms_p95": 1,
+        "hook_duration_ms_p99": 1
+      },
+      "lastFpsAverage": 1.91,
+      "lastFpsLow1Pct": 153.62
+    },
+    "/home/qv/projects/mediamtx": {
+      "allowedTools": [],
+      "mcpContextUris": [],
+      "mcpServers": {},
+      "enabledMcpjsonServers": [],
+      "disabledMcpjsonServers": [],
+      "hasTrustDialogAccepted": true,
+      "projectOnboardingSeenCount": 1,
+      "hasClaudeMdExternalIncludesApproved": false,
+      "hasClaudeMdExternalIncludesWarningShown": false,
+      "exampleFiles": [
+        "core.go",
+        "conf.go",
+        "peer_connection.go",
+        "api.go",
+        "session.go"
+      ],
+      "lastCost": 1.922187,
+      "lastAPIDuration": 157741,
+      "lastAPIDurationWithoutRetries": 157690,
+      "lastToolDuration": 36572,
+      "lastDuration": 1674544,
+      "lastLinesAdded": 10,
+      "lastLinesRemoved": 0,
+      "lastTotalInputTokens": 608799,
+      "lastTotalOutputTokens": 6386,
+      "lastTotalCacheCreationInputTokens": 0,
+      "lastTotalCacheReadInputTokens": 0,
+      "lastTotalWebSearchRequests": 0,
+      "lastFpsAverage": 1.66,
+      "lastFpsLow1Pct": 127.28,
+      "lastModelUsage": {
+        "claude-haiku-4.5": {
+          "inputTokens": 202383,
+          "outputTokens": 3160,
+          "cacheReadInputTokens": 0,
+          "cacheCreationInputTokens": 0,
+          "webSearchRequests": 0,
+          "costUSD": 0.6545489999999999
+        },
+        "claude-sonnet-4.6": {
+          "inputTokens": 406416,
+          "outputTokens": 3226,
+          "cacheReadInputTokens": 0,
+          "cacheCreationInputTokens": 0,
+          "webSearchRequests": 0,
+          "costUSD": 1.2676379999999998
+        }
+      },
+      "lastSessionId": "93cd7183-fd77-406b-9095-5d2906398006",
+      "lastSessionMetrics": {
+        "frame_duration_ms_count": 2770,
+        "frame_duration_ms_min": 0.05026799999905052,
+        "frame_duration_ms_max": 57.87417099997401,
+        "frame_duration_ms_avg": 1.1962207379038228,
+        "frame_duration_ms_p50": 1.0651019999058917,
+        "frame_duration_ms_p95": 1.876662299840245,
+        "frame_duration_ms_p99": 9.148130750048427,
+        "pre_tool_hook_duration_ms_count": 33,
+        "pre_tool_hook_duration_ms_min": 0,
+        "pre_tool_hook_duration_ms_max": 1,
+        "pre_tool_hook_duration_ms_avg": 0.8484848484848485,
+        "pre_tool_hook_duration_ms_p50": 1,
+        "pre_tool_hook_duration_ms_p95": 1,
+        "pre_tool_hook_duration_ms_p99": 1,
+        "hook_duration_ms_count": 22,
+        "hook_duration_ms_min": 0,
+        "hook_duration_ms_max": 2,
+        "hook_duration_ms_avg": 0.4090909090909091,
+        "hook_duration_ms_p50": 0,
+        "hook_duration_ms_p95": 1,
+        "hook_duration_ms_p99": 1.7899999999999991
+      },
+      "exampleFilesGeneratedAt": 1771993230251
+    },
+    "/home/qv/projects/doctools": {
+      "allowedTools": [],
+      "mcpContextUris": [],
+      "mcpServers": {},
+      "enabledMcpjsonServers": [],
+      "disabledMcpjsonServers": [],
+      "hasTrustDialogAccepted": true,
+      "projectOnboardingSeenCount": 1,
+      "hasClaudeMdExternalIncludesApproved": false,
+      "hasClaudeMdExternalIncludesWarningShown": false,
+      "lastCost": 1.8255900000000003,
+      "lastAPIDuration": 153805,
+      "lastAPIDurationWithoutRetries": 153790,
+      "lastToolDuration": 344662,
+      "lastDuration": 608691,
+      "lastLinesAdded": 139,
+      "lastLinesRemoved": 12,
+      "lastTotalInputTokens": 565035,
+      "lastTotalOutputTokens": 8699,
+      "lastTotalCacheCreationInputTokens": 0,
+      "lastTotalCacheReadInputTokens": 0,
+      "lastTotalWebSearchRequests": 0,
+      "lastModelUsage": {
+        "claude-sonnet-4.6": {
+          "inputTokens": 565035,
+          "outputTokens": 8699,
+          "cacheReadInputTokens": 0,
+          "cacheCreationInputTokens": 0,
+          "webSearchRequests": 0,
+          "costUSD": 1.8255900000000003
+        }
+      },
+      "lastSessionId": "e0d78efb-5d3d-45d7-a801-4c669ceb8ab8",
+      "lastSessionMetrics": {
+        "frame_duration_ms_count": 10455,
+        "frame_duration_ms_min": 0.04561900000044261,
+        "frame_duration_ms_max": 56.34177499997895,
+        "frame_duration_ms_avg": 1.0321430284075592,
+        "frame_duration_ms_p50": 1.0774060000112513,
+        "frame_duration_ms_p95": 1.6268365000316407,
+        "frame_duration_ms_p99": 1.9193575000242333,
+        "pre_tool_hook_duration_ms_count": 14,
+        "pre_tool_hook_duration_ms_min": 0,
+        "pre_tool_hook_duration_ms_max": 2,
+        "pre_tool_hook_duration_ms_avg": 1,
+        "pre_tool_hook_duration_ms_p50": 1,
+        "pre_tool_hook_duration_ms_p95": 1.3499999999999996,
+        "pre_tool_hook_duration_ms_p99": 1.8699999999999992,
+        "hook_duration_ms_count": 6,
+        "hook_duration_ms_min": 0,
+        "hook_duration_ms_max": 2,
+        "hook_duration_ms_avg": 0.8333333333333334,
+        "hook_duration_ms_p50": 1,
+        "hook_duration_ms_p95": 1.75,
+        "hook_duration_ms_p99": 1.9500000000000002
+      },
+      "lastFpsAverage": 15.43,
+      "lastFpsLow1Pct": 523.76
+    },
+    "/home/qv/projects/bak/storage": {
+      "allowedTools": [],
+      "mcpContextUris": [],
+      "mcpServers": {},
+      "enabledMcpjsonServers": [],
+      "disabledMcpjsonServers": [],
+      "hasTrustDialogAccepted": true,
+      "projectOnboardingSeenCount": 0,
+      "hasClaudeMdExternalIncludesApproved": false,
+      "hasClaudeMdExternalIncludesWarningShown": false,
+      "lastCost": 0.280947,
+      "lastAPIDuration": 20922,
+      "lastAPIDurationWithoutRetries": 20914,
+      "lastToolDuration": 105,
+      "lastDuration": 141449,
+      "lastLinesAdded": 0,
+      "lastLinesRemoved": 0,
+      "lastTotalInputTokens": 90479,
+      "lastTotalOutputTokens": 634,
+      "lastTotalCacheCreationInputTokens": 0,
+      "lastTotalCacheReadInputTokens": 0,
+      "lastTotalWebSearchRequests": 0,
+      "lastModelUsage": {
+        "claude-sonnet-4.6": {
+          "inputTokens": 90479,
+          "outputTokens": 634,
+          "cacheReadInputTokens": 0,
+          "cacheCreationInputTokens": 0,
+          "webSearchRequests": 0,
+          "costUSD": 0.280947
+        }
+      },
+      "lastSessionId": "ffc6fd7e-4ccf-4646-a71f-3a7204161ca2",
+      "lastSessionMetrics": {
+        "frame_duration_ms_count": 201,
+        "frame_duration_ms_min": 0.05038799999965704,
+        "frame_duration_ms_max": 16.31272200000012,
+        "frame_duration_ms_avg": 1.0566558606966945,
+        "frame_duration_ms_p50": 0.970353000000614,
+        "frame_duration_ms_p95": 2.6723090000014054,
+        "frame_duration_ms_p99": 7.721087000000807
+      },
+      "lastFpsAverage": 3.84,
+      "lastFpsLow1Pct": 129.52
+    },
+    "/home/qv/projects/doctool": {
+      "allowedTools": [],
+      "mcpContextUris": [],
+      "mcpServers": {},
+      "enabledMcpjsonServers": [],
+      "disabledMcpjsonServers": [],
+      "hasTrustDialogAccepted": true,
+      "projectOnboardingSeenCount": 0,
+      "hasClaudeMdExternalIncludesApproved": false,
+      "hasClaudeMdExternalIncludesWarningShown": false,
+      "lastCost": 0.45028500000000005,
+      "lastAPIDuration": 40323,
+      "lastAPIDurationWithoutRetries": 40315,
+      "lastToolDuration": 294273,
+      "lastDuration": 6778991,
+      "lastLinesAdded": 0,
+      "lastLinesRemoved": 0,
+      "lastTotalInputTokens": 139760,
+      "lastTotalOutputTokens": 2067,
+      "lastTotalCacheCreationInputTokens": 0,
+      "lastTotalCacheReadInputTokens": 0,
+      "lastTotalWebSearchRequests": 0,
+      "lastFpsAverage": 0.85,
+      "lastFpsLow1Pct": 545.09,
+      "lastModelUsage": {
+        "claude-sonnet-4.6": {
+          "inputTokens": 139760,
+          "outputTokens": 2067,
+          "cacheReadInputTokens": 0,
+          "cacheCreationInputTokens": 0,
+          "webSearchRequests": 0,
+          "costUSD": 0.45028500000000005
+        }
+      },
+      "lastSessionId": "50300caf-88b8-4c5e-8ada-fae7f691ba0c",
+      "lastSessionMetrics": {
+        "frame_duration_ms_count": 5741,
+        "frame_duration_ms_min": 0.046900000001187436,
+        "frame_duration_ms_max": 30.410718000493944,
+        "frame_duration_ms_avg": 0.837151700399876,
+        "frame_duration_ms_p50": 0.8519189999860828,
+        "frame_duration_ms_p95": 1.088960400000087,
+        "frame_duration_ms_p99": 2.5424936500006696,
+        "pre_tool_hook_duration_ms_count": 5,
+        "pre_tool_hook_duration_ms_min": 1,
+        "pre_tool_hook_duration_ms_max": 1,
+        "pre_tool_hook_duration_ms_avg": 1,
+        "pre_tool_hook_duration_ms_p50": 1,
+        "pre_tool_hook_duration_ms_p95": 1,
+        "pre_tool_hook_duration_ms_p99": 1,
+        "hook_duration_ms_count": 1,
+        "hook_duration_ms_min": 1,
+        "hook_duration_ms_max": 1,
+        "hook_duration_ms_avg": 1,
+        "hook_duration_ms_p50": 1,
+        "hook_duration_ms_p95": 1,
+        "hook_duration_ms_p99": 1
+      }
+    },
+    "/home/qv/projects/cv": {
+      "allowedTools": [],
+      "mcpContextUris": [],
+      "mcpServers": {},
+      "enabledMcpjsonServers": [],
+      "disabledMcpjsonServers": [],
+      "hasTrustDialogAccepted": true,
+      "projectOnboardingSeenCount": 3,
+      "hasClaudeMdExternalIncludesApproved": false,
+      "hasClaudeMdExternalIncludesWarningShown": false,
+      "lastCost": 0.18406455,
+      "lastAPIDuration": 76499,
+      "lastAPIDurationWithoutRetries": 76491,
+      "lastToolDuration": 17,
+      "lastDuration": 1266097,
+      "lastLinesAdded": 2,
+      "lastLinesRemoved": 1,
+      "lastTotalInputTokens": 32,
+      "lastTotalOutputTokens": 2247,
+      "lastTotalCacheCreationInputTokens": 31021,
+      "lastTotalCacheReadInputTokens": 113116,
+      "lastTotalWebSearchRequests": 0,
+      "lastModelUsage": {
+        "claude-sonnet-4.6": {
+          "inputTokens": 32,
+          "outputTokens": 2247,
+          "cacheReadInputTokens": 113116,
+          "cacheCreationInputTokens": 31021,
+          "webSearchRequests": 0,
+          "costUSD": 0.18406455
+        }
+      },
+      "lastSessionId": "f5295fcf-7b42-4724-9f9a-e3ada074e85e",
+      "lastSessionMetrics": {
+        "frame_duration_ms_count": 1435,
+        "frame_duration_ms_min": 0.06234099999710452,
+        "frame_duration_ms_max": 39.09319099999266,
+        "frame_duration_ms_avg": 0.586510105923198,
+        "frame_duration_ms_p50": 0.40287100001296494,
+        "frame_duration_ms_p95": 0.6930267000061575,
+        "frame_duration_ms_p99": 4.408165829962525,
+        "pre_tool_hook_duration_ms_count": 2,
+        "pre_tool_hook_duration_ms_min": 0,
+        "pre_tool_hook_duration_ms_max": 0,
+        "pre_tool_hook_duration_ms_avg": 0,
+        "pre_tool_hook_duration_ms_p50": 0,
+        "pre_tool_hook_duration_ms_p95": 0,
+        "pre_tool_hook_duration_ms_p99": 0,
+        "hook_duration_ms_count": 2,
+        "hook_duration_ms_min": 0,
+        "hook_duration_ms_max": 2,
+        "hook_duration_ms_avg": 1,
+        "hook_duration_ms_p50": 1,
+        "hook_duration_ms_p95": 1.9,
+        "hook_duration_ms_p99": 1.98
+      },
+      "lastFpsAverage": 1.13,
+      "lastFpsLow1Pct": 225.62
+    },
+    "/home/qv/projects/qh": {
+      "allowedTools": [],
+      "mcpContextUris": [],
+      "mcpServers": {},
+      "enabledMcpjsonServers": [],
+      "disabledMcpjsonServers": [],
+      "hasTrustDialogAccepted": true,
+      "projectOnboardingSeenCount": 4,
+      "hasClaudeMdExternalIncludesApproved": false,
+      "hasClaudeMdExternalIncludesWarningShown": false,
+      "lastCost": 1.1537988,
+      "lastAPIDuration": 182427,
+      "lastAPIDurationWithoutRetries": 182397,
+      "lastToolDuration": 124969,
+      "lastDuration": 299937,
+      "lastLinesAdded": 4,
+      "lastLinesRemoved": 2,
+      "lastTotalInputTokens": 111,
+      "lastTotalOutputTokens": 9432,
+      "lastTotalCacheCreationInputTokens": 218276,
+      "lastTotalCacheReadInputTokens": 644836,
+      "lastTotalWebSearchRequests": 0,
+      "lastModelUsage": {
+        "claude-sonnet-4.6": {
+          "inputTokens": 18,
+          "outputTokens": 2017,
+          "cacheReadInputTokens": 239754,
+          "cacheCreationInputTokens": 36175,
+          "webSearchRequests": 0,
+          "costUSD": 0.23789145
+        },
+        "claude-haiku-4.5": {
+          "inputTokens": 93,
+          "outputTokens": 7415,
+          "cacheReadInputTokens": 405082,
+          "cacheCreationInputTokens": 182101,
+          "webSearchRequests": 0,
+          "costUSD": 0.91590735
+        }
+      },
+      "lastSessionId": "9a5303ce-30dd-42cb-8a4b-e90275f82f20",
+      "lastSessionMetrics": {
+        "frame_duration_ms_count": 3051,
+        "frame_duration_ms_min": 0.06318699999974342,
+        "frame_duration_ms_max": 13.011255999997957,
+        "frame_duration_ms_avg": 0.5583919364141104,
+        "frame_duration_ms_p50": 0.41955400000006193,
+        "frame_duration_ms_p95": 0.9499319499997657,
+        "frame_duration_ms_p99": 4.430314130008043,
+        "pre_tool_hook_duration_ms_count": 50,
+        "pre_tool_hook_duration_ms_min": 0,
+        "pre_tool_hook_duration_ms_max": 13,
+        "pre_tool_hook_duration_ms_avg": 0.3,
+        "pre_tool_hook_duration_ms_p50": 0,
+        "pre_tool_hook_duration_ms_p95": 0.5499999999999972,
+        "pre_tool_hook_duration_ms_p99": 7.119999999999976,
+        "hook_duration_ms_count": 42,
+        "hook_duration_ms_min": 0,
+        "hook_duration_ms_max": 2,
+        "hook_duration_ms_avg": 0.2619047619047619,
+        "hook_duration_ms_p50": 0,
+        "hook_duration_ms_p95": 1,
+        "hook_duration_ms_p99": 1.5899999999999963
+      },
+      "exampleFiles": [
+        "package.json",
+        "page.tsx",
+        "index.tsx",
+        "admin.api.ts",
+        "AdminDashboard.tsx"
+      ],
+      "exampleFilesGeneratedAt": 1773335927497,
+      "lastFpsAverage": 10.23,
+      "lastFpsLow1Pct": 218.4
+    },
+    "/home/qv/projects/qh/frontend": {
+      "allowedTools": [],
+      "mcpContextUris": [],
+      "mcpServers": {},
+      "enabledMcpjsonServers": [],
+      "disabledMcpjsonServers": [],
+      "hasTrustDialogAccepted": false,
+      "projectOnboardingSeenCount": 0,
+      "hasClaudeMdExternalIncludesApproved": false,
+      "hasClaudeMdExternalIncludesWarningShown": false,
+      "exampleFiles": [],
+      "lastCost": 146.58724544999973,
+      "lastAPIDuration": 15266962,
+      "lastAPIDurationWithoutRetries": 15266264,
+      "lastToolDuration": 4601265,
+      "lastDuration": 8180798,
+      "lastLinesAdded": 27756,
+      "lastLinesRemoved": 1828,
+      "lastTotalInputTokens": 4691,
+      "lastTotalOutputTokens": 880701,
+      "lastTotalCacheCreationInputTokens": 24988429,
+      "lastTotalCacheReadInputTokens": 59126000,
+      "lastTotalWebSearchRequests": 0,
+      "lastFpsAverage": 12.25,
+      "lastFpsLow1Pct": 272.58,
+      "lastModelUsage": {
+        "claude-sonnet-4.6": {
+          "inputTokens": 1034,
+          "outputTokens": 582724,
+          "cacheReadInputTokens": 37415426,
+          "cacheCreationInputTokens": 18618313,
+          "webSearchRequests": 0,
+          "costUSD": 89.78726354999992
+        },
+        "claude-opus-4-6": {
+          "inputTokens": 3551,
+          "outputTokens": 267482,
+          "cacheReadInputTokens": 20816696,
+          "cacheCreationInputTokens": 6029195,
+          "webSearchRequests": 0,
+          "costUSD": 54.79562175
+        },
+        "claude-haiku-4.5": {
+          "inputTokens": 106,
+          "outputTokens": 30495,
+          "cacheReadInputTokens": 893878,
+          "cacheCreationInputTokens": 340921,
+          "webSearchRequests": 0,
+          "costUSD": 2.00436015
+        }
+      },
+      "lastSessionId": "2c0fdb9d-de3d-4a3f-894a-b506b8c421c1",
+      "lastSessionMetrics": {
+        "frame_duration_ms_count": 100172,
+        "frame_duration_ms_min": 0.06223300000056042,
+        "frame_duration_ms_max": 296.15181200020015,
+        "frame_duration_ms_avg": 1.0865374252784992,
+        "frame_duration_ms_p50": 0.7571305001620203,
+        "frame_duration_ms_p95": 2.1955046000657603,
+        "frame_duration_ms_p99": 3.8028665897296743,
+        "pre_tool_hook_duration_ms_count": 1537,
+        "pre_tool_hook_duration_ms_min": 0,
+        "pre_tool_hook_duration_ms_max": 1,
+        "pre_tool_hook_duration_ms_avg": 0.0247234873129473,
+        "pre_tool_hook_duration_ms_p50": 0,
+        "pre_tool_hook_duration_ms_p95": 0,
+        "pre_tool_hook_duration_ms_p99": 1,
+        "hook_duration_ms_count": 881,
+        "hook_duration_ms_min": 0,
+        "hook_duration_ms_max": 7,
+        "hook_duration_ms_avg": 0.4540295119182747,
+        "hook_duration_ms_p50": 0,
+        "hook_duration_ms_p95": 1,
+        "hook_duration_ms_p99": 2
+      }
+    },
+    "/home/qv/projects/new_qh": {
+      "allowedTools": [],
+      "mcpContextUris": [],
+      "mcpServers": {},
+      "enabledMcpjsonServers": [],
+      "disabledMcpjsonServers": [],
+      "hasTrustDialogAccepted": true,
+      "projectOnboardingSeenCount": 0,
+      "hasClaudeMdExternalIncludesApproved": false,
+      "hasClaudeMdExternalIncludesWarningShown": false,
+      "lastCost": 1.13047875,
+      "lastAPIDuration": 421627,
+      "lastAPIDurationWithoutRetries": 421613,
+      "lastToolDuration": 581,
+      "lastDuration": 6273791,
+      "lastLinesAdded": 1096,
+      "lastLinesRemoved": 158,
+      "lastTotalInputTokens": 48,
+      "lastTotalOutputTokens": 20056,
+      "lastTotalCacheCreationInputTokens": 157037,
+      "lastTotalCacheReadInputTokens": 802020,
+      "lastTotalWebSearchRequests": 0,
+      "lastFpsAverage": 1.3,
+      "lastFpsLow1Pct": 463.04,
+      "lastModelUsage": {
+        "claude-sonnet-4.6": {
+          "inputTokens": 48,
+          "outputTokens": 20056,
+          "cacheReadInputTokens": 802020,
+          "cacheCreationInputTokens": 157037,
+          "webSearchRequests": 0,
+          "costUSD": 1.13047875
+        }
+      },
+      "lastSessionId": "02c6d2fc-a14e-4f5e-8f14-9abe9ecddcb9",
+      "lastSessionMetrics": {
+        "frame_duration_ms_count": 8130,
+        "frame_duration_ms_min": 0.06129300000611693,
+        "frame_duration_ms_max": 192.8356480000075,
+        "frame_duration_ms_avg": 1.0968412446497393,
+        "frame_duration_ms_p50": 0.7632850000227336,
+        "frame_duration_ms_p95": 1.8953282000089524,
+        "frame_duration_ms_p99": 2.10466694999719,
+        "pre_tool_hook_duration_ms_count": 22,
+        "pre_tool_hook_duration_ms_min": 0,
+        "pre_tool_hook_duration_ms_max": 1,
+        "pre_tool_hook_duration_ms_avg": 0.18181818181818182,
+        "pre_tool_hook_duration_ms_p50": 0,
+        "pre_tool_hook_duration_ms_p95": 1,
+        "pre_tool_hook_duration_ms_p99": 1,
+        "hook_duration_ms_count": 15,
+        "hook_duration_ms_min": 0,
+        "hook_duration_ms_max": 1,
+        "hook_duration_ms_avg": 0.3333333333333333,
+        "hook_duration_ms_p50": 0,
+        "hook_duration_ms_p95": 1,
+        "hook_duration_ms_p99": 1
+      }
+    },
+    "/home/qv/projects/demoqh": {
+      "allowedTools": [],
+      "mcpContextUris": [],
+      "mcpServers": {},
+      "enabledMcpjsonServers": [],
+      "disabledMcpjsonServers": [],
+      "hasTrustDialogAccepted": true,
+      "projectOnboardingSeenCount": 1,
+      "hasClaudeMdExternalIncludesApproved": false,
+      "hasClaudeMdExternalIncludesWarningShown": false,
+      "lastCost": 55.43232689999997,
+      "lastAPIDuration": 7629163,
+      "lastAPIDurationWithoutRetries": 7503238,
+      "lastToolDuration": 3016778,
+      "lastDuration": 89878974,
+      "lastLinesAdded": 11015,
+      "lastLinesRemoved": 833,
+      "lastTotalInputTokens": 5596,
+      "lastTotalOutputTokens": 388489,
+      "lastTotalCacheCreationInputTokens": 11739582,
+      "lastTotalCacheReadInputTokens": 18549238,
+      "lastTotalWebSearchRequests": 0,
+      "lastModelUsage": {
+        "claude-sonnet-4.6": {
+          "inputTokens": 626,
+          "outputTokens": 367673,
+          "cacheReadInputTokens": 17823161,
+          "cacheCreationInputTokens": 11041831,
+          "webSearchRequests": 0,
+          "costUSD": 52.27078754999997
+        },
+        "claude-haiku-4.5": {
+          "inputTokens": 4970,
+          "outputTokens": 20816,
+          "cacheReadInputTokens": 726077,
+          "cacheCreationInputTokens": 697751,
+          "webSearchRequests": 0,
+          "costUSD": 3.1615393500000004
+        }
+      },
+      "lastSessionId": "c312edf7-d475-4c3d-99a2-d4b8a8c67260",
+      "lastSessionMetrics": {
+        "frame_duration_ms_count": 110379,
+        "frame_duration_ms_min": 0.05780899990350008,
+        "frame_duration_ms_max": 1953.293152000755,
+        "frame_duration_ms_avg": 3.428945457277727,
+        "frame_duration_ms_p50": 1.2325885000173002,
+        "frame_duration_ms_p95": 4.870325599703936,
+        "frame_duration_ms_p99": 6.600181331038473,
+        "pre_tool_hook_duration_ms_count": 568,
+        "pre_tool_hook_duration_ms_min": 0,
+        "pre_tool_hook_duration_ms_max": 1,
+        "pre_tool_hook_duration_ms_avg": 0.04401408450704225,
+        "pre_tool_hook_duration_ms_p50": 0,
+        "pre_tool_hook_duration_ms_p95": 0,
+        "pre_tool_hook_duration_ms_p99": 1,
+        "hook_duration_ms_count": 342,
+        "hook_duration_ms_min": 0,
+        "hook_duration_ms_max": 2,
+        "hook_duration_ms_avg": 0.13157894736842105,
+        "hook_duration_ms_p50": 0,
+        "hook_duration_ms_p95": 1,
+        "hook_duration_ms_p99": 1
+      },
+      "lastFpsAverage": 1.23,
+      "lastFpsLow1Pct": 147.4
+    },
+    "/home/qv/projects/onv": {
+      "allowedTools": [],
+      "mcpContextUris": [],
+      "mcpServers": {},
+      "enabledMcpjsonServers": [],
+      "disabledMcpjsonServers": [],
+      "hasTrustDialogAccepted": true,
+      "projectOnboardingSeenCount": 2,
+      "hasClaudeMdExternalIncludesApproved": false,
+      "hasClaudeMdExternalIncludesWarningShown": false,
+      "lastCost": 49.20565380000004,
+      "lastAPIDuration": 4377559,
+      "lastAPIDurationWithoutRetries": 4377074,
+      "lastToolDuration": 1039304,
+      "lastDuration": 8573126,
+      "lastLinesAdded": 4211,
+      "lastLinesRemoved": 639,
+      "lastTotalInputTokens": 3379,
+      "lastTotalOutputTokens": 196967,
+      "lastTotalCacheCreationInputTokens": 11217046,
+      "lastTotalCacheReadInputTokens": 13923631,
+      "lastTotalWebSearchRequests": 0,
+      "lastFpsAverage": 9.55,
+      "lastFpsLow1Pct": 13.36,
+      "lastModelUsage": {
+        "claude-sonnet-4.6": {
+          "inputTokens": 446,
+          "outputTokens": 179247,
+          "cacheReadInputTokens": 13858182,
+          "cacheCreationInputTokens": 11069989,
+          "webSearchRequests": 0,
+          "costUSD": 48.35995635000005
+        },
+        "claude-haiku-4.5": {
+          "inputTokens": 2933,
+          "outputTokens": 17720,
+          "cacheReadInputTokens": 65449,
+          "cacheCreationInputTokens": 147057,
+          "webSearchRequests": 0,
+          "costUSD": 0.84569745
+        }
+      },
+      "lastSessionId": "a678214f-efb8-4461-87c2-a68c01e833cb",
+      "lastSessionMetrics": {
+        "frame_duration_ms_count": 81847,
+        "frame_duration_ms_min": 0.06587099999887869,
+        "frame_duration_ms_max": 1885.5785630000755,
+        "frame_duration_ms_avg": 8.743976687979139,
+        "frame_duration_ms_p50": 2.9830734997522086,
+        "frame_duration_ms_p95": 29.58615754977798,
+        "frame_duration_ms_p99": 70.61544849995519,
+        "pre_tool_hook_duration_ms_count": 253,
+        "pre_tool_hook_duration_ms_min": 0,
+        "pre_tool_hook_duration_ms_max": 1,
+        "pre_tool_hook_duration_ms_avg": 0.019762845849802372,
+        "pre_tool_hook_duration_ms_p50": 0,
+        "pre_tool_hook_duration_ms_p95": 0,
+        "pre_tool_hook_duration_ms_p99": 1,
+        "hook_duration_ms_count": 98,
+        "hook_duration_ms_min": 0,
+        "hook_duration_ms_max": 2,
+        "hook_duration_ms_avg": 0.3469387755102041,
+        "hook_duration_ms_p50": 0,
+        "hook_duration_ms_p95": 1,
+        "hook_duration_ms_p99": 2
+      }
+    },
+    "/home/qv/projects/qrtsp_scaner": {
+      "allowedTools": [],
+      "mcpContextUris": [],
+      "mcpServers": {},
+      "enabledMcpjsonServers": [],
+      "disabledMcpjsonServers": [],
+      "hasTrustDialogAccepted": true,
+      "projectOnboardingSeenCount": 0,
+      "hasClaudeMdExternalIncludesApproved": false,
+      "hasClaudeMdExternalIncludesWarningShown": false,
+      "lastCost": 11.630504399999996,
+      "lastAPIDuration": 2227931,
+      "lastAPIDurationWithoutRetries": 1832936,
+      "lastToolDuration": 2225554,
+      "lastDuration": 18408762,
+      "lastLinesAdded": 759,
+      "lastLinesRemoved": 35,
+      "lastTotalInputTokens": 298,
+      "lastTotalOutputTokens": 85136,
+      "lastTotalCacheCreationInputTokens": 2356630,
+      "lastTotalCacheReadInputTokens": 5050693,
+      "lastTotalWebSearchRequests": 0,
+      "lastFpsAverage": 3.63,
+      "lastFpsLow1Pct": 31.38,
+      "lastModelUsage": {
+        "claude-sonnet-4.6": {
+          "inputTokens": 249,
+          "outputTokens": 52627,
+          "cacheReadInputTokens": 4563766,
+          "cacheCreationInputTokens": 2116612,
+          "webSearchRequests": 0,
+          "costUSD": 10.096576799999998
+        },
+        "claude-haiku-4.5": {
+          "inputTokens": 49,
+          "outputTokens": 32509,
+          "cacheReadInputTokens": 486927,
+          "cacheCreationInputTokens": 240018,
+          "webSearchRequests": 0,
+          "costUSD": 1.5339276000000002
+        }
+      },
+      "lastSessionId": "e04a58cf-a3cc-4896-8812-34bb26dbbdba",
+      "lastSessionMetrics": {
+        "frame_duration_ms_count": 66859,
+        "frame_duration_ms_min": 0.072340999962762,
+        "frame_duration_ms_max": 1288.8483679993078,
+        "frame_duration_ms_avg": 4.558449481743938,
+        "frame_duration_ms_p50": 2.4293879996985197,
+        "frame_duration_ms_p95": 13.561001699790324,
+        "frame_duration_ms_p99": 35.35406205004081,
+        "pre_tool_hook_duration_ms_count": 83,
+        "pre_tool_hook_duration_ms_min": 0,
+        "pre_tool_hook_duration_ms_max": 62,
+        "pre_tool_hook_duration_ms_avg": 2.4939759036144578,
+        "pre_tool_hook_duration_ms_p50": 0,
+        "pre_tool_hook_duration_ms_p95": 21.599999999999966,
+        "pre_tool_hook_duration_ms_p99": 39.8599999999998,
+        "hook_duration_ms_count": 18,
+        "hook_duration_ms_min": 0,
+        "hook_duration_ms_max": 4,
+        "hook_duration_ms_avg": 0.7222222222222222,
+        "hook_duration_ms_p50": 0,
+        "hook_duration_ms_p95": 2.299999999999997,
+        "hook_duration_ms_p99": 3.6599999999999966
+      }
+    },
+    "/home/qv/projects/vms_core": {
+      "allowedTools": [],
+      "mcpContextUris": [],
+      "mcpServers": {},
+      "enabledMcpjsonServers": [],
+      "disabledMcpjsonServers": [],
+      "hasTrustDialogAccepted": true,
+      "projectOnboardingSeenCount": 0,
+      "hasClaudeMdExternalIncludesApproved": false,
+      "hasClaudeMdExternalIncludesWarningShown": false,
+      "exampleFiles": [
+        "camera_manager.py",
+        "multi-branch.yaml",
+        "logs.txt",
+        "test_multi_branch_video.py",
+        "config.yaml"
+      ],
+      "exampleFilesGeneratedAt": 1773827604475,
+      "hasCompletedProjectOnboarding": true,
+      "lastCost": 2.185005149999999,
+      "lastAPIDuration": 970394,
+      "lastAPIDurationWithoutRetries": 970345,
+      "lastToolDuration": 38070,
+      "lastDuration": 25908540,
+      "lastLinesAdded": 2,
+      "lastLinesRemoved": 0,
+      "lastTotalInputTokens": 74,
+      "lastTotalOutputTokens": 20626,
+      "lastTotalCacheCreationInputTokens": 392361,
+      "lastTotalCacheReadInputTokens": 1346798,
+      "lastTotalWebSearchRequests": 0,
+      "lastModelUsage": {
+        "claude-sonnet-4.6": {
+          "inputTokens": 74,
+          "outputTokens": 20626,
+          "cacheReadInputTokens": 1346798,
+          "cacheCreationInputTokens": 392361,
+          "webSearchRequests": 0,
+          "costUSD": 2.185005149999999
+        }
+      },
+      "lastSessionId": "db538d91-8c4c-4afb-afff-67c244cf6b26",
+      "lastSessionMetrics": {
+        "frame_duration_ms_count": 30,
+        "frame_duration_ms_min": 0.09269700000004377,
+        "frame_duration_ms_max": 85.24416799999926,
+        "frame_duration_ms_avg": 6.85024700000024,
+        "frame_duration_ms_p50": 1.2597150000000283,
+        "frame_duration_ms_p95": 32.24831630000106,
+        "frame_duration_ms_p99": 70.95742819999985
+      },
+      "lastFpsAverage": 2.2,
+      "lastFpsLow1Pct": 11.73
+    },
+    "/home/qv/projects/rtsp_scanner": {
+      "allowedTools": [],
+      "mcpContextUris": [],
+      "mcpServers": {},
+      "enabledMcpjsonServers": [],
+      "disabledMcpjsonServers": [],
+      "hasTrustDialogAccepted": true,
+      "projectOnboardingSeenCount": 0,
+      "hasClaudeMdExternalIncludesApproved": false,
+      "hasClaudeMdExternalIncludesWarningShown": false,
+      "lastCost": 0.5703651,
+      "lastAPIDuration": 72076,
+      "lastAPIDurationWithoutRetries": 72057,
+      "lastToolDuration": 4330,
+      "lastDuration": 57551425,
+      "lastLinesAdded": 0,
+      "lastLinesRemoved": 0,
+      "lastTotalInputTokens": 33,
+      "lastTotalOutputTokens": 2302,
+      "lastTotalCacheCreationInputTokens": 123714,
+      "lastTotalCacheReadInputTokens": 239362,
+      "lastTotalWebSearchRequests": 0,
+      "lastFpsAverage": 0.03,
+      "lastFpsLow1Pct": 52.59,
+      "lastModelUsage": {
+        "claude-sonnet-4.6": {
+          "inputTokens": 33,
+          "outputTokens": 2302,
+          "cacheReadInputTokens": 239362,
+          "cacheCreationInputTokens": 123714,
+          "webSearchRequests": 0,
+          "costUSD": 0.5703651
+        }
+      },
+      "lastSessionId": "de175beb-0bca-4d88-895a-4e59873aab2d",
+      "lastSessionMetrics": {
+        "frame_duration_ms_count": 1509,
+        "frame_duration_ms_min": 0.06776299999910407,
+        "frame_duration_ms_max": 60.679890000028536,
+        "frame_duration_ms_avg": 1.008760204766329,
+        "frame_duration_ms_p50": 0.5395320000025094,
+        "frame_duration_ms_p95": 2.1169920500207655,
+        "frame_duration_ms_p99": 15.008215289999171,
+        "pre_tool_hook_duration_ms_count": 14,
+        "pre_tool_hook_duration_ms_min": 0,
+        "pre_tool_hook_duration_ms_max": 1,
+        "pre_tool_hook_duration_ms_avg": 0.21428571428571427,
+        "pre_tool_hook_duration_ms_p50": 0,
+        "pre_tool_hook_duration_ms_p95": 1,
+        "pre_tool_hook_duration_ms_p99": 1
+      }
+    },
+    "/home/qv/projects/vms_proposal": {
+      "allowedTools": [],
+      "mcpContextUris": [],
+      "mcpServers": {},
+      "enabledMcpjsonServers": [],
+      "disabledMcpjsonServers": [],
+      "hasTrustDialogAccepted": true,
+      "projectOnboardingSeenCount": 4,
+      "hasClaudeMdExternalIncludesApproved": false,
+      "hasClaudeMdExternalIncludesWarningShown": false,
+      "lastCost": 26.338657499999993,
+      "lastAPIDuration": 2867240,
+      "lastAPIDurationWithoutRetries": 2867111,
+      "lastToolDuration": 1123260,
+      "lastDuration": 577572784,
+      "lastLinesAdded": 762,
+      "lastLinesRemoved": 1116,
+      "lastTotalInputTokens": 452,
+      "lastTotalOutputTokens": 126924,
+      "lastTotalCacheCreationInputTokens": 6070656,
+      "lastTotalCacheReadInputTokens": 5561605,
+      "lastTotalWebSearchRequests": 0,
+      "lastModelUsage": {
+        "claude-sonnet-4.6": {
+          "inputTokens": 382,
+          "outputTokens": 105198,
+          "cacheReadInputTokens": 5496889,
+          "cacheCreationInputTokens": 5775320,
+          "webSearchRequests": 0,
+          "costUSD": 24.88563269999999
+        },
+        "claude-haiku-4.5": {
+          "inputTokens": 70,
+          "outputTokens": 21726,
+          "cacheReadInputTokens": 64716,
+          "cacheCreationInputTokens": 295336,
+          "webSearchRequests": 0,
+          "costUSD": 1.4530248000000001
+        }
+      },
+      "lastSessionId": "461012f4-cf3c-48bf-8fa0-52e690cea594",
+      "lastSessionMetrics": {
+        "frame_duration_ms_count": 48628,
+        "frame_duration_ms_min": 0.05938700001570396,
+        "frame_duration_ms_max": 742.4005039930344,
+        "frame_duration_ms_avg": 8.33179054960682,
+        "frame_duration_ms_p50": 4.124527500011027,
+        "frame_duration_ms_p95": 6.563116699969394,
+        "frame_duration_ms_p99": 82.5465115694581,
+        "pre_tool_hook_duration_ms_count": 156,
+        "pre_tool_hook_duration_ms_min": 0,
+        "pre_tool_hook_duration_ms_max": 1,
+        "pre_tool_hook_duration_ms_avg": 0.05128205128205128,
+        "pre_tool_hook_duration_ms_p50": 0,
+        "pre_tool_hook_duration_ms_p95": 0.25,
+        "pre_tool_hook_duration_ms_p99": 1,
+        "hook_duration_ms_count": 133,
+        "hook_duration_ms_min": 0,
+        "hook_duration_ms_max": 3,
+        "hook_duration_ms_avg": 0.2706766917293233,
+        "hook_duration_ms_p50": 0,
+        "hook_duration_ms_p95": 1,
+        "hook_duration_ms_p99": 1.6800000000000068
+      },
+      "lastFpsAverage": 0.08,
+      "lastFpsLow1Pct": 11.51,
+      "exampleFiles": [
+        "build_proposal.sh",
+        "arch_overview.drawio.png",
+        "proposal.docx",
+        "kb1.drawio.png",
+        "kb2.drawio.png"
+      ],
+      "exampleFilesGeneratedAt": 1774112805354
+    },
+    "/home/qv/projects/llm_roadmap": {
+      "allowedTools": [],
+      "mcpContextUris": [],
+      "mcpServers": {},
+      "enabledMcpjsonServers": [],
+      "disabledMcpjsonServers": [],
+      "hasTrustDialogAccepted": true,
+      "projectOnboardingSeenCount": 12,
+      "hasClaudeMdExternalIncludesApproved": false,
+      "hasClaudeMdExternalIncludesWarningShown": false,
+      "lastCost": 1.8404957999999998,
+      "lastAPIDuration": 723832,
+      "lastAPIDurationWithoutRetries": 723750,
+      "lastToolDuration": 2060372,
+      "lastDuration": 19444604,
+      "lastLinesAdded": 2686,
+      "lastLinesRemoved": 0,
+      "lastTotalInputTokens": 226,
+      "lastTotalOutputTokens": 44113,
+      "lastTotalCacheCreationInputTokens": 281864,
+      "lastTotalCacheReadInputTokens": 403776,
+      "lastTotalWebSearchRequests": 0,
+      "lastModelUsage": {
+        "claude-sonnet-4.6": {
+          "inputTokens": 43,
+          "outputTokens": 41251,
+          "cacheReadInputTokens": 403776,
+          "cacheCreationInputTokens": 281864,
+          "webSearchRequests": 0,
+          "costUSD": 1.7970167999999997
+        },
+        "claude-haiku-4.5": {
+          "inputTokens": 183,
+          "outputTokens": 2862,
+          "cacheReadInputTokens": 0,
+          "cacheCreationInputTokens": 0,
+          "webSearchRequests": 0,
+          "costUSD": 0.043479
+        }
+      },
+      "lastSessionId": "dddf5424-6c33-4a1c-aabe-6290c6764c31",
+      "lastSessionMetrics": {
+        "frame_duration_ms_count": 30472,
+        "frame_duration_ms_min": 0.05373400000098627,
+        "frame_duration_ms_max": 23.297402001917362,
+        "frame_duration_ms_avg": 0.8809994641636909,
+        "frame_duration_ms_p50": 0.9135250000108499,
+        "frame_duration_ms_p95": 1.025055149925174,
+        "frame_duration_ms_p99": 1.3420611600636028,
+        "pre_tool_hook_duration_ms_count": 28,
+        "pre_tool_hook_duration_ms_min": 0,
+        "pre_tool_hook_duration_ms_max": 1,
+        "pre_tool_hook_duration_ms_avg": 0.03571428571428571,
+        "pre_tool_hook_duration_ms_p50": 0,
+        "pre_tool_hook_duration_ms_p95": 0,
+        "pre_tool_hook_duration_ms_p99": 0.7300000000000004,
+        "hook_duration_ms_count": 17,
+        "hook_duration_ms_min": 0,
+        "hook_duration_ms_max": 1,
+        "hook_duration_ms_avg": 0.4117647058823529,
+        "hook_duration_ms_p50": 0,
+        "hook_duration_ms_p95": 1,
+        "hook_duration_ms_p99": 1
+      },
+      "lastFpsAverage": 1.59,
+      "lastFpsLow1Pct": 722.64
+    }
+  },
+  "lastReleaseNotesSeen": "2.1.81",
+  "thinkingMigrationComplete": true,
+  "lastPlanModeUse": 1774110571267,
+  "feedbackSurveyState": {
+    "lastShownTime": 1773975976565
+  },
+  "claudeCodeFirstTokenDate": "2025-12-03T03:13:17.630424Z",
+  "anonymousId": "claudecode.v1.52d0ab5b-9ec3-4781-bdca-296e6f356559",
+  "hasShownOpus45Notice": {
+    "d68d2dc2-2f40-43f3-99ea-3ddac502f68b": true
+  },
+  "s1mAccessCache": {
+    "d68d2dc2-2f40-43f3-99ea-3ddac502f68b": {
+      "hasAccess": false,
+      "hasAccessNotAsDefault": false,
+      "timestamp": 1768200345594
+    }
+  },
+  "hasUsedBackslashReturn": true,
+  "hasIdeOnboardingBeenShown": {
+    "vscode": true
+  },
+  "oauthAccount": {
+    "accountUuid": "2bdc31eb-1d22-442c-92ac-e626380d6f15",
+    "emailAddress": "thangdz2305@gmail.com",
+    "organizationUuid": "d68d2dc2-2f40-43f3-99ea-3ddac502f68b",
+    "hasExtraUsageEnabled": false,
+    "displayName": "thangdz",
+    "organizationRole": "admin",
+    "workspaceRole": null,
+    "organizationName": "thangdz2305@gmail.com's Organization"
+  },
+  "groveConfigCache": {
+    "2bdc31eb-1d22-442c-92ac-e626380d6f15": {
+      "grove_enabled": true,
+      "timestamp": 1767848944111
+    }
+  },
+  "opusProMigrationComplete": true,
+  "cachedChromeExtensionInstalled": false,
+  "skillUsage": {
+    "init": {
+      "usageCount": 5,
+      "lastUsedAt": 1770265003931
+    },
+    "dev-browser": {
+      "usageCount": 35,
+      "lastUsedAt": 1774322120157
+    },
+    "refactor": {
+      "usageCount": 9,
+      "lastUsedAt": 1769675636797
+    },
+    "debug-frontend": {
+      "usageCount": 4,
+      "lastUsedAt": 1773386199371
+    },
+    "dev-browser:dev-browser": {
+      "usageCount": 3,
+      "lastUsedAt": 1769669045485
+    },
+    "ui-ux-pro-max": {
+      "usageCount": 18,
+      "lastUsedAt": 1773845054804
+    },
+    "ui-ux-pro-max:ui-ux-pro-max": {
+      "usageCount": 1,
+      "lastUsedAt": 1769621737493
+    },
+    "code-review": {
+      "usageCount": 5,
+      "lastUsedAt": 1774103691632
+    },
+    "docs:init": {
+      "usageCount": 1,
+      "lastUsedAt": 1769956779258
+    },
+    "fix:hard": {
+      "usageCount": 1,
+      "lastUsedAt": 1769957558776
+    },
+    "code": {
+      "usageCount": 1,
+      "lastUsedAt": 1769957851632
+    },
+    "extract_md": {
+      "usageCount": 3,
+      "lastUsedAt": 1773227119200
+    },
+    "claude-api": {
+      "usageCount": 1,
+      "lastUsedAt": 1773803376794
+    },
+    "claude-mermaid:mermaid-diagrams": {
+      "usageCount": 4,
+      "lastUsedAt": 1773972228147
+    },
+    "update-config": {
+      "usageCount": 2,
+      "lastUsedAt": 1773975645968
+    }
+  },
+  "clientDataCache": {
+    "data": null,
+    "timestamp": 1772441520274
+  },
+  "hasShownOpus46Notice": {
+    "d68d2dc2-2f40-43f3-99ea-3ddac502f68b": true
+  },
+  "showSpinnerTree": false,
+  "sonnet1m45MigrationComplete": true,
+  "birthdayHatAnimationCount": 3,
+  "toolUsage": {
+    "Bash": {
+      "usageCount": 107,
+      "lastUsedAt": 1773067636585
+    },
+    "Task": {
+      "usageCount": 8,
+      "lastUsedAt": 1772004462326
+    },
+    "Read": {
+      "usageCount": 85,
+      "lastUsedAt": 1773067974403
+    },
+    "Grep": {
+      "usageCount": 19,
+      "lastUsedAt": 1773068097621
+    },
+    "Edit": {
+      "usageCount": 62,
+      "lastUsedAt": 1773068142971
+    },
+    "TaskCreate": {
+      "usageCount": 1,
+      "lastUsedAt": 1771902677136
+    },
+    "TaskUpdate": {
+      "usageCount": 2,
+      "lastUsedAt": 1771903216112
+    },
+    "Glob": {
+      "usageCount": 9,
+      "lastUsedAt": 1773067624881
+    },
+    "TaskList": {
+      "usageCount": 5,
+      "lastUsedAt": 1772004427808
+    },
+    "Write": {
+      "usageCount": 2,
+      "lastUsedAt": 1772500711758
+    },
+    "Agent": {
+      "usageCount": 3,
+      "lastUsedAt": 1772500899574
+    },
+    "Skill": {
+      "usageCount": 2,
+      "lastUsedAt": 1772503954109
+    },
+    "AskUserQuestion": {
+      "usageCount": 1,
+      "lastUsedAt": 1772502123227
+    }
+  },
+  "ideHintShownCount": 5,
+  "opus1mMergeNoticeSeenCount": 6
+}

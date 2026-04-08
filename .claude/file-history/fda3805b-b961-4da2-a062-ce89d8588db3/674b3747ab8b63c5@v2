@@ -1,0 +1,192 @@
+# Ý tưởng kiến trúc Frontend — Multi-Agent + Module hóa theo Role
+
+---
+
+## Bài toán thực sự cần giải
+
+Không phải bài toán kỹ thuật. Là bài toán quản lý context cho AI.
+
+AI viết sai không phải vì nó kém — mà vì nó đang giữ quá nhiều context không liên quan trong cùng một lúc.
+
+---
+
+## Ý tưởng trung tâm — "Ô cách ly"
+
+Mỗi Role trong mỗi Module là một ô cách ly hoàn toàn.
+
+```
+Module Exam
+├── Ô Teacher   ← Agent A chỉ nhìn thấy ô này
+└── Ô Student   ← Agent B chỉ nhìn thấy ô này
+```
+
+Agent không bao giờ nhìn sang ô khác. Đây là nguyên tắc duy nhất cần bảo vệ nghiêm nhất.
+
+---
+
+## Cấu trúc thư mục
+
+Cấu trúc thư mục phản ánh đúng mô hình tư duy, không phản ánh technical layer.
+
+```
+src/
+├── core/               Hạ tầng dùng chung — làm 1 lần, không sửa khi thêm module
+│
+├── mocks/              Toàn bộ data giả tập trung 1 chỗ duy nhất
+│
+├── modules/
+│   └── exam/           Ranh giới module
+│       ├── _shared/    Thứ gì THỰC SỰ dùng chung giữa các role
+│       ├── teacher/    Ô Teacher — agent A làm toàn bộ đây
+│       └── student/    Ô Student — agent B làm toàn bộ đây
+│
+└── docs/               Toàn bộ Markdown spec cho AI agent
+    ├── project.md
+    └── modules/
+        └── exam/
+            ├── overview.md
+            ├── teacher.md
+            └── student.md
+```
+
+Nguyên tắc đặt tên thư mục phản ánh role thật. Không đặt tên `pages/`, `components/` ở cấp module — những tên đó thuộc về bên trong từng ô role.
+
+---
+
+## 3 tầng tài liệu Markdown
+
+Thay vì 1 file lớn, chia thành 3 tầng. Mỗi agent chỉ nhận đúng tầng cần thiết.
+
+```
+Tầng 1 — Hệ thống          Ai cũng đọc, không ai sửa
+         project.md         Quy tắc, tech stack, cấu trúc thư mục
+
+Tầng 2 — Module             Agent phụ trách module đọc
+         exam/overview.md   Entities, quan hệ, ranh giới module
+
+Tầng 3 — Role               Agent phụ trách role đọc
+         exam/teacher.md    Task, phạm vi, được làm gì / không được làm gì
+         exam/student.md
+```
+
+Agent Teacher của module Exam không bao giờ nhận `student.md` hay bất kỳ file của module khác.
+
+---
+
+## Nội dung bắt buộc trong mỗi file Markdown spec
+
+Mỗi file spec cho agent cần có 4 mục theo đúng thứ tự này:
+
+```
+1. BỐI CẢNH        Mô tả ngắn module này làm gì, ai dùng
+2. PHẠM VI         Được làm thư mục nào, file nào
+3. VÙNG CẤM        Tuyệt đối không được đụng vào đâu
+4. GIAO DIỆN       Hook / component nhận gì, trả gì (thỏa thuận với agent khác)
+```
+
+Mục VÙNG CẤM quan trọng không kém mục nhiệm vụ. Agent "nhiệt tình" thường là nguồn gốc của conflict.
+
+---
+
+## Vấn đề của `_shared/`
+
+Đây là điểm nguy hiểm nhất — mọi người đều muốn để thứ gì đó vào shared.
+
+Áp dụng quy tắc **"3 lần mới được shared"**:
+
+```
+Nếu chỉ 1 role dùng               → để trong ô của role đó
+Nếu 2 role trong cùng module dùng → vẫn để ở role dùng trước, role kia import
+Nếu 3+ role hoặc module khác dùng → mới chuyển vào _shared hoặc core
+```
+
+Tránh tình trạng `_shared` phình to thành bãi rác chung.
+
+---
+
+## Cơ chế thêm module mới không phá cũ
+
+Module không được "gọi vào" từ bên ngoài — module tự "thông báo" sự tồn tại của mình.
+
+```
+Cách tệ:   App biết hết các module
+           → thêm module phải sửa App
+
+Cách tốt:  Module tự khai báo mình vào một bảng đăng ký
+           App chỉ đọc bảng đó
+           → không cần biết module là gì
+```
+
+Thêm module mới = thêm 1 file khai báo + 1 dòng import. Không chạm vào bất cứ thứ gì đã có.
+
+---
+
+## Ranh giới giữa UI và Data
+
+Hook là bức tường ngăn cách giữa UI và nguồn data.
+
+```
+UI      chỉ biết gọi hook → nhận data về → render
+Hook    bên trong dùng data giả hay API thật là việc của hook
+```
+
+Lợi ích kép:
+- Agent viết UI và agent viết hook có thể làm song song
+- Khi API thật ra đời, chỉ thay phần bên trong hook, không đụng UI
+
+Điều kiện để song song được: **shape của hook output phải được thỏa thuận trước** khi bất kỳ agent nào bắt đầu viết.
+
+---
+
+## Quản lý data giả (FE-only)
+
+Toàn bộ data giả tập trung tại `mocks/db.ts` — một nơi duy nhất.
+
+```
+Không được:  Component tự bịa data bên trong mình
+Không được:  Mỗi hook tự tạo array giả riêng
+Phải:        Hook đọc từ mocks/db.ts
+```
+
+Khi API thật ra đời, chỉ thay phần bên trong hook. Mọi thứ còn lại giữ nguyên.
+
+---
+
+## Thứ tự implement tránh blocking
+
+```
+Không nên:
+  Module A xong → Module B xong → Module C...
+  (tuần tự, chậm, agent nhàn rỗi)
+
+Nên:
+  Giai đoạn 1   Core + bảng đăng ký                  1 agent, làm 1 lần duy nhất
+  Giai đoạn 2   Mỗi module: types + giao diện hook    song song giữa các module
+  Giai đoạn 3   Từng ô role trong mỗi module          hoàn toàn song song
+```
+
+---
+
+## Phân công agent
+
+```
+Agent          Nhận context                              Làm gì
+───────────────────────────────────────────────────────────────────────
+Infra          project.md                                core/, mocks/, bảng đăng ký
+Exam-API       project.md + exam/overview.md             _shared/, types, giao diện hook
+Exam-Teacher   project.md + overview.md + teacher.md     teacher/ toàn bộ
+Exam-Student   project.md + overview.md + student.md     student/ toàn bộ
+```
+
+Khi thêm module mới: tạo thêm nhóm agent tương tự, không đụng nhóm cũ.
+
+---
+
+## 4 ý tưởng cốt lõi
+
+| Ý tưởng | Giải quyết vấn đề |
+|---|---|
+| Ô cách ly theo Role | Agent không bị nhiễu context của nhau |
+| 3 tầng Markdown | Mỗi agent nhận đúng lượng thông tin cần thiết |
+| Module tự khai báo | Thêm mới không phá cũ |
+| Thỏa thuận giao diện trước | Nhiều agent làm song song không bị chờ nhau |

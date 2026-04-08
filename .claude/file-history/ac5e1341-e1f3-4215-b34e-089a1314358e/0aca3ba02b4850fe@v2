@@ -1,0 +1,77 @@
+#!/usr/bin/env python3
+"""
+make_reference.py
+Tạo reference.docx từ pandoc default, sau đó patch Table style
+để tất cả table trong docx xuất ra đều có border đầy đủ.
+
+Sử dụng: python3 make_reference.py
+Output:  ./reference.docx
+"""
+
+import subprocess, zipfile, shutil, re, os, sys
+from pathlib import Path
+
+OUT = Path(__file__).parent / "reference.docx"
+TMP = Path("/tmp/vms_ref_work")
+
+# ── Lấy default reference.docx từ pandoc ─────────────────────────────────────
+raw = subprocess.check_output(["pandoc", "--print-default-data-file", "reference.docx"])
+TMP.mkdir(parents=True, exist_ok=True)
+base_docx = TMP / "base.docx"
+base_docx.write_bytes(raw)
+
+# ── Giải nén ──────────────────────────────────────────────────────────────────
+extract_dir = TMP / "extracted"
+if extract_dir.exists():
+    shutil.rmtree(extract_dir)
+with zipfile.ZipFile(base_docx) as z:
+    z.extractall(extract_dir)
+
+# ── Patch styles.xml ──────────────────────────────────────────────────────────
+styles_path = extract_dir / "word" / "styles.xml"
+xml = styles_path.read_text(encoding="utf-8")
+
+# Border XML sẽ chèn vào <w:tblPr> của Table style
+BORDER_ATTRS = 'w:val="single" w:sz="4" w:space="0" w:color="000000"'
+TABLE_BORDERS = f"""
+      <w:tblBorders>
+        <w:top {BORDER_ATTRS}/>
+        <w:left {BORDER_ATTRS}/>
+        <w:bottom {BORDER_ATTRS}/>
+        <w:right {BORDER_ATTRS}/>
+        <w:insideH {BORDER_ATTRS}/>
+        <w:insideV {BORDER_ATTRS}/>
+      </w:tblBorders>"""
+
+# Tìm <w:tblPr> bên trong Table style rồi chèn border ngay sau thẻ mở
+def patch_table_style(xml: str) -> str:
+    # Chỉ patch đúng block <w:style ... styleId="Table"> ... </w:style>
+    def replacer(m):
+        block = m.group(0)
+        # Chèn TABLE_BORDERS ngay sau <w:tblPr> đầu tiên trong block
+        if "<w:tblBorders>" in block:
+            return block  # đã có border, không làm gì
+        patched = block.replace("<w:tblPr>", "<w:tblPr>" + TABLE_BORDERS, 1)
+        return patched
+
+    return re.sub(
+        r'<w:style\b[^>]*w:styleId="Table"[^>]*>.*?</w:style>',
+        replacer,
+        xml,
+        flags=re.DOTALL,
+    )
+
+xml = patch_table_style(xml)
+styles_path.write_text(xml, encoding="utf-8")
+print("✓ Patched styles.xml")
+
+# ── Repack thành reference.docx ───────────────────────────────────────────────
+if OUT.exists():
+    OUT.unlink()
+with zipfile.ZipFile(OUT, "w", zipfile.ZIP_DEFLATED) as zout:
+    for f in sorted(extract_dir.rglob("*")):
+        if f.is_file():
+            zout.write(f, f.relative_to(extract_dir))
+
+print(f"✓ Đã tạo: {OUT}")
+shutil.rmtree(TMP)

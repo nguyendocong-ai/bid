@@ -1,0 +1,20 @@
+import type { Metadata } from "next";
+import "./globals.css";
+
+export const metadata: Metadata = {
+  title: "THPT Quốc Học Huế — Hệ thống quản lý trường học",
+  description:
+    "Hệ thống quản lý trường học thông minh — Trường THPT Quốc Học Huế",
+};
+
+export default function RootLayout({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
+  return (
+    <html lang="vi">
+      <body>{children}</body>
+    </html>
+  );
+}

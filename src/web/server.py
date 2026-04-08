@@ -197,6 +197,8 @@ def parse_float(value: str | None, default: float, minimum: float | None = None,
 
 
 class TbmtHttpServer(ThreadingHTTPServer):
+    """HTTP server giữ settings, logger, session factory và cache live datasheet dùng chung cho handler."""
+
     def __init__(self, server_address, request_handler_class, *, settings: Settings, logger, session_factory, ui_path: Path):
         super().__init__(server_address, request_handler_class)
         self.settings = settings
@@ -207,6 +209,8 @@ class TbmtHttpServer(ThreadingHTTPServer):
 
 
 class TbmtRequestHandler(BaseHTTPRequestHandler):
+    """Request handler cho toàn bộ route UI, TBMT, datasheet search và upload requirement."""
+
     server: TbmtHttpServer
 
     def do_GET(self) -> None:  # noqa: N802
@@ -291,6 +295,7 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
         )
 
     def _serve_ui(self) -> None:
+        # UI là file HTML tĩnh, server chỉ bơm thêm giá trị cấu hình mặc định rồi trả về cho trình duyệt.
         html = self.server.ui_path.read_text(encoding="utf-8")
         html = html.replace("__DEFAULT_PAGE_SIZE__", str(self.server.settings.api_default_page_size))
         self.send_response(HTTPStatus.OK)
@@ -300,7 +305,7 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
         self.wfile.write(html.encode("utf-8"))
 
     def _serve_cache_clear(self) -> None:
-        """Clear server-side caches (for development/testing)."""
+        """Xóa cache phía server, chủ yếu phục vụ dev/test."""
         cleared_count = len(self.server.live_datasheet_text_cache)
         self.server.live_datasheet_text_cache.clear()
         self._send_json(
@@ -973,6 +978,7 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
         return True
 
     def _parse_datasheet_groups(self, value: str | None) -> list[dict[str, Any]]:
+        # Chuyển chuỗi datasheet_url đã render trong DB thành các group có index, device_name và danh sách URL.
         text = (value or "").strip()
         if not text:
             return []
@@ -1660,6 +1666,7 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
 
         requested_product_type = self._clean_param(fields.get("product_type"))
         supplier = self._clean_param(fields.get("supplier"))
+        pdf_backend = self._resolve_upload_pdf_backend(fields.get("pdf_backend"))
         min_score = parse_float(
             fields.get("min_score"),
             default=self.server.settings.vector_retrieval_min_score,
@@ -1674,10 +1681,12 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
         )
 
         use_case = self._build_upload_requirement_search_use_case()
+        self._last_upload_extract_metadata = {}
         result = use_case.execute(
             filename=str(uploaded.get("filename") or "upload"),
             content=file_bytes,
             content_type=str(uploaded.get("content_type") or ""),
+            pdf_backend=pdf_backend,
             requested_product_type=requested_product_type,
             supplier=supplier,
             min_score=min_score,
@@ -1699,6 +1708,10 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
                 or GENERIC_PRODUCT_TYPE
             ),
         )
+        payload["upload_extraction"] = {
+            "requested_backend": pdf_backend,
+            **dict(getattr(self, "_last_upload_extract_metadata", {}) or {}),
+        }
         self._send_json(HTTPStatus.OK, payload)
 
     def _build_upload_requirement_search_use_case(self):
@@ -1839,6 +1852,7 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
         primary_blocks: list[Any],
         fallback_blocks: list[Any],
     ) -> list[Any]:
+        # Khi upload trả về cả block chính lẫn block dự phòng, ghép lại theo index để UI giữ đúng thứ tự.
         if not primary_blocks:
             return list(fallback_blocks)
         if not fallback_blocks:
@@ -1869,6 +1883,7 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
         return sorted(ordered, key=lambda item: int(getattr(item, "index", 0) or 0))
 
     def _should_prefer_upload_block(self, *, candidate: Any, current: Any) -> bool:
+        # Ưu tiên block upload nếu nó mang type cụ thể hơn hoặc label sạch hơn block hiện tại.
         candidate_label = str(getattr(candidate, "label", "") or "").strip()
         current_label = str(getattr(current, "label", "") or "").strip()
         if not candidate_label:
@@ -1890,6 +1905,7 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
         return False
 
     def _is_low_quality_upload_block(self, block: Any) -> bool:
+        # Loại block upload quá chung chung để tránh đưa rác vào kết quả match.
         label = str(getattr(block, "label", "") or "").strip()
         if not label:
             return True
@@ -1903,6 +1919,7 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
         return False
 
     def _is_noisy_upload_label(self, label: str) -> bool:
+        # Những label quá nhiều token kỹ thuật hoặc quá chung chung thường không nên dùng làm block chính.
         normalized = self._normalize_for_match(label)
         if not normalized:
             return True
@@ -2026,7 +2043,13 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
             ],
         }
 
-    def _extract_uploaded_file_text(self, *, filename: str, content: bytes) -> str:
+    def _extract_uploaded_file_text(
+        self,
+        *,
+        filename: str,
+        content: bytes,
+        pdf_backend: str | None = None,
+    ) -> str:
         from src.files.extractor import DocumentTextExtractor, UnsupportedFormatError
 
         # Upload cần đi qua extractor như pipeline thật,
@@ -2040,6 +2063,7 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
         upload_dir = self.server.settings.download_dir / "ui_uploads"
         upload_dir.mkdir(parents=True, exist_ok=True)
         temp_path: Path | None = None
+        resolved_pdf_backend = self._resolve_upload_pdf_backend(pdf_backend)
         try:
             with tempfile.NamedTemporaryFile(
                 mode="wb",
@@ -2054,8 +2078,21 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
                 logger=self.server.logger,
                 enable_ocr_fallback=True,
                 pdf_extraction_strategy="auto",
+                try_procurement_table_pdf=resolved_pdf_backend == "procurement",
+                try_pdfplumber_pdf=resolved_pdf_backend == "pdfplumber",
+                try_docling_pdf=resolved_pdf_backend in {"docling", "hybrid"},
+                try_surya_pdf=resolved_pdf_backend in {"surya", "hybrid"},
             )
-            return extractor.extract_text(temp_path)
+            extracted_text = extractor.extract_text(temp_path)
+            extraction_details = dict(getattr(extractor, "last_extraction_details", {}) or {})
+            self._last_upload_extract_metadata = {
+                "file_type": suffix.lstrip("."),
+                "used_backend": extraction_details.get("used_backend"),
+                "attempted_backends": list(extraction_details.get("attempted_backends") or []),
+                "backend_failures": dict(extraction_details.get("backend_failures") or {}),
+                "text_length": int(extraction_details.get("text_length") or len(extracted_text)),
+            }
+            return extracted_text
         except (UnsupportedFormatError, RuntimeError) as exc:
             raise ValueError(f"Could not extract text from uploaded file: {exc}") from exc
         finally:
@@ -2064,12 +2101,26 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
 
     @staticmethod
     def _sanitize_upload_filename(value: str | None) -> str:
+        # Rút tên file về dạng an toàn để tạo file tạm trên disk.
         name = Path((value or "").strip()).name
         normalized = re.sub(r"[^A-Za-z0-9._ -]+", "_", name).strip(" .")
         return normalized or "upload"
 
     @staticmethod
+    def _resolve_upload_pdf_backend(value: str | None) -> str:
+        # Chuẩn hóa backend PDF upload về một trong ba lựa chọn hợp lệ.
+        normalized = str(value or "").strip().lower()
+        if not normalized:
+            return "pdfplumber"
+        if normalized == "classic":
+            return "pypdf"
+        if normalized not in {"pypdf", "pdfplumber", "docling", "surya", "hybrid", "procurement"}:
+            raise ValueError("pdf_backend must be one of: pypdf, pdfplumber, docling, surya, hybrid, procurement")
+        return normalized
+
+    @staticmethod
     def _parse_multipart_form_data(*, content_type: str, body: bytes) -> tuple[dict[str, str], list[dict[str, Any]]]:
+        # Parser multipart tối giản để nhận form fields + file upload mà không kéo thêm dependency.
         if "multipart/form-data" not in (content_type or "").lower():
             raise ValueError("Content-Type must be multipart/form-data")
 
@@ -2271,6 +2322,7 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
 
 
 def run_web_server(settings: Settings, logger, host: str | None = None, port: int | None = None) -> None:
+    # Bootstrap web server: tạo DB, dựng session factory, rồi chạy HTTP server cho UI/API.
     from src.db.session import build_engine, build_session_factory, init_db
 
     engine = build_engine(settings.database_url)

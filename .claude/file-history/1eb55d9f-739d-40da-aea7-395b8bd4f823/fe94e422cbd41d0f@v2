@@ -1,0 +1,111 @@
+'use client'
+
+import { useState, useEffect, useCallback } from 'react'
+import { toast } from 'sonner'
+import { PageHeader } from '@/components/composite'
+import { AppBadge } from '@/components/base'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Printer } from 'lucide-react'
+
+interface PopularBook {
+  rank: number
+  title: string
+  borrowCount: number
+}
+
+export function PopularBooksReport() {
+  const [items, setItems] = useState<PopularBook[]>([])
+  const [loading, setLoading] = useState(false)
+
+  const fetchData = useCallback(async () => {
+    setLoading(true)
+    try {
+      const res = await fetch('/api/library/reports/popular')
+      if (res.ok) {
+        const data = await res.json()
+        setItems(data.items ?? [])
+      }
+    } catch {
+      // ignore
+    }
+    setLoading(false)
+  }, [])
+
+  useEffect(() => {
+    fetchData()
+  }, [fetchData])
+
+  const handlePrint = () => {
+    window.print()
+  }
+
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        title="Top 10 tài liệu phổ biến"
+        breadcrumbs={[
+          { label: 'Thư viện', href: '/library/catalog' },
+          { label: 'Báo cáo' },
+          { label: 'Tài liệu phổ biến' },
+        ]}
+        actions={[
+          {
+            label: 'In báo cáo',
+            icon: <Printer className="h-4 w-4" />,
+            onClick: handlePrint,
+          },
+        ]}
+      />
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Bảng xếp hạng tài liệu được mượn nhiều nhất</CardTitle>
+        </CardHeader>
+        <CardContent>
+          {loading ? (
+            <p className="text-sm text-muted-foreground">Đang tải...</p>
+          ) : items.length === 0 ? (
+            <p className="text-center text-muted-foreground py-8">Không có dữ liệu</p>
+          ) : (
+            <div className="rounded-md border">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="border-b bg-muted/50">
+                    <th className="px-4 py-2 text-left w-16">Hạng</th>
+                    <th className="px-4 py-2 text-left">Tên tài liệu</th>
+                    <th className="px-4 py-2 text-right">Lượt mượn</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {items.map((item) => (
+                    <tr key={item.rank} className="border-b">
+                      <td className="px-4 py-2">
+                        {item.rank <= 3 ? (
+                          <AppBadge semantic={item.rank === 1 ? 'error' : item.rank === 2 ? 'warning' : 'info'}>
+                            #{item.rank}
+                          </AppBadge>
+                        ) : (
+                          <span className="text-muted-foreground">#{item.rank}</span>
+                        )}
+                      </td>
+                      <td className="px-4 py-2 font-medium">{item.title}</td>
+                      <td className="px-4 py-2 text-right font-semibold">{item.borrowCount}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      <div className="flex justify-end">
+        <Button variant="outline" onClick={handlePrint} className="cursor-pointer">
+          <Printer className="mr-2 h-4 w-4" />
+          In báo cáo
+        </Button>
+      </div>
+    </div>
+  )
+}

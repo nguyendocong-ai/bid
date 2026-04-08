@@ -1,0 +1,261 @@
+2026-03-03T01:49:58.685Z [DEBUG] detectFileEncoding failed for expected reason: ENOENT
+2026-03-03T01:49:58.685Z [DEBUG] MDM settings load completed in 1ms
+2026-03-03T01:49:58.708Z [DEBUG] [init] configureGlobalMTLS starting
+2026-03-03T01:49:58.708Z [DEBUG] [init] configureGlobalMTLS complete
+2026-03-03T01:49:58.708Z [DEBUG] [init] configureGlobalAgents starting
+2026-03-03T01:49:58.708Z [DEBUG] [init] configureGlobalAgents complete
+2026-03-03T01:49:58.721Z [DEBUG] [STARTUP] Loading MCP configs...
+2026-03-03T01:49:58.727Z [DEBUG] [ToolSearch:optimistic] mode=standard, ENABLE_TOOL_SEARCH=undefined, result=false
+2026-03-03T01:49:58.728Z [DEBUG] [STARTUP] Running setup()...
+2026-03-03T01:49:58.738Z [DEBUG] Git remote URL: null
+2026-03-03T01:49:58.738Z [DEBUG] No git remote URL found
+2026-03-03T01:49:58.739Z [DEBUG] [TeammateModeSnapshot] Captured from config: auto
+2026-03-03T01:49:58.741Z [DEBUG] Loading skills from: managed=/etc/claude-code/.claude/skills, user=/home/qv/.claude/skills, project=[]
+2026-03-03T01:49:58.742Z [DEBUG] Error log sink initialized
+2026-03-03T01:49:58.762Z [DEBUG] [Claude in Chrome] Found chrome profiles: Default, Profile 8
+2026-03-03T01:49:58.763Z [DEBUG] installed_plugins.json doesn't exist, returning empty V2 object
+2026-03-03T01:49:58.763Z [DEBUG] Found 0 plugins (0 enabled, 0 disabled)
+2026-03-03T01:49:58.763Z [DEBUG] getPluginSkills: Processing 0 enabled plugins
+2026-03-03T01:49:58.763Z [DEBUG] Total plugin skills loaded: 0
+2026-03-03T01:49:58.763Z [DEBUG] Total plugin commands loaded: 0
+2026-03-03T01:49:58.763Z [DEBUG] Registered 0 hooks from 0 plugins
+2026-03-03T01:49:58.813Z [DEBUG] [STARTUP] setup() completed in 85ms
+2026-03-03T01:49:58.813Z [DEBUG] [STARTUP] Loading commands and agents...
+2026-03-03T01:49:58.815Z [DEBUG] Total plugin agents loaded: 0
+2026-03-03T01:49:58.825Z [DEBUG] [Claude in Chrome] Found chromium profiles: Default
+2026-03-03T01:49:58.825Z [DEBUG] [Claude in Chrome] Found opera profiles: Default
+2026-03-03T01:49:58.827Z [DEBUG] [Claude in Chrome] Extension not found in any browser
+2026-03-03T01:49:58.833Z [DEBUG] Loaded 6 unique skills (6 unconditional, 0 conditional, managed: 0, user: 6, project: 0, additional: 0, legacy commands: 0)
+2026-03-03T01:49:58.833Z [DEBUG] getSkills returning: 6 skill dir commands, 0 plugin skills, 5 bundled skills
+2026-03-03T01:49:58.834Z [DEBUG] [STARTUP] Commands and agents loaded in 21ms
+2026-03-03T01:49:58.842Z [DEBUG] [STARTUP] Running showSetupScreens()...
+2026-03-03T01:49:58.849Z [DEBUG] [keybindings] KeybindingSetup initialized with 104 bindings, 0 warnings
+2026-03-03T01:49:58.894Z [DEBUG] [keybindings] Watching for changes to /home/qv/.claude/keybindings.json
+2026-03-03T01:49:59.740Z [DEBUG] Writing to temp file: /home/qv/.claude.json.tmp.9971.1772502599740
+2026-03-03T01:49:59.740Z [DEBUG] Preserving file permissions: 100600
+2026-03-03T01:49:59.740Z [DEBUG] Temp file written successfully, size: 61831 bytes
+2026-03-03T01:49:59.740Z [DEBUG] Applied original permissions to temp file
+2026-03-03T01:49:59.740Z [DEBUG] Renaming /home/qv/.claude.json.tmp.9971.1772502599740 to /home/qv/.claude.json
+2026-03-03T01:49:59.740Z [DEBUG] File /home/qv/.claude.json written atomically
+2026-03-03T01:49:59.769Z [DEBUG] Not in a GitHub repository, skipping path mapping update
+2026-03-03T01:49:59.770Z [DEBUG] [Perfetto] initializePerfettoTracing called, env value: undefined
+2026-03-03T01:49:59.770Z [DEBUG] [3P telemetry] isTelemetryEnabled=false (CLAUDE_CODE_ENABLE_TELEMETRY=undefined)
+2026-03-03T01:49:59.772Z [DEBUG] [STARTUP] showSetupScreens() completed in 930ms
+2026-03-03T01:49:59.772Z [DEBUG] [LSP MANAGER] initializeLspServerManager() called
+2026-03-03T01:49:59.773Z [DEBUG] [LSP MANAGER] Created manager instance, state=pending
+2026-03-03T01:49:59.773Z [DEBUG] [LSP MANAGER] Starting async initialization (generation 1)
+2026-03-03T01:49:59.774Z [DEBUG] Total LSP servers loaded: 0
+2026-03-03T01:49:59.774Z [ERROR] Failed to fetch org fast mode status, defaulting to disabled: Error: No auth available
+2026-03-03T01:49:59.774Z [DEBUG] [STARTUP] MCP configs loaded in 1053ms
+2026-03-03T01:49:59.777Z [DEBUG] [LSP SERVER MANAGER] getAllLspServers returned 0 server(s)
+2026-03-03T01:49:59.777Z [DEBUG] LSP manager initialized with 0 servers
+2026-03-03T01:49:59.778Z [DEBUG] Getting matching hook commands for SessionStart with query: startup
+2026-03-03T01:49:59.778Z [DEBUG] Found 0 hook matchers in settings
+2026-03-03T01:49:59.778Z [DEBUG] Matched 0 unique hooks for query "startup" (0 before deduplication)
+2026-03-03T01:49:59.778Z [DEBUG] Initialized versioned plugins system with 0 plugins
+2026-03-03T01:49:59.778Z [DEBUG] LSP server manager initialized successfully
+2026-03-03T01:49:59.778Z [DEBUG] LSP notification handlers registered successfully for all 0 server(s)
+2026-03-03T01:49:59.780Z [DEBUG] [Reconnection] computeInitialTeamContext: No teammate context set (not a teammate)
+2026-03-03T01:49:59.782Z [DEBUG] Writing to temp file: /home/qv/.claude.json.tmp.9971.1772502599782
+2026-03-03T01:49:59.782Z [DEBUG] Preserving file permissions: 100600
+2026-03-03T01:49:59.782Z [DEBUG] Temp file written successfully, size: 61831 bytes
+2026-03-03T01:49:59.782Z [DEBUG] Applied original permissions to temp file
+2026-03-03T01:49:59.782Z [DEBUG] Renaming /home/qv/.claude.json.tmp.9971.1772502599782 to /home/qv/.claude.json
+2026-03-03T01:49:59.782Z [DEBUG] File /home/qv/.claude.json written atomically
+2026-03-03T01:49:59.946Z [DEBUG] [keybindings] KeybindingSetup initialized with 104 bindings, 0 warnings
+2026-03-03T01:49:59.964Z [DEBUG] [BackendRegistry] isInProcessEnabled: true (mode=auto, insideTmux=false)
+2026-03-03T01:49:59.974Z [DEBUG] [BackendRegistry] isInProcessEnabled: true (mode=auto, insideTmux=false)
+2026-03-03T01:50:00.007Z [DEBUG] [REPL:mount] REPL mounted, disabled=false
+2026-03-03T01:50:00.009Z [DEBUG] Official marketplace auto-install skipped: already_attempted
+2026-03-03T01:50:00.010Z [DEBUG] performStartupChecks called
+2026-03-03T01:50:00.011Z [DEBUG] Starting background plugin installations
+2026-03-03T01:50:00.015Z [DEBUG] No CLAUDE.md/rules files found
+2026-03-03T01:50:00.018Z [DEBUG] AutoUpdaterWrapper: Installation type: npm-global
+2026-03-03T01:50:00.020Z [DEBUG] performBackgroundPluginInstallations called
+2026-03-03T01:50:00.022Z [DEBUG] [claudeai-mcp] Checking gate (cached)...
+2026-03-03T01:50:00.022Z [DEBUG] [claudeai-mcp] Gate returned: true
+2026-03-03T01:50:00.022Z [DEBUG] [claudeai-mcp] No access token
+2026-03-03T01:50:00.053Z [DEBUG] Setting installation status: 0 marketplaces, 0 installable plugins, 0 uninstallable plugins
+2026-03-03T01:50:00.056Z [DEBUG] Ripgrep first use test: PASSED (mode=builtin, path=/home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/vendor/ripgrep/x64-linux/rg)
+2026-03-03T01:50:00.085Z [DEBUG] Watching for changes in setting files /home/qv/.claude/settings.json...
+2026-03-03T01:50:00.086Z [DEBUG] Watching for changes in skill/command directories: /home/qv/.claude/skills...
+2026-03-03T01:50:00.091Z [DEBUG] Security messages are fresh (<1h old), skipping fetch
+2026-03-03T01:50:00.094Z [DEBUG] Loaded plugins - Enabled: 0, Disabled: 0, Commands: 0, Agents: 0, Errors: 0
+2026-03-03T01:50:07.986Z [DEBUG] [BackendRegistry] isInProcessEnabled: true (mode=auto, insideTmux=false)
+2026-03-03T01:50:22.998Z [DEBUG] [BackendRegistry] isInProcessEnabled: true (mode=auto, insideTmux=false)
+2026-03-03T01:50:27.980Z [DEBUG] LSP Diagnostics: getLSPDiagnosticAttachments called
+2026-03-03T01:50:27.980Z [DEBUG] LSP Diagnostics: Checking registry - 0 pending
+2026-03-03T01:50:27.980Z [DEBUG] Hooks: Found 0 total hooks in registry
+2026-03-03T01:50:27.980Z [DEBUG] Hooks: checkForNewResponses returning 0 responses
+2026-03-03T01:50:27.981Z [DEBUG] Sending 5 skills via attachment (initial, 5 total sent)
+2026-03-03T01:50:27.983Z [WARN] [3P telemetry] Event dropped (no event logger initialized): user_prompt
+2026-03-03T01:50:27.984Z [DEBUG] Getting matching hook commands for UserPromptSubmit with query: undefined
+2026-03-03T01:50:27.984Z [DEBUG] Found 0 hook matchers in settings
+2026-03-03T01:50:27.984Z [DEBUG] Matched 0 unique hooks for query "no match query" (0 before deduplication)
+2026-03-03T01:50:27.985Z [DEBUG] FileHistory: Added snapshot for a2143a71-b708-4247-bce2-fd322eb75cc5, tracking 0 files
+2026-03-03T01:50:27.986Z [DEBUG] [useDeferredValue] Messages deferred by 2 (0→2)
+2026-03-03T01:50:27.996Z [DEBUG] [BackendRegistry] isInProcessEnabled: true (mode=auto, insideTmux=false)
+2026-03-03T01:50:28.014Z [DEBUG] Total plugin output styles loaded: 0
+2026-03-03T01:50:28.021Z [DEBUG] autocompact: tokens=465 threshold=167000 effectiveWindow=180000
+2026-03-03T01:50:28.024Z [DEBUG] Tool search disabled: ToolSearchTool is not available (may have been disallowed via disallowedTools).
+2026-03-03T01:50:28.037Z [DEBUG] [API:request] Creating client, ANTHROPIC_CUSTOM_HEADERS present: false, has Authorization header: false
+2026-03-03T01:50:28.037Z [DEBUG] [API:auth] OAuth token check starting
+2026-03-03T01:50:28.038Z [DEBUG] [API:auth] OAuth token check complete
+2026-03-03T01:50:28.051Z [DEBUG] [useDeferredValue] Messages deferred by 2 (0→2)
+2026-03-03T01:50:28.053Z [DEBUG] [BackendRegistry] isInProcessEnabled: true (mode=auto, insideTmux=false)
+2026-03-03T01:50:31.061Z [DEBUG] Stream started - received first chunk
+2026-03-03T01:50:31.351Z [DEBUG] executePreToolHooks called for tool: Bash
+2026-03-03T01:50:31.352Z [DEBUG] Getting matching hook commands for PreToolUse with query: Bash
+2026-03-03T01:50:31.352Z [DEBUG] Found 0 hook matchers in settings
+2026-03-03T01:50:31.352Z [DEBUG] Matched 0 unique hooks for query "Bash" (0 before deduplication)
+2026-03-03T01:50:31.355Z [DEBUG] tree-sitter: WASM files not found
+2026-03-03T01:50:31.378Z [DEBUG] [useDeferredValue] Messages deferred by 1 (2→3)
+2026-03-03T01:50:31.380Z [DEBUG] [BackendRegistry] isInProcessEnabled: true (mode=auto, insideTmux=false)
+2026-03-03T01:50:31.389Z [DEBUG] Creating shell snapshot for bash (/bin/bash)
+2026-03-03T01:50:31.389Z [DEBUG] Looking for shell config file: /home/qv/.bashrc
+2026-03-03T01:50:31.391Z [DEBUG] Snapshots directory: /home/qv/.claude/shell-snapshots
+2026-03-03T01:50:31.405Z [DEBUG] [BackendRegistry] isInProcessEnabled: true (mode=auto, insideTmux=false)
+2026-03-03T01:50:31.406Z [DEBUG] Creating snapshot at: /home/qv/.claude/shell-snapshots/snapshot-bash-1772502631391-b2uw69.sh
+2026-03-03T01:50:31.406Z [DEBUG] Execution timeout: 10000ms
+2026-03-03T01:50:31.440Z [DEBUG] Shell snapshot created successfully (3326 bytes)
+2026-03-03T01:50:31.442Z [DEBUG] No session environment scripts found
+2026-03-03T01:50:31.442Z [DEBUG] Spawning shell without login (-l flag skipped)
+2026-03-03T01:50:31.469Z [DEBUG] Writing to temp file: /home/qv/.claude.json.tmp.9971.1772502631469
+2026-03-03T01:50:31.469Z [DEBUG] Preserving file permissions: 100600
+2026-03-03T01:50:31.469Z [DEBUG] Temp file written successfully, size: 61831 bytes
+2026-03-03T01:50:31.469Z [DEBUG] Applied original permissions to temp file
+2026-03-03T01:50:31.469Z [DEBUG] Renaming /home/qv/.claude.json.tmp.9971.1772502631469 to /home/qv/.claude.json
+2026-03-03T01:50:31.470Z [DEBUG] File /home/qv/.claude.json written atomically
+2026-03-03T01:50:31.472Z [DEBUG] Getting matching hook commands for PostToolUse with query: Bash
+2026-03-03T01:50:31.472Z [DEBUG] Found 5 hook matchers in settings
+2026-03-03T01:50:31.472Z [DEBUG] Matched 0 unique hooks for query "Bash" (0 before deduplication)
+2026-03-03T01:50:31.473Z [DEBUG] LSP Diagnostics: getLSPDiagnosticAttachments called
+2026-03-03T01:50:31.473Z [DEBUG] LSP Diagnostics: Checking registry - 0 pending
+2026-03-03T01:50:31.473Z [DEBUG] Hooks: Found 0 total hooks in registry
+2026-03-03T01:50:31.473Z [DEBUG] Hooks: checkForNewResponses returning 0 responses
+2026-03-03T01:50:31.474Z [DEBUG] autocompact: tokens=22517 threshold=167000 effectiveWindow=180000
+2026-03-03T01:50:31.475Z [DEBUG] Tool search disabled: ToolSearchTool is not available (may have been disallowed via disallowedTools).
+2026-03-03T01:50:31.479Z [DEBUG] [API:request] Creating client, ANTHROPIC_CUSTOM_HEADERS present: false, has Authorization header: false
+2026-03-03T01:50:31.479Z [DEBUG] [API:auth] OAuth token check starting
+2026-03-03T01:50:31.479Z [DEBUG] [API:auth] OAuth token check complete
+2026-03-03T01:50:31.484Z [DEBUG] [useDeferredValue] Messages deferred by 1 (3→4)
+2026-03-03T01:50:31.488Z [DEBUG] [BackendRegistry] isInProcessEnabled: true (mode=auto, insideTmux=false)
+2026-03-03T01:50:35.016Z [DEBUG] Stream started - received first chunk
+2026-03-03T01:50:38.643Z [DEBUG] [useDeferredValue] Messages deferred by 1 (4→5)
+2026-03-03T01:50:38.696Z [DEBUG] Getting matching hook commands for Stop with query: undefined
+2026-03-03T01:50:38.696Z [DEBUG] Found 0 hook matchers in settings
+2026-03-03T01:50:38.696Z [DEBUG] Matched 0 unique hooks for query "no match query" (0 before deduplication)
+2026-03-03T01:50:38.701Z [DEBUG] [BackendRegistry] isInProcessEnabled: true (mode=auto, insideTmux=false)
+2026-03-03T01:50:38.705Z [DEBUG] Writing to temp file: /home/qv/.claude.json.tmp.9971.1772502638705
+2026-03-03T01:50:38.705Z [DEBUG] Preserving file permissions: 100600
+2026-03-03T01:50:38.706Z [DEBUG] Temp file written successfully, size: 61831 bytes
+2026-03-03T01:50:38.706Z [DEBUG] Applied original permissions to temp file
+2026-03-03T01:50:38.706Z [DEBUG] Renaming /home/qv/.claude.json.tmp.9971.1772502638705 to /home/qv/.claude.json
+2026-03-03T01:50:38.706Z [DEBUG] File /home/qv/.claude.json written atomically
+2026-03-03T01:50:38.709Z [DEBUG] Writing to temp file: /home/qv/.claude.json.tmp.9971.1772502638709
+2026-03-03T01:50:38.709Z [DEBUG] Preserving file permissions: 100600
+2026-03-03T01:50:38.709Z [DEBUG] Temp file written successfully, size: 61831 bytes
+2026-03-03T01:50:38.709Z [DEBUG] Applied original permissions to temp file
+2026-03-03T01:50:38.709Z [DEBUG] Renaming /home/qv/.claude.json.tmp.9971.1772502638709 to /home/qv/.claude.json
+2026-03-03T01:50:38.709Z [DEBUG] File /home/qv/.claude.json written atomically
+2026-03-03T01:50:46.810Z [DEBUG] [BackendRegistry] isInProcessEnabled: true (mode=auto, insideTmux=false)
+2026-03-03T01:50:53.243Z [DEBUG] LSP Diagnostics: getLSPDiagnosticAttachments called
+2026-03-03T01:50:53.243Z [DEBUG] LSP Diagnostics: Checking registry - 0 pending
+2026-03-03T01:50:53.243Z [DEBUG] Hooks: Found 0 total hooks in registry
+2026-03-03T01:50:53.243Z [DEBUG] Hooks: checkForNewResponses returning 0 responses
+2026-03-03T01:50:53.245Z [DEBUG] Getting matching hook commands for UserPromptSubmit with query: undefined
+2026-03-03T01:50:53.245Z [DEBUG] Found 0 hook matchers in settings
+2026-03-03T01:50:53.245Z [DEBUG] Matched 0 unique hooks for query "no match query" (0 before deduplication)
+2026-03-03T01:50:53.245Z [DEBUG] FileHistory: Making snapshot for message 844ac226-9a67-4cd9-87ba-a874100c4f5b
+2026-03-03T01:50:53.245Z [DEBUG] FileHistory: Added snapshot for 844ac226-9a67-4cd9-87ba-a874100c4f5b, tracking 0 files
+2026-03-03T01:50:53.246Z [DEBUG] [useDeferredValue] Messages deferred by 1 (5→6)
+2026-03-03T01:50:53.250Z [DEBUG] [BackendRegistry] isInProcessEnabled: true (mode=auto, insideTmux=false)
+2026-03-03T01:50:53.258Z [DEBUG] autocompact: tokens=22822 threshold=167000 effectiveWindow=180000
+2026-03-03T01:50:53.258Z [DEBUG] Tool search disabled: ToolSearchTool is not available (may have been disallowed via disallowedTools).
+2026-03-03T01:50:53.263Z [DEBUG] [API:request] Creating client, ANTHROPIC_CUSTOM_HEADERS present: false, has Authorization header: false
+2026-03-03T01:50:53.263Z [DEBUG] [API:auth] OAuth token check starting
+2026-03-03T01:50:53.263Z [DEBUG] [API:auth] OAuth token check complete
+2026-03-03T01:50:53.270Z [DEBUG] [useDeferredValue] Messages deferred by 1 (5→6)
+2026-03-03T01:50:53.271Z [DEBUG] [BackendRegistry] isInProcessEnabled: true (mode=auto, insideTmux=false)
+2026-03-03T01:50:56.267Z [DEBUG] Stream started - received first chunk
+2026-03-03T01:50:57.237Z [DEBUG] [useDeferredValue] Messages deferred by 1 (6→7)
+2026-03-03T01:50:57.269Z [DEBUG] Getting matching hook commands for Stop with query: undefined
+2026-03-03T01:50:57.269Z [DEBUG] Found 0 hook matchers in settings
+2026-03-03T01:50:57.269Z [DEBUG] Matched 0 unique hooks for query "no match query" (0 before deduplication)
+2026-03-03T01:50:57.281Z [DEBUG] [BackendRegistry] isInProcessEnabled: true (mode=auto, insideTmux=false)
+2026-03-03T01:50:57.295Z [DEBUG] Writing to temp file: /home/qv/.claude.json.tmp.9971.1772502657295
+2026-03-03T01:50:57.296Z [DEBUG] Preserving file permissions: 100600
+2026-03-03T01:50:57.296Z [DEBUG] Temp file written successfully, size: 61831 bytes
+2026-03-03T01:50:57.296Z [DEBUG] Applied original permissions to temp file
+2026-03-03T01:50:57.296Z [DEBUG] Renaming /home/qv/.claude.json.tmp.9971.1772502657295 to /home/qv/.claude.json
+2026-03-03T01:50:57.296Z [DEBUG] File /home/qv/.claude.json written atomically
+2026-03-03T01:51:32.009Z [DEBUG] [onCancel] focusedInputDialog=undefined streamMode=tool-use
+2026-03-03T01:53:26.241Z [DEBUG] /resume: loading sessions for cwd=/home/qv/projects/bak/storage, worktrees=[]
+2026-03-03T01:53:26.241Z [DEBUG] /resume: found 1 session files on disk
+2026-03-03T01:53:26.724Z [DEBUG] Getting matching hook commands for SessionStart with query: resume
+2026-03-03T01:53:26.724Z [DEBUG] Found 0 hook matchers in settings
+2026-03-03T01:53:26.724Z [DEBUG] Matched 0 unique hooks for query "resume" (0 before deduplication)
+2026-03-03T01:53:26.729Z [DEBUG] Writing to temp file: /home/qv/.claude.json.tmp.10372.1772502806729
+2026-03-03T01:53:26.729Z [DEBUG] Preserving file permissions: 100600
+2026-03-03T01:53:26.730Z [DEBUG] Temp file written successfully, size: 63027 bytes
+2026-03-03T01:53:26.730Z [DEBUG] Applied original permissions to temp file
+2026-03-03T01:53:26.730Z [DEBUG] Renaming /home/qv/.claude.json.tmp.10372.1772502806729 to /home/qv/.claude.json
+2026-03-03T01:53:26.730Z [DEBUG] File /home/qv/.claude.json written atomically
+2026-03-03T01:53:26.732Z [DEBUG] [useDeferredValue] Messages deferred by 6 (0→6)
+2026-03-03T01:53:26.781Z [DEBUG] [BackendRegistry] isInProcessEnabled: true (mode=auto, insideTmux=false)
+2026-03-03T01:53:26.783Z [DEBUG] [BackendRegistry] isInProcessEnabled: true (mode=auto, insideTmux=false)
+2026-03-03T01:53:26.791Z [DEBUG] High write ratio: blit=0, write=1723 (100.0% writes), screen=63x94
+2026-03-03T01:53:26.797Z [DEBUG] [useDeferredValue] Messages deferred by 6 (0→6)
+2026-03-03T01:53:26.802Z [DEBUG] AutoUpdaterWrapper: Installation type: npm-global
+2026-03-03T01:53:26.803Z [DEBUG] [claudeai-mcp] Checking gate (cached)...
+2026-03-03T01:53:26.803Z [DEBUG] [claudeai-mcp] Gate returned: true
+2026-03-03T01:53:26.803Z [DEBUG] [claudeai-mcp] No access token
+2026-03-03T01:53:26.811Z [DEBUG] Writing to temp file: /home/qv/.claude.json.tmp.10372.1772502806811
+2026-03-03T01:53:26.811Z [DEBUG] Preserving file permissions: 100600
+2026-03-03T01:53:26.811Z [DEBUG] Temp file written successfully, size: 63027 bytes
+2026-03-03T01:53:26.811Z [DEBUG] Applied original permissions to temp file
+2026-03-03T01:53:26.811Z [DEBUG] Renaming /home/qv/.claude.json.tmp.10372.1772502806811 to /home/qv/.claude.json
+2026-03-03T01:53:26.811Z [DEBUG] File /home/qv/.claude.json written atomically
+2026-03-03T01:53:26.821Z [DEBUG] [useDeferredValue] Messages deferred by 6 (0→6)
+2026-03-03T01:53:31.331Z [DEBUG] [BackendRegistry] isInProcessEnabled: true (mode=auto, insideTmux=false)
+2026-03-03T01:53:32.492Z [DEBUG] [BackendRegistry] isInProcessEnabled: true (mode=auto, insideTmux=false)
+2026-03-03T01:53:39.522Z [DEBUG] LSP Diagnostics: getLSPDiagnosticAttachments called
+2026-03-03T01:53:39.522Z [DEBUG] LSP Diagnostics: Checking registry - 0 pending
+2026-03-03T01:53:39.522Z [DEBUG] Hooks: Found 0 total hooks in registry
+2026-03-03T01:53:39.522Z [DEBUG] Hooks: checkForNewResponses returning 0 responses
+2026-03-03T01:53:39.522Z [DEBUG] Sending 5 skills via attachment (initial, 5 total sent)
+2026-03-03T01:53:39.524Z [WARN] [3P telemetry] Event dropped (no event logger initialized): user_prompt
+2026-03-03T01:53:39.525Z [DEBUG] Getting matching hook commands for UserPromptSubmit with query: undefined
+2026-03-03T01:53:39.525Z [DEBUG] Found 0 hook matchers in settings
+2026-03-03T01:53:39.525Z [DEBUG] Matched 0 unique hooks for query "no match query" (0 before deduplication)
+2026-03-03T01:53:39.526Z [DEBUG] FileHistory: Making snapshot for message dac4977a-2f0d-47ba-a70d-92e2484f871f
+2026-03-03T01:53:39.526Z [DEBUG] FileHistory: Added snapshot for dac4977a-2f0d-47ba-a70d-92e2484f871f, tracking 0 files
+2026-03-03T01:53:39.527Z [DEBUG] [useDeferredValue] Messages deferred by 2 (6→8)
+2026-03-03T01:53:39.538Z [DEBUG] [BackendRegistry] isInProcessEnabled: true (mode=auto, insideTmux=false)
+2026-03-03T01:53:39.557Z [DEBUG] Total plugin output styles loaded: 0
+2026-03-03T01:53:39.564Z [DEBUG] autocompact: tokens=23270 threshold=167000 effectiveWindow=180000
+2026-03-03T01:53:39.567Z [DEBUG] Tool search disabled: ToolSearchTool is not available (may have been disallowed via disallowedTools).
+2026-03-03T01:53:39.579Z [DEBUG] [API:request] Creating client, ANTHROPIC_CUSTOM_HEADERS present: false, has Authorization header: false
+2026-03-03T01:53:39.579Z [DEBUG] [API:auth] OAuth token check starting
+2026-03-03T01:53:39.580Z [DEBUG] [API:auth] OAuth token check complete
+2026-03-03T01:53:39.595Z [DEBUG] [useDeferredValue] Messages deferred by 2 (6→8)
+2026-03-03T01:53:39.598Z [DEBUG] [BackendRegistry] isInProcessEnabled: true (mode=auto, insideTmux=false)
+2026-03-03T01:53:42.899Z [DEBUG] Stream started - received first chunk
+2026-03-03T01:53:45.526Z [DEBUG] [useDeferredValue] Messages deferred by 1 (8→9)
+2026-03-03T01:53:45.921Z [DEBUG] Getting matching hook commands for Stop with query: undefined
+2026-03-03T01:53:45.921Z [DEBUG] Found 0 hook matchers in settings
+2026-03-03T01:53:45.921Z [DEBUG] Matched 0 unique hooks for query "no match query" (0 before deduplication)
+2026-03-03T01:53:45.925Z [DEBUG] [BackendRegistry] isInProcessEnabled: true (mode=auto, insideTmux=false)
+2026-03-03T01:53:45.930Z [DEBUG] Writing to temp file: /home/qv/.claude.json.tmp.10372.1772502825930
+2026-03-03T01:53:45.930Z [DEBUG] Preserving file permissions: 100600
+2026-03-03T01:53:45.930Z [DEBUG] Temp file written successfully, size: 63027 bytes
+2026-03-03T01:53:45.930Z [DEBUG] Applied original permissions to temp file
+2026-03-03T01:53:45.930Z [DEBUG] Renaming /home/qv/.claude.json.tmp.10372.1772502825930 to /home/qv/.claude.json
+2026-03-03T01:53:45.931Z [DEBUG] File /home/qv/.claude.json written atomically
+2026-03-03T01:53:45.934Z [DEBUG] Writing to temp file: /home/qv/.claude.json.tmp.10372.1772502825934
+2026-03-03T01:53:45.934Z [DEBUG] Preserving file permissions: 100600
+2026-03-03T01:53:45.934Z [DEBUG] Temp file written successfully, size: 63027 bytes
+2026-03-03T01:53:45.934Z [DEBUG] Applied original permissions to temp file
+2026-03-03T01:53:45.934Z [DEBUG] Renaming /home/qv/.claude.json.tmp.10372.1772502825934 to /home/qv/.claude.json
+2026-03-03T01:53:45.934Z [DEBUG] File /home/qv/.claude.json written atomically
+2026-03-03T01:54:12.842Z [DEBUG] [onCancel] focusedInputDialog=undefined streamMode=tool-use

@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+mkdir -p docs/svg
+xvfb-run -a drawio -x -f svg --embed-svg-images -o docs/svg/ docs/diagrams/

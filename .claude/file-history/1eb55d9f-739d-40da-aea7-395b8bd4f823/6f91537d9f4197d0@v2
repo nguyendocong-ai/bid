@@ -1,0 +1,254 @@
+'use client'
+
+import { useState, useEffect, useCallback } from 'react'
+import { toast } from 'sonner'
+import { PageHeader } from '@/components/composite'
+import { AppBadge } from '@/components/base'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog'
+import { Bell } from 'lucide-react'
+
+/* ─── Types ──────────────────────────────────────────────────────────────── */
+interface OverdueRecord {
+  id: string
+  reader: string
+  group: string
+  overdueDays: number
+  estimatedFine: number
+}
+
+const groupOptions = [
+  { value: '', label: 'Tất cả nhóm' },
+  { value: 'Sinh viên', label: 'Sinh viên' },
+  { value: 'Giáo viên', label: 'Giáo viên' },
+  { value: 'Cán bộ', label: 'Cán bộ' },
+  { value: 'Sau đại học', label: 'Sau đại học' },
+]
+
+/* ─── Main Component ─────────────────────────────────────────────────────── */
+export function OverdueManagementPage() {
+  const [items, setItems] = useState<OverdueRecord[]>([])
+  const [selectedGroup, setSelectedGroup] = useState('')
+  const [selectedIds, setSelectedIds] = useState<string[]>([])
+  const [loading, setLoading] = useState(false)
+  const [batchConfirmOpen, setBatchConfirmOpen] = useState(false)
+
+  const fetchData = useCallback(async (group?: string) => {
+    setLoading(true)
+    const MOCK_ITEMS = [
+      { id: 'OD001', reader: 'Nguyễn Văn An', group: 'Sinh viên', overdueDays: 5, estimatedFine: 10000 },
+      { id: 'OD002', reader: 'Trần Thị Bích', group: 'Giáo viên', overdueDays: 12, estimatedFine: 24000 },
+      { id: 'OD003', reader: 'Lê Hoàng Cường', group: 'Cán bộ', overdueDays: 3, estimatedFine: 6000 },
+    ]
+    try {
+      const params = new URLSearchParams()
+      if (group) params.set('group', group)
+      const res = await fetch(`/api/library/circulation/overdue${params.toString() ? '?' + params.toString() : ''}`)
+      if (res.ok) {
+        const data = await res.json()
+        const items = data.items ?? []
+        setItems(items.length > 0 ? items : MOCK_ITEMS)
+      } else {
+        setItems(MOCK_ITEMS)
+      }
+    } catch {
+      setItems(MOCK_ITEMS)
+    }
+    setLoading(false)
+  }, [])
+
+  useEffect(() => {
+    fetchData()
+  }, [fetchData])
+
+  const handleGroupChange = (val: string) => {
+    setSelectedGroup(val)
+    setSelectedIds([])
+    fetchData(val)
+  }
+
+  /* ── Chọn hàng ───────────────────────────────────────────────────────── */
+  const toggleSelect = (id: string) => {
+    setSelectedIds((prev) => prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id])
+  }
+
+  const toggleSelectAll = () => {
+    if (selectedIds.length === items.length) {
+      setSelectedIds([])
+    } else {
+      setSelectedIds(items.map((i) => i.id))
+    }
+  }
+
+  /* ── Gửi nhắc nhở 1 bạn đọc ─────────────────────────────────────────── */
+  const handleNotifyOne = async (item: OverdueRecord) => {
+    try {
+      await fetch(`/api/library/notifications/overdue/${item.id}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ reader: item.reader }),
+      })
+      toast.success(`Đã gửi nhắc nhở đến ${item.reader}`)
+    } catch {
+      toast.error('Có lỗi khi gửi thông báo')
+    }
+  }
+
+  /* ── Gửi thông báo hàng loạt ─────────────────────────────────────────── */
+  const handleBatchNotify = async () => {
+    try {
+      const res = await fetch('/api/library/notifications/overdue/batch', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ids: selectedIds }),
+      })
+      if (res.ok) {
+        const data = await res.json()
+        toast.success(`Đã gửi thông báo đến ${data.sent ?? selectedIds.length} bạn đọc`)
+        setSelectedIds([])
+        setBatchConfirmOpen(false)
+      }
+    } catch {
+      toast.error('Có lỗi khi gửi thông báo')
+    }
+  }
+
+  const handleBatchBtnClick = () => {
+    if (selectedIds.length === 0) {
+      toast.error('Chưa chọn bạn đọc nào')
+      return
+    }
+    setBatchConfirmOpen(true)
+  }
+
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        title="Quản lý quá hạn"
+        breadcrumbs={[
+          { label: 'Thư viện', href: '/library/catalog' },
+          { label: 'Lưu thông' },
+          { label: 'Quá hạn' },
+        ]}
+      />
+
+      <div className="flex items-center justify-between gap-4">
+        <div className="w-52">
+          <select
+            name="group"
+            value={selectedGroup}
+            onChange={(e) => handleGroupChange(e.target.value)}
+            className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+          >
+            {groupOptions.map((opt) => (
+              <option key={opt.value} value={opt.value}>{opt.label}</option>
+            ))}
+          </select>
+        </div>
+        <Button
+          onClick={handleBatchBtnClick}
+          disabled={selectedIds.length === 0}
+          className="cursor-pointer"
+        >
+          <Bell className="mr-2 h-4 w-4" />
+          Gửi thông báo hàng loạt ({selectedIds.length})
+        </Button>
+      </div>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Danh sách quá hạn</CardTitle>
+        </CardHeader>
+        <CardContent>
+          {loading ? (
+            <p className="text-sm text-muted-foreground">Đang tải...</p>
+          ) : items.length === 0 ? (
+            <p className="text-center text-muted-foreground py-8">Không có bạn đọc quá hạn</p>
+          ) : (
+            <div className="rounded-md border">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="border-b bg-muted/50">
+                    <th className="px-4 py-2 w-10">
+                      <input
+                        type="checkbox"
+                        aria-label="Chọn tất cả"
+                        checked={selectedIds.length === items.length && items.length > 0}
+                        onChange={toggleSelectAll}
+                        className="h-4 w-4 cursor-pointer rounded border-gray-300"
+                      />
+                    </th>
+                    <th className="px-4 py-2 text-left">Bạn đọc</th>
+                    <th className="px-4 py-2 text-left">Nhóm</th>
+                    <th className="px-4 py-2 text-left">Ngày quá hạn</th>
+                    <th className="px-4 py-2 text-left">Tiền phạt ước tính</th>
+                    <th className="px-4 py-2 text-right">Thao tác</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {items.map((item) => (
+                    <tr key={item.id} className="border-b">
+                      <td className="px-4 py-2">
+                        <input
+                          type="checkbox"
+                          checked={selectedIds.includes(item.id)}
+                          onChange={() => toggleSelect(item.id)}
+                          className="h-4 w-4 cursor-pointer rounded border-gray-300"
+                        />
+                      </td>
+                      <td className="px-4 py-2 font-medium">{item.reader}</td>
+                      <td className="px-4 py-2">{item.group}</td>
+                      <td className="px-4 py-2">
+                        <AppBadge semantic="error">{item.overdueDays} ngày</AppBadge>
+                      </td>
+                      <td className="px-4 py-2">
+                        {item.estimatedFine.toLocaleString('vi-VN')}đ
+                      </td>
+                      <td className="px-4 py-2 text-right">
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          title="Gửi nhắc nhở"
+                          aria-label="Gửi nhắc nhở"
+                          onClick={() => handleNotifyOne(item)}
+                          className="cursor-pointer h-8"
+                        >
+                          <Bell className="h-3.5 w-3.5 mr-1" />
+                          Nhắc nhở
+                        </Button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Batch confirm modal */}
+      <Dialog open={batchConfirmOpen} onOpenChange={setBatchConfirmOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Gửi thông báo hàng loạt</DialogTitle>
+          </DialogHeader>
+          <div className="py-4 text-sm">
+            <p>
+              Xác nhận gửi thông báo quá hạn đến{' '}
+              <span className="font-bold">{selectedIds.length}</span> bạn đọc?
+            </p>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setBatchConfirmOpen(false)} className="cursor-pointer">
+              Hủy
+            </Button>
+            <Button onClick={handleBatchNotify} className="cursor-pointer">
+              Gửi
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  )
+}

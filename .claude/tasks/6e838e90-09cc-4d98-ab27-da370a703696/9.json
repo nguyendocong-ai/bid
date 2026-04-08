@@ -1,0 +1,9 @@
+{
+  "id": "9",
+  "subject": "Xóa account-manager module",
+  "description": "Xóa src/account-manager/ với tất cả strategies, trackers, multi-account load balancing",
+  "activeForm": "Đang xóa account manager",
+  "status": "pending",
+  "blocks": [],
+  "blockedBy": []
+}

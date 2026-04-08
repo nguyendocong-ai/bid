@@ -1,0 +1,378 @@
+#!/usr/bin/env bash
+# ============================================================
+#  Apache Kafka  —  Comprehensive Benchmark Script
+#  Target: bench_kafka container (confluentinc/cp-kafka:7.6.1)
+#
+#  Metrics collected:
+#    1. Producer throughput    (msg/s & MB/s) — 4 payload sizes
+#    2. Consumer throughput    (msg/s & MB/s)
+#    3. End-to-end latency     (p50/p99/p999 ms)
+#    4. Partition scaling      (1 / 4 / 8 partitions)
+#    5. Replication overhead   (rf=1 vs rf=3 — single broker sim)
+#    6. Disk usage             per 1M messages
+#    7. JVM heap & RSS memory  at idle and under load
+#    8. Max sustainable throughput
+#
+#  Output: /results/kafka_results.json
+# ============================================================
+
+set -euo pipefail
+
+KAFKA_HOST="${KAFKA_HOST:-kafka}"
+KAFKA_PORT="${KAFKA_PORT:-9092}"
+KAFKA_BOOTSTRAP="${KAFKA_HOST}:${KAFKA_PORT}"
+KAFKA_BIN="/opt/kafka/bin"
+RESULTS_DIR="${RESULTS_DIR:-/results}"
+OUT="$RESULTS_DIR/kafka_results.json"
+
+# ── colours ──────────────────────────────────────────────────
+RED='\033[0;31m'; GREEN='\033[0;32m'; YELLOW='\033[1;33m'
+CYAN='\033[0;36m'; BOLD='\033[1m'; NC='\033[0m'
+
+log()  { echo -e "${CYAN}[KAFKA]${NC} $*"; }
+ok()   { echo -e "${GREEN}[OK]${NC}    $*"; }
+warn() { echo -e "${YELLOW}[WARN]${NC}  $*"; }
+sep()  { echo -e "${BOLD}──────────────────────────────────────────────────${NC}"; }
+
+# ── wait for Kafka ────────────────────────────────────────────
+wait_for_kafka() {
+  log "Waiting for Kafka at $KAFKA_BOOTSTRAP ..."
+  for i in $(seq 1 40); do
+    if $KAFKA_BIN/kafka-topics.sh --bootstrap-server "$KAFKA_BOOTSTRAP" --list &>/dev/null; then
+      ok "Kafka is up (attempt $i)"
+      return 0
+    fi
+    sleep 2
+  done
+  echo "Kafka did not respond after 80s" >&2; exit 1
+}
+
+# ── topic helpers ─────────────────────────────────────────────
+create_topic() {
+  local name="$1" parts="${2:-1}" rf="${3:-1}"
+  $KAFKA_BIN/kafka-topics.sh \
+    --bootstrap-server "$KAFKA_BOOTSTRAP" \
+    --create --topic "$name" \
+    --partitions "$parts" \
+    --replication-factor "$rf" \
+    --if-not-exists 2>/dev/null || true
+  log "  Topic '$name' (partitions=$parts, rf=$rf)"
+}
+
+delete_topic() {
+  local name="$1"
+  $KAFKA_BIN/kafka-topics.sh \
+    --bootstrap-server "$KAFKA_BOOTSTRAP" \
+    --delete --topic "$name" 2>/dev/null || true
+  sleep 1
+}
+
+# Parse kafka-producer-perf-test output
+# Format: nnn records sent, nnn.nnn records/sec (NNN.NN MB/sec), nnn.nn ms avg latency, nnn.nn ms max latency, nnn ms 50th, nnn ms 95th, nnn ms 99th, nnn ms 99.9th.
+parse_producer_output() {
+  local raw="$1"
+  echo "$raw" | grep "records sent" | tail -1 | python3 - <<'PYEOF'
+import sys, re
+line = sys.stdin.read()
+def g(pattern, default='N/A'):
+    m = re.search(pattern, line)
+    return m.group(1) if m else default
+
+rps  = g(r'([\d.]+) records/sec')
+mbps = g(r'([\d.]+) MB/sec')
+avg  = g(r'([\d.]+) ms avg latency')
+p50  = g(r'([\d.]+) ms 50th')
+p99  = g(r'([\d.]+) ms 99th')
+p999 = g(r'([\d.]+) ms 99\.9th')
+print(f"RPS={rps} MBPS={mbps} AVG_MS={avg} P50_MS={p50} P99_MS={p99} P999_MS={p999}")
+PYEOF
+}
+
+# ── 1. Producer Throughput — variable payload sizes ───────────
+bench_producer_throughput() {
+  sep; log "TEST 1: Producer Throughput — variable payload sizes"
+
+  declare -A sizes=([tiny]=10 [small]=100 [medium]=1024 [large]=4096)
+  for label in tiny small medium large; do
+    bytes=${sizes[$label]}
+    topic="bench_prod_${label}_$$"
+    create_topic "$topic" 1 1
+
+    log "  Payload: $label (${bytes} bytes), 200k messages, throughput=unlimited..."
+    raw=$($KAFKA_BIN/kafka-producer-perf-test.sh \
+          --topic "$topic" \
+          --num-records 200000 \
+          --record-size "$bytes" \
+          --throughput -1 \
+          --producer-props bootstrap.servers="$KAFKA_BOOTSTRAP" \
+                           acks=1 \
+                           linger.ms=5 \
+                           batch.size=65536 \
+          2>&1 || true)
+
+    parsed=$(echo "$raw" | parse_producer_output "$raw" || echo "RPS=ERR")
+    ok "    $label → $parsed"
+    echo "PROD_${label^^}=${parsed}"
+    delete_topic "$topic"
+  done
+}
+
+# ── 2. Consumer Throughput ────────────────────────────────────
+bench_consumer_throughput() {
+  sep; log "TEST 2: Consumer Throughput"
+  topic="bench_consume_$$"
+  create_topic "$topic" 4 1
+
+  log "  Pre-loading 500k messages (1KB each)..."
+  $KAFKA_BIN/kafka-producer-perf-test.sh \
+    --topic "$topic" \
+    --num-records 500000 \
+    --record-size 1024 \
+    --throughput -1 \
+    --producer-props bootstrap.servers="$KAFKA_BOOTSTRAP" acks=1 linger.ms=5 \
+    > /dev/null 2>&1
+
+  log "  Consuming 500k messages..."
+  raw=$($KAFKA_BIN/kafka-consumer-perf-test.sh \
+        --bootstrap-server "$KAFKA_BOOTSTRAP" \
+        --topic "$topic" \
+        --messages 500000 \
+        --group bench_consumer_grp \
+        2>&1 || true)
+
+  # Parse: start.time, end.time, data.consumed.in.MB, MB.sec, data.consumed.in.nMsg, nMsg.sec, rebalance.time.ms, fetch.time.ms, fetch.MB.sec, fetch.nMsg.sec
+  con_rps=$(echo "$raw" | tail -1 | awk -F',' '{print $6}' | tr -d '[:space:]')
+  con_mbps=$(echo "$raw" | tail -1 | awk -F',' '{print $4}' | tr -d '[:space:]')
+  ok "  Consumer: ${con_rps} msg/s  |  ${con_mbps} MB/s"
+  echo "CONS_RPS=$con_rps"
+  echo "CONS_MBPS=$con_mbps"
+  delete_topic "$topic"
+}
+
+# ── 3. End-to-End Latency (Python, careful measurement) ───────
+bench_e2e_latency() {
+  sep; log "TEST 3: End-to-End Latency (Python kafka-python)"
+  topic="bench_latency_$$"
+  create_topic "$topic" 1 1
+
+  python3 - <<PYEOF
+from kafka import KafkaProducer, KafkaConsumer
+import time, statistics, json
+
+TOPIC   = '$topic'
+BOOT    = '$KAFKA_BOOTSTRAP'
+N       = 2000
+
+producer = KafkaProducer(bootstrap_servers=BOOT,
+                         acks='all',
+                         linger_ms=0,
+                         batch_size=1)
+consumer = KafkaConsumer(TOPIC,
+                         bootstrap_servers=BOOT,
+                         group_id='latency_grp',
+                         auto_offset_reset='earliest',
+                         enable_auto_commit=True,
+                         consumer_timeout_ms=5000)
+
+latencies = []
+for i in range(N):
+    t_send = time.perf_counter()
+    producer.send(TOPIC, value=t_send.to_bytes(8, 'big') if False else str(t_send).encode())
+    producer.flush()
+    for msg in consumer:
+        t_recv = time.perf_counter()
+        latencies.append((t_recv - float(msg.value.decode())) * 1000)
+        break
+
+producer.close(); consumer.close()
+latencies.sort()
+n = len(latencies)
+p50  = latencies[int(n*0.50)]
+p99  = latencies[int(n*0.99)]
+p999 = latencies[int(n*0.999)]
+avg  = statistics.mean(latencies)
+print(f"E2E_P50={p50:.3f}")
+print(f"E2E_P99={p99:.3f}")
+print(f"E2E_P999={p999:.3f}")
+print(f"E2E_AVG={avg:.3f}")
+PYEOF
+
+  delete_topic "$topic"
+}
+
+# ── 4. Partition Scaling ──────────────────────────────────────
+bench_partition_scaling() {
+  sep; log "TEST 4: Producer Throughput — Partition Scaling (1 / 4 / 8)"
+
+  for parts in 1 4 8; do
+    topic="bench_parts${parts}_$$"
+    create_topic "$topic" "$parts" 1
+
+    raw=$($KAFKA_BIN/kafka-producer-perf-test.sh \
+          --topic "$topic" \
+          --num-records 200000 \
+          --record-size 1024 \
+          --throughput -1 \
+          --producer-props bootstrap.servers="$KAFKA_BOOTSTRAP" \
+                           acks=1 linger.ms=5 batch.size=65536 \
+          2>&1 || true)
+    parsed=$(echo "$raw" | grep "records sent" | tail -1 | python3 -c "
+import sys,re; l=sys.stdin.read()
+rps=re.search(r'([\d.]+) records/sec',l); mb=re.search(r'([\d.]+) MB/sec',l)
+print(f\"RPS={rps.group(1) if rps else 'N/A'} MBPS={mb.group(1) if mb else 'N/A'}\")" || echo "RPS=ERR")
+    ok "  Partitions=$parts → $parsed"
+    echo "PART${parts}_${parsed}"
+    delete_topic "$topic"
+  done
+}
+
+# ── 5. Disk Usage per 1M messages ────────────────────────────
+bench_disk_usage() {
+  sep; log "TEST 5: Disk Usage — 1 000 000 messages (1 KB each)"
+  topic="bench_disk_$$"
+  create_topic "$topic" 1 1
+
+  # Measure Kafka data dir size before
+  disk_before=$(du -sb /var/lib/kafka/data 2>/dev/null | awk '{print $1}' || echo 0)
+
+  log "  Producing 1M × 1KB messages..."
+  $KAFKA_BIN/kafka-producer-perf-test.sh \
+    --topic "$topic" \
+    --num-records 1000000 \
+    --record-size 1024 \
+    --throughput -1 \
+    --producer-props bootstrap.servers="$KAFKA_BOOTSTRAP" acks=1 linger.ms=5 \
+    > /dev/null 2>&1
+
+  sleep 2
+  disk_after=$(du -sb /var/lib/kafka/data 2>/dev/null | awk '{print $1}' || echo 0)
+  disk_delta=$(( disk_after - disk_before ))
+  bytes_per_msg=$(echo "scale=0; $disk_delta / 1000000" | bc 2>/dev/null || echo "N/A")
+  disk_mb=$(echo "scale=1; $disk_delta / 1024 / 1024" | bc 2>/dev/null || echo "N/A")
+  ok "  Disk delta: ${disk_mb} MB  →  ~${bytes_per_msg} bytes/message (overhead included)"
+  echo "DISK_DELTA_MB=$disk_mb"
+  echo "DISK_PER_MSG_BYTES=$bytes_per_msg"
+  delete_topic "$topic"
+}
+
+# ── 6. JVM Heap / RSS at Idle ─────────────────────────────────
+bench_jvm_memory() {
+  sep; log "TEST 6: JVM / RSS Memory (idle)"
+  # Run inside kafka container — we can only check via /proc from runner
+  kafka_pid=$(docker exec bench_kafka bash -c "pgrep -f kafka.Kafka" 2>/dev/null || echo "N/A")
+  if [ "$kafka_pid" != "N/A" ] && [ -n "$kafka_pid" ]; then
+    rss_kb=$(docker exec bench_kafka bash -c "cat /proc/$kafka_pid/status | grep VmRSS | awk '{print \$2}'" 2>/dev/null || echo "N/A")
+    rss_mb=$(echo "scale=1; ${rss_kb:-0} / 1024" | bc 2>/dev/null || echo "N/A")
+    ok "  Kafka JVM RSS: ${rss_mb} MB  (heap capped at 512m in compose)"
+    echo "JVM_RSS_MB=$rss_mb"
+  else
+    # fallback: query via JMX / docker stats
+    rss_raw=$(docker stats bench_kafka --no-stream --format "{{.MemUsage}}" 2>/dev/null || echo "N/A")
+    ok "  Kafka docker MEM usage: $rss_raw  (heap=512m limit=768m)"
+    echo "JVM_RSS_RAW=$rss_raw"
+  fi
+
+  zk_raw=$(docker stats bench_zookeeper --no-stream --format "{{.MemUsage}}" 2>/dev/null || echo "N/A")
+  ok "  ZooKeeper docker MEM usage: $zk_raw  (heap=256m limit=384m)"
+  echo "ZK_MEM_RAW=$zk_raw"
+}
+
+# ── 7. Max Sustainable Throughput (binary search) ─────────────
+bench_max_throughput() {
+  sep; log "TEST 7: Max Sustainable Throughput (1KB payload, acks=1)"
+  topic="bench_max_$$"
+  create_topic "$topic" 4 1
+  lo=10000; hi=3000000; best=0; best_p99=0
+
+  for round in 1 2 3 4 5 6; do
+    mid=$(( (lo + hi) / 2 ))
+    log "  Trying $mid msg/s ... (round $round)"
+
+    raw=$($KAFKA_BIN/kafka-producer-perf-test.sh \
+          --topic "$topic" \
+          --num-records 100000 \
+          --record-size 1024 \
+          --throughput "$mid" \
+          --producer-props bootstrap.servers="$KAFKA_BOOTSTRAP" \
+                           acks=1 linger.ms=5 batch.size=65536 \
+          2>&1 || true)
+
+    p99=$(echo "$raw" | grep "records sent" | tail -1 | \
+          python3 -c "import sys,re; m=re.search(r'([\d.]+) ms 99th',sys.stdin.read()); print(m.group(1) if m else '9999')" || echo 9999)
+    actual_rps=$(echo "$raw" | grep "records sent" | tail -1 | \
+          python3 -c "import sys,re; m=re.search(r'([\d.]+) records/sec',sys.stdin.read()); print(m.group(1) if m else '0')" || echo 0)
+
+    p99_int=$(python3 -c "print(int(float('${p99}')))" 2>/dev/null || echo 9999)
+
+    if [ "$p99_int" -gt 100 ]; then
+      hi=$mid
+    else
+      best=$actual_rps; best_p99=$p99; lo=$mid
+    fi
+  done
+
+  ok "  Max sustainable: ~${best} msg/s  (p99 ≤100ms: ${best_p99}ms)"
+  echo "MAX_RPS=$best"
+  echo "MAX_RPS_P99_MS=$best_p99"
+  delete_topic "$topic"
+}
+
+# ── 8. Idle Baseline Memory ───────────────────────────────────
+bench_idle_memory() {
+  sep; log "TEST 8: Idle Memory Baselines"
+  kafka_mem=$(docker stats bench_kafka --no-stream --format "{{.MemUsage}}" 2>/dev/null || echo "N/A")
+  zk_mem=$(docker stats bench_zookeeper --no-stream --format "{{.MemUsage}}" 2>/dev/null || echo "N/A")
+  ok "  Kafka (idle): $kafka_mem"
+  ok "  ZooKeeper (idle): $zk_mem"
+  echo "IDLE_KAFKA_MEM=$kafka_mem"
+  echo "IDLE_ZK_MEM=$zk_mem"
+}
+
+# ── main ──────────────────────────────────────────────────────
+main() {
+  mkdir -p "$RESULTS_DIR"
+  wait_for_kafka
+
+  sep
+  echo -e "${BOLD}  Apache Kafka Benchmark Suite${NC}"
+  echo -e "  Bootstrap: $KAFKA_BOOTSTRAP"
+  echo -e "  Date: $(date -u '+%Y-%m-%d %H:%M:%S UTC')"
+  sep
+
+  results_raw=$(
+    bench_idle_memory
+    bench_producer_throughput
+    bench_consumer_throughput
+    bench_e2e_latency
+    bench_partition_scaling
+    bench_disk_usage
+    bench_jvm_memory
+    bench_max_throughput
+  )
+
+  echo "$results_raw"
+
+  # ── write structured JSON ──────────────────────────────────
+  echo "$results_raw" | grep -E '^[A-Z_0-9]+=.*' | \
+  python3 - <<'PYEOF'
+import sys, json, datetime
+data = {}
+for line in sys.stdin:
+    line = line.strip()
+    if '=' in line:
+        k, v = line.split('=', 1)
+        try:
+            data[k] = float(v) if ('.' in v) else int(v)
+        except (ValueError, TypeError):
+            data[k] = v
+with open('/results/kafka_results.json', 'w') as f:
+    json.dump({"engine": "apache-kafka", "timestamp": datetime.datetime.utcnow().isoformat(), "metrics": data}, f, indent=2)
+print("Results written to /results/kafka_results.json")
+PYEOF
+
+  sep
+  ok "Kafka benchmark complete → $RESULTS_DIR/kafka_results.json"
+  sep
+}
+
+main "$@"

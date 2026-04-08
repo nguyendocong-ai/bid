@@ -1,0 +1,244 @@
+# Frontend Testing Strategy — Không cần Playwright / Selenium / Screenshots
+
+## Context
+
+Hệ thống hiện tại (Next.js 16 App Router + React 19 + TypeScript) có **0 test files** hoàn toàn. Yêu cầu đặt ra là kiểm thử toàn bộ frontend mà **không dùng Playwright, Selenium, hay chụp màn hình**. Giải pháp là xây dựng một **in-process testing pyramid** thuần JavaScript dựa trên Vitest + Testing Library + MSW.
+
+---
+
+## Kiến trúc tổng thể — Testing Pyramid
+
+```
+         ┌──────────────────────┐
+         │   Accessibility      │  jest-axe (a11y audit tự động)
+         ├──────────────────────┤
+         │  Integration Tests   │  Feature flows: Login, CRUD, Forms
+         ├──────────────────────┤
+         │    Unit Tests        │  Components, Hooks, Stores, Utils
+         └──────────────────────┘
+              API mocked bằng MSW (intercept fetch at network layer)
+```
+
+**Không cần browser thật** — tất cả chạy trong Node.js với `happy-dom` giả lập DOM.
+
+---
+
+## Tooling Stack (cài thêm vào devDependencies)
+
+| Package | Mục đích |
+|---|---|
+| `vitest` | Test runner (nhanh hơn Jest ~5x với Next.js 16 ESM) |
+| `@vitest/coverage-v8` | Coverage report native V8 |
+| `@testing-library/react` | Render component, query by accessible role/text |
+| `@testing-library/user-event` | Simulate click/type/keyboard giống browser thật |
+| `@testing-library/jest-dom` | Custom matchers: `.toBeVisible()`, `.toHaveValue()` |
+| `msw` (v2) | Mock API — intercept `fetch` ở network layer (không mock module) |
+| `jest-axe` | Accessibility audit tự động (WCAG violations) |
+| `@vitejs/plugin-react` | JSX transform cho Vitest |
+| `vite-tsconfig-paths` | Resolve `@/*` aliases tự động từ tsconfig |
+| `happy-dom` | DOM environment, nhanh hơn jsdom |
+| `@faker-js/faker` | Tạo test data giả thực tế |
+
+**Lý do chọn Vitest thay Jest:**
+- Native ESM → không cần babel transform phức tạp cho Next.js 16
+- Tự đọc `tsconfig.json` → `@/*` aliases hoạt động ngay
+- Zustand v5 / React Query v5 đều là ESM thuần → Jest hay bị lỗi `transformIgnorePatterns`
+- Watch mode nhanh hơn ~3-5x
+
+---
+
+## Files cần tạo / chỉnh sửa
+
+### Cấu hình
+| File | Hành động |
+|---|---|
+| `frontend/vitest.config.ts` | TẠO MỚI |
+| `frontend/src/__tests__/setup.ts` | TẠO MỚI |
+| `frontend/src/__tests__/utils/render.tsx` | TẠO MỚI |
+| `frontend/src/__tests__/utils/server.ts` | TẠO MỚI (MSW server) |
+| `frontend/src/__tests__/mocks/next-navigation.ts` | TẠO MỚI |
+| `frontend/src/__tests__/mocks/next-auth.ts` | TẠO MỚI |
+| `frontend/src/__tests__/mocks/next-headers.ts` | TẠO MỚI |
+| `frontend/src/__tests__/utils/factories/` | TẠO MỚI (user, exam, lms factories) |
+| `frontend/package.json` | Thêm scripts `test`, `test:coverage`, `test:watch` |
+
+### Test files (ưu tiên theo layer)
+
+**Layer 1 — Unit: Lib & Stores**
+- `src/lib/api.test.ts` — test `apiFetch()`: 401 redirect, 403 redirect, error handling
+- `src/stores/auth.store.test.ts` — test setUser, clearUser, permission check
+- `src/stores/ui.store.test.ts` — test sidebar toggle, localStorage persist
+- `src/hooks/use-debounce.test.ts`
+- `src/hooks/use-local-storage.test.ts`
+
+**Layer 2 — Unit: Base Components**
+- `src/components/base/app-button/AppButton.test.tsx`
+- `src/components/base/app-input/AppInput.test.tsx`
+- `src/components/base/app-select/AppSelect.test.tsx`
+
+**Layer 3 — Integration: Composite & Patterns**
+- `src/components/composite/form-field/FormField.test.tsx` — validation error display
+- `src/components/composite/confirm-dialog/ConfirmDialog.test.tsx` — confirm/cancel flow
+- `src/components/composite/search-bar/SearchBar.test.tsx` — debounce behavior
+- `src/components/patterns/data-table/DataTable.test.tsx` — sort, filter, pagination
+- `src/components/patterns/crud-page/CRUDPage.test.tsx`
+
+**Layer 4 — Integration: Feature Flows**
+- `src/features/auth/LoginForm.test.tsx` — đăng nhập thành công / sai mật khẩu
+- `src/features/exam/exams/ExamList.test.tsx` — load list, create, delete
+- `src/features/exam/question-bank/QuestionBank.test.tsx`
+- `src/features/lms/classes/ClassList.test.tsx`
+- `src/features/admin/` — CRUD admin flows
+
+---
+
+## Cách hoạt động — Flow kiểm thử
+
+```
+Test file
+    │
+    ├─ renderWithProviders(<LoginForm />, { session: null })
+    │       ↓ wrap với: QueryClientProvider + SessionProvider
+    │
+    ├─ user.type(emailInput, 'admin@school.edu')
+    │   user.click(submitButton)
+    │       ↓ trigger form submit
+    │
+    ├─ MSW intercepts fetch('POST /api/auth/signin')
+    │   → trả về mock response (không cần backend thật)
+    │       ↓
+    └─ expect(screen.getByText('Chào mừng')).toBeVisible()
+       expect(mockRouter.push).toHaveBeenCalledWith('/dashboard')
+```
+
+**MSW hoạt động ở tầng network** — không mock module `apiFetch`, mà intercept HTTP request thật → test sát với production behavior.
+
+---
+
+## vitest.config.ts (tóm tắt)
+
+```typescript
+export default defineConfig({
+  plugins: [react(), tsconfigPaths()],
+  test: {
+    environment: 'happy-dom',
+    globals: true,
+    setupFiles: ['src/__tests__/setup.ts'],
+    coverage: {
+      provider: 'v8',
+      reporter: ['text', 'lcov', 'html'],
+      thresholds: { lines: 70, functions: 70, branches: 65 },
+    },
+    alias: {
+      'next/navigation': 'src/__tests__/mocks/next-navigation.ts',
+      'next/headers':    'src/__tests__/mocks/next-headers.ts',
+      'next-auth/react': 'src/__tests__/mocks/next-auth.ts',
+    },
+  },
+})
+```
+
+---
+
+## Custom Render Utility
+
+```typescript
+// src/__tests__/utils/render.tsx
+export function renderWithProviders(ui, { session = null, ...opts } = {}) {
+  const queryClient = makeQueryClient() // fresh client per test
+  const Wrapper = ({ children }) => (
+    <SessionProvider session={session}>
+      <QueryClientProvider client={queryClient}>
+        {children}
+      </QueryClientProvider>
+    </SessionProvider>
+  )
+  return { queryClient, ...render(ui, { wrapper: Wrapper, ...opts }) }
+}
+```
+
+Một hàm duy nhất → tất cả tests dùng chung, không lặp boilerplate.
+
+---
+
+## MSW Server (API Mock)
+
+```typescript
+// src/__tests__/utils/server.ts
+export const defaultHandlers = [
+  http.get('/api/exams', () => HttpResponse.json({ data: [...], total: 2 })),
+  http.post('/api/auth/signin', () => HttpResponse.json({ token: 'mock-jwt' })),
+  // ...
+]
+export const server = setupServer(...defaultHandlers)
+
+// Per-test override (error scenario):
+server.use(http.get('/api/exams', () => HttpResponse.json({}, { status: 500 })))
+```
+
+---
+
+## Accessibility Testing (tích hợp sẵn)
+
+```typescript
+it('has no accessibility violations', async () => {
+  const { container } = renderWithProviders(<LoginForm />)
+  const results = await axe(container)
+  expect(results).toHaveNoViolations()
+})
+```
+
+→ Tự động phát hiện WCAG violations: missing labels, contrast issues, ARIA errors.
+
+---
+
+## Scripts trong package.json
+
+```json
+{
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:coverage": "vitest run --coverage",
+    "test:ui": "vitest --ui"
+  }
+}
+```
+
+`vitest --ui` mở browser dashboard xem test results đẹp (không phải E2E, chỉ là UI cho test runner).
+
+---
+
+## Coverage Target theo Phase
+
+| Phase | Target | Mô tả |
+|---|---|---|
+| Phase 1 (tuần 1-2) | lib, stores, hooks | Nền tảng: 100% utils |
+| Phase 2 (tuần 3-4) | Base + Composite components | UI primitives |
+| Phase 3 (tuần 5-6) | Feature integration tests | User flows chính |
+| Phase 4 (ongoing) | 70%+ toàn dự án | Maintain threshold |
+
+---
+
+## Verification (sau khi implement)
+
+1. `cd frontend && npm run test` → tất cả tests pass
+2. `npm run test:coverage` → report HTML ở `./coverage/index.html`, check thresholds
+3. `npm run test:watch` → watch mode khi phát triển
+4. CI: thêm `npm run test:coverage` vào GitHub Actions / pipeline → fail nếu coverage drop
+
+---
+
+## So sánh với Playwright/Selenium
+
+| | Playwright/Selenium | Vitest + Testing Library + MSW |
+|---|---|---|
+| Cần browser thật | ✅ | ❌ (happy-dom) |
+| Chụp screenshot | ✅ | ❌ |
+| Tốc độ | 🐢 ~10-60s/test | ⚡ <1s/test |
+| Debug | Khó | Easy (console, inspect) |
+| Flakiness | Cao (timing) | Thấp |
+| CI cost | Cao | Thấp |
+| Test user flow | Hạn chế | ✅ userEvent |
+| Mock API | Khó | ✅ MSW |
+| Coverage | Không | ✅ V8 native |

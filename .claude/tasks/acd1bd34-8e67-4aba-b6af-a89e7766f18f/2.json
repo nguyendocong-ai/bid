@@ -1,0 +1,8 @@
+{
+  "id": "2",
+  "subject": "Chạy test SCR-01-002 (Callback SSO) - 14 cases",
+  "description": "Chạy 14 test cases cho Callback SSO: render spinner, step indicator, role mapping redirect, error states, timeout fallback, one-time code. Ghi kết quả.",
+  "status": "pending",
+  "blocks": [],
+  "blockedBy": []
+}

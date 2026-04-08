@@ -1,0 +1,390 @@
+#!/usr/bin/env bash
+# build_proposal.sh
+# Merge tất cả file .md trong docs/ thành một file proposal.docx duy nhất,
+# với Table of Contents có thể click để nhảy đến từng section.
+#
+# Yêu cầu: pandoc >= 2.x
+# Sử dụng: ./build_proposal.sh [path/to/output.docx]
+#          mặc định xuất ra: <project>/proposal.docx
+
+set -euo pipefail
+
+# ── Cấu hình ──────────────────────────────────────────────────────────────────
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+DOCS_DIR="$SCRIPT_DIR/docs"
+OUTPUT="${1:-$SCRIPT_DIR/proposal.docx}"
+REFERENCE_DOCX="$SCRIPT_DIR/reference.docx"
+MERGED_MD="$(mktemp /tmp/proposal_merged_XXXXXX.md)"
+
+# Thứ tự merge: index trước, rồi các chương theo số
+CHAPTER_ORDER=(
+  "index.md"
+  "00-executive-summary.md"
+  "01-problem-analysis.md"
+  "02-system-architecture.md"
+  "03-backend-core.md"
+  "04-web-integration.md"
+  "05-infrastructure.md"
+  "06-deployment-plan.md"
+  "07-cost-estimate.md"
+  "08-risk-limitations.md"
+)
+
+# ── Màu terminal ──────────────────────────────────────────────────────────────
+GREEN='\033[0;32m'; YELLOW='\033[1;33m'; RED='\033[0;31m'; NC='\033[0m'
+info()  { echo -e "${YELLOW}▶${NC} $*"; }
+ok()    { echo -e "${GREEN}✓${NC} $*"; }
+err()   { echo -e "${RED}✗${NC} $*" >&2; }
+
+# ── Dọn temp files khi thoát (kể cả khi bị interrupt) ────────────────────────
+cleanup() {
+  rm -f "$MERGED_MD"
+}
+trap cleanup EXIT
+
+# ── Kiểm tra pandoc ───────────────────────────────────────────────────────────
+if ! command -v pandoc &>/dev/null; then
+  err "pandoc chưa được cài. Cài bằng: sudo apt install pandoc"
+  exit 1
+fi
+
+# ── Hàm rewrite đường dẫn ảnh ────────────────────────────────────────────────
+# Với mỗi dòng ảnh trong markdown: thay thành đường dẫn tuyệt đối trong DOCS_DIR
+rewrite_images() {
+  local fpath="$1"
+  perl -pe '
+    s{!\[([^\]]*)\]\(([^)]+)\)}{
+      my ($alt, $path) = ($1, $2);
+      if ($path =~ m{^https?://}) {
+        "![$alt]($path)"
+      } else {
+        my $abs = "'"$DOCS_DIR"'/$path";
+        "![$alt]($abs)"
+      }
+    }ge
+  ' "$fpath"
+}
+
+# ── Merge các file .md ────────────────────────────────────────────────────────
+info "Merging markdown files..."
+> "$MERGED_MD"
+
+for fname in "${CHAPTER_ORDER[@]}"; do
+  fpath="$DOCS_DIR/$fname"
+  if [[ ! -f "$fpath" ]]; then
+    echo "  [skip] $fname (không tìm thấy)"
+    continue
+  fi
+  echo "  + $fname"
+
+  # Thêm page-break trước mỗi file (trừ file đầu tiên)
+  if [[ -s "$MERGED_MD" ]]; then
+    printf '\n\n```{=openxml}\n<w:p><w:r><w:br w:type="page"/></w:r></w:p>\n```\n\n' >> "$MERGED_MD"
+  fi
+
+  # index.md: thêm {.unnumbered} vào mọi heading để không bị đánh số
+  if [[ "$fname" == "index.md" ]]; then
+    rewrite_images "$fpath" \
+      | perl -pe 's/^(#{1,6} .+)$/\1 {.unnumbered}/ unless /\{\.unnumbered\}/' \
+      >> "$MERGED_MD"
+  else
+    rewrite_images "$fpath" >> "$MERGED_MD"
+  fi
+done
+
+ok "Merge xong → $MERGED_MD"
+
+# ── Build pandoc options ───────────────────────────────────────────────────────
+PANDOC_OPTS=(
+  --from markdown
+  --to docx
+  --toc-depth=3
+  --number-sections
+  --syntax-highlighting=tango
+  --resource-path="$DOCS_DIR"
+  --output "$OUTPUT"
+)
+
+if [[ -f "$REFERENCE_DOCX" ]]; then
+  info "Dùng reference style: $REFERENCE_DOCX"
+  PANDOC_OPTS+=(--reference-doc="$REFERENCE_DOCX")
+else
+  err "Không tìm thấy $REFERENCE_DOCX — chạy: python3 make_reference.py"
+  exit 1
+fi
+
+# ── Chạy pandoc ───────────────────────────────────────────────────────────────
+info "Đang chạy pandoc..."
+pandoc "${PANDOC_OPTS[@]}" "$MERGED_MD"
+
+# ── Post-process: patch document.xml bên trong docx ───────────────────────────
+info "Patching document.xml..."
+python3 - "$OUTPUT" <<'PYEOF'
+import sys, zipfile, shutil, re, subprocess, tempfile
+from pathlib import Path
+
+docx = Path(sys.argv[1])
+tmp  = docx.with_suffix(".tmp.docx")
+
+# A4 content width: 11906 − 2×1440 = 9026 twips
+# (borders + page dims đã được handle bởi reference.docx)
+CONTENT_W        = 9026
+PANDOC_CONTENT_W = 7920   # pandoc hardcode US Letter content width làm base
+TARGET_W_EMU     = CONTENT_W * 635   # 5_731_510 EMU (1 twip = 635 EMU)
+
+
+def patch_table_widths(xml: str) -> str:
+    """Scale tất cả table, gridCol và tcW từ PANDOC_CONTENT_W → CONTENT_W."""
+    def _fix_table(m):
+        tbl = m.group(0)
+
+        # (a) tblW → dxa absolute
+        tbl = re.sub(r'<w:tblW\b[^/]*/?>',
+                     f'<w:tblW w:w="{CONTENT_W}" w:type="dxa"/>',
+                     tbl)
+
+        # (b) gridCol — scale với rounding compensation trên cột cuối
+        cols = list(re.finditer(r'<w:gridCol\s+w:w="(\d+)"\s*/>', tbl))
+        if cols:
+            scaled = [round(int(c.group(1)) * CONTENT_W / PANDOC_CONTENT_W) for c in cols]
+            scaled[-1] += CONTENT_W - sum(scaled)
+            parts, prev = [], 0
+            for col, new_w in zip(cols, scaled):
+                parts.append(tbl[prev:col.start()])
+                parts.append(f'<w:gridCol w:w="{new_w}"/>')
+                prev = col.end()
+            parts.append(tbl[prev:])
+            tbl = ''.join(parts)
+
+        # (c) tcW — scale dxa values (bất kể thứ tự attributes)
+        def _scale_tcw(tm):
+            attrs  = tm.group(0)
+            type_m = re.search(r'w:type="([^"]+)"', attrs)
+            w_m    = re.search(r'w:w="(\d+)"',      attrs)
+            if not (type_m and w_m):
+                return attrs
+            if type_m.group(1) == 'dxa' and int(w_m.group(1)) > 0:
+                new_w = round(int(w_m.group(1)) * CONTENT_W / PANDOC_CONTENT_W)
+                return f'<w:tcW w:type="dxa" w:w="{new_w}"/>'
+            return attrs
+        tbl = re.sub(r'<w:tcW\b[^/]*/>', _scale_tcw, tbl)
+
+        return tbl
+
+    return re.sub(r'<w:tbl\b.*?</w:tbl>', _fix_table, xml, flags=re.DOTALL)
+
+
+def patch_image_widths(xml: str) -> tuple[str, int]:
+    """Resize tất cả ảnh về TARGET_W_EMU, giữ aspect ratio."""
+    count = 0
+
+    def _fix(dm):
+        nonlocal count
+        drawing = dm.group(0)
+        ext_m = re.search(r'<wp:extent\s+cx="(\d+)"\s+cy="(\d+)"\s*/>', drawing)
+        if not ext_m or int(ext_m.group(1)) == 0:
+            return drawing
+
+        cur_cx, cur_cy = int(ext_m.group(1)), int(ext_m.group(2))
+        new_cx = TARGET_W_EMU
+        new_cy = round(cur_cy * new_cx / cur_cx)
+
+        drawing = re.sub(r'<wp:extent\s+cx="\d+"\s+cy="\d+"\s*/>',
+                         f'<wp:extent cx="{new_cx}" cy="{new_cy}" />', drawing)
+        drawing = re.sub(r'<a:ext\s+cx="\d+"\s+cy="\d+"\s*/>',
+                         f'<a:ext cx="{new_cx}" cy="{new_cy}" />', drawing)
+        count += 1
+        return drawing
+
+    xml = re.sub(r'<w:drawing>.*?</w:drawing>', _fix, xml, flags=re.DOTALL)
+    return xml, count
+
+
+def patch_bookmarks(xml: str) -> str:
+    """Xóa bookmarkStart/End để tránh conflict với TOC links."""
+    xml = re.sub(r'\s*<w:bookmarkStart\s[^/]*/>\s*', ' ', xml)
+    xml = re.sub(r'\s*<w:bookmarkEnd\s[^/]*/>\s*',   ' ', xml)
+    return xml
+
+
+def make_png_from_svg(svg_bytes: bytes, width_px: int = 1800) -> bytes:
+    """Dùng rsvg-convert để render SVG → PNG bytes (via temp file)."""
+    with tempfile.NamedTemporaryFile(suffix='.svg', delete=False) as fsvg:
+        fsvg.write(svg_bytes)
+        svg_path = fsvg.name
+    png_path = svg_path.replace('.svg', '.png')
+    try:
+        result = subprocess.run(
+            ['rsvg-convert', '-f', 'png', '-w', str(width_px), svg_path, '-o', png_path],
+            capture_output=True
+        )
+        if result.returncode != 0:
+            raise RuntimeError(f"rsvg-convert failed: {result.stderr.decode()}")
+        return Path(png_path).read_bytes()
+    finally:
+        Path(svg_path).unlink(missing_ok=True)
+        Path(png_path).unlink(missing_ok=True)
+
+
+def patch_svg_png_fallback(
+    files: dict,          # filename → bytes, đại diện toàn bộ zip
+) -> tuple[dict, str, int]:
+    """
+    Với mỗi SVG trong word/media/, tạo PNG fallback và patch:
+      - word/media/<rId>_fallback.png  (file mới)
+      - word/_rels/document.xml.rels   (relationship mới)
+      - word/document.xml              (thêm r:embed vào <a:blip>)
+      - [Content_Types].xml            (Override mới cho PNG)
+
+    Trả về (files_updated, doc_xml_updated, count).
+    """
+    # 1. Thu thập SVG rIds từ document
+    doc_xml = files['word/document.xml'].decode('utf-8')
+    svg_rids = re.findall(
+        r'asvg:svgBlip[^>]*\br:embed="([^"]+)"', doc_xml
+    )
+    if not svg_rids:
+        return files, doc_xml, 0
+
+    # 2. Đọc rels hiện tại
+    rels_key = 'word/_rels/document.xml.rels'
+    rels_xml = files[rels_key].decode('utf-8')
+
+    # 3. Đọc ContentTypes
+    ct_key = '[Content_Types].xml'
+    ct_xml = files[ct_key].decode('utf-8')
+
+    # 4. Tìm rId số cao nhất hiện có để tạo rId mới không trùng
+    existing_rids = list(map(int, re.findall(r'Id="rId(\d+)"', rels_xml)))
+    next_rid_num  = max(existing_rids, default=100) + 1
+
+    # map: svg_rId → png_rId
+    svg_to_png_rid: dict[str, str] = {}
+    png_files: dict[str, bytes] = {}
+
+    print(f"  → Generating PNG fallbacks for {len(svg_rids)} SVG(s)...")
+
+    for svg_rid in svg_rids:
+        svg_media_key = f'word/media/{svg_rid}.svg'
+        if svg_media_key not in files:
+            print(f"     [skip] {svg_media_key} not found in zip")
+            continue
+
+        # Convert SVG → PNG
+        try:
+            png_bytes = make_png_from_svg(files[svg_media_key])
+        except RuntimeError as e:
+            print(f"     [warn] {svg_rid}: {e}")
+            continue
+
+        # Đặt tên PNG
+        png_rid     = f'rId{next_rid_num}'
+        png_name    = f'{svg_rid}_fallback.png'
+        png_media_key = f'word/media/{png_name}'
+        next_rid_num += 1
+
+        svg_to_png_rid[svg_rid] = png_rid
+        png_files[png_media_key] = png_bytes
+        print(f"     {svg_rid}.svg → {png_name} ({len(png_bytes)//1024} KB)")
+
+        # Thêm relationship
+        new_rel = (
+            f'<Relationship Type="http://schemas.openxmlformats.org/officeDocument/'
+            f'2006/relationships/image" Id="{png_rid}" Target="media/{png_name}" />'
+        )
+        rels_xml = rels_xml.replace('</Relationships>', f'  {new_rel}\n</Relationships>')
+
+        # Thêm ContentType Override
+        new_ct = f'<Override PartName="/word/media/{png_name}" ContentType="image/png" />'
+        ct_xml = ct_xml.replace('</Types>', f'  {new_ct}\n</Types>')
+
+    if not svg_to_png_rid:
+        return files, doc_xml, 0
+
+    # 5. Patch document.xml: thêm r:embed vào <a:blip> cho từng SVG
+    def _patch_blip(m):
+        blipfill = m.group(0)
+        # Tìm svgBlip rId trong blipFill này
+        svg_rid_m = re.search(r'asvg:svgBlip[^>]*\br:embed="([^"]+)"', blipfill)
+        if not svg_rid_m:
+            return blipfill
+        svg_rid = svg_rid_m.group(1)
+        png_rid = svg_to_png_rid.get(svg_rid)
+        if not png_rid:
+            return blipfill
+        # Thêm r:embed vào <a:blip> (đang là <a:blip> không có r:embed)
+        blipfill = re.sub(
+            r'<a:blip>',
+            f'<a:blip r:embed="{png_rid}">',
+            blipfill
+        )
+        return blipfill
+
+    doc_xml = re.sub(
+        r'<pic:blipFill>.*?</pic:blipFill>',
+        _patch_blip, doc_xml, flags=re.DOTALL
+    )
+
+    # 6. Cập nhật files dict
+    files = dict(files)
+    files[rels_key] = rels_xml.encode('utf-8')
+    files[ct_key]   = ct_xml.encode('utf-8')
+    files['word/document.xml'] = doc_xml.encode('utf-8')
+    files.update(png_files)
+
+    return files, doc_xml, len(svg_to_png_rid)
+
+
+def patch_doc(xml: str) -> tuple[str, dict]:
+    xml              = patch_table_widths(xml)
+    xml, img_count   = patch_image_widths(xml)
+    xml              = patch_bookmarks(xml)
+
+    stats = {
+        'tbl_count':  len(re.findall(r'<w:tbl\b', xml)),
+        'tbl_widths': set(re.findall(r'<w:tblW\b[^>]*w:w="(\d+)"[^>]*w:type="dxa"', xml)),
+        'img_count':  img_count,
+        'extents':    re.findall(r'<wp:extent\s+cx="(\d+)"\s+cy="(\d+)"\s*/>', xml),
+    }
+    return xml, stats
+
+
+# ── Main ──────────────────────────────────────────────────────────────────────
+# Pass 1: đọc toàn bộ zip vào dict để patch_svg_png_fallback có thể
+#         thêm/sửa nhiều file cùng lúc (document, rels, contenttypes, media)
+all_files: dict[str, bytes] = {}
+all_infos = {}
+with zipfile.ZipFile(docx, 'r') as zin:
+    for item in zin.infolist():
+        all_files[item.filename] = zin.read(item.filename)
+        all_infos[item.filename] = item
+
+# Pass 2: patch document.xml (table widths, image widths, bookmarks)
+doc_xml = all_files['word/document.xml'].decode('utf-8')
+doc_xml, stats = patch_doc(doc_xml)
+all_files['word/document.xml'] = doc_xml.encode('utf-8')
+
+# Pass 3: SVG → PNG fallback (patch rels, contenttypes, document.xml, thêm PNG)
+all_files, doc_xml_final, png_count = patch_svg_png_fallback(all_files)
+
+# Pass 4: ghi zip mới
+with zipfile.ZipFile(tmp, 'w', zipfile.ZIP_DEFLATED) as zout:
+    # Ghi lại các file cũ (có thể đã bị patch)
+    for fname, data in all_files.items():
+        if fname in all_infos:
+            zout.writestr(all_infos[fname], data)
+        else:
+            # file mới (PNG fallback) → writestr với tên
+            zout.writestr(fname, data)
+
+shutil.move(tmp, docx)
+
+print(f"  → {stats['tbl_count']} table(s) scaled to {CONTENT_W} twips — {stats['tbl_widths']}")
+print(f"  → {stats['img_count']} image(s) resized to {TARGET_W_EMU} EMU ({TARGET_W_EMU/914400:.3f}\")")
+print(f"  → {png_count} PNG fallback(s) injected for SVG images")
+for cx, cy in stats['extents']:
+    mark = "✓" if int(cx) == TARGET_W_EMU else "✗"
+    print(f"       {mark}  cx={cx}  cy={cy}  (ar={int(cy)/int(cx):.4f})")
+PYEOF
+
+ok "Xuất thành công: $OUTPUT"

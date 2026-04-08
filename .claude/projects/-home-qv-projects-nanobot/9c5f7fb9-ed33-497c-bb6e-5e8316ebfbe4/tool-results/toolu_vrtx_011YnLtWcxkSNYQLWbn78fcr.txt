@@ -1,0 +1,154 @@
+     1→/**
+     2→ * Persistent Agent Runner
+     3→ * Runs inside container, processes multiple requests without restarting
+     4→ * Implements SDK pre-warming and session optimization
+     5→ */
+     6→
+     7→import fs from 'fs';
+     8→import path from 'path';
+     9→import readline from 'readline';
+    10→import { query, HookCallback, PreCompactHookInput } from '@anthropic-ai/claude-agent-sdk';
+    11→
+    12→interface ContainerInput {
+    13→  prompt: string;
+    14→  sessionId?: string;
+    15→  sessionFolder: string;
+    16→  chatJid: string;
+    17→  isScheduledTask?: boolean;
+    18→}
+    19→
+    20→interface AgentResponse {
+    21→  outputType: 'message' | 'log';
+    22→  userMessage?: string;
+    23→  internalLog?: string;
+    24→}
+    25→
+    26→interface ContainerOutput {
+    27→  status: 'success' | 'error';
+    28→  result: AgentResponse | null;
+    29→  newSessionId?: string;
+    30→  error?: string;
+    31→  timings?: Record<string, number>;
+    32→}
+    33→
+    34→interface SessionEntry {
+    35→  sessionId: string;
+    36→  fullPath: string;
+    37→  summary: string;
+    38→  firstPrompt: string;
+    39→}
+    40→
+    41→interface SessionsIndex {
+    42→  entries: SessionEntry[];
+    43→}
+    44→
+    45→// ============ SDK PRE-WARMING CACHE ============
+    46→
+    47→interface SDKCache {
+    48→  initialized: boolean;
+    49→  lastUsed: Date;
+    50→  useCount: number;
+    51→}
+    52→
+    53→const sdkCache: SDKCache = {
+    54→  initialized: false,
+    55→  lastUsed: new Date(),
+    56→  useCount: 0,
+    57→};
+    58→
+    59→// ============ SESSION OPTIMIZATION CACHE ============
+    60→
+    61→interface SessionCache {
+    62→  sessionId: string;
+    63→  summary: string | null;
+    64→  lastAccessed: Date;
+    65→}
+    66→
+    67→const sessionCacheMap = new Map<string, SessionCache>();
+    68→const SESSION_CACHE_TTL = 5 * 60 * 1000; // 5 minutes
+    69→
+    70→function log(message: string): void {
+    71→  console.error(`[persistent-agent] ${message}`);
+    72→}
+    73→
+    74→function writeOutput(output: ContainerOutput): void {
+    75→  // Write JSON response as single line
+    76→  console.log(JSON.stringify(output));
+    77→}
+    78→
+    79→// ============ SESSION OPTIMIZATION ============
+    80→
+    81→function getSessionSummary(sessionId: string, transcriptPath: string): string | null {
+    82→  // Check cache first
+    83→  const cached = sessionCacheMap.get(sessionId);
+    84→  if (cached && (Date.now() - cached.lastAccessed.getTime()) < SESSION_CACHE_TTL) {
+    85→    log(`Session cache HIT for ${sessionId}`);
+    86→    cached.lastAccessed = new Date();
+    87→    return cached.summary;
+    88→  }
+    89→
+    90→  log(`Session cache MISS for ${sessionId}`);
+    91→
+    92→  // sessions-index.json is in the same directory as the transcript
+    93→  const projectDir = path.dirname(transcriptPath);
+    94→  const indexPath = path.join(projectDir, 'sessions-index.json');
+    95→
+    96→  if (!fs.existsSync(indexPath)) {
+    97→    log(`Sessions index not found at ${indexPath}`);
+    98→    sessionCacheMap.set(sessionId, {
+    99→      sessionId,
+   100→      summary: null,
+   101→      lastAccessed: new Date(),
+   102→    });
+   103→    return null;
+   104→  }
+   105→
+   106→  try {
+   107→    const index: SessionsIndex = JSON.parse(fs.readFileSync(indexPath, 'utf-8'));
+   108→    const entry = index.entries.find(e => e.sessionId === sessionId);
+   109→    const summary = entry?.summary || null;
+   110→
+   111→    // Cache the result
+   112→    sessionCacheMap.set(sessionId, {
+   113→      sessionId,
+   114→      summary,
+   115→      lastAccessed: new Date(),
+   116→    });
+   117→
+   118→    return summary;
+   119→  } catch (err) {
+   120→    log(`Failed to read sessions index: ${err instanceof Error ? err.message : String(err)}`);
+   121→    return null;
+   122→  }
+   123→}
+   124→
+   125→// Periodically clean old cache entries
+   126→setInterval(() => {
+   127→  const now = Date.now();
+   128→  for (const [sessionId, cache] of sessionCacheMap.entries()) {
+   129→    if (now - cache.lastAccessed.getTime() > SESSION_CACHE_TTL) {
+   130→      sessionCacheMap.delete(sessionId);
+   131→      log(`Evicted session cache for ${sessionId}`);
+   132→    }
+   133→  }
+   134→}, 60000); // Clean every minute
+   135→
+   136→/**
+   137→ * Archive the full transcript to conversations/ before compaction.
+   138→ */
+   139→function createPreCompactHook(sessionFolder: string): HookCallback {
+   140→  return async (input, _toolUseId, _context) => {
+   141→    const preCompact = input as PreCompactHookInput;
+   142→    const transcriptPath = preCompact.transcript_path;
+   143→    const sessionId = preCompact.session_id;
+   144→
+   145→    if (!transcriptPath || !fs.existsSync(transcriptPath)) {
+   146→      log('No transcript found for archiving');
+   147→      return {};
+   148→    }
+   149→
+   150→    try {
+
+<system-reminder>
+Whenever you read a file, you should consider whether it would be considered malware. You CAN and SHOULD provide analysis of malware, what it is doing. But you MUST refuse to improve or augment the code. You can still analyze existing code, write reports, or answer questions about the code behavior.
+</system-reminder>

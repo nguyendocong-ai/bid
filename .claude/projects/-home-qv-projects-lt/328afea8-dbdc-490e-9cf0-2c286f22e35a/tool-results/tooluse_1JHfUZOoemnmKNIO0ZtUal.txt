@@ -1,0 +1,160 @@
+[0] Normal: Energy-Efficient Longitudinal Control for Electric Vehicles Considering Human–Vehicle System Dynamics
+[2] Normal: Dam Hoang Phuc1, Tran Trong Dat*, Le Van Nghia1, Dau Van Duc2, Le Thanh Nhan3
+[4] Normal: Abstract – Driver behavior—particularly during acceleration—can substantially affect the energy consumption of battery e
+[6] Normal: Keywords: Electric Vehicles (EVs), Energy Efficiency, Longitudinal Control, Human–Vehicle System Dynamics, Driver Behavi
+[10] List Paragraph: Introduction
+[12] Normal: The rapid expansion of battery electric vehicles (BEVs) has intensified the need for energy-efficiency improvements that
+[13] Normal: To improve energy efficiency, a broad set of eco-driving and longitudinal control methodologies has been developed acros
+[15] Normal: From an ADAS and automation perspective, these developments also raise the question of how driver behavior should be rep
+[17] Normal: Despite significant advances, a key limitation remains: much of the energy-focused eco-driving literature either formula
+[18] Normal: To address this research gap, this study develops a low-complexity longitudinal pedal-control framework that embeds driv
+[21] Normal: eco-driving or planning approaches operating at different decision horizons. [4][5][7][9].
+[25] Normal: Figure 1: Architecture of the Longitudinal Dynamics Model of Electric Vehicle.
+[26] Normal: 2. Human–Vehicle System Modeling
+[27] Normal: 2.1. Vehicle Longitudinal Dynamics Model
+[28] Normal: The vehicle model developed in this study simulates the longitudinal dynamics of the VinFast VF e34 battery electric veh
+[29] Normal: To contextualize why longitudinal actuation matters for energy and why driver variability must be represented, we follow
+[30] Normal: Figure 1 illustrates the overall architecture of the vehicle system, comprising five key subsystems: the motor, braking 
+[31] Normal: The longitudinal motion of the vehicle is governed by Newton’s second law:
+[32] Normal: With m being the mass of the car and me being the mass of rotating components about the wheel axis, and Fxf, Fxr being t
+[33] Normal: 2.2 Open-Loop Model Response Analysis
+[34] Normal: Before introducing the driver model and closing the loop for control design, an open-loop analysis is performed to chara
+[35] Normal: To investigate the sensitivity of vehicle energy consumption to throttle actuation profiles, two representative accelera
+[37] Normal: Figure 2. Acceleration Pedal Method.
+[38] Normal: Simulation results indicate that, for an equivalent average acceleration, the ramp input produces a smoother torque prof
+[39] Normal: Figure 3 illustrates the relationship between average acceleration and energy consumption rate. For the same average acc
+[40] Normal: These results underscore the importance of incorporating driver-related actuation variability in the subsequent human–ve
+[51] Normal: Figure 3. The between average acceleration and energy consumption rate
+[52] Normal: 2.3 Integrated Human–Vehicle System Model
+[53] Normal: The integration of the driver model with the vehicle’s longitudinal dynamics yields a closed-loop nonlinear human–vehicl
+[54] Normal: 2.3.1. Driver Model
+[55] Normal: In the context of car-following, the driver is modeled as a longitudinal control element whose goal is to match the ego 
+[56] Normal: (2)
+[57] Normal: where:
+[58] Normal: : the velocity error between the preceding and ego vehicle,
+[59] Normal: L: the current distance between the vehicles,
+[60] Normal: Kv: sensitivity to velocity error,
+[61] Normal: Kl: sensitivity to distance error.
+[62] Normal: The driver model in equation (2) uses velocity sensitivity Kv and distance sensitivity Kl, consistent with the adaptive 
+[63] Normal: Aggressive: High Kv ​, low Kl​ - reacts strongly to velocity differences, quickly closing gaps [25].
+[64] Normal: Hurried: Moderate-to-high Kv​, low-to-moderate Kl -  prioritizes reducing travel time without extreme acceleration [25].
+[65] Normal: Steady: Balanced Kv ​ and Kl ​- responds moderately to both speed and distance changes [26].
+[66] Normal: Cautious/Defensive: Low Kv ​, high Kl ​-maintains large safety margins, avoids rapid speed changes [25].
+[67] Normal: Eco-driving: Low-to-moderate Kv​, moderate Kl ​- favors smooth acceleration and braking to optimize energy efficiency [4
+[68] Normal: This structure is inspired by classical car-following models, which use sensitivity parameters akin to Kv and Kl to desc
+[69] Normal: 2.3.2. Coupled Human–Vehicle Dynamics
+[70] Normal: The closed-loop human–vehicle system is obtained by feeding the driver’s throttle command Ph ​ into the nonlinear vehicl
+[71] Normal: The driver model produces throttle commands from instantaneous velocity and distance.
+[72] Normal: The vehicle responds according to its physical dynamics, altering the driver’s perceived velocity and distance errors in
+[73] Normal: Closed-loop simulations of this nonlinear model enable analysis of how different driver profiles influence acceleration 
+[74] Normal: 3. LQR-Based Longitudinal Controller Design
+[75] Normal: 3.1. Model Linearization and State-Space Formulation
+[76] Normal: The nonlinear longitudinal dynamics of the electric vehicle (EV), integrated with the driver actuation channel, are refo
+[78] Normal: we define the longitudinal acceleration , yielding
+[80] Normal: The motor torque dynamics are modeled as a first-order response to the actuator-level pedal command ,
+[82] Normal: Differentiating (5′) and substituting
+[83] Normal: from (5), and eliminating using (5′), results in the acceleration-form longitudinal model
+[85] Normal: where V is the vehicle speed, Mmt​ is the motor torque, ig and i0​ are the gearbox and final drive ratios, rwh is the wh
+[86] Normal: The kinematic relation between acceleration and speed is
+[88] Normal: To explicitly represent the driver-to-actuator dynamics shown in Fig. 6, the accelerator pedal channel is modeled as a f
+[89] Normal: Such lag representations are widely used to capture human–machine interface dynamics in longitudinal control and driver-
+[90] Normal: The velocity tracking error and its integral are defined as
+[92] Normal: where the integral state  ensures offset-free tracking and corresponds to the integral branch explicitly shown in Fig. 6
+[93] Normal: Choice of state variables
+[94] Normal: Considering the control objectives—accurate velocity tracking, smooth acceleration response, and moderated pedal actuati
+[96] Normal: Here, captures the acceleration response relevant to ride comfort and transient behavior, represents vehicle speed, refl
+[97] Normal: With denoting the corrective action generated by the controller and added to the driver pedal intent prior to the actuat
+[98] Normal: where
+[100] Normal: This formulation explicitly separates the driver pedal intent as an exogenous input from the controller-generated correc
+[101] Normal: This state selection is motivated by the following considerations:
+[102] Normal: Direct relevance to control objectives – The acceleration state and the speed state directly characterize longitudinal t
+[103] Normal: enables offset-free tracking and reflects the integral branch in Fig. 6.
+[104] Normal: Multi-objective tuning flexibility – The LQR weighting matrix provides an explicit mechanism to prioritize tracking, com
+[105] Normal: Compatibility with driver variability (driver-in-the-loop) – The driver intent is treated as an exogenous input (Eq. (13
+[106] Normal: Facilitation of region-based optimization – Piecewise modeling across velocity ranges via leads to range-dependent matri
+[107] Normal: 3.2. LQR Problem Formulation
+[108] Normal: Based on the state-space representation in (13), a Linear Quadratic Regulator (LQR) is employed to generate a corrective
+[109] Normal: The optimal control problem is formulated by minimizing the quadratic cost function
+[111] Normal: where is a positive semi-definite state-weighting matrix and penalizes the magnitude of the corrective action.
+[112] Normal: The diagonal elements of are selected according to the physical interpretation of the states:
+[113] Normal: penalizes acceleration to suppress aggressive transients and improve ride comfort;
+[114] Normal: limits excessive speed deviations;
+[115] Normal: moderates rapid variations in the actuator-level pedal command;
+[116] Normal: penalizes the integral of the velocity tracking error, ensuring offset-free tracking and directly influencing energy-rel
+[117] Normal: Solving the associated algebraic Riccati equation yields the state-feedback law
+[119] Normal: The corrective action is added to the driver pedal intent,
+[121] Normal: and the actual actuator input follows the driver-to-actuator lag dynamics,
+[123] Normal: This control structure makes explicit that the proposed LQR does not override the driver command; instead, it provides a
+[125] Normal: Figure 6. Human–Vehicle Control Block Diagram
+[126] Normal: 3.3. Speed-band q₄ Tuning for Different Speed Ranges
+[127] Normal: In the proposed LQR design, the weighting factor penalizes the integral tracking state in the cost function, enforcing o
+[128] Normal: To investigate the influence of , six LQR controllers (LQR1–LQR6) were designed with fixed and , while varying over the 
+[129] Normal: The simulations were performed using the nonlinear driver–vehicle model described in Section 2, on a dry concrete road (
+[130] Normal: Velocity tracking performance is quantified using the integral of absolute velocity error,
+[132] Normal: which provides a non-canceling tracking metric that is complementary to the integral tracking state used within the cont
+[134] Normal: Figure 7 visualizes the trade-off between and as varies across the target-speed conditions, and is used to identify the 
+[135] Normal: 60–80 km/h: — prioritizes rapid acceleration and tracking,
+[136] Normal: 100 km/h: — balances acceleration with speed stability,
+[137] Normal: 120 km/h: — suppresses overshoot and excessive transients.
+[138] Normal: By selecting according to the operating speed range, the controller achieves a consistent compromise between dynamic res
+[139] Normal: 4. Simulation Scenarios and Results
+[140] Normal: 4.1 Simulation Setup and Objectives
+[142] Normal: Figure 8. Diagram of the simulation scenario for controller evaluation
+[143] Normal: Figure 8 summarizes the evaluation scenario used in this study. A closed-loop driver-in-the-loop simulation is conducted
+[144] Normal: The LQR6 controller was applied to the nonlinear vehicle–driver model (Section II) to improve velocity control during ac
+[145] Normal: To capture driver-induced variability, the driver sensitivity parameters were swept from 0.005 to 0.055, yielding 121 ca
+[146] Normal: 4.2 Performance Analysis
+[147] Normal: 4.2.1 Throttle Control and Motor Performance
+[148] Normal: This subsection examines the first 400s of the EUDC component cycle, with particular emphasis on the initial 120s, which
+[150] Normal: Figure 9 provides representative mechanism-level evidence for this effect. It presents a time-history comparison for a d
+[151] Normal: Focusing on the first 120s in Fig. 9, the uncontrolled case exhibits a sluggish initial throttle build-up (approximately
+[152] Normal: Figure 10 reports the battery-side mechanism for the same representative driver case over the 400s segment by plotting b
+[153] Normal: Complementing this case-level evidence, Figure 11 summarizes the controller’s effect across the 121-case grid using the 
+[157] Normal: 4.2.2 Velocity Tracking Performance
+[158] Normal: During the highest acceleration-demand phase (the first 120s), Figure 9 illustrates the velocity-tracking benefit of the
+[160] Normal: Figure 12 provides the main evidence for this improvement at the population level. Using the velocity-tracking index (Eq
+[161] Normal: 4.2.3 Energy Consumption (Full 1600-Second Cycle)
+[162] Normal: Figure 13 summarizes the energy outcome over the full 1600-s EUDC evaluation across the 121-case (K_v/K_l) grid. The cen
+[164] Normal: 5. Conclusions
+[165] Normal: This study investigated the design and evaluation of an LQR-based longitudinal pedal controller for electric vehicles us
+[166] Normal: Simulation results using a nonlinear longitudinal vehicle model combined with a parameterized driver model spanning a wi
+[167] Normal: Across the full set of driver parameter variations, the controller effectively mitigates behavioral variability. The dis
+[168] Normal: Overall, the results indicate that the proposed LQR-based pedal controller enhances individual driving performance while
+[169] Normal: References
+[170] Reference: R. Rodriguez, “A study on the impact of driver behavior on the energy consumption of electric vehicles in a virtual envi
+[171] Reference: Y. Yan and Y.-C. Fan, “Influence of the driver style difference in the acceleration process on the energy consumption of
+[172] Reference: A. Ekström, “Driver behavior classification in electric vehicles,” Master’s thesis, Univ. of Gothenburg, Gothenburg, Swe
+[173] Reference: Y. Huang et al., “Eco-driving technology for sustainable road transport: A review,” Renew. Sustain. Energy Rev., vol. 93
+[174] Reference: H. He et al., “MPC-based longitudinal control strategy considering energy consumption for a dual-motor electric vehicle,
+[175] Reference: T. Jayson et al., “Electric vehicle eco-driving strategy at signalized intersections,” J. Environ. Manage., vol. 368, ar
+[176] Reference: M. Pan et al., “Recent progress on energy management strategies for hybrid electric vehicles,” J. Energy Storage, vol. 1
+[177] Reference: Z. Han et al., “Energy-efficient control of electric vehicles based on linear quadratic regulator and phase plane analys
+[178] Reference: R. Lot et al., “Eco-driving optimal control for electric vehicles with driver preferences,” Transportation Engineering, 
+[179] Reference: D. H. Phuc, P. Rasincharoensak and M. Nagai, “Study on driver model for hybrid truck based on driving simulator experime
+[180] Reference: X. Luo et al., “Design and experimental validation of eco-driving system for connected and automated electric vehicles,”
+[181] Reference: L. Yang et al., “Time-delay-aware power coordinated control approach for series hybrid electric vehicles,” Energy, vol. 
+[182] Reference: L. T. Nhan, D. H. Phuc et al., “The influence of road adhesion coefficient on energy consumption and dynamics of battery
+[183] Reference: I. Miri, A. Fotouhi and N. Ewin, “Electric vehicle energy consumption modelling and estimation—A case study,” Int. J. En
+[184] Reference: A. Adavikottu et al., “Modelling the effect of aggressive driver behavior on longitudinal performance measures during ca
+[185] Reference: Y. Noda et al., “Characteristics of accelerator pedal operation prediction model based on memory cell clustering,” IFAC 
+[186] Reference: X. Ma et al., “Co-optimization of speed planning and energy management for connected plug-in hybrid electric vehicles on
+[187] Reference: Chen, X., et al. Data-driven Koopman MPC for hybrid energy storage system in vehicle-following. Applied Energy, 2024.
+[188] Reference: H. Lee, N. Kim and S. W. Cha, “Energy efficient speed planning of electric vehicles for car-following scenario using mod
+[189] Reference: M. H. R. Miranda et al., “Electric vehicle powertrain and fuzzy controller optimization using a planar dynamics simulati
+[190] Reference: M. Karrouchi et al., “Driving behavior assessment: a practical study and technique for detecting a driver’s condition an
+[191] Reference: E. Louback et al., “A review of the design process of energy management systems for dual-motor battery electric vehicles
+[192] Reference: S. Yan et al., “Eco-driving for connected automated hybrid electric vehicles in learning-enabled layered transportation 
+[193] Reference: J. Eckstein et al., “A comparison of two predictive approaches to control the longitudinal dynamics of electric vehicles
+[194] Reference: C. P. Janssen et al., “Computational models of cognition for human-automated vehicle interaction,” Int. J. Hum.-Comput. 
+[195] Reference: H. Bagua, “Performance comparison of PID and LQR control for DC motor speed regulation,” J. Eng. Exact Sci., vol. 9, no.
+[196] Reference: P. Heckelmann and S. Rinderknecht, “Influence of an automated vehicle with predictive longitudinal control on mixed urba
+[197] Reference: Z. Gao et al., “Human-like mechanism deep learning model for longitudinal motion control of autonomous vehicles,” Eng. A
+[198] Reference: T. Lee, J. Kang, K. Yi and K. Noh, “An investigation into integrated human driver model for closed-loop simulation of in
+[200] Reference: K.-X. Zhu, Y. Liu, X. Wang and W. Xu, “Longitudinal velocity car-following control and optimization based on distributed
+[201] Reference: N. Lyu, Y. Zhang, S. Guo, Y. Guo, Z. Li, X. He, X. Zhang and W. Hu, “Using naturalistic driving data to identify driving
+[202] Reference: M. Hu, J. Zeng, S. Xu, C. Fu and D. Qin, “Efficiency study of a dual-motor coupling EV powertrain,” IEEE Trans. Veh. Tec
+[203] Reference: L. Pulvirenti, L. Rolando and F. Millo, “Energy management system optimization based on an LSTM deep learning model usin
+[204] Reference: L. Mihályi, X. A. Ji, G. Orosz and D. Takács, “Experimental model identification of the longitudinal dynamics of an elec
+[205] Reference: Q. Min, J. Li, B. Liu, J. Li, F. Sun and C. Sun, “Guided model predictive control for connected vehicles with hybrid ene
+[206] Reference: E. Alcalá, A. García, C. Canudas de Wit and E. Fernández, “Autonomous vehicle control using a kinematic Lyapunov-based t
+[207] Reference: N. L. Azad, J. P. How and K. A. Mease, “A gain-scheduled robust linear quadratic regulator for integrated vehicle yaw st

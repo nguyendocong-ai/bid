@@ -1,0 +1,178 @@
+/home/qv/projects/vms_core/src/api/routes_stream.py:16:    @router.post("/cameras/{camera_id}/branches/{branch}/stream/start")
+/home/qv/projects/vms_core/src/api/routes_stream.py:28:    @router.post("/cameras/{camera_id}/branches/{branch}/stream/stop")
+/home/qv/projects/vms_core/src/api/routes_stream.py:35:    @router.get("/cameras/{camera_id}/branches/{branch}/stream")
+/home/qv/projects/vms_core/src/api/routes_stream.py:41:    @router.get("/streams")
+/home/qv/projects/vms_core/src/api/routes_pipeline.py:12:    @router.get("/health")
+/home/qv/projects/vms_core/src/api/routes_pipeline.py:21:    @router.get("/status")
+/home/qv/projects/vms_core/src/api/routes_pipeline.py:85:    @router.get("/operations/{op_id}")
+/home/qv/projects/vms_core/src/api/routes_pipeline.py:92:    @router.post("/pipeline/kill")
+/home/qv/projects/vms_core/src/api/routes_pipeline.py:97:    @router.post("/pipeline/stop")
+/home/qv/projects/vms_core/src/api/routes_pipeline.py:99:        server._op_queue.put(("stop", "default", server.manager.kill_all, (), {}))
+/home/qv/projects/vms_core/src/api/camera_api.py:48:        self.host = cfg.get("host", "0.0.0.0")
+/home/qv/projects/vms_core/src/api/camera_api.py:49:        self.port = cfg.get("port", 8083)
+/home/qv/projects/vms_core/src/api/camera_api.py:61:        delay = self.OP_DELAYS.get(op_type, self.OP_DELAYS["default"])
+/home/qv/projects/vms_core/src/api/camera_api.py:74:                op_id, op_type, func, args, kwargs = self._op_queue.get(timeout=0.2)
+/home/qv/projects/vms_core/src/api/camera_api.py:115:        self._op_queue.put((op_id, op_type, func, args, kwargs))
+/home/qv/projects/vms_core/src/api/routes_camera.py:18:    @router.get("/cameras")
+/home/qv/projects/vms_core/src/api/routes_camera.py:22:    @router.post("/cameras")
+/home/qv/projects/vms_core/src/api/routes_camera.py:27:    @router.delete("/cameras/{camera_id}")
+/home/qv/projects/vms_core/src/api/routes_camera.py:32:    @router.post("/cameras/{camera_id}/branches/{branch}")
+/home/qv/projects/vms_core/src/api/routes_camera.py:37:    @router.delete("/cameras/{camera_id}/branches/{branch}")
+/home/qv/projects/vms_core/src/api/routes_branch.py:46:            if elem.get("type") == "nvinfer" and "config_file" not in elem:
+/home/qv/projects/vms_core/src/api/routes_branch.py:48:            cfg_file = elem.get("config_file")
+/home/qv/projects/vms_core/src/api/routes_branch.py:58:    @router.post("/branches", status_code=202)
+/home/qv/projects/vms_core/src/api/routes_branch.py:106:    @router.delete("/branches/{branch_name}", status_code=202)
+/home/qv/projects/vms_core/src/api/routes_branch.py:115:        branch = server.manager.branches.get(branch_name)
+/home/qv/projects/vms_core/src/api/routes_branch.py:139:    @router.get("/branches")
+/home/qv/projects/vms_core/src/api/routes_branch.py:158:    @router.get("/branches/{branch_name}")
+/home/qv/projects/vms_core/src/api/routes_branch.py:160:        info = server.manager.branches.get(branch_name)
+/home/qv/projects/vms_core/src/camera_manager.py:247:        b = self.branches.get(branch_name)
+/home/qv/projects/vms_core/src/camera_manager.py:251:        tee_pad = cam.branch_pads.get(branch_name)
+/home/qv/projects/vms_core/src/camera_manager.py:447:            cam = self._cameras.get(camera_id)
+/home/qv/projects/vms_core/src/camera_manager.py:496:            cam = self._cameras.get(camera_id)
+/home/qv/projects/vms_core/src/camera_manager.py:519:            cam = self._cameras.get(camera_id)
+/home/qv/projects/vms_core/src/camera_manager.py:615:            return self._cameras.get(camera_id)
+/home/qv/projects/vms_core/src/camera_manager.py:627:            cam = self._cameras.get(camera_id)
+/home/qv/projects/vms_core/src/probe_registry.py:37:        return self._probes.get(name)
+/home/qv/projects/vms_core/src/probe_registry.py:41:        callback = self._probes.get(probe_name)
+/home/qv/projects/vms_core/src/common.py:86:                      lambda m: os.environ.get(m.group(1), m.group(2) or ""), text)
+/home/qv/projects/vms_core/src/pipeline_builder.py:94:        out_cfg = self.config.get("output", {})
+/home/qv/projects/vms_core/src/pipeline_builder.py:95:        out_dir = out_cfg.get("dir", "data/output")
+/home/qv/projects/vms_core/src/pipeline_builder.py:96:        out_type = out_cfg.get("type", "fakesink")
+/home/qv/projects/vms_core/src/pipeline_builder.py:99:        for name, cfg in self.config.get("pipeline", {}).get("branches", {}).items():
+/home/qv/projects/vms_core/src/pipeline_builder.py:102:            sink_cfg = cfg.get("sink", {}) if isinstance(cfg, dict) else {}
+/home/qv/projects/vms_core/src/pipeline_builder.py:105:            s_type = sink_cfg.get("type", out_type)
+/home/qv/projects/vms_core/src/pipeline_builder.py:106:            s_props = sink_cfg.get("properties", {})
+/home/qv/projects/vms_core/src/pipeline_builder.py:109:                loc = s_props.get("location") or f"{out_dir}/output_{name}.avi"
+/home/qv/projects/vms_core/src/pipeline_builder.py:141:        self.pipeline = Gst.Pipeline.new(self.config.get("pipeline", {}).get("name", "pipeline"))
+/home/qv/projects/vms_core/src/pipeline_builder.py:143:        branches_cfg = self.config.get("pipeline", {}).get("branches", {})
+/home/qv/projects/vms_core/src/pipeline_builder.py:159:            cfg = branches_cfg.get(name, {})
+/home/qv/projects/vms_core/src/pipeline_builder.py:162:            sink = self.branch_sinks.get(name)
+/home/qv/projects/vms_core/src/pipeline_builder.py:200:            self.config.get("camera_api", {}),
+/home/qv/projects/vms_core/src/pipeline_builder.py:230:        muxer_cfg = cfg.get("muxer", {})
+/home/qv/projects/vms_core/src/pipeline_builder.py:232:            "live-source": muxer_cfg.get("live-source", 1),
+/home/qv/projects/vms_core/src/pipeline_builder.py:233:            "nvbuf-memory-type": muxer_cfg.get("nvbuf-memory-type", 0),
+/home/qv/projects/vms_core/src/pipeline_builder.py:242:        for elem_cfg in cfg.get("elements", []):
+/home/qv/projects/vms_core/src/pipeline_builder.py:245:            for pad, probe in elem_cfg.get("probes", {}).items():
+/home/qv/projects/vms_core/src/pipeline_builder.py:265:        branch_info = BranchInfo(name, mux, chain[1:-1] if not demux_elem else chain[1:], sink, cfg.get("max_cameras", 8))
+/home/qv/projects/vms_core/src/pipeline_builder.py:279:        props = cfg.get("properties", {})
+/home/qv/projects/vms_core/src/pipeline_builder.py:335:        processor = self.processors.get(branch_name)
+/home/qv/projects/vms_core/src/pipeline_builder.py:344:        branch_cfg = self.config.get("branches", {}).get(branch_name, {})
+/home/qv/projects/vms_core/src/pipeline_builder.py:345:        params = branch_cfg.get("params", {})
+/home/qv/projects/vms_core/src/pipeline_builder.py:346:        cameras = params.get("cameras", {})
+/home/qv/projects/vms_core/src/pipeline_builder.py:375:        branches_cfg = self.config.get("pipeline", {}).get("branches", {})
+/home/qv/projects/vms_core/src/pipeline_builder.py:379:            for elem_cfg in cfg.get("elements", []):
+/home/qv/projects/vms_core/src/pipeline_builder.py:380:                if elem_cfg.get("type") == "nvinfer" and "config_file" in elem_cfg:
+/home/qv/projects/vms_core/src/pipeline_builder.py:384:                        uid = int(ini["property"].get("gie-unique-id", 1))
+/home/qv/projects/vms_core/src/pipeline_builder.py:505:        if "muxer" not in cfg or not cfg.get("elements"):
+/home/qv/projects/vms_core/src/pipeline_builder.py:522:        proc_class = ProcessorRegistry.get(processor_name) if processor_name else None
+/home/qv/projects/vms_core/src/pipeline_builder.py:537:        for elem_cfg in cfg.get("elements", []):
+/home/qv/projects/vms_core/src/pipeline_builder.py:538:            for _pad, probe_name in elem_cfg.get("probes", {}).items():
+/home/qv/projects/vms_core/src/pipeline_builder.py:589:        branch_info = self.branches.get(name)
+/home/qv/projects/vms_core/src/pipeline_builder.py:627:                cam = self.camera_manager._cameras.get(cam_id)
+/home/qv/projects/vms_core/src/pipeline_builder.py:679:        sink_adapter = self.branch_sinks.get(branch_info.name)
+/home/qv/projects/vms_core/src/processor_registry.py:65:        for name in config.get("pipeline", {}).get("branches", {}):
+/home/qv/projects/vms_core/src/processor_registry.py:91:        return cls._registry.get(name)
+/home/qv/projects/vms_core/src/source_mapper.py:55:            return self._src_to_cam.get(source_id)
+/home/qv/projects/vms_core/src/source_mapper.py:60:            return self._cam_to_src.get(camera_id)
+/home/qv/projects/vms_core/src/stream_publisher.py:105:        branch = self.branches.get(branch_name)
+/home/qv/projects/vms_core/src/stream_publisher.py:469:            pub = self._publishers.get(key)
+/home/qv/projects/vms_core/src/stream_publisher.py:547:                pub = self._publishers.get((camera_id, branch_name))
+/home/qv/projects/vms_core/apps/fire_detection/processor.py:186:        params = config.get("params", {})
+/home/qv/projects/vms_core/apps/fire_detection/processor.py:189:        self._sent_events = EventSet(max_age=params.get("max_age", 30))
+/home/qv/projects/vms_core/apps/fire_detection/processor.py:193:        cameras = params.get("cameras", {})
+/home/qv/projects/vms_core/apps/fire_detection/processor.py:207:        params = self._config.get("params", {})
+/home/qv/projects/vms_core/apps/fire_detection/processor.py:213:                log_interval=params.get("log_interval", 1.0),
+/home/qv/projects/vms_core/apps/fire_detection/processor.py:214:                stats_interval=params.get("stats_interval", 10.0),
+/home/qv/projects/vms_core/apps/fire_detection/processor.py:220:        cameras = self._config.get("params", {}).get("cameras", {})
+/home/qv/projects/vms_core/apps/fire_detection/processor.py:221:        return cameras.get(camera_id, {})
+/home/qv/projects/vms_core/apps/fire_detection/processor.py:225:        return self._camera_map.get(source_id)
+/home/qv/projects/vms_core/apps/fire_detection/processor.py:275:            fire_smoke_enabled = camera_cfg.get("fire_smoke", True)
+/home/qv/projects/vms_core/apps/fire_detection/processor.py:276:            hat_enabled = camera_cfg.get("hat", False)
+/home/qv/projects/vms_core/apps/detection/processor.py:74:        params = config.get("params", {})
+/home/qv/projects/vms_core/apps/detection/processor.py:75:        print(f"[DetectionProcessor] Initialized (log_interval={params.get('log_interval', 1.0)}s)")
+/home/qv/projects/vms_core/apps/detection/processor.py:90:        params = self._config.get("params", {})
+/home/qv/projects/vms_core/apps/detection/processor.py:94:                log_interval=params.get("log_interval", 1.0),
+/home/qv/projects/vms_core/apps/detection/processor.py:95:                stats_interval=params.get("stats_interval", 10.0),
+/home/qv/projects/vms_core/apps/area_monitoring/roi_config_generator.py:41:    roi_list = camera_config.get("roi_filtering", [])
+/home/qv/projects/vms_core/apps/area_monitoring/roi_config_generator.py:51:        roi_id = roi.get("roi_id", "roi1")
+/home/qv/projects/vms_core/apps/area_monitoring/roi_config_generator.py:52:        polygon = roi.get("polygon", [])
+/home/qv/projects/vms_core/apps/area_monitoring/roi_config_generator.py:53:        class_ids = roi.get("class_id", [0])
+/home/qv/projects/vms_core/apps/area_monitoring/roi_config_generator.py:54:        inverse = roi.get("inverse", False)
+/home/qv/projects/vms_core/apps/area_monitoring/roi_config_generator.py:173:        params = config.get("params", {})
+/home/qv/projects/vms_core/apps/area_monitoring/roi_config_generator.py:174:        cameras = params.get("cameras", {})
+/home/qv/projects/vms_core/apps/area_monitoring/roi_config_generator.py:179:            self._config_width = first_cam.get("config_width", self._config_width)
+/home/qv/projects/vms_core/apps/area_monitoring/roi_config_generator.py:180:            self._config_height = first_cam.get("config_height", self._config_height)
+/home/qv/projects/vms_core/apps/area_monitoring/roi_config_generator.py:210:    width = camera_config.get("config_width", 1920)
+/home/qv/projects/vms_core/apps/area_monitoring/roi_config_generator.py:211:    height = camera_config.get("config_height", 1080)
+/home/qv/projects/vms_core/apps/area_monitoring/processor.py:36:        params = config.get("params", {})
+/home/qv/projects/vms_core/apps/area_monitoring/processor.py:37:        cameras = params.get("cameras", {})
+/home/qv/projects/vms_core/apps/area_monitoring/processor.py:42:            self._analytics_manager._config_width = first_cam.get("config_width", 1920)
+/home/qv/projects/vms_core/apps/area_monitoring/processor.py:43:            self._analytics_manager._config_height = first_cam.get("config_height", 1080)
+/home/qv/projects/vms_core/apps/area_monitoring/processor.py:57:        params = self._config.get("params", {})
+/home/qv/projects/vms_core/apps/area_monitoring/processor.py:61:                log_interval=params.get("log_interval", 1.0),
+/home/qv/projects/vms_core/apps/area_monitoring/processor.py:62:                stats_interval=params.get("stats_interval", 10.0),
+/home/qv/projects/vms_core/apps/plate/processor.py:57:    color = params.get("color_valid", [0.0, 1.0, 0.0, 1.0]) if is_valid else params.get("color_invalid", [1.0, 0.5, 0.0, 1.0])
+/home/qv/projects/vms_core/apps/plate/processor.py:61:    rect.border_width = params.get("border_width", 3)
+/home/qv/projects/vms_core/apps/plate/processor.py:80:            text_params.font_params.font_size = params.get("text_font_size", 12)
+/home/qv/projects/vms_core/apps/plate/processor.py:96:    if keypoints is not None and params.get("visualize_keypoints", True) and display_meta is not None:
+/home/qv/projects/vms_core/apps/plate/processor.py:100:        keypoint_colors = params.get("keypoint_colors", [
+/home/qv/projects/vms_core/apps/plate/processor.py:104:        keypoint_radius = params.get("keypoint_radius", 8)
+/home/qv/projects/vms_core/apps/plate/processor.py:304:        muxer = config.get("muxer", {})
+/home/qv/projects/vms_core/apps/plate/processor.py:305:        self._muxer_width = muxer.get("width", 1920)
+/home/qv/projects/vms_core/apps/plate/processor.py:306:        self._muxer_height = muxer.get("height", 1080)
+/home/qv/projects/vms_core/apps/plate/processor.py:320:        params = config.get("params", {})
+/home/qv/projects/vms_core/apps/plate/processor.py:323:        queue_size = params.get("ocr_queue_size", 100)
+/home/qv/projects/vms_core/apps/plate/processor.py:324:        input_shape = tuple(params.get("ocr_input_shape", [2, 3, 48, 640]))
+/home/qv/projects/vms_core/apps/plate/processor.py:341:              f"(point_thresh={params.get('point_confidence_threshold', 0.5)}, "
+/home/qv/projects/vms_core/apps/plate/processor.py:342:              f"visualize_keypoints={params.get('visualize_keypoints', True)}, "
+/home/qv/projects/vms_core/apps/plate/processor.py:359:        params = self._config.get("params", {})
+/home/qv/projects/vms_core/apps/plate/processor.py:364:                log_interval=params.get("log_interval", 1.0),
+/home/qv/projects/vms_core/apps/plate/processor.py:365:                stats_interval=params.get("stats_interval", 10.0),
+/home/qv/projects/vms_core/apps/plate/processor.py:378:        params = self._config.get("params", {})
+/home/qv/projects/vms_core/apps/plate/processor.py:379:        point_threshold = params.get("point_confidence_threshold", 0.5)
+/home/qv/projects/vms_core/apps/plate/processor.py:380:        ocr_threshold = params.get("ocr_confidence_threshold", 0.9)
+/home/qv/projects/vms_core/apps/plate/processor.py:414:            if keypoints is not None and images.get(frame.batch_id) is not None:
+/home/qv/projects/vms_core/apps/plate/processor.py:448:        ocr_threshold = self._config.get("params", {}).get("ocr_confidence_threshold", 0.9)
+/home/qv/projects/vms_core/apps/plate/processor.py:456:                result = self._output_queue.get(timeout=0.1)
+/home/qv/projects/vms_core/apps/plate/processor.py:459:                text = result.get("text", "")
+/home/qv/projects/vms_core/apps/plate/processor.py:460:                confidence = result.get("confidence", 0.0)
+/home/qv/projects/vms_core/apps/plate/processor.py:461:                error = result.get("error")
+/home/qv/projects/vms_core/apps/plate/processor.py:462:                request_id = result.get("id", "unknown")
+/home/qv/projects/vms_core/apps/plate/processor.py:463:                tracking_id = result.get("tracking_id")
+/home/qv/projects/vms_core/apps/plate/plate_ocr_mp.py:208:        input_queue.put({"id": "001", "image": img})
+/home/qv/projects/vms_core/apps/plate/plate_ocr_mp.py:211:        result = output_queue.get()
+/home/qv/projects/vms_core/apps/plate/plate_ocr_mp.py:215:        input_queue.put(None)
+/home/qv/projects/vms_core/apps/plate/plate_ocr_mp.py:275:                    data = self.input_queue.get(timeout=self.poll_interval)
+/home/qv/projects/vms_core/apps/plate/plate_ocr_mp.py:283:                    request_id = data.get("id", "unknown")
+/home/qv/projects/vms_core/apps/plate/plate_ocr_mp.py:284:                    tracking_id = data.get("tracking_id")
+/home/qv/projects/vms_core/apps/plate/plate_ocr_mp.py:285:                    images = data.get("images", [])  # List of images (1 or 2 parts)
+/home/qv/projects/vms_core/apps/plate/plate_ocr_mp.py:286:                    is_two_line = data.get("is_two_line", False)
+/home/qv/projects/vms_core/apps/plate/plate_ocr_mp.py:289:                    if not images and data.get("image") is not None:
+/home/qv/projects/vms_core/apps/plate/plate_ocr_mp.py:290:                        images = [data.get("image")]
+/home/qv/projects/vms_core/apps/plate/plate_ocr_mp.py:293:                        self.output_queue.put({
+/home/qv/projects/vms_core/apps/plate/plate_ocr_mp.py:321:                        self.output_queue.put({
+/home/qv/projects/vms_core/apps/plate/plate_ocr_mp.py:331:                        self.output_queue.put({
+/home/qv/projects/vms_core/apps/plate/plate_ocr_mp.py:363:        # Send None to unblock queue.get()
+/home/qv/projects/vms_core/apps/plate/plate_ocr_mp.py:365:            self.input_queue.put(None, timeout=1.0)
+/home/qv/projects/vms_core/apps/plate/plate_ocr_mp.py:434:        self.input_queue.put({"id": request_id, "image": image})
+/home/qv/projects/vms_core/apps/plate/plate_ocr_mp.py:439:            return self.output_queue.get(timeout=timeout)
+/home/qv/projects/vms_core/apps/plate/plate_ocr_mp.py:450:                result = self.output_queue.get(timeout=0.1)
+/home/qv/projects/vms_core/apps/plate/plate_ocr_mp.py:509:    input_queue.put({"id": "test_001", "image": image})
+/home/qv/projects/vms_core/apps/plate/plate_ocr_mp.py:514:        result = output_queue.get(timeout=10.0)
+/home/qv/projects/vms_core/apps/plate/plate_ocr_mp.py:519:        if result.get('error'):
+/home/qv/projects/vms_core/apps/face/processor.py:226:        return self._trackers.get(source_id, {}).get(oid)
+/home/qv/projects/vms_core/apps/face/processor.py:235:                l2_threshold=self.config.get("l2_threshold", 1.0),
+/home/qv/projects/vms_core/apps/face/processor.py:236:                min_streak=self.config.get("min_streak", 3),
+/home/qv/projects/vms_core/apps/face/processor.py:237:                skip_reid=self.config.get("skip_reid", 3),
+/home/qv/projects/vms_core/apps/face/processor.py:238:                reid_interval=self.config.get("reid_interval", 30),
+/home/qv/projects/vms_core/apps/face/processor.py:340:        params = config.get("params", {})
+/home/qv/projects/vms_core/apps/face/processor.py:343:        features_path = params.get("features_json", "data/face/features.json")
+/home/qv/projects/vms_core/apps/face/processor.py:350:        self._sent_faces = EventSet(max_age=params.get("max_age", 30))
+/home/qv/projects/vms_core/apps/face/processor.py:353:        cleanup_interval = params.get("cleanup_interval", 10) * 1000
+/home/qv/projects/vms_core/apps/face/processor.py:371:        params = self._config.get("params", {})
+/home/qv/projects/vms_core/apps/face/processor.py:377:                log_interval=params.get("log_interval", 1.0),
+/home/qv/projects/vms_core/apps/face/processor.py:378:                stats_interval=params.get("stats_interval", 10.0),
+/home/qv/projects/vms_core/apps/face/processor.py:393:        min_face = self._config.get("params", {}).get("min_face_size", 50)
+/home/qv/projects/vms_core/apps/face/processor.py:401:            trk = self._trackers.get(frame.source_id, obj.object_id)
+/home/qv/projects/vms_core/apps/face/processor.py:455:            "avatar": self._db.avatars.get(name),

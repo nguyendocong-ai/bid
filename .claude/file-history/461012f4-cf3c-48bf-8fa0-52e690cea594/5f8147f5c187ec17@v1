@@ -1,0 +1,87 @@
+# 9. RỦI RO & GIỚI HẠN (RISK & LIMITATIONS)
+
+[← Quay về Mục lục](index.md)
+
+---
+
+## 9.1. Risk Register
+
+Bảng đăng ký rủi ro dưới đây liệt kê các rủi ro đã được nhận diện, đánh giá mức độ và đề xuất biện pháp giảm thiểu tương ứng.
+
+| # | Rủi ro | Xác suất | Mức ảnh hưởng | Biện pháp giảm thiểu | Chịu trách nhiệm |
+|---|---|:---:|:---:|---|---|
+| R1 | **Camera IR ban đêm ảnh hưởng AI accuracy** — Chất lượng hình ảnh IR của camera Hanwha outdoor có thể không đủ sáng hoặc bị nhiễu, làm giảm độ chính xác nhận diện ban đêm | Trung bình | Cao | Kiểm tra chất lượng IR từng camera trong giai đoạn khảo sát (Tuần 1). Fine-tune model riêng cho điều kiện IR/night-mode. Bổ sung đèn hồng ngoại phụ trợ nếu cần thiết | Đội AI / Đội khảo sát |
+| R2 | **Network switch 100Mbps gây nghẽn khi mở rộng** — Hạ tầng switch hiện tại chỉ đàm phán 100Mbps, đủ cho Phase 1 (20 cam outdoor) nhưng sẽ là bottleneck khi mở rộng lên 50+ camera | Cao | Trung bình | Lên kế hoạch nâng cấp switch lên 1GbE trước khi triển khai Phase 2. Tối ưu codec H.265 để giảm bandwidth yêu cầu. Thiết kế VLAN phân tách traffic từ đầu | Kefico IT / Đội triển khai |
+| R3 | **AI false positive rate > target trong điều kiện thực tế** — Điều kiện môi trường thực (ánh sáng, thời tiết, bóng đổ) có thể khiến tỉ lệ cảnh báo giả vượt mục tiêu < 5% | Trung bình | Cao | Dành buffer 2 tuần (Tuần 9) chuyên để fine-tuning. Thiết lập trigger delay để lọc bớt false alarm. Thu thập dataset thực tế để retrain model nếu cần | Đội AI |
+| R4 | **Server downtime** — Sự cố phần cứng (PSU, ổ cứng, quá nhiệt) hoặc phần mềm (crash, memory leak) gây gián đoạn hệ thống | Thấp | Cao | Cài đặt monitoring stack (Prometheus/Grafana) giám sát 24/7. Cấu hình Docker auto-restart policy. On-call support trong 3 tháng đầu. Thiết lập UPS cho server | Đội vận hành |
+| R5 | **Camera thay đổi vị trí hoặc góc nhìn** — Sau khi cấu hình zone/tripwire, nếu camera bị xoay, lệch hoặc di chuyển thì tất cả vùng phát hiện sẽ sai | Trung bình | Trung bình | Xây dựng quy trình Zone Reconfiguration: phát hiện camera shift qua image hash comparison, gửi alert cho admin. Tài liệu hóa quy trình reconfigure cho đội IT Kefico | Đội vận hành / Kefico IT |
+| R6 | **Model drift theo thời gian** — Thay đổi mùa (ánh sáng, thời tiết, cây cối) có thể làm giảm accuracy của AI model so với thời điểm fine-tune ban đầu | Thấp | Trung bình | Lên lịch **quarterly model review** (mỗi quý): phân tích false positive/negative trend, retrain model nếu cần. Thu thập dữ liệu liên tục để xây dựng dataset theo mùa | Đội AI |
+| R7 | **Data privacy / GDPR với camera indoor** — Camera 360° indoor có thể thu thập hình ảnh nhân viên, gây lo ngại về quyền riêng tư và tuân thủ quy định bảo vệ dữ liệu | Thấp | Cao | **Scope Phase 1 chỉ giới hạn 20 camera outdoor** — không xử lý camera indoor. Phase 2 trở đi cần: đánh giá DPIA (Data Protection Impact Assessment), áp dụng face blur/anonymization, xin đồng thuận nhân viên, tuân thủ chính sách bảo mật Kefico | Kefico Legal / Đội triển khai |
+
+---
+
+## 9.2. Known Limitations
+
+Các giới hạn kỹ thuật đã được nhận diện trong phạm vi Phase 1 hiện tại:
+
+| # | Giới hạn | Chi tiết | Mức ảnh hưởng |
+|---|---|---|:---:|
+| L1 | **Tốc độ xe — sai số ±10–15%** | Ước lượng tốc độ phương tiện qua camera phụ thuộc vào camera calibration (tiêu cự, góc, chiều cao lắp đặt). Sai số ±10–15% là giới hạn cố hữu của phương pháp vision-based mà không có sensor bổ trợ (LIDAR/radar). Cần calibration chính xác từng camera để đạt mức tối ưu | Trung bình |
+| L2 | **Thùng xe mở — accuracy ~85%** | Phát hiện thùng xe mở (truck open cargo) là bài toán fine-grained detection, đạt ~85% accuracy. Cần thu thập thêm dataset thực tế tại Kefico (các loại xe tải ra vào nhà máy) để fine-tune model lên mức cao hơn | Trung bình |
+| L3 | **Night vision — phụ thuộc IR camera** | Chất lượng nhận diện ban đêm hoàn toàn phụ thuộc vào tầm chiếu IR và chất lượng ảnh IR của camera Hanwha hiện có. Nếu IR range không đủ hoặc ảnh quá nhiễu, accuracy có thể giảm 10–20% so với ban ngày | Cao |
+| L4 | **100Mbps network — bottleneck khi mở rộng** | Switch hiện tại đàm phán 100Mbps, đủ cho 20 camera Phase 1 (ước tính ~100Mbps total với H.264). Tuy nhiên, sẽ trở thành bottleneck nghiêm trọng nếu mở rộng thêm camera hoặc tăng resolution lên 4K. Cần nâng cấp lên 1GbE switch trước Phase 2 | Cao |
+
+---
+
+## 9.3. Hướng mở rộng (Scale-out Roadmap)
+
+Sau khi Phase 1 hoàn thành ổn định, hệ thống được thiết kế để mở rộng theo lộ trình sau:
+
+### Phase 2: Mở rộng Camera Indoor (50–100 camera)
+
+| Hạng mục | Chi tiết |
+|---|---|
+| **Phạm vi** | Mở rộng AI analytics lên 50–100 camera indoor trong nhà máy |
+| **Hạ tầng cần bổ sung** | Nâng cấp switch lên **1GbE** (toàn bộ), bổ sung thêm **1× NVIDIA Tesla T4** (hoặc tương đương) |
+| **Phần mềm** | Scale horizontal: thêm DeepStream pipeline instances, load balancing giữa 2 GPU |
+| **Lưu ý** | Cần DPIA assessment cho camera indoor (privacy), face blur/anonymization |
+
+### Phase 3: Full 360 Camera Coverage
+
+| Hạng mục | Chi tiết |
+|---|---|
+| **Phạm vi** | Toàn bộ 360 camera Hanwha — bao phủ 100% nhà máy |
+| **Hạ tầng cần bổ sung** | Multi-server cluster (2–3 AI servers), nâng cấp backbone lên **10GbE**, load balancer |
+| **Phần mềm** | Distributed DeepStream pipeline, centralized management, cross-server event correlation |
+| **Kiến trúc** | Chuyển từ single-server sang cluster architecture với shared storage |
+
+### Phase 4: Cloud Integration
+
+| Hạng mục | Chi tiết |
+|---|---|
+| **Phạm vi** | Tích hợp đám mây cho backup, remote monitoring và advanced analytics |
+| **Tính năng** | Backup event data lên cloud (AWS S3/Azure Blob), remote dashboard access, long-term analytics & reporting |
+| **Kiến trúc** | Hybrid: edge processing tại nhà máy + cloud cho storage & analytics |
+| **Bảo mật** | VPN tunnel, end-to-end encryption, compliance với chính sách bảo mật Kefico |
+
+### AI Enhancements Roadmap
+
+| Tính năng AI bổ sung | Mô tả | Ưu tiên |
+|---|---|:---:|
+| **LPR — License Plate Recognition** | Nhận diện biển số xe ra/vào nhà máy, tích hợp whitelist/blacklist, log tự động | Cao |
+| **Behavior Analysis** | Phân tích hành vi bất thường: loitering (đứng lâu), chạy, ngã, bỏ lại đồ vật | Trung bình |
+| **PPE Detection** | Phát hiện nhân viên không đội mũ bảo hộ, thiếu áo phản quang, không đeo găng tay | Cao |
+| **Heatmap Analytics** | Phân tích luồng di chuyển người/xe theo thời gian, tối ưu hóa vận hành nhà máy | Thấp |
+
+### Mobile App
+
+| Hạng mục | Chi tiết |
+|---|---|
+| **Nền tảng** | iOS & Android (React Native / Flutter) |
+| **Đối tượng** | Security Manager, Plant Manager |
+| **Tính năng** | Push notification cảnh báo real-time, xem live camera, xem lịch sử sự kiện, dashboard tổng quan |
+| **Tích hợp** | Kết nối qua BFF API hiện có, WebSocket cho real-time updates |
+
+---
+
+[← Quay về Mục lục](index.md)

@@ -1,0 +1,816 @@
+# Prompt Caching — Giải thích chi tiết từ A đến Z
+
+> **Nguồn:** [Anthropic Docs](https://docs.anthropic.com/en/docs/build-with-claude/prompt-caching) · [Anthropic Blog](https://www.anthropic.com/news/prompt-caching)
+> **Trạng thái:** Generally Available (GA) trên Anthropic API
+
+---
+
+## Mục lục
+
+1. [Prompt Caching là gì? — Giải thích bằng ví dụ đời thường](#1-prompt-caching-là-gì--giải-thích-bằng-ví-dụ-đời-thường)
+2. [Vấn đề Prompt Caching giải quyết](#2-vấn-đề-prompt-caching-giải-quyết)
+3. [Thuật toán hoạt động chi tiết](#3-thuật-toán-hoạt-động-chi-tiết)
+4. [Hai cách bật Prompt Caching](#4-hai-cách-bật-prompt-caching)
+5. [Cache Prefix là gì? — Hiểu sâu khái niệm cốt lõi](#5-cache-prefix-là-gì--hiểu-sâu-khái-niệm-cốt-lõi)
+6. [Cơ chế Lookback Window (Cửa sổ nhìn lùi)](#6-cơ-chế-lookback-window-cửa-sổ-nhìn-lùi)
+7. [Cache Invalidation — Khi nào cache bị xóa?](#7-cache-invalidation--khi-nào-cache-bị-xóa)
+8. [Bảng giá chi tiết](#8-bảng-giá-chi-tiết)
+9. [Ví dụ code thực tế](#9-ví-dụ-code-thực-tế)
+10. [Tính toán chi phí thực tế](#10-tính-toán-chi-phí-thực-tế)
+11. [Các trường hợp sử dụng phổ biến](#11-các-trường-hợp-sử-dụng-phổ-biến)
+12. [Liên hệ với Contextual Retrieval](#12-liên-hệ-với-contextual-retrieval)
+13. [Lỗi thường gặp và cách sửa](#13-lỗi-thường-gặp-và-cách-sửa)
+
+---
+
+## 1. Prompt Caching là gì? — Giải thích bằng ví dụ đời thường
+
+### Ví dụ đời thường: Giáo viên và bài thi
+
+Hãy tưởng tượng bạn là giáo viên chấm 100 bài thi. Mỗi bài thi đều bắt đầu bằng **10 trang đề bài giống nhau**, rồi mới đến phần trả lời của học sinh.
+
+**Cách chấm thông thường (không có cache):**
+- Bài 1: Đọc lại 10 trang đề + 2 trang bài làm → tổng 12 trang
+- Bài 2: Đọc lại 10 trang đề + 2 trang bài làm → tổng 12 trang
+- ...100 bài: đọc đi đọc lại 10 trang đề × 100 lần = **1000 trang đề thừa**
+
+**Cách chấm có cache:**
+- Lần đầu: Đọc 10 trang đề, **ghi nhớ** vào đầu
+- Bài 2–100: Chỉ đọc 2 trang bài làm mới, **nhớ lại** đề từ bộ nhớ ngay lập tức
+- Tổng: chỉ đọc 10 + 200 = **210 trang**
+
+→ Đây chính xác là cách Prompt Caching hoạt động với LLM.
+
+### Ví dụ kỹ thuật:
+
+```
+Prompt gửi lần 1:
+┌─────────────────────────────────────────────────────┐
+│  [System: 50,000 token hướng dẫn + kiến thức nền]   │  ← PHẦN LẶP LẠI
+│  [User: "Câu hỏi thứ 1"]                            │  ← Phần thay đổi
+└─────────────────────────────────────────────────────┘
+
+Prompt gửi lần 2:
+┌─────────────────────────────────────────────────────┐
+│  [System: 50,000 token hướng dẫn + kiến thức nền]   │  ← ĐÃ CÓ TRONG CACHE
+│  [User: "Câu hỏi thứ 2"]                            │  ← Chỉ cần xử lý phần này
+└─────────────────────────────────────────────────────┘
+```
+
+Không có cache: mỗi lần gửi = xử lý toàn bộ 50,001 token
+Có cache: lần 2 trở đi = chỉ xử lý ~1 token (phần mới)
+
+---
+
+## 2. Vấn đề Prompt Caching giải quyết
+
+### 2.1 Chi phí
+
+Khi gọi API nhiều lần với cùng một đoạn prompt dài (ví dụ: toàn bộ tài liệu 100 trang):
+
+| Tình huống | Token xử lý/lần | 1000 lần gọi |
+|---|---|---|
+| Không cache | 100,000 token | 100,000,000 token |
+| Có cache (đọc từ cache) | ~100 token (phần mới) | ~100,100 token |
+
+→ Giảm chi phí lên đến **90%**.
+
+### 2.2 Độ trễ (Latency)
+
+LLM phải "đọc hiểu" toàn bộ prompt trước khi trả lời. Với prompt 100,000 token:
+- Không cache: ~11.5 giây trước khi bắt đầu trả lời
+- Có cache: ~2.4 giây (giảm **79%**)
+
+### 2.3 Thực tế đo được (Anthropic công bố)
+
+| Use case | Độ trễ không cache | Độ trễ có cache | Giảm chi phí |
+|---|---|---|---|
+| Chat với sách (100k token) | 11.5 giây | 2.4 giây (-79%) | -90% |
+| Many-shot prompting (10k token) | 1.6 giây | 1.1 giây (-31%) | -86% |
+| Hội thoại nhiều lượt (10 lượt) | ~10 giây | ~2.5 giây (-75%) | -53% |
+
+---
+
+## 3. Thuật toán hoạt động chi tiết
+
+### Bước 1: Gửi request lần đầu (Cache WRITE)
+
+```
+API nhận prompt → Tính cryptographic hash của prefix (đoạn được đánh dấu cache)
+                → Kiểm tra: hash này đã có trong cache chưa?
+                    → CHƯA CÓ: xử lý bình thường + lưu (KV cache representation + hash) vào bộ nhớ
+                    → ĐÃ CÓ: dùng cache (bước 2)
+```
+
+**Lưu ý quan trọng:** API KHÔNG lưu raw text của prompt — nó lưu:
+- `KV cache representation`: biểu diễn nội bộ của model sau khi "đọc" đoạn text
+- `cryptographic hash`: dấu vân tay của prefix, dùng để tra cứu nhanh
+
+### Bước 2: Gửi request tiếp theo (Cache READ)
+
+```
+API nhận prompt → Tính hash của prefix
+               → Tìm trong cache theo hash
+               → TÌM THẤY (cache hit): nạp KV cache lưu sẵn, chỉ xử lý phần sau cache breakpoint
+               → KHÔNG TÌM THẤY (cache miss): xử lý lại từ đầu
+```
+
+### Bước 3: Cache tự động làm mới (Refresh)
+
+- Mỗi khi cache được đọc (cache hit), thời hạn sống của cache được **gia hạn thêm 5 phút** — **miễn phí**.
+- Nghĩa là nếu bạn gọi API đều đặn mỗi 4 phút, cache sẽ sống mãi mà không tốn thêm phí cache write.
+
+### Sơ đồ tổng quan luồng xử lý
+
+```
+Request đến
+    │
+    ▼
+Tính hash của prefix tại cache breakpoint
+    │
+    ▼
+Tra cứu hash trong cache store
+    │
+    ├─── CACHE HIT ──────────────────────────────────────────────────────┐
+    │                                                                    │
+    │   Nạp KV cache từ bộ nhớ                                          │
+    │   (bỏ qua việc xử lý prefix)                                      │
+    │   Gia hạn TTL của cache entry (miễn phí)                          │
+    │   Chỉ xử lý tokens SAU cache breakpoint                           │
+    │   → Tính phí: cache_read (10% giá gốc) + input_tokens bình thường │
+    │                                                                    │
+    └─────────────────────────────────────────────────────────────────┐  │
+                                                                      ▼  ▼
+    └─── CACHE MISS ──────────────────────────────────────────────► Sinh response
+         │
+         Xử lý toàn bộ prefix từ đầu
+         Lưu KV cache + hash vào cache store
+         → Tính phí: cache_write (125% giá gốc) + input_tokens bình thường
+```
+
+---
+
+## 4. Hai cách bật Prompt Caching
+
+### Cách 1: Automatic Caching (Đơn giản nhất)
+
+Thêm `cache_control` ở **cấp độ top-level** của request. Hệ thống tự động đặt cache breakpoint tại block cuối cùng có thể cache được.
+
+```python
+import anthropic
+
+client = anthropic.Anthropic()
+
+response = client.messages.create(
+    model="claude-opus-4-6",
+    max_tokens=1024,
+    cache_control={"type": "ephemeral"},   # ← Thêm dòng này là xong!
+    system="Bạn là trợ lý AI phân tích tài liệu pháp lý...",
+    messages=[
+        {"role": "user", "content": "Phân tích điều khoản số 5 trong hợp đồng."}
+    ]
+)
+```
+
+**Cách Automatic Caching hoạt động trong hội thoại nhiều lượt:**
+
+```
+Lượt 1: [System] [User_1] ← cache breakpoint tự động đặt ở đây
+         → Toàn bộ được WRITE vào cache
+
+Lượt 2: [System] [User_1] [Asst_1] [User_2] ← cache breakpoint mới
+         → System + User_1 được READ từ cache (tiết kiệm)
+         → Asst_1 + User_2 được WRITE vào cache
+
+Lượt 3: [System] [User_1] [Asst_1] [User_2] [Asst_2] [User_3] ← cache breakpoint mới
+         → System + User_1 + Asst_1 + User_2 được READ từ cache
+         → Asst_2 + User_3 được WRITE vào cache
+```
+
+Mỗi lượt, phần đã có trong cache không cần xử lý lại → tiết kiệm dần theo thời gian.
+
+---
+
+### Cách 2: Explicit Cache Breakpoints (Kiểm soát chi tiết)
+
+Đặt `cache_control` trực tiếp trên từng content block cụ thể.
+
+```python
+response = client.messages.create(
+    model="claude-opus-4-6",
+    max_tokens=1024,
+    system=[
+        {
+            "type": "text",
+            "text": """Bạn là chuyên gia phân tích luật.
+Đây là toàn bộ Bộ luật Dân sự 2015 (rất dài, ~200,000 token):
+[... toàn bộ nội dung luật ...]""",
+            "cache_control": {"type": "ephemeral"}  # ← Đánh dấu cache SAU đoạn này
+        }
+    ],
+    messages=[
+        {
+            "role": "user",
+            "content": "Điều 117 quy định gì về điều kiện có hiệu lực của giao dịch dân sự?"
+        }
+    ]
+)
+```
+
+**Khi nào dùng cách này?**
+- Bạn có nhiều phần thay đổi với tần suất khác nhau (ví dụ: tool definitions ít thay đổi, system prompt thỉnh thoảng thay đổi, messages thay đổi mỗi lượt)
+- Bạn cần tối ưu hóa tối đa
+
+```python
+# Ví dụ: 3 cache breakpoints cho 3 phần thay đổi với tần suất khác nhau
+response = client.messages.create(
+    model="claude-opus-4-6",
+    max_tokens=1024,
+    tools=[
+        {
+            "name": "search_law",
+            "description": "Tìm kiếm điều luật...",
+            # ... định nghĩa tool
+            "cache_control": {"type": "ephemeral"}  # Breakpoint 1: tools (hiếm thay đổi)
+        }
+    ],
+    system=[
+        {
+            "type": "text",
+            "text": "Bạn là chuyên gia luật. Đây là hướng dẫn sử dụng chi tiết...",
+            "cache_control": {"type": "ephemeral"}  # Breakpoint 2: system (thỉnh thoảng thay đổi)
+        }
+    ],
+    messages=[
+        {
+            "role": "user",
+            "content": [
+                {
+                    "type": "text",
+                    "text": "Đây là hồ sơ vụ án hôm nay [... 50,000 token ...]",
+                    "cache_control": {"type": "ephemeral"}  # Breakpoint 3: context (mỗi phiên thay đổi)
+                },
+                {
+                    "type": "text",
+                    "text": "Phân tích điểm yếu của bên nguyên đơn."
+                    # Phần này KHÔNG cache (thay đổi mỗi câu hỏi)
+                }
+            ]
+        }
+    ]
+)
+```
+
+**Tối đa 4 cache breakpoints** trong một request.
+
+---
+
+## 5. Cache Prefix là gì? — Hiểu sâu khái niệm cốt lõi
+
+### Định nghĩa
+
+**Cache prefix** là toàn bộ nội dung từ đầu prompt đến hết vị trí cache breakpoint.
+
+```
+Prompt:
+┌────────────────────────────────────────────────────┐
+│  Tool definitions (block 1, 2, 3)                  │
+│  System message (block 4, 5)                       │   ← Cache prefix
+│  User message block 6 [cache_control đặt ở đây]   │
+├────────────────────────────────────────────────────┤
+│  User message block 7 (câu hỏi thực sự)            │   ← KHÔNG thuộc cache prefix
+└────────────────────────────────────────────────────┘
+```
+
+Khi cache prefix này được lưu, lần sau gửi request với cùng prefix → không cần xử lý lại blocks 1–6.
+
+### Thứ tự ưu tiên trong cache prefix
+
+Cache prefix tuân theo thứ tự: **tools → system → messages**
+
+```
+[tools block 1] → [tools block 2] → [system block 1] → [system block 2] → [message 1] → [message 2] → ...
+                                                                                                          ↑
+                                                                                               cache breakpoint đặt ở đây
+```
+
+**Nếu bạn thay đổi tools** → cache của system và messages cũng bị xóa (vì hash tổng thay đổi).
+
+### Tại sao cần prefix khớp 100%?
+
+Vì hash được tính **cộng dồn** (cumulative hash) — tức là hash của block 6 = f(hash_block_5 + nội_dung_block_6). Nếu block 3 thay đổi một ký tự, hash của block 3 thay đổi → hash của block 4 thay đổi → ... → hash của block 6 hoàn toàn khác → cache miss.
+
+```
+Block 1: hash_1 = hash("nội dung block 1")
+Block 2: hash_2 = hash(hash_1 + "nội dung block 2")
+Block 3: hash_3 = hash(hash_2 + "nội dung block 3")
+...
+Block N: hash_N = hash(hash_{N-1} + "nội dung block N")
+```
+
+Đây là lý do **99% nội dung phải giống hệt nhau** mới có cache hit.
+
+---
+
+## 6. Cơ chế Lookback Window (Cửa sổ nhìn lùi)
+
+### Tại sao cần Lookback?
+
+Trong hội thoại dài, mỗi lượt bạn thêm messages mới. Cache breakpoint di chuyển về phía cuối. Vậy làm sao hệ thống vẫn tận dụng được cache cũ?
+
+### Cách Lookback hoạt động
+
+Khi bạn đặt breakpoint tại block N, hệ thống không chỉ kiểm tra đúng block N mà sẽ **nhìn lùi tối đa 20 blocks** để tìm entry cache đã được ghi trước đó.
+
+```
+Lượt 3: [Blk1][Blk2]...[Blk15] ← breakpoint hiện tại
+                                   │
+                        Kiểm tra hash tại blk 15? → miss
+                        Kiểm tra hash tại blk 14? → miss
+                        ...
+                        Kiểm tra hash tại blk 10? → HIT! (từ cache lượt 2)
+                                   │
+                        → Đọc cache từ blk 10, chỉ xử lý blk 11–15
+```
+
+### Ví dụ minh họa từng bước
+
+```
+Lượt 1: 10 blocks, breakpoint tại block 10
+├── Không có cache nào tồn tại
+└── → WRITE cache tại block 10
+
+Lượt 2: 15 blocks, breakpoint tại block 15
+├── Kiểm tra block 15: miss
+├── Kiểm tra block 14: miss
+├── ...
+├── Kiểm tra block 10: HIT! (từ lượt 1)
+└── → READ từ block 10, WRITE cache tại block 15
+
+Lượt 3: 35 blocks, breakpoint tại block 35
+├── Kiểm tra block 35: miss
+├── Kiểm tra block 34: miss
+├── ... (nhìn lùi 20 bước: từ 35 đến 16)
+├── Block 15 NẰM NGOÀI cửa sổ 20 blocks! (35-20=15, lookback dừng tại 16)
+└── → MISS hoàn toàn! Phải xử lý lại từ đầu
+```
+
+**Cách khắc phục:** Thêm breakpoint thứ 2 tại block 15 để luôn có cache entry gần đó:
+
+```
+Lượt 3: 35 blocks
+├── Breakpoint 1 tại block 15 (đặt sẵn từ đầu)
+├── Breakpoint 2 tại block 35 (breakpoint cuối)
+├── Kiểm tra block 35: miss
+├── ... (lookback 20 bước cho breakpoint 35: không tìm thấy)
+├── Chuyển sang lookback từ breakpoint 15:
+└── Kiểm tra block 15: HIT! → READ từ block 15, xử lý block 16–35
+```
+
+### Bẫy thường gặp
+
+**Sai lầm phổ biến nhất:** đặt cache breakpoint tại block THAY ĐỔI mỗi lần gọi.
+
+```python
+# ❌ SAI: timestamp thay đổi mỗi giây → hash luôn khác → không bao giờ có cache hit
+messages = [
+    {
+        "role": "user",
+        "content": [
+            {"type": "text", "text": f"Thời gian hiện tại: {datetime.now()}. Tài liệu: [50,000 token]..."},
+            # cache_control đặt ở đây → hash tính cả timestamp → luôn miss
+            {"type": "text", "text": "Câu hỏi của user", "cache_control": {"type": "ephemeral"}}
+        ]
+    }
+]
+
+# ✅ ĐÚNG: tách phần tĩnh và phần động, đặt cache breakpoint tại phần tĩnh
+messages = [
+    {
+        "role": "user",
+        "content": [
+            {
+                "type": "text",
+                "text": "Tài liệu: [50,000 token]...",
+                "cache_control": {"type": "ephemeral"}   # ← Cache breakpoint ở đây (phần tĩnh)
+            },
+            {
+                "type": "text",
+                "text": f"Thời gian: {datetime.now()}. Câu hỏi: ..."  # ← Phần động, KHÔNG cache
+            }
+        ]
+    }
+]
+```
+
+---
+
+## 7. Cache Invalidation — Khi nào cache bị xóa?
+
+### 7.1 Hết TTL (Time-to-Live)
+
+- **Mặc định:** 5 phút sau lần đọc cuối cùng
+- **Tùy chọn:** 1 giờ (tốn thêm phí, xem bảng giá)
+
+### 7.2 Thay đổi nội dung trong prefix
+
+Dựa trên thứ tự: tools → system → messages, nếu một cấp thay đổi, tất cả cấp sau bị xóa:
+
+| Thay đổi gì | Cache tools | Cache system | Cache messages |
+|---|---|---|---|
+| Tool definitions | ✘ Xóa | ✘ Xóa | ✘ Xóa |
+| Bật/tắt web search | ✓ Giữ | ✘ Xóa | ✘ Xóa |
+| Bật/tắt citations | ✓ Giữ | ✘ Xóa | ✘ Xóa |
+| Speed setting | ✓ Giữ | ✘ Xóa | ✘ Xóa |
+| tool_choice parameter | ✓ Giữ | ✓ Giữ | ✘ Xóa |
+| Thêm/xóa ảnh | ✓ Giữ | ✓ Giữ | ✘ Xóa |
+| Thinking parameters | ✓ Giữ | ✓ Giữ | ✘ Xóa |
+
+### 7.3 Workspace isolation (từ 5/2/2026)
+
+Từ ngày 5/2/2026, cache được phân lập theo **workspace**, không còn dùng chung trong cùng organization. Các workspace khác nhau không chia sẻ cache dù prompt giống hệt nhau.
+
+---
+
+## 8. Bảng giá chi tiết
+
+### Cách tính giá
+
+| Loại token | Nhân số | Ý nghĩa |
+|---|---|---|
+| Cache write (5 phút) | **1.25×** giá gốc | Phí lưu cache lần đầu |
+| Cache write (1 giờ) | **2.0×** giá gốc | Phí lưu cache giữ lâu hơn |
+| Cache read (hit) | **0.1×** giá gốc | Tiết kiệm 90% khi dùng lại |
+| Input thường | **1.0×** giá gốc | Token sau breakpoint, xử lý bình thường |
+| Output | **1.0×** giá gốc | Không ảnh hưởng |
+
+### Bảng giá theo model ($/1M tokens)
+
+| Model | Input gốc | Cache Write 5m | Cache Write 1h | Cache Read | Output |
+|---|---|---|---|---|---|
+| Claude Opus 4.6 | $5 | $6.25 | $10 | $0.50 | $25 |
+| Claude Opus 4.5 | $5 | $6.25 | $10 | $0.50 | $25 |
+| Claude Sonnet 4.6 | $3 | $3.75 | $6 | $0.30 | $15 |
+| Claude Sonnet 4.5 | $3 | $3.75 | $6 | $0.30 | $15 |
+| Claude Haiku 4.5 | $1 | $1.25 | $2 | $0.10 | $5 |
+| Claude Haiku 3.5 | $0.80 | $1.00 | $1.60 | $0.08 | $4 |
+| Claude Haiku 3 | $0.25 | $0.30 | $0.50 | $0.03 | $1.25 |
+
+### Điều kiện tối thiểu để cache hoạt động
+
+Model cần ít nhất X token trước khi cache breakpoint mới có thể lưu cache:
+
+| Model | Token tối thiểu |
+|---|---|
+| Claude Opus 4.6, 4.5 | 4,096 token |
+| Claude Sonnet 4.6 | 2,048 token |
+| Claude Sonnet 4.5, 4, 3.7 | 1,024 token |
+| Claude Haiku 4.5 | 4,096 token |
+| Claude Haiku 3.5, 3 | 2,048 token |
+
+> **Lưu ý:** Nếu prefix ngắn hơn ngưỡng tối thiểu, request vẫn xử lý bình thường, chỉ là KHÔNG được cache.
+
+---
+
+## 9. Ví dụ code thực tế
+
+### 9.1 Ví dụ cơ bản: Chat với tài liệu dài
+
+```python
+import anthropic
+
+client = anthropic.Anthropic()
+
+# Đọc tài liệu dài (ví dụ: toàn bộ codebase)
+with open("large_codebase.txt", "r") as f:
+    codebase_content = f.read()  # Giả sử ~100,000 token
+
+def ask_about_code(question: str) -> str:
+    response = client.messages.create(
+        model="claude-opus-4-6",
+        max_tokens=2048,
+        system=[
+            {
+                "type": "text",
+                "text": f"""Bạn là chuyên gia phân tích code.
+Đây là toàn bộ codebase cần phân tích:
+
+{codebase_content}""",
+                "cache_control": {"type": "ephemeral"}  # Cache 100k token này
+            }
+        ],
+        messages=[
+            {
+                "role": "user",
+                "content": question  # Chỉ câu hỏi thay đổi mỗi lần
+            }
+        ]
+    )
+
+    # Xem thống kê cache
+    usage = response.usage
+    print(f"Cache read: {usage.cache_read_input_tokens} tokens")
+    print(f"Cache write: {usage.cache_creation_input_tokens} tokens")
+    print(f"Input thường: {usage.input_tokens} tokens")
+
+    return response.content[0].text
+
+# Lần 1: Cache WRITE (tốn 1.25× giá)
+answer1 = ask_about_code("Hàm nào xử lý authentication?")
+# Cache read: 0 | Cache write: 100,000 | Input: 10
+
+# Lần 2: Cache READ (chỉ tốn 0.1× giá)
+answer2 = ask_about_code("Có race condition ở chỗ nào không?")
+# Cache read: 100,000 | Cache write: 0 | Input: 12
+
+# Lần 3: Cache READ (tiếp tục tiết kiệm)
+answer3 = ask_about_code("Gợi ý cách tối ưu database queries.")
+# Cache read: 100,000 | Cache write: 0 | Input: 8
+```
+
+### 9.2 Ví dụ nâng cao: Hội thoại nhiều lượt với Automatic Caching
+
+```python
+import anthropic
+
+client = anthropic.Anthropic()
+
+conversation_history = []
+
+def chat(user_message: str) -> str:
+    # Thêm tin nhắn user vào lịch sử
+    conversation_history.append({
+        "role": "user",
+        "content": user_message
+    })
+
+    response = client.messages.create(
+        model="claude-opus-4-6",
+        max_tokens=1024,
+        # Automatic caching: tự động cache toàn bộ lịch sử hội thoại
+        cache_control={"type": "ephemeral"},
+        system="Bạn là trợ lý AI thông minh, nhớ toàn bộ lịch sử hội thoại.",
+        messages=conversation_history
+    )
+
+    assistant_message = response.content[0].text
+
+    # Thêm tin nhắn assistant vào lịch sử
+    conversation_history.append({
+        "role": "assistant",
+        "content": assistant_message
+    })
+
+    return assistant_message
+
+# Mỗi lượt chat, phần cũ của hội thoại được đọc từ cache
+reply1 = chat("Xin chào! Tôi muốn học Python.")
+reply2 = chat("Hãy giải thích list comprehension.")
+reply3 = chat("Cho tôi ví dụ thực tế.")
+# ... Lượt 4, 5, 6: chi phí tăng rất chậm vì phần cũ luôn từ cache
+```
+
+### 9.3 Ví dụ 1 giờ TTL: Agent chạy lâu
+
+```python
+response = client.messages.create(
+    model="claude-opus-4-6",
+    max_tokens=4096,
+    system=[
+        {
+            "type": "text",
+            "text": "Đây là toàn bộ dữ liệu phân tích...[100,000 token]...",
+            "cache_control": {
+                "type": "ephemeral",
+                "ttl": "1h"   # Cache giữ 1 giờ thay vì 5 phút
+            }
+        }
+    ],
+    messages=[{"role": "user", "content": "Bắt đầu phân tích..."}]
+)
+```
+
+Dùng khi: Agent của bạn có thể im lặng >5 phút giữa các bước xử lý.
+
+### 9.4 Kiểm tra cache có hoạt động không
+
+```python
+response = client.messages.create(...)
+
+usage = response.usage
+
+total = usage.cache_read_input_tokens + usage.cache_creation_input_tokens + usage.input_tokens
+
+print(f"📊 Thống kê cache:")
+print(f"  Cache HIT (đọc từ cache): {usage.cache_read_input_tokens:,} tokens")
+print(f"  Cache WRITE (ghi vào cache): {usage.cache_creation_input_tokens:,} tokens")
+print(f"  Xử lý bình thường: {usage.input_tokens:,} tokens")
+print(f"  Tổng: {total:,} tokens")
+
+if usage.cache_read_input_tokens > 0:
+    savings_pct = (1 - 0.1) * usage.cache_read_input_tokens / total * 100
+    print(f"  💰 Tiết kiệm ước tính: ~{savings_pct:.1f}%")
+```
+
+---
+
+## 10. Tính toán chi phí thực tế
+
+### Ví dụ: Tạo Contextual Retrieval (như trong bài viết Anthropic)
+
+**Thông số:**
+- Tài liệu: 8,000 token
+- Mỗi chunk: 800 token
+- Số chunk trong tài liệu: 8,000 / 800 = 10 chunks
+- Hướng dẫn ngữ cảnh: 50 token
+- Ngữ cảnh output mỗi chunk: 100 token
+
+**Không có Prompt Caching:**
+```
+Mỗi chunk phải gửi: (8,000 tài liệu + 50 hướng dẫn + 800 chunk) = 8,850 token input
+10 chunks × 8,850 = 88,500 token input
+Chi phí input (Claude Haiku 3 @ $0.25/MTok): $0.022
+Chi phí output (10 × 100 = 1,000 token @ $1.25/MTok): $0.00125
+Tổng: ~$0.023 cho 1 tài liệu
+```
+
+**Có Prompt Caching (Claude Haiku 3):**
+```
+Lần đầu (cache write 8,000 token tài liệu):
+  - Cache write: 8,000 × $0.30/MTok = $0.0024
+  - Input bình thường (50 hướng dẫn + 800 chunk × 10): 8,050 token × $0.25/MTok = $0.002
+
+Lần 2–10 (cache read):
+  - Cache read: 8,000 × $0.03/MTok × 9 lần = $0.00216
+  - Input bình thường: (50 + 800) × 9 × $0.25/MTok = $0.00191
+
+Chi phí output: 1,000 token × $1.25/MTok = $0.00125
+Tổng: ~$0.0077 cho 1 tài liệu
+```
+
+→ **Tiết kiệm ~66%** so với không có cache.
+
+Nhân rộng ra 1 triệu document token: **$1.02** (con số Anthropic đã công bố trong bài Contextual Retrieval).
+
+### Công thức tổng chi phí
+
+```
+Chi phí = (cache_creation_tokens × giá_cache_write)
+        + (cache_read_tokens × giá_cache_read)
+        + (input_tokens × giá_input_bình_thường)
+        + (output_tokens × giá_output)
+```
+
+---
+
+## 11. Các trường hợp sử dụng phổ biến
+
+### 11.1 Chatbot với tài liệu công ty
+
+```
+System prompt (10,000 token):
+  - Hướng dẫn hành vi
+  - Toàn bộ FAQ của công ty
+  - Thông tin sản phẩm
+  [cache_control ← đặt ở đây]
+
+Mỗi câu hỏi của khách hàng:
+  - Chỉ xử lý ~20 token câu hỏi mới
+  - 10,000 token còn lại luôn từ cache
+```
+
+### 11.2 Coding Assistant
+
+```
+System prompt:
+  - Toàn bộ codebase (100,000 token)
+  - Coding standards
+  [cache_control ← đặt ở đây]
+
+Mỗi request autocomplete:
+  - Chỉ xử lý vài dòng code hiện tại
+  - Codebase luôn sẵn sàng từ cache
+```
+
+### 11.3 Legal / Medical Analysis
+
+```
+Context:
+  - Toàn bộ hồ sơ bệnh nhân / hồ sơ vụ án
+  [cache_control ← đặt ở đây]
+
+Nhiều câu hỏi phân tích khác nhau:
+  - Mỗi câu hỏi không cần gửi lại toàn bộ hồ sơ
+```
+
+### 11.4 Many-shot Prompting (nhiều ví dụ mẫu)
+
+```
+System prompt:
+  - 50 ví dụ output chất lượng cao (20,000 token)
+  [cache_control ← đặt ở đây]
+
+Mỗi request:
+  - Chỉ gửi input mới
+  - 50 ví dụ mẫu luôn từ cache → output nhất quán hơn
+```
+
+---
+
+## 12. Liên hệ với Contextual Retrieval
+
+Prompt Caching là yếu tố **then chốt** khiến Contextual Retrieval trở nên khả thi về mặt chi phí.
+
+### Vấn đề của Contextual Retrieval không có caching
+
+Để tạo ngữ cảnh cho mỗi chunk, bạn phải gửi **toàn bộ tài liệu** cùng với mỗi chunk:
+
+```
+Chunk 1: [Tài liệu 8,000 token] + [Chunk 800 token] → Claude → [Ngữ cảnh 100 token]
+Chunk 2: [Tài liệu 8,000 token] + [Chunk 800 token] → Claude → [Ngữ cảnh 100 token]
+...
+Chunk 10: [Tài liệu 8,000 token] + [Chunk 800 token] → Claude → [Ngữ cảnh 100 token]
+
+Tổng input = 10 × (8,000 + 800) = 88,000 token input đắt tiền
+```
+
+### Contextual Retrieval CÓ Prompt Caching
+
+```
+Chunk 1: [Tài liệu 8,000 token ← CACHE WRITE] + [Chunk 800 token] → Claude → [Ngữ cảnh]
+Chunk 2: [Tài liệu 8,000 token ← CACHE READ ✓] + [Chunk 800 token] → Claude → [Ngữ cảnh]
+...
+Chunk 10: [Tài liệu 8,000 token ← CACHE READ ✓] + [Chunk 800 token] → Claude → [Ngữ cảnh]
+
+Tổng: 8,000 token (cache write) + 9 × 8,000 (cache read, 10× rẻ hơn) + 10 × 800 (input thường)
+```
+
+→ Chi phí giảm ~66–80% cho toàn bộ quá trình tạo contextualized chunks.
+
+---
+
+## 13. Lỗi thường gặp và cách sửa
+
+### ❌ Lỗi 1: Cache không bao giờ hit
+
+**Nguyên nhân:** Cache breakpoint đặt tại block thay đổi mỗi lần
+```python
+# Sai: timestamp trong block có cache_control
+{"text": f"Time: {datetime.now()}. Big doc...", "cache_control": {"type": "ephemeral"}}
+```
+**Sửa:** Tách phần tĩnh ra, đặt cache_control ở cuối phần tĩnh.
+
+---
+
+### ❌ Lỗi 2: Cache miss sau hội thoại dài
+
+**Nguyên nhân:** Hội thoại quá dài, breakpoint mới cách breakpoint cũ >20 blocks, nằm ngoài lookback window.
+```
+Turn 1: cache tại block 5
+Turn 25: cache tại block 55
+→ Lookback từ 55 về 36 (20 blocks) → không thấy block 5 → miss
+```
+**Sửa:** Thêm breakpoint thứ 2 gần phần đầu để luôn nằm trong lookback window.
+
+---
+
+### ❌ Lỗi 3: Prefix quá ngắn
+
+**Nguyên nhân:** Prompt < ngưỡng tối thiểu (vd: 1,024 token cho Sonnet)
+**Sửa:** Đảm bảo nội dung trước cache breakpoint đủ dài. Nếu prompt ngắn, không cần cache.
+
+---
+
+### ❌ Lỗi 4: Thứ tự key JSON không nhất quán (Go, Swift)
+
+**Nguyên nhân:** Một số ngôn ngữ serialize JSON với thứ tự key ngẫu nhiên → hash khác nhau mỗi lần.
+**Sửa:** Dùng stable JSON serialization hoặc sort keys trước khi gửi.
+
+---
+
+### ❌ Lỗi 5: `AttributeError: 'Beta' object has no attribute 'prompt_caching'` (Python)
+
+**Nguyên nhân:** Dùng API cũ (prompt caching từng là beta feature, nay đã GA).
+**Sửa:** Dùng `client.messages.create(...)` thay vì `client.beta.prompt_caching.messages.create(...)`.
+
+---
+
+### ❌ Lỗi 6: Parallel requests không có cache hit
+
+**Nguyên nhân:** Cache entry chỉ available SAU KHI response đầu tiên bắt đầu. Các request song song gửi trước đó không thấy cache.
+**Sửa:** Gửi request đầu tiên, đợi response bắt đầu, RỒI mới gửi các request song song tiếp theo.
+
+---
+
+## Tóm tắt nhanh (TL;DR)
+
+| Câu hỏi | Trả lời |
+|---|---|
+| Prompt Caching là gì? | Lưu "trạng thái đã đọc" của model với đoạn prompt cố định, tái dùng cho request sau |
+| Tiết kiệm bao nhiêu? | Đến 90% chi phí, 85% độ trễ cho prompt dài |
+| Cache sống bao lâu? | 5 phút (mặc định) hoặc 1 giờ (trả thêm) |
+| Cache được reset khi nào? | Hết TTL hoặc thay đổi nội dung trong prefix |
+| Đặt cache_control ở đâu? | Cuối phần nội dung KHÔNG thay đổi giữa các request |
+| Tối đa bao nhiêu breakpoint? | 4 breakpoints mỗi request |
+| Token tối thiểu để cache? | 1,024–4,096 tùy model |
+| Liên quan Contextual Retrieval? | Cache tài liệu gốc khi xử lý nhiều chunk → giảm 66–80% chi phí |

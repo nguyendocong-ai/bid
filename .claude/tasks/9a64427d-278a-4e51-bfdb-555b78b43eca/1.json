@@ -1,0 +1,8 @@
+{
+  "id": "1",
+  "subject": "Run E2E tests: 02_gddt_integration",
+  "description": "Write and run Playwright test script for GDDT Integration module, write results to 02_gddt_integration_report.md",
+  "status": "pending",
+  "blocks": [],
+  "blockedBy": []
+}

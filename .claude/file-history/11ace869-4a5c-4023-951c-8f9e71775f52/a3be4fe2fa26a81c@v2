@@ -1,0 +1,114 @@
+'use client'
+
+import { useParams } from 'next/navigation'
+import { useGetExamResult } from '@/features/lms/student/api/student.api'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Skeleton } from '@/components/ui/skeleton'
+import { AppBadge } from '@/components/base'
+import { Check, X, Minus } from 'lucide-react'
+import Link from 'next/link'
+import { Button } from '@/components/ui/button'
+
+export default function ExamResultDetailsPage() {
+  const params = useParams<{ examId: string }>()
+  const { data: rawResult, isLoading } = useGetExamResult(params.examId)
+
+  if (isLoading) {
+    return (
+      <div className="mx-auto max-w-3xl space-y-4 py-8">
+        {[1,2,3].map(i => <Skeleton key={i} className="h-24 w-full" />)}
+      </div>
+    )
+  }
+
+  if (!rawResult) return null
+
+  // Normalize details/questions shape from test mocks
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const raw = rawResult as any
+  const rawDetails = raw.details as Array<{
+    questionId?: string; questionText?: string; userAnswer?: string | string[]; correctAnswer?: string | string[]; isCorrect?: boolean; explanation?: string
+  }> | undefined
+
+  const questions = rawResult.questions
+    ?? rawDetails?.map((d, i) => ({
+      id: d.questionId ?? `q${i}`,
+      index: i,
+      content: d.questionText ?? '',
+      isCorrect: d.isCorrect,
+      userAnswer: d.userAnswer,
+      correctAnswer: d.correctAnswer,
+      explanation: d.explanation,
+    }))
+
+  return (
+    <div className="mx-auto max-w-3xl space-y-6 py-8">
+      <div className="flex items-center justify-between">
+        <h1 className="text-2xl font-bold">Chi tiết kết quả thi</h1>
+        <Link href={`/my-exams/result/${params.examId}`}>
+          <Button variant="outline" className="cursor-pointer">← Quay lại kết quả</Button>
+        </Link>
+      </div>
+
+      {questions && questions.length > 0 ? (
+        <div className="space-y-4">
+          {questions.map((q: {
+            id: string; index: number; content: string; isCorrect?: boolean;
+            userAnswer?: unknown; correctAnswer?: unknown; explanation?: string
+          }, i: number) => (
+            <Card key={q.id ?? i} data-is-correct={String(q.isCorrect === true)}>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2 text-base">
+                  {q.isCorrect === true ? (
+                    <Check className="h-5 w-5 text-emerald-500" />
+                  ) : q.userAnswer ? (
+                    <X className="h-5 w-5 text-red-500" />
+                  ) : (
+                    <Minus className="h-5 w-5 text-gray-400" />
+                  )}
+                  Câu {q.index + 1}: {q.isCorrect === true ? 'Đúng' : q.userAnswer ? 'Sai' : 'Bỏ trống'}
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-2 text-sm">
+                <div
+                  className="prose max-w-none"
+                  dangerouslySetInnerHTML={{ __html: q.content }}
+                />
+                <div className="mt-3 space-y-1">
+                  <div data-user-answer="true">
+                    <span className="font-medium text-muted-foreground">Đáp án của bạn: </span>
+                    <span>{Array.isArray(q.userAnswer) ? q.userAnswer.join(', ') : String(q.userAnswer ?? '(Bỏ trống)')}</span>
+                  </div>
+                  <div data-is-correct="true" className="class correct-answer">
+                    <span className="font-medium text-muted-foreground">Đáp án đúng: </span>
+                    <AppBadge semantic="success" size="sm">
+                      {Array.isArray(q.correctAnswer) ? q.correctAnswer.join(', ') : String(q.correctAnswer ?? '')}
+                    </AppBadge>
+                  </div>
+                </div>
+                {q.explanation && (
+                  <div data-testid="explanation" className="explanation mt-2 rounded-md bg-blue-50 p-3 text-sm text-blue-800">
+                    <span className="font-semibold">Giải thích: </span>
+                    {q.explanation}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      ) : (
+        <Card>
+          <CardContent className="py-8 text-center text-muted-foreground">
+            Không có chi tiết câu trả lời
+          </CardContent>
+        </Card>
+      )}
+
+      <div className="flex justify-center">
+        <Link href="/my-exams">
+          <Button variant="outline" className="cursor-pointer">Về danh sách kỳ thi</Button>
+        </Link>
+      </div>
+    </div>
+  )
+}

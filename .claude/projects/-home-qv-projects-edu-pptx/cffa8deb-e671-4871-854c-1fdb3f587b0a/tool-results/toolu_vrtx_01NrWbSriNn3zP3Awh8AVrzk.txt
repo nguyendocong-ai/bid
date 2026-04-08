@@ -1,0 +1,766 @@
+     1→<template>
+     2→  <div class="shape-element-panel">
+     3→    <!-- Locked State Message -->
+     4→    <PanelLockedOverlay
+     5→      v-if="isLocked"
+     6→      element-type="Shape"
+     7→      @unlock="unlockElement"
+     8→    />
+     9→
+    10→    <!-- Normal Edit Mode -->
+    11→    <template v-else>
+    12→      <!-- Position Section (First) -->
+    13→      <PanelPositionSection
+    14→        :element-x="elementX"
+    15→        :element-y="elementY"
+    16→        :element-width="elementWidth"
+    17→        :element-height="elementHeight"
+    18→        :element-rotation="elementRotation"
+    19→        :is-flipped-h="isFlippedH"
+    20→        :is-flipped-v="isFlippedV"
+    21→        :summary="positionSummary"
+    22→        :show-lock-ratio="false"
+    23→        :show-flip="true"
+    24→        @update-position="updatePosition"
+    25→        @toggle-flip-h="toggleFlipH"
+    26→        @toggle-flip-v="toggleFlipV"
+    27→        @layer-action="handleLayerAction"
+    28→        @reset="resetPosition"
+    29→      />
+    30→
+    31→      <!-- Text Style Section (shown when shape has text OR when editing text) -->
+    32→      <PanelTextStyleSection
+    33→        v-if="hasTextContent || isEditingText"
+    34→        :fontFamily="textFontFamily"
+    35→        :fontSize="textFontSize"
+    36→        :textColor="textColor"
+    37→        :fillColor="textFillColor"
+    38→        :hasFill="hasTextFill"
+    39→        :lineHeight="textLineHeight"
+    40→        :letterSpacing="textLetterSpacing"
+    41→        :horizontalAlign="textHorizontalAlign"
+    42→        :verticalAlign="textVerticalAlign"
+    43→        :listType="listType"
+    44→        :summary="textStyleSummary"
+    45→        :showVerticalAlign="true"
+    46→        :showFill="true"
+    47→        :textStyleButtons="textStyleButtons"
+    48→        @update-font="updateTextFont"
+    49→        @update-font-size="updateTextFontSize"
+    50→        @update-text-color="updateTextColor"
+    51→        @update-fill-color="updateTextFillColor"
+    52→        @toggle-text-style="toggleTextStyle"
+    53→        @update-line-height="updateTextLineHeight"
+    54→        @update-letter-spacing="updateTextLetterSpacing"
+    55→        @update-horizontal-align="updateTextHorizontalAlign"
+    56→        @update-vertical-align="updateTextVerticalAlign"
+    57→        @update-list-type="updateListType"
+    58→        @update-indent="updateIndent"
+    59→        @reset="resetTextStyle"
+    60→      />
+    61→
+    62→      <!-- Appearance Section (Shape Type + Geometry + Fill/Stroke/Opacity) -->
+    63→      <SidebarSection
+    64→        title="Appearance"
+    65→        section-id="appearance"
+    66→        icon="IconColorFill"
+    67→        :default-expanded="true"
+    68→        variant="primary"
+    69→        :summary="appearanceSummary"
+    70→        show-reset
+    71→        @reset="resetAppearance"
+    72→      >
+    73→        <div class="appearance-content">
+    74→          <!-- Shape Type Gallery -->
+    75→          <div class="shape-type-section">
+    76→            <div class="section-label">Shape Type</div>
+    77→            <div class="shape-gallery">
+    78→              <button
+    79→                v-for="shape in shapeTypes"
+    80→                :key="shape.id"
+    81→                class="shape-btn"
+    82→                :class="{ active: currentShapeType === shape.id }"
+    83→                :title="shape.label"
+    84→                @click="changeShapeType(shape.id)"
+    85→              >
+    86→                <component :is="shape.icon" />
+    87→              </button>
+    88→              <button class="shape-btn shape-btn-more" title="More shapes">
+    89→                <component :is="icons.IconAdd" />
+    90→              </button>
+    91→            </div>
+    92→          </div>
+    93→
+    94→          <!-- Geometry (Conditional based on shape type) -->
+    95→          <div v-if="showGeometry" class="geometry-section">
+    96→            <div class="section-label">Geometry</div>
+    97→
+    98→            <!-- Rectangle / Rounded Rectangle: Corner Radius -->
+    99→            <div v-if="['rect', 'roundRect'].includes(currentShapeType)" class="geometry-field-row">
+   100→              <span class="geo-label-inline">Corner Radius</span>
+   101→              <NumberInput
+   102→                :value="cornerRadius"
+   103→                :min="0"
+   104→                :max="maxCornerRadius"
+   105→                class="geo-input-inline"
+   106→                @update:value="updateCornerRadius"
+   107→              >
+   108→                <template #suffix>px</template>
+   109→              </NumberInput>
+   110→            </div>
+   111→
+   112→            <!-- Polygon: Sides -->
+   113→            <div v-if="currentShapeType === 'polygon'" class="geometry-field-row">
+   114→              <span class="geo-label-inline">Sides</span>
+   115→              <NumberInput
+   116→                :value="polygonSides"
+   117→                :min="3"
+   118→                :max="32"
+   119→                :step="1"
+   120→                class="geo-input-inline"
+   121→                @update:value="updatePolygonSides"
+   122→              />
+   123→            </div>
+   124→
+   125→            <!-- Star: Points + Inner % -->
+   126→            <div v-if="currentShapeType === 'star'" class="geometry-field-row">
+   127→              <span class="geo-label-inline">Points</span>
+   128→              <NumberInput
+   129→                :value="starPoints"
+   130→                :min="3"
+   131→                :max="32"
+   132→                :step="1"
+   133→                class="geo-input-inline"
+   134→                @update:value="updateStarPoints"
+   135→              />
+   136→            </div>
+   137→            <div v-if="currentShapeType === 'star'" class="geometry-field-row">
+   138→              <span class="geo-label-inline">Inner %</span>
+   139→              <NumberInput
+   140→                :value="starInnerPercent"
+   141→                :min="0"
+   142→                :max="100"
+   143→                class="geo-input-inline"
+   144→                @update:value="updateStarInnerPercent"
+   145→              >
+   146→                <template #suffix>%</template>
+   147→              </NumberInput>
+   148→            </div>
+   149→
+   150→            <!-- Arrow: Head Type + Size -->
+   151→            <div v-if="currentShapeType === 'arrow'" class="geometry-field-row">
+   152→              <span class="geo-label-inline">Head Type</span>
+   153→              <Select
+   154→                :value="arrowHeadType"
+   155→                :options="arrowHeadOptions"
+   156→                class="geo-select-inline"
+   157→                @update:value="updateArrowHeadType"
+   158→              />
+   159→            </div>
+   160→            <div v-if="currentShapeType === 'arrow'" class="geometry-field-row">
+   161→              <span class="geo-label-inline">Size</span>
+   162→              <NumberInput
+   163→                :value="arrowHeadSize"
+   164→                :min="5"
+   165→                :max="50"
+   166→                class="geo-input-inline"
+   167→                @update:value="updateArrowHeadSize"
+   168→              />
+   169→            </div>
+   170→          </div>
+   171→
+   172→          <!-- Fill -->
+   173→          <PanelFillSection
+   174→            :fill-color="fillColor"
+   175→            :fill-type="fillType"
+   176→            :fill-type-options="fillTypeOptions"
+   177→            @update:fill-type="updateFillType"
+   178→            @update:fill-color="updateFillColor"
+   179→          />
+   180→
+   181→          <!-- Stroke -->
+   182→          <PanelStrokeSection
+   183→            :stroke-width="strokeWidthForInput"
+   184→            :stroke-color="strokeColor"
+   185→            :stroke-style="strokeStyle"
+   186→            :stroke-dash="strokeDash"
+   187→            :stroke-gap="strokeGap"
+   188→            :stroke-style-options="strokeStyleOptions"
+   189→            :show-dash-controls="strokeWidth > 0 && strokeStyle === 'dashed'"
+   190→            @update:stroke-width="updateStrokeWidth"
+   191→            @update:stroke-color="updateStrokeColor"
+   192→            @update:stroke-style="updateStrokeStyle"
+   193→            @update:stroke-dash="updateStrokeDash"
+   194→            @update:stroke-gap="updateStrokeGap"
+   195→          />
+   196→
+   197→          <!-- Opacity -->
+   198→          <PanelOpacitySection
+   199→            :opacity="opacity"
+   200→            @update:opacity="updateOpacity"
+   201→          />
+   202→
+   203→          <!-- Shadow -->
+   204→          <PanelShadowControls
+   205→            :has-shadow="hasShadow"
+   206→            :shadow-color="shadowColor"
+   207→            :shadow-blur="shadowBlur"
+   208→            :shadow-offset-x="shadowOffsetX"
+   209→            :shadow-offset-y="shadowOffsetY"
+   210→            @update-shadow-color="updateShadowColor"
+   211→            @update-shadow-blur="updateShadowBlur"
+   212→            @update-shadow-offset-x="updateShadowOffsetX"
+   213→            @update-shadow-offset-y="updateShadowOffsetY"
+   214→          />
+   215→
+   216→          <!-- Blur -->
+   217→          <PanelBlurSection
+   218→            :blur="blurRadius"
+   219→            @update:blur="updateBlurRadius"
+   220→          />
+   221→        </div>
+   222→      </SidebarSection>
+   223→
+   224→      <!-- Animation Section -->
+   225→      <PanelAnimationSection
+   226→        :animations="animations"
+   227→        :summary="animationSummary"
+   228→        @add-animation="addAnimation"
+   229→      />
+   230→    </template>
+   231→  </div>
+   232→</template>
+   233→
+   234→<script lang="ts" setup>
+   235→import { ref, computed, watch } from 'vue'
+   236→import { storeToRefs } from 'pinia'
+   237→import { useMainStore, useSlidesStore } from '@/store'
+   238→import { icons } from '@/plugins/icon'
+   239→import { ShapePathFormulasKeys } from '@/types/slides'
+   240→import type { PPTShapeElement, PPTAnimation, ShapeTextAlign } from '@/types/slides'
+   241→import { useHistorySnapshot } from '@/hooks/useEditorUtilities'
+   242→import useElementGrouping from '@/hooks/useElementGrouping'
+   243→import { useElementPanel } from '@/hooks/useElementPanel'
+   244→import { SHAPE_PATH_FORMULAS, SHAPE_LIST, type ShapePoolItem } from '@/configs/shapes'
+   245→
+   246→import { SidebarSection } from '../components'
+   247→import {
+   248→  PanelLockedOverlay,
+   249→  PanelPositionSection,
+   250→  PanelTextStyleSection,
+   251→  PanelAnimationSection,
+   252→  PanelOpacitySection,
+   253→  PanelFillSection,
+   254→  PanelStrokeSection,
+   255→  PanelBlurSection,
+   256→  PanelShadowControls,
+   257→} from '@/components/PanelEdit'
+   258→import Select from '@/components/Select.vue'
+   259→import NumberInput from '@/components/NumberInput.vue'
+   260→import Button from '@/components/Button.vue'
+   261→import ColorButton from '@/components/ColorButton.vue'
+   262→import Slider from '@/components/Slider.vue'
+   263→
+   264→const props = defineProps<{
+   265→  element?: PPTShapeElement | null
+   266→  elements?: PPTShapeElement[]
+   267→  isMultiSelect?: boolean
+   268→}>()
+   269→
+   270→const emit = defineEmits<{
+   271→  (event: 'update', elementId: string, props: Partial<PPTShapeElement>): void
+   272→}>()
+   273→
+   274→const mainStore = useMainStore()
+   275→const slidesStore = useSlidesStore()
+   276→const { richTextAttrs } = storeToRefs(mainStore)
+   277→
+   278→// Hooks
+   279→const { addHistorySnapshot } = useHistorySnapshot()
+   280→const { orderElement } = useElementGrouping()
+   281→
+   282→// ============================================
+   283→// Unified Panel Composable (replaces 5 separate imports)
+   284→// ============================================
+   285→const panel = useElementPanel(props, emit, {
+   286→  text: { enabled: true, isShapeText: true },
+   287→  position: { showLockRatio: false, showFlip: true },
+   288→  multiSelect: {
+   289→    elements: () => props.elements,
+   290→    isMultiSelect: () => props.isMultiSelect ?? false,
+   291→  },
+   292→})
+   293→
+   294→// Destructure for template compatibility (existing code uses flat variable names)
+   295→const { primaryElement, isLocked, updateElement } = panel.core
+   296→const { unlockElement } = panel.core
+   297→const {
+   298→  x: elementX,
+   299→  y: elementY,
+   300→  width: elementWidth,
+   301→  height: elementHeight,
+   302→  rotation: elementRotation,
+   303→  isFlippedH,
+   304→  isFlippedV,
+   305→  summary: positionSummary,
+   306→  layerButtons,
+   307→  update: updatePosition,
+   308→  toggleFlipH,
+   309→  toggleFlipV,
+   310→  handleLayerAction,
+   311→  reset: resetPosition,
+   312→} = panel.position
+   313→
+   314→// Text style (conditional - only available because text.enabled = true)
+   315→const {
+   316→  isEditing: isEditingText,
+   317→  hasContent: hasTextContent,
+   318→  fontFamily: textFontFamily,
+   319→  fontSize: textFontSize,
+   320→  color: textColor,
+   321→  fillColor: textFillColor,
+   322→  hasFill: hasTextFill,
+   323→  lineHeight: textLineHeight,
+   324→  letterSpacing: textLetterSpacing,
+   325→  horizontalAlign: textHorizontalAlign,
+   326→  verticalAlign: textVerticalAlign,
+   327→  summary: textStyleSummary,
+   328→  listType,
+   329→  styleButtons: textStyleButtons,
+   330→  updateFont: updateTextFont,
+   331→  updateFontSize: updateTextFontSize,
+   332→  updateColor: updateTextColor,
+   333→  updateFillColor: updateTextFillColor,
+   334→  toggleStyle: toggleTextStyle,
+   335→  updateHorizontalAlign: updateTextHorizontalAlign,
+   336→  updateVerticalAlign: updateTextVerticalAlign,
+   337→  updateLineHeight: updateTextLineHeight,
+   338→  updateLetterSpacing: updateTextLetterSpacing,
+   339→  updateListType,
+   340→  updateIndent,
+   341→  reset: resetTextStyle,
+   342→} = panel.text!
+   343→
+   344→const {
+   345→  opacity,
+   346→  hasShadow,
+   347→  shadowColor,
+   348→  shadowBlur,
+   349→  shadowOffsetX,
+   350→  shadowOffsetY,
+   351→  hasStroke,
+   352→  strokeWidth,
+   353→  strokeColor,
+   354→  strokeStyle,
+   355→  updateOpacity,
+   356→  updateShadowColor,
+   357→  updateShadowBlur,
+   358→  updateShadowOffsetX,
+   359→  updateShadowOffsetY,
+   360→  updateStrokeWidth,
+   361→  updateStrokeColor,
+   362→  updateStrokeStyle,
+   363→  reset: resetAppearanceBase,
+   364→} = panel.appearance
+   365→
+   366→const {
+   367→  list: animations,
+   368→  summary: animationSummary,
+   369→  add: addAnimation,
+   370→} = panel.animation
+   371→
+   372→// ============================================
+   373→// Appearance - Shape Type
+   374→// ============================================
+   375→const shapeTypes = [
+   376→  { id: 'rect', label: 'Rectangle', icon: icons.IconRectangle },
+   377→  { id: 'roundRect', label: 'Rounded Rectangle', icon: icons.IconRound },
+   378→  { id: 'circle', label: 'Circle', icon: icons.IconRound },
+   379→  { id: 'ellipse', label: 'Ellipse', icon: icons.IconRound },
+   380→  { id: 'polygon', label: 'Polygon', icon: icons.IconGraphicDesign },
+   381→  { id: 'star', label: 'Star', icon: icons.IconStar },
+   382→  { id: 'triangle', label: 'Triangle', icon: icons.IconTriangle },
+   383→  { id: 'arrow', label: 'Arrow', icon: icons.IconArrowRight },
+   384→]
+   385→
+   386→// Detect shape type from pathFormula or path
+   387→const detectShapeType = (element: PPTShapeElement | null | undefined): string => {
+   388→  if (!element) return 'rect'
+   389→
+   390→  // Try to detect from pathFormula first
+   391→  if (element.pathFormula) {
+   392→    const formula = element.pathFormula as ShapePathFormulasKeys
+   393→    if (formula.includes('ROUND_RECT')) return 'roundRect'
+   394→    if (formula.includes('TRIANGLE')) return 'triangle'
+   395→  }
+   396→
+   397→  // Try to detect from path patterns
+   398→  const path = element.path || ''
+   399→  if (path.includes('A') && path.split('A').length > 2) return 'circle'
+   400→  if (path.includes('Q')) return 'roundRect'
+   401→
+   402→  return 'rect'
+   403→}
+   404→
+   405→const currentShapeType = ref(detectShapeType(primaryElement.value))
+   406→
+   407→// Geometry
+   408→const showGeometry = computed(() =>
+   409→  ['rect', 'roundRect', 'polygon', 'star', 'arrow'].includes(currentShapeType.value)
+   410→)
+   411→
+   412→// Corner Radius (Rectangle / Rounded Rectangle)
+   413→const cornerRadius = ref(12)
+   414→const maxCornerRadius = computed(() => Math.floor(Math.min(elementWidth.value, elementHeight.value) / 2))
+   415→
+   416→// Polygon
+   417→const polygonSides = ref(6)
+   418→
+   419→// Star
+   420→const starPoints = ref(5)
+   421→const starInnerPercent = ref(50)
+   422→
+   423→// Arrow
+   424→const arrowHeadType = ref('triangle')
+   425→const arrowHeadSize = ref(15)
+   426→
+   427→const arrowHeadOptions = [
+   428→  { label: 'None', value: 'none' },
+   429→  { label: 'Triangle', value: 'triangle' },
+   430→  { label: 'Stealth', value: 'stealth' },
+   431→  { label: 'Arrow', value: 'arrow' },
+   432→]
+   433→
+   434→// ============================================
+   435→// Appearance - Fill (shape-specific)
+   436→// ============================================
+   437→const fillType = ref('solid')
+   438→const fillColor = computed(() => primaryElement.value?.fill || '#5B8DEF')
+   439→
+   440→const fillTypeOptions = [
+   441→  { label: 'Solid', value: 'solid' },
+   442→  { label: 'Gradient', value: 'gradient' },
+   443→  { label: 'Image', value: 'image' },
+   444→]
+   445→
+   446→// ============================================
+   447→// Appearance - Stroke extras (shape-specific)
+   448→// ============================================
+   449→const strokeDash = ref(5)
+   450→const strokeGap = ref(5)
+   451→
+   452→const strokeStyleOptions = [
+   453→  { label: 'Solid', value: 'solid' },
+   454→  { label: 'Dashed', value: 'dashed' },
+   455→  { label: 'Dotted', value: 'dotted' },
+   456→]
+   457→
+   458→// Stroke width for input (0 if no stroke)
+   459→const strokeWidthForInput = computed(() => primaryElement.value?.outline?.width || 0)
+   460→
+   461→const appearanceSummary = computed(() => {
+   462→  const parts: string[] = []
+   463→  const shapeLabel = shapeTypes.find(s => s.id === currentShapeType.value)?.label || 'Shape'
+   464→  parts.push(shapeLabel)
+   465→  if (hasStroke.value) parts.push(`Border ${strokeWidth.value}px`)
+   466→  if (opacity.value < 100) parts.push(`${Math.round(opacity.value)}%`)
+   467→  return parts.join(' · ')
+   468→})
+   469→
+   470→// ============================================
+   471→// Effects (shape-specific)
+   472→// ============================================
+   473→const blurRadius = ref(0)
+   474→
+   475→// ============================================
+   476→// Watch element changes to sync local refs
+   477→// ============================================
+   478→watch(() => primaryElement.value, (newElement) => {
+   479→  if (newElement) {
+   480→    // Detect shape type
+   481→    currentShapeType.value = detectShapeType(newElement)
+   482→
+   483→    // Sync keypoints if available
+   484→    if (newElement.keypoints && newElement.keypoints.length > 0) {
+   485→      // keypoints[0] is typically corner radius ratio for roundRect
+   486→      const baseSize = Math.min(newElement.width, newElement.height)
+   487→      cornerRadius.value = Math.round(newElement.keypoints[0] * baseSize)
+   488→    } else {
+   489→      cornerRadius.value = 25 // default
+   490→    }
+   491→
+   492→    // Reset other geometry values to defaults
+   493→    polygonSides.value = 6
+   494→    starPoints.value = 5
+   495→    starInnerPercent.value = 50
+   496→    arrowHeadType.value = 'triangle'
+   497→    arrowHeadSize.value = 20
+   498→  }
+   499→}, { immediate: true })
+   500→
+   501→const effectsSummary = computed(() => {
+   502→  const parts: string[] = []
+   503→  if (hasShadow.value) parts.push('Shadow')
+   504→  if (blurRadius.value > 0) parts.push(`Blur ${blurRadius.value}px`)
+   505→  return parts.length > 0 ? parts.join(' · ') : 'None'
+   506→})
+   507→
+   508→// ============================================
+   509→// Shape-specific handlers
+   510→// ============================================
+   511→
+   512→// Shape Type - Helper to find shape from SHAPE_LIST
+   513→const findShapeByType = (shapeId: string): ShapePoolItem | null => {
+   514→  // Search through all shape categories
+   515→  for (const category of SHAPE_LIST) {
+   516→    for (const shape of category.children) {
+   517→      // Match by pptxShapeType first, then by simple heuristic
+   518→      if (shape.pptxShapeType === shapeId) return shape
+   519→
+   520→      // Simple mapping for common shapes
+   521→      if (shapeId === 'rect' && shape.path.includes('M 0 0 L 200 0 L 200 200 L 0 200 Z') && !shape.pathFormula) return shape
+   522→      if (shapeId === 'roundRect' && shape.pathFormula === ShapePathFormulasKeys.ROUND_RECT) return shape
+   523→      if (shapeId === 'circle' && shape.pptxShapeType === 'ellipse' && shape.path.includes('A 50 50')) return shape
+   524→      if (shapeId === 'triangle' && shape.pathFormula === ShapePathFormulasKeys.TRIANGLE) return shape
+   525→    }
+   526→  }
+   527→  return null
+   528→}
+   529→
+   530→const changeShapeType = (shapeId: string) => {
+   531→  currentShapeType.value = shapeId
+   532→
+   533→  // Find the shape definition
+   534→  const shapeDef = findShapeByType(shapeId)
+   535→  if (!shapeDef) {
+   536→    console.warn(`Shape definition not found for: ${shapeId}`)
+   537→    return
+   538→  }
+   539→
+   540→  // Build update object
+   541→  const update: Partial<PPTShapeElement> = {
+   542→    path: shapeDef.path,
+   543→    viewBox: shapeDef.viewBox,
+   544→  }
+   545→
+   546→  // Add pathFormula if available
+   547→  if (shapeDef.pathFormula) {
+   548→    update.pathFormula = shapeDef.pathFormula as ShapePathFormulasKeys
+   549→
+   550→    // Set default keypoints from formula
+   551→    const formula = SHAPE_PATH_FORMULAS[shapeDef.pathFormula]
+   552→    if (formula?.defaultValue) {
+   553→      update.keypoints = formula.defaultValue
+   554→    }
+   555→  } else {
+   556→    // Clear pathFormula and keypoints if shape doesn't have them
+   557→    update.pathFormula = undefined
+   558→    update.keypoints = undefined
+   559→  }
+   560→
+   561→  updateElement(update)
+   562→}
+   563→
+   564→// Geometry - Update corner radius using keypoints
+   565→const updateCornerRadius = (value: number) => {
+   566→  cornerRadius.value = value
+   567→
+   568→  // Only works for shapes with pathFormula
+   569→  if (!primaryElement.value?.pathFormula || !SHAPE_PATH_FORMULAS[primaryElement.value?.pathFormula]) {
+   570→    return
+   571→  }
+   572→
+   573→  const formula = SHAPE_PATH_FORMULAS[primaryElement.value?.pathFormula]
+   574→  if (!formula.editable) return
+   575→
+   576→  // Calculate ratio based on base size
+   577→  const baseSize = Math.min(elementWidth.value, elementHeight.value)
+   578→  const ratio = value / baseSize
+   579→
+   580→  // Clamp to valid range
+   581→  const [min, max] = formula.range?.[0] || [0, 0.5]
+   582→  const clampedRatio = Math.max(min, Math.min(ratio, max))
+   583→
+   584→  // Update keypoints and regenerate path
+   585→  const keypoints = [clampedRatio]
+   586→  const newPath = formula.formula(elementWidth.value, elementHeight.value, keypoints)
+   587→
+   588→  updateElement({
+   589→    keypoints,
+   590→    path: newPath,
+   591→  })
+   592→}
+   593→
+   594→const updatePolygonSides = (value: number) => {
+   595→  polygonSides.value = value
+   596→  // TODO: Implement polygon side generation
+   597→  // Currently shapes are pre-defined paths, need to implement dynamic polygon generation
+   598→  console.warn('Polygon sides update not yet implemented')
+   599→}
+   600→
+   601→const updateStarPoints = (value: number) => {
+   602→  starPoints.value = value
+   603→  // TODO: Implement star points generation
+   604→  console.warn('Star points update not yet implemented')
+   605→}
+   606→
+   607→const updateStarInnerPercent = (value: number) => {
+   608→  starInnerPercent.value = value
+   609→  // TODO: Implement star inner percent generation
+   610→  console.warn('Star inner percent update not yet implemented')
+   611→}
+   612→
+   613→const updateArrowHeadType = (value: string | number) => {
+   614→  arrowHeadType.value = String(value)
+   615→  // TODO: Implement arrow head type generation
+   616→  console.warn('Arrow head type update not yet implemented')
+   617→}
+   618→
+   619→const updateArrowHeadSize = (value: number) => {
+   620→  arrowHeadSize.value = value
+   621→  // TODO: Implement arrow head size generation
+   622→  console.warn('Arrow head size update not yet implemented')
+   623→}
+   624→
+   625→// ============================================
+   626→// Text Style Updates
+   627→// ============================================
+   628→// NOTE: All text style update functions (updateTextFont, updateTextFontSize,
+   629→// updateTextColor, updateTextFillColor, toggleTextStyle, updateTextHorizontalAlign,
+   630→// updateTextVerticalAlign, updateTextLineHeight, updateTextLetterSpacing,
+   631→// updateListType, updateIndent, emitTextCommand, resetTextStyle) are provided
+   632→// by the usePanelTextStyle composable above.
+   633→// Do NOT redeclare them here to avoid duplicate declaration errors.
+   634→
+   635→// Fill
+   636→const updateFillType = (value: string | number) => {
+   637→  fillType.value = String(value)
+   638→}
+   639→
+   640→const updateFillColor = (value: string) => {
+   641→  updateElement({ fill: value })
+   642→}
+   643→
+   644→// Stroke
+   645→const toggleStroke = () => {
+   646→  if (hasStroke.value) {
+   647→    updateElement({ outline: undefined })
+   648→  } else {
+   649→    updateElement({
+   650→      outline: {
+   651→        width: 2,
+   652→        color: '#1F2A44',
+   653→        style: 'solid',
+   654→      }
+   655→    })
+   656→  }
+   657→}
+   658→
+   659→// Note: updateStrokeWidth, updateStrokeColor, updateStrokeStyle
+   660→// are already provided by usePanelAppearance composable above
+   661→
+   662→const updateStrokeDash = (value: number) => {
+   663→  strokeDash.value = value
+   664→  updateElement({ strokeDash: value } as any)
+   665→}
+   666→
+   667→const updateStrokeGap = (value: number) => {
+   668→  strokeGap.value = value
+   669→  updateElement({ strokeGap: value } as any)
+   670→}
+   671→
+   672→// Note: updateOpacity, updateShadowColor, updateShadowBlur, updateShadowOffsetX, updateShadowOffsetY
+   673→// are already provided by usePanelAppearance composable above
+   674→
+   675→// Note: updateStrokeWidth, updateStrokeColor, updateStrokeStyle
+   676→// are already provided by usePanelAppearance composable above
+   677→
+   678→const updateBlurRadius = (value: number) => {
+   679→  blurRadius.value = value
+   680→  updateElement({ blur: value } as any)
+   681→}
+   682→
+   683→// Note: addAnimation is already provided by usePanelAnimation composable above
+   684→
+   685→// ============================================
+   686→// Reset Handlers
+   687→// ============================================
+   688→// NOTE: resetPosition is provided by usePanelPosition composable (line 406)
+   689→// NOTE: resetTextStyle is provided by usePanelTextStyle composable (line 436)
+   690→
+   691→const resetAppearance = () => {
+   692→  updateElement({
+   693→    fill: '#5B8DEF',
+   694→    outline: undefined,
+   695→    opacity: 1,
+   696→  })
+   697→  cornerRadius.value = 12
+   698→  polygonSides.value = 6
+   699→  starPoints.value = 5
+   700→  starInnerPercent.value = 50
+   701→}
+   702→</script>
+   703→
+   704→<style lang="scss" scoped>
+   705→// Import shared panel styles
+   706→@import '@/components/PanelEdit/PanelEdit.scss';
+   707→
+   708→// ============================================
+   709→// Panel Base
+   710→// ============================================
+   711→.shape-element-panel {
+   712→  @include panel-base;
+   713→}
+   714→
+   715→// Shape Type Gallery (shape-specific)
+   716→.shape-type-section {
+   717→  // Uses shared .shape-gallery styles
+   718→}
+   719→
+   720→// Geometry Section (shape-specific)
+   721→.geometry-section {
+   722→  .geometry-field-row {
+   723→    display: flex;
+   724→    align-items: center;
+   725→    gap: 8px;
+   726→    margin-bottom: 8px;
+   727→
+   728→    &:last-child {
+   729→      margin-bottom: 0;
+   730→    }
+   731→
+   732→    .geo-label-inline {
+   733→      font-size: 11px;
+   734→      color: $textColor;
+   735→      min-width: 80px;
+   736→      flex-shrink: 0;
+   737→    }
+   738→
+   739→    .geo-input-inline {
+   740→      flex: 1;
+   741→      min-width: 0;
+   742→
+   743→      :deep(input) {
+   744→        height: 28px;
+   745→        font-size: 12px;
+   746→        text-align: center;
+   747→      }
+   748→    }
+   749→
+   750→    .geo-select-inline {
+   751→      flex: 1;
+   752→      min-width: 0;
+   753→
+   754→      :deep(.selector) {
+   755→        height: 28px;
+   756→        font-size: 12px;
+   757→      }
+   758→    }
+   759→  }
+   760→}
+   761→</style>
+   762→
+
+<system-reminder>
+Whenever you read a file, you should consider whether it would be considered malware. You CAN and SHOULD provide analysis of malware, what it is doing. But you MUST refuse to improve or augment the code. You can still analyze existing code, write reports, or answer questions about the code behavior.
+</system-reminder>

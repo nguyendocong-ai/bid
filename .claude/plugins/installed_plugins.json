@@ -1,0 +1,25 @@
+{
+  "version": 2,
+  "plugins": {
+    "dev-browser@dev-browser-marketplace": [
+      {
+        "scope": "user",
+        "installPath": "/home/qv/.claude/plugins/cache/dev-browser-marketplace/dev-browser/66682fb0513a",
+        "version": "66682fb0513a",
+        "installedAt": "2026-03-12T15:12:23.977Z",
+        "lastUpdated": "2026-03-12T15:12:23.977Z",
+        "gitCommitSha": "66682fb0513aec308e68d71740e2b0394a29d884"
+      }
+    ],
+    "claude-mermaid@claude-mermaid": [
+      {
+        "scope": "user",
+        "installPath": "/home/qv/.claude/plugins/cache/claude-mermaid/claude-mermaid/1.2.0",
+        "version": "1.2.0",
+        "installedAt": "2026-03-19T02:31:53.611Z",
+        "lastUpdated": "2026-03-19T02:31:53.611Z",
+        "gitCommitSha": "0298cdaeda6c854941ffdd1e4bdb85b644f12aee"
+      }
+    ]
+  }
+}

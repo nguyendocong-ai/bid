@@ -1,0 +1,135 @@
+'use client'
+
+import * as React from 'react'
+import {
+  Controller,
+  useFormContext,
+  type FieldValues,
+  type Path,
+  type Control,
+} from 'react-hook-form'
+import { cn } from '@/lib/utils'
+import { Label } from '@/components/ui/label'
+
+type FieldRenderProps = {
+  value: unknown
+  onChange: (...event: unknown[]) => void
+  onBlur: () => void
+  ref: React.Ref<unknown>
+  name: string
+}
+
+interface FormFieldProps<T extends FieldValues = FieldValues> {
+  name: Path<T>
+  label?: string
+  required?: boolean
+  description?: string
+  children: (field: FieldRenderProps) => React.ReactNode
+  className?: string
+  /** Optional: pass control directly when used outside FormProvider */
+  control?: Control<T>
+}
+
+function FallbackField<T extends FieldValues>({
+  name,
+  label,
+  required,
+  description,
+  children,
+  className,
+}: Omit<FormFieldProps<T>, 'control'>) {
+  const id = React.useId()
+  return (
+    <div className={cn('flex flex-col gap-1.5', className)}>
+      {label && (
+        <Label htmlFor={id} className="text-sm font-medium">
+          {label}
+          {required && (
+            <span className="ml-0.5 text-destructive" aria-hidden="true">
+              *
+            </span>
+          )}
+        </Label>
+      )}
+      <div>
+        {children({ value: '', onChange: () => {}, onBlur: () => {}, ref: null, name })}
+      </div>
+      {description && <p className="text-sm text-muted-foreground">{description}</p>}
+    </div>
+  )
+}
+
+export function FormField<T extends FieldValues = FieldValues>({
+  name,
+  label,
+  required,
+  description,
+  children,
+  className,
+  control: controlProp,
+}: FormFieldProps<T>) {
+  const id = React.useId()
+  const errorId = `${id}-error`
+
+  // Try to consume FormProvider context; it returns null/undefined when not in a provider
+  let contextMethods: ReturnType<typeof useFormContext<T>> | null = null
+  try {
+    // eslint-disable-next-line react-hooks/rules-of-hooks
+    contextMethods = useFormContext<T>()
+  } catch {
+    contextMethods = null
+  }
+
+  const control = controlProp ?? contextMethods?.control
+
+  if (!control) {
+    return (
+      <FallbackField
+        name={name}
+        label={label}
+        required={required}
+        description={description}
+        className={className}
+      >
+        {children}
+      </FallbackField>
+    )
+  }
+
+  return (
+    <Controller
+      name={name}
+      control={control}
+      render={({ field, fieldState }) => {
+        const errorMessage = fieldState.error?.message
+
+        return (
+          <div className={cn('flex flex-col gap-1.5', className)}>
+            {label && (
+              <Label htmlFor={id} className="text-sm font-medium">
+                {label}
+                {required && (
+                  <span className="ml-0.5 text-destructive" aria-hidden="true">
+                    *
+                  </span>
+                )}
+              </Label>
+            )}
+            <div aria-describedby={errorMessage ? errorId : undefined}>
+              {children(field as FieldRenderProps)}
+            </div>
+            {errorMessage ? (
+              <p id={errorId} role="alert" className="text-sm text-destructive">
+                {errorMessage}
+              </p>
+            ) : description ? (
+              <p className="text-sm text-muted-foreground">{description}</p>
+            ) : null}
+          </div>
+        )
+      }}
+    />
+  )
+}
+
+export default FormField

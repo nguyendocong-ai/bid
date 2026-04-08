@@ -1,0 +1,68 @@
+flowchart TB
+    CAM(["📷  CAMERA IP / Ổ CỨNG"])
+
+    subgraph SYSRAM ["  🖥️  SYSTEM RAM  —  CPU gần như rảnh  "]
+        direction TB
+        BUF["[ Bộ đệm Video Nén ]
+        (H.264 bitstream — ~5 MB/s)
+        Dữ liệu DUY NHẤT CPU phải xử lý"]
+
+        PTR["[ CON TRỎ DMA-BUF / NVMM ]
+        Chỉ là địa chỉ VRAM — vài byte
+        ← KHÔNG có pixel nào ở đây!"]
+
+        META["[ Kết quả AI (Metadata) ]
+        BBox, Class, Confidence Score
+        ← vài KB — CPU đọc để điều phối"]
+    end
+
+    PCIE["══════════════════════════════════════
+    BUS PCIe  ✅  GẦN NHƯ RẢNH
+    ↑  Upload   : ~50 MB/s  (chỉ bitstream nén)
+    ↓  Download : vài KB metadata kết quả AI
+    ══════════════════════════════════════"]
+
+    subgraph GPUVRAM ["  🎮  GPU VRAM  —  Toàn bộ pixel nằm đây  "]
+        direction TB
+        NVDEC["[ NVDEC Hardware Decode ]
+        Giải mã H.264 → frame thô
+        Kết quả GIỮ NGUYÊN trong VRAM ✅"]
+
+        RAWVRAM["[ KHUNG HÌNH THÔ ]
+        1920 × 1080 × RGB = 6,22 MB
+        ✅ KHÔNG ra khỏi VRAM — KHÔNG qua PCIe!"]
+
+        TENSORRT["[ TensorRT đọc trực tiếp ]
+        via DMA-BUF / NVMM pointer
+        ← ZERO-COPY — chia sẻ con trỏ nội bộ ✅"]
+
+        AI["[ GPU Cores chạy AI ]
+        GPU internal bus ~900 GB/s
+        Không tốn PCIe!"]
+
+        RES["[ Kết quả (Tọa độ, BBox) ]
+        vài chục KB"]
+    end
+
+    CAM       -->|"Video nén H.264 — ~5 MB/s / camera"| BUF
+    BUF       -->|"📤 upload bitstream — 50 MB/s tổng 10 cam"| PCIE
+    PCIE      -->|"bitstream nhỏ gọn vào NVDEC"| NVDEC
+    NVDEC     -.->|"trả con trỏ NVMM về CPU"| PTR
+    NVDEC     -->|"decode xong — GIỮ TRONG VRAM"| RAWVRAM
+    RAWVRAM   -->|"🔖 chia sẻ con trỏ nội bộ
+    ZERO-COPY — trong VRAM, không qua PCIe"| TENSORRT
+    TENSORRT  --> AI
+    AI        --> RES
+    RES       -->|"📥 download metadata — vài KB"| PCIE
+    PCIE      -->|"kết quả metadata về CPU"| META
+
+    style CAM       fill:#2980b9,color:#fff,stroke:#1a5276
+    style PCIE      fill:#1e8449,color:#fff,stroke:#145a32,stroke-width:4px
+    style SYSRAM    fill:#eaf2ff,stroke:#2980b9,stroke-width:2px
+    style GPUVRAM   fill:#eafaf1,stroke:#1e8449,stroke-width:2px
+    classDef sys    fill:#d6eaf8,stroke:#2980b9,stroke-width:1.5px,color:#1a2940
+    classDef gpu    fill:#d5f5e3,stroke:#27ae60,stroke-width:1.5px,color:#1a3a28
+    classDef zero   fill:#a9dfbf,stroke:#1e8449,stroke-width:2.5px,color:#145a32
+    class BUF,PTR,META sys
+    class NVDEC,AI,RES gpu
+    class RAWVRAM,TENSORRT zero

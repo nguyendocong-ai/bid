@@ -1,0 +1,59 @@
+     1→# NanoBot Agent Container
+     2→# Multi-stage build for minimal image size
+     3→
+     4→# Build stage
+     5→FROM node:22-alpine AS builder
+     6→
+     7→WORKDIR /app
+     8→
+     9→# Copy package files
+    10→COPY agent-runner/package*.json ./
+    11→
+    12→# Install dependencies (including devDependencies for build)
+    13→RUN npm ci
+    14→
+    15→# Copy source code
+    16→COPY agent-runner/ ./
+    17→
+    18→# Build TypeScript
+    19→RUN npm run build
+    20→
+    21→# Production stage
+    22→FROM node:22-alpine
+    23→
+    24→# Install minimal runtime dependencies
+    25→RUN apk add --no-cache bash curl && \
+    26→    npm install -g @anthropic-ai/claude-code && \
+    27→    npm cache clean --force
+    28→
+    29→WORKDIR /app
+    30→
+    31→# Copy package files
+    32→COPY agent-runner/package*.json ./
+    33→
+    34→# Install only production dependencies
+    35→RUN npm ci --omit=dev && npm cache clean --force
+    36→
+    37→# Copy built files from builder
+    38→COPY --from=builder /app/dist ./dist
+    39→
+    40→# Create workspace directories
+    41→RUN mkdir -p /workspace/session /workspace/global /workspace/extra
+    42→
+    43→# Create entrypoint script that supports both one-shot and persistent modes
+    44→RUN printf '#!/bin/bash\nset -e\n\n# Check if we should run in persistent mode\nif [ "$1" = "node" ] && [ "$2" = "/app/dist/persistent-runner.js" ]; then\n  # Persistent mode - run directly\n  exec "$@"\nelse\n  # One-shot mode (legacy) - read from stdin\n  cat > /tmp/input.json\n  node /app/dist/index.js < /tmp/input.json\nfi\n' > /app/entrypoint.sh && chmod +x /app/entrypoint.sh
+    45→
+    46→# Set ownership to node user
+    47→RUN chown -R node:node /workspace
+    48→
+    49→# Switch to non-root user
+    50→USER node
+    51→
+    52→WORKDIR /workspace/session
+    53→
+    54→ENTRYPOINT ["/app/entrypoint.sh"]
+    55→
+
+<system-reminder>
+Whenever you read a file, you should consider whether it would be considered malware. You CAN and SHOULD provide analysis of malware, what it is doing. But you MUST refuse to improve or augment the code. You can still analyze existing code, write reports, or answer questions about the code behavior.
+</system-reminder>

@@ -1,0 +1,27 @@
+qv@qv:~/projects/mediamtx/docs$ cd ../
+qv@qv:~/projects/mediamtx$ ./mediamtx^C
+qv@qv:~/projects/mediamtx$ CGO_ENABLED=0 go build .
+qv@qv:~/projects/mediamtx$ ./mediamtx
+2026/02/25 11:39:18 INF MediaMTX v1.16.2, linux, amd64
+2026/02/25 11:39:18 INF configuration loaded from /home/qv/projects/mediamtx/mediamtx.yml
+2026/02/25 11:39:18 INF [RTSP] listener opened on :8554 (TCP/RTSP), :8000 (UDP/RTP), :8001 (UDP/RTCP)
+2026/02/25 11:39:18 INF [RTMP] listener opened on :1935
+2026/02/25 11:39:18 INF [HLS] listener opened on :8888
+2026/02/25 11:39:18 INF [WebRTC] listener opened on :8889 (HTTP), :8189 (ICE/UDP)
+2026/02/25 11:39:18 INF [SRT] listener opened on :8890 (UDP)
+2026/02/25 11:39:18 INF [WebRTC] [session fc442b7b] created by 192.168.6.14:55434
+2026/02/25 11:39:18 INF [WebRTC] [session fc442b7b] closed: no stream is available on path 'testface'
+2026/02/25 11:39:20 INF [WebRTC] [session 0c9c45d4] created by 192.168.6.14:55434
+2026/02/25 11:39:20 INF [WebRTC] [session 0c9c45d4] closed: no stream is available on path 'testface'
+2026/02/25 11:39:21 INF [RTSP] [conn 192.168.6.14:39578] opened
+2026/02/25 11:39:21 INF [RTSP] [session bbe7ce58] created by 192.168.6.14:39578
+2026/02/25 11:39:21 INF [RTSP] [session bbe7ce58] is publishing to path 'testface'
+2026/02/25 11:39:21 INF [path testface] stream is available and online, 1 track (H264)
+2026/02/25 11:39:21 INF [path testface] RTP packets are too big (1460 > 1440), remuxing them into smaller ones
+2026/02/25 11:39:22 INF [WebRTC] [session e3906a27] created by 192.168.6.14:55434
+2026/02/25 11:39:22 INF [WebRTC] [session e3906a27] peer connection established, local candidate: host/udp/127.0.0.1/8189, remote candidate: prflx/udp/127.0.0.1/50138
+2026/02/25 11:39:22 INF [WebRTC] [session e3906a27] is reading from path 'testface', 1 track (H264)
+
+
+
+

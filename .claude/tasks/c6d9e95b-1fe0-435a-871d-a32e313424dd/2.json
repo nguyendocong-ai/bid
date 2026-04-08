@@ -1,0 +1,8 @@
+{
+  "id": "2",
+  "subject": "Fix redirect pages (Issue 1) - client-side redirects",
+  "description": "Change 4 redirect pages from server-side redirect() to client-side useRouter().replace()",
+  "status": "completed",
+  "blocks": [],
+  "blockedBy": []
+}

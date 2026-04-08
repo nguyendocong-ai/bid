@@ -6,11 +6,15 @@ from src.files.extractor import DocumentTextExtractor, UnsupportedFormatError
 
 
 class _FakeLogger:
+    def __init__(self) -> None:
+        self.info_calls: list[tuple[tuple, dict]] = []
+        self.warning_calls: list[tuple[tuple, dict]] = []
+
     def info(self, *args, **kwargs):
-        return None
+        self.info_calls.append((args, kwargs))
 
     def warning(self, *args, **kwargs):
-        return None
+        self.warning_calls.append((args, kwargs))
 
 
 class _FakePdfPage:
@@ -150,3 +154,197 @@ def test_extractor_auto_strategy_selects_best_mode_per_page() -> None:
     assert "1.6 O cung HDD Dung luong: 8TB Cai 5\nToc do quay o cung (RPM) >= 7200 RPM\nDo tre trung binh (ms) <= 4.16" in selected
     assert "1.8 Bo luu dien Dien ap dau vao: 110VAC-288VAC\nBo 1 Pha: Mot pha vao, mot pha ra" in selected
     assert "STT Danh muc hang hoa thiet bi" not in selected
+
+
+def test_extractor_pdf_uses_docling_when_enabled(monkeypatch) -> None:
+    logger = _FakeLogger()
+    extractor = DocumentTextExtractor(
+        logger=logger,
+        enable_ocr_fallback=False,
+        try_docling_pdf=True,
+    )
+
+    class _FakeDoclingExtractor:
+        def extract_text(self, _path: Path) -> str:
+            return "docling text"
+
+    monkeypatch.setattr(extractor, "_build_docling_pdf_extractor", lambda: _FakeDoclingExtractor())
+    monkeypatch.setattr(
+        extractor,
+        "_extract_pdf_text",
+        lambda _path: (_ for _ in ()).throw(AssertionError("classic pdf extractor should not run")),
+    )
+
+    text = extractor.extract_text(Path("sample.pdf"))
+
+    assert text == "docling text"
+
+
+def test_extractor_pdf_uses_pdfplumber_when_enabled(monkeypatch) -> None:
+    logger = _FakeLogger()
+    extractor = DocumentTextExtractor(
+        logger=logger,
+        enable_ocr_fallback=False,
+        try_pdfplumber_pdf=True,
+    )
+
+    class _FakePdfPlumberExtractor:
+        def extract_text(self, _path: Path) -> str:
+            return "pdfplumber text"
+
+    monkeypatch.setattr(extractor, "_build_pdfplumber_pdf_extractor", lambda: _FakePdfPlumberExtractor())
+    monkeypatch.setattr(
+        extractor,
+        "_extract_pdf_text",
+        lambda _path: (_ for _ in ()).throw(AssertionError("classic pdf extractor should not run")),
+    )
+
+    text = extractor.extract_text(Path("sample.pdf"))
+
+    assert text == "pdfplumber text"
+
+
+def test_extractor_pdf_uses_procurement_backend_when_enabled(monkeypatch) -> None:
+    logger = _FakeLogger()
+    extractor = DocumentTextExtractor(
+        logger=logger,
+        enable_ocr_fallback=False,
+        try_procurement_table_pdf=True,
+    )
+
+    class _FakeProcurementExtractor:
+        def extract_text(self, _path: Path) -> str:
+            return "procurement text"
+
+    monkeypatch.setattr(extractor, "_build_procurement_table_pdf_extractor", lambda: _FakeProcurementExtractor())
+    monkeypatch.setattr(
+        extractor,
+        "_extract_pdf_text",
+        lambda _path: (_ for _ in ()).throw(AssertionError("classic pdf extractor should not run")),
+    )
+
+    text = extractor.extract_text(Path("sample.pdf"))
+
+    assert text == "procurement text"
+
+
+def test_extractor_pdf_falls_back_to_classic_when_pdfplumber_fails(monkeypatch) -> None:
+    logger = _FakeLogger()
+    extractor = DocumentTextExtractor(
+        logger=logger,
+        enable_ocr_fallback=False,
+        try_pdfplumber_pdf=True,
+    )
+
+    class _FailingPdfPlumberExtractor:
+        def extract_text(self, _path: Path) -> str:
+            raise RuntimeError("pdfplumber is not installed")
+
+    monkeypatch.setattr(extractor, "_build_pdfplumber_pdf_extractor", lambda: _FailingPdfPlumberExtractor())
+    monkeypatch.setattr(extractor, "_extract_pdf_text", lambda _path: "classic text")
+
+    text = extractor.extract_text(Path("sample.pdf"))
+
+    assert text == "classic text"
+    assert logger.warning_calls
+    assert logger.warning_calls[0][0][0] == "pdfplumber_pdf_extraction_failed"
+
+
+def test_extractor_pdf_falls_back_to_classic_when_procurement_backend_fails(monkeypatch) -> None:
+    logger = _FakeLogger()
+    extractor = DocumentTextExtractor(
+        logger=logger,
+        enable_ocr_fallback=False,
+        try_procurement_table_pdf=True,
+    )
+
+    class _FailingProcurementExtractor:
+        def extract_text(self, _path: Path) -> str:
+            raise RuntimeError("procurement parse failed")
+
+    monkeypatch.setattr(extractor, "_build_procurement_table_pdf_extractor", lambda: _FailingProcurementExtractor())
+    monkeypatch.setattr(extractor, "_extract_pdf_text", lambda _path: "classic text")
+
+    text = extractor.extract_text(Path("sample.pdf"))
+
+    assert text == "classic text"
+    assert logger.warning_calls
+    assert logger.warning_calls[0][0][0] == "procurement_table_pdf_extraction_failed"
+
+
+def test_extractor_pdf_falls_back_to_classic_when_docling_fails(monkeypatch) -> None:
+    logger = _FakeLogger()
+    extractor = DocumentTextExtractor(
+        logger=logger,
+        enable_ocr_fallback=False,
+        try_docling_pdf=True,
+    )
+
+    class _FailingDoclingExtractor:
+        def extract_text(self, _path: Path) -> str:
+            raise RuntimeError("docling is not installed")
+
+    monkeypatch.setattr(extractor, "_build_docling_pdf_extractor", lambda: _FailingDoclingExtractor())
+    monkeypatch.setattr(extractor, "_extract_pdf_text", lambda _path: "classic text")
+
+    text = extractor.extract_text(Path("sample.pdf"))
+
+    assert text == "classic text"
+    assert logger.warning_calls
+    assert logger.warning_calls[0][0][0] == "docling_pdf_extraction_failed"
+
+
+def test_extractor_pdf_uses_surya_when_enabled(monkeypatch) -> None:
+    logger = _FakeLogger()
+    extractor = DocumentTextExtractor(
+        logger=logger,
+        enable_ocr_fallback=False,
+        try_surya_pdf=True,
+    )
+
+    class _FakeSuryaExtractor:
+        def extract_text(self, _path: Path) -> str:
+            return "surya text"
+
+    monkeypatch.setattr(extractor, "_build_surya_pdf_extractor", lambda: _FakeSuryaExtractor())
+    monkeypatch.setattr(
+        extractor,
+        "_extract_pdf_text",
+        lambda _path: (_ for _ in ()).throw(AssertionError("classic pdf extractor should not run")),
+    )
+
+    text = extractor.extract_text(Path("sample.pdf"))
+
+    assert text == "surya text"
+
+
+def test_extractor_pdf_hybrid_falls_back_to_surya_after_docling_failure(monkeypatch) -> None:
+    logger = _FakeLogger()
+    extractor = DocumentTextExtractor(
+        logger=logger,
+        enable_ocr_fallback=False,
+        try_docling_pdf=True,
+        try_surya_pdf=True,
+    )
+
+    class _FailingDoclingExtractor:
+        def extract_text(self, _path: Path) -> str:
+            raise RuntimeError("docling failed")
+
+    class _FakeSuryaExtractor:
+        def extract_text(self, _path: Path) -> str:
+            return "surya text"
+
+    monkeypatch.setattr(extractor, "_build_docling_pdf_extractor", lambda: _FailingDoclingExtractor())
+    monkeypatch.setattr(extractor, "_build_surya_pdf_extractor", lambda: _FakeSuryaExtractor())
+    monkeypatch.setattr(
+        extractor,
+        "_extract_pdf_text",
+        lambda _path: (_ for _ in ()).throw(AssertionError("classic pdf extractor should not run")),
+    )
+
+    text = extractor.extract_text(Path("sample.pdf"))
+
+    assert text == "surya text"
+    assert logger.warning_calls
+    assert logger.warning_calls[0][0][0] == "docling_pdf_extraction_failed"

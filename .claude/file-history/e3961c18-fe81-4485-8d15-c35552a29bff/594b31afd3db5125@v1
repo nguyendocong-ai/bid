@@ -1,0 +1,273 @@
+'use client'
+
+import * as React from 'react'
+import { useParams } from 'next/navigation'
+import { useEditor, EditorContent } from '@tiptap/react'
+import StarterKit from '@tiptap/starter-kit'
+import Link from '@tiptap/extension-link'
+import Image from '@tiptap/extension-image'
+import { Table } from '@tiptap/extension-table'
+import { TableRow } from '@tiptap/extension-table-row'
+import { TableCell } from '@tiptap/extension-table-cell'
+import { TableHeader } from '@tiptap/extension-table-header'
+import Underline from '@tiptap/extension-underline'
+import {
+  Bold,
+  Italic,
+  UnderlineIcon,
+  Heading1,
+  Heading2,
+  Heading3,
+  List,
+  ListOrdered,
+  LinkIcon,
+  Code,
+  Minus,
+  Save,
+  Eye,
+  FileText,
+  X,
+  Upload,
+  File,
+  Paperclip,
+} from 'lucide-react'
+import { toast } from 'sonner'
+
+import { PageHeader } from '@/components/composite'
+import { AppButton } from '@/components/base'
+import { Button } from '@/components/ui/button'
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+
+import { useClass } from '@/features/lms/classes/api/class.api'
+
+// ─── Toolbar button ────────────────────────────────────────────────────────────
+
+interface ToolbarBtnProps {
+  active?: boolean
+  onClick: () => void
+  title?: string
+  children: React.ReactNode
+  disabled?: boolean
+}
+
+function ToolbarBtn({ active, onClick, title, children, disabled }: ToolbarBtnProps) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      title={title}
+      disabled={disabled}
+      className={`h-8 w-8 flex items-center justify-center rounded text-sm transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
+        active
+          ? 'bg-gray-200 text-gray-900'
+          : 'text-gray-600 hover:bg-gray-100 hover:text-gray-900'
+      }`}
+    >
+      {children}
+    </button>
+  )
+}
+
+// ─── File attachment item ─────────────────────────────────────────────────────
+
+interface AttachedFile {
+  id: string
+  name: string
+  size: number
+  file: File
+}
+
+// ─── Main Page ────────────────────────────────────────────────────────────────
+
+export default function TextPage() {
+  const params = useParams<{ id: string; groupId: string }>()
+  const { id: classId, groupId } = params
+  const { data: cls } = useClass(classId)
+  const groupName = `Nhóm ${groupId.replace('cg-', '')}`
+
+  const [previewOpen, setPreviewOpen] = React.useState(false)
+  const [attachedFiles, setAttachedFiles] = React.useState<AttachedFile[]>([])
+  const [isDraggingFile, setIsDraggingFile] = React.useState(false)
+  const fileRef = React.useRef<HTMLInputElement>(null)
+
+  const editor = useEditor({
+    extensions: [
+      StarterKit,
+      Underline,
+      Link.configure({ openOnClick: false }),
+      Image,
+      Table.configure({ resizable: true }),
+      TableRow,
+      TableCell,
+      TableHeader,
+    ],
+    content: `<h2>Chào mừng đến với bài học</h2><p>Bắt đầu soạn nội dung bài học của bạn tại đây...</p>`,
+    editorProps: {
+      attributes: {
+        class: 'prose prose-sm max-w-none focus:outline-none min-h-[400px] px-4 py-3',
+      },
+    },
+  })
+
+  const handleAddLink = () => {
+    if (!editor) return
+    const url = window.prompt('Nhập URL:', 'https://')
+    if (url) {
+      editor.chain().focus().setLink({ href: url }).run()
+    }
+  }
+
+  const handleAddFile = (file: File) => {
+    setAttachedFiles((prev) => [
+      ...prev,
+      { id: `af-${Date.now()}-${file.name}`, name: file.name, size: file.size, file },
+    ])
+  }
+
+  const handleSave = (publish = false) => {
+    toast.success(publish ? 'Đã xuất bản bài học' : 'Đã lưu bản nháp')
+  }
+
+  if (!editor) return null
+
+  return (
+    <div className="space-y-5">
+      <PageHeader
+        title={`Soạn văn bản — ${groupName}`}
+        breadcrumbs={[
+          { label: 'LMS' },
+          { label: 'Lớp học', href: '/lms/classes' },
+          { label: cls?.name ?? classId, href: `/lms/classes/${classId}/content` },
+          { label: groupName, href: `/lms/classes/${classId}/content` },
+          { label: 'Văn bản' },
+        ]}
+        actions={[
+          { label: 'Preview', variant: 'outline', onClick: () => setPreviewOpen(true), icon: <Eye className="h-4 w-4" /> },
+          { label: 'Lưu nháp', variant: 'outline', onClick: () => handleSave(false), icon: <Save className="h-4 w-4" /> },
+          { label: 'Xuất bản', variant: 'default', onClick: () => handleSave(true), icon: <FileText className="h-4 w-4" /> },
+        ]}
+      />
+
+      <div className="bg-white rounded-xl border border-gray-200 shadow-xs overflow-hidden">
+        {/* Toolbar */}
+        <div className="flex items-center flex-wrap gap-0.5 px-3 py-2 border-b bg-gray-50/80">
+          <ToolbarBtn active={editor.isActive('bold')} onClick={() => editor.chain().focus().toggleBold().run()} title="Bold">
+            <Bold className="h-4 w-4" />
+          </ToolbarBtn>
+          <ToolbarBtn active={editor.isActive('italic')} onClick={() => editor.chain().focus().toggleItalic().run()} title="Italic">
+            <Italic className="h-4 w-4" />
+          </ToolbarBtn>
+          <ToolbarBtn active={editor.isActive('underline')} onClick={() => editor.chain().focus().toggleUnderline().run()} title="Underline">
+            <UnderlineIcon className="h-4 w-4" />
+          </ToolbarBtn>
+
+          <div className="w-px h-6 bg-gray-200 mx-1" />
+
+          <ToolbarBtn active={editor.isActive('heading', { level: 1 })} onClick={() => editor.chain().focus().toggleHeading({ level: 1 }).run()} title="Tiêu đề 1">
+            <Heading1 className="h-4 w-4" />
+          </ToolbarBtn>
+          <ToolbarBtn active={editor.isActive('heading', { level: 2 })} onClick={() => editor.chain().focus().toggleHeading({ level: 2 }).run()} title="Tiêu đề 2">
+            <Heading2 className="h-4 w-4" />
+          </ToolbarBtn>
+          <ToolbarBtn active={editor.isActive('heading', { level: 3 })} onClick={() => editor.chain().focus().toggleHeading({ level: 3 }).run()} title="Tiêu đề 3">
+            <Heading3 className="h-4 w-4" />
+          </ToolbarBtn>
+
+          <div className="w-px h-6 bg-gray-200 mx-1" />
+
+          <ToolbarBtn active={editor.isActive('bulletList')} onClick={() => editor.chain().focus().toggleBulletList().run()} title="Danh sách">
+            <List className="h-4 w-4" />
+          </ToolbarBtn>
+          <ToolbarBtn active={editor.isActive('orderedList')} onClick={() => editor.chain().focus().toggleOrderedList().run()} title="Danh sách số">
+            <ListOrdered className="h-4 w-4" />
+          </ToolbarBtn>
+
+          <div className="w-px h-6 bg-gray-200 mx-1" />
+
+          <ToolbarBtn active={editor.isActive('link')} onClick={handleAddLink} title="Thêm liên kết">
+            <LinkIcon className="h-4 w-4" />
+          </ToolbarBtn>
+          <ToolbarBtn active={editor.isActive('code')} onClick={() => editor.chain().focus().toggleCode().run()} title="Code">
+            <Code className="h-4 w-4" />
+          </ToolbarBtn>
+          <ToolbarBtn onClick={() => editor.chain().focus().setHorizontalRule().run()} title="Đường kẻ ngang">
+            <Minus className="h-4 w-4" />
+          </ToolbarBtn>
+        </div>
+
+        {/* Editor */}
+        <div className="min-h-[400px]">
+          <EditorContent editor={editor} />
+        </div>
+      </div>
+
+      {/* File attachments */}
+      <div className="bg-white rounded-xl border border-gray-200 p-4 shadow-xs">
+        <div className="flex items-center justify-between mb-3">
+          <h3 className="text-sm font-semibold text-gray-800 flex items-center gap-2">
+            <Paperclip className="h-4 w-4" />
+            Tệp đính kèm
+          </h3>
+          <Button
+            variant="outline"
+            size="sm"
+            className="cursor-pointer"
+            onClick={() => fileRef.current?.click()}
+          >
+            <Upload className="h-3.5 w-3.5 mr-1.5" />
+            Đính kèm tệp
+          </Button>
+        </div>
+
+        <div
+          className={`border-2 border-dashed rounded-lg p-4 text-center transition-colors ${
+            isDraggingFile ? 'border-blue-400 bg-blue-50' : 'border-gray-200 hover:border-gray-300'
+          }`}
+          onDragOver={(e) => { e.preventDefault(); setIsDraggingFile(true) }}
+          onDragLeave={() => setIsDraggingFile(false)}
+          onDrop={(e) => {
+            e.preventDefault()
+            setIsDraggingFile(false)
+            Array.from(e.dataTransfer.files).forEach(handleAddFile)
+          }}
+        >
+          {attachedFiles.length === 0 ? (
+            <p className="text-sm text-muted-foreground">Kéo thả tệp vào đây hoặc click nút &quot;Đính kèm tệp&quot;</p>
+          ) : (
+            <div className="space-y-2 text-left">
+              {attachedFiles.map((af) => (
+                <div key={af.id} className="flex items-center gap-3 bg-gray-50 rounded-lg px-3 py-2">
+                  <File className="h-4 w-4 text-gray-400 flex-shrink-0" />
+                  <span className="text-sm text-gray-700 flex-1 truncate">{af.name}</span>
+                  <span className="text-xs text-gray-400">{(af.size / 1024).toFixed(1)} KB</span>
+                  <button
+                    type="button"
+                    className="text-gray-300 hover:text-red-500 cursor-pointer"
+                    onClick={() => setAttachedFiles((p) => p.filter((f) => f.id !== af.id))}
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+        <input ref={fileRef} type="file" multiple className="hidden"
+          onChange={(e) => Array.from(e.target.files ?? []).forEach(handleAddFile)} />
+      </div>
+
+      {/* Preview Dialog */}
+      <Dialog open={previewOpen} onOpenChange={setPreviewOpen}>
+        <DialogContent className="sm:max-w-2xl max-h-[80vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Preview nội dung</DialogTitle>
+          </DialogHeader>
+          <div
+            className="prose prose-sm max-w-none"
+            dangerouslySetInnerHTML={{ __html: editor.getHTML() }}
+          />
+        </DialogContent>
+      </Dialog>
+    </div>
+  )
+}

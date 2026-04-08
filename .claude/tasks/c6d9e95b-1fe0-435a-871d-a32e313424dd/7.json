@@ -1,0 +1,8 @@
+{
+  "id": "7",
+  "subject": "Fix ClassSettings save button (Issue 10)",
+  "description": "Find settings page and ensure it has a button with text \"Lưu cài đặt\"",
+  "status": "completed",
+  "blocks": [],
+  "blockedBy": []
+}

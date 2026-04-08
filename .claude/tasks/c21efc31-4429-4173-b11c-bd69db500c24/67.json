@@ -1,0 +1,9 @@
+{
+  "id": "67",
+  "subject": "Chạy lại test và cập nhật spec files",
+  "description": "Chạy lại test, so sánh kết quả, cập nhật spec files với số liệu mới",
+  "activeForm": "Chạy lại test và cập nhật spec",
+  "status": "completed",
+  "blocks": [],
+  "blockedBy": []
+}

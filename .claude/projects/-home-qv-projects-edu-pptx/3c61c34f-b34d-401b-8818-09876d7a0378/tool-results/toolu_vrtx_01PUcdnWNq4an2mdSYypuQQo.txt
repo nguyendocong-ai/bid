@@ -1,0 +1,804 @@
+Starting layout element ID fix...
+
+Found 47 layouts to analyze
+
+================================================================================
+Layout ID: 285
+Name: Horizontal Timeline Alternating
+Elements: 16
+  ✓ Fix: 'title_main' -> 'text_title_main' (text, name: Main Title)
+  ✓ Fix: 'node_1' -> 'shape_node_1' (shape, name: Node 1)
+  ✓ Fix: 'step_1_title' -> 'text_step_1_title' (text, name: Step 1 Title)
+  ✓ Fix: 'step_1_desc' -> 'text_step_1_desc' (text, name: Step 1 Desc)
+  ✓ Fix: 'node_2' -> 'shape_node_2' (shape, name: Node 2)
+  ✓ Fix: 'step_2_title' -> 'text_step_2_title' (text, name: Step 2 Title)
+  ✓ Fix: 'step_2_desc' -> 'text_step_2_desc' (text, name: Step 2 Desc)
+  ✓ Fix: 'node_3' -> 'shape_node_3' (shape, name: Node 3)
+  ✓ Fix: 'connector_3' -> 'line_connector_3' (line, name: Connector 3)
+  ✓ Fix: 'step_3_title' -> 'text_step_3_title' (text, name: Step 3 Title)
+  ✓ Fix: 'step_3_desc' -> 'text_step_3_desc' (text, name: Step 3 Desc)
+  ✓ Fix: 'node_4' -> 'shape_node_4' (shape, name: Node 4)
+  ✓ Fix: 'connector_4' -> 'line_connector_4' (line, name: Connector 4)
+  ✓ Fix: 'step_4_title' -> 'text_step_4_title' (text, name: Step 4 Title)
+  ✓ Fix: 'step_4_desc' -> 'text_step_4_desc' (text, name: Step 4 Desc)
+  ✓ OK: 'shape_decoration_15' (shape)
+
+  → Layout updated in database
+
+================================================================================
+Layout ID: 286
+Name: Title Slide
+Elements: 3
+  ✓ OK: 'shape_decoration_0' (shape)
+  ✓ Fix: 'title_main' -> 'text_title' (text, name: N/A)
+  ✓ OK: 'text_body' (text)
+
+  → Layout updated in database
+
+================================================================================
+Layout ID: 287
+Name: Horizontal Timeline 3 Columns
+Elements: 13
+  ✓ Fix: 'title_main' -> 'text_title_main' (text, name: Main Title)
+  ✓ Fix: 'node_1' -> 'shape_node_1' (shape, name: Node 1)
+  ✓ Fix: 'title_section_1' -> 'shape_text_1' (shape, name: Header 1)
+  ✓ Fix: 'body_1' -> 'text_body_1' (text, name: Body 1)
+  ✓ Fix: 'node_2' -> 'shape_node_2' (shape, name: Node 2)
+  ✓ Fix: 'connector_2' -> 'line_connector_2' (line, name: Connector 2)
+  ✓ Fix: 'title_section_2' -> 'shape_text_2' (shape, name: Header 2)
+  ✓ Fix: 'body_2' -> 'text_body_2' (text, name: Body 2)
+  ✓ Fix: 'node_3' -> 'shape_node_3' (shape, name: Node 3)
+  ✓ Fix: 'connector_3' -> 'line_connector_3' (line, name: Connector 3)
+  ✓ Fix: 'title_section_3' -> 'shape_text_3' (shape, name: Header 3)
+  ✓ Fix: 'body_3' -> 'text_body_3' (text, name: Body 3)
+  ✓ OK: 'shape_decoration_12' (shape)
+
+  → Layout updated in database
+
+================================================================================
+Layout ID: 288
+Name: Converging Ideas Diagram
+Elements: 8
+  ✓ Fix: 'title_main' -> 'text_title_main' (text, name: Main Title)
+  ✓ Fix: 'connector_1' -> 'line_1' (line, name: Line Top)
+  ✓ Fix: 'connector_2' -> 'line_2' (line, name: Line Mid)
+  ✓ OK: 'shape_text_1' (shape)
+  ✓ OK: 'shape_text_2' (shape)
+  ✓ OK: 'shape_text_3' (shape)
+  ✓ OK: 'shape_text' (shape)
+  ✓ OK: 'line_7' (line)
+
+  → Layout updated in database
+
+================================================================================
+Layout ID: 289
+Name: Horizontal 4-Step Process
+Elements: 12
+  ✓ Fix: 'title_section_1' -> 'text_title' (text, name: N/A)
+  ✓ Fix: 'body_1' -> 'text_body' (text, name: N/A)
+  ✓ Fix: 'title_section_2' -> 'text_title_1' (text, name: N/A)
+  ✓ Fix: 'body_2' -> 'text_body_1' (text, name: N/A)
+  ✓ Fix: 'title_section_3' -> 'text_title_2' (text, name: N/A)
+  ✓ Fix: 'body_3' -> 'text_body_2' (text, name: N/A)
+  ✓ Fix: 'title_section_4' -> 'text_title_3' (text, name: N/A)
+  ✓ Fix: 'body_4' -> 'text_body_3' (text, name: N/A)
+  ✓ OK: 'shape_text' (shape)
+  ✓ OK: 'shape_text_1' (shape)
+  ✓ OK: 'shape_text_2' (shape)
+  ✓ OK: 'shape_text_3' (shape)
+
+  → Layout updated in database
+
+================================================================================
+Layout ID: 290
+Name: Chain Process Zig-Zag
+Elements: 15
+  ✓ OK: 'shape_link_1' (shape)
+  ✓ Fix: 'title_section_1' -> 'text_title' (text, name: N/A)
+  ✓ Fix: 'body_1' -> 'text_body' (text, name: N/A)
+  ✓ OK: 'shape_link_2' (shape)
+  ✓ Fix: 'title_section_2' -> 'text_title_1' (text, name: N/A)
+  ✓ Fix: 'body_2' -> 'text_body_1' (text, name: N/A)
+  ✓ OK: 'shape_link_3' (shape)
+  ✓ Fix: 'title_section_3' -> 'text_title_2' (text, name: N/A)
+  ✓ Fix: 'body_3' -> 'text_body_2' (text, name: N/A)
+  ✓ OK: 'shape_link_4' (shape)
+  ✓ Fix: 'title_section_4' -> 'text_title_3' (text, name: N/A)
+  ✓ Fix: 'body_4' -> 'text_body_3' (text, name: N/A)
+  ✓ OK: 'shape_link_5' (shape)
+  ✓ Fix: 'title_section_5' -> 'text_title_4' (text, name: N/A)
+  ✓ Fix: 'body_5' -> 'text_body_4' (text, name: N/A)
+
+  → Layout updated in database
+
+================================================================================
+Layout ID: 291
+Name: Three-Stage Gauge Diagram Fixed
+Elements: 10
+  ✓ Fix: 'title_main' -> 'text_title_main' (text, name: Main Title)
+  ✓ OK: 'shape_gauge_1' (shape)
+  ✓ OK: 'shape_gauge_2' (shape)
+  ✓ OK: 'shape_gauge_3' (shape)
+  ✓ Fix: 'gauge_1_label' -> 'text_4' (text, name: N/A)
+  ✓ Fix: 'gauge_1_value' -> 'text_5' (text, name: N/A)
+  ✓ Fix: 'gauge_2_label' -> 'text_6' (text, name: N/A)
+  ✓ Fix: 'gauge_2_value' -> 'text_7' (text, name: N/A)
+  ✓ Fix: 'gauge_3_label' -> 'text_8' (text, name: N/A)
+  ✓ Fix: 'gauge_3_value' -> 'text_9' (text, name: N/A)
+
+  → Layout updated in database
+
+================================================================================
+Layout ID: 292
+Name: Circular Hub 4 Quadrants
+Elements: 17
+  ✓ OK: 'shape_decoration_0' (shape)
+  ✓ OK: 'shape_decoration_1' (shape)
+  ✓ OK: 'shape_decoration_2' (shape)
+  ✓ OK: 'shape_decoration_3' (shape)
+  ✓ OK: 'shape_core' (shape)
+  ✓ OK: 'shape_segment_1' (shape)
+  ✓ OK: 'shape_segment_2' (shape)
+  ✓ OK: 'shape_segment_3' (shape)
+  ✓ OK: 'shape_segment_4' (shape)
+  ✓ Fix: 'title_section_1' -> 'text_title' (text, name: N/A)
+  ✓ Fix: 'body_1' -> 'text_body' (text, name: N/A)
+  ✓ Fix: 'title_section_2' -> 'text_title_1' (text, name: N/A)
+  ✓ Fix: 'body_2' -> 'text_body_1' (text, name: N/A)
+  ✓ Fix: 'title_section_3' -> 'text_title_2' (text, name: N/A)
+  ✓ Fix: 'body_3' -> 'text_body_2' (text, name: N/A)
+  ✓ Fix: 'title_section_4' -> 'text_title_3' (text, name: N/A)
+  ✓ Fix: 'body_4' -> 'text_body_3' (text, name: N/A)
+
+  → Layout updated in database
+
+================================================================================
+Layout ID: 293
+Name: Circular Cycle 3-Node with Header
+Elements: 12
+  ✓ OK: 'shape_decoration_0' (shape)
+  ✓ Fix: 'title_main' -> 'text_title' (text, name: N/A)
+  ✓ OK: 'shape_circle_path' (shape)
+  ✓ OK: 'shape_text' (shape)
+  ✓ Fix: 'title_section_left' -> 'text_title_1' (text, name: N/A)
+  ✓ Fix: 'body_left' -> 'text_body' (text, name: N/A)
+  ✓ OK: 'shape_text_1' (shape)
+  ✓ Fix: 'title_section_right_top' -> 'text_title_2' (text, name: N/A)
+  ✓ Fix: 'body_right_top' -> 'text_body_1' (text, name: N/A)
+  ✓ OK: 'shape_text_2' (shape)
+  ✓ Fix: 'title_section_right_bottom' -> 'text_title_3' (text, name: N/A)
+  ✓ Fix: 'body_right_bottom' -> 'text_body_2' (text, name: N/A)
+
+  → Layout updated in database
+
+================================================================================
+Layout ID: 294
+Name: Interlocking Wave Process
+Elements: 11
+  ✓ Fix: 'title_main' -> 'text_title_main' (text, name: Main Title)
+  ✓ OK: 'shape_background_1' (shape)
+  ✓ OK: 'shape_text' (shape)
+  ✓ OK: 'shape_text_1' (shape)
+  ✓ OK: 'shape_text_2' (shape)
+  ✓ Fix: 'title_section_left' -> 'shape_text_3' (shape, name: N/A)
+  ✓ OK: 'shape_decoration_6' (shape)
+  ✓ Fix: 'title_section_1' -> 'shape_text_4' (shape, name: N/A)
+  ✓ OK: 'shape_decoration_8' (shape)
+  ✓ Fix: 'title_section_right' -> 'shape_text_5' (shape, name: N/A)
+  ✓ OK: 'shape_decoration_10' (shape)
+
+  → Layout updated in database
+
+================================================================================
+Layout ID: 295
+Name: Isometric Staircase Arrow
+Elements: 13
+  ✓ Fix: 'title_main' -> 'text_title_main' (text, name: Main Title)
+  ✓ OK: 'shape_step_1' (shape)
+  ✓ OK: 'text_01' (text)
+  ✓ OK: 'shape_decoration_3' (shape)
+  ✓ OK: 'shape_step_2' (shape)
+  ✓ OK: 'text_02' (text)
+  ✓ OK: 'shape_decoration_6' (shape)
+  ✓ OK: 'shape_step_3' (shape)
+  ✓ OK: 'shape_decoration_8' (shape)
+  ✓ OK: 'text_03' (text)
+  ✓ OK: 'shape_decoration_10' (shape)
+  ✓ OK: 'shape_decoration_11' (shape)
+  ✓ OK: 'shape_decoration_12' (shape)
+
+  → Layout updated in database
+
+================================================================================
+Layout ID: 296
+Name: Two Column Cards with Icons
+Elements: 7
+  ✓ OK: 'shape_text' (shape)
+  ✓ Fix: 'body_1' -> 'text_body' (text, name: N/A)
+  ✓ OK: 'shape_text_1' (shape)
+  ✓ Fix: 'body_2' -> 'text_body_1' (text, name: N/A)
+  ✓ Fix: 'card_2_icon_shape' -> 'shape_text_2' (shape, name: N/A)
+  ✓ Fix: 'card_1_icon_shape' -> 'shape_text_3' (shape, name: N/A)
+  ✓ Fix: 'card_2_icon_text' -> 'text_6' (text, name: N/A)
+
+  → Layout updated in database
+
+================================================================================
+Layout ID: 297
+Name: Three Column Feature List
+Elements: 11
+  ✓ OK: 'shape_decoration_0' (shape)
+  ✓ Fix: 'title_main' -> 'text_title' (text, name: N/A)
+  ✓ OK: 'shape_decoration_2' (shape)
+  ✓ Fix: 'title_section_1' -> 'text_title_1' (text, name: N/A)
+  ✓ Fix: 'body_1' -> 'text_body' (text, name: N/A)
+  ✓ OK: 'shape_decoration_5' (shape)
+  ✓ Fix: 'title_section_2' -> 'text_title_2' (text, name: N/A)
+  ✓ Fix: 'body_2' -> 'text_body_1' (text, name: N/A)
+  ✓ OK: 'shape_decoration_8' (shape)
+  ✓ Fix: 'title_section_3' -> 'text_title_3' (text, name: N/A)
+  ✓ Fix: 'body_3' -> 'text_body_2' (text, name: N/A)
+
+  → Layout updated in database
+
+================================================================================
+Layout ID: 298
+Name: Quote with Description
+Elements: 4
+  ✓ OK: 'shape_decoration_0' (shape)
+  ✓ Fix: 'title_main' -> 'text_title' (text, name: Quote Content)
+  ✓ Fix: 'title_section_1' -> 'text_author_name' (text, name: Author Name)
+  ✓ Fix: 'body_1' -> 'text_body' (text, name: Description Body)
+
+  → Layout updated in database
+
+================================================================================
+Layout ID: 299
+Name: Vertical List with Headings & Descriptions
+Elements: 11
+  ✓ Fix: 'header_bar' -> 'shape_background_0' (shape, name: Header Background Bar)
+  ✓ Fix: 'title_main' -> 'text_title_main' (text, name: Main Title)
+  ✓ Fix: 'title_section_1' -> 'text_header_1' (text, name: Heading 1)
+  ✓ Fix: 'body_1' -> 'text_body_1' (text, name: Description 1)
+  ✓ Fix: 'title_section_2' -> 'text_header_2' (text, name: Heading 2)
+  ✓ Fix: 'body_2' -> 'text_body_2' (text, name: Description 2)
+  ✓ Fix: 'title_section_3' -> 'text_header_3' (text, name: Heading 3 (Mapped Slot))
+  ✓ Fix: 'body_3' -> 'text_body_3' (text, name: Description 3 (Mapped Slot))
+  ✓ OK: 'line_8' (line)
+  ✓ OK: 'line_9' (line)
+  ✓ OK: 'line_10' (line)
+
+  → Layout updated in database
+
+================================================================================
+Layout ID: 300
+Name: Vertical Timeline (2 Steps)
+Elements: 13
+  ✓ OK: 'shape_background_0' (shape)
+  ✓ Fix: 'title_main' -> 'text_title_main' (text, name: Main Title)
+  ✓ Fix: 'timeline_line' -> 'line_2' (line, name: Vertical Line)
+  ✓ Fix: 'node_1' -> 'shape_node_1' (shape, name: Timeline Node 1)
+  ✓ OK: 'shape_background_4' (shape)
+  ✓ Fix: 'title_section_1' -> 'text_section_1_header' (text, name: Section Title 1)
+  ✓ Fix: 'body_1' -> 'text_body_1' (text, name: Body Text 1)
+  ✓ Fix: 'node_2' -> 'shape_node_2' (shape, name: Timeline Node 2)
+  ✓ OK: 'shape_background_8' (shape)
+  ✓ Fix: 'title_section_2' -> 'text_section_2_header' (text, name: Section Title 2)
+  ✓ Fix: 'body_2' -> 'text_body_2' (text, name: Body Text 2)
+  ✓ OK: 'line_11' (line)
+  ✓ OK: 'line_12' (line)
+
+  → Layout updated in database
+
+================================================================================
+Layout ID: 301
+Name: Alternating Vertical Timeline (3 Steps)
+Elements: 15
+  ✓ OK: 'shape_background_0' (shape)
+  ✓ Fix: 'title_main' -> 'text_title_main' (text, name: Main Title)
+  ✓ Fix: 'timeline_line' -> 'line_2' (line, name: Vertical Center Line)
+  ✓ Fix: 'node_1' -> 'shape_node_1' (shape, name: Node 1 (Right))
+  ✓ Fix: 'connector_1' -> 'line_connector_1' (line, name: Connector 1)
+  ✓ Fix: 'title_section_1' -> 'text_header_1' (text, name: Title 1 (Right))
+  ✓ Fix: 'body_1' -> 'text_body_1' (text, name: Body 1 (Right))
+  ✓ Fix: 'node_2' -> 'shape_node_2' (shape, name: Node 2 (Left))
+  ✓ Fix: 'connector_2' -> 'line_connector_2' (line, name: Connector 2)
+  ✓ Fix: 'title_section_2' -> 'text_header_2' (text, name: Title 2 (Left))
+  ✓ Fix: 'body_2' -> 'text_body_2' (text, name: Body 2 (Left))
+  ✓ Fix: 'node_3' -> 'shape_node_3' (shape, name: Node 3 (Right))
+  ✓ Fix: 'connector_3' -> 'line_connector_3' (line, name: Connector 3)
+  ✓ Fix: 'title_section_3' -> 'text_header_3' (text, name: Title 3 (Right))
+  ✓ Fix: 'body_3' -> 'text_body_3' (text, name: Body 3 (Right))
+
+  → Layout updated in database
+
+================================================================================
+Layout ID: 302
+Name: Cycle Diagram 4 Steps
+Elements: 16
+  ✓ OK: 'shape_decoration_0' (shape)
+  ✓ OK: 'shape_decoration_1' (shape)
+  ✓ OK: 'shape_decoration_2' (shape)
+  ✓ OK: 'shape_decoration_3' (shape)
+  ✓ OK: 'shape_decoration_4' (shape)
+  ✓ OK: 'shape_decoration_5' (shape)
+  ✓ OK: 'shape_decoration_6' (shape)
+  ✓ Fix: 'title_section_1' -> 'text_title' (text, name: N/A)
+  ✓ Fix: 'body_1' -> 'text_body' (text, name: N/A)
+  ✓ Fix: 'title_section_4' -> 'text_title_1' (text, name: N/A)
+  ✓ Fix: 'body_4' -> 'text_body_1' (text, name: N/A)
+  ✓ Fix: 'title_section_2' -> 'text_title_2' (text, name: N/A)
+  ✓ Fix: 'body_2' -> 'text_body_2' (text, name: N/A)
+  ✓ OK: 'shape_decoration_13' (shape)
+  ✓ Fix: 'title_section_3' -> 'text_title_3' (text, name: N/A)
+  ✓ Fix: 'body_3' -> 'text_body_3' (text, name: N/A)
+
+  → Layout updated in database
+
+================================================================================
+Layout ID: 303
+Name: Pyramid Hierarchy & Explanations
+Elements: 9
+  ✓ Fix: 'title_main' -> 'text_title_main' (text, name: Main Title)
+  ✓ OK: 'shape_text' (shape)
+  ✓ OK: 'shape_text_1' (shape)
+  ✓ OK: 'shape_text_2' (shape)
+  ✓ OK: 'shape_text_3' (shape)
+  ✓ Fix: 'body_1' -> 'text_body' (text, name: N/A)
+  ✓ Fix: 'body_2' -> 'text_body_1' (text, name: N/A)
+  ✓ Fix: 'body_3' -> 'text_body_2' (text, name: N/A)
+  ✓ Fix: 'body_4' -> 'text_body_3' (text, name: N/A)
+
+  → Layout updated in database
+
+================================================================================
+Layout ID: 304
+Name: Vertical Funnel with Text Points
+Elements: 11
+  ✓ Fix: 'header_bar' -> 'shape_background_0' (shape, name: Header Background Bar)
+  ✓ Fix: 'title_main' -> 'text_title_main' (text, name: Main Title)
+  ✓ OK: 'shape_decoration_2' (shape)
+  ✓ Fix: 'title_section_1' -> 'text_header_1' (text, name: Heading 1)
+  ✓ Fix: 'body_1' -> 'text_body_1' (text, name: Description 1)
+  ✓ OK: 'shape_decoration_5' (shape)
+  ✓ Fix: 'title_section_2' -> 'text_header_2' (text, name: Heading 2)
+  ✓ Fix: 'body_2' -> 'text_body_2' (text, name: Description 2)
+  ✓ OK: 'shape_decoration_8' (shape)
+  ✓ Fix: 'title_section_right' -> 'text_header_3' (text, name: Heading 3 (Mapped Slot))
+  ✓ Fix: 'title_section_left' -> 'text_body_3' (text, name: Description 3 (Mapped Slot))
+
+  → Layout updated in database
+
+================================================================================
+Layout ID: 305
+Name: Definition with Example
+Elements: 6
+  ✓ Fix: 'title_main' -> 'text_title' (text, name: N/A)
+  ✓ OK: 'shape_decoration_1' (shape)
+  ✓ OK: 'text_body' (text)
+  ✓ OK: 'text_body_1' (text)
+  ✓ OK: 'shape_decoration_4' (shape)
+  ✓ OK: 'text_body_2' (text)
+
+  → Layout updated in database
+
+================================================================================
+Layout ID: 306
+Name: Grid 2x2 Key Points with Icons
+Elements: 18
+  ✓ OK: 'shape_decoration_0' (shape)
+  ✓ Fix: 'title_main' -> 'text_title' (text, name: N/A)
+  ✓ Fix: 'title_section_1' -> 'text_title_1' (text, name: N/A)
+  ✓ Fix: 'body_1' -> 'text_body' (text, name: N/A)
+  ✓ Fix: 'title_section_2' -> 'text_title_2' (text, name: N/A)
+  ✓ Fix: 'body_2' -> 'text_body_1' (text, name: N/A)
+  ✓ Fix: 'title_section_3' -> 'text_title_3' (text, name: N/A)
+  ✓ Fix: 'body_3' -> 'text_body_2' (text, name: N/A)
+  ✓ Fix: 'title_section_4' -> 'text_title_4' (text, name: N/A)
+  ✓ Fix: 'body_4' -> 'text_body_3' (text, name: N/A)
+  ✓ OK: 'shape_decoration_10' (shape)
+  ✓ OK: 'text_11' (text)
+  ✓ OK: 'shape_decoration_12' (shape)
+  ✓ Fix: 'point_2_icon_text' -> 'text_13' (text, name: N/A)
+  ✓ OK: 'shape_decoration_14' (shape)
+  ✓ OK: 'text_15' (text)
+  ✓ OK: 'shape_decoration_16' (shape)
+  ✓ Fix: 'point_4_icon_text' -> 'text_17' (text, name: N/A)
+
+  → Layout updated in database
+
+================================================================================
+Layout ID: 307
+Name: Vertical Arrow List (3 Steps)
+Elements: 11
+  ✓ OK: 'shape_background_0' (shape)
+  ✓ Fix: 'title_main' -> 'text_title_main' (text, name: Main Title)
+  ✓ Fix: 'icon_1' -> 'shape_decoration_2' (shape, name: Arrow Shape 1)
+  ✓ Fix: 'title_section_1' -> 'text_header_1' (text, name: Title 1)
+  ✓ Fix: 'body_1' -> 'text_body_1' (text, name: Body 1)
+  ✓ Fix: 'icon_2' -> 'shape_decoration_5' (shape, name: Arrow Shape 2)
+  ✓ Fix: 'title_section_2' -> 'text_header_2' (text, name: Title 2)
+  ✓ Fix: 'body_2' -> 'text_body_2' (text, name: Body 2)
+  ✓ Fix: 'icon_3' -> 'shape_decoration_8' (shape, name: Arrow Shape 3)
+  ✓ Fix: 'title_section_3' -> 'text_header_3' (text, name: Title 3)
+  ✓ Fix: 'body_3' -> 'text_body_3' (text, name: Body 3)
+
+  → Layout updated in database
+
+================================================================================
+Layout ID: 308
+Name: Horizontal Process 3-Step
+Elements: 11
+  ✓ OK: 'shape_decoration_0' (shape)
+  ✓ Fix: 'title_main' -> 'text_title' (text, name: N/A)
+  ✓ OK: 'shape_text' (shape)
+  ✓ Fix: 'title_section_1' -> 'text_title_1' (text, name: N/A)
+  ✓ Fix: 'body_1' -> 'text_body' (text, name: N/A)
+  ✓ OK: 'shape_text_1' (shape)
+  ✓ Fix: 'title_section_2' -> 'text_title_2' (text, name: N/A)
+  ✓ Fix: 'body_2' -> 'text_body_1' (text, name: N/A)
+  ✓ OK: 'shape_text_2' (shape)
+  ✓ Fix: 'title_section_3' -> 'text_title_3' (text, name: N/A)
+  ✓ Fix: 'body_3' -> 'text_body_2' (text, name: N/A)
+
+  → Layout updated in database
+
+================================================================================
+Layout ID: 309
+Name: Staircase Steps Process
+Elements: 10
+  ✓ Fix: 'title_main' -> 'text_title_main' (text, name: Main Title)
+  ✓ OK: 'shape_decoration_1' (shape)
+  ✓ Fix: 'step_1_title' -> 'text_step_1_label' (text, name: Step 1 Label)
+  ✓ Fix: 'step_1_body' -> 'text_step_1_desc' (text, name: Step 1 Desc)
+  ✓ OK: 'shape_decoration_4' (shape)
+  ✓ Fix: 'step_2_title' -> 'text_step_2_label' (text, name: Step 2 Label)
+  ✓ Fix: 'step_2_body' -> 'text_step_2_desc' (text, name: Step 2 Desc)
+  ✓ OK: 'shape_decoration_7' (shape)
+  ✓ Fix: 'step_3_title' -> 'text_step_3_label' (text, name: Step 3 Label)
+  ✓ Fix: 'step_3_body' -> 'text_step_3_desc' (text, name: Step 3 Desc)
+
+  → Layout updated in database
+
+================================================================================
+Layout ID: 310
+Name: Three Titled Columns
+Elements: 8
+  ✓ Fix: 'header_bar' -> 'shape_background_0' (shape, name: Header Background Bar)
+  ✓ Fix: 'title_main' -> 'text_title_main' (text, name: Main Title)
+  ✓ OK: 'shape_col_1' (shape)
+  ✓ Fix: 'body_1' -> 'text_body_1' (text, name: Description 1)
+  ✓ OK: 'shape_col_2' (shape)
+  ✓ Fix: 'body_2' -> 'text_body_2' (text, name: Description 2)
+  ✓ OK: 'shape_col_3' (shape)
+  ✓ Fix: 'body_3' -> 'text_body_3' (text, name: Description 3 (Mapped Slot))
+
+  → Layout updated in database
+
+================================================================================
+Layout ID: 331
+Name: Three Titled Columns - copy
+Elements: 11
+  ✓ Fix: 'header_bar' -> 'shape_background_0' (shape, name: Header Background Bar)
+  ✓ Fix: 'title_main' -> 'text_title_main' (text, name: Main Title)
+  ✓ OK: 'shape_col_1' (shape)
+  ✓ Fix: 'title_section_1' -> 'text_header_1' (text, name: Heading 1)
+  ✓ Fix: 'body_1' -> 'text_body_1' (text, name: Description 1)
+  ✓ OK: 'shape_col_2' (shape)
+  ✓ Fix: 'title_section_2' -> 'text_header_2' (text, name: Heading 2)
+  ✓ Fix: 'body_2' -> 'text_body_2' (text, name: Description 2)
+  ✓ OK: 'shape_col_3' (shape)
+  ✓ Fix: 'title_section_3' -> 'text_header_3' (text, name: Heading 3 (Mapped Slot))
+  ✓ Fix: 'body_3' -> 'text_body_3' (text, name: Description 3 (Mapped Slot))
+
+  → Layout updated in database
+
+================================================================================
+Layout ID: 311
+Name: Left Bullets Right Image
+Elements: 3
+  ✓ Fix: 'title_main' -> 'text_title_main' (text, name: Main Title)
+  ✓ Fix: 'body_text' -> 'text_body' (text, name: Bullet Points)
+  ✓ OK: 'image_main' (image)
+
+  → Layout updated in database
+
+================================================================================
+Layout ID: 312
+Name: Title with Bulleted List
+Elements: 3
+  ✓ Fix: 'header_bar' -> 'shape_background_0' (shape, name: Header Background Bar)
+  ✓ Fix: 'title_main' -> 'text_title_main' (text, name: Main Title)
+  ✓ Fix: 'body_1' -> 'text_body' (text, name: Bulleted List Area)
+
+  → Layout updated in database
+
+================================================================================
+Layout ID: 313
+Name: Vertical List 2 Items
+Elements: 9
+  ✓ Fix: 'title_main' -> 'text_title' (text, name: N/A)
+  ✓ OK: 'shape_decoration_1' (shape)
+  ✓ OK: 'image_1' (image)
+  ✓ Fix: 'title_section_1' -> 'text_3' (text, name: N/A)
+  ✓ Fix: 'body_1' -> 'text_body' (text, name: N/A)
+  ✓ OK: 'shape_decoration_5' (shape)
+  ✓ OK: 'image_2' (image)
+  ✓ Fix: 'title_section_2' -> 'text_7' (text, name: N/A)
+  ✓ Fix: 'body_2' -> 'text_body_1' (text, name: N/A)
+
+  → Layout updated in database
+
+================================================================================
+Layout ID: 314
+Name: Central Hub & Six Satellites
+Elements: 8
+  ✓ Fix: 'title_main' -> 'text_title_main' (text, name: Main Title)
+  ✓ OK: 'shape_text' (shape)
+  ✓ OK: 'shape_text_1' (shape)
+  ✓ OK: 'shape_text_2' (shape)
+  ✓ OK: 'shape_text_3' (shape)
+  ✓ OK: 'shape_text_4' (shape)
+  ✓ OK: 'shape_text_5' (shape)
+  ✓ OK: 'shape_text_6' (shape)
+
+  → Layout updated in database
+
+================================================================================
+Layout ID: 315
+Name: Example Problem with Solution
+Elements: 7
+  ✓ Fix: 'title_main' -> 'text_title' (text, name: N/A)
+  ✓ OK: 'shape_decoration_1' (shape)
+  ✓ OK: 'text_body' (text)
+  ✓ OK: 'text_body_1' (text)
+  ✓ OK: 'shape_decoration_4' (shape)
+  ✓ OK: 'text_body_2' (text)
+  ✓ OK: 'text_body_3' (text)
+
+  → Layout updated in database
+
+================================================================================
+Layout ID: 316
+Name: Title with Intro & Table
+Elements: 4
+  ✓ Fix: 'header_bar' -> 'shape_background_0' (shape, name: Header Background Bar)
+  ✓ Fix: 'title_main' -> 'text_title_main' (text, name: Main Title)
+  ✓ Fix: 'body_1' -> 'text_body' (text, name: Intro Text)
+  ✓ OK: 'table_main' (table)
+
+  → Layout updated in database
+
+================================================================================
+Layout ID: 317
+Name: Split Screen Image and List
+Elements: 4
+  ✓ OK: 'shape_decoration_0' (shape)
+  ✓ OK: 'image_main' (image)
+  ✓ Fix: 'title_main' -> 'text_title_section' (text, name: Section Title)
+  ✓ Fix: 'body_list' -> 'text_body' (text, name: Content List)
+
+  → Layout updated in database
+
+================================================================================
+Layout ID: 318
+Name: Title, Intro & 3 Feature Columns
+Elements: 13
+  ✓ Fix: 'header_bar' -> 'shape_background_0' (shape, name: Header Background Bar)
+  ✓ Fix: 'title_main' -> 'text_title_main' (text, name: Main Title)
+  ✓ OK: 'shape_background_2' (shape)
+  ✓ Fix: 'body_1' -> 'text_body' (text, name: Intro Text)
+  ✓ OK: 'shape_background_4' (shape)
+  ✓ Fix: 'title_section_1' -> 'text_header_1' (text, name: Title Col 1)
+  ✓ Fix: 'body_2' -> 'text_body_1' (text, name: Body Col 1)
+  ✓ OK: 'shape_background_7' (shape)
+  ✓ Fix: 'title_section_2' -> 'text_header_2' (text, name: Title Col 2)
+  ✓ Fix: 'body_3' -> 'text_body_2' (text, name: Body Col 2 (Static))
+  ✓ OK: 'shape_background_10' (shape)
+  ✓ Fix: 'title_section_3' -> 'text_header_3' (text, name: Title Col 3 (Mapped))
+  ✓ Fix: 'body_4' -> 'text_body_3' (text, name: Body Col 3 (Static))
+
+  → Layout updated in database
+
+================================================================================
+Layout ID: 319
+Name: Image Left Text Right
+Elements: 3
+  ✓ OK: 'image_main' (image)
+  ✓ Fix: 'title_main' -> 'text_title_section' (text, name: Section Heading)
+  ✓ Fix: 'body_1' -> 'text_body' (text, name: Description Body)
+
+  → Layout updated in database
+
+================================================================================
+Layout ID: 320
+Name: Split: Text Left, Image Right
+Elements: 4
+  ✓ OK: 'shape_background_0' (shape)
+  ✓ Fix: 'title_main' -> 'text_title_main' (text, name: Main Title)
+  ✓ Fix: 'body_1' -> 'text_body_main' (text, name: Main Body Text)
+  ✓ OK: 'image_1' (image)
+
+  → Layout updated in database
+
+================================================================================
+Layout ID: 321
+Name: Split: Text Left, Chart Right
+Elements: 5
+  ✓ OK: 'shape_background_0' (shape)
+  ✓ OK: 'shape_background_1' (shape)
+  ✓ Fix: 'title_main' -> 'text_title_main' (text, name: Main Title)
+  ✓ Fix: 'body_1' -> 'text_body' (text, name: Description Text)
+  ✓ OK: 'chart_main' (chart)
+
+  → Layout updated in database
+
+================================================================================
+Layout ID: 322
+Name: Split Table of Contents
+Elements: 12
+  ✓ OK: 'shape_background_0' (shape)
+  ✓ OK: 'shape_decoration_1' (shape)
+  ✓ Fix: 'title_main' -> 'text_title_main' (text, name: Main Title (Left))
+  ✓ OK: 'shape_decoration_3' (shape)
+  ✓ Fix: 'title_section_1' -> 'text_header_1' (text, name: Heading 1)
+  ✓ Fix: 'body_1' -> 'text_body_1' (text, name: Description 1)
+  ✓ OK: 'shape_decoration_6' (shape)
+  ✓ Fix: 'title_section_2' -> 'text_header_2' (text, name: Heading 2)
+  ✓ Fix: 'body_2' -> 'text_body_2' (text, name: Description 2)
+  ✓ OK: 'shape_decoration_9' (shape)
+  ✓ Fix: 'title_section_right' -> 'text_header_3' (text, name: Heading 3 (Mapped))
+  ✓ Fix: 'title_section_left' -> 'text_body_3' (text, name: Description 3 (Mapped))
+
+  → Layout updated in database
+
+================================================================================
+Layout ID: 323
+Name: Staircase Process Right
+Elements: 9
+  ✓ Fix: 'step_1_shape' -> 'shape_decoration_0' (shape, name: Step 1 Block)
+  ✓ Fix: 'title_section_1' -> 'text_header_1' (text, name: Heading 1)
+  ✓ Fix: 'body_1' -> 'text_body_1' (text, name: Description 1)
+  ✓ Fix: 'step_2_shape' -> 'shape_decoration_3' (shape, name: Step 2 Block)
+  ✓ Fix: 'title_section_2' -> 'text_header_2' (text, name: Heading 2)
+  ✓ Fix: 'body_2' -> 'text_body_2' (text, name: Description 2)
+  ✓ Fix: 'step_3_shape' -> 'shape_decoration_6' (shape, name: Step 3 Block)
+  ✓ Fix: 'title_section_4' -> 'text_header_3' (text, name: Heading 3 (Mapped))
+  ✓ Fix: 'title_section_3' -> 'text_body_3' (text, name: Description 3 (Mapped))
+
+  → Layout updated in database
+
+================================================================================
+Layout ID: 324
+Name: Staircase Process Left
+Elements: 9
+  ✓ Fix: 'step_1_shape' -> 'shape_decoration_0' (shape, name: Step 1 Block)
+  ✓ Fix: 'title_section_1' -> 'text_header_1' (text, name: Heading 1)
+  ✓ Fix: 'body_1' -> 'text_body_1' (text, name: Description 1)
+  ✓ Fix: 'step_2_shape' -> 'shape_decoration_3' (shape, name: Step 2 Block)
+  ✓ Fix: 'title_section_2' -> 'text_header_2' (text, name: Heading 2)
+  ✓ Fix: 'body_2' -> 'text_body_2' (text, name: Description 2)
+  ✓ Fix: 'step_3_shape' -> 'shape_decoration_6' (shape, name: Step 3 Block)
+  ✓ Fix: 'title_section_4' -> 'text_header_3' (text, name: Heading 3 (Mapped))
+  ✓ Fix: 'title_section_3' -> 'text_body_3' (text, name: Description 3 (Mapped))
+
+  → Layout updated in database
+
+================================================================================
+Layout ID: 325
+Name: Five Column Comparison
+Elements: 16
+  ✓ Fix: 'title_main' -> 'text_title' (text, name: N/A)
+  ✓ OK: 'shape_decoration_1' (shape)
+  ✓ Fix: 'title_section_1' -> 'text_header' (text, name: N/A)
+  ✓ Fix: 'body_1' -> 'text_body' (text, name: N/A)
+  ✓ OK: 'shape_decoration_4' (shape)
+  ✓ Fix: 'title_section_2' -> 'text_header_1' (text, name: N/A)
+  ✓ Fix: 'body_2' -> 'text_body_1' (text, name: N/A)
+  ✓ OK: 'shape_decoration_7' (shape)
+  ✓ Fix: 'title_section_3' -> 'text_header_2' (text, name: N/A)
+  ✓ Fix: 'body_3' -> 'text_body_2' (text, name: N/A)
+  ✓ OK: 'shape_decoration_10' (shape)
+  ✓ Fix: 'title_section_4' -> 'text_header_3' (text, name: N/A)
+  ✓ Fix: 'body_4' -> 'text_body_3' (text, name: N/A)
+  ✓ OK: 'shape_decoration_13' (shape)
+  ✓ Fix: 'title_section_5' -> 'text_header_4' (text, name: N/A)
+  ✓ Fix: 'body_5' -> 'text_body_4' (text, name: N/A)
+
+  → Layout updated in database
+
+================================================================================
+Layout ID: 326
+Name: Venn Diagram 2 Circles
+Elements: 12
+  ✓ Fix: 'title_main' -> 'text_0' (text, name: N/A)
+  ✓ OK: 'shape_decoration_1' (shape)
+  ✓ OK: 'text_2' (text)
+  ✓ OK: 'text_3' (text)
+  ✓ OK: 'text_4' (text)
+  ✓ OK: 'shape_decoration_5' (shape)
+  ✓ OK: 'text_6' (text)
+  ✓ OK: 'text_7' (text)
+  ✓ OK: 'text_8' (text)
+  ✓ OK: 'text_9' (text)
+  ✓ OK: 'text_10' (text)
+  ✓ OK: 'text_11' (text)
+
+  → Layout updated in database
+
+================================================================================
+Layout ID: 327
+Name: Key Points Summary
+Elements: 9
+  ✓ Fix: 'title_main' -> 'text_title' (text, name: N/A)
+  ✓ Fix: 'icon_1' -> 'shape_text' (shape, name: N/A)
+  ✓ Fix: 'point_1' -> 'text_body' (text, name: N/A)
+  ✓ Fix: 'icon_2' -> 'shape_text_1' (shape, name: N/A)
+  ✓ Fix: 'point_2' -> 'text_body_1' (text, name: N/A)
+  ✓ Fix: 'icon_3' -> 'shape_text_2' (shape, name: N/A)
+  ✓ Fix: 'point_3' -> 'text_body_2' (text, name: N/A)
+  ✓ Fix: 'icon_4' -> 'shape_text_3' (shape, name: N/A)
+  ✓ Fix: 'point_4' -> 'text_body_3' (text, name: N/A)
+
+  → Layout updated in database
+
+================================================================================
+Layout ID: 328
+Name: Team Introduction Grid
+Elements: 19
+  ✓ Fix: 'title_main' -> 'text_0' (text, name: N/A)
+  ✓ OK: 'image_main' (image)
+  ✓ OK: 'text_2' (text)
+  ✓ OK: 'text_3' (text)
+  ✓ OK: 'image_main_1' (image)
+  ✓ OK: 'text_5' (text)
+  ✓ OK: 'text_6' (text)
+  ✓ OK: 'image_main_2' (image)
+  ✓ OK: 'text_8' (text)
+  ✓ OK: 'text_9' (text)
+  ✓ OK: 'image_main_3' (image)
+  ✓ OK: 'text_11' (text)
+  ✓ OK: 'text_12' (text)
+  ✓ OK: 'image_main_4' (image)
+  ✓ OK: 'text_14' (text)
+  ✓ OK: 'text_15' (text)
+  ✓ OK: 'image_main_5' (image)
+  ✓ OK: 'text_17' (text)
+  ✓ OK: 'text_18' (text)
+
+  → Layout updated in database
+
+================================================================================
+Layout ID: 329
+Name: Exercise Practice
+Elements: 7
+  ✓ Fix: 'title_main' -> 'text_title' (text, name: N/A)
+  ✓ OK: 'shape_text' (shape)
+  ✓ OK: 'text_body' (text)
+  ✓ OK: 'shape_text_1' (shape)
+  ✓ OK: 'text_body_1' (text)
+  ✓ OK: 'shape_text_2' (shape)
+  ✓ OK: 'text_body_2' (text)
+
+  → Layout updated in database
+
+================================================================================
+Layout ID: 330
+Name: Thank You Slide
+Elements: 3
+  ✓ OK: 'shape_decoration_0' (shape)
+  ✓ Fix: 'title_main' -> 'text_title' (text, name: N/A)
+  ✓ Fix: 'body_1' -> 'text_body' (text, name: N/A)
+
+  → Layout updated in database
+
+================================================================================
+
+Summary:
+  Total layouts: 47
+  Layouts modified: 47
+  Total elements: 461
+  Elements fixed: 273
+  Elements already OK: 188
+
+Done!

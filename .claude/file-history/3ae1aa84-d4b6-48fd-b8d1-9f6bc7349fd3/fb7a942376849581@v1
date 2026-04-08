@@ -1,0 +1,538 @@
+'use client'
+
+import { useState } from 'react'
+import Link from 'next/link'
+import { Button } from '@/components/ui/button'
+import { Badge } from '@/components/ui/badge'
+import { Avatar, AvatarFallback } from '@/components/ui/avatar'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { Separator } from '@/components/ui/separator'
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog'
+import { ConfirmDialog } from '@/components/composite/confirm-dialog'
+import { toast } from 'sonner'
+import { cn } from '@/lib/utils'
+import {
+  ArrowLeft, Pencil, User, Briefcase, BookOpen, ScanFace, KeyRound,
+  Mail, Phone, MapPin, Calendar, Building2, GraduationCap, Plus,
+  Trash2, Upload, AlertTriangle, Shield, RefreshCw,
+} from 'lucide-react'
+
+// ─── Mock Data ────────────────────────────────────────────────
+const mockTeacher = {
+  id: 'gv-001',
+  code: 'GV2025001',
+  fullName: 'Nguyễn Thị Bích',
+  firstName: 'Bích',
+  lastName: 'Nguyễn Thị',
+  gender: 'female' as const,
+  dateOfBirth: '1985-03-15',
+  nationalId: '036085001234',
+  phone: '0905100001',
+  email: 'nguyenthibich@quochoc.edu.vn',
+  address: '123 Trần Phú, TP. Huế, Thừa Thiên Huế',
+
+  departmentName: 'Tổ Toán',
+  mainSubject: 'Toán',
+  otherSubjects: ['Tin học'],
+  qualification: 'Thạc sĩ',
+  joinDate: '2015-08-20',
+  homeroomClassName: '10A1',
+  status: 'active' as const,
+
+  teachingAssignments: [
+    { id: 'ta-1', className: '10A1', subject: 'Toán', periodsPerWeek: 4, semester: 'both' as const },
+    { id: 'ta-2', className: '10A2', subject: 'Toán', periodsPerWeek: 4, semester: 'both' as const },
+    { id: 'ta-3', className: '11A1', subject: 'Toán', periodsPerWeek: 3, semester: 1 as const },
+    { id: 'ta-4', className: '11A2', subject: 'Toán', periodsPerWeek: 3, semester: 2 as const },
+    { id: 'ta-5', className: '12A1', subject: 'Toán', periodsPerWeek: 5, semester: 'both' as const },
+    { id: 'ta-6', className: '10A1', subject: 'Tin học', periodsPerWeek: 2, semester: 'both' as const },
+  ],
+
+  faceStatus: 'registered' as 'none' | 'registered' | 'processing',
+  faceImages: 3,
+
+  hasAccount: true,
+  accountEmail: 'nguyenthibich@quochoc.edu.vn',
+  accountRole: 'giaovien' as const,
+  accountActive: true,
+}
+
+const STATUS_MAP: Record<string, { label: string; variant: 'default' | 'secondary' | 'destructive' | 'outline' }> = {
+  active: { label: 'Đang dạy', variant: 'default' },
+  on_leave: { label: 'Nghỉ phép', variant: 'secondary' },
+  maternity_leave: { label: 'Nghỉ thai sản', variant: 'secondary' },
+  resigned: { label: 'Đã nghỉ', variant: 'destructive' },
+}
+
+const FACE_STATUS_MAP: Record<string, { label: string; color: string }> = {
+  none: { label: 'Chưa đăng ký', color: 'bg-red-100 text-red-700 border-red-200' },
+  registered: { label: 'Đã đăng ký', color: 'bg-green-100 text-green-700 border-green-200' },
+  processing: { label: 'Đang xử lý', color: 'bg-yellow-100 text-yellow-700 border-yellow-200' },
+}
+
+const SEMESTER_LABEL: Record<string, string> = {
+  '1': 'HK1',
+  '2': 'HK2',
+  both: 'Cả năm',
+}
+
+function getInitials(name: string) {
+  return name.split(' ').slice(-2).map(n => n[0]).join('').toUpperCase()
+}
+
+function InfoField({ icon, label, value }: { icon: React.ReactNode; label: string; value: string }) {
+  return (
+    <div className="flex items-start gap-3">
+      <span className="mt-0.5 text-muted-foreground shrink-0">{icon}</span>
+      <div>
+        <p className="text-xs text-muted-foreground">{label}</p>
+        <p className="text-sm font-medium">{value}</p>
+      </div>
+    </div>
+  )
+}
+
+// ─── Tab: Cá nhân ─────────────────────────────────────────────
+function TabCaNhan() {
+  const t = mockTeacher
+  return (
+    <div className="grid gap-6 md:grid-cols-[240px_1fr]">
+      {/* Avatar */}
+      <div className="flex flex-col items-center gap-3">
+        <Avatar className="h-32 w-32 text-4xl">
+          <AvatarFallback className="bg-primary text-primary-foreground">
+            {getInitials(t.fullName)}
+          </AvatarFallback>
+        </Avatar>
+        <div className="text-center">
+          <p className="font-semibold text-lg">{t.fullName}</p>
+          <p className="text-sm text-muted-foreground">{t.code}</p>
+        </div>
+      </div>
+
+      {/* Info grid */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Thông tin cá nhân</CardTitle>
+        </CardHeader>
+        <CardContent className="grid gap-4 sm:grid-cols-2">
+          <InfoField icon={<User className="h-4 w-4" />} label="Mã giáo viên" value={t.code} />
+          <InfoField icon={<User className="h-4 w-4" />} label="Họ và tên" value={t.fullName} />
+          <InfoField icon={<Shield className="h-4 w-4" />} label="CCCD" value={t.nationalId} />
+          <InfoField icon={<Calendar className="h-4 w-4" />} label="Ngày sinh" value={new Date(t.dateOfBirth).toLocaleDateString('vi-VN')} />
+          <InfoField icon={<MapPin className="h-4 w-4" />} label="Địa chỉ" value={t.address} />
+          <InfoField icon={<Phone className="h-4 w-4" />} label="Số điện thoại" value={t.phone} />
+          <InfoField icon={<Mail className="h-4 w-4" />} label="Email" value={t.email} />
+        </CardContent>
+      </Card>
+    </div>
+  )
+}
+
+// ─── Tab: Công tác ────────────────────────────────────────────
+function TabCongTac() {
+  const t = mockTeacher
+  const statusInfo = STATUS_MAP[t.status] ?? { label: t.status, variant: 'secondary' as const }
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="text-base">Thông tin công tác</CardTitle>
+      </CardHeader>
+      <CardContent className="grid gap-4 sm:grid-cols-2">
+        <InfoField icon={<Building2 className="h-4 w-4" />} label="Tổ bộ môn" value={t.departmentName} />
+        <InfoField icon={<BookOpen className="h-4 w-4" />} label="Môn chính" value={t.mainSubject} />
+        <div className="flex items-start gap-3">
+          <span className="mt-0.5 text-muted-foreground shrink-0"><BookOpen className="h-4 w-4" /></span>
+          <div>
+            <p className="text-xs text-muted-foreground">Môn phụ</p>
+            <div className="flex flex-wrap gap-1 mt-1">
+              {t.otherSubjects.length > 0 ? t.otherSubjects.map(s => (
+                <Badge key={s} variant="outline" className="text-xs">{s}</Badge>
+              )) : <span className="text-sm text-muted-foreground">—</span>}
+            </div>
+          </div>
+        </div>
+        <InfoField icon={<GraduationCap className="h-4 w-4" />} label="Trình độ" value={t.qualification} />
+        <InfoField icon={<Calendar className="h-4 w-4" />} label="Ngày vào trường" value={new Date(t.joinDate).toLocaleDateString('vi-VN')} />
+        <InfoField icon={<Building2 className="h-4 w-4" />} label="Chủ nhiệm lớp" value={t.homeroomClassName ?? '—'} />
+        <div className="flex items-start gap-3">
+          <span className="mt-0.5 text-muted-foreground shrink-0"><User className="h-4 w-4" /></span>
+          <div>
+            <p className="text-xs text-muted-foreground">Trạng thái</p>
+            <Badge variant={statusInfo.variant} className="mt-1">{statusInfo.label}</Badge>
+          </div>
+        </div>
+      </CardContent>
+    </Card>
+  )
+}
+
+// ─── Tab: Phân công giảng dạy ─────────────────────────────────
+function TabPhanCong() {
+  const t = mockTeacher
+  const [assignments, setAssignments] = useState(t.teachingAssignments)
+  const [addOpen, setAddOpen] = useState(false)
+  const [newClass, setNewClass] = useState('')
+  const [newSubject, setNewSubject] = useState('')
+  const [newPeriods, setNewPeriods] = useState('')
+  const [newSemester, setNewSemester] = useState('both')
+
+  const totalPeriods = assignments.reduce((sum, a) => sum + a.periodsPerWeek, 0)
+  const isOverload = totalPeriods > 20
+
+  const handleAdd = () => {
+    if (!newClass || !newSubject || !newPeriods) {
+      toast.error('Vui lòng điền đầy đủ thông tin')
+      return
+    }
+    const newAssignment = {
+      id: `ta-${Date.now()}`,
+      className: newClass,
+      subject: newSubject,
+      periodsPerWeek: parseInt(newPeriods),
+      semester: newSemester as 'both' | 1 | 2,
+    }
+    setAssignments(prev => [...prev, newAssignment])
+    toast.success('Đã thêm phân công giảng dạy')
+    setAddOpen(false)
+    setNewClass('')
+    setNewSubject('')
+    setNewPeriods('')
+    setNewSemester('both')
+  }
+
+  const handleDelete = (id: string) => {
+    setAssignments(prev => prev.filter(a => a.id !== id))
+    toast.success('Đã xóa phân công')
+  }
+
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-3">
+          <h3 className="font-medium">Phân công giảng dạy</h3>
+          <div className={cn(
+            'flex items-center gap-1.5 rounded-full px-3 py-1 text-sm font-semibold',
+            isOverload ? 'bg-red-100 text-red-700' : 'bg-green-100 text-green-700'
+          )}>
+            {isOverload && <AlertTriangle className="h-3.5 w-3.5" />}
+            Tổng: {totalPeriods} tiết/tuần
+          </div>
+          {isOverload && (
+            <span className="text-xs text-red-600 font-medium">Vượt quá 20 tiết/tuần!</span>
+          )}
+        </div>
+        <Button size="sm" className="gap-2 cursor-pointer" onClick={() => setAddOpen(true)}>
+          <Plus className="h-4 w-4" /> Thêm phân công
+        </Button>
+      </div>
+
+      <Card>
+        <CardContent className="p-0">
+          <div className="rounded-md border overflow-hidden">
+            <table className="w-full text-sm">
+              <thead className="bg-muted/50">
+                <tr>
+                  <th className="px-4 py-3 text-left font-medium text-muted-foreground">Lớp</th>
+                  <th className="px-4 py-3 text-left font-medium text-muted-foreground">Môn</th>
+                  <th className="px-4 py-3 text-center font-medium text-muted-foreground">Tiết/tuần</th>
+                  <th className="px-4 py-3 text-center font-medium text-muted-foreground">Học kỳ</th>
+                  <th className="px-4 py-3 text-right font-medium text-muted-foreground">Hành động</th>
+                </tr>
+              </thead>
+              <tbody>
+                {assignments.map(a => (
+                  <tr key={a.id} className="border-t">
+                    <td className="px-4 py-3 font-medium">{a.className}</td>
+                    <td className="px-4 py-3">
+                      <Badge variant="outline">{a.subject}</Badge>
+                    </td>
+                    <td className="px-4 py-3 text-center tabular-nums">{a.periodsPerWeek}</td>
+                    <td className="px-4 py-3 text-center">
+                      <Badge variant="secondary">{SEMESTER_LABEL[String(a.semester)]}</Badge>
+                    </td>
+                    <td className="px-4 py-3 text-right">
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="h-7 w-7 p-0 cursor-pointer text-destructive hover:text-destructive"
+                        onClick={() => handleDelete(a.id)}
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </Button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Add Assignment Dialog */}
+      <Dialog open={addOpen} onOpenChange={setAddOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Thêm phân công giảng dạy</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4 py-2">
+            <div className="space-y-1.5">
+              <Label>Lớp</Label>
+              <Select value={newClass} onValueChange={(v) => { if (v !== null) setNewClass(v) }}>
+                <SelectTrigger><SelectValue placeholder="Chọn lớp" /></SelectTrigger>
+                <SelectContent>
+                  {['10A1', '10A2', '10A3', '11A1', '11A2', '11A3', '12A1', '12A2', '12A3'].map(c => (
+                    <SelectItem key={c} value={c}>{c}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-1.5">
+              <Label>Môn</Label>
+              <Select value={newSubject} onValueChange={(v) => { if (v !== null) setNewSubject(v) }}>
+                <SelectTrigger><SelectValue placeholder="Chọn môn" /></SelectTrigger>
+                <SelectContent>
+                  {['Toán', 'Vật lý', 'Hóa học', 'Ngữ văn', 'Tiếng Anh', 'Tin học'].map(s => (
+                    <SelectItem key={s} value={s}>{s}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-1.5">
+              <Label>Tiết/tuần</Label>
+              <Input type="number" min={1} max={10} value={newPeriods} onChange={e => setNewPeriods(e.target.value)} placeholder="Nhập số tiết" />
+            </div>
+            <div className="space-y-1.5">
+              <Label>Học kỳ</Label>
+              <Select value={newSemester} onValueChange={(v) => { if (v !== null) setNewSemester(v) }}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="both">Cả năm</SelectItem>
+                  <SelectItem value="1">Học kỳ 1</SelectItem>
+                  <SelectItem value="2">Học kỳ 2</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setAddOpen(false)} className="cursor-pointer">Hủy</Button>
+            <Button onClick={handleAdd} className="cursor-pointer">Thêm</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  )
+}
+
+// ─── Tab: Khuôn mặt AI ───────────────────────────────────────
+function TabKhuonMat() {
+  const t = mockTeacher
+  const faceStatus = FACE_STATUS_MAP[t.faceStatus]
+  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false)
+
+  return (
+    <div className="space-y-6">
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-3">
+          <h3 className="font-medium">Dữ liệu khuôn mặt AI</h3>
+          <span className={cn('inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold', faceStatus.color)}>
+            {faceStatus.label} {t.faceStatus === 'registered' && `(${t.faceImages} ảnh)`}
+          </span>
+        </div>
+        <div className="flex items-center gap-2">
+          <Button variant="outline" size="sm" className="gap-2 cursor-pointer" onClick={() => toast.success('Đã mở cửa sổ upload ảnh')}>
+            <Upload className="h-4 w-4" /> Upload ảnh
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            className="gap-2 cursor-pointer text-destructive hover:text-destructive"
+            onClick={() => setConfirmDeleteOpen(true)}
+          >
+            <Trash2 className="h-4 w-4" /> Xóa dữ liệu
+          </Button>
+        </div>
+      </div>
+
+      <Card>
+        <CardContent className="pt-6">
+          <p className="text-sm text-muted-foreground mb-4">Ảnh nhận diện khuôn mặt (tối thiểu 3, tối đa 5 ảnh)</p>
+          <div className="grid grid-cols-5 gap-3">
+            {Array.from({ length: 5 }).map((_, i) => (
+              <div
+                key={i}
+                className={cn(
+                  'aspect-square rounded-lg border-2 border-dashed flex items-center justify-center',
+                  i < t.faceImages ? 'border-primary bg-muted/50' : 'border-muted-foreground/20 bg-muted/20'
+                )}
+              >
+                {i < t.faceImages ? (
+                  <ScanFace className="h-8 w-8 text-primary/60" />
+                ) : (
+                  <Plus className="h-6 w-6 text-muted-foreground/40" />
+                )}
+              </div>
+            ))}
+          </div>
+        </CardContent>
+      </Card>
+
+      <ConfirmDialog
+        open={confirmDeleteOpen}
+        onOpenChange={setConfirmDeleteOpen}
+        title="Xóa dữ liệu khuôn mặt"
+        description="Bạn có chắc muốn xóa toàn bộ dữ liệu khuôn mặt AI của giáo viên này? Hành động này không thể hoàn tác."
+        confirmLabel="Xóa dữ liệu"
+        variant="danger"
+        onConfirm={() => {
+          toast.success('Đã xóa dữ liệu khuôn mặt')
+          setConfirmDeleteOpen(false)
+        }}
+      />
+    </div>
+  )
+}
+
+// ─── Tab: Tài khoản ──────────────────────────────────────────
+function TabTaiKhoan() {
+  const t = mockTeacher
+  const [confirmResetOpen, setConfirmResetOpen] = useState(false)
+
+  return (
+    <div className="space-y-6">
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Thông tin tài khoản</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          {t.hasAccount ? (
+            <>
+              <InfoField icon={<Mail className="h-4 w-4" />} label="Email đăng nhập" value={t.accountEmail} />
+              <div className="flex items-start gap-3">
+                <span className="mt-0.5 text-muted-foreground shrink-0"><Shield className="h-4 w-4" /></span>
+                <div>
+                  <p className="text-xs text-muted-foreground">Vai trò</p>
+                  <Badge variant="outline" className="mt-1 bg-blue-100 text-blue-700 border-blue-200">Giáo viên</Badge>
+                </div>
+              </div>
+              <div className="flex items-start gap-3">
+                <span className="mt-0.5 text-muted-foreground shrink-0"><User className="h-4 w-4" /></span>
+                <div>
+                  <p className="text-xs text-muted-foreground">Trạng thái</p>
+                  <Badge variant={t.accountActive ? 'default' : 'secondary'} className="mt-1">
+                    {t.accountActive ? 'Hoạt động' : 'Vô hiệu hóa'}
+                  </Badge>
+                </div>
+              </div>
+              <Separator />
+              <div className="flex items-center gap-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="gap-2 cursor-pointer"
+                  onClick={() => setConfirmResetOpen(true)}
+                >
+                  <RefreshCw className="h-4 w-4" /> Reset mật khẩu
+                </Button>
+              </div>
+            </>
+          ) : (
+            <div className="text-center py-8 space-y-4">
+              <KeyRound className="h-12 w-12 mx-auto text-muted-foreground/50" />
+              <div>
+                <p className="font-medium">Chưa có tài khoản</p>
+                <p className="text-sm text-muted-foreground mt-1">Giáo viên này chưa được cấp tài khoản đăng nhập</p>
+              </div>
+              <Button className="gap-2 cursor-pointer" onClick={() => toast.success('Đã tạo tài khoản cho giáo viên')}>
+                <KeyRound className="h-4 w-4" /> Tạo tài khoản
+              </Button>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      <ConfirmDialog
+        open={confirmResetOpen}
+        onOpenChange={setConfirmResetOpen}
+        title="Reset mật khẩu"
+        description={`Gửi email reset mật khẩu cho ${t.accountEmail}? Mật khẩu mới sẽ được gửi qua email.`}
+        confirmLabel="Gửi email reset"
+        variant="warning"
+        onConfirm={() => {
+          toast.success('Đã gửi email reset mật khẩu')
+          setConfirmResetOpen(false)
+        }}
+      />
+    </div>
+  )
+}
+
+// ─── Main Page ────────────────────────────────────────────────
+export default function TeacherDetailPage({ params }: { params: { id: string } }) {
+  const t = mockTeacher // ignore params.id, use mock
+
+  return (
+    <div className="space-y-6">
+      {/* Header */}
+      <div className="flex items-center justify-between gap-4 flex-wrap">
+        <div className="flex items-center gap-3">
+          <Link href="/admin/giao-vien">
+            <Button variant="ghost" size="sm" className="gap-2 cursor-pointer">
+              <ArrowLeft className="h-4 w-4" /> Quay lại
+            </Button>
+          </Link>
+          <Separator orientation="vertical" className="h-6" />
+          <div>
+            <p className="text-xs text-muted-foreground">Admin / Giáo viên / Hồ sơ</p>
+            <h1 className="text-xl font-bold">{t.fullName}</h1>
+          </div>
+        </div>
+        <Button variant="outline" size="sm" className="gap-2 cursor-pointer" onClick={() => toast.info('Chức năng chỉnh sửa đang phát triển')}>
+          <Pencil className="h-4 w-4" /> Chỉnh sửa
+        </Button>
+      </div>
+
+      {/* Tabs */}
+      <Tabs defaultValue="canhan">
+        <TabsList>
+          <TabsTrigger value="canhan" className="gap-2 cursor-pointer">
+            <User className="h-4 w-4" /> Cá nhân
+          </TabsTrigger>
+          <TabsTrigger value="congtac" className="gap-2 cursor-pointer">
+            <Briefcase className="h-4 w-4" /> Công tác
+          </TabsTrigger>
+          <TabsTrigger value="phancong" className="gap-2 cursor-pointer">
+            <BookOpen className="h-4 w-4" /> Phân công
+          </TabsTrigger>
+          <TabsTrigger value="khuonmat" className="gap-2 cursor-pointer">
+            <ScanFace className="h-4 w-4" /> Khuôn mặt AI
+          </TabsTrigger>
+          <TabsTrigger value="taikhoan" className="gap-2 cursor-pointer">
+            <KeyRound className="h-4 w-4" /> Tài khoản
+          </TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="canhan" className="mt-6">
+          <TabCaNhan />
+        </TabsContent>
+        <TabsContent value="congtac" className="mt-6">
+          <TabCongTac />
+        </TabsContent>
+        <TabsContent value="phancong" className="mt-6">
+          <TabPhanCong />
+        </TabsContent>
+        <TabsContent value="khuonmat" className="mt-6">
+          <TabKhuonMat />
+        </TabsContent>
+        <TabsContent value="taikhoan" className="mt-6">
+          <TabTaiKhoan />
+        </TabsContent>
+      </Tabs>
+    </div>
+  )
+}

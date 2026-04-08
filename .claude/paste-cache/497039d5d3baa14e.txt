@@ -1,0 +1,12 @@
+Dựa trên files use case đã được phân loại trong các thư mục @usecases/admin, @usecases/giaovien, và @usecases/hocsinh, hãy giúp tôi thiết kế User Flow và Wireframe cho giao diện (UI/UX).
+
+Yêu cầu cụ thể:
+1. Đọc kỹ nội dung của từng role để nắm bắt luồng nghiệp vụ và triết lý UX đã thống nhất (Admin: Tổng quan/Thao tác hàng loạt; Giáo viên: Rảnh tay/Tập trung giảng dạy; Học sinh: Mobile-first/Tập trung nhắc việc).
+2. Tạo các file thiết kế tương ứng lưu vào thư mục `docs/wireframe/admin/`, `docs/wireframe/giaovien/`, và `docs/wireframe/hocsinh/`.
+3. Đặt tên file theo định dạng: `[role]_[chucnang]_wireframe.md` (ví dụ: `giaovien_homepage_wireframe.md`).
+
+Nội dung mỗi file phải bao gồm 2 phần chính:
+- PHẦN 1 - USER FLOW (Sơ đồ luồng thao tác):vẽ sơ đồ các bước người dùng sẽ thao tác từ khi mở màn hình đến khi hoàn thành nghiệp vụ.
+- PHẦN 2 - WIREFRAME LAYOUT (Cấu trúc giao diện): Sử dụng ASCII Art kết hợp với Markdown (Tables, Lists) để mô phỏng lại bố cục màn hình (Header, Sidebar, Main Content, Modals). Chú thích rõ các thành phần UI (Button, Dropdown, Table, Chart) và các tính năng gom nhóm (Smart alerts, Bulk actions) đã đề cập trong use case.
+
+Hãy dùng các agent song song để xử lý đồng thời 3 thư mục role này.

@@ -1,0 +1,5 @@
+npm error Missing script: "build:container"
+npm error
+npm error To see a list of scripts, run:
+npm error   npm run
+npm error A complete log of this run can be found in: /home/qv/.npm/_logs/2026-02-11T08_05_24_735Z-debug-0.log

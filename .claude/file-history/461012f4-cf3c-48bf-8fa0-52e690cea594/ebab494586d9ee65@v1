@@ -1,0 +1,248 @@
+# 3. KIẾN TRÚC HỆ THỐNG (System Architecture)
+
+[← Quay về Mục lục](index.md)
+
+---
+
+## 3.1. Sơ đồ Kiến trúc Tổng thể
+
+```
+┌──────────────────────────────────────────────────────────────────────────────────┐
+│                          VMS + AI VIDEO ANALYTICS SYSTEM                         │
+├──────────────────────────────────────────────────────────────────────────────────┤
+│                                                                                  │
+│  ┌─────────────┐     ┌──────────────┐     ┌──────────────────────────────────┐  │
+│  │  CAMERA IP   │     │   NETWORK    │     │         AI SERVER                │  │
+│  │  (Hanwha)    │     │  SWITCH      │     │  ┌────────────────────────────┐  │  │
+│  │              │     │  (1GbE)      │     │  │  NVIDIA Tesla T4 16GB      │  │  │
+│  │  360 cameras │────►│              │────►│  │  ┌──────┐  ┌───────────┐  │  │  │
+│  │  H.264/H.265 │     │  VLAN        │     │  │  │NVDEC │─►│ TensorRT  │  │  │  │
+│  │  1080p/30fps │     │  Separation  │     │  │  │Decode│  │ INT8/FP16 │  │  │  │
+│  └─────────────┘     └──────────────┘     │  │  └──────┘  └─────┬─────┘  │  │  │
+│                                            │  │     Zero-Copy    │         │  │  │
+│                                            │  │     NVMM Buffer  │         │  │  │
+│                                            │  └──────────────────┼────────┘  │  │
+│                                            │                     │            │  │
+│                                            │  ┌──────────────────▼────────┐  │  │
+│                                            │  │   VMS Core (DeepStream)   │  │  │
+│                                            │  │   ┌─────────────────────┐ │  │  │
+│                                            │  │   │ Event Processor     │ │  │  │
+│                                            │  │   │ Business Logic      │ │  │  │
+│                                            │  │   │ REST API (:8083)    │ │  │  │
+│                                            │  │   └────────┬────────────┘ │  │  │
+│                                            │  └────────────┼──────────────┘  │  │
+│                                            └───────────────┼─────────────────┘  │
+│                                                            │                     │
+│                              ┌──────────────┬──────────────┼──────────────┐      │
+│                              ▼              ▼              ▼              ▼      │
+│                       ┌───────────┐  ┌───────────┐  ┌───────────┐ ┌──────────┐  │
+│                       │ Dashboard │  │ Alerting  │  │ Database  │ │ Storage  │  │
+│                       │ (Web UI)  │  │ Service   │  │ (Events)  │ │ (Video)  │  │
+│                       │ Live View │  │ Push/SMS  │  │ PostgreSQL│ │ 90 ngày  │  │
+│                       │ Playback  │  │ Webhook   │  │ TimeSeries│ │ NAS/SAN  │  │
+│                       └───────────┘  └───────────┘  └───────────┘ └──────────┘  │
+│                                                                                  │
+└──────────────────────────────────────────────────────────────────────────────────┘
+```
+
+**Luồng dữ liệu chính:**
+
+```
+Camera IP ──RTSP/H.265──► Network Switch ──► AI Server (NVDEC → TensorRT → Event)
+                                                  │
+                                                  ├──► Dashboard (RTSP qua MediaMTX)
+                                                  ├──► Alerting (Push notification, webhook)
+                                                  ├──► Database (Event metadata, thumbnails)
+                                                  └──► Storage (Video recording 90 ngày)
+```
+
+---
+
+## 3.2. Sơ đồ Mạng / Network Topology
+
+### Thiết kế VLAN phân tách
+
+```
+┌─────────────────────────────────────────────────────────────────────────┐
+│                         CORE SWITCH (L3, 1GbE)                          │
+│                                                                         │
+│  ┌──────────────────┐  ┌──────────────────┐  ┌──────────────────────┐  │
+│  │  VLAN 10         │  │  VLAN 20         │  │  VLAN 30             │  │
+│  │  CAMERA NETWORK  │  │  MANAGEMENT      │  │  STREAMING / CLIENT  │  │
+│  │                  │  │                  │  │                      │  │
+│  │  360 camera IP   │  │  AI Server       │  │  Dashboard clients   │  │
+│  │  Subnet:         │  │  NVR/Storage     │  │  Mobile devices      │  │
+│  │  10.10.10.0/22   │  │  Monitoring      │  │  VLC/RTSP viewers    │  │
+│  │                  │  │  Subnet:         │  │  Subnet:             │  │
+│  │  Bandwidth:      │  │  10.20.20.0/24   │  │  10.30.30.0/24       │  │
+│  │  Inbound only    │  │                  │  │                      │  │
+│  │  ~360 Mbps peak  │  │  API + SSH +     │  │  RTSP out via        │  │
+│  │  (H.265 @1Mbps)  │  │  SNMP Monitoring │  │  MediaMTX (:8554)    │  │
+│  └──────────────────┘  └──────────────────┘  └──────────────────────┘  │
+│           │                     │                       │               │
+│           └─────────────────────┼───────────────────────┘               │
+│                                 │                                       │
+│                    ┌────────────▼────────────┐                          │
+│                    │   AI SERVER             │                          │
+│                    │   Intel i7-13700K       │                          │
+│                    │   Tesla T4 16GB         │                          │
+│                    │   32GB DDR4             │                          │
+│                    │                         │                          │
+│                    │   NIC: Intel I225-V     │                          │
+│                    │   Link: 1GbE (*)        │                          │
+│                    └─────────────────────────┘                          │
+└─────────────────────────────────────────────────────────────────────────┘
+
+(*) NIC Intel I225-V hỗ trợ 2.5GbE nhưng hiện tại Switch chỉ đàm phán
+    100Mbps — đủ cho Phase 1 (20 camera, ~43 Mbps tổng). Tuy nhiên cần
+    nâng Switch lên Gigabit trước Phase 2 để tránh bottleneck khi mở rộng.
+```
+
+### Bảng yêu cầu băng thông mạng
+
+| Phân đoạn | Chiều | Tính toán | Băng thông |
+|---|---|---|---|
+| Camera → AI Server | Inbound | 20 cam FHD H.265 @1Mbps | 20 Mbps |
+| Camera → AI Server (max) | Inbound | 360 cam FHD H.265 @1Mbps | 360 Mbps |
+| AI Server → MediaMTX | Internal | 25 stream re-encode H.264 @4Mbps | 100 Mbps |
+| MediaMTX → Clients | Outbound | 10 viewer × 4Mbps | 40 Mbps |
+| **Tổng peak (1 server, 20 cam)** | | | **~160 Mbps** |
+
+> **Lưu ý:** Với link 100Mbps hiện tại (~92.7 Mbps thực đo), Phase 1 với 20 camera H.265 dùng ~43 Mbps tổng — vẫn thoải mái. Tuy nhiên, cần nâng lên 1Gbps trước Phase 2 để tránh bottleneck khi mở rộng thêm camera.
+
+---
+
+## 3.3. Kiến trúc AI Pipeline Zero-Copy
+
+### Tại sao chọn Zero-Copy?
+
+Đây là quyết định kiến trúc **quan trọng nhất** ảnh hưởng đến hiệu năng và khả năng mở rộng. Chúng tôi đã phân tích 3 kịch bản và chọn **KB3 (Zero-Copy / DeepStream)**.
+
+### Bảng so sánh 3 kịch bản kiến trúc
+
+| Tiêu chí | KB1: CPU Decode | KB2: Boomerang (Anti-pattern) | **KB3: Zero-Copy ✓** |
+|---|:---:|:---:|:---:|
+| **Giải mã video** | CPU (software) | GPU – NVDEC | GPU – NVDEC |
+| **Tải CPU (10 cam)** | 80–100% | 20–30% | **5–10%** |
+| **Tải PCIe (10 cam)** | 1.86 GB/s | 3.72 GB/s | **~50 MB/s** |
+| **Số lần pixel qua PCIe** | 1 lần | 2 lần (boomerang) | **0 lần** |
+| **Độ trễ (latency)** | Trung bình | Cao nhất | **Thấp nhất** |
+| **Khả năng mở rộng** | Kém (≤5 cam) | Rất kém | **Tốt (25+ cam)** |
+| **Framework** | OpenCV cơ bản | FFmpeg + PyTorch | **DeepStream 7.1** |
+| **Phù hợp** | Demo/prototype | Prototype | **Production** |
+
+### Cơ chế hoạt động Zero-Copy
+
+```
+Kịch bản 1 (CPU Decode):
+  Camera ──RTSP──► [CPU Decode] ──PCIe 1,860 MB/s──► [GPU/VRAM] ──► AI
+  → CPU tải 80-100%, PCIe nghẽn nặng
+
+Kịch bản 2 (Boomerang — ANTI-PATTERN):
+  Camera ──RTSP──► [NVDEC/GPU] ──PCIe──► [RAM/CPU] ──PCIe──► [GPU/VRAM] ──► AI
+  → PCIe gánh gấp đôi: 3,720 MB/s, tệ nhất trong 3 kịch bản
+
+Kịch bản 3 (Zero-Copy — CHỌN):
+  Camera ──RTSP──► [NVDEC] ──NVMM pointer──► [TensorRT] ──► AI result
+                   └── Toàn bộ nằm trong VRAM (320 GB/s) ──┘
+  → PCIe chỉ ~50 MB/s (bitstream nén), CPU 5-10%
+```
+
+**Nguyên lý vàng:** NVDEC giải mã xong, kết quả frame thô nằm ngay trong VRAM. TensorRT nhận **con trỏ NVMM** (< 1KB) trỏ đến vùng VRAM đó và đọc trực tiếp — **không một byte pixel nào đi qua PCIe**.
+
+---
+
+## 3.4. Data Flow Diagram
+
+### Luồng xử lý chi tiết từ Camera đến Dashboard
+
+```
+┌─────────┐    RTSP/H.265     ┌───────────┐    NVMM Buffer    ┌───────────────┐
+│ Camera  │───(~1Mbps/cam)───►│  NVDEC    │───(zero-copy)────►│  TensorRT     │
+│  IP     │    qua Network     │  Hardware │    trong VRAM      │  INT8/FP16    │
+│         │                    │  Decoder  │    (320 GB/s)      │  Inference    │
+└─────────┘                    └───────────┘                    └──────┬────────┘
+                                                                       │
+                                                            Object Metadata
+                                                            (BBox, class, conf)
+                                                                       │
+                                                                       ▼
+┌─────────────────────────────────────────────────────────────────────────────────┐
+│                            EVENT PROCESSOR                                      │
+│                                                                                 │
+│  ┌────────────┐  ┌──────────────┐  ┌──────────────┐  ┌─────────────────────┐  │
+│  │ ByteTrack  │  │ Zone/Line    │  │ Face Match   │  │ Fire/Smoke          │  │
+│  │ Tracker    │  │ Crossing     │  │ ArcFace      │  │ Detector            │  │
+│  │            │  │ Detection    │  │ L2 Matching  │  │                     │  │
+│  └─────┬──────┘  └──────┬───────┘  └──────┬───────┘  └──────────┬──────────┘  │
+│        └────────────┬────┴────────────┬────┘                     │             │
+│                     ▼                 ▼                           ▼             │
+│              ┌──────────────────────────────────────────────┐                   │
+│              │          Business Logic / Rule Engine         │                   │
+│              │  • Event deduplication                        │                   │
+│              │  • Alert threshold & cooldown                 │                   │
+│              │  • Schedule-based rules                       │                   │
+│              └──────────────────┬───────────────────────────┘                   │
+└─────────────────────────────────┼───────────────────────────────────────────────┘
+                                  │
+                    ┌─────────────┼─────────────┬────────────────┐
+                    ▼             ▼             ▼                ▼
+             ┌───────────┐ ┌──────────┐ ┌────────────┐  ┌────────────────┐
+             │ PostgreSQL│ │ Object   │ │ MediaMTX   │  │ Notification   │
+             │           │ │ Storage  │ │ RTSP Server│  │ Service        │
+             │ Events DB │ │ Thumb-   │ │ (:8554)    │  │                │
+             │ TimeSeries│ │ nails +  │ │ Live view  │  │ • Push notif   │
+             │ Metadata  │ │ Clips    │ │ Playback   │  │ • Webhook      │
+             └───────────┘ └──────────┘ └─────┬──────┘  │ • Email/SMS    │
+                                              │         └────────────────┘
+                                              ▼
+                                      ┌───────────────┐
+                                      │  Dashboard    │
+                                      │  (Web UI)     │
+                                      │  • Live grid  │
+                                      │  • Event log  │
+                                      │  • Analytics  │
+                                      │  • Playback   │
+                                      └───────────────┘
+```
+
+### Bảng kích thước dữ liệu tại mỗi stage
+
+| Stage | Dữ liệu | Kích thước / cam | Vị trí |
+|---|---|---|---|
+| RTSP Input | H.265 bitstream | ~1 Mbps (0.125 MB/s) | Network → RAM |
+| NVDEC Output | Raw frame NV12 | 6.22 MB/frame × 30fps | VRAM (NVMM) |
+| TensorRT Input | Resized tensor | ~0.3 MB/frame (640×640) | VRAM |
+| TensorRT Output | BBox metadata | ~0.5 KB/frame | VRAM → RAM |
+| Event Record | Thumbnail + metadata | ~50 KB/event | RAM → Disk |
+| Video Recording | H.264 re-encode | ~4 Mbps (0.5 MB/s) | VRAM → Disk |
+
+---
+
+## 3.5. Capacity Planning
+
+### Thông số AI Server (Phase 1)
+
+| Thành phần | Thông số | Vai trò |
+|---|---|---|
+| **CPU** | Intel i7-13700K (16C/24T, 5.4GHz) | Pipeline orchestration, API, event processing |
+| **GPU** | NVIDIA Tesla T4 16GB VRAM | NVDEC decode + TensorRT inference + NVENC encode |
+| **RAM** | 32GB DDR4 | Metadata buffer, event queue, API server |
+| **NIC** | Intel I225-V 2.5GbE | RTSP ingest + streaming output |
+| **OS** | Ubuntu 22.04 LTS | Docker runtime, DeepStream 7.1 |
+
+**Benchmark thực tế:** Pipeline đã test ổn định ở **25 camera FHD H.265 đồng thời** — GPU ~75%, CPU ~10%. Phase 1 dùng 20 camera = **80% tải đã kiểm chứng**, đủ margin an toàn. Chi tiết specs và benchmark xem tại [Chương 5 — Hạ tầng](05-infrastructure.md).
+
+### Quy hoạch mở rộng (Scaling Plan)
+
+| Quy mô | Số server | GPU | Camera |
+|---|---|---|---|
+| **Phase 1** (hiện tại) | 1 server | 1× Tesla T4 | 20–25 cam AI analytics |
+| **Phase 2** | 2 server | 2× Tesla T4 | 50 cam |
+| **Phase 3** (full 360 cam) | 8 server hoặc 2× A100 | Cluster | 360 cam |
+
+> **Ghi chú Phase 3:** Với 360 camera, có thể dùng **8 × T4 server** (mỗi server ~45 cam), **2 × A100 80GB**, hoặc mô hình hybrid (20–50 cam AI realtime, còn lại record-only + AI on-demand).
+
+---
+
+[← Quay về Mục lục](index.md) | [Tiếp: Backend Core →](03-backend-core.md)

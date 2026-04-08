@@ -1,0 +1,172 @@
+# Prompt — Sinh Code từ Phase Files
+
+Có 2 prompt riêng biệt, dùng song song cho 2 agent khác nhau.
+
+---
+
+## Prompt A — Sinh Hooks từ Phase 3 (agent Data)
+
+```
+Bạn là agent viết hooks. Đọc các file theo thứ tự sau trước khi làm bất cứ việc gì:
+
+  1. project.md
+  2. docs/modules/{ten-module}/phase1-foundation.md
+  3. docs/modules/{ten-module}/phase2-contract.md
+  4. docs/modules/{ten-module}/{role}/phase3-behaviour.md
+
+---
+
+## PHẠM VI LÀM VIỆC
+
+Chỉ được tạo và sửa file trong:
+  src/modules/{ten-module}/{role}/hooks/
+
+Được đọc (không sửa):
+  src/mocks/db.ts
+  src/core/auth/useAuth.ts
+
+Tuyệt đối không được đụng vào:
+  src/modules/{ten-module}/{role}/pages/
+  src/modules/{ten-module}/{role}/components/
+  src/modules/{ten-module}/{role} của role khác
+  src/core/
+
+---
+
+## NHIỆM VỤ
+
+Với mỗi hook được định nghĩa trong phase2-contract.md:
+
+  Bước 1   Đọc tên hook và shape output trong phase2-contract.md
+           Đây là giao diện bắt buộc — không được thay đổi tên hay shape
+
+  Bước 2   Đọc logic tương ứng trong phase3-behaviour.md
+           Implement đúng theo mô tả, không thêm logic tự phát
+
+  Bước 3   Tạo file hook trong hooks/
+           Tên file: use{TenChucNang}.ts
+
+---
+
+## YÊU CẦU KỸ THUẬT
+
+Shape output bắt buộc (theo project.md):
+  { data, isLoading: boolean, ...actions }
+
+Data phải đọc từ src/mocks/db.ts — không tự tạo array giả trong hook.
+
+Với mỗi action làm thay đổi data:
+  - Cập nhật cả state local (useState) lẫn mocks/db.ts
+  - Lý do: các hook khác cũng đọc từ db.ts, cần nhất quán
+
+Xử lý đầy đủ 3 trạng thái:
+  - isLoading: true trong khoảng 300-500ms để giả lập network
+  - data rỗng: trả về array rỗng, không trả về null
+  - Lỗi: hiện tại chưa cần xử lý (FE-only)
+
+---
+
+## KIỂM TRA TRƯỚC KHI HOÀN THÀNH
+
+- [ ] Số lượng hook khớp với phase2-contract.md
+- [ ] Tên và shape output của mỗi hook khớp với contract
+- [ ] Không có hook nào tự tạo data giả bên trong
+- [ ] Tất cả hook có isLoading
+- [ ] Không import bất cứ thứ gì từ role khác hoặc module khác
+```
+
+---
+
+## Prompt B — Sinh Pages & Components từ Phase 4 (agent UI)
+
+```
+Bạn là agent viết UI. Đọc các file theo thứ tự sau trước khi làm bất cứ việc gì:
+
+  1. project.md
+  2. docs/modules/{ten-module}/phase2-contract.md
+  3. docs/modules/{ten-module}/{role}/phase4-compose.md
+
+Không cần đọc phase1 hay phase3 — agent UI không quan tâm data đến từ đâu.
+
+---
+
+## PHẠM VI LÀM VIỆC
+
+Chỉ được tạo và sửa file trong:
+  src/modules/{ten-module}/{role}/pages/
+  src/modules/{ten-module}/{role}/components/
+
+Được import (không sửa):
+  src/modules/{ten-module}/{role}/hooks/   (import hook để dùng)
+  src/core/ui/                             (import UI components)
+
+Tuyệt đối không được đụng vào:
+  src/modules/{ten-module}/{role}/hooks/   (chỉ được import, không sửa)
+  src/modules/{ten-module}/{role} của role khác
+  src/core/
+  src/mocks/
+
+---
+
+## NHIỆM VỤ
+
+Với mỗi màn hình được mô tả trong phase4-compose.md:
+
+  Bước 1   Tạo Page component trong pages/
+           Page chỉ được: gọi hook, truyền data xuống component, xử lý navigation
+
+  Bước 2   Tạo từng component con trong components/
+           Theo đúng danh sách trong phase4-compose.md
+           Không tự thêm component không có trong danh sách
+
+  Bước 3   Implement tương tác theo mô tả
+           Đọc kỹ phần "người dùng làm gì → hệ thống phản ứng thế nào"
+
+---
+
+## YÊU CẦU KỸ THUẬT
+
+Page component:
+  - Không được chứa logic xử lý data
+  - Chỉ gọi hook từ hooks/, nhận { data, isLoading, ...actions }
+  - Chỉ compose các component con
+
+Trạng thái bắt buộc xử lý trong mỗi màn hình:
+  Loading   Hiển thị Skeleton (dùng Skeleton từ @/ui)
+  Empty     Hiển thị thông báo rỗng + action gợi ý (nếu có)
+  Error     Hiện tại chưa cần xử lý (FE-only)
+
+Component:
+  - Nhận data qua props, không tự gọi hook
+  - Props phải có TypeScript type rõ ràng
+  - Không import trực tiếp từ mocks/
+
+Dùng component từ @/ui thay vì tự viết:
+  Button, Table, Badge, Input, Modal, Skeleton, Form
+
+---
+
+## KIỂM TRA TRƯỚC KHI HOÀN THÀNH
+
+- [ ] Số lượng page khớp với danh sách trong phase4-compose.md
+- [ ] Mỗi page chỉ gọi hook, không xử lý data trực tiếp
+- [ ] Tất cả màn hình có trạng thái loading và empty
+- [ ] Không có component nào tự gọi hook (chỉ nhận props)
+- [ ] Không import từ mocks/ trong bất kỳ UI file nào
+- [ ] Tất cả props có TypeScript type
+```
+
+---
+
+## Thứ tự chạy 2 prompt
+
+```
+Prompt A (hooks)  ──────────────────────────────► xong
+Prompt B (UI)     ──────────────────────────────► xong
+        ↑
+   Chạy song song được vì 2 agent chỉ cần đồng ý
+   với nhau qua phase2-contract, không phụ thuộc nhau
+```
+
+Điều kiện bắt buộc để chạy song song:
+phase2-contract.md phải hoàn chỉnh trước khi chạy cả 2 prompt.

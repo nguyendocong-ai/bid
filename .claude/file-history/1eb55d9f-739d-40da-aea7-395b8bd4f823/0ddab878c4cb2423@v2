@@ -1,0 +1,186 @@
+'use client'
+
+import { useState, useCallback } from 'react'
+import { toast } from 'sonner'
+import { PageHeader } from '@/components/composite'
+import { AppInput } from '@/components/base'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Printer } from 'lucide-react'
+
+export default function ReportsHubPage() {
+  const now = new Date()
+  const [dateFrom, setDateFrom] = useState('')
+  const [dateTo, setDateTo] = useState('')
+  const [loading, setLoading] = useState(false)
+
+  const fetchWithPeriod = useCallback(async (from: string, to: string, period?: string) => {
+    setLoading(true)
+    try {
+      const params = new URLSearchParams()
+      if (from) params.set('from', from)
+      if (to) params.set('to', to)
+      if (period) params.set('period', period)
+      await fetch(`/api/library/reports/circulation?${params.toString()}`)
+    } catch {
+      // ignore
+    }
+    setLoading(false)
+  }, [])
+
+  const handleThisMonth = () => {
+    const yyyy = now.getFullYear()
+    const mm = String(now.getMonth() + 1).padStart(2, '0')
+    const from = `${yyyy}-${mm}-01`
+    const lastDay = new Date(yyyy, now.getMonth() + 1, 0).getDate()
+    const to = `${yyyy}-${mm}-${String(lastDay).padStart(2, '0')}`
+    setDateFrom(from)
+    setDateTo(to)
+    fetchWithPeriod(from, to, 'this-month')
+  }
+
+  const handleLastMonth = () => {
+    const d = new Date(now.getFullYear(), now.getMonth() - 1, 1)
+    const yyyy = d.getFullYear()
+    const mm = String(d.getMonth() + 1).padStart(2, '0')
+    const from = `${yyyy}-${mm}-01`
+    const lastDay = new Date(yyyy, d.getMonth() + 1, 0).getDate()
+    const to = `${yyyy}-${mm}-${String(lastDay).padStart(2, '0')}`
+    setDateFrom(from)
+    setDateTo(to)
+    fetchWithPeriod(from, to, 'last-month')
+  }
+
+  const handleThisYear = () => {
+    const yyyy = now.getFullYear()
+    const from = `${yyyy}-01-01`
+    const to = `${yyyy}-12-31`
+    setDateFrom(from)
+    setDateTo(to)
+    fetchWithPeriod(from, to, 'this-year')
+  }
+
+  const handleCustomSearch = () => {
+    if (!dateFrom && !dateTo) {
+      toast.error('Vui lòng chọn khoảng thời gian')
+      return
+    }
+    fetchWithPeriod(dateFrom, dateTo)
+  }
+
+  const handlePrint = () => {
+    window.print()
+  }
+
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        title="Báo cáo thống kê"
+        breadcrumbs={[
+          { label: 'Thư viện', href: '/library/catalog' },
+          { label: 'Báo cáo' },
+        ]}
+        actions={[
+          {
+            label: 'In báo cáo',
+            icon: <Printer className="h-4 w-4" />,
+            onClick: handlePrint,
+          },
+        ]}
+      />
+
+      {/* Period presets */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Khoảng thời gian</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="flex flex-wrap gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={handleThisMonth}
+              disabled={loading}
+              data-value="this-month"
+              className="cursor-pointer"
+            >
+              Tháng này
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={handleLastMonth}
+              disabled={loading}
+              data-value="last-month"
+              className="cursor-pointer"
+            >
+              Tháng trước
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={handleThisYear}
+              disabled={loading}
+              data-value="this-year"
+              className="cursor-pointer"
+            >
+              Năm nay
+            </Button>
+          </div>
+
+          <div className="flex items-end gap-4">
+            <AppInput
+              label="Từ ngày"
+              name="dateFrom"
+              type="date"
+              value={dateFrom}
+              onChange={(e) => setDateFrom(e.target.value)}
+              className="w-44"
+            />
+            <AppInput
+              label="Đến ngày"
+              name="dateTo"
+              type="date"
+              value={dateTo}
+              onChange={(e) => setDateTo(e.target.value)}
+              className="w-44"
+            />
+            <Button onClick={handleCustomSearch} disabled={loading} className="cursor-pointer">
+              Xem báo cáo
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Report cards */}
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        {[
+          { title: 'Báo cáo lưu thông', desc: 'Thống kê mượn/trả theo thời gian', href: '/library/reports/circulation' },
+          { title: 'Tài liệu phổ biến', desc: 'Top 10 tài liệu được mượn nhiều nhất', href: '/library/reports/popular' },
+          { title: 'Bạn đọc tích cực', desc: 'Top bạn đọc mượn nhiều nhất', href: '/library/reports/active-borrowers' },
+          { title: 'Báo cáo quá hạn', desc: 'Phí phạt và số liệu quá hạn', href: '/library/reports/overdue' },
+          { title: 'Thống kê kho', desc: 'Tình trạng tổng hợp kho sách', href: '/library/reports/inventory' },
+          { title: 'Lịch sử mượn/trả', desc: 'Chi tiết toàn bộ lịch sử', href: '/library/reports/borrow-history' },
+        ].map((r) => (
+          <Card key={r.href} className="hover:shadow-md transition-shadow cursor-pointer">
+            <a href={r.href}>
+              <CardHeader>
+                <CardTitle className="text-sm">{r.title}</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <p className="text-xs text-muted-foreground">{r.desc}</p>
+              </CardContent>
+            </a>
+          </Card>
+        ))}
+      </div>
+
+      <div className="flex justify-end">
+        <Button variant="outline" onClick={handlePrint} className="cursor-pointer">
+          <Printer className="mr-2 h-4 w-4" />
+          In báo cáo
+        </Button>
+      </div>
+    </div>
+  )
+}

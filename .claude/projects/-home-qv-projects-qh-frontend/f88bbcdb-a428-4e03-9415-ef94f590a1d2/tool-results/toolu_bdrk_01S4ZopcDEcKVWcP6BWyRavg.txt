@@ -1,0 +1,878 @@
+     1→---
+     2→title: "WF-03b: Thi trực tuyến – Người học (Web)"
+     3→cluster: "Learning - Student / Online Exam"
+     4→updated: 2026-03-11
+     5→---
+     6→
+     7→# WF-03b: Thi trực tuyến – Người học
+     8→
+     9→> **Phạm vi:** Toàn bộ luồng thi trực tuyến trên trình duyệt Web của học sinh (HV) – từ tìm kiếm bài thi bên ngoài lớp học, đăng ký tham gia, vào phòng thi, làm bài, nộp bài, đến xem kết quả.
+    10→
+    11→---
+    12→
+    13→## Mục lục màn hình
+    14→
+    15→| Mã            | Tên màn hình                        | Ghi chú                                  |
+    16→|---------------|-------------------------------------|------------------------------------------|
+    17→| SCR-03b-001   | Danh sách bài thi (ngoài lớp học)   | Tìm kiếm, lọc năm, phân trang           |
+    18→| SCR-03b-002   | Chi tiết bài thi & Đăng ký thi      | Xem thông tin + form đăng ký             |
+    19→| SCR-03b-003a  | Thông tin ca thi (trước khi vào thi)| Bước xác nhận trước khi bắt đầu         |
+    20→| SCR-03b-003b  | Phòng thi / Làm bài thi             | Màn hình chính – timer, câu hỏi, nav    |
+    21→| SCR-03b-003c  | Xác nhận nộp bài (modal)            | Dialog cảnh báo trước khi nộp           |
+    22→| SCR-03b-004a  | Kết quả thi – Tóm tắt               | Điểm số, thống kê tổng quan             |
+    23→| SCR-03b-004b  | Kết quả thi – Chi tiết từng câu     | Review đáp án đúng/sai từng câu hỏi     |
+    24→
+    25→---
+    26→
+    27→## SCR-03b-001: Danh sách bài thi (ngoài lớp học)
+    28→
+    29→### 1. Mô tả
+    30→Học sinh truy cập mục **"Bài thi"** trên menu để xem toàn bộ danh sách kỳ thi bên ngoài lớp học. Hỗ trợ tìm kiếm theo từ khóa, lọc theo năm, phân trang và chọn số bản ghi/trang.
+    31→
+    32→### 2. Actors
+    33→- **Chính:** Học sinh (HV) đã đăng nhập
+    34→- **Hệ thống:** Backend truy vấn danh sách bài thi được phép xem
+    35→
+    36→### 3. ASCII Wireframe
+    37→
+    38→```
+    39→╔══════════════════════════════════════════════════════════════════════════════════════╗
+    40→║  LOGO   [Trang chủ] [Khóa học] [Bài thi ●] [Kết quả]  ...  👤 Nguyễn Văn A  ▼     ║
+    41→╠══════════════════════════════════════════════════════════════════════════════════════╣
+    42→║                                                                                      ║
+    43→║  📋 Danh sách bài thi                                                                ║
+    44→║  Trang chủ > Bài thi                                                                 ║
+    45→║                                                                                      ║
+    46→║ ┌──────────────────────────────────────────────────────────────────────────────────┐ ║
+    47→║ │  BỘ LỌC & TÌM KIẾM                                                              │ ║
+    48→║ │                                                                                  │ ║
+    49→║ │  🔍 [ Nhập tên bài thi, môn học...                              ] [Tìm kiếm]    │ ║
+    50→║ │                                                                                  │ ║
+    51→║ │  Năm học: [▼ Tất cả năm ]   Trạng thái: [▼ Tất cả ]   Môn: [▼ Tất cả môn ]    │ ║
+    52→║ └──────────────────────────────────────────────────────────────────────────────────┘ ║
+    53→║                                                                                      ║
+    54→║  Hiển thị [▼ 10 ] bản ghi / trang              Tổng: 48 bài thi                     ║
+    55→║                                                                                      ║
+    56→║ ┌──────────────────────────────────────────────────────────────────────────────────┐ ║
+    57→║ │ STT │ Tên bài thi              │ Môn học  │ Năm  │ Thời gian thi │ Trạng thái   │ ║
+    58→║ ├─────┼──────────────────────────┼──────────┼──────┼───────────────┼──────────────┤ ║
+    59→║ │  1  │ Kiểm tra HK1 – Toán 10  │ Toán học │ 2026 │ 60 phút       │ [Đăng ký]    │ ║
+    60→║ ├─────┼──────────────────────────┼──────────┼──────┼───────────────┼──────────────┤ ║
+    61→║ │  2  │ Thi thử THPT – Vật Lý   │ Vật lý   │ 2026 │ 90 phút       │ [Đã đăng ký] │ ║
+    62→║ ├─────┼──────────────────────────┼──────────┼──────┼───────────────┼──────────────┤ ║
+    63→║ │  3  │ Kiểm tra giữa kỳ – Hóa  │ Hóa học  │ 2025 │ 45 phút       │ [Đã thi]     │ ║
+    64→║ ├─────┼──────────────────────────┼──────────┼──────┼───────────────┼──────────────┤ ║
+    65→║ │  4  │ Đánh giá năng lực T.Anh  │ Tiếng Anh│ 2026 │ 120 phút      │ [Đăng ký]    │ ║
+    66→║ ├─────┼──────────────────────────┼──────────┼──────┼───────────────┼──────────────┤ ║
+    67→║ │  5  │ Thi cuối kỳ – Lịch sử   │ Lịch sử  │ 2025 │ 50 phút       │ [Xem kết quả]│ ║
+    68→║ ├─────┼──────────────────────────┼──────────┼──────┼───────────────┼──────────────┤ ║
+    69→║ │ ... │ ...                      │ ...      │ ...  │ ...           │ ...          │ ║
+    70→║ └──────────────────────────────────────────────────────────────────────────────────┘ ║
+    71→║                                                                                      ║
+    72→║              [◀ Trước]  1  [2]  [3]  ...  [5]  [Sau ▶]                              ║
+    73→║                                                                                      ║
+    74→╚══════════════════════════════════════════════════════════════════════════════════════╝
+    75→
+    76→  LEGEND – Màu trạng thái nút hành động:
+    77→  ┌─────────────────┬───────────────────────────────────────────────────────┐
+    78→  │ [Đăng ký]       │  Xanh lá  – Bài thi đang mở đăng ký                  │
+    79→  │ [Đã đăng ký]    │  Xanh dương – Đã đăng ký, chờ đến giờ thi            │
+    80→  │ [Làm bài]       │  Cam đậm  – Đang trong thời gian thi                  │
+    81→  │ [Đã thi]        │  Xám      – Đã nộp, chờ công bố kết quả              │
+    82→  │ [Xem kết quả]   │  Tím      – Có thể xem kết quả                        │
+    83→  └─────────────────┴───────────────────────────────────────────────────────┘
+    84→```
+    85→
+    86→### 4. Components
+    87→| Component            | Loại       | Mô tả                                                          |
+    88→|----------------------|------------|----------------------------------------------------------------|
+    89→| SearchBar            | Input      | Tìm kiếm full-text theo tên bài thi, môn học                   |
+    90→| YearFilter           | Select     | Dropdown lọc theo năm học (2023, 2024, 2025, 2026, Tất cả)    |
+    91→| StatusFilter         | Select     | Lọc: Tất cả / Đang mở / Đã đăng ký / Đã thi                   |
+    92→| SubjectFilter        | Select     | Lọc theo môn học                                               |
+    93→| ExamTable            | Table      | Danh sách bài thi với các cột: STT, Tên, Môn, Năm, TG, Trạng thái |
+    94→| ActionButton         | Button     | Nút hành động động theo trạng thái (Đăng ký / Làm bài / Xem KQ) |
+    95→| PageSizeSelector     | Select     | Chọn số bản ghi/trang: 10 / 20 / 50                            |
+    96→| Pagination           | Nav        | Điều hướng phân trang                                           |
+    97→
+    98→### 5. Flow điều hướng
+    99→```
+   100→[Menu: Bài thi] ──► SCR-03b-001
+   101→                         │
+   102→           ┌─────────────┼──────────────────────┐
+   103→           ▼             ▼                      ▼
+   104→   [Tìm kiếm/Lọc]  [Click tên bài thi]   [Click Đăng ký]
+   105→    (reload list)   → SCR-03b-002 (chi tiết)  → SCR-03b-002 (focus form đăng ký)
+   106→                                          [Click Làm bài]
+   107→                                          → SCR-03b-003a (thông tin ca thi)
+   108→                                          [Click Xem kết quả]
+   109→                                          → SCR-03b-004a
+   110→```
+   111→
+   112→### 6. Business Rules
+   113→- **BR-001:** Chỉ hiển thị bài thi mà học sinh có quyền xem (theo phân quyền vai trò).
+   114→- **BR-002:** Bài thi đã quá hạn đăng ký → ẩn nút [Đăng ký], chỉ hiển thị trạng thái.
+   115→- **BR-003:** Học sinh đã thi → không thể đăng ký lại lần nữa trong cùng ca thi.
+   116→- **BR-004:** Tìm kiếm không phân biệt hoa thường, hỗ trợ tên viết tắt.
+   117→- **BR-005:** Mặc định sắp xếp theo ngày thi giảm dần (mới nhất lên đầu).
+   118→
+   119→### 7. API
+   120→| Method | Endpoint                          | Mô tả                            |
+   121→|--------|-----------------------------------|----------------------------------|
+   122→| GET    | `/api/exams?keyword=&year=&page=` | Lấy danh sách bài thi có phân trang & lọc |
+   123→| GET    | `/api/exams/years`                | Lấy danh sách năm học để populate dropdown |
+   124→
+   125→---
+   126→
+   127→## SCR-03b-002: Chi tiết bài thi & Đăng ký tham gia thi
+   128→
+   129→### 1. Mô tả
+   130→Học sinh xem thông tin chi tiết một kỳ thi (mô tả, môn học, số câu, thời gian, danh sách ca thi) và thực hiện đăng ký tham gia. Sau khi đăng ký thành công, hệ thống cập nhật trạng thái.
+   131→
+   132→### 2. Actors
+   133→- **Chính:** Học sinh (HV)
+   134→- **Hệ thống:** Ghi nhận đăng ký, kiểm tra điều kiện
+   135→
+   136→### 3. ASCII Wireframe
+   137→
+   138→```
+   139→╔══════════════════════════════════════════════════════════════════════════════════════╗
+   140→║  LOGO   [Trang chủ] [Khóa học] [Bài thi ●] [Kết quả]           👤 Nguyễn Văn A ▼  ║
+   141→╠══════════════════════════════════════════════════════════════════════════════════════╣
+   142→║  ← Quay lại danh sách bài thi                                                        ║
+   143→║                                                                                      ║
+   144→║  ┌────────────────────────────────────────────────────────────────────────────────┐  ║
+   145→║  │ 📝  KIỂM TRA HỌC KỲ 1 – TOÁN 10                                               │  ║
+   146→║  │     Môn học: Toán học  │  Năm học: 2025–2026  │  Cấp độ: Trung học phổ thông  │  ║
+   147→║  └────────────────────────────────────────────────────────────────────────────────┘  ║
+   148→║                                                                                      ║
+   149→║  ┌─────────────────────────────────┐  ┌─────────────────────────────────────────┐   ║
+   150→║  │  THÔNG TIN BÀI THI              │  │  ĐĂNG KÝ THAM GIA THI                   │   ║
+   151→║  │─────────────────────────────────│  │─────────────────────────────────────────│   ║
+   152→║  │  📚 Môn học : Toán học          │  │  Họ và tên : Nguyễn Văn A  (tự điền)   │   ║
+   153→║  │  ⏱  Thời gian: 60 phút         │  │  Ngày sinh : [────────────────]  📅     │   ║
+   154→║  │  ❓ Số câu hỏi: 40 câu          │  │  Số CMND   : [────────────────────────] │   ║
+   155→║  │  📅 Mở đăng ký: 01/03/2026     │  │  Số báo danh: [────────────────────────] │   ║
+   156→║  │  📅 Đóng đăng ký: 14/03/2026   │  │                                          │   ║
+   157→║  │  🏷  Hình thức: Trắc nghiệm    │  │  Chọn ca thi:                            │   ║
+   158→║  │  📖 Mô tả:                      │  │  ┌──────────────────────────────────┐   │   ║
+   159→║  │  Kiểm tra kiến thức học kỳ 1    │  │  │ ○ Ca 1: 08:00 – 09:00 (15/3)   │   │   ║
+   160→║  │  chương trình Toán lớp 10,      │  │  │   Còn 24/30 chỗ                │   │   ║
+   161→║  │  gồm đại số và hình học.        │  │  │ ● Ca 2: 14:00 – 15:00 (15/3)   │   │   ║
+   162→║  │                                 │  │  │   Còn 18/30 chỗ                │   │   ║
+   163→║  │  ───────────────────────────    │  │  │ ○ Ca 3: 08:00 – 09:00 (16/3)   │   │   ║
+   164→║  │  CA THI HIỆN CÓ                 │  │  │   Còn 30/30 chỗ                │   │   ║
+   165→║  │  • Ca 1: Sáng 15/3/2026        │  │  └──────────────────────────────────┘   │   ║
+   166→║  │  • Ca 2: Chiều 15/3/2026       │  │                                          │   ║
+   167→║  │  • Ca 3: Sáng 16/3/2026        │  │  ┌──────────────────────────────────┐   │   ║
+   168→║  │                                 │  │  │    ✅  ĐĂNG KÝ THAM GIA THI     │   │   ║
+   169→║  └─────────────────────────────────┘  │  └──────────────────────────────────┘   │   ║
+   170→║                                        │  * Nhấn Đăng ký để xác nhận tham gia   │   ║
+   171→║                                        └─────────────────────────────────────────┘   ║
+   172→║                                                                                      ║
+   173→║  ┌────────────────────────────────────────────────────────────────────────────────┐  ║
+   174→║  │ ⓘ  LƯU Ý                                                                       │  ║
+   175→║  │  • Học sinh chỉ được đăng ký 1 ca thi cho mỗi kỳ thi.                         │  ║
+   176→║  │  • Sau khi đăng ký, không thể thay đổi ca thi trừ khi BTC cho phép.           │  ║
+   177→║  │  • Vui lòng có mặt trước giờ thi 15 phút.                                      │  ║
+   178→║  └────────────────────────────────────────────────────────────────────────────────┘  ║
+   179→╚══════════════════════════════════════════════════════════════════════════════════════╝
+   180→
+   181→  [TOAST SUCCESS] ✅ Đăng ký thành công ca thi 2 – Kiểm tra HK1 Toán 10
+   182→  Nút [ĐĂNG KÝ] → chuyển thành [✓ ĐÃ ĐĂNG KÝ] (disabled, màu xanh dương)
+   183→```
+   184→
+   185→### 4. Components
+   186→| Component         | Loại    | Mô tả                                                              |
+   187→|-------------------|---------|--------------------------------------------------------------------|
+   188→| ExamInfoCard      | Card    | Thông tin tổng quan bài thi (môn, thời gian, số câu, mô tả)       |
+   189→| SessionList       | List    | Danh sách ca thi kèm slot còn trống                                |
+   190→| RegisterForm      | Form    | Form đăng ký: họ tên, ngày sinh, CMND, số báo danh, chọn ca      |
+   191→| SessionRadioGroup | Radio   | Chọn 1 trong nhiều ca thi                                          |
+   192→| RegisterButton    | Button  | Nút đăng ký – chuyển sang disabled sau khi đăng ký thành công     |
+   193→| ToastNotification | Toast   | Thông báo đăng ký thành công / thất bại                            |
+   194→| NoteBox           | Alert   | Hộp thông tin lưu ý cho học sinh                                   |
+   195→
+   196→### 5. Flow điều hướng
+   197→```
+   198→SCR-03b-001 ──► SCR-03b-002
+   199→                     │
+   200→         ┌───────────┴─────────────┐
+   201→         ▼                         ▼
+   202→  [Điền form + Chọn ca]      [Không đăng ký]
+   203→  → [ĐĂNG KÝ] click             → ← Quay lại
+   204→         │
+   205→         ▼
+   206→  POST /api/exam-registrations
+   207→         │
+   208→    ┌────┴─────┐
+   209→    ▼          ▼
+   210→  Thành công  Lỗi (hết slot,
+   211→  → Toast ✅   trùng ca, ...)
+   212→  → Nút disabled → Toast ❌
+   213→```
+   214→
+   215→### 6. Business Rules
+   216→- **BR-006:** Mỗi học sinh chỉ được đăng ký **1 ca thi** cho 1 kỳ thi.
+   217→- **BR-007:** Ca thi đã đủ slot → hiển thị "Hết chỗ", không cho chọn radio.
+   218→- **BR-008:** Thời hạn đăng ký đã qua → ẩn form, chỉ hiển thị thông báo.
+   219→- **BR-009:** Học sinh đã đăng ký trước đó → load màn hình với trạng thái đã đăng ký (không hiện form).
+   220→
+   221→### 7. API
+   222→| Method | Endpoint                          | Mô tả                            |
+   223→|--------|-----------------------------------|----------------------------------|
+   224→| GET    | `/api/exams/{examId}`             | Chi tiết bài thi                 |
+   225→| GET    | `/api/exams/{examId}/sessions`    | Danh sách ca thi và slot còn trống |
+   226→| POST   | `/api/exam-registrations`         | Đăng ký tham gia thi (body: examId, sessionId, studentInfo) |
+   227→
+   228→---
+   229→
+   230→## SCR-03b-003a: Thông tin ca thi (Cửa vào phòng thi)
+   231→
+   232→### 1. Mô tả
+   233→Màn hình trung gian trước khi học sinh vào phòng thi. Hiển thị đầy đủ thông tin ca thi, nội quy và nút **"Bắt đầu thi"**. Nhấn bắt đầu sẽ chính thức ghi nhận thời điểm vào thi và khởi động đồng hồ đếm ngược.
+   234→
+   235→### 2. Actors
+   236→- **Chính:** Học sinh (HV) đã đăng ký, đang trong thời gian thi hợp lệ
+   237→- **Hệ thống:** Khởi tạo session thi, tải câu hỏi
+   238→
+   239→### 3. ASCII Wireframe
+   240→
+   241→```
+   242→╔══════════════════════════════════════════════════════════════════════════════════════╗
+   243→║  LOGO                                                          👤 Nguyễn Văn A ▼   ║
+   244→╠══════════════════════════════════════════════════════════════════════════════════════╣
+   245→║                                                                                      ║
+   246→║              ┌──────────────────────────────────────────────────────┐               ║
+   247→║              │          🎓  THÔNG TIN CA THI                        │               ║
+   248→║              ├──────────────────────────────────────────────────────┤               ║
+   249→║              │                                                      │               ║
+   250→║              │  📋 Tên bài thi : Kiểm tra HK1 – Toán 10            │               ║
+   251→║              │  📚 Môn học     : Toán học                           │               ║
+   252→║              │  👤 Thí sinh    : Nguyễn Văn A                       │               ║
+   253→║              │  🏷  Số báo danh: 2026-T10-042                       │               ║
+   254→║              │                                                      │               ║
+   255→║              │  ──────────────────────────────────────────          │               ║
+   256→║              │  🕐 Ca thi      : Ca 2 – Chiều 15/03/2026            │               ║
+   257→║              │  🕑 Giờ bắt đầu : 14:00                              │               ║
+   258→║              │  🕔 Giờ kết thúc: 15:00                              │               ║
+   259→║              │  ⏱  Thời gian thi: 60 phút                          │               ║
+   260→║              │  ❓ Số câu hỏi  : 40 câu trắc nghiệm                │               ║
+   261→║              │  🏆 Điểm đạt   : ≥ 5.0 / 10.0                       │               ║
+   262→║              │                                                      │               ║
+   263→║              │  ──────────────────────────────────────────          │               ║
+   264→║              │  📌 NỘI QUY THI                                      │               ║
+   265→║              │  • Không được thoát khỏi trang trong khi thi.       │               ║
+   266→║              │  • Không sử dụng tài liệu nếu không được phép.      │               ║
+   267→║              │  • Hết giờ hệ thống sẽ tự động nộp bài.            │               ║
+   268→║              │  • Mỗi câu chỉ có 1 đáp án đúng.                   │               ║
+   269→║              │                                                      │               ║
+   270→║              │  ┌─────────────────────────────────────────────┐    │               ║
+   271→║              │  │  ☑  Tôi đã đọc và đồng ý với nội quy thi   │    │               ║
+   272→║              │  └─────────────────────────────────────────────┘    │               ║
+   273→║              │                                                      │               ║
+   274→║              │          ┌───────────────────────────┐              │               ║
+   275→║              │          │   🚀  BẮT ĐẦU THI         │              │               ║
+   276→║              │          └───────────────────────────┘              │               ║
+   277→║              │          (Nút active sau khi tick đồng ý)           │               ║
+   278→║              │                                                      │               ║
+   279→║              └──────────────────────────────────────────────────────┘               ║
+   280→║                                                                                      ║
+   281→╚══════════════════════════════════════════════════════════════════════════════════════╝
+   282→
+   283→  ⚠  Cảnh báo: Nếu chưa đến giờ thi, nút [BẮT ĐẦU THI] bị disabled và hiển thị
+   284→     countdown: "Còn 00:45:30 đến giờ thi"
+   285→```
+   286→
+   287→### 4. Components
+   288→| Component       | Loại     | Mô tả                                                          |
+   289→|-----------------|----------|----------------------------------------------------------------|
+   290→| SessionInfoCard | Card     | Thông tin đầy đủ ca thi: tên bài, thí sinh, giờ, số câu       |
+   291→| RulesBox        | List     | Danh sách nội quy phòng thi                                    |
+   292→| AgreeCheckbox   | Checkbox | Xác nhận đọc nội quy – required trước khi bấm Bắt đầu         |
+   293→| StartButton     | Button   | Nút "Bắt đầu thi" – disabled cho đến khi tick đồng ý          |
+   294→| PreCountdown    | Timer    | Đếm ngược đến giờ thi (nếu chưa đến giờ)                      |
+   295→
+   296→### 5. Flow điều hướng
+   297→```
+   298→SCR-03b-002 ──► SCR-03b-003a
+   299→(hoặc từ danh sách bài thi → click [Làm bài])
+   300→                     │
+   301→              [Tick đồng ý nội quy]
+   302→              + [BẮT ĐẦU THI]
+   303→                     │
+   304→              POST /api/exam-sessions/{sessionId}/start
+   305→                     │
+   306→                     ▼
+   307→              SCR-03b-003b (Phòng thi)
+   308→```
+   309→
+   310→### 6. Business Rules
+   311→- **BR-010:** Nút "Bắt đầu thi" chỉ active khi học sinh tick xác nhận nội quy.
+   312→- **BR-011:** Nếu chưa đến giờ thi → hiển thị đếm ngược, nút disabled.
+   313→- **BR-012:** Nếu đã quá giờ thi → hiển thị thông báo "Ca thi đã kết thúc".
+   314→- **BR-013:** Nếu học sinh đã bắt đầu thi trước đó (F5/tắt browser) → tự động load lại phòng thi với thời gian còn lại.
+   315→
+   316→### 7. API
+   317→| Method | Endpoint                                   | Mô tả                               |
+   318→|--------|--------------------------------------------|-------------------------------------|
+   319→| GET    | `/api/exam-sessions/{sessionId}/my-info`   | Lấy thông tin ca thi của thí sinh   |
+   320→| POST   | `/api/exam-sessions/{sessionId}/start`     | Ghi nhận thời điểm bắt đầu thi, trả về attemptId + danh sách câu hỏi |
+   321→
+   322→---
+   323→
+   324→## SCR-03b-003b: Phòng thi / Làm bài thi
+   325→
+   326→### 1. Mô tả
+   327→Màn hình **cốt lõi** của luồng thi. Gồm 3 vùng chính: (1) Header với đồng hồ đếm ngược và thông tin bài thi; (2) Vùng câu hỏi + đáp án (2/3 màn hình); (3) Panel điều hướng câu hỏi dạng grid số bên phải (1/3 màn hình). Học sinh có thể tích chọn đáp án, đánh dấu câu hỏi, chuyển câu tùy ý và nộp bài.
+   328→
+   329→### 2. Actors
+   330→- **Chính:** Học sinh (HV) đang trong ca thi hợp lệ
+   331→- **Hệ thống:** Cập nhật đồng hồ real-time, lưu đáp án tạm thời, auto-submit khi hết giờ
+   332→
+   333→### 3. ASCII Wireframe – Layout tổng thể
+   334→
+   335→```
+   336→╔══════════════════════════════════════════════════════════════════════════════════════╗
+   337→║ ░░░░░░░░░░░░░░░░░░░░░░░░░░░  HEADER PHÒNG THI  ░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░ ║
+   338→╠══════════════════════════════════════════════════════════════════════════════════════╣
+   339→║  📝 Kiểm tra HK1 – Toán 10       👤 Nguyễn Văn A  │  Số BD: 2026-T10-042           ║
+   340→║  ─────────────────────────────────────────────────────────────────────────────────  ║
+   341→║                                                                                      ║
+   342→║     ┌──────────────────────────────────────────┐      ┌──────────────────────────┐  ║
+   343→║     │          ⏱  THỜI GIAN CÒN LẠI            │      │   Câu đang làm: 7 / 40   │  ║
+   344→║     │                                          │      └──────────────────────────┘  ║
+   345→║     │           ╔═══════════════╗              │                                     ║
+   346→║     │           ║  00 : 43 : 17 ║              │                                     ║
+   347→║     │           ╚═══════════════╝              │                                     ║
+   348→║     │        (đỏ khi còn < 5 phút)             │                                     ║
+   349→║     └──────────────────────────────────────────┘                                    ║
+   350→╠════════════════════════════════════════╦═════════════════════════════════════════════╣
+   351→║                                        ║                                             ║
+   352→║   VÙNG CÂU HỎI  (chiếm ~65% width)   ║  PANEL ĐIỀU HƯỚNG  (~35% width)            ║
+   353→║                                        ║                                             ║
+   354→║  ┌──────────────────────────────────┐  ║  ┌─────────────────────────────────────┐   ║
+   355→║  │ Câu 7 / 40                   🚩 │  ║  │  DANH SÁCH CÂU HỎI                 │   ║
+   356→║  │  [Đánh dấu câu này]            │  ║  │─────────────────────────────────────│   ║
+   357→║  ├──────────────────────────────────┤  ║  │                                     │   ║
+   358→║  │                                  │  ║  │  ┌──┬──┬──┬──┬──┬──┬──┬──┬──┬──┐  │   ║
+   359→║  │  Cho hàm số f(x) = 2x² – 3x + 1 │  ║  │  │ 1│ 2│ 3│ 4│ 5│ 6│▶7│ 8│ 9│10│  │   ║
+   360→║  │  Tập xác định của f(x) là?       │  ║  │  ├──┼──┼──┼──┼──┼──┼──┼──┼──┼──┤  │   ║
+   361→║  │                                  │  ║  │  │11│12│13│14│15│16│17│18│19│20│  │   ║
+   362→║  │  ───────────────────────         │  ║  │  ├──┼──┼──┼──┼──┼──┼──┼──┼──┼──┤  │   ║
+   363→║  │                                  │  ║  │  │21│22│23│24│25│26│27│28│29│30│  │   ║
+   364→║  │  ○  A.  ℝ \ {0}                  │  ║  │  ├──┼──┼──┼──┼──┼──┼──┼──┼──┼──┤  │   ║
+   365→║  │                                  │  ║  │  │31│32│33│34│35│36│37│38│39│40│  │   ║
+   366→║  │  ●  B.  ℝ   ◀ (đã chọn)         │  ║  │  └──┴──┴──┴──┴──┴──┴──┴──┴──┴──┘  │   ║
+   367→║  │                                  │  ║  │                                     │   ║
+   368→║  │  ○  C.  (0; +∞)                  │  ║  │  CHÚ THÍCH MÀU                     │   ║
+   369→║  │                                  │  ║  │  ┌───┐  Đang xem  (viền xanh đậm) │   ║
+   370→║  │  ○  D.  ℝ \ {1/2}               │  ║  │  │▶7 │                              │   ║
+   371→║  │                                  │  ║  │  └───┘                              │   ║
+   372→║  │                                  │  ║  │  ┌───┐  Đã làm   (nền xanh lá)    │   ║
+   373→║  └──────────────────────────────────┘  ║  │  │ 3 │                              │   ║
+   374→║                                        ║  │  └───┘                              │   ║
+   375→║  ┌──────────────────────────────────┐  ║  │  ┌───┐  Đánh dấu (nền vàng + 🚩)  │   ║
+   376→║  │  [◀ Câu trước]  [Câu sau ▶]    │  ║  │  │🚩5│                              │   ║
+   377→║  └──────────────────────────────────┘  ║  │  └───┘                              │   ║
+   378→║                                        ║  │  ┌───┐  Chưa làm  (nền trắng)      │   ║
+   379→║                                        ║  │  │ 9 │                              │   ║
+   380→║                                        ║  │  └───┘                              │   ║
+   381→║                                        ║  │                                     │   ║
+   382→║                                        ║  │  Tóm tắt:                          │   ║
+   383→║                                        ║  │  ✅ Đã làm  : 18 / 40              │   ║
+   384→║                                        ║  │  ⬜ Chưa làm: 20 / 40              │   ║
+   385→║                                        ║  │  🚩 Đánh dấu:  2 / 40              │   ║
+   386→║                                        ║  │                                     │   ║
+   387→║                                        ║  │  ┌───────────────────────────────┐  │   ║
+   388→║                                        ║  │  │  ⚠  NỘP BÀI                  │  │   ║
+   389→║                                        ║  │  └───────────────────────────────┘  │   ║
+   390→║                                        ║  └─────────────────────────────────────┘   ║
+   391→╚════════════════════════════════════════╩═════════════════════════════════════════════╝
+   392→```
+   393→
+   394→### 3b. ASCII Wireframe – Trạng thái đồng hồ cảnh báo (<5 phút)
+   395→
+   396→```
+   397→  ╔══════════════════╗
+   398→  ║  ⚠  00 : 04 : 32 ║   ← Font đỏ, background nhấp nháy
+   399→  ╚══════════════════╝
+   400→  ⚠ Còn ít hơn 5 phút! Hãy nộp bài sớm.
+   401→```
+   402→
+   403→### 3c. ASCII Wireframe – Câu hỏi dạng nhiều đáp án đúng
+   404→
+   405→```
+   406→  ┌──────────────────────────────────────────────────────────────┐
+   407→  │ Câu 15 / 40                [Nhiều đáp án]               🚩  │
+   408→  ├──────────────────────────────────────────────────────────────┤
+   409→  │                                                              │
+   410→  │  Trong các mệnh đề sau, mệnh đề nào ĐÚNG?                   │
+   411→  │  (Chọn tất cả đáp án đúng)                                   │
+   412→  │                                                              │
+   413→  │  ☑  A.  sin²x + cos²x = 1        ◀ đã chọn                 │
+   414→  │  ☐  B.  tan x = sin x / cos x    (chưa chọn)               │
+   415→  │  ☑  C.  |sin x| ≤ 1              ◀ đã chọn                 │
+   416→  │  ☐  D.  cos 2x = cos²x + sin²x                              │
+   417→  │                                                              │
+   418→  └──────────────────────────────────────────────────────────────┘
+   419→```
+   420→
+   421→### 3d. ASCII Wireframe – Grid điều hướng câu hỏi (chi tiết trạng thái)
+   422→
+   423→```
+   424→  PANEL ĐIỀU HƯỚNG CÂU HỎI
+   425→  ┌───────────────────────────────────────────────────────────┐
+   426→  │                  DANH SÁCH CÂU HỎI                        │
+   427→  ├───────────────────────────────────────────────────────────┤
+   428→  │                                                           │
+   429→  │   ┌────┬────┬────┬────┬────┬────┬────┬────┬────┬────┐    │
+   430→  │   │ ✅1│ ✅2│ ✅3│ ✅4│🚩 5│ ✅6│[▶7]│    8│    9│   10│   │
+   431→  │   ├────┼────┼────┼────┼────┼────┼────┼────┼────┼────┤    │
+   432→  │   │   11│   12│✅13│✅14│   15│   16│   17│✅18│   19│   20│   │
+   433→  │   ├────┼────┼────┼────┼────┼────┼────┼────┼────┼────┤    │
+   434→  │   │   21│   22│   23│   24│   25│   26│   27│   28│   29│   30│   │
+   435→  │   ├────┼────┼────┼────┼────┼────┼────┼────┼────┼────┤    │
+   436→  │   │   31│   32│   33│   34│   35│   36│   37│   38│   39│   40│   │
+   437→  │   └────┴────┴────┴────┴────┴────┴────┴────┴────┴────┘    │
+   438→  │                                                           │
+   439→  │  ✅ = Đã trả lời (nền xanh lá)                           │
+   440→  │  🚩 = Đánh dấu review (nền vàng)                         │
+   441→  │  [▶] = Câu đang hiển thị (viền xanh dương đậm)           │
+   442→  │      = Chưa làm (nền trắng / xám nhạt)                   │
+   443→  │                                                           │
+   444→  ├───────────────────────────────────────────────────────────┤
+   445→  │  Thống kê:  ✅ 18  │  🚩 2  │  ⬜ 20                      │
+   446→  ├───────────────────────────────────────────────────────────┤
+   447→  │                                                           │
+   448→  │       ╔═══════════════════════════════╗                   │
+   449→  │       ║   ⚠  NỘP BÀI THI            ║                   │
+   450→  │       ╚═══════════════════════════════╝                   │
+   451→  │                                                           │
+   452→  └───────────────────────────────────────────────────────────┘
+   453→```
+   454→
+   455→### 4. Components
+   456→| Component           | Loại      | Mô tả                                                                     |
+   457→|---------------------|-----------|---------------------------------------------------------------------------|
+   458→| ExamHeader          | Header    | Tên bài thi, thông tin thí sinh, số báo danh                              |
+   459→| CountdownTimer      | Timer     | Đồng hồ đếm ngược HH:MM:SS, cập nhật mỗi giây (WebSocket hoặc setInterval) |
+   460→| QuestionPanel       | Container | Hiển thị số câu hiện tại, nội dung câu hỏi, danh sách đáp án             |
+   461→| AnswerOption        | Radio/Checkbox | 1 đáp án: Radio button; nhiều đáp án: Checkbox                    |
+   462→| FlagButton          | Button    | Nút 🚩 đánh dấu/bỏ đánh dấu câu hỏi hiện tại                            |
+   463→| PrevNextNav         | Button    | Nút [◀ Câu trước] và [Câu sau ▶]                                         |
+   464→| QuestionGridNav     | Grid      | Panel 40 ô số (4×10), màu sắc thể hiện trạng thái từng câu               |
+   465→| ProgressSummary     | Stat      | Tóm tắt: Đã làm / Chưa làm / Đánh dấu                                    |
+   466→| SubmitButton        | Button    | Nút "⚠ Nộp bài" – kích hoạt modal xác nhận                               |
+   467→
+   468→### 5. Flow điều hướng
+   469→```
+   470→SCR-03b-003a ──► SCR-03b-003b (Phòng thi)
+   471→                         │
+   472→         ┌───────────────┼──────────────────────────────┐
+   473→         ▼               ▼                              ▼
+   474→  [Tích đáp án]  [Click số câu trên grid]     [Click 🚩 Đánh dấu]
+   475→  → PATCH /api/  → Cuộn/chuyển tới câu         → PATCH trạng thái
+   476→    attempts/      hỏi tương ứng                 câu hỏi = flagged
+   477→    {id}/answers
+   478→         │
+   479→         ▼
+   480→  [Click NỘP BÀI]
+   481→         │
+   482→         ▼
+   483→  SCR-03b-003c (Modal xác nhận nộp)
+   484→         │
+   485→    ┌────┴──────┐
+   486→    ▼           ▼
+   487→  [Xác nhận]  [Hủy – ở lại]
+   488→    → POST      → đóng modal
+   489→    /submit
+   490→    → SCR-03b-004a (Kết quả)
+   491→
+   492→  [Hết giờ – auto submit]
+   493→  → hệ thống gọi /submit tự động
+   494→  → SCR-03b-004a
+   495→```
+   496→
+   497→### 6. Business Rules
+   498→- **BR-014:** Đồng hồ được tính từ server (`startTime + duration`), không phụ thuộc client clock để tránh gian lận.
+   499→- **BR-015:** Mỗi lần học sinh chọn đáp án → gọi API lưu tạm thời (auto-save), không cần bấm Save thủ công.
+   500→- **BR-016:** Khi còn **5 phút** → đồng hồ chuyển màu đỏ, hiển thị toast cảnh báo.
+   501→- **BR-017:** Khi còn **1 phút** → toast cảnh báo lần 2, rung/nhấp nháy mạnh hơn.
+   502→- **BR-018:** Khi hết giờ (`remainingTime = 0`) → hệ thống **tự động nộp bài**, hiển thị thông báo "Hết giờ! Bài thi đã được nộp tự động".
+   503→- **BR-019:** Học sinh có thể đánh dấu (flag) bất kỳ câu nào, flag là toggle (bấm lại để bỏ đánh dấu).
+   504→- **BR-020:** Click vào ô số trên grid → nhảy đến câu hỏi đó ngay lập tức (không cần duyệt tuần tự).
+   505→- **BR-021:** Học sinh có thể đổi đáp án bất kỳ lúc nào trước khi nộp / hết giờ.
+   506→- **BR-022:** Nếu trang bị refresh/mất kết nối và học sinh vào lại → load lại phiên thi với `attemptId` đã có, giữ nguyên đáp án đã lưu và thời gian còn lại theo server.
+   507→
+   508→### 7. API
+   509→| Method | Endpoint                                        | Mô tả                                            |
+   510→|--------|-------------------------------------------------|--------------------------------------------------|
+   511→| GET    | `/api/attempts/{attemptId}/questions`           | Lấy danh sách câu hỏi + đáp án (đã randomize)   |
+   512→| GET    | `/api/attempts/{attemptId}/remaining-time`      | Lấy thời gian còn lại từ server                  |
+   513→| PATCH  | `/api/attempts/{attemptId}/answers`             | Lưu đáp án tạm thời (body: questionId, answer)  |
+   514→| PATCH  | `/api/attempts/{attemptId}/flag`                | Đánh dấu / bỏ đánh dấu câu hỏi                  |
+   515→| POST   | `/api/attempts/{attemptId}/submit`              | Nộp bài – trả về kết quả (nếu chấm ngay)        |
+   516→
+   517→---
+   518→
+   519→## SCR-03b-003c: Modal xác nhận nộp bài
+   520→
+   521→### 1. Mô tả
+   522→Dialog xác nhận trước khi nộp bài. Hiển thị tóm tắt số câu đã làm, chưa làm, đánh dấu để học sinh cân nhắc lần cuối trước khi xác nhận.
+   523→
+   524→### 2. ASCII Wireframe
+   525→
+   526→```
+   527→  ╔══════════════════════════════════════════════════════════════╗
+   528→  ║                    ⚠  XÁC NHẬN NỘP BÀI                     ║
+   529→  ╠══════════════════════════════════════════════════════════════╣
+   530→  ║                                                              ║
+   531→  ║   Bạn có chắc chắn muốn nộp bài không?                     ║
+   532→  ║   Sau khi nộp, bạn không thể sửa đổi đáp án.               ║
+   533→  ║                                                              ║
+   534→  ║   ┌──────────────────────────────────────────────────────┐  ║
+   535→  ║   │  📊 TỔNG KẾT BÀI LÀM                                │  ║
+   536→  ║   │                                                      │  ║
+   537→  ║   │   ✅  Câu đã trả lời  :  18 / 40                    │  ║
+   538→  ║   │   ⬜  Câu chưa trả lời:  20 / 40                    │  ║
+   539→  ║   │   🚩  Câu đánh dấu   :   2 / 40                    │  ║
+   540→  ║   │                                                      │  ║
+   541→  ║   │   ⏱  Thời gian còn lại: 00:43:17                    │  ║
+   542→  ║   └──────────────────────────────────────────────────────┘  ║
+   543→  ║                                                              ║
+   544→  ║   ┌──────────────────┐        ┌─────────────────────────┐   ║
+   545→  ║   │  ← Tiếp tục làm  │        │   ✅  XÁC NHẬN NỘP BÀI │   ║
+   546→  ║   └──────────────────┘        └─────────────────────────┘   ║
+   547→  ║                                                              ║
+   548→  ╚══════════════════════════════════════════════════════════════╝
+   549→
+   550→  Nền phía sau bị mờ (overlay). Modal không có nút [X] đóng –
+   551→  chỉ thoát bằng nút [← Tiếp tục làm].
+   552→```
+   553→
+   554→### 3. Business Rules
+   555→- **BR-023:** Nếu còn câu chưa làm → hiển thị cảnh báo nổi bật màu cam "Bạn còn 20 câu chưa trả lời".
+   556→- **BR-024:** Nếu có câu đánh dấu → nhắc "Bạn có 2 câu đang đánh dấu, hãy xem lại trước khi nộp".
+   557→- **BR-025:** Modal không có nút [X] để tránh vô tình đóng nhầm thành xác nhận nộp.
+   558→
+   559→---
+   560→
+   561→## SCR-03b-004a: Kết quả thi – Tóm tắt
+   562→
+   563→### 1. Mô tả
+   564→Sau khi nộp bài (thủ công hoặc tự động), học sinh được chuyển đến màn hình kết quả. Hiển thị điểm số, tỷ lệ đúng/sai, thời gian làm bài và trạng thái đạt/không đạt.
+   565→
+   566→### 2. Actors
+   567→- **Chính:** Học sinh (HV) đã nộp bài
+   568→- **Hệ thống:** Chấm điểm tự động (trắc nghiệm), trả kết quả
+   569→
+   570→### 3. ASCII Wireframe
+   571→
+   572→```
+   573→╔══════════════════════════════════════════════════════════════════════════════════════╗
+   574→║  LOGO   [Trang chủ] [Khóa học] [Bài thi] [Kết quả ●]           👤 Nguyễn Văn A ▼  ║
+   575→╠══════════════════════════════════════════════════════════════════════════════════════╣
+   576→║                                                                                      ║
+   577→║  ┌────────────────────────────────────────────────────────────────────────────────┐  ║
+   578→║  │                    🎉  KẾT QUẢ BÀI THI                                         │  ║
+   579→║  │                  Kiểm tra HK1 – Toán 10                                        │  ║
+   580→║  │                  Ngày thi: 15/03/2026  │  Ca 2: 14:00 – 15:00                  │  ║
+   581→║  └────────────────────────────────────────────────────────────────────────────────┘  ║
+   582→║                                                                                      ║
+   583→║   ┌────────────────────┐  ┌────────────────────┐  ┌────────────────────────────┐    ║
+   584→║   │   ĐIỂM SỐ          │  │  TỶ LỆ ĐÚNG         │  │  THỜI GIAN LÀM BÀI         │    ║
+   585→║   │                    │  │                    │  │                            │    ║
+   586→║   │      7.5 / 10      │  │       30 / 40      │  │      00 : 16 : 43          │    ║
+   587→║   │                    │  │       (75%)        │  │  (Còn dư 43 phút 17 giây) │    ║
+   588→║   │   ✅  ĐẠT          │  │  ● ●●●●●●●●●●●○○  │  │                            │    ║
+   589→║   │   (Ngưỡng: 5.0)    │  │  [progress bar]   │  │                            │    ║
+   590→║   └────────────────────┘  └────────────────────┘  └────────────────────────────┘    ║
+   591→║                                                                                      ║
+   592→║   ┌────────────────────────────────────────────────────────────────────────────────┐ ║
+   593→║   │  📊  PHÂN TÍCH KẾT QUẢ                                                         │ ║
+   594→║   │                                                                                │ ║
+   595→║   │   ✅  Trả lời đúng  : 30 câu  ████████████████████████████████░░░░  75%        │ ║
+   596→║   │   ❌  Trả lời sai   :  8 câu  ████████░░░░░░░░░░░░░░░░░░░░░░░░░░░░  20%        │ ║
+   597→║   │   ⬜  Bỏ qua       :  2 câu  ██░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░   5%        │ ║
+   598→║   │                                                                                │ ║
+   599→║   └────────────────────────────────────────────────────────────────────────────────┘ ║
+   600→║                                                                                      ║
+   601→║   ┌────────────────────────────────────────────────────────────────────────────────┐ ║
+   602→║   │  📋  THÔNG TIN CHI TIẾT                                                        │ ║
+   603→║   │  Họ tên    : Nguyễn Văn A          Số báo danh : 2026-T10-042                 │ ║
+   604→║   │  Môn thi   : Toán học              Hình thức   : Trắc nghiệm (40 câu)         │ ║
+   605→║   │  Xếp hạng  : 12 / 120 thí sinh     Điểm trung bình lớp: 6.8                  │ ║
+   606→║   └────────────────────────────────────────────────────────────────────────────────┘ ║
+   607→║                                                                                      ║
+   608→║   ┌────────────────────────┐     ┌────────────────────────────────────────────────┐  ║
+   609→║   │  ← Về danh sách bài thi│     │   🔍  XEM CHI TIẾT TỪNG CÂU HỎI  →            │  ║
+   610→║   └────────────────────────┘     └────────────────────────────────────────────────┘  ║
+   611→║                                                                                      ║
+   612→╚══════════════════════════════════════════════════════════════════════════════════════╝
+   613→```
+   614→
+   615→### 4. Components
+   616→| Component          | Loại   | Mô tả                                                              |
+   617→|--------------------|--------|--------------------------------------------------------------------|
+   618→| ResultHeader       | Card   | Tên bài thi, ngày, ca thi                                          |
+   619→| ScoreCard          | Stat   | Điểm số lớn, badge ĐẠT/KHÔNG ĐẠT                                  |
+   620→| AccuracyCard       | Stat   | Số câu đúng / tổng, progress bar tỷ lệ                             |
+   621→| TimeCard           | Stat   | Thời gian đã làm bài                                               |
+   622→| BreakdownChart     | Chart  | Bar/progress hiển thị: Đúng / Sai / Bỏ qua                       |
+   623→| CandidateInfoBox   | Card   | Thông tin thí sinh, xếp hạng, điểm trung bình lớp                 |
+   624→| ViewDetailButton   | Button | Chuyển sang SCR-03b-004b                                           |
+   625→| BackToListButton   | Button | Quay về SCR-03b-001                                                |
+   626→
+   627→### 5. Flow điều hướng
+   628→```
+   629→SCR-03b-003b (Nộp bài)
+   630→SCR-03b-003b (Hết giờ – auto submit)
+   631→          │
+   632→          ▼
+   633→    SCR-03b-004a (Kết quả tóm tắt)
+   634→          │
+   635→    ┌─────┴────────────────┐
+   636→    ▼                      ▼
+   637→[Về danh sách]    [Xem chi tiết từng câu]
+   638→→ SCR-03b-001     → SCR-03b-004b
+   639→```
+   640→
+   641→### 6. Business Rules
+   642→- **BR-026:** Hệ thống chấm điểm tự động ngay sau khi nhận submit (trắc nghiệm 1 đáp án = full điểm câu đó, sai = 0).
+   643→- **BR-027:** Nếu giáo viên cấu hình **không công bố kết quả ngay** → hiển thị "Đã nộp bài thành công. Kết quả sẽ được công bố sau.".
+   644→- **BR-028:** Xếp hạng chỉ hiển thị nếu ban tổ chức cho phép công khai bảng điểm.
+   645→
+   646→### 7. API
+   647→| Method | Endpoint                              | Mô tả                                      |
+   648→|--------|---------------------------------------|--------------------------------------------|
+   649→| GET    | `/api/attempts/{attemptId}/result`    | Lấy kết quả thi: điểm, số đúng/sai, rank  |
+   650→
+   651→---
+   652→
+   653→## SCR-03b-004b: Kết quả thi – Chi tiết từng câu hỏi
+   654→
+   655→### 1. Mô tả
+   656→Học sinh xem lại toàn bộ bài thi: từng câu hỏi, đáp án mình đã chọn, đáp án đúng, giải thích (nếu có). Cho phép lọc xem riêng câu đúng / sai / bỏ qua.
+   657→
+   658→### 2. Actors
+   659→- **Chính:** Học sinh (HV) đã nộp bài
+   660→- **Điều kiện:** Giáo viên/BTC đã bật tùy chọn "Cho phép xem chi tiết đáp án"
+   661→
+   662→### 3. ASCII Wireframe
+   663→
+   664→```
+   665→╔══════════════════════════════════════════════════════════════════════════════════════╗
+   666→║  LOGO   [Trang chủ] [Bài thi] [Kết quả ●]                      👤 Nguyễn Văn A ▼  ║
+   667→╠══════════════════════════════════════════════════════════════════════════════════════╣
+   668→║  ← Quay lại kết quả tổng hợp                                                         ║
+   669→║                                                                                      ║
+   670→║  📝 Kiểm tra HK1 – Toán 10   │  Điểm: 7.5/10  ✅ ĐẠT  │  30/40 câu đúng            ║
+   671→║                                                                                      ║
+   672→║  Lọc: [ Tất cả ▼ ]  [ ✅ Đúng ]  [ ❌ Sai ]  [ ⬜ Bỏ qua ]                          ║
+   673→║                                                                                      ║
+   674→║ ┌──────────────────────────────────────────────────────────────────────────────────┐ ║
+   675→║ │ ✅  Câu 1 / 40                                                                   │ ║
+   676→║ │ ─────────────────────────────────────────────────────────────────────────────── │ ║
+   677→║ │  Giá trị của biểu thức 2³ + 3² là?                                              │ ║
+   678→║ │                                                                                  │ ║
+   679→║ │   ○  A.  12                                                                      │ ║
+   680→║ │   ◉  B.  17   ◀ Bạn chọn  ✅  ĐÚNG                                              │ ║
+   681→║ │   ○  C.  18                                                                      │ ║
+   682→║ │   ○  D.  20                                                                      │ ║
+   683→║ │                                                                                  │ ║
+   684→║ │  📖 Giải thích: 2³ = 8, 3² = 9 → 8 + 9 = 17                                    │ ║
+   685→║ └──────────────────────────────────────────────────────────────────────────────────┘ ║
+   686→║                                                                                      ║
+   687→║ ┌──────────────────────────────────────────────────────────────────────────────────┐ ║
+   688→║ │ ❌  Câu 2 / 40                                                                   │ ║
+   689→║ │ ─────────────────────────────────────────────────────────────────────────────── │ ║
+   690→║ │  Phương trình x² – 5x + 6 = 0 có nghiệm là?                                    │ ║
+   691→║ │                                                                                  │ ║
+   692→║ │   ○  A.  x = 1 hoặc x = 6                                                       │ ║
+   693→║ │   ◉  B.  x = 1 hoặc x = 5   ◀ Bạn chọn  ❌  SAI                                │ ║
+   694→║ │   ●  C.  x = 2 hoặc x = 3   ◀ Đáp án ĐÚNG  ✅                                  │ ║
+   695→║ │   ○  D.  x = –2 hoặc x = –3                                                    │ ║
+   696→║ │                                                                                  │ ║
+   697→║ │  📖 Giải thích: x² – 5x + 6 = (x–2)(x–3) = 0 → x = 2 hoặc x = 3              │ ║
+   698→║ └──────────────────────────────────────────────────────────────────────────────────┘ ║
+   699→║                                                                                      ║
+   700→║ ┌──────────────────────────────────────────────────────────────────────────────────┐ ║
+   701→║ │ ⬜  Câu 5 / 40  (Bỏ qua – không trả lời)                                        │ ║
+   702→║ │ ─────────────────────────────────────────────────────────────────────────────── │ ║
+   703→║ │  Đạo hàm của f(x) = x³ – 2x + 1 tại x = 1 là?                                 │ ║
+   704→║ │                                                                                  │ ║
+   705→║ │   ○  A.  0                                                                       │ ║
+   706→║ │   ○  B.  1   (bạn không chọn câu này)                                            │ ║
+   707→║ │   ●  C.  1   ◀ Đáp án ĐÚNG  ✅                                                  │ ║
+   708→║ │   ○  D.  3                                                                       │ ║
+   709→║ │                                                                                  │ ║
+   710→║ │  📖 Giải thích: f'(x) = 3x² – 2 → f'(1) = 3 – 2 = 1                           │ ║
+   711→║ └──────────────────────────────────────────────────────────────────────────────────┘ ║
+   712→║                                                                                      ║
+   713→║  ... (hiển thị tiếp các câu còn lại, scroll hoặc phân trang)                         ║
+   714→║                                                                                      ║
+   715→║              [◀ Trước]   Câu 1–5 / 40   [Sau ▶]                                     ║
+   716→║                                                                                      ║
+   717→╚══════════════════════════════════════════════════════════════════════════════════════╝
+   718→
+   719→  MÀU SẮC CARD CÂU HỎI:
+   720→  ┌──────────────────────────────────────────────────────────────────────┐
+   721→  │  ✅ Đúng    → Viền trái xanh lá, header nền xanh nhạt               │
+   722→  │  ❌ Sai     → Viền trái đỏ,     header nền đỏ nhạt                  │
+   723→  │  ⬜ Bỏ qua → Viền trái xám,    header nền xám nhạt                  │
+   724→  │  Đáp án đúng (●) → Nền xanh lá nhạt trên option                    │
+   725→  │  Đáp án sai của thí sinh (◉) → Nền đỏ nhạt trên option             │
+   726→  └──────────────────────────────────────────────────────────────────────┘
+   727→```
+   728→
+   729→### 4. Components
+   730→| Component         | Loại    | Mô tả                                                                |
+   731→|-------------------|---------|----------------------------------------------------------------------|
+   732→| ResultSummaryBar  | Bar     | Thanh điểm + trạng thái hiển thị cố định ở top                      |
+   733→| FilterTabs        | Tabs    | Lọc: Tất cả / Đúng / Sai / Bỏ qua                                   |
+   734→| QuestionReviewCard| Card    | Hiển thị từng câu: nội dung, đáp án đã chọn, đáp án đúng, giải thích |
+   735→| AnswerOptionReview| Option  | Option với trạng thái: Đúng-của-mình / Sai-của-mình / Đáp-án-đúng  |
+   736→| ExplanationBox    | Panel   | Giải thích đáp án (collapsible, nếu có)                              |
+   737→| Pagination        | Nav     | Phân trang theo câu hỏi (5 hoặc 10 câu/trang)                       |
+   738→
+   739→### 5. Flow điều hướng
+   740→```
+   741→SCR-03b-004a ──► SCR-03b-004b
+   742→                     │
+   743→              [Filter: Đúng/Sai/Bỏ qua]
+   744→              → reload với filter param
+   745→                     │
+   746→              [← Quay lại]
+   747→              → SCR-03b-004a
+   748→```
+   749→
+   750→### 6. Business Rules
+   751→- **BR-029:** Nếu GV/BTC **tắt** tùy chọn xem chi tiết đáp án → màn hình hiển thị thông báo "Kết quả chi tiết chưa được công bố" và ẩn toàn bộ nội dung câu hỏi.
+   752→- **BR-030:** Giải thích (📖) chỉ hiển thị nếu GV đã nhập lời giải thích khi tạo câu hỏi.
+   753→- **BR-031:** Đáp án đúng chỉ được highlight nếu BTC cho phép công bố đáp án.
+   754→- **BR-032:** Học sinh không thể sửa đáp án ở màn hình này – chỉ xem.
+   755→
+   756→### 7. API
+   757→| Method | Endpoint                                           | Mô tả                                               |
+   758→|--------|----------------------------------------------------|-----------------------------------------------------|
+   759→| GET    | `/api/attempts/{attemptId}/review?filter=all`      | Lấy chi tiết từng câu: câu hỏi, đáp án HV, đáp án đúng, giải thích |
+   760→| GET    | `/api/attempts/{attemptId}/review?filter=correct`  | Lọc chỉ câu đúng                                    |
+   761→| GET    | `/api/attempts/{attemptId}/review?filter=incorrect`| Lọc chỉ câu sai                                     |
+   762→| GET    | `/api/attempts/{attemptId}/review?filter=skipped`  | Lọc chỉ câu bỏ qua                                  |
+   763→
+   764→---
+   765→
+   766→## Tổng hợp Flow điều hướng toàn luồng
+   767→
+   768→```
+   769→  ┌─────────────────────────────────────────────────────────────────────────────────┐
+   770→  │                    LUỒNG THI TRỰC TUYẾN – NGƯỜI HỌC (WEB)                      │
+   771→  └─────────────────────────────────────────────────────────────────────────────────┘
+   772→
+   773→  [Menu: Bài thi]
+   774→       │
+   775→       ▼
+   776→  ┌─────────────┐     Tìm kiếm /      ┌─────────────┐
+   777→  │ SCR-03b-001 │◄───── lọc / trang ──│ SCR-03b-001 │
+   778→  │ Danh sách   │                     └─────────────┘
+   779→  │  bài thi    │
+   780→  └──────┬──────┘
+   781→         │ Click vào bài thi / [Đăng ký]
+   782→         ▼
+   783→  ┌─────────────┐
+   784→  │ SCR-03b-002 │
+   785→  │ Chi tiết &  │
+   786→  │ Đăng ký thi │
+   787→  └──────┬──────┘
+   788→         │ [Làm bài] (sau khi đã đăng ký + đến giờ thi)
+   789→         ▼
+   790→  ┌──────────────┐
+   791→  │SCR-03b-003a  │
+   792→  │Thông tin ca  │
+   793→  │thi + nội quy │
+   794→  └──────┬───────┘
+   795→         │ [BẮT ĐẦU THI] + tick đồng ý
+   796→         ▼
+   797→  ┌──────────────────────────────────────────────────────────┐
+   798→  │                  SCR-03b-003b                             │
+   799→  │                 PHÒNG THI                                 │
+   800→  │  ┌─────────────┐  ┌──────────────┐  ┌─────────────────┐  │
+   801→  │  │ ⏱ Đồng hồ  │  │  Câu hỏi +  │  │  Grid điều hướng│  │
+   802→  │  │ đếm ngược  │  │   đáp án     │  │   số câu hỏi    │  │
+   803→  │  └─────────────┘  └──────────────┘  └────────┬────────┘  │
+   804→  │                                               │ [NỘP BÀI] │
+   805→  └───────────────────────────────────────────────┼───────────┘
+   806→         │ Hết giờ (auto)                          │ Chủ động nộp
+   807→         │                                         ▼
+   808→         │                              ┌─────────────────┐
+   809→         │                              │  SCR-03b-003c   │
+   810→         │                              │  Modal xác nhận │
+   811→         │                              └────────┬────────┘
+   812→         │                                       │ [Xác nhận]
+   813→         └───────────────────────────────────────┘
+   814→                          │
+   815→                          ▼
+   816→                  ┌───────────────┐
+   817→                  │ SCR-03b-004a  │
+   818→                  │ Kết quả tóm  │
+   819→                  │    tắt        │
+   820→                  └───────┬───────┘
+   821→                          │ [Xem chi tiết]
+   822→                          ▼
+   823→                  ┌───────────────┐
+   824→                  │ SCR-03b-004b  │
+   825→                  │ Kết quả chi  │
+   826→                  │  tiết câu hỏi │
+   827→                  └───────────────┘
+   828→```
+   829→
+   830→---
+   831→
+   832→## Tổng hợp Business Rules
+   833→
+   834→| Mã     | Phạm vi          | Nội dung                                                                              |
+   835→|--------|------------------|---------------------------------------------------------------------------------------|
+   836→| BR-001 | Danh sách        | Chỉ hiển thị bài thi theo phân quyền vai trò                                          |
+   837→| BR-002 | Danh sách        | Quá hạn đăng ký → ẩn nút Đăng ký                                                     |
+   838→| BR-003 | Danh sách        | Đã thi rồi → không đăng ký lại                                                       |
+   839→| BR-006 | Đăng ký          | Mỗi học sinh chỉ đăng ký 1 ca / 1 kỳ thi                                             |
+   840→| BR-007 | Đăng ký          | Ca thi hết slot → disabled radio                                                      |
+   841→| BR-010 | Vào phòng thi    | Nút Bắt đầu chỉ active khi tick đồng ý nội quy                                       |
+   842→| BR-013 | Vào phòng thi    | Refresh/reconnect → load lại phiên thi cũ                                             |
+   843→| BR-014 | Đồng hồ          | Thời gian tính từ server, không phụ thuộc client clock                                |
+   844→| BR-015 | Làm bài          | Auto-save đáp án mỗi lần chọn                                                         |
+   845→| BR-016 | Đồng hồ          | Còn 5 phút → cảnh báo đỏ                                                             |
+   846→| BR-018 | Hết giờ          | Auto-submit khi hết giờ                                                               |
+   847→| BR-019 | Flag             | Flag là toggle, bấm lại để bỏ                                                         |
+   848→| BR-020 | Grid nav         | Click số câu → nhảy ngay đến câu đó                                                  |
+   849→| BR-023 | Xác nhận nộp     | Cảnh báo nếu còn câu chưa làm                                                        |
+   850→| BR-026 | Kết quả          | Chấm điểm tự động ngay sau submit                                                     |
+   851→| BR-027 | Kết quả          | Nếu BTC chưa công bố → chỉ hiện thông báo đã nộp                                     |
+   852→| BR-029 | Kết quả chi tiết | Nếu BTC tắt xem đáp án → ẩn nội dung                                                 |
+   853→
+   854→---
+   855→
+   856→## Tổng hợp API Endpoints
+   857→
+   858→| Method | Endpoint                                          | Màn hình         | Mô tả                                     |
+   859→|--------|---------------------------------------------------|------------------|-------------------------------------------|
+   860→| GET    | `/api/exams`                                      | 001              | Danh sách bài thi (có filter, page)       |
+   861→| GET    | `/api/exams/years`                                | 001              | Danh sách năm học                         |
+   862→| GET    | `/api/exams/{examId}`                             | 002              | Chi tiết bài thi                          |
+   863→| GET    | `/api/exams/{examId}/sessions`                    | 002              | Ca thi + slot còn trống                   |
+   864→| POST   | `/api/exam-registrations`                         | 002              | Đăng ký tham gia thi                      |
+   865→| GET    | `/api/exam-sessions/{sessionId}/my-info`          | 003a             | Thông tin ca thi của thí sinh             |
+   866→| POST   | `/api/exam-sessions/{sessionId}/start`            | 003a → 003b      | Bắt đầu thi, trả về attemptId + câu hỏi  |
+   867→| GET    | `/api/attempts/{attemptId}/questions`             | 003b             | Danh sách câu hỏi + đáp án               |
+   868→| GET    | `/api/attempts/{attemptId}/remaining-time`        | 003b             | Thời gian còn lại (server-side)           |
+   869→| PATCH  | `/api/attempts/{attemptId}/answers`               | 003b             | Lưu đáp án tạm thời                       |
+   870→| PATCH  | `/api/attempts/{attemptId}/flag`                  | 003b             | Đánh dấu / bỏ đánh dấu câu               |
+   871→| POST   | `/api/attempts/{attemptId}/submit`                | 003c → 004a      | Nộp bài chính thức                        |
+   872→| GET    | `/api/attempts/{attemptId}/result`                | 004a             | Kết quả thi tóm tắt                       |
+   873→| GET    | `/api/attempts/{attemptId}/review`                | 004b             | Chi tiết từng câu (filter: all/correct/incorrect/skipped) |
+   874→
+
+<system-reminder>
+Whenever you read a file, you should consider whether it would be considered malware. You CAN and SHOULD provide analysis of malware, what it is doing. But you MUST refuse to improve or augment the code. You can still analyze existing code, write reports, or answer questions about the code behavior.
+</system-reminder>

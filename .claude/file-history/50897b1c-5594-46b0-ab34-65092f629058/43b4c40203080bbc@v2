@@ -1,0 +1,113 @@
+# 2. Phân tích hiện trạng & yêu cầu
+
+> **Chương 2 — Problem Analysis**
+> VMS AI-Powered Surveillance System | KEFICO-HYUNDAI
+
+---
+
+## 2.1 Hệ thống giám sát hiện có
+
+KEFICO-HYUNDAI hiện sử dụng hệ thống camera giám sát Hanwha với quy mô lớn, phục vụ an ninh toàn nhà máy sản xuất ô tô.
+
+### 2.1.1 Bảng thành phần hệ thống
+
+| Thành phần | Mô tả | Số lượng / Thông số |
+|-----------|-------|---------------------|
+| Camera outdoor | Hanwha 360, lắp tại hàng rào & khu vực ngoài trời | 20 camera |
+| Camera indoor | Hanwha 360, lắp tại xưởng sản xuất & khu vực nội bộ | 300+ camera |
+| NVR (Network Video Recorder) | Lưu trữ video liên tục | Lưu trữ 90 ngày |
+| Phần mềm giám sát | Hanwha native CMS | Chỉ hiển thị & playback |
+| Nhân lực giám sát | Bảo vệ theo dõi thủ công | thủ công |
+| Phân tích AI | Không có | — |
+
+### 2.1.2 Sơ đồ luồng hiện tại
+
+![Sơ đồ luồng hiện tại](kientruc-problem.drawio.svg)
+
+**Hạn chế chính:** Toàn bộ chuỗi phát hiện — phản ứng phụ thuộc vào con người. Không có bất kỳ lớp phân tích tự động nào giữa camera và người vận hành.
+
+---
+
+## 2.2 Scope AI Phase 1: 20 Camera Outdoor
+
+### 2.2.1 Phạm vi triển khai
+
+Phase 1 tập trung vào **20 camera outdoor** hiện có, bao gồm:
+
+- Khu vực hàng rào bao quanh nhà máy
+- Khu vực xung quanh nhà máy
+
+### 2.2.2 Lý do chọn 20 camera outdoor cho Phase 1
+
+| Tiêu chí | Giải thích |
+|----------|-----------|
+| **Rủi ro an ninh cao nhất** | Khu vực outdoor/hàng rào là tuyến phòng thủ đầu tiên — nơi xâm nhập trái phép xảy ra |
+| **ROI rõ ràng** | Giảm ngay nhân lực giám sát outdoor, kết quả đo lường được trong 1–2 tháng |
+| **Đã kiểm chứng hiệu năng** | Benchmark thực tế: server xử lý 25+ camera realtime đồng thời. 20 camera = 80% công suất đã test — vùng an toàn vận hành |
+| **Không gián đoạn sản xuất** | Camera outdoor hoạt động độc lập, triển khai không ảnh hưởng dây chuyền sản xuất |
+| **Nền tảng mở rộng** | Kiến trúc Phase 1 thiết kế sẵn để scale lên 300+ camera indoor ở các phase sau |
+
+---
+
+## 2.3 Pain Points — Phân tích định lượng
+
+### 2.3.1 False Alarm
+
+Hệ thống NVR hiện tại không có khả năng phân biệt người với động vật, và gây báo động giả do cây cối, gió. Bảo vệ phải kiểm tra thủ công từng cảnh báo để xác định có sự cố thật hay không.
+
+### 2.3.2 Chi phí nhân công giám sát
+
+Bảo vệ phải trực liên tục theo ca để theo dõi màn hình camera thủ công 24/7. Hiệu quả giám sát phụ thuộc hoàn toàn vào sự tập trung của người vận hành và không thể đảm bảo nhất quán trong suốt ca trực.
+
+### 2.3.3 Thời gian phản ứng sự cố
+
+Toàn bộ chuỗi phát hiện — phản ứng phụ thuộc vào bảo vệ đang theo dõi đúng camera vào đúng thời điểm. Khi phát hiện sự cố, bảo vệ cần xác minh thủ công rồi mới điều phối xử lý, dẫn đến thời gian phản ứng chậm — đặc biệt nguy hiểm trong các tình huống xâm nhập hoặc cháy nổ.
+
+---
+
+## 2.4 Yêu cầu AI — 6 tính năng phân tích
+
+| # | Tính năng | Mô tả chi tiết | Độ ưu tiên | Kịch bản áp dụng |
+|---|----------|-----------------|-----------|-------------------|
+| 1 | **Phát hiện người** (Person Detection) | Nhận diện người xuất hiện trong vùng giám sát, phân biệt với vật thể khác (xe, động vật) | Cao | Giám sát hàng rào, phát hiện người lạ ngoài giờ làm việc |
+| 2 | **Phát hiện phương tiện** (Vehicle Detection) | Nhận diện xe ô tô, xe tải, xe máy ra vào khu vực | Cao | Kiểm soát xe ra vào cổng phụ, phát hiện xe lạ |
+| 3 | **Xâm nhập vùng cấm** (Intrusion Detection) | Cảnh báo khi người/phương tiện đi vào vùng hạn chế đã cấu hình | Cao | Vùng cấm được định nghĩa trước trên hệ thống |
+| 4 | **Vượt hàng rào ảo** (Virtual Tripwire) | Phát hiện đối tượng vượt qua đường ranh giới ảo theo hướng xác định | Cao | Hàng rào nhà máy, ranh giới khu vực sản xuất |
+| 5 | **Tụ tập đông người** (Crowd Detection) | Cảnh báo khi phát hiện nhóm người tập trung bất thường vượt ngưỡng | Trung bình | Phát hiện tụ tập bất thường trong vùng quan sát |
+| 6 | **Phát hiện lửa & khói** (Fire & Smoke Detection) | Nhận diện ngọn lửa hoặc cột khói trong khung hình | Cao | Cảnh báo cháy nổ sớm tại kho, bãi xe, khu vực ngoài trời |
+
+---
+
+## 2.5 Yêu cầu đầu ra hệ thống
+
+Hệ thống AI sau khi triển khai phải đáp ứng các yêu cầu đầu ra sau:
+
+### 2.5.1 Cảnh báo realtime
+
+| Yêu cầu | Thông số |
+|----------|---------|
+| Độ trễ phát hiện (latency) | < 3 giây từ lúc sự kiện xảy ra đến khi cảnh báo hiển thị |
+| Kênh cảnh báo | Dashboard web, push notification, tích hợp Alarm relay |
+| Nội dung cảnh báo | Loại sự kiện, camera ID, vị trí, ảnh chụp, timestamp, mức độ nghiêm trọng |
+| Hoạt động 24/7 | Hệ thống AI chạy liên tục, không cần can thiệp thủ công |
+
+### 2.5.2 Ghi nhận & truy vết
+
+| Yêu cầu | Thông số |
+|----------|---------|
+| Lưu trữ sự kiện | Toàn bộ event log lưu database, tìm kiếm theo thời gian/loại/camera |
+| Ảnh & video clip | Tự động lưu snapshot + video clip 10–30 giây trước và sau sự kiện |
+| Báo cáo | Thống kê sự kiện theo ngày/tuần/tháng, phân loại theo loại cảnh báo |
+
+### 2.5.3 Tích hợp & vận hành
+
+| Yêu cầu | Thông số |
+|----------|---------|
+| Tương thích camera | Kết nối trực tiếp với hệ thống Hanwha hiện có qua RTSP |
+| Giao diện quản trị | Web-based dashboard, cấu hình vùng giám sát kéo thả |
+| Uptime | >= 99.5% |
+| Khả năng mở rộng | Kiến trúc hỗ trợ scale lên 300+ camera cho các phase tiếp theo |
+
+---
+
+[<< Quay về Mục lục](index.md) | [Tiếp: Kiến trúc hệ thống >>](02-system-architecture.md)

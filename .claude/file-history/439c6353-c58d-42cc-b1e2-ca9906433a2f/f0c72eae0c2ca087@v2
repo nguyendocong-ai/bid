@@ -1,0 +1,316 @@
+# Yêu cầu hệ thống chi tiết
+
+> **Chương 2b — Detailed Requirements**
+> VMS AI-Powered Surveillance System | KEFICO-HYUNDAI
+
+---
+
+Chương trước đã xác lập bức tranh tổng thể: hệ thống hiện tại đang thiếu hoàn toàn lớp phân tích tự động, và 6 tính năng AI được chọn để giải quyết các pain point quan trọng nhất tại 20 camera outdoor.
+
+Chương này đi sâu hơn một bước — **chi tiết hóa từng yêu cầu** dựa trên kết quả thảo luận kỹ thuật nội bộ, đối chiếu với trạng thái hiện tại của VMS Core, và ghi nhận rõ những điểm còn cần xác nhận với khách hàng trước khi bắt đầu triển khai.
+
+---
+
+## Tính năng chức năng (Functional Requirements)
+
+### FR-01 — Phát hiện người & lọc báo động giả
+
+Yêu cầu cốt lõi của toàn bộ hệ thống. Phát hiện người là nền tảng cho hầu hết các tính năng phía sau — nếu lớp này không đủ chính xác, mọi cảnh báo phía trên đều bị ảnh hưởng theo.
+
+Điểm khó nhất không phải là phát hiện người, mà là **lọc bỏ những thứ trông giống người nhưng không phải**: cây cối xào xạc khi có gió, bóng đổ khi mây che nắng, hoặc động vật nhỏ đi qua. Với camera outdoor 24/7, tỷ lệ false alarm cao sẽ khiến bảo vệ mất niềm tin vào hệ thống và bỏ qua cảnh báo — đây chính xác là tình trạng mà giải pháp này cần khắc phục.
+
+| ID | Yêu cầu | Mức ưu tiên |
+|----|---------|-------------|
+| FR-01-01 | Phát hiện người trong khung hình với bounding box và confidence score | Must Have |
+| FR-01-02 | Phân biệt người với động vật (chó, mèo, trâu, bò) | Must Have |
+| FR-01-03 | Lọc bỏ false alarm do cây cối, bóng đổ, ánh sáng thay đổi | Must Have |
+| FR-01-04 | Tùy chỉnh ngưỡng confidence (threshold) per-camera | Must Have |
+| FR-01-05 | Tùy chỉnh vùng quan sát (ROI) per-camera | Must Have |
+| FR-01-06 | Tùy chỉnh thời gian duy trì alert (cooldown): 2–5 giây | Should Have |
+| FR-01-07 | Tracking người liên tục giữa các frame (gán tracking ID) | Must Have |
+
+**Trạng thái kỹ thuật:**
+Model YOLOv8 đã production-ready, tracker NvDCF đã tích hợp. Tuy nhiên, để đạt false positive < 5% trong điều kiện thực tế tại Kefico — cây xanh nhiều, ánh sáng IR ban đêm — cần dành **1–2 tuần fine-tuning** sau khi khảo sát hiện trường. Cơ chế lọc false alarm kết hợp rule-based filter (minimum dwell time + tracker) với confidence threshold, có thể cấu hình per-camera thông qua Admin panel.
+
+Riêng phần phân biệt động vật: chó/mèo đạt ~90% precision với model hiện tại; trâu/bò chưa có dataset training — cần xác nhận với khách hàng (xem [QA-01](#qa-01--phát-hiện-động-vật-loại-nào)).
+
+---
+
+### FR-02 — Phát hiện & phân loại phương tiện
+
+Bên cạnh người, phương tiện là đối tượng giám sát quan trọng thứ hai tại khu vực hàng rào và cổng phụ. Yêu cầu không chỉ là phát hiện có xe hay không, mà còn cần biết **loại xe gì** để áp dụng quy tắc cảnh báo phù hợp.
+
+| ID | Yêu cầu | Mức ưu tiên |
+|----|---------|-------------|
+| FR-02-01 | Phát hiện và phân loại: xe máy, ô tô (car), xe tải (truck) | Must Have |
+| FR-02-02 | Tracking phương tiện liên tục giữa các frame | Must Have |
+| FR-02-03 | Ước lượng tốc độ phương tiện ở mức tương đối (nhanh / chậm) | Should Have |
+| FR-02-04 | Phát hiện thùng xe tải bị mở | Could Have |
+
+**Trạng thái kỹ thuật:**
+Phân loại xe máy / car / truck đã được YOLOv8 hỗ trợ, cần fine-tune thêm với dữ liệu thực tế tại cổng nhà máy.
+
+Về tốc độ: ước lượng km/h chính xác đòi hỏi camera calibration per-camera (tiêu cự, góc, chiều cao lắp đặt) và vẫn có sai số cố hữu ±10–15% với phương pháp vision-based. Trong Phase 1, mục tiêu thực tế hơn là **phân loại nhanh/chậm** dựa trên pixel displacement — đủ để cảnh báo phương tiện di chuyển bất thường.
+
+Phát hiện thùng xe mở là bài toán fine-grained detection chưa có dataset tại Kefico. Đề xuất đưa vào backlog, triển khai sau khi thu thập được dữ liệu thực địa.
+
+---
+
+### FR-03 — Phát hiện xâm nhập vùng cấm (Zone Intrusion)
+
+Cho phép admin vẽ trực tiếp lên camera feed các **vùng hạn chế** — khu vực không được phép tiếp cận ngoài giờ quy định, hoặc vùng nguy hiểm thường trực. Hệ thống cảnh báo ngay khi bất kỳ đối tượng nào bước vào.
+
+| ID | Yêu cầu | Mức ưu tiên |
+|----|---------|-------------|
+| FR-03-01 | Vẽ vùng cấm dạng đa giác (polygon) trực tiếp trên camera feed | Must Have |
+| FR-03-02 | Hỗ trợ nhiều vùng cấm per-camera | Must Have |
+| FR-03-03 | Cảnh báo khi bất kỳ đối tượng nào đi vào vùng | Must Have |
+| FR-03-04 | Cấu hình loại đối tượng trigger (người / phương tiện / tất cả) | Should Have |
+| FR-03-05 | Hỗ trợ vùng ngoại lệ bên trong (kết hợp FR-11) | Should Have |
+
+**Trạng thái kỹ thuật:** Module Zone Intrusion (point-in-polygon check) đã có sẵn trong VMS Core — **OK**.
+
+---
+
+### FR-04 — Phát hiện vượt hàng rào ảo (Virtual Tripwire)
+
+Trong khi Zone Intrusion kiểm tra ai đang *ở trong* vùng cấm, Tripwire quan tâm đến hành động *vượt qua* — phân biệt được hướng di chuyển (vào hay ra) và có thể cấu hình để chỉ cảnh báo một hướng cụ thể.
+
+| ID | Yêu cầu | Mức ưu tiên |
+|----|---------|-------------|
+| FR-04-01 | Vẽ đường tripwire trực tiếp trên camera feed | Must Have |
+| FR-04-02 | Cấu hình hướng vi phạm (một chiều / hai chiều) | Must Have |
+| FR-04-03 | Cảnh báo khi đối tượng vượt qua theo hướng vi phạm | Must Have |
+| FR-04-04 | Cảnh báo dựa trên vị trí người trong/ngoài hàng rào (từ trong ra / từ ngoài vào) | Could Have |
+
+**Trạng thái kỹ thuật:** Module Line Crossing đã có sẵn trong VMS Core — **OK**.
+
+FR-04-04 dùng **side-of-line check** trên bounding box của người để xác định ai đang đứng phía nào của tripwire, kết hợp với hướng di chuyển để phân loại "vào" hay "ra". Lưu ý: hướng tiếp cận dùng vị trí *người* — không phải detect đồ vật qua hàng rào (không khả thi, bỏ qua). Cần xác nhận thêm với khách hàng về hướng cần cảnh báo (xem [QA-02](#qa-02--ngườitrong-ngoài-hàng-rào-chi-tiết-hóa)).
+
+---
+
+### FR-05 — Phát hiện tụ tập đông người (Crowd Detection)
+
+Cảnh báo khi số người trong một vùng quan sát vượt ngưỡng — hữu ích để phát hiện tụ tập bất thường, biểu tình tự phát, hoặc khu vực nguy hiểm đông người ngoài giờ làm việc.
+
+| ID | Yêu cầu | Mức ưu tiên |
+|----|---------|-------------|
+| FR-05-01 | Đếm số người trong vùng ROI theo thời gian thực | Must Have |
+| FR-05-02 | Tùy chỉnh ngưỡng cảnh báo (số người tối thiểu) | Must Have |
+| FR-05-03 | Cấu hình ngưỡng khác nhau cho từng camera | Must Have |
+| FR-05-04 | Cấu hình cảnh báo theo khung giờ (time schedule) | Should Have |
+
+**Trạng thái kỹ thuật:** Module Crowd Counting đã có sẵn trong VMS Core. Rule Engine hỗ trợ time_schedule per-rule. Cần xác nhận thêm logic trigger mong muốn — số người tức thời hay tích lũy theo thời gian (xem [QA-03](#qa-03--crowd-detection-tiêu-chí-cảnh-báo)).
+
+---
+
+### FR-06 — Phát hiện lửa & khói (Fire & Smoke Detection)
+
+Tính năng có mức độ ưu tiên cao nhất về an toàn. Phát hiện sớm lửa hoặc khói — dù chỉ vài phút trước khi hệ thống sprinkler kích hoạt — có thể tạo ra sự khác biệt đáng kể trong các tình huống cháy tại kho, bãi xe ngoài trời.
+
+| ID | Yêu cầu | Mức ưu tiên |
+|----|---------|-------------|
+| FR-06-01 | Phát hiện lửa trong khung hình camera | Must Have |
+| FR-06-02 | Phát hiện khói trong khung hình camera | Must Have |
+| FR-06-03 | Khoanh vùng (bounding box) màu đỏ/vàng tại vùng phát hiện | Must Have |
+| FR-06-04 | Kích hoạt cảnh báo âm thanh khi phát hiện | Must Have |
+| FR-06-05 | Lưu sự kiện: snapshot + video clip, timestamp | Must Have |
+
+**Trạng thái kỹ thuật:** Model Fire/Smoke Detection đã tích hợp trong VMS Core PGIE, đã phát hiện được cả lửa lẫn khói. Tuy nhiên, để giảm false positive tại môi trường nhà máy (hơi nước, bụi trắng dễ bị nhầm là khói), cần thu thập thêm mẫu thực tế — đề xuất dành 3–5 ngày lấy dataset tại bãi đỗ xe, kho ngoài trời và khu vực xử lý nguyên liệu.
+
+---
+
+### FR-07 — Giám sát nhiệt độ liên tục (Thermal Monitoring)
+
+Tích hợp dữ liệu từ camera nhiệt để giám sát nhiệt độ max/min liên tục trên vùng quan sát, hỗ trợ phát hiện sớm điểm nóng bất thường trước khi dẫn đến sự cố.
+
+| ID | Yêu cầu | Mức ưu tiên |
+|----|---------|-------------|
+| FR-07-01 | Hiển thị nhiệt độ max/min liên tục trên giao diện | Should Have |
+| FR-07-02 | Click vào điểm bất kỳ trên feed để đọc nhiệt độ tại điểm đó | Should Have |
+| FR-07-03 | Hiển thị phổ màu nhiệt (rainbow, iron, grayscale...) | Should Have |
+| FR-07-04 | Cảnh báo khi nhiệt độ vượt ngưỡng định nghĩa | Could Have |
+
+**Trạng thái kỹ thuật:** Toàn bộ FR-07 phụ thuộc vào SDK camera nhiệt — **chưa có solution**. Camera Hanwha 360 outdoor hiện tại là camera quang học, không phải camera nhiệt. Cần khảo sát hiện trường để xác định khách hàng đã có camera nhiệt chưa, nếu chưa sẽ đề xuất 2–3 model phù hợp (xem [QA-04](#qa-04--camera-nhiệt-thermal-camera)).
+
+---
+
+### FR-08 — Giao diện đa chế độ hiển thị
+
+Operator cần khả năng chuyển đổi nhanh giữa các chế độ hiển thị khác nhau tùy điều kiện quan sát — ban ngày dùng màu, ban đêm có thể chuyển đen trắng để tăng tương phản, hoặc xem phổ nhiệt nếu có camera nhiệt.
+
+| ID | Yêu cầu | Mức ưu tiên |
+|----|---------|-------------|
+| FR-08-01 | Chuyển đổi hiển thị: chế độ màu / đen trắng | Should Have |
+| FR-08-02 | Chuyển đổi chế độ phổ nhiệt (nếu có camera nhiệt) | Could Have |
+| FR-08-03 | Chuyển chế độ không gây gián đoạn stream | Must Have |
+
+**Trạng thái kỹ thuật:** Xử lý hoàn toàn ở **client-side** — browser decode video, sau đó apply color transform trực tiếp trên frame qua **WebGL shader**. Không tác động đến backend pipeline, không re-encode, server chỉ stream một lần duy nhất.
+
+---
+
+### FR-09 — Cảnh báo 2 mức (Dual-level Alert)
+
+Không phải mọi cảnh báo đều nghiêm trọng như nhau. Một đối tượng mà AI phát hiện với confidence 60% cần được xử lý khác với confidence 95%. Hệ thống phân loại thành 2 mức rõ ràng để Operator ưu tiên phản ứng đúng cách.
+
+| ID | Yêu cầu | Mức ưu tiên |
+|----|---------|-------------|
+| FR-09-01 | Mức 1 — Warning: confidence thấp hơn, bounding box màu vàng | Must Have |
+| FR-09-02 | Mức 2 — Alert: confidence cao hơn, bounding box màu đỏ | Must Have |
+| FR-09-03 | Tùy chỉnh ngưỡng phân loại mức 1 / mức 2 per-event-type | Should Have |
+| FR-09-04 | Hành động khác nhau theo mức (chỉ log / log + âm thanh + notification) | Should Have |
+
+**Trạng thái kỹ thuật:** Logic phân mức được thực hiện tại Rule Engine (post-processing). Ngưỡng confidence cụ thể cho mỗi mức sẽ được xác định sau quá trình fine-tuning thực tế.
+
+---
+
+### FR-10 — Kiểm tra nhiệt độ theo điểm
+
+Sub-requirement của FR-07, tách riêng do có tính năng tương tác UI độc lập. Operator có thể click vào bất kỳ điểm nào trên feed camera nhiệt để đọc nhiệt độ tức thời tại vị trí đó — hữu ích khi cần kiểm tra nhanh một điểm nghi ngờ mà không cần đọc toàn bộ heatmap.
+
+**Trạng thái kỹ thuật:** Chưa có solution — phụ thuộc vào SDK camera nhiệt (xem FR-07 và [QA-04](#qa-04--camera-nhiệt-thermal-camera)).
+
+---
+
+### FR-11 — Vùng ngoại lệ (Exception Zone)
+
+Trong thực tế triển khai, hiếm khi một vùng giám sát hoàn toàn đồng nhất. Ví dụ: một khu vực hàng rào cần giám sát chặt, nhưng bên trong có chòi bảo vệ hoặc đường đi nội bộ mà bảo vệ thường qua lại hợp lệ. Exception Zone cho phép định nghĩa vùng con được miễn trừ cảnh báo.
+
+| ID | Yêu cầu | Mức ưu tiên |
+|----|---------|-------------|
+| FR-11-01 | Vẽ vùng ngoại lệ dạng polygon trên camera feed | Must Have |
+| FR-11-02 | Đối tượng trong vùng ngoại lệ không kích hoạt cảnh báo | Must Have |
+| FR-11-03 | Hỗ trợ nhiều vùng ngoại lệ per-camera | Should Have |
+| FR-11-04 | Kết hợp với FR-03 (Intrusion), FR-04 (Tripwire), FR-05 (Crowd) | Must Have |
+
+**Trạng thái kỹ thuật:** Logic đã được thiết kế trong Zone Config — **OK**.
+
+---
+
+### FR-12 — Cảnh báo âm thanh & ghi nhận sự kiện
+
+Hai yêu cầu đi liền nhau: khi có sự kiện, hệ thống vừa cần **thông báo ngay lập tức** (âm thanh) vừa cần **lưu lại đầy đủ** để tra cứu, báo cáo, và xử lý sau.
+
+| ID | Yêu cầu | Mức ưu tiên |
+|----|---------|-------------|
+| FR-12-01 | Phát âm thanh bíp/còi tại client dashboard khi có cảnh báo | Must Have |
+| FR-12-02 | Lưu sự kiện vào database: loại, camera, timestamp, confidence, snapshot | Must Have |
+| FR-12-03 | Lưu video clip 10–30 giây trước/sau sự kiện | Must Have |
+| FR-12-04 | Giao diện tra cứu, lọc sự kiện theo thời gian/camera/loại | Must Have |
+| FR-12-05 | Export báo cáo sự kiện | Should Have |
+
+**Trạng thái kỹ thuật:** Storage schema và Notification Service cần phát triển (trong roadmap VMS Core). Âm thanh bíp thực hiện tại frontend qua Web Audio API khi nhận WebSocket event — không phụ thuộc server. Thiết kế OK, cần implement.
+
+---
+
+## Yêu cầu phi chức năng (Non-functional Requirements)
+
+Các tính năng AI chỉ có giá trị thực tế khi chạy đủ nhanh, đủ chính xác, và đủ ổn định để Operator tin tưởng sử dụng hàng ngày.
+
+### Độ chính xác
+
+| Chỉ tiêu | Mục tiêu | Ghi chú |
+|----------|----------|---------|
+| Precision tổng thể | > 95% | Áp dụng cho person, vehicle, intrusion, tripwire |
+| False Positive Rate | < 5% | Sau fine-tuning 1–2 tuần tại site thực tế |
+| Fire/Smoke Detection | > 90% | Sau khi bổ sung mẫu thực tế |
+| Animal Detection (dog/cat) | ~90% | Model hiện tại; trâu/bò cần thêm data |
+
+### Hiệu năng
+
+| Chỉ tiêu | Mục tiêu | Ghi chú |
+|----------|----------|---------|
+| Inference latency per frame | ≤ 40ms (25 fps) | Đo trên GPU RTX A4000 |
+| Alert latency (sự kiện → dashboard) | < 3 giây | End-to-end |
+| Số camera đồng thời | 20 camera FHD | Benchmark đã kiểm chứng: 25 camera ổn định |
+| Uptime | ≥ 99.5% | ~44 giờ downtime/năm tối đa |
+
+### Người dùng & Phân quyền
+
+Ba role với quyền hạn tách biệt rõ ràng:
+
+| Role | Quyền | Màn hình chính |
+|------|-------|----------------|
+| **Operator** | Xem live feed, xem event log realtime | Phòng giám sát 24/7 |
+| **Manager** | Xem thống kê, báo cáo, lịch sử sự kiện | Dashboard tổng quan |
+| **Admin** | Cấu hình toàn hệ thống: zone, rule, camera, ngưỡng, user | Trang quản trị |
+
+### Bảo mật
+
+Hệ thống vận hành hoàn toàn **nội bộ** — không expose ra internet, không phụ thuộc cloud:
+
+| Yêu cầu | Chi tiết |
+|---------|---------|
+| Deployment | On-premise, không public internet |
+| Authentication | Đăng nhập bắt buộc, session token |
+| Authorization | RBAC theo 3 role trên |
+| Network isolation | VLAN riêng, không truy cập từ ngoài |
+| Audit log | Ghi nhận hành động quan trọng của Admin |
+
+### Bản quyền & License
+
+Một điểm cần chú ý trước khi ký hợp đồng thương mại:
+
+| Thành phần | License | Ghi chú |
+|-----------|---------|---------|
+| **YOLOv8** | AGPL-3.0 | Cần commercial license từ Ultralytics nếu phân phối thương mại |
+| **DFINE model** | Apache 2.0 | Alternative an toàn hơn về mặt thương mại |
+| **DeepStream SDK** | NVIDIA EULA (miễn phí) | — |
+| **TensorRT** | NVIDIA EULA (miễn phí) | — |
+| **MediaMTX** | MIT | Tự do thương mại |
+
+> Nếu phần mềm được đóng gói và phân phối cho khách hàng, cần làm rõ với Ultralytics hoặc chuyển sang DFINE để tránh rủi ro pháp lý về sau.
+
+### Procurement
+
+Mô hình mua sắm phần cứng server cần được xác nhận trước khi ký hợp đồng:
+
+| Phương án | Ưu điểm | Nhược điểm | Phù hợp khi |
+|-----------|---------|-----------|------------|
+| **Mua server** | Chủ động, không phụ thuộc vendor | Chi phí ban đầu lớn | Dài hạn 3–5 năm+ |
+| **Thuê server** | Chi phí ban đầu thấp, linh hoạt | Tổng chi phí cao hơn dài hạn | Pilot, chưa chắc chắn scale |
+
+Chi tiết tại [Chương 7 — Cost Estimate](07-cost-estimate.md).
+
+---
+
+## Điểm cần xác nhận với khách hàng
+
+Phần này tổng hợp các điểm còn mở — cần làm rõ trong giai đoạn Site Survey (Tuần 1) hoặc trước khi ký hợp đồng — để tránh thay đổi phạm vi giữa chừng.
+
+### QA-01 — Phát hiện động vật: loại nào?
+
+Model hiện tại nhận diện chó/mèo đạt ~90% precision. Trâu/bò chưa có dataset. Nếu khu vực nhà máy có xuất hiện các loài khác, cần xác nhận sớm để lên kế hoạch thu thập data và retrain (2–4 tuần thêm).
+
+### QA-02 — Người trong/ngoài hàng rào: chi tiết hóa
+
+Cần cảnh báo theo hướng nào?
+- **(A)** Người bên ngoài tiếp cận/vượt vào trong
+- **(B)** Người bên trong vượt ra ngoài
+- **(C)** Cả hai hướng
+
+Về mặt kỹ thuật, cả ba đều khả thi bằng side-of-line check trên bounding box người, build trên Tripwire sẵn có.
+
+### QA-03 — Crowd Detection: tiêu chí trigger
+
+- **(A)** Số người tức thời trong vùng vượt ngưỡng N?
+- **(B)** Số người tích lũy trong X giây vượt ngưỡng?
+- **(C)** Kết hợp cả hai?
+
+### QA-04 — Camera nhiệt
+
+Khách hàng hiện có camera nhiệt không? Nếu có, model cụ thể là gì — cần kiểm tra SDK có cung cấp pixel temperature data không. Nếu chưa có, sẽ đề xuất 2–3 model phù hợp trong giai đoạn khảo sát.
+
+### QA-05 — Cảnh báo âm thanh: phát tại đâu?
+
+- **(A)** Loa vật lý gắn với server/relay (cần thêm hardware)
+- **(B)** Loa máy tính tại phòng giám sát qua browser (Web Audio API — đơn giản hơn)
+- **(C)** Cả hai
+
+### QA-06 — Procurement: mua hay thuê server?
+
+Cần xác nhận trước khi lập bảng chi phí chi tiết.
+
+---
+
+*Các điểm trên sẽ được giải quyết và cập nhật vào tài liệu trong giai đoạn **Tuần 1 — Site Survey & Technical Design**. Xem lộ trình chi tiết tại [Chương 6 — Deployment Plan](06-deployment-plan.md).*

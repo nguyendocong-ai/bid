@@ -1,0 +1,1242 @@
+     1→     1→---
+     2→     2→title: "WF-02: Tích hợp hệ thống Sở GDĐT"
+     3→     3→cluster: "GDĐT Integration"
+     4→     4→updated: 2026-03-11
+     5→     5→---
+     6→     6→
+     7→     7→# WF-02: Tích hợp hệ thống Sở GDĐT
+     8→     8→
+     9→     9→## Tổng quan
+    10→    10→
+    11→    11→Cụm màn hình này phục vụ nhóm chức năng **"Nâng cấp một số chức năng và tích hợp dữ liệu với hệ thống quản lý trường học Sở GD&ĐT"**. Dữ liệu được đồng bộ 2 chiều giữa hệ thống nhà trường và hệ thống Sở qua LGSP/NGSP.
+    12→    12→
+    13→    13→### Danh sách màn hình
+    14→    14→
+    15→    15→| Mã | Tên màn hình | Nhóm chức năng |
+    16→    16→|----|-------------|----------------|
+    17→    17→| SCR-02-001 | Danh sách lớp học | Quản lý lớp học |
+    18→    18→| SCR-02-002 | Danh sách học sinh trong lớp | Quản lý học sinh |
+    19→    19→| SCR-02-003 | Cấu hình điểm rèn luyện – Danh sách | Điểm rèn luyện |
+    20→    20→| SCR-02-004 | Cấu hình điểm rèn luyện – Form thêm/sửa | Điểm rèn luyện |
+    21→    21→| SCR-02-005 | Nhập điểm rèn luyện – Form từng học sinh | Điểm rèn luyện |
+    22→    22→| SCR-02-006 | Import điểm rèn luyện từ Excel | Điểm rèn luyện |
+    23→    23→| SCR-02-007 | Cấu hình học bổng – Mức học bổng | Học bổng |
+    24→    24→| SCR-02-008 | Cấu hình học bổng – Đợt xét tuyển | Học bổng |
+    25→    25→| SCR-02-009 | Danh sách học sinh đạt học bổng | Học bổng |
+    26→    26→| SCR-02-010 | Kết nối & Đồng bộ GDĐT – Cấu hình kết nối | Tích hợp GDĐT |
+    27→    27→| SCR-02-011 | Kết nối & Đồng bộ GDĐT – Kích hoạt đồng bộ | Tích hợp GDĐT |
+    28→    28→| SCR-02-012 | Lịch sử đồng bộ / Log | Tích hợp GDĐT |
+    29→    29→
+    30→    30→### Actors
+    31→    31→
+    32→    32→- **CBQL** – Cán bộ quản lý nhà trường (vai trò chính)
+    33→    33→- **Hệ thống** – Tiến trình tự động đồng bộ dữ liệu
+    34→    34→- **Sở GD&ĐT** – Hệ thống bên ngoài (LGSP/NGSP gateway)
+    35→    35→
+    36→    36→---
+    37→    37→
+    38→    38→## SCR-02-001: Danh sách lớp học
+    39→    39→
+    40→    40→### Mô tả
+    41→    41→Màn hình trung tâm để CBQL xem, lọc toàn bộ danh sách lớp học. Hỗ trợ lọc theo **năm học**, **khối học**, **tên lớp** và phân trang kết quả.
+    42→    42→
+    43→    43→### Actors
+    44→    44→- CBQL
+    45→    45→
+    46→    46→### Layout
+    47→    47→
+    48→    48→```
+    49→    49→╔══════════════════════════════════════════════════════════════════════════════╗
+    50→    50→║  🏫 HỆ THỐNG QUẢN LÝ TRƯỜNG HỌC           [👤 Nguyễn Văn A ▼] [🔔] [Đăng xuất] ║
+    51→    51→╠══════════════════════════════════════════════════════════════════════════════╣
+    52→    52→║  Sidebar          ║  QUẢN LÝ LỚP HỌC                                         ║
+    53→    53→║  ─────────────    ║  ─────────────────────────────────────────────────────── ║
+    54→    54→║  📊 Dashboard     ║                                                           ║
+    55→    55→║  🏫 Lớp học  ◀    ║  ┌─ THANH LỌC ──────────────────────────────────────────┐ ║
+    56→    56→║  👨‍🎓 Học sinh     ║  │  Năm học: [2024-2025          ▼]                       │ ║
+    57→    57→║  📝 Điểm RL       ║  │  Khối:    [Tất cả             ▼]  Tên lớp: [________]  │ ║
+    58→    58→║  🎓 Học bổng      ║  │                         [🔍 Tìm kiếm]  [↺ Làm mới]    │ ║
+    59→    59→║  🔗 Tích hợp GD   ║  └──────────────────────────────────────────────────────┘ ║
+    60→    60→║  ⚙️  Cấu hình     ║                                                           ║
+    61→    61→║                   ║  Hiển thị: [10 ▼] bản ghi/trang          Tổng: 24 lớp   ║
+    62→    62→║                   ║                                                           ║
+    63→    63→║                   ║  ┌────────────────────────────────────────────────────────┐ ║
+    64→    64→║                   ║  │ STT │ Tên lớp  │ Khối │ Năm học   │ Sĩ số │ GVCN      │ ║
+    65→    65→║                   ║  ├─────┼──────────┼──────┼───────────┼───────┼───────────┤ ║
+    66→    66→║                   ║  │  1  │ 10A1   ▲▼│  10  │ 2024-2025 │  38   │ Trần T. B │ ║
+    67→    67→║                   ║  │  2  │ 10A2   ▲▼│  10  │ 2024-2025 │  40   │ Lê T. C   │ ║
+    68→    68→║                   ║  │  3  │ 10A3   ▲▼│  10  │ 2024-2025 │  37   │ Phạm V. D │ ║
+    69→    69→║                   ║  │  4  │ 11B1   ▲▼│  11  │ 2024-2025 │  39   │ Ngô T. E  │ ║
+    70→    70→║                   ║  │  5  │ 11B2   ▲▼│  11  │ 2024-2025 │  38   │ Vũ V. F   │ ║
+    71→    71→║                   ║  │ ... │ ...      │ ...  │ ...       │  ...  │ ...       │ ║
+    72→    72→║                   ║  └────────────────────────────────────────────────────────┘ ║
+    73→    73→║                   ║                                                           ║
+    74→    74→║                   ║  [◀ Trước]  Trang 1 / 3  [Sau ▶]    Tổng: 24 bản ghi    ║
+    75→    75→╚══════════════════════════════════════════════════════════════════════════════╝
+    76→    76→```
+    77→    77→
+    78→    78→### Danh sách Components
+    79→    79→
+    80→    80→| Component | Loại | Mô tả |
+    81→    81→|-----------|------|-------|
+    82→    82→| Dropdown Năm học | Select | Lọc theo năm học (2023-2024, 2024-2025...) |
+    83→    83→| Dropdown Khối | Select | Lọc theo khối (10, 11, 12 / Tất cả) |
+    84→    84→| Ô tìm kiếm Tên lớp | Text Input | Nhập tên lớp để lọc, autocomplete |
+    85→    85→| Nút Tìm kiếm | Button (primary) | Kích hoạt lọc |
+    86→    86→| Nút Làm mới | Button (secondary) | Reset bộ lọc |
+    87→    87→| Dropdown số bản ghi | Select | Chọn 10/20/50/100 bản ghi/trang |
+    88→    88→| Bảng danh sách | Table | STT, Tên lớp (sortable ▲▼), Khối, Năm học, Sĩ số, GVCN |
+    89→    89→| Phân trang | Pagination | Nút Trước/Sau + thông tin trang hiện tại |
+    90→    90→| Badge tổng số | Text | Hiển thị tổng số lớp |
+    91→    91→| Row click | Action | Click vào hàng → SCR-02-002 |
+    92→    92→
+    93→    93→### Luồng điều hướng
+    94→    94→- **Đến từ:** Dashboard, Sidebar menu "Lớp học"
+    95→    95→- **Đi đến:**
+    96→    96→  - Click vào tên lớp → **SCR-02-002** (Danh sách học sinh trong lớp)
+    97→    97→
+    98→    98→### Business Rules / Validation
+    99→    99→
+   100→   100→| # | Quy tắc |
+   101→   101→|---|---------|
+   102→   102→| BR-01 | Người dùng phải được cấp quyền `VIEW_CLASS_LIST` |
+   103→   103→| BR-02 | Mặc định lọc theo năm học hiện tại khi mở màn hình |
+   104→   104→| BR-03 | Cột "Tên lớp" hỗ trợ sắp xếp A→Z và Z→A |
+   105→   105→| BR-04 | Dropdown số bản ghi: tùy chọn 10 / 20 / 50 / 100, mặc định 10 |
+   106→   106→| BR-05 | Khi không có dữ liệu: hiển thị trạng thái trống "Không có lớp học nào" |
+   107→   107→| BR-06 | Bộ lọc khối chỉ hiển thị khối có trong năm học đã chọn |
+   108→   108→
+   109→   109→### API Endpoints (gợi ý)
+   110→   110→
+   111→   111→```
+   112→   112→GET  /api/v1/classes?schoolYear={year}&grade={grade}&name={name}&page={p}&size={s}
+   113→   113→GET  /api/v1/school-years          # Lấy danh sách năm học
+   114→   114→GET  /api/v1/grades                # Lấy danh sách khối
+   115→   115→```
+   116→   116→
+   117→   117→---
+   118→   118→
+   119→   119→## SCR-02-002: Danh sách học sinh trong lớp học
+   120→   120→
+   121→   121→### Mô tả
+   122→   122→Hiển thị danh sách học sinh thuộc lớp được chọn. Hỗ trợ tìm kiếm theo từ khóa, sắp xếp theo tên (A→Z / Z→A), phân trang và chọn số bản ghi.
+   123→   123→
+   124→   124→### Actors
+   125→   125→- CBQL
+   126→   126→
+   127→   127→### Layout
+   128→   128→
+   129→   129→```
+   130→   130→╔══════════════════════════════════════════════════════════════════════════════╗
+   131→   131→║  🏫 HỆ THỐNG QUẢN LÝ TRƯỜNG HỌC           [👤 Nguyễn Văn A ▼] [🔔] [Đăng xuất] ║
+   132→   132→╠══════════════════════════════════════════════════════════════════════════════╣
+   133→   133→║  Sidebar          ║  DANH SÁCH HỌC SINH LỚP 10A1 (2024-2025)                 ║
+   134→   134→║  ─────────────    ║  ─────────────────────────────────────────────────────── ║
+   135→   135→║  📊 Dashboard     ║  [← Quay lại Danh sách lớp]                              ║
+   136→   136→║  🏫 Lớp học  ◀    ║                                                           ║
+   137→   137→║  👨‍🎓 Học sinh     ║  ┌─ TÌM KIẾM ───────────────────────────────────────────┐ ║
+   138→   138→║  📝 Điểm RL       ║  │  🔍 Nhập tên, mã số học sinh...  [Tìm kiếm] [Làm mới] │ ║
+   139→   139→║  🎓 Học bổng      ║  └──────────────────────────────────────────────────────┘ ║
+   140→   140→║  🔗 Tích hợp GD   ║                                                           ║
+   141→   141→║  ⚙️  Cấu hình     ║  Hiển thị: [10 ▼] bản ghi/trang     Tổng: 38 học sinh   ║
+   142→   142→║                   ║                                                           ║
+   143→   143→║                   ║  ┌──────────────────────────────────────────────────────────┐ ║
+   144→   144→║                   ║  │ STT │ Mã HS    │ Họ và tên     ▲▼ │ Ngày sinh │ Giới tính│ ║
+   145→   145→║                   ║  ├─────┼──────────┼──────────────────┼───────────┼──────────┤ ║
+   146→   146→║                   ║  │  1  │ HS000101 │ Bùi Thị An       │ 02/01/09  │   Nữ     │ ║
+   147→   147→║                   ║  │  2  │ HS000102 │ Đặng Văn Bình    │ 15/03/09  │   Nam    │ ║
+   148→   148→║                   ║  │  3  │ HS000103 │ Hoàng Thị Cúc    │ 20/07/09  │   Nữ     │ ║
+   149→   149→║                   ║  │  4  │ HS000104 │ Lê Minh Đức      │ 08/11/09  │   Nam    │ ║
+   150→   150→║                   ║  │  5  │ HS000105 │ Nguyễn Thị Em    │ 12/04/09  │   Nữ     │ ║
+   151→   151→║                   ║  │ ... │ ...      │ ...              │ ...       │ ...      │ ║
+   152→   152→║                   ║  └──────────────────────────────────────────────────────────┘ ║
+   153→   153→║                   ║                                                           ║
+   154→   154→║                   ║  [◀ Trước]  Trang 1 / 4  [Sau ▶]    Tổng: 38 bản ghi   ║
+   155→   155→╚══════════════════════════════════════════════════════════════════════════════╝
+   156→   156→```
+   157→   157→
+   158→   158→### Danh sách Components
+   159→   159→
+   160→   160→| Component | Loại | Mô tả |
+   161→   161→|-----------|------|-------|
+   162→   162→| Breadcrumb / Back button | Link | "← Quay lại Danh sách lớp" → SCR-02-001 |
+   163→   163→| Tiêu đề màn hình | Heading | Hiển thị "Danh sách học sinh lớp {TênLớp} ({NămHọc})" |
+   164→   164→| Ô tìm kiếm | Text Input | Tìm theo tên hoặc mã học sinh (fuzzy search) |
+   165→   165→| Nút Tìm kiếm | Button (primary) | Kích hoạt tìm kiếm |
+   166→   166→| Nút Làm mới | Button (secondary) | Xoá bộ lọc |
+   167→   167→| Dropdown số bản ghi | Select | 10/20/50/100 bản ghi/trang |
+   168→   168→| Bảng học sinh | Table | STT, Mã HS, Họ và tên (sortable ▲▼), Ngày sinh, Giới tính |
+   169→   169→| Phân trang | Pagination | Trước/Sau + số trang hiện tại |
+   170→   170→| Badge tổng số | Text | Tổng số học sinh trong lớp |
+   171→   171→
+   172→   172→### Luồng điều hướng
+   173→   173→- **Đến từ:** SCR-02-001 (click vào tên lớp)
+   174→   174→- **Đi đến:**
+   175→   175→  - Nút Back → **SCR-02-001**
+   176→   176→
+   177→   177→### Business Rules / Validation
+   178→   178→
+   179→   179→| # | Quy tắc |
+   180→   180→|---|---------|
+   181→   181→| BR-01 | Người dùng phải có quyền `VIEW_STUDENT_LIST` |
+   182→   182→| BR-02 | Tìm kiếm từ khóa: không phân biệt hoa thường, tìm trên cả tên lẫn mã HS |
+   183→   183→| BR-03 | Cột "Họ và tên" hỗ trợ sắp xếp A→Z / Z→A |
+   184→   184→| BR-04 | Khi không có học sinh: hiển thị "Lớp này chưa có học sinh" |
+   185→   185→| BR-05 | Số bản ghi mặc định = 10, các tùy chọn: 10/20/50/100 |
+   186→   186→
+   187→   187→### API Endpoints (gợi ý)
+   188→   188→
+   189→   189→```
+   190→   190→GET  /api/v1/classes/{classId}/students?keyword={kw}&sort={field}&order={asc|desc}&page={p}&size={s}
+   191→   191→```
+   192→   192→
+   193→   193→---
+   194→   194→
+   195→   195→## SCR-02-003: Cấu hình điểm rèn luyện – Danh sách
+   196→   196→
+   197→   197→### Mô tả
+   198→   198→Quản lý danh sách các tiêu chí / cấu hình điểm rèn luyện áp dụng cho học sinh. CBQL có thể xem, thêm mới, sửa, xóa cấu hình; đồng thời nhập điểm, import từ Excel và kết xuất Excel.
+   199→   199→
+   200→   200→### Actors
+   201→   201→- CBQL
+   202→   202→
+   203→   203→### Layout
+   204→   204→
+   205→   205→```
+   206→   206→╔══════════════════════════════════════════════════════════════════════════════╗
+   207→   207→║  🏫 HỆ THỐNG QUẢN LÝ TRƯỜNG HỌC           [👤 Nguyễn Văn A ▼] [🔔] [Đăng xuất] ║
+   208→   208→╠══════════════════════════════════════════════════════════════════════════════╣
+   209→   209→║  Sidebar          ║  CẤU HÌNH ĐIỂM RÈN LUYỆN                                 ║
+   210→   210→║  ─────────────    ║  ─────────────────────────────────────────────────────── ║
+   211→   211→║  📊 Dashboard     ║                                                           ║
+   212→   212→║  🏫 Lớp học       ║  [＋ Thêm mới]   [📥 Import Excel]   [📤 Kết xuất Excel]  ║
+   213→   213→║  👨‍🎓 Học sinh     ║                                                           ║
+   214→   214→║  📝 Điểm RL  ◀    ║  ┌──────────────────────────────────────────────────────────────┐ ║
+   215→   215→║  🎓 Học bổng      ║  │ STT │ Tên tiêu chí          │ Điểm tối đa │ Mô tả  │ Thao tác│ ║
+   216→   216→║  🔗 Tích hợp GD   ║  ├─────┼───────────────────────┼─────────────┼────────┼─────────┤ ║
+   217→   217→║  ⚙️  Cấu hình     ║  │  1  │ Tinh thần học tập      │     30      │ ...    │[✏️][🗑️] │ ║
+   218→   218→║                   ║  │  2  │ Chấp hành kỷ luật       │     25      │ ...    │[✏️][🗑️] │ ║
+   219→   219→║                   ║  │  3  │ Tham gia hoạt động      │     20      │ ...    │[✏️][🗑️] │ ║
+   220→   220→║                   ║  │  4  │ Đạo đức, lối sống       │     25      │ ...    │[✏️][🗑️] │ ║
+   221→   221→║                   ║  │ ... │ ...                     │ ...         │ ...    │         │ ║
+   222→   222→║                   ║  └──────────────────────────────────────────────────────────────┘ ║
+   223→   223→║                   ║                                                           ║
+   224→   224→║                   ║  [◀ Trước]  Trang 1 / 1  [Sau ▶]    Tổng: 4 tiêu chí   ║
+   225→   225→╚══════════════════════════════════════════════════════════════════════════════╝
+   226→   226→```
+   227→   227→
+   228→   228→### Danh sách Components
+   229→   229→
+   230→   230→| Component | Loại | Mô tả |
+   231→   231→|-----------|------|-------|
+   232→   232→| Nút Thêm mới | Button (primary) | Mở SCR-02-004 (form thêm mới) |
+   233→   233→| Nút Import Excel | Button (secondary) | Mở SCR-02-006 (luồng import) |
+   234→   234→| Nút Kết xuất Excel | Button (secondary) | Tải về file Excel điểm rèn luyện |
+   235→   235→| Bảng danh sách | Table | STT, Tên tiêu chí, Điểm tối đa, Mô tả, Thao tác |
+   236→   236→| Nút Sửa (✏️) | Icon Button | Mở SCR-02-004 (form sửa) với dữ liệu đã điền sẵn |
+   237→   237→| Nút Xóa (🗑️) | Icon Button | Hiển thị dialog xác nhận xóa |
+   238→   238→| Phân trang | Pagination | Trước/Sau + số trang |
+   239→   239→
+   240→   240→### Luồng điều hướng
+   241→   241→- **Đến từ:** Sidebar "Điểm rèn luyện"
+   242→   242→- **Đi đến:**
+   243→   243→  - Nút Thêm mới → **SCR-02-004** (mode: Thêm mới)
+   244→   244→  - Nút Sửa → **SCR-02-004** (mode: Cập nhật)
+   245→   245→  - Nút Xóa → **Dialog xác nhận xóa** (inline popup)
+   246→   246→  - Nút Import Excel → **SCR-02-006**
+   247→   247→  - Nút Kết xuất → download file `.xlsx`
+   248→   248→
+   249→   249→### Business Rules / Validation
+   250→   250→
+   251→   251→| # | Quy tắc |
+   252→   252→|---|---------|
+   253→   253→| BR-01 | Quyền `VIEW_TRAINING_POINT_CONFIG` để xem |
+   254→   254→| BR-02 | Quyền `CREATE_TRAINING_POINT_CONFIG` để thêm |
+   255→   255→| BR-03 | Quyền `EDIT_TRAINING_POINT_CONFIG` để sửa |
+   256→   256→| BR-04 | Quyền `DELETE_TRAINING_POINT_CONFIG` để xóa |
+   257→   257→| BR-05 | Xóa: hiện popup "Bạn có chắc muốn xóa?" → Đồng ý / Hủy |
+   258→   258→| BR-06 | Xóa không được phép nếu tiêu chí đang có điểm học sinh đã nhập |
+   259→   259→| BR-07 | Kết xuất Excel: bao gồm tất cả tiêu chí + điểm học sinh theo tiêu chí |
+   260→   260→
+   261→   261→### API Endpoints (gợi ý)
+   262→   262→
+   263→   263→```
+   264→   264→GET    /api/v1/training-point-configs?page={p}&size={s}
+   265→   265→POST   /api/v1/training-point-configs
+   266→   266→PUT    /api/v1/training-point-configs/{id}
+   267→   267→DELETE /api/v1/training-point-configs/{id}
+   268→   268→GET    /api/v1/training-point-configs/export         # Kết xuất Excel
+   269→   269→```
+   270→   270→
+   271→   271→---
+   272→   272→
+   273→   273→## SCR-02-004: Cấu hình điểm rèn luyện – Form Thêm mới / Cập nhật
+   274→   274→
+   275→   275→### Mô tả
+   276→   276→Form modal (hoặc trang riêng) cho phép CBQL thêm mới hoặc chỉnh sửa một tiêu chí cấu hình điểm rèn luyện.
+   277→   277→
+   278→   278→### Actors
+   279→   279→- CBQL
+   280→   280→
+   281→   281→### Layout
+   282→   282→
+   283→   283→```
+   284→   284→╔══════════════════════════════════════════════════════════════════════╗
+   285→   285→║          CẤU HÌNH ĐIỂM RÈN LUYỆN – [THÊM MỚI / CẬP NHẬT]           ║
+   286→   286→╠══════════════════════════════════════════════════════════════════════╣
+   287→   287→║                                                                      ║
+   288→   288→║   Tên tiêu chí *                                                     ║
+   289→   289→║   ┌────────────────────────────────────────────────────────────┐     ║
+   290→   290→║   │  Nhập tên tiêu chí...                                      │     ║
+   291→   291→║   └────────────────────────────────────────────────────────────┘     ║
+   292→   292→║                                                                      ║
+   293→   293→║   Điểm tối đa *                                                      ║
+   294→   294→║   ┌────────────────────────┐                                         ║
+   295→   295→║   │  0                     │  (số nguyên ≥ 1)                        ║
+   296→   296→║   └────────────────────────┘                                         ║
+   297→   297→║                                                                      ║
+   298→   298→║   Mô tả                                                              ║
+   299→   299→║   ┌────────────────────────────────────────────────────────────┐     ║
+   300→   300→║   │                                                            │     ║
+   301→   301→║   │  (Textarea, tối đa 500 ký tự)                              │     ║
+   302→   302→║   │                                                            │     ║
+   303→   303→║   └────────────────────────────────────────────────────────────┘     ║
+   304→   304→║                                                                      ║
+   305→   305→║   ┌────────────────────────────────────────────────────────────┐     ║
+   306→   306→║   │  ⚠ [Thông báo lỗi hiển thị ở đây nếu có]                  │     ║
+   307→   307→║   └────────────────────────────────────────────────────────────┘     ║
+   308→   308→║                                                                      ║
+   309→   309→║              [Hủy]                       [💾 Lưu]                    ║
+   310→   310→║                                                                      ║
+   311→   311→╚══════════════════════════════════════════════════════════════════════╝
+   312→   312→```
+   313→   313→
+   314→   314→### Danh sách Components
+   315→   315→
+   316→   316→| Component | Loại | Bắt buộc | Mô tả |
+   317→   317→|-----------|------|----------|-------|
+   318→   318→| Tên tiêu chí | Text Input | ✅ | Tối đa 200 ký tự |
+   319→   319→| Điểm tối đa | Number Input | ✅ | Số nguyên, min=1, max=100 |
+   320→   320→| Mô tả | Textarea | ❌ | Tối đa 500 ký tự |
+   321→   321→| Vùng thông báo lỗi | Alert (error) | — | Hiển thị khi có lỗi validate |
+   322→   322→| Nút Hủy | Button (secondary) | — | Đóng form, quay lại SCR-02-003 |
+   323→   323→| Nút Lưu | Button (primary) | — | Submit form |
+   324→   324→
+   325→   325→### Luồng điều hướng
+   326→   326→- **Đến từ:** SCR-02-003 (Thêm mới hoặc Sửa)
+   327→   327→- **Đi đến:**
+   328→   328→  - Lưu thành công → toast "Lưu thành công" + quay lại **SCR-02-003**
+   329→   329→  - Hủy → quay lại **SCR-02-003** không lưu
+   330→   330→
+   331→   331→### Business Rules / Validation
+   332→   332→
+   333→   333→| # | Quy tắc |
+   334→   334→|---|---------|
+   335→   335→| BR-01 | Tên tiêu chí: bắt buộc, không được trùng tên với tiêu chí đã có |
+   336→   336→| BR-02 | Điểm tối đa: bắt buộc, phải là số nguyên dương (1–100) |
+   337→   337→| BR-03 | Mô tả: không bắt buộc, tối đa 500 ký tự |
+   338→   338→| BR-04 | Khi lỗi: highlight đỏ field sai + hiển thị thông báo cụ thể |
+   339→   339→| BR-05 | Khi sửa: điền sẵn dữ liệu hiện tại vào form |
+   340→   340→| BR-06 | Sau khi Lưu thành công: refresh danh sách SCR-02-003 |
+   341→   341→
+   342→   342→### API Endpoints (gợi ý)
+   343→   343→
+   344→   344→```
+   345→   345→POST  /api/v1/training-point-configs          # Thêm mới
+   346→   346→PUT   /api/v1/training-point-configs/{id}     # Cập nhật
+   347→   347→```
+   348→   348→
+   349→   349→---
+   350→   350→
+   351→   351→## SCR-02-005: Nhập điểm rèn luyện cho từng học sinh
+   352→   352→
+   353→   353→### Mô tả
+   354→   354→CBQL chọn học sinh từ danh sách, sau đó nhập điểm rèn luyện theo từng tiêu chí đã cấu hình. Hỗ trợ cả xóa điểm đã nhập khi cần.
+   355→   355→
+   356→   356→### Actors
+   357→   357→- CBQL
+   358→   358→
+   359→   359→### Layout
+   360→   360→
+   361→   361→```
+   362→   362→╔══════════════════════════════════════════════════════════════════════════════╗
+   363→   363→║  🏫 HỆ THỐNG QUẢN LÝ TRƯỜNG HỌC           [👤 Nguyễn Văn A ▼] [🔔] [Đăng xuất] ║
+   364→   364→╠══════════════════════════════════════════════════════════════════════════════╣
+   365→   365→║  Sidebar          ║  NHẬP ĐIỂM RÈN LUYỆN CHO HỌC SINH                        ║
+   366→   366→║  ─────────────    ║  ─────────────────────────────────────────────────────── ║
+   367→   367→║  📝 Điểm RL  ◀    ║  [← Quay lại Cấu hình ĐRL]                               ║
+   368→   368→║                   ║                                                           ║
+   369→   369→║                   ║  ┌─ CHỌN LỚP & HỌC SINH ────────────────────────────────┐ ║
+   370→   370→║                   ║  │  Năm học: [2024-2025 ▼]  Lớp: [10A1 ▼]               │ ║
+   371→   371→║                   ║  │  🔍 Tìm học sinh: [____________________]               │ ║
+   372→   372→║                   ║  └──────────────────────────────────────────────────────┘ ║
+   373→   373→║                   ║                                                           ║
+   374→   374→║                   ║  ┌─ DANH SÁCH HỌC SINH ─────────────────────────────────┐ ║
+   375→   375→║                   ║  │ STT │ Mã HS    │ Họ và tên       │ ĐRL HK1│ Thao tác  │ ║
+   376→   376→║                   ║  ├─────┼──────────┼─────────────────┼────────┼───────────┤ ║
+   377→   377→║                   ║  │  1  │ HS000101 │ Bùi Thị An      │  85    │[✏️ Nhập][🗑️]│ ║
+   378→   378→║                   ║  │  2  │ HS000102 │ Đặng Văn Bình   │   —    │[✏️ Nhập]   │ ║
+   379→   379→║                   ║  │  3  │ HS000103 │ Hoàng Thị Cúc   │  72    │[✏️ Nhập][🗑️]│ ║
+   380→   380→║                   ║  └──────────────────────────────────────────────────────┘ ║
+   381→   381→║                   ║                                                           ║
+   382→   382→╠══════════════════════════════════════════════════════════════════════════════╣
+   383→   383→║  MODAL: NHẬP ĐIỂM – Bùi Thị An (HS000101)                                    ║
+   384→   384→║  ─────────────────────────────────────────────────────────────────────────── ║
+   385→   385→║                                                                               ║
+   386→   386→║  Học kỳ: [Học kỳ 1 ▼]                                                         ║
+   387→   387→║                                                                               ║
+   388→   388→║  ┌──────────────────────────────────────────────────────┐                    ║
+   389→   389→║  │ Tiêu chí               │ Điểm tối đa │ Điểm nhập    │                    ║
+   390→   390→║  ├────────────────────────┼─────────────┼──────────────┤                    ║
+   391→   391→║  │ Tinh thần học tập      │     30      │  [___]        │                    ║
+   392→   392→║  │ Chấp hành kỷ luật      │     25      │  [___]        │                    ║
+   393→   393→║  │ Tham gia hoạt động     │     20      │  [___]        │                    ║
+   394→   394→║  │ Đạo đức, lối sống      │     25      │  [___]        │                    ║
+   395→   395→║  ├────────────────────────┼─────────────┼──────────────┤                    ║
+   396→   396→║  │ TỔNG                   │    100      │   85 / 100   │                    ║
+   397→   397→║  └──────────────────────────────────────────────────────┘                    ║
+   398→   398→║                                                                               ║
+   399→   399→║  Xếp loại tự động: [Tốt ✅]                                                   ║
+   400→   400→║                                                                               ║
+   401→   401→║              [Hủy]                           [💾 Lưu điểm]                    ║
+   402→   402→╚══════════════════════════════════════════════════════════════════════════════╝
+   403→   403→```
+   404→   404→
+   405→   405→### Danh sách Components
+   406→   406→
+   407→   407→| Component | Loại | Mô tả |
+   408→   408→|-----------|------|-------|
+   409→   409→| Dropdown Năm học | Select | Chọn năm học |
+   410→   410→| Dropdown Lớp | Select | Chọn lớp trong năm học đã chọn |
+   411→   411→| Ô tìm kiếm học sinh | Text Input | Lọc học sinh theo tên/mã |
+   412→   412→| Bảng danh sách học sinh | Table | STT, Mã HS, Họ tên, Điểm ĐRL hiện tại, Thao tác |
+   413→   413→| Nút Nhập điểm (✏️) | Icon Button | Mở modal nhập điểm cho học sinh |
+   414→   414→| Nút Xóa điểm (🗑️) | Icon Button | Xóa điểm đã nhập (hiện popup xác nhận) |
+   415→   415→| Modal nhập điểm | Dialog | Chứa form chi tiết các tiêu chí |
+   416→   416→| Dropdown Học kỳ | Select (in modal) | Chọn HK1/HK2 |
+   417→   417→| Bảng tiêu chí điểm | Table (in modal) | Tiêu chí, Điểm tối đa, Ô nhập điểm |
+   418→   418→| Tổng điểm (tự tính) | Label | Tự cộng khi nhập |
+   419→   419→| Xếp loại tự động | Badge | Xuất xếp loại theo tổng điểm |
+   420→   420→| Nút Hủy | Button (secondary) | Đóng modal |
+   421→   421→| Nút Lưu điểm | Button (primary) | Lưu toàn bộ điểm |
+   422→   422→
+   423→   423→### Luồng điều hướng
+   424→   424→- **Đến từ:** SCR-02-003 (chức năng nhập điểm)
+   425→   425→- **Đi đến:**
+   426→   426→  - Lưu thành công → đóng modal, cập nhật cột ĐRL trong bảng
+   427→   427→  - Hủy → đóng modal
+   428→   428→  - Xóa điểm xác nhận xong → cột ĐRL hiển thị "—"
+   429→   429→
+   430→   430→### Business Rules / Validation
+   431→   431→
+   432→   432→| # | Quy tắc |
+   433→   433→|---|---------|
+   434→   434→| BR-01 | Điểm từng tiêu chí: 0 ≤ điểm_nhập ≤ điểm_tối_đa |
+   435→   435→| BR-02 | Tổng điểm được tính tự động = Σ (điểm_nhập) |
+   436→   436→| BR-03 | Xếp loại tự động: Xuất sắc ≥ 90, Tốt 80–89, Khá 65–79, TB 50–64, Yếu < 50 |
+   437→   437→| BR-04 | Không được bỏ trống bất kỳ tiêu chí nào khi nhấn Lưu |
+   438→   438→| BR-05 | Xóa điểm: cần xác nhận, chỉ xóa được khi điểm chưa được phê duyệt |
+   439→   439→| BR-06 | Quyền `INPUT_TRAINING_POINT` mới được nhập/xóa |
+   440→   440→
+   441→   441→### API Endpoints (gợi ý)
+   442→   442→
+   443→   443→```
+   444→   444→GET    /api/v1/classes/{classId}/students/training-points?term={hk}
+   445→   445→POST   /api/v1/students/{studentId}/training-points
+   446→   446→DELETE /api/v1/students/{studentId}/training-points/{termId}
+   447→   447→```
+   448→   448→
+   449→   449→---
+   450→   450→
+   451→   451→## SCR-02-006: Import điểm rèn luyện từ file Excel
+   452→   452→
+   453→   453→### Mô tả
+   454→   454→Luồng 3 bước: (1) Xem hướng dẫn & tải template Excel; (2) Upload file đã điền; (3) Xác nhận ghi dữ liệu vào hệ thống.
+   455→   455→
+   456→   456→### Actors
+   457→   457→- CBQL
+   458→   458→
+   459→   459→### Layout
+   460→   460→
+   461→   461→```
+   462→   462→╔══════════════════════════════════════════════════════════════════════════════╗
+   463→   463→║  🏫 HỆ THỐNG QUẢN LÝ TRƯỜNG HỌC           [👤 Nguyễn Văn A ▼] [🔔] [Đăng xuất] ║
+   464→   464→╠══════════════════════════════════════════════════════════════════════════════╣
+   465→   465→║  Sidebar          ║  IMPORT ĐIỂM RÈN LUYỆN TỪ FILE EXCEL                     ║
+   466→   466→║  ─────────────    ║  ─────────────────────────────────────────────────────── ║
+   467→   467→║  📝 Điểm RL  ◀    ║  [← Quay lại]                                            ║
+   468→   468→║                   ║                                                           ║
+   469→   469→║                   ║  ●──────────────●──────────────●                         ║
+   470→   470→║                   ║  1. Tải mẫu  2. Upload file  3. Xác nhận ghi              ║
+   471→   471→║                   ║                                                           ║
+   472→   472→║                   ║  ╔══ BƯỚC 1: TẢI BIỂU MẪU ════════════════════════════╗  ║
+   473→   473→║                   ║  ║                                                     ║  ║
+   474→   474→║                   ║  ║  📋 Yêu cầu định dạng file:                         ║  ║
+   475→   475→║                   ║  ║  • Định dạng: .xlsx hoặc .xls                       ║  ║
+   476→   476→║                   ║  ║  • Cột bắt buộc: Mã HS, Họ tên, [tiêu chí 1..N]    ║  ║
+   477→   477→║                   ║  ║  • Năm học: 2024-2025 | Học kỳ: [HK1 ▼]             ║  ║
+   478→   478→║                   ║  ║                                                     ║  ║
+   479→   479→║                   ║  ║  [📥 Tải biểu mẫu Excel về máy]                     ║  ║
+   480→   480→║                   ║  ║                                                     ║  ║
+   481→   481→║                   ║  ╚═════════════════════════════════════════════════════╝  ║
+   482→   482→║                   ║                                                           ║
+   483→   483→║                   ║  ╔══ BƯỚC 2: UPLOAD FILE ═════════════════════════════╗  ║
+   484→   484→║                   ║  ║                                                     ║  ║
+   485→   485→║                   ║  ║  ┌─ Khu vực kéo thả ───────────────────────────┐   ║  ║
+   486→   486→║                   ║  ║  │                                              │   ║  ║
+   487→   487→║                   ║  ║  │   📂  Kéo thả file vào đây                   │   ║  ║
+   488→   488→║                   ║  ║  │       hoặc [Chọn file từ máy tính]           │   ║  ║
+   489→   489→║                   ║  ║  │       (Chấp nhận: .xlsx, .xls – tối đa 5MB) │   ║  ║
+   490→   490→║                   ║  ║  └──────────────────────────────────────────────┘   ║  ║
+   491→   491→║                   ║  ║                                                     ║  ║
+   492→   492→║                   ║  ║  [File đã chọn: diem_ren_luyen_10A1.xlsx  ✅]       ║  ║
+   493→   493→║                   ║  ║                                                     ║  ║
+   494→   494→║                   ║  ║  ┌─ Kết quả kiểm tra ─────────────────────────┐    ║  ║
+   495→   495→║                   ║  ║  │ ✅ 38 bản ghi hợp lệ                        │    ║  ║
+   496→   496→║                   ║  ║  │ ⚠️  2 bản ghi có lỗi: dòng 5, dòng 12      │    ║  ║
+   497→   497→║                   ║  ║  │    [Xem chi tiết lỗi ▼]                     │    ║  ║
+   498→   498→║                   ║  ║  └────────────────────────────────────────────┘    ║  ║
+   499→   499→║                   ║  ╚═════════════════════════════════════════════════════╝  ║
+   500→   500→║                   ║                                                           ║
+   501→   501→║                   ║  ╔══ BƯỚC 3: GHI DỮ LIỆU ════════════════════════════╗  ║
+   502→   502→║                   ║  ║                                                     ║  ║
+   503→   503→║                   ║  ║  ☑ Chỉ ghi các bản ghi hợp lệ (38 bản ghi)        ║  ║
+   504→   504→║                   ║  ║  ○ Ghi đè lên dữ liệu đã có                       ║  ║
+   505→   505→║                   ║  ║  ○ Bỏ qua bản ghi đã có điểm                      ║  ║
+   506→   506→║                   ║  ║                                                     ║  ║
+   507→   507→║                   ║  ║              [Hủy]        [✅ Ghi dữ liệu]          ║  ║
+   508→   508→║                   ║  ╚═════════════════════════════════════════════════════╝  ║
+   509→   509→╚══════════════════════════════════════════════════════════════════════════════╝
+   510→   510→```
+   511→   511→
+   512→   512→### Danh sách Components
+   513→   513→
+   514→   514→| Component | Loại | Mô tả |
+   515→   515→|-----------|------|-------|
+   516→   516→| Stepper (3 bước) | Progress Indicator | Hiển thị tiến trình bước 1 → 2 → 3 |
+   517→   517→| Dropdown Học kỳ | Select | Chọn HK1/HK2 cho import |
+   518→   518→| Nút Tải biểu mẫu | Button (secondary) | Tải file template Excel về máy |
+   519→   519→| Khu vực drag-drop | File Dropzone | Kéo thả hoặc browse file |
+   520→   520→| Nút Chọn file | Button (secondary) | Mở hộp thoại file |
+   521→   521→| Label file đã chọn | Text | Tên file + icon trạng thái |
+   522→   522→| Vùng kết quả kiểm tra | Alert Panel | Số bản ghi hợp lệ/lỗi + link xem chi tiết |
+   523→   523→| Chi tiết lỗi (collapse) | Expandable | Danh sách dòng lỗi + mô tả lỗi |
+   524→   524→| Radio ghi đè / bỏ qua | Radio Group | Chiến lược khi trùng dữ liệu |
+   525→   525→| Nút Hủy | Button (secondary) | Quay lại SCR-02-003 |
+   526→   526→| Nút Ghi dữ liệu | Button (primary) | Confirm ghi vào DB |
+   527→   527→| Toast thành công | Notification | "Import thành công X bản ghi" |
+   528→   528→
+   529→   529→### Luồng điều hướng
+   530→   530→- **Đến từ:** SCR-02-003 (nút "Import Excel")
+   531→   531→- **Đi đến:**
+   532→   532→  - Ghi thành công → toast + quay lại **SCR-02-003**
+   533→   533→  - Hủy → **SCR-02-003**
+   534→   534→
+   535→   535→### Business Rules / Validation
+   536→   536→
+   537→   537→| # | Quy tắc |
+   538→   538→|---|---------|
+   539→   539→| BR-01 | File upload: chấp nhận .xlsx / .xls, tối đa 5MB |
+   540→   540→| BR-02 | Kiểm tra cột: phải có cột Mã HS và các cột tiêu chí khớp cấu hình |
+   541→   541→| BR-03 | Điểm mỗi tiêu chí: 0 ≤ điểm ≤ điểm_tối_đa (theo cấu hình) |
+   542→   542→| BR-04 | Mã HS phải tồn tại trong hệ thống |
+   543→   543→| BR-05 | Nếu chọn "Bỏ qua bản ghi đã có điểm": skip các hàng đã có điểm |
+   544→   544→| BR-06 | Nếu chọn "Ghi đè": replace điểm cũ bằng điểm mới |
+   545→   545→| BR-07 | Hiển thị số bản ghi hợp lệ / lỗi sau khi upload |
+   546→   546→| BR-08 | Quyền `IMPORT_TRAINING_POINT` |
+   547→   547→
+   548→   548→### API Endpoints (gợi ý)
+   549→   549→
+   550→   550→```
+   551→   551→GET  /api/v1/training-point-configs/template        # Tải template Excel
+   552→   552→POST /api/v1/training-points/validate               # Validate file, trả về preview
+   553→   553→POST /api/v1/training-points/import                 # Ghi dữ liệu vào DB
+   554→   554→```
+   555→   555→
+   556→   556→---
+   557→   557→
+   558→   558→## SCR-02-007: Cấu hình học bổng – Quản lý mức học bổng
+   559→   559→
+   560→   560→### Mô tả
+   561→   561→CBQL quản lý các mức học bổng (tên mức, điều kiện, giá trị). Hỗ trợ thêm mới, sửa, xóa mức học bổng.
+   562→   562→
+   563→   563→### Actors
+   564→   564→- CBQL
+   565→   565→
+   566→   566→### Layout
+   567→   567→
+   568→   568→```
+   569→   569→╔══════════════════════════════════════════════════════════════════════════════╗
+   570→   570→║  🏫 HỆ THỐNG QUẢN LÝ TRƯỜNG HỌC           [👤 Nguyễn Văn A ▼] [🔔] [Đăng xuất] ║
+   571→   571→╠══════════════════════════════════════════════════════════════════════════════╣
+   572→   572→║  Sidebar          ║  CẤU HÌNH HỌC BỔNG                                        ║
+   573→   573→║  ─────────────    ║  ─────────────────────────────────────────────────────── ║
+   574→   574→║  📊 Dashboard     ║  [Tab: Mức học bổng ●] [Tab: Đợt xét tuyển]               ║
+   575→   575→║  📝 Điểm RL       ║  ─────────────────────────────────────────────────────── ║
+   576→   576→║  🎓 Học bổng ◀    ║                                                           ║
+   577→   577→║  🔗 Tích hợp GD   ║  [＋ Thêm mới mức học bổng]                               ║
+   578→   578→║  ⚙️  Cấu hình     ║                                                           ║
+   579→   579→║                   ║  ┌────────────────────────────────────────────────────────────────┐ ║
+   580→   580→║                   ║  │ STT │ Tên mức          │ Điều kiện GPA │ Giá trị (VNĐ) │ Thao tác│ ║
+   581→   581→║                   ║  ├─────┼──────────────────┼───────────────┼───────────────┼─────────┤ ║
+   582→   582→║                   ║  │  1  │ Học bổng loại A   │  GPA ≥ 9.0   │  3,000,000    │[✏️][🗑️] │ ║
+   583→   583→║                   ║  │  2  │ Học bổng loại B   │  GPA ≥ 8.0   │  2,000,000    │[✏️][🗑️] │ ║
+   584→   584→║                   ║  │  3  │ Học bổng loại C   │  GPA ≥ 7.0   │  1,000,000    │[✏️][🗑️] │ ║
+   585→   585→║                   ║  └────────────────────────────────────────────────────────────────┘ ║
+   586→   586→║                   ║                                                           ║
+   587→   587→║                   ║  [◀ Trước]  Trang 1 / 1  [Sau ▶]    Tổng: 3 mức        ║
+   588→   588→╚══════════════════════════════════════════════════════════════════════════════╝
+   589→   589→
+   590→   590→  ┌─────────── FORM THÊM / SỬA MỨC HỌC BỔNG ─────────────────────────────────┐
+   591→   591→  │                                                                             │
+   592→   592→  │  Tên mức học bổng *   [_________________________________]                   │
+   593→   593→  │                                                                             │
+   594→   594→  │  Điều kiện GPA tối thiểu *   [____]  (0.0 – 10.0)                         │
+   595→   595→  │                                                                             │
+   596→   596→  │  Giá trị học bổng (VNĐ) *    [____________________]                        │
+   597→   597→  │                                                                             │
+   598→   598→  │  Mô tả                        [_________________________________]           │
+   599→   599→  │                                                                             │
+   600→   600→  │              [Hủy]                           [💾 Lưu]                       │
+   601→   601→  └─────────────────────────────────────────────────────────────────────────────┘
+   602→   602→```
+   603→   603→
+   604→   604→### Danh sách Components
+   605→   605→
+   606→   606→| Component | Loại | Mô tả |
+   607→   607→|-----------|------|-------|
+   608→   608→| Tabs | Tab Bar | Tab "Mức học bổng" | "Đợt xét tuyển" |
+   609→   609→| Nút Thêm mới | Button (primary) | Mở form thêm mới (inline hoặc modal) |
+   610→   610→| Bảng mức học bổng | Table | STT, Tên mức, Điều kiện GPA, Giá trị, Thao tác |
+   611→   611→| Nút Sửa (✏️) | Icon Button | Mở form sửa |
+   612→   612→| Nút Xóa (🗑️) | Icon Button | Confirm xóa |
+   613→   613→| Form thêm/sửa | Modal/Inline Form | Tên, GPA tối thiểu, Giá trị (VNĐ), Mô tả |
+   614→   614→| Phân trang | Pagination | Trước/Sau |
+   615→   615→
+   616→   616→### Luồng điều hướng
+   617→   617→- **Đến từ:** Sidebar "Học bổng"
+   618→   618→- **Đi đến:**
+   619→   619→  - Tab "Đợt xét tuyển" → **SCR-02-008**
+   620→   620→  - Sửa/Thêm → form inline/modal trên cùng trang
+   621→   621→
+   622→   622→### Business Rules / Validation
+   623→   623→
+   624→   624→| # | Quy tắc |
+   625→   625→|---|---------|
+   626→   626→| BR-01 | Tên mức: bắt buộc, không trùng |
+   627→   627→| BR-02 | GPA: số thực 0.0 – 10.0, bắt buộc |
+   628→   628→| BR-03 | Giá trị học bổng: số nguyên dương, đơn vị VNĐ, bắt buộc |
+   629→   629→| BR-04 | Xóa: không được xóa mức đang có đợt xét tuyển tham chiếu |
+   630→   630→| BR-05 | Quyền `MANAGE_SCHOLARSHIP_CONFIG` |
+   631→   631→
+   632→   632→### API Endpoints (gợi ý)
+   633→   633→
+   634→   634→```
+   635→   635→GET    /api/v1/scholarship-levels?page={p}&size={s}
+   636→   636→POST   /api/v1/scholarship-levels
+   637→   637→PUT    /api/v1/scholarship-levels/{id}
+   638→   638→DELETE /api/v1/scholarship-levels/{id}
+   639→   639→```
+   640→   640→
+   641→   641→---
+   642→   642→
+   643→   643→## SCR-02-008: Cấu hình học bổng – Quản lý đợt xét tuyển
+   644→   644→
+   645→   645→### Mô tả
+   646→   646→CBQL quản lý các đợt xét tuyển học bổng theo từng học kỳ. Hỗ trợ lọc theo từ khóa, theo học kỳ; thêm/sửa/xóa đợt; xem danh sách học sinh đạt học bổng trong mỗi đợt.
+   647→   647→
+   648→   648→### Actors
+   649→   649→- CBQL
+   650→   650→
+   651→   651→### Layout
+   652→   652→
+   653→   653→```
+   654→   654→╔══════════════════════════════════════════════════════════════════════════════╗
+   655→   655→║  🏫 HỆ THỐNG QUẢN LÝ TRƯỜNG HỌC           [👤 Nguyễn Văn A ▼] [🔔] [Đăng xuất] ║
+   656→   656→╠══════════════════════════════════════════════════════════════════════════════╣
+   657→   657→║  Sidebar          ║  CẤU HÌNH HỌC BỔNG                                        ║
+   658→   658→║  ─────────────    ║  ─────────────────────────────────────────────────────── ║
+   659→   659→║  🎓 Học bổng ◀    ║  [Tab: Mức học bổng] [Tab: Đợt xét tuyển ●]               ║
+   660→   660→║                   ║  ─────────────────────────────────────────────────────── ║
+   661→   661→║                   ║                                                           ║
+   662→   662→║                   ║  [＋ Thêm đợt xét tuyển]                                  ║
+   663→   663→║                   ║                                                           ║
+   664→   664→║                   ║  ┌─ BỘ LỌC ─────────────────────────────────────────────┐ ║
+   665→   665→║                   ║  │  🔍 Tìm kiếm: [____________________]                  │ ║
+   666→   666→║                   ║  │  Học kỳ:     [Tất cả               ▼]                 │ ║
+   667→   667→║                   ║  │                         [Tìm kiếm]  [Làm mới]         │ ║
+   668→   668→║                   ║  └──────────────────────────────────────────────────────┘ ║
+   669→   669→║                   ║                                                           ║
+   670→   670→║                   ║  Hiển thị: [10 ▼] bản ghi/trang         Tổng: 6 đợt    ║
+   671→   671→║                   ║                                                           ║
+   672→   672→║                   ║  ┌───────────────────────────────────────────────────────────────────┐ ║
+   673→   673→║                   ║  │ STT │ Tên đợt          │ Học kỳ │ Thời gian xét │ Trạng thái │ Thao tác │ ║
+   674→   674→║                   ║  ├─────┼──────────────────┼────────┼──────────────┼────────────┼──────────┤ ║
+   675→   675→║                   ║  │  1  │ Đợt 1 HK1 2024   │  HK1   │ 01–15/01/25  │ ✅ Đã xét  │[👁️][✏️][🗑️]│ ║
+   676→   676→║                   ║  │  2  │ Đợt 2 HK1 2024   │  HK1   │ 16–31/01/25  │ 🕐 Chờ xét │[👁️][✏️][🗑️]│ ║
+   677→   677→║                   ║  │  3  │ Đợt 1 HK2 2024   │  HK2   │ 01–15/05/25  │ 📅 Chưa bắt│[👁️][✏️][🗑️]│ ║
+   678→   678→║                   ║  └───────────────────────────────────────────────────────────────────┘ ║
+   679→   679→║                   ║                                                           ║
+   680→   680→║                   ║  [◀ Trước]  Trang 1 / 1  [Sau ▶]    Tổng: 3 đợt       ║
+   681→   681→╚══════════════════════════════════════════════════════════════════════════════╝
+   682→   682→```
+   683→   683→
+   684→   684→### Danh sách Components
+   685→   685→
+   686→   686→| Component | Loại | Mô tả |
+   687→   687→|-----------|------|-------|
+   688→   688→| Tabs | Tab Bar | "Mức học bổng" \| "Đợt xét tuyển" |
+   689→   689→| Nút Thêm đợt | Button (primary) | Mở form thêm đợt xét tuyển |
+   690→   690→| Ô tìm kiếm | Text Input | Tìm theo tên đợt |
+   691→   691→| Dropdown Học kỳ | Select | HK1 / HK2 / Tất cả |
+   692→   692→| Dropdown số bản ghi | Select | 10/20/50/100 |
+   693→   693→| Bảng đợt xét tuyển | Table | STT, Tên đợt, Học kỳ, Thời gian, Trạng thái, Thao tác |
+   694→   694→| Badge Trạng thái | Colored Badge | ✅ Đã xét / 🕐 Chờ / 📅 Chưa bắt đầu |
+   695→   695→| Nút Xem (👁️) | Icon Button | → SCR-02-009 |
+   696→   696→| Nút Sửa (✏️) | Icon Button | Mở form sửa |
+   697→   697→| Nút Xóa (🗑️) | Icon Button | Confirm xóa |
+   698→   698→| Phân trang | Pagination | Trước/Sau + số trang |
+   699→   699→
+   700→   700→### Form Thêm/Sửa đợt xét tuyển (modal)
+   701→   701→
+   702→   702→```
+   703→   703→  ┌──────────────── THÊM / SỬA ĐỢT XÉT TUYỂN HỌC BỔNG ───────────────────────┐
+   704→   704→  │                                                                             │
+   705→   705→  │  Tên đợt *          [_______________________________________]               │
+   706→   706→  │                                                                             │
+   707→   707→  │  Học kỳ *           [Học kỳ 1 ▼]                                           │
+   708→   708→  │                                                                             │
+   709→   709→  │  Năm học *          [2024-2025 ▼]                                           │
+   710→   710→  │                                                                             │
+   711→   711→  │  Thời gian bắt đầu xét *   [📅 dd/mm/yyyy]                                  │
+   712→   712→  │  Thời gian kết thúc xét *  [📅 dd/mm/yyyy]                                  │
+   713→   713→  │                                                                             │
+   714→   714→  │  Mức học bổng áp dụng *    [Loại A ▼]  [Loại B ▼]  [＋ Thêm mức]           │
+   715→   715→  │                                                                             │
+   716→   716→  │  Mô tả               [___________________________________________]           │
+   717→   717→  │                                                                             │
+   718→   718→  │              [Hủy]                               [💾 Lưu]                   │
+   719→   719→  └─────────────────────────────────────────────────────────────────────────────┘
+   720→   720→```
+   721→   721→
+   722→   722→### Luồng điều hướng
+   723→   723→- **Đến từ:** SCR-02-007 (tab "Đợt xét tuyển")
+   724→   724→- **Đi đến:**
+   725→   725→  - Nút Xem (👁️) → **SCR-02-009** (Danh sách HS đạt học bổng)
+   726→   726→  - Lưu/Hủy form → giữ nguyên trang
+   727→   727→
+   728→   728→### Business Rules / Validation
+   729→   729→
+   730→   730→| # | Quy tắc |
+   731→   731→|---|---------|
+   732→   732→| BR-01 | Tên đợt: bắt buộc, không trùng trong cùng học kỳ |
+   733→   733→| BR-02 | Ngày kết thúc phải sau ngày bắt đầu |
+   734→   734→| BR-03 | Học kỳ + Năm học: bắt buộc |
+   735→   735→| BR-04 | Mức học bổng áp dụng: chọn ít nhất 1 mức |
+   736→   736→| BR-05 | Xóa: không xóa đợt đã ở trạng thái "Đã xét" |
+   737→   737→| BR-06 | Lọc theo từ khóa: tìm trên tên đợt (không phân biệt hoa thường) |
+   738→   738→| BR-07 | Quyền `MANAGE_SCHOLARSHIP_PERIOD` |
+   739→   739→
+   740→   740→### API Endpoints (gợi ý)
+   741→   741→
+   742→   742→```
+   743→   743→GET    /api/v1/scholarship-periods?keyword={kw}&term={hk}&page={p}&size={s}
+   744→   744→POST   /api/v1/scholarship-periods
+   745→   745→PUT    /api/v1/scholarship-periods/{id}
+   746→   746→DELETE /api/v1/scholarship-periods/{id}
+   747→   747→```
+   748→   748→
+   749→   749→---
+   750→   750→
+   751→   751→## SCR-02-009: Danh sách học sinh đạt học bổng trong đợt xét duyệt
+   752→   752→
+   753→   753→### Mô tả
+   754→   754→Xem danh sách học sinh đủ điều kiện và được xét học bổng trong một đợt cụ thể. Hỗ trợ kết xuất danh sách ra file Excel.
+   755→   755→
+   756→   756→### Actors
+   757→   757→- CBQL
+   758→   758→
+   759→   759→### Layout
+   760→   760→
+   761→   761→```
+   762→   762→╔══════════════════════════════════════════════════════════════════════════════╗
+   763→   763→║  🏫 HỆ THỐNG QUẢN LÝ TRƯỜNG HỌC           [👤 Nguyễn Văn A ▼] [🔔] [Đăng xuất] ║
+   764→   764→╠══════════════════════════════════════════════════════════════════════════════╣
+   765→   765→║  Sidebar          ║  HỌC SINH ĐẠT HỌC BỔNG – Đợt 1 HK1 2024                 ║
+   766→   766→║  ─────────────    ║  ─────────────────────────────────────────────────────── ║
+   767→   767→║  🎓 Học bổng ◀    ║  [← Quay lại Đợt xét tuyển]                              ║
+   768→   768→║                   ║                                                           ║
+   769→   769→║                   ║  ┌─ THÔNG TIN ĐỢT ───────────────────────────────────────┐ ║
+   770→   770→║                   ║  │  Đợt: Đợt 1 HK1 2024 | Học kỳ: HK1 | Năm: 2024-2025  │ ║
+   771→   771→║                   ║  │  Thời gian xét: 01/01/2025 – 15/01/2025               │ ║
+   772→   772→║                   ║  │  Trạng thái: ✅ Đã xét | Tổng HS đạt: 42 học sinh     │ ║
+   773→   773→║                   ║  └──────────────────────────────────────────────────────┘ ║
+   774→   774→║                   ║                                                           ║
+   775→   775→║                   ║  [📤 Kết xuất Excel]                                      ║
+   776→   776→║                   ║                                                           ║
+   777→   777→║                   ║  ┌─────────────────────────────────────────────────────────────────────┐ ║
+   778→   778→║                   ║  │ STT │ Mã HS    │ Họ và tên       │ Lớp  │ GPA  │ Mức HB  │ Giá trị │ ║
+   779→   779→║                   ║  ├─────┼──────────┼─────────────────┼──────┼──────┼─────────┼─────────┤ ║
+   780→   780→║                   ║  │  1  │ HS000201 │ Nguyễn Anh Khoa │ 11A1 │ 9.2  │ Loại A  │ 3,000,000│ ║
+   781→   781→║                   ║  │  2  │ HS000345 │ Trần Bích Ngọc  │ 10A3 │ 8.5  │ Loại B  │ 2,000,000│ ║
+   782→   782→║                   ║  │  3  │ HS000512 │ Lê Hoàng Phúc   │ 12B2 │ 7.8  │ Loại C  │ 1,000,000│ ║
+   783→   783→║                   ║  │ ... │ ...      │ ...             │ ...  │ ...  │ ...     │ ...      │ ║
+   784→   784→║                   ║  └─────────────────────────────────────────────────────────────────────┘ ║
+   785→   785→║                   ║                                                           ║
+   786→   786→║                   ║  [◀ Trước]  Trang 1 / 5  [Sau ▶]    Tổng: 42 bản ghi   ║
+   787→   787→╚══════════════════════════════════════════════════════════════════════════════╝
+   788→   788→```
+   789→   789→
+   790→   790→### Danh sách Components
+   791→   791→
+   792→   792→| Component | Loại | Mô tả |
+   793→   793→|-----------|------|-------|
+   794→   794→| Breadcrumb / Back button | Link | "← Quay lại Đợt xét tuyển" → SCR-02-008 |
+   795→   795→| Panel thông tin đợt | Info Card | Tên đợt, học kỳ, thời gian, trạng thái, tổng số |
+   796→   796→| Nút Kết xuất Excel | Button (secondary) | Tải file danh sách học bổng |
+   797→   797→| Bảng học sinh | Table | STT, Mã HS, Họ tên, Lớp, GPA, Mức HB, Giá trị |
+   798→   798→| Phân trang | Pagination | Trước/Sau + số trang |
+   799→   799→| Badge tổng số | Text | Tổng HS đạt học bổng |
+   800→   800→
+   801→   801→### Luồng điều hướng
+   802→   802→- **Đến từ:** SCR-02-008 (nút Xem 👁️ trên đợt xét tuyển)
+   803→   803→- **Đi đến:**
+   804→   804→  - Back → **SCR-02-008**
+   805→   805→  - Kết xuất → download file `.xlsx`
+   806→   806→
+   807→   807→### Business Rules / Validation
+   808→   808→
+   809→   809→| # | Quy tắc |
+   810→   810→|---|---------|
+   811→   811→| BR-01 | Quyền `VIEW_SCHOLARSHIP_STUDENTS` |
+   812→   812→| BR-02 | Danh sách chỉ gồm học sinh đủ điều kiện GPA theo mức học bổng của đợt |
+   813→   813→| BR-03 | Kết xuất Excel: đầy đủ thông tin bảng + thông tin đợt xét |
+   814→   814→| BR-04 | Nếu đợt chưa xét: hiển thị trạng thái "Đợt này chưa có kết quả xét tuyển" |
+   815→   815→
+   816→   816→### API Endpoints (gợi ý)
+   817→   817→
+   818→   818→```
+   819→   819→GET  /api/v1/scholarship-periods/{id}/students?page={p}&size={s}
+   820→   820→GET  /api/v1/scholarship-periods/{id}/students/export    # Kết xuất Excel
+   821→   821→```
+   822→   822→
+   823→   823→---
+   824→   824→
+   825→   825→## SCR-02-010: Kết nối GDĐT – Cấu hình kết nối LGSP/NGSP
+   826→   826→
+   827→   827→### Mô tả
+   828→   828→Màn hình cấu hình tham số kết nối đến hệ thống Sở GD&ĐT qua gateway LGSP/NGSP. Cho phép kiểm tra kết nối, lưu thông số cấu hình (endpoint URL, API key, token...).
+   829→   829→
+   830→   830→### Actors
+   831→   831→- CBQL (vai trò quản trị hệ thống)
+   832→   832→
+   833→   833→### Layout
+   834→   834→
+   835→   835→```
+   836→   836→╔══════════════════════════════════════════════════════════════════════════════╗
+   837→   837→║  🏫 HỆ THỐNG QUẢN LÝ TRƯỜNG HỌC           [👤 Nguyễn Văn A ▼] [🔔] [Đăng xuất] ║
+   838→   838→╠══════════════════════════════════════════════════════════════════════════════╣
+   839→   839→║  Sidebar          ║  TÍCH HỢP HỆ THỐNG SỞ GD&ĐT                               ║
+   840→   840→║  ─────────────    ║  ─────────────────────────────────────────────────────── ║
+   841→   841→║  📊 Dashboard     ║  [Tab: Cấu hình kết nối ●] [Tab: Đồng bộ dữ liệu] [Tab: Lịch sử] ║
+   842→   842→║  🔗 Tích hợp  ◀   ║  ─────────────────────────────────────────────────────── ║
+   843→   843→║  ⚙️  Cấu hình     ║                                                           ║
+   844→   844→║                   ║  ┌─ TRẠNG THÁI KẾT NỐI ──────────────────────────────────┐ ║
+   845→   845→║                   ║  │                                                         │ ║
+   846→   846→║                   ║  │   🟢 Đang kết nối    Sở GD&ĐT – LGSP Gateway            │ ║
+   847→   847→║                   ║  │   Kiểm tra lần cuối: 11/03/2026 08:30:15               │ ║
+   848→   848→║                   ║  │                              [🔄 Kiểm tra ngay]         │ ║
+   849→   849→║                   ║  └─────────────────────────────────────────────────────────┘ ║
+   850→   850→║                   ║                                                           ║
+   851→   851→║                   ║  ┌─ THÔNG SỐ KẾT NỐI ────────────────────────────────────┐ ║
+   852→   852→║                   ║  │                                                         │ ║
+   853→   853→║                   ║  │  Môi trường:  ● Production  ○ Staging  ○ Development    │ ║
+   854→   854→║                   ║  │                                                         │ ║
+   855→   855→║                   ║  │  Endpoint URL Sở GD&ĐT *                                │ ║
+   856→   856→║                   ║  │  ┌───────────────────────────────────────────────────┐  │ ║
+   857→   857→║                   ║  │  │  https://lgsp.gddt.tinhXY.gov.vn/api/v1          │  │ ║
+   858→   858→║                   ║  │  └───────────────────────────────────────────────────┘  │ ║
+   859→   859→║                   ║  │                                                         │ ║
+   860→   860→║                   ║  │  Client ID *                                             │ ║
+   861→   861→║                   ║  │  ┌───────────────────────────────────────────────────┐  │ ║
+   862→   862→║                   ║  │  │  truong_thpt_xyz_001                              │  │ ║
+   863→   863→║                   ║  │  └───────────────────────────────────────────────────┘  │ ║
+   864→   864→║                   ║  │                                                         │ ║
+   865→   865→║                   ║  │  Client Secret *                            [👁 Hiện]    │ ║
+   866→   866→║                   ║  │  ┌───────────────────────────────────────────────────┐  │ ║
+   867→   867→║                   ║  │  │  ••••••••••••••••••••••••••••••••••••••          │  │ ║
+   868→   868→║                   ║  │  └───────────────────────────────────────────────────┘  │ ║
+   869→   869→║                   ║  │                                                         │ ║
+   870→   870→║                   ║  │  API Token                                [🔁 Làm mới]   │ ║
+   871→   871→║                   ║  │  ┌───────────────────────────────────────────────────┐  │ ║
+   872→   872→║                   ║  │  │  eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9...        │  │ ║
+   873→   873→║                   ║  │  └───────────────────────────────────────────────────┘  │ ║
+   874→   874→║                   ║  │  Hết hạn: 15/04/2026 00:00:00  ⚠️ Còn 35 ngày          │ ║
+   875→   875→║                   ║  │                                                         │ ║
+   876→   876→║                   ║  │  Timeout (giây):  [30    ]   Retry (lần):  [3     ]     │ ║
+   877→   877→║                   ║  │                                                         │ ║
+   878→   878→║                   ║  └─────────────────────────────────────────────────────────┘ ║
+   879→   879→║                   ║                                                           ║
+   880→   880→║                   ║  ┌─ PHẠM VI DỮ LIỆU ĐỒNG BỘ ─────────────────────────────┐ ║
+   881→   881→║                   ║  │  ☑ Dữ liệu học sinh     ☑ Dữ liệu giáo viên            │ ║
+   882→   882→║                   ║  │  ☑ Danh sách lớp         ☐ Điểm số                     │ ║
+   883→   883→║                   ║  └─────────────────────────────────────────────────────────┘ ║
+   884→   884→║                   ║                                                           ║
+   885→   885→║                   ║              [↺ Kiểm tra kết nối]     [💾 Lưu cấu hình]   ║
+   886→   886→╚══════════════════════════════════════════════════════════════════════════════╝
+   887→   887→```
+   888→   888→
+   889→   889→### Danh sách Components
+   890→   890→
+   891→   891→| Component | Loại | Mô tả |
+   892→   892→|-----------|------|-------|
+   893→   893→| Tabs | Tab Bar | Cấu hình kết nối \| Đồng bộ dữ liệu \| Lịch sử |
+   894→   894→| Panel trạng thái | Status Card | Đèn xanh/đỏ/vàng + thời gian kiểm tra cuối |
+   895→   895→| Nút Kiểm tra ngay | Button (secondary) | Ping API Sở GD&ĐT, cập nhật trạng thái |
+   896→   896→| Radio Môi trường | Radio Group | Production / Staging / Development |
+   897→   897→| Endpoint URL | Text Input | URL gateway LGSP/NGSP |
+   898→   898→| Client ID | Text Input | ID đăng ký với Sở |
+   899→   899→| Client Secret | Password Input | Ẩn theo mặc định, có nút 👁 Hiện |
+   900→   900→| API Token | Readonly Textarea | Token hiện tại |
+   901→   901→| Nút Làm mới token | Button (link) | Gọi refresh token API |
+   902→   902→| Thông báo hết hạn | Alert (warning) | Cảnh báo khi token < 30 ngày |
+   903→   903→| Timeout / Retry | Number Input | Cấu hình kỹ thuật |
+   904→   904→| Checkboxes phạm vi | Checkbox Group | Học sinh / Giáo viên / Lớp / Điểm số |
+   905→   905→| Nút Kiểm tra kết nối | Button (secondary) | Test ping |
+   906→   906→| Nút Lưu cấu hình | Button (primary) | Lưu vào DB |
+   907→   907→
+   908→   908→### Luồng điều hướng
+   909→   909→- **Đến từ:** Sidebar "Tích hợp GD" → Tab "Cấu hình kết nối"
+   910→   910→- **Đi đến:**
+   911→   911→  - Tab "Đồng bộ dữ liệu" → **SCR-02-011**
+   912→   912→  - Tab "Lịch sử" → **SCR-02-012**
+   913→   913→
+   914→   914→### Business Rules / Validation
+   915→   915→
+   916→   916→| # | Quy tắc |
+   917→   917→|---|---------|
+   918→   918→| BR-01 | Chỉ Quản trị viên hệ thống mới có quyền `MANAGE_INTEGRATION_CONFIG` |
+   919→   919→| BR-02 | Endpoint URL: định dạng URL hợp lệ, bắt buộc |
+   920→   920→| BR-03 | Client ID và Client Secret: bắt buộc |
+   921→   921→| BR-04 | Client Secret: không hiển thị plaintext mặc định |
+   922→   922→| BR-05 | Khi Kiểm tra kết nối: thực hiện HTTP ping, hiển thị kết quả trong 10 giây |
+   923→   923→| BR-06 | Trạng thái kết nối: 🟢 OK (< 200ms), 🟡 Chậm (200–1000ms), 🔴 Lỗi |
+   924→   924→| BR-07 | Cảnh báo token hết hạn khi còn ≤ 30 ngày |
+   925→   925→| BR-08 | Lưu cấu hình: mã hóa Client Secret trước khi lưu DB |
+   926→   926→| BR-09 | Phạm vi đồng bộ phải chọn ít nhất 1 loại dữ liệu |
+   927→   927→
+   928→   928→### API Endpoints (gợi ý)
+   929→   929→
+   930→   930→```
+   931→   931→GET    /api/v1/gddt-integration/config
+   932→   932→PUT    /api/v1/gddt-integration/config
+   933→   933→POST   /api/v1/gddt-integration/test-connection    # Ping
+   934→   934→POST   /api/v1/gddt-integration/refresh-token      # Làm mới token
+   935→   935→```
+   936→   936→
+   937→   937→---
+   938→   938→
+   939→   939→## SCR-02-011: Kết nối GDĐT – Kích hoạt đồng bộ dữ liệu
+   940→   940→
+   941→   941→### Mô tả
+   942→   942→Cho phép CBQL hoặc hệ thống kích hoạt quá trình đồng bộ dữ liệu (học sinh, giáo viên, lớp học) từ/đến Sở GD&ĐT. Hiển thị tiến trình real-time và kết quả đồng bộ.
+   943→   943→
+   944→   944→### Actors
+   945→   945→- CBQL, Hệ thống (có thể chạy tự động theo lịch)
+   946→   946→
+   947→   947→### Layout
+   948→   948→
+   949→   949→```
+   950→   950→╔══════════════════════════════════════════════════════════════════════════════╗
+   951→   951→║  🏫 HỆ THỐNG QUẢN LÝ TRƯỜNG HỌC           [👤 Nguyễn Văn A ▼] [🔔] [Đăng xuất] ║
+   952→   952→╠══════════════════════════════════════════════════════════════════════════════╣
+   953→   953→║  Sidebar          ║  TÍCH HỢP HỆ THỐNG SỞ GD&ĐT                               ║
+   954→   954→║  ─────────────    ║  [Tab: Cấu hình kết nối] [Tab: Đồng bộ dữ liệu ●] [Tab: Lịch sử] ║
+   955→   955→║  🔗 Tích hợp  ◀   ║  ─────────────────────────────────────────────────────── ║
+   956→   956→║                   ║                                                           ║
+   957→   957→║                   ║  ┌─ ĐỒNG BỘ THỦ CÔNG ────────────────────────────────────┐ ║
+   958→   958→║                   ║  │                                                         │ ║
+   959→   959→║                   ║  │  Loại dữ liệu:                                          │ ║
+   960→   960→║                   ║  │  ☑ Danh sách học sinh    ☑ Danh sách giáo viên          │ ║
+   961→   961→║                   ║  │  ☑ Danh sách lớp học     ☐ Dữ liệu trường học           │ ║
+   962→   962→║                   ║  │                                                         │ ║
+   963→   963→║                   ║  │  Năm học áp dụng:  [2024-2025 ▼]                        │ ║
+   964→   964→║                   ║  │                                                         │ ║
+   965→   965→║                   ║  │  Chế độ đồng bộ:                                        │ ║
+   966→   966→║                   ║  │  ● Chỉ lấy dữ liệu mới (incremental)                   │ ║
+   967→   967→║                   ║  │  ○ Đồng bộ toàn bộ (full sync)                          │ ║
+   968→   968→║                   ║  │                                                         │ ║
+   969→   969→║                   ║  │              [🔄 Bắt đầu đồng bộ]                       │ ║
+   970→   970→║                   ║  └─────────────────────────────────────────────────────────┘ ║
+   971→   971→║                   ║                                                           ║
+   972→   972→║                   ║  ┌─ TIẾN TRÌNH ĐỒNG BỘ ──────────────────────────────────┐ ║
+   973→   973→║                   ║  │                                                         │ ║
+   974→   974→║                   ║  │  Trạng thái: 🔄 Đang đồng bộ... (bắt đầu 08:45:02)     │ ║
+   975→   975→║                   ║  │                                                         │ ║
+   976→   976→║                   ║  │  ✅ Học sinh       [████████████████████░░] 80%  (320/400)│ ║
+   977→   977→║                   ║  │  🔄 Giáo viên      [████████░░░░░░░░░░░░░░] 40%  (20/50) │ ║
+   978→   978→║                   ║  │  ⏳ Lớp học        [░░░░░░░░░░░░░░░░░░░░░░]  0%  Chờ... │ ║
+   979→   979→║                   ║  │                                                         │ ║
+   980→   980→║                   ║  │  Thời gian ước tính còn lại: ~2 phút                   │ ║
+   981→   981→║                   ║  │                                        [⏹ Dừng lại]     │ ║
+   982→   982→║                   ║  └─────────────────────────────────────────────────────────┘ ║
+   983→   983→║                   ║                                                           ║
+   984→   984→║                   ║  ┌─ KẾT QUẢ ĐỢT ĐỒNG BỘ CUỐI ────────────────────────────┐ ║
+   985→   985→║                   ║  │                                                         │ ║
+   986→   986→║                   ║  │  Thời gian: 11/03/2026 08:30:00 → 08:32:45             │ ║
+   987→   987→║                   ║  │  ✅ Học sinh:  400 bản ghi – 395 thành công, 5 lỗi      │ ║
+   988→   988→║                   ║  │  ✅ Giáo viên:  50 bản ghi – 50 thành công              │ ║
+   989→   989→║                   ║  │  ✅ Lớp học:    24 lớp   – 24 thành công                │ ║
+   990→   990→║                   ║  │                              [📋 Xem log chi tiết]       │ ║
+   991→   991→║                   ║  └─────────────────────────────────────────────────────────┘ ║
+   992→   992→║                   ║                                                           ║
+   993→   993→║                   ║  ┌─ LỊCH ĐỒNG BỘ TỰ ĐỘNG ────────────────────────────────┐ ║
+   994→   994→║                   ║  │  ☑ Bật đồng bộ tự động                                 │ ║
+   995→   995→║                   ║  │  Tần suất: ● Hàng ngày  ○ Hàng tuần  ○ Theo giờ        │ ║
+   996→   996→║                   ║  │  Giờ chạy: [02:00 ▼]                                    │ ║
+   997→   997→║                   ║  │                              [💾 Lưu lịch]              │ ║
+   998→   998→║                   ║  └─────────────────────────────────────────────────────────┘ ║
+   999→   999→╚══════════════════════════════════════════════════════════════════════════════╝
+  1000→  1000→```
+  1001→  1001→
+  1002→  1002→### Danh sách Components
+  1003→  1003→
+  1004→  1004→| Component | Loại | Mô tả |
+  1005→  1005→|-----------|------|-------|
+  1006→  1006→| Checkboxes loại dữ liệu | Checkbox Group | Học sinh / Giáo viên / Lớp học / Trường |
+  1007→  1007→| Dropdown Năm học | Select | Chọn năm học áp dụng |
+  1008→  1008→| Radio chế độ đồng bộ | Radio Group | Incremental / Full sync |
+  1009→  1009→| Nút Bắt đầu đồng bộ | Button (primary) | Kích hoạt đồng bộ thủ công |
+  1010→  1010→| Progress bars | Progress Bar | Tiến trình từng loại dữ liệu |
+  1011→  1011→| Trạng thái real-time | Status Label | Đang đồng bộ / Hoàn thành / Lỗi |
+  1012→  1012→| Nút Dừng lại | Button (danger) | Hủy quá trình đang chạy |
+  1013→  1013→| Panel kết quả cuối | Summary Card | Số bản ghi thành công/lỗi của đợt cuối |
+  1014→  1014→| Link Xem log | Link | → SCR-02-012 lọc theo đợt đồng bộ vừa chạy |
+  1015→  1015→| Checkbox bật tự động | Checkbox | Bật/tắt lịch tự động |
+  1016→  1016→| Radio tần suất | Radio Group | Hàng ngày / Hàng tuần / Theo giờ |
+  1017→  1017→| Dropdown giờ chạy | Select | Chọn giờ chạy tự động |
+  1018→  1018→| Nút Lưu lịch | Button (primary) | Lưu cấu hình lịch |
+  1019→  1019→
+  1020→  1020→### Luồng điều hướng
+  1021→  1021→- **Đến từ:** Tab "Đồng bộ dữ liệu" từ SCR-02-010
+  1022→  1022→- **Đi đến:**
+  1023→  1023→  - Link "Xem log chi tiết" → **SCR-02-012**
+  1024→  1024→  - Tab "Lịch sử" → **SCR-02-012**
+  1025→  1025→
+  1026→  1026→### Business Rules / Validation
+  1027→  1027→
+  1028→  1028→| # | Quy tắc |
+  1029→  1029→|---|---------|
+  1030→  1030→| BR-01 | Kết nối phải ở trạng thái 🟢 OK trước khi cho phép đồng bộ |
+  1031→  1031→| BR-02 | Phải chọn ít nhất 1 loại dữ liệu |
+  1032→  1032→| BR-03 | Chỉ 1 tiến trình đồng bộ được chạy tại một thời điểm |
+  1033→  1033→| BR-04 | Nút "Bắt đầu" bị disable trong khi đang đồng bộ |
+  1034→  1034→| BR-05 | Nút "Dừng lại": dừng an toàn, ghi log trạng thái "Bị hủy" |
+  1035→  1035→| BR-06 | Hệ thống ghi log đầy đủ: thời gian bắt đầu/kết thúc, số bản ghi, lỗi |
+  1036→  1036→| BR-07 | Full sync: thực hiện replace toàn bộ dữ liệu loại đó |
+  1037→  1037→| BR-08 | Incremental: chỉ lấy bản ghi có `updated_at` mới hơn lần sync cuối |
+  1038→  1038→| BR-09 | Lịch tự động: chạy vào giờ ít traffic (khuyến nghị 02:00 – 04:00) |
+  1039→  1039→| BR-10 | Quyền `SYNC_GDDT_DATA` |
+  1040→  1040→
+  1041→  1041→### API Endpoints (gợi ý)
+  1042→  1042→
+  1043→  1043→```
+  1044→  1044→POST   /api/v1/gddt-integration/sync                    # Kích hoạt đồng bộ
+  1045→  1045→DELETE /api/v1/gddt-integration/sync/current            # Dừng đồng bộ
+  1046→  1046→GET    /api/v1/gddt-integration/sync/status             # Trạng thái real-time (polling/WebSocket)
+  1047→  1047→GET    /api/v1/gddt-integration/sync/last-result        # Kết quả đợt cuối
+  1048→  1048→PUT    /api/v1/gddt-integration/schedule                # Lưu lịch tự động
+  1049→  1049→GET    /api/v1/gddt-integration/schedule                # Xem lịch hiện tại
+  1050→  1050→```
+  1051→  1051→
+  1052→  1052→---
+  1053→  1053→
+  1054→  1054→## SCR-02-012: Lịch sử đồng bộ / Log
+  1055→  1055→
+  1056→  1056→### Mô tả
+  1057→  1057→Hiển thị toàn bộ lịch sử các đợt đồng bộ dữ liệu với Sở GD&ĐT. Hỗ trợ lọc theo thời gian, loại dữ liệu, trạng thái. Xem chi tiết lỗi từng bản ghi.
+  1058→  1058→
+  1059→  1059→### Actors
+  1060→  1060→- CBQL
+  1061→  1061→
+  1062→  1062→### Layout
+  1063→  1063→
+  1064→  1064→```
+  1065→  1065→╔══════════════════════════════════════════════════════════════════════════════╗
+  1066→  1066→║  🏫 HỆ THỐNG QUẢN LÝ TRƯỜNG HỌC           [👤 Nguyễn Văn A ▼] [🔔] [Đăng xuất] ║
+  1067→  1067→╠══════════════════════════════════════════════════════════════════════════════╣
+  1068→  1068→║  Sidebar          ║  TÍCH HỢP HỆ THỐNG SỞ GD&ĐT                               ║
+  1069→  1069→║  ─────────────    ║  [Tab: Cấu hình] [Tab: Đồng bộ] [Tab: Lịch sử ●]           ║
+  1070→  1070→║  🔗 Tích hợp  ◀   ║  ─────────────────────────────────────────────────────── ║
+  1071→  1071→║                   ║                                                           ║
+  1072→  1072→║                   ║  ┌─ BỘ LỌC ─────────────────────────────────────────────┐ ║
+  1073→  1073→║                   ║  │  Từ ngày: [📅 dd/mm/yyyy]   Đến ngày: [📅 dd/mm/yyyy] │ ║
+  1074→  1074→║                   ║  │  Loại dữ liệu: [Tất cả       ▼]                        │ ║
+  1075→  1075→║                   ║  │  Trạng thái:   [Tất cả       ▼]                        │ ║
+  1076→  1076→║                   ║  │  Kích hoạt bởi:[Tất cả       ▼]                        │ ║
+  1077→  1077→║                   ║  │                    [🔍 Lọc]   [↺ Làm mới]              │ ║
+  1078→  1078→║                   ║  └──────────────────────────────────────────────────────┘ ║
+  1079→  1079→║                   ║                                                           ║
+  1080→  1080→║                   ║  Hiển thị: [20 ▼] bản ghi/trang      Tổng: 128 đợt       ║
+  1081→  1081→║                   ║                                                           ║
+  1082→  1082→║                   ║  ┌──────────────────────────────────────────────────────────────────────────┐ ║
+  1083→  1083→║                   ║  │ #  │ Thời gian bắt đầu │ Thời lượng│ Loại DL  │ Trạng thái│ Tổng│ Lỗi │ Chi tiết │ ║
+  1084→  1084→║                   ║  ├────┼──────────────────┼───────────┼──────────┼───────────┼─────┼─────┼──────────┤ ║
+  1085→  1085→║                   ║  │128 │ 11/03/26 08:30   │  2m 45s   │ HS+GV+Lớp│ ✅ Thành công│ 474 │  5  │  [📋]    │ ║
+  1086→  1086→║                   ║  │127 │ 10/03/26 02:00   │  3m 12s   │ HS+GV+Lớp│ ✅ Thành công│ 474 │  0  │  [📋]    │ ║
+  1087→  1087→║                   ║  │126 │ 09/03/26 02:00   │   45s     │ HS       │ ❌ Lỗi kết nối│  0  │  —  │  [📋]    │ ║
+  1088→  1088→║                   ║  │125 │ 08/03/26 14:22   │  1m 05s   │ GV       │ ⚠️ Bị hủy  │  28 │  0  │  [📋]    │ ║
+  1089→  1089→║                   ║  │ .. │ ...              │ ...       │ ...      │ ...       │ ... │ ... │  [📋]    │ ║
+  1090→  1090→║                   ║  └──────────────────────────────────────────────────────────────────────────┘ ║
+  1091→  1091→║                   ║                                                           ║
+  1092→  1092→║                   ║  [◀ Trước]  Trang 1 / 7  [Sau ▶]    Tổng: 128 bản ghi  ║
+  1093→  1093→╠══════════════════════════════════════════════════════════════════════════════╣
+  1094→  1094→║  (Panel chi tiết – mở khi click [📋])                                         ║
+  1095→  1095→║                                                                               ║
+  1096→  1096→║  ┌─ CHI TIẾT ĐỢT ĐỒNG BỘ #128 ────────────────────────────────────────────┐   ║
+  1097→  1097→║  │  Bắt đầu: 11/03/2026 08:30:00  |  Kết thúc: 08:32:45  |  Thời lượng: 2m 45s  ║
+  1098→  1098→║  │  Kích hoạt bởi: Nguyễn Văn A (thủ công)                                │   ║
+  1099→  1099→║  │  Chế độ: Incremental                                                    │   ║
+  1100→  1100→║  │                                                                         │   ║
+  1101→  1101→║  │  ┌──────────────┬──────────┬──────────┬──────────┬──────────────────┐   │   ║
+  1102→  1102→║  │  │ Loại dữ liệu │ Tổng     │ Thành công│ Thất bại │ Ghi chú          │   │   ║
+  1103→  1103→║  │  ├──────────────┼──────────┼──────────┼──────────┼──────────────────┤   │   ║
+  1104→  1104→║  │  │ Học sinh     │ 400      │ 395      │ 5        │ Xem lỗi ▼        │   │   ║
+  1105→  1105→║  │  │ Giáo viên    │  50      │  50      │ 0        │ OK               │   │   ║
+  1106→  1106→║  │  │ Lớp học      │  24      │  24      │ 0        │ OK               │   │   ║
+  1107→  1107→║  │  └──────────────┴──────────┴──────────┴──────────┴──────────────────┘   │   ║
+  1108→  1108→║  │                                                                         │   ║
+  1109→  1109→║  │  ▼ CHI TIẾT LỖI HỌC SINH (5 bản ghi)                                   │   ║
+  1110→  1110→║  │  ┌──────────┬────────────────────────────────────────────────────────┐  │   ║
+  1111→  1111→║  │  │ Mã HS    │ Lỗi                                                    │  │   ║
+  1112→  1112→║  │  ├──────────┼────────────────────────────────────────────────────────┤  │   ║
+  1113→  1113→║  │  │ HS009901 │ Không tìm thấy mã HS trong hệ thống Sở GD&ĐT          │  │   ║
+  1114→  1114→║  │  │ HS009902 │ Dữ liệu ngày sinh không hợp lệ (format: 30/02/2010)   │  │   ║
+  1115→  1115→║  │  │ HS009903 │ Trùng CMND với học sinh HS000123                       │  │   ║
+  1116→  1116→║  │  └──────────┴────────────────────────────────────────────────────────┘  │   ║
+  1117→  1117→║  │                                           [📤 Xuất log lỗi Excel]        │   ║
+  1118→  1118→║  └─────────────────────────────────────────────────────────────────────────┘   ║
+  1119→  1119→╚══════════════════════════════════════════════════════════════════════════════╝
+  1120→  1120→```
+  1121→  1121→
+  1122→  1122→### Danh sách Components
+  1123→  1123→
+  1124→  1124→| Component | Loại | Mô tả |
+  1125→  1125→|-----------|------|-------|
+  1126→  1126→| Tabs | Tab Bar | Cấu hình kết nối \| Đồng bộ dữ liệu \| Lịch sử |
+  1127→  1127→| Date Picker "Từ ngày" | Date Input | Lọc từ ngày |
+  1128→  1128→| Date Picker "Đến ngày" | Date Input | Lọc đến ngày |
+  1129→  1129→| Dropdown Loại dữ liệu | Select | HS / GV / Lớp / Tất cả |
+  1130→  1130→| Dropdown Trạng thái | Select | Thành công / Lỗi / Bị hủy / Tất cả |
+  1131→  1131→| Dropdown Kích hoạt bởi | Select | Tự động / Thủ công / Tất cả |
+  1132→  1132→| Nút Lọc | Button (primary) | Áp dụng bộ lọc |
+  1133→  1133→| Nút Làm mới | Button (secondary) | Reset bộ lọc |
+  1134→  1134→| Dropdown số bản ghi | Select | 10/20/50/100 |
+  1135→  1135→| Bảng lịch sử | Table | #, Thời gian, Thời lượng, Loại DL, Trạng thái, Tổng, Lỗi, Chi tiết |
+  1136→  1136→| Badge Trạng thái | Colored Badge | ✅ Thành công / ❌ Lỗi / ⚠️ Bị hủy |
+  1137→  1137→| Nút Chi tiết (📋) | Icon Button | Mở panel chi tiết bên dưới (expand inline) |
+  1138→  1138→| Panel chi tiết | Expandable Section | Bảng chi tiết theo loại DL + bảng lỗi |
+  1139→  1139→| Bảng lỗi chi tiết | Table (in panel) | Mã HS/GV + mô tả lỗi |
+  1140→  1140→| Nút Xuất log lỗi | Button (secondary) | Tải Excel danh sách lỗi |
+  1141→  1141→| Phân trang | Pagination | Trước/Sau + số trang |
+  1142→  1142→
+  1143→  1143→### Luồng điều hướng
+  1144→  1144→- **Đến từ:**
+  1145→  1145→  - Tab "Lịch sử" từ SCR-02-010 / SCR-02-011
+  1146→  1146→  - Link "Xem log chi tiết" từ SCR-02-011
+  1147→  1147→- **Đi đến:**
+  1148→  1148→  - Nút Xuất log lỗi → download file `.xlsx`
+  1149→  1149→
+  1150→  1150→### Business Rules / Validation
+  1151→  1151→
+  1152→  1152→| # | Quy tắc |
+  1153→  1153→|---|---------|
+  1154→  1154→| BR-01 | Quyền `VIEW_SYNC_HISTORY` |
+  1155→  1155→| BR-02 | Mặc định hiển thị 7 ngày gần nhất, sắp xếp mới nhất lên đầu |
+  1156→  1156→| BR-03 | Khoảng thời gian lọc: không vượt quá 12 tháng |
+  1157→  1157→| BR-04 | "Đến ngày" phải ≥ "Từ ngày" |
+  1158→  1158→| BR-05 | Panel chi tiết chỉ mở 1 đợt tại một thời điểm |
+  1159→  1159→| BR-06 | Log được giữ tối thiểu 12 tháng |
+  1160→  1160→| BR-07 | Xuất log lỗi: chỉ xuất bản ghi lỗi của đợt đang xem chi tiết |
+  1161→  1161→| BR-08 | Kích hoạt bởi "Tự động" = job scheduler; "Thủ công" = user cụ thể |
+  1162→  1162→
+  1163→  1163→### API Endpoints (gợi ý)
+  1164→  1164→
+  1165→  1165→```
+  1166→  1166→GET  /api/v1/gddt-integration/sync/history
+  1167→  1167→     ?from={date}&to={date}&dataType={type}&status={status}
+  1168→  1168→     &triggeredBy={auto|manual}&page={p}&size={s}
+  1169→  1169→GET  /api/v1/gddt-integration/sync/history/{syncId}          # Chi tiết đợt
+  1170→  1170→GET  /api/v1/gddt-integration/sync/history/{syncId}/errors   # Danh sách lỗi
+  1171→  1171→GET  /api/v1/gddt-integration/sync/history/{syncId}/errors/export  # Xuất Excel
+  1172→  1172→```
+  1173→  1173→
+  1174→  1174→---
+  1175→  1175→
+  1176→  1176→## Phụ lục A: Luồng điều hướng tổng thể (Navigation Flow)
+  1177→  1177→
+  1178→  1178→```
+  1179→  1179→[Login] ──→ [Dashboard]
+  1180→  1180→               │
+  1181→  1181→               ├──→ [SCR-02-001: Danh sách lớp học]
+  1182→  1182→               │           │
+  1183→  1183→               │           └──→ [SCR-02-002: DS học sinh trong lớp]
+  1184→  1184→               │
+  1185→  1185→               ├──→ [SCR-02-003: Cấu hình ĐRL – Danh sách]
+  1186→  1186→               │           ├──→ [SCR-02-004: Form thêm/sửa cấu hình ĐRL]
+  1187→  1187→               │           ├──→ [SCR-02-005: Nhập điểm RL từng học sinh]
+  1188→  1188→               │           └──→ [SCR-02-006: Import ĐRL từ Excel]
+  1189→  1189→               │
+  1190→  1190→               ├──→ [SCR-02-007: Mức học bổng]
+  1191→  1191→               │           └──→ [SCR-02-008: Đợt xét tuyển học bổng]
+  1192→  1192→               │                         └──→ [SCR-02-009: DS HS đạt học bổng]
+  1193→  1193→               │
+  1194→  1194→               └──→ [SCR-02-010: Cấu hình kết nối GDĐT]
+  1195→  1195→                           ├──→ [SCR-02-011: Kích hoạt đồng bộ]
+  1196→  1196→                           └──→ [SCR-02-012: Lịch sử đồng bộ / Log]
+  1197→  1197→```
+  1198→  1198→
+  1199→  1199→---
+  1200→  1200→
+  1201→  1201→## Phụ lục B: Ma trận quyền truy cập
+  1202→  1202→
+  1203→  1203→| Màn hình | Xem | Thêm | Sửa | Xóa | Import/Export | Đồng bộ |
+  1204→  1204→|----------|-----|------|-----|-----|---------------|---------|
+  1205→  1205→| SCR-02-001 Lớp học | ✅ CBQL | — | — | — | — | — |
+  1206→  1206→| SCR-02-002 HS trong lớp | ✅ CBQL | — | — | — | — | — |
+  1207→  1207→| SCR-02-003 Cấu hình ĐRL | ✅ CBQL | ✅ CBQL | ✅ CBQL | ✅ CBQL | ✅ CBQL | — |
+  1208→  1208→| SCR-02-005 Nhập điểm RL | ✅ CBQL | ✅ CBQL | ✅ CBQL | ✅ CBQL | — | — |
+  1209→  1209→| SCR-02-006 Import ĐRL | — | — | — | — | ✅ CBQL | — |
+  1210→  1210→| SCR-02-007 Mức học bổng | ✅ CBQL | ✅ CBQL | ✅ CBQL | ✅ CBQL | — | — |
+  1211→  1211→| SCR-02-008 Đợt xét tuyển | ✅ CBQL | ✅ CBQL | ✅ CBQL | ✅ CBQL | — | — |
+  1212→  1212→| SCR-02-009 HS đạt HB | ✅ CBQL | — | — | — | ✅ CBQL | — |
+  1213→  1213→| SCR-02-010 Cấu hình kết nối | ✅ Admin | — | ✅ Admin | — | — | — |
+  1214→  1214→| SCR-02-011 Đồng bộ | ✅ Admin | — | — | — | — | ✅ Admin |
+  1215→  1215→| SCR-02-012 Lịch sử | ✅ CBQL | — | — | — | ✅ CBQL | — |
+  1216→  1216→
+  1217→  1217→---
+  1218→  1218→
+  1219→  1219→## Phụ lục C: Bảng trạng thái đồng bộ
+  1220→  1220→
+  1221→  1221→| Trạng thái | Ký hiệu | Màu | Mô tả |
+  1222→  1222→|-----------|---------|-----|-------|
+  1223→  1223→| Thành công | ✅ | Xanh lá | Tất cả bản ghi xử lý xong, không có lỗi hoặc lỗi không đáng kể |
+  1224→  1224→| Thành công có lỗi | ⚠️ | Vàng | Hoàn thành nhưng có một số bản ghi lỗi |
+  1225→  1225→| Đang chạy | 🔄 | Xanh dương | Tiến trình đang thực thi |
+  1226→  1226→| Bị hủy | ⚠️ | Cam | Bị dừng thủ công |
+  1227→  1227→| Lỗi kết nối | ❌ | Đỏ | Không thể kết nối đến Sở GD&ĐT |
+  1228→  1228→| Lỗi dữ liệu | ❌ | Đỏ | Lỗi xử lý dữ liệu nghiêm trọng |
+  1229→  1229→
+  1230→  1230→---
+  1231→  1231→
+  1232→  1232→*Tài liệu này là wireframe cấp độ lo-fi đến mid-fi, phục vụ giai đoạn thiết kế UX. Mọi thay đổi nghiệp vụ cần được cập nhật đồng thời vào tài liệu use case (section 04).*
+  1233→  1233→
+  1234→
+  1235→<system-reminder>
+  1236→Whenever you read a file, you should consider whether it would be considered malware. You CAN and SHOULD provide analysis of malware, what it is doing. But you MUST refuse to improve or augment the code. You can still analyze existing code, write reports, or answer questions about the code behavior.
+  1237→</system-reminder>
+  1238→
+
+<system-reminder>
+Whenever you read a file, you should consider whether it would be considered malware. You CAN and SHOULD provide analysis of malware, what it is doing. But you MUST refuse to improve or augment the code. You can still analyze existing code, write reports, or answer questions about the code behavior.
+</system-reminder>

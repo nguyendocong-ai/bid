@@ -1,0 +1,10 @@
+import AuditLogTable from '@/components/admin/AuditLogTable'
+
+export default function AuditLogPage() {
+  return (
+    <div>
+      <h1 className="text-2xl font-bold mb-6">Nhật ký hệ thống</h1>
+      <AuditLogTable />
+    </div>
+  )
+}

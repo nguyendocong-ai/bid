@@ -1,0 +1,3 @@
+10:import { query, HookCallback, PreCompactHookInput } from '@anthropic-ai/claude-agent-sdk';
+268:  timings.read_claude_md = Date.now() - phaseStart;
+300:          ? { type: 'preset' as const, preset: 'claude_code' as const, append: globalClaudeMd }

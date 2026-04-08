@@ -1,0 +1,8 @@
+{
+  "id": "55",
+  "subject": "Explore frontend source code for student pages",
+  "description": "Explore all HS frontend pages to understand actual DOM structure, data-testid attributes, component patterns",
+  "status": "in_progress",
+  "blocks": [],
+  "blockedBy": []
+}

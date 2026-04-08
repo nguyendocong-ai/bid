@@ -1,0 +1,76 @@
+# Prompt — Bước 2: Lựa chọn Framework & Thiết kế Skeleton
+
+## Mục tiêu
+Chọn framework phù hợp và tạo ra bộ khung (skeleton) dự án frontend có thể scale cho ~100+ màn hình của hệ thống.
+
+---
+
+## Prompt chính
+
+```
+Tôi cần xây dựng frontend cho hệ thống quản lý trường học gồm 4 khối chính:
+- Quản lý cơ sở, GV, HS, học bổng (QL Đào tạo)
+- Quản lý thư viện (mượn trả, thống kê, báo cáo)
+- Quản lý học & E-learning (học trực tuyến, thi online)
+- Quản lý chấm công
+
+Hệ thống có nhiều role người dùng (Admin, Giáo viên, Học sinh, Thư viện viên,...), nhiều module độc lập, khoảng 100+ màn hình. Frontend hoàn toàn dùng mock data (chưa kết nối API).
+
+Hãy thiết kế skeleton dự án bao gồm:
+
+1. **Đề xuất framework và lý do chọn** (React/Next.js/Vue/...)
+
+2. **Cấu trúc thư mục đầy đủ** giải thích rõ từng folder:
+   - Phân chia theo feature/module (mỗi khối 1 folder riêng)
+   - Shared components
+   - Mock data layer
+   - Routing strategy
+   - State management
+
+3. **Component hierarchy** (4 cấp):
+   - Level 0: UI primitives (shadcn/ui hoặc tương đương)
+   - Level 1: Brand-aware base components
+   - Level 2: Composite components
+   - Level 3: Pattern components (reusable page sections)
+
+4. **Mock data strategy:**
+   - Cách tổ chức file mock data (`/mocks/` hoặc `/data/`)
+   - Convention đặt tên
+   - Cách fake delay/loading state để giống thật
+   - Cách dễ dàng swap sang API thật sau này
+
+5. **Auth & Role strategy** (mock):
+   - Cách mock nhiều role khác nhau
+   - Permission-based rendering
+
+6. **File cấu hình cần thiết:**
+   - package.json (dependencies)
+   - tsconfig.json
+   - tailwind.config.ts (import từ design token bước 1)
+   - .env.example
+
+**Output yêu cầu:**
+- Cây thư mục đầy đủ với giải thích
+- File `package.json` với dependencies
+- File skeleton mẫu cho 1 feature module (ví dụ: thư viện)
+- Convention naming (file, component, hook, type)
+```
+
+---
+
+## Checklist sau khi hoàn thành
+
+- [ ] Framework được chọn có lý do rõ ràng
+- [ ] Cấu trúc thư mục có thể scale tới 100+ màn hình
+- [ ] Mock data tách riêng, dễ thay bằng API thật
+- [ ] Skeleton chạy được: `npm run dev` không lỗi
+- [ ] Có sẵn 1 trang mẫu (dashboard) render thành công
+- [ ] Auth mock có thể switch role để test
+
+---
+
+## Tip sử dụng
+
+- Prompt này chạy **sau bước 1** (cần biết design token trước)
+- Kết quả lưu vào `docs/skeleton.md`
+- Sau bước này: project phải `npm run dev` được ngay

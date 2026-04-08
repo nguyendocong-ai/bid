@@ -1,0 +1,258 @@
+# ADMIN - DANH SÁCH CHỨC NĂNG ĐANG THIẾU
+
+> Phân tích dựa trên: `qh_full.md` (spec đầy đủ) vs codebase thực tế tại `frontend/src/`
+> Ngày cập nhật: 2026-03-18
+> Phạm vi: Chỉ màn hình **ADMIN (QTHT - Quản trị Hệ thống)**
+
+---
+
+## I. TÓM TẮT TỔNG QUAN
+
+| Nhóm chức năng | Spec yêu cầu | Đã implement | Thiếu |
+|---|---|---|---|
+| Quản lý người dùng | 7 màn hình | 0 màn hình riêng | ❌ 7 màn hình |
+| Quản lý vai trò & quyền | 7 màn hình | 1 màn hình (sơ lược) | ❌ 6 màn hình |
+| Cơ cấu tổ chức (org tree) | 1 màn hình | ❌ | ❌ 1 màn hình |
+| Cài đặt hệ thống | 1 màn hình (5 tab) | ✅ Đủ cơ bản | ⚠️ Thiếu một số tab |
+| Audit Log | 1 màn hình | ⚠️ Mock tĩnh trong he-thong | ⚠️ Chưa functional |
+| Tích hợp API | 1 màn hình | ✅ | ⚠️ Thiếu test connection real |
+| Quản lý thiết bị | 3 màn hình | ⚠️ Skeleton cơ bản | ❌ Thiếu CRUD đầy đủ |
+
+---
+
+## II. CHI TIẾT CÁC CHỨC NĂNG THIẾU
+
+---
+
+### 1. QUẢN LÝ NGƯỜI DÙNG HỆ THỐNG
+
+> **Spec:** SCR-10-001 → SCR-10-007
+> **Route hiện tại:** ❌ Chưa có `/admin/users`
+> **Vấn đề:** Hiện có `/admin/hoc-sinh` và `/admin/giao-vien` nhưng đây là quản lý nghiệp vụ, **không phải** quản lý tài khoản hệ thống (account management)
+
+#### ❌ 1.1 Màn hình danh sách người dùng (SCR-10-001)
+- Chưa có route `/admin/users`
+- Thiếu DataTable với columns: username, họ tên, email, vai trò, đơn vị, trạng thái, ngày tạo
+- Thiếu filter: vai trò, đơn vị, trạng thái (hoạt động / bị khóa)
+- Thiếu tìm kiếm theo tên / username / email
+- Thiếu phân trang server-side
+- Thiếu nút "Thêm mới", "Import Excel", "Xuất báo cáo"
+- Thiếu bulk actions: Khóa nhiều tài khoản, Gán vai trò hàng loạt, Xóa nhiều
+
+#### ❌ 1.2 Form thêm mới người dùng (SCR-10-002)
+- Chưa có modal/page thêm mới tài khoản
+- Thiếu các trường: username, mật khẩu, họ tên, email, số điện thoại, đơn vị, vai trò
+- Thiếu validation: username duy nhất, email hợp lệ, độ mạnh mật khẩu
+- Thiếu PasswordStrengthIndicator component
+
+#### ❌ 1.3 Import người dùng từ Excel (SCR-10-003)
+- Chưa có ImportStepper component
+- Thiếu luồng: Tải mẫu Excel → Upload file → Preview dữ liệu → Hiển thị lỗi từng dòng → Xác nhận import
+- Thiếu tải file mẫu (template download)
+- Thiếu báo cáo kết quả import (thành công / lỗi / bỏ qua)
+
+#### ❌ 1.4 Form chỉnh sửa thông tin người dùng (SCR-10-004)
+- Chưa có modal/page chỉnh sửa tài khoản
+- Thiếu cập nhật: họ tên, email, SĐT, đơn vị, trạng thái
+- Thiếu lịch sử đăng nhập của người dùng
+
+#### ❌ 1.5 Đổi / Reset mật khẩu (SCR-10-005)
+- Chưa có PasswordResetModal
+- Thiếu: Admin reset mật khẩu cho người dùng bất kỳ
+- Thiếu: Import reset mật khẩu hàng loạt từ Excel
+- Thiếu: Gửi email thông báo mật khẩu mới
+
+#### ❌ 1.6 Khóa / Mở khóa tài khoản (SCR-10-006)
+- Chưa có action khóa tài khoản trên DataTable
+- Thiếu dialog xác nhận khi khóa
+- Thiếu hiển thị lý do khóa
+- Thiếu lịch sử khóa/mở khóa
+
+#### ❌ 1.7 Gán / Gỡ vai trò cho người dùng (SCR-10-007)
+- Chưa có RoleAssignModal
+- Thiếu gán nhiều vai trò cho một người dùng
+- Thiếu gỡ bỏ vai trò
+- Thiếu xem người dùng đang có những vai trò nào
+
+---
+
+### 2. QUẢN LÝ VAI TRÒ & QUYỀN HẠN
+
+> **Spec:** SCR-10-010 → SCR-10-011
+> **Route hiện tại:** ❌ Chưa có `/admin/roles`
+> **Vấn đề:** Permission matrix hiện nằm gộp trong tab "Phân quyền" của `/admin/he-thong` - chỉ là UI tĩnh 5×7, chưa có CRUD
+
+#### ❌ 2.1 Màn hình danh sách vai trò (SCR-10-010)
+- Chưa có route `/admin/roles`
+- Thiếu RoleCard/RoleTable với: tên vai trò, mô tả, số người dùng, số quyền
+- Thiếu nút "Thêm vai trò mới"
+- Thiếu CRUD: Thêm / Sửa / Xóa vai trò
+- Thiếu kiểm tra ràng buộc khi xóa vai trò (có người dùng đang dùng)
+- Thiếu duplicate role (nhân bản vai trò)
+
+#### ❌ 2.2 Ma trận phân quyền đầy đủ (SCR-10-011)
+- Permission matrix hiện tại (trong `/admin/he-thong`) chỉ có **5 vai trò × 7 quyền** - thiếu rất nhiều
+- Thiếu phân quyền chi tiết theo từng module (CRUD level)
+- Thiếu save/load permission thực sự (chỉ là UI không kết nối API)
+- Thiếu preview: "Người dùng với vai trò X sẽ thấy màn hình nào?"
+- Thiếu quản lý quyền hạn (Permissions): CRUD permissions độc lập
+
+---
+
+### 3. CƠ CẤU TỔ CHỨC (ORGANIZATION CHART)
+
+> **Spec:** SCR-10-020
+> **Route hiện tại:** `/admin/truong` có thông tin tổ bộ môn nhưng **không có cây tổ chức**
+
+#### ❌ 3.1 Màn hình cây tổ chức (SCR-10-020)
+- Thiếu OrgTree component (dạng cây phân cấp)
+- Thiếu drag-and-drop để di chuyển node
+- Thiếu thêm/sửa/xóa node trực tiếp trên cây
+- Thiếu hiển thị: Ban giám hiệu → Tổ bộ môn → Giáo viên
+- Thiếu expand/collapse các nhánh
+- Hiện tại `/admin/truong` chỉ có danh sách phẳng 7 tổ bộ môn, không có phân cấp
+
+---
+
+### 4. CÀI ĐẶT HỆ THỐNG (`/admin/he-thong`)
+
+> Màn hình đã có 5 tab nhưng nhiều tab chưa đầy đủ
+
+#### ⚠️ 4.1 Tab Chung - Thiếu
+- ❌ Upload logo thực sự (hiện chỉ preview, chưa lưu)
+- ❌ Cấu hình năm học: ngày bắt đầu/kết thúc HK1, HK2
+- ❌ Cấu hình giờ học (tiết 1 → tiết 10): giờ bắt đầu, giờ kết thúc
+- ❌ Cấu hình số ngày nghỉ tối đa trước khi cảnh báo
+
+#### ⚠️ 4.2 Tab Phân quyền - Thiếu
+- ❌ Chỉ có 5 vai trò × 7 quyền tĩnh, cần mở rộng đến **tất cả module + CRUD level**
+- ❌ Không kết nối API thực (chỉ là UI mock)
+- ❌ Thiếu nút "Khôi phục mặc định"
+- ❌ Thiếu lịch sử thay đổi quyền
+
+#### ⚠️ 4.3 Tab Tích hợp - Thiếu
+- ❌ Test connection HUE-S SSO (nút có nhưng không thực sự gọi API)
+- ❌ Test connection AI Face Recognition
+- ❌ Thiếu webhook config
+- ❌ Thiếu cấu hình GDDT (Giáo dục & Đào tạo) integration
+
+#### ⚠️ 4.4 Tab Email/SMS - Thiếu
+- ❌ Send test email (nút chưa functional)
+- ❌ Template email (chỉnh sửa nội dung email tự động)
+- ❌ SMS template
+
+#### ⚠️ 4.5 Tab Nhật ký - Thiếu
+- ❌ Dữ liệu mock tĩnh 8 dòng, chưa kết nối API
+- ❌ Thiếu filter: theo người dùng, loại action, khoảng thời gian
+- ❌ Thiếu pagination
+- ❌ Thiếu xuất nhật ký ra PDF/Excel
+- ❌ Thiếu xem chi tiết log (trước/sau thay đổi)
+
+---
+
+### 5. QUẢN LÝ THIẾT BỊ
+
+> Hiện có 2 trang: `/admin/diem-danh` và `/admin/cham-cong` nhưng cả 2 đều chưa có CRUD đầy đủ
+
+#### ⚠️ 5.1 Quản lý Camera (`/admin/cham-cong`)
+- ❌ Thêm camera mới (form: tên, IP, vị trí, username/password RTSP)
+- ❌ Sửa thông tin camera
+- ❌ Xóa camera (với xác nhận)
+- ❌ Test ping/kết nối camera
+- ❌ Xem stream live preview
+- ❌ Gán camera vào phòng/khu vực
+
+#### ⚠️ 5.2 Quản lý dữ liệu khuôn mặt (`/admin/diem-danh`)
+- ❌ Xem danh sách khuôn mặt đã đăng ký theo học sinh/giáo viên
+- ❌ Xóa dữ liệu khuôn mặt của một người
+- ❌ Trigger re-train model AI
+- ❌ Xem độ chính xác nhận diện theo từng người
+- ❌ Import ảnh khuôn mặt hàng loạt
+
+#### ❌ 5.3 Quản lý máy điểm danh
+- Chưa có màn hình quản lý máy chấm công (hardware device)
+- Thiếu CRUD: Thêm / Sửa / Xóa thiết bị chấm công
+- Thiếu: IP, port, serial number, vị trí đặt máy
+- Thiếu: Kiểm tra kết nối thiết bị
+
+---
+
+### 6. CÁC CHỨC NĂNG ADMIN CHUNG CÒN THIẾU
+
+#### ❌ 6.1 Quản lý phân loại tài liệu
+- Spec đề cập quản lý "Khung phân loại" cho thư viện số
+- Chưa có màn hình CRUD phân loại (danh mục sách, loại tài liệu)
+
+#### ❌ 6.2 Thông báo hệ thống
+- Dashboard có nút "Thông báo" trong Quick Actions nhưng không có route
+- Thiếu màn hình soạn và gửi thông báo hệ thống
+- Thiếu lịch sử thông báo đã gửi
+
+#### ❌ 6.3 Backup & Restore
+- Spec đề cập admin có thể backup dữ liệu
+- Chưa có màn hình quản lý backup
+
+#### ❌ 6.4 Dashboard Admin - Thiếu một số widget
+- ❌ Widget: Người dùng đang online
+- ❌ Widget: Top 5 vi phạm gần nhất
+- ❌ Widget: Thiết bị đang offline/lỗi
+- ❌ Drilldown từ KPI card xuống màn hình chi tiết
+
+---
+
+## III. DANH SÁCH ROUTE CẦN TẠO MỚI
+
+```
+❌ /admin/users                  → Danh sách tài khoản hệ thống
+❌ /admin/users/new               → Thêm tài khoản
+❌ /admin/users/[id]/edit         → Sửa tài khoản
+❌ /admin/users/import            → Import tài khoản từ Excel
+❌ /admin/roles                  → Danh sách vai trò
+❌ /admin/roles/new               → Thêm vai trò
+❌ /admin/roles/[id]              → Chi tiết & phân quyền vai trò
+❌ /admin/organization            → Cây cơ cấu tổ chức
+❌ /admin/notifications           → Gửi thông báo hệ thống
+```
+
+---
+
+## IV. DANH SÁCH COMPONENT CẦN TẠO MỚI
+
+```
+❌ UserManagementTable            → DataTable quản lý tài khoản
+❌ AddUserModal                   → Form thêm/sửa tài khoản
+❌ ImportUserStepper              → Wizard import Excel
+❌ PasswordResetModal             → Reset mật khẩu
+❌ RoleAssignModal                → Gán vai trò cho người dùng
+❌ RoleList                       → Danh sách vai trò
+❌ RoleForm                       → Form thêm/sửa vai trò
+❌ PermissionMatrix               → Ma trận phân quyền đầy đủ (riêng biệt)
+❌ OrgTree                        → Cây cơ cấu tổ chức (react-arborist)
+❌ CameraForm                     → Form thêm/sửa camera
+❌ AuditLogTable                  → Bảng nhật ký với filter/pagination
+❌ FaceDataManager                → Quản lý dữ liệu khuôn mặt
+❌ NotificationComposer           → Soạn & gửi thông báo
+```
+
+---
+
+## V. ƯU TIÊN XỬ LÝ
+
+### 🔴 Ưu tiên cao (Core admin, thiếu hoàn toàn)
+1. **Quản lý người dùng** (`/admin/users`) - Chức năng cốt lõi của admin, hiện không có
+2. **Quản lý vai trò** (`/admin/roles`) - Liên quan trực tiếp đến bảo mật hệ thống
+
+### 🟡 Ưu tiên trung bình (Có skeleton nhưng chưa đầy đủ)
+3. **Audit Log đầy đủ** - Cần kết nối API thực + filter + export
+4. **Camera CRUD** - Thêm/sửa/xóa camera trong `/admin/cham-cong`
+5. **Cây tổ chức** (`/admin/organization`) - OrgTree component
+
+### 🟢 Ưu tiên thấp (Nice-to-have)
+6. **Quản lý máy điểm danh** - Hardware management
+7. **Quản lý dữ liệu khuôn mặt** - Face data CRUD
+8. **Backup & Restore** - Ít dùng thường xuyên
+9. **Dashboard widgets** bổ sung
+
+---
+
+*File này được tạo tự động bằng cách phân tích `qh_full.md` và scan toàn bộ codebase tại `frontend/src/`.*

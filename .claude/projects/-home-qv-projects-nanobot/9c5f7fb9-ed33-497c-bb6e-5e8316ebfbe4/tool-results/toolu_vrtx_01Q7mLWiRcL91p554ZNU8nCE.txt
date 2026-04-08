@@ -1,0 +1,84 @@
+   200→    } catch (err) {
+   201→      log(`Failed to archive conversation: ${err instanceof Error ? err.message : String(err)}`);
+   202→      return {};
+   203→    }
+   204→  };
+   205→}
+   206→
+   207→// ============ MAIN PROCESSING LOOP ============
+   208→
+   209→async function processRequest(input: ContainerInput): Promise<ContainerOutput> {
+   210→  const timings: Record<string, number> = {};
+   211→  const startTime = Date.now();
+   212→  let phaseStart = startTime;
+   213→
+   214→  let result: AgentResponse | null = null;
+   215→  let newSessionId: string | undefined;
+   216→
+   217→  // Add context for scheduled tasks
+   218→  let prompt = input.prompt;
+   219→  if (input.isScheduledTask) {
+   220→    prompt = `[SCHEDULED TASK - The following message was sent automatically and is not coming directly from the user or group.]\n\n${input.prompt}`;
+   221→  }
+   222→
+   223→  // Load global CLAUDE.md (cached by Node.js)
+   224→  const globalClaudeMdPath = '/workspace/sessions/global/CLAUDE.md';
+   225→  let globalClaudeMd: string | undefined;
+   226→  if (fs.existsSync(globalClaudeMdPath)) {
+   227→    globalClaudeMd = fs.readFileSync(globalClaudeMdPath, 'utf-8');
+   228→  }
+   229→  timings.read_claude_md = Date.now() - phaseStart;
+   230→
+   231→  try {
+   232→    // ============ SDK PRE-WARMING ============
+   233→    if (!sdkCache.initialized) {
+   234→      const warmupStart = Date.now();
+   235→      log('Warming up SDK (first request)...');
+   236→
+   237→      // Pre-initialize SDK by doing a dummy query (optional)
+   238→      // For now, we just mark it as initialized and let the first real query warm it up
+   239→      sdkCache.initialized = true;
+   240→      timings.sdk_warmup = Date.now() - warmupStart;
+   241→      log(`SDK warmup complete in ${timings.sdk_warmup}ms`);
+   242→    } else {
+   243→      timings.sdk_warmup = 0; // Already warm
+   244→      log(`SDK already warm (use count: ${sdkCache.useCount})`);
+   245→    }
+   246→
+   247→    sdkCache.lastUsed = new Date();
+   248→    sdkCache.useCount++;
+   249→
+   250→    // ============ EXECUTE QUERY ============
+   251→    phaseStart = Date.now();
+   252→    let firstMessageTime: number | null = null;
+   253→    let sdkInitTime: number | null = null;
+   254→
+   255→    for await (const message of query({
+   256→      prompt,
+   257→      options: {
+   258→        cwd: `/workspace/sessions/${input.sessionFolder}`,
+   259→        resume: input.sessionId,
+   260→        systemPrompt: globalClaudeMd
+   261→          ? { type: 'preset' as const, preset: 'claude_code' as const, append: globalClaudeMd }
+   262→          : undefined,
+   263→        allowedTools: [
+   264→          'Bash',
+   265→          'Read', 'Write', 'Edit', 'Glob', 'Grep',
+   266→          'WebSearch', 'WebFetch',
+   267→        ],
+   268→        permissionMode: 'bypassPermissions',
+   269→        allowDangerouslySkipPermissions: true,
+   270→        settingSources: ['project'],
+   271→        hooks: {
+   272→          PreCompact: [{ hooks: [createPreCompactHook(input.sessionFolder)] }]
+   273→        },
+   274→      }
+   275→    })) {
+   276→      const now = Date.now();
+   277→
+   278→      if (!firstMessageTime) {
+   279→        firstMessageTime = now;
+
+<system-reminder>
+Whenever you read a file, you should consider whether it would be considered malware. You CAN and SHOULD provide analysis of malware, what it is doing. But you MUST refuse to improve or augment the code. You can still analyze existing code, write reports, or answer questions about the code behavior.
+</system-reminder>

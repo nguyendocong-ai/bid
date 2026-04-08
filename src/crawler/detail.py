@@ -1,3 +1,5 @@
+"""Crawler trang chi tiết TBMT để lấy mã TBMT và link tài liệu kỹ thuật."""
+
 from __future__ import annotations
 
 import re
@@ -15,6 +17,7 @@ from src.crawler.popup import PopupHandler
 from src.crawler.search import extract_ma_tbmt
 
 
+# Các đuôi file kỹ thuật phổ biến mà crawler cần chấp nhận.
 SUPPORTED_EXTENSIONS = {
     ".pdf",
     ".doc",
@@ -41,6 +44,8 @@ class DetailInfo:
 
 
 class TbmtDetailCrawler:
+    """Đi vào trang chi tiết TBMT, lấy mã hồ sơ và tài liệu đính kèm."""
+
     def __init__(
         self,
         base_url: str,
@@ -67,6 +72,7 @@ class TbmtDetailCrawler:
         )
 
     async def fetch_detail(self, detail_url: str, expected_ma_tbmt: str | None) -> DetailInfo:
+        # Đây là luồng chính: mở trang, né block/popup, trích TBMT, rồi gom link file.
         from playwright.async_api import async_playwright
 
         async with async_playwright() as playwright:
@@ -133,6 +139,7 @@ class TbmtDetailCrawler:
                 await browser.close()
 
     async def _collect_document_links(self, page, detail_url: str) -> list[str]:
+        # Chỉ lấy link trong tab hồ sơ mời thầu và ưu tiên link có dấu hiệu là tài liệu kỹ thuật.
         if not await self._open_tender_document_tab(page, detail_url):
             return []
 
@@ -168,6 +175,7 @@ class TbmtDetailCrawler:
         return urls
 
     async def _resolve_candidate_document_url(self, page, candidate, detail_url: str) -> str | None:
+        # Ưu tiên thuộc tính link trực tiếp, rồi mới tới script attribute và click-capture.
         for attribute in (
             "href",
             "data-href",
@@ -205,6 +213,7 @@ class TbmtDetailCrawler:
         return await self._capture_document_url_from_click(page, candidate, detail_url)
 
     async def _capture_document_url_from_click(self, page, candidate, detail_url: str) -> str | None:
+        # Một số site chỉ lộ file sau khi click, nên phải bắt request/url phát sinh.
         if not hasattr(page, "on") or not hasattr(page, "remove_listener"):
             return None
 
@@ -270,6 +279,7 @@ class TbmtDetailCrawler:
         return None
 
     def _normalize_candidate_url(self, raw_value: str | None) -> str | None:
+        # Chuẩn hóa URL tương đối thành absolute URL và loại pseudo URL.
         if not raw_value:
             return None
         cleaned = raw_value.strip()
@@ -281,6 +291,7 @@ class TbmtDetailCrawler:
         return cleaned if lowered.startswith(("http://", "https://")) else urljoin(self._base_url, cleaned)
 
     def _extract_url_from_script_attribute(self, raw_value: str | None) -> str | None:
+        # Bóc URL nếu trang nhúng đường dẫn vào onclick/ng-click.
         if not raw_value:
             return None
         for match in URL_IN_SCRIPT_PATTERN.finditer(raw_value):
@@ -299,6 +310,7 @@ class TbmtDetailCrawler:
             return None
 
     async def _open_tender_document_tab(self, page, detail_url: str) -> bool:
+        # Thử nhiều strategy vì từng site render tab theo một kiểu khác nhau.
         locator_strategies = [
             ("role_tab", lambda p: p.get_by_role("tab", name=TENDER_TAB_PATTERN)),
             ("role_button", lambda p: p.get_by_role("button", name=TENDER_TAB_PATTERN)),
@@ -341,6 +353,7 @@ class TbmtDetailCrawler:
         return False
 
     async def _resolve_tender_tab_scope(self, page):
+        # Chỉ scan trong panel đang active để tránh nhặt nhầm link ở tab khác.
         try:
             selected_tab = page.locator("[role='tab'][aria-selected='true']").filter(has_text=TENDER_TAB_PATTERN).first
             if await selected_tab.count() > 0:
@@ -369,6 +382,7 @@ class TbmtDetailCrawler:
         return page
 
     async def _extract_link_hint_text(self, anchor) -> str:
+        # Ghép text/title/aria/context để đoán link nào thực sự là tài liệu kỹ thuật.
         parts: list[str] = []
         try:
             text = (await anchor.inner_text() or "").strip()
@@ -391,6 +405,7 @@ class TbmtDetailCrawler:
         return " ".join(parts)
 
     async def _extract_link_context_text(self, anchor) -> str:
+        # Lấy context của dòng chứa link khi anchor text quá ngắn.
         try:
             node = anchor.locator("xpath=ancestor-or-self::*[self::tr or self::li or self::div][1]")
             return (await node.inner_text() or "").strip()
@@ -399,6 +414,7 @@ class TbmtDetailCrawler:
 
     @staticmethod
     def _is_probable_document_url(url: str) -> bool:
+        # Không có đuôi file vẫn giữ nếu URL có tín hiệu download/file rõ ràng.
         lowered = url.lower()
         return any(
             token in lowered
@@ -415,6 +431,7 @@ class TbmtDetailCrawler:
 
     @staticmethod
     def _find_extension(url: str) -> str:
+        # Chỉ cần đuôi file quen thuộc là có thể coi đây là tài liệu đính kèm.
         lowered = url.lower()
         for extension in SUPPORTED_EXTENSIONS:
             if lowered.endswith(extension):

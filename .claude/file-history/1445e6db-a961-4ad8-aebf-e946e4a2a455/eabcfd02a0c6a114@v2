@@ -1,0 +1,277 @@
+# ĐỀ XUẤT GIẢI PHÁP KỸ THUẬT
+# HỆ THỐNG GIÁM SÁT AN NINH TÍCH HỢP AI
+## VMS + AI Video Analytics
+
+Dành cho: KEFICO-HYUNDAI
+
+Phiên bản: 1.0 | Ngày lập: 12-03-2026
+
+Phân loại: Tài liệu kỹ thuật cho khách
+
+---
+
+# 1. TỔNG QUAN DỰ ÁN
+
+## 1.1. Hiện trạng hệ thống
+
+Khách hàng hiện đang vận hành hệ thống giám sát an ninh với các thành phần sau:
+
+| Thành phần | Mô tả hiện trạng |
+|---|---|
+| Số lượng camera | 360 camera Hanwha -- camera thông thường (không tích hợp AI) |
+| Vị trí lắp đặt | 20 camera outdoor lắp tại hàng rào và xung quanh nhà máy; > 300 camera indoor lắp trong nhà máy |
+| Hệ thống lưu trữ | 1 hệ thống trung tâm ghi hình tập trung (NVR/VMS) |
+| Thời gian lưu trữ | 90 ngày |
+| Hiển thị | Màn hình giám sát trung tâm |
+| Phương thức theo dõi | Nhân viên quan sát trực tiếp -- phát hiện bất thường thủ công |
+
+## 1.2. Yêu cầu của khách hàng
+
+Khách hàng yêu cầu nâng cấp hệ thống với các tính năng AI nhận diện và cảnh báo tự động:
+
+| STT | Yêu cầu | Mô tả chi tiết |
+|---|---|---|
+| 1 | Phát hiện con người | Phân biệt người với động vật, không báo động giả do cây cối, gió xào xạc |
+| 2 | Phát hiện phương tiện | Nhận diện xe cộ, đo/ước lượng tốc độ (nếu khả thi), phát hiện thùng xe mở |
+| 3 | Phát hiện xâm nhập vùng | Cảnh báo khi có người đi vào vùng cấm được vẽ sẵn trên giao diện |
+| 4 | Vượt hàng rào ảo | Phát hiện khi người/vật vượt qua đường ranh giới ảo được định nghĩa trước |
+| 5 | Tụ tập đông người | Cảnh báo khi số lượng người vượt ngưỡng trong một khu vực |
+| 6 | Phát hiện lửa & khói | Nhận diện đám cháy, khói bốc lên trong khung hình camera |
+
+Yêu cầu đầu ra hệ thống:
+
+- Khoanh vùng màu đỏ/xanh trực quan xung quanh đối tượng/khu vực có sự cố
+- Phát âm thanh cảnh báo (còi, tiếng bíp) khi phát hiện sự kiện
+- Lưu trữ toàn bộ sự kiện phát hiện được (hình ảnh, video clip, timestamp)
+
+---
+
+# 2. GIẢI PHÁP ĐỀ XUẤT: VMS + AI VIDEO ANALYTICS
+
+## 2.1. Tổng quan kiến trúc giải pháp
+
+Giải pháp đề xuất xây dựng một hệ thống VMS (Video Management System) tích hợp module AI phân tích video theo thời gian thực. Hệ thống nhận luồng RTSP từ các camera Hanwha hiện có, đưa qua engine AI xử lý, sau đó hiển thị kết quả và phát cảnh báo tức thì.
+
+```
+  +-------------------+                                                        [Operator]
+  |  Camera Hanwha    |                                                             |
+  |  (360 cameras)    |                                                          Monitor
+  |                   |                                                             |
+  |  [cam]  [cam]     |  RTSP    +-------------------+  Video  +------------------+ v  +------------------+
+  |                   |--------->|    VMS Server     |-------->| AI Video         |--->|  Dashboard /     |
+  |  [cam]  [cam]     |  Stream  | [Video Management |         | Analytics Server |    |  Monitor Wall    |
+  |                   |          |      System]      |         | [Software System]|    |                  |
+  |  [cam]  [cam]     |          |                   |         |                  |    | [cam1] [cam2]    |
+  +-------------------+          | - Camera mgmt     |         | - Person detect  |    | [cam3] [cam4]    |
+                                 | - Live monitoring |         | - Vehicle detect |    +------------------+
+                                 +-------------------+         | - Intrusion det  |
+                                          |                    | - Fire/Smoke det |
+                                        Save                   +------------------+
+                                          |                             |
+                                          v                           Save
+                                 +-------------------+                 |
+                                 |   NVR Storage     |                 v
+                                 | Video recording   |        +------------------+
+                                 |     90 days       |        |    Database      |
+                                 +-------------------+        |  Event detection |
+                                                              +------------------+
+```
+
+Kiến trúc tổng thể bao gồm 3 lớp chính:
+
+- **Lớp thu thập (Ingest Layer):** Camera Hanwha → RTSP Stream → VMS Server
+- **Lớp xử lý AI (Analytics Layer):** AI Engine phân tích từng frame video, nhận diện đối tượng và sự kiện
+- **Lớp hiển thị & cảnh báo (Output Layer):** Dashboard trực quan, cảnh báo âm thanh, lưu trữ sự kiện
+
+## 2.2. Thành phần hệ thống
+
+### 2.2.1. VMS Server (Video Management System)
+
+Phần mềm VMS đóng vai trò trung tâm điều phối toàn bộ hệ thống:
+
+- Kết nối và quản lý tất cả 20 camera qua giao thức RTSP/ONVIF
+- Nhận stream video liên tục và phân phối đến module AI
+- Ghi hình liên tục hoặc theo sự kiện, lưu trữ 90 ngày
+- Quản lý sự kiện, lịch sử cảnh báo và báo cáo
+- Hỗ trợ đa màn hình, phân quyền người dùng
+
+### 2.2.2. AI Video Analytics Engine
+
+Module AI là thành phần cốt lõi, xử lý video theo thời gian thực và thực hiện các tác vụ nhận diện:
+
+| Tính năng AI | Công nghệ sử dụng | Độ chính xác kỳ vọng |
+|---|---|---|
+| Phát hiện & phân loại người | Object Detection (YOLOv8 / Faster R-CNN) | > 95% |
+| Phân biệt người / động vật | Multi-class Classification CNN | > 92% |
+| Lọc cảnh báo giả (cây, gió) | Background Subtraction + Motion Filter | Giảm > 80% false alarm |
+| Phát hiện phương tiện | Vehicle Detection + Tracking | > 95% |
+| Ước lượng tốc độ | Object Tracking + Optical Flow / Calibration | +-10-15% sai số |
+| Phát hiện thùng xe mở | Fine-grained Object Detection | > 85% |
+| Xâm nhập vùng cấm | Zone Intrusion Detection (polygon zone) | > 98% |
+| Vượt hàng rào ảo | Virtual Tripwire / Line Crossing | > 98% |
+| Tụ tập đông người | Crowd Counting / Density Estimation | > 90% |
+| Phát hiện lửa & khói | Fire/Smoke Detection CNN | > 93% |
+
+### 2.2.3. Hardware Server AI
+
+Để xử lý AI real-time cho 20 luồng camera HD/Full HD đồng thời, hệ thống yêu cầu:
+
+| Thành phần | Yêu cầu tối thiểu |
+|---|---|
+| CPU | Intel Xeon 8 Core hoặc AMD |
+| GPU | NVIDIA RTX 4090 (24GB VRAM) |
+| RAM | 32 GB DDR4 |
+| Storage | Re-use |
+| Network | Gigabit LAN / 10GbE |
+| OS | Ubuntu 22.04 LTS / Windows Server 2022 |
+
+### 2.2.4. Giao diện giám sát & cảnh báo
+
+- Dashboard web-based hoặc desktop application: Hiển thị live feed tất cả camera
+- Bounding box màu đỏ/xanh theo loại sự kiện: đỏ = nguy hiểm cao, xanh = cảnh báo
+- Pop-up cảnh báo tức thì với thông tin: Camera ID, loại sự kiện, thời gian, ảnh chụp
+- Âm thanh: Còi cảnh báo phân theo mức độ, tích hợp loa IP hoặc relay buzzer
+- Lịch sử sự kiện: Lưu toàn bộ với video clip 30 giây trước/sau sự kiện
+- Báo cáo thống kê: Theo ngày, tuần, tháng theo từng loại sự kiện và từng camera
+
+---
+
+# 3. SƠ ĐỒ LUỒNG HỆ THỐNG
+
+Luồng xử lý tổng thể của hệ thống được mô tả như sau:
+
+| Bước | Thành phần | Mô tả xử lý |
+|---|---|---|
+| 1 | 20x Camera Hanwha | Thu hình liên tục, stream RTSP qua mạng LAN nội bộ |
+| 2 | VMS Server -- Ingest | Nhận và decode 20 luồng RTSP song song, phân phối frame đến AI engine |
+| 3 | AI Analytics Engine | Phân tích từng frame: nhận diện đối tượng, sự kiện theo các tính năng đã cấu hình |
+| 4 | Event Processor | Phân loại sự kiện, lọc false alarm, sinh metadata (loại, tọa độ, confidence score) |
+| 5 | Alert & Output | Hiển thị bounding box, phát âm thanh, gửi thông báo, lưu video clip sự kiện |
+| 6 | Storage & Archive | Lưu video 90 ngày, lưu sự kiện vào database, hỗ trợ tìm kiếm/xuất báo cáo |
+
+---
+
+# 4. MÔ TẢ CHI TIẾT CÁC TÍNH NĂNG AI
+
+## 4.1. Phát hiện & phân loại con người / động vật
+
+Hệ thống sử dụng mô hình deep learning được huấn luyện trên tập dữ liệu lớn để nhận diện chính xác con người trong điều kiện ánh sáng thực tế (ngày, đêm với hỗ trợ IR camera). Bộ lọc motion và background separation loại bỏ nhiễu từ cây cối, bóng đổ, giảm tỉ lệ báo động giả xuống mức tối thiểu.
+
+## 4.2. Phát hiện phương tiện & tốc độ
+
+Module nhận diện phương tiện (xe máy, ô tô, xe tải) kết hợp thuật toán tracking đa khung hình (DeepSORT / ByteTrack). Tốc độ được ước tính thông qua calibration camera (nhập thông số tiêu cự, góc cài đặt, chiều cao lắp đặt) kết hợp optical flow hoặc marker reference trên mặt đất. Phát hiện thùng xe mở thông qua so sánh shape profile của xe với model chuẩn.
+
+## 4.3. Phát hiện xâm nhập vùng cấm
+
+Người quản trị vẽ trực tiếp các vùng polygon trên giao diện cho từng camera. AI kiểm tra theo thời gian thực xem centroid hoặc bounding box của đối tượng có nằm trong vùng cấm hay không. Hỗ trợ thiết lập thời gian trigger (chỉ cảnh báo sau N giây xâm nhập) để giảm false alarm.
+
+## 4.4. Phát hiện vượt hàng rào ảo
+
+Người dùng định nghĩa các đường thẳng hoặc đường gấp khúc (virtual tripwire) trên giao diện. Hệ thống phát hiện khi đối tượng đi qua đường này, có thể cấu hình theo hướng (chỉ phát hiện chiều vào, chiều ra, hoặc cả hai chiều).
+
+## 4.5. Phát hiện tụ tập đông người
+
+Sử dụng crowd counting model (CSRNet / MCNN) để ước lượng mật độ người trong vùng quan sát. Người dùng đặt ngưỡng cảnh báo (ví dụ: > 5 người trong khu vực, > 10 người trong 60 giây). Hệ thống hiển thị heatmap mật độ theo thời gian thực.
+
+## 4.6. Phát hiện lửa và khói
+
+Mô hình CNN chuyên biệt cho nhận diện lửa/khói được tối ưu hóa để hoạt động trong điều kiện camera giám sát ngoài trời (màu sắc biến đổi theo ánh sáng, flicker). Tỉ lệ phát hiện sớm cao, kết hợp với cảnh báo ưu tiên cao nhất trong hệ thống (màu đỏ, âm thanh khẩn cấp).
+
+---
+
+# 5. SO SÁNH PHƯƠNG ÁN: VMS+AI vs CAMERA AI CHUYÊN DỤNG
+
+Có 2 phương án chính để đáp ứng yêu cầu của khách hàng. Tài liệu này so sánh chi tiết cả hai phương án để khách hàng có cơ sở ra quyết định đầu tư phù hợp.
+
+## 5.1. Phương án A: VMS + AI Video Analytics (Đề xuất chính)
+
+Tái sử dụng 20 camera Hanwha hiện có, bổ sung Server AI và phần mềm VMS/Analytics.
+
+| Hạng mục | Thông số | Đơn giá (VND) | Thành tiền (VND) |
+|---|---|---|---|
+| AI Analytics Server (GPU NVIDIA A10/RTX) | 1 bộ | To-be update | To-be update |
+| Phần mềm VMS (bản quyền 20 kênh) | 1 license | | |
+| Module AI Video Analytics (20 kênh) | 1 license | | |
+| Loa IP cảnh báo (outdoor) (tùy chọn) | 4 bộ | | |
+| Cài đặt, tích hợp, training vận hành | Trọn gói | | |
+| **TỔNG CỘNG PHƯƠNG ÁN A** | | | |
+
+## 5.2. Phương án B: Thay thế bằng Camera AI chuyên dụng
+
+Thay toàn bộ 20 camera Hanwha hiện tại bằng camera AI tích hợp sẵn tính năng phân tích trực tiếp trên thiết bị (Edge AI).
+
+Chi phí ước lượng giá cho phương án sử dụng camera và hạng mục đi kèm, thực tế có thể lớn hơn tùy thời điểm lắp đặt và các phát sinh thi công có thể xảy ra:
+
+| Hạng mục | Thông số | Đơn giá (VND) | Thành tiền (VND) |
+|---|---|---|---|
+| Camera AI chuyên dụng (Edge AI, 8MP) | 20 chiếc | | |
+| NVR/VMS quản lý camera AI | 1 hệ thống | | |
+| Loa IP cảnh báo (outdoor) | 4 bộ | | |
+| Chi phí tháo lắp, đi dây lại | 20 điểm | | |
+| Cài đặt, tích hợp, training vận hành | Trọn gói | | |
+| **TỔNG CỘNG PHƯƠNG ÁN B** | | | |
+
+## 5.3. Bảng so sánh tổng hợp
+
+| Tiêu chí so sánh | Phương án A: VMS+AI | Phương án B: Camera AI |
+|---|---|---|
+| Tổng chi phí đầu tư | To-be update | To-be update |
+| Tái sử dụng hạ tầng hiện có | Tái sử dụng 100% camera Hanwha | Phải thay toàn bộ 20 camera |
+| Chất lượng AI phân tích | AI server tập trung -- model cao cấp, linh hoạt cập nhật | AI edge trên từng camera -- phụ thuộc firmware hãng |
+| Khả năng tùy chỉnh AI | Cao -- có thể train lại model theo yêu cầu đặc thù | Thấp -- phụ thuộc hãng camera |
+| Khả năng mở rộng | Dễ -- thêm camera, cập nhật AI không cần đổi HW camera | Hạn chế -- phải mua thêm camera AI |
+| Quản lý tập trung | Có -- 1 giao diện VMS cho toàn bộ hệ thống | Phụ thuộc NVR/VMS hỗ trợ |
+| Thời gian triển khai | 2-4 tuần (không cần tháo lắp camera) | 4-8 tuần (thay camera, đi dây lại) |
+| Rủi ro gián đoạn hệ thống | Thấp -- camera hiện tại vẫn hoạt động trong quá trình nâng cấp | Cao -- gián đoạn toàn bộ trong thời gian thi công |
+| Bảo trì & vận hành | Cập nhật AI tập trung trên server, đơn giản | Cập nhật firmware từng camera, phức tạp hơn |
+| Phù hợp với yêu cầu KH | Đáp ứng 100% 6 yêu cầu đề ra và tùy biến theo yêu cầu | Không chắc chắn đáp ứng 100% đủ 6 yêu cầu |
+| Phần mềm | Dễ nâng cấp mở rộng tính năng mới, tích hợp với các hệ thống khác | Khó, phụ thuộc vào hãng hoặc phải mua thêm hệ thống mới |
+
+## 5.4. Khuyến nghị
+
+**Khuyến nghị lựa chọn Phương án A (VMS + AI Video Analytics) vì tái sử dụng toàn bộ hạ tầng camera hiện có, do đó sẽ tiết kiệm chi phí, triển khai nhanh hơn, và linh hoạt hơn trong việc cập nhật/nâng cấp AI trong tương lai.**
+
+---
+
+# 6. LỘ TRÌNH TRIỂN KHAI
+
+| Giai đoạn | Thời gian | Nội dung công việc | Kết quả bàn giao |
+|---|---|---|---|
+| Giai đoạn 1 | Tuần 1 | Khảo sát hiện trường, kiểm tra hạ tầng mạng, camera stream; Thiết kế chi tiết hệ thống | Tài liệu thiết kế kỹ thuật chi tiết |
+| Giai đoạn 2 | Tuần 2-6 | Tùy chỉnh, phát triển máy đo phù hợp với nhu cầu của Kefico | Hệ thống Camera AI |
+| Giai đoạn 3 | Tuần 7 | Lắp đặt AI Server, cài đặt OS và drivers; Cài đặt VMS và kết nối camera | Hệ thống VMS vận hành, 20 camera online |
+| Giai đoạn 3 (tt) | Tuần 8 | Cài đặt AI Analytics Engine; Cấu hình các tính năng AI (vùng cấm, tripwire, ngưỡng cảnh báo...) | AI nhận diện & cảnh báo hoạt động |
+| Giai đoạn 4 | Tuần 9 | Fine-tuning tham số AI theo thực tế hiện trường; Test tổng thể, nghiệm thu | Hệ thống ổn định, vượt ngưỡng KPI |
+| Hỗ trợ sau triển khai | 3 tháng đầu | Hỗ trợ kỹ thuật từ xa; Điều chỉnh tham số AI nếu cần; Training vận hành cho nhân viên | Hệ thống vận hành ổn định |
+
+---
+
+# 7. KPI VÀ CAM KẾT CHẤT LƯỢNG
+
+| Chỉ số KPI | Mục tiêu | Phương pháp đo lường |
+|---|---|---|
+| Tỉ lệ phát hiện đúng (True Positive Rate) | > 95% | Test với 200 tình huống mẫu mỗi tính năng |
+| Tỉ lệ báo động giả (False Positive Rate) | < 5% | Thống kê trong 30 ngày vận hành thực tế |
+| Độ trễ cảnh báo (Alert Latency) | < 3 giây | Đo thời gian từ khi sự kiện xảy ra đến khi cảnh báo hiển thị |
+| Uptime hệ thống | > 99.5% | Monitoring hệ thống 24/7 trong 3 tháng đầu |
+| Xử lý đồng thời | 20 luồng camera realtime | Load test toàn bộ 20 camera cùng lúc |
+
+---
+
+# 8. BẢO HÀNH VÀ HỖ TRỢ KỸ THUẬT
+
+- Bảo hành phần cứng Server AI: 12 tháng tại chỗ, next-business-day replacement
+- Bảo trì phần mềm VMS & AI: 12 tháng cập nhật miễn phí, hotfix trong 48 giờ
+- Hỗ trợ kỹ thuật: 8x5 qua hotline và remote support; tùy chọn nâng cấp 24x7
+- Đào tạo: 2 ngày training vận hành cho đội ngũ kỹ thuật và bảo vệ của khách hàng
+- Tùy chọn hợp đồng bảo trì năm 2+ với ưu đãi 10-15% so với năm đầu
+
+---
+
+# 9. KẾT LUẬN
+
+Giải pháp VMS + AI Video Analytics được đề xuất là phương án tối ưu nhất cho nhu cầu nâng cấp hệ thống giám sát an ninh của Kefico, đặc biệt trong bối cảnh hạ tầng camera Hanwha hiện có vẫn còn chất lượng tốt và chưa khấu hao hết.
+
+Giải pháp này mang lại lợi thế rõ ràng trên các phương diện: chi phí đầu tư thấp hơn so với phương án thay camera AI, thời gian triển khai nhanh, linh hoạt tùy chỉnh và nâng cấp AI, đồng thời đáp ứng đầy đủ 100% các yêu cầu kỹ thuật đề ra.
+
+Chúng tôi sẵn sàng trình bày trực tiếp, demo hệ thống và thảo luận chi tiết hơn về giải pháp kỹ thuật theo lịch hẹn của quý khách hàng.

@@ -1,0 +1,18 @@
+Chúng ta áp dụng chiến lược kiểm thử dùng công cụ skill dev-browser headless mode(Dev-browser dùng Playwright bên dưới) để thấy được DOM, cover phần "nhìn" và luồng thực tế trên trình duyệt (Layout, đè component, luồng end-to-end).
+
+**Nhiệm vụ:**
+Hãy đọc các tài liệu tham khảo tại `@docs/wireframe/WF-01_auth_dashboard.md` hoặc các file liên quan trong `@sections` để hiểu rõ các chức năng cốt lõi của module **Auth** và **Dashboard**. Sau đó, lập một danh sách tổng hợp tất cả các testcase cần thiết cho 2 module này.
+**Yêu cầu chi tiết:**
+1. **Không viết code** (không cần file setup, không cần code implementation). Chỉ tập trung liệt kê kịch bản test (Test Cases).
+2. **Trình bày dưới dạng Bảng (Markdown Table)** với các cột sau:
+* **Feature / Component:** (Ví dụ: LoginForm, Nút SSO, Admin Dashboard...)
+* **Tên Test Case:** Mô tả ngắn gọn kịch bản (Ví dụ: "Trạng thái loading — nút disabled và spinner visible").
+* **Phân loại:** (Logic/State hay Visual/E2E).
+* **Công cụ đề xuất:** (Vitest + RTL + MSW) hoặc (skill dev-browser headless mode).
+* **Mục đích kiểm tra:** Dòng giải thích ngắn gọn tại sao lại dùng công cụ đó cho case này.
+
+3. **Phạm vi cover:** Đảm bảo bao gồm cả testcase cho UI/Logic (form validation, toggle hiển thị, mock API response) và testcase cho E2E/Visual (hiển thị biểu đồ, responsive lưới thẻ, luồng chuyển trang thật).
+
+
+**Hành động:**
+Sau khi tạo xong bảng danh sách test case, hãy ghi toàn bộ nội dung markdown này vào file đích: `@docs/test_v1/01_auth_dashboard.md`

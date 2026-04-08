@@ -1,0 +1,8 @@
+{
+  "id": "5",
+  "subject": "Create lesson page for /my-classes/[classId]/lesson/[lessonId]",
+  "description": "Create /my-classes/[classId]/lesson/[lessonId]/page.tsx that renders the appropriate content viewer (SCORM, Video, Text, File, Survey) based on the content type. This is needed for TC-03-017 through TC-03-026.",
+  "status": "completed",
+  "blocks": [],
+  "blockedBy": []
+}

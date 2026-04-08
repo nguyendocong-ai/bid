@@ -1,0 +1,237 @@
+# Giới thiệu Contextual Retrieval
+
+> **Nguồn gốc:** [Engineering at Anthropic](https://www.anthropic.com/engineering/contextual-retrieval)
+> **Ngày xuất bản:** 19 tháng 9, 2024
+
+---
+
+Để một mô hình AI có ích trong các ngữ cảnh cụ thể, nó thường cần truy cập vào kiến thức nền tảng. Ví dụ, chatbot hỗ trợ khách hàng cần kiến thức về doanh nghiệp cụ thể mà nó phục vụ, và bot phân tích pháp lý cần nắm rõ rất nhiều án lệ trong quá khứ.
+
+Các nhà phát triển thường tăng cường kiến thức cho mô hình AI bằng phương pháp **Retrieval-Augmented Generation (RAG)**. RAG là phương pháp truy xuất thông tin liên quan từ cơ sở tri thức và bổ sung vào prompt của người dùng, giúp nâng cao đáng kể phản hồi của mô hình. Vấn đề là các giải pháp RAG truyền thống loại bỏ ngữ cảnh khi mã hóa thông tin, dẫn đến việc hệ thống thường thất bại trong việc truy xuất đúng thông tin từ cơ sở tri thức.
+
+Trong bài viết này, chúng tôi trình bày một phương pháp cải thiện đáng kể bước truy xuất trong RAG. Phương pháp được gọi là **"Contextual Retrieval"** (Truy xuất Ngữ cảnh), sử dụng hai kỹ thuật con: **Contextual Embeddings** (Nhúng Vector Ngữ cảnh) và **Contextual BM25** (BM25 Ngữ cảnh). Phương pháp này có thể giảm số lần truy xuất thất bại xuống **49%** và, khi kết hợp với reranking (tái xếp hạng), giảm xuống **67%**. Đây là những cải tiến đáng kể về độ chính xác truy xuất, trực tiếp chuyển thành hiệu suất tốt hơn cho các tác vụ downstream.
+
+Bạn có thể dễ dàng triển khai giải pháp Contextual Retrieval của riêng mình với Claude thông qua [cookbook của chúng tôi](https://github.com/anthropics/anthropic-cookbook).
+
+---
+
+## Lưu ý về việc đơn giản sử dụng prompt dài hơn
+
+Đôi khi giải pháp đơn giản nhất lại là tốt nhất. Nếu cơ sở tri thức của bạn nhỏ hơn 200.000 token (khoảng 500 trang tài liệu), bạn có thể đưa toàn bộ cơ sở tri thức vào prompt gửi cho mô hình, không cần dùng RAG hay các phương pháp tương tự.
+
+Vài tuần trước, chúng tôi đã phát hành **prompt caching** (lưu cache prompt) cho Claude, giúp phương pháp này nhanh hơn và tiết kiệm chi phí hơn đáng kể. Các nhà phát triển giờ đây có thể lưu cache các prompt được dùng thường xuyên giữa các lần gọi API, giảm độ trễ hơn 2 lần và chi phí lên đến 90% (bạn có thể xem cách hoạt động trong [prompt caching cookbook](https://github.com/anthropics/anthropic-cookbook)).
+
+Tuy nhiên, khi cơ sở tri thức của bạn tăng trưởng, bạn sẽ cần một giải pháp có khả năng mở rộng hơn. Đó là lúc Contextual Retrieval phát huy tác dụng.
+
+---
+
+## Tổng quan về RAG: Mở rộng quy mô cho các cơ sở tri thức lớn hơn
+
+Với các cơ sở tri thức lớn không vừa vào cửa sổ ngữ cảnh, RAG là giải pháp tiêu chuẩn. RAG hoạt động bằng cách tiền xử lý cơ sở tri thức theo các bước sau:
+
+1. Phân chia cơ sở tri thức (tập "corpus" các tài liệu) thành các đoạn văn bản nhỏ hơn (chunk), thường không quá vài trăm token;
+2. Dùng mô hình nhúng (embedding model) để chuyển đổi các chunk này thành các vector nhúng mã hóa nghĩa;
+3. Lưu trữ các vector nhúng này trong cơ sở dữ liệu vector cho phép tìm kiếm theo độ tương đồng ngữ nghĩa.
+
+Khi chạy thực tế, khi người dùng nhập truy vấn vào mô hình, cơ sở dữ liệu vector được dùng để tìm các chunk liên quan nhất dựa trên độ tương đồng ngữ nghĩa với truy vấn. Sau đó, các chunk liên quan nhất được thêm vào prompt gửi cho mô hình sinh văn bản.
+
+Trong khi các mô hình nhúng xuất sắc trong việc nắm bắt mối quan hệ ngữ nghĩa, chúng có thể bỏ lỡ các kết quả khớp chính xác quan trọng. May mắn thay, có một kỹ thuật lâu đời hơn có thể hỗ trợ trong những trường hợp này. **BM25 (Best Matching 25)** là hàm xếp hạng sử dụng khớp từ vựng (lexical matching) để tìm các từ hoặc cụm từ khớp chính xác. Nó đặc biệt hiệu quả cho các truy vấn chứa định danh duy nhất hoặc thuật ngữ kỹ thuật.
+
+BM25 hoạt động bằng cách xây dựng dựa trên khái niệm **TF-IDF (Term Frequency-Inverse Document Frequency)** — tần suất xuất hiện của từ nhân nghịch đảo tần suất văn bản. TF-IDF đo mức độ quan trọng của một từ đối với một tài liệu trong tập hợp. BM25 tinh chỉnh thêm bằng cách xem xét độ dài tài liệu và áp dụng hàm bão hòa (saturation function) cho tần suất từ, giúp ngăn các từ phổ biến thống trị kết quả.
+
+Đây là ví dụ minh họa BM25 có thể thành công khi nhúng ngữ nghĩa thất bại: Giả sử người dùng truy vấn "Error code TS-999" trong cơ sở dữ liệu hỗ trợ kỹ thuật. Mô hình nhúng có thể tìm thấy nội dung về các mã lỗi nói chung, nhưng có thể bỏ lỡ kết quả khớp chính xác "TS-999". BM25 tìm kiếm chuỗi văn bản cụ thể này để xác định tài liệu liên quan.
+
+Các giải pháp RAG có thể truy xuất các chunk phù hợp nhất chính xác hơn bằng cách kết hợp kỹ thuật nhúng và BM25 theo các bước sau:
+
+1. Phân chia cơ sở tri thức (tập "corpus" các tài liệu) thành các đoạn văn bản nhỏ hơn, thường không quá vài trăm token;
+2. Tạo mã hóa TF-IDF và vector nhúng ngữ nghĩa cho các chunk này;
+3. Dùng BM25 để tìm các chunk hàng đầu dựa trên kết quả khớp chính xác;
+4. Dùng vector nhúng để tìm các chunk hàng đầu dựa trên độ tương đồng ngữ nghĩa;
+5. Kết hợp và loại trùng kết quả từ bước (3) và (4) bằng kỹ thuật rank fusion (hợp nhất xếp hạng);
+6. Thêm các chunk top-K vào prompt để tạo phản hồi.
+
+Bằng cách tận dụng cả BM25 và các mô hình nhúng, các hệ thống RAG truyền thống có thể cung cấp kết quả toàn diện và chính xác hơn, cân bằng giữa khớp từ chính xác và hiểu biết ngữ nghĩa rộng hơn.
+
+![Sơ đồ hệ thống RAG tiêu chuẩn kết hợp Embeddings và BM25](https://www.anthropic.com/_next/image?url=https%3A%2F%2Fwww-cdn.anthropic.com%2Fimages%2F4zrzovbb%2Fwebsite%2F45603646e979c62349ce27744a940abf30200d57-3840x2160.png&w=3840&q=75)
+
+*Hình 1: Hệ thống RAG tiêu chuẩn (Standard RAG) sử dụng cả vector nhúng (Embeddings) và BM25 để truy xuất thông tin. TF-IDF (tần suất xuất hiện từ - nghịch đảo tần suất văn bản) đo mức độ quan trọng của từ và là nền tảng của BM25. Luồng xử lý bao gồm: phân chia corpus thành các chunk → tạo TF-IDF/BM25 index và vector nhúng → lưu vào vector database → khi có truy vấn: tìm kiếm song song bằng BM25 (khớp từ vựng) và Embeddings (khớp ngữ nghĩa) → kết hợp kết quả → đưa top-K chunks vào prompt cho mô hình sinh phản hồi.*
+
+Cách tiếp cận này cho phép bạn mở rộng quy mô hiệu quả về chi phí đến các cơ sở tri thức khổng lồ, vượt xa những gì có thể chứa vừa trong một prompt. Tuy nhiên, các hệ thống RAG truyền thống này có một hạn chế đáng kể: chúng thường **phá hủy ngữ cảnh**.
+
+---
+
+### Vấn đề ngữ cảnh trong RAG truyền thống
+
+Trong RAG truyền thống, tài liệu thường được chia thành các chunk nhỏ hơn để truy xuất hiệu quả. Mặc dù cách tiếp cận này hoạt động tốt cho nhiều ứng dụng, nhưng có thể gây vấn đề khi các chunk riêng lẻ thiếu ngữ cảnh đầy đủ.
+
+Ví dụ, hãy tưởng tượng bạn có một bộ sưu tập thông tin tài chính (chẳng hạn, hồ sơ SEC của Mỹ) được nhúng vào cơ sở tri thức, và bạn nhận được câu hỏi: *"Tăng trưởng doanh thu của ACME Corp trong Q2 2023 là bao nhiêu?"*
+
+Một chunk liên quan có thể chứa đoạn văn bản: *"Doanh thu của công ty tăng 3% so với quý trước."* Tuy nhiên, chunk này tự thân không chỉ rõ đó là công ty nào hay khoảng thời gian nào, khiến việc truy xuất đúng thông tin hoặc sử dụng thông tin hiệu quả trở nên khó khăn.
+
+---
+
+## Giới thiệu Contextual Retrieval
+
+Contextual Retrieval giải quyết vấn đề này bằng cách **thêm ngữ cảnh giải thích đặc thù cho từng chunk vào đầu mỗi chunk** trước khi nhúng ("Contextual Embeddings") và tạo chỉ mục BM25 ("Contextual BM25").
+
+Hãy quay lại ví dụ về bộ sưu tập hồ sơ SEC. Đây là ví dụ về cách một chunk có thể được biến đổi:
+
+```
+original_chunk = "The company's revenue grew by 3% over the previous quarter."
+# Chunk gốc: "Doanh thu của công ty tăng 3% so với quý trước."
+
+contextualized_chunk = "This chunk is from an SEC filing on ACME corp's performance in Q2 2023;
+the previous quarter's revenue was $314 million.
+The company's revenue grew by 3% over the previous quarter."
+# Chunk được ngữ cảnh hóa: "Đoạn này trích từ hồ sơ SEC về hiệu suất của ACME Corp trong Q2 2023;
+# doanh thu quý trước là 314 triệu đô la.
+# Doanh thu của công ty tăng 3% so với quý trước."
+```
+
+Đáng lưu ý rằng các cách tiếp cận khác sử dụng ngữ cảnh để cải thiện truy xuất đã được đề xuất trong quá khứ. Các đề xuất khác bao gồm: thêm tóm tắt tài liệu chung vào các chunk (chúng tôi đã thử nghiệm và thấy kết quả cải thiện rất hạn chế), hypothetical document embedding (nhúng tài liệu giả thuyết), và summary-based indexing (lập chỉ mục dựa trên tóm tắt, chúng tôi đã đánh giá và thấy hiệu suất thấp). Các phương pháp này khác với những gì được đề xuất trong bài viết này.
+
+---
+
+### Triển khai Contextual Retrieval
+
+Tất nhiên, việc chú thích thủ công hàng nghìn hay thậm chí hàng triệu chunk trong cơ sở tri thức sẽ là quá nhiều công sức. Để triển khai Contextual Retrieval, chúng tôi sử dụng Claude. Chúng tôi đã viết một prompt hướng dẫn mô hình cung cấp ngữ cảnh ngắn gọn, đặc thù cho từng chunk, giải thích chunk đó dựa trên ngữ cảnh của toàn bộ tài liệu. Chúng tôi sử dụng prompt Claude 3 Haiku sau để tạo ngữ cảnh cho từng chunk:
+
+```xml
+<document>
+{{WHOLE_DOCUMENT}}
+</document>
+Here is the chunk we want to situate within the whole document
+<chunk>
+{{CHUNK_CONTENT}}
+</chunk>
+Please give a short succinct context to situate this chunk within the overall document
+for the purposes of improving search retrieval of the chunk.
+Answer only with the succinct context and nothing else.
+```
+
+*(Dịch: Đây là tài liệu toàn bộ. Đây là chunk chúng tôi muốn đặt vào ngữ cảnh trong toàn bộ tài liệu. Hãy cung cấp một ngữ cảnh ngắn gọn, súc tích để định vị chunk này trong toàn bộ tài liệu nhằm cải thiện truy xuất tìm kiếm của chunk. Chỉ trả lời với ngữ cảnh súc tích đó và không có gì khác.)*
+
+Văn bản ngữ cảnh kết quả, thường từ 50–100 token, được thêm vào đầu chunk trước khi nhúng và trước khi tạo chỉ mục BM25.
+
+Đây là luồng tiền xử lý trong thực tế:
+
+![Sơ đồ luồng tiền xử lý Contextual Retrieval](https://www.anthropic.com/_next/image?url=https%3A%2F%2Fwww-cdn.anthropic.com%2Fimages%2F4zrzovbb%2Fwebsite%2F2496e7c6fedd7ffaa043895c23a4089638b0c21b-3840x2160.png&w=3840&q=75)
+
+*Hình 2: Luồng tiền xử lý của Contextual Retrieval. Với mỗi chunk trong corpus: (1) Claude nhận toàn bộ tài liệu + chunk cần xử lý, (2) Claude tạo ra đoạn ngữ cảnh ngắn (~50-100 token) đặc thù cho chunk đó, (3) ngữ cảnh được thêm vào đầu chunk tạo thành "contextualized chunk", (4) chunk đã được ngữ cảnh hóa được nhúng thành vector và đồng thời tạo chỉ mục BM25. Kết quả là một cơ sở dữ liệu vector và chỉ mục BM25 chứa các chunk giàu ngữ cảnh hơn, giúp truy xuất chính xác hơn.*
+
+Nếu bạn muốn sử dụng Contextual Retrieval, hãy bắt đầu với [cookbook của chúng tôi](https://github.com/anthropics/anthropic-cookbook).
+
+---
+
+### Sử dụng Prompt Caching để giảm chi phí của Contextual Retrieval
+
+Contextual Retrieval có thể thực hiện với chi phí thấp một cách đặc biệt với Claude, nhờ tính năng prompt caching đặc biệt đã đề cập ở trên. Với prompt caching, bạn không cần truyền tài liệu tham chiếu cho mỗi chunk. Bạn chỉ cần tải tài liệu vào cache một lần và sau đó tham chiếu nội dung đã được cache trước đó. Với giả định các chunk 800 token, tài liệu 8k token, 50 token hướng dẫn ngữ cảnh, và 100 token ngữ cảnh cho mỗi chunk, chi phí một lần để tạo các chunk được ngữ cảnh hóa là **$1,02 cho mỗi triệu token tài liệu**.
+
+---
+
+#### Phương pháp nghiên cứu
+
+Chúng tôi đã thử nghiệm trên nhiều lĩnh vực kiến thức khác nhau (cơ sở mã nguồn, văn học hư cấu, bài báo ArXiv, bài báo khoa học), các mô hình nhúng, chiến lược truy xuất, và các chỉ số đánh giá. Chúng tôi đã đưa vào Phụ lục II một số ví dụ về các câu hỏi và câu trả lời được dùng cho mỗi lĩnh vực.
+
+Các biểu đồ dưới đây cho thấy hiệu suất trung bình trên tất cả các lĩnh vực kiến thức với cấu hình nhúng hiệu suất cao nhất (Gemini Text 004) và truy xuất top-20-chunks. Chúng tôi sử dụng **1 trừ recall@20** làm chỉ số đánh giá, đo lường tỷ lệ phần trăm tài liệu liên quan không được truy xuất trong top 20 chunk. Bạn có thể xem kết quả đầy đủ trong phụ lục — việc ngữ cảnh hóa cải thiện hiệu suất trong mọi tổ hợp nguồn nhúng mà chúng tôi đánh giá.
+
+---
+
+#### Cải thiện hiệu suất
+
+Các thử nghiệm của chúng tôi cho thấy:
+
+- **Contextual Embeddings** giảm tỷ lệ thất bại truy xuất top-20-chunk xuống **35%** (5,7% → 3,7%).
+- Kết hợp **Contextual Embeddings và Contextual BM25** giảm tỷ lệ thất bại truy xuất top-20-chunk xuống **49%** (5,7% → 2,9%).
+
+![Biểu đồ so sánh hiệu suất Contextual Embeddings và Contextual BM25](https://www.anthropic.com/_next/image?url=https%3A%2F%2Fwww-cdn.anthropic.com%2Fimages%2F4zrzovbb%2Fwebsite%2F7f8d739e491fe6b3ba0e6a9c74e4083d760b88c9-3840x2160.png&w=3840&q=75)
+
+*Hình 3: Biểu đồ thanh so sánh tỷ lệ thất bại truy xuất (1 - recall@20) giữa các phương pháp. Kết hợp Contextual Embedding và Contextual BM25 giảm tỷ lệ thất bại truy xuất top-20-chunk xuống 49% (từ 5,7% xuống còn 2,9%) so với chỉ dùng Embeddings thông thường. Thực nghiệm trên nhiều lĩnh vực kiến thức với embedding Gemini Text 004.*
+
+---
+
+#### Các cân nhắc khi triển khai
+
+Khi triển khai Contextual Retrieval, có một số điều cần lưu ý:
+
+1. **Ranh giới chunk (Chunk boundaries):** Hãy cân nhắc cách bạn chia tài liệu thành các chunk. Sự lựa chọn về kích thước chunk, ranh giới chunk và độ chồng lắp giữa các chunk có thể ảnh hưởng đến hiệu suất truy xuất.[^1]
+
+2. **Mô hình nhúng (Embedding model):** Mặc dù Contextual Retrieval cải thiện hiệu suất trên tất cả các mô hình nhúng chúng tôi đã kiểm thử, một số mô hình có thể hưởng lợi nhiều hơn. Chúng tôi nhận thấy các vector nhúng của **Gemini** và **Voyage** đặc biệt hiệu quả.
+
+3. **Prompt ngữ cảnh hóa tùy chỉnh (Custom contextualizer prompts):** Mặc dù prompt chung mà chúng tôi cung cấp hoạt động tốt, bạn có thể đạt kết quả tốt hơn với các prompt được điều chỉnh cho lĩnh vực hoặc trường hợp sử dụng cụ thể của bạn (ví dụ: bao gồm bảng thuật ngữ của các từ khóa quan trọng có thể chỉ được định nghĩa trong các tài liệu khác của cơ sở tri thức).
+
+4. **Số lượng chunk (Number of chunks):** Thêm nhiều chunk hơn vào cửa sổ ngữ cảnh làm tăng cơ hội bao gồm thông tin liên quan. Tuy nhiên, quá nhiều thông tin có thể gây phân tâm cho mô hình nên có giới hạn. Chúng tôi đã thử 5, 10 và 20 chunk, và nhận thấy sử dụng **20 chunk** là tùy chọn hiệu quả nhất trong các lựa chọn này (xem phụ lục để so sánh) nhưng vẫn đáng để thử nghiệm với trường hợp sử dụng của bạn.
+
+> **Luôn chạy đánh giá (evals):** Việc sinh phản hồi có thể được cải thiện bằng cách truyền cho mô hình chunk đã được ngữ cảnh hóa và phân biệt rõ giữa phần là ngữ cảnh và phần là nội dung chunk thực sự.
+
+---
+
+## Tăng cường hiệu suất thêm với Reranking (Tái Xếp Hạng)
+
+Trong bước cuối cùng, chúng tôi có thể kết hợp Contextual Retrieval với một kỹ thuật khác để cải thiện hiệu suất thêm nữa. Trong RAG truyền thống, hệ thống AI tìm kiếm trong cơ sở tri thức để tìm các chunk thông tin có thể liên quan. Với các cơ sở tri thức lớn, lần truy xuất ban đầu này thường trả về nhiều chunk — đôi khi hàng trăm — với mức độ liên quan và tầm quan trọng khác nhau.
+
+**Reranking** là kỹ thuật lọc được dùng phổ biến để đảm bảo chỉ có các chunk liên quan nhất được truyền vào mô hình. Reranking cung cấp phản hồi tốt hơn và giảm chi phí và độ trễ vì mô hình xử lý ít thông tin hơn. Các bước chính là:
+
+1. Thực hiện truy xuất ban đầu để lấy các chunk có khả năng liên quan hàng đầu (chúng tôi dùng top 150);
+2. Truyền các chunk top-N, cùng với truy vấn của người dùng, qua mô hình reranking;
+3. Sử dụng mô hình reranking, cho điểm mỗi chunk dựa trên mức độ liên quan và tầm quan trọng với prompt, sau đó chọn các chunk top-K (chúng tôi dùng top 20);
+4. Truyền các chunk top-K vào mô hình như ngữ cảnh để tạo kết quả cuối cùng.
+
+![Sơ đồ kết hợp Contextual Retrieval và Reranking](https://www.anthropic.com/_next/image?url=https%3A%2F%2Fwww-cdn.anthropic.com%2Fimages%2F4zrzovbb%2Fwebsite%2F8f82c6175a64442ceff4334b54fac2ab3436a1d1-3840x2160.png&w=3840&q=75)
+
+*Hình 4: Sơ đồ kết hợp Contextual Retrieval và Reranking để tối đa hóa độ chính xác truy xuất. Luồng xử lý: truy vấn người dùng → truy xuất song song (Contextual Embeddings + Contextual BM25) → kết hợp top-150 kết quả → đưa qua mô hình Reranker (cùng với truy vấn) → chọn top-20 chunks có điểm liên quan cao nhất → đưa vào mô hình ngôn ngữ để sinh phản hồi cuối cùng.*
+
+---
+
+### Cải thiện hiệu suất
+
+Có nhiều mô hình reranking trên thị trường. Chúng tôi chạy các bài kiểm thử với **Cohere reranker**. Voyage cũng cung cấp một reranker, mặc dù chúng tôi không có thời gian để kiểm thử. Các thử nghiệm của chúng tôi cho thấy rằng, trên nhiều lĩnh vực khác nhau, việc thêm bước reranking tiếp tục tối ưu hóa truy xuất.
+
+Cụ thể, chúng tôi nhận thấy **Reranked Contextual Embedding và Contextual BM25** giảm tỷ lệ thất bại truy xuất top-20-chunk xuống **67%** (5,7% → 1,9%).
+
+![Biểu đồ so sánh tổng hợp tất cả phương pháp bao gồm Reranking](https://www.anthropic.com/_next/image?url=https%3A%2F%2Fwww-cdn.anthropic.com%2Fimages%2F4zrzovbb%2Fwebsite%2F93a70cfbb7cca35bb8d86ea0a23bdeeb699e8e58-3840x2160.png&w=3840&q=75)
+
+*Hình 5: Biểu đồ thanh so sánh tỷ lệ thất bại truy xuất (1 - recall@20) của tất cả các phương pháp. Kết hợp Reranked Contextual Embedding và Contextual BM25 đạt mức giảm 67% tỷ lệ thất bại (từ 5,7% xuống còn 1,9%), vượt trội so với chỉ dùng Contextual Embeddings + BM25 (49% cải thiện) hay RAG truyền thống.*
+
+---
+
+#### Cân nhắc về chi phí và độ trễ
+
+Một cân nhắc quan trọng với reranking là tác động đến độ trễ và chi phí, đặc biệt khi reranking một số lượng lớn các chunk. Vì reranking thêm một bước phụ trong quá trình chạy, nó không tránh khỏi tăng thêm một lượng nhỏ độ trễ, mặc dù mô hình reranker cho điểm tất cả các chunk song song. Có sự đánh đổi vốn có giữa reranking nhiều chunk hơn để có hiệu suất tốt hơn so với reranking ít hơn để có độ trễ và chi phí thấp hơn. Chúng tôi khuyến nghị thử nghiệm với các cài đặt khác nhau trên trường hợp sử dụng cụ thể của bạn để tìm ra sự cân bằng phù hợp.
+
+---
+
+## Kết luận
+
+Chúng tôi đã chạy một số lượng lớn các bài kiểm thử, so sánh các tổ hợp khác nhau của tất cả các kỹ thuật được mô tả ở trên (mô hình nhúng, sử dụng BM25, sử dụng contextual retrieval, sử dụng reranker, và tổng số kết quả top-K được truy xuất), trên nhiều loại tập dữ liệu khác nhau. Đây là tóm tắt những gì chúng tôi phát hiện:
+
+- **Embeddings + BM25** tốt hơn chỉ dùng embeddings;
+- **Voyage và Gemini** có các vector nhúng tốt nhất trong số những cái chúng tôi đã kiểm thử;
+- Truyền **top-20 chunks** cho mô hình hiệu quả hơn chỉ top-10 hoặc top-5;
+- **Thêm ngữ cảnh vào chunks** cải thiện độ chính xác truy xuất rất nhiều;
+- **Reranking** tốt hơn không reranking;
+- **Tất cả các lợi ích đều cộng dồn**: để tối đa hóa cải thiện hiệu suất, chúng ta có thể kết hợp contextual embeddings (từ Voyage hoặc Gemini) với contextual BM25, cộng thêm bước reranking, và thêm 20 chunk vào prompt.
+
+Chúng tôi khuyến khích tất cả các nhà phát triển làm việc với cơ sở tri thức sử dụng [cookbook của chúng tôi](https://github.com/anthropics/anthropic-cookbook) để thử nghiệm các cách tiếp cận này nhằm mở khóa các mức hiệu suất mới.
+
+---
+
+## Phụ lục I
+
+Dưới đây là phân tích kết quả trên các tập dữ liệu, nhà cung cấp vector nhúng, việc sử dụng BM25 kết hợp với embeddings, việc sử dụng contextual retrieval, và việc sử dụng reranking cho **Retrievals @ 20**.
+
+Xem Phụ lục II để biết phân tích chi tiết cho Retrievals @ 10 và @ 5 cũng như các câu hỏi và câu trả lời mẫu cho mỗi tập dữ liệu.
+
+![Bảng kết quả 1 trừ recall@20 đầy đủ trên các tập dữ liệu và nhà cung cấp embedding](https://www.anthropic.com/_next/image?url=https%3A%2F%2Fwww-cdn.anthropic.com%2Fimages%2F4zrzovbb%2Fwebsite%2F646a894ec4e6120cade9951a362f685cd2ec89b2-2458x2983.png&w=3840&q=75)
+
+*Hình 6: Bảng tổng hợp kết quả đánh giá toàn diện (1 - recall@20) trên tất cả các tổ hợp phương pháp. Hàng ngang biểu diễn các tập dữ liệu (codebases, fiction, ArXiv papers, Science Papers) với nhiều nhà cung cấp embedding khác nhau (Gemini, Voyage, OpenAI, v.v.). Cột dọc thể hiện các biến thể phương pháp: chỉ Embeddings, Embeddings+BM25, Contextual Embeddings, Contextual Embeddings+BM25, và kết hợp với Reranking. Màu sắc của bảng làm nổi bật sự cải thiện dần dần khi áp dụng thêm kỹ thuật, với kết hợp đầy đủ (Contextual + BM25 + Reranking) đạt kết quả tốt nhất.*
+
+---
+
+## Lời cảm ơn
+
+Nghiên cứu và viết bởi **Daniel Ford**. Cảm ơn **Orowa Sikder**, **Gautam Mittal** và **Kenneth Lien** vì những phản hồi quan trọng; **Samuel Flamini** vì đã triển khai các cookbook; **Lauren Polansky** vì điều phối dự án; và **Alex Albert**, **Susan Payne**, **Stuart Ritchie** và **Brad Abrams** vì đã định hình bài blog này.
+
+---
+
+[^1]: Kích thước chunk, ranh giới chunk (ví dụ: chia theo câu, đoạn văn, hoặc số token cố định), và độ chồng lắp giữa các chunk liền kề đều ảnh hưởng đến việc mỗi chunk có bao gồm đủ ngữ cảnh để truy xuất chính xác hay không.

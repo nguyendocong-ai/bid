@@ -1,0 +1,500 @@
+---
+title: "WF-09b: Thư viện số – Cổng thông tin & Tra cứu OPAC"
+cluster: "Digital Library - Portal & OPAC"
+updated: 2026-03-11
+---
+
+# WF-09b: Thư viện số – Cổng thông tin & Tra cứu OPAC
+
+## Tổng quan module
+
+Module **Thư viện số – Cổng thông tin & OPAC** cung cấp hai nhóm chức năng chính:
+
+1. **Quản lý nội dung Portal** (dành cho Thủ thư / Admin): cập nhật thông tin trang thư viện, đăng tin tức – sự kiện.
+2. **Tra cứu công khai** (dành cho Bạn đọc / Học sinh / Giáo viên): trang chủ Portal, tìm kiếm & lọc tài liệu vật lý (OPAC), tài liệu điện tử và đọc online.
+
+### Danh sách màn hình
+
+| Mã | Tên màn hình | Nhóm |
+|----|-------------|------|
+| SCR-09b-001 | Danh mục nội dung thông tin thư viện (Admin) | A – Quản lý nội dung |
+| SCR-09b-002 | Thêm / Sửa nội dung thông tin thư viện | A – Quản lý nội dung |
+| SCR-09b-003 | Xác nhận xóa nội dung (Modal) | A – Quản lý nội dung |
+| SCR-09b-004 | Danh sách tin tức – sự kiện (Admin) | A – Quản lý nội dung |
+| SCR-09b-005 | Thêm / Sửa tin tức – sự kiện | A – Quản lý nội dung |
+| SCR-09b-006 | Xác nhận xóa tin tức (Modal) | A – Quản lý nội dung |
+| SCR-09b-010 | Trang chủ thư viện điện tử (Portal Public) | B – Portal công khai |
+| SCR-09b-011 | Trang chi tiết bài viết / tin tức | B – Portal công khai |
+| SCR-09b-020 | OPAC – Tìm kiếm & Danh sách tài liệu | C – OPAC |
+| SCR-09b-021 | OPAC – Chi tiết tài liệu vật lý | C – OPAC |
+| SCR-09b-030 | Danh sách tài liệu điện tử | D – Tài liệu điện tử |
+| SCR-09b-031 | Chi tiết tài liệu điện tử | D – Tài liệu điện tử |
+| SCR-09b-032 | Trình đọc tài liệu online (Viewer) | D – Tài liệu điện tử |
+
+---
+
+## Phần A: Quản lý nội dung Portal (Admin)
+
+---
+
+### SCR-09b-001 — Danh mục nội dung thông tin thư viện
+
+#### Mô tả
+Màn hình quản lý trung tâm cho Thủ thư / Admin. Hiển thị toàn bộ danh mục bài viết / nội dung tĩnh đang được đăng tải trên trang thư viện (Giới thiệu, Hướng dẫn mượn–trả, Nội quy, Liên hệ, v.v.). Hỗ trợ thêm mới, chỉnh sửa, xóa và thay đổi trạng thái hiển thị.
+
+#### Actors
+- **Thủ thư / Admin thư viện** — xem, tìm kiếm, thêm, sửa, xóa, ẩn/hiện nội dung.
+
+#### ASCII Wireframe
+
+```
+┌─────────────────────────────────────────────────────────────────────────────────────┐
+│  [≡] LOGO   Thư viện số                        [🔔] [👤 Nguyễn Thị B – Thủ thư ▾] │
+├─────────────────────────────────────────────────────────────────────────────────────┤
+│  Thư viện số › Cổng thông tin › Nội dung trang thư viện                             │
+├─────────────────────────────────────────────────────────────────────────────────────┤
+│                                                                                     │
+│  ╔══════════════════════════════════════════════════════════════════════════════╗   │
+│  ║  THÔNG TIN TRANG THƯ VIỆN                                                    ║   │
+│  ╠══════════════════════════════════════════════════════════════════════════════╣   │
+│  ║                                                                              ║   │
+│  ║  ┌─── BỘ LỌC & TÌM KIẾM ────────────────────────────────────────────────┐  ║   │
+│  ║  │  🔍 [Nhập tiêu đề nội dung...                    ]  [Tìm kiếm]       │  ║   │
+│  ║  │                                                                      │  ║   │
+│  ║  │  Danh mục: [Tất cả ▾]   Trạng thái: [Tất cả ▾]                       │  ║   │
+│  ║  │  (Giới thiệu | Hướng dẫn | Nội quy | Liên hệ | Khác)                 │  ║   │
+│  ║  │  (Đang hiển thị | Đã ẩn)                                              │  ║   │
+│  ║  └──────────────────────────────────────────────────────────────────────┘  ║   │
+│  ║                                                                              ║   │
+│  ║  ┌─── TOOLBAR ──────────────────────────────────────────────────────────┐  ║   │
+│  ║  │  [+ Thêm nội dung mới]                    Tổng: 12 nội dung          │  ║   │
+│  ║  └──────────────────────────────────────────────────────────────────────┘  ║   │
+│  ║                                                                              ║   │
+│  ║  ┌─── BẢNG DANH MỤC NỘI DUNG ───────────────────────────────────────────┐  ║   │
+│  ║  │  #  │ Tiêu đề                   │ Danh mục    │ Trạng thái │ Hành động│  ║   │
+│  ║  ├─────┼───────────────────────────┼─────────────┼────────────┼──────────┤  ║   │
+│  ║  │  1  │ Giới thiệu thư viện       │ Giới thiệu  │ ● Hiển thị │ [✎][🗑] │  ║   │
+│  ║  │  2  │ Hướng dẫn mượn – trả sách │ Hướng dẫn   │ ● Hiển thị │ [✎][🗑] │  ║   │
+│  ║  │  3  │ Nội quy thư viện          │ Nội quy     │ ● Hiển thị │ [✎][🗑] │  ║   │
+│  ║  │  4  │ Danh sách sách mới 2025   │ Giới thiệu  │ ○ Đã ẩn    │ [✎][🗑] │  ║   │
+│  ║  │  5  │ Thông tin liên hệ         │ Liên hệ     │ ● Hiển thị │ [✎][🗑] │  ║   │
+│  ║  │  6  │ Lịch mở cửa thư viện      │ Thông báo   │ ● Hiển thị │ [✎][🗑] │  ║   │
+│  ║  │  ...                                                                  │  ║   │
+│  ║  ├─────────────────────────────────────────────────────────────────────┤  ║   │
+│  ║  │  Hiển thị: [10 ▾] bản ghi / trang          ← 1  2 →                 │  ║   │
+│  ║  └──────────────────────────────────────────────────────────────────────┘  ║   │
+│  ║                                                                              ║   │
+│  ╚══════════════════════════════════════════════════════════════════════════════╝   │
+│                                                                                     │
+└─────────────────────────────────────────────────────────────────────────────────────┘
+
+  Chú thích: ● Hiển thị (màu xanh)  ○ Đã ẩn (màu xám)
+  [✎] = Sửa nội dung → SCR-09b-002
+  [🗑] = Xóa → mở Modal SCR-09b-003
+```
+
+#### Components
+| Component | Mô tả |
+|-----------|-------|
+| `PageHeader` | Breadcrumb + tiêu đề module |
+| `SearchInput` | Tìm kiếm theo tiêu đề nội dung |
+| `CategoryFilter` | Dropdown lọc theo danh mục trang |
+| `StatusFilter` | Dropdown lọc Hiển thị / Đã ẩn |
+| `AddContentBtn` | Nút mở form thêm mới → SCR-09b-002 |
+| `ContentTable` | Bảng hiển thị nội dung với badge trạng thái |
+| `StatusBadge` | Pill màu xanh/xám thể hiện trạng thái |
+| `RowActions` | Icon [✎] Sửa / [🗑] Xóa inline |
+| `Pagination` | Phân trang + số bản ghi/trang |
+
+#### Flow điều hướng
+```
+SCR-09b-001
+ ├─[+ Thêm nội dung mới]──────────────────→ SCR-09b-002 (mode: CREATE)
+ ├─[✎ Sửa] trên dòng bất kỳ──────────────→ SCR-09b-002 (mode: EDIT, pre-filled)
+ └─[🗑 Xóa] trên dòng bất kỳ─────────────→ SCR-09b-003 (Modal xác nhận xóa)
+```
+
+#### Business Rules
+| # | Quy tắc |
+|---|---------|
+| BR-01 | Chỉ Thủ thư / Admin thư viện mới có quyền truy cập màn hình này |
+| BR-02 | Nội dung có trạng thái "Đã ẩn" không hiển thị trên Portal công khai |
+| BR-03 | Không thể xóa nội dung đang có trạng thái "Hiển thị" — cần ẩn trước |
+| BR-04 | Mỗi danh mục giữ thứ tự hiển thị (sort_order) có thể kéo-thả sắp xếp |
+
+#### API
+| Method | Endpoint | Mô tả |
+|--------|----------|-------|
+| `GET` | `/api/library/portal/contents` | Lấy danh sách nội dung (filter, paginate) |
+| `DELETE` | `/api/library/portal/contents/{id}` | Xóa nội dung theo ID |
+| `PATCH` | `/api/library/portal/contents/{id}/status` | Thay đổi trạng thái hiển thị |
+
+---
+
+### SCR-09b-002 — Thêm / Sửa nội dung thông tin thư viện
+
+#### Mô tả
+Form đa trường cho phép Thủ thư nhập hoặc chỉnh sửa một bài viết / nội dung tĩnh. Bao gồm tiêu đề, danh mục, nội dung soạn thảo rich-text, ảnh đại diện và trạng thái xuất bản.
+
+#### Actors
+- **Thủ thư / Admin thư viện** — soạn thảo và lưu nội dung.
+
+#### ASCII Wireframe
+
+```
+┌─────────────────────────────────────────────────────────────────────────────────────┐
+│  [≡] LOGO   Thư viện số                        [🔔] [👤 Nguyễn Thị B – Thủ thư ▾] │
+├─────────────────────────────────────────────────────────────────────────────────────┤
+│  Thư viện số › Nội dung trang thư viện › Thêm mới nội dung                          │
+├─────────────────────────────────────────────────────────────────────────────────────┤
+│                                                                                     │
+│  ╔══════════════════════════════════════════════════════════════════════════════╗   │
+│  ║  THÊM MỚI NỘI DUNG THÔNG TIN THƯ VIỆN                                       ║   │
+│  ╠══════════════════════════════════════════════════════════════════════════════╣   │
+│  ║                                                                              ║   │
+│  ║  ┌──────────────────────────────────────────────────────────────────────┐  ║   │
+│  ║  │  Tiêu đề *                                                           │  ║   │
+│  ║  │  [                                                              ]    │  ║   │
+│  ║  │                                                                      │  ║   │
+│  ║  │  Danh mục *                     Trạng thái *                        │  ║   │
+│  ║  │  [Chọn danh mục ▾]              [● Hiển thị ▾]                      │  ║   │
+│  ║  │  (Giới thiệu / Hướng dẫn /      (Hiển thị | Đã ẩn)                  │  ║   │
+│  ║  │   Nội quy / Liên hệ / Khác)                                          │  ║   │
+│  ║  │                                                                      │  ║   │
+│  ║  │  Thứ tự hiển thị                                                     │  ║   │
+│  ║  │  [  1  ]                                                             │  ║   │
+│  ║  │                                                                      │  ║   │
+│  ║  │  Ảnh đại diện                                                        │  ║   │
+│  ║  │  ┌────────────────────────────────────┐                              │  ║   │
+│  ║  │  │  📷  Kéo thả ảnh vào đây           │  [Chọn file]                │  ║   │
+│  ║  │  │      hoặc nhấn Chọn file           │                              │  ║   │
+│  ║  │  │      (PNG, JPG – tối đa 2MB)       │                              │  ║   │
+│  ║  │  └────────────────────────────────────┘                              │  ║   │
+│  ║  │                                                                      │  ║   │
+│  ║  │  Nội dung *                                                          │  ║   │
+│  ║  │  ┌────────────────────────────────────────────────────────────────┐  │  ║   │
+│  ║  │  │ [B] [I] [U] [H1] [H2] [•List] [1.List] [🔗] [🖼] [──]         │  │  ║   │
+│  ║  │  ├────────────────────────────────────────────────────────────────┤  │  ║   │
+│  ║  │  │                                                                │  │  ║   │
+│  ║  │  │  (Vùng soạn thảo rich-text – min 200px height)                 │  │  ║   │
+│  ║  │  │                                                                │  │  ║   │
+│  ║  │  │                                                                │  │  ║   │
+│  ║  │  │                                                                │  │  ║   │
+│  ║  │  └────────────────────────────────────────────────────────────────┘  │  ║   │
+│  ║  │                                                                      │  ║   │
+│  ║  │  Tệp đính kèm (tuỳ chọn)                                            │  ║   │
+│  ║  │  [📎 Thêm tệp đính kèm]  ← PDF, DOC, tối đa 10MB                   │  ║   │
+│  ║  │                                                                      │  ║   │
+│  ║  └──────────────────────────────────────────────────────────────────────┘  ║   │
+│  ║                                                                              ║   │
+│  ║  ┌── VALIDATION ERRORS (hiện khi có lỗi) ──────────────────────────────┐  ║   │
+│  ║  │  ⚠ Tiêu đề không được để trống                                      │  ║   │
+│  ║  │  ⚠ Vui lòng chọn danh mục                                           │  ║   │
+│  ║  └──────────────────────────────────────────────────────────────────────┘  ║   │
+│  ║                                                                              ║   │
+│  ║                         [Hủy]          [💾 Lưu nội dung]                    ║   │
+│  ║                                                                              ║   │
+│  ╚══════════════════════════════════════════════════════════════════════════════╝   │
+│                                                                                     │
+└─────────────────────────────────────────────────────────────────────────────────────┘
+
+  Chế độ Sửa: Form pre-fill từ dữ liệu hiện có, tiêu đề trang đổi thành
+              "Chỉnh sửa nội dung: [Tiêu đề bài viết]"
+```
+
+#### Components
+| Component | Mô tả |
+|-----------|-------|
+| `FormField` | Wrapper label + input + error message |
+| `TextInput` | Nhập tiêu đề (required, max 255 ký tự) |
+| `CategorySelect` | Dropdown chọn danh mục trang |
+| `StatusSelect` | Dropdown Hiển thị / Đã ẩn |
+| `NumberInput` | Thứ tự hiển thị (số nguyên dương) |
+| `ImageUploader` | Drag-and-drop + preview ảnh đại diện |
+| `RichTextEditor` | Editor WYSIWYG (TipTap / CKEditor) với toolbar |
+| `FileAttachment` | Upload tệp đính kèm, hiển thị danh sách tệp đã đính |
+| `ValidationBanner` | Hiển thị danh sách lỗi khi Submit thất bại |
+| `CancelBtn` | Quay lại SCR-09b-001, không lưu |
+| `SaveBtn` | Submit form, gọi API tạo/cập nhật |
+
+#### Flow điều hướng
+```
+SCR-09b-002 (CREATE / EDIT)
+ ├─[Lưu nội dung] → validate → lỗi: hiện ValidationBanner (stay)
+ │                           → thành công: toast "Lưu thành công" → SCR-09b-001
+ └─[Hủy]──────────────────────────────────────────────────────────→ SCR-09b-001
+```
+
+#### Business Rules
+| # | Quy tắc |
+|---|---------|
+| BR-01 | Tiêu đề và Danh mục là bắt buộc; Nội dung rich-text không được rỗng |
+| BR-02 | Ảnh đại diện tối đa 2 MB, định dạng PNG/JPG/WEBP |
+| BR-03 | Thứ tự hiển thị phải là số nguyên dương, mặc định là số cuối + 1 |
+| BR-04 | Khi lưu thành công ở chế độ EDIT, cập nhật `updated_at` và `updated_by` |
+
+#### API
+| Method | Endpoint | Mô tả |
+|--------|----------|-------|
+| `POST` | `/api/library/portal/contents` | Tạo mới nội dung |
+| `PUT` | `/api/library/portal/contents/{id}` | Cập nhật nội dung |
+| `GET` | `/api/library/portal/contents/{id}` | Lấy chi tiết (chế độ EDIT) |
+| `POST` | `/api/library/portal/contents/upload-image` | Upload ảnh đại diện |
+
+---
+
+### SCR-09b-003 — Modal xác nhận xóa nội dung
+
+#### Mô tả
+Modal cảnh báo xuất hiện khi người dùng nhấn [🗑 Xóa] trên danh sách. Yêu cầu xác nhận trước khi thực hiện xóa vĩnh viễn.
+
+#### ASCII Wireframe
+
+```
+  ┌──────────────────────────────────────────────┐
+  │  ⚠ Xác nhận xóa nội dung                    │
+  ├──────────────────────────────────────────────┤
+  │                                              │
+  │  Bạn có chắc chắn muốn xóa nội dung:        │
+  │                                              │
+  │  "Hướng dẫn mượn – trả sách"                │
+  │                                              │
+  │  Hành động này không thể hoàn tác.           │
+  │                                              │
+  │              [Hủy]    [🗑 Xóa]              │
+  │                                              │
+  └──────────────────────────────────────────────┘
+```
+
+#### Business Rules
+| # | Quy tắc |
+|---|---------|
+| BR-01 | Chỉ xóa được nội dung có trạng thái "Đã ẩn" |
+| BR-02 | Sau khi xóa, reload danh sách SCR-09b-001 và hiện toast "Xóa thành công" |
+
+#### API
+| Method | Endpoint | Mô tả |
+|--------|----------|-------|
+| `DELETE` | `/api/library/portal/contents/{id}` | Xóa nội dung |
+
+---
+
+### SCR-09b-004 — Danh sách tin tức – sự kiện (Admin)
+
+#### Mô tả
+Màn hình quản lý toàn bộ tin tức và sự kiện đăng trên trang thư viện. Hỗ trợ lọc theo danh mục (Tin tức / Sự kiện), trạng thái và khoảng thời gian đăng.
+
+#### Actors
+- **Thủ thư / Admin thư viện** — xem, thêm, sửa, xóa, ẩn/hiện tin tức.
+
+#### ASCII Wireframe
+
+```
+┌─────────────────────────────────────────────────────────────────────────────────────┐
+│  [≡] LOGO   Thư viện số                        [🔔] [👤 Nguyễn Thị B – Thủ thư ▾] │
+├─────────────────────────────────────────────────────────────────────────────────────┤
+│  Thư viện số › Cổng thông tin › Tin tức – Sự kiện                                   │
+├─────────────────────────────────────────────────────────────────────────────────────┤
+│                                                                                     │
+│  ╔══════════════════════════════════════════════════════════════════════════════╗   │
+│  ║  TIN TỨC – SỰ KIỆN                                                           ║   │
+│  ╠══════════════════════════════════════════════════════════════════════════════╣   │
+│  ║                                                                              ║   │
+│  ║  ┌─── BỘ LỌC ───────────────────────────────────────────────────────────┐  ║   │
+│  ║  │  🔍 [Nhập tiêu đề tin tức...                      ]  [Tìm kiếm]     │  ║   │
+│  ║  │                                                                      │  ║   │
+│  ║  │  Loại:  [Tất cả ▾]       Trạng thái: [Tất cả ▾]                      │  ║   │
+│  ║  │         (Tin tức | Sự kiện)            (Hiển thị | Đã ẩn | Nháp)     │  ║   │
+│  ║  │                                                                      │  ║   │
+│  ║  │  Từ ngày: [dd/mm/yyyy 📅]   Đến ngày: [dd/mm/yyyy 📅]                │  ║   │
+│  ║  └──────────────────────────────────────────────────────────────────────┘  ║   │
+│  ║                                                                              ║   │
+│  ║  ┌─── TOOLBAR ──────────────────────────────────────────────────────────┐  ║   │
+│  ║  │  [+ Thêm tin tức mới]                     Tổng: 28 bài              │  ║   │
+│  ║  └──────────────────────────────────────────────────────────────────────┘  ║   │
+│  ║                                                                              ║   │
+│  ║  ┌─── BẢNG TIN TỨC ─────────────────────────────────────────────────────┐  ║   │
+│  ║  │  # │ Tiêu đề                        │ Loại    │ Ngày đăng  │ Trạng thái │ Hành động │  ║   │
+│  ║  ├────┼────────────────────────────────┼─────────┼────────────┼────────────┼───────────┤  ║   │
+│  ║  │  1 │ Khai mạc tuần lễ đọc sách 2025 │ Sự kiện │ 10/03/2026 │ ● Hiển thị │ [✎][🗑]  │  ║   │
+│  ║  │  2 │ Thư viện nhập 200 đầu sách mới │ Tin tức │ 08/03/2026 │ ● Hiển thị │ [✎][🗑]  │  ║   │
+│  ║  │  3 │ Cuộc thi Đại sứ đọc sách 2026  │ Sự kiện │ 05/03/2026 │ ○ Nháp     │ [✎][🗑]  │  ║   │
+│  ║  │  4 │ Hướng dẫn mượn sách online     │ Tin tức │ 01/03/2026 │ ● Hiển thị │ [✎][🗑]  │  ║   │
+│  ║  │  5 │ Thông báo lịch nghỉ Tết 2026   │ Tin tức │ 15/01/2026 │ ○ Đã ẩn    │ [✎][🗑]  │  ║   │
+│  ║  │  ...                                                                  │  ║   │
+│  ║  ├─────────────────────────────────────────────────────────────────────┤  ║   │
+│  ║  │  Hiển thị: [10 ▾] bản ghi / trang          ← 1  2  3 →              │  ║   │
+│  ║  └──────────────────────────────────────────────────────────────────────┘  ║   │
+│  ║                                                                              ║   │
+│  ╚══════════════════════════════════════════════════════════════════════════════╝   │
+│                                                                                     │
+└─────────────────────────────────────────────────────────────────────────────────────┘
+
+  Trạng thái: ● Hiển thị (xanh)  ○ Nháp (vàng)  ○ Đã ẩn (xám)
+```
+
+#### Components
+| Component | Mô tả |
+|-----------|-------|
+| `SearchInput` | Tìm theo tiêu đề tin tức |
+| `TypeFilter` | Dropdown Tin tức / Sự kiện |
+| `StatusFilter` | Dropdown Hiển thị / Nháp / Đã ẩn |
+| `DateRangePicker` | Bộ chọn khoảng ngày đăng |
+| `AddNewsBtn` | Mở SCR-09b-005 (mode: CREATE) |
+| `NewsTable` | Bảng với badge loại + trạng thái |
+| `TypeBadge` | Tag phân biệt Tin tức / Sự kiện |
+| `StatusBadge` | Pill màu theo trạng thái |
+| `RowActions` | [✎] Sửa / [🗑] Xóa |
+| `Pagination` | Phân trang |
+
+#### Flow điều hướng
+```
+SCR-09b-004
+ ├─[+ Thêm tin tức mới]──────────────→ SCR-09b-005 (mode: CREATE)
+ ├─[✎ Sửa]──────────────────────────→ SCR-09b-005 (mode: EDIT, pre-filled)
+ └─[🗑 Xóa]─────────────────────────→ SCR-09b-006 (Modal xác nhận xóa)
+```
+
+#### Business Rules
+| # | Quy tắc |
+|---|---------|
+| BR-01 | Tin tức ở trạng thái "Nháp" chỉ hiển thị cho Admin, không công khai |
+| BR-02 | Bài có trạng thái "Hiển thị" xuất hiện trên Portal và được đánh dấu "Mới" trong 7 ngày kể từ ngày đăng |
+| BR-03 | Không thể xóa bài đang ở trạng thái "Hiển thị" — cần ẩn trước |
+
+#### API
+| Method | Endpoint | Mô tả |
+|--------|----------|-------|
+| `GET` | `/api/library/news` | Lấy danh sách tin tức (filter, paginate) |
+| `DELETE` | `/api/library/news/{id}` | Xóa tin tức |
+| `PATCH` | `/api/library/news/{id}/status` | Đổi trạng thái |
+
+---
+
+### SCR-09b-005 — Thêm / Sửa tin tức – sự kiện
+
+#### Mô tả
+Form soạn thảo tin tức / sự kiện. Ngoài tiêu đề và nội dung, có các trường đặc thù cho sự kiện: ngày tổ chức, địa điểm, ảnh banner.
+
+#### Actors
+- **Thủ thư / Admin thư viện**.
+
+#### ASCII Wireframe
+
+```
+┌─────────────────────────────────────────────────────────────────────────────────────┐
+│  [≡] LOGO   Thư viện số                        [🔔] [👤 Nguyễn Thị B – Thủ thư ▾] │
+├─────────────────────────────────────────────────────────────────────────────────────┤
+│  Thư viện số › Tin tức – Sự kiện › Thêm mới                                         │
+├─────────────────────────────────────────────────────────────────────────────────────┤
+│                                                                                     │
+│  ╔══════════════════════════════════════════════════════════════════════════════╗   │
+│  ║  THÊM MỚI TIN TỨC – SỰ KIỆN                                                  ║   │
+│  ╠══════════════════════════════════════════════════════════════════════════════╣   │
+│  ║                                                                              ║   │
+│  ║  ┌──────────────────────────────────────────────────────────────────────┐  ║   │
+│  ║  │  Tiêu đề *                                                           │  ║   │
+│  ║  │  [                                                              ]    │  ║   │
+│  ║  │                                                                      │  ║   │
+│  ║  │  Loại *                          Trạng thái *                        │  ║   │
+│  ║  │  ○ Tin tức  ● Sự kiện            [Nháp ▾]                            │  ║   │
+│  ║  │                                  (Nháp | Hiển thị | Đã ẩn)           │  ║   │
+│  ║  │                                                                      │  ║   │
+│  ║  │  ─── CHỈ HIỆN KHI CHỌN "SỰ KIỆN" ────────────────────────────────  │  ║   │
+│  ║  │  Ngày tổ chức *                  Địa điểm                            │  ║   │
+│  ║  │  [dd/mm/yyyy 📅]                 [Hội trường thư viện...        ]    │  ║   │
+│  ║  │  ────────────────────────────────────────────────────────────────── │  ║   │
+│  ║  │                                                                      │  ║   │
+│  ║  │  Ảnh banner *                                                        │  ║   │
+│  ║  │  ┌────────────────────────────────────┐                              │  ║   │
+│  ║  │  │  🖼  Kéo thả ảnh hoặc [Chọn file] │  Tỉ lệ khuyến nghị: 16:9   │  ║   │
+│  ║  │  │     (PNG, JPG – tối đa 3MB)       │                              │  ║   │
+│  ║  │  └────────────────────────────────────┘                              │  ║   │
+│  ║  │                                                                      │  ║   │
+│  ║  │  Mô tả ngắn (excerpt)                                                │  ║   │
+│  ║  │  [                                                              ]    │  ║   │
+│  ║  │  (Hiển thị ở trang chủ Portal, tối đa 200 ký tự)                     │  ║   │
+│  ║  │                                                                      │  ║   │
+│  ║  │  Nội dung đầy đủ *                                                   │  ║   │
+│  ║  │  ┌────────────────────────────────────────────────────────────────┐  │  ║   │
+│  ║  │  │ [B] [I] [U] [H1] [H2] [H3] [•] [1.] [🔗] [🖼] [📹] [──]      │  │  ║   │
+│  ║  │  ├────────────────────────────────────────────────────────────────┤  │  ║   │
+│  ║  │  │                                                                │  │  ║   │
+│  ║  │  │  (Vùng soạn thảo rich-text)                                    │  │  ║   │
+│  ║  │  │                                                                │  │  ║   │
+│  ║  │  └────────────────────────────────────────────────────────────────┘  │  ║   │
+│  ║  │                                                                      │  ║   │
+│  ║  │  Từ khóa SEO (tags)                                                  │  ║   │
+│  ║  │  [đọc sách ×] [thư viện ×] [+ Thêm tag]                             │  ║   │
+│  ║  └──────────────────────────────────────────────────────────────────────┘  ║   │
+│  ║                                                                              ║   │
+│  ║                     [Hủy]    [Lưu nháp]    [✅ Đăng bài]                   ║   │
+│  ║                                                                              ║   │
+│  ╚══════════════════════════════════════════════════════════════════════════════╝   │
+│                                                                                     │
+└─────────────────────────────────────────────────────────────────────────────────────┘
+```
+
+#### Components
+| Component | Mô tả |
+|-----------|-------|
+| `TextInput` | Tiêu đề bài viết (required) |
+| `RadioGroup` | Chọn loại: Tin tức / Sự kiện |
+| `StatusSelect` | Nháp / Hiển thị / Đã ẩn |
+| `ConditionalSection` | Nhóm trường Ngày tổ chức + Địa điểm (chỉ hiện khi chọn Sự kiện) |
+| `DatePicker` | Chọn ngày tổ chức sự kiện |
+| `ImageUploader` | Upload ảnh banner với preview |
+| `TextArea` | Mô tả ngắn / excerpt |
+| `RichTextEditor` | Nội dung đầy đủ |
+| `TagInput` | Nhập và quản lý tag SEO |
+| `DraftBtn` | Lưu ở trạng thái Nháp |
+| `PublishBtn` | Lưu và chuyển trạng thái thành Hiển thị |
+
+#### API
+| Method | Endpoint | Mô tả |
+|--------|----------|-------|
+| `POST` | `/api/library/news` | Tạo tin tức mới |
+| `PUT` | `/api/library/news/{id}` | Cập nhật tin tức |
+| `GET` | `/api/library/news/{id}` | Lấy chi tiết (mode EDIT) |
+
+---
+
+### SCR-09b-006 — Modal xác nhận xóa tin tức
+
+#### ASCII Wireframe
+
+```
+  ┌──────────────────────────────────────────────┐
+  │  ⚠ Xác nhận xóa tin tức                     │
+  ├──────────────────────────────────────────────┤
+  │                                              │
+  │  Bạn có chắc muốn xóa tin tức:              │
+  │                                              │
+  │  "Khai mạc tuần lễ đọc sách 2025"           │
+  │                                              │
+  │  Thao tác này không thể hoàn tác.            │
+  │                                              │
+  │              [Hủy]    [🗑 Xóa]              │
+  │                                              │
+  └──────────────────────────────────────────────┘
+```
+
+#### API
+| Method | Endpoint | Mô tả |
+|--------|----------|-------|
+| `DELETE` | `/api/library/news/{id}` | Xóa tin tức theo ID |
+
+---
+
+## Phần B: Trang chủ Portal thư viện (Public)
+
+---
+
+### SCR-09b-010 — Trang chủ thư viện điện tử
+
+#### Mô tả
+Trang chủ công khai của Portal thư viện THPT Quốc Học Huế. Không yêu cầu đăng nhập. Gồm header với thanh tìm kiếm nhanh, banner tin tức nổi bật, section tài liệu mới nhất, lịch sự kiện và footer liên hệ.
+
+#### Actors
+- **Bạn đọc / Học sinh / Giáo viên** — truy cập tự do, không cần đăng nhập.
+- **Bạn đọc đã đăng nhập** — xem thêm tính năng Đặt mượn, Đọc online.

@@ -1,0 +1,725 @@
+'use client'
+
+import { useState, useEffect, useRef } from 'react'
+import { Button } from '@/components/ui/button'
+import { Badge } from '@/components/ui/badge'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { Switch } from '@/components/ui/switch'
+import { Separator } from '@/components/ui/separator'
+import { Progress } from '@/components/ui/progress'
+import { Textarea } from '@/components/ui/textarea'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import {
+  Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger,
+} from '@/components/ui/dialog'
+import { DataTable } from '@/components/patterns/data-table'
+import { KPICard } from '@/components/shared'
+import { toast } from 'sonner'
+import { PieChart, Pie, Cell, ResponsiveContainer, Legend, Tooltip } from 'recharts'
+import {
+  HardDrive, Cloud, Download, RotateCcw, Trash2, Plus, Play,
+  Clock, CheckCircle, XCircle, AlertTriangle, Database, FileText,
+  Settings, FolderArchive, Save, RefreshCw, Timer, Server,
+  ChevronRight, Loader2,
+} from 'lucide-react'
+import { cn } from '@/lib/utils'
+import type { ColumnDef } from '@tanstack/react-table'
+
+// ═══════════════════════ MOCK DATA ═══════════════════════
+
+const mockBackups = [
+  { id: 'bak-001', type: 'scheduled', triggeredAt: '2025-01-15 02:00', completedAt: '2025-01-15 02:04:32', size: 2401, duration: 272, storage: 'S3 (AWS)', modules: ['database', 'files', 'config'], status: 'success', note: 'Daily auto backup' },
+  { id: 'bak-002', type: 'manual', triggeredAt: '2025-01-14 15:30', completedAt: '2025-01-14 15:34:11', size: 2389, duration: 251, storage: 'Local', modules: ['database', 'files'], status: 'success', note: 'Trước khi update hệ thống' },
+  { id: 'bak-003', type: 'scheduled', triggeredAt: '2025-01-14 02:00', completedAt: '2025-01-14 02:05:01', size: 2387, duration: 301, storage: 'S3 (AWS)', modules: ['database', 'files', 'config'], status: 'success', note: '' },
+  { id: 'bak-004', type: 'scheduled', triggeredAt: '2025-01-13 02:00', completedAt: '2025-01-13 02:02:44', size: 0, duration: 164, storage: 'S3 (AWS)', modules: [], status: 'failed', note: 'S3 connection timeout' },
+  { id: 'bak-005', type: 'pre-update', triggeredAt: '2025-01-10 08:45', completedAt: '2025-01-10 08:49:30', size: 2340, duration: 285, storage: 'Local', modules: ['database', 'files', 'config', 'logs'], status: 'success', note: 'v2.1.0 pre-update' },
+]
+
+type Backup = typeof mockBackups[number]
+
+const storageDistribution = [
+  { name: 'Database', value: 1.2, color: '#3b82f6' },
+  { name: 'Files', value: 0.8, color: '#10b981' },
+  { name: 'Logs', value: 0.3, color: '#f59e0b' },
+  { name: 'Others', value: 0.1, color: '#8b5cf6' },
+]
+
+const storageBackends = [
+  { id: 's1', name: 'Local', icon: HardDrive, status: 'connected', used: 2.4, quota: 10, type: 'local' },
+  { id: 's2', name: 'S3 (AWS)', icon: Cloud, status: 'connected', used: 4.8, quota: 50, type: 's3' },
+  { id: 's3', name: 'Google Drive', icon: Cloud, status: 'disconnected', used: 0, quota: 15, type: 'gdrive' },
+  { id: 's4', name: 'FTP Server', icon: Server, status: 'disconnected', used: 0, quota: 20, type: 'ftp' },
+]
+
+const ALL_MODULES = ['database', 'files', 'config', 'logs']
+
+const formatSize = (sizeMB: number) => sizeMB >= 1024 ? `${(sizeMB / 1024).toFixed(2)} GB` : `${sizeMB} MB`
+const formatDuration = (seconds: number) => `${Math.floor(seconds / 60)}m ${seconds % 60}s`
+
+// ═══════════════════════ MANUAL BACKUP DIALOG ═══════════════════════
+
+function ManualBackupDialog() {
+  const [open, setOpen] = useState(false)
+  const [selectedModules, setSelectedModules] = useState<string[]>([])
+  const [storage, setStorage] = useState('s1')
+  const [note, setNote] = useState('')
+  const allSelected = selectedModules.length === ALL_MODULES.length
+
+  const toggleModule = (mod: string) => {
+    if (mod === 'all') {
+      setSelectedModules(allSelected ? [] : [...ALL_MODULES])
+      return
+    }
+    setSelectedModules(prev => prev.includes(mod) ? prev.filter(m => m !== mod) : [...prev, mod])
+  }
+
+  const handleBackup = () => {
+    if (selectedModules.length === 0) { toast.error('Vui lòng chọn ít nhất 1 module'); return }
+    const t = toast.loading('Đang backup...')
+    setTimeout(() => {
+      toast.dismiss(t)
+      toast.success('Backup thành công!')
+      setOpen(false)
+      setSelectedModules([])
+      setNote('')
+    }, 2000)
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger asChild>
+        <Button className="gap-1.5"><Play className="h-4 w-4" /> Backup thủ công ngay</Button>
+      </DialogTrigger>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Backup thủ công</DialogTitle>
+          <DialogDescription>Chọn modules và nơi lưu trữ để bắt đầu backup</DialogDescription>
+        </DialogHeader>
+        <div className="space-y-4 py-2">
+          <div className="space-y-2">
+            <Label>Modules</Label>
+            <div className="grid grid-cols-2 gap-2">
+              <label className={cn(
+                'flex items-center gap-2 rounded-lg border px-3 py-2 cursor-pointer text-sm transition-all',
+                allSelected ? 'border-primary bg-primary/5' : 'border-border'
+              )}>
+                <input type="checkbox" checked={allSelected} onChange={() => toggleModule('all')} className="rounded" />
+                <FolderArchive className="h-4 w-4" /> Tất cả
+              </label>
+              {ALL_MODULES.map(mod => (
+                <label key={mod} className={cn(
+                  'flex items-center gap-2 rounded-lg border px-3 py-2 cursor-pointer text-sm transition-all',
+                  selectedModules.includes(mod) ? 'border-primary bg-primary/5' : 'border-border'
+                )}>
+                  <input type="checkbox" checked={selectedModules.includes(mod)} onChange={() => toggleModule(mod)} className="rounded" />
+                  {mod === 'database' && <Database className="h-4 w-4" />}
+                  {mod === 'files' && <FileText className="h-4 w-4" />}
+                  {mod === 'config' && <Settings className="h-4 w-4" />}
+                  {mod === 'logs' && <FileText className="h-4 w-4" />}
+                  <span className="capitalize">{mod === 'files' ? 'Files & uploads' : mod}</span>
+                </label>
+              ))}
+            </div>
+          </div>
+          <div className="space-y-1.5">
+            <Label>Storage</Label>
+            <Select value={storage} onValueChange={setStorage}>
+              <SelectTrigger><SelectValue /></SelectTrigger>
+              <SelectContent>
+                {storageBackends.filter(s => s.status === 'connected').map(s => (
+                  <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="space-y-1.5">
+            <Label>Ghi chú (tuỳ chọn)</Label>
+            <Input value={note} onChange={e => setNote(e.target.value)} placeholder="VD: Trước khi update..." />
+          </div>
+        </div>
+        <DialogFooter>
+          <Button variant="outline" onClick={() => setOpen(false)}>Hủy</Button>
+          <Button onClick={handleBackup} className="gap-1.5"><Play className="h-4 w-4" /> Bắt đầu backup</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+// ═══════════════════════ RESTORE DIALOG ═══════════════════════
+
+function RestoreDialog({ backup, open, onOpenChange }: { backup: Backup | null; open: boolean; onOpenChange: (o: boolean) => void }) {
+  const [step, setStep] = useState<number>(0)
+  const [selectedModules, setSelectedModules] = useState<string[]>([])
+  const [typedValue, setTypedValue] = useState('')
+  const [confirmed, setConfirmed] = useState(false)
+  const [progress, setProgress] = useState(0)
+  const [logs, setLogs] = useState<string[]>([])
+  const logRef = useRef<HTMLTextAreaElement>(null)
+
+  useEffect(() => {
+    if (open && backup) {
+      setStep(0)
+      setSelectedModules([...backup.modules])
+      setTypedValue('')
+      setConfirmed(false)
+      setProgress(0)
+      setLogs([])
+    }
+  }, [open, backup])
+
+  useEffect(() => {
+    if (logRef.current) {
+      logRef.current.scrollTop = logRef.current.scrollHeight
+    }
+  }, [logs])
+
+  const startRestore = () => {
+    setStep(2)
+    const logMessages = [
+      '[INFO] Bắt đầu khôi phục dữ liệu...',
+      '[INFO] Kết nối đến storage...',
+      '[INFO] Tải xuống backup file...',
+      '[INFO] Giải nén dữ liệu...',
+      '[INFO] Khôi phục database...',
+      '[INFO] Khôi phục files & uploads...',
+      '[INFO] Cập nhật config...',
+      '[INFO] Kiểm tra tính toàn vẹn...',
+      '[SUCCESS] Khôi phục hoàn tất!',
+    ]
+
+    let i = 0
+    const interval = setInterval(() => {
+      if (i < logMessages.length) {
+        setLogs(prev => [...prev, logMessages[i]])
+        setProgress(Math.min(100, Math.round(((i + 1) / logMessages.length) * 100)))
+        i++
+      } else {
+        clearInterval(interval)
+        toast.success('Khôi phục dữ liệu thành công!')
+      }
+    }, 333)
+
+    return () => clearInterval(interval)
+  }
+
+  if (!backup) return null
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-lg">
+        <DialogHeader>
+          <DialogTitle>Khôi phục dữ liệu</DialogTitle>
+          <DialogDescription>Bước {step + 1}/3</DialogDescription>
+        </DialogHeader>
+
+        {/* Step indicator */}
+        <div className="flex items-center gap-2 py-1">
+          {['Xem xét', 'Xác nhận', 'Tiến trình'].map((s, i) => (
+            <div key={s} className="flex items-center gap-1">
+              <div className={cn(
+                'h-6 w-6 rounded-full flex items-center justify-center text-[10px] font-medium',
+                i <= step ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground'
+              )}>{i + 1}</div>
+              <span className="text-xs hidden sm:inline">{s}</span>
+              {i < 2 && <ChevronRight className="h-3 w-3 text-muted-foreground" />}
+            </div>
+          ))}
+        </div>
+
+        {step === 0 && (
+          <div className="space-y-4 py-2">
+            <div className="rounded-lg border p-3 space-y-2 text-sm">
+              <div className="flex justify-between"><span className="text-muted-foreground">Backup</span><span className="font-medium">{backup.id}</span></div>
+              <div className="flex justify-between"><span className="text-muted-foreground">Thời gian</span><span>{backup.triggeredAt}</span></div>
+              <div className="flex justify-between"><span className="text-muted-foreground">Kích thước</span><span>{formatSize(backup.size)}</span></div>
+              <div className="flex justify-between"><span className="text-muted-foreground">Modules</span><span>{backup.modules.join(', ')}</span></div>
+            </div>
+
+            <div className="rounded-lg border border-yellow-300 bg-yellow-50 dark:bg-yellow-950/30 dark:border-yellow-700 p-3 flex gap-2 items-start">
+              <AlertTriangle className="h-4 w-4 text-yellow-600 shrink-0 mt-0.5" />
+              <p className="text-sm text-yellow-700 dark:text-yellow-400">Thao tác này sẽ ghi đè dữ liệu hiện tại. Hãy chắc chắn trước khi tiếp tục.</p>
+            </div>
+
+            <div className="space-y-2">
+              <Label className="text-sm">Chọn modules để khôi phục</Label>
+              <div className="flex flex-wrap gap-2">
+                {backup.modules.map(mod => (
+                  <label key={mod} className={cn(
+                    'flex items-center gap-1.5 rounded border px-2.5 py-1.5 cursor-pointer text-xs',
+                    selectedModules.includes(mod) ? 'border-primary bg-primary/5' : 'border-border'
+                  )}>
+                    <input type="checkbox" checked={selectedModules.includes(mod)}
+                      onChange={() => setSelectedModules(prev => prev.includes(mod) ? prev.filter(m => m !== mod) : [...prev, mod])}
+                      className="h-3 w-3 rounded" />
+                    <span className="capitalize">{mod}</span>
+                  </label>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {step === 1 && (
+          <div className="space-y-4 py-2">
+            <div className="space-y-2">
+              <Label className="text-sm">Nhập <code className="bg-muted px-1.5 py-0.5 rounded text-xs font-bold">CONFIRM</code> để xác nhận</Label>
+              <Input value={typedValue} onChange={e => setTypedValue(e.target.value)} placeholder="Nhập CONFIRM" />
+            </div>
+            <label className="flex items-start gap-2 cursor-pointer">
+              <input type="checkbox" checked={confirmed} onChange={e => setConfirmed(e.target.checked)} className="rounded mt-0.5" />
+              <span className="text-sm">Tôi hiểu rằng dữ liệu hiện tại sẽ bị thay thế</span>
+            </label>
+          </div>
+        )}
+
+        {step === 2 && (
+          <div className="space-y-4 py-2">
+            <div className="space-y-2">
+              <div className="flex items-center justify-between text-sm">
+                <span>Tiến trình</span>
+                <span className="font-medium">{progress}%</span>
+              </div>
+              <Progress value={progress} className="h-2" />
+            </div>
+            <Textarea
+              ref={logRef}
+              value={logs.join('\n')}
+              readOnly
+              rows={8}
+              className="resize-none font-mono text-xs bg-slate-950 text-green-400 dark:bg-slate-900"
+            />
+            {progress === 100 && (
+              <div className="flex items-center gap-2 text-sm text-green-600">
+                <CheckCircle className="h-4 w-4" /> Khôi phục hoàn tất
+              </div>
+            )}
+          </div>
+        )}
+
+        <DialogFooter>
+          {step === 0 && (
+            <>
+              <Button variant="outline" onClick={() => onOpenChange(false)}>Hủy</Button>
+              <Button onClick={() => setStep(1)} disabled={selectedModules.length === 0}>Tiếp tục</Button>
+            </>
+          )}
+          {step === 1 && (
+            <>
+              <Button variant="outline" onClick={() => setStep(0)}>Quay lại</Button>
+              <Button onClick={startRestore} disabled={typedValue !== 'CONFIRM' || !confirmed}>Tiếp tục</Button>
+            </>
+          )}
+          {step === 2 && (
+            <Button onClick={() => onOpenChange(false)} disabled={progress < 100}>Đóng</Button>
+          )}
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+// ═══════════════════════ ADD STORAGE DIALOG ═══════════════════════
+
+function AddStorageDialog() {
+  const [open, setOpen] = useState(false)
+  const [type, setType] = useState('s3')
+
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger asChild>
+        <Button variant="outline" size="sm" className="gap-1.5"><Plus className="h-4 w-4" /> Thêm storage</Button>
+      </DialogTrigger>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Thêm storage mới</DialogTitle>
+          <DialogDescription>Chọn loại storage và cấu hình kết nối</DialogDescription>
+        </DialogHeader>
+        <div className="space-y-4 py-2">
+          <div className="space-y-1.5">
+            <Label>Loại storage</Label>
+            <Select value={type} onValueChange={setType}>
+              <SelectTrigger><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="s3">Amazon S3</SelectItem>
+                <SelectItem value="gdrive">Google Drive</SelectItem>
+                <SelectItem value="ftp">FTP Server</SelectItem>
+                <SelectItem value="local">Local Storage</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+          {type === 's3' && (
+            <>
+              <div className="space-y-1.5"><Label>Bucket Name</Label><Input placeholder="my-backup-bucket" /></div>
+              <div className="space-y-1.5"><Label>Access Key</Label><Input placeholder="AKIA..." /></div>
+              <div className="space-y-1.5"><Label>Secret Key</Label><Input type="password" placeholder="••••••••" /></div>
+              <div className="space-y-1.5"><Label>Region</Label><Input placeholder="ap-southeast-1" /></div>
+            </>
+          )}
+          {type === 'ftp' && (
+            <>
+              <div className="space-y-1.5"><Label>Host</Label><Input placeholder="ftp.example.com" /></div>
+              <div className="space-y-1.5"><Label>Port</Label><Input placeholder="21" /></div>
+              <div className="space-y-1.5"><Label>Username</Label><Input placeholder="backup-user" /></div>
+              <div className="space-y-1.5"><Label>Password</Label><Input type="password" placeholder="••••••••" /></div>
+            </>
+          )}
+          {type === 'gdrive' && (
+            <div className="rounded-lg border p-4 text-center text-sm text-muted-foreground">
+              <Cloud className="h-8 w-8 mx-auto mb-2 text-muted-foreground/50" />
+              Nhấn &quot;Kết nối&quot; để xác thực với Google Drive
+            </div>
+          )}
+          {type === 'local' && (
+            <div className="space-y-1.5"><Label>Đường dẫn lưu trữ</Label><Input placeholder="/var/backups/" /></div>
+          )}
+        </div>
+        <DialogFooter>
+          <Button variant="outline" onClick={() => setOpen(false)}>Hủy</Button>
+          <Button onClick={() => { toast.success('Đã thêm storage mới'); setOpen(false) }}>
+            {type === 'gdrive' ? 'Kết nối' : 'Lưu'}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+// ═══════════════════════ BACKUP SCHEDULE ═══════════════════════
+
+function BackupScheduleSection() {
+  const [schedules, setSchedules] = useState([
+    { id: 'daily', name: 'Daily Backup', cron: 'Hàng ngày lúc 02:00', enabled: true, hour: '02', minute: '00', storage: 's2', retention: '30' },
+    { id: 'weekly', name: 'Weekly Full Backup', cron: 'Chủ nhật hàng tuần lúc 03:00', enabled: true, hour: '03', minute: '00', storage: 's2', retention: '90' },
+    { id: 'pre-update', name: 'Pre-Update Backup', cron: 'Tự động trước mỗi lần update', enabled: false, hour: '00', minute: '00', storage: 's1', retention: 'forever' },
+  ])
+
+  const toggleSchedule = (id: string) => {
+    setSchedules(prev => prev.map(s => s.id === id ? { ...s, enabled: !s.enabled } : s))
+  }
+
+  const updateSchedule = (id: string, field: string, value: string) => {
+    setSchedules(prev => prev.map(s => s.id === id ? { ...s, [field]: value } : s))
+  }
+
+  const retentionOptions = [
+    { value: '7', label: '7 ngày' },
+    { value: '30', label: '30 ngày' },
+    { value: '90', label: '90 ngày' },
+    { value: '365', label: '1 năm' },
+    { value: 'forever', label: 'Giữ mãi' },
+  ]
+
+  return (
+    <div className="space-y-4">
+      <h2 className="text-lg font-semibold flex items-center gap-2">
+        <Clock className="h-5 w-5" /> Lên lịch backup
+      </h2>
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        {schedules.map(schedule => (
+          <div key={schedule.id} className={cn(
+            'rounded-xl border p-4 space-y-4 transition-all',
+            schedule.enabled ? 'border-primary/30 bg-primary/[0.02]' : 'opacity-60'
+          )}>
+            <div className="flex items-center justify-between">
+              <h3 className="font-medium text-sm">{schedule.name}</h3>
+              <Switch checked={schedule.enabled} onCheckedChange={() => toggleSchedule(schedule.id)} />
+            </div>
+
+            <p className="text-xs text-muted-foreground">{schedule.cron}</p>
+
+            <div className="space-y-3">
+              {schedule.id !== 'pre-update' && (
+                <div className="flex gap-2">
+                  <div className="space-y-1 flex-1">
+                    <Label className="text-xs">Giờ</Label>
+                    <Select value={schedule.hour} onValueChange={v => updateSchedule(schedule.id, 'hour', v)}>
+                      <SelectTrigger className="h-8"><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        {Array.from({ length: 24 }, (_, i) => String(i).padStart(2, '0')).map(h => (
+                          <SelectItem key={h} value={h}>{h}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="space-y-1 flex-1">
+                    <Label className="text-xs">Phút</Label>
+                    <Select value={schedule.minute} onValueChange={v => updateSchedule(schedule.id, 'minute', v)}>
+                      <SelectTrigger className="h-8"><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        {['00', '15', '30', '45'].map(m => (
+                          <SelectItem key={m} value={m}>{m}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
+              )}
+
+              <div className="space-y-1">
+                <Label className="text-xs">Storage</Label>
+                <Select value={schedule.storage} onValueChange={v => updateSchedule(schedule.id, 'storage', v)}>
+                  <SelectTrigger className="h-8"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    {storageBackends.filter(s => s.status === 'connected').map(s => (
+                      <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div className="space-y-1">
+                <Label className="text-xs">Giữ lại</Label>
+                <Select value={schedule.retention} onValueChange={v => updateSchedule(schedule.id, 'retention', v)}>
+                  <SelectTrigger className="h-8"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    {retentionOptions.map(opt => (
+                      <SelectItem key={opt.value} value={opt.value}>{opt.label}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+
+            <Button size="sm" variant="outline" className="w-full gap-1.5" onClick={() => toast.success(`Đã lưu lịch "${schedule.name}"`)}>
+              <Save className="h-3.5 w-3.5" /> Lưu
+            </Button>
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+// ═══════════════════════ MAIN PAGE ═══════════════════════
+
+export default function SaoLuuPage() {
+  const [restoreBackup, setRestoreBackup] = useState<Backup | null>(null)
+  const [restoreOpen, setRestoreOpen] = useState(false)
+
+  const typeBadge = (type: string) => {
+    const map: Record<string, { label: string; variant: 'default' | 'secondary' | 'outline' | 'destructive' }> = {
+      manual: { label: 'Thủ công', variant: 'outline' },
+      scheduled: { label: 'Tự động', variant: 'secondary' },
+      'pre-update': { label: 'Pre-update', variant: 'default' },
+    }
+    return map[type] || { label: type, variant: 'outline' as const }
+  }
+
+  const statusBadge = (status: string) => {
+    const map: Record<string, { label: string; className: string }> = {
+      success: { label: 'Thành công', className: 'bg-green-100 text-green-700 hover:bg-green-100' },
+      failed: { label: 'Thất bại', className: 'bg-red-100 text-red-700 hover:bg-red-100' },
+      running: { label: 'Đang chạy', className: 'bg-blue-100 text-blue-700 hover:bg-blue-100 animate-pulse' },
+      partial: { label: 'Một phần', className: 'bg-yellow-100 text-yellow-700 hover:bg-yellow-100' },
+    }
+    return map[status] || { label: status, className: '' }
+  }
+
+  const backupColumns: ColumnDef<Backup, unknown>[] = [
+    {
+      accessorKey: 'type', header: 'Loại',
+      cell: ({ row }) => {
+        const tb = typeBadge(row.original.type)
+        return <Badge variant={tb.variant}>{tb.label}</Badge>
+      },
+    },
+    { accessorKey: 'triggeredAt', header: 'Thời gian', cell: ({ row }) => <span className="text-sm">{row.original.triggeredAt}</span> },
+    { accessorKey: 'size', header: 'Kích thước', cell: ({ row }) => <span className="text-sm">{row.original.size > 0 ? formatSize(row.original.size) : '-'}</span> },
+    { accessorKey: 'duration', header: 'Thời lượng', cell: ({ row }) => <span className="text-sm">{formatDuration(row.original.duration)}</span> },
+    { accessorKey: 'storage', header: 'Storage', cell: ({ row }) => <span className="text-sm">{row.original.storage}</span> },
+    {
+      accessorKey: 'modules', header: 'Modules',
+      cell: ({ row }) => <span className="text-xs text-muted-foreground">{row.original.modules.length > 0 ? row.original.modules.join(', ') : '-'}</span>,
+    },
+    {
+      accessorKey: 'status', header: 'Trạng thái',
+      cell: ({ row }) => {
+        const sb = statusBadge(row.original.status)
+        return <Badge className={sb.className}>{sb.label}</Badge>
+      },
+    },
+    {
+      id: 'actions', header: '',
+      cell: ({ row }) => (
+        <div className="flex gap-1">
+          <Button variant="ghost" size="sm" className="h-7 px-2" title="Tải về"
+            onClick={() => toast.success(`Đang tải ${row.original.id}...`)}>
+            <Download className="h-3 w-3" />
+          </Button>
+          {row.original.status === 'success' && (
+            <Button variant="ghost" size="sm" className="h-7 px-2" title="Khôi phục"
+              onClick={() => { setRestoreBackup(row.original); setRestoreOpen(true) }}>
+              <RotateCcw className="h-3 w-3" />
+            </Button>
+          )}
+          <Button variant="ghost" size="sm" className="h-7 px-2 text-destructive hover:text-destructive" title="Xóa"
+            onClick={() => toast.success(`Đã xóa ${row.original.id}`)}>
+            <Trash2 className="h-3 w-3" />
+          </Button>
+        </div>
+      ),
+    },
+  ]
+
+  const totalStorage = 2.4
+  const maxStorage = 10
+  const usagePercent = Math.round((totalStorage / maxStorage) * 100)
+
+  return (
+    <div className="space-y-8">
+      <div>
+        <h1 className="text-2xl font-bold">Sao lưu & Khôi phục</h1>
+        <p className="text-muted-foreground text-sm mt-1">Quản lý backup, restore và lên lịch sao lưu tự động</p>
+      </div>
+
+      {/* SECTION 1: Overview */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        {/* Left: Backup Status */}
+        <div className="space-y-4">
+          <h2 className="text-lg font-semibold flex items-center gap-2">
+            <HardDrive className="h-5 w-5" /> Trạng thái backup
+          </h2>
+          <div className="grid grid-cols-3 gap-3">
+            <KPICard
+              title="Backup gần nhất"
+              value="15/01"
+              subtitle="02:00"
+              icon={Clock}
+              variant="success"
+            />
+            <KPICard
+              title="Kích thước"
+              value="2.4"
+              unit="GB"
+              icon={Database}
+            />
+            <KPICard
+              title="Thời gian chạy"
+              value="4m 32s"
+              icon={Timer}
+            />
+          </div>
+
+          {/* Donut chart */}
+          <div className="rounded-xl border p-4">
+            <h3 className="text-sm font-medium mb-2">Phân bổ storage theo module</h3>
+            <div className="flex items-center">
+              <div className="relative w-1/2">
+                <ResponsiveContainer width="100%" height={180}>
+                  <PieChart>
+                    <Pie
+                      data={storageDistribution}
+                      cx="50%"
+                      cy="50%"
+                      innerRadius={50}
+                      outerRadius={75}
+                      paddingAngle={2}
+                      dataKey="value"
+                    >
+                      {storageDistribution.map((entry, i) => (
+                        <Cell key={entry.name} fill={entry.color} />
+                      ))}
+                    </Pie>
+                    <Tooltip formatter={(value: number) => `${value} GB`} />
+                  </PieChart>
+                </ResponsiveContainer>
+                <div className="absolute inset-0 flex items-center justify-center">
+                  <div className="text-center">
+                    <p className="text-lg font-bold">2.4</p>
+                    <p className="text-[10px] text-muted-foreground">GB</p>
+                  </div>
+                </div>
+              </div>
+              <div className="w-1/2 space-y-2">
+                {storageDistribution.map(item => (
+                  <div key={item.name} className="flex items-center gap-2 text-sm">
+                    <div className="h-2.5 w-2.5 rounded-full shrink-0" style={{ backgroundColor: item.color }} />
+                    <span className="flex-1">{item.name}</span>
+                    <span className="text-muted-foreground">{item.value} GB</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Right: Storage Monitor */}
+        <div className="space-y-4">
+          <div className="flex items-center justify-between">
+            <h2 className="text-lg font-semibold flex items-center gap-2">
+              <Cloud className="h-5 w-5" /> Storage Monitor
+            </h2>
+            <AddStorageDialog />
+          </div>
+
+          {/* Usage bar */}
+          <div className="rounded-xl border p-4 space-y-2">
+            <div className="flex items-center justify-between text-sm">
+              <span>Dung lượng đã dùng</span>
+              <span className="font-medium">{totalStorage}/{maxStorage} GB ({usagePercent}%)</span>
+            </div>
+            <Progress value={usagePercent} className="h-2" />
+          </div>
+
+          {/* Backends list */}
+          <div className="space-y-2">
+            {storageBackends.map(backend => {
+              const Icon = backend.icon
+              const isConnected = backend.status === 'connected'
+              return (
+                <div key={backend.id} className={cn(
+                  'rounded-xl border p-3 flex items-center gap-3 transition-all',
+                  isConnected ? '' : 'opacity-60'
+                )}>
+                  <div className="rounded-lg bg-muted p-2">
+                    <Icon className="h-4 w-4" />
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-2">
+                      <span className="font-medium text-sm">{backend.name}</span>
+                      <Badge variant={isConnected ? 'default' : 'secondary'} className={cn(
+                        'text-[10px]',
+                        isConnected ? 'bg-green-100 text-green-700 hover:bg-green-100' : ''
+                      )}>
+                        {isConnected ? 'Kết nối' : 'Ngắt kết nối'}
+                      </Badge>
+                    </div>
+                    <p className="text-xs text-muted-foreground">
+                      {isConnected ? `${backend.used} / ${backend.quota} GB` : 'Chưa cấu hình'}
+                    </p>
+                  </div>
+                  <Button variant="ghost" size="sm" className="h-8 text-xs shrink-0"
+                    onClick={() => toast.info(`Cấu hình ${backend.name}`)}>
+                    <Settings className="h-3.5 w-3.5 mr-1" /> Configure
+                  </Button>
+                </div>
+              )
+            })}
+          </div>
+        </div>
+      </div>
+
+      <Separator />
+
+      {/* SECTION 2: Backup History */}
+      <div className="space-y-4">
+        <div className="flex items-center justify-between">
+          <h2 className="text-lg font-semibold flex items-center gap-2">
+            <FolderArchive className="h-5 w-5" /> Lịch sử backup
+          </h2>
+          <ManualBackupDialog />
+        </div>
+        <DataTable data={mockBackups} columns={backupColumns} searchable searchPlaceholder="Tìm backup..." />
+      </div>
+
+      <RestoreDialog backup={restoreBackup} open={restoreOpen} onOpenChange={setRestoreOpen} />
+
+      <Separator />
+
+      {/* SECTION 3: Schedule */}
+      <BackupScheduleSection />
+    </div>
+  )
+}

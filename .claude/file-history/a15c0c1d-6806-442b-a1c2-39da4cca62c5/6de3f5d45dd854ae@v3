@@ -1,0 +1,69 @@
+flowchart TB
+    CAM(["📷  CAMERA IP / Ổ CỨNG"])
+
+    subgraph SYSRAM ["  🖥️  SYSTEM RAM  "]
+        direction TB
+        BUF["[ Bộ đệm Video Nén ]
+        (H.264 bitstream — ~5 MB/s)"]
+
+        CVMAT["[ KHUNG HÌNH THÔ  (cv::Mat) ]
+        ← kéo về từ GPU qua PCIe ②
+        6,22 MB — nằm trong RAM vô nghĩa"]
+
+        TEN_CPU["[ TENSOR cho AI ]
+        copy từ cv::Mat — 6,22 MB
+        ← rồi lại đẩy lên GPU ③"]
+    end
+
+    subgraph PCIE_ZONE ["  ══════════  BUS PCIe  ══════════  🔴  SỤP ĐỔ!  ══════════  "]
+        direction LR
+        P1["① Upload\nbitstream\n~5 MB/s"]
+        P2["② Download\nframe thô\n~1,86 GB/s 🔴"]
+        P3["③ Upload\ntensor\n~1,86 GB/s 🔴"]
+    end
+
+    subgraph GPUVRAM ["  🎮  GPU VRAM  "]
+        direction TB
+        NVDEC["[ NVDEC Hardware Decode ✅ ]
+        GPU tự giải mã, CPU rảnh
+        nhưng frame bị kéo về RAM ngay sau đó ❌"]
+
+        RAWGPU["[ KHUNG HÌNH THÔ sau decode ]
+        6,22 MB — vừa giải mã xong
+        ⚠️ sắp bị kéo ngược lên RAM"]
+
+        TEN_GPU["[ TENSOR nhận lại từ CPU ]
+        6,22 MB — y hệt RAWGPU
+        ← đi một vòng hoàn toàn vô ích!"]
+
+        AI["[ GPU Cores chạy AI ]
+        TensorRT / PyTorch"]
+
+        RES["[ Kết quả (Tọa độ, BBox) ]"]
+    end
+
+    CAM       -->|"~5 MB/s / camera"| BUF
+    BUF       -->|"gửi bitstream qua PCIe"| P1
+    P1        --> NVDEC
+    NVDEC     --> RAWGPU
+    RAWGPU    -->|"❌ kéo ngược về RAM"| P2
+    P2        --> CVMAT
+    CVMAT     --> TEN_CPU
+    TEN_CPU   -->|"❌ đẩy lên GPU lần 2"| P3
+    P3        --> TEN_GPU
+    TEN_GPU   --> AI
+    AI        --> RES
+
+    style CAM       fill:#2980b9,color:#fff,stroke:#1a5276
+    style PCIE_ZONE fill:#7b241c,color:#fff,stroke:#641e16,stroke-width:4px
+    style P1        fill:#d35400,color:#fff,stroke:#a04000
+    style P2        fill:#c0392b,color:#fff,stroke:#922b21,stroke-width:2px
+    style P3        fill:#c0392b,color:#fff,stroke:#922b21,stroke-width:2px
+    style SYSRAM    fill:#eaf2ff,stroke:#2980b9,stroke-width:2px
+    style GPUVRAM   fill:#eafaf1,stroke:#27ae60,stroke-width:2px
+    classDef sys    fill:#d6eaf8,stroke:#2980b9,stroke-width:1.5px,color:#1a2940
+    classDef gpu    fill:#d5f5e3,stroke:#27ae60,stroke-width:1.5px,color:#1a3a28
+    classDef bad    fill:#fadbd8,stroke:#e74c3c,stroke-width:2px,color:#7b241c
+    class BUF,CVMAT,TEN_CPU sys
+    class NVDEC,TEN_GPU,AI,RES gpu
+    class RAWGPU bad

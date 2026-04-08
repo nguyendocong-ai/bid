@@ -1,0 +1,90 @@
+import { create } from 'zustand'
+import type { User, Role, AuditLog } from '@/types/auth'
+import { MOCK_USERS, MOCK_ROLES, MOCK_AUDIT_LOGS } from '@/lib/mock-data'
+
+interface AuthStore {
+  users: User[]
+  roles: Role[]
+  auditLogs: AuditLog[]
+  addUser: (user: Omit<User, 'id' | 'createdAt'>) => void
+  updateUser: (id: string, updates: Partial<User>) => void
+  toggleUserStatus: (id: string) => void
+  updateRolePermissions: (roleId: string, permissions: string[]) => void
+  addAuditLog: (entry: Omit<AuditLog, 'id'>) => void
+}
+
+export const useAuthStore = create<AuthStore>((set, get) => ({
+  users: MOCK_USERS,
+  roles: MOCK_ROLES,
+  auditLogs: MOCK_AUDIT_LOGS,
+
+  addUser: (userData) => {
+    const newUser: User = {
+      ...userData,
+      id: `user-${Date.now()}`,
+      createdAt: new Date().toISOString(),
+    }
+    set((state) => ({ users: [...state.users, newUser] }))
+    get().addAuditLog({
+      actor: 'admin@qhue.edu.vn',
+      action: 'CREATE_USER',
+      target: newUser.email,
+      timestamp: new Date().toISOString(),
+      ip: '127.0.0.1',
+    })
+  },
+
+  updateUser: (id, updates) => {
+    set((state) => ({
+      users: state.users.map((u) => (u.id === id ? { ...u, ...updates } : u)),
+    }))
+    const user = get().users.find((u) => u.id === id)
+    if (user) {
+      get().addAuditLog({
+        actor: 'admin@qhue.edu.vn',
+        action: 'UPDATE_USER',
+        target: user.email,
+        timestamp: new Date().toISOString(),
+        ip: '127.0.0.1',
+      })
+    }
+  },
+
+  toggleUserStatus: (id) => {
+    const user = get().users.find((u) => u.id === id)
+    if (!user) return
+    const newStatus: User['status'] = user.status === 'active' ? 'locked' : 'active'
+    set((state) => ({
+      users: state.users.map((u) =>
+        u.id === id ? { ...u, status: newStatus } : u
+      ),
+    }))
+    get().addAuditLog({
+      actor: 'admin@qhue.edu.vn',
+      action: newStatus === 'locked' ? 'LOCK_USER' : 'UNLOCK_USER',
+      target: user.email,
+      timestamp: new Date().toISOString(),
+      ip: '127.0.0.1',
+    })
+  },
+
+  updateRolePermissions: (roleId, permissions) => {
+    set((state) => ({
+      roles: state.roles.map((r) =>
+        r.id === roleId ? { ...r, permissions } : r
+      ),
+    }))
+    get().addAuditLog({
+      actor: 'admin@qhue.edu.vn',
+      action: 'UPDATE_PERMISSION',
+      target: roleId,
+      timestamp: new Date().toISOString(),
+      ip: '127.0.0.1',
+    })
+  },
+
+  addAuditLog: (entry) => {
+    const log: AuditLog = { ...entry, id: `log-${Date.now()}` }
+    set((state) => ({ auditLogs: [log, ...state.auditLogs] }))
+  },
+}))

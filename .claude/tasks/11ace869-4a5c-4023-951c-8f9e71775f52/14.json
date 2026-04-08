@@ -1,0 +1,9 @@
+{
+  "id": "14",
+  "subject": "Add test-compatible MOCK data IDs (cls1, asgn1, exam1, top1)",
+  "description": "student.api.ts có MOCK_MY_CLASSES với IDs như 'cls-001', nhưng các test dùng IDs như 'cls1', 'cls2', 'asgn1'-'asgn5', 'exam1', 'top1', 'top2'.\n\nCần thêm vào MOCK data:\n- MOCK_MY_CLASSES: thêm cls1 (name='Toán 12A', teacher='Thầy Nguyễn Văn An', description='Mô tả chi tiết', progress=65), cls2, cls3\n- useGetMyClass fallback: cls1 phải return đúng data\n- MOCK_CONTENT: cls1 với chapters/lessons\n- MOCK_NOTIFICATIONS: cls1 với announcements\n- MOCK_ASSIGNMENTS: asgn1-asgn5 cho cls1\n- MOCK_DISCUSSIONS: top1, top2 cho cls1\n- MOCK_EXAMS: exam1\n- MOCK_EXAM_RESULT: exam1 result",
+  "activeForm": "Adding mock data",
+  "status": "pending",
+  "blocks": [],
+  "blockedBy": []
+}

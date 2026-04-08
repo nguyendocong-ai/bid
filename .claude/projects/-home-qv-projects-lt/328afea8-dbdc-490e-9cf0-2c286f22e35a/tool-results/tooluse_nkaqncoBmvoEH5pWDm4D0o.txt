@@ -1,0 +1,38 @@
+[170] R. Rodriguez, “A study on the impact of driver behavior on the energy consumption of electric vehicles in a virtual environment,” Master’s thesis, Univ. of Michigan–Dearborn, 2020.
+[171] Y. Yan and Y.-C. Fan, “Influence of the driver style difference in the acceleration process on the energy consumption of the EV bus,” in Proc. ICEAT-16, Atlantis Press, 2016
+[172] A. Ekström, “Driver behavior classification in electric vehicles,” Master’s thesis, Univ. of Gothenburg, Gothenburg, Sweden, 2022.
+[173] Y. Huang et al., “Eco-driving technology for sustainable road transport: A review,” Renew. Sustain. Energy Rev., vol. 93, pp. 596–609, 2018.
+[174] H. He et al., “MPC-based longitudinal control strategy considering energy consumption for a dual-motor electric vehicle,” Energy, vol. 253, art. no. 124004, 2022.
+[175] T. Jayson et al., “Electric vehicle eco-driving strategy at signalized intersections,” J. Environ. Manage., vol. 368, art. no. 122245, 2024.
+[176] M. Pan et al., “Recent progress on energy management strategies for hybrid electric vehicles,” J. Energy Storage, vol. 116, art. no. 115936, 2025.
+[177] Z. Han et al., “Energy-efficient control of electric vehicles based on linear quadratic regulator and phase plane analysis,” Appl. Energy, vol. 213, pp. 639–657, 2018.
+[178] R. Lot et al., “Eco-driving optimal control for electric vehicles with driver preferences,” Transportation Engineering, vol. 19, art. no. 100302, 2025.
+[179] D. H. Phuc, P. Rasincharoensak and M. Nagai, “Study on driver model for hybrid truck based on driving simulator experimental results,” IATSS Research, vol. 42, no. 1, pp. 18–23, Apr. 2018.
+[180] X. Luo et al., “Design and experimental validation of eco-driving system for connected and automated electric vehicles,” Control Eng. Pract., vol. 154, art. no. 106132, 2025.
+[181] L. Yang et al., “Time-delay-aware power coordinated control approach for series hybrid electric vehicles,” Energy, vol. 294, art. no. 130934, 2024.
+[182] L. T. Nhan, D. H. Phuc et al., “The influence of road adhesion coefficient on energy consumption and dynamics of battery electric vehicles,” Science and Technique, 2024.
+[183] I. Miri, A. Fotouhi and N. Ewin, “Electric vehicle energy consumption modelling and estimation—A case study,” Int. J. Energy Res., vol. 45, no. 1, pp. 501–520, 2021.
+[184] A. Adavikottu et al., “Modelling the effect of aggressive driver behavior on longitudinal performance measures during car-following,” Transp. Res. Part F, vol. 92, pp. 176–200, 2023.
+[185] Y. Noda et al., “Characteristics of accelerator pedal operation prediction model based on memory cell clustering,” IFAC PapersOnLine, vol. 58, no. 29, pp. 124–129, 2024.
+[186] X. Ma et al., “Co-optimization of speed planning and energy management for connected plug-in hybrid electric vehicles on slippery roads,” Energy, vol. 324, art. no. 135835, 2025.
+[187] Chen, X., et al. Data-driven Koopman MPC for hybrid energy storage system in vehicle-following. Applied Energy, 2024.
+[188] H. Lee, N. Kim and S. W. Cha, “Energy efficient speed planning of electric vehicles for car-following scenario using model based reinforcement learning,” Appl. Energy, vol. 313, art. no. 118460, 2022.
+[189] M. H. R. Miranda et al., “Electric vehicle powertrain and fuzzy controller optimization using a planar dynamics simulation based on a real-world driving cycle,” Energy, vol. 238, art. no. 121979, 2022.
+[190] M. Karrouchi et al., “Driving behavior assessment: a practical study and technique for detecting a driver’s condition and driving style,” Transportation Engineering, vol. 14, art. no. 100217, 2023.
+[191] E. Louback et al., “A review of the design process of energy management systems for dual-motor battery electric vehicles,” Renew. Sustain. Energy Rev., vol. 193, art. no. 114293, 2024.
+[192] S. Yan et al., “Eco-driving for connected automated hybrid electric vehicles in learning-enabled layered transportation systems,” Transp. Res. Part D, vol. 142, art. no. 104677, 2025.
+[193] J. Eckstein et al., “A comparison of two predictive approaches to control the longitudinal dynamics of electric vehicles,” Procedia Technol., vol. 26, pp. 465–472, 2016.
+[194] C. P. Janssen et al., “Computational models of cognition for human-automated vehicle interaction,” Int. J. Hum.-Comput. Stud., vol. 185, art. no. 103230, 2024.
+[195] H. Bagua, “Performance comparison of PID and LQR control for DC motor speed regulation,” J. Eng. Exact Sci., vol. 9, no. 12, art. no. 19429, 2023.
+[196] P. Heckelmann and S. Rinderknecht, “Influence of an automated vehicle with predictive longitudinal control on mixed urban traffic using SUMO,” World Electr. Veh. J., vol. 15, no. 10, art. no. 448, 2024.
+[197] Z. Gao et al., “Human-like mechanism deep learning model for longitudinal motion control of autonomous vehicles,” Eng. Appl. Artif. Intell., vol. 133, art. no. 108060, 2024.
+[198] T. Lee, J. Kang, K. Yi and K. Noh, “An investigation into integrated human driver model for closed-loop simulation of intelligent safety system,” in IFAC Proc. Volumes, vol. 42, no. 15, pp. 196–203, 2009, doi: 10.3182/20090902-3-US-2007.0028.
+[199] 
+[200] K.-X. Zhu, Y. Liu, X. Wang and W. Xu, “Longitudinal velocity car-following control and optimization based on distributed MPC,” Physica A, vol. 673, art. no. 130708, 2025, doi: 10.1016/j.physa.2024.130708.
+[201] N. Lyu, Y. Zhang, S. Guo, Y. Guo, Z. Li, X. He, X. Zhang and W. Hu, “Using naturalistic driving data to identify driving style,” J. Intell. Connected Vehicles, vol. 5, no. 1, pp. 17–35, 2022.
+[202] M. Hu, J. Zeng, S. Xu, C. Fu and D. Qin, “Efficiency study of a dual-motor coupling EV powertrain,” IEEE Trans. Veh. Technol., vol. 64, no. 6, pp. 2252–2260, Jun. 2015, doi: 10.1109/TVT.2014.2347349.
+[203] L. Pulvirenti, L. Rolando and F. Millo, “Energy management system optimization based on an LSTM deep learning model using vehicle speed prediction,” Transportation Engineering, vol. 11, art. no. 100160, 2023, doi: 10.1016/j.treng.2023.100160.
+[204] L. Mihályi, X. A. Ji, G. Orosz and D. Takács, “Experimental model identification of the longitudinal dynamics of an electric unicycle with a human rider,” in IFAC Proc. Volumes, vol. 58, no. 28, pp. 210–215, 2024, doi: 10.1016/j.ifacol.2024.12.036.
+[205] Q. Min, J. Li, B. Liu, J. Li, F. Sun and C. Sun, “Guided model predictive control for connected vehicles with hybrid energy systems,” Energy, vol. 230, art. no. 120780, 2021, doi: 10.1016/j.energy.2021.120780.
+[206] E. Alcalá, A. García, C. Canudas de Wit and E. Fernández, “Autonomous vehicle control using a kinematic Lyapunov-based technique,” Control Eng. Pract., vol. 73, pp. 95–106, 2018, doi: 10.1016/j.conengprac.2018.07.006.
+[207] N. L. Azad, J. P. How and K. A. Mease, “A gain-scheduled robust linear quadratic regulator for integrated vehicle yaw stability control,” Mechatronics, vol. 23, no. 8, pp. 1035–1045, 2013, doi: 10.1016/j.mechatronics.2013.05.004.

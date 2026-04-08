@@ -1,0 +1,552 @@
+"""
+agent_tools.py — 7 tool implementations for the RTSP Scanner Agent
+
+Tools:
+  1. scan_ports         — nmap / socket fallback
+  2. get_device_info    — HTTP ISAPI + RTSP banner
+  3. probe_rtsp         — RTSP DESCRIBE with Digest/Basic auth
+  4. check_lock_status  — Hikvision ISAPI /Security/illegalLoginLock
+  5. unlock_camera      — Playwright browser → disable lock via ISAPI
+  6. enable_lock        — Re-enable security after scan
+  7. validate_stream    — ffprobe stream validation
+"""
+
+import asyncio
+import base64
+import hashlib
+import ipaddress
+import json
+import re
+import socket
+import subprocess
+import xml.etree.ElementTree as ET
+from typing import Optional
+import urllib.error
+import urllib.request
+
+# ─────────────────────────────────────────────────────────────
+# Brand → RTSP route knowledge
+# ─────────────────────────────────────────────────────────────
+BRAND_ROUTES: dict[str, list[str]] = {
+    "Hikvision": [
+        "/Streaming/Channels/101",
+        "/Streaming/Channels/102",
+        "/Streaming/Channels/103",
+        "/h264/ch1/main/av_stream",
+        "/h264/ch01/main/av_stream",
+        "/h264Preview_01_main",
+        "/h264Preview_01_sub",
+    ],
+    "Dahua": [
+        "/cam/realmonitor?channel=1&subtype=0",
+        "/cam/realmonitor?channel=1&subtype=1",
+        "/live",
+        "/live/main",
+        "/live/sub",
+    ],
+    "Axis": [
+        "/axis-media/media.amp",
+        "/axis-media/media.amp?videocodec=h264",
+        "/mpeg4/media.amp",
+        "/mjpg/video.mjpg",
+    ],
+    "Reolink": [
+        "/h264Preview_01_main",
+        "/h264Preview_01_sub",
+        "/stream1",
+        "/stream2",
+    ],
+    "TP-Link": ["/stream1", "/stream2", "/live/stream1", "/live/stream2"],
+    "Uniview": ["/media/video1", "/media/video2", "/live", "/live/main"],
+    "Foscam":  ["/videoMain", "/videoSub", "/11", "/12"],
+    "Vivotek": ["/live.sdp", "/live2.sdp"],
+    "Hanwha":  ["/profile1/media.smp", "/profile2/media.smp",
+                "/onvif/profile1/media.smp"],
+    "Amcrest": [
+        "/cam/realmonitor?channel=1&subtype=0",
+        "/cam/realmonitor?channel=1&subtype=1",
+        "/live", "/live/main",
+    ],
+    "Unknown": [
+        "/Streaming/Channels/101",
+        "/cam/realmonitor?channel=1&subtype=0",
+        "/live", "/stream", "/stream1",
+        "/h264Preview_01_main",
+        "/axis-media/media.amp",
+        "/media/video1", "/video1", "/",
+    ],
+}
+
+BRAND_SIGNATURES: dict[str, list[str]] = {
+    "Hikvision": ["hikvision", "hikv", "hiloook"],
+    "Dahua":     ["dahua", "dh-"],
+    "Axis":      ["axis"],
+    "Reolink":   ["reolink"],
+    "TP-Link":   ["tplink", "tp-link", "tapo"],
+    "Uniview":   ["uniview"],
+    "Foscam":    ["foscam"],
+    "Vivotek":   ["vivotek"],
+    "Hanwha":    ["hanwha", "samsung"],
+    "Amcrest":   ["amcrest"],
+}
+
+# ─────────────────────────────────────────────────────────────
+# Internal: RTSP DESCRIBE
+# ─────────────────────────────────────────────────────────────
+
+def _build_digest(method: str, uri: str, user: str,
+                  pwd: str, www: str) -> Optional[str]:
+    realm = re.search(r'realm="([^"]*)"', www)
+    nonce = re.search(r'nonce="([^"]*)"', www)
+    if not realm or not nonce:
+        return None
+    r, n = realm.group(1), nonce.group(1)
+    ha1  = hashlib.md5(f"{user}:{r}:{pwd}".encode()).hexdigest()
+    ha2  = hashlib.md5(f"{method}:{uri}".encode()).hexdigest()
+    resp = hashlib.md5(f"{ha1}:{n}:{ha2}".encode()).hexdigest()
+    return (f'Digest username="{user}", realm="{r}", '
+            f'nonce="{n}", uri="{uri}", response="{resp}"')
+
+
+def _describe_sync(ip: str, port: int, route: str,
+                   auth: str = "", timeout: float = 3.0) -> Optional[dict]:
+    url = f"rtsp://{ip}:{port}{route}"
+    req = (f"DESCRIBE {url} RTSP/1.0\r\nCSeq: 1\r\n"
+           f"User-Agent: LibVLC/3.0.18\r\n"
+           + (f"Authorization: {auth}\r\n" if auth else "")
+           + "Accept: application/sdp\r\n\r\n")
+    try:
+        s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        s.settimeout(timeout)
+        s.connect((ip, port))
+        s.sendall(req.encode())
+        data = s.recv(4096).decode("utf-8", errors="ignore")
+        s.close()
+        lines = data.split("\r\n")
+        m = re.search(r"RTSP/1\.\d\s+(\d+)", lines[0])
+        status, server, www_auth = int(m.group(1)) if m else 0, "", ""
+        for line in lines:
+            ll = line.lower()
+            if ll.startswith("server:"):
+                server = line.split(":", 1)[1].strip()
+            elif ll.startswith("www-authenticate:"):
+                www_auth = line.split(":", 1)[1].strip()
+        return {"status": status, "server": server, "www": www_auth}
+    except Exception:
+        return None
+
+
+async def _describe(ip: str, port: int, route: str,
+                    auth: str = "", timeout: float = 3.0) -> Optional[dict]:
+    loop = asyncio.get_event_loop()
+    return await loop.run_in_executor(
+        None, _describe_sync, ip, port, route, auth, timeout)
+
+
+def _detect_brand(banner: str) -> str:
+    b = banner.lower()
+    for brand, sigs in BRAND_SIGNATURES.items():
+        if any(s in b for s in sigs):
+            return brand
+    return "Unknown"
+
+
+# ─────────────────────────────────────────────────────────────
+# Tool 1 — scan_ports
+# ─────────────────────────────────────────────────────────────
+
+async def scan_ports(subnet: str, ports: list) -> dict:
+    """nmap (preferred) → socket fallback"""
+    ports_str = ",".join(str(p) for p in ports)
+    try:
+        proc = await asyncio.create_subprocess_exec(
+            "nmap", "-p", ports_str, "--open", "-T4", "-oX", "-", subnet,
+            stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.PIPE,
+        )
+        stdout, _ = await asyncio.wait_for(proc.communicate(), timeout=180)
+        hosts = _parse_nmap_xml(stdout.decode())
+        if hosts:
+            return {"hosts": hosts, "method": "nmap", "total": len(hosts)}
+    except Exception:
+        pass
+
+    # Socket fallback
+    network = ipaddress.ip_network(subnet, strict=False)
+    hosts: list = []
+    sem = asyncio.Semaphore(256)
+
+    async def check(ip: str, port: int):
+        async with sem:
+            loop = asyncio.get_event_loop()
+            try:
+                s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+                s.settimeout(0.4)
+                r = await loop.run_in_executor(None, lambda: s.connect_ex((ip, port)))
+                s.close()
+                if r == 0:
+                    return {"ip": ip, "port": port}
+            except Exception:
+                pass
+        return None
+
+    tasks = [check(str(ip), p) for ip in network.hosts() for p in ports]
+    for i in range(0, len(tasks), 512):
+        results = await asyncio.gather(*tasks[i:i+512], return_exceptions=True)
+        hosts += [r for r in results if r and not isinstance(r, Exception)]
+
+    return {"hosts": hosts, "method": "socket", "total": len(hosts)}
+
+
+def _parse_nmap_xml(xml: str) -> list:
+    hosts = []
+    try:
+        root = ET.fromstring(xml)
+        for h in root.findall(".//host"):
+            st = h.find(".//status")
+            if st is None or st.get("state") != "up":
+                continue
+            addr = h.find('.//address[@addrtype="ipv4"]')
+            if addr is None:
+                continue
+            ip = addr.get("addr")
+            for p in h.findall(".//port"):
+                s = p.find("state")
+                if s is not None and s.get("state") == "open":
+                    hosts.append({"ip": ip, "port": int(p.get("portid"))})
+    except Exception:
+        pass
+    return hosts
+
+
+# ─────────────────────────────────────────────────────────────
+# Tool 2 — get_device_info
+# ─────────────────────────────────────────────────────────────
+
+async def get_device_info(ip: str,
+                          username: str = "",
+                          password: str = "") -> dict:
+    result = {
+        "ip": ip, "brand": "Unknown", "model": "",
+        "firmware": "", "server": "", "isapi": False,
+    }
+
+    # ── HTTP ISAPI (Hikvision / compatible) ──────────────────
+    if username:
+        for method in ("digest", "basic"):
+            url = f"http://{ip}/ISAPI/System/deviceInfo"
+            try:
+                if method == "digest":
+                    from urllib.request import HTTPDigestAuthHandler, build_opener
+                    h = HTTPDigestAuthHandler()
+                    h.add_password(None, f"http://{ip}/", username, password)
+                    resp = build_opener(h).open(url, timeout=5)
+                else:
+                    tok = base64.b64encode(f"{username}:{password}".encode()).decode()
+                    req = urllib.request.Request(url)
+                    req.add_header("Authorization", f"Basic {tok}")
+                    resp = urllib.request.urlopen(req, timeout=5)
+                data = resp.read().decode("utf-8", errors="ignore")
+                for tag, key in [("model", "model"), ("firmwareVersion", "firmware"),
+                                  ("deviceName", "device_name")]:
+                    m = re.search(rf"<{tag}>(.*?)</{tag}>", data)
+                    if m:
+                        result[key] = m.group(1)
+                if result["model"]:
+                    if any(x in result["model"] for x in ("DS-", "IDS-", "iDS-")):
+                        result["brand"] = "Hikvision"
+                    elif any(x in result["model"] for x in ("DH-", "IPC-")):
+                        result["brand"] = "Dahua"
+                result["isapi"] = True
+                break
+            except Exception:
+                continue
+
+    # ── RTSP banner fallback ─────────────────────────────────
+    for port in (554, 8554):
+        r = _describe_sync(ip, port, "/")
+        if r and r.get("server"):
+            result["server"] = r["server"]
+            if result["brand"] == "Unknown":
+                result["brand"] = _detect_brand(r["server"])
+            break
+
+    result["suggested_routes"] = BRAND_ROUTES.get(
+        result["brand"], BRAND_ROUTES["Unknown"])
+    return result
+
+
+# ─────────────────────────────────────────────────────────────
+# Tool 3 — probe_rtsp
+# ─────────────────────────────────────────────────────────────
+
+async def probe_rtsp(ip: str, port: int, route: str,
+                     username: str = "", password: str = "") -> dict:
+    url = f"rtsp://{ip}:{port}{route}"
+
+    r1 = await _describe(ip, port, route)
+    if r1 is None:
+        return {"success": False, "status": 0, "error": "timeout", "url": url}
+
+    if r1["status"] == 200:
+        return {"success": True, "status": 200, "auth": "none",
+                "url": url, "server": r1["server"]}
+
+    if r1["status"] not in (401, 403):
+        return {"success": False, "status": r1["status"], "url": url}
+
+    auth_type = "digest" if "Digest" in r1["www"] else "basic"
+
+    if not username:
+        return {
+            "success": False, "status": 401, "auth": auth_type,
+            "route_exists": True, "url": url, "server": r1["server"],
+            "note": "route exists — needs credentials",
+        }
+
+    # Build auth
+    if auth_type == "digest":
+        hdr = _build_digest("DESCRIBE", url, username, password, r1["www"])
+    else:
+        tok = base64.b64encode(f"{username}:{password}".encode()).decode()
+        hdr = f"Basic {tok}"
+    if not hdr:
+        return {"success": False, "error": "auth_build_failed"}
+
+    r2 = await _describe(ip, port, route, hdr)
+    if r2 is None:
+        return {"success": False, "status": 0, "error": "timeout_after_auth"}
+
+    if r2["status"] == 200:
+        rtsp_url = (f"rtsp://{username}:{password}@{ip}:{port}{route}"
+                    if username else url)
+        return {"success": True, "status": 200, "url": rtsp_url,
+                "auth": auth_type, "server": r2["server"]}
+
+    return {
+        "success": False, "status": r2["status"],
+        "auth": auth_type, "route_exists": True,
+        "note": "wrong_credentials_or_locked",
+    }
+
+
+# ─────────────────────────────────────────────────────────────
+# Tool 4 — check_lock_status
+# ─────────────────────────────────────────────────────────────
+
+async def check_lock_status(ip: str, username: str, password: str) -> dict:
+    url = f"http://{ip}/ISAPI/Security/illegalLoginLock"
+    for method in ("digest", "basic"):
+        try:
+            if method == "digest":
+                from urllib.request import HTTPDigestAuthHandler, build_opener
+                h = HTTPDigestAuthHandler()
+                h.add_password(None, f"http://{ip}/", username, password)
+                resp = build_opener(h).open(url, timeout=5)
+            else:
+                tok = base64.b64encode(f"{username}:{password}".encode()).decode()
+                req = urllib.request.Request(url)
+                req.add_header("Authorization", f"Basic {tok}")
+                resp = urllib.request.urlopen(req, timeout=5)
+            data = resp.read().decode("utf-8", errors="ignore")
+            enabled    = "<enabled>true</enabled>" in data.lower()
+            max_m      = re.search(r"<maxIllegalLoginTimes>(\d+)", data)
+            dur_m      = re.search(r"<maxIllegalLoginLockTime>(\d+)", data)
+            return {
+                "lock_enabled":      enabled,
+                "max_attempts":      int(max_m.group(1)) if max_m else "?",
+                "lock_duration_min": int(dur_m.group(1)) if dur_m else "?",
+                "isapi_accessible":  True,
+                "warning": ("Lock is enabled — be careful with credential attempts"
+                            if enabled else "Lock is disabled"),
+            }
+        except urllib.error.HTTPError as e:
+            if e.code == 401:
+                return {"lock_enabled": "unknown", "isapi_accessible": False,
+                        "error": "HTTP 401 — credentials wrong for web UI"}
+        except Exception:
+            continue
+    return {"lock_enabled": "unknown", "isapi_accessible": False,
+            "note": "ISAPI not reachable — non-Hikvision or different firmware"}
+
+
+# ─────────────────────────────────────────────────────────────
+# Tool 5 — unlock_camera
+# ─────────────────────────────────────────────────────────────
+
+async def unlock_camera(ip: str, username: str, password: str) -> dict:
+    try:
+        from playwright.async_api import async_playwright
+    except ImportError:
+        return {"success": False, "error": "playwright not installed — run: pip install playwright && playwright install chromium"}
+
+    try:
+        async with async_playwright() as p:
+            browser = await p.chromium.launch(headless=True)
+            page    = await browser.new_page()
+            await page.goto(f"http://{ip}/",
+                            wait_until="networkidle", timeout=15_000)
+
+            # ── Hikvision login ──────────────────────────────
+            logged_in = False
+            try:
+                await page.wait_for_selector('input[placeholder="User Name"]',
+                                             timeout=5000)
+                await page.fill('input[placeholder="User Name"]', username)
+                await page.fill('input[placeholder="Password"]', password)
+                await page.click('button:has-text("Login")')
+                await page.wait_for_timeout(4000)
+                # Dismiss any dialog
+                try:
+                    ok_btn = await page.wait_for_selector(
+                        'button:has-text("OK")', timeout=2000)
+                    msg_el = await page.query_selector(
+                        '.artDialog_main, .msg-wrap, .dialog-content')
+                    msg = await msg_el.inner_text() if msg_el else ""
+                    if "locked" in msg.lower():
+                        await browser.close()
+                        return {"success": False,
+                                "error": f"Camera locked via UI: {msg}",
+                                "status": "locked_ui"}
+                    await ok_btn.click()
+                except Exception:
+                    pass
+                logged_in = "login" not in page.url().lower()
+            except Exception:
+                pass
+
+            if not logged_in:
+                # Generic fallback
+                try:
+                    inp = await page.wait_for_selector(
+                        'input[type="text"]', timeout=3000)
+                    await inp.fill(username)
+                    pw = await page.wait_for_selector('input[type="password"]')
+                    await pw.fill(password)
+                    await page.keyboard.press("Enter")
+                    await page.wait_for_timeout(3000)
+                    logged_in = "login" not in page.url().lower()
+                except Exception:
+                    pass
+
+            if not logged_in:
+                await browser.close()
+                return {"success": False, "error": "Login failed — wrong credentials or unsupported UI"}
+
+            # ── Disable lock via ISAPI ───────────────────────
+            xml_body = (
+                '<?xml version="1.0" encoding="UTF-8"?>'
+                '<IllegalLoginLock version="2.0" '
+                'xmlns="http://www.hikvision.com/ver20/XMLSchema">'
+                '<enabled>false</enabled>'
+                '<maxIllegalLoginTimes>7</maxIllegalLoginTimes>'
+                '<maxIllegalLoginLockTime>30</maxIllegalLoginLockTime>'
+                '</IllegalLoginLock>'
+            )
+            result = await page.evaluate(f"""async () => {{
+                const r = await fetch('/ISAPI/Security/illegalLoginLock', {{
+                    method: 'PUT',
+                    credentials: 'include',
+                    headers: {{'Content-Type': 'application/xml'}},
+                    body: {json.dumps(xml_body)},
+                }});
+                return {{status: r.status, ok: r.ok}};
+            }}""")
+            await browser.close()
+
+            if result.get("ok"):
+                return {"success": True,
+                        "message": "Login lock disabled — RTSP unblocked.",
+                        "important": "Call enable_lock after scanning to restore security."}
+            return {"success": False,
+                    "error": f"ISAPI PUT returned {result.get('status')} — camera may not support this API"}
+    except Exception as e:
+        return {"success": False, "error": str(e)}
+
+
+# ─────────────────────────────────────────────────────────────
+# Tool 6 — enable_lock
+# ─────────────────────────────────────────────────────────────
+
+async def enable_lock(ip: str, username: str, password: str) -> dict:
+    try:
+        from playwright.async_api import async_playwright
+        async with async_playwright() as p:
+            browser = await p.chromium.launch(headless=True)
+            page    = await browser.new_page()
+            await page.goto(f"http://{ip}/",
+                            wait_until="networkidle", timeout=15_000)
+            try:
+                await page.fill('input[placeholder="User Name"]', username)
+                await page.fill('input[placeholder="Password"]', password)
+                await page.click('button:has-text("Login")')
+                await page.wait_for_timeout(3000)
+            except Exception:
+                pass
+
+            xml_body = (
+                '<?xml version="1.0" encoding="UTF-8"?>'
+                '<IllegalLoginLock version="2.0" '
+                'xmlns="http://www.hikvision.com/ver20/XMLSchema">'
+                '<enabled>true</enabled>'
+                '<maxIllegalLoginTimes>7</maxIllegalLoginTimes>'
+                '<maxIllegalLoginLockTime>30</maxIllegalLoginLockTime>'
+                '</IllegalLoginLock>'
+            )
+            result = await page.evaluate(f"""async () => {{
+                const r = await fetch('/ISAPI/Security/illegalLoginLock', {{
+                    method: 'PUT', credentials: 'include',
+                    headers: {{'Content-Type': 'application/xml'}},
+                    body: {json.dumps(xml_body)},
+                }});
+                return {{status: r.status, ok: r.ok}};
+            }}""")
+            await browser.close()
+            return {"success": result.get("ok", False),
+                    "message": "Login lock re-enabled." if result.get("ok") else "Failed to re-enable lock"}
+    except Exception as e:
+        return {"success": False, "error": str(e)}
+
+
+# ─────────────────────────────────────────────────────────────
+# Tool 7 — validate_stream
+# ─────────────────────────────────────────────────────────────
+
+async def validate_stream(rtsp_url: str) -> dict:
+    try:
+        proc = await asyncio.create_subprocess_exec(
+            "ffprobe", "-v", "quiet", "-print_format", "json",
+            "-show_streams", "-rtsp_transport", "tcp", rtsp_url,
+            stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.PIPE,
+        )
+        stdout, stderr = await asyncio.wait_for(proc.communicate(), timeout=12)
+        if proc.returncode == 0:
+            streams = json.loads(stdout.decode()).get("streams", [])
+            video   = next((s for s in streams if s.get("codec_type") == "video"), None)
+            audio   = next((s for s in streams if s.get("codec_type") == "audio"), None)
+            info    = {"valid": True, "url": rtsp_url}
+            if video:
+                fps_raw = video.get("avg_frame_rate", "0/1")
+                try:
+                    a, b = map(int, fps_raw.split("/"))
+                    fps = round(a / b, 1) if b else 0
+                except Exception:
+                    fps = 0
+                info["video"] = {
+                    "codec":   video.get("codec_name"),
+                    "width":   video.get("width"),
+                    "height":  video.get("height"),
+                    "fps":     fps,
+                    "profile": video.get("profile", ""),
+                    "bitrate": video.get("bit_rate"),
+                }
+            if audio:
+                info["audio"] = {"codec": audio.get("codec_name")}
+            return info
+        return {"valid": False, "url": rtsp_url,
+                "error": stderr.decode("utf-8", errors="ignore")[:300]}
+    except asyncio.TimeoutError:
+        return {"valid": False, "url": rtsp_url, "error": "ffprobe timeout (12s)"}
+    except Exception as e:
+        return {"valid": False, "url": rtsp_url, "error": str(e)}

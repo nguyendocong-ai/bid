@@ -1,0 +1,8 @@
+{
+  "id": "58",
+  "subject": "Re-run admin tests 02+03 và fix SKIPs",
+  "description": "Chạy lại run_admin_02_03_tests.mjs, ghi lại kết quả, sau đó fix các SKIP có thể convert thành PASS: TC-ADM-024 (Alert info variant), TC-ADM-039 (Tab order), TC-ADM-041 (Error state), TC-ADM-042 (Keyboard nav)",
+  "status": "completed",
+  "blocks": [],
+  "blockedBy": []
+}

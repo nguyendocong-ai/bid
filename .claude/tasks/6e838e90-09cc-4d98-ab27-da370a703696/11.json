@@ -1,0 +1,9 @@
+{
+  "id": "11",
+  "subject": "Cập nhật documentation",
+  "description": "Cập nhật README.md và CLAUDE.md để phản ánh việc chỉ hỗ trợ Antigravity token extraction",
+  "activeForm": "Đang cập nhật docs",
+  "status": "pending",
+  "blocks": [],
+  "blockedBy": []
+}

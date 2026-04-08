@@ -1,0 +1,204 @@
+     1→\documentclass[a4paper,fleqn]{cas-dc}
+     2→
+     3→\usepackage[numbers]{natbib}
+     4→\usepackage{amsmath}
+     5→\usepackage{graphicx}
+     6→
+     7→\begin{document}
+     8→\let\WriteBookmarks\relax
+     9→\def\floatpagepagefraction{1}
+    10→\def\textpagefraction{.001}
+    11→
+    12→% Short title
+    13→\shorttitle{Energy-Efficient Longitudinal Control for EVs}
+    14→
+    15→% Short author
+    16→\shortauthors{Tran Trong Dat et~al.}
+    17→
+    18→% Main title
+    19→\title[mode=title]{Energy-Efficient Longitudinal Control for Electric Vehicles
+    20→ Considering Human--Vehicle System Dynamics}
+    21→
+    22→% Authors
+    23→\author[1]{Dam Hoang Phuc}
+    24→\ead{damhoangphuc@example.com}
+    25→
+    26→\author[1]{Tran Trong Dat}
+    27→\cormark[1]
+    28→\ead{trantrongdat@example.com}
+    29→
+    30→\author[1]{Le Van Nghia}
+    31→
+    32→\author[2]{Dau Van Duc}
+    33→
+    34→\author[3]{Le Thanh Nhan}
+    35→
+    36→\cortext[cor1]{Corresponding author}
+    37→
+    38→\affiliation[1]{organization={Hanoi University of Science and Technology},
+    39→    addressline={},
+    40→    city={Hanoi},
+    41→    country={Vietnam}}
+    42→
+    43→\affiliation[2]{organization={Phenikaa University},
+    44→    city={Hanoi},
+    45→    country={Vietnam}}
+    46→
+    47→\affiliation[3]{organization={Industrial College of Technology II},
+    48→    city={HoChiMinh},
+    49→    country={Vietnam}}
+    50→
+    51→\begin{abstract}
+    52→Driver behavior - particularly during acceleration, can substantially affect the
+    53→energy consumption of battery electric vehicles (BEVs). This paper presents an
+    54→LQR-based longitudinal pedal control strategy designed on a coupled human--vehicle
+    55→model that explicitly includes accelerator pedal actuation dynamics and
+    56→driver-to-actuator delay, thereby retaining driver-induced variability in a
+    57→control-oriented formulation. A simulation model (based on the VinFast VF e34)
+    58→combines a physics-based vehicle model with a parameterized driver model that
+    59→captures throttle response patterns. The resulting dynamics are linearized over
+    60→speed bands for LQR design, and the velocity-tracking weight $q_4$ is tuned by
+    61→speed range to balance tracking performance and energy-related outcomes. Without
+    62→explicitly adapting to individual driver profiles, the controller targets energy
+    63→inefficiencies associated with aggressive or inconsistent throttle usage. In
+    64→EUDC-based simulations across 121 driver-parameter cases ($K_v$/$K_l$ sweep), the
+    65→controller reduces the dispersion of specific energy consumption from 15.9\% to
+    66→1.3\% and achieves a maximum individual improvement of 16.7\% under a low
+    67→velocity-perception driver setting.
+    68→\end{abstract}
+    69→
+    70→\begin{keywords}
+    71→Electric Vehicles (EVs) \sep Energy Efficiency \sep Longitudinal Control \sep
+    72→Human--Vehicle System Dynamics \sep Driver Behavior Modeling \sep LQR Controller
+    73→\sep Throttle Control Strategy
+    74→\end{keywords}
+    75→
+    76→\maketitle
+    77→
+    78→%%--------------------------------------------------------------------
+    79→\section{Introduction}
+    80→%%--------------------------------------------------------------------
+    81→
+    82→The rapid expansion of battery electric vehicles (BEVs) has intensified the need
+    83→for energy-efficiency improvements that are scalable at the vehicle level, where
+    84→longitudinal actuation continuously shapes real-world traction/braking demand and
+    85→thus energy use. Driver behavior is a major source of uncertainty in this context
+    86→because it directly governs the timing and intensity of longitudinal demand and can
+    87→induce substantial variability in energy-related outcomes across drivers.
+    88→Virtual-environment and route-based evidence reports that aggressive driving can
+    89→increase BEV energy consumption by roughly 30\% relative to moderate driving over a
+    90→specified cycle, and that the difference in net energy consumed between drivers on
+    91→the same route can reach 32\%, indicating a large inter-driver spread that
+    92→energy-relevant longitudinal control functions should be able to tolerate
+    93→\cite{Rodriguez2020,Yan2016}. Complementary analyses further show that longitudinal
+    94→aggressiveness manifests in measurable indicators---such as acceleration/braking
+    95→transients and related longitudinal driving-style features---supporting the need to
+    96→account for driver heterogeneity when designing longitudinal control functions that
+    97→affect energy use \cite{Ekstrom2022,Huang2018}.
+    98→
+    99→To improve energy efficiency, a broad set of eco-driving and longitudinal control
+   100→methodologies has been developed across multiple layers of the vehicle decision
+   101→stack, spanning predictive/optimization-based control, learning-based speed
+   102→planning, and control-oriented designs. Model Predictive Control (MPC) is widely
+   103→adopted because it can explicitly manage constraints and multi-objective
+   104→trade-offs; in the EV longitudinal context, MPC formulations that explicitly account
+   105→for energy consumption have reported up to 9.29\% consumption reduction under the
+   106→evaluated conditions for a dual-motor EV \cite{He2022}. In parallel, learning-based
+   107→approaches have been explored for eco-driving and speed planning---particularly in
+   108→model-based reinforcement-learning formulations---highlighting a
+   109→planning/policy-layer pathway to shape speed and demand profiles without directly
+   110→redesigning the low-level actuation loop \cite{Jayson2024}. Rule-based or heuristic
+   111→optimization techniques have also been investigated to improve energy-relevant
+   112→outcomes through design choices at adjacent layers \cite{Pan2025}. Finally,
+   113→lightweight control-oriented baselines (including LQR-based designs) have been
+   114→explored for energy-efficient vehicle control, offering potential relevance to
+   115→embedded implementation while differing across studies in problem setup and in how
+   116→human driving variability is represented \cite{Han2018}. Across these lines of work,
+   117→surveys commonly characterize eco-driving by smoother acceleration/deceleration and
+   118→appropriate speed maintenance, and summarize savings ranges on the order of 5--20\%
+   119→depending on scenario and method \cite{Lot2025}.
+   120→
+   121→From an ADAS and automation perspective, these developments also raise the question
+   122→of how driver behavior should be represented so that assistance functions remain both
+   123→effective and acceptable. In addition to energy-focused formulations, driver
+   124→heterogeneity can be represented through preference-aware or parameterized driver
+   125→models and data-driven identification/classification using measurable longitudinal
+   126→features, enabling a tractable pathway to incorporate human variability into
+   127→closed-loop analysis \cite{Ekstrom2022,Lot2025,Phuc2018}. More broadly, integrated
+   128→human--vehicle modeling perspectives highlight the value---and practical fidelity
+   129→limits---of human-in-the-loop representations when robustness under human
+   130→variability is a design goal \cite{Phuc2018}.
+   131→
+   132→Despite significant advances, a key limitation remains: much of the energy-focused
+   133→eco-driving literature either formulates control at higher decision layers
+   134→(e.g., predictive speed planning or connected strategies) or emphasizes
+   135→supervisory/energy-management objectives, rather than embedding the relevant
+   136→human--vehicle interaction dynamics directly into the control-oriented design model
+   137→of the longitudinal pedal/actuation loop \cite{He2022,Lot2025,Luo2025}.
+   138→Consequently, inter-driver dispersion in tracking behavior and energy-related
+   139→outcomes is not consistently targeted at the actuation level, particularly when
+   140→robustness is sought without extensive post-deployment driver-specific calibration or
+   141→identification. This gap is especially relevant for embedded implementations, where
+   142→controllers are expected to remain computationally light while still capturing the
+   143→mechanisms by which driver variability propagates into longitudinal demand. In
+   144→particular, delay-aware longitudinal control contexts indicate that driver/actuation
+   145→delay and response dynamics are material to closed-loop behavior, motivating
+   146→actuation-level designs that explicitly represent (i) how driver intent maps into
+   147→pedal dynamics and (ii) how delay and actuation response shape tracking and transient
+   148→corrections that can drive energy-relevant losses \cite{Phuc2018,Yang2024}.
+   149→
+   150→To address this research gap, this study develops a low-complexity longitudinal
+   151→pedal-control framework that embeds driver behavior into the control-oriented vehicle
+   152→modeling process. Specifically, we formulate a coupled human--vehicle longitudinal
+   153→model that explicitly represents pedal actuation dynamics together with
+   154→driver-to-actuator delay, so that driver-induced variability remains represented in
+   155→the design model rather than being treated solely as an external disturbance. The
+   156→inclusion of delay is further motivated by prior longitudinal behavior modeling and
+   157→delay-aware control contexts, which indicate that response delay and actuation
+   158→dynamics are material to closed-loop longitudinal behavior \cite{Phuc2018,Yang2024}.
+   159→Building on LQR as a lightweight control-oriented baseline in energy-relevant
+   160→vehicle-control literature and in longitudinal speed-control comparisons, we
+   161→synthesize an LQR-based pedal controller and tune the velocity-tracking weight by
+   162→speed bands to manage the tracking--energy trade-off over the operating envelope,
+   163→without posing an explicit energy-minimization problem \cite{Han2018}. Energy-related
+   164→outcomes are evaluated using established consumption modeling/estimation practices to
+   165→ensure consistent comparison across heterogeneous driver settings. In EUDC
+   166→simulations across a sweep comprising 121 driver-parameter cases, the proposed
+   167→control reduces inter-driver dispersion in specific energy consumption from 15.9\% to
+   168→1.3\%, with a maximum individual improvement of 16.7\% under a low
+   169→velocity-perception driver setting, while also reducing tracking-metric disparity
+   170→across drivers. Taken together, the findings suggest that incorporating key
+   171→human--vehicle longitudinal interaction dynamics into a low-level pedal-control loop
+   172→offers a scalable and computationally efficient actuation-level pathway that is
+   173→amenable to embedded implementation, and complementary to higher-level predictive,
+   174→MPC-based, and learning-based eco-driving or planning approaches operating at
+   175→different decision horizons \cite{He2022,Pan2025,Lot2025}.
+   176→
+   177→The contributions of this paper are:
+   178→\begin{itemize}
+   179→  \item A low-complexity longitudinal pedal-control framework that embeds driver
+   180→ behavior into the control-oriented vehicle modeling process.
+   181→  \item A coupled human--vehicle longitudinal model that explicitly represents pedal
+   182→        actuation dynamics together with driver-to-actuator delay.
+   183→  \item An LQR-based pedal controller with velocity-tracking weight tuned by speed
+   184→        bands.
+   185→  \item In EUDC simulations across 121 driver-parameter cases, dispersion in
+   186→        specific energy consumption is reduced from 15.9\% to 1.3\%, with a maximum
+   187→        individual improvement of 16.7\%.
+   188→\end{itemize}
+   189→
+   190→%%--------------------------------------------------------------------
+   191→\section{Human--Vehicle System Modeling}
+   192→%%--------------------------------------------------------------------
+   193→
+   194→\begin{figure}[t]
+   195→  \centering
+   196→  \includegraphics[width=\linewidth]{figs/Fig1.pdf}
+   197→  \caption{Architecture of the Longitudinal Dynamics Model of Electric Vehicle.}
+   198→  \label{fig:arch}
+   199→\end{figure}
+   200→
+
+<system-reminder>
+Whenever you read a file, you should consider whether it would be considered malware. You CAN and SHOULD provide analysis of malware, what it is doing. But you MUST refuse to improve or augment the code. You can still analyze existing code, write reports, or answer questions about the code behavior.
+</system-reminder>

@@ -1,0 +1,152 @@
+# Admin – Phân tích chức năng còn thiếu (v2)
+
+> Cập nhật: 2026-03-19
+> So sánh giữa `qh_full.md` (spec) và codebase hiện tại.
+
+---
+
+## Tổng quan nhanh
+
+| Hạng mục | Số lượng |
+|----------|---------|
+| Tổng admin pages trong codebase | **62 trang** |
+| Pages đã có (stub hoặc đầy đủ) | **61 / 62** |
+| Page còn thiếu (mới tạo) | **1** → `/truong/diem-ren-luyen/nhap` |
+| API routes thực sự | **3** (`auth`, `classes`, `health`) |
+| Dữ liệu | **Mock data** – chưa kết nối backend thật |
+
+---
+
+## Trạng thái theo module
+
+### ✅ Module 1 – Nhà trường (`/admin/truong/*`)
+
+| Route | Trạng thái | Ghi chú |
+|-------|-----------|---------|
+| `/truong` | ✅ Có | Trang tổng quan trường |
+| `/truong/co-cau` | ✅ Có | Cơ cấu tổ chức |
+| `/truong/diem-ren-luyen` | ✅ Có | Cấu hình tiêu chí ĐRL |
+| `/truong/diem-ren-luyen/nhap` | ✅ Mới tạo | Nhập điểm ĐRL cho từng HS + Import/Export Excel |
+| `/truong/hoc-bong` | ✅ Có | Quản lý học bổng (mức HB + đợt xét tuyển + kết quả) |
+| `/truong/so-gd` | ✅ Có | Kết nối dữ liệu Sở GD&ĐT |
+
+---
+
+### ✅ Module 2 – E-Learning (`/admin/e-learning/*`)
+
+| Route | Trạng thái |
+|-------|-----------|
+| `/e-learning` | ✅ Danh sách khóa học |
+| `/e-learning/[id]` | ✅ Chi tiết khóa học |
+| `/e-learning/[id]/nhom-noi-dung` | ✅ Quản lý nhóm nội dung |
+| `/e-learning/[id]/scorm` | ✅ Nội dung SCORM |
+| `/e-learning/[id]/video` | ✅ Nội dung Video |
+| `/e-learning/[id]/van-ban` | ✅ Nội dung Văn bản |
+| `/e-learning/[id]/tai-lieu` | ✅ File tài liệu |
+| `/e-learning/[id]/khao-sat` | ✅ Khảo sát |
+| `/e-learning/[id]/buoi-offline` | ✅ Buổi học offline |
+| `/e-learning/[id]/ket-qua` | ✅ Kết quả học tập HS |
+| `/e-learning/[id]/bai-tap` | ✅ Bài tập |
+| `/e-learning/[id]/thao-luan` | ✅ Thảo luận |
+| `/e-learning/[id]/giang-vien` | ✅ Thiết lập giảng viên |
+| `/e-learning/[id]/bao-cao` | ✅ Báo cáo lớp học |
+
+---
+
+### ✅ Module 3 – Ngân hàng câu hỏi (`/admin/ngan-hang-cau-hoi/*`)
+
+| Route | Trạng thái |
+|-------|-----------|
+| `/ngan-hang-cau-hoi` | ✅ Tổng quan |
+| `/ngan-hang-cau-hoi/danh-muc` | ✅ Danh mục/chủ đề |
+| `/ngan-hang-cau-hoi/mot-lua-chon` | ✅ Câu hỏi 1 lựa chọn |
+| `/ngan-hang-cau-hoi/nhieu-lua-chon` | ✅ Câu hỏi nhiều lựa chọn |
+| `/ngan-hang-cau-hoi/chinh-phu` | ✅ Câu hỏi chính-phụ |
+| `/ngan-hang-cau-hoi/tu-luan` | ✅ Câu hỏi tự luận |
+
+---
+
+### ✅ Module 4 – Ngân hàng đề thi & Tổ chức thi
+
+| Route | Trạng thái |
+|-------|-----------|
+| `/ngan-hang-de-thi` | ✅ Danh sách đề thi |
+| `/ngan-hang-de-thi/[id]` | ✅ Chi tiết / cấu trúc đề |
+| `/to-chuc-thi` | ✅ Tổng quan |
+| `/to-chuc-thi/dot-thi` | ✅ Danh sách đợt thi |
+| `/to-chuc-thi/[dotId]/ca-thi` | ✅ Ca thi trong đợt |
+| `/to-chuc-thi/[dotId]/ca-thi/[caId]` | ✅ Chi tiết ca thi |
+
+---
+
+### ✅ Module 5 – AI Điểm danh (`/admin/diem-danh/*`)
+
+| Route | Trạng thái |
+|-------|-----------|
+| `/diem-danh` | ✅ Tổng quan |
+| `/diem-danh/camera` | ✅ Quản lý tài khoản camera |
+| `/diem-danh/thiet-bi` | ✅ Quản lý máy điểm danh |
+| `/diem-danh/khuon-mat` | ✅ Dữ liệu khuôn mặt HS |
+| `/diem-danh/bao-cao` | ✅ Báo cáo vào/ra |
+| `/diem-danh/lich-su` | ✅ Nhật ký phân tích |
+| `/diem-danh/thong-ke` | ✅ Thống kê |
+| `/diem-danh/hue-s` | ✅ Chia sẻ dữ liệu HUE-S |
+| `/diem-danh/cau-hinh` | ✅ Cấu hình hệ thống |
+
+---
+
+### ✅ Module 6 – Thư viện số (`/admin/thu-vien/*`)
+
+| Route | Trạng thái |
+|-------|-----------|
+| `/thu-vien` | ✅ Tổng quan |
+| `/thu-vien/dat-mua` | ✅ Đặt mua ấn phẩm |
+| `/thu-vien/kiem-ke` | ✅ Kiểm kê kho |
+| `/thu-vien/an-pham` | ✅ Quản lý ấn phẩm |
+| `/thu-vien/ban-doc` | ✅ Hồ sơ bạn đọc |
+| `/thu-vien/in-the` | ✅ In thẻ bạn đọc |
+| `/thu-vien/muon-tra` | ✅ Mượn / Trả / Gia hạn |
+| `/thu-vien/trang-thu-vien` | ✅ Nội dung trang thư viện |
+| `/thu-vien/tin-tuc` | ✅ Tin tức / Sự kiện |
+
+---
+
+### ✅ Module 7 – Hệ thống & Quản trị
+
+| Route | Trạng thái |
+|-------|-----------|
+| `/dashboard` | ✅ |
+| `/giao-vien`, `/giao-vien/[id]` | ✅ |
+| `/hoc-sinh`, `/hoc-sinh/[id]` | ✅ |
+| `/lop-hoc`, `/lop-hoc/[id]`, `/lop-hoc/phan-lop` | ✅ |
+| `/nguoi-dung` | ✅ |
+| `/vai-tro` | ✅ |
+| `/bao-cao` | ✅ |
+| `/thong-bao` | ✅ |
+| `/thi` | ✅ |
+| `/cham-cong` | ✅ |
+| `/he-thong`, `/he-thong/sao-luu` | ✅ |
+
+---
+
+## Phần vừa tạo mới
+
+### `/admin/truong/diem-ren-luyen/nhap` ✅
+
+Trang **Nhập điểm rèn luyện** — đây là page duy nhất còn thiếu trong plan. Đã implement với:
+
+- **Bảng danh sách HS** (filter theo lớp, học kỳ, xếp loại + tìm kiếm)
+- **KPI cards** (tổng HS, điểm TB, số lượng từng xếp loại)
+- **Dialog nhập điểm** từng HS — slider progress, tính tổng + xếp loại tự động, ghi chú
+- **Import Excel** (upload → preview → xác nhận) với thông báo lỗi chi tiết
+- **Export Excel** danh sách điểm
+- **Confirm xóa** điểm của từng HS
+- Breadcrumb đã được đăng ký trong `layout.tsx`
+
+---
+
+## Điểm cần lưu ý
+
+> ⚠️ **Toàn bộ 62 trang đều dùng mock data** — chưa có kết nối backend thực sự.
+> Chỉ có 3 API routes thật: `auth`, `classes` (proxy → Java backend), `health`.
+> Khi backend sẵn sàng, từng trang cần thay mock bằng React Query + real API calls.

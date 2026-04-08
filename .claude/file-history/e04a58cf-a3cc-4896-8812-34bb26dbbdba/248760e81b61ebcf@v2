@@ -1,0 +1,151 @@
+# Camera Support — camera_scan.py
+
+## Tổng quan
+
+| Mức hỗ trợ | Số hãng | Mô tả |
+|---|---|---|
+| ✅ Phát hiện + RTSP path chính xác | 10 | Nhận diện hãng qua MAC OUI, gợi ý đúng path |
+| ⚠️ Phát hiện + path generic | 24 | Nhận diện được nhưng path là `/stream1`, `/stream2`, `/live` |
+| 🔵 Phát hiện qua RTSP port 554 | không giới hạn | Bất kỳ camera nào mở port 554 đều bị phát hiện |
+
+---
+
+## Mức 2 — Phát hiện + RTSP path chính xác (10 hãng)
+
+### Hikvision
+| Stream | RTSP Path |
+|--------|-----------|
+| Main stream ch1 | `/Streaming/Channels/101` |
+| Sub  stream ch1 | `/Streaming/Channels/102` |
+| Main stream ch2 | `/Streaming/Channels/201` |
+| Sub  stream ch2 | `/Streaming/Channels/202` |
+
+### Dahua
+| Stream | RTSP Path |
+|--------|-----------|
+| Main stream ch1 | `/cam/realmonitor?channel=1&subtype=0` |
+| Sub  stream ch1 | `/cam/realmonitor?channel=1&subtype=1` |
+| Main stream ch2 | `/cam/realmonitor?channel=2&subtype=0` |
+
+### Axis
+| Stream | RTSP Path |
+|--------|-----------|
+| Main stream | `/axis-media/media.amp` |
+| H264 stream | `/axis-media/media.amp?videocodec=h264` |
+
+### Reolink
+| Stream | RTSP Path |
+|--------|-----------|
+| Main stream | `/h264Preview_01_main` |
+| Sub  stream | `/h264Preview_01_sub` |
+
+### Uniview
+| Stream | RTSP Path |
+|--------|-----------|
+| Main stream | `/media/video1` |
+| Sub  stream | `/media/video2` |
+
+### Hanwha (Samsung Techwin / Wisenet)
+| Stream | RTSP Path |
+|--------|-----------|
+| Main stream | `/profile1/media.smp` |
+| Sub  stream | `/profile2/media.smp` |
+
+### Vivotek
+| Stream | RTSP Path |
+|--------|-----------|
+| Main stream | `/live.sdp` |
+
+### Bosch
+| Stream | RTSP Path |
+|--------|-----------|
+| Main stream | `/rtsp_tunnel` |
+
+### Tiandy
+| Stream | RTSP Path |
+|--------|-----------|
+| Main stream ch1 | `/Streaming/Channels/101` |
+| Sub  stream ch1 | `/Streaming/Channels/102` |
+
+### TVT
+| Stream | RTSP Path |
+|--------|-----------|
+| Main stream | `/user=admin&password=&channel=1&stream=0.sdp` |
+| Sub  stream | `/user=admin&password=&channel=1&stream=1.sdp` |
+
+---
+
+## Mức 1 — Phát hiện + path generic (24 hãng)
+
+> Path fallback: `/stream1` · `/stream2` · `/live`
+
+| Hãng | Phổ biến tại VN |
+|------|-----------------|
+| Imou | ✅ |
+| Ezviz | ✅ |
+| Longse | ✅ |
+| CP Plus | ✅ |
+| Kedacom | ✅ |
+| Sunell | ✅ |
+| Jovision | ✅ |
+| Provision | ✅ |
+| Pelco | |
+| Milesight | |
+| Amcrest | |
+| Foscam | |
+| ZKTeco | |
+| IDIS | |
+| Lilin | |
+| AVtech | |
+| ACTi | |
+| GeoVision | |
+| Mobotix | |
+| FLIR | |
+| Avigilon | |
+| Wisenet | |
+| Digital Watchdog | |
+| Speco | |
+
+---
+
+## Ghi chú kỹ thuật
+
+### Cách phát hiện camera
+```
+1. IEEE OUI database (~39,000 bản ghi)
+   → Tra MAC address prefix → tên hãng sản xuất
+
+2. RTSP port 554
+   → Nếu port mở = gần như chắc chắn là camera/NVR/DVR
+
+Điểm số:
+  MAC là hãng camera  → +2 điểm
+  RTSP port 554 mở    → +3 điểm
+  score >= 3          → liệt vào danh sách camera
+```
+
+### Giới hạn
+| Trường hợp | Ảnh hưởng |
+|---|---|
+| Camera dùng MAC ảo (randomized) | Không tra được OUI → chỉ phát hiện nếu port 554 mở |
+| Camera OEM chip rẻ | MAC là của nhà sản xuất chip, không phải hãng camera |
+| Camera tắt RTSP | Không phát hiện được nếu MAC cũng không match |
+| Camera khác subnet/VLAN | Không thấy ARP → không quét được |
+
+### Cập nhật IEEE OUI database
+```bash
+# Xóa cache để download lại bản mới nhất
+rm oui.csv
+python3 camera_scan.py
+```
+
+---
+
+## TODO — Hãng cần bổ sung RTSP path
+
+- [ ] Imou — `/cam/realmonitor?channel=1&subtype=0` (OEM Dahua)
+- [ ] Ezviz — `/Streaming/Channels/101` (OEM Hikvision)
+- [ ] Longse — `/stream1`
+- [ ] CP Plus — `/stream1`
+- [ ] Pelco — `/stream1`
+- [ ] Milesight — `/main`

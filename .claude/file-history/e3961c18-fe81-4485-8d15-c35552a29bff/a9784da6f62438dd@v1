@@ -1,0 +1,234 @@
+'use client'
+
+import * as React from 'react'
+import { useParams } from 'next/navigation'
+import { ChevronLeft, ChevronRight, Download, Save, Keyboard } from 'lucide-react'
+import { format } from 'date-fns'
+import { vi } from 'date-fns/locale'
+import { toast } from 'sonner'
+
+import { PageHeader } from '@/components/composite/page-header'
+import { AppAvatar } from '@/components/base/app-avatar'
+import { AppBadge } from '@/components/base/app-badge'
+import { AppButton } from '@/components/base/app-button'
+import { AppTextarea } from '@/components/base/app-textarea'
+import { AppInput } from '@/components/base/app-input'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Separator } from '@/components/ui/separator'
+import { getMockSubmissions } from '@/features/lms/assignments/api/assignments.mock'
+
+export default function SubmissionDetailPage() {
+  const params = useParams<{ id: string; assignmentId: string; subId: string }>()
+
+  const allSubmissions = getMockSubmissions(25).filter((s) => s.status !== 'not_submitted')
+  const subIndex = allSubmissions.findIndex((s) => s.id === params.subId)
+  const currentSub = allSubmissions[subIndex] ?? allSubmissions[0]
+  const displayIndex = Math.max(subIndex, 0)
+
+  const [score, setScore] = React.useState<string>(currentSub?.score?.toString() ?? '')
+  const [feedback, setFeedback] = React.useState<string>(currentSub?.feedback ?? '')
+  const [saving, setSaving] = React.useState(false)
+
+  const goToPrev = () => {
+    if (displayIndex > 0) {
+      const prev = allSubmissions[displayIndex - 1]
+      window.location.href = `/lms/classes/${params.id}/assignments/${params.assignmentId}/submissions/${prev.id}`
+    }
+  }
+
+  const goToNext = () => {
+    if (displayIndex < allSubmissions.length - 1) {
+      const next = allSubmissions[displayIndex + 1]
+      window.location.href = `/lms/classes/${params.id}/assignments/${params.assignmentId}/submissions/${next.id}`
+    }
+  }
+
+  const handleSave = async (andNext?: boolean) => {
+    if (!score) { toast.error('Vui lòng nhập điểm'); return }
+    setSaving(true)
+    await new Promise((r) => setTimeout(r, 600))
+    setSaving(false)
+    toast.success(`Đã lưu điểm cho ${currentSub.studentName}`)
+    if (andNext) goToNext()
+  }
+
+  // Keyboard shortcut: Ctrl+S
+  React.useEffect(() => {
+    const handler = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key === 's') {
+        e.preventDefault()
+        void handleSave()
+      }
+    }
+    window.addEventListener('keydown', handler)
+    return () => window.removeEventListener('keydown', handler)
+  }, [score, feedback]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        title={`${currentSub.studentName} — Bài làm`}
+        breadcrumbs={[
+          { label: 'Bài tập', href: `/lms/classes/${params.id}/assignments` },
+          { label: 'Bài nộp', href: `/lms/classes/${params.id}/assignments/${params.assignmentId}/submissions` },
+          { label: currentSub.studentName },
+        ]}
+        actions={[
+          { label: '← Bài trước', variant: 'outline', onClick: goToPrev },
+          { label: 'Bài tiếp →', variant: 'outline', onClick: goToNext },
+        ]}
+      />
+
+      <div className="grid grid-cols-3 gap-6">
+        {/* Left: Student submission (2/3) */}
+        <div className="col-span-2 space-y-4">
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base">Bài làm của học sinh</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              {/* Student info */}
+              <div className="flex items-center gap-3 pb-3 border-b">
+                <AppAvatar name={currentSub.studentName} size="md" />
+                <div>
+                  <p className="font-semibold">{currentSub.studentName}</p>
+                  {currentSub.submittedAt && (
+                    <p className="text-xs text-muted-foreground">
+                      Nộp lúc: {format(new Date(currentSub.submittedAt), 'dd/MM/yyyy HH:mm', { locale: vi })}
+                    </p>
+                  )}
+                </div>
+                <div className="ml-auto">
+                  {currentSub.status === 'on_time' && <AppBadge semantic="success" dot>Đúng hạn</AppBadge>}
+                  {currentSub.status === 'late' && <AppBadge semantic="warning" dot>Nộp muộn</AppBadge>}
+                </div>
+              </div>
+
+              {/* Text content */}
+              {currentSub.textContent && (
+                <div
+                  className="prose prose-sm max-w-none text-sm text-foreground"
+                  dangerouslySetInnerHTML={{ __html: currentSub.textContent }}
+                />
+              )}
+
+              {/* Files */}
+              {currentSub.files && currentSub.files.length > 0 && (
+                <div className="space-y-2">
+                  <Separator />
+                  <p className="text-sm font-medium">Files đính kèm</p>
+                  {currentSub.files.map((f, i) => (
+                    <div key={i} className="flex items-center gap-2 text-sm bg-muted/50 rounded-md px-3 py-2">
+                      {f.name.endsWith('.pdf') ? (
+                        <div className="w-full space-y-2">
+                          <div className="flex items-center gap-2">
+                            <span className="font-medium">{f.name}</span>
+                            <span className="text-muted-foreground text-xs">{f.size}</span>
+                            <a href={f.url} download className="ml-auto flex items-center gap-1 text-primary hover:underline text-xs">
+                              <Download className="h-3 w-3" />Tải về
+                            </a>
+                          </div>
+                          <div className="rounded border bg-muted h-48 flex items-center justify-center text-muted-foreground text-xs">
+                            [PDF Preview — {f.name}]
+                          </div>
+                        </div>
+                      ) : (
+                        <>
+                          <span className="flex-1 truncate">{f.name}</span>
+                          <span className="text-muted-foreground text-xs">{f.size}</span>
+                          <a href={f.url} download className="flex items-center gap-1 text-primary hover:underline text-xs">
+                            <Download className="h-3 w-3" />Tải về
+                          </a>
+                        </>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </div>
+
+        {/* Right: Grading panel (1/3) */}
+        <div className="space-y-4">
+          <Card>
+            <CardHeader><CardTitle className="text-base">Chấm điểm</CardTitle></CardHeader>
+            <CardContent className="space-y-4">
+              <div className="space-y-1.5">
+                <label className="text-sm font-medium">Điểm <span className="text-destructive">*</span></label>
+                <input
+                  type="number"
+                  value={score}
+                  onChange={(e) => setScore(e.target.value)}
+                  min={0}
+                  max={10}
+                  step={0.1}
+                  className="h-[56px] w-full rounded-lg border border-input px-4 text-3xl font-bold bg-background focus:outline-none focus:ring-2 focus:ring-ring tabular-nums text-center"
+                  placeholder="—"
+                  aria-label="Điểm số"
+                />
+                <p className="text-xs text-muted-foreground text-center">Thang điểm 10</p>
+              </div>
+
+              <AppTextarea
+                label="Nhận xét"
+                value={feedback}
+                onChange={(e) => setFeedback(e.target.value)}
+                rows={5}
+                placeholder="Nhận xét bài làm..."
+              />
+
+              <div className="space-y-2">
+                <AppButton
+                  className="w-full"
+                  loading={saving}
+                  onClick={() => void handleSave(false)}
+                >
+                  <Save className="h-4 w-4 mr-2" />Lưu điểm
+                </AppButton>
+                <AppButton
+                  variant="outline"
+                  className="w-full"
+                  onClick={() => void handleSave(true)}
+                >
+                  Lưu &amp; Chuyển bài tiếp →
+                </AppButton>
+              </div>
+
+              <p className="text-xs text-muted-foreground flex items-center gap-1">
+                <Keyboard className="h-3 w-3" />Ctrl+S để lưu nhanh
+              </p>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader><CardTitle className="text-base">Điều hướng</CardTitle></CardHeader>
+            <CardContent className="space-y-3">
+              <p className="text-sm text-center text-muted-foreground font-medium">
+                Bài {displayIndex + 1}/{allSubmissions.length}
+              </p>
+              <div className="flex gap-2">
+                <AppButton
+                  variant="outline"
+                  className="flex-1"
+                  disabled={displayIndex === 0}
+                  onClick={goToPrev}
+                >
+                  <ChevronLeft className="h-4 w-4 mr-1" />Bài trước
+                </AppButton>
+                <AppButton
+                  variant="outline"
+                  className="flex-1"
+                  disabled={displayIndex >= allSubmissions.length - 1}
+                  onClick={goToNext}
+                >
+                  Bài tiếp<ChevronRight className="h-4 w-4 ml-1" />
+                </AppButton>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+      </div>
+    </div>
+  )
+}

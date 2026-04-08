@@ -1,0 +1,9 @@
+{
+  "id": "68",
+  "subject": "Đọc tất cả files cần thiết",
+  "description": "Đọc test script, spec file, page components, và mock data",
+  "activeForm": "Đọc files",
+  "status": "completed",
+  "blocks": [],
+  "blockedBy": []
+}

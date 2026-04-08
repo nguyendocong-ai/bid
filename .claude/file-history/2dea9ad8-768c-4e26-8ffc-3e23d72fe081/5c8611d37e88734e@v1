@@ -1,0 +1,97 @@
+# Test Cases: Authentication & Middleware
+> Tool: Playwright (dev-browser headless) | Scope: Login, SSO, Role-based routing, Session
+
+## Tổng quan
+
+| Thống kê | Giá trị |
+|---|---|
+| Tổng số test cases | 35 |
+| Nhóm A — Trang Login | 14 |
+| Nhóm B — Middleware Role Guard | 13 |
+| Nhóm C — Session & Logout | 8 |
+| Ngày cập nhật | 2026-03-17 |
+
+---
+
+## A. Trang Login
+
+| Feature / Component | Tên Test Case | Mục đích kiểm tra |
+|---|---|---|
+| Login Form | TC-AUTH-001: Render đầy đủ các phần tử form đăng nhập | Playwright kiểm tra DOM tồn tại `input[name="username"]`, `input[name="password"]`, button Submit — đảm bảo UI không bị vỡ layout sau mỗi build/deploy |
+| Login Form | TC-AUTH-002: Render nút Quick Login [Admin] ở dev mode | Playwright kiểm tra button có text "Admin" xuất hiện trong DOM — chỉ Playwright mới xác nhận được điều kiện dev-mode hiển thị đúng trên trình duyệt thực |
+| Login Form | TC-AUTH-003: Render nút Quick Login [Giáo viên] ở dev mode | Playwright kiểm tra button "Giáo viên" tồn tại — đảm bảo nhóm dev Quick Login đủ 3 nút và không bị ẩn bởi CSS |
+| Login Form | TC-AUTH-004: Render nút Quick Login [Học sinh] ở dev mode | Playwright kiểm tra button "Học sinh" tồn tại — tương tự TC-AUTH-003 cho vai trò học sinh |
+| Login Form | TC-AUTH-005: Render nút SSO và kiểm tra href | Playwright lấy `href` của anchor SSO button — unit test không thể kiểm tra href thực tế sau khi Next.js render vì có thể bị transform |
+| Login Form | TC-AUTH-006: Validation — submit form trống → hiện lỗi bắt buộc nhập username | Playwright submit form rỗng, kiểm tra DOM có thông báo lỗi "Vui lòng nhập tên đăng nhập" — xác nhận UX validation hiển thị đúng trên browser |
+| Login Form | TC-AUTH-007: Validation — submit form trống → hiện lỗi bắt buộc nhập password | Playwright submit form chỉ có username, kiểm tra thông báo lỗi password — đảm bảo cả 2 field đều có validation độc lập |
+| Login Form | TC-AUTH-008: Validation — email/username format không hợp lệ → hiện lỗi | Playwright nhập chuỗi không đúng format vào username, kiểm tra error message — Playwright thấy được browser native validation hoặc custom validation |
+| Login Form | TC-AUTH-009: Submit credentials sai → hiện error message trên UI | E2E flow: nhập sai username/password → verify element error toast/alert xuất hiện — Playwright mới xác nhận được network response ảnh hưởng UI như thế nào |
+| Login Form | TC-AUTH-010: Submit credentials Admin hợp lệ → redirect `/admin/dashboard` | E2E flow đầy đủ: nhập credentials admin → verify `page.url()` chứa `/admin/dashboard` — Playwright là công cụ duy nhất xác nhận redirect thực tế sau NextAuth session |
+| Login Form | TC-AUTH-011: Submit credentials Giáo viên hợp lệ → redirect `/giaovien/dashboard` | E2E flow: credentials giáo viên → verify URL `/giaovien/dashboard` — kiểm tra middleware routing đúng role sau NextAuth callback |
+| Login Form | TC-AUTH-012: Submit credentials Học sinh hợp lệ → redirect `/hocsinh/home` | E2E flow: credentials học sinh → verify URL `/hocsinh/home` — đảm bảo 3 role đều đi đúng landing page |
+| Login Form | TC-AUTH-013: Hiển thị loading state khi đang xử lý đăng nhập | Playwright click Submit → kiểm tra button disabled hoặc spinner xuất hiện trước khi redirect — đảm bảo UX không bị double-submit |
+| Login Form | TC-AUTH-014: Redirect về `callbackUrl` sau login thành công | Playwright truy cập `/giaovien/dashboard` khi chưa login → bị redirect login → đăng nhập → verify quay về URL gốc — Playwright mới mô phỏng được luồng callbackUrl thực tế |
+
+---
+
+## B. Quick Login Buttons (Dev Mode)
+
+| Feature / Component | Tên Test Case | Mục đích kiểm tra |
+|---|---|---|
+| Quick Login | TC-AUTH-015: Click [Admin] → redirect `/admin/dashboard` | Playwright click button Quick Login Admin, verify URL chuyển về `/admin/dashboard` — kiểm tra shortcut dev không bypass middleware |
+| Quick Login | TC-AUTH-016: Click [Giáo viên] → redirect `/giaovien/dashboard` | Playwright click Quick Login Giáo viên, verify URL `/giaovien/dashboard` — đảm bảo session role được gán đúng qua NextAuth |
+| Quick Login | TC-AUTH-017: Click [Học sinh] → redirect `/hocsinh/home` | Playwright click Quick Login Học sinh, verify URL `/hocsinh/home` — xác nhận đủ 3 quick login paths đều hoạt động |
+| Quick Login | TC-AUTH-018: Quick Login tạo session cookie hợp lệ | Playwright click Quick Login → kiểm tra `document.cookie` hoặc storage có `next-auth.session-token` — Playwright truy cập được browser context để verify session |
+
+---
+
+## C. Middleware Role Guard
+
+| Feature / Component | Tên Test Case | Mục đích kiểm tra |
+|---|---|---|
+| Middleware | TC-MID-001: Unauthenticated → GET `/admin/dashboard` → redirect `/login` | Playwright trong incognito context truy cập trực tiếp URL `/admin/dashboard`, verify `page.url()` chuyển về `/login` — Playwright chạy được middleware proxy.ts thực tế trên dev server |
+| Middleware | TC-MID-002: Unauthenticated → GET `/giaovien/dashboard` → redirect `/login` | Playwright incognito truy cập `/giaovien/dashboard`, verify redirect `/login` — đảm bảo route giáo viên được bảo vệ |
+| Middleware | TC-MID-003: Unauthenticated → GET `/hocsinh/home` → redirect `/login` | Playwright incognito truy cập `/hocsinh/home`, verify redirect `/login` — đảm bảo route học sinh được bảo vệ |
+| Middleware | TC-MID-004: Admin user → GET `/giaovien/dashboard` → redirect `/unauthorized` | Playwright login Admin → navigate tới `/giaovien/dashboard`, verify redirect `/unauthorized` — kiểm tra cross-role guard hoạt động |
+| Middleware | TC-MID-005: Admin user → GET `/hocsinh/home` → redirect `/unauthorized` | Playwright login Admin → navigate `/hocsinh/home`, verify `/unauthorized` — Admin không được truy cập route học sinh |
+| Middleware | TC-MID-006: Teacher user → GET `/admin/dashboard` → redirect `/unauthorized` | Playwright login Giáo viên → navigate `/admin/dashboard`, verify `/unauthorized` — ngăn giáo viên leo thang quyền |
+| Middleware | TC-MID-007: Teacher user → GET `/hocsinh/home` → redirect `/unauthorized` | Playwright login Giáo viên → navigate `/hocsinh/home`, verify `/unauthorized` — giáo viên không vào được khu học sinh |
+| Middleware | TC-MID-008: Student user → GET `/admin/dashboard` → redirect `/unauthorized` | Playwright login Học sinh → navigate `/admin/dashboard`, verify `/unauthorized` — ngăn học sinh truy cập admin |
+| Middleware | TC-MID-009: Student user → GET `/giaovien/dashboard` → redirect `/unauthorized` | Playwright login Học sinh → navigate `/giaovien/dashboard`, verify `/unauthorized` — học sinh không vào được khu giáo viên |
+| Middleware | TC-MID-010: Admin user → GET `/` → redirect `/admin/dashboard` | Playwright login Admin → navigate tới `/`, verify redirect tự động về `/admin/dashboard` — kiểm tra root redirect logic theo role |
+| Middleware | TC-MID-011: Teacher user → GET `/` → redirect `/giaovien/dashboard` | Playwright login Giáo viên → navigate `/`, verify redirect `/giaovien/dashboard` — root redirect đúng cho giáo viên |
+| Middleware | TC-MID-012: Student user → GET `/` → redirect `/hocsinh/home` | Playwright login Học sinh → navigate `/`, verify redirect `/hocsinh/home` — root redirect đúng cho học sinh |
+| Middleware | TC-MID-013: Đã đăng nhập → GET `/login` → redirect về dashboard tương ứng | Playwright login Admin → navigate `/login`, verify bị redirect về `/admin/dashboard` thay vì hiện form — ngăn user đã login thấy trang login |
+
+---
+
+## D. Session & Logout
+
+| Feature / Component | Tên Test Case | Mục đích kiểm tra |
+|---|---|---|
+| Session | TC-SES-001: Header hiển thị đúng tên user đang đăng nhập | Playwright login → verify DOM header/navbar có text trùng với displayName của user — đảm bảo session data được truyền đúng xuống component |
+| Session | TC-SES-002: Logout → clear session → redirect `/login` | Playwright click nút Logout → verify cookie `next-auth.session-token` bị xóa và URL về `/login` — Playwright kiểm tra được cả cookie lẫn URL cùng lúc |
+| Session | TC-SES-003: Sau logout không thể truy cập route cũ | Playwright logout Admin → navigate trực tiếp `/admin/dashboard`, verify bị redirect `/login` — đảm bảo session thực sự bị invalidate, không còn token |
+| Session | TC-SES-004: F5 / reload trang → giữ nguyên session, không bị logout | Playwright `page.reload()` sau khi login, verify URL vẫn ở dashboard và không bị redirect login — đảm bảo session cookie persist đúng |
+| Session | TC-SES-005: Notification bell hiển thị badge số > 0 khi có thông báo chưa đọc | Playwright login → kiểm tra element `.notification-badge` tồn tại và có text là số dương — Playwright xác nhận được cả visual badge lẫn giá trị thực |
+| Session | TC-SES-006: Notification bell không hiển thị badge khi số thông báo = 0 | Playwright login user không có thông báo → verify badge element không tồn tại hoặc ẩn — kiểm tra conditional rendering đúng |
+| Session | TC-SES-007: Session timeout — token hết hạn → tự động redirect `/login` | Playwright mock session token hết hạn (override cookie) → navigate, verify redirect `/login` — chỉ Playwright mới giả lập được browser cookie hết hạn |
+| Session | TC-SES-008: Multi-tab — logout ở tab 1 → tab 2 cũng bị logout khi refresh | Playwright mở 2 tab, logout tab 1, reload tab 2, verify tab 2 redirect `/login` — kiểm tra server-side session invalidation đồng bộ |
+
+---
+
+## Ghi chú kỹ thuật
+
+```
+Tất cả test cases nhóm B (Middleware) cần:
+  - beforeEach: tạo browser context mới (incognito) để isolate session
+  - Sử dụng page.goto() với waitUntil: 'networkidle'
+  - Assert bằng expect(page).toHaveURL() sau mỗi redirect
+
+Test cases nhóm C cần:
+  - Login helper function tái sử dụng (loginAs(role))
+  - Cookie assertion: page.context().cookies()
+
+Dev mode Quick Login chỉ chạy khi NODE_ENV=development:
+  - CI pipeline cần set NODE_ENV=development cho test suite này
+```

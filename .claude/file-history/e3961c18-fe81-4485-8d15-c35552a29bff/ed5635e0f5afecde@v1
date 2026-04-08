@@ -1,0 +1,88 @@
+'use client'
+
+import * as React from 'react'
+import Link from 'next/link'
+import { MOCK_NEWS } from '@/features/library/api/library.api'
+import { AppBadge } from '@/components/base'
+import { ChevronRight } from 'lucide-react'
+
+export default function NewsDetailPage({ params }: { params: Promise<{ slug: string }> }) {
+  const { slug } = React.use(params)
+  const article = MOCK_NEWS.find((n) => n.slug === slug) ?? MOCK_NEWS[0]
+
+  return (
+    <div className="max-w-4xl mx-auto px-4 py-8">
+      {/* Breadcrumbs */}
+      <nav className="flex items-center gap-1 text-sm text-muted-foreground mb-6">
+        <Link href="/library-portal" className="hover:text-amber-700">Trang chủ</Link>
+        <ChevronRight className="w-4 h-4" />
+        <Link href="/library-portal/news" className="hover:text-amber-700">Tin tức</Link>
+        <ChevronRight className="w-4 h-4" />
+        <span className="text-foreground">{article.title}</span>
+      </nav>
+
+      <div className="grid grid-cols-3 gap-8">
+        {/* Main article */}
+        <article className="col-span-2">
+          <AppBadge semantic="info" size="sm">{article.category}</AppBadge>
+          <h1 className="text-3xl font-bold mt-3 mb-2">{article.title}</h1>
+          <div className="flex items-center gap-4 text-sm text-muted-foreground mb-6">
+            <span>{article.publishedAt}</span>
+            <span>Tác giả: <strong>{article.author}</strong></span>
+            <span>{article.views} lượt xem</span>
+          </div>
+
+          {/* Thumbnail */}
+          <div className="aspect-video bg-gradient-to-br from-amber-100 to-amber-300 rounded-xl flex items-center justify-center text-6xl mb-6">
+            📰
+          </div>
+
+          {/* Content */}
+          <div
+            className="prose prose-amber max-w-none"
+            dangerouslySetInnerHTML={{ __html: article.content }}
+          />
+
+          {/* Extended mock content */}
+          <div className="prose prose-amber max-w-none mt-4 space-y-3 text-gray-700">
+            <p>
+              Thư viện THPT Quốc Học Huế thông báo đến toàn thể học sinh, giáo viên và cán bộ nhà trường về
+              chương trình hoạt động trong thời gian tới. Đây là cơ hội để mọi người tiếp cận với kho tàng
+              tri thức phong phú của thư viện.
+            </p>
+            <p>
+              Chúng tôi có hơn 1.250 đầu sách với hơn 4.800 bản sao, bao gồm sách giáo khoa, sách tham khảo,
+              văn học trong nước và nước ngoài, cùng nhiều tài liệu chuyên ngành quý giá.
+            </p>
+            <h3 className="font-semibold text-lg">Thông tin liên hệ</h3>
+            <p>
+              Địa chỉ: 12 Lê Lợi, Thành phố Huế<br />
+              Điện thoại: (0234) 3821 003<br />
+              Email: library@quochoc.edu.vn
+            </p>
+          </div>
+        </article>
+
+        {/* Sidebar: Related news */}
+        <aside>
+          <h3 className="font-semibold mb-4 text-lg">Tin liên quan</h3>
+          <div className="space-y-4">
+            {MOCK_NEWS.filter((n) => n.slug !== slug).map((item) => (
+              <Link
+                key={item.id}
+                href={`/library-portal/news/${item.slug}`}
+                className="flex gap-3 p-3 border rounded-lg bg-white hover:border-amber-400 transition-colors group"
+              >
+                <div className="w-12 h-12 bg-amber-100 rounded-lg flex items-center justify-center text-xl shrink-0">📰</div>
+                <div>
+                  <p className="text-sm font-medium line-clamp-2 group-hover:text-amber-700">{item.title}</p>
+                  <p className="text-xs text-muted-foreground mt-1">{item.publishedAt}</p>
+                </div>
+              </Link>
+            ))}
+          </div>
+        </aside>
+      </div>
+    </div>
+  )
+}

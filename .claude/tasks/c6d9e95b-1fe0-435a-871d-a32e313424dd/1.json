@@ -1,0 +1,9 @@
+{
+  "id": "1",
+  "subject": "Fix classes list page: search input, URL routing, copy button",
+  "description": "Tests dùng route /classes nhưng code dùng /lms/classes. Cần fix:\n1. CrudPage search input dùng SearchBar với type=\"search\" - tests tìm input[placeholder*=\"tìm kiếm\"] nhưng SearchBar dùng placeholder=\"Tìm kiếm...\" với type=\"search\" - OK\n2. Tests route đến /classes nhưng app route đến /lms/classes - cần thêm redirect hoặc alias\n3. CrudPage không có \"Sao chép\" button visible - chỉ có Xóa+Sửa trong action column. Cần thêm copy button\n4. Tests tìm `button:has-text(\"Sao chép\")` và `button[aria-label*=\"xóa\"]` - CrudPage hiện dùng icon-only buttons (Trash2, Pencil) không có text\n5. ClassListPage thiếu searchable link to API (search chỉ client-side, không gửi query params lên API)\n6. Pagination là client-side (TanStack), không update URL params\n",
+  "activeForm": "Analyzing class list page issues",
+  "status": "in_progress",
+  "blocks": [],
+  "blockedBy": []
+}

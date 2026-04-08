@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import time
 from types import SimpleNamespace
+from pathlib import Path
 
 from src.db.repository import ProductVectorMatch
 from src.services.retrieval_service import DatasheetRetrievalResult
@@ -231,6 +232,135 @@ def test_upload_requirement_search_preserves_block_order_when_search_runs_in_par
     assert [block["index"] for block in result.requirement_blocks] == [1, 2]
     assert result.total_devices == 2
     assert result.total_items == 0
+
+
+def test_upload_requirement_search_pdf_extractor_enables_optional_pdfplumber(monkeypatch, tmp_path) -> None:
+    settings = SimpleNamespace(
+        download_dir=tmp_path,
+        max_attachment_size_bytes=1024 * 1024,
+        max_attachment_size_mb=1,
+    )
+    captured: dict[str, object] = {}
+
+    class _FakeExtractor:
+        def __init__(self, **kwargs) -> None:
+            captured.update(kwargs)
+
+        def extract_text(self, file_path: Path) -> str:
+            captured["file_path"] = file_path
+            return "spec text"
+
+    monkeypatch.setattr("src.files.extractor.DocumentTextExtractor", _FakeExtractor)
+
+    use_case = UploadRequirementSearchUseCase(settings=settings, logger=None)
+
+    extracted = use_case._extract_uploaded_file_text(
+        filename="spec.pdf",
+        content=b"%PDF-1.7 fake",
+    )
+
+    assert extracted == "spec text"
+    assert captured["enable_ocr_fallback"] is True
+    assert captured["pdf_extraction_strategy"] == "auto"
+    assert captured["try_pdfplumber_pdf"] is True
+    assert captured["try_docling_pdf"] is False
+
+
+def test_upload_requirement_search_pdf_extractor_supports_docling_backend(monkeypatch, tmp_path) -> None:
+    settings = SimpleNamespace(
+        download_dir=tmp_path,
+        max_attachment_size_bytes=1024 * 1024,
+        max_attachment_size_mb=1,
+    )
+    captured: dict[str, object] = {}
+
+    class _FakeExtractor:
+        def __init__(self, **kwargs) -> None:
+            captured.update(kwargs)
+
+        def extract_text(self, file_path: Path) -> str:
+            captured["file_path"] = file_path
+            return "docling spec text"
+
+    monkeypatch.setattr("src.files.extractor.DocumentTextExtractor", _FakeExtractor)
+
+    use_case = UploadRequirementSearchUseCase(settings=settings, logger=None)
+
+    extracted = use_case._extract_uploaded_file_text(
+        filename="spec.pdf",
+        content=b"%PDF-1.7 fake",
+        pdf_backend="docling",
+    )
+
+    assert extracted == "docling spec text"
+    assert captured["enable_ocr_fallback"] is True
+    assert captured["pdf_extraction_strategy"] == "auto"
+    assert captured["try_pdfplumber_pdf"] is False
+    assert captured["try_docling_pdf"] is True
+
+
+def test_upload_requirement_search_pdf_extractor_supports_procurement_backend(monkeypatch, tmp_path) -> None:
+    settings = SimpleNamespace(
+        download_dir=tmp_path,
+        max_attachment_size_bytes=1024 * 1024,
+        max_attachment_size_mb=1,
+    )
+    captured: dict[str, object] = {}
+
+    class _FakeExtractor:
+        def __init__(self, **kwargs) -> None:
+            captured.update(kwargs)
+
+        def extract_text(self, file_path: Path) -> str:
+            captured["file_path"] = file_path
+            return "procurement spec text"
+
+    monkeypatch.setattr("src.files.extractor.DocumentTextExtractor", _FakeExtractor)
+
+    use_case = UploadRequirementSearchUseCase(settings=settings, logger=None)
+
+    extracted = use_case._extract_uploaded_file_text(
+        filename="spec.pdf",
+        content=b"%PDF-1.7 fake",
+        pdf_backend="procurement",
+    )
+
+    assert extracted == "procurement spec text"
+    assert captured["try_procurement_table_pdf"] is True
+    assert captured["try_pdfplumber_pdf"] is False
+    assert captured["try_docling_pdf"] is False
+
+
+def test_upload_requirement_search_pdf_extractor_supports_hybrid_backend(monkeypatch, tmp_path) -> None:
+    settings = SimpleNamespace(
+        download_dir=tmp_path,
+        max_attachment_size_bytes=1024 * 1024,
+        max_attachment_size_mb=1,
+    )
+    captured: dict[str, object] = {}
+
+    class _FakeExtractor:
+        def __init__(self, **kwargs) -> None:
+            captured.update(kwargs)
+
+        def extract_text(self, file_path: Path) -> str:
+            captured["file_path"] = file_path
+            return "hybrid spec text"
+
+    monkeypatch.setattr("src.files.extractor.DocumentTextExtractor", _FakeExtractor)
+
+    use_case = UploadRequirementSearchUseCase(settings=settings, logger=None)
+
+    extracted = use_case._extract_uploaded_file_text(
+        filename="spec.pdf",
+        content=b"%PDF-1.7 fake",
+        pdf_backend="hybrid",
+    )
+
+    assert extracted == "hybrid spec text"
+    assert captured["try_pdfplumber_pdf"] is False
+    assert captured["try_docling_pdf"] is True
+    assert captured["try_surya_pdf"] is True
 
 
 def test_upload_requirement_search_prefers_better_evidence_quality_before_vector_score() -> None:

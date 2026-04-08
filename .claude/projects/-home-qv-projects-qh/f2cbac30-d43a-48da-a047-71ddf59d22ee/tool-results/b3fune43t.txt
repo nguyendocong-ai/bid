@@ -1,0 +1,1117 @@
+===FILE:session1_04_quan_ly_lop_hoc.mjs===
+🚀 QH Test Runner — WF-04 Quản lý lớp học | Session 1: Danh sách lớp
+📍 Target: http://localhost:3000
+════════════════════════════════════════════════════════════
+
+═══ Section 1: Danh sách lớp học (SCR-04-001) ═══
+⏭  1.01 SKIP — Trang danh sách lớp học render đủ thành phần | Visual/E2E — bỏ qua theo yêu cầu
+❌ 1.02 FAIL — Tìm kiếm theo tên | locator.fill: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('input[placeholder*="tìm kiếm"], input[placeholder*="Tìm kiếm"], input[type="search"]').first()[22m
+
+❌ 1.03 FAIL — Tìm kiếm theo mã lớp | locator.fill: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('input[placeholder*="tìm kiếm"], input[placeholder*="Tìm kiếm"], input[type="search"]').first()[22m
+
+❌ 1.04 FAIL — Tìm kiếm không có kết quả | locator.fill: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('input[placeholder*="tìm kiếm"], input[placeholder*="Tìm kiếm"], input[type="search"]').first()[22m
+
+❌ 1.05 FAIL — Debounce tìm kiếm | locator.click: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('input[placeholder*="tìm kiếm"], input[placeholder*="Tìm kiếm"], input[type="search"]').first()[22m
+
+❌ 1.06 FAIL — Lọc ACTIVE — không thấy param status=ACTIVE | url=
+❌ 1.07 FAIL — Lọc ENDED — không thấy param status=ENDED | url=
+❌ 1.08 FAIL — Lọc theo danh mục — không thấy param category | url=
+❌ 1.09 FAIL — Kết hợp tìm kiếm và lọc | locator.fill: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('input[placeholder*="tìm kiếm"], input[type="search"]').first()[22m
+
+❌ 1.10 FAIL — Xóa tìm kiếm | locator.fill: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('input[placeholder*="tìm kiếm"], input[type="search"]').first()[22m
+
+❌ 1.11 FAIL — Phân trang — click Next | url= active=""
+❌ 1.12 FAIL — Phân trang trang cuối — nút Next không disabled | disabled=false
+❌ 1.13 FAIL — Phân trang trang đầu — nút Prev không disabled | disabled=false
+⏭  1.14 SKIP — Thông tin dòng trong bảng — render đủ cột | Visual/E2E — bỏ qua theo yêu cầu
+⏭  1.15 SKIP — Badge trạng thái màu sắc | Visual/E2E (màu sắc) — bỏ qua theo yêu cầu
+⏭  1.16 SKIP — Nút "Tạo lớp học" → điều hướng | Visual/E2E — bỏ qua theo yêu cầu
+⏭  1.17 SKIP — Empty state — Chưa có lớp | Visual/E2E — bỏ qua theo yêu cầu
+
+════════════════════════════════════════════════════════════
+📊 SUMMARY: PASS=0 FAIL=12 SKIP=5 TOTAL=17
+════════════════════════════════════════════════════════════
+
+__RESULTS_JSON__
+[
+  {
+    "id": "1.01",
+    "name": "Trang danh sách lớp học render đủ thành phần",
+    "status": "SKIP",
+    "note": "Visual/E2E — bỏ qua theo yêu cầu"
+  },
+  {
+    "id": "1.02",
+    "name": "Tìm kiếm theo tên",
+    "status": "FAIL",
+    "note": "locator.fill: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('input[placeholder*=\"tìm kiếm\"], input[placeholder*=\"Tìm kiếm\"], input[type=\"search\"]').first()\u001b[22m\n"
+  },
+  {
+    "id": "1.03",
+    "name": "Tìm kiếm theo mã lớp",
+    "status": "FAIL",
+    "note": "locator.fill: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('input[placeholder*=\"tìm kiếm\"], input[placeholder*=\"Tìm kiếm\"], input[type=\"search\"]').first()\u001b[22m\n"
+  },
+  {
+    "id": "1.04",
+    "name": "Tìm kiếm không có kết quả",
+    "status": "FAIL",
+    "note": "locator.fill: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('input[placeholder*=\"tìm kiếm\"], input[placeholder*=\"Tìm kiếm\"], input[type=\"search\"]').first()\u001b[22m\n"
+  },
+  {
+    "id": "1.05",
+    "name": "Debounce tìm kiếm",
+    "status": "FAIL",
+    "note": "locator.click: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('input[placeholder*=\"tìm kiếm\"], input[placeholder*=\"Tìm kiếm\"], input[type=\"search\"]').first()\u001b[22m\n"
+  },
+  {
+    "id": "1.06",
+    "name": "Lọc ACTIVE — không thấy param status=ACTIVE",
+    "status": "FAIL",
+    "note": "url="
+  },
+  {
+    "id": "1.07",
+    "name": "Lọc ENDED — không thấy param status=ENDED",
+    "status": "FAIL",
+    "note": "url="
+  },
+  {
+    "id": "1.08",
+    "name": "Lọc theo danh mục — không thấy param category",
+    "status": "FAIL",
+    "note": "url="
+  },
+  {
+    "id": "1.09",
+    "name": "Kết hợp tìm kiếm và lọc",
+    "status": "FAIL",
+    "note": "locator.fill: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('input[placeholder*=\"tìm kiếm\"], input[type=\"search\"]').first()\u001b[22m\n"
+  },
+  {
+    "id": "1.10",
+    "name": "Xóa tìm kiếm",
+    "status": "FAIL",
+    "note": "locator.fill: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('input[placeholder*=\"tìm kiếm\"], input[type=\"search\"]').first()\u001b[22m\n"
+  },
+  {
+    "id": "1.11",
+    "name": "Phân trang — click Next",
+    "status": "FAIL",
+    "note": "url= active=\"\""
+  },
+  {
+    "id": "1.12",
+    "name": "Phân trang trang cuối — nút Next không disabled",
+    "status": "FAIL",
+    "note": "disabled=false"
+  },
+  {
+    "id": "1.13",
+    "name": "Phân trang trang đầu — nút Prev không disabled",
+    "status": "FAIL",
+    "note": "disabled=false"
+  },
+  {
+    "id": "1.14",
+    "name": "Thông tin dòng trong bảng — render đủ cột",
+    "status": "SKIP",
+    "note": "Visual/E2E — bỏ qua theo yêu cầu"
+  },
+  {
+    "id": "1.15",
+    "name": "Badge trạng thái màu sắc",
+    "status": "SKIP",
+    "note": "Visual/E2E (màu sắc) — bỏ qua theo yêu cầu"
+  },
+  {
+    "id": "1.16",
+    "name": "Nút \"Tạo lớp học\" → điều hướng",
+    "status": "SKIP",
+    "note": "Visual/E2E — bỏ qua theo yêu cầu"
+  },
+  {
+    "id": "1.17",
+    "name": "Empty state — Chưa có lớp",
+    "status": "SKIP",
+    "note": "Visual/E2E — bỏ qua theo yêu cầu"
+  }
+]
+===END:session1_04_quan_ly_lop_hoc.mjs===
+===FILE:session2_04_quan_ly_lop_hoc.mjs===
+🚀 QH Test Runner — WF-04 Quản lý lớp học | Session 2: Tạo / Chỉnh sửa
+📍 Target: http://localhost:3000
+════════════════════════════════════════════════════════════
+
+═══ Section 2: Tạo / Chỉnh sửa lớp học (SCR-04-003/004) ═══
+⏭  2.01 SKIP — Form tạo lớp — Render đủ các trường | Visual/E2E — bỏ qua theo yêu cầu
+❌ 2.02 FAIL — Validation — Tên lớp bắt buộc | locator.click: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('button[type="submit"], button:has-text("Lưu")').first()[22m
+
+❌ 2.03 FAIL — Validation — Mã lớp bắt buộc | locator.click: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('button[type="submit"], button:has-text("Lưu")').first()[22m
+
+❌ 2.04 FAIL — Validation — Mã lớp trùng lặp | locator.click: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('button[type="submit"], button:has-text("Lưu")').first()[22m
+
+❌ 2.05 FAIL — Validation — Mã lớp ký tự đặc biệt | locator.click: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('button[type="submit"], button:has-text("Lưu")').first()[22m
+
+✅ 2.06 PASS — Validation — Tên lớp quá dài (255) | length=0 maxlength=null error=false
+❌ 2.07 FAIL — Validation — Danh mục bắt buộc | locator.click: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('button[type="submit"], button:has-text("Lưu")').first()[22m
+
+❌ 2.08 FAIL — Validation — Ngày kết thúc trước ngày bắt đầu | locator.click: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('button[type="submit"], button:has-text("Lưu")').first()[22m
+
+❌ 2.09 FAIL — Validation — Ngày bắt đầu bắt buộc | locator.click: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('button[type="submit"], button:has-text("Lưu")').first()[22m
+
+❌ 2.10 FAIL — Validation — Số học sinh tối đa ≤ 0 | locator.click: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('button[type="submit"], button:has-text("Lưu")').first()[22m
+
+❌ 2.11 FAIL — Validation — Số học sinh không phải số | value="abc" type=
+❌ 2.12 FAIL — Upload ảnh bìa — Định dạng hợp lệ | locator.setInputFiles: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('input[type="file"]').first()[22m
+
+❌ 2.13 FAIL — Upload ảnh bìa — Định dạng không hợp lệ | locator.setInputFiles: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('input[type="file"]').first()[22m
+
+❌ 2.14 FAIL — Upload ảnh bìa — Vượt dung lượng | locator.setInputFiles: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('input[type="file"]').first()[22m
+
+❌ 2.15 FAIL — Upload ảnh bìa — Xóa ảnh | locator.setInputFiles: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('input[type="file"]').first()[22m
+
+❌ 2.16 FAIL — Tạo lớp thành công | locator.click: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('button[type="submit"], button:has-text("Lưu")').first()[22m
+
+❌ 2.17 FAIL — Tạo lớp — Lỗi server 500 | locator.click: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('button[type="submit"], button:has-text("Lưu")').first()[22m
+
+⏭  2.18 SKIP — Nút "Hủy" — không lưu, quay về danh sách | Visual/E2E — bỏ qua theo yêu cầu
+⏭  2.19 SKIP — Form chỉnh sửa — Prefill dữ liệu hiện tại | Visual/E2E — bỏ qua theo yêu cầu
+❌ 2.20 FAIL — Chỉnh sửa lớp thành công | locator.click: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('button[type="submit"], button:has-text("Lưu")').first()[22m
+
+⏭  2.21 SKIP — Trang chi tiết lớp — Render đủ thành phần | Visual/E2E — bỏ qua theo yêu cầu
+
+════════════════════════════════════════════════════════════
+📊 SUMMARY: PASS=1 FAIL=16 SKIP=4 TOTAL=21
+════════════════════════════════════════════════════════════
+
+__RESULTS_JSON__
+[
+  {
+    "id": "2.01",
+    "name": "Form tạo lớp — Render đủ các trường",
+    "status": "SKIP",
+    "note": "Visual/E2E — bỏ qua theo yêu cầu"
+  },
+  {
+    "id": "2.02",
+    "name": "Validation — Tên lớp bắt buộc",
+    "status": "FAIL",
+    "note": "locator.click: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('button[type=\"submit\"], button:has-text(\"Lưu\")').first()\u001b[22m\n"
+  },
+  {
+    "id": "2.03",
+    "name": "Validation — Mã lớp bắt buộc",
+    "status": "FAIL",
+    "note": "locator.click: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('button[type=\"submit\"], button:has-text(\"Lưu\")').first()\u001b[22m\n"
+  },
+  {
+    "id": "2.04",
+    "name": "Validation — Mã lớp trùng lặp",
+    "status": "FAIL",
+    "note": "locator.click: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('button[type=\"submit\"], button:has-text(\"Lưu\")').first()\u001b[22m\n"
+  },
+  {
+    "id": "2.05",
+    "name": "Validation — Mã lớp ký tự đặc biệt",
+    "status": "FAIL",
+    "note": "locator.click: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('button[type=\"submit\"], button:has-text(\"Lưu\")').first()\u001b[22m\n"
+  },
+  {
+    "id": "2.06",
+    "name": "Validation — Tên lớp quá dài (255)",
+    "status": "PASS",
+    "note": "length=0 maxlength=null error=false"
+  },
+  {
+    "id": "2.07",
+    "name": "Validation — Danh mục bắt buộc",
+    "status": "FAIL",
+    "note": "locator.click: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('button[type=\"submit\"], button:has-text(\"Lưu\")').first()\u001b[22m\n"
+  },
+  {
+    "id": "2.08",
+    "name": "Validation — Ngày kết thúc trước ngày bắt đầu",
+    "status": "FAIL",
+    "note": "locator.click: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('button[type=\"submit\"], button:has-text(\"Lưu\")').first()\u001b[22m\n"
+  },
+  {
+    "id": "2.09",
+    "name": "Validation — Ngày bắt đầu bắt buộc",
+    "status": "FAIL",
+    "note": "locator.click: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('button[type=\"submit\"], button:has-text(\"Lưu\")').first()\u001b[22m\n"
+  },
+  {
+    "id": "2.10",
+    "name": "Validation — Số học sinh tối đa ≤ 0",
+    "status": "FAIL",
+    "note": "locator.click: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('button[type=\"submit\"], button:has-text(\"Lưu\")').first()\u001b[22m\n"
+  },
+  {
+    "id": "2.11",
+    "name": "Validation — Số học sinh không phải số",
+    "status": "FAIL",
+    "note": "value=\"abc\" type="
+  },
+  {
+    "id": "2.12",
+    "name": "Upload ảnh bìa — Định dạng hợp lệ",
+    "status": "FAIL",
+    "note": "locator.setInputFiles: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('input[type=\"file\"]').first()\u001b[22m\n"
+  },
+  {
+    "id": "2.13",
+    "name": "Upload ảnh bìa — Định dạng không hợp lệ",
+    "status": "FAIL",
+    "note": "locator.setInputFiles: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('input[type=\"file\"]').first()\u001b[22m\n"
+  },
+  {
+    "id": "2.14",
+    "name": "Upload ảnh bìa — Vượt dung lượng",
+    "status": "FAIL",
+    "note": "locator.setInputFiles: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('input[type=\"file\"]').first()\u001b[22m\n"
+  },
+  {
+    "id": "2.15",
+    "name": "Upload ảnh bìa — Xóa ảnh",
+    "status": "FAIL",
+    "note": "locator.setInputFiles: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('input[type=\"file\"]').first()\u001b[22m\n"
+  },
+  {
+    "id": "2.16",
+    "name": "Tạo lớp thành công",
+    "status": "FAIL",
+    "note": "locator.click: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('button[type=\"submit\"], button:has-text(\"Lưu\")').first()\u001b[22m\n"
+  },
+  {
+    "id": "2.17",
+    "name": "Tạo lớp — Lỗi server 500",
+    "status": "FAIL",
+    "note": "locator.click: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('button[type=\"submit\"], button:has-text(\"Lưu\")').first()\u001b[22m\n"
+  },
+  {
+    "id": "2.18",
+    "name": "Nút \"Hủy\" — không lưu, quay về danh sách",
+    "status": "SKIP",
+    "note": "Visual/E2E — bỏ qua theo yêu cầu"
+  },
+  {
+    "id": "2.19",
+    "name": "Form chỉnh sửa — Prefill dữ liệu hiện tại",
+    "status": "SKIP",
+    "note": "Visual/E2E — bỏ qua theo yêu cầu"
+  },
+  {
+    "id": "2.20",
+    "name": "Chỉnh sửa lớp thành công",
+    "status": "FAIL",
+    "note": "locator.click: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('button[type=\"submit\"], button:has-text(\"Lưu\")').first()\u001b[22m\n"
+  },
+  {
+    "id": "2.21",
+    "name": "Trang chi tiết lớp — Render đủ thành phần",
+    "status": "SKIP",
+    "note": "Visual/E2E — bỏ qua theo yêu cầu"
+  }
+]
+===END:session2_04_quan_ly_lop_hoc.mjs===
+===FILE:session3_04_quan_ly_lop_hoc.mjs===
+🚀 QH Test Runner — WF-04 Quản lý lớp học | Session 3: Xóa & Sao chép
+📍 Target: http://localhost:3000
+════════════════════════════════════════════════════════════
+
+═══ Section 3: Xóa & Sao chép lớp học (SCR-04-005/006) ═══
+⏭  3.01 SKIP — Xóa lớp — Mở dialog xác nhận | Visual/E2E — bỏ qua theo yêu cầu
+❌ 3.02 FAIL — Xóa lớp — Hủy dialog | locator.click: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('button[aria-label*="xóa"], button:has-text("Xóa"), [class*="delete"]').first()[22m
+
+❌ 3.03 FAIL — Xóa lớp — Xác nhận thành công | locator.click: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('button[aria-label*="xóa"], button:has-text("Xóa"), [class*="delete"]').first()[22m
+
+❌ 3.04 FAIL — Xóa lớp — Lỗi server 500 | locator.click: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('button[aria-label*="xóa"], button:has-text("Xóa"), [class*="delete"]').first()[22m
+
+❌ 3.05 FAIL — Xóa lớp — Còn học sinh (422) | locator.click: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('button[aria-label*="xóa"], button:has-text("Xóa"), [class*="delete"]').first()[22m
+
+⏭  3.06 SKIP — Xóa lớp — Click bên ngoài dialog | Visual/E2E — bỏ qua theo yêu cầu
+⏭  3.07 SKIP — Sao chép lớp — Mở modal | Visual/E2E — bỏ qua theo yêu cầu
+❌ 3.08 FAIL — Sao chép — Chỉ nội dung | locator.click: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('button[aria-label*="sao chép"], button:has-text("Sao chép"), [class*="copy"]').first()[22m
+
+❌ 3.09 FAIL — Sao chép — Cả nội dung và học sinh | locator.click: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('button[aria-label*="sao chép"], button:has-text("Sao chép"), [class*="copy"]').first()[22m
+
+❌ 3.10 FAIL — Sao chép — Không chọn gì | locator.click: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('button[aria-label*="sao chép"], button:has-text("Sao chép"), [class*="copy"]').first()[22m
+
+❌ 3.11 FAIL — Sao chép thành công | locator.click: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('button[aria-label*="sao chép"], button:has-text("Sao chép"), [class*="copy"]').first()[22m
+
+
+════════════════════════════════════════════════════════════
+📊 SUMMARY: PASS=0 FAIL=8 SKIP=3 TOTAL=11
+════════════════════════════════════════════════════════════
+
+__RESULTS_JSON__
+[
+  {
+    "id": "3.01",
+    "name": "Xóa lớp — Mở dialog xác nhận",
+    "status": "SKIP",
+    "note": "Visual/E2E — bỏ qua theo yêu cầu"
+  },
+  {
+    "id": "3.02",
+    "name": "Xóa lớp — Hủy dialog",
+    "status": "FAIL",
+    "note": "locator.click: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('button[aria-label*=\"xóa\"], button:has-text(\"Xóa\"), [class*=\"delete\"]').first()\u001b[22m\n"
+  },
+  {
+    "id": "3.03",
+    "name": "Xóa lớp — Xác nhận thành công",
+    "status": "FAIL",
+    "note": "locator.click: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('button[aria-label*=\"xóa\"], button:has-text(\"Xóa\"), [class*=\"delete\"]').first()\u001b[22m\n"
+  },
+  {
+    "id": "3.04",
+    "name": "Xóa lớp — Lỗi server 500",
+    "status": "FAIL",
+    "note": "locator.click: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('button[aria-label*=\"xóa\"], button:has-text(\"Xóa\"), [class*=\"delete\"]').first()\u001b[22m\n"
+  },
+  {
+    "id": "3.05",
+    "name": "Xóa lớp — Còn học sinh (422)",
+    "status": "FAIL",
+    "note": "locator.click: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('button[aria-label*=\"xóa\"], button:has-text(\"Xóa\"), [class*=\"delete\"]').first()\u001b[22m\n"
+  },
+  {
+    "id": "3.06",
+    "name": "Xóa lớp — Click bên ngoài dialog",
+    "status": "SKIP",
+    "note": "Visual/E2E — bỏ qua theo yêu cầu"
+  },
+  {
+    "id": "3.07",
+    "name": "Sao chép lớp — Mở modal",
+    "status": "SKIP",
+    "note": "Visual/E2E — bỏ qua theo yêu cầu"
+  },
+  {
+    "id": "3.08",
+    "name": "Sao chép — Chỉ nội dung",
+    "status": "FAIL",
+    "note": "locator.click: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('button[aria-label*=\"sao chép\"], button:has-text(\"Sao chép\"), [class*=\"copy\"]').first()\u001b[22m\n"
+  },
+  {
+    "id": "3.09",
+    "name": "Sao chép — Cả nội dung và học sinh",
+    "status": "FAIL",
+    "note": "locator.click: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('button[aria-label*=\"sao chép\"], button:has-text(\"Sao chép\"), [class*=\"copy\"]').first()\u001b[22m\n"
+  },
+  {
+    "id": "3.10",
+    "name": "Sao chép — Không chọn gì",
+    "status": "FAIL",
+    "note": "locator.click: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('button[aria-label*=\"sao chép\"], button:has-text(\"Sao chép\"), [class*=\"copy\"]').first()\u001b[22m\n"
+  },
+  {
+    "id": "3.11",
+    "name": "Sao chép thành công",
+    "status": "FAIL",
+    "note": "locator.click: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('button[aria-label*=\"sao chép\"], button:has-text(\"Sao chép\"), [class*=\"copy\"]').first()\u001b[22m\n"
+  }
+]
+===END:session3_04_quan_ly_lop_hoc.mjs===
+===FILE:session4_04_quan_ly_lop_hoc.mjs===
+🚀 QH Test Runner — WF-04 Quản lý lớp học | Session 4: Cài đặt lớp
+📍 Target: http://localhost:3000
+════════════════════════════════════════════════════════════
+
+═══ Section 4: Cài đặt lớp học (SCR-04-007) ═══
+⏭  4.01 SKIP — Trang cài đặt — Render 3 nhóm cài đặt | Visual/E2E — bỏ qua theo yêu cầu
+✅ 4.02 PASS — Điều kiện hoàn thành — Toggle mở/đóng panel | panel_on=false panel_off=true
+❌ 4.03 FAIL — Điều kiện hoàn thành — Điểm đạt | locator.click: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('button:has-text("Lưu cài đặt"), button[type="submit"]').first()[22m
+
+✅ 4.04 PASS — Chứng chỉ toggle — template select bật/tắt | template_on=false template_off=true
+✅ 4.05 PASS — Đăng ký Tự do — ẩn trường mật khẩu | pwd_visible=false
+❌ 4.06 FAIL — Đăng ký Có mật khẩu — không hiện trường mật khẩu | pwd_visible=false
+❌ 4.07 FAIL — Lưu cài đặt thành công | locator.click: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('button:has-text("Lưu cài đặt"), button[type="submit"]').first()[22m
+
+❌ 4.08 FAIL — Lưu cài đặt — Lỗi server 500 | locator.click: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('button:has-text("Lưu cài đặt"), button[type="submit"]').first()[22m
+
+
+════════════════════════════════════════════════════════════
+📊 SUMMARY: PASS=3 FAIL=4 SKIP=1 TOTAL=8
+════════════════════════════════════════════════════════════
+
+__RESULTS_JSON__
+[
+  {
+    "id": "4.01",
+    "name": "Trang cài đặt — Render 3 nhóm cài đặt",
+    "status": "SKIP",
+    "note": "Visual/E2E — bỏ qua theo yêu cầu"
+  },
+  {
+    "id": "4.02",
+    "name": "Điều kiện hoàn thành — Toggle mở/đóng panel",
+    "status": "PASS",
+    "note": "panel_on=false panel_off=true"
+  },
+  {
+    "id": "4.03",
+    "name": "Điều kiện hoàn thành — Điểm đạt",
+    "status": "FAIL",
+    "note": "locator.click: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('button:has-text(\"Lưu cài đặt\"), button[type=\"submit\"]').first()\u001b[22m\n"
+  },
+  {
+    "id": "4.04",
+    "name": "Chứng chỉ toggle — template select bật/tắt",
+    "status": "PASS",
+    "note": "template_on=false template_off=true"
+  },
+  {
+    "id": "4.05",
+    "name": "Đăng ký Tự do — ẩn trường mật khẩu",
+    "status": "PASS",
+    "note": "pwd_visible=false"
+  },
+  {
+    "id": "4.06",
+    "name": "Đăng ký Có mật khẩu — không hiện trường mật khẩu",
+    "status": "FAIL",
+    "note": "pwd_visible=false"
+  },
+  {
+    "id": "4.07",
+    "name": "Lưu cài đặt thành công",
+    "status": "FAIL",
+    "note": "locator.click: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('button:has-text(\"Lưu cài đặt\"), button[type=\"submit\"]').first()\u001b[22m\n"
+  },
+  {
+    "id": "4.08",
+    "name": "Lưu cài đặt — Lỗi server 500",
+    "status": "FAIL",
+    "note": "locator.click: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('button:has-text(\"Lưu cài đặt\"), button[type=\"submit\"]').first()\u001b[22m\n"
+  }
+]
+===END:session4_04_quan_ly_lop_hoc.mjs===
+===FILE:session5_04_quan_ly_lop_hoc.mjs===
+🚀 QH Test Runner — WF-04 Quản lý lớp học | Session 5: Danh sách học sinh
+📍 Target: http://localhost:3000
+════════════════════════════════════════════════════════════
+
+═══ Section 5: Danh sách học sinh trong lớp (SCR-04-010) ═══
+⏭  5.01 SKIP — Tab Học sinh — Render đủ thành phần | Visual/E2E — bỏ qua theo yêu cầu
+⏭  5.02 SKIP — Bảng học sinh — Cột dữ liệu đủ | Visual/E2E — bỏ qua theo yêu cầu
+❌ 5.03 FAIL — Tìm kiếm học sinh theo tên | locator.fill: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('input[placeholder*="tìm kiếm"], input[type="search"]').first()[22m
+
+❌ 5.04 FAIL — Tìm kiếm theo mã học sinh | locator.fill: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('input[placeholder*="tìm kiếm"], input[type="search"]').first()[22m
+
+❌ 5.05 FAIL — Lọc học sinh ACTIVE | url=
+⏭  5.06 SKIP — Empty state — Không có học sinh | Visual/E2E — bỏ qua theo yêu cầu
+❌ 5.07 FAIL — Checkbox chọn tất cả | locator.click: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('thead input[type="checkbox"], th input[type="checkbox"]').first()[22m
+
+⏭  5.08 SKIP — Checkbox dòng — indeterminate | Chỉ có 0 dòng, cần ≥ 2
+❌ 5.09 FAIL — Bulk actions — Hiện khi có chọn | locator.check: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('tbody input[type="checkbox"]').first()[22m
+
+❌ 5.10 FAIL — Bulk actions — Ẩn khi bỏ chọn | locator.check: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('tbody input[type="checkbox"]').first()[22m
+
+❌ 5.11 FAIL — Phân trang học sinh | url=
+⏭  5.12 SKIP — Số học sinh hiển thị / tổng (12 / 30) | Visual/E2E — bỏ qua theo yêu cầu
+
+════════════════════════════════════════════════════════════
+📊 SUMMARY: PASS=0 FAIL=7 SKIP=5 TOTAL=12
+════════════════════════════════════════════════════════════
+
+__RESULTS_JSON__
+[
+  {
+    "id": "5.01",
+    "name": "Tab Học sinh — Render đủ thành phần",
+    "status": "SKIP",
+    "note": "Visual/E2E — bỏ qua theo yêu cầu"
+  },
+  {
+    "id": "5.02",
+    "name": "Bảng học sinh — Cột dữ liệu đủ",
+    "status": "SKIP",
+    "note": "Visual/E2E — bỏ qua theo yêu cầu"
+  },
+  {
+    "id": "5.03",
+    "name": "Tìm kiếm học sinh theo tên",
+    "status": "FAIL",
+    "note": "locator.fill: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('input[placeholder*=\"tìm kiếm\"], input[type=\"search\"]').first()\u001b[22m\n"
+  },
+  {
+    "id": "5.04",
+    "name": "Tìm kiếm theo mã học sinh",
+    "status": "FAIL",
+    "note": "locator.fill: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('input[placeholder*=\"tìm kiếm\"], input[type=\"search\"]').first()\u001b[22m\n"
+  },
+  {
+    "id": "5.05",
+    "name": "Lọc học sinh ACTIVE",
+    "status": "FAIL",
+    "note": "url="
+  },
+  {
+    "id": "5.06",
+    "name": "Empty state — Không có học sinh",
+    "status": "SKIP",
+    "note": "Visual/E2E — bỏ qua theo yêu cầu"
+  },
+  {
+    "id": "5.07",
+    "name": "Checkbox chọn tất cả",
+    "status": "FAIL",
+    "note": "locator.click: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('thead input[type=\"checkbox\"], th input[type=\"checkbox\"]').first()\u001b[22m\n"
+  },
+  {
+    "id": "5.08",
+    "name": "Checkbox dòng — indeterminate",
+    "status": "SKIP",
+    "note": "Chỉ có 0 dòng, cần ≥ 2"
+  },
+  {
+    "id": "5.09",
+    "name": "Bulk actions — Hiện khi có chọn",
+    "status": "FAIL",
+    "note": "locator.check: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('tbody input[type=\"checkbox\"]').first()\u001b[22m\n"
+  },
+  {
+    "id": "5.10",
+    "name": "Bulk actions — Ẩn khi bỏ chọn",
+    "status": "FAIL",
+    "note": "locator.check: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('tbody input[type=\"checkbox\"]').first()\u001b[22m\n"
+  },
+  {
+    "id": "5.11",
+    "name": "Phân trang học sinh",
+    "status": "FAIL",
+    "note": "url="
+  },
+  {
+    "id": "5.12",
+    "name": "Số học sinh hiển thị / tổng (12 / 30)",
+    "status": "SKIP",
+    "note": "Visual/E2E — bỏ qua theo yêu cầu"
+  }
+]
+===END:session5_04_quan_ly_lop_hoc.mjs===
+===FILE:session6_04_quan_ly_lop_hoc.mjs===
+🚀 QH Test Runner — WF-04 Quản lý lớp học | Session 6: Thêm / Xóa học sinh
+📍 Target: http://localhost:3000
+════════════════════════════════════════════════════════════
+
+═══ Section 6: Thêm / Xóa học sinh (SCR-04-011/013/014) ═══
+⏭  6.01 SKIP — Modal thêm học sinh — Render | Visual/E2E — bỏ qua theo yêu cầu
+❌ 6.02 FAIL — Tìm kiếm học sinh trong modal | locator.click: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('button:has-text("Thêm học sinh"), button[aria-label*="thêm học sinh"]').first()[22m
+
+❌ 6.03 FAIL — Chọn học sinh từ gợi ý | locator.click: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('button:has-text("Thêm học sinh"), button[aria-label*="thêm học sinh"]').first()[22m
+
+❌ 6.04 FAIL — Xóa học sinh khỏi danh sách đã chọn | locator.click: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('button:has-text("Thêm học sinh"), button[aria-label*="thêm học sinh"]').first()[22m
+
+❌ 6.05 FAIL — Thêm nhiều học sinh cùng lúc | locator.click: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('button:has-text("Thêm học sinh")').first()[22m
+
+❌ 6.06 FAIL — Thêm — Học sinh đã trong lớp | locator.click: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('button:has-text("Thêm học sinh")').first()[22m
+
+❌ 6.07 FAIL — Thêm — Lớp đã đầy | locator.click: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('button:has-text("Thêm học sinh")').first()[22m
+
+❌ 6.08 FAIL — Thêm — Chưa chọn học sinh nào | locator.click: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('button:has-text("Thêm học sinh")').first()[22m
+
+❌ 6.09 FAIL — Thêm thành công | locator.click: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('button:has-text("Thêm học sinh")').first()[22m
+
+⏭  6.10 SKIP — Xóa học sinh — Mở dialog xác nhận | Visual/E2E — bỏ qua theo yêu cầu
+❌ 6.11 FAIL — Xóa học sinh — Hủy | locator.click: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('tbody tr:first-child button[aria-label*="xóa"], tbody tr:first-child button:has-text("Xóa khỏi lớp")').first()[22m
+
+❌ 6.12 FAIL — Xóa học sinh — Xác nhận | locator.click: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('tbody tr:first-child button[aria-label*="xóa"], tbody tr:first-child button:has-text("Xóa")').first()[22m
+
+❌ 6.13 FAIL — Bulk xóa học sinh | locator.click: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('[class*="bulk"] button:has-text("Xóa"), button:has-text("Xóa khỏi lớp")[class*="bulk"]').first()[22m
+
+❌ 6.14 FAIL — Đổi trạng thái — Tạm dừng | locator.click: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('tbody tr:first-child button:has-text("Tạm dừng"), tbody tr:first-child [aria-label*="tạm dừng"]').first()[22m
+
+❌ 6.15 FAIL — Đổi trạng thái — Kích hoạt lại | locator.click: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('tbody tr:first-child button:has-text("Kích hoạt"), tbody tr:first-child [aria-label*="kích hoạt"]').first()[22m
+
+
+════════════════════════════════════════════════════════════
+📊 SUMMARY: PASS=0 FAIL=13 SKIP=2 TOTAL=15
+════════════════════════════════════════════════════════════
+
+__RESULTS_JSON__
+[
+  {
+    "id": "6.01",
+    "name": "Modal thêm học sinh — Render",
+    "status": "SKIP",
+    "note": "Visual/E2E — bỏ qua theo yêu cầu"
+  },
+  {
+    "id": "6.02",
+    "name": "Tìm kiếm học sinh trong modal",
+    "status": "FAIL",
+    "note": "locator.click: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('button:has-text(\"Thêm học sinh\"), button[aria-label*=\"thêm học sinh\"]').first()\u001b[22m\n"
+  },
+  {
+    "id": "6.03",
+    "name": "Chọn học sinh từ gợi ý",
+    "status": "FAIL",
+    "note": "locator.click: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('button:has-text(\"Thêm học sinh\"), button[aria-label*=\"thêm học sinh\"]').first()\u001b[22m\n"
+  },
+  {
+    "id": "6.04",
+    "name": "Xóa học sinh khỏi danh sách đã chọn",
+    "status": "FAIL",
+    "note": "locator.click: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('button:has-text(\"Thêm học sinh\"), button[aria-label*=\"thêm học sinh\"]').first()\u001b[22m\n"
+  },
+  {
+    "id": "6.05",
+    "name": "Thêm nhiều học sinh cùng lúc",
+    "status": "FAIL",
+    "note": "locator.click: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('button:has-text(\"Thêm học sinh\")').first()\u001b[22m\n"
+  },
+  {
+    "id": "6.06",
+    "name": "Thêm — Học sinh đã trong lớp",
+    "status": "FAIL",
+    "note": "locator.click: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('button:has-text(\"Thêm học sinh\")').first()\u001b[22m\n"
+  },
+  {
+    "id": "6.07",
+    "name": "Thêm — Lớp đã đầy",
+    "status": "FAIL",
+    "note": "locator.click: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('button:has-text(\"Thêm học sinh\")').first()\u001b[22m\n"
+  },
+  {
+    "id": "6.08",
+    "name": "Thêm — Chưa chọn học sinh nào",
+    "status": "FAIL",
+    "note": "locator.click: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('button:has-text(\"Thêm học sinh\")').first()\u001b[22m\n"
+  },
+  {
+    "id": "6.09",
+    "name": "Thêm thành công",
+    "status": "FAIL",
+    "note": "locator.click: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('button:has-text(\"Thêm học sinh\")').first()\u001b[22m\n"
+  },
+  {
+    "id": "6.10",
+    "name": "Xóa học sinh — Mở dialog xác nhận",
+    "status": "SKIP",
+    "note": "Visual/E2E — bỏ qua theo yêu cầu"
+  },
+  {
+    "id": "6.11",
+    "name": "Xóa học sinh — Hủy",
+    "status": "FAIL",
+    "note": "locator.click: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('tbody tr:first-child button[aria-label*=\"xóa\"], tbody tr:first-child button:has-text(\"Xóa khỏi lớp\")').first()\u001b[22m\n"
+  },
+  {
+    "id": "6.12",
+    "name": "Xóa học sinh — Xác nhận",
+    "status": "FAIL",
+    "note": "locator.click: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('tbody tr:first-child button[aria-label*=\"xóa\"], tbody tr:first-child button:has-text(\"Xóa\")').first()\u001b[22m\n"
+  },
+  {
+    "id": "6.13",
+    "name": "Bulk xóa học sinh",
+    "status": "FAIL",
+    "note": "locator.click: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('[class*=\"bulk\"] button:has-text(\"Xóa\"), button:has-text(\"Xóa khỏi lớp\")[class*=\"bulk\"]').first()\u001b[22m\n"
+  },
+  {
+    "id": "6.14",
+    "name": "Đổi trạng thái — Tạm dừng",
+    "status": "FAIL",
+    "note": "locator.click: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('tbody tr:first-child button:has-text(\"Tạm dừng\"), tbody tr:first-child [aria-label*=\"tạm dừng\"]').first()\u001b[22m\n"
+  },
+  {
+    "id": "6.15",
+    "name": "Đổi trạng thái — Kích hoạt lại",
+    "status": "FAIL",
+    "note": "locator.click: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('tbody tr:first-child button:has-text(\"Kích hoạt\"), tbody tr:first-child [aria-label*=\"kích hoạt\"]').first()\u001b[22m\n"
+  }
+]
+===END:session6_04_quan_ly_lop_hoc.mjs===
+===FILE:session7_04_quan_ly_lop_hoc.mjs===
+🚀 QH Test Runner — WF-04 Quản lý lớp học | Session 7: Import Excel
+📍 Target: http://localhost:3000
+════════════════════════════════════════════════════════════
+
+═══ Section 7: Import học sinh từ Excel (SCR-04-012) ═══
+⏭  7.01 SKIP — Mở modal Import — Render Bước 1 | Visual/E2E — bỏ qua theo yêu cầu
+❌ 7.02 FAIL — Tải file mẫu | locator.click: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('button:has-text("Import Excel"), button:has-text("Import"), button[aria-label*="import"]').first()[22m
+
+❌ 7.03 FAIL — Upload file hợp lệ .xlsx | locator.click: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('button:has-text("Import Excel"), button:has-text("Import"), button[aria-label*="import"]').first()[22m
+
+❌ 7.04 FAIL — Upload sai định dạng | locator.click: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('button:has-text("Import Excel"), button:has-text("Import"), button[aria-label*="import"]').first()[22m
+
+❌ 7.05 FAIL — Upload file quá lớn | locator.click: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('button:has-text("Import Excel"), button:has-text("Import"), button[aria-label*="import"]').first()[22m
+
+❌ 7.06 FAIL — Xóa file đã chọn | locator.click: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('button:has-text("Import Excel"), button:has-text("Import"), button[aria-label*="import"]').first()[22m
+
+❌ 7.07 FAIL — Chuyển Bước 1 → Bước 2 | locator.click: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('button:has-text("Import Excel"), button:has-text("Import"), button[aria-label*="import"]').first()[22m
+
+⏭  7.08 SKIP — Bước 2 — Kết quả validate thành công (layout) | Visual/E2E — bỏ qua theo yêu cầu
+⏭  7.09 SKIP — Bước 2 — Có hàng lỗi highlight đỏ | Visual/E2E — bỏ qua theo yêu cầu
+❌ 7.10 FAIL — Bước 2 — Mã học sinh trùng | locator.click: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('button:has-text("Import Excel"), button:has-text("Import"), button[aria-label*="import"]').first()[22m
+
+❌ 7.11 FAIL — Bước 2 — Thiếu trường bắt buộc | locator.click: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('button:has-text("Import Excel"), button:has-text("Import"), button[aria-label*="import"]').first()[22m
+
+❌ 7.12 FAIL — Bước 2 — Tất cả hàng lỗi | locator.click: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('button:has-text("Import Excel"), button:has-text("Import"), button[aria-label*="import"]').first()[22m
+
+❌ 7.13 FAIL — Bước 2 — Nút Quay lại | locator.click: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('button:has-text("Import Excel"), button:has-text("Import"), button[aria-label*="import"]').first()[22m
+
+❌ 7.14 FAIL — Xác nhận import → Bước 3 | locator.click: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('button:has-text("Import Excel"), button:has-text("Import"), button[aria-label*="import"]').first()[22m
+
+⏭  7.15 SKIP — Bước 3 — Import thành công toàn bộ (icon + layout) | Visual/E2E — bỏ qua theo yêu cầu
+⏭  7.16 SKIP — Bước 3 — Import một phần thành công (layout) | Visual/E2E — bỏ qua theo yêu cầu
+❌ 7.17 FAIL — Tải báo cáo lỗi | locator.click: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('button:has-text("Import Excel"), button:has-text("Import"), button[aria-label*="import"]').first()[22m
+
+❌ 7.18 FAIL — Hoàn tất import | locator.click: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('button:has-text("Import Excel"), button:has-text("Import"), button[aria-label*="import"]').first()[22m
+
+❌ 7.19 FAIL — Import — Lỗi server 500 | locator.click: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('button:has-text("Import Excel"), button:has-text("Import"), button[aria-label*="import"]').first()[22m
+
+❌ 7.20 FAIL — Đóng modal giữa chừng | locator.click: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('button:has-text("Import Excel"), button:has-text("Import"), button[aria-label*="import"]').first()[22m
+
+
+════════════════════════════════════════════════════════════
+📊 SUMMARY: PASS=0 FAIL=15 SKIP=5 TOTAL=20
+════════════════════════════════════════════════════════════
+
+__RESULTS_JSON__
+[
+  {
+    "id": "7.01",
+    "name": "Mở modal Import — Render Bước 1",
+    "status": "SKIP",
+    "note": "Visual/E2E — bỏ qua theo yêu cầu"
+  },
+  {
+    "id": "7.02",
+    "name": "Tải file mẫu",
+    "status": "FAIL",
+    "note": "locator.click: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('button:has-text(\"Import Excel\"), button:has-text(\"Import\"), button[aria-label*=\"import\"]').first()\u001b[22m\n"
+  },
+  {
+    "id": "7.03",
+    "name": "Upload file hợp lệ .xlsx",
+    "status": "FAIL",
+    "note": "locator.click: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('button:has-text(\"Import Excel\"), button:has-text(\"Import\"), button[aria-label*=\"import\"]').first()\u001b[22m\n"
+  },
+  {
+    "id": "7.04",
+    "name": "Upload sai định dạng",
+    "status": "FAIL",
+    "note": "locator.click: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('button:has-text(\"Import Excel\"), button:has-text(\"Import\"), button[aria-label*=\"import\"]').first()\u001b[22m\n"
+  },
+  {
+    "id": "7.05",
+    "name": "Upload file quá lớn",
+    "status": "FAIL",
+    "note": "locator.click: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('button:has-text(\"Import Excel\"), button:has-text(\"Import\"), button[aria-label*=\"import\"]').first()\u001b[22m\n"
+  },
+  {
+    "id": "7.06",
+    "name": "Xóa file đã chọn",
+    "status": "FAIL",
+    "note": "locator.click: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('button:has-text(\"Import Excel\"), button:has-text(\"Import\"), button[aria-label*=\"import\"]').first()\u001b[22m\n"
+  },
+  {
+    "id": "7.07",
+    "name": "Chuyển Bước 1 → Bước 2",
+    "status": "FAIL",
+    "note": "locator.click: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('button:has-text(\"Import Excel\"), button:has-text(\"Import\"), button[aria-label*=\"import\"]').first()\u001b[22m\n"
+  },
+  {
+    "id": "7.08",
+    "name": "Bước 2 — Kết quả validate thành công (layout)",
+    "status": "SKIP",
+    "note": "Visual/E2E — bỏ qua theo yêu cầu"
+  },
+  {
+    "id": "7.09",
+    "name": "Bước 2 — Có hàng lỗi highlight đỏ",
+    "status": "SKIP",
+    "note": "Visual/E2E — bỏ qua theo yêu cầu"
+  },
+  {
+    "id": "7.10",
+    "name": "Bước 2 — Mã học sinh trùng",
+    "status": "FAIL",
+    "note": "locator.click: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('button:has-text(\"Import Excel\"), button:has-text(\"Import\"), button[aria-label*=\"import\"]').first()\u001b[22m\n"
+  },
+  {
+    "id": "7.11",
+    "name": "Bước 2 — Thiếu trường bắt buộc",
+    "status": "FAIL",
+    "note": "locator.click: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('button:has-text(\"Import Excel\"), button:has-text(\"Import\"), button[aria-label*=\"import\"]').first()\u001b[22m\n"
+  },
+  {
+    "id": "7.12",
+    "name": "Bước 2 — Tất cả hàng lỗi",
+    "status": "FAIL",
+    "note": "locator.click: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('button:has-text(\"Import Excel\"), button:has-text(\"Import\"), button[aria-label*=\"import\"]').first()\u001b[22m\n"
+  },
+  {
+    "id": "7.13",
+    "name": "Bước 2 — Nút Quay lại",
+    "status": "FAIL",
+    "note": "locator.click: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('button:has-text(\"Import Excel\"), button:has-text(\"Import\"), button[aria-label*=\"import\"]').first()\u001b[22m\n"
+  },
+  {
+    "id": "7.14",
+    "name": "Xác nhận import → Bước 3",
+    "status": "FAIL",
+    "note": "locator.click: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('button:has-text(\"Import Excel\"), button:has-text(\"Import\"), button[aria-label*=\"import\"]').first()\u001b[22m\n"
+  },
+  {
+    "id": "7.15",
+    "name": "Bước 3 — Import thành công toàn bộ (icon + layout)",
+    "status": "SKIP",
+    "note": "Visual/E2E — bỏ qua theo yêu cầu"
+  },
+  {
+    "id": "7.16",
+    "name": "Bước 3 — Import một phần thành công (layout)",
+    "status": "SKIP",
+    "note": "Visual/E2E — bỏ qua theo yêu cầu"
+  },
+  {
+    "id": "7.17",
+    "name": "Tải báo cáo lỗi",
+    "status": "FAIL",
+    "note": "locator.click: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('button:has-text(\"Import Excel\"), button:has-text(\"Import\"), button[aria-label*=\"import\"]').first()\u001b[22m\n"
+  },
+  {
+    "id": "7.18",
+    "name": "Hoàn tất import",
+    "status": "FAIL",
+    "note": "locator.click: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('button:has-text(\"Import Excel\"), button:has-text(\"Import\"), button[aria-label*=\"import\"]').first()\u001b[22m\n"
+  },
+  {
+    "id": "7.19",
+    "name": "Import — Lỗi server 500",
+    "status": "FAIL",
+    "note": "locator.click: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('button:has-text(\"Import Excel\"), button:has-text(\"Import\"), button[aria-label*=\"import\"]').first()\u001b[22m\n"
+  },
+  {
+    "id": "7.20",
+    "name": "Đóng modal giữa chừng",
+    "status": "FAIL",
+    "note": "locator.click: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('button:has-text(\"Import Excel\"), button:has-text(\"Import\"), button[aria-label*=\"import\"]').first()\u001b[22m\n"
+  }
+]
+===END:session7_04_quan_ly_lop_hoc.mjs===
+===FILE:session8_04_quan_ly_lop_hoc.mjs===
+🚀 QH Test Runner — WF-04 Quản lý lớp học | Session 8: Trạng thái & Thông báo
+📍 Target: http://localhost:3000
+════════════════════════════════════════════════════════════
+
+═══ Section 8: Quản lý trạng thái & Gửi thông báo (SCR-04-014/015) ═══
+⏭  8.01 SKIP — Gửi thông báo — Mở modal render đủ thành phần | Visual/E2E — bỏ qua theo yêu cầu
+❌ 8.02 FAIL — Validation tiêu đề thông báo | locator.click: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('button:has-text("Gửi thông báo"), button[aria-label*="thông báo"]').first()[22m
+
+❌ 8.03 FAIL — Validation nội dung thông báo | locator.click: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('button:has-text("Gửi thông báo"), button[aria-label*="thông báo"]').first()[22m
+
+❌ 8.04 FAIL — Validation kênh gửi thông báo | locator.click: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('button:has-text("Gửi thông báo"), button[aria-label*="thông báo"]').first()[22m
+
+❌ 8.05 FAIL — Gửi thông báo thành công | locator.click: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('button:has-text("Gửi thông báo"), button[aria-label*="thông báo"]').first()[22m
+
+❌ 8.06 FAIL — Gửi thông báo đến học sinh đã chọn | locator.click: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('button:has-text("Gửi thông báo"), [class*="bulk"] button:has-text("thông báo")').first()[22m
+
+❌ 8.07 FAIL — Gửi thông báo toàn bộ lớp | locator.click: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('button:has-text("Gửi thông báo"), button[aria-label*="thông báo"]').first()[22m
+
+⏭  8.08 SKIP — Toast tự động ẩn sau 3–5 giây | Visual/E2E (animation timing) — bỏ qua theo yêu cầu
+
+════════════════════════════════════════════════════════════
+📊 SUMMARY: PASS=0 FAIL=6 SKIP=2 TOTAL=8
+════════════════════════════════════════════════════════════
+
+__RESULTS_JSON__
+[
+  {
+    "id": "8.01",
+    "name": "Gửi thông báo — Mở modal render đủ thành phần",
+    "status": "SKIP",
+    "note": "Visual/E2E — bỏ qua theo yêu cầu"
+  },
+  {
+    "id": "8.02",
+    "name": "Validation tiêu đề thông báo",
+    "status": "FAIL",
+    "note": "locator.click: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('button:has-text(\"Gửi thông báo\"), button[aria-label*=\"thông báo\"]').first()\u001b[22m\n"
+  },
+  {
+    "id": "8.03",
+    "name": "Validation nội dung thông báo",
+    "status": "FAIL",
+    "note": "locator.click: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('button:has-text(\"Gửi thông báo\"), button[aria-label*=\"thông báo\"]').first()\u001b[22m\n"
+  },
+  {
+    "id": "8.04",
+    "name": "Validation kênh gửi thông báo",
+    "status": "FAIL",
+    "note": "locator.click: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('button:has-text(\"Gửi thông báo\"), button[aria-label*=\"thông báo\"]').first()\u001b[22m\n"
+  },
+  {
+    "id": "8.05",
+    "name": "Gửi thông báo thành công",
+    "status": "FAIL",
+    "note": "locator.click: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('button:has-text(\"Gửi thông báo\"), button[aria-label*=\"thông báo\"]').first()\u001b[22m\n"
+  },
+  {
+    "id": "8.06",
+    "name": "Gửi thông báo đến học sinh đã chọn",
+    "status": "FAIL",
+    "note": "locator.click: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('button:has-text(\"Gửi thông báo\"), [class*=\"bulk\"] button:has-text(\"thông báo\")').first()\u001b[22m\n"
+  },
+  {
+    "id": "8.07",
+    "name": "Gửi thông báo toàn bộ lớp",
+    "status": "FAIL",
+    "note": "locator.click: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('button:has-text(\"Gửi thông báo\"), button[aria-label*=\"thông báo\"]').first()\u001b[22m\n"
+  },
+  {
+    "id": "8.08",
+    "name": "Toast tự động ẩn sau 3–5 giây",
+    "status": "SKIP",
+    "note": "Visual/E2E (animation timing) — bỏ qua theo yêu cầu"
+  }
+]
+===END:session8_04_quan_ly_lop_hoc.mjs===

@@ -1,0 +1,1272 @@
+     1→'use client'
+     2→
+     3→import { useState, useMemo, useCallback } from 'react'
+     4→import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+     5→import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+     6→import { Button } from '@/components/ui/button'
+     7→import { Badge } from '@/components/ui/badge'
+     8→import { Input } from '@/components/ui/input'
+     9→import { Label } from '@/components/ui/label'
+    10→import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+    11→import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+    12→import { Switch } from '@/components/ui/switch'
+    13→import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog'
+    14→import { Separator } from '@/components/ui/separator'
+    15→import { DataTable } from '@/components/patterns/data-table'
+    16→import { StatCard } from '@/components/composite/stat-card'
+    17→import { BulkActionBar } from '@/components/shared'
+    18→import { EmptyState } from '@/components/composite/empty-state'
+    19→import { toast } from 'sonner'
+    20→import {
+    21→  Plus, ClipboardList, Eye, Pencil, Trash2, Archive,
+    22→  Clock, Users, BookOpen, BarChart3, ChevronRight, ChevronDown,
+    23→  Check, Trophy, Search, X, Upload, Download, Copy, Shuffle,
+    24→  FileText, Calendar, GraduationCap, AlertCircle,
+    25→} from 'lucide-react'
+    26→import {
+    27→  BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
+    28→} from 'recharts'
+    29→import { cn } from '@/lib/utils'
+    30→import type { ColumnDef } from '@tanstack/react-table'
+    31→
+    32→// ─── TYPES ────────────────────────────────────────────────────────────────────
+    33→
+    34→type Difficulty = 'easy' | 'medium' | 'hard' | 'very_hard'
+    35→type QuestionType = 'single_choice' | 'multiple_choice' | 'essay' | 'fill_blank'
+    36→type ExamStatus = 'draft' | 'scheduled' | 'in_progress' | 'grading' | 'published' | 'cancelled'
+    37→
+    38→interface QuestionOption {
+    39→  id: string
+    40→  label: string
+    41→  content: string
+    42→  isCorrect: boolean
+    43→}
+    44→
+    45→interface Question {
+    46→  id: string
+    47→  code: string
+    48→  subject: string
+    49→  grade: number
+    50→  chapter: string
+    51→  difficulty: Difficulty
+    52→  type: QuestionType
+    53→  content: string
+    54→  options: QuestionOption[]
+    55→  correctAnswer: string | string[]
+    56→  explanation: string
+    57→  usageCount: number
+    58→  status: string
+    59→}
+    60→
+    61→interface Exam {
+    62→  id: string
+    63→  title: string
+    64→  code: string
+    65→  type: string
+    66→  subject: string
+    67→  grade: number
+    68→  scheduledDate: string
+    69→  startTime: string
+    70→  duration: number
+    71→  targetClassNames: string[]
+    72→  totalQuestions: number
+    73→  totalPoints: number
+    74→  status: ExamStatus
+    75→  submittedCount: number
+    76→  averageScore?: number
+    77→  passRate?: number
+    78→}
+    79→
+    80→interface ExamResult {
+    81→  id: string
+    82→  studentCode: string
+    83→  studentName: string
+    84→  className: string
+    85→  score: number
+    86→  grade: string
+    87→  status: string
+    88→  submittedAt: string
+    89→}
+    90→
+    91→// ─── MOCK DATA ────────────────────────────────────────────────────────────────
+    92→
+    93→const mockQuestions: Question[] = [
+    94→  { id: 'q1', code: 'Q2025-0001', subject: 'Toán', grade: 12, chapter: 'Giải tích', difficulty: 'medium', type: 'single_choice', content: 'Tìm đạo hàm của hàm số f(x) = x³ - 3x² + 2x - 1 tại điểm x = 1', options: [{ id: 'o1', label: 'A', content: "f'(1) = -2", isCorrect: false }, { id: 'o2', label: 'B', content: "f'(1) = 2", isCorrect: false }, { id: 'o3', label: 'C', content: "f'(1) = -1", isCorrect: true }, { id: 'o4', label: 'D', content: "f'(1) = 1", isCorrect: false }], correctAnswer: 'C', explanation: "f'(x) = 3x² - 6x + 2, f'(1) = 3 - 6 + 2 = -1. Đáp án C.", usageCount: 5, status: 'active' },
+    95→  { id: 'q2', code: 'Q2025-0002', subject: 'Toán', grade: 12, chapter: 'Tích phân', difficulty: 'hard', type: 'single_choice', content: 'Tính tích phân ∫(0→1) x²dx', options: [{ id: 'o1', label: 'A', content: '1/4', isCorrect: false }, { id: 'o2', label: 'B', content: '1/3', isCorrect: true }, { id: 'o3', label: 'C', content: '1/2', isCorrect: false }, { id: 'o4', label: 'D', content: '1', isCorrect: false }], correctAnswer: 'B', explanation: '∫x²dx = x³/3, tính từ 0→1 = 1/3', usageCount: 3, status: 'active' },
+    96→  { id: 'q3', code: 'Q2025-0003', subject: 'Vật lý', grade: 11, chapter: 'Điện học', difficulty: 'easy', type: 'single_choice', content: 'Công thức tính công suất điện là?', options: [{ id: 'o1', label: 'A', content: 'P = U/I', isCorrect: false }, { id: 'o2', label: 'B', content: 'P = U²R', isCorrect: false }, { id: 'o3', label: 'C', content: 'P = UI', isCorrect: true }, { id: 'o4', label: 'D', content: 'P = I²/R', isCorrect: false }], correctAnswer: 'C', explanation: 'Công suất P = UI = I²R = U²/R', usageCount: 12, status: 'active' },
+    97→  { id: 'q4', code: 'Q2025-0004', subject: 'Hóa học', grade: 12, chapter: 'Hóa hữu cơ', difficulty: 'medium', type: 'multiple_choice', content: 'Chọn các chất thuộc dãy đồng đẳng của benzen?', options: [{ id: 'o1', label: 'A', content: 'Toluen (C₇H₈)', isCorrect: true }, { id: 'o2', label: 'B', content: 'Naphtalen (C₁₀H₈)', isCorrect: false }, { id: 'o3', label: 'C', content: 'Etylbenzen (C₈H₁₀)', isCorrect: true }, { id: 'o4', label: 'D', content: 'Axetilen (C₂H₂)', isCorrect: false }], correctAnswer: ['A', 'C'], explanation: 'Dãy đồng đẳng benzen: CₙH₂ₙ₋₆ (n≥6)', usageCount: 7, status: 'active' },
+    98→  { id: 'q5', code: 'Q2025-0005', subject: 'Ngữ văn', grade: 12, chapter: 'Nghị luận', difficulty: 'hard', type: 'essay', content: 'Phân tích hình tượng người lính trong bài thơ "Tây Tiến" của Quang Dũng (800-1000 chữ)', options: [], correctAnswer: '', explanation: 'Rubric: Mở bài (1đ), Phân tích hình tượng (5đ), Nghệ thuật (2đ), Kết bài (1đ), Diễn đạt (1đ)', usageCount: 2, status: 'active' },
+    99→  { id: 'q6', code: 'Q2025-0006', subject: 'Tiếng Anh', grade: 11, chapter: 'Grammar', difficulty: 'easy', type: 'single_choice', content: 'Choose the correct form: "If I ___ you, I would apologize."', options: [{ id: 'o1', label: 'A', content: 'am', isCorrect: false }, { id: 'o2', label: 'B', content: 'were', isCorrect: true }, { id: 'o3', label: 'C', content: 'will be', isCorrect: false }, { id: 'o4', label: 'D', content: 'would be', isCorrect: false }], correctAnswer: 'B', explanation: 'Second conditional: If + past simple, would + infinitive', usageCount: 8, status: 'active' },
+   100→  { id: 'q7', code: 'Q2025-0007', subject: 'Sinh học', grade: 12, chapter: 'Di truyền', difficulty: 'very_hard', type: 'single_choice', content: 'Trong phép lai AaBbDd × AaBbDd, tỷ lệ kiểu gen aabbdd trong đời con là bao nhiêu?', options: [{ id: 'o1', label: 'A', content: '1/64', isCorrect: true }, { id: 'o2', label: 'B', content: '1/32', isCorrect: false }, { id: 'o3', label: 'C', content: '1/16', isCorrect: false }, { id: 'o4', label: 'D', content: '1/8', isCorrect: false }], correctAnswer: 'A', explanation: 'Aa×Aa → 1/4 aa; Bb×Bb → 1/4 bb; Dd×Dd → 1/4 dd. Tỷ lệ = 1/4 × 1/4 × 1/4 = 1/64', usageCount: 1, status: 'active' },
+   101→  { id: 'q8', code: 'Q2025-0008', subject: 'Toán', grade: 11, chapter: 'Tổ hợp', difficulty: 'medium', type: 'single_choice', content: 'Tính C(5,2) = ?', options: [{ id: 'o1', label: 'A', content: '5', isCorrect: false }, { id: 'o2', label: 'B', content: '10', isCorrect: true }, { id: 'o3', label: 'C', content: '15', isCorrect: false }, { id: 'o4', label: 'D', content: '20', isCorrect: false }], correctAnswer: 'B', explanation: 'C(5,2) = 5!/(2!×3!) = 10', usageCount: 4, status: 'active' },
+   102→]
+   103→
+   104→const mockExamsList: Exam[] = [
+   105→  { id: 'e1', title: 'Kiểm tra HK1 - Toán 12', code: 'THPT-2025-TOAN-HK1', type: 'final_term', subject: 'Toán', grade: 12, scheduledDate: '2025-01-20', startTime: '07:30', duration: 90, targetClassNames: ['12A1', '12A2', '12A3'], totalQuestions: 50, totalPoints: 10, status: 'scheduled', submittedCount: 0 },
+   106→  { id: 'e2', title: 'Kiểm tra 45 phút - Vật lý 11', code: 'THPT-2025-LY-K45', type: '45min', subject: 'Vật lý', grade: 11, scheduledDate: '2025-01-15', startTime: '09:30', duration: 45, targetClassNames: ['11A1', '11A2'], totalQuestions: 30, totalPoints: 10, status: 'published', submittedCount: 75, averageScore: 7.2, passRate: 88 },
+   107→  { id: 'e3', title: 'Kiểm tra 15 phút - Hóa học 10', code: 'THPT-2025-HOA-K15', type: '15min', subject: 'Hóa học', grade: 10, scheduledDate: '2025-01-18', startTime: '13:30', duration: 15, targetClassNames: ['10A1'], totalQuestions: 15, totalPoints: 10, status: 'grading', submittedCount: 38 },
+   108→  { id: 'e4', title: 'Đề thi thử ĐH - Tiếng Anh', code: 'THPT-2025-ANH-TH', type: 'practice', subject: 'Tiếng Anh', grade: 12, scheduledDate: '2025-02-10', startTime: '07:30', duration: 60, targetClassNames: ['12A1', '12A2', '12A3', '12A4'], totalQuestions: 50, totalPoints: 10, status: 'draft', submittedCount: 0 },
+   109→]
+   110→
+   111→const mockExamResults: ExamResult[] = [
+   112→  { id: 'r1', studentCode: 'HS2025-001', studentName: 'Nguyễn Văn An', className: '12A1', score: 8.5, grade: 'Giỏi', status: 'graded', submittedAt: '2025-01-15 10:15' },
+   113→  { id: 'r2', studentCode: 'HS2025-002', studentName: 'Trần Thị Bình', className: '12A1', score: 7.0, grade: 'Khá', status: 'graded', submittedAt: '2025-01-15 10:10' },
+   114→  { id: 'r3', studentCode: 'HS2025-003', studentName: 'Lê Hoàng Cường', className: '12A2', score: 9.0, grade: 'Giỏi', status: 'graded', submittedAt: '2025-01-15 10:12' },
+   115→  { id: 'r4', studentCode: 'HS2025-004', studentName: 'Phạm Thị Dung', className: '12A1', score: 5.5, grade: 'TB', status: 'graded', submittedAt: '2025-01-15 10:20' },
+   116→  { id: 'r5', studentCode: 'HS2025-005', studentName: 'Hoàng Văn Em', className: '12A2', score: 3.5, grade: 'Yếu', status: 'graded', submittedAt: '2025-01-15 10:18' },
+   117→  { id: 'r6', studentCode: 'HS2025-006', studentName: 'Ngô Thị Phương', className: '12A1', score: 6.5, grade: 'TB', status: 'graded', submittedAt: '2025-01-15 10:14' },
+   118→  { id: 'r7', studentCode: 'HS2025-007', studentName: 'Vũ Đức Giang', className: '12A3', score: 8.0, grade: 'Giỏi', status: 'graded', submittedAt: '2025-01-15 10:16' },
+   119→  { id: 'r8', studentCode: 'HS2025-008', studentName: 'Đỗ Thu Hà', className: '12A2', score: 4.0, grade: 'Yếu', status: 'graded', submittedAt: '2025-01-15 10:22' },
+   120→  { id: 'r9', studentCode: 'HS2025-009', studentName: 'Bùi Minh Khôi', className: '12A3', score: 7.5, grade: 'Khá', status: 'graded', submittedAt: '2025-01-15 10:11' },
+   121→  { id: 'r10', studentCode: 'HS2025-010', studentName: 'Lý Thanh Lan', className: '12A1', score: 9.5, grade: 'Giỏi', status: 'graded', submittedAt: '2025-01-15 10:08' },
+   122→  { id: 'r11', studentCode: 'HS2025-011', studentName: 'Mai Văn Long', className: '12A3', score: 6.0, grade: 'TB', status: 'pending', submittedAt: '2025-01-15 10:25' },
+   123→  { id: 'r12', studentCode: 'HS2025-012', studentName: 'Trịnh Ngọc Mai', className: '12A2', score: 2.0, grade: 'Kém', status: 'pending', submittedAt: '2025-01-15 10:30' },
+   124→]
+   125→
+   126→const mockSupervisors = [
+   127→  { id: 't1', name: 'Nguyễn Văn Minh' },
+   128→  { id: 't2', name: 'Trần Thị Hương' },
+   129→  { id: 't3', name: 'Lê Quốc Tuấn' },
+   130→  { id: 't4', name: 'Phạm Thị Mai' },
+   131→  { id: 't5', name: 'Hoàng Đức Thắng' },
+   132→  { id: 't6', name: 'Vũ Thị Lan' },
+   133→]
+   134→
+   135→// ─── CONSTANTS ────────────────────────────────────────────────────────────────
+   136→
+   137→const SUBJECTS = ['Toán', 'Vật lý', 'Hóa học', 'Ngữ văn', 'Tiếng Anh', 'Sinh học']
+   138→const GRADES = [10, 11, 12]
+   139→
+   140→const DIFFICULTY_MAP: Record<Difficulty, { label: string; className: string }> = {
+   141→  easy: { label: 'Dễ', className: 'bg-green-100 text-green-700' },
+   142→  medium: { label: 'TB', className: 'bg-yellow-100 text-yellow-700' },
+   143→  hard: { label: 'Khó', className: 'bg-orange-100 text-orange-700' },
+   144→  very_hard: { label: 'Rất khó', className: 'bg-red-100 text-red-700' },
+   145→}
+   146→
+   147→const TYPE_MAP: Record<QuestionType, string> = {
+   148→  single_choice: 'Trắc nghiệm đơn',
+   149→  multiple_choice: 'Trắc nghiệm nhiều',
+   150→  essay: 'Tự luận',
+   151→  fill_blank: 'Điền khuyết',
+   152→}
+   153→
+   154→const STATUS_MAP: Record<ExamStatus, { label: string; variant: string; className: string }> = {
+   155→  draft: { label: 'Nháp', variant: 'outline', className: '' },
+   156→  scheduled: { label: 'Đã lên lịch', variant: 'default', className: 'bg-blue-100 text-blue-700 hover:bg-blue-100' },
+   157→  in_progress: { label: 'Đang diễn ra', variant: 'default', className: 'bg-yellow-100 text-yellow-700 hover:bg-yellow-100 animate-pulse' },
+   158→  grading: { label: 'Đang chấm', variant: 'default', className: 'bg-orange-100 text-orange-700 hover:bg-orange-100' },
+   159→  published: { label: 'Đã công bố', variant: 'default', className: 'bg-green-100 text-green-700 hover:bg-green-100' },
+   160→  cancelled: { label: 'Đã hủy', variant: 'destructive', className: '' },
+   161→}
+   162→
+   163→// ─── CHART DATA ───────────────────────────────────────────────────────────────
+   164→
+   165→const avgScoreBySubject = [
+   166→  { name: 'Toán', score: 7.2 },
+   167→  { name: 'Vật lý', score: 6.8 },
+   168→  { name: 'Hóa học', score: 7.5 },
+   169→  { name: 'Ngữ văn', score: 6.9 },
+   170→  { name: 'Tiếng Anh', score: 7.8 },
+   171→  { name: 'Sinh học', score: 7.1 },
+   172→]
+   173→
+   174→const scoreDistribution = [
+   175→  { range: '0-2', count: 3 },
+   176→  { range: '2-4', count: 5 },
+   177→  { range: '4-6', count: 10 },
+   178→  { range: '6-8', count: 18 },
+   179→  { range: '8-10', count: 14 },
+   180→]
+   181→
+   182→const upcomingExams = [
+   183→  { name: 'Kiểm tra HK2 - Toán 12', date: '2025-03-15', subject: 'Toán', grade: '12A1, 12A2', status: 'scheduled' as const },
+   184→  { name: 'Kiểm tra 45 phút - Lý 11', date: '2025-03-18', subject: 'Vật lý', grade: '11A1', status: 'scheduled' as const },
+   185→  { name: 'Thi thử ĐH - Tiếng Anh', date: '2025-03-22', subject: 'Tiếng Anh', grade: '12A1-12A4', status: 'draft' as const },
+   186→]
+   187→
+   188→// ─── HELPER COMPONENTS ────────────────────────────────────────────────────────
+   189→
+   190→function DifficultyBadge({ difficulty }: { difficulty: Difficulty }) {
+   191→  const d = DIFFICULTY_MAP[difficulty]
+   192→  return <span className={cn('inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium', d.className)}>{d.label}</span>
+   193→}
+   194→
+   195→function ExamStatusBadge({ status }: { status: ExamStatus }) {
+   196→  const s = STATUS_MAP[status]
+   197→  if (status === 'draft') return <Badge variant="outline">{s.label}</Badge>
+   198→  if (status === 'cancelled') return <Badge variant="destructive">{s.label}</Badge>
+   199→  return <Badge className={cn(s.className)}>{s.label}</Badge>
+   200→}
+   201→
+   202→function ConfirmRow({ label, value }: { label: string; value: string }) {
+   203→  return (
+   204→    <div className="flex items-center justify-between text-sm">
+   205→      <span className="text-muted-foreground">{label}</span>
+   206→      <span className="font-medium">{value}</span>
+   207→    </div>
+   208→  )
+   209→}
+   210→
+   211→// ─── TAB 1: DASHBOARD ─────────────────────────────────────────────────────────
+   212→
+   213→function ExamDashboard() {
+   214→  return (
+   215→    <div className="space-y-6">
+   216→      {/* KPI Cards */}
+   217→      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+   218→        <StatCard title="Kỳ thi trong năm" value={12} icon={<Calendar className="h-5 w-5" />} module="exam" delta={8} />
+   219→        <StatCard title="Câu hỏi ngân hàng" value="1,240" icon={<BookOpen className="h-5 w-5" />} module="exam" delta={15} />
+   220→        <StatCard title="Đang diễn ra" value={1} icon={<Clock className="h-5 w-5" />} module="exam" />
+   221→        <StatCard title="Kết quả chờ chấm" value={3} icon={<AlertCircle className="h-5 w-5" />} module="exam" />
+   222→      </div>
+   223→
+   224→      {/* Chart + Upcoming */}
+   225→      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+   226→        {/* Bar Chart */}
+   227→        <Card className="lg:col-span-2">
+   228→          <CardHeader className="pb-2">
+   229→            <CardTitle className="text-base font-semibold">Điểm trung bình theo môn</CardTitle>
+   230→          </CardHeader>
+   231→          <CardContent>
+   232→            <ResponsiveContainer width="100%" height={280}>
+   233→              <BarChart data={avgScoreBySubject} margin={{ top: 5, right: 10, bottom: 5, left: -10 }}>
+   234→                <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
+   235→                <XAxis dataKey="name" tick={{ fontSize: 12 }} />
+   236→                <YAxis domain={[0, 10]} tick={{ fontSize: 12 }} />
+   237→                <Tooltip formatter={(val) => [`${val} điểm`, 'Điểm TB']} />
+   238→                <Bar dataKey="score" fill="#f59e0b" radius={[4, 4, 0, 0]} />
+   239→              </BarChart>
+   240→            </ResponsiveContainer>
+   241→          </CardContent>
+   242→        </Card>
+   243→
+   244→        {/* Upcoming Exams */}
+   245→        <Card>
+   246→          <CardHeader className="pb-2">
+   247→            <CardTitle className="text-base font-semibold">Kỳ thi sắp tới</CardTitle>
+   248→          </CardHeader>
+   249→          <CardContent className="space-y-3">
+   250→            {upcomingExams.map((ex, i) => (
+   251→              <div key={i} className="rounded-lg border p-3 space-y-1.5">
+   252→                <p className="text-sm font-medium leading-tight">{ex.name}</p>
+   253→                <div className="flex items-center gap-2 text-xs text-muted-foreground">
+   254→                  <Calendar className="h-3 w-3" />
+   255→                  {ex.date}
+   256→                </div>
+   257→                <div className="flex items-center gap-2 flex-wrap">
+   258→                  <Badge variant="outline" className="text-[10px] h-5">{ex.subject}</Badge>
+   259→                  <Badge variant="secondary" className="text-[10px] h-5">{ex.grade}</Badge>
+   260→                  <ExamStatusBadge status={ex.status} />
+   261→                </div>
+   262→              </div>
+   263→            ))}
+   264→          </CardContent>
+   265→        </Card>
+   266→      </div>
+   267→    </div>
+   268→  )
+   269→}
+   270→
+   271→// ─── TAB 2: QUESTION BANK ─────────────────────────────────────────────────────
+   272→
+   273→function QuestionBank() {
+   274→  const [search, setSearch] = useState('')
+   275→  const [filterSubject, setFilterSubject] = useState<string>('all')
+   276→  const [filterGrade, setFilterGrade] = useState<string>('all')
+   277→  const [filterDifficulty, setFilterDifficulty] = useState<string>('all')
+   278→  const [filterType, setFilterType] = useState<string>('all')
+   279→  const [expandedId, setExpandedId] = useState<string | null>(null)
+   280→  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
+   281→
+   282→  const filtered = useMemo(() => {
+   283→    return mockQuestions.filter(q => {
+   284→      if (filterSubject !== 'all' && q.subject !== filterSubject) return false
+   285→      if (filterGrade !== 'all' && q.grade !== Number(filterGrade)) return false
+   286→      if (filterDifficulty !== 'all' && q.difficulty !== filterDifficulty) return false
+   287→      if (filterType !== 'all' && q.type !== filterType) return false
+   288→      if (search && !q.content.toLowerCase().includes(search.toLowerCase()) && !q.code.toLowerCase().includes(search.toLowerCase())) return false
+   289→      return true
+   290→    })
+   291→  }, [search, filterSubject, filterGrade, filterDifficulty, filterType])
+   292→
+   293→  const toggleSelect = (id: string) => {
+   294→    setSelectedIds(prev => {
+   295→      const next = new Set(prev)
+   296→      if (next.has(id)) next.delete(id)
+   297→      else next.add(id)
+   298→      return next
+   299→    })
+   300→  }
+   301→
+   302→  const toggleSelectAll = () => {
+   303→    if (selectedIds.size === filtered.length) {
+   304→      setSelectedIds(new Set())
+   305→    } else {
+   306→      setSelectedIds(new Set(filtered.map(q => q.id)))
+   307→    }
+   308→  }
+   309→
+   310→  return (
+   311→    <div className="space-y-4">
+   312→      {/* Stats bar */}
+   313→      <div className="rounded-lg border bg-muted/30 px-4 py-3 flex items-center gap-3 text-sm flex-wrap">
+   314→        <span className="font-medium">Tổng 1,240 câu</span>
+   315→        <Separator orientation="vertical" className="h-4" />
+   316→        <span className="text-green-700">Dễ: 310</span>
+   317→        <Separator orientation="vertical" className="h-4" />
+   318→        <span className="text-yellow-700">TB: 520</span>
+   319→        <Separator orientation="vertical" className="h-4" />
+   320→        <span className="text-orange-700">Khó: 340</span>
+   321→        <Separator orientation="vertical" className="h-4" />
+   322→        <span className="text-red-700">Rất khó: 70</span>
+   323→      </div>
+   324→
+   325→      {/* Filter bar */}
+   326→      <div className="flex flex-wrap gap-2 items-center">
+   327→        <div className="relative flex-1 min-w-[200px]">
+   328→          <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
+   329→          <Input
+   330→            placeholder="Tìm câu hỏi..."
+   331→            value={search}
+   332→            onChange={e => setSearch(e.target.value)}
+   333→            className="pl-8 h-9 text-sm"
+   334→          />
+   335→        </div>
+   336→        <Select value={filterSubject} onValueChange={(v: string | null) => v != null && setFilterSubject(v)}>
+   337→          <SelectTrigger className="h-9 w-[120px] text-xs"><SelectValue placeholder="Môn học" /></SelectTrigger>
+   338→          <SelectContent>
+   339→            <SelectItem value="all">Tất cả môn</SelectItem>
+   340→            {SUBJECTS.map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)}
+   341→          </SelectContent>
+   342→        </Select>
+   343→        <Select value={filterGrade} onValueChange={(v: string | null) => v != null && setFilterGrade(v)}>
+   344→          <SelectTrigger className="h-9 w-[100px] text-xs"><SelectValue placeholder="Khối" /></SelectTrigger>
+   345→          <SelectContent>
+   346→            <SelectItem value="all">Tất cả khối</SelectItem>
+   347→            {GRADES.map(g => <SelectItem key={g} value={String(g)}>Khối {g}</SelectItem>)}
+   348→          </SelectContent>
+   349→        </Select>
+   350→        <Select value={filterDifficulty} onValueChange={(v: string | null) => v != null && setFilterDifficulty(v)}>
+   351→          <SelectTrigger className="h-9 w-[110px] text-xs"><SelectValue placeholder="Độ khó" /></SelectTrigger>
+   352→          <SelectContent>
+   353→            <SelectItem value="all">Tất cả</SelectItem>
+   354→            {(Object.entries(DIFFICULTY_MAP) as [Difficulty, { label: string }][]).map(([k, v]) => (
+   355→              <SelectItem key={k} value={k}>{v.label}</SelectItem>
+   356→            ))}
+   357→          </SelectContent>
+   358→        </Select>
+   359→        <Select value={filterType} onValueChange={(v: string | null) => v != null && setFilterType(v)}>
+   360→          <SelectTrigger className="h-9 w-[140px] text-xs"><SelectValue placeholder="Loại" /></SelectTrigger>
+   361→          <SelectContent>
+   362→            <SelectItem value="all">Tất cả loại</SelectItem>
+   363→            {(Object.entries(TYPE_MAP) as [QuestionType, string][]).map(([k, v]) => (
+   364→              <SelectItem key={k} value={k}>{v}</SelectItem>
+   365→            ))}
+   366→          </SelectContent>
+   367→        </Select>
+   368→      </div>
+   369→
+   370→      {/* Actions bar */}
+   371→      <div className="flex items-center gap-2 flex-wrap">
+   372→        <Button size="sm" className="gap-1.5 cursor-pointer" onClick={() => toast.success('Chức năng thêm câu hỏi')}>
+   373→          <Plus className="h-4 w-4" /> Thêm câu hỏi
+   374→        </Button>
+   375→        <Button size="sm" variant="outline" className="gap-1.5 cursor-pointer" onClick={() => toast.success('Chức năng Import Excel')}>
+   376→          <Upload className="h-4 w-4" /> Import Excel
+   377→        </Button>
+   378→        {selectedIds.size > 0 && (
+   379→          <Button size="sm" variant="outline" className="gap-1.5 cursor-pointer" onClick={() => toast.success(`Xuất ${selectedIds.size} câu hỏi`)}>
+   380→            <Download className="h-4 w-4" /> Xuất đã chọn ({selectedIds.size})
+   381→          </Button>
+   382→        )}
+   383→        {filtered.length > 0 && (
+   384→          <Button size="sm" variant="ghost" className="gap-1.5 cursor-pointer text-xs" onClick={toggleSelectAll}>
+   385→            {selectedIds.size === filtered.length ? 'Bỏ chọn tất cả' : 'Chọn tất cả'}
+   386→          </Button>
+   387→        )}
+   388→      </div>
+   389→
+   390→      {/* Question cards */}
+   391→      <div className="space-y-2">
+   392→        {filtered.length === 0 ? (
+   393→          <EmptyState title="Không tìm thấy" description="Không có câu hỏi phù hợp với bộ lọc" icon={<BookOpen className="h-12 w-12" />} />
+   394→        ) : (
+   395→          filtered.map(q => (
+   396→            <QuestionCard
+   397→              key={q.id}
+   398→              question={q}
+   399→              expanded={expandedId === q.id}
+   400→              selected={selectedIds.has(q.id)}
+   401→              onToggleExpand={() => setExpandedId(expandedId === q.id ? null : q.id)}
+   402→              onToggleSelect={() => toggleSelect(q.id)}
+   403→            />
+   404→          ))
+   405→        )}
+   406→      </div>
+   407→
+   408→      {/* Bulk action bar */}
+   409→      <BulkActionBar
+   410→        selectedCount={selectedIds.size}
+   411→        totalCount={filtered.length}
+   412→        onClearSelection={() => setSelectedIds(new Set())}
+   413→        onSelectAll={() => setSelectedIds(new Set(filtered.map(q => q.id)))}
+   414→        actions={[
+   415→          { label: 'Xuất đã chọn', icon: Download, onClick: () => toast.success(`Đã xuất ${selectedIds.size} câu hỏi`) },
+   416→          { label: 'Archive', icon: Archive, onClick: () => toast.success(`Đã archive ${selectedIds.size} câu hỏi`), variant: 'outline' },
+   417→        ]}
+   418→      />
+   419→    </div>
+   420→  )
+   421→}
+   422→
+   423→function QuestionCard({
+   424→  question: q, expanded, selected, onToggleExpand, onToggleSelect,
+   425→}: {
+   426→  question: Question
+   427→  expanded: boolean
+   428→  selected: boolean
+   429→  onToggleExpand: () => void
+   430→  onToggleSelect: () => void
+   431→}) {
+   432→  return (
+   433→    <div className={cn('rounded-lg border transition-colors', selected ? 'border-primary bg-primary/5' : 'border-border')}>
+   434→      {/* Header */}
+   435→      <div className="flex items-start gap-3 p-3">
+   436→        <input
+   437→          type="checkbox"
+   438→          checked={selected}
+   439→          onChange={onToggleSelect}
+   440→          className="mt-1 h-4 w-4 accent-primary cursor-pointer shrink-0"
+   441→        />
+   442→        <div className="flex-1 min-w-0 cursor-pointer" onClick={onToggleExpand}>
+   443→          <div className="flex items-center gap-1.5 flex-wrap mb-1">
+   444→            <Badge variant="outline" className="text-[10px] h-5 px-1.5">{q.subject}</Badge>
+   445→            <Badge variant="secondary" className="text-[10px] h-5 px-1.5">Khối {q.grade}</Badge>
+   446→            <DifficultyBadge difficulty={q.difficulty} />
+   447→            <Badge variant="secondary" className="text-[10px] h-5 px-1.5">{TYPE_MAP[q.type]}</Badge>
+   448→          </div>
+   449→          <p className="text-sm line-clamp-1">{q.content.length > 80 ? q.content.slice(0, 80) + '...' : q.content}</p>
+   450→        </div>
+   451→        <div className="flex items-center gap-1 shrink-0">
+   452→          <Button variant="ghost" size="sm" className="h-7 w-7 p-0 cursor-pointer" onClick={() => toast.success('Sửa câu hỏi ' + q.code)}>
+   453→            <Pencil className="h-3.5 w-3.5" />
+   454→          </Button>
+   455→          <Button variant="ghost" size="sm" className="h-7 w-7 p-0 cursor-pointer" onClick={() => toast.success('Archive câu hỏi ' + q.code)}>
+   456→            <Archive className="h-3.5 w-3.5" />
+   457→          </Button>
+   458→          <Button variant="ghost" size="sm" className="h-7 w-7 p-0 cursor-pointer" onClick={() => toast.success('Copy câu hỏi ' + q.code)}>
+   459→            <Copy className="h-3.5 w-3.5" />
+   460→          </Button>
+   461→          <Button variant="ghost" size="sm" className="h-7 w-7 p-0 cursor-pointer" onClick={onToggleExpand}>
+   462→            <ChevronDown className={cn('h-4 w-4 transition-transform', expanded && 'rotate-180')} />
+   463→          </Button>
+   464→        </div>
+   465→      </div>
+   466→
+   467→      {/* Expanded content */}
+   468→      {expanded && (
+   469→        <div className="px-3 pb-3 pt-0 border-t mx-3 mb-3">
+   470→          <div className="pt-3 space-y-3">
+   471→            <div>
+   472→              <p className="text-xs font-medium text-muted-foreground mb-1">Nội dung câu hỏi</p>
+   473→              <p className="text-sm">{q.content}</p>
+   474→            </div>
+   475→
+   476→            {q.options.length > 0 && (
+   477→              <div>
+   478→                <p className="text-xs font-medium text-muted-foreground mb-1">Đáp án</p>
+   479→                <div className="space-y-1">
+   480→                  {q.options.map(opt => (
+   481→                    <div
+   482→                      key={opt.id}
+   483→                      className={cn(
+   484→                        'flex items-center gap-2 rounded-md px-2.5 py-1.5 text-sm',
+   485→                        opt.isCorrect ? 'bg-green-50 text-green-800 font-medium' : 'bg-muted/30'
+   486→                      )}
+   487→                    >
+   488→                      <span className="font-medium shrink-0">{opt.label}.</span>
+   489→                      <span>{opt.content}</span>
+   490→                      {opt.isCorrect && <Check className="h-3.5 w-3.5 text-green-600 ml-auto shrink-0" />}
+   491→                    </div>
+   492→                  ))}
+   493→                </div>
+   494→              </div>
+   495→            )}
+   496→
+   497→            <div>
+   498→              <p className="text-xs font-medium text-muted-foreground mb-1">Đáp án đúng</p>
+   499→              <p className="text-sm font-medium text-primary">{Array.isArray(q.correctAnswer) ? q.correctAnswer.join(', ') : q.correctAnswer}</p>
+   500→            </div>
+   501→
+   502→            <div>
+   503→              <p className="text-xs font-medium text-muted-foreground mb-1">Giải thích</p>
+   504→              <p className="text-sm text-muted-foreground">{q.explanation}</p>
+   505→            </div>
+   506→
+   507→            <div className="flex items-center gap-4 text-xs text-muted-foreground">
+   508→              <span>Mã: {q.code}</span>
+   509→              <span>Chương: {q.chapter}</span>
+   510→              <span>Đã dùng: {q.usageCount} lần</span>
+   511→            </div>
+   512→          </div>
+   513→        </div>
+   514→      )}
+   515→    </div>
+   516→  )
+   517→}
+   518→
+   519→// ─── TAB 3: EXAM LIST ─────────────────────────────────────────────────────────
+   520→
+   521→function ExamList() {
+   522→  const [filterSubject, setFilterSubject] = useState<string>('all')
+   523→  const [filterStatus, setFilterStatus] = useState<string>('all')
+   524→  const [wizardOpen, setWizardOpen] = useState(false)
+   525→
+   526→  const { data: exams, isLoading } = useQuery({
+   527→    queryKey: ['admin', 'exams'],
+   528→    queryFn: async () => {
+   529→      await new Promise(r => setTimeout(r, 300))
+   530→      return mockExamsList
+   531→    },
+   532→  })
+   533→
+   534→  const filteredExams = useMemo(() => {
+   535→    const list = exams ?? mockExamsList
+   536→    return list.filter(e => {
+   537→      if (filterSubject !== 'all' && e.subject !== filterSubject) return false
+   538→      if (filterStatus !== 'all' && e.status !== filterStatus) return false
+   539→      return true
+   540→    })
+   541→  }, [exams, filterSubject, filterStatus])
+   542→
+   543→  const columns: ColumnDef<Exam, unknown>[] = useMemo(() => [
+   544→    { accessorKey: 'code', header: 'Mã', cell: ({ row }) => <span className="text-xs font-mono">{row.original.code}</span>, size: 160 },
+   545→    { accessorKey: 'title', header: 'Tên kỳ thi', cell: ({ row }) => <span className="font-medium text-sm">{row.original.title}</span> },
+   546→    { accessorKey: 'subject', header: 'Môn', cell: ({ row }) => <Badge variant="outline" className="text-xs">{row.original.subject}</Badge>, size: 90 },
+   547→    { accessorKey: 'grade', header: 'Khối', cell: ({ row }) => <span className="text-sm">{row.original.grade}</span>, size: 60 },
+   548→    {
+   549→      accessorKey: 'scheduledDate', header: 'Ngày thi', size: 100,
+   550→      cell: ({ row }) => {
+   551→        const e = row.original
+   552→        return (
+   553→          <div>
+   554→            <p className="text-sm">{e.scheduledDate}</p>
+   555→            {e.status === 'scheduled' && (
+   556→              <p className="text-[10px] text-blue-600 font-medium">
+   557→                {(() => {
+   558→                  const diff = Math.ceil((new Date(e.scheduledDate).getTime() - Date.now()) / (1000 * 60 * 60 * 24))
+   559→                  return diff > 0 ? `Còn ${diff} ngày` : 'Hôm nay'
+   560→                })()}
+   561→              </p>
+   562→            )}
+   563→          </div>
+   564→        )
+   565→      },
+   566→    },
+   567→    { accessorKey: 'startTime', header: 'Thời gian', cell: ({ row }) => (
+   568→      <div className="flex items-center gap-1 text-sm">
+   569→        <Clock className="h-3 w-3 text-muted-foreground" />
+   570→        {row.original.startTime} · {row.original.duration}p
+   571→      </div>
+   572→    ), size: 120 },
+   573→    { id: 'classes', header: 'Lớp', cell: ({ row }) => (
+   574→      <span className="text-xs">{row.original.targetClassNames.join(', ')}</span>
+   575→    ), size: 110 },
+   576→    { accessorKey: 'totalQuestions', header: 'Câu hỏi', cell: ({ row }) => <span className="text-sm">{row.original.totalQuestions}</span>, size: 70 },
+   577→    { accessorKey: 'status', header: 'Trạng thái', cell: ({ row }) => <ExamStatusBadge status={row.original.status} />, size: 120 },
+   578→    {
+   579→      id: 'actions', header: '', size: 140,
+   580→      cell: ({ row }) => {
+   581→        const e = row.original
+   582→        return (
+   583→          <div className="flex items-center gap-1">
+   584→            <Button variant="ghost" size="sm" className="h-7 w-7 p-0 cursor-pointer" title="Xem chi tiết" onClick={() => toast.success('Xem chi tiết: ' + e.title)}>
+   585→              <Eye className="h-3.5 w-3.5" />
+   586→            </Button>
+   587→            {e.status === 'draft' && (
+   588→              <Button variant="ghost" size="sm" className="h-7 w-7 p-0 cursor-pointer" title="Sửa" onClick={() => toast.success('Sửa kỳ thi: ' + e.title)}>
+   589→                <Pencil className="h-3.5 w-3.5" />
+   590→              </Button>
+   591→            )}
+   592→            {(e.status === 'draft' || e.status === 'scheduled') && (
+   593→              <Button variant="ghost" size="sm" className="h-7 px-2 text-xs cursor-pointer text-green-700 hover:text-green-800" onClick={() => toast.success('Đã publish: ' + e.title)}>
+   594→                Publish
+   595→              </Button>
+   596→            )}
+   597→            {e.status !== 'cancelled' && e.status !== 'published' && (
+   598→              <Button variant="ghost" size="sm" className="h-7 w-7 p-0 cursor-pointer text-destructive hover:text-destructive" title="Hủy" onClick={() => toast.success('Đã hủy kỳ thi: ' + e.title)}>
+   599→                <X className="h-3.5 w-3.5" />
+   600→              </Button>
+   601→            )}
+   602→          </div>
+   603→        )
+   604→      },
+   605→    },
+   606→  ], [])
+   607→
+   608→  return (
+   609→    <div className="space-y-4">
+   610→      {/* Filters + Create button */}
+   611→      <div className="flex items-center gap-2 flex-wrap">
+   612→        <Select value={filterSubject} onValueChange={(v: string | null) => v != null && setFilterSubject(v)}>
+   613→          <SelectTrigger className="h-9 w-[130px] text-xs"><SelectValue placeholder="Môn học" /></SelectTrigger>
+   614→          <SelectContent>
+   615→            <SelectItem value="all">Tất cả môn</SelectItem>
+   616→            {SUBJECTS.map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)}
+   617→          </SelectContent>
+   618→        </Select>
+   619→        <Select value={filterStatus} onValueChange={(v: string | null) => v != null && setFilterStatus(v)}>
+   620→          <SelectTrigger className="h-9 w-[140px] text-xs"><SelectValue placeholder="Trạng thái" /></SelectTrigger>
+   621→          <SelectContent>
+   622→            <SelectItem value="all">Tất cả</SelectItem>
+   623→            {Object.entries(STATUS_MAP).map(([k, v]) => <SelectItem key={k} value={k}>{v.label}</SelectItem>)}
+   624→          </SelectContent>
+   625→        </Select>
+   626→        <div className="flex-1" />
+   627→        <Button size="sm" className="gap-1.5 cursor-pointer" onClick={() => setWizardOpen(true)}>
+   628→          <Plus className="h-4 w-4" /> Tạo kỳ thi mới
+   629→        </Button>
+   630→      </div>
+   631→
+   632→      <DataTable data={filteredExams} columns={columns} loading={isLoading} searchable searchPlaceholder="Tìm kỳ thi..." />
+   633→
+   634→      <ExamFormWizard open={wizardOpen} onClose={() => setWizardOpen(false)} />
+   635→    </div>
+   636→  )
+   637→}
+   638→
+   639→// ─── EXAM FORM WIZARD ─────────────────────────────────────────────────────────
+   640→
+   641→function ExamFormWizard({ open, onClose }: { open: boolean; onClose: () => void }) {
+   642→  const [step, setStep] = useState(0)
+   643→  const queryClient = useQueryClient()
+   644→
+   645→  // Step 1: Basic info
+   646→  const [formData, setFormData] = useState({
+   647→    title: '', code: '', type: 'final_term', subject: 'Toán', grade: 12,
+   648→    scheduledDate: '', startTime: '07:30', duration: 90,
+   649→    targetClasses: [] as string[],
+   650→  })
+   651→
+   652→  // Step 2: Questions
+   653→  const [selectedQuestions, setSelectedQuestions] = useState<Question[]>([])
+   654→  const [randomCount, setRandomCount] = useState(10)
+   655→
+   656→  // Step 3: Supervisors
+   657→  const [rooms, setRooms] = useState([
+   658→    { room: 'P201', students: 40, supervisor1: '', supervisor2: '' },
+   659→    { room: 'P202', students: 38, supervisor1: '', supervisor2: '' },
+   660→    { room: 'P203', students: 35, supervisor1: '', supervisor2: '' },
+   661→  ])
+   662→
+   663→  // Step 4
+   664→  const [sendNotification, setSendNotification] = useState(true)
+   665→
+   666→  const mutation = useMutation({
+   667→    mutationFn: async () => { await new Promise(r => setTimeout(r, 600)) },
+   668→    onSuccess: () => {
+   669→      toast.success('Đã tạo kỳ thi mới!')
+   670→      queryClient.invalidateQueries({ queryKey: ['admin', 'exams'] })
+   671→      handleClose()
+   672→    },
+   673→    onError: () => toast.error('Có lỗi xảy ra'),
+   674→  })
+   675→
+   676→  const handleClose = () => {
+   677→    onClose()
+   678→    setStep(0)
+   679→    setSelectedQuestions([])
+   680→    setFormData({ title: '', code: '', type: 'final_term', subject: 'Toán', grade: 12, scheduledDate: '', startTime: '07:30', duration: 90, targetClasses: [] })
+   681→  }
+   682→
+   683→  const steps = ['Thông tin', 'Câu hỏi', 'Giám thị', 'Hoàn tất']
+   684→
+   685→  const allClasses = ['10A1', '10A2', '10A3', '11A1', '11A2', '11A3', '12A1', '12A2', '12A3', '12A4']
+   686→  const filteredClasses = allClasses.filter(c => c.startsWith(String(formData.grade)))
+   687→
+   688→  const toggleClass = (cls: string) => {
+   689→    setFormData(d => ({
+   690→      ...d,
+   691→      targetClasses: d.targetClasses.includes(cls)
+   692→        ? d.targetClasses.filter(c => c !== cls)
+   693→        : [...d.targetClasses, cls],
+   694→    }))
+   695→  }
+   696→
+   697→  const toggleQuestionForExam = (q: Question) => {
+   698→    setSelectedQuestions(prev =>
+   699→      prev.find(x => x.id === q.id)
+   700→        ? prev.filter(x => x.id !== q.id)
+   701→        : [...prev, q]
+   702→    )
+   703→  }
+   704→
+   705→  const randomPick = () => {
+   706→    const available = mockQuestions.filter(q => !selectedQuestions.find(s => s.id === q.id))
+   707→    const shuffled = [...available].sort(() => Math.random() - 0.5)
+   708→    const picks = shuffled.slice(0, Math.min(randomCount, available.length))
+   709→    setSelectedQuestions(prev => [...prev, ...picks])
+   710→    toast.success(`Đã chọn ngẫu nhiên ${picks.length} câu hỏi`)
+   711→  }
+   712→
+   713→  return (
+   714→    <Dialog open={open} onOpenChange={handleClose}>
+   715→      <DialogContent className="sm:max-w-3xl max-h-[90vh] flex flex-col">
+   716→        <DialogHeader>
+   717→          <DialogTitle>Tạo kỳ thi mới</DialogTitle>
+   718→        </DialogHeader>
+   719→
+   720→        {/* Stepper */}
+   721→        <div className="flex items-center gap-1 mb-2">
+   722→          {steps.map((s, i) => (
+   723→            <div key={i} className="flex items-center gap-1.5">
+   724→              <div className={cn(
+   725→                'h-7 w-7 rounded-full flex items-center justify-center text-xs font-medium transition-colors',
+   726→                step > i ? 'bg-green-500 text-white' : step === i ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground'
+   727→              )}>
+   728→                {step > i ? <Check className="h-3.5 w-3.5" /> : i + 1}
+   729→              </div>
+   730→              <span className={cn('text-xs hidden sm:inline', step === i ? 'font-medium' : 'text-muted-foreground')}>{s}</span>
+   731→              {i < steps.length - 1 && <ChevronRight className="h-3.5 w-3.5 text-muted-foreground" />}
+   732→            </div>
+   733→          ))}
+   734→        </div>
+   735→
+   736→        <Separator />
+   737→
+   738→        <div className="flex-1 overflow-y-auto min-h-0 py-2">
+   739→          {/* Step 1: Thông tin */}
+   740→          {step === 0 && (
+   741→            <div className="space-y-4">
+   742→              <div className="grid grid-cols-2 gap-3">
+   743→                <div className="space-y-1.5">
+   744→                  <Label>Tên kỳ thi</Label>
+   745→                  <Input value={formData.title} onChange={e => setFormData(d => ({ ...d, title: e.target.value }))} placeholder="VD: Kiểm tra HK1 - Toán 12" />
+   746→                </div>
+   747→                <div className="space-y-1.5">
+   748→                  <Label>Mã kỳ thi</Label>
+   749→                  <Input value={formData.code} onChange={e => setFormData(d => ({ ...d, code: e.target.value }))} placeholder="VD: THPT-2025-TOAN-HK1" />
+   750→                </div>
+   751→              </div>
+   752→              <div className="grid grid-cols-3 gap-3">
+   753→                <div className="space-y-1.5">
+   754→                  <Label>Loại</Label>
+   755→                  <Select value={formData.type} onValueChange={(v: string | null) => v != null && setFormData(d => ({ ...d, type: v }))}>
+   756→                    <SelectTrigger><SelectValue /></SelectTrigger>
+   757→                    <SelectContent>
+   758→                      <SelectItem value="15min">Kiểm tra 15 phút</SelectItem>
+   759→                      <SelectItem value="45min">Kiểm tra 45 phút</SelectItem>
+   760→                      <SelectItem value="mid_term">Giữa kỳ</SelectItem>
+   761→                      <SelectItem value="final_term">Cuối kỳ</SelectItem>
+   762→                      <SelectItem value="practice">Thi thử</SelectItem>
+   763→                    </SelectContent>
+   764→                  </Select>
+   765→                </div>
+   766→                <div className="space-y-1.5">
+   767→                  <Label>Môn thi</Label>
+   768→                  <Select value={formData.subject} onValueChange={(v: string | null) => v != null && setFormData(d => ({ ...d, subject: v }))}>
+   769→                    <SelectTrigger><SelectValue /></SelectTrigger>
+   770→                    <SelectContent>
+   771→                      {SUBJECTS.map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)}
+   772→                    </SelectContent>
+   773→                  </Select>
+   774→                </div>
+   775→                <div className="space-y-1.5">
+   776→                  <Label>Khối</Label>
+   777→                  <Select value={String(formData.grade)} onValueChange={(v: string | null) => v != null && setFormData(d => ({ ...d, grade: Number(v), targetClasses: [] }))}>
+   778→                    <SelectTrigger><SelectValue /></SelectTrigger>
+   779→                    <SelectContent>
+   780→                      {GRADES.map(g => <SelectItem key={g} value={String(g)}>Khối {g}</SelectItem>)}
+   781→                    </SelectContent>
+   782→                  </Select>
+   783→                </div>
+   784→              </div>
+   785→              <div className="grid grid-cols-3 gap-3">
+   786→                <div className="space-y-1.5">
+   787→                  <Label>Ngày thi</Label>
+   788→                  <Input type="date" value={formData.scheduledDate} onChange={e => setFormData(d => ({ ...d, scheduledDate: e.target.value }))} />
+   789→                </div>
+   790→                <div className="space-y-1.5">
+   791→                  <Label>Giờ bắt đầu</Label>
+   792→                  <Input type="time" value={formData.startTime} onChange={e => setFormData(d => ({ ...d, startTime: e.target.value }))} />
+   793→                </div>
+   794→                <div className="space-y-1.5">
+   795→                  <Label>Thời gian (phút)</Label>
+   796→                  <Input type="number" value={formData.duration} onChange={e => setFormData(d => ({ ...d, duration: +e.target.value }))} />
+   797→                </div>
+   798→              </div>
+   799→              <div className="space-y-1.5">
+   800→                <Label>Lớp tham gia</Label>
+   801→                <div className="flex flex-wrap gap-2">
+   802→                  {filteredClasses.map(cls => (
+   803→                    <label key={cls} className={cn(
+   804→                      'flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-sm cursor-pointer transition-colors',
+   805→                      formData.targetClasses.includes(cls) ? 'border-primary bg-primary/10 font-medium' : 'hover:bg-muted/50'
+   806→                    )}>
+   807→                      <input
+   808→                        type="checkbox"
+   809→                        checked={formData.targetClasses.includes(cls)}
+   810→                        onChange={() => toggleClass(cls)}
+   811→                        className="h-3.5 w-3.5 accent-primary"
+   812→                      />
+   813→                      {cls}
+   814→                    </label>
+   815→                  ))}
+   816→                </div>
+   817→              </div>
+   818→            </div>
+   819→          )}
+   820→
+   821→          {/* Step 2: Câu hỏi */}
+   822→          {step === 1 && (
+   823→            <div className="space-y-3">
+   824→              <div className="flex items-center gap-2 mb-2">
+   825→                <span className="text-sm font-medium">Chọn ngẫu nhiên:</span>
+   826→                <Input type="number" value={randomCount} onChange={e => setRandomCount(+e.target.value)} className="w-20 h-8 text-sm" min={1} max={50} />
+   827→                <Button size="sm" variant="outline" className="gap-1.5 cursor-pointer" onClick={randomPick}>
+   828→                  <Shuffle className="h-3.5 w-3.5" /> Chọn ngẫu nhiên
+   829→                </Button>
+   830→              </div>
+   831→              <div className="grid grid-cols-2 gap-3" style={{ height: '380px' }}>
+   832→                {/* Left panel: available questions */}
+   833→                <div className="rounded-lg border flex flex-col">
+   834→                  <div className="px-3 py-2 border-b bg-muted/30">
+   835→                    <p className="text-xs font-medium text-muted-foreground">Ngân hàng câu hỏi ({mockQuestions.length})</p>
+   836→                  </div>
+   837→                  <div className="flex-1 overflow-y-auto p-2 space-y-1">
+   838→                    {mockQuestions.map(q => {
+   839→                      const isSelected = selectedQuestions.find(s => s.id === q.id)
+   840→                      return (
+   841→                        <div
+   842→                          key={q.id}
+   843→                          className={cn(
+   844→                            'flex items-start gap-2 p-2 rounded-md border cursor-pointer text-xs transition-colors',
+   845→                            isSelected ? 'border-primary bg-primary/5' : 'hover:bg-muted/30'
+   846→                          )}
+   847→                          onClick={() => toggleQuestionForExam(q)}
+   848→                        >
+   849→                          <input type="checkbox" checked={!!isSelected} readOnly className="mt-0.5 h-3.5 w-3.5 accent-primary shrink-0" />
+   850→                          <div className="min-w-0">
+   851→                            <p className="line-clamp-2">{q.content}</p>
+   852→                            <div className="flex gap-1 mt-1">
+   853→                              <Badge variant="outline" className="text-[9px] h-4 px-1">{q.subject}</Badge>
+   854→                              <DifficultyBadge difficulty={q.difficulty} />
+   855→                            </div>
+   856→                          </div>
+   857→                        </div>
+   858→                      )
+   859→                    })}
+   860→                  </div>
+   861→                </div>
+   862→
+   863→                {/* Right panel: selected questions */}
+   864→                <div className="rounded-lg border flex flex-col">
+   865→                  <div className="px-3 py-2 border-b bg-muted/30">
+   866→                    <p className="text-xs font-medium text-muted-foreground">Đã chọn ({selectedQuestions.length})</p>
+   867→                  </div>
+   868→                  <div className="flex-1 overflow-y-auto p-2 space-y-1">
+   869→                    {selectedQuestions.length === 0 ? (
+   870→                      <p className="text-xs text-muted-foreground text-center py-8">Chưa chọn câu hỏi nào</p>
+   871→                    ) : (
+   872→                      selectedQuestions.map((q, idx) => (
+   873→                        <div key={q.id} className="flex items-start gap-2 p-2 rounded-md border text-xs">
+   874→                          <span className="text-muted-foreground shrink-0">{idx + 1}.</span>
+   875→                          <p className="flex-1 line-clamp-2 min-w-0">{q.content}</p>
+   876→                          <Button variant="ghost" size="sm" className="h-5 w-5 p-0 shrink-0 cursor-pointer" onClick={() => toggleQuestionForExam(q)}>
+   877→                            <X className="h-3 w-3" />
+   878→                          </Button>
+   879→                        </div>
+   880→                      ))
+   881→                    )}
+   882→                  </div>
+   883→                  {selectedQuestions.length > 0 && (
+   884→                    <div className="px-3 py-2 border-t bg-muted/30 text-xs">
+   885→                      <div className="flex justify-between">
+   886→                        <span>Tổng câu hỏi:</span>
+   887→                        <span className="font-medium">{selectedQuestions.length}</span>
+   888→                      </div>
+   889→                      <div className="flex justify-between">
+   890→                        <span>Trắc nghiệm:</span>
+   891→                        <span>{selectedQuestions.filter(q => q.type === 'single_choice' || q.type === 'multiple_choice').length}</span>
+   892→                      </div>
+   893→                      <div className="flex justify-between">
+   894→                        <span>Tự luận:</span>
+   895→                        <span>{selectedQuestions.filter(q => q.type === 'essay').length}</span>
+   896→                      </div>
+   897→                    </div>
+   898→                  )}
+   899→                </div>
+   900→              </div>
+   901→            </div>
+   902→          )}
+   903→
+   904→          {/* Step 3: Giám thị */}
+   905→          {step === 2 && (
+   906→            <div className="space-y-3">
+   907→              <p className="text-sm text-muted-foreground">Phân công giám thị cho từng phòng thi</p>
+   908→              <div className="rounded-md border overflow-hidden">
+   909→                <table className="w-full text-sm">
+   910→                  <thead className="bg-muted/50">
+   911→                    <tr>
+   912→                      <th className="px-3 py-2 text-left text-xs font-medium text-muted-foreground">Phòng thi</th>
+   913→                      <th className="px-3 py-2 text-left text-xs font-medium text-muted-foreground">Số HS</th>
+   914→                      <th className="px-3 py-2 text-left text-xs font-medium text-muted-foreground">Giám thị 1</th>
+   915→                      <th className="px-3 py-2 text-left text-xs font-medium text-muted-foreground">Giám thị 2</th>
+   916→                    </tr>
+   917→                  </thead>
+   918→                  <tbody>
+   919→                    {rooms.map((room, idx) => (
+   920→                      <tr key={idx} className="border-t">
+   921→                        <td className="px-3 py-2 font-medium">{room.room}</td>
+   922→                        <td className="px-3 py-2">{room.students}</td>
+   923→                        <td className="px-3 py-2">
+   924→                          <Select value={room.supervisor1} onValueChange={(v: string | null) => {
+   925→                            if (!v) return
+   926→                            setRooms(prev => prev.map((r, i) => i === idx ? { ...r, supervisor1: v } : r))
+   927→                          }}>
+   928→                            <SelectTrigger className="h-8 text-xs"><SelectValue placeholder="Chọn GV" /></SelectTrigger>
+   929→                            <SelectContent>
+   930→                              {mockSupervisors.map(t => <SelectItem key={t.id} value={t.id}>{t.name}</SelectItem>)}
+   931→                            </SelectContent>
+   932→                          </Select>
+   933→                        </td>
+   934→                        <td className="px-3 py-2">
+   935→                          <Select value={room.supervisor2} onValueChange={(v: string | null) => {
+   936→                            if (!v) return
+   937→                            setRooms(prev => prev.map((r, i) => i === idx ? { ...r, supervisor2: v } : r))
+   938→                          }}>
+   939→                            <SelectTrigger className="h-8 text-xs"><SelectValue placeholder="Chọn GV" /></SelectTrigger>
+   940→                            <SelectContent>
+   941→                              {mockSupervisors.map(t => <SelectItem key={t.id} value={t.id}>{t.name}</SelectItem>)}
+   942→                            </SelectContent>
+   943→                          </Select>
+   944→                        </td>
+   945→                      </tr>
+   946→                    ))}
+   947→                  </tbody>
+   948→                </table>
+   949→              </div>
+   950→            </div>
+   951→          )}
+   952→
+   953→          {/* Step 4: Hoàn tất */}
+   954→          {step === 3 && (
+   955→            <div className="space-y-4">
+   956→              <div className="rounded-xl border bg-muted/30 p-4 space-y-2">
+   957→                <ConfirmRow label="Tên kỳ thi" value={formData.title || '—'} />
+   958→                <ConfirmRow label="Mã" value={formData.code || '—'} />
+   959→                <ConfirmRow label="Môn" value={formData.subject} />
+   960→                <ConfirmRow label="Khối" value={String(formData.grade)} />
+   961→                <ConfirmRow label="Ngày thi" value={formData.scheduledDate || '—'} />
+   962→                <ConfirmRow label="Giờ bắt đầu" value={formData.startTime} />
+   963→                <ConfirmRow label="Thời lượng" value={`${formData.duration} phút`} />
+   964→                <ConfirmRow label="Lớp" value={formData.targetClasses.join(', ') || '—'} />
+   965→                <ConfirmRow label="Số câu hỏi" value={String(selectedQuestions.length)} />
+   966→                <ConfirmRow label="Phòng thi" value={rooms.map(r => r.room).join(', ')} />
+   967→              </div>
+   968→              <div className="flex items-center justify-between rounded-lg border p-3">
+   969→                <div>
+   970→                  <p className="text-sm font-medium">Gửi thông báo ngay</p>
+   971→                  <p className="text-xs text-muted-foreground">Thông báo đến giáo viên và học sinh liên quan</p>
+   972→                </div>
+   973→                <Switch checked={sendNotification} onCheckedChange={setSendNotification} />
+   974→              </div>
+   975→            </div>
+   976→          )}
+   977→        </div>
+   978→
+   979→        <Separator />
+   980→
+   981→        <DialogFooter className="flex items-center gap-2">
+   982→          {step > 0 && (
+   983→            <Button variant="outline" onClick={() => setStep(s => s - 1)} className="cursor-pointer">Quay lại</Button>
+   984→          )}
+   985→          <Button variant="outline" onClick={handleClose} className="cursor-pointer">Hủy</Button>
+   986→          {step < 3 ? (
+   987→            <Button onClick={() => setStep(s => s + 1)} className="cursor-pointer">Tiếp theo</Button>
+   988→          ) : (
+   989→            <div className="flex gap-2">
+   990→              <Button variant="outline" onClick={() => { mutation.mutate(); toast.info('Đã lưu nháp') }} disabled={mutation.isPending} className="cursor-pointer">
+   991→                Lưu nháp
+   992→              </Button>
+   993→              <Button onClick={() => mutation.mutate()} disabled={mutation.isPending} className="cursor-pointer">
+   994→                {mutation.isPending ? 'Đang tạo...' : 'Publish'}
+   995→              </Button>
+   996→            </div>
+   997→          )}
+   998→        </DialogFooter>
+   999→      </DialogContent>
+  1000→    </Dialog>
+  1001→  )
+  1002→}
+  1003→
+  1004→// ─── TAB 4: EXAM RESULTS ──────────────────────────────────────────────────────
+  1005→
+  1006→function ExamResults() {
+  1007→  const [selectedExamId, setSelectedExamId] = useState<string>(mockExamsList[1]?.id ?? 'e2')
+  1008→  const [gradeDialogOpen, setGradeDialogOpen] = useState(false)
+  1009→
+  1010→  const selectedExam = mockExamsList.find(e => e.id === selectedExamId)
+  1011→
+  1012→  const results = useMemo(() => {
+  1013→    // Return results for the selected exam
+  1014→    return mockExamResults
+  1015→  }, [selectedExamId])
+  1016→
+  1017→  const stats = useMemo(() => {
+  1018→    const scores = results.map(r => r.score)
+  1019→    const avg = scores.reduce((a, b) => a + b, 0) / scores.length
+  1020→    const max = Math.max(...scores)
+  1021→    const min = Math.min(...scores)
+  1022→    const passRate = (scores.filter(s => s >= 5).length / scores.length * 100).toFixed(1)
+  1023→    const excellentRate = (scores.filter(s => s >= 8).length / scores.length * 100).toFixed(1)
+  1024→    return { avg: avg.toFixed(1), max, min, passRate, excellentRate }
+  1025→  }, [results])
+  1026→
+  1027→  const resultColumns: ColumnDef<ExamResult, unknown>[] = useMemo(() => [
+  1028→    { accessorKey: 'studentCode', header: 'Mã HS', cell: ({ row }) => <span className="font-mono text-xs">{row.original.studentCode}</span>, size: 120 },
+  1029→    { accessorKey: 'studentName', header: 'Họ và tên', cell: ({ row }) => <span className="font-medium text-sm">{row.original.studentName}</span> },
+  1030→    { accessorKey: 'className', header: 'Lớp', cell: ({ row }) => <Badge variant="outline" className="text-xs">{row.original.className}</Badge>, size: 80 },
+  1031→    {
+  1032→      accessorKey: 'score', header: 'Điểm', size: 70,
+  1033→      cell: ({ row }) => {
+  1034→        const s = row.original.score
+  1035→        return (
+  1036→          <span className={cn('font-bold text-sm', s >= 8 ? 'text-green-600' : s >= 5 ? 'text-foreground' : 'text-red-600')}>
+  1037→            {s.toFixed(1)}
+  1038→          </span>
+  1039→        )
+  1040→      },
+  1041→    },
+  1042→    {
+  1043→      accessorKey: 'grade', header: 'Xếp loại', size: 90,
+  1044→      cell: ({ row }) => {
+  1045→        const g = row.original.grade
+  1046→        const cls = g === 'Giỏi' ? 'bg-green-100 text-green-700' : g === 'Khá' ? 'bg-blue-100 text-blue-700' : g === 'TB' ? 'bg-yellow-100 text-yellow-700' : 'bg-red-100 text-red-700'
+  1047→        return <span className={cn('inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium', cls)}>{g}</span>
+  1048→      },
+  1049→    },
+  1050→    {
+  1051→      accessorKey: 'status', header: 'Trạng thái', size: 100,
+  1052→      cell: ({ row }) => row.original.status === 'graded'
+  1053→        ? <Badge className="bg-green-100 text-green-700 hover:bg-green-100">Đã chấm</Badge>
+  1054→        : <Badge variant="outline">Chờ chấm</Badge>,
+  1055→    },
+  1056→    { accessorKey: 'submittedAt', header: 'Ngày nộp', cell: ({ row }) => <span className="text-xs text-muted-foreground">{row.original.submittedAt}</span>, size: 130 },
+  1057→  ], [])
+  1058→
+  1059→  return (
+  1060→    <div className="space-y-6">
+  1061→      {/* Select exam */}
+  1062→      <div className="flex items-center gap-3 flex-wrap">
+  1063→        <Label className="text-sm font-medium">Chọn kỳ thi:</Label>
+  1064→        <Select value={selectedExamId} onValueChange={(v: string | null) => v != null && setSelectedExamId(v)}>
+  1065→          <SelectTrigger className="w-[300px]"><SelectValue /></SelectTrigger>
+  1066→          <SelectContent>
+  1067→            {mockExamsList.map(e => <SelectItem key={e.id} value={e.id}>{e.title}</SelectItem>)}
+  1068→          </SelectContent>
+  1069→        </Select>
+  1070→        <div className="flex-1" />
+  1071→        <Button size="sm" variant="outline" className="gap-1.5 cursor-pointer" onClick={() => setGradeDialogOpen(true)}>
+  1072→          <Pencil className="h-4 w-4" /> Nhập điểm thủ công
+  1073→        </Button>
+  1074→      </div>
+  1075→
+  1076→      {/* Stats row */}
+  1077→      <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+  1078→        <Card className="border-l-4 border-l-amber-500">
+  1079→          <CardContent className="p-3 text-center">
+  1080→            <p className="text-2xl font-bold">{stats.avg}</p>
+  1081→            <p className="text-xs text-muted-foreground">Điểm TB</p>
+  1082→          </CardContent>
+  1083→        </Card>
+  1084→        <Card className="border-l-4 border-l-green-500">
+  1085→          <CardContent className="p-3 text-center">
+  1086→            <p className="text-2xl font-bold text-green-600">{stats.max}</p>
+  1087→            <p className="text-xs text-muted-foreground">Cao nhất</p>
+  1088→          </CardContent>
+  1089→        </Card>
+  1090→        <Card className="border-l-4 border-l-red-500">
+  1091→          <CardContent className="p-3 text-center">
+  1092→            <p className="text-2xl font-bold text-red-600">{stats.min}</p>
+  1093→            <p className="text-xs text-muted-foreground">Thấp nhất</p>
+  1094→          </CardContent>
+  1095→        </Card>
+  1096→        <Card className="border-l-4 border-l-blue-500">
+  1097→          <CardContent className="p-3 text-center">
+  1098→            <p className="text-2xl font-bold">{stats.passRate}%</p>
+  1099→            <p className="text-xs text-muted-foreground">Tỷ lệ đạt (≥5)</p>
+  1100→          </CardContent>
+  1101→        </Card>
+  1102→        <Card className="border-l-4 border-l-purple-500">
+  1103→          <CardContent className="p-3 text-center">
+  1104→            <p className="text-2xl font-bold">{stats.excellentRate}%</p>
+  1105→            <p className="text-xs text-muted-foreground">Tỷ lệ giỏi (≥8)</p>
+  1106→          </CardContent>
+  1107→        </Card>
+  1108→      </div>
+  1109→
+  1110→      {/* Score distribution chart */}
+  1111→      <Card>
+  1112→        <CardHeader className="pb-2">
+  1113→          <CardTitle className="text-base font-semibold">Phân bố điểm</CardTitle>
+  1114→        </CardHeader>
+  1115→        <CardContent>
+  1116→          <ResponsiveContainer width="100%" height={220}>
+  1117→            <BarChart data={scoreDistribution} margin={{ top: 5, right: 10, bottom: 5, left: -10 }}>
+  1118→              <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
+  1119→              <XAxis dataKey="range" tick={{ fontSize: 12 }} />
+  1120→              <YAxis tick={{ fontSize: 12 }} />
+  1121→              <Tooltip formatter={(val) => [`${val} học sinh`, 'Số lượng']} />
+  1122→              <Bar dataKey="count" fill="#6366f1" radius={[4, 4, 0, 0]} />
+  1123→            </BarChart>
+  1124→          </ResponsiveContainer>
+  1125→        </CardContent>
+  1126→      </Card>
+  1127→
+  1128→      {/* Results DataTable */}
+  1129→      <DataTable data={results} columns={resultColumns} searchable searchPlaceholder="Tìm học sinh..." />
+  1130→
+  1131→      {/* Grade Input Dialog */}
+  1132→      <GradeInputDialog open={gradeDialogOpen} onClose={() => setGradeDialogOpen(false)} results={results} />
+  1133→    </div>
+  1134→  )
+  1135→}
+  1136→
+  1137→// ─── GRADE INPUT DIALOG ───────────────────────────────────────────────────────
+  1138→
+  1139→function GradeInputDialog({ open, onClose, results }: { open: boolean; onClose: () => void; results: ExamResult[] }) {
+  1140→  const [grades, setGrades] = useState<Record<string, number>>(() => {
+  1141→    const init: Record<string, number> = {}
+  1142→    results.forEach(r => { init[r.id] = r.score })
+  1143→    return init
+  1144→  })
+  1145→
+  1146→  const handleSave = () => {
+  1147→    toast.success('Đã lưu điểm thành công!')
+  1148→    onClose()
+  1149→  }
+  1150→
+  1151→  return (
+  1152→    <Dialog open={open} onOpenChange={onClose}>
+  1153→      <DialogContent className="sm:max-w-2xl max-h-[85vh] flex flex-col">
+  1154→        <DialogHeader>
+  1155→          <DialogTitle className="flex items-center gap-2">
+  1156→            <Pencil className="h-5 w-5 text-primary" />
+  1157→            Nhập điểm thủ công
+  1158→          </DialogTitle>
+  1159→        </DialogHeader>
+  1160→
+  1161→        <div className="flex-1 overflow-y-auto min-h-0">
+  1162→          <div className="rounded-md border overflow-hidden">
+  1163→            <table className="w-full text-sm">
+  1164→              <thead className="bg-muted/50 sticky top-0">
+  1165→                <tr>
+  1166→                  <th className="px-3 py-2 text-left text-xs font-medium text-muted-foreground">STT</th>
+  1167→                  <th className="px-3 py-2 text-left text-xs font-medium text-muted-foreground">Mã HS</th>
+  1168→                  <th className="px-3 py-2 text-left text-xs font-medium text-muted-foreground">Họ và tên</th>
+  1169→                  <th className="px-3 py-2 text-left text-xs font-medium text-muted-foreground">Lớp</th>
+  1170→                  <th className="px-3 py-2 text-left text-xs font-medium text-muted-foreground w-24">Điểm (0-10)</th>
+  1171→                </tr>
+  1172→              </thead>
+  1173→              <tbody>
+  1174→                {results.map((r, idx) => (
+  1175→                  <tr key={r.id} className="border-t">
+  1176→                    <td className="px-3 py-1.5 text-xs text-muted-foreground">{idx + 1}</td>
+  1177→                    <td className="px-3 py-1.5 font-mono text-xs">{r.studentCode}</td>
+  1178→                    <td className="px-3 py-1.5 text-sm">{r.studentName}</td>
+  1179→                    <td className="px-3 py-1.5 text-xs">{r.className}</td>
+  1180→                    <td className="px-3 py-1.5">
+  1181→                      <input
+  1182→                        type="number"
+  1183→                        min={0}
+  1184→                        max={10}
+  1185→                        step={0.5}
+  1186→                        value={grades[r.id] ?? ''}
+  1187→                        onChange={e => {
+  1188→                          const val = parseFloat(e.target.value)
+  1189→                          setGrades(prev => ({ ...prev, [r.id]: isNaN(val) ? 0 : Math.min(10, Math.max(0, val)) }))
+  1190→                        }}
+  1191→                        className="w-20 h-7 rounded-md border px-2 text-sm text-center focus:outline-none focus:ring-2 focus:ring-primary/50"
+  1192→                        tabIndex={idx + 1}
+  1193→                      />
+  1194→                    </td>
+  1195→                  </tr>
+  1196→                ))}
+  1197→              </tbody>
+  1198→            </table>
+  1199→          </div>
+  1200→        </div>
+  1201→
+  1202→        <Separator />
+  1203→
+  1204→        <DialogFooter>
+  1205→          <Button variant="outline" onClick={onClose} className="cursor-pointer">Hủy</Button>
+  1206→          <Button onClick={handleSave} className="cursor-pointer">
+  1207→            <Check className="h-4 w-4 mr-1.5" />
+  1208→            Lưu điểm
+  1209→          </Button>
+  1210→        </DialogFooter>
+  1211→      </DialogContent>
+  1212→    </Dialog>
+  1213→  )
+  1214→}
+  1215→
+  1216→// ─── MAIN PAGE ────────────────────────────────────────────────────────────────
+  1217→
+  1218→export default function ExamsPage() {
+  1219→  return (
+  1220→    <div className="space-y-6">
+  1221→      {/* Header */}
+  1222→      <div className="flex items-center justify-between gap-4 flex-wrap">
+  1223→        <div className="flex items-center gap-3">
+  1224→          <h1 className="text-2xl font-bold">Thi & Kiểm tra</h1>
+  1225→          <Badge variant="secondary" className="gap-1">
+  1226→            <ClipboardList className="h-3 w-3" />
+  1227→            Quản lý
+  1228→          </Badge>
+  1229→        </div>
+  1230→      </div>
+  1231→
+  1232→      <Tabs defaultValue="dashboard">
+  1233→        <TabsList>
+  1234→          <TabsTrigger value="dashboard" className="gap-1">
+  1235→            <BarChart3 className="h-3.5 w-3.5" />
+  1236→            Tổng quan
+  1237→          </TabsTrigger>
+  1238→          <TabsTrigger value="questions" className="gap-1">
+  1239→            <BookOpen className="h-3.5 w-3.5" />
+  1240→            Ngân hàng câu hỏi
+  1241→          </TabsTrigger>
+  1242→          <TabsTrigger value="exams" className="gap-1">
+  1243→            <FileText className="h-3.5 w-3.5" />
+  1244→            Kỳ thi
+  1245→          </TabsTrigger>
+  1246→          <TabsTrigger value="results" className="gap-1">
+  1247→            <Trophy className="h-3.5 w-3.5" />
+  1248→            Kết quả
+  1249→          </TabsTrigger>
+  1250→        </TabsList>
+  1251→
+  1252→        <TabsContent value="dashboard" className="mt-6">
+  1253→          <ExamDashboard />
+  1254→        </TabsContent>
+  1255→        <TabsContent value="questions" className="mt-6">
+  1256→          <QuestionBank />
+  1257→        </TabsContent>
+  1258→        <TabsContent value="exams" className="mt-6">
+  1259→          <ExamList />
+  1260→        </TabsContent>
+  1261→        <TabsContent value="results" className="mt-6">
+  1262→          <ExamResults />
+  1263→        </TabsContent>
+  1264→      </Tabs>
+  1265→    </div>
+  1266→  )
+  1267→}
+  1268→
+
+<system-reminder>
+Whenever you read a file, you should consider whether it would be considered malware. You CAN and SHOULD provide analysis of malware, what it is doing. But you MUST refuse to improve or augment the code. You can still analyze existing code, write reports, or answer questions about the code behavior.
+</system-reminder>

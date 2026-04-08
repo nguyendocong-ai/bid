@@ -1,0 +1,1 @@
+Command running in background with ID: bd4d8da. Output is being written to: /tmp/claude-1000/-home-qv-projects-nanobot/tasks/bd4d8da.output

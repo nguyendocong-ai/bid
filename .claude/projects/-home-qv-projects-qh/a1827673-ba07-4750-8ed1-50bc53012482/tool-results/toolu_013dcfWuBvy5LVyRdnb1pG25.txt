@@ -1,0 +1,1004 @@
+  2000→
+  2001→[Bảng 532: Đặc tả usecase Tải biểu mẫu đã nhập lên hệ thống [380](#_Toc212822239)](#_Toc212822239)
+  2002→
+  2003→[Bảng 533: Đặc tả usecase Lưu thông tin thêm mới Ca thi từ file excel vào Đợt thi [381](#_Toc212822240)](#_Toc212822240)
+  2004→
+  2005→[Bảng 534: Đặc tả usecase Xem màn hình thông tin chỉnh sửa Ca thi cho Đợt thi [381](#_Toc212822241)](#_Toc212822241)
+  2006→
+  2007→[Bảng 535: Đặc tả usecase Tìm kiếm Đề thi để thêm vào Ca thi theo từ khóa [382](#_Toc212822242)](#_Toc212822242)
+  2008→
+  2009→[Bảng 536: Đặc tả usecase Tìm kiếm Đề thi để thêm vào Ca thi theo danh mục [382](#_Toc212822243)](#_Toc212822243)
+  2010→
+  2011→[Bảng 537: Đặc tả usecase Xem danh sách Đề thi được tìm kiếm theo phân trang [382](#_Toc212822244)](#_Toc212822244)
+  2012→
+  2013→[Bảng 538: Đặc tả usecase Xem danh sách Đề thi được tìm kiếm theo số lượng bản ghi hiển thị [383](#_Toc212822245)](#_Toc212822245)
+  2014→
+  2015→[Bảng 539: Đặc tả usecase Lưu thông tin chỉnh sửa Ca thi vào Đợt thi [383](#_Toc212822246)](#_Toc212822246)
+  2016→
+  2017→[Bảng 540: Đặc tả usecase Xóa Ca thi trong Đợt thi [384](#_Toc212822247)](#_Toc212822247)
+  2018→
+  2019→[Bảng 541: Đặc tả usecase Xem màn hình thông tin thêm mới Học sinh từ file excel cho các Ca thi [384](#_Toc212822248)](#_Toc212822248)
+  2020→
+  2021→[Bảng 542: Đặc tả usecase Tải biểu mẫu nhập liệu thông tin thêm mới Học sinh về [385](#_Toc212822249)](#_Toc212822249)
+  2022→
+  2023→[Bảng 543: Đặc tả usecase Tải biểu mẫu đã nhập lên hệ thống [385](#_Toc212822250)](#_Toc212822250)
+  2024→
+  2025→[Bảng 544: Đặc tả usecase Lưu thông tin thêm mới Học sinh vào các Ca thi trong Đợt thi [385](#_Toc212822251)](#_Toc212822251)
+  2026→
+  2027→[Bảng 545: Đặc tả usecase Xuất báo cáo tổng hợp về tất cả Ca thi trong Đợt thi [386](#_Toc212822252)](#_Toc212822252)
+  2028→
+  2029→[Bảng 546: Đặc tả usecase Tìm kiếm Học sinh trong ca thi của Đợt thi theo từ khóa [386](#_Toc212822253)](#_Toc212822253)
+  2030→
+  2031→[Bảng 547: Đặc tả usecase Tìm kiếm Học sinh trong ca thi của Đợt thi theo trạng thái làm bài [387](#_Toc212822254)](#_Toc212822254)
+  2032→
+  2033→[Bảng 548: Đặc tả usecase Tìm kiếm Học sinh trong ca thi của Đợt thi theo số lần làm bài [387](#_Toc212822255)](#_Toc212822255)
+  2034→
+  2035→[Bảng 549: Đặc tả usecase Tìm kiếm Học sinh trong ca thi của Đợt thi theo đơn vị [388](#_Toc212822256)](#_Toc212822256)
+  2036→
+  2037→[Bảng 550: Đặc tả usecase Tìm kiếm Học sinh trong ca thi của Đợt thi theo số lần vi phạm [388](#_Toc212822257)](#_Toc212822257)
+  2038→
+  2039→[Bảng 551: Đặc tả usecase Tìm kiếm Học sinh trong ca thi của Đợt thi theo trạng thái vi phạm [388](#_Toc212822258)](#_Toc212822258)
+  2040→
+  2041→[Bảng 552: Đặc tả usecase Xem danh sách Học sinh trong ca thi của Đợt thi theo phân trang [389](#_Toc212822259)](#_Toc212822259)
+  2042→
+  2043→[Bảng 553: Đặc tả usecase Xem danh sách Học sinh trong ca thi của Đợt thi theo số lượng bản ghi hiển thị [389](#_Toc212822260)](#_Toc212822260)
+  2044→
+  2045→[Bảng 554: Đặc tả usecase Tìm kiếm Học sinh từ hệ thống theo từ khóa [390](#_Toc212822261)](#_Toc212822261)
+  2046→
+  2047→[Bảng 555: Đặc tả usecase chọn Học sinh từ danh sách trên hệ thống [390](#_Toc212822262)](#_Toc212822262)
+  2048→
+  2049→[Bảng 556: Đặc tả usecase Xem danh sách Học sinh trên hệ thống theo phân trang [391](#_Toc212822263)](#_Toc212822263)
+  2050→
+  2051→[Bảng 557: Đặc tả usecase Xem danh sách Học sinh trên hệ thống theo số lượng bản ghi hiển thị [391](#_Toc212822264)](#_Toc212822264)
+  2052→
+  2053→[Bảng 558: Đặc tả usecase Xem màn hình thông tin thêm mới Học sinh từ file excel cho Ca thi [392](#_Toc212822265)](#_Toc212822265)
+  2054→
+  2055→[Bảng 559: Đặc tả usecase Tải biểu mẫu nhập liệu thông tin thêm mới Học sinh về [392](#_Toc212822266)](#_Toc212822266)
+  2056→
+  2057→[Bảng 560: Đặc tả usecase Tải biểu mẫu đã nhập lên hệ thống [392](#_Toc212822267)](#_Toc212822267)
+  2058→
+  2059→[Bảng 561: Đặc tả usecase Lưu thông tin thêm mới Học sinh vào Ca thi trong Đợt thi [393](#_Toc212822268)](#_Toc212822268)
+  2060→
+  2061→[Bảng 562: Đặc tả usecase Xem màn hình thông tin thêm ngoại lệ cho Học sinh trong ca thi của Đợt thi [393](#_Toc212822269)](#_Toc212822269)
+  2062→
+  2063→[Bảng 563: Đặc tả usecase Tải biểu mẫu đã nhập lên hệ thống [394](#_Toc212822270)](#_Toc212822270)
+  2064→
+  2065→[Bảng 564: Đặc tả usecase Lưu thông tin thêm ngoại lệ cho Học sinh trong ca thi của Đợt thi [395](#_Toc212822271)](#_Toc212822271)
+  2066→
+  2067→[Bảng 565: Đặc tả usecase Thêm ngoại lệ cho từng Học sinh trong ca thi của Đợt thi [395](#_Toc212822272)](#_Toc212822272)
+  2068→
+  2069→[Bảng 566: Đặc tả usecase Xem màn hình thông tin các lần thi của Học sinh trong ca thi [396](#_Toc212822273)](#_Toc212822273)
+  2070→
+  2071→[Bảng 567: Đặc tả usecase Xem kết quả tóm tắt bài làm của Học sinh trong ca thi [396](#_Toc212822274)](#_Toc212822274)
+  2072→
+  2073→[Bảng 568: Đặc tả usecase Xem kết quả chi tiết bài làm của Học sinh trong ca thi [397](#_Toc212822275)](#_Toc212822275)
+  2074→
+  2075→[Bảng 569: Đặc tả usecase Xuất báo cáo kết quả thi của ca thi trong Đợt thi [397](#_Toc212822276)](#_Toc212822276)
+  2076→
+  2077→[Bảng 570: Đặc tả usecase Tìm kiếm danh sách người dùng theo từ khóa [397](#_Toc212822277)](#_Toc212822277)
+  2078→
+  2079→[Bảng 571: Đặc tả usecase Tìm kiếm danh sách người dùng theo đơn vị [398](#_Toc212822278)](#_Toc212822278)
+  2080→
+  2081→[Bảng 572: Đặc tả usecase Xem danh sách người dùng theo phân trang [398](#_Toc212822279)](#_Toc212822279)
+  2082→
+  2083→[Bảng 573: Đặc tả usecase Xem danh sách người dùng theo số lượng bản ghi hiển thị [399](#_Toc212822280)](#_Toc212822280)
+  2084→
+  2085→[Bảng 574: Đặc tả usecase Thêm mới tài khoản người dùng [399](#_Toc212822281)](#_Toc212822281)
+  2086→
+  2087→[Bảng 575: Đặc tả usecase Xem màn hình thông tin thêm mới tài khoản người dùng từ file excel [400](#_Toc212822282)](#_Toc212822282)
+  2088→
+  2089→[Bảng 576: Đặc tả usecase Tải biểu mẫu đã nhập lên hệ thống [400](#_Toc212822283)](#_Toc212822283)
+  2090→
+  2091→[Bảng 577: Đặc tả usecase Lưu thông tin thêm mới người dùng [401](#_Toc212822284)](#_Toc212822284)
+  2092→
+  2093→[Bảng 578: Đặc tả usecase Chỉnh sửa thông tin người dùng [401](#_Toc212822285)](#_Toc212822285)
+  2094→
+  2095→[Bảng 579: Đặc tả usecase Xóa người dùng trên hệ thống [402](#_Toc212822286)](#_Toc212822286)
+  2096→
+  2097→[Bảng 580: Đặc tả usecase Đổi mật khẩu cho người dùng [403](#_Toc212822287)](#_Toc212822287)
+  2098→
+  2099→[Bảng 581: Đặc tả usecase Xem màn hình thông tin đổi mật khẩu từ file excel [403](#_Toc212822288)](#_Toc212822288)
+  2100→
+  2101→[Bảng 582: Đặc tả usecase Tải biểu mẫu nhập liệu thông tin đổi mật khẩu về [403](#_Toc212822289)](#_Toc212822289)
+  2102→
+  2103→[Bảng 583: Đặc tả usecase Tải biểu mẫu đã nhập lên hệ thống [404](#_Toc212822290)](#_Toc212822290)
+  2104→
+  2105→[Bảng 584: Đặc tả usecase lưu thông tin đổi mật khẩu [404](#_Toc212822291)](#_Toc212822291)
+  2106→
+  2107→[Bảng 585: Đặc tả usecase Gán vai trò cho người dùng [405](#_Toc212822292)](#_Toc212822292)
+  2108→
+  2109→[Bảng 586: Đặc tả usecase Xóa vai trò của người dùng [405](#_Toc212822293)](#_Toc212822293)
+  2110→
+  2111→[Bảng 587: Đặc tả usecase Xem màn hình thông tin khóa/mở khóa cho người dùng từ file excel [406](#_Toc212822294)](#_Toc212822294)
+  2112→
+  2113→[Bảng 588: Đặc tả usecase Tải biểu mẫu nhập liệu thông tin khóa/mở khóa cho người dùng về [406](#_Toc212822295)](#_Toc212822295)
+  2114→
+  2115→[Bảng 589: Đặc tả usecase Tải biểu mẫu đã nhập lên hệ thống [406](#_Toc212822296)](#_Toc212822296)
+  2116→
+  2117→[Bảng 590: Đặc tả usecase lưu thông tin khóa/mở khóa người dùng [407](#_Toc212822297)](#_Toc212822297)
+  2118→
+  2119→[Bảng 591: Đặc tả usecase Xuất báo cáo người dùng [407](#_Toc212822298)](#_Toc212822298)
+  2120→
+  2121→[Bảng 592: Đặc tả usecase Xem danh sách vai trò trên hệ thống theo phân trang [408](#_Toc212822299)](#_Toc212822299)
+  2122→
+  2123→[Bảng 593: Đặc tả usecase Xem danh sách vai trò trên hệ thống theo số lượng bản ghi hiển thị [408](#_Toc212822300)](#_Toc212822300)
+  2124→
+  2125→[Bảng 594: Đặc tả usecase Thêm mới vai trò [409](#_Toc212822301)](#_Toc212822301)
+  2126→
+  2127→[Bảng 595: Đặc tả usecase Chỉnh sửa vai trò [409](#_Toc212822302)](#_Toc212822302)
+  2128→
+  2129→[Bảng 596: Đặc tả usecase Gán quyền vai trò [410](#_Toc212822303)](#_Toc212822303)
+  2130→
+  2131→[Bảng 597: Đặc tả usecase Xóa vai trò [410](#_Toc212822304)](#_Toc212822304)
+  2132→
+  2133→[Bảng 598: Đặc tả usecase Thêm mới chuyên mục cơ cấu tổ chức cùng cấp [411](#_Toc212822305)](#_Toc212822305)
+  2134→
+  2135→[Bảng 599: Đặc tả usecase Thêm mới chuyên mục con cơ cấu tổ chức [412](#_Toc212822306)](#_Toc212822306)
+  2136→
+  2137→[Bảng 600: Đặc tả usecase Truy cập vào chức năng Quản lý tài khoản camera [412](#_Toc212822307)](#_Toc212822307)
+  2138→
+  2139→[Bảng 601: Đặc tả usecase Xem chi tiết tài khoản camera [413](#_Toc212822308)](#_Toc212822308)
+  2140→
+  2141→[Bảng 602: Đặc tả usecase Tìm kiếm tài khoản camera [413](#_Toc212822309)](#_Toc212822309)
+  2142→
+  2143→[Bảng 603: Đặc tả usecase Sắp xếp danh sách tài khoản camera theo tên [413](#_Toc212822310)](#_Toc212822310)
+  2144→
+  2145→[Bảng 604: Đặc tả usecase Phân trang [414](#_Toc212822311)](#_Toc212822311)
+  2146→
+  2147→[Bảng 605: Đặc tả usecase Kết xuất danh sách tài khoản camera ra file excel [414](#_Toc212822312)](#_Toc212822312)
+  2148→
+  2149→[Bảng 606: Đặc tả usecase Truy cập vào chức năng Quản lý tài khoản camera [415](#_Toc212822313)](#_Toc212822313)
+  2150→
+  2151→[Bảng 607: Đặc tả usecase Thêm mới tài khoản camera [415](#_Toc212822314)](#_Toc212822314)
+  2152→
+  2153→[Bảng 608: Đặc tả usecase Nhập thông tin chi tiết [416](#_Toc212822315)](#_Toc212822315)
+  2154→
+  2155→[Bảng 609: Đặc tả usecase Lưu lại [416](#_Toc212822316)](#_Toc212822316)
+  2156→
+  2157→[Bảng 610: Đặc tả usecase Truy cập vào chức năng Quản lý tài khoản camera [416](#_Toc212822317)](#_Toc212822317)
+  2158→
+  2159→[Bảng 611: Đặc tả usecase Chỉnh sửa tài khoản Camera [417](#_Toc212822318)](#_Toc212822318)
+  2160→
+  2161→[Bảng 612: Đặc tả usecase Nhập thông tin chỉnh sửa chi tiết [417](#_Toc212822319)](#_Toc212822319)
+  2162→
+  2163→[Bảng 613: Đặc tả usecase Lưu lại [418](#_Toc212822320)](#_Toc212822320)
+  2164→
+  2165→[Bảng 614: Đặc tả usecase Truy cập vào chức năng Quản lý tài khoản camera [418](#_Toc212822321)](#_Toc212822321)
+  2166→
+  2167→[Bảng 615: Đặc tả usecase Xóa tài khoản camera [419](#_Toc212822322)](#_Toc212822322)
+  2168→
+  2169→[Bảng 616: Đặc tả usecase Xác nhận xóa [419](#_Toc212822323)](#_Toc212822323)
+  2170→
+  2171→[Bảng 617: Đặc tả usecase Truy cập vào chức năng Quản lý tài khoản máy điểm danh [420](#_Toc212822324)](#_Toc212822324)
+  2172→
+  2173→[Bảng 618: Đặc tả usecase Xem chi tiết tài khoản máy điểm danh [420](#_Toc212822325)](#_Toc212822325)
+  2174→
+  2175→[Bảng 619: Đặc tả usecase Tìm kiếm tài khoản máy điểm danh [421](#_Toc212822326)](#_Toc212822326)
+  2176→
+  2177→[Bảng 620: Đặc tả usecase Sắp xếp danh sách tài khoản máy điểm danh theo tên [421](#_Toc212822327)](#_Toc212822327)
+  2178→
+  2179→[Bảng 621: Đặc tả usecase Phân trang [421](#_Toc212822328)](#_Toc212822328)
+  2180→
+  2181→[Bảng 622: Đặc tả usecase Kết xuất danh sách tài khoản máy điểm danh ra file excel [422](#_Toc212822329)](#_Toc212822329)
+  2182→
+  2183→[Bảng 623: Đặc tả usecase Truy cập vào chức năng Quản lý tài khoản máy điểm danh [422](#_Toc212822330)](#_Toc212822330)
+  2184→
+  2185→[Bảng 624: Đặc tả usecase Thêm mới tài khoản máy điểm danh [423](#_Toc212822331)](#_Toc212822331)
+  2186→
+  2187→[Bảng 625: Đặc tả usecase Nhập thông tin chi tiết [423](#_Toc212822332)](#_Toc212822332)
+  2188→
+  2189→[Bảng 626: Đặc tả usecase Lưu lại [424](#_Toc212822333)](#_Toc212822333)
+  2190→
+  2191→[Bảng 627: Đặc tả usecase Truy cập vào chức năng Quản lý tài khoản máy điểm danh [424](#_Toc212822334)](#_Toc212822334)
+  2192→
+  2193→[Bảng 628: Đặc tả usecase Chỉnh sửa tài khoản máy điểm danh [425](#_Toc212822335)](#_Toc212822335)
+  2194→
+  2195→[Bảng 629: Đặc tả usecase Nhập thông tin chỉnh sửa chi tiết [425](#_Toc212822336)](#_Toc212822336)
+  2196→
+  2197→[Bảng 630: Đặc tả usecase Lưu lại [426](#_Toc212822337)](#_Toc212822337)
+  2198→
+  2199→[Bảng 631: Đặc tả usecase Truy cập vào chức năng Quản lý tài khoản máy điểm danh [426](#_Toc212822338)](#_Toc212822338)
+  2200→
+  2201→[Bảng 632: Đặc tả usecase Xóa tài khoản máy điểm danh [427](#_Toc212822339)](#_Toc212822339)
+  2202→
+  2203→[Bảng 633: Đặc tả usecase Xác nhận xóa [427](#_Toc212822340)](#_Toc212822340)
+  2204→
+  2205→[Bảng 634: Đặc tả usecase Truy cập vào chức năng Quản lý khuôn mặt điểm danh [428](#_Toc212822341)](#_Toc212822341)
+  2206→
+  2207→[Bảng 635: Đặc tả usecase Xem chi tiết khuôn mặt điểm danh [428](#_Toc212822342)](#_Toc212822342)
+  2208→
+  2209→[Bảng 636: Đặc tả usecase Tìm kiếm khuôn mặt điểm danh [429](#_Toc212822343)](#_Toc212822343)
+  2210→
+  2211→[Bảng 637: Đặc tả usecase Sắp xếp danh sách khuôn mặt điểm danh theo tên [429](#_Toc212822344)](#_Toc212822344)
+  2212→
+  2213→[Bảng 638: Đặc tả usecase Phân trang [430](#_Toc212822345)](#_Toc212822345)
+  2214→
+  2215→[Bảng 639: Đặc tả usecase Kết xuất danh sách khuôn mặt điểm danh ra file excel [430](#_Toc212822346)](#_Toc212822346)
+  2216→
+  2217→[Bảng 640: Đặc tả usecase Truy cập vào chức năng Quản lý khuôn mặt điểm danh [431](#_Toc212822347)](#_Toc212822347)
+  2218→
+  2219→[Bảng 641: Đặc tả usecase Thêm mới khuôn mặt điểm danh [431](#_Toc212822348)](#_Toc212822348)
+  2220→
+  2221→[Bảng 642: Đặc tả usecase Nhập thông tin chi tiết [431](#_Toc212822349)](#_Toc212822349)
+  2222→
+  2223→[Bảng 643: Đặc tả usecase Lưu lại [432](#_Toc212822350)](#_Toc212822350)
+  2224→
+  2225→[Bảng 644: Đặc tả usecase Tải mô hình nhận diện khuôn mặt để embedding ảnh thành vector [432](#_Toc212822351)](#_Toc212822351)
+  2226→
+  2227→[Bảng 645: Đặc tả usecase Gọi tiến trình tải mô hình vào hệ thống [433](#_Toc212822352)](#_Toc212822352)
+  2228→
+  2229→[Bảng 646: Đặc tả usecase Gọi tiến trình tải mô hình vào hệ thống [433](#_Toc212822353)](#_Toc212822353)
+  2230→
+  2231→[Bảng 647: Đặc tả usecase Chuyển đổi khuôn mặt đã chọn về vector và lưu vào CSDL [434](#_Toc212822354)](#_Toc212822354)
+  2232→
+  2233→[Bảng 648: Đặc tả usecase Truy cập vào chức năng Quản lý khuôn mặt điểm danh [434](#_Toc212822355)](#_Toc212822355)
+  2234→
+  2235→[Bảng 649: Đặc tả usecase khuôn mặt điểm danh [435](#_Toc212822356)](#_Toc212822356)
+  2236→
+  2237→[Bảng 650: Đặc tả usecase Nhập thông tin chỉnh sửa chi tiết [435](#_Toc212822357)](#_Toc212822357)
+  2238→
+  2239→[Bảng 651: Đặc tả usecase Lưu lại [436](#_Toc212822358)](#_Toc212822358)
+  2240→
+  2241→[Bảng 652: Đặc tả usecase Truy cập vào chức năng Quản lý khuôn mặt điểm danh [436](#_Toc212822359)](#_Toc212822359)
+  2242→
+  2243→[Bảng 653: Đặc tả usecase Xóa khuôn mặt điểm danh [437](#_Toc212822360)](#_Toc212822360)
+  2244→
+  2245→[Bảng 654: Đặc tả usecase Xác nhận xóa [437](#_Toc212822361)](#_Toc212822361)
+  2246→
+  2247→[Bảng 655: Đặc tả usecase Truy cập vào chức năng bật camera hoạt động [438](#_Toc212822362)](#_Toc212822362)
+  2248→
+  2249→[Bảng 656: Đặc tả usecase Truy cập vào chức năng bật camera hoạt động [438](#_Toc212822363)](#_Toc212822363)
+  2250→
+  2251→[Bảng 657: Đặc tả usecase Tiền xử lý dữ liệu về dạng chuẩn [438](#_Toc212822364)](#_Toc212822364)
+  2252→
+  2253→[Bảng 658: Đặc tả usecase Gọi mô hình đã cấu hình để thực hiện phát hiện [439](#_Toc212822365)](#_Toc212822365)
+  2254→
+  2255→[Bảng 659: Đặc tả usecase Tải mô hình phát hiện khuôn mặt vào hệ thống [439](#_Toc212822366)](#_Toc212822366)
+  2256→
+  2257→[Bảng 660: Đặc tả usecase Nạp ảnh và phát hiện khuôn mặt [440](#_Toc212822367)](#_Toc212822367)
+  2258→
+  2259→[Bảng 661: Đặc tả usecase Tải tọa độ và ảnh khuôn mặt vào tiến trình xử lý [440](#_Toc212822368)](#_Toc212822368)
+  2260→
+  2261→[Bảng 662: Đặc tả usecase Nạp ảnh toàn cảnh và dữ liệu tọa độ vào hàng đợi [440](#_Toc212822369)](#_Toc212822369)
+  2262→
+  2263→[Bảng 663: Đặc tả usecase Tải mô hình phát hiện hình dáng vào hệ thống [441](#_Toc212822370)](#_Toc212822370)
+  2264→
+  2265→[Bảng 664: Đặc tả usecase Nạp ảnh và phát hiện hình dáng [441](#_Toc212822371)](#_Toc212822371)
+  2266→
+  2267→[Bảng 665: Đặc tả usecase Tải tọa độ và ảnh hình dáng vào tiến trình xử lý [441](#_Toc212822372)](#_Toc212822372)
+  2268→
+  2269→[Bảng 666: Đặc tả usecase Nạp ảnh toàn cảnh và dữ liệu tọa độ vào hàng đợi [442](#_Toc212822373)](#_Toc212822373)
+  2270→
+  2271→[Bảng 667: Đặc tả usecase Tải mô hình nhận diện khuôn mặt vào hệ thống [442](#_Toc212822374)](#_Toc212822374)
+  2272→
+  2273→[Bảng 668: Đặc tả usecase Chuyển đổi khuôn mặt về dạng vector [442](#_Toc212822375)](#_Toc212822375)
+  2274→
+  2275→[Bảng 669: Đặc tả usecase So sánh vector với cơ sở dữ liệu điểm danh [443](#_Toc212822376)](#_Toc212822376)
+  2276→
+  2277→[Bảng 670: Đặc tả usecase Lưu kết quả điểm danh [443](#_Toc212822377)](#_Toc212822377)
+  2278→
+  2279→[Bảng 671: Đặc tả usecase Tải mô hình nhận diện hình dáng vào hệ thống [443](#_Toc212822378)](#_Toc212822378)
+  2280→
+  2281→[Bảng 672: Đặc tả usecase Chuyển đổi hình dáng về dạng vector [444](#_Toc212822379)](#_Toc212822379)
+  2282→
+  2283→[Bảng 673: Đặc tả usecase So sánh vector với cơ sở dữ liệu điểm danh [444](#_Toc212822380)](#_Toc212822380)
+  2284→
+  2285→[Bảng 674: Đặc tả usecase Lưu kết quả điểm danh [445](#_Toc212822381)](#_Toc212822381)
+  2286→
+  2287→[Bảng 675: Đặc tả usecase Danh sách báo cáo vào theo địa điểm [445](#_Toc212822382)](#_Toc212822382)
+  2288→
+  2289→[Bảng 676: Đặc tả usecase Tìm kiếm báo cáo vào theo địa điểm [445](#_Toc212822383)](#_Toc212822383)
+  2290→
+  2291→[Bảng 677: Đặc tả usecase Xác nhận tổng hợp báo cáo vào theo địa điểm [446](#_Toc212822384)](#_Toc212822384)
+  2292→
+  2293→[Bảng 678: Đặc tả usecase Kết xuất báo cáo vào theo địa điểm [446](#_Toc212822385)](#_Toc212822385)
+  2294→
+  2295→[Bảng 679: Đặc tả usecase Danh sách báo cáo ra theo địa điểm [446](#_Toc212822386)](#_Toc212822386)
+  2296→
+  2297→[Bảng 680: Đặc tả usecase Tìm kiếm báo cáo ra theo địa điểm [447](#_Toc212822387)](#_Toc212822387)
+  2298→
+  2299→[Bảng 681: Đặc tả usecase Xác nhận tổng hợp báo cáo ra theo địa điểm [447](#_Toc212822388)](#_Toc212822388)
+  2300→
+  2301→[Bảng 682: Đặc tả usecase Kết xuất báo cáo ra theo địa điểm [448](#_Toc212822389)](#_Toc212822389)
+  2302→
+  2303→[Bảng 683: Đặc tả usecase Danh sách báo cáo vào/ra theo địa điểm [448](#_Toc212822390)](#_Toc212822390)
+  2304→
+  2305→[Bảng 684: Đặc tả usecase Tìm kiếm báo cáo vào/ra theo địa điểm [448](#_Toc212822391)](#_Toc212822391)
+  2306→
+  2307→[Bảng 685: Đặc tả usecase Xác nhận tổng hợp báo cáo vào/ra theo địa điểm [449](#_Toc212822392)](#_Toc212822392)
+  2308→
+  2309→[Bảng 686: Đặc tả usecase Kết xuất báo cáo vào/ra theo địa điểm [449](#_Toc212822393)](#_Toc212822393)
+  2310→
+  2311→[Bảng 687: Đặc tả usecase Xem danh sách nhật ký phân tích [450](#_Toc212822394)](#_Toc212822394)
+  2312→
+  2313→[Bảng 688: Đặc tả usecase Tìm kiếm nhật ký phân tích [450](#_Toc212822395)](#_Toc212822395)
+  2314→
+  2315→[Bảng 689: Đặc tả usecase Tổng hợp nhật ký phân tích [450](#_Toc212822396)](#_Toc212822396)
+  2316→
+  2317→[Bảng 690: Đặc tả usecase Kết xuất nhật ký phân tích [451](#_Toc212822397)](#_Toc212822397)
+  2318→
+  2319→[Bảng 691: Đặc tả usecase Xem danh sách nhật ký phân tích máy điểm danh [451](#_Toc212822398)](#_Toc212822398)
+  2320→
+  2321→[Bảng 692: Đặc tả usecase Tìm kiếm nhật ký phân tích máy điểm danh [452](#_Toc212822399)](#_Toc212822399)
+  2322→
+  2323→[Bảng 693: Đặc tả usecase Tổng hợp nhật ký phân tích máy điểm danh [452](#_Toc212822400)](#_Toc212822400)
+  2324→
+  2325→[Bảng 694: Đặc tả usecase Kết xuất nhật ký phân tích máy điểm danh [453](#_Toc212822401)](#_Toc212822401)
+  2326→
+  2327→[Bảng 695: Đặc tả usecase Hiển thị danh sách dữ liệu phân tích theo camera [453](#_Toc212822402)](#_Toc212822402)
+  2328→
+  2329→[Bảng 696: Đặc tả usecase Xem chi tiết dữ liệu phân tích theo camera [453](#_Toc212822403)](#_Toc212822403)
+  2330→
+  2331→[Bảng 697: Đặc tả usecase Tìm kiếm dữ liệu phân tích theo camera [454](#_Toc212822404)](#_Toc212822404)
+  2332→
+  2333→[Bảng 698: Đặc tả usecase Sắp xếp danh sách dữ liệu phân tích theo tên camera [454](#_Toc212822405)](#_Toc212822405)
+  2334→
+  2335→[Bảng 699: Đặc tả usecase Phân trang danh sách dữ liệu phân tích [455](#_Toc212822406)](#_Toc212822406)
+  2336→
+  2337→[Bảng 700: Đặc tả usecase Kết xuất danh sách dữ liệu phân tích ra file Excel [455](#_Toc212822407)](#_Toc212822407)
+  2338→
+  2339→[Bảng 701: Đặc tả usecase Hiển thị danh sách dữ liệu phân tích theo máy điểm danh [455](#_Toc212822408)](#_Toc212822408)
+  2340→
+  2341→[Bảng 702: Đặc tả usecase Xem chi tiết dữ liệu phân tích theo máy điểm danh [456](#_Toc212822409)](#_Toc212822409)
+  2342→
+  2343→[Bảng 703: Đặc tả usecase Tìm kiếm dữ liệu phân tích theo máy điểm danh [456](#_Toc212822410)](#_Toc212822410)
+  2344→
+  2345→[Bảng 704: Đặc tả usecase Sắp xếp danh sách dữ liệu phân tích theo tên máy điểm danh [457](#_Toc212822411)](#_Toc212822411)
+  2346→
+  2347→[Bảng 705: Đặc tả usecase Phân trang danh sách dữ liệu phân tích [457](#_Toc212822412)](#_Toc212822412)
+  2348→
+  2349→[Bảng 706: Đặc tả usecase Kết xuất danh sách dữ liệu phân tích ra file Excel [457](#_Toc212822413)](#_Toc212822413)
+  2350→
+  2351→[Bảng 707: Đặc tả usecase Chia sẻ dữ liệu điểm danh học sinh với Hue-S [458](#_Toc212822414)](#_Toc212822414)
+  2352→
+  2353→[Bảng 708: Đặc tả usecase Chỉnh sửa cấu hình email [458](#_Toc212822415)](#_Toc212822415)
+  2354→
+  2355→[Bảng 709: Đặc tả usecase Chỉnh sửa ngôn ngữ hệ thống [459](#_Toc212822416)](#_Toc212822416)
+  2356→
+  2357→[Bảng 710: Đặc tả usecase Chỉnh sửa khung phân loại [459](#_Toc212822417)](#_Toc212822417)
+  2358→
+  2359→[Bảng 711: Đặc tả usecase Xem danh sách nhật ký sử dụng [460](#_Toc212822418)](#_Toc212822418)
+  2360→
+  2361→[Bảng 712: Đặc tả usecase Xem danh sách nhật ký sử dụng [460](#_Toc212822419)](#_Toc212822419)
+  2362→
+  2363→[Bảng 713: Đặc tả usecase Kết xuất thông tin nhật ký sử dụng [460](#_Toc212822420)](#_Toc212822420)
+  2364→
+  2365→[Bảng 714: Đặc tả usecase In nhật ký sử dụng [461](#_Toc212822421)](#_Toc212822421)
+  2366→
+  2367→[Bảng 715: Đặc tả usecase Yêu cầu đặt mua ấn phẩm đơn bản [461](#_Toc212822422)](#_Toc212822422)
+  2368→
+  2369→[Bảng 716: Đặc tả usecase Duyệt yêu cầu đặt mua ấn phẩm [462](#_Toc212822423)](#_Toc212822423)
+  2370→
+  2371→[Bảng 717: Đặc tả usecase Duyệt yêu cầu đặt mua ấn phẩm [462](#_Toc212822424)](#_Toc212822424)
+  2372→
+  2373→[Bảng 718: Đặc tả usecase Quản lý báo cáo duyệt mua [462](#_Toc212822425)](#_Toc212822425)
+  2374→
+  2375→[Bảng 719: Đặc tả usecase Đóng kho [463](#_Toc212822426)](#_Toc212822426)
+  2376→
+  2377→[Bảng 720: Đặc tả usecase Tạo kỳ kiểm kê [463](#_Toc212822427)](#_Toc212822427)
+  2378→
+  2379→[Bảng 721: Đặc tả usecase Thực hiện kiểm kê [464](#_Toc212822428)](#_Toc212822428)
+  2380→
+  2381→[Bảng 723: Đặc tả usecase Báo cáo kết quả kiểm kê [464](#_Toc212822429)](#_Toc212822429)
+  2382→
+  2383→[Bảng 722: Đặc tả usecase Xếp giá ấn phẩm chưa kiểm nhận [465](#_Toc212822430)](#_Toc212822430)
+  2384→
+  2385→[Bảng 723: Đặc tả usecase Xếp giá trong kho, chuyển kho, thanh lý ấn phẩm [465](#_Toc212822431)](#_Toc212822431)
+  2386→
+  2387→[Bảng 724: Đặc tả usecase Kiểm nhận và mở khóa ấn phẩm [466](#_Toc212822432)](#_Toc212822432)
+  2388→
+  2389→[Bảng 725: Đặc tả usecase Báo cáo theo dạng tài liệu [466](#_Toc212822433)](#_Toc212822433)
+  2390→
+  2391→[Bảng 726: Đặc tả usecase Báo cáo theo dạng vật mang tin [466](#_Toc212822434)](#_Toc212822434)
+  2392→
+  2393→[Bảng 727: Đặc tả usecase Báo cáo theo thời gian bổ sung [467](#_Toc212822435)](#_Toc212822435)
+  2394→
+  2395→[Bảng 728: Đặc tả usecase Báo cáo theo thời gian bổ sung [467](#_Toc212822436)](#_Toc212822436)
+  2396→
+  2397→[Bảng 729: Đặc tả usecase Tạo nhóm bạn đọc [468](#_Toc212822437)](#_Toc212822437)
+  2398→
+  2399→[Bảng 730: Đặc tả usecase Thêm mới bạn đọc [468](#_Toc212822438)](#_Toc212822438)
+  2400→
+  2401→[Bảng 731: Đặc tả usecase Tra cứu bạn đọc [469](#_Toc212822439)](#_Toc212822439)
+  2402→
+  2403→[Bảng 732: Đặc tả usecase Tạo mẫu thẻ bạn đọc [469](#_Toc212822440)](#_Toc212822440)
+  2404→
+  2405→[Bảng 733: Đặc tả usecase In thẻ bạn đọc [470](#_Toc212822441)](#_Toc212822441)
+  2406→
+  2407→[Bảng 734: Đặc tả usecase Thống kê tổng hợp bạn đọc [470](#_Toc212822442)](#_Toc212822442)
+  2408→
+  2409→[Bảng 735: Đặc tả usecase Thống kê cấp mới bạn đọc [471](#_Toc212822443)](#_Toc212822443)
+  2410→
+  2411→[Bảng 736: Đặc tả usecase Thống kê bạn đọc sắp hết hạn [471](#_Toc212822444)](#_Toc212822444)
+  2412→
+  2413→[Bảng 737: Đặc tả usecase Quản lý ghi mượn [472](#_Toc212822445)](#_Toc212822445)
+  2414→
+  2415→[Bảng 738: Đặc tả usecase Quản lý ghi trả [472](#_Toc212822446)](#_Toc212822446)
+  2416→
+  2417→[Bảng 739: Đặc tả usecase Quản lý gia hạn [473](#_Toc212822447)](#_Toc212822447)
+  2418→
+  2419→[Bảng 740: Đặc tả usecase Quản lý quá hạn [473](#_Toc212822448)](#_Toc212822448)
+  2420→
+  2421→[Bảng 741: Đặc tả usecase Báo cáo bạn đọc ra vào thư viện [474](#_Toc212822449)](#_Toc212822449)
+  2422→
+  2423→[Bảng 742: Đặc tả usecase Báo cáo đang mượn sách trong thư viện [474](#_Toc212822450)](#_Toc212822450)
+  2424→
+  2425→[Bảng 743: Đặc tả usecase Báo cáo mượn sách trong thư viện [474](#_Toc212822451)](#_Toc212822451)
+  2426→
+  2427→[Bảng 744: Đặc tả usecase Báo cáo mượn sách trong thư viện [475](#_Toc212822452)](#_Toc212822452)
+  2428→
+  2429→[Bảng 745: Đặc tả usecase Báo cáo sử dụng tủ đựng đồ [475](#_Toc212822453)](#_Toc212822453)
+  2430→
+  2431→[Bảng 746: Đặc tả usecase Thống kê bạn đọc mượn tài liệu nhiều nhất [476](#_Toc212822454)](#_Toc212822454)
+  2432→
+  2433→[Bảng 747: Đặc tả usecase Xem danh mục nội dung thông tin thư viện [476](#_Toc212822455)](#_Toc212822455)
+  2434→
+  2435→[Bảng 748: Đặc tả usecase Thêm mới nội dung thông tin thư viện [477](#_Toc212822456)](#_Toc212822456)
+  2436→
+  2437→[Bảng 749: Đặc tả usecase Sửa nội dung thông tin thư viện [477](#_Toc212822457)](#_Toc212822457)
+  2438→
+  2439→[Bảng 750: Đặc tả usecase Xóa nội dung thông tin thư viện [478](#_Toc212822458)](#_Toc212822458)
+  2440→
+  2441→[Bảng 751: Đặc tả usecase Xem danh sách tin tức sự kiện [478](#_Toc212822459)](#_Toc212822459)
+  2442→
+  2443→[Bảng 752: Đặc tả usecase Thêm mới tin tức sự kiện [478](#_Toc212822460)](#_Toc212822460)
+  2444→
+  2445→[Bảng 753: Đặc tả usecase Chỉnh sửa tin tức sự kiện [479](#_Toc212822461)](#_Toc212822461)
+  2446→
+  2447→[Bảng 754: Đặc tả usecase Xóa nội dung thông tin thư viện [479](#_Toc212822462)](#_Toc212822462)
+  2448→
+  2449→[Bảng 755: Đặc tả usecase Tra cứu thông tin trang thư viện điện tử [480](#_Toc212822463)](#_Toc212822463)
+  2450→
+  2451→[Bảng 756: Đặc tả usecase Xem danh sách tài liệu [480](#_Toc212822464)](#_Toc212822464)
+  2452→
+  2453→[Bảng 757: Đặc tả usecase Lọc tài liệu theo tiêu chí [481](#_Toc212822465)](#_Toc212822465)
+  2454→
+  2455→[Bảng 758: Đặc tả usecase Xem danh sách tài liệu [481](#_Toc212822466)](#_Toc212822466)
+  2456→
+  2457→[Bảng 759: Đặc tả usecase Xem danh sách tài liệu điện tử [481](#_Toc212822467)](#_Toc212822467)
+  2458→
+  2459→[Bảng 760: Đặc tả usecase Lọc tài liệu điện tử theo tiêu chí [482](#_Toc212822468)](#_Toc212822468)
+  2460→
+  2461→[Bảng 761: Đặc tả usecase Xem danh sách tài liệu điện tử [482](#_Toc212822469)](#_Toc212822469)
+  2462→
+  2463→[Bảng 762: Đặc tả usecase Xem nội dung tài liệu số trực tuyến [482](#_Toc212822470)](#_Toc212822470)
+  2464→
+  2465→[Bảng 763: Đặc tả usecase Truy cập hệ thống [483](#_Toc212822471)](#_Toc212822471)
+  2466→
+  2467→[Bảng 764: Đặc tả usecase Đăng nhập SSO với hệ thống HUE-S [483](#_Toc212822472)](#_Toc212822472)
+  2468→
+  2469→**\**
+  2470→
+  2471→**Phụ lục hình ảnh**
+  2472→
+  2473→[Hình 1: Sơ đồ usecase Nâng cấp một số chức năng và tích hợp dữ liệu với hệ thống QL trường học sở GDĐT (1) [40](#_Toc212822473)](#_Toc212822473)
+  2474→
+  2475→[Hình 2: Sơ đồ usecase Nâng cấp một số chức năng và tích hợp dữ liệu với hệ thống QL trường học sở GDĐT (2) [41](#_Toc212822474)](#_Toc212822474)
+  2476→
+  2477→[Hình 3: Sơ đồ usecase Nâng cấp một số chức năng và tích hợp dữ liệu với hệ thống QL trường học sở GDĐT (3) [42](#_Toc212822475)](#_Toc212822475)
+  2478→
+  2479→[Hình 4: Sơ đồ usecase Nâng cấp một số chức năng và tích hợp dữ liệu với hệ thống QL trường học sở GDĐT (4) [42](#_Toc212822476)](#_Toc212822476)
+  2480→
+  2481→[Hình 5: Sơ đồ usecase Nâng cấp một số chức năng và tích hợp dữ liệu với hệ thống QL trường học sở GDĐT (5) [43](#_Toc212822477)](#_Toc212822477)
+  2482→
+  2483→[Hình 6: Sơ đồ usecase Nâng cấp một số chức năng và tích hợp dữ liệu với hệ thống QL trường học sở GDĐT (6) [44](#_Toc212822478)](#_Toc212822478)
+  2484→
+  2485→[Hình 7: Sơ đồ usecase phân hệ quản lú học tập trực tuyến và trực tiếp [45](#_Toc212822479)](#_Toc212822479)
+  2486→
+  2487→[Hình 8: Sơ đồ usecase Nhóm chức năng dành cho người học trên trình duyệt Web [45](#_Toc212822480)](#_Toc212822480)
+  2488→
+  2489→[Hình 9: Sơ đồ usecase tham gia học trực tuyến trên trình duyệt Web (1) [46](#_Toc212822481)](#_Toc212822481)
+  2490→
+  2491→[Hình 10: Sơ đồ usecase tham gia học trực tuyến trên trình duyệt Web (2) [46](#_Toc212822482)](#_Toc212822482)
+  2492→
+  2493→[Hình 11: Sơ đồ usecase tham gia học trực tuyến trên trình duyệt Web (3) [47](#_Toc212822483)](#_Toc212822483)
+  2494→
+  2495→[Hình 12: Sơ đồ usecase tham gia học trực tuyến trên trình duyệt Web (4) [48](#_Toc212822484)](#_Toc212822484)
+  2496→
+  2497→[Hình 13: Sơ đồ usecase tham gia học trực tuyến trên trình duyệt Web (5) [48](#_Toc212822485)](#_Toc212822485)
+  2498→
+  2499→[Hình 14: Sơ đồ usecase tham gia thi trực tuyến trên trình duyệt Web (1) [49](#_Toc212822486)](#_Toc212822486)
+  2500→
+  2501→[Hình 15: Sơ đồ usecase tham gia học trực tuyến trên trình duyệt Web (2) [50](#_Toc212822487)](#_Toc212822487)
+  2502→
+  2503→[Hình 16: Sơ đồ usecase tham gia học trực tuyến trên trình duyệt Web (3) [51](#_Toc212822488)](#_Toc212822488)
+  2504→
+  2505→[Hình 17: Sơ đồ usecase tham gia học trực tuyến trên trình duyệt Web (4) [51](#_Toc212822489)](#_Toc212822489)
+  2506→
+  2507→[Hình 18: Sơ đồ usecase Nhóm chức năng dành cho người quản lý (1) [52](#_Toc212822490)](#_Toc212822490)
+  2508→
+  2509→[Hình 19: Sơ đồ usecase Quản lý thông tin lớp học [53](#_Toc212822491)](#_Toc212822491)
+  2510→
+  2511→[Hình 20: Sơ đồ usecase Quản lý học sinh trong lớp học (1) [54](#_Toc212822492)](#_Toc212822492)
+  2512→
+  2513→[Hình 21: Sơ đồ usecase Quản lý học sinh trong lớp học (2) [55](#_Toc212822493)](#_Toc212822493)
+  2514→
+  2515→[Hình 22: Sơ đồ usecase nội dung lớp học (1) [55](#_Toc212822494)](#_Toc212822494)
+  2516→
+  2517→[Hình 23: Sơ đồ usecase Quản lý học sinh trong lớp học (2) [56](#_Toc212822495)](#_Toc212822495)
+  2518→
+  2519→[Hình 24: Sơ đồ usecase Quản lý nội dung Scorm lớp học (1) [57](#_Toc212822496)](#_Toc212822496)
+  2520→
+  2521→[Hình 25: Sơ đồ usecase Quản lý nội dung Scorm lớp học (2) [57](#_Toc212822497)](#_Toc212822497)
+  2522→
+  2523→[Hình 26: Sơ đồ usecase Quản lý nội dung Scorm lớp học (3) [58](#_Toc212822498)](#_Toc212822498)
+  2524→
+  2525→[Hình 27: Sơ đồ usecase Quản lý nội dung Scorm lớp học (4) [58](#_Toc212822499)](#_Toc212822499)
+  2526→
+  2527→[Hình 28: Sơ đồ usecase Quản lý nội dung Scorm lớp học (5) [59](#_Toc212822500)](#_Toc212822500)
+  2528→
+  2529→[Hình 29: Sơ đồ usecase Quản lý nội dung Scorm lớp học (6) [59](#_Toc212822501)](#_Toc212822501)
+  2530→
+  2531→[Hình 30: Sơ đồ usecase Quản lý nội dung Scorm lớp học (7) [60](#_Toc212822502)](#_Toc212822502)
+  2532→
+  2533→[Hình 31: Sơ đồ usecase Quản lý nội dung Scorm lớp học (8) [60](#_Toc212822503)](#_Toc212822503)
+  2534→
+  2535→[Hình 32: Sơ đồ usecase Quản lý nội dung Scorm lớp học (9) [61](#_Toc212822504)](#_Toc212822504)
+  2536→
+  2537→[Hình 33: Sơ đồ usecase Quản lý nội dung Video lớp học (1) [61](#_Toc212822505)](#_Toc212822505)
+  2538→
+  2539→[Hình 34: Sơ đồ usecase Quản lý nội dung Video lớp học (2) [62](#_Toc212822506)](#_Toc212822506)
+  2540→
+  2541→[Hình 35: Sơ đồ usecase Quản lý nội dung Video lớp học (3) [62](#_Toc212822507)](#_Toc212822507)
+  2542→
+  2543→[Hình 36: Sơ đồ usecase Quản lý nội dung Video lớp học (4) [63](#_Toc212822508)](#_Toc212822508)
+  2544→
+  2545→[Hình 37: Sơ đồ usecase Quản lý nội dung Video lớp học (5) [64](#_Toc212822509)](#_Toc212822509)
+  2546→
+  2547→[Hình 38: Sơ đồ usecase Quản lý nội dung Video lớp học (6) [65](#_Toc212822510)](#_Toc212822510)
+  2548→
+  2549→[Hình 39: Sơ đồ usecase Quản lý nội dung Video lớp học (7) [65](#_Toc212822511)](#_Toc212822511)
+  2550→
+  2551→[Hình 40: Sơ đồ usecase Quản lý nội dung Video lớp học (8) [66](#_Toc212822512)](#_Toc212822512)
+  2552→
+  2553→[Hình 41: Sơ đồ usecase Quản lý nội dung Video lớp học (9) [66](#_Toc212822513)](#_Toc212822513)
+  2554→
+  2555→[Hình 42: Sơ đồ usecase Quản lý nội dung Văn bản lớp học (1) [67](#_Toc212822514)](#_Toc212822514)
+  2556→
+  2557→[Hình 43: Sơ đồ usecase Quản lý nội dung Văn bản lớp học (2) [68](#_Toc212822515)](#_Toc212822515)
+  2558→
+  2559→[Hình 44: Sơ đồ usecase Quản lý nội dung Văn bản lớp học (3) [69](#_Toc212822516)](#_Toc212822516)
+  2560→
+  2561→[Hình 45: Sơ đồ usecase Quản lý nội dung Văn bản lớp học (4) [70](#_Toc212822517)](#_Toc212822517)
+  2562→
+  2563→[Hình 46: Sơ đồ usecase Quản lý nội dung Văn bản lớp học (5) [71](#_Toc212822518)](#_Toc212822518)
+  2564→
+  2565→[Hình 47: Sơ đồ usecase Quản lý nội dung Văn bản lớp học (6) [72](#_Toc212822519)](#_Toc212822519)
+  2566→
+  2567→[Hình 48: Sơ đồ usecase Quản lý nội dung Văn bản lớp học (7) [73](#_Toc212822520)](#_Toc212822520)
+  2568→
+  2569→[Hình 49: Sơ đồ usecase Quản lý nội dung Văn bản lớp học (8) [74](#_Toc212822521)](#_Toc212822521)
+  2570→
+  2571→[Hình 50: Sơ đồ usecase Quản lý nội dung Văn bản lớp học (9) [75](#_Toc212822522)](#_Toc212822522)
+  2572→
+  2573→[Hình 51: Sơ đồ usecase Quản lý nội dung dạng file (1) [75](#_Toc212822523)](#_Toc212822523)
+  2574→
+  2575→[Hình 52: Sơ đồ usecase Quản lý nội dung dạng file (2) [76](#_Toc212822524)](#_Toc212822524)
+  2576→
+  2577→[Hình 53: Sơ đồ usecase Quản lý nội dung dạng file (3) [76](#_Toc212822525)](#_Toc212822525)
+  2578→
+  2579→[Hình 54: Sơ đồ usecase Quản lý nội dung dạng file (4) [77](#_Toc212822526)](#_Toc212822526)
+  2580→
+  2581→[Hình 55: Sơ đồ usecase Quản lý nội dung dạng file (5) [78](#_Toc212822527)](#_Toc212822527)
+  2582→
+  2583→[Hình 56: Sơ đồ usecase Quản lý nội dung dạng file (6) [79](#_Toc212822528)](#_Toc212822528)
+  2584→
+  2585→[Hình 57: Sơ đồ usecase Quản lý nội dung dạng file (7) [79](#_Toc212822529)](#_Toc212822529)
+  2586→
+  2587→[Hình 58: Sơ đồ usecase Quản lý nội dung dạng file (8) [80](#_Toc212822530)](#_Toc212822530)
+  2588→
+  2589→[Hình 59: Sơ đồ usecase Quản lý nội dung dạng file (9) [80](#_Toc212822531)](#_Toc212822531)
+  2590→
+  2591→[Hình 60: Sơ đồ usecase Quản lý khảo sát lớp học (1) [81](#_Toc212822532)](#_Toc212822532)
+  2592→
+  2593→[Hình 61: Sơ đồ usecase Quản lý khảo sát lớp học (2) [81](#_Toc212822533)](#_Toc212822533)
+  2594→
+  2595→[Hình 62: Sơ đồ usecase Quản lý khảo sát lớp học (3) [82](#_Toc212822534)](#_Toc212822534)
+  2596→
+  2597→[Hình 63: Sơ đồ usecase Quản lý khảo sát lớp học (4) [82](#_Toc212822535)](#_Toc212822535)
+  2598→
+  2599→[Hình 64: Sơ đồ usecase Quản lý khảo sát lớp học (5) [82](#_Toc212822536)](#_Toc212822536)
+  2600→
+  2601→[Hình 65: Sơ đồ usecase Quản lý khảo sát lớp học (6) [83](#_Toc212822537)](#_Toc212822537)
+  2602→
+  2603→[Hình 66: Sơ đồ usecase Quản lý khảo sát lớp học (7) [83](#_Toc212822538)](#_Toc212822538)
+  2604→
+  2605→[Hình 67: Sơ đồ usecase Quản lý khảo sát lớp học (8) [83](#_Toc212822539)](#_Toc212822539)
+  2606→
+  2607→[Hình 68: Sơ đồ usecase Quản lý khảo sát lớp học (9) [84](#_Toc212822540)](#_Toc212822540)
+  2608→
+  2609→[Hình 69: Sơ đồ usecase Quản lý khảo sát lớp học (10) [84](#_Toc212822541)](#_Toc212822541)
+  2610→
+  2611→[Hình 70: Sơ đồ usecase Quản lý khảo sát lớp học (11) [84](#_Toc212822542)](#_Toc212822542)
+  2612→
+  2613→[Hình 71: Sơ đồ usecase Quản lý khảo sát lớp học (12) [85](#_Toc212822543)](#_Toc212822543)
+  2614→
+  2615→[Hình 72: Sơ đồ usecase Quản lý khảo sát lớp học (13) [85](#_Toc212822544)](#_Toc212822544)
+  2616→
+  2617→[Hình 73: Sơ đồ usecase Quản lý khảo sát lớp học (14) [85](#_Toc212822545)](#_Toc212822545)
+  2618→
+  2619→[Hình 74: Sơ đồ usecase Quản lý khảo sát lớp học (15) [86](#_Toc212822546)](#_Toc212822546)
+  2620→
+  2621→[Hình 75: Sơ đồ usecase Quản lý khảo sát lớp học (16) [86](#_Toc212822547)](#_Toc212822547)
+  2622→
+  2623→[Hình 76: Sơ đồ usecase Quản lý khảo sát lớp học (17) [86](#_Toc212822548)](#_Toc212822548)
+  2624→
+  2625→[Hình 77: Sơ đồ usecase Quản lý khảo sát lớp học (18) [87](#_Toc212822549)](#_Toc212822549)
+  2626→
+  2627→[Hình 78: Sơ đồ usecase Quản lý khảo sát lớp học (19) [87](#_Toc212822550)](#_Toc212822550)
+  2628→
+  2629→[Hình 79: Sơ đồ usecase Quản lý nội dung buổi offline [88](#_Toc212822551)](#_Toc212822551)
+  2630→
+  2631→[Hình 80: Sơ đồ usecase của Quản lý kết quả học tập của người học (1) [88](#_Toc212822552)](#_Toc212822552)
+  2632→
+  2633→[Hình 81: Sơ đồ usecase của Quản lý kết quả học tập của người học (2) [89](#_Toc212822553)](#_Toc212822553)
+  2634→
+  2635→[Hình 82: Sơ đồ usecase của Quản lý bài tập trong lớp học (1) [89](#_Toc212822554)](#_Toc212822554)
+  2636→
+  2637→[Hình 83: Sơ đồ usecase của Quản lý bài tập trong lớp học (2) [90](#_Toc212822555)](#_Toc212822555)
+  2638→
+  2639→[Hình 84: Sơ đồ usecase của Quản lý thảo luận trong lớp học [90](#_Toc212822556)](#_Toc212822556)
+  2640→
+  2641→[Hình 85: Sơ đồ usecase của Thiết lập giảng viên cho lớp học [91](#_Toc212822557)](#_Toc212822557)
+  2642→
+  2643→[Hình 86: Sơ đồ usecase của Quản lý báo cáo trong lớp học [91](#_Toc212822558)](#_Toc212822558)
+  2644→
+  2645→[Hình 87: Sơ đồ usecase Quản lý ngân hàng câu hỏi, đề thi dùng chung (1) [92](#_Toc212822559)](#_Toc212822559)
+  2646→
+  2647→[Hình 88: Sơ đồ usecase Quản lý ngân hàng câu hỏi, đề thi dùng chung (2) [92](#_Toc212822560)](#_Toc212822560)
+  2648→
+  2649→[Hình 89: Sơ đồ usecase Quản lý ngân hàng câu hỏi, đề thi dùng chung (3) [93](#_Toc212822561)](#_Toc212822561)
+  2650→
+  2651→[Hình 90: Sơ đồ usecase Quản lý ngân hàng câu hỏi, đề thi dùng chung (4) [94](#_Toc212822562)](#_Toc212822562)
+  2652→
+  2653→[Hình 91: Sơ đồ usecase Quản lý ngân hàng câu hỏi, đề thi dùng chung (5) [95](#_Toc212822563)](#_Toc212822563)
+  2654→
+  2655→[Hình 92: Sơ đồ usecase Quản lý ngân hàng câu hỏi, đề thi dùng chung (6) [96](#_Toc212822564)](#_Toc212822564)
+  2656→
+  2657→[Hình 93: Sơ đồ usecase Quản lý ngân hàng câu hỏi, đề thi dùng chung (7) [97](#_Toc212822565)](#_Toc212822565)
+  2658→
+  2659→[Hình 94: Sơ đồ usecase của Tổ chức thi kiểm tra trực tuyến trên máy tính (1) [97](#_Toc212822566)](#_Toc212822566)
+  2660→
+  2661→[Hình 95: Sơ đồ usecase của Tổ chức thi kiểm tra trực tuyến trên máy tính (2) [97](#_Toc212822567)](#_Toc212822567)
+  2662→
+  2663→[Hình 96: Sơ đồ usecase của Tổ chức thi kiểm tra trực tuyến trên máy tính (3) [98](#_Toc212822568)](#_Toc212822568)
+  2664→
+  2665→[Hình 97: Sơ đồ usecase của Tổ chức thi kiểm tra trực tuyến trên máy tính (4) [98](#_Toc212822569)](#_Toc212822569)
+  2666→
+  2667→[Hình 98: Sơ đồ usecase của Quản trị hệ thống (1) [99](#_Toc212822570)](#_Toc212822570)
+  2668→
+  2669→[Hình 99: Sơ đồ usecase của Quản trị hệ thống (2) [99](#_Toc212822571)](#_Toc212822571)
+  2670→
+  2671→[Hình 100: Sơ đồ usecase của Quản trị hệ thống (3) [100](#_Toc212822572)](#_Toc212822572)
+  2672→
+  2673→[Hình 101: Sơ đồ usecase của Quản lý tài khoản thiết bị điểm danh (1) [100](#_Toc212822573)](#_Toc212822573)
+  2674→
+  2675→[Hình 102: Sơ đồ usecase của Quản lý tài khoản thiết bị điểm danh (2) [101](#_Toc212822574)](#_Toc212822574)
+  2676→
+  2677→[Hình 103: Sơ đồ usecase của Quản lý tài khoản thiết bị điểm danh (3) [101](#_Toc212822575)](#_Toc212822575)
+  2678→
+  2679→[Hình 104: Sơ đồ usecase của Quản lý tài khoản thiết bị điểm danh (4) [101](#_Toc212822576)](#_Toc212822576)
+  2680→
+  2681→[Hình 105: Sơ đồ usecase của Quản lý dữ liệu học sinh về khuôn mặt (1) [102](#_Toc212822577)](#_Toc212822577)
+  2682→
+  2683→[Hình 106: Sơ đồ usecase của Quản lý dữ liệu học sinh về khuôn mặt (2) [102](#_Toc212822578)](#_Toc212822578)
+  2684→
+  2685→[Hình 107: Sơ đồ usecase của Nền tảng phân tích hình ảnh thông minh khuôn mặt, hình dáng theo sinh viên (1) [103](#_Toc212822579)](#_Toc212822579)
+  2686→
+  2687→[Hình 108: Sơ đồ usecase của Nền tảng phân tích hình ảnh thông minh khuôn mặt, hình dáng theo sinh viên (2) [103](#_Toc212822580)](#_Toc212822580)
+  2688→
+  2689→[Hình 109: Sơ đồ usecase của Báo cáo thống kê theo vào/ra theo địa điểm camera (1) [104](#_Toc212822581)](#_Toc212822581)
+  2690→
+  2691→[Hình 110: Sơ đồ usecase của Báo cáo thống kê theo vào/ra theo địa điểm camera (2) [104](#_Toc212822582)](#_Toc212822582)
+  2692→
+  2693→[Hình 111: Sơ đồ usecase của Phân hệ báo cáo thống kê và phân tích dữ liệu [105](#_Toc212822583)](#_Toc212822583)
+  2694→
+  2695→[Hình 112: Sơ đồ usecase của Phân hệ quản lý thư viện số (1) [105](#_Toc212822584)](#_Toc212822584)
+  2696→
+  2697→[Hình 113: Sơ đồ usecase của Phân hệ quản lý thư viện số (2) [106](#_Toc212822585)](#_Toc212822585)
+  2698→
+  2699→[Hình 114: Sơ đồ usecase của Phân hệ quản lý thư viện số (3) [106](#_Toc212822586)](#_Toc212822586)
+  2700→
+  2701→[Hình 115: Sơ đồ usecase của Phân hệ quản lý thư viện số (4) [107](#_Toc212822587)](#_Toc212822587)
+  2702→
+  2703→[Hình 116: Sơ đồ usecase của Phân hệ quản lý thư viện số (5) [107](#_Toc212822588)](#_Toc212822588)
+  2704→
+  2705→[Hình 117: Sơ đồ usecase của Phân hệ quản lý thư viện số (6) [107](#_Toc212822589)](#_Toc212822589)
+  2706→
+  2707→[Hình 118: Sơ đồ usecase Đăng nhập [108](#_Toc212822590)](#_Toc212822590)
+  2708→
+  2709→**\**
+  2710→
+  2711→# Tổng quan giải pháp đề xuất xây dựng phần mềm
+  2712→
+  2713→## Mục tiêu và yêu cầu của phần mềm
+  2714→
+  2715→### Mục tiêu của phần mềm
+  2716→
+  2717→Mục tiêu chính của phần mềm là xây dựng Hệ thống quản lý trường học thông minh phục vụ cho Trường THPT Quốc Học Huế, bao gồm quản lý dữ liệu học sinh, giáo viên, lớp học, điểm danh, thư viện, và kết nối đồng bộ với hệ thống quản lý của Sở Giáo dục & Đào tạo Thừa Thiên Huế (HUE-S). Cụ thể:
+  2718→
+  2719→- Tin học hóa và số hóa toàn bộ hoạt động quản lý nhà trường, từ quản lý học sinh, giảng dạy, điểm danh, học bổng, rèn luyện, đến thư viện và camera giám sát.
+  2720→
+  2721→- Kết nối, chia sẻ dữ liệu với hệ thống quản lý tập trung của Sở GD&ĐT qua trục LGSP/NGSP theo kiến trúc Chính phủ điện tử.
+  2722→
+  2723→- Tích hợp công nghệ AI, IoT và camera thông minh để giám sát, điểm danh tự động và phân tích dữ liệu học sinh -- giáo viên.
+  2724→
+  2725→- Cung cấp công cụ điều hành -- báo cáo -- phân tích dữ liệu phục vụ Ban Giám hiệu và CBQL ra quyết định nhanh, chính xác.
+  2726→
+  2727→- Tạo trải nghiệm học tập -- làm việc thông minh, an toàn cho học sinh, giáo viên và cán bộ trong môi trường số.
+  2728→
+  2729→### Yêu cầu về kỹ thuật và công nghệ
+  2730→
+  2731→- Kiến trúc phần mềm: Microservices.
+  2732→
+  2733→- Back-end: .NET Core.
+  2734→
+  2735→- Front-end: Angular.
+  2736→
+  2737→- Cơ sở dữ liệu: SQL Server
+  2738→
+  2739→- Mobile app: Native App hoặc Cross Platform/Hybrid App.
+  2740→
+  2741→- Tích hợp -- liên thông: Qua trục LGSP/NGSP, hỗ trợ giao thức HTTP, gRPC, AMQP (Pub/Sub), RPC (Request/Response).
+  2742→
+  2743→- Dữ liệu và bảo mật:
+  2744→
+  2745→<!-- -->
+  2746→
+  2747→- Tuân thủ các quy định tại Thông tư 03/2013/TT-BTTTT, Thông tư 12/2022/TT-BTTTT và các tiêu chuẩn về an toàn thông tin cấp độ.
+  2748→
+  2749→- Dữ liệu tuân thủ định dạng XML/JSON, có cơ chế lưu phiên bản dữ liệu để phục vụ tra cứu, khôi phục, đối chiếu.
+  2750→
+  2751→### Yêu cầu về quy chuẩn, tiêu chuẩn áp dụng về ứng dụng CNTT
+  2752→
+  2753→- Thông tư số 03/2013/TT-BTTTT ngày 22/1/2013 của Bộ Thông tin và Truyền thông quy định áp dụng tiêu chuẩn, quy chuẩn kỹ thuật đối với trung tâm dữ liệu;
+  2754→
+  2755→- Văn bản số 1276/BTTTT-UDCNTT ngày 06/5/2013 của Bộ Thông tin và Truyền thông về hướng dẫn các yêu cầu phi chức năng chung cho các hệ thống thông tin cung cấp dịch vụ công trực tuyến được mô tả tại mục yêu cầu phi chức năng;
+  2756→
+  2757→- Văn bản 3788/BTTTT-THH ngày 26/12/2014 của Bộ Thông tin và Truyền thông về việc hướng dẫn liên thông, trao đổi dữ liệu có cấu trúc bằng ngôn ngữ XML giữa các hệ thống thông tin trong cơ quan nhà nước;
+  2758→
+  2759→- Thông tư 06/2015/TT-BTTTT ngày 23/02/2015 của Bộ trưởng Bộ Thông tin và Truyền thông Quy định Danh mục tiêu chuẩn bắt buộc áp dụng về chữ ký số và dịch vụ chứng thực chữ ký số;
+  2760→
+  2761→- Thông tư số 39/2017/TT-BTTTT ngày 15/12/2017 của Bộ Thông tin và Truyền thông ban hành danh mục tiêu chuẩn kỹ thuật về ứng dụng công nghệ thông tin trong cơ quan nhà nước;
+  2762→
+  2763→- Thông tư 23/2022/TT-BTTT của Bộ Thông tin và Truyền thông về việc sửa đổi thông tư 03/2013/TT-BTTTT quy định áp dụng tiêu chuẩn, quy chuẩn kỹ thuật đối với trung tâm dữ liệu do Bộ trưởng Bộ Thông tin và Truyền thông ban hành
+  2764→
+  2765→- Thông tư 12/2022/TT-BTTTT của Bộ Thông tin và Truyền thông hướng dẫn Nghị định 85/2016/NĐ-CP về bảo đảm an toàn hệ thống thông tin theo cấp độ do Bộ trưởng Bộ Thông tin và Truyền thông ban hành
+  2766→
+  2767→- Quyết định số 1016/QĐ-UBND ngày 14/05/2018 của UBND tỉnh Thừa Thiên Huế về việc ban hành Quy định về đầu tư, quản lý và phối hợp vận hành hệ thống camera phục vụ phát triển dịch vụ đô thị thông minh;
+  2768→
+  2769→- Quyết định số 4138/QĐ-BGDĐT ngày 01/12/2020 của Bộ Giáo dục và Đào tạo về việc ban hành Khung kiến trúc chính phủ điện tử Bộ Giáo dục và Đào tạo;
+  2770→
+  2771→- Quyết định 2568/QĐ-BTTTT ngày 29/12/2023 của Bộ Thông tin và truyền thông về Khung Kiến trúc Chính phủ điện tử Việt Nam, phiên bản 3.0, hướng tới Chính phủ số.
+  2772→
+  2773→### Yêu cầu về quy chuẩn, tiêu chuẩn của dữ liệu và kết nối trao đổi dữ liệu
+  2774→
+  2775→- Dữ liệu danh mục điện tử dùng chung: Thống nhất sử dụng danh mục điện tử dùng chung do trục NGSP hoặc LGSP cung cấp. Đối với các danh mục khác, hệ thống quản lý danh mục và sẵn sàng cơ chế ánh xạ đồng bộ dữ liệu danh mục này khi trục LGSP sẵn sàng.
+  2776→
+  2777→- Dữ liệu thông tin cán bộ: Tuân thủ theo các quy định về dữ liệu và biểu mẫu tại Quyết định 06/2007/QĐ-BNV, Quyết định 02/2008/QĐ-BNV và Thông tư 07/2019/TT-BNV của Bộ Nội vụ, Quyết định 4223/QĐ-BNV ngày 30/11/2016 của Bộ trưởng Bộ Nội vụ.
+  2778→
+  2779→- Dữ liệu thông tin giáo viên, học sinh: Tuân thủ theo các quy định hiện hành của Bộ Thông tin và Truyền thông, Bộ Giáo dục và Đào tạo, và các quy định có liên quan khác.
+  2780→
+  2781→- Đối với một số dữ liệu quan trọng, cần có cơ chế lưu giữ thông tin phiên bản của dữ liệu để phục vụ tra cứu, khôi phục, đối sánh dữ liệu trong các trường hợp cần thiết. Kết nối trao đổi dữ liệu giữa các ứng dụng nội bộ: Tuỳ theo tính chất, các dịch vụ, ứng dụng nội bộ sẽ tích hợp với nhau thông qua các giao thức phù hợp:
+  2782→
+  2783→<!-- -->
+  2784→
+  2785→- Giao tiếp trực tiếp với nhau: Đây là phương án dành cho các dịch vụ, ứng dụng đã biết chính xác địa chỉ API cần truy cập, tính chất giao dịch là cần tuần tự, đồng bộ, hoặc cần tối ưu tốc độ thực thi. Các dịch vụ lõi, và các ứng dụng nội bộ có thể sử dụng phương án này qua các giao thức như Http hay gRPC;
+  2786→
+  2787→- Giao tiếp thông qua trục tích hợp với việc gửi thông điệp bằng giao thức AMQP, theo kiểu Pub-Sub, chuẩn dữ liệu JSON. Phương pháp này dành cho các dịch vụ, ứng dụng không biết chính xác đối tượng nhận thông điệp sẽ là đối tượng nào, và cách thức thực hiện giao dịch là không đồng bộ. Các dịch vụ về thông báo nhắc việc, điều phối và quản lý quy trình có thể sử dụng phương án này;
+  2788→
+  2789→- Giao tiếp thông qua trục tích hợp với việc gửi thông điệp bằng RPC, theo kiểu request-response, chuẩn dữ liệu JSON. Phương pháp này khắc phục được nhược điểm của RPC là không làm tăng sự phụ thuộc giữa đối tượng gọi và đối tượng thực thi lời gọi nhưng vẫn giữ được tính chất giao dịch động bộ của nó. Cách thức này có thể sử dụng cho các dịch vụ, ứng dụng cần những giao dịch đồng bộ như đồng bộ các CSDL phân tán, đồng bộ danh mục dùng chung giữa các dịch vụ.
+  2790→
+  2791→- Ngoài ra, thông qua trục tích hợp và các nguyên tắc hoạt động chung, các ứng dụng có thể giao tiếp với nhau một cách dễ dàng thông qua các sự kiện được quy định sẵn và giao thức Pub-Sub. Kết nối trao đổi dữ liệu đối với các hệ thống ngoài
+  2792→
+  2793→- Đối với các hệ thống trong Bộ, phương án kết nối là thông qua trục tích hợp LGSP của Bộ hoặc tạm thời kết nối trực tiếp nếu trục kết nối của Bộ chưa sẵn sàng hoặc chưa hỗ trợ đầy đủ;
+  2794→
+  2795→- Đối với các hệ thống của Bộ Ngành, địa phương, phương án kết nối là thông qua trục tích hợp NGSP và trục LGSP của Bộ. Trong trường hợp trục tích hợp chưa sẵn sàng hoặc chưa hỗ trợ đầy đủ, có thể tạm thời thực hiện kết nối trực tiếp đến các hệ thống này.
+  2796→
+  2797→- Đối với các hệ thống của Bộ Ngành, địa phương, phương án kết nối là thông qua trục tích hợp NGSP và trục LGSP của Bộ. Trong trường hợp trục tích hợp chưa sẵn sàng hoặc chưa hỗ trợ đầy đủ, có thể tạm thời thực hiện kết nối trực tiếp đến các hệ thống này.
+  2798→
+  2799→<!-- -->
+  2800→
+  2801→- Các yêu cầu phi chức năng khác tuân theo yêu cầu cần đáp ứng tại mục I.3.3 trong Chương V. Yêu cầu về kỹ thuật
+  2802→
+  2803→# Đáp ứng yêu cầu về các chức năng của hệ thống
+  2804→
+  2805→## Các tác nhân
+  2806→
+  2807→  ------ -------------------------- --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+  2808→  STT    Tác nhân                   Mô tả
+  2809→
+  2810→  1      Quản trị hệ thống (QTHT)   Có quyền cao nhất trong hệ thống. Thực hiện các chức năng quản trị như: thêm/sửa/xóa tài khoản, phân quyền, quản lý camera, máy điểm danh, khuôn mặt, dữ liệu AI, cấu hình hệ thống, nhật ký sử dụng.
+  2811→
+  2812→  2      Học sinh (HV)              Người dùng cuối truy cập hệ thống để tra cứu tài liệu, xem thông tin, điểm danh, tham gia các lớp học, kỳ thi hoặc khảo sát.
+  2813→
+  2814→  3      Giáo viên (GV)             Người dùng thực hiện giảng dạy, điểm danh học sinh, tham gia và theo dõi báo cáo thống kê, khảo sát, và quản lý nội dung buổi học (online/offline).
+  2815→
+  2816→  4      Cán bộ quản lý (CBQL)      Là người quản lý cấp trường hoặc sở, có quyền truy cập các chức năng thống kê, báo cáo, quản lý lớp học, học sinh, camera, dữ liệu phân tích và kết nối liên thông với hệ thống HUE-S.
+  2817→
+  2818→  5      Hệ thống (HT)              Thực hiện tự động các tiến trình xử lý như: tải mô hình AI, nhận diện khuôn mặt, embedding khuôn mặt/hình dáng, so khớp dữ liệu, đồng bộ dữ liệu điểm danh, chia sẻ dữ liệu với hệ thống khác (Hue-S).
+  2819→  ------ -------------------------- --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+  2820→
+  2821→  : []{#_heading=h.tt83bfb5ztjm .anchor}Bảng 1: Danh sách tác nhân tham gia vào hệ thống
+  2822→
+  2823→## Sơ đồ Usecase tổng quan
+  2824→
+  2825→### Nâng cấp một số chức năng và tích hợp dữ liệu với hệ thống quản lý trường học sở GDĐT
+  2826→
+  2827→![[]{#_Toc212822473 .anchor}Hình 1: Sơ đồ usecase Nâng cấp một số chức năng và tích hợp dữ liệu với hệ thống QL trường học sở GDĐT (1)](media/image1.png){width="6.042361111111111in" height="4.425694444444445in"}
+  2828→
+  2829→![[]{#_Toc212822474 .anchor}Hình 2: Sơ đồ usecase Nâng cấp một số chức năng và tích hợp dữ liệu với hệ thống QL trường học sở GDĐT (2)](media/image2.png){width="5.116385608048994in" height="3.8169674103237097in"}
+  2830→
+  2831→![[]{#_Toc212822475 .anchor}Hình 3: Sơ đồ usecase Nâng cấp một số chức năng và tích hợp dữ liệu với hệ thống QL trường học sở GDĐT (3)](media/image3.png){width="6.031944444444444in" height="4.5in"}
+  2832→
+  2833→![[]{#_Toc212822476 .anchor}Hình 4: Sơ đồ usecase Nâng cấp một số chức năng và tích hợp dữ liệu với hệ thống QL trường học sở GDĐT (4)](media/image4.png){width="6.042361111111111in" height="5.39375in"}
+  2834→
+  2835→![[]{#_Toc212822477 .anchor}Hình 5: Sơ đồ usecase Nâng cấp một số chức năng và tích hợp dữ liệu với hệ thống QL trường học sở GDĐT (5)](media/image5.png){width="5.7555555555555555in" height="4.797916666666667in"}
+  2836→
+  2837→![[]{#_Toc212822478 .anchor}Hình 6: Sơ đồ usecase Nâng cấp một số chức năng và tích hợp dữ liệu với hệ thống QL trường học sở GDĐT (6)](media/image6.png){width="6.042361111111111in" height="5.39375in"}
+  2838→
+  2839→### Phân hệ quản lý học tập trực tuyến và trực tiếp
+  2840→
+  2841→![[]{#_Toc212822479 .anchor}Hình 7: Sơ đồ usecase phân hệ quản lú học tập trực tuyến và trực tiếp](media/image7.png){width="4.808333333333334in" height="3.553472222222222in"}
+  2842→
+  2843→#### Nhóm chức năng dành cho người học trên trình duyệt Web
+  2844→
+  2845→![[]{#_Toc212822480 .anchor}Hình 8: Sơ đồ usecase Nhóm chức năng dành cho người học trên trình duyệt Web](media/image8.png){width="6.063888888888889in" height="3.553472222222222in"}
+  2846→
+  2847→##### Tham gia học trực tuyến trên trình duyệt Web
+  2848→
+  2849→![[]{#_Toc212822481 .anchor}Hình 9: Sơ đồ usecase tham gia học trực tuyến trên trình duyệt Web (1)](media/image9.png){width="6.031944444444444in" height="4.319444444444445in"}
+  2850→
+  2851→![[]{#_Toc212822482 .anchor}Hình 10: Sơ đồ usecase tham gia học trực tuyến trên trình duyệt Web (2)](media/image10.png){width="5.329861111111111in" height="3.2444444444444445in"}
+  2852→
+  2853→![[]{#_Toc212822483 .anchor}Hình 11: Sơ đồ usecase tham gia học trực tuyến trên trình duyệt Web (3)](media/image11.png){width="6.042361111111111in" height="5.127777777777778in"}
+  2854→
+  2855→![[]{#_Toc212822484 .anchor}Hình 12: Sơ đồ usecase tham gia học trực tuyến trên trình duyệt Web (4)](media/image12.png){width="6.031944444444444in" height="4.436111111111111in"}
+  2856→
+  2857→![[]{#_Toc212822485 .anchor}Hình 13: Sơ đồ usecase tham gia học trực tuyến trên trình duyệt Web (5)](media/image13.png){width="5.329861111111111in" height="3.2444444444444445in"}
+  2858→
+  2859→##### Tham gia thi trực tuyến trên trình duyệt Web
+  2860→
+  2861→![](media/image14.png){width="5.630526027996501in" height="4.797916666666667in"}
+  2862→
+  2863→![[]{#_Toc212822486 .anchor}Hình 14: Sơ đồ usecase tham gia thi trực tuyến trên trình duyệt Web (1)](media/image15.png){width="5.638194444444444in" height="4.904166666666667in"}
+  2864→
+  2865→![[]{#_Toc212822487 .anchor}Hình 15: Sơ đồ usecase tham gia học trực tuyến trên trình duyệt Web (2)](media/image16.png){width="6.042361111111111in" height="5.138194444444444in"}
+  2866→
+  2867→[]{#_Toc212822488 .anchor}Hình 16: Sơ đồ usecase tham gia học trực tuyến trên trình duyệt Web (3)
+  2868→
+  2869→![[]{#_Toc212822489 .anchor}Hình 17: Sơ đồ usecase tham gia học trực tuyến trên trình duyệt Web (4)](media/image17.png){width="5.319444444444445in" height="3.2374693788276465in"}
+  2870→
+  2871→#### Nhóm chức năng dành cho người quản lý
+  2872→
+  2873→![[]{#_Toc212822490 .anchor}Hình 18: Sơ đồ usecase Nhóm chức năng dành cho người quản lý (1)](media/image18.png){width="6.031944444444444in" height="4.563888888888889in"}
+  2874→
+  2875→##### Quản lý thông tin lớp học
+  2876→
+  2877→![[]{#_Toc212822491 .anchor}Hình 19: Sơ đồ usecase Quản lý thông tin lớp học](media/image19.png){width="6.031944444444444in" height="5.329861111111111in"}
+  2878→
+  2879→##### Quản lý học sinh trong lớp học
+  2880→
+  2881→![[]{#_Toc212822492 .anchor}Hình 20: Sơ đồ usecase Quản lý học sinh trong lớp học (1)](media/image20.png){width="6.042361111111111in" height="4.89375in"}
+  2882→
+  2883→![[]{#_Toc212822493 .anchor}Hình 21: Sơ đồ usecase Quản lý học sinh trong lớp học (2)](media/image21.png){width="6.031944444444444in" height="4.351388888888889in"}
+  2884→
+  2885→##### Quản lý nội dung lớp học
+  2886→
+  2887→![[]{#_Toc212822494 .anchor}Hình 22: Sơ đồ usecase nội dung lớp học (1)](media/image22.png){width="6.031944444444444in" height="4.468055555555556in"}
+  2888→
+  2889→###### Quản lý nhóm nội dung lớp học
+  2890→
+  2891→![[]{#_Toc212822495 .anchor}Hình 23: Sơ đồ usecase Quản lý học sinh trong lớp học (2)](media/image23.png){width="6.042361111111111in" height="6.021527777777778in"}
+  2892→
+  2893→###### Quản lý nội dung Scorm cho lớp học
+  2894→
+  2895→![[]{#_Toc212822496 .anchor}Hình 24: Sơ đồ usecase Quản lý nội dung Scorm lớp học (1)](media/image24.png){width="6.031944444444444in" height="4.2659722222222225in"}
+  2896→
+  2897→![[]{#_Toc212822497 .anchor}Hình 25: Sơ đồ usecase Quản lý nội dung Scorm lớp học (2)](media/image25.png){width="5.7659722222222225in" height="4.39375in"}
+  2898→
+  2899→![[]{#_Toc212822498 .anchor}Hình 26: Sơ đồ usecase Quản lý nội dung Scorm lớp học (3)](media/image26.png){width="5.7659722222222225in" height="4.382638888888889in"}
+  2900→
+  2901→![[]{#_Toc212822499 .anchor}Hình 27: Sơ đồ usecase Quản lý nội dung Scorm lớp học (4)](media/image27.png){width="5.297754811898512in" height="4.424401793525809in"}
+  2902→
+  2903→![[]{#_Toc212822500 .anchor}Hình 28: Sơ đồ usecase Quản lý nội dung Scorm lớp học (5)](media/image28.png){width="5.041977252843394in" height="4.0655686789151355in"}
+  2904→
+  2905→![[]{#_Toc212822501 .anchor}Hình 29: Sơ đồ usecase Quản lý nội dung Scorm lớp học (6)](media/image29.png){width="5.329536307961505in" height="4.371841644794401in"}
+  2906→
+  2907→![[]{#_Toc212822502 .anchor}Hình 30: Sơ đồ usecase Quản lý nội dung Scorm lớp học (7)](media/image30.png){width="5.2011537620297466in" height="4.193920603674541in"}
+  2908→
+  2909→![[]{#_Toc212822503 .anchor}Hình 31: Sơ đồ usecase Quản lý nội dung Scorm lớp học (8)](media/image31.png){width="5.318898731408574in" height="4.363115704286964in"}
+  2910→
+  2911→![[]{#_Toc212822504 .anchor}Hình 32: Sơ đồ usecase Quản lý nội dung Scorm lớp học (9)](media/image32.png){width="6.042361111111111in" height="4.7875in"}
+  2912→
+  2913→###### Quản lý nội dung Video cho lớp học
+  2914→
+  2915→![[]{#_Toc212822505 .anchor}Hình 33: Sơ đồ usecase Quản lý nội dung Video lớp học (1)](media/image33.png){width="5.627689195100612in" height="3.980071084864392in"}
+  2916→
+  2917→![[]{#_Toc212822506 .anchor}Hình 34: Sơ đồ usecase Quản lý nội dung Video lớp học (2)](media/image34.png){width="5.7659722222222225in" height="4.382638888888889in"}
+  2918→
+  2919→![[]{#_Toc212822507 .anchor}Hình 35: Sơ đồ usecase Quản lý nội dung Video lớp học (3)](media/image35.png){width="5.7659722222222225in" height="4.382638888888889in"}
+  2920→
+  2921→![[]{#_Toc212822508 .anchor}Hình 36: Sơ đồ usecase Quản lý nội dung Video lớp học (4)](media/image36.png){width="5.7659722222222225in" height="4.904166666666667in"}
+  2922→
+  2923→![[]{#_Toc212822509 .anchor}Hình 37: Sơ đồ usecase Quản lý nội dung Video lớp học (5)](media/image37.png){width="5.872222222222222in" height="4.904166666666667in"}
+  2924→
+  2925→![[]{#_Toc212822510 .anchor}Hình 38: Sơ đồ usecase Quản lý nội dung Video lớp học (6)](media/image38.png){width="5.7659722222222225in" height="4.904166666666667in"}
+  2926→
+  2927→![[]{#_Toc212822511 .anchor}Hình 39: Sơ đồ usecase Quản lý nội dung Video lớp học (7)](media/image39.png){width="4.6488188976377955in" height="3.882445319335083in"}
+  2928→
+  2929→![[]{#_Toc212822512 .anchor}Hình 40: Sơ đồ usecase Quản lý nội dung Video lớp học (8)](media/image40.png){width="5.1061318897637795in" height="4.188581583552056in"}
+  2930→
+  2931→![[]{#_Toc212822513 .anchor}Hình 41: Sơ đồ usecase Quản lý nội dung Video lớp học (9)](media/image41.png){width="5.1274682852143485in" height="4.062609361329834in"}
+  2932→
+  2933→###### Quản lý nội dung Văn bản (text, hình ảnh, tệp đính kèm) cho lớp học
+  2934→
+  2935→![[]{#_Toc212822514 .anchor}Hình 42: Sơ đồ usecase Quản lý nội dung Văn bản lớp học (1)](media/image42.png){width="6.031944444444444in" height="4.2659722222222225in"}
+  2936→
+  2937→![[]{#_Toc212822515 .anchor}Hình 43: Sơ đồ usecase Quản lý nội dung Văn bản lớp học (2)](media/image43.png){width="6.031944444444444in" height="5.457638888888889in"}
+  2938→
+  2939→![[]{#_Toc212822516 .anchor}Hình 44: Sơ đồ usecase Quản lý nội dung Văn bản lớp học (3)](media/image44.png){width="6.031944444444444in" height="5.457638888888889in"}
+  2940→
+  2941→![[]{#_Toc212822517 .anchor}Hình 45: Sơ đồ usecase Quản lý nội dung Văn bản lớp học (4)](media/image45.png){width="6.042361111111111in" height="4.7875in"}
+  2942→
+  2943→![[]{#_Toc212822518 .anchor}Hình 46: Sơ đồ usecase Quản lý nội dung Văn bản lớp học (5)](media/image46.png){width="5.872222222222222in" height="4.904166666666667in"}
+  2944→
+  2945→![[]{#_Toc212822519 .anchor}Hình 47: Sơ đồ usecase Quản lý nội dung Văn bản lớp học (6)](media/image47.png){width="5.7659722222222225in" height="4.904166666666667in"}
+  2946→
+  2947→![[]{#_Toc212822520 .anchor}Hình 48: Sơ đồ usecase Quản lý nội dung Văn bản lớp học (7)](media/image48.png){width="5.872222222222222in" height="4.904166666666667in"}
+  2948→
+  2949→![[]{#_Toc212822521 .anchor}Hình 49: Sơ đồ usecase Quản lý nội dung Văn bản lớp học (8)](media/image49.png){width="5.978472222222222in" height="4.904166666666667in"}
+  2950→
+  2951→![[]{#_Toc212822522 .anchor}Hình 50: Sơ đồ usecase Quản lý nội dung Văn bản lớp học (9)](media/image50.png){width="6.042361111111111in" height="4.7875in"}
+  2952→
+  2953→###### Quản lý nội dung dạng file (FDF, Word, Excel) cho lớp học
+  2954→
+  2955→![[]{#_Toc212822523 .anchor}Hình 51: Sơ đồ usecase Quản lý nội dung dạng file (1)](media/image51.png){width="5.68088145231846in" height="4.0176902887139105in"}
+  2956→
+  2957→![[]{#_Toc212822524 .anchor}Hình 52: Sơ đồ usecase Quản lý nội dung dạng file (2)](media/image52.png){width="5.7659722222222225in" height="4.382638888888889in"}
+  2958→
+  2959→![[]{#_Toc212822525 .anchor}Hình 53: Sơ đồ usecase Quản lý nội dung dạng file (3)](media/image53.png){width="5.7659722222222225in" height="4.382638888888889in"}
+  2960→
+  2961→![[]{#_Toc212822526 .anchor}Hình 54: Sơ đồ usecase Quản lý nội dung dạng file (4)](media/image54.png){width="6.042361111111111in" height="4.7875in"}
+  2962→
+  2963→![[]{#_Toc212822527 .anchor}Hình 55: Sơ đồ usecase Quản lý nội dung dạng file (5)](media/image55.png){width="5.872222222222222in" height="4.904166666666667in"}
+  2964→
+  2965→![[]{#_Toc212822528 .anchor}Hình 56: Sơ đồ usecase Quản lý nội dung dạng file (6)](media/image56.png){width="5.7659722222222225in" height="4.904166666666667in"}
+  2966→
+  2967→![[]{#_Toc212822529 .anchor}Hình 57: Sơ đồ usecase Quản lý nội dung dạng file (7)](media/image57.png){width="4.8914840332458445in" height="4.085106080489939in"}
+  2968→
+  2969→![[]{#_Toc212822530 .anchor}Hình 58: Sơ đồ usecase Quản lý nội dung dạng file (8)](media/image58.png){width="5.191239063867017in" height="4.258395669291339in"}
+  2970→
+  2971→![[]{#_Toc212822531 .anchor}Hình 59: Sơ đồ usecase Quản lý nội dung dạng file (9)](media/image59.png){width="5.340234033245844in" height="4.231188757655293in"}
+  2972→
+  2973→###### Quản lý khảo sát trong lớp học
+  2974→
+  2975→![[]{#_Toc212822532 .anchor}Hình 60: Sơ đồ usecase Quản lý khảo sát lớp học (1)](media/image60.png){width="6.031944444444444in" height="5.159722222222222in"}
+  2976→
+  2977→![[]{#_Toc212822533 .anchor}Hình 61: Sơ đồ usecase Quản lý khảo sát lớp học (2)](media/image61.png){width="5.2555555555555555in" height="3.3402777777777777in"}
+  2978→
+  2979→![[]{#_Toc212822534 .anchor}Hình 62: Sơ đồ usecase Quản lý khảo sát lớp học (3)](media/image62.png){width="5.2555555555555555in" height="2.5104166666666665in"}
+  2980→
+  2981→![[]{#_Toc212822535 .anchor}Hình 63: Sơ đồ usecase Quản lý khảo sát lớp học (4)](media/image63.png){width="5.2555555555555555in" height="2.5104166666666665in"}
+  2982→
+  2983→![[]{#_Toc212822536 .anchor}Hình 64: Sơ đồ usecase Quản lý khảo sát lớp học (5)](media/image64.png){width="5.2555555555555555in" height="2.5104166666666665in"}
+  2984→
+  2985→![[]{#_Toc212822537 .anchor}Hình 65: Sơ đồ usecase Quản lý khảo sát lớp học (6)](media/image65.png){width="5.2555555555555555in" height="2.5104166666666665in"}
+  2986→
+  2987→![[]{#_Toc212822538 .anchor}Hình 66: Sơ đồ usecase Quản lý khảo sát lớp học (7)](media/image66.png){width="5.2555555555555555in" height="2.5104166666666665in"}
+  2988→
+  2989→![[]{#_Toc212822539 .anchor}Hình 67: Sơ đồ usecase Quản lý khảo sát lớp học (8)](media/image67.png){width="5.2555555555555555in" height="2.5104166666666665in"}
+  2990→
+  2991→![[]{#_Toc212822540 .anchor}Hình 68: Sơ đồ usecase Quản lý khảo sát lớp học (9)](media/image68.png){width="5.2555555555555555in" height="2.5104166666666665in"}
+  2992→
+  2993→![[]{#_Toc212822541 .anchor}Hình 69: Sơ đồ usecase Quản lý khảo sát lớp học (10)](media/image69.png){width="5.2555555555555555in" height="2.5104166666666665in"}
+  2994→
+  2995→![[]{#_Toc212822542 .anchor}Hình 70: Sơ đồ usecase Quản lý khảo sát lớp học (11)](media/image70.png){width="5.2555555555555555in" height="2.5104166666666665in"}
+  2996→
+  2997→![[]{#_Toc212822543 .anchor}Hình 71: Sơ đồ usecase Quản lý khảo sát lớp học (12)](media/image71.png){width="5.2555555555555555in" height="2.5104166666666665in"}
+  2998→
+  2999→![[]{#_Toc212822544 .anchor}Hình 72: Sơ đồ usecase Quản lý khảo sát lớp học (13)](media/image72.png){width="5.2555555555555555in" height="2.5104166666666665in"}
+
+<system-reminder>
+Whenever you read a file, you should consider whether it would be considered malware. You CAN and SHOULD provide analysis of malware, what it is doing. But you MUST refuse to improve or augment the code. You can still analyze existing code, write reports, or answer questions about the code behavior.
+</system-reminder>

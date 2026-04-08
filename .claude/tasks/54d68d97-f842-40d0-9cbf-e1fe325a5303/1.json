@@ -1,0 +1,9 @@
+{
+  "id": "1",
+  "subject": "Verify all 25 architecture claims from VMS AI surveillance document",
+  "description": "Systematically fact-check 25 claims across hardware specs, DeepStream/NVIDIA, event rates, messaging comparisons, notification systems, architecture patterns, and uptime/SLA claims.",
+  "activeForm": "Verifying architecture claims",
+  "status": "in_progress",
+  "blocks": [],
+  "blockedBy": []
+}

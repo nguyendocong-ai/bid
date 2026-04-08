@@ -1,0 +1,1311 @@
+     1→import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query"
+     2→import { apiFetch } from "@/lib/api"
+     3→import type {
+     4→  ContentGroup, ScormItem, VideoItem, TextItem, FileItem, SurveyItem,
+     5→  OfflineSessionItem, ScormLibraryItem, SurveyReport,
+     6→} from "../types/content.types"
+     7→import type { PaginatedResponse } from "@/features/lms/classes/types/class.types"
+     8→
+     9→// ---------------------------------------------------------------------------
+    10→// Mock Data
+    11→// ---------------------------------------------------------------------------
+    12→
+    13→const MOCK_CONTENT_GROUPS: ContentGroup[] = [
+    14→  {
+    15→    id: "cg-1",
+    16→    classId: "class-1",
+    17→    name: "Chương 1: Giới thiệu tổng quan",
+    18→    description: "Các nội dung cơ bản về môn học và phương pháp học tập",
+    19→    order: 1,
+    20→    visible: true,
+    21→    itemCount: 5,
+    22→    items: [
+    23→      { id: "item-1", groupId: "cg-1", type: "video", title: "Video giới thiệu môn học", status: "published", order: 1, createdAt: "2025-08-01T08:00:00Z" },
+    24→      { id: "item-2", groupId: "cg-1", type: "text", title: "Đề cương chi tiết", status: "published", order: 2, createdAt: "2025-08-01T09:00:00Z" },
+    25→      { id: "item-3", groupId: "cg-1", type: "file", title: "Tài liệu tham khảo chương 1", status: "published", order: 3, createdAt: "2025-08-02T08:00:00Z" },
+    26→      { id: "item-4", groupId: "cg-1", type: "scorm", title: "SCORM: Kiến thức nền tảng", status: "published", order: 4, createdAt: "2025-08-03T08:00:00Z" },
+    27→      { id: "item-5", groupId: "cg-1", type: "survey", title: "Khảo sát đầu khoá", status: "published", order: 5, createdAt: "2025-08-04T08:00:00Z" },
+    28→    ],
+    29→  },
+    30→  {
+    31→    id: "cg-2",
+    32→    classId: "class-1",
+    33→    name: "Chương 2: Nền tảng lý thuyết",
+    34→    description: "Các khái niệm và lý thuyết cốt lõi",
+    35→    order: 2,
+    36→    visible: true,
+    37→    itemCount: 4,
+    38→    items: [
+    39→      { id: "item-6", groupId: "cg-2", type: "scorm", title: "SCORM: Lý thuyết nâng cao", status: "published", order: 1, createdAt: "2025-08-10T08:00:00Z" },
+    40→      { id: "item-7", groupId: "cg-2", type: "video", title: "Bài giảng lý thuyết phần 1", status: "published", order: 2, createdAt: "2025-08-11T08:00:00Z" },
+    41→      { id: "item-8", groupId: "cg-2", type: "video", title: "Bài giảng lý thuyết phần 2", status: "draft", order: 3, createdAt: "2025-08-12T08:00:00Z" },
+    42→      { id: "item-9", groupId: "cg-2", type: "offline", title: "Buổi học trực tiếp #1", status: "published", order: 4, createdAt: "2025-08-13T08:00:00Z" },
+    43→    ],
+    44→  },
+    45→  {
+    46→    id: "cg-3",
+    47→    classId: "class-1",
+    48→    name: "Chương 3: Thực hành",
+    49→    description: "Bài tập và dự án thực hành",
+    50→    order: 3,
+    51→    visible: true,
+    52→    itemCount: 3,
+    53→    items: [
+    54→      { id: "item-10", groupId: "cg-3", type: "text", title: "Hướng dẫn thực hành", status: "published", order: 1, createdAt: "2025-09-01T08:00:00Z" },
+    55→      { id: "item-11", groupId: "cg-3", type: "file", title: "Bộ công cụ thực hành", status: "published", order: 2, createdAt: "2025-09-02T08:00:00Z" },
+    56→      { id: "item-12", groupId: "cg-3", type: "survey", title: "Đánh giá sau thực hành", status: "published", order: 3, createdAt: "2025-09-03T08:00:00Z" },
+    57→    ],
+    58→  },
+    59→  {
+    60→    id: "cg-4",
+    61→    classId: "class-1",
+    62→    name: "Chương 4: Kiểm tra & Đánh giá",
+    63→    description: "Nội dung ôn tập và kiểm tra cuối khoá",
+    64→    order: 4,
+    65→    visible: false,
+    66→    itemCount: 2,
+    67→    items: [
+    68→      { id: "item-13", groupId: "cg-4", type: "scorm", title: "SCORM: Ôn tập tổng hợp", status: "draft", order: 1, createdAt: "2025-09-15T08:00:00Z" },
+    69→      { id: "item-14", groupId: "cg-4", type: "survey", title: "Khảo sát cuối khoá", status: "draft", order: 2, createdAt: "2025-09-16T08:00:00Z" },
+    70→    ],
+    71→  },
+    72→]
+    73→
+    74→const MOCK_SCORM_ITEMS: ScormItem[] = [
+    75→  {
+    76→    id: "scorm-1",
+    77→    groupId: "cg-1",
+    78→    type: "scorm",
+    79→    title: "SCORM: Kiến thức nền tảng",
+    80→    status: "published",
+    81→    order: 1,
+    82→    createdAt: "2025-08-03T08:00:00Z",
+    83→    fileUrl: "/api/scorm/packages/scorm-1.zip",
+    84→    fileSize: 15728640,
+    85→    launchUrl: "/scorm-player/scorm-1/index.html",
+    86→    completionType: "tracking",
+    87→    maxAttempts: 3,
+    88→  },
+    89→  {
+    90→    id: "scorm-2",
+    91→    groupId: "cg-2",
+    92→    type: "scorm",
+    93→    title: "SCORM: Lý thuyết nâng cao",
+    94→    status: "published",
+    95→    order: 1,
+    96→    createdAt: "2025-08-10T08:00:00Z",
+    97→    fileUrl: "/api/scorm/packages/scorm-2.zip",
+    98→    fileSize: 23068672,
+    99→    launchUrl: "/scorm-player/scorm-2/index.html",
+   100→    completionType: "score",
+   101→    minScore: 70,
+   102→    maxAttempts: 5,
+   103→  },
+   104→  {
+   105→    id: "scorm-3",
+   106→    groupId: "cg-4",
+   107→    type: "scorm",
+   108→    title: "SCORM: Ôn tập tổng hợp",
+   109→    status: "draft",
+   110→    order: 1,
+   111→    createdAt: "2025-09-15T08:00:00Z",
+   112→    fileUrl: "/api/scorm/packages/scorm-3.zip",
+   113→    fileSize: 31457280,
+   114→    launchUrl: "/scorm-player/scorm-3/index.html",
+   115→    completionType: "manual",
+   116→    maxAttempts: 1,
+   117→  },
+   118→]
+   119→
+   120→const MOCK_VIDEO_ITEMS: VideoItem[] = [
+   121→  {
+   122→    id: "vid-1",
+   123→    groupId: "cg-1",
+   124→    type: "video",
+   125→    title: "Video giới thiệu môn học",
+   126→    status: "published",
+   127→    order: 1,
+   128→    createdAt: "2025-08-01T08:00:00Z",
+   129→    sourceType: "embed",
+   130→    url: "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+   131→    duration: 612,
+   132→    posterUrl: "/api/thumbnails/vid-1.jpg",
+   133→  },
+   134→  {
+   135→    id: "vid-2",
+   136→    groupId: "cg-2",
+   137→    type: "video",
+   138→    title: "Bài giảng lý thuyết phần 1",
+   139→    status: "published",
+   140→    order: 2,
+   141→    createdAt: "2025-08-11T08:00:00Z",
+   142→    sourceType: "upload",
+   143→    url: "/api/videos/vid-2.mp4",
+   144→    duration: 2748,
+   145→    posterUrl: "/api/thumbnails/vid-2.jpg",
+   146→    captionsUrl: "/api/captions/vid-2.vtt",
+   147→  },
+   148→  {
+   149→    id: "vid-3",
+   150→    groupId: "cg-2",
+   151→    type: "video",
+   152→    title: "Bài giảng lý thuyết phần 2",
+   153→    status: "draft",
+   154→    order: 3,
+   155→    createdAt: "2025-08-12T08:00:00Z",
+   156→    sourceType: "embed",
+   157→    url: "https://vimeo.com/123456789",
+   158→    duration: 3120,
+   159→    posterUrl: "/api/thumbnails/vid-3.jpg",
+   160→  },
+   161→]
+   162→
+   163→const MOCK_TEXT_ITEMS: TextItem[] = [
+   164→  {
+   165→    id: "text-1",
+   166→    groupId: "cg-1",
+   167→    type: "text",
+   168→    title: "Đề cương chi tiết",
+   169→    status: "published",
+   170→    order: 2,
+   171→    createdAt: "2025-08-01T09:00:00Z",
+   172→    content: `<h2>Đề cương môn học</h2>
+   173→<p>Môn học cung cấp kiến thức nền tảng và nâng cao về lĩnh vực chuyên ngành, giúp học viên nắm vững lý thuyết và vận dụng vào thực tiễn.</p>
+   174→<h3>Mục tiêu môn học</h3>
+   175→<ul>
+   176→  <li>Hiểu các khái niệm cơ bản và nâng cao</li>
+   177→  <li>Vận dụng kiến thức vào giải quyết bài toán thực tế</li>
+   178→  <li>Phát triển tư duy phân tích và sáng tạo</li>
+   179→</ul>
+   180→<h3>Nội dung chương trình</h3>
+   181→<ol>
+   182→  <li>Chương 1: Giới thiệu tổng quan (5 tiết)</li>
+   183→  <li>Chương 2: Nền tảng lý thuyết (10 tiết)</li>
+   184→  <li>Chương 3: Thực hành (8 tiết)</li>
+   185→  <li>Chương 4: Kiểm tra & Đánh giá (2 tiết)</li>
+   186→</ol>`,
+   187→    attachments: [
+   188→      { id: "att-1", name: "de-cuong-chi-tiet.pdf", url: "/api/attachments/att-1.pdf", size: 524288, type: "application/pdf" },
+   189→    ],
+   190→  },
+   191→  {
+   192→    id: "text-2",
+   193→    groupId: "cg-3",
+   194→    type: "text",
+   195→    title: "Hướng dẫn thực hành",
+   196→    status: "published",
+   197→    order: 1,
+   198→    createdAt: "2025-09-01T08:00:00Z",
+   199→    content: `<h2>Hướng dẫn thực hành</h2>
+   200→<p>Học viên thực hiện các bài tập theo hướng dẫn chi tiết dưới đây.</p>
+   201→<h3>Bước 1: Chuẩn bị môi trường</h3>
+   202→<p>Cài đặt đầy đủ các công cụ cần thiết theo danh sách đính kèm.</p>
+   203→<h3>Bước 2: Thực hiện bài tập</h3>
+   204→<p>Làm theo từng bước trong tài liệu hướng dẫn. Ghi chép kết quả vào mẫu báo cáo.</p>
+   205→<h3>Bước 3: Nộp bài</h3>
+   206→<p>Nộp báo cáo qua hệ thống trước deadline quy định.</p>`,
+   207→    attachments: [
+   208→      { id: "att-2", name: "huong-dan-thuc-hanh.pdf", url: "/api/attachments/att-2.pdf", size: 1048576, type: "application/pdf" },
+   209→      { id: "att-3", name: "mau-bao-cao.docx", url: "/api/attachments/att-3.docx", size: 262144, type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document" },
+   210→    ],
+   211→  },
+   212→]
+   213→
+   214→const MOCK_FILE_ITEMS: FileItem[] = [
+   215→  {
+   216→    id: "file-1",
+   217→    groupId: "cg-1",
+   218→    type: "file",
+   219→    title: "Tài liệu tham khảo chương 1",
+   220→    status: "published",
+   221→    order: 3,
+   222→    createdAt: "2025-08-02T08:00:00Z",
+   223→    fileUrl: "/api/files/file-1.pdf",
+   224→    fileName: "tai-lieu-tham-khao-chuong-1.pdf",
+   225→    fileSize: 3145728,
+   226→    fileType: "application/pdf",
+   227→    description: "Tổng hợp tài liệu tham khảo cho chương 1",
+   228→  },
+   229→  {
+   230→    id: "file-2",
+   231→    groupId: "cg-3",
+   232→    type: "file",
+   233→    title: "Bộ công cụ thực hành",
+   234→    status: "published",
+   235→    order: 2,
+   236→    createdAt: "2025-09-02T08:00:00Z",
+   237→    fileUrl: "/api/files/file-2.zip",
+   238→    fileName: "bo-cong-cu-thuc-hanh.zip",
+   239→    fileSize: 52428800,
+   240→    fileType: "application/zip",
+   241→    description: "Bộ công cụ và template cho bài thực hành",
+   242→  },
+   243→  {
+   244→    id: "file-3",
+   245→    groupId: "cg-2",
+   246→    type: "file",
+   247→    title: "Slide bài giảng chương 2",
+   248→    status: "published",
+   249→    order: 5,
+   250→    createdAt: "2025-08-14T08:00:00Z",
+   251→    fileUrl: "/api/files/file-3.pptx",
+   252→    fileName: "slide-bai-giang-chuong-2.pptx",
+   253→    fileSize: 8388608,
+   254→    fileType: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+   255→    description: "Slide PowerPoint bài giảng chương 2",
+   256→  },
+   257→]
+   258→
+   259→const MOCK_SURVEY_ITEMS: SurveyItem[] = [
+   260→  {
+   261→    id: "survey-1",
+   262→    groupId: "cg-1",
+   263→    type: "survey",
+   264→    title: "Khảo sát đầu khoá",
+   265→    status: "published",
+   266→    order: 5,
+   267→    createdAt: "2025-08-04T08:00:00Z",
+   268→    anonymous: true,
+   269→    showResults: false,
+   270→    maxAttempts: 1,
+   271→    deadline: "2025-08-15T23:59:59Z",
+   272→    questions: [
+   273→      {
+   274→        id: "q-1-1",
+   275→        type: "radio",
+   276→        content: "Trình độ hiện tại của bạn về lĩnh vực này?",
+   277→        required: true,
+   278→        order: 1,
+   279→        options: [
+   280→          { id: "opt-1-1-1", label: "Chưa biết gì" },
+   281→          { id: "opt-1-1-2", label: "Biết cơ bản" },
+   282→          { id: "opt-1-1-3", label: "Có kinh nghiệm" },
+   283→          { id: "opt-1-1-4", label: "Chuyên gia" },
+   284→        ],
+   285→      },
+   286→      {
+   287→        id: "q-1-2",
+   288→        type: "checkbox",
+   289→        content: "Bạn mong muốn học được gì từ khoá học này? (Chọn nhiều đáp án)",
+   290→        required: true,
+   291→        order: 2,
+   292→        options: [
+   293→          { id: "opt-1-2-1", label: "Kiến thức lý thuyết" },
+   294→          { id: "opt-1-2-2", label: "Kỹ năng thực hành" },
+   295→          { id: "opt-1-2-3", label: "Chứng chỉ" },
+   296→          { id: "opt-1-2-4", label: "Cơ hội nghề nghiệp" },
+   297→        ],
+   298→      },
+   299→      {
+   300→        id: "q-1-3",
+   301→        type: "scale",
+   302→        content: "Bạn đánh giá mức độ quan trọng của môn học này như thế nào?",
+   303→        required: true,
+   304→        order: 3,
+   305→        scaleMin: 1,
+   306→        scaleMax: 5,
+   307→      },
+   308→      {
+   309→        id: "q-1-4",
+   310→        type: "text",
+   311→        content: "Bạn có kỳ vọng gì khác từ khoá học?",
+   312→        required: false,
+   313→        order: 4,
+   314→        maxLength: 500,
+   315→        placeholder: "Nhập kỳ vọng của bạn...",
+   316→      },
+   317→    ],
+   318→  },
+   319→  {
+   320→    id: "survey-2",
+   321→    groupId: "cg-3",
+   322→    type: "survey",
+   323→    title: "Đánh giá sau thực hành",
+   324→    status: "published",
+   325→    order: 3,
+   326→    createdAt: "2025-09-03T08:00:00Z",
+   327→    anonymous: false,
+   328→    showResults: true,
+   329→    maxAttempts: 1,
+   330→    questions: [
+   331→      {
+   332→        id: "q-2-1",
+   333→        type: "scale",
+   334→        content: "Bài thực hành có phù hợp với kiến thức lý thuyết không?",
+   335→        required: true,
+   336→        order: 1,
+   337→        scaleMin: 1,
+   338→        scaleMax: 5,
+   339→      },
+   340→      {
+   341→        id: "q-2-2",
+   342→        type: "radio",
+   343→        content: "Thời lượng thực hành có đủ không?",
+   344→        required: true,
+   345→        order: 2,
+   346→        options: [
+   347→          { id: "opt-2-2-1", label: "Quá ngắn" },
+   348→          { id: "opt-2-2-2", label: "Vừa đủ" },
+   349→          { id: "opt-2-2-3", label: "Quá dài" },
+   350→        ],
+   351→      },
+   352→      {
+   353→        id: "q-2-3",
+   354→        type: "text",
+   355→        content: "Góp ý để cải thiện bài thực hành",
+   356→        required: false,
+   357→        order: 3,
+   358→        maxLength: 1000,
+   359→        placeholder: "Nhập góp ý của bạn...",
+   360→      },
+   361→    ],
+   362→  },
+   363→  {
+   364→    id: "survey-3",
+   365→    groupId: "cg-4",
+   366→    type: "survey",
+   367→    title: "Khảo sát cuối khoá",
+   368→    status: "draft",
+   369→    order: 2,
+   370→    createdAt: "2025-09-16T08:00:00Z",
+   371→    anonymous: true,
+   372→    showResults: false,
+   373→    maxAttempts: 1,
+   374→    deadline: "2025-10-31T23:59:59Z",
+   375→    questions: [
+   376→      {
+   377→        id: "q-3-1",
+   378→        type: "scale",
+   379→        content: "Bạn đánh giá chất lượng tổng thể của khoá học?",
+   380→        required: true,
+   381→        order: 1,
+   382→        scaleMin: 1,
+   383→        scaleMax: 10,
+   384→      },
+   385→      {
+   386→        id: "q-3-2",
+   387→        type: "checkbox",
+   388→        content: "Điểm nào của khoá học cần cải thiện?",
+   389→        required: true,
+   390→        order: 2,
+   391→        options: [
+   392→          { id: "opt-3-2-1", label: "Nội dung lý thuyết" },
+   393→          { id: "opt-3-2-2", label: "Bài thực hành" },
+   394→          { id: "opt-3-2-3", label: "Tài liệu" },
+   395→          { id: "opt-3-2-4", label: "Hỗ trợ từ giảng viên" },
+   396→          { id: "opt-3-2-5", label: "Hệ thống học trực tuyến" },
+   397→        ],
+   398→      },
+   399→      {
+   400→        id: "q-3-3",
+   401→        type: "radio",
+   402→        content: "Bạn có giới thiệu khoá học này cho người khác không?",
+   403→        required: true,
+   404→        order: 3,
+   405→        options: [
+   406→          { id: "opt-3-3-1", label: "Chắc chắn có" },
+   407→          { id: "opt-3-3-2", label: "Có thể có" },
+   408→          { id: "opt-3-3-3", label: "Không chắc" },
+   409→          { id: "opt-3-3-4", label: "Không" },
+   410→        ],
+   411→      },
+   412→      {
+   413→        id: "q-3-4",
+   414→        type: "text",
+   415→        content: "Nhận xét và góp ý tổng thể",
+   416→        required: false,
+   417→        order: 4,
+   418→        maxLength: 2000,
+   419→        placeholder: "Chia sẻ ý kiến của bạn...",
+   420→      },
+   421→    ],
+   422→  },
+   423→]
+   424→
+   425→const MOCK_OFFLINE_SESSIONS: OfflineSessionItem[] = [
+   426→  {
+   427→    id: "offline-1",
+   428→    groupId: "cg-2",
+   429→    type: "offline",
+   430→    title: "Buổi học trực tiếp #1",
+   431→    status: "published",
+   432→    order: 4,
+   433→    createdAt: "2025-08-13T08:00:00Z",
+   434→    date: "2025-09-05",
+   435→    startTime: "08:00",
+   436→    endTime: "11:30",
+   437→    location: "Phòng A101 - Tòa nhà A",
+   438→    description: "Buổi học trực tiếp đầu tiên: Ôn tập và giải đáp thắc mắc chương 1 & 2",
+   439→    expectedAttendees: 35,
+   440→    sessionStatus: "completed",
+   441→    attachments: [
+   442→      { id: "att-off-1", name: "slide-buoi-1.pptx", url: "/api/attachments/att-off-1.pptx", size: 5242880, type: "application/vnd.openxmlformats-officedocument.presentationml.presentation" },
+   443→    ],
+   444→  },
+   445→  {
+   446→    id: "offline-2",
+   447→    groupId: "cg-2",
+   448→    type: "offline",
+   449→    title: "Buổi học trực tiếp #2",
+   450→    status: "published",
+   451→    order: 5,
+   452→    createdAt: "2025-08-13T09:00:00Z",
+   453→    date: "2025-10-10",
+   454→    startTime: "13:30",
+   455→    endTime: "17:00",
+   456→    location: "Phòng B203 - Tòa nhà B",
+   457→    description: "Buổi học trực tiếp thứ hai: Thực hành chương 3",
+   458→    expectedAttendees: 35,
+   459→    sessionStatus: "upcoming",
+   460→    attachments: [],
+   461→  },
+   462→]
+   463→
+   464→const MOCK_SCORM_LIBRARY: ScormLibraryItem[] = [
+   465→  {
+   466→    id: "lib-1",
+   467→    name: "An toàn thông tin cơ bản",
+   468→    thumbnail: "/api/thumbnails/lib-1.jpg",
+   469→    fileSize: 18874368,
+   470→    createdAt: "2024-06-01T00:00:00Z",
+   471→    usageCount: 12,
+   472→  },
+   473→  {
+   474→    id: "lib-2",
+   475→    name: "Quản lý dự án theo Agile",
+   476→    thumbnail: "/api/thumbnails/lib-2.jpg",
+   477→    fileSize: 25165824,
+   478→    createdAt: "2024-07-15T00:00:00Z",
+   479→    usageCount: 8,
+   480→  },
+   481→  {
+   482→    id: "lib-3",
+   483→    name: "Kỹ năng giao tiếp chuyên nghiệp",
+   484→    thumbnail: "/api/thumbnails/lib-3.jpg",
+   485→    fileSize: 13631488,
+   486→    createdAt: "2024-08-20T00:00:00Z",
+   487→    usageCount: 20,
+   488→  },
+   489→  {
+   490→    id: "lib-4",
+   491→    name: "Excel nâng cao cho doanh nghiệp",
+   492→    thumbnail: "/api/thumbnails/lib-4.jpg",
+   493→    fileSize: 31457280,
+   494→    createdAt: "2024-09-10T00:00:00Z",
+   495→    usageCount: 15,
+   496→  },
+   497→  {
+   498→    id: "lib-5",
+   499→    name: "Lập trình Python cơ bản",
+   500→    thumbnail: "/api/thumbnails/lib-5.jpg",
+   501→    fileSize: 40894464,
+   502→    createdAt: "2024-10-01T00:00:00Z",
+   503→    usageCount: 25,
+   504→  },
+   505→  {
+   506→    id: "lib-6",
+   507→    name: "Tuân thủ pháp luật trong doanh nghiệp",
+   508→    thumbnail: "/api/thumbnails/lib-6.jpg",
+   509→    fileSize: 10485760,
+   510→    createdAt: "2024-11-05T00:00:00Z",
+   511→    usageCount: 5,
+   512→  },
+   513→  {
+   514→    id: "lib-7",
+   515→    name: "Phòng cháy chữa cháy",
+   516→    thumbnail: "/api/thumbnails/lib-7.jpg",
+   517→    fileSize: 8388608,
+   518→    createdAt: "2024-12-01T00:00:00Z",
+   519→    usageCount: 30,
+   520→  },
+   521→  {
+   522→    id: "lib-8",
+   523→    name: "Kỹ năng lãnh đạo & quản lý nhóm",
+   524→    thumbnail: "/api/thumbnails/lib-8.jpg",
+   525→    fileSize: 22020096,
+   526→    createdAt: "2025-01-10T00:00:00Z",
+   527→    usageCount: 10,
+   528→  },
+   529→  {
+   530→    id: "lib-9",
+   531→    name: "Chuyển đổi số trong tổ chức",
+   532→    thumbnail: "/api/thumbnails/lib-9.jpg",
+   533→    fileSize: 35651584,
+   534→    createdAt: "2025-02-14T00:00:00Z",
+   535→    usageCount: 7,
+   536→  },
+   537→  {
+   538→    id: "lib-10",
+   539→    name: "Bảo hộ lao động & an toàn sản xuất",
+   540→    thumbnail: "/api/thumbnails/lib-10.jpg",
+   541→    fileSize: 14680064,
+   542→    createdAt: "2025-03-01T00:00:00Z",
+   543→    usageCount: 18,
+   544→  },
+   545→]
+   546→
+   547→const MOCK_SURVEY_REPORT: Record<string, SurveyReport> = {
+   548→  "survey-1": {
+   549→    surveyId: "survey-1",
+   550→    totalResponses: 28,
+   551→    totalStudents: 35,
+   552→    completionRate: 80,
+   553→    questionReports: [
+   554→      {
+   555→        questionId: "q-1-1",
+   556→        question: "Trình độ hiện tại của bạn về lĩnh vực này?",
+   557→        type: "radio",
+   558→        optionCounts: [
+   559→          { label: "Chưa biết gì", count: 5 },
+   560→          { label: "Biết cơ bản", count: 14 },
+   561→          { label: "Có kinh nghiệm", count: 8 },
+   562→          { label: "Chuyên gia", count: 1 },
+   563→        ],
+   564→      },
+   565→      {
+   566→        questionId: "q-1-2",
+   567→        question: "Bạn mong muốn học được gì từ khoá học này?",
+   568→        type: "checkbox",
+   569→        optionCounts: [
+   570→          { label: "Kiến thức lý thuyết", count: 20 },
+   571→          { label: "Kỹ năng thực hành", count: 25 },
+   572→          { label: "Chứng chỉ", count: 18 },
+   573→          { label: "Cơ hội nghề nghiệp", count: 12 },
+   574→        ],
+   575→      },
+   576→      {
+   577→        questionId: "q-1-3",
+   578→        question: "Bạn đánh giá mức độ quan trọng của môn học này như thế nào?",
+   579→        type: "scale",
+   580→        optionCounts: [
+   581→          { label: "1", count: 0 },
+   582→          { label: "2", count: 1 },
+   583→          { label: "3", count: 5 },
+   584→          { label: "4", count: 12 },
+   585→          { label: "5", count: 10 },
+   586→        ],
+   587→      },
+   588→      {
+   589→        questionId: "q-1-4",
+   590→        question: "Bạn có kỳ vọng gì khác từ khoá học?",
+   591→        type: "text",
+   592→        textResponses: [
+   593→          "Muốn có nhiều bài tập thực hành hơn",
+   594→          "Hy vọng có thêm tài liệu tiếng Việt",
+   595→          "Mong muốn được kết nối với các chuyên gia trong ngành",
+   596→          "Muốn học theo nhóm nhỏ để thảo luận sâu hơn",
+   597→        ],
+   598→      },
+   599→    ],
+   600→  },
+   601→  "survey-2": {
+   602→    surveyId: "survey-2",
+   603→    totalResponses: 32,
+   604→    totalStudents: 35,
+   605→    completionRate: 91,
+   606→    questionReports: [
+   607→      {
+   608→        questionId: "q-2-1",
+   609→        question: "Bài thực hành có phù hợp với kiến thức lý thuyết không?",
+   610→        type: "scale",
+   611→        optionCounts: [
+   612→          { label: "1", count: 0 },
+   613→          { label: "2", count: 2 },
+   614→          { label: "3", count: 8 },
+   615→          { label: "4", count: 15 },
+   616→          { label: "5", count: 7 },
+   617→        ],
+   618→      },
+   619→      {
+   620→        questionId: "q-2-2",
+   621→        question: "Thời lượng thực hành có đủ không?",
+   622→        type: "radio",
+   623→        optionCounts: [
+   624→          { label: "Quá ngắn", count: 10 },
+   625→          { label: "Vừa đủ", count: 18 },
+   626→          { label: "Quá dài", count: 4 },
+   627→        ],
+   628→      },
+   629→      {
+   630→        questionId: "q-2-3",
+   631→        question: "Góp ý để cải thiện bài thực hành",
+   632→        type: "text",
+   633→        textResponses: [
+   634→          "Cần thêm 30 phút cho phần Q&A",
+   635→          "Bài tập nên có nhiều mức độ khó khác nhau",
+   636→          "Tài liệu hướng dẫn cần chi tiết hơn",
+   637→        ],
+   638→      },
+   639→    ],
+   640→  },
+   641→  "survey-3": {
+   642→    surveyId: "survey-3",
+   643→    totalResponses: 0,
+   644→    totalStudents: 35,
+   645→    completionRate: 0,
+   646→    questionReports: [],
+   647→  },
+   648→}
+   649→
+   650→// ---------------------------------------------------------------------------
+   651→// Fetch helpers with mock fallback
+   652→// ---------------------------------------------------------------------------
+   653→
+   654→async function fetchContentGroups(classId: string): Promise<ContentGroup[]> {
+   655→  try {
+   656→    return await apiFetch<ContentGroup[]>(`/api/lms/classes/${classId}/content-groups`)
+   657→  } catch {
+   658→    return MOCK_CONTENT_GROUPS.filter((g) => g.classId === classId).length > 0
+   659→      ? MOCK_CONTENT_GROUPS
+   660→      : MOCK_CONTENT_GROUPS
+   661→  }
+   662→}
+   663→
+   664→async function fetchScormItems(classId: string, groupId: string): Promise<ScormItem[]> {
+   665→  try {
+   666→    return await apiFetch<ScormItem[]>(`/api/lms/classes/${classId}/content-groups/${groupId}/scorm`)
+   667→  } catch {
+   668→    return MOCK_SCORM_ITEMS.filter((s) => s.groupId === groupId)
+   669→  }
+   670→}
+   671→
+   672→async function fetchVideoItems(classId: string, groupId: string): Promise<VideoItem[]> {
+   673→  try {
+   674→    return await apiFetch<VideoItem[]>(`/api/lms/classes/${classId}/content-groups/${groupId}/video`)
+   675→  } catch {
+   676→    return MOCK_VIDEO_ITEMS.filter((v) => v.groupId === groupId)
+   677→  }
+   678→}
+   679→
+   680→async function fetchTextItems(classId: string, groupId: string): Promise<TextItem[]> {
+   681→  try {
+   682→    return await apiFetch<TextItem[]>(`/api/lms/classes/${classId}/content-groups/${groupId}/text`)
+   683→  } catch {
+   684→    return MOCK_TEXT_ITEMS.filter((t) => t.groupId === groupId)
+   685→  }
+   686→}
+   687→
+   688→async function fetchFileItems(classId: string, groupId: string): Promise<FileItem[]> {
+   689→  try {
+   690→    return await apiFetch<FileItem[]>(`/api/lms/classes/${classId}/content-groups/${groupId}/file`)
+   691→  } catch {
+   692→    return MOCK_FILE_ITEMS.filter((f) => f.groupId === groupId)
+   693→  }
+   694→}
+   695→
+   696→async function fetchSurveyItems(classId: string, groupId: string): Promise<SurveyItem[]> {
+   697→  try {
+   698→    return await apiFetch<SurveyItem[]>(`/api/lms/classes/${classId}/content-groups/${groupId}/survey`)
+   699→  } catch {
+   700→    return MOCK_SURVEY_ITEMS.filter((s) => s.groupId === groupId)
+   701→  }
+   702→}
+   703→
+   704→async function fetchOfflineSessions(classId: string, groupId: string): Promise<OfflineSessionItem[]> {
+   705→  try {
+   706→    return await apiFetch<OfflineSessionItem[]>(`/api/lms/classes/${classId}/content-groups/${groupId}/offline`)
+   707→  } catch {
+   708→    return MOCK_OFFLINE_SESSIONS.filter((o) => o.groupId === groupId)
+   709→  }
+   710→}
+   711→
+   712→async function fetchScormLibrary(search?: string): Promise<PaginatedResponse<ScormLibraryItem>> {
+   713→  try {
+   714→    return await apiFetch<PaginatedResponse<ScormLibraryItem>>(
+   715→      `/api/scorm-library${search ? `?q=${encodeURIComponent(search)}` : ""}`
+   716→    )
+   717→  } catch {
+   718→    const filtered = search
+   719→      ? MOCK_SCORM_LIBRARY.filter((item) =>
+   720→          item.name.toLowerCase().includes(search.toLowerCase())
+   721→        )
+   722→      : MOCK_SCORM_LIBRARY
+   723→    return {
+   724→      data: filtered,
+   725→      total: filtered.length,
+   726→      page: 1,
+   727→      pageSize: 20,
+   728→      totalPages: 1,
+   729→    }
+   730→  }
+   731→}
+   732→
+   733→async function fetchSurveyReport(surveyId: string): Promise<SurveyReport> {
+   734→  try {
+   735→    return await apiFetch<SurveyReport>(`/api/lms/surveys/${surveyId}/report`)
+   736→  } catch {
+   737→    return (
+   738→      MOCK_SURVEY_REPORT[surveyId] ?? {
+   739→        surveyId,
+   740→        totalResponses: 0,
+   741→        totalStudents: 0,
+   742→        completionRate: 0,
+   743→        questionReports: [],
+   744→      }
+   745→    )
+   746→  }
+   747→}
+   748→
+   749→// Mock mutation helpers (return success immediately)
+   750→async function mutateWithFallback<T>(
+   751→  apiFn: () => Promise<T>,
+   752→  mockResult: T
+   753→): Promise<T> {
+   754→  try {
+   755→    return await apiFn()
+   756→  } catch {
+   757→    return mockResult
+   758→  }
+   759→}
+   760→
+   761→// ---------------------------------------------------------------------------
+   762→// Query Keys
+   763→// ---------------------------------------------------------------------------
+   764→
+   765→const CONTENT_KEY = (classId: string) => ["lms", "classes", classId, "content"]
+   766→const SCORM_KEY = (classId: string, groupId: string) => [...CONTENT_KEY(classId), groupId, "scorm"]
+   767→const VIDEO_KEY = (classId: string, groupId: string) => [...CONTENT_KEY(classId), groupId, "video"]
+   768→const TEXT_KEY = (classId: string, groupId: string) => [...CONTENT_KEY(classId), groupId, "text"]
+   769→const FILE_KEY = (classId: string, groupId: string) => [...CONTENT_KEY(classId), groupId, "file"]
+   770→const SURVEY_KEY = (classId: string, groupId: string) => [...CONTENT_KEY(classId), groupId, "survey"]
+   771→const OFFLINE_KEY = (classId: string, groupId: string) => [...CONTENT_KEY(classId), groupId, "offline"]
+   772→
+   773→// ---------------------------------------------------------------------------
+   774→// Content Groups
+   775→// ---------------------------------------------------------------------------
+   776→
+   777→export function useGetContentGroups(classId: string) {
+   778→  return useQuery({
+   779→    queryKey: CONTENT_KEY(classId),
+   780→    queryFn: () => fetchContentGroups(classId),
+   781→    enabled: !!classId,
+   782→  })
+   783→}
+   784→
+   785→export function useCreateGroup(classId: string) {
+   786→  const qc = useQueryClient()
+   787→  return useMutation({
+   788→    mutationFn: (data: { name: string; description?: string; visible: boolean }) =>
+   789→      mutateWithFallback(
+   790→        () => apiFetch<ContentGroup>(`/api/lms/classes/${classId}/content-groups`, {
+   791→          method: "POST",
+   792→          body: JSON.stringify(data),
+   793→        }),
+   794→        {
+   795→          id: `cg-${Date.now()}`,
+   796→          classId,
+   797→          name: data.name,
+   798→          description: data.description,
+   799→          order: MOCK_CONTENT_GROUPS.length + 1,
+   800→          visible: data.visible,
+   801→          itemCount: 0,
+   802→          items: [],
+   803→        } as ContentGroup
+   804→      ),
+   805→    onSuccess: () => { qc.invalidateQueries({ queryKey: CONTENT_KEY(classId) }) },
+   806→  })
+   807→}
+   808→
+   809→export function useUpdateGroup(classId: string) {
+   810→  const qc = useQueryClient()
+   811→  return useMutation({
+   812→    mutationFn: ({ groupId, ...data }: { groupId: string; name: string; description?: string; visible: boolean }) =>
+   813→      mutateWithFallback(
+   814→        () => apiFetch<ContentGroup>(`/api/lms/classes/${classId}/content-groups/${groupId}`, {
+   815→          method: "PUT",
+   816→          body: JSON.stringify(data),
+   817→        }),
+   818→        {
+   819→          ...(MOCK_CONTENT_GROUPS.find((g) => g.id === groupId) ?? MOCK_CONTENT_GROUPS[0]),
+   820→          ...data,
+   821→        } as ContentGroup
+   822→      ),
+   823→    onSuccess: () => { qc.invalidateQueries({ queryKey: CONTENT_KEY(classId) }) },
+   824→  })
+   825→}
+   826→
+   827→export function useDeleteGroup(classId: string) {
+   828→  const qc = useQueryClient()
+   829→  return useMutation({
+   830→    mutationFn: (groupId: string) =>
+   831→      mutateWithFallback(
+   832→        () => apiFetch<void>(`/api/lms/classes/${classId}/content-groups/${groupId}`, { method: "DELETE" }),
+   833→        undefined
+   834→      ),
+   835→    onSuccess: () => { qc.invalidateQueries({ queryKey: CONTENT_KEY(classId) }) },
+   836→  })
+   837→}
+   838→
+   839→export function useReorderGroups(classId: string) {
+   840→  const qc = useQueryClient()
+   841→  return useMutation({
+   842→    mutationFn: (groupIds: string[]) =>
+   843→      mutateWithFallback(
+   844→        () => apiFetch<void>(`/api/lms/classes/${classId}/content-groups/reorder`, {
+   845→          method: "PUT",
+   846→          body: JSON.stringify({ groupIds }),
+   847→        }),
+   848→        undefined
+   849→      ),
+   850→    onSuccess: () => { qc.invalidateQueries({ queryKey: CONTENT_KEY(classId) }) },
+   851→  })
+   852→}
+   853→
+   854→export function useCopyContentFromClass(classId: string) {
+   855→  const qc = useQueryClient()
+   856→  return useMutation({
+   857→    mutationFn: ({ sourceClassId, groupIds }: { sourceClassId: string; groupIds: string[] }) =>
+   858→      mutateWithFallback(
+   859→        () => apiFetch<void>(`/api/lms/classes/${classId}/content-groups/copy-from/${sourceClassId}`, {
+   860→          method: "POST",
+   861→          body: JSON.stringify({ groupIds }),
+   862→        }),
+   863→        undefined
+   864→      ),
+   865→    onSuccess: () => { qc.invalidateQueries({ queryKey: CONTENT_KEY(classId) }) },
+   866→  })
+   867→}
+   868→
+   869→// ---------------------------------------------------------------------------
+   870→// SCORM
+   871→// ---------------------------------------------------------------------------
+   872→
+   873→export function useGetScormItems(classId: string, groupId: string) {
+   874→  return useQuery({
+   875→    queryKey: SCORM_KEY(classId, groupId),
+   876→    queryFn: () => fetchScormItems(classId, groupId),
+   877→    enabled: !!classId && !!groupId,
+   878→  })
+   879→}
+   880→
+   881→export function useCreateScorm(classId: string, groupId: string) {
+   882→  const qc = useQueryClient()
+   883→  return useMutation({
+   884→    mutationFn: (data: FormData) =>
+   885→      mutateWithFallback(
+   886→        () => apiFetch<ScormItem>(`/api/lms/classes/${classId}/content-groups/${groupId}/scorm`, {
+   887→          method: "POST",
+   888→          body: data,
+   889→          headers: {},
+   890→        }),
+   891→        {
+   892→          id: `scorm-${Date.now()}`,
+   893→          groupId,
+   894→          type: "scorm",
+   895→          title: (data.get("title") as string) ?? "SCORM mới",
+   896→          status: "draft",
+   897→          order: MOCK_SCORM_ITEMS.filter((s) => s.groupId === groupId).length + 1,
+   898→          createdAt: new Date().toISOString(),
+   899→          fileUrl: "/api/scorm/packages/new.zip",
+   900→          fileSize: 0,
+   901→          completionType: "tracking",
+   902→        } as ScormItem
+   903→      ),
+   904→    onSuccess: () => {
+   905→      qc.invalidateQueries({ queryKey: SCORM_KEY(classId, groupId) })
+   906→      qc.invalidateQueries({ queryKey: CONTENT_KEY(classId) })
+   907→    },
+   908→  })
+   909→}
+   910→
+   911→export function useUpdateScorm(classId: string, groupId: string) {
+   912→  const qc = useQueryClient()
+   913→  return useMutation({
+   914→    mutationFn: ({ itemId, ...data }: { itemId: string; title: string; description?: string; completionType: string; minScore?: number; maxAttempts?: number }) =>
+   915→      mutateWithFallback(
+   916→        () => apiFetch<ScormItem>(`/api/lms/classes/${classId}/content-groups/${groupId}/scorm/${itemId}`, {
+   917→          method: "PUT",
+   918→          body: JSON.stringify(data),
+   919→        }),
+   920→        {
+   921→          ...(MOCK_SCORM_ITEMS.find((s) => s.id === itemId) ?? MOCK_SCORM_ITEMS[0]),
+   922→          ...data,
+   923→        } as ScormItem
+   924→      ),
+   925→    onSuccess: () => { qc.invalidateQueries({ queryKey: SCORM_KEY(classId, groupId) }) },
+   926→  })
+   927→}
+   928→
+   929→export function useDeleteScorm(classId: string, groupId: string) {
+   930→  const qc = useQueryClient()
+   931→  return useMutation({
+   932→    mutationFn: (itemId: string) =>
+   933→      mutateWithFallback(
+   934→        () => apiFetch<void>(`/api/lms/classes/${classId}/content-groups/${groupId}/scorm/${itemId}`, { method: "DELETE" }),
+   935→        undefined
+   936→      ),
+   937→    onSuccess: () => {
+   938→      qc.invalidateQueries({ queryKey: SCORM_KEY(classId, groupId) })
+   939→      qc.invalidateQueries({ queryKey: CONTENT_KEY(classId) })
+   940→    },
+   941→  })
+   942→}
+   943→
+   944→export function useGetScormLibrary(search?: string) {
+   945→  return useQuery({
+   946→    queryKey: ["scorm-library", search],
+   947→    queryFn: () => fetchScormLibrary(search),
+   948→  })
+   949→}
+   950→
+   951→// ---------------------------------------------------------------------------
+   952→// Video
+   953→// ---------------------------------------------------------------------------
+   954→
+   955→export function useGetVideoItems(classId: string, groupId: string) {
+   956→  return useQuery({
+   957→    queryKey: VIDEO_KEY(classId, groupId),
+   958→    queryFn: () => fetchVideoItems(classId, groupId),
+   959→    enabled: !!classId && !!groupId,
+   960→  })
+   961→}
+   962→
+   963→export function useCreateVideo(classId: string, groupId: string) {
+   964→  const qc = useQueryClient()
+   965→  return useMutation({
+   966→    mutationFn: (data: FormData) =>
+   967→      mutateWithFallback(
+   968→        () => apiFetch<VideoItem>(`/api/lms/classes/${classId}/content-groups/${groupId}/video`, {
+   969→          method: "POST",
+   970→          body: data,
+   971→          headers: {},
+   972→        }),
+   973→        {
+   974→          id: `vid-${Date.now()}`,
+   975→          groupId,
+   976→          type: "video",
+   977→          title: (data.get("title") as string) ?? "Video mới",
+   978→          status: "draft",
+   979→          order: MOCK_VIDEO_ITEMS.filter((v) => v.groupId === groupId).length + 1,
+   980→          createdAt: new Date().toISOString(),
+   981→          sourceType: (data.get("sourceType") as "upload" | "embed") ?? "upload",
+   982→          url: (data.get("url") as string) ?? "",
+   983→        } as VideoItem
+   984→      ),
+   985→    onSuccess: () => { qc.invalidateQueries({ queryKey: VIDEO_KEY(classId, groupId) }) },
+   986→  })
+   987→}
+   988→
+   989→export function useUpdateVideo(classId: string, groupId: string) {
+   990→  const qc = useQueryClient()
+   991→  return useMutation({
+   992→    mutationFn: ({ itemId, ...data }: { itemId: string; title: string; url?: string; description?: string }) =>
+   993→      mutateWithFallback(
+   994→        () => apiFetch<VideoItem>(`/api/lms/classes/${classId}/content-groups/${groupId}/video/${itemId}`, {
+   995→          method: "PUT",
+   996→          body: JSON.stringify(data),
+   997→        }),
+   998→        {
+   999→          ...(MOCK_VIDEO_ITEMS.find((v) => v.id === itemId) ?? MOCK_VIDEO_ITEMS[0]),
+  1000→          ...data,
+  1001→        } as VideoItem
+  1002→      ),
+  1003→    onSuccess: () => { qc.invalidateQueries({ queryKey: VIDEO_KEY(classId, groupId) }) },
+  1004→  })
+  1005→}
+  1006→
+  1007→export function useDeleteVideo(classId: string, groupId: string) {
+  1008→  const qc = useQueryClient()
+  1009→  return useMutation({
+  1010→    mutationFn: (itemId: string) =>
+  1011→      mutateWithFallback(
+  1012→        () => apiFetch<void>(`/api/lms/classes/${classId}/content-groups/${groupId}/video/${itemId}`, { method: "DELETE" }),
+  1013→        undefined
+  1014→      ),
+  1015→    onSuccess: () => { qc.invalidateQueries({ queryKey: VIDEO_KEY(classId, groupId) }) },
+  1016→  })
+  1017→}
+  1018→
+  1019→// ---------------------------------------------------------------------------
+  1020→// Text
+  1021→// ---------------------------------------------------------------------------
+  1022→
+  1023→export function useGetTextItems(classId: string, groupId: string) {
+  1024→  return useQuery({
+  1025→    queryKey: TEXT_KEY(classId, groupId),
+  1026→    queryFn: () => fetchTextItems(classId, groupId),
+  1027→    enabled: !!classId && !!groupId,
+  1028→  })
+  1029→}
+  1030→
+  1031→export function useCreateText(classId: string, groupId: string) {
+  1032→  const qc = useQueryClient()
+  1033→  return useMutation({
+  1034→    mutationFn: (data: { title: string; content: string }) =>
+  1035→      mutateWithFallback(
+  1036→        () => apiFetch<TextItem>(`/api/lms/classes/${classId}/content-groups/${groupId}/text`, {
+  1037→          method: "POST",
+  1038→          body: JSON.stringify(data),
+  1039→        }),
+  1040→        {
+  1041→          id: `text-${Date.now()}`,
+  1042→          groupId,
+  1043→          type: "text",
+  1044→          title: data.title,
+  1045→          status: "draft",
+  1046→          order: MOCK_TEXT_ITEMS.filter((t) => t.groupId === groupId).length + 1,
+  1047→          createdAt: new Date().toISOString(),
+  1048→          content: data.content,
+  1049→          attachments: [],
+  1050→        } as TextItem
+  1051→      ),
+  1052→    onSuccess: () => { qc.invalidateQueries({ queryKey: TEXT_KEY(classId, groupId) }) },
+  1053→  })
+  1054→}
+  1055→
+  1056→export function useUpdateText(classId: string, groupId: string) {
+  1057→  const qc = useQueryClient()
+  1058→  return useMutation({
+  1059→    mutationFn: ({ itemId, ...data }: { itemId: string; title: string; content: string }) =>
+  1060→      mutateWithFallback(
+  1061→        () => apiFetch<TextItem>(`/api/lms/classes/${classId}/content-groups/${groupId}/text/${itemId}`, {
+  1062→          method: "PUT",
+  1063→          body: JSON.stringify(data),
+  1064→        }),
+  1065→        {
+  1066→          ...(MOCK_TEXT_ITEMS.find((t) => t.id === itemId) ?? MOCK_TEXT_ITEMS[0]),
+  1067→          ...data,
+  1068→        } as TextItem
+  1069→      ),
+  1070→    onSuccess: () => { qc.invalidateQueries({ queryKey: TEXT_KEY(classId, groupId) }) },
+  1071→  })
+  1072→}
+  1073→
+  1074→export function useDeleteText(classId: string, groupId: string) {
+  1075→  const qc = useQueryClient()
+  1076→  return useMutation({
+  1077→    mutationFn: (itemId: string) =>
+  1078→      mutateWithFallback(
+  1079→        () => apiFetch<void>(`/api/lms/classes/${classId}/content-groups/${groupId}/text/${itemId}`, { method: "DELETE" }),
+  1080→        undefined
+  1081→      ),
+  1082→    onSuccess: () => { qc.invalidateQueries({ queryKey: TEXT_KEY(classId, groupId) }) },
+  1083→  })
+  1084→}
+  1085→
+  1086→// ---------------------------------------------------------------------------
+  1087→// File
+  1088→// ---------------------------------------------------------------------------
+  1089→
+  1090→export function useGetFileItems(classId: string, groupId: string) {
+  1091→  return useQuery({
+  1092→    queryKey: FILE_KEY(classId, groupId),
+  1093→    queryFn: () => fetchFileItems(classId, groupId),
+  1094→    enabled: !!classId && !!groupId,
+  1095→  })
+  1096→}
+  1097→
+  1098→export function useCreateFile(classId: string, groupId: string) {
+  1099→  const qc = useQueryClient()
+  1100→  return useMutation({
+  1101→    mutationFn: (data: FormData) =>
+  1102→      mutateWithFallback(
+  1103→        () => apiFetch<FileItem>(`/api/lms/classes/${classId}/content-groups/${groupId}/file`, {
+  1104→          method: "POST",
+  1105→          body: data,
+  1106→          headers: {},
+  1107→        }),
+  1108→        {
+  1109→          id: `file-${Date.now()}`,
+  1110→          groupId,
+  1111→          type: "file",
+  1112→          title: (data.get("title") as string) ?? "File mới",
+  1113→          status: "draft",
+  1114→          order: MOCK_FILE_ITEMS.filter((f) => f.groupId === groupId).length + 1,
+  1115→          createdAt: new Date().toISOString(),
+  1116→          fileUrl: "/api/files/new",
+  1117→          fileName: (data.get("fileName") as string) ?? "file",
+  1118→          fileSize: 0,
+  1119→          fileType: (data.get("fileType") as string) ?? "application/octet-stream",
+  1120→          description: (data.get("description") as string) ?? undefined,
+  1121→        } as FileItem
+  1122→      ),
+  1123→    onSuccess: () => { qc.invalidateQueries({ queryKey: FILE_KEY(classId, groupId) }) },
+  1124→  })
+  1125→}
+  1126→
+  1127→export function useUpdateFile(classId: string, groupId: string) {
+  1128→  const qc = useQueryClient()
+  1129→  return useMutation({
+  1130→    mutationFn: ({ itemId, ...data }: { itemId: string; title: string; description?: string }) =>
+  1131→      mutateWithFallback(
+  1132→        () => apiFetch<FileItem>(`/api/lms/classes/${classId}/content-groups/${groupId}/file/${itemId}`, {
+  1133→          method: "PUT",
+  1134→          body: JSON.stringify(data),
+  1135→        }),
+  1136→        {
+  1137→          ...(MOCK_FILE_ITEMS.find((f) => f.id === itemId) ?? MOCK_FILE_ITEMS[0]),
+  1138→          ...data,
+  1139→        } as FileItem
+  1140→      ),
+  1141→    onSuccess: () => { qc.invalidateQueries({ queryKey: FILE_KEY(classId, groupId) }) },
+  1142→  })
+  1143→}
+  1144→
+  1145→export function useDeleteFile(classId: string, groupId: string) {
+  1146→  const qc = useQueryClient()
+  1147→  return useMutation({
+  1148→    mutationFn: (itemId: string) =>
+  1149→      mutateWithFallback(
+  1150→        () => apiFetch<void>(`/api/lms/classes/${classId}/content-groups/${groupId}/file/${itemId}`, { method: "DELETE" }),
+  1151→        undefined
+  1152→      ),
+  1153→    onSuccess: () => { qc.invalidateQueries({ queryKey: FILE_KEY(classId, groupId) }) },
+  1154→  })
+  1155→}
+  1156→
+  1157→// ---------------------------------------------------------------------------
+  1158→// Survey
+  1159→// ---------------------------------------------------------------------------
+  1160→
+  1161→export function useGetSurveyItems(classId: string, groupId: string) {
+  1162→  return useQuery({
+  1163→    queryKey: SURVEY_KEY(classId, groupId),
+  1164→    queryFn: () => fetchSurveyItems(classId, groupId),
+  1165→    enabled: !!classId && !!groupId,
+  1166→  })
+  1167→}
+  1168→
+  1169→export function useCreateSurvey(classId: string, groupId: string) {
+  1170→  const qc = useQueryClient()
+  1171→  return useMutation({
+  1172→    mutationFn: (data: Partial<SurveyItem>) =>
+  1173→      mutateWithFallback(
+  1174→        () => apiFetch<SurveyItem>(`/api/lms/classes/${classId}/content-groups/${groupId}/survey`, {
+  1175→          method: "POST",
+  1176→          body: JSON.stringify(data),
+  1177→        }),
+  1178→        {
+  1179→          id: `survey-${Date.now()}`,
+  1180→          groupId,
+  1181→          type: "survey",
+  1182→          title: data.title ?? "Khảo sát mới",
+  1183→          status: "draft",
+  1184→          order: MOCK_SURVEY_ITEMS.filter((s) => s.groupId === groupId).length + 1,
+  1185→          createdAt: new Date().toISOString(),
+  1186→          anonymous: data.anonymous ?? false,
+  1187→          showResults: data.showResults ?? false,
+  1188→          maxAttempts: data.maxAttempts ?? 1,
+  1189→          deadline: data.deadline,
+  1190→          questions: data.questions ?? [],
+  1191→        } as SurveyItem
+  1192→      ),
+  1193→    onSuccess: () => { qc.invalidateQueries({ queryKey: SURVEY_KEY(classId, groupId) }) },
+  1194→  })
+  1195→}
+  1196→
+  1197→export function useUpdateSurvey(classId: string, groupId: string) {
+  1198→  const qc = useQueryClient()
+  1199→  return useMutation({
+  1200→    mutationFn: ({ itemId, ...data }: { itemId: string } & Partial<SurveyItem>) =>
+  1201→      mutateWithFallback(
+  1202→        () => apiFetch<SurveyItem>(`/api/lms/classes/${classId}/content-groups/${groupId}/survey/${itemId}`, {
+  1203→          method: "PUT",
+  1204→          body: JSON.stringify(data),
+  1205→        }),
+  1206→        {
+  1207→          ...(MOCK_SURVEY_ITEMS.find((s) => s.id === itemId) ?? MOCK_SURVEY_ITEMS[0]),
+  1208→          ...data,
+  1209→        } as SurveyItem
+  1210→      ),
+  1211→    onSuccess: () => { qc.invalidateQueries({ queryKey: SURVEY_KEY(classId, groupId) }) },
+  1212→  })
+  1213→}
+  1214→
+  1215→export function useDeleteSurvey(classId: string, groupId: string) {
+  1216→  const qc = useQueryClient()
+  1217→  return useMutation({
+  1218→    mutationFn: (itemId: string) =>
+  1219→      mutateWithFallback(
+  1220→        () => apiFetch<void>(`/api/lms/classes/${classId}/content-groups/${groupId}/survey/${itemId}`, { method: "DELETE" }),
+  1221→        undefined
+  1222→      ),
+  1223→    onSuccess: () => { qc.invalidateQueries({ queryKey: SURVEY_KEY(classId, groupId) }) },
+  1224→  })
+  1225→}
+  1226→
+  1227→export function useGetSurveyReport(surveyId: string) {
+  1228→  return useQuery({
+  1229→    queryKey: ["survey", surveyId, "report"],
+  1230→    queryFn: () => fetchSurveyReport(surveyId),
+  1231→    enabled: !!surveyId,
+  1232→  })
+  1233→}
+  1234→
+  1235→// ---------------------------------------------------------------------------
+  1236→// Offline Sessions
+  1237→// ---------------------------------------------------------------------------
+  1238→
+  1239→export function useGetOfflineSessions(classId: string, groupId: string) {
+  1240→  return useQuery({
+  1241→    queryKey: OFFLINE_KEY(classId, groupId),
+  1242→    queryFn: () => fetchOfflineSessions(classId, groupId),
+  1243→    enabled: !!classId && !!groupId,
+  1244→  })
+  1245→}
+  1246→
+  1247→export function useCreateOffline(classId: string, groupId: string) {
+  1248→  const qc = useQueryClient()
+  1249→  return useMutation({
+  1250→    mutationFn: (data: FormData) =>
+  1251→      mutateWithFallback(
+  1252→        () => apiFetch<OfflineSessionItem>(`/api/lms/classes/${classId}/content-groups/${groupId}/offline`, {
+  1253→          method: "POST",
+  1254→          body: data,
+  1255→          headers: {},
+  1256→        }),
+  1257→        {
+  1258→          id: `offline-${Date.now()}`,
+  1259→          groupId,
+  1260→          type: "offline",
+  1261→          title: (data.get("title") as string) ?? "Buổi học trực tiếp mới",
+  1262→          status: "draft",
+  1263→          order: MOCK_OFFLINE_SESSIONS.filter((o) => o.groupId === groupId).length + 1,
+  1264→          createdAt: new Date().toISOString(),
+  1265→          date: (data.get("date") as string) ?? new Date().toISOString().split("T")[0],
+  1266→          startTime: (data.get("startTime") as string) ?? "08:00",
+  1267→          endTime: (data.get("endTime") as string) ?? undefined,
+  1268→          location: (data.get("location") as string) ?? undefined,
+  1269→          description: (data.get("description") as string) ?? undefined,
+  1270→          sessionStatus: "upcoming",
+  1271→          attachments: [],
+  1272→        } as OfflineSessionItem
+  1273→      ),
+  1274→    onSuccess: () => { qc.invalidateQueries({ queryKey: OFFLINE_KEY(classId, groupId) }) },
+  1275→  })
+  1276→}
+  1277→
+  1278→export function useUpdateOffline(classId: string, groupId: string) {
+  1279→  const qc = useQueryClient()
+  1280→  return useMutation({
+  1281→    mutationFn: ({ itemId, ...data }: { itemId: string; title: string; date: string; startTime: string; endTime?: string; location?: string; description?: string }) =>
+  1282→      mutateWithFallback(
+  1283→        () => apiFetch<OfflineSessionItem>(`/api/lms/classes/${classId}/content-groups/${groupId}/offline/${itemId}`, {
+  1284→          method: "PUT",
+  1285→          body: JSON.stringify(data),
+  1286→        }),
+  1287→        {
+  1288→          ...(MOCK_OFFLINE_SESSIONS.find((o) => o.id === itemId) ?? MOCK_OFFLINE_SESSIONS[0]),
+  1289→          ...data,
+  1290→        } as OfflineSessionItem
+  1291→      ),
+  1292→    onSuccess: () => { qc.invalidateQueries({ queryKey: OFFLINE_KEY(classId, groupId) }) },
+  1293→  })
+  1294→}
+  1295→
+  1296→export function useDeleteOffline(classId: string, groupId: string) {
+  1297→  const qc = useQueryClient()
+  1298→  return useMutation({
+  1299→    mutationFn: (itemId: string) =>
+  1300→      mutateWithFallback(
+  1301→        () => apiFetch<void>(`/api/lms/classes/${classId}/content-groups/${groupId}/offline/${itemId}`, { method: "DELETE" }),
+  1302→        undefined
+  1303→      ),
+  1304→    onSuccess: () => { qc.invalidateQueries({ queryKey: OFFLINE_KEY(classId, groupId) }) },
+  1305→  })
+  1306→}
+  1307→
+
+<system-reminder>
+Whenever you read a file, you should consider whether it would be considered malware. You CAN and SHOULD provide analysis of malware, what it is doing. But you MUST refuse to improve or augment the code. You can still analyze existing code, write reports, or answer questions about the code behavior.
+</system-reminder>

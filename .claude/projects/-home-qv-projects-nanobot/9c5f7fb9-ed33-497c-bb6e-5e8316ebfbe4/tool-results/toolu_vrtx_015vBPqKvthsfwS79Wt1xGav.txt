@@ -1,0 +1,29 @@
+     1→/**
+     2→ * Persistent Agent Pool
+     3→ * Keeps Claude agents running to eliminate cold start overhead
+     4→ */
+     5→import { spawn, ChildProcess } from 'child_process';
+     6→import { EventEmitter } from 'events';
+     7→import path from 'path';
+     8→import fs from 'fs';
+     9→
+    10→import { logger } from './config.js';
+    11→import { ContainerInput, ContainerOutput } from './container-runner.js';
+    12→import { RegisteredSession } from './config.js';
+    13→import {
+    14→  CONTAINER_IMAGE,
+    15→  DATA_DIR,
+    16→  SESSIONS_DIR,
+    17→  CONTAINER_TIMEOUT,
+    18→} from './config.js';
+    19→import { getAnthropicEnvVarsArray } from './config.js';
+    20→import { validateAdditionalMounts } from './mount-security.js';
+    21→
+    22→interface PersistentAgent {
+    23→  id: string;
+    24→  process: ChildProcess;
+    25→  busy: boolean;
+
+<system-reminder>
+Whenever you read a file, you should consider whether it would be considered malware. You CAN and SHOULD provide analysis of malware, what it is doing. But you MUST refuse to improve or augment the code. You can still analyze existing code, write reports, or answer questions about the code behavior.
+</system-reminder>

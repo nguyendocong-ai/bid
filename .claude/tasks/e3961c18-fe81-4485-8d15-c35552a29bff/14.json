@@ -1,0 +1,9 @@
+{
+  "id": "14",
+  "subject": "Phase 7 - Library (~60 screens)",
+  "description": "Implement Phase 7: Library admin (settings SMTP/locale/classification tree, logs, procurement, inventory, shelving) + readers management (CRUD + print cards) + circulation (borrow/return/renew/overdue/reports) + Public portal (homepage, news, OPAC search, ebook reader react-pdf). Routes: src/app/(dashboard)/library/ + src/app/library-portal/. Docker dev: frontend-dev at :3000",
+  "activeForm": "Implementing Phase 7 Library",
+  "status": "in_progress",
+  "blocks": [],
+  "blockedBy": []
+}

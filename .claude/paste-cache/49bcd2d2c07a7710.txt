@@ -1,0 +1,14 @@
+Chúng ta áp dụng chiến lược kiểm thử dùng công cụ skill dev-browser headless mode(Dev-browser dùng Playwright bên dưới) để thấy được DOM, cover phần "nhìn" và luồng thực tế trên trình duyệt (Layout, đè component, luồng end-to-end).
+                                                                                              
+Nhiệm vụ:                                                                             
+tạo ra các file markdown ghi vào trong folder @docs/test_v4 (tach cac file markdown nhỏ cho các cụm chức năng của admin)            
+                                                                                              
+Yêu cầu chi tiết                                                                              
+1. Đọc các màn,flow và chức năng vừa implement ở docs/frontend_implement_v4_admin                                
+2. Không viết code (không cần file setup, không cần code implementation). Chỉ tập trung liệt  
+kê kịch bản test (Test Cases) của docs/frontend_implement_v4_admin mà tôi đã implement        
+3. Trình bày dưới dạng Bảng (Markdown Table) cho từng file markdown với các cột sau:
+* Feature / Component:                                                                        
+* Tên Test Case                                                                               
+* Mục đích kiểm tra: Dòng giải thích ngắn gọn tại sao lại dùng công cụ đó cho case này.
+4. Chay nhieu agent song song de thuc hien dieu nay 

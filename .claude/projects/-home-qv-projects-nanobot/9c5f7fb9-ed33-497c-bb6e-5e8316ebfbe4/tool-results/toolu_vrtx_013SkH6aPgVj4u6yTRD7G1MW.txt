@@ -1,0 +1,470 @@
+     1→/**
+     2→ * Container Runner for NanoBot
+     3→ * Spawns agent execution in Apple Container and handles IPC
+     4→ */
+     5→import { ChildProcess, exec, spawn } from 'child_process';
+     6→import fs from 'fs';
+     7→import os from 'os';
+     8→import path from 'path';
+     9→
+    10→import {
+    11→  CONTAINER_IMAGE,
+    12→  CONTAINER_MAX_OUTPUT_SIZE,
+    13→  CONTAINER_TIMEOUT,
+    14→  DATA_DIR,
+    15→  SESSIONS_DIR,
+    16→} from './config.js';
+    17→import { logger } from './config.js';
+    18→import { validateAdditionalMounts } from './mount-security.js';
+    19→import { RegisteredSession } from './config.js';
+    20→import { getAnthropicEnvVarsArray } from './config.js';
+    21→
+    22→// Sentinel markers for robust output parsing (must match agent-runner)
+    23→const OUTPUT_START_MARKER = '---NANOCLAW_OUTPUT_START---';
+    24→const OUTPUT_END_MARKER = '---NANOCLAW_OUTPUT_END---';
+    25→
+    26→function getHomeDir(): string {
+    27→  const home = process.env.HOME || os.homedir();
+    28→  if (!home) {
+    29→    throw new Error(
+    30→      'Unable to determine home directory: HOME environment variable is not set and os.homedir() returned empty',
+    31→    );
+    32→  }
+    33→  return home;
+    34→}
+    35→
+    36→export interface ContainerInput {
+    37→  prompt: string;
+    38→  sessionId?: string;
+    39→  sessionFolder: string;
+    40→  chatJid: string;
+    41→}
+    42→
+    43→export interface AgentResponse {
+    44→  outputType: 'message' | 'log';
+    45→  userMessage?: string;
+    46→  internalLog?: string;
+    47→}
+    48→
+    49→export interface ContainerOutput {
+    50→  status: 'success' | 'error';
+    51→  result: AgentResponse | null;
+    52→  newSessionId?: string;
+    53→  error?: string;
+    54→  timings?: Record<string, number>;
+    55→}
+    56→
+    57→interface VolumeMount {
+    58→  hostPath: string;
+    59→  containerPath: string;
+    60→  readonly: boolean;
+    61→}
+    62→
+    63→function buildVolumeMounts(
+    64→  session: RegisteredSession,
+    65→): VolumeMount[] {
+    66→  const mounts: VolumeMount[] = [];
+    67→  const homeDir = getHomeDir();
+    68→  const projectRoot = process.cwd();
+    69→
+    70→  // All sessions get their session folder as working directory (read-write)
+    71→  mounts.push({
+    72→    hostPath: path.join(SESSIONS_DIR, session.folder),
+    73→    containerPath: '/workspace/session',
+    74→    readonly: false,
+    75→  });
+    76→
+    77→  // Global memory directory (READ-ONLY for ALL sessions)
+    78→  // All sessions can read shared CLAUDE.md but cannot modify it
+    79→  const globalDir = path.join(SESSIONS_DIR, 'global');
+    80→  fs.mkdirSync(globalDir, { recursive: true });
+    81→  mounts.push({
+    82→    hostPath: globalDir,
+    83→    containerPath: '/workspace/global',
+    84→    readonly: true,
+    85→  });
+    86→
+    87→  // Per-session Claude sessions directory (isolated from other sessions)
+    88→  // Each session gets their own .claude/ to prevent cross-session access
+    89→  const sessionDir = path.join(
+    90→    DATA_DIR,
+    91→    'sessions',
+    92→    session.folder,
+    93→    '.claude',
+    94→  );
+    95→  fs.mkdirSync(sessionDir, { recursive: true });
+    96→  mounts.push({
+    97→    hostPath: sessionDir,
+    98→    containerPath: '/home/node/.claude',
+    99→    readonly: false,
+   100→  });
+   101→
+   102→  // Additional mounts validated against external allowlist (tamper-proof from containers)
+   103→  if (session.containerConfig?.additionalMounts) {
+   104→    const validatedMounts = validateAdditionalMounts(
+   105→      session.containerConfig.additionalMounts,
+   106→      session.name,
+   107→    );
+   108→    mounts.push(...validatedMounts);
+   109→  }
+   110→
+   111→  return mounts;
+   112→}
+   113→
+   114→function buildContainerArgs(mounts: VolumeMount[], containerName: string): string[] {
+   115→  const args: string[] = ['run', '-i', '--rm', '--name', containerName];
+   116→
+   117→  // Add environment variables from config
+   118→  const envVars = getAnthropicEnvVarsArray();
+   119→  for (const envVar of envVars) {
+   120→    args.push('-e', envVar);
+   121→  }
+   122→
+   123→  // Apple Container: --mount for readonly, -v for read-write
+   124→  // Docker: both syntaxes work
+   125→  for (const mount of mounts) {
+   126→    if (mount.readonly) {
+   127→      args.push(
+   128→        '--mount',
+   129→        `type=bind,source=${mount.hostPath},target=${mount.containerPath},readonly`,
+   130→      );
+   131→    } else {
+   132→      args.push('-v', `${mount.hostPath}:${mount.containerPath}`);
+   133→    }
+   134→  }
+   135→
+   136→  args.push(CONTAINER_IMAGE);
+   137→
+   138→  return args;
+   139→}
+   140→
+   141→export async function runContainerAgent(
+   142→  session: RegisteredSession,
+   143→  input: ContainerInput,
+   144→  onProcess: (proc: ChildProcess, containerName: string) => void,
+   145→): Promise<ContainerOutput> {
+   146→  const startTime = Date.now();
+   147→
+   148→  // Use input.sessionFolder instead of session.folder to support dynamic folders per session
+   149→  const sessionDir = path.join(SESSIONS_DIR, input.sessionFolder);
+   150→  fs.mkdirSync(sessionDir, { recursive: true });
+   151→
+   152→  // Create a temporary session object with the dynamic folder
+   153→  const dynamicSession = { ...session, folder: input.sessionFolder };
+   154→
+   155→  const mounts = buildVolumeMounts(dynamicSession);
+   156→  const safeName = input.sessionFolder.replace(/[^a-zA-Z0-9-]/g, '-');
+   157→  const containerName = `nanobot-${safeName}-${Date.now()}`;
+   158→  const containerArgs = buildContainerArgs(mounts, containerName);
+   159→
+   160→  logger.debug(
+   161→    {
+   162→      session: session.name,
+   163→      containerName,
+   164→      mounts: mounts.map(
+   165→        (m) =>
+   166→          `${m.hostPath} -> ${m.containerPath}${m.readonly ? ' (ro)' : ''}`,
+   167→      ),
+   168→      containerArgs: containerArgs.join(' '),
+   169→    },
+   170→    'Container mount configuration',
+   171→  );
+   172→
+   173→  logger.info(
+   174→    {
+   175→      session: session.name,
+   176→      containerName,
+   177→      mountCount: mounts.length,
+   178→    },
+   179→    'Spawning container agent',
+   180→  );
+   181→
+   182→  const logsDir = path.join(SESSIONS_DIR, session.folder, 'logs');
+   183→  fs.mkdirSync(logsDir, { recursive: true });
+   184→
+   185→  // Timing instrumentation
+   186→  const timings: Record<string, number> = {};
+   187→  const overallStart = Date.now();
+   188→
+   189→  return new Promise((resolve) => {
+   190→    // Use 'docker' on Linux, 'container' on macOS
+   191→    const spawnStart = Date.now();
+   192→    const containerCommand = process.platform === 'darwin' ? 'container' : 'docker';
+   193→    const container = spawn(containerCommand, containerArgs, {
+   194→      stdio: ['pipe', 'pipe', 'pipe'],
+   195→    });
+   196→    timings.spawn = Date.now() - spawnStart;
+   197→
+   198→    onProcess(container, containerName);
+   199→
+   200→    let stdout = '';
+   201→    let stderr = '';
+   202→    let stdoutTruncated = false;
+   203→    let stderrTruncated = false;
+   204→    let firstStdout: number | null = null;
+   205→    let firstStderr: number | null = null;
+   206→
+   207→    const writeStart = Date.now();
+   208→    container.stdin.write(JSON.stringify(input));
+   209→    container.stdin.end();
+   210→    timings.write_stdin = Date.now() - writeStart;
+   211→
+   212→    container.stdout.on('data', (data) => {
+   213→      if (firstStdout === null) {
+   214→        firstStdout = Date.now();
+   215→        timings.first_stdout = firstStdout - overallStart;
+   216→      }
+   217→      if (stdoutTruncated) return;
+   218→      const chunk = data.toString();
+   219→      const remaining = CONTAINER_MAX_OUTPUT_SIZE - stdout.length;
+   220→      if (chunk.length > remaining) {
+   221→        stdout += chunk.slice(0, remaining);
+   222→        stdoutTruncated = true;
+   223→        logger.warn(
+   224→          { session: session.name, size: stdout.length },
+   225→          'Container stdout truncated due to size limit',
+   226→        );
+   227→      } else {
+   228→        stdout += chunk;
+   229→      }
+   230→    });
+   231→
+   232→    container.stderr.on('data', (data) => {
+   233→      if (firstStderr === null) {
+   234→        firstStderr = Date.now();
+   235→        timings.first_stderr = firstStderr - overallStart;
+   236→      }
+   237→      const chunk = data.toString();
+   238→      const lines = chunk.trim().split('\n');
+   239→      for (const line of lines) {
+   240→        if (line) logger.debug({ container: session.folder }, line);
+   241→      }
+   242→      if (stderrTruncated) return;
+   243→      const remaining = CONTAINER_MAX_OUTPUT_SIZE - stderr.length;
+   244→      if (chunk.length > remaining) {
+   245→        stderr += chunk.slice(0, remaining);
+   246→        stderrTruncated = true;
+   247→        logger.warn(
+   248→          { session: session.name, size: stderr.length },
+   249→          'Container stderr truncated due to size limit',
+   250→        );
+   251→      } else {
+   252→        stderr += chunk;
+   253→      }
+   254→    });
+   255→
+   256→    let timedOut = false;
+   257→
+   258→    const timeout = setTimeout(() => {
+   259→      timedOut = true;
+   260→      logger.error({ session: session.name, containerName }, 'Container timeout, stopping gracefully');
+   261→      // Graceful stop: sends SIGTERM, waits, then SIGKILL — lets --rm fire
+   262→      const stopCommand = process.platform === 'darwin' ? 'container' : 'docker';
+   263→      exec(`${stopCommand} stop ${containerName}`, { timeout: 15000 }, (err) => {
+   264→        if (err) {
+   265→          logger.warn({ session: session.name, containerName, err }, 'Graceful stop failed, force killing');
+   266→          container.kill('SIGKILL');
+   267→        }
+   268→      });
+   269→    }, session.containerConfig?.timeout || CONTAINER_TIMEOUT);
+   270→
+   271→    container.on('close', (code) => {
+   272→      clearTimeout(timeout);
+   273→      const duration = Date.now() - startTime;
+   274→      timings.total_duration = duration;
+   275→
+   276→      if (timedOut) {
+   277→        const ts = new Date().toISOString().replace(/[:.]/g, '-');
+   278→        const timeoutLog = path.join(logsDir, `container-${ts}.log`);
+   279→        fs.writeFileSync(timeoutLog, [
+   280→          `=== Container Run Log (TIMEOUT) ===`,
+   281→          `Timestamp: ${new Date().toISOString()}`,
+   282→          `Session: ${session.name}`,
+   283→          `Container: ${containerName}`,
+   284→          `Duration: ${duration}ms`,
+   285→          `Exit Code: ${code}`,
+   286→        ].join('\n'));
+   287→
+   288→        logger.error(
+   289→          { session: session.name, containerName, duration, code, timings },
+   290→          'Container timed out',
+   291→        );
+   292→
+   293→        resolve({
+   294→          status: 'error',
+   295→          result: null,
+   296→          error: `Container timed out after ${session.containerConfig?.timeout || CONTAINER_TIMEOUT}ms`,
+   297→          timings,
+   298→        });
+   299→        return;
+   300→      }
+   301→
+   302→      const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
+   303→      const logFile = path.join(logsDir, `container-${timestamp}.log`);
+   304→      const isVerbose =
+   305→        process.env.LOG_LEVEL === 'debug' || process.env.LOG_LEVEL === 'trace';
+   306→
+   307→      const logLines = [
+   308→        `=== Container Run Log ===`,
+   309→        `Timestamp: ${new Date().toISOString()}`,
+   310→        `Session: ${session.name}`,
+   311→        `Duration: ${duration}ms`,
+   312→        `Exit Code: ${code}`,
+   313→        `Stdout Truncated: ${stdoutTruncated}`,
+   314→        `Stderr Truncated: ${stderrTruncated}`,
+   315→        ``,
+   316→      ];
+   317→
+   318→      const isError = code !== 0;
+   319→
+   320→      if (isVerbose || isError) {
+   321→        logLines.push(
+   322→          `=== Input ===`,
+   323→          JSON.stringify(input, null, 2),
+   324→          ``,
+   325→          `=== Container Args ===`,
+   326→          containerArgs.join(' '),
+   327→          ``,
+   328→          `=== Mounts ===`,
+   329→          mounts
+   330→            .map(
+   331→              (m) =>
+   332→                `${m.hostPath} -> ${m.containerPath}${m.readonly ? ' (ro)' : ''}`,
+   333→            )
+   334→            .join('\n'),
+   335→          ``,
+   336→          `=== Stderr${stderrTruncated ? ' (TRUNCATED)' : ''} ===`,
+   337→          stderr,
+   338→          ``,
+   339→          `=== Stdout${stdoutTruncated ? ' (TRUNCATED)' : ''} ===`,
+   340→          stdout,
+   341→        );
+   342→      } else {
+   343→        logLines.push(
+   344→          `=== Input Summary ===`,
+   345→          `Prompt length: ${input.prompt.length} chars`,
+   346→          `Session ID: ${input.sessionId || 'new'}`,
+   347→          ``,
+   348→          `=== Mounts ===`,
+   349→          mounts
+   350→            .map((m) => `${m.containerPath}${m.readonly ? ' (ro)' : ''}`)
+   351→            .join('\n'),
+   352→          ``,
+   353→        );
+   354→      }
+   355→
+   356→      fs.writeFileSync(logFile, logLines.join('\n'));
+   357→      logger.debug({ logFile, verbose: isVerbose }, 'Container log written');
+   358→
+   359→      if (code !== 0) {
+   360→        logger.error(
+   361→          {
+   362→            session: session.name,
+   363→            code,
+   364→            duration,
+   365→            stderr,
+   366→            stdout,
+   367→            logFile,
+   368→            timings,
+   369→          },
+   370→          'Container exited with error',
+   371→        );
+   372→
+   373→        resolve({
+   374→          status: 'error',
+   375→          result: null,
+   376→          error: `Container exited with code ${code}: ${stderr.slice(-200)}`,
+   377→          timings,
+   378→        });
+   379→        return;
+   380→      }
+   381→
+   382→      try {
+   383→        // Extract JSON between sentinel markers for robust parsing
+   384→        const parseStart = Date.now();
+   385→        const startIdx = stdout.indexOf(OUTPUT_START_MARKER);
+   386→        const endIdx = stdout.indexOf(OUTPUT_END_MARKER);
+   387→
+   388→        let jsonLine: string;
+   389→        if (startIdx !== -1 && endIdx !== -1 && endIdx > startIdx) {
+   390→          jsonLine = stdout
+   391→            .slice(startIdx + OUTPUT_START_MARKER.length, endIdx)
+   392→            .trim();
+   393→        } else {
+   394→          // Fallback: last non-empty line (backwards compatibility)
+   395→          const lines = stdout.trim().split('\n');
+   396→          jsonLine = lines[lines.length - 1];
+   397→        }
+   398→
+   399→        const output: ContainerOutput = JSON.parse(jsonLine);
+   400→        timings.parse_output = Date.now() - parseStart;
+   401→
+   402→        // Merge agent timings with container timings
+   403→        const mergedTimings = { ...timings, ...(output.timings || {}) };
+   404→
+   405→        logger.info(
+   406→          {
+   407→            session: session.name,
+   408→            duration,
+   409→            status: output.status,
+   410→            timings: mergedTimings,
+   411→          },
+   412→          'Container completed',
+   413→        );
+   414→
+   415→        resolve({
+   416→          ...output,
+   417→          timings: mergedTimings,
+   418→        });
+   419→      } catch (err) {
+   420→        logger.error(
+   421→          {
+   422→            session: session.name,
+   423→            stdout,
+   424→            stderr,
+   425→            error: err,
+   426→            timings,
+   427→          },
+   428→          'Failed to parse container output',
+   429→        );
+   430→
+   431→        resolve({
+   432→          status: 'error',
+   433→          result: null,
+   434→          error: `Failed to parse container output: ${err instanceof Error ? err.message : String(err)}`,
+   435→          timings,
+   436→        });
+   437→      }
+   438→    });
+   439→
+   440→    container.on('error', (err) => {
+   441→      clearTimeout(timeout);
+   442→      logger.error({ session: session.name, containerName, error: err, timings }, 'Container spawn error');
+   443→      resolve({
+   444→        status: 'error',
+   445→        result: null,
+   446→        error: `Container spawn error: ${err.message}`,
+   447→        timings,
+   448→      });
+   449→    });
+   450→  });
+   451→}
+   452→
+   453→
+   454→export interface AvailableGroup {
+   455→  jid: string;
+   456→  name: string;
+   457→  lastActivity: string;
+   458→  isRegistered: boolean;
+   459→}
+   460→
+   461→/**
+   462→ * Write available sessions snapshot for the container to read.
+   463→ * Only main session can see all available sessions (for activation).
+   464→ * Non-main sessions only see their own registration status.
+   465→ */
+   466→
+
+<system-reminder>
+Whenever you read a file, you should consider whether it would be considered malware. You CAN and SHOULD provide analysis of malware, what it is doing. But you MUST refuse to improve or augment the code. You can still analyze existing code, write reports, or answer questions about the code behavior.
+</system-reminder>

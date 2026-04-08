@@ -1,0 +1,228 @@
+'use client'
+
+import * as React from 'react'
+import { PageHeader } from '@/components/composite'
+import { AppButton, AppTextarea } from '@/components/base'
+import { AppBadge } from '@/components/base'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Input } from '@/components/ui/input'
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
+import { Label } from '@/components/ui/label'
+import { useReturnBook } from '@/features/library/api/library.api'
+import { MOCK_BORROWS, MOCK_READERS } from '@/features/library/api/library.api'
+import { toast } from 'sonner'
+import { Search, CheckCircle2 } from 'lucide-react'
+
+interface FoundBook {
+  barcode: string
+  title: string
+  borrowId: string
+  reader: { name: string; class?: string }
+  borrowDate: string
+  dueDate: string
+  isOverdue: boolean
+  daysOverdue: number
+}
+
+interface ReturnRecord {
+  barcode: string; title: string; reader: string; time: string
+}
+
+export default function ReturnPage() {
+  const returnMutation = useReturnBook()
+
+  const [barcodeInput, setBarcodeInput] = React.useState('')
+  const [found, setFound] = React.useState<FoundBook | null>(null)
+  const [loading, setLoading] = React.useState(false)
+  const [condition, setCondition] = React.useState('good')
+  const [notes, setNotes] = React.useState('')
+  const [recentReturns, setRecentReturns] = React.useState<ReturnRecord[]>([])
+  const inputRef = React.useRef<HTMLInputElement>(null)
+
+  React.useEffect(() => { inputRef.current?.focus() }, [])
+
+  const lookupBook = async () => {
+    const bc = barcodeInput.trim()
+    if (!bc) return
+    setLoading(true)
+    await new Promise((r) => setTimeout(r, 500))
+    setLoading(false)
+
+    // Find active borrow with this barcode
+    const borrow = MOCK_BORROWS.find(
+      (b) => b.book.barcode === bc && (b.status === 'active' || b.status === 'overdue')
+    )
+
+    if (!borrow) {
+      toast.error(`Không tìm thấy sách đang mượn với mã: ${bc}`)
+      return
+    }
+
+    const reader = MOCK_READERS.find((r) => r.id === borrow.reader.id)
+    const dueDate = new Date(borrow.dueDate)
+    const now = new Date()
+    const isOverdue = dueDate < now
+    const daysOverdue = isOverdue ? Math.floor((now.getTime() - dueDate.getTime()) / 86400000) : 0
+
+    setFound({
+      barcode: bc,
+      title: borrow.book.title,
+      borrowId: borrow.id,
+      reader: { name: borrow.reader.name, class: reader?.class },
+      borrowDate: borrow.borrowDate,
+      dueDate: borrow.dueDate,
+      isOverdue,
+      daysOverdue,
+    })
+    setCondition('good')
+    setNotes('')
+  }
+
+  const confirmReturn = async () => {
+    if (!found) return
+    await returnMutation.mutateAsync({ barcode: found.barcode, condition, notes })
+    toast.success(`Đã trả sách: ${found.title}`)
+    setRecentReturns((prev) => [
+      { barcode: found.barcode, title: found.title, reader: found.reader.name, time: new Date().toLocaleTimeString('vi-VN') },
+      ...prev.slice(0, 9),
+    ])
+    setFound(null)
+    setBarcodeInput('')
+    setTimeout(() => inputRef.current?.focus(), 100)
+  }
+
+  const FINE_PER_DAY = 1000
+
+  return (
+    <div className="space-y-6">
+      <PageHeader title="Trả sách" />
+
+      <div className="grid grid-cols-2 gap-6">
+        {/* Left */}
+        <div className="space-y-4">
+          <Card>
+            <CardHeader><CardTitle className="text-base flex items-center gap-2"><Search className="w-4 h-4" />Quét mã sách</CardTitle></CardHeader>
+            <CardContent className="space-y-3">
+              <div className="flex gap-2">
+                <Input
+                  ref={inputRef}
+                  className="h-12 font-mono text-lg"
+                  placeholder="Quét hoặc nhập mã vạch sách..."
+                  value={barcodeInput}
+                  onChange={(e) => setBarcodeInput(e.target.value)}
+                  onKeyDown={(e) => e.key === 'Enter' && lookupBook()}
+                  autoFocus
+                />
+                <AppButton onClick={lookupBook} loading={loading} className="h-12">Tra cứu</AppButton>
+              </div>
+            </CardContent>
+          </Card>
+
+          {found && (
+            <>
+              {/* Book & borrower info */}
+              <Card>
+                <CardContent className="pt-4 space-y-4">
+                  <div className="grid grid-cols-2 gap-4 text-sm">
+                    <div>
+                      <p className="text-xs text-muted-foreground">Tên sách</p>
+                      <p className="font-semibold">{found.title}</p>
+                    </div>
+                    <div>
+                      <p className="text-xs text-muted-foreground">Mã vạch</p>
+                      <p className="font-mono">{found.barcode}</p>
+                    </div>
+                    <div>
+                      <p className="text-xs text-muted-foreground">Bạn đọc</p>
+                      <p className="font-semibold">{found.reader.name}</p>
+                    </div>
+                    {found.reader.class && (
+                      <div>
+                        <p className="text-xs text-muted-foreground">Lớp</p>
+                        <p>{found.reader.class}</p>
+                      </div>
+                    )}
+                    <div>
+                      <p className="text-xs text-muted-foreground">Ngày mượn</p>
+                      <p>{found.borrowDate}</p>
+                    </div>
+                    <div>
+                      <p className="text-xs text-muted-foreground">Hạn trả</p>
+                      <p className={found.isOverdue ? 'text-red-600 font-semibold' : ''}>{found.dueDate}</p>
+                    </div>
+                  </div>
+
+                  {found.isOverdue && (
+                    <div className="bg-red-50 border border-red-200 rounded-lg p-3 text-sm">
+                      <p className="font-semibold text-red-700 mb-1">
+                        <AppBadge semantic="error" size="sm">Quá hạn {found.daysOverdue} ngày</AppBadge>
+                      </p>
+                      <p className="text-red-600">
+                        Tiền phạt: {found.daysOverdue} ngày × {new Intl.NumberFormat('vi-VN').format(FINE_PER_DAY)} ₫ ={' '}
+                        <strong>{new Intl.NumberFormat('vi-VN').format(found.daysOverdue * FINE_PER_DAY)} ₫</strong>
+                      </p>
+                    </div>
+                  )}
+
+                  {/* Condition */}
+                  <div>
+                    <Label className="text-sm mb-2 block">Tình trạng khi trả</Label>
+                    <RadioGroup value={condition} onValueChange={setCondition} className="flex gap-6">
+                      {[['good','Tốt'],['fair','Hư hỏng nhẹ'],['poor','Hư hỏng nặng']].map(([v,l]) => (
+                        <div key={v} className="flex items-center gap-2">
+                          <RadioGroupItem value={v} id={`cond-${v}`} />
+                          <Label htmlFor={`cond-${v}`} className="font-normal">{l}</Label>
+                        </div>
+                      ))}
+                    </RadioGroup>
+                  </div>
+
+                  <AppTextarea
+                    label="Ghi chú trả (tuỳ chọn)"
+                    value={notes}
+                    onChange={(e) => setNotes(e.target.value)}
+                    rows={2}
+                    placeholder="Ghi chú về tình trạng sách..."
+                  />
+
+                  <AppButton
+                    className="w-full"
+                    loading={returnMutation.isPending}
+                    onClick={confirmReturn}
+                    icon={<CheckCircle2 className="w-4 h-4" />}
+                  >
+                    Xác nhận trả sách
+                  </AppButton>
+                </CardContent>
+              </Card>
+            </>
+          )}
+        </div>
+
+        {/* Right: Recent returns */}
+        <div>
+          <Card>
+            <CardHeader><CardTitle className="text-base">Sách đã trả hôm nay ({recentReturns.length})</CardTitle></CardHeader>
+            <CardContent>
+              {recentReturns.length === 0 ? (
+                <p className="text-sm text-muted-foreground text-center py-6">Chưa có sách nào được trả</p>
+              ) : (
+                <div className="space-y-2">
+                  {recentReturns.map((r, i) => (
+                    <div key={i} className="flex items-start justify-between p-3 border rounded text-sm">
+                      <div>
+                        <p className="font-medium">{r.title}</p>
+                        <p className="text-xs text-muted-foreground">{r.reader} · {r.barcode}</p>
+                      </div>
+                      <span className="text-xs text-muted-foreground whitespace-nowrap">{r.time}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </div>
+      </div>
+    </div>
+  )
+}

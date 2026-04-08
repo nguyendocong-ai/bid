@@ -1,0 +1,399 @@
+# Phân tích chức năng Admin còn thiếu (v2)
+
+> Cập nhật: 2026-03-19
+> So sánh giữa spec `qh_full.md` và codebase hiện tại
+
+---
+
+## Tổng quan
+
+| Hạng mục | Con số |
+|----------|--------|
+| Tổng use case trong spec | ~300+ |
+| Trang admin có trong codebase | 12 trang (phần lớn stub/mock) |
+| Chức năng chưa implement | ~80% |
+| Chỉ có 3 API thật | `/api/auth`, `/api/classes`, `/api/health` |
+| Toàn bộ data | Mock data (`src/lib/mock/data.ts`) |
+
+---
+
+## Các trang Admin đã có (stub / mock)
+
+| Trang | Route | Mức độ hoàn thiện |
+|-------|-------|-------------------|
+| Dashboard | `/admin/dashboard` | ~30% |
+| Giáo viên | `/admin/giao-vien` | ~40% |
+| Học sinh | `/admin/hoc-sinh` | ~40% |
+| Lớp học | `/admin/lop-hoc` | ~40% |
+| Trường & cơ cấu | `/admin/truong` | ~20% |
+| Người dùng | `/admin/nguoi-dung` | ~30% |
+| Vai trò | `/admin/vai-tro` | ~30% |
+| Điểm danh AI | `/admin/diem-danh` | ~25% |
+| Thư viện | `/admin/thu-vien` | ~20% |
+| E-learning | `/admin/e-learning` | ~20% |
+| Thi | `/admin/thi` | ~20% |
+| Báo cáo | `/admin/bao-cao` | ~15% |
+
+---
+
+## MODULE 1 — Quản lý Trường học (tích hợp Sở GD&ĐT)
+
+### 1.1 Cấu hình điểm rèn luyện ❌ Chưa implement
+
+- [ ] Xem danh sách cấu hình điểm rèn luyện
+- [ ] Thêm mới cấu hình điểm rèn luyện
+- [ ] Sửa cấu hình điểm rèn luyện
+- [ ] Xóa cấu hình điểm rèn luyện
+
+### 1.2 Nhập điểm rèn luyện cho học sinh ❌ Chưa implement
+
+- [ ] Nhập điểm rèn luyện cho từng học sinh
+- [ ] Xóa điểm rèn luyện cho từng học sinh
+- [ ] Import điểm rèn luyện từ file Excel
+  - [ ] Xem màn hình thông tin cần nhập
+  - [ ] Tải biểu mẫu nhập liệu về thiết bị
+  - [ ] Tải file đã nhập lên hệ thống
+  - [ ] Ghi dữ liệu lên hệ thống
+- [ ] Kết xuất (export) điểm rèn luyện của học sinh
+
+### 1.3 Cấu hình học bổng ❌ Chưa implement
+
+#### 1.3.1 Cấu hình mức học bổng
+
+- [ ] Xem danh sách mức học bổng
+- [ ] Thêm mới mức học bổng
+- [ ] Sửa mức học bổng
+- [ ] Xóa mức học bổng
+
+#### 1.3.2 Cấu hình đợt xét tuyển học bổng
+
+- [ ] Xem danh sách đợt xét tuyển (tìm kiếm, lọc theo học kỳ, phân trang)
+- [ ] Thêm mới đợt xét tuyển học bổng
+- [ ] Sửa đợt xét tuyển học bổng
+- [ ] Xóa đợt xét tuyển học bổng
+- [ ] Xem danh sách học sinh đạt học bổng trong đợt
+- [ ] Kết xuất danh sách học sinh đạt học bổng
+
+### 1.4 Kết nối dữ liệu với Sở GD&ĐT ❌ Chưa implement
+
+- [ ] Đồng bộ dữ liệu học sinh với hệ thống Sở GD&ĐT
+- [ ] Đồng bộ dữ liệu giáo viên với hệ thống Sở GD&ĐT
+
+---
+
+## MODULE 2 — E-Learning
+
+### 2.1 Quản lý nhóm nội dung lớp học ❌ Chưa implement
+
+- [ ] Thêm mới nhóm nội dung
+- [ ] Chỉnh sửa nhóm nội dung
+- [ ] Sắp xếp hiển thị nhóm nội dung
+- [ ] Xóa nhóm nội dung
+- [ ] Công khai / Ẩn nhóm nội dung
+
+### 2.2 Quản lý nội dung SCORM ❌ Chưa implement
+
+- [ ] Thêm mới nội dung SCORM
+- [ ] Chỉnh sửa nội dung SCORM
+- [ ] Sắp xếp thứ tự nội dung SCORM
+- [ ] Xóa nội dung SCORM
+- [ ] Công khai / Ẩn nội dung SCORM
+- [ ] Thiết lập điều kiện tiên quyết (prerequisites)
+
+### 2.3 Quản lý nội dung Video ❌ Chưa implement
+
+- [ ] Thêm mới nội dung Video
+- [ ] Chỉnh sửa nội dung Video
+- [ ] Sắp xếp thứ tự Video
+- [ ] Xóa Video
+- [ ] Công khai / Ẩn Video
+- [ ] Thiết lập điều kiện tiên quyết
+
+### 2.4 Quản lý nội dung Văn bản (text, ảnh, đính kèm) ❌ Chưa implement
+
+- [ ] Thêm mới nội dung Văn bản
+- [ ] Chỉnh sửa nội dung Văn bản
+- [ ] Sắp xếp thứ tự
+- [ ] Xóa
+- [ ] Công khai / Ẩn
+- [ ] Thiết lập điều kiện tiên quyết
+
+### 2.5 Quản lý nội dung dạng File (PDF, Word, Excel) ❌ Chưa implement
+
+- [ ] Thêm mới nội dung File
+- [ ] Chỉnh sửa nội dung File
+- [ ] Sắp xếp thứ tự
+- [ ] Xóa
+- [ ] Công khai / Ẩn
+- [ ] Thiết lập điều kiện tiên quyết
+
+### 2.6 Quản lý khảo sát trong lớp học ❌ Chưa implement
+
+- [ ] Thêm mới khảo sát
+- [ ] Chỉnh sửa khảo sát
+- [ ] Sắp xếp thứ tự
+- [ ] Xóa khảo sát
+- [ ] Công khai / Ẩn khảo sát
+- [ ] Thiết lập điều kiện tiên quyết
+- [ ] Xem kết quả khảo sát
+
+### 2.7 Quản lý nội dung buổi học offline ❌ Chưa implement
+
+- [ ] Thêm mới nội dung buổi offline
+- [ ] Chỉnh sửa nội dung buổi offline
+- [ ] Xóa nội dung buổi offline
+
+### 2.8 Quản lý kết quả học tập của học sinh ❌ Chưa implement
+
+- [ ] Xét hoàn thành / không hoàn thành học tập
+- [ ] Xem nhật ký học tập của học sinh
+- [ ] Gửi thông báo cho học sinh
+- [ ] Thêm lượt thi cho học sinh
+- [ ] Cập nhật học bạ cho học sinh
+- [ ] Xóa nhật ký học tập
+
+### 2.9 Quản lý bài tập ❌ Chưa implement
+
+- [ ] Thêm mới bài tập
+- [ ] Chỉnh sửa bài tập
+- [ ] Thiết lập thứ tự hiển thị
+- [ ] Xóa bài tập
+- [ ] Xem chi tiết bài làm của học sinh
+- [ ] Xóa bài làm của học sinh
+- [ ] Thiết lập hiển thị điểm cho học sinh
+
+### 2.10 Quản lý thảo luận ❌ Chưa implement
+
+- [ ] Tìm kiếm thảo luận
+- [ ] Thêm mới thảo luận
+- [ ] Chỉnh sửa thảo luận
+- [ ] Phản hồi thảo luận
+- [ ] Xóa thảo luận
+
+### 2.11 Thiết lập giảng viên cho lớp học ❌ Chưa implement
+
+- [ ] Xem danh sách giảng viên trong lớp
+- [ ] Thêm giảng viên vào lớp
+- [ ] Xóa giảng viên khỏi lớp
+
+### 2.12 Báo cáo lớp học ❌ Chưa implement
+
+- [ ] Xem báo cáo danh sách học sinh
+- [ ] Xuất báo cáo thống kê kết quả thi
+- [ ] Xuất báo cáo kết quả học
+- [ ] Báo cáo tổng hợp lớp học
+
+### 2.13 Ngân hàng câu hỏi ❌ Chưa implement
+
+#### Danh mục câu hỏi
+- [ ] Xem danh sách câu hỏi
+- [ ] Thêm mới / Chỉnh sửa / Xóa danh mục câu hỏi
+
+#### Câu hỏi một lựa chọn
+- [ ] Thêm mới (thủ công + import Excel)
+- [ ] Chỉnh sửa / Sao chép / Xóa
+
+#### Câu hỏi nhiều lựa chọn
+- [ ] Thêm mới (thủ công + import Excel)
+- [ ] Chỉnh sửa / Sao chép / Xóa
+
+#### Câu hỏi Chính-Phụ (Matrix)
+- [ ] Thêm mới câu hỏi cha + câu hỏi con (thủ công + import Excel)
+- [ ] Chỉnh sửa / Xóa câu hỏi cha và con
+
+#### Câu hỏi tự luận
+- [ ] Thêm mới (thủ công + import Excel)
+- [ ] Chỉnh sửa / Sao chép / Xóa
+
+#### Xuất nhập
+- [ ] Kết xuất câu hỏi ra file
+
+### 2.14 Ngân hàng đề thi ❌ Chưa implement
+
+- [ ] Thêm mới / Chỉnh sửa danh mục đề thi
+- [ ] Thêm mới đề thi
+- [ ] Thêm / Chỉnh sửa / Xóa phần thi
+- [ ] Thêm cấu trúc ngẫu nhiên / Chỉnh sửa / Sao chép / Xóa
+- [ ] Chọn đích danh câu hỏi cho đề thi
+- [ ] Xóa câu hỏi đã chọn
+- [ ] Xuất đề thi offline
+- [ ] Xóa danh mục đề thi
+
+### 2.15 Tổ chức thi kiểm tra trực tuyến ❌ Chưa implement
+
+#### Quản lý Đợt thi
+- [ ] Thêm mới / Chỉnh sửa / Xóa danh mục đợt thi
+- [ ] Xem danh sách đợt thi
+- [ ] Thêm mới / Chỉnh sửa / Xóa đợt thi
+- [ ] Xuất báo cáo kết quả đợt thi
+
+#### Quản lý Ca thi
+- [ ] Xem / Thêm / Sửa / Xóa ca thi (thủ công + import Excel)
+- [ ] Xuất báo cáo tổng hợp các ca thi
+
+#### Quản lý Học sinh trong Ca thi
+- [ ] Xem danh sách học sinh trong ca thi
+- [ ] Thêm học sinh từ hệ thống / từ Excel vào ca thi
+
+#### Quản lý Ngoại lệ
+- [ ] Thêm ngoại lệ cho nhiều / từng học sinh
+
+#### Hồ sơ thi & Báo cáo
+- [ ] Xem hồ sơ thi của học sinh
+- [ ] Xuất báo cáo kết quả thi theo ca
+
+### 2.16 Quản lý cơ cấu tổ chức ❌ Chưa implement
+
+- [ ] Thêm mới cơ cấu tổ chức
+
+---
+
+## MODULE 3 — AI Điểm danh
+
+### 3.1 Quản lý tài khoản Camera ❌ Chưa implement
+
+- [ ] Xem danh sách + chi tiết tài khoản camera
+- [ ] Tìm kiếm / Sắp xếp / Phân trang
+- [ ] Kết xuất danh sách ra Excel
+- [ ] Thêm mới tài khoản camera
+- [ ] Chỉnh sửa tài khoản camera
+- [ ] Xóa tài khoản camera (có xác nhận)
+
+### 3.2 Quản lý tài khoản máy điểm danh ❌ Chưa implement
+
+- [ ] Xem danh sách + chi tiết tài khoản máy điểm danh
+- [ ] Tìm kiếm / Sắp xếp / Phân trang
+- [ ] Kết xuất danh sách ra Excel
+- [ ] Thêm mới / Chỉnh sửa / Xóa tài khoản máy điểm danh
+
+### 3.3 Quản lý dữ liệu khuôn mặt học sinh ❌ Chưa implement
+
+- [ ] Xem danh sách + chi tiết khuôn mặt
+- [ ] Tìm kiếm / Sắp xếp / Phân trang / Export Excel
+- [ ] Thêm mới khuôn mặt (upload ảnh + tự động detect + vector hóa)
+- [ ] Chỉnh sửa khuôn mặt
+- [ ] Xóa khuôn mặt (có xác nhận)
+
+### 3.4 Báo cáo vào/ra theo địa điểm camera ❌ Chưa implement
+
+- [ ] Xem báo cáo vào theo địa điểm
+- [ ] Xem báo cáo ra theo địa điểm
+- [ ] Xem báo cáo tổng hợp vào/ra người dùng
+
+### 3.5 Nhật ký phân tích dữ liệu ❌ Chưa implement
+
+- [ ] Xem nhật ký phân tích theo camera (chi tiết, tìm kiếm, sắp xếp, phân trang, export)
+- [ ] Xem nhật ký phân tích theo máy điểm danh (chi tiết, tìm kiếm, sắp xếp, phân trang, export)
+
+### 3.6 Chia sẻ dữ liệu với HUE-S ❌ Chưa implement
+
+- [ ] Chia sẻ dữ liệu kết quả điểm danh học sinh với hệ thống HUE-S
+
+### 3.7 Cấu hình hệ thống AI điểm danh ❌ Chưa implement
+
+- [ ] Chỉnh sửa cấu hình email
+- [ ] Chỉnh sửa ngôn ngữ
+- [ ] Chỉnh sửa khung phân loại
+
+---
+
+## MODULE 4 — Thư viện số
+
+### 4.1 Quản lý đơn đặt mua ấn phẩm ❌ Chưa implement
+
+- [ ] Yêu cầu đặt mua ấn phẩm đơn bản
+- [ ] Duyệt yêu cầu mua ấn phẩm
+- [ ] Quản lý danh sách đơn đặt
+- [ ] Quản lý báo cáo duyệt mua
+
+### 4.2 Quản lý kiểm kê ❌ Chưa implement
+
+- [ ] Đóng kho
+- [ ] Tạo kỳ kiểm kê
+- [ ] Thực hiện kiểm kê
+- [ ] Báo cáo kết quả kiểm kê
+
+### 4.3 Quản lý ấn phẩm bổ sung ❌ Chưa implement
+
+- [ ] Xếp giá ấn phẩm chưa kiểm nhận
+- [ ] Xếp giá trong kho / chuyển kho / thanh lý
+- [ ] Kiểm nhận và mở khóa ấn phẩm
+
+### 4.4 Báo cáo thống kê tài liệu ❌ Chưa implement
+
+- [ ] Báo cáo theo dạng tài liệu
+- [ ] Báo cáo theo dạng vật mang tin
+- [ ] Báo cáo theo thời gian bổ sung
+- [ ] Báo cáo theo ngôn ngữ
+
+### 4.5 Quản lý hồ sơ bạn đọc ❌ Chưa implement
+
+- [ ] Tạo nhóm bạn đọc
+- [ ] Thêm mới bạn đọc
+- [ ] Tra cứu bạn đọc
+
+### 4.6 Quản lý in thẻ bạn đọc ❌ Chưa implement
+
+- [ ] Tạo mẫu thẻ bạn đọc
+- [ ] In thẻ bạn đọc
+
+### 4.7 Báo cáo thống kê thông tin bạn đọc ❌ Chưa implement
+
+- [ ] Thống kê tổng hợp bạn đọc
+- [ ] Thống kê cấp mới bạn đọc
+- [ ] Thống kê bạn đọc sắp hết hạn
+- [ ] Báo cáo bạn đọc ra vào thư viện
+- [ ] Báo cáo bạn đọc đang mượn sách
+- [ ] Báo cáo lịch sử mượn sách
+- [ ] Báo cáo bạn đọc mượn quá hạn
+- [ ] Báo cáo sử dụng tủ đựng đồ
+- [ ] Thống kê bạn đọc mượn tài liệu nhiều nhất
+
+### 4.8 Quản lý mượn / trả / gia hạn / quá hạn ❌ Chưa implement
+
+- [ ] Ghi mượn tài liệu
+- [ ] Ghi trả tài liệu
+- [ ] Gia hạn mượn
+- [ ] Quản lý quá hạn
+- [ ] Thống kê báo cáo mượn trả tổng hợp
+
+### 4.9 Cập nhật thông tin trang thư viện ❌ Chưa implement
+
+- [ ] Xem danh mục nội dung thông tin
+- [ ] Thêm mới / Sửa / Xóa nội dung thông tin thư viện
+
+### 4.10 Cập nhật tin tức - sự kiện ❌ Chưa implement
+
+- [ ] Xem danh sách tin tức sự kiện
+- [ ] Thêm mới / Sửa / Xóa tin tức sự kiện
+
+---
+
+## Tóm tắt ưu tiên implement
+
+### 🔴 Ưu tiên cao (Core features)
+
+| Module | Chức năng |
+|--------|-----------|
+| Module 1 | Điểm rèn luyện (cấu hình + nhập liệu) |
+| Module 1 | Học bổng (mức HB + đợt xét tuyển + kết quả) |
+| Module 2 | Nội dung lớp học (SCORM, Video, File, Text) |
+| Module 2 | Ngân hàng câu hỏi & Ngân hàng đề thi |
+| Module 2 | Tổ chức thi trực tuyến |
+
+### 🟡 Ưu tiên trung bình
+
+| Module | Chức năng |
+|--------|-----------|
+| Module 2 | Bài tập, Thảo luận, Khảo sát |
+| Module 2 | Kết quả học tập học sinh |
+| Module 3 | Quản lý camera + máy điểm danh |
+| Module 3 | Dữ liệu khuôn mặt |
+
+### 🟢 Ưu tiên thấp hơn
+
+| Module | Chức năng |
+|--------|-----------|
+| Module 3 | Báo cáo AI điểm danh + HUE-S |
+| Module 4 | Toàn bộ thư viện số (mượn/trả, bạn đọc, kiểm kê...) |
+| Module 1 | Kết nối dữ liệu Sở GD&ĐT |

@@ -1,0 +1,228 @@
+# 4. BACKEND CORE — VMS AI Engine
+
+[← Quay về Mục lục](index.md)
+
+---
+
+## 4.1. Tổng quan VMS Core
+
+VMS Core (VMSx) là engine xử lý video AI **đã được phát triển và vận hành production-ready**, xây dựng trên nền tảng NVIDIA DeepStream SDK 7.1. Hệ thống cung cấp kiến trúc pipeline đa nhánh (multi-branch) cho phân tích video realtime bao gồm: phát hiện đối tượng, nhận dạng khuôn mặt, tracking, và streaming RTSP.
+
+### 4.1.1 Trạng thái hiện tại
+
+| Thành phần | Trạng thái | Ghi chú |
+|---|---|---|
+| Multi-branch Pipeline Engine | Production-ready | Đã benchmark 25+ camera |
+| Object Detection + Tracking | Production-ready | YOLOv8 + NvDCF/ByteTrack |
+| REST API (Camera Management) | Production-ready | FastAPI/aiohttp, dynamic CRUD |
+| RTSP Streaming (MediaMTX) | Production-ready | rtspclientsink, multi-stream |
+| Docker Deployment | Production-ready | docker-compose, GPU passthrough |
+| Web Dashboard | Cần phát triển | Giao diện quản lý cho end-user |
+| Event/Alert Business Logic | Cần phát triển | Rule engine, notification service |
+| Database Schema (Events) | Cần phát triển | PostgreSQL + TimescaleDB |
+| Long-term Video Storage | Cần phát triển | 90-day retention policy |
+
+---
+
+## 4.2. Software Stack
+
+### 4.2.1 Công nghệ lõi
+
+| Layer | Công nghệ | Phiên bản | Vai trò |
+|---|---|---|---|
+| **GPU Runtime** | CUDA | 12.6 | GPU computing framework |
+| **AI Inference** | TensorRT | 10.x | Optimized inference (INT8/FP16) |
+| **Video Pipeline** | NVIDIA DeepStream SDK | 7.1 | Zero-copy video analytics pipeline |
+| **Multimedia** | GStreamer | 1.20+ | Pipeline orchestration framework |
+| **Language** | Python | 3.10 | Application logic, API server |
+| **API Framework** | FastAPI / aiohttp | Latest | REST API, async request handling |
+| **Streaming** | MediaMTX | Latest | RTSP re-streaming server |
+| **Container** | Docker + NVIDIA Container Toolkit | Latest | GPU-enabled containerization |
+| **OS** | Ubuntu | 22.04 LTS | Host operating system |
+
+### 4.2.2 Dependency Stack Diagram
+
+```
+┌──────────────────────────────────────────────────────┐
+│                   VMS Application                     │
+│         (Python 3.10: API, Business Logic)            │
+├──────────────────────────────────────────────────────┤
+│              DeepStream SDK 7.1 (Python)              │
+│     Pipeline Builder │ Camera Manager │ Probes        │
+├──────────────────────────────────────────────────────┤
+│                  GStreamer 1.20+                       │
+│  nvurisrcbin │ nvstreammux │ nvinfer │ nvtracker      │
+├──────────────────────────────────────────────────────┤
+│        TensorRT 10.x    │     NVDEC / NVENC           │
+├──────────────────────────────────────────────────────┤
+│                   CUDA 12.6                           │
+├──────────────────────────────────────────────────────┤
+│             NVIDIA Driver + GPU (RTX A4000)            │
+├──────────────────────────────────────────────────────┤
+│           Ubuntu 22.04 LTS (Docker Host)              │
+└──────────────────────────────────────────────────────┘
+```
+
+---
+
+## 4.3. Multi-Branch Pipeline (Tee Fanout Architecture)
+
+### 4.3.1 Nguyên lý hoạt động
+
+VMS Core sử dụng kiến trúc **"Single Decode, Multi-Branch Processing"**: mỗi camera chỉ giải mã (decode) video **một lần duy nhất**, sau đó phân phối buffer thông qua GStreamer `tee` element sang nhiều nhánh xử lý song song — **không sao chép pixel** (zero-copy distribution via NVMM buffer sharing).
+
+### 4.3.2 Sơ đồ Pipeline chi tiết
+
+![Kiến trúc Pipeline DeepStream](kientruc-pipe.drawio.svg)
+
+### 4.3.3 Đặc điểm kiến trúc
+
+| Đặc điểm | Mô tả |
+|---|---|
+| **Single Decode** | 1 camera = 1 NVDEC session. Tiết kiệm decode resource. |
+| **Zero-Copy Fanout** | `tee` element chia sẻ NVMM buffer pointer, không copy pixel. |
+| **Per-Camera Isolation** | Mỗi camera có pipeline độc lập. Add/remove không ảnh hưởng camera khác. |
+| **Dynamic Branch Control** | Có thể start/stop từng branch qua REST API mà không restart pipeline. |
+| **nvvideoconvert** | Hardware-accelerated buffer copy tại đầu mỗi branch — ngăn tearing khi xử lý song song. |
+| **Independent Models** | Mỗi branch có thể dùng model AI, tracker, và output sink khác nhau. |
+
+---
+
+## 4.4. AI Models & Analytics Engine
+
+### 4.4.1 Analytics Capabilities
+
+```
+┌──────────────────────────────────────────────────────────────────┐
+│                    ANALYTICS ENGINE                               │
+│                                                                   │
+│  PRIMARY INFERENCE (PGIE) ─── chạy liên tục trên mọi frame      │
+│  ├── Object Detection (YOLOv8): person, vehicle, animal          │
+│  ├── Face Detection (SCRFD): face bounding box                   │
+│  └── Fire/Smoke Detection: flame, smoke regions                  │
+│                                                                   │
+│  TRACKER ─── gán ID duy nhất cho mỗi đối tượng qua các frame    │
+│  ├── NvDCF (visual tracker, per-camera)                          │
+│  ├── ByteTrack (optional, motion-based)                          │
+│  └── DeepSORT (optional, appearance-based)                       │
+│                                                                   │
+│  SECONDARY INFERENCE (SGIE) ─── on-demand khi PGIE phát hiện    │
+│  ├── Face Recognition (ArcFace): identify WHO                    │
+│  ├── License Plate OCR: read plate text                          │
+│  └── Attribute Classification: gender, age, clothing             │
+│                                                                   │
+│  POST-PROCESSING ─── logic nghiệp vụ trên metadata              │
+│  ├── Zone Intrusion: point-in-polygon check                      │
+│  ├── Line Crossing: trajectory vs virtual line                   │
+│  ├── Crowd Counting: count objects in ROI                        │
+│  ├── Loitering Detection: dwell time threshold                   │
+│  └── Speed Estimation: pixel displacement / calibration          │
+└──────────────────────────────────────────────────────────────────┘
+```
+
+---
+
+## 4.5. REST API (Hiện có)
+
+**Base URL:** `http://<server-ip>:8083`
+
+### 4.5.1 Camera Management
+
+| Method | Endpoint | Mô tả |
+|---|---|---|
+| `GET` | `/api/cameras` | Danh sách tất cả cameras |
+| `POST` | `/api/cameras` | Thêm camera mới (async → trả `operation_id`) |
+| `DELETE` | `/api/cameras/{camera_id}` | Xóa camera, giải phóng tài nguyên (async) |
+| `POST` | `/api/cameras/{camera_id}/branches/{branch}` | Thêm camera vào branch (async) |
+| `DELETE` | `/api/cameras/{camera_id}/branches/{branch}` | Xóa camera khỏi branch (async) |
+
+### 4.5.2 Branch Management
+
+| Method | Endpoint | Mô tả |
+|---|---|---|
+| `GET` | `/api/branches` | Danh sách tất cả branches |
+| `GET` | `/api/branches/{branch_name}` | Chi tiết một branch |
+| `POST` | `/api/branches` | Tạo dynamic branch mới |
+| `DELETE` | `/api/branches/{branch_name}` | Xóa branch (param: `force`) |
+
+### 4.5.3 Pipeline Control
+
+| Method | Endpoint | Mô tả |
+|---|---|---|
+| `GET` | `/api/health` | Health check |
+| `GET` | `/api/status` | Trạng thái pipeline, camera count, GPU metrics |
+| `GET` | `/api/operations/{op_id}` | Kết quả của async operation |
+| `POST` | `/api/pipeline/kill` | Kill tất cả cameras |
+| `POST` | `/api/pipeline/stop` | Dừng pipeline và shutdown server |
+
+### 4.5.4 Stream Publishing
+
+| Method | Endpoint | Mô tả |
+|---|---|---|
+| `GET` | `/api/streams` | Danh sách tất cả streams đang chạy |
+| `GET` | `/api/cameras/{camera_id}/branches/{branch}/stream` | Trạng thái stream |
+| `POST` | `/api/cameras/{camera_id}/branches/{branch}/stream/start` | Bắt đầu stream (tunable bitrate) |
+| `POST` | `/api/cameras/{camera_id}/branches/{branch}/stream/stop` | Dừng stream |
+
+> API mở rộng (event query, rule config, zone config, reports) sẽ được phát triển trong giai đoạn BFF — xem [Chương 4 — Web & Integration](04-web-integration.md).
+
+---
+
+## 4.6. Phần cần Phát triển thêm (Roadmap)
+
+Dưới đây là các module cần xây dựng để biến VMS Core thành sản phẩm hoàn chỉnh cho khách hàng:
+
+### 4.6.1. Event Rule Engine
+
+Rule engine hỗ trợ cấu hình linh hoạt: camera_id, trigger type, time schedule, cooldown, và action. Mỗi rule có thể gắn nhiều action cùng lúc (push notification, save clip, webhook).
+
+**Supported Triggers:** `zone_intrusion`, `line_crossing`, `face_recognized`, `face_unknown`, `crowd_threshold`, `fire_detected`, `loitering`, `vehicle_speed`
+
+### 4.6.2. Notification Service
+
+Notification Service nhận event từ Rule Engine và gửi đi qua các kênh tích hợp. Giao tiếp qua **JSON payload** chuẩn — dễ tích hợp với bất kỳ web/mobile/Telegram bot mà không phụ thuộc vendor.
+
+**JSON Payload mẫu:**
+
+```json
+{
+  "event_type": "zone_intrusion",
+  "camera_id": "cam_01",
+  "timestamp": "2026-03-20T14:32:10Z",
+  "confidence": 0.94,
+  "bbox": [120, 80, 400, 600],
+  "snapshot_url": "/storage/events/20260320/cam01_143210.jpg"
+}
+```
+
+| Kênh | Giao thức | Mô tả |
+|---|---|---|
+| Webhook | HTTP POST (JSON) | Tích hợp web/mobile/Telegram bot, hệ thống bên thứ 3 |
+| Alarm Output | Python cơ bản (GPIO/serial) | Kích còi báo động, đèn cảnh báo vật lý |
+
+---
+
+## 4.7. Storage Design
+
+> **Chưa phát triển** — Schema và kiến trúc lưu trữ sẽ được thiết kế chi tiết trong giai đoạn tiếp theo.
+
+---
+
+## 4.8. Streaming
+
+### 4.8.1 Kiến trúc Streaming
+<!-- Tobe update -->
+
+### 4.8.2 Đặc điểm MediaMTX/SRS
+
+| Tính năng | Mô tả |
+|---|---|
+| **Auto-path creation** | Stream path tự động tạo khi DeepStream push lên |
+| **Multi-protocol** | RTSP, RTMP, HLS, WebRTC — client chọn protocol phù hợp |
+| **Multi-viewer** | Nhiều client xem cùng 1 stream không tăng tải GPU |
+| **Low latency** | RTSP: ~200ms, WebRTC: ~100ms (LAN) |
+| **Authentication** | Hỗ trợ user/password per path |
+
+---
+
+[← Quay về Mục lục](index.md) | [← System Architecture](02-system-architecture.md) | [Tiếp: Web & Integration Layer →](04-web-integration.md)

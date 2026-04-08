@@ -1,0 +1,113 @@
+# Prompt — Khởi tạo Core (Chạy 1 lần duy nhất khi bắt đầu dự án)
+
+---
+
+## Lưu ý trước khi chạy
+
+Prompt này chỉ chạy MỘT LẦN khi khởi tạo dự án.
+Không chạy lại khi thêm module mới.
+Sau khi core/ tồn tại, không agent nào được sửa core/ nữa.
+
+---
+
+## Prompt
+
+```
+Bạn là agent khởi tạo hạ tầng frontend. Đọc file project.md trước,
+sau đó tạo toàn bộ phần core/ theo đúng hướng dẫn dưới đây.
+
+---
+
+## FILE CẦN ĐỌC TRƯỚC
+
+project.md
+
+---
+
+## NHIỆM VỤ
+
+Tạo toàn bộ các file trong src/core/ và src/mocks/ theo danh sách sau.
+Làm theo đúng thứ tự. Không bỏ sót file nào.
+
+---
+
+## DANH SÁCH FILE CẦN TẠO
+
+### 1. src/core/auth/roles.constants.ts
+Nội dung: định nghĩa tất cả các role trong hệ thống dưới dạng hằng số.
+Yêu cầu: export ROLES object, export type Role từ object đó.
+
+### 2. src/core/auth/AuthProvider.tsx
+Nội dung: React context cung cấp thông tin user đang đăng nhập.
+Đọc user từ src/mocks/auth.mock.ts (FE-only, chưa có API thật).
+Yêu cầu: export AuthContext, export AuthProvider component, export useAuth hook.
+
+### 3. src/core/auth/RoleGuard.tsx
+Nội dung: component nhận prop `roles: Role[]`, chỉ render children nếu
+user hiện tại có role nằm trong danh sách cho phép.
+Nếu không có quyền: render null hoặc redirect về trang không có quyền.
+
+### 4. src/core/router/routeRegistry.ts
+Nội dung: bảng đăng ký route cho toàn bộ ứng dụng.
+Yêu cầu:
+  - Định nghĩa type ModuleRoute gồm: path, element (lazy component), roles, moduleId
+  - Export hàm registerRoutes(routes: ModuleRoute[]) để module gọi vào
+  - Export hàm getRoutes() trả về toàn bộ route đã đăng ký
+
+### 5. src/core/layout/menuRegistry.ts
+Nội dung: bảng đăng ký menu item, tương tự routeRegistry.
+Yêu cầu:
+  - Định nghĩa type MenuItem gồm: label, path, roles, moduleId, icon (optional)
+  - Export hàm registerMenuItems(items: MenuItem[])
+  - Export hàm getMenuItems() trả về danh sách đã lọc theo role của user hiện tại
+
+### 6. src/core/layout/RootLayout.tsx
+Nội dung: layout bao ngoài toàn bộ ứng dụng.
+Gồm: Sidebar bên trái, vùng nội dung bên phải, Header trên cùng.
+Sidebar đọc menu từ getMenuItems() của menuRegistry.
+Chỉ hiện menu item nếu user có role phù hợp.
+
+### 7. src/core/router/AppRouter.tsx
+Nội dung: render toàn bộ routes từ getRoutes().
+Bọc mỗi route trong RoleGuard với đúng roles của route đó.
+Dùng React.lazy + Suspense cho tất cả page component.
+
+### 8. src/mocks/auth.mock.ts
+Nội dung: thông tin user giả đang đăng nhập để test.
+Yêu cầu:
+  - Export MOCK_USER object gồm: id, name, role
+  - Comment hướng dẫn cách đổi role để test: chỉ cần thay giá trị role
+
+### 9. src/mocks/db.ts
+Nội dung: file rỗng với comment hướng dẫn.
+Comment: "Toàn bộ mock data của các module được thêm vào đây.
+          Mỗi module tự append data của mình, không xóa data của module khác."
+Export object db rỗng, các module sẽ mở rộng sau.
+
+### 10. src/app/App.tsx
+Nội dung: file bootstrap ứng dụng.
+Yêu cầu:
+  - Import AuthProvider, AppRouter
+  - Có comment chỉ rõ vị trí thêm import module mới
+  - Chưa import bất kỳ module nào (module tự thêm sau)
+
+---
+
+## QUY TẮC
+
+1. Dùng TypeScript strict, không dùng any
+2. Không viết logic nghiệp vụ vào core/
+3. Không hardcode tên module hay role cụ thể vào core/
+4. Mỗi file phải tự đứng độc lập, import rõ ràng
+5. Dùng import alias @/core, @/mocks theo project.md
+
+---
+
+## KIỂM TRA TRƯỚC KHI HOÀN THÀNH
+
+- [ ] Tất cả 10 file đã được tạo
+- [ ] Không có tên module cụ thể nào bị hardcode trong core/
+- [ ] AppRouter đọc routes từ registry, không khai báo trực tiếp
+- [ ] Sidebar đọc menu từ registry, không khai báo trực tiếp
+- [ ] MOCK_USER có comment hướng dẫn đổi role để test
+```

@@ -1,0 +1,2584 @@
+[
+  {
+    "id": 285,
+    "name": "Horizontal Timeline Alternating",
+    "elements": [
+      {
+        "id": "text_title_main",
+        "type": "text",
+        "name": "Main Title"
+      },
+      {
+        "id": "shape_node_1",
+        "type": "shape",
+        "name": "Node 1"
+      },
+      {
+        "id": "text_step_1_title",
+        "type": "text",
+        "name": "Step 1 Title"
+      },
+      {
+        "id": "text_step_1_desc",
+        "type": "text",
+        "name": "Step 1 Desc"
+      },
+      {
+        "id": "shape_node_2",
+        "type": "shape",
+        "name": "Node 2"
+      },
+      {
+        "id": "text_step_2_title",
+        "type": "text",
+        "name": "Step 2 Title"
+      },
+      {
+        "id": "text_step_2_desc",
+        "type": "text",
+        "name": "Step 2 Desc"
+      },
+      {
+        "id": "shape_node_3",
+        "type": "shape",
+        "name": "Node 3"
+      },
+      {
+        "id": "line_connector_3",
+        "type": "line",
+        "name": "Connector 3"
+      },
+      {
+        "id": "text_step_3_title",
+        "type": "text",
+        "name": "Step 3 Title"
+      },
+      {
+        "id": "text_step_3_desc",
+        "type": "text",
+        "name": "Step 3 Desc"
+      },
+      {
+        "id": "shape_node_4",
+        "type": "shape",
+        "name": "Node 4"
+      },
+      {
+        "id": "line_connector_4",
+        "type": "line",
+        "name": "Connector 4"
+      },
+      {
+        "id": "text_step_4_title",
+        "type": "text",
+        "name": "Step 4 Title"
+      },
+      {
+        "id": "text_step_4_desc",
+        "type": "text",
+        "name": "Step 4 Desc"
+      },
+      {
+        "id": "shape_decoration_15",
+        "type": "shape",
+        "name": null
+      }
+    ]
+  },
+  {
+    "id": 286,
+    "name": "Title Slide",
+    "elements": [
+      {
+        "id": "shape_decoration_0",
+        "type": "shape",
+        "name": null
+      },
+      {
+        "id": "text_title",
+        "type": "text",
+        "name": null
+      },
+      {
+        "id": "text_body",
+        "type": "text",
+        "name": null
+      }
+    ]
+  },
+  {
+    "id": 287,
+    "name": "Horizontal Timeline 3 Columns",
+    "elements": [
+      {
+        "id": "text_title_main",
+        "type": "text",
+        "name": "Main Title"
+      },
+      {
+        "id": "shape_node_1",
+        "type": "shape",
+        "name": "Node 1"
+      },
+      {
+        "id": "shape_text_1",
+        "type": "shape",
+        "name": "Header 1"
+      },
+      {
+        "id": "text_body_1",
+        "type": "text",
+        "name": "Body 1"
+      },
+      {
+        "id": "shape_node_2",
+        "type": "shape",
+        "name": "Node 2"
+      },
+      {
+        "id": "line_connector_2",
+        "type": "line",
+        "name": "Connector 2"
+      },
+      {
+        "id": "shape_text_2",
+        "type": "shape",
+        "name": "Header 2"
+      },
+      {
+        "id": "text_body_2",
+        "type": "text",
+        "name": "Body 2"
+      },
+      {
+        "id": "shape_node_3",
+        "type": "shape",
+        "name": "Node 3"
+      },
+      {
+        "id": "line_connector_3",
+        "type": "line",
+        "name": "Connector 3"
+      },
+      {
+        "id": "shape_text_3",
+        "type": "shape",
+        "name": "Header 3"
+      },
+      {
+        "id": "text_body_3",
+        "type": "text",
+        "name": "Body 3"
+      },
+      {
+        "id": "shape_decoration_12",
+        "type": "shape",
+        "name": null
+      }
+    ]
+  },
+  {
+    "id": 288,
+    "name": "Converging Ideas Diagram",
+    "elements": [
+      {
+        "id": "text_title_main",
+        "type": "text",
+        "name": "Main Title"
+      },
+      {
+        "id": "line_1",
+        "type": "line",
+        "name": "Line Top"
+      },
+      {
+        "id": "line_2",
+        "type": "line",
+        "name": "Line Mid"
+      },
+      {
+        "id": "shape_input_1",
+        "type": "shape",
+        "name": "Input Box 1"
+      },
+      {
+        "id": "shape_input_2",
+        "type": "shape",
+        "name": "Input Box 2"
+      },
+      {
+        "id": "shape_input_3",
+        "type": "shape",
+        "name": "Input Box 3"
+      },
+      {
+        "id": "shape_result",
+        "type": "shape",
+        "name": "Result Circle"
+      },
+      {
+        "id": "line_7",
+        "type": "line",
+        "name": "Line Top"
+      }
+    ]
+  },
+  {
+    "id": 289,
+    "name": "Horizontal 4-Step Process",
+    "elements": [
+      {
+        "id": "text_title",
+        "type": "text",
+        "name": null
+      },
+      {
+        "id": "text_body",
+        "type": "text",
+        "name": null
+      },
+      {
+        "id": "text_title_1",
+        "type": "text",
+        "name": null
+      },
+      {
+        "id": "text_body_1",
+        "type": "text",
+        "name": null
+      },
+      {
+        "id": "text_title_2",
+        "type": "text",
+        "name": null
+      },
+      {
+        "id": "text_body_2",
+        "type": "text",
+        "name": null
+      },
+      {
+        "id": "text_title_3",
+        "type": "text",
+        "name": null
+      },
+      {
+        "id": "text_body_3",
+        "type": "text",
+        "name": null
+      },
+      {
+        "id": "shape_text",
+        "type": "shape",
+        "name": null
+      },
+      {
+        "id": "shape_text_1",
+        "type": "shape",
+        "name": null
+      },
+      {
+        "id": "shape_text_2",
+        "type": "shape",
+        "name": null
+      },
+      {
+        "id": "shape_text_3",
+        "type": "shape",
+        "name": null
+      }
+    ]
+  },
+  {
+    "id": 290,
+    "name": "Chain Process Zig-Zag",
+    "elements": [
+      {
+        "id": "shape_link_1",
+        "type": "shape",
+        "name": null
+      },
+      {
+        "id": "text_title",
+        "type": "text",
+        "name": null
+      },
+      {
+        "id": "text_body",
+        "type": "text",
+        "name": null
+      },
+      {
+        "id": "shape_link_2",
+        "type": "shape",
+        "name": null
+      },
+      {
+        "id": "text_title_1",
+        "type": "text",
+        "name": null
+      },
+      {
+        "id": "text_body_1",
+        "type": "text",
+        "name": null
+      },
+      {
+        "id": "shape_link_3",
+        "type": "shape",
+        "name": null
+      },
+      {
+        "id": "text_title_2",
+        "type": "text",
+        "name": null
+      },
+      {
+        "id": "text_body_2",
+        "type": "text",
+        "name": null
+      },
+      {
+        "id": "shape_link_4",
+        "type": "shape",
+        "name": null
+      },
+      {
+        "id": "text_title_3",
+        "type": "text",
+        "name": null
+      },
+      {
+        "id": "text_body_3",
+        "type": "text",
+        "name": null
+      },
+      {
+        "id": "shape_link_5",
+        "type": "shape",
+        "name": null
+      },
+      {
+        "id": "text_title_4",
+        "type": "text",
+        "name": null
+      },
+      {
+        "id": "text_body_4",
+        "type": "text",
+        "name": null
+      }
+    ]
+  },
+  {
+    "id": 291,
+    "name": "Three-Stage Gauge Diagram Fixed",
+    "elements": [
+      {
+        "id": "text_title_main",
+        "type": "text",
+        "name": "Main Title"
+      },
+      {
+        "id": "shape_gauge_1",
+        "type": "shape",
+        "name": "Arc Left Segment"
+      },
+      {
+        "id": "shape_gauge_2",
+        "type": "shape",
+        "name": "Arc Center Segment"
+      },
+      {
+        "id": "shape_gauge_3",
+        "type": "shape",
+        "name": "Arc Right Segment"
+      },
+      {
+        "id": "text_4",
+        "type": "text",
+        "name": null
+      },
+      {
+        "id": "text_5",
+        "type": "text",
+        "name": null
+      },
+      {
+        "id": "text_6",
+        "type": "text",
+        "name": null
+      },
+      {
+        "id": "text_7",
+        "type": "text",
+        "name": null
+      },
+      {
+        "id": "text_8",
+        "type": "text",
+        "name": null
+      },
+      {
+        "id": "text_9",
+        "type": "text",
+        "name": null
+      }
+    ]
+  },
+  {
+    "id": 292,
+    "name": "Circular Hub 4 Quadrants",
+    "elements": [
+      {
+        "id": "shape_decoration_0",
+        "type": "shape",
+        "name": null
+      },
+      {
+        "id": "shape_decoration_1",
+        "type": "shape",
+        "name": null
+      },
+      {
+        "id": "shape_decoration_2",
+        "type": "shape",
+        "name": null
+      },
+      {
+        "id": "shape_decoration_3",
+        "type": "shape",
+        "name": null
+      },
+      {
+        "id": "shape_core",
+        "type": "shape",
+        "name": null
+      },
+      {
+        "id": "shape_segment_1",
+        "type": "shape",
+        "name": null
+      },
+      {
+        "id": "shape_segment_2",
+        "type": "shape",
+        "name": null
+      },
+      {
+        "id": "shape_segment_3",
+        "type": "shape",
+        "name": null
+      },
+      {
+        "id": "shape_segment_4",
+        "type": "shape",
+        "name": null
+      },
+      {
+        "id": "text_title",
+        "type": "text",
+        "name": null
+      },
+      {
+        "id": "text_body",
+        "type": "text",
+        "name": null
+      },
+      {
+        "id": "text_title_1",
+        "type": "text",
+        "name": null
+      },
+      {
+        "id": "text_body_1",
+        "type": "text",
+        "name": null
+      },
+      {
+        "id": "text_title_2",
+        "type": "text",
+        "name": null
+      },
+      {
+        "id": "text_body_2",
+        "type": "text",
+        "name": null
+      },
+      {
+        "id": "text_title_3",
+        "type": "text",
+        "name": null
+      },
+      {
+        "id": "text_body_3",
+        "type": "text",
+        "name": null
+      }
+    ]
+  },
+  {
+    "id": 293,
+    "name": "Circular Cycle 3-Node with Header",
+    "elements": [
+      {
+        "id": "shape_decoration_0",
+        "type": "shape",
+        "name": null
+      },
+      {
+        "id": "text_title",
+        "type": "text",
+        "name": null
+      },
+      {
+        "id": "shape_circle_path",
+        "type": "shape",
+        "name": null
+      },
+      {
+        "id": "shape_text",
+        "type": "shape",
+        "name": null
+      },
+      {
+        "id": "text_title_1",
+        "type": "text",
+        "name": null
+      },
+      {
+        "id": "text_body",
+        "type": "text",
+        "name": null
+      },
+      {
+        "id": "shape_text_1",
+        "type": "shape",
+        "name": null
+      },
+      {
+        "id": "text_title_2",
+        "type": "text",
+        "name": null
+      },
+      {
+        "id": "text_body_1",
+        "type": "text",
+        "name": null
+      },
+      {
+        "id": "shape_text_2",
+        "type": "shape",
+        "name": null
+      },
+      {
+        "id": "text_title_3",
+        "type": "text",
+        "name": null
+      },
+      {
+        "id": "text_body_2",
+        "type": "text",
+        "name": null
+      }
+    ]
+  },
+  {
+    "id": 294,
+    "name": "Interlocking Wave Process",
+    "elements": [
+      {
+        "id": "text_title_main",
+        "type": "text",
+        "name": "Main Title"
+      },
+      {
+        "id": "shape_background_1",
+        "type": "shape",
+        "name": "Road Background Fixed"
+      },
+      {
+        "id": "shape_text",
+        "type": "shape",
+        "name": null
+      },
+      {
+        "id": "shape_text_1",
+        "type": "shape",
+        "name": null
+      },
+      {
+        "id": "shape_text_2",
+        "type": "shape",
+        "name": null
+      },
+      {
+        "id": "shape_text_3",
+        "type": "shape",
+        "name": null
+      },
+      {
+        "id": "shape_decoration_6",
+        "type": "shape",
+        "name": null
+      },
+      {
+        "id": "shape_text_4",
+        "type": "shape",
+        "name": null
+      },
+      {
+        "id": "shape_decoration_8",
+        "type": "shape",
+        "name": null
+      },
+      {
+        "id": "shape_text_5",
+        "type": "shape",
+        "name": null
+      },
+      {
+        "id": "shape_decoration_10",
+        "type": "shape",
+        "name": null
+      }
+    ]
+  },
+  {
+    "id": 295,
+    "name": "Isometric Staircase Arrow",
+    "elements": [
+      {
+        "id": "text_title_main",
+        "type": "text",
+        "name": "Main Title"
+      },
+      {
+        "id": "shape_step_1",
+        "type": "shape",
+        "name": "Step 1 Surface"
+      },
+      {
+        "id": "text_01",
+        "type": "text",
+        "name": "Description 1"
+      },
+      {
+        "id": "shape_decoration_3",
+        "type": "shape",
+        "name": null
+      },
+      {
+        "id": "shape_step_2",
+        "type": "shape",
+        "name": "Step 2 Surface"
+      },
+      {
+        "id": "text_02",
+        "type": "text",
+        "name": "Description 2"
+      },
+      {
+        "id": "shape_decoration_6",
+        "type": "shape",
+        "name": null
+      },
+      {
+        "id": "shape_step_3",
+        "type": "shape",
+        "name": "Step 3 Surface"
+      },
+      {
+        "id": "shape_decoration_8",
+        "type": "shape",
+        "name": "Arrow Head Top"
+      },
+      {
+        "id": "text_03",
+        "type": "text",
+        "name": "Description 3"
+      },
+      {
+        "id": "shape_decoration_10",
+        "type": "shape",
+        "name": null
+      },
+      {
+        "id": "shape_decoration_11",
+        "type": "shape",
+        "name": "Arrow Head Top"
+      },
+      {
+        "id": "shape_decoration_12",
+        "type": "shape",
+        "name": "Arrow Head Top"
+      }
+    ]
+  },
+  {
+    "id": 296,
+    "name": "Two Column Cards with Icons",
+    "elements": [
+      {
+        "id": "shape_text",
+        "type": "shape",
+        "name": null
+      },
+      {
+        "id": "text_body",
+        "type": "text",
+        "name": null
+      },
+      {
+        "id": "shape_text_1",
+        "type": "shape",
+        "name": null
+      },
+      {
+        "id": "text_body_1",
+        "type": "text",
+        "name": null
+      },
+      {
+        "id": "shape_text_2",
+        "type": "shape",
+        "name": null
+      },
+      {
+        "id": "shape_text_3",
+        "type": "shape",
+        "name": null
+      }
+    ]
+  },
+  {
+    "id": 297,
+    "name": "Three Column Feature List",
+    "elements": [
+      {
+        "id": "shape_decoration_0",
+        "type": "shape",
+        "name": null
+      },
+      {
+        "id": "text_title",
+        "type": "text",
+        "name": null
+      },
+      {
+        "id": "shape_decoration_2",
+        "type": "shape",
+        "name": null
+      },
+      {
+        "id": "text_title_1",
+        "type": "text",
+        "name": null
+      },
+      {
+        "id": "text_body",
+        "type": "text",
+        "name": null
+      },
+      {
+        "id": "shape_decoration_5",
+        "type": "shape",
+        "name": null
+      },
+      {
+        "id": "text_title_2",
+        "type": "text",
+        "name": null
+      },
+      {
+        "id": "text_body_1",
+        "type": "text",
+        "name": null
+      },
+      {
+        "id": "shape_decoration_8",
+        "type": "shape",
+        "name": null
+      },
+      {
+        "id": "text_title_3",
+        "type": "text",
+        "name": null
+      },
+      {
+        "id": "text_body_2",
+        "type": "text",
+        "name": null
+      }
+    ]
+  },
+  {
+    "id": 298,
+    "name": "Quote with Description",
+    "elements": [
+      {
+        "id": "shape_decoration_0",
+        "type": "shape",
+        "name": null
+      },
+      {
+        "id": "text_title",
+        "type": "text",
+        "name": "Quote Content"
+      },
+      {
+        "id": "text_author_name",
+        "type": "text",
+        "name": "Author Name"
+      },
+      {
+        "id": "text_body",
+        "type": "text",
+        "name": "Description Body"
+      }
+    ]
+  },
+  {
+    "id": 299,
+    "name": "Vertical List with Headings & Descriptions",
+    "elements": [
+      {
+        "id": "shape_background_0",
+        "type": "shape",
+        "name": "Header Background Bar"
+      },
+      {
+        "id": "text_title_main",
+        "type": "text",
+        "name": "Main Title"
+      },
+      {
+        "id": "text_header_1",
+        "type": "text",
+        "name": "Heading 1"
+      },
+      {
+        "id": "text_body_1",
+        "type": "text",
+        "name": "Description 1"
+      },
+      {
+        "id": "text_header_2",
+        "type": "text",
+        "name": "Heading 2"
+      },
+      {
+        "id": "text_body_2",
+        "type": "text",
+        "name": "Description 2"
+      },
+      {
+        "id": "text_header_3",
+        "type": "text",
+        "name": "Heading 3 (Mapped Slot)"
+      },
+      {
+        "id": "text_body_3",
+        "type": "text",
+        "name": "Description 3 (Mapped Slot)"
+      },
+      {
+        "id": "line_8",
+        "type": "line",
+        "name": null
+      },
+      {
+        "id": "line_9",
+        "type": "line",
+        "name": null
+      },
+      {
+        "id": "line_10",
+        "type": "line",
+        "name": null
+      }
+    ]
+  },
+  {
+    "id": 300,
+    "name": "Vertical Timeline (2 Steps)",
+    "elements": [
+      {
+        "id": "shape_background_0",
+        "type": "shape",
+        "name": "Header Background Pill"
+      },
+      {
+        "id": "text_title_main",
+        "type": "text",
+        "name": "Main Title"
+      },
+      {
+        "id": "line_2",
+        "type": "line",
+        "name": "Vertical Line"
+      },
+      {
+        "id": "shape_node_1",
+        "type": "shape",
+        "name": "Timeline Node 1"
+      },
+      {
+        "id": "shape_background_4",
+        "type": "shape",
+        "name": "Card Background 1"
+      },
+      {
+        "id": "text_section_1_header",
+        "type": "text",
+        "name": "Section Title 1"
+      },
+      {
+        "id": "text_body_1",
+        "type": "text",
+        "name": "Body Text 1"
+      },
+      {
+        "id": "shape_node_2",
+        "type": "shape",
+        "name": "Timeline Node 2"
+      },
+      {
+        "id": "shape_background_8",
+        "type": "shape",
+        "name": "Card Background 2"
+      },
+      {
+        "id": "text_section_2_header",
+        "type": "text",
+        "name": "Section Title 2"
+      },
+      {
+        "id": "text_body_2",
+        "type": "text",
+        "name": "Body Text 2"
+      },
+      {
+        "id": "line_11",
+        "type": "line",
+        "name": null
+      },
+      {
+        "id": "line_12",
+        "type": "line",
+        "name": null
+      }
+    ]
+  },
+  {
+    "id": 301,
+    "name": "Alternating Vertical Timeline (3 Steps)",
+    "elements": [
+      {
+        "id": "shape_background_0",
+        "type": "shape",
+        "name": "Header Background Pill"
+      },
+      {
+        "id": "text_title_main",
+        "type": "text",
+        "name": "Main Title"
+      },
+      {
+        "id": "line_2",
+        "type": "line",
+        "name": "Vertical Center Line"
+      },
+      {
+        "id": "shape_node_1",
+        "type": "shape",
+        "name": "Node 1 (Right)"
+      },
+      {
+        "id": "line_connector_1",
+        "type": "line",
+        "name": "Connector 1"
+      },
+      {
+        "id": "text_header_1",
+        "type": "text",
+        "name": "Title 1 (Right)"
+      },
+      {
+        "id": "text_body_1",
+        "type": "text",
+        "name": "Body 1 (Right)"
+      },
+      {
+        "id": "shape_node_2",
+        "type": "shape",
+        "name": "Node 2 (Left)"
+      },
+      {
+        "id": "line_connector_2",
+        "type": "line",
+        "name": "Connector 2"
+      },
+      {
+        "id": "text_header_2",
+        "type": "text",
+        "name": "Title 2 (Left)"
+      },
+      {
+        "id": "text_body_2",
+        "type": "text",
+        "name": "Body 2 (Left)"
+      },
+      {
+        "id": "shape_node_3",
+        "type": "shape",
+        "name": "Node 3 (Right)"
+      },
+      {
+        "id": "line_connector_3",
+        "type": "line",
+        "name": "Connector 3"
+      },
+      {
+        "id": "text_header_3",
+        "type": "text",
+        "name": "Title 3 (Right)"
+      },
+      {
+        "id": "text_body_3",
+        "type": "text",
+        "name": "Body 3 (Right)"
+      }
+    ]
+  },
+  {
+    "id": 302,
+    "name": "Cycle Diagram 4 Steps",
+    "elements": [
+      {
+        "id": "shape_decoration_0",
+        "type": "shape",
+        "name": null
+      },
+      {
+        "id": "shape_decoration_1",
+        "type": "shape",
+        "name": null
+      },
+      {
+        "id": "shape_decoration_2",
+        "type": "shape",
+        "name": null
+      },
+      {
+        "id": "shape_decoration_3",
+        "type": "shape",
+        "name": null
+      },
+      {
+        "id": "shape_decoration_4",
+        "type": "shape",
+        "name": null
+      },
+      {
+        "id": "shape_decoration_5",
+        "type": "shape",
+        "name": null
+      },
+      {
+        "id": "shape_decoration_6",
+        "type": "shape",
+        "name": null
+      },
+      {
+        "id": "text_title",
+        "type": "text",
+        "name": null
+      },
+      {
+        "id": "text_body",
+        "type": "text",
+        "name": null
+      },
+      {
+        "id": "text_title_1",
+        "type": "text",
+        "name": null
+      },
+      {
+        "id": "text_body_1",
+        "type": "text",
+        "name": null
+      },
+      {
+        "id": "text_title_2",
+        "type": "text",
+        "name": null
+      },
+      {
+        "id": "text_body_2",
+        "type": "text",
+        "name": null
+      },
+      {
+        "id": "shape_decoration_13",
+        "type": "shape",
+        "name": null
+      },
+      {
+        "id": "text_title_3",
+        "type": "text",
+        "name": null
+      },
+      {
+        "id": "text_body_3",
+        "type": "text",
+        "name": null
+      }
+    ]
+  },
+  {
+    "id": 303,
+    "name": "Pyramid Hierarchy & Explanations",
+    "elements": [
+      {
+        "id": "text_title_main",
+        "type": "text",
+        "name": "Main Title"
+      },
+      {
+        "id": "shape_text",
+        "type": "shape",
+        "name": null
+      },
+      {
+        "id": "shape_text_1",
+        "type": "shape",
+        "name": null
+      },
+      {
+        "id": "shape_text_2",
+        "type": "shape",
+        "name": null
+      },
+      {
+        "id": "shape_text_3",
+        "type": "shape",
+        "name": null
+      },
+      {
+        "id": "text_body",
+        "type": "text",
+        "name": null
+      },
+      {
+        "id": "text_body_1",
+        "type": "text",
+        "name": null
+      },
+      {
+        "id": "text_body_2",
+        "type": "text",
+        "name": null
+      },
+      {
+        "id": "text_body_3",
+        "type": "text",
+        "name": null
+      }
+    ]
+  },
+  {
+    "id": 304,
+    "name": "Vertical Funnel with Text Points",
+    "elements": [
+      {
+        "id": "shape_background_0",
+        "type": "shape",
+        "name": "Header Background Bar"
+      },
+      {
+        "id": "text_title_main",
+        "type": "text",
+        "name": "Main Title"
+      },
+      {
+        "id": "shape_decoration_2",
+        "type": "shape",
+        "name": "Funnel Top Shape"
+      },
+      {
+        "id": "text_header_1",
+        "type": "text",
+        "name": "Heading 1"
+      },
+      {
+        "id": "text_body_1",
+        "type": "text",
+        "name": "Description 1"
+      },
+      {
+        "id": "shape_decoration_5",
+        "type": "shape",
+        "name": "Funnel Mid Shape"
+      },
+      {
+        "id": "text_header_2",
+        "type": "text",
+        "name": "Heading 2"
+      },
+      {
+        "id": "text_body_2",
+        "type": "text",
+        "name": "Description 2"
+      },
+      {
+        "id": "shape_decoration_8",
+        "type": "shape",
+        "name": "Funnel Bot Shape"
+      },
+      {
+        "id": "text_header_3",
+        "type": "text",
+        "name": "Heading 3 (Mapped Slot)"
+      },
+      {
+        "id": "text_body_3",
+        "type": "text",
+        "name": "Description 3 (Mapped Slot)"
+      }
+    ]
+  },
+  {
+    "id": 305,
+    "name": "Definition with Example",
+    "elements": [
+      {
+        "id": "text_title",
+        "type": "text",
+        "name": null
+      },
+      {
+        "id": "shape_decoration_1",
+        "type": "shape",
+        "name": null
+      },
+      {
+        "id": "text_body",
+        "type": "text",
+        "name": null
+      },
+      {
+        "id": "text_body_1",
+        "type": "text",
+        "name": null
+      },
+      {
+        "id": "shape_decoration_4",
+        "type": "shape",
+        "name": null
+      },
+      {
+        "id": "text_body_2",
+        "type": "text",
+        "name": null
+      }
+    ]
+  },
+  {
+    "id": 306,
+    "name": "Grid 2x2 Key Points with Icons",
+    "elements": [
+      {
+        "id": "shape_decoration_0",
+        "type": "shape",
+        "name": null
+      },
+      {
+        "id": "text_title",
+        "type": "text",
+        "name": null
+      },
+      {
+        "id": "text_title_1",
+        "type": "text",
+        "name": null
+      },
+      {
+        "id": "text_body",
+        "type": "text",
+        "name": null
+      },
+      {
+        "id": "text_title_2",
+        "type": "text",
+        "name": null
+      },
+      {
+        "id": "text_body_1",
+        "type": "text",
+        "name": null
+      },
+      {
+        "id": "text_title_3",
+        "type": "text",
+        "name": null
+      },
+      {
+        "id": "text_body_2",
+        "type": "text",
+        "name": null
+      },
+      {
+        "id": "text_title_4",
+        "type": "text",
+        "name": null
+      },
+      {
+        "id": "text_body_3",
+        "type": "text",
+        "name": null
+      },
+      {
+        "id": "shape_decoration_10",
+        "type": "shape",
+        "name": null
+      },
+      {
+        "id": "text_11",
+        "type": "text",
+        "name": null
+      },
+      {
+        "id": "shape_decoration_12",
+        "type": "shape",
+        "name": null
+      },
+      {
+        "id": "text_13",
+        "type": "text",
+        "name": null
+      },
+      {
+        "id": "shape_decoration_14",
+        "type": "shape",
+        "name": null
+      },
+      {
+        "id": "text_15",
+        "type": "text",
+        "name": null
+      },
+      {
+        "id": "shape_decoration_16",
+        "type": "shape",
+        "name": null
+      },
+      {
+        "id": "text_17",
+        "type": "text",
+        "name": null
+      }
+    ]
+  },
+  {
+    "id": 307,
+    "name": "Vertical Arrow List (3 Steps)",
+    "elements": [
+      {
+        "id": "shape_background_0",
+        "type": "shape",
+        "name": "Header Background Pill"
+      },
+      {
+        "id": "text_title_main",
+        "type": "text",
+        "name": "Main Title"
+      },
+      {
+        "id": "shape_decoration_2",
+        "type": "shape",
+        "name": "Arrow Shape 1"
+      },
+      {
+        "id": "text_header_1",
+        "type": "text",
+        "name": "Title 1"
+      },
+      {
+        "id": "text_body_1",
+        "type": "text",
+        "name": "Body 1"
+      },
+      {
+        "id": "shape_decoration_5",
+        "type": "shape",
+        "name": "Arrow Shape 2"
+      },
+      {
+        "id": "text_header_2",
+        "type": "text",
+        "name": "Title 2"
+      },
+      {
+        "id": "text_body_2",
+        "type": "text",
+        "name": "Body 2"
+      },
+      {
+        "id": "shape_decoration_8",
+        "type": "shape",
+        "name": "Arrow Shape 3"
+      },
+      {
+        "id": "text_header_3",
+        "type": "text",
+        "name": "Title 3"
+      },
+      {
+        "id": "text_body_3",
+        "type": "text",
+        "name": "Body 3"
+      }
+    ]
+  },
+  {
+    "id": 308,
+    "name": "Horizontal Process 3-Step",
+    "elements": [
+      {
+        "id": "shape_decoration_0",
+        "type": "shape",
+        "name": null
+      },
+      {
+        "id": "text_title",
+        "type": "text",
+        "name": null
+      },
+      {
+        "id": "shape_text",
+        "type": "shape",
+        "name": null
+      },
+      {
+        "id": "text_title_1",
+        "type": "text",
+        "name": null
+      },
+      {
+        "id": "text_body",
+        "type": "text",
+        "name": null
+      },
+      {
+        "id": "shape_text_1",
+        "type": "shape",
+        "name": null
+      },
+      {
+        "id": "text_title_2",
+        "type": "text",
+        "name": null
+      },
+      {
+        "id": "text_body_1",
+        "type": "text",
+        "name": null
+      },
+      {
+        "id": "shape_text_2",
+        "type": "shape",
+        "name": null
+      },
+      {
+        "id": "text_title_3",
+        "type": "text",
+        "name": null
+      },
+      {
+        "id": "text_body_2",
+        "type": "text",
+        "name": null
+      }
+    ]
+  },
+  {
+    "id": 309,
+    "name": "Staircase Steps Process",
+    "elements": [
+      {
+        "id": "text_title_main",
+        "type": "text",
+        "name": "Main Title"
+      },
+      {
+        "id": "shape_decoration_1",
+        "type": "shape",
+        "name": null
+      },
+      {
+        "id": "text_step_1_label",
+        "type": "text",
+        "name": "Step 1 Label"
+      },
+      {
+        "id": "text_step_1_desc",
+        "type": "text",
+        "name": "Step 1 Desc"
+      },
+      {
+        "id": "shape_decoration_4",
+        "type": "shape",
+        "name": null
+      },
+      {
+        "id": "text_step_2_label",
+        "type": "text",
+        "name": "Step 2 Label"
+      },
+      {
+        "id": "text_step_2_desc",
+        "type": "text",
+        "name": "Step 2 Desc"
+      },
+      {
+        "id": "shape_decoration_7",
+        "type": "shape",
+        "name": null
+      },
+      {
+        "id": "text_step_3_label",
+        "type": "text",
+        "name": "Step 3 Label"
+      },
+      {
+        "id": "text_step_3_desc",
+        "type": "text",
+        "name": "Step 3 Desc"
+      }
+    ]
+  },
+  {
+    "id": 310,
+    "name": "Three Titled Columns",
+    "elements": [
+      {
+        "id": "shape_background_0",
+        "type": "shape",
+        "name": "Header Background Bar"
+      },
+      {
+        "id": "text_title_main",
+        "type": "text",
+        "name": "Main Title"
+      },
+      {
+        "id": "shape_col_1",
+        "type": "shape",
+        "name": "Header Shape 1"
+      },
+      {
+        "id": "text_body_1",
+        "type": "text",
+        "name": "Description 1"
+      },
+      {
+        "id": "shape_col_2",
+        "type": "shape",
+        "name": "Header Shape 2"
+      },
+      {
+        "id": "text_body_2",
+        "type": "text",
+        "name": "Description 2"
+      },
+      {
+        "id": "shape_col_3",
+        "type": "shape",
+        "name": "Header Shape 3"
+      },
+      {
+        "id": "text_body_3",
+        "type": "text",
+        "name": "Description 3 (Mapped Slot)"
+      }
+    ]
+  },
+  {
+    "id": 331,
+    "name": "Three Titled Columns - copy",
+    "elements": [
+      {
+        "id": "shape_background_0",
+        "type": "shape",
+        "name": "Header Background Bar"
+      },
+      {
+        "id": "text_title_main",
+        "type": "text",
+        "name": "Main Title"
+      },
+      {
+        "id": "shape_col_1",
+        "type": "shape",
+        "name": "Header Shape 1"
+      },
+      {
+        "id": "text_header_1",
+        "type": "text",
+        "name": "Heading 1"
+      },
+      {
+        "id": "text_body_1",
+        "type": "text",
+        "name": "Description 1"
+      },
+      {
+        "id": "shape_col_2",
+        "type": "shape",
+        "name": "Header Shape 2"
+      },
+      {
+        "id": "text_header_2",
+        "type": "text",
+        "name": "Heading 2"
+      },
+      {
+        "id": "text_body_2",
+        "type": "text",
+        "name": "Description 2"
+      },
+      {
+        "id": "shape_col_3",
+        "type": "shape",
+        "name": "Header Shape 3"
+      },
+      {
+        "id": "text_header_3",
+        "type": "text",
+        "name": "Heading 3 (Mapped Slot)"
+      },
+      {
+        "id": "text_body_3",
+        "type": "text",
+        "name": "Description 3 (Mapped Slot)"
+      }
+    ]
+  },
+  {
+    "id": 311,
+    "name": "Left Bullets Right Image",
+    "elements": [
+      {
+        "id": "text_title_main",
+        "type": "text",
+        "name": "Main Title"
+      },
+      {
+        "id": "text_body",
+        "type": "text",
+        "name": "Bullet Points"
+      },
+      {
+        "id": "image_main",
+        "type": "image",
+        "name": "Illustration Image"
+      }
+    ]
+  },
+  {
+    "id": 312,
+    "name": "Title with Bulleted List",
+    "elements": [
+      {
+        "id": "shape_background_0",
+        "type": "shape",
+        "name": "Header Background Bar"
+      },
+      {
+        "id": "text_title_main",
+        "type": "text",
+        "name": "Main Title"
+      },
+      {
+        "id": "text_body",
+        "type": "text",
+        "name": "Bulleted List Area"
+      }
+    ]
+  },
+  {
+    "id": 313,
+    "name": "Vertical List 2 Items",
+    "elements": [
+      {
+        "id": "text_title",
+        "type": "text",
+        "name": null
+      },
+      {
+        "id": "shape_decoration_1",
+        "type": "shape",
+        "name": null
+      },
+      {
+        "id": "image_1",
+        "type": "image",
+        "name": null
+      },
+      {
+        "id": "text_3",
+        "type": "text",
+        "name": null
+      },
+      {
+        "id": "text_body",
+        "type": "text",
+        "name": null
+      },
+      {
+        "id": "shape_decoration_5",
+        "type": "shape",
+        "name": null
+      },
+      {
+        "id": "image_2",
+        "type": "image",
+        "name": null
+      },
+      {
+        "id": "text_7",
+        "type": "text",
+        "name": null
+      },
+      {
+        "id": "text_body_1",
+        "type": "text",
+        "name": null
+      }
+    ]
+  },
+  {
+    "id": 314,
+    "name": "Central Hub & Six Satellites",
+    "elements": [
+      {
+        "id": "text_title_main",
+        "type": "text",
+        "name": "Main Title"
+      },
+      {
+        "id": "shape_text",
+        "type": "shape",
+        "name": null
+      },
+      {
+        "id": "shape_text_1",
+        "type": "shape",
+        "name": null
+      },
+      {
+        "id": "shape_text_2",
+        "type": "shape",
+        "name": null
+      },
+      {
+        "id": "shape_text_3",
+        "type": "shape",
+        "name": null
+      },
+      {
+        "id": "shape_text_4",
+        "type": "shape",
+        "name": null
+      },
+      {
+        "id": "shape_text_5",
+        "type": "shape",
+        "name": null
+      },
+      {
+        "id": "shape_text_6",
+        "type": "shape",
+        "name": null
+      }
+    ]
+  },
+  {
+    "id": 315,
+    "name": "Example Problem with Solution",
+    "elements": [
+      {
+        "id": "text_title",
+        "type": "text",
+        "name": null
+      },
+      {
+        "id": "shape_decoration_1",
+        "type": "shape",
+        "name": null
+      },
+      {
+        "id": "text_body",
+        "type": "text",
+        "name": null
+      },
+      {
+        "id": "text_body_1",
+        "type": "text",
+        "name": null
+      },
+      {
+        "id": "shape_decoration_4",
+        "type": "shape",
+        "name": null
+      },
+      {
+        "id": "text_body_2",
+        "type": "text",
+        "name": null
+      },
+      {
+        "id": "text_body_3",
+        "type": "text",
+        "name": null
+      }
+    ]
+  },
+  {
+    "id": 316,
+    "name": "Title with Intro & Table",
+    "elements": [
+      {
+        "id": "shape_background_0",
+        "type": "shape",
+        "name": "Header Background Bar"
+      },
+      {
+        "id": "text_title_main",
+        "type": "text",
+        "name": "Main Title"
+      },
+      {
+        "id": "text_body",
+        "type": "text",
+        "name": "Intro Text"
+      },
+      {
+        "id": "table_main",
+        "type": "table",
+        "name": "Main Data Table"
+      }
+    ]
+  },
+  {
+    "id": 317,
+    "name": "Split Screen Image and List",
+    "elements": [
+      {
+        "id": "shape_decoration_0",
+        "type": "shape",
+        "name": null
+      },
+      {
+        "id": "image_main",
+        "type": "image",
+        "name": "Main Feature Image"
+      },
+      {
+        "id": "text_title_section",
+        "type": "text",
+        "name": "Section Title"
+      },
+      {
+        "id": "text_body",
+        "type": "text",
+        "name": "Content List"
+      }
+    ]
+  },
+  {
+    "id": 318,
+    "name": "Title, Intro & 3 Feature Columns",
+    "elements": [
+      {
+        "id": "shape_background_0",
+        "type": "shape",
+        "name": "Header Background Bar"
+      },
+      {
+        "id": "text_title_main",
+        "type": "text",
+        "name": "Main Title"
+      },
+      {
+        "id": "shape_background_2",
+        "type": "shape",
+        "name": "Intro Background"
+      },
+      {
+        "id": "text_body",
+        "type": "text",
+        "name": "Intro Text"
+      },
+      {
+        "id": "shape_background_4",
+        "type": "shape",
+        "name": "Column 1 Background"
+      },
+      {
+        "id": "text_header_1",
+        "type": "text",
+        "name": "Title Col 1"
+      },
+      {
+        "id": "text_body_1",
+        "type": "text",
+        "name": "Body Col 1"
+      },
+      {
+        "id": "shape_background_7",
+        "type": "shape",
+        "name": "Column 2 Background"
+      },
+      {
+        "id": "text_header_2",
+        "type": "text",
+        "name": "Title Col 2"
+      },
+      {
+        "id": "text_body_2",
+        "type": "text",
+        "name": "Body Col 2 (Static)"
+      },
+      {
+        "id": "shape_background_10",
+        "type": "shape",
+        "name": "Column 3 Background"
+      },
+      {
+        "id": "text_header_3",
+        "type": "text",
+        "name": "Title Col 3 (Mapped)"
+      },
+      {
+        "id": "text_body_3",
+        "type": "text",
+        "name": "Body Col 3 (Static)"
+      }
+    ]
+  },
+  {
+    "id": 319,
+    "name": "Image Left Text Right",
+    "elements": [
+      {
+        "id": "image_main",
+        "type": "image",
+        "name": "Main Illustration"
+      },
+      {
+        "id": "text_title_section",
+        "type": "text",
+        "name": "Section Heading"
+      },
+      {
+        "id": "text_body",
+        "type": "text",
+        "name": "Description Body"
+      }
+    ]
+  },
+  {
+    "id": 320,
+    "name": "Split: Text Left, Image Right",
+    "elements": [
+      {
+        "id": "shape_background_0",
+        "type": "shape",
+        "name": "Left Panel Background"
+      },
+      {
+        "id": "text_title_main",
+        "type": "text",
+        "name": "Main Title"
+      },
+      {
+        "id": "text_body_main",
+        "type": "text",
+        "name": "Main Body Text"
+      },
+      {
+        "id": "image_1",
+        "type": "image",
+        "name": "Right Side Image"
+      }
+    ]
+  },
+  {
+    "id": 321,
+    "name": "Split: Text Left, Chart Right",
+    "elements": [
+      {
+        "id": "shape_background_0",
+        "type": "shape",
+        "name": "Right Panel Background"
+      },
+      {
+        "id": "shape_background_1",
+        "type": "shape",
+        "name": "Left Panel Background"
+      },
+      {
+        "id": "text_title_main",
+        "type": "text",
+        "name": "Main Title"
+      },
+      {
+        "id": "text_body",
+        "type": "text",
+        "name": "Description Text"
+      },
+      {
+        "id": "chart_main",
+        "type": "chart",
+        "name": "Main Chart"
+      }
+    ]
+  },
+  {
+    "id": 322,
+    "name": "Split Table of Contents",
+    "elements": [
+      {
+        "id": "shape_background_0",
+        "type": "shape",
+        "name": "Card Background"
+      },
+      {
+        "id": "shape_decoration_1",
+        "type": "shape",
+        "name": "Left Panel Dark"
+      },
+      {
+        "id": "text_title_main",
+        "type": "text",
+        "name": "Main Title (Left)"
+      },
+      {
+        "id": "shape_decoration_3",
+        "type": "shape",
+        "name": "Bar 1"
+      },
+      {
+        "id": "text_header_1",
+        "type": "text",
+        "name": "Heading 1"
+      },
+      {
+        "id": "text_body_1",
+        "type": "text",
+        "name": "Description 1"
+      },
+      {
+        "id": "shape_decoration_6",
+        "type": "shape",
+        "name": "Bar 2"
+      },
+      {
+        "id": "text_header_2",
+        "type": "text",
+        "name": "Heading 2"
+      },
+      {
+        "id": "text_body_2",
+        "type": "text",
+        "name": "Description 2"
+      },
+      {
+        "id": "shape_decoration_9",
+        "type": "shape",
+        "name": "Bar 3"
+      },
+      {
+        "id": "text_header_3",
+        "type": "text",
+        "name": "Heading 3 (Mapped)"
+      },
+      {
+        "id": "text_body_3",
+        "type": "text",
+        "name": "Description 3 (Mapped)"
+      }
+    ]
+  },
+  {
+    "id": 323,
+    "name": "Staircase Process Right",
+    "elements": [
+      {
+        "id": "shape_decoration_0",
+        "type": "shape",
+        "name": "Step 1 Block"
+      },
+      {
+        "id": "text_header_1",
+        "type": "text",
+        "name": "Heading 1"
+      },
+      {
+        "id": "text_body_1",
+        "type": "text",
+        "name": "Description 1"
+      },
+      {
+        "id": "shape_decoration_3",
+        "type": "shape",
+        "name": "Step 2 Block"
+      },
+      {
+        "id": "text_header_2",
+        "type": "text",
+        "name": "Heading 2"
+      },
+      {
+        "id": "text_body_2",
+        "type": "text",
+        "name": "Description 2"
+      },
+      {
+        "id": "shape_decoration_6",
+        "type": "shape",
+        "name": "Step 3 Block"
+      },
+      {
+        "id": "text_header_3",
+        "type": "text",
+        "name": "Heading 3 (Mapped)"
+      },
+      {
+        "id": "text_body_3",
+        "type": "text",
+        "name": "Description 3 (Mapped)"
+      }
+    ]
+  },
+  {
+    "id": 324,
+    "name": "Staircase Process Left",
+    "elements": [
+      {
+        "id": "shape_decoration_0",
+        "type": "shape",
+        "name": "Step 1 Block"
+      },
+      {
+        "id": "text_header_1",
+        "type": "text",
+        "name": "Heading 1"
+      },
+      {
+        "id": "text_body_1",
+        "type": "text",
+        "name": "Description 1"
+      },
+      {
+        "id": "shape_decoration_3",
+        "type": "shape",
+        "name": "Step 2 Block"
+      },
+      {
+        "id": "text_header_2",
+        "type": "text",
+        "name": "Heading 2"
+      },
+      {
+        "id": "text_body_2",
+        "type": "text",
+        "name": "Description 2"
+      },
+      {
+        "id": "shape_decoration_6",
+        "type": "shape",
+        "name": "Step 3 Block"
+      },
+      {
+        "id": "text_header_3",
+        "type": "text",
+        "name": "Heading 3 (Mapped)"
+      },
+      {
+        "id": "text_body_3",
+        "type": "text",
+        "name": "Description 3 (Mapped)"
+      }
+    ]
+  },
+  {
+    "id": 325,
+    "name": "Five Column Comparison",
+    "elements": [
+      {
+        "id": "text_title",
+        "type": "text",
+        "name": null
+      },
+      {
+        "id": "shape_decoration_1",
+        "type": "shape",
+        "name": null
+      },
+      {
+        "id": "text_header",
+        "type": "text",
+        "name": null
+      },
+      {
+        "id": "text_body",
+        "type": "text",
+        "name": null
+      },
+      {
+        "id": "shape_decoration_4",
+        "type": "shape",
+        "name": null
+      },
+      {
+        "id": "text_header_1",
+        "type": "text",
+        "name": null
+      },
+      {
+        "id": "text_body_1",
+        "type": "text",
+        "name": null
+      },
+      {
+        "id": "shape_decoration_7",
+        "type": "shape",
+        "name": null
+      },
+      {
+        "id": "text_header_2",
+        "type": "text",
+        "name": null
+      },
+      {
+        "id": "text_body_2",
+        "type": "text",
+        "name": null
+      },
+      {
+        "id": "shape_decoration_10",
+        "type": "shape",
+        "name": null
+      },
+      {
+        "id": "text_header_3",
+        "type": "text",
+        "name": null
+      },
+      {
+        "id": "text_body_3",
+        "type": "text",
+        "name": null
+      },
+      {
+        "id": "shape_decoration_13",
+        "type": "shape",
+        "name": null
+      },
+      {
+        "id": "text_header_4",
+        "type": "text",
+        "name": null
+      },
+      {
+        "id": "text_body_4",
+        "type": "text",
+        "name": null
+      }
+    ]
+  },
+  {
+    "id": 326,
+    "name": "Venn Diagram 2 Circles",
+    "elements": [
+      {
+        "id": "text_0",
+        "type": "text",
+        "name": null
+      },
+      {
+        "id": "shape_decoration_1",
+        "type": "shape",
+        "name": null
+      },
+      {
+        "id": "text_2",
+        "type": "text",
+        "name": null
+      },
+      {
+        "id": "text_3",
+        "type": "text",
+        "name": null
+      },
+      {
+        "id": "text_4",
+        "type": "text",
+        "name": null
+      },
+      {
+        "id": "shape_decoration_5",
+        "type": "shape",
+        "name": null
+      },
+      {
+        "id": "text_6",
+        "type": "text",
+        "name": null
+      },
+      {
+        "id": "text_7",
+        "type": "text",
+        "name": null
+      },
+      {
+        "id": "text_8",
+        "type": "text",
+        "name": null
+      },
+      {
+        "id": "text_9",
+        "type": "text",
+        "name": null
+      },
+      {
+        "id": "text_10",
+        "type": "text",
+        "name": null
+      },
+      {
+        "id": "text_11",
+        "type": "text",
+        "name": null
+      }
+    ]
+  },
+  {
+    "id": 327,
+    "name": "Key Points Summary",
+    "elements": [
+      {
+        "id": "text_title",
+        "type": "text",
+        "name": null
+      },
+      {
+        "id": "shape_text",
+        "type": "shape",
+        "name": null
+      },
+      {
+        "id": "text_body",
+        "type": "text",
+        "name": null
+      },
+      {
+        "id": "shape_text_1",
+        "type": "shape",
+        "name": null
+      },
+      {
+        "id": "text_body_1",
+        "type": "text",
+        "name": null
+      },
+      {
+        "id": "shape_text_2",
+        "type": "shape",
+        "name": null
+      },
+      {
+        "id": "text_body_2",
+        "type": "text",
+        "name": null
+      },
+      {
+        "id": "shape_text_3",
+        "type": "shape",
+        "name": null
+      },
+      {
+        "id": "text_body_3",
+        "type": "text",
+        "name": null
+      }
+    ]
+  },
+  {
+    "id": 328,
+    "name": "Team Introduction Grid",
+    "elements": [
+      {
+        "id": "text_0",
+        "type": "text",
+        "name": null
+      },
+      {
+        "id": "image_main",
+        "type": "image",
+        "name": null
+      },
+      {
+        "id": "text_2",
+        "type": "text",
+        "name": null
+      },
+      {
+        "id": "text_3",
+        "type": "text",
+        "name": null
+      },
+      {
+        "id": "image_main_1",
+        "type": "image",
+        "name": null
+      },
+      {
+        "id": "text_5",
+        "type": "text",
+        "name": null
+      },
+      {
+        "id": "text_6",
+        "type": "text",
+        "name": null
+      },
+      {
+        "id": "image_main_2",
+        "type": "image",
+        "name": null
+      },
+      {
+        "id": "text_8",
+        "type": "text",
+        "name": null
+      },
+      {
+        "id": "text_9",
+        "type": "text",
+        "name": null
+      },
+      {
+        "id": "image_main_3",
+        "type": "image",
+        "name": null
+      },
+      {
+        "id": "text_11",
+        "type": "text",
+        "name": null
+      },
+      {
+        "id": "text_12",
+        "type": "text",
+        "name": null
+      },
+      {
+        "id": "image_main_4",
+        "type": "image",
+        "name": null
+      },
+      {
+        "id": "text_14",
+        "type": "text",
+        "name": null
+      },
+      {
+        "id": "text_15",
+        "type": "text",
+        "name": null
+      },
+      {
+        "id": "image_main_5",
+        "type": "image",
+        "name": null
+      },
+      {
+        "id": "text_17",
+        "type": "text",
+        "name": null
+      },
+      {
+        "id": "text_18",
+        "type": "text",
+        "name": null
+      }
+    ]
+  },
+  {
+    "id": 329,
+    "name": "Exercise Practice",
+    "elements": [
+      {
+        "id": "text_title",
+        "type": "text",
+        "name": null
+      },
+      {
+        "id": "shape_text",
+        "type": "shape",
+        "name": null
+      },
+      {
+        "id": "text_body",
+        "type": "text",
+        "name": null
+      },
+      {
+        "id": "shape_text_1",
+        "type": "shape",
+        "name": null
+      },
+      {
+        "id": "text_body_1",
+        "type": "text",
+        "name": null
+      },
+      {
+        "id": "shape_text_2",
+        "type": "shape",
+        "name": null
+      },
+      {
+        "id": "text_body_2",
+        "type": "text",
+        "name": null
+      }
+    ]
+  },
+  {
+    "id": 330,
+    "name": "Thank You Slide",
+    "elements": [
+      {
+        "id": "shape_decoration_0",
+        "type": "shape",
+        "name": null
+      },
+      {
+        "id": "text_title",
+        "type": "text",
+        "name": null
+      },
+      {
+        "id": "text_body",
+        "type": "text",
+        "name": null
+      }
+    ]
+  }
+]

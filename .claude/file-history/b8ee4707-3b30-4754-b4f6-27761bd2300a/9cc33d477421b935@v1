@@ -1,0 +1,21 @@
+{
+  "enabledPlugins": {
+    "dev-browser@dev-browser-marketplace": true,
+    "claude-mermaid@claude-mermaid": true
+  },
+  "extraKnownMarketplaces": {
+    "dev-browser-marketplace": {
+      "source": {
+        "source": "github",
+        "repo": "sawyerhood/dev-browser"
+      }
+    },
+    "claude-mermaid": {
+      "source": {
+        "source": "github",
+        "repo": "veelenga/claude-mermaid"
+      }
+    }
+  },
+  "skipDangerousModePermissionPrompt": true
+}

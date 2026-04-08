@@ -1,0 +1,154 @@
+# Checklist Review — Tiêu chí "Done" theo từng Phase
+
+Dùng checklist này sau mỗi phase để xác nhận agent đã làm đúng và đủ.
+Không dùng cảm tính. Mỗi ô phải trả lời được Yes/No rõ ràng.
+
+---
+
+## Core (chạy 1 lần đầu dự án)
+
+```
+Cấu trúc
+- [ ] Tồn tại đủ 10 file theo danh sách trong prompt-init-core.md
+- [ ] Không có tên module cụ thể nào bị hardcode trong core/
+
+Route & Menu
+- [ ] AppRouter đọc routes từ routeRegistry, không khai báo trực tiếp
+- [ ] Sidebar đọc menu từ menuRegistry, không khai báo trực tiếp
+- [ ] RoleGuard hoạt động: ẩn route khi role không khớp
+
+Auth
+- [ ] MOCK_USER có thể đổi role bằng cách thay 1 dòng
+- [ ] useAuth trả về đúng user từ MOCK_USER
+
+Mock DB
+- [ ] mocks/db.ts tồn tại và export object db
+- [ ] Có comment hướng dẫn module khác append data vào đây
+```
+
+---
+
+## Phase 1 — Foundation
+
+```
+Entities
+- [ ] Tất cả entities trong tài liệu nghiệp vụ đã được định nghĩa
+- [ ] Mỗi field có tên, kiểu dữ liệu, ghi chú ràng buộc nếu có
+- [ ] Không có field nào mơ hồ (ví dụ: field kiểu `any` hoặc `object`)
+
+Quan hệ
+- [ ] Quan hệ giữa các entity được mô tả rõ (1-1, 1-nhiều)
+- [ ] Foreign key hoặc reference id được đặt tên nhất quán
+
+Mock Data
+- [ ] File mock trong mocks/ đã được tạo
+- [ ] Có ít nhất 3-5 bản ghi để test giao diện không trống
+- [ ] Cover đủ các trạng thái quan trọng (ví dụ: có cả draft lẫn published)
+- [ ] Không có bản ghi nào thiếu field bắt buộc
+```
+
+---
+
+## Phase 2 — Contract
+
+```
+Danh sách hook
+- [ ] Mỗi use case trong tài liệu nghiệp vụ đều có hook tương ứng
+- [ ] Không có hook nào thừa (không có trong nghiệp vụ)
+- [ ] Hooks được phân chia đúng theo role
+
+Shape output
+- [ ] Mỗi hook có mô tả đầy đủ: tên, đầu vào, tất cả giá trị trả về
+- [ ] Tất cả hook có trường isLoading trong output
+- [ ] Các action (hàm) được đặt tên động từ rõ ràng
+
+Kiểm tra độ rõ ràng
+- [ ] Đọc contract mà không cần đọc code vẫn hiểu hook trả về gì
+- [ ] 2 người đọc contract này sẽ implement ra 2 hook có cùng shape
+```
+
+---
+
+## Phase 3 — Behaviour (Hooks)
+
+```
+Đủ theo contract
+- [ ] Số lượng hook đã tạo khớp với phase2-contract.md
+- [ ] Tên hook khớp chính xác với contract (không đổi tên)
+- [ ] Shape output khớp với contract (không thêm bớt field)
+
+Logic
+- [ ] Mỗi hook lọc/xử lý data đúng theo mô tả phase3-behaviour.md
+- [ ] Logic phân biệt role đúng (teacher thấy gì, student thấy gì)
+- [ ] Các action cập nhật cả state local lẫn mocks/db.ts
+
+Kỹ thuật
+- [ ] Không có hook nào tự tạo data giả bên trong
+- [ ] Tất cả hook import data từ mocks/db.ts
+- [ ] isLoading được simulate (có delay nhỏ)
+- [ ] Không import từ role khác hoặc module khác
+- [ ] Không có `any` trong TypeScript
+```
+
+---
+
+## Phase 4 — Compose (UI)
+
+```
+Đủ theo spec
+- [ ] Số lượng page khớp với danh sách trong phase4-compose.md
+- [ ] Số lượng component khớp với danh sách trong phase4-compose.md
+- [ ] Không có component tự thêm ngoài danh sách
+
+Phân tách đúng
+- [ ] Page chỉ gọi hook và compose component, không xử lý data
+- [ ] Component chỉ nhận props, không tự gọi hook
+- [ ] Không import từ mocks/ trong bất kỳ file UI nào
+
+Trạng thái
+- [ ] Mỗi màn hình có loading state (dùng Skeleton)
+- [ ] Mỗi màn hình có empty state (thông báo + action gợi ý)
+- [ ] Tương tác người dùng hoạt động đúng theo mô tả
+
+Kỹ thuật
+- [ ] Tất cả props có TypeScript type
+- [ ] Không có `any` trong TypeScript
+- [ ] Dùng component từ @/ui, không tự viết lại
+```
+
+---
+
+## Checklist tổng — Trước khi đánh dấu module hoàn thành
+
+```
+Module config
+- [ ] Tồn tại file _module.config.ts trong thư mục module
+- [ ] File này khai báo đầy đủ routes và menu items
+- [ ] Đã thêm 1 dòng import vào App.tsx
+- [ ] Không sửa bất kỳ file nào khác trong core/
+
+Không có import chéo
+- [ ] Module này không import từ module khác
+- [ ] Không có role nào import từ role khác trong cùng module
+  (ngoại lệ: import từ _shared/ của module là cho phép)
+
+Chạy thử
+- [ ] Đổi MOCK_USER sang role teacher → thấy đúng màn hình của teacher
+- [ ] Đổi MOCK_USER sang role student → thấy đúng màn hình của student
+- [ ] Không có lỗi TypeScript
+- [ ] Không có lỗi console khi chạy
+```
+
+---
+
+## Cách dùng checklist này
+
+```
+Sau Phase 1   Chạy checklist "Phase 1 — Foundation"
+Sau Phase 2   Chạy checklist "Phase 2 — Contract"
+Sau Phase 3   Chạy checklist "Phase 3 — Behaviour"
+Sau Phase 4   Chạy checklist "Phase 4 — Compose"
+              + Chạy checklist "Tổng — Trước khi đánh dấu module hoàn thành"
+```
+
+Nếu bất kỳ ô nào là No → không chuyển sang phase tiếp theo.

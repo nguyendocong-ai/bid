@@ -1,0 +1,9 @@
+{
+  "id": "62",
+  "subject": "Đọc test script và spec files",
+  "description": "Đọc run_admin_04_05_tests.mjs, admin_04_lop_truong_spec.md, admin_05_diemdanh_thuvien_spec.md để hiểu các TC đang SKIP và lý do",
+  "activeForm": "Đọc test script và specs",
+  "status": "completed",
+  "blocks": [],
+  "blockedBy": []
+}

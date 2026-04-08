@@ -1,0 +1,8 @@
+{
+  "id": "3",
+  "subject": "Chạy test SCR-01-003 (Dashboard Admin) - 23 cases",
+  "description": "Chạy 23 test cases cho Dashboard Admin: render, route guard, stat cards, chart, alerts panel, sidebar, dropdown, logout. Ghi kết quả.",
+  "status": "pending",
+  "blocks": [],
+  "blockedBy": []
+}

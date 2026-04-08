@@ -1,0 +1,177 @@
+#!/usr/bin/env python3
+"""
+Đo băng thông giữa 2 máy qua mạng LAN.
+
+  Máy B (server)  :  python3 net_bench.py --server
+  Máy A (client)  :  python3 net_bench.py --client 192.168.6.15
+
+Options:
+  --port   PORT    cổng lắng nghe (mặc định 5201)
+  --size   MB      tổng dữ liệu gửi mỗi chiều (mặc định 100 MB)
+  --chunk  KB      kích thước mỗi gói (mặc định 128 KB)
+"""
+import sys, socket, time, struct
+
+# ── config mặc định ───────────────────────────────────────
+PORT    = 5201
+SIZE_MB = 100
+CHUNK   = 128 * 1024   # 128 KB
+
+G = "\033[92m"; Y = "\033[93m"; R = "\033[91m"
+C = "\033[96m"; B = "\033[1m";  X = "\033[0m"; D = "\033[2m"
+
+# ── helpers ───────────────────────────────────────────────
+def mbps(nbytes, secs):
+    return (nbytes * 8) / secs / 1e6
+
+def mbs(nbytes, secs):
+    return nbytes / secs / 1e6
+
+def bar(ratio, width=24):
+    ratio = min(ratio, 1.0)
+    filled = int(ratio * width)
+    color  = G if ratio < 0.5 else (Y if ratio < 0.85 else R)
+    return f"{color}{'█'*filled}{'░'*(width-filled)}{X} {color}{ratio*100:.1f}%{X}"
+
+def send_all(sock, data):
+    total = 0
+    while total < len(data):
+        sent = sock.send(data[total:])
+        if sent == 0: raise ConnectionError("socket closed")
+        total += sent
+
+def recv_exact(sock, n):
+    buf = b""
+    while len(buf) < n:
+        chunk = sock.recv(n - len(buf))
+        if not chunk: raise ConnectionError("socket closed")
+        buf += chunk
+    return buf
+
+# ── đo 1 chiều: sender gửi → receiver đo ─────────────────
+def run_sender(sock, total_bytes, chunk, label):
+    payload = b"X" * chunk
+    sent    = 0
+    t0      = time.perf_counter()
+    while sent < total_bytes:
+        left = min(chunk, total_bytes - sent)
+        send_all(sock, payload[:left])
+        sent += left
+    elapsed = time.perf_counter() - t0
+    return sent, elapsed
+
+def run_receiver(sock, total_bytes, label):
+    received = 0
+    t0       = time.perf_counter()
+    while received < total_bytes:
+        left  = min(CHUNK, total_bytes - received)
+        data  = sock.recv(left)
+        if not data: break
+        received += len(data)
+        pct = received / total_bytes
+        print(f"\r  {label}  [{bar(pct, 20)}]  "
+              f"{received/1e6:.1f}/{total_bytes/1e6:.0f} MB", end="", flush=True)
+    elapsed = time.perf_counter() - t0
+    print()
+    return received, elapsed
+
+def print_result(label, nbytes, secs, max_mbps=None):
+    speed_mbps = mbps(nbytes, secs)
+    speed_mbs  = mbs(nbytes, secs)
+    pct        = speed_mbs / (max_mbps / 8) if max_mbps else None
+    bar_str    = f"  {bar(pct)}" if pct else ""
+    print(f"  {B}{label:<10}{X}  "
+          f"{G}{speed_mbps:7.1f} Mbps{X}  ({Y}{speed_mbs:.2f} MB/s{X})"
+          f"{bar_str}")
+
+# ── SERVER ────────────────────────────────────────────────
+def server_mode(port, size_mb, chunk):
+    total = size_mb * 1024 * 1024
+    srv   = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    srv.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    srv.bind(("0.0.0.0", port))
+    srv.listen(1)
+    print(f"\n{B}🖥  Server đang lắng nghe port {C}{port}{X}")
+    print(f"{D}   Chờ client kết nối...{X}\n")
+
+    conn, addr = srv.accept()
+    print(f"{G}  ✓ Kết nối từ {addr[0]}:{addr[1]}{X}\n")
+
+    # ── nhận config từ client (size, chunk) ──
+    hdr        = recv_exact(conn, 16)
+    total, chunk = struct.unpack("!QQ", hdr)
+
+    print(f"{B}{'─'*52}{X}")
+    print(f"{B}  TEST 1/2 — Client → Server (Upload từ phía client){X}")
+    print(f"{B}{'─'*52}{X}")
+    rx, t1 = run_receiver(conn, total, "Nhận")
+
+    # ── báo xong để client chuyển chiều ──
+    conn.sendall(b"OK")
+
+    print(f"\n{B}{'─'*52}{X}")
+    print(f"{B}  TEST 2/2 — Server → Client (Download về client){X}")
+    print(f"{B}{'─'*52}{X}")
+    tx, t2 = run_sender(conn, total, chunk, "Gửi")
+
+    print(f"\n{B}{'═'*52}")
+    print(f"  Kết quả (phía server){X}")
+    print(f"{B}{'═'*52}{X}")
+    print_result("↑ Upload",   rx, t1)
+    print_result("↓ Download", tx, t2)
+    print()
+    conn.close(); srv.close()
+
+# ── CLIENT ────────────────────────────────────────────────
+def client_mode(host, port, size_mb, chunk):
+    total = size_mb * 1024 * 1024
+    sock  = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    sock.connect((host, port))
+    print(f"\n{G}  ✓ Đã kết nối đến {C}{host}:{port}{X}\n")
+
+    # ── gửi config ──
+    sock.sendall(struct.pack("!QQ", total, chunk))
+
+    print(f"{B}{'─'*52}{X}")
+    print(f"{B}  TEST 1/2 — Client → Server  [{size_mb} MB]{X}")
+    print(f"{B}{'─'*52}{X}")
+    tx, t1 = run_sender(sock, total, chunk, "Gửi")
+
+    # ── chờ server sẵn sàng ──
+    recv_exact(sock, 2)
+
+    print(f"\n{B}{'─'*52}{X}")
+    print(f"{B}  TEST 2/2 — Server → Client  [{size_mb} MB]{X}")
+    print(f"{B}{'─'*52}{X}")
+    rx, t2 = run_receiver(sock, total, "Nhận")
+
+    print(f"\n{B}{'═'*52}")
+    print(f"  Kết quả từ {host}{X}")
+    print(f"{B}{'═'*52}{X}")
+    print_result("↑ Upload",   tx, t1)
+    print_result("↓ Download", rx, t2)
+    sym = tx + rx
+    print(f"  {D}Tổng truyền: {sym/1e6:.0f} MB "
+          f"trong {t1+t2:.1f}s{X}")
+    print()
+    sock.close()
+
+# ── entry point ───────────────────────────────────────────
+args = sys.argv[1:]
+def arg(name, default):
+    return next((args[i+1] for i, a in enumerate(args) if a == name and i+1 < len(args)), default)
+
+port    = int(arg("--port", PORT))
+size_mb = int(arg("--size", SIZE_MB))
+chunk   = int(arg("--chunk", 128)) * 1024
+
+if "--server" in args:
+    server_mode(port, size_mb, chunk)
+elif "--client" in args:
+    host = arg("--client", None)
+    if not host:
+        print(f"{R}Thiếu địa chỉ server. Ví dụ: --client 192.168.6.15{X}")
+        sys.exit(1)
+    client_mode(host, port, size_mb, chunk)
+else:
+    print(__doc__)

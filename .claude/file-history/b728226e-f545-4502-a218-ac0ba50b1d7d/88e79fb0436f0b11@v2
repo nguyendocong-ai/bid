@@ -1,0 +1,83 @@
+# 6. INFRASTRUCTURE & HARDWARE PLANNING
+
+---
+
+## 6.1. Cấu hình Server AI đề xuất
+
+### 6.1.1. Bảng cấu hình chi tiết
+
+| Thành phần | Đề xuất | Thông số | Justification |
+|---|---|---|---|
+| **CPU** | Intel Core i7-13700K | 16 cores (8P+8E), 24 threads, 5.4 GHz boost | CPU **không** xử lý AI inference — chỉ điều phối pipeline DeepStream, quản lý network I/O, chạy API server. DeepStream zero-copy: CPU load chỉ 5–10%. i7 thừa sức cho vai trò orchestrator |
+| **GPU** | NVIDIA RTX A4000 16GB | 6144 CUDA cores, 192 Tensor cores, 16GB GDDR6, 448 GB/s bandwidth, NVDEC (2 engines) | **Professional-grade**: thiết kế cho workstation và môi trường 24/7. **TDP 140W**: hiệu năng cao, PSU 650W+ xử lý dễ dàng. **NVDEC hardware decoder**: giải mã 20+ luồng H.265 đồng thời. **TensorRT optimized**: inference FP16/INT8 cực nhanh |
+| **RAM** | 32GB DDR4-3200 | Dual-channel, ECC optional | DeepStream pipeline: ~4GB. OS + Docker containers: ~4GB. PostgreSQL + Redis: ~2GB. Buffer & overhead: ~6GB. **Tổng ước tính: ~16GB sử dụng, 32GB cho headroom 2×** |
+| **Storage (OS)** | SSD NVMe 512GB | Samsung 980 PRO hoặc tương đương | OS Ubuntu 22.04 + Docker images + logs. SSD cho tốc độ boot và I/O nhanh |
+| **Storage (Video)** | HDD 4TB × 2 (RAID 1) | WD Red Plus 4TB NAS (WD40EFPX) | Lưu trữ video event-based recording. RAID 1 bảo vệ dữ liệu khi 1 ổ hỏng. Xem tính toán dung lượng mục 6.3 |
+| **Network** | Intel I225-V 2.5GbE (onboard) | 2.5 Gbps, hỗ trợ VLAN | Đủ bandwidth cho 20 camera + web clients. **Lưu ý**: Switch hiện tại negotiate 100Mbps — đủ cho Phase 1, cần nâng lên 1GbE trước Phase 2 |
+| **PSU** | 750W 80+ Gold | Seasonic / Corsair | Server tiêu thụ ước tính: CPU ~125W + GPU 140W + RAM/SSD/HDD ~50W + fans ~30W ≈ **345W peak**. PSU 750W cho hiệu suất tối ưu ở 45–50% tải |
+| **Case** | Tower workstation hoặc 4U rackmount | Thông gió tốt, lọc bụi | Đặt trong phòng server có điều hòa |
+
+---
+
+## 6.2. Network Bandwidth Calculation
+
+Với 100Mbps: 
+| Chất lượng | Bitrate | Download (92.7M) | Upload (47.6M) |
+|---|---|---|---|
+| SD 480p | 0.5 Mbps | 185 | 95 |
+| HD 720p H.264 | 1 Mbps | 92 | 47 |
+| HD 720p H.265 | 0.5 Mbps | 185 | 95 |
+| FHD 1080p H.264 | 2 Mbps | 46 | 23 |
+| FHD 1080p H.265 | 1 Mbps | 92 | 47 |
+| 4K H.264 | 8 Mbps | 11 | 5 |
+| 4K H.265 | 4 Mbps | 23 | 11 |
+
+> **Khuyến nghị**: Nâng switch từ 100Mbps lên **Gigabit (1GbE)** ngay từ đầu để future-proof cho Phase 2/3.
+
+---
+
+## 6.3. GPU/CPU/Storage Breakdown
+
+---
+
+## 6.5. OS & Software Prerequisites
+
+### 6.5.1. Hệ điều hành
+
+| Thành phần | Phiên bản | Ghi chú |
+|---|---|---|
+| **OS** | Ubuntu 22.04 LTS (Jammy Jellyfish) | LTS support đến tháng 4/2027, ESM đến 2032 |
+| **Kernel** | 5.15+ (default) hoặc HWE 6.x | HWE kernel cho driver mới hơn |
+
+### 6.5.2. NVIDIA Stack
+
+| Thành phần | Phiên bản | Mục đích |
+|---|---|---|
+| **NVIDIA Driver** | 560+ (Studio/Professional Driver) | GPU driver, NVDEC/NVENC support |
+| **CUDA Toolkit** | 12.6 | CUDA runtime cho DeepStream và TensorRT |
+| **TensorRT** | 10.x | Model optimization & inference engine (INT8/FP16) |
+| **cuDNN** | 9.x | Deep learning primitives |
+| **DeepStream SDK** | 7.1 | Video analytics pipeline framework |
+| **NVIDIA Container Toolkit** | latest | GPU passthrough cho Docker containers |
+
+### 6.5.3. Application Stack
+
+| Thành phần | Phiên bản | Mục đích |
+|---|---|---|
+| **Docker Engine** | 24.x+ | Container runtime |
+| **Docker Compose** | v2.x | Multi-container orchestration |
+| **MediaMTX** | latest | RTSP server, WebRTC/HLS re-stream |
+| **PostgreSQL** | 16 | Event database, user management, audit log |
+| **Redis** | 7.x | Cache, session store, pub/sub |
+| **Prometheus** | latest | Metrics collection |
+| **Grafana** | latest | Metrics visualization & alerting |
+| **Nginx** | latest | Reverse proxy, TLS termination |
+| **Node.js** | 20 LTS (nếu dùng) | BFF runtime (alternative: Python FastAPI) |
+| **Python** | 3.10+ (nếu dùng FastAPI) | BFF runtime |
+
+---
+
+*Tài liệu kỹ thuật — VMS + AI Video Analytics — KEFICO-HYUNDAI*
+*Phiên bản 2.0 | Ngày lập: 20-03-2026*
+
+[← Quay về Mục lục](index.md) | [← Web & Integration](04-web-integration.md) | [Tiếp: Kế hoạch triển khai →](06-deployment-plan.md)

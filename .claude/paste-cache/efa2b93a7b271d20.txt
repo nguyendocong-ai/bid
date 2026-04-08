@@ -1,0 +1,11 @@
+\resumeSubheading
+{AutoBA – Automated Business Analyst Ecosystem}{MQ ICT SOLUTIONS}
+{Solution Architect \& AI Engineer}{Sep 2023 - Present}
+\resumeItemListStart
+\item \textbf{Description:} A platform that automates the SRS generation workflow for Business Analysts — transforming client requirement specification documents into structured and finalized system specifications, while supporting AI-powered tools across multiple stages (diagram generation, UI design, and equipment search).
+\item \textbf{Team:} ~4 engineers (1 Architect, 1 AI Engineer, 1 Backend, 1 Frontend)
+\item \textbf{My Role:} Designed the system architecture and implemented the AI-assisted requirement analysis and documentation pipeline; researched and integrated AI-driven systems for search, diagram generation, and UI design.
+\item \textbf{Tech Stack:} Python, LLM APIs, ReactDrawio, OpenPencil, REST, PostgreSQL
+\item \textbf{Key Contributions:} Automated requirement analysis from client specification documents; integrated tools and platforms that allow users to directly edit generated results within the system (canvas interface supporting Figma import/export and Draw.io integration for diagram editing).
+\item \textbf{Outcome:} Shortened the client-requirement-to-SRS cycle; significantly reduced manual documentation effort through templated LLM-generated sections; improved consistency across specification documents; enabled direct in-platform editing to provide a more convenient and flexible user experience.
+\resumeItemListEnd

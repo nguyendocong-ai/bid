@@ -1,0 +1,172 @@
+import path from 'path';
+import pino from 'pino';
+
+// ============================================================================
+// CONFIGURATION - All settings defined here (no .env file)
+// ============================================================================
+
+// Logging
+export const LOG_LEVEL = 'info';
+export const logger = pino({
+  level: LOG_LEVEL,
+  transport: { target: 'pino-pretty', options: { colorize: true } },
+});
+
+// Anthropic API Configuration
+// export const ANTHROPIC_CONFIG = {
+//   BASE_URL: 'http://192.168.6.14:8080',
+//   AUTH_TOKEN: 'test',
+//   DEFAULT_HAIKU_MODEL: 'gemini-3-flash',
+//   DEFAULT_OPUS_MODEL: 'gemini-3-flash',
+//   DEFAULT_SONNET_MODEL: 'gemini-3-flash',
+// };
+
+export const ANTHROPIC_CONFIG = {
+  BASE_URL: 'http://192.168.6.15:8386',
+  AUTH_TOKEN: 'test',
+  DEFAULT_HAIKU_MODEL: 'gpt-5.2',
+  DEFAULT_OPUS_MODEL: 'gpt-5.2',
+  DEFAULT_SONNET_MODEL: 'gpt-5.2',
+};
+
+
+export function getAnthropicEnvVars(): string {
+  return [
+    `ANTHROPIC_BASE_URL=${ANTHROPIC_CONFIG.BASE_URL}`,
+    `ANTHROPIC_AUTH_TOKEN=${ANTHROPIC_CONFIG.AUTH_TOKEN}`,
+    `ANTHROPIC_API_KEY=${ANTHROPIC_CONFIG.AUTH_TOKEN}`,
+    `ANTHROPIC_DEFAULT_HAIKU_MODEL=${ANTHROPIC_CONFIG.DEFAULT_HAIKU_MODEL}`,
+    `ANTHROPIC_DEFAULT_OPUS_MODEL=${ANTHROPIC_CONFIG.DEFAULT_OPUS_MODEL}`,
+    `ANTHROPIC_DEFAULT_SONNET_MODEL=${ANTHROPIC_CONFIG.DEFAULT_SONNET_MODEL}`,
+  ].join('\n');
+}
+
+export function getAnthropicEnvVarsArray(): string[] {
+  return [
+    `ANTHROPIC_BASE_URL=${ANTHROPIC_CONFIG.BASE_URL}`,
+    `ANTHROPIC_AUTH_TOKEN=${ANTHROPIC_CONFIG.AUTH_TOKEN}`,
+    `ANTHROPIC_API_KEY=${ANTHROPIC_CONFIG.AUTH_TOKEN}`,
+    `ANTHROPIC_DEFAULT_HAIKU_MODEL=${ANTHROPIC_CONFIG.DEFAULT_HAIKU_MODEL}`,
+    `ANTHROPIC_DEFAULT_OPUS_MODEL=${ANTHROPIC_CONFIG.DEFAULT_OPUS_MODEL}`,
+    `ANTHROPIC_DEFAULT_SONNET_MODEL=${ANTHROPIC_CONFIG.DEFAULT_SONNET_MODEL}`,
+  ];
+}
+
+// ============================================================================
+// TYPES
+// ============================================================================
+export interface AdditionalMount {
+  hostPath: string;
+  containerPath: string;
+  readonly?: boolean;
+}
+
+export interface MountAllowlist {
+  allowedRoots: AllowedRoot[];
+  blockedPatterns: string[];
+  nonMainReadOnly: boolean;
+}
+
+export interface AllowedRoot {
+  path: string;
+  allowReadWrite: boolean;
+  description?: string;
+}
+
+export interface ContainerConfig {
+  additionalMounts?: AdditionalMount[];
+  timeout?: number;
+}
+
+export interface RegisteredSession {
+  name: string;
+  folder: string;
+  added_at: string;
+  containerConfig?: ContainerConfig;
+}
+
+export interface NewMessage {
+  id: string;
+  chat_jid: string;
+  sender: string;
+  sender_name: string;
+  content: string;
+  timestamp: string;
+}
+
+export interface ScheduledTask {
+  id: string;
+  session_folder: string;
+  chat_jid: string;
+  prompt: string;
+  schedule_type: 'cron' | 'interval' | 'once';
+  schedule_value: string;
+  context_mode: 'session' | 'isolated';
+  next_run: string | null;
+  last_run: string | null;
+  last_result: string | null;
+  status: 'active' | 'paused' | 'completed';
+  created_at: string;
+}
+
+export interface TaskRunLog {
+  task_id: string;
+  run_at: string;
+  duration_ms: number;
+  status: 'success' | 'error';
+  result: string | null;
+  error: string | null;
+}
+
+// ============================================================================
+// APP CONFIG
+// ============================================================================
+
+// Assistant Configuration
+export const ASSISTANT_NAME = 'Andy';
+export const POLL_INTERVAL = 2000;
+export const SCHEDULER_POLL_INTERVAL = 60000;
+
+// Absolute paths needed for container mounts
+const PROJECT_ROOT = process.cwd();
+const HOME_DIR = process.env.HOME || '/Users/user';
+
+// Mount security: allowlist stored OUTSIDE project root, never mounted into containers
+export const MOUNT_ALLOWLIST_PATH = path.join(
+  HOME_DIR,
+  '.config',
+  'nanobot',
+  'mount-allowlist.json',
+);
+export const DATA_DIR = path.resolve(PROJECT_ROOT, 'data');
+export const SESSIONS_DIR = path.join(DATA_DIR, 'sessions');
+export const STORE_DIR = path.join(DATA_DIR, 'store'); // Database inside data/
+
+// Container Configuration
+export const CONTAINER_IMAGE = 'nanobot-agent:latest';
+export const CONTAINER_TIMEOUT = 300000; // 5 minutes
+export const CONTAINER_MAX_OUTPUT_SIZE = 10485760; // 10MB
+export const IPC_POLL_INTERVAL = 1000;
+export const MAX_CONCURRENT_CONTAINERS = 5;
+
+// Timezone for scheduled tasks (cron expressions, etc.)
+export const TIMEZONE =
+  process.env.TZ || Intl.DateTimeFormat().resolvedOptions().timeZone;
+
+// API server configuration
+export const API_PORT = 3000;
+export const API_ENABLED = true;
+
+// Per-Session Persistent Pool Configuration (OPTIMIZED)
+// These settings provide 70% resource savings on average
+export const SESSION_POOL_SIZE = 1;             // 1 agent per session (50% savings vs 2)
+export const MAX_SESSION_POOLS = 10;            // Max 10 concurrent session pools
+export const SESSION_POOL_IDLE_TIMEOUT = 180000; // 3 minutes (180000ms)
+
+/**
+ * Resource Usage with Current Config:
+ * - 10 active sessions: 10 containers (vs 20 with SESSION_POOL_SIZE=2)
+ * - 5 active sessions:  5 containers  (50% savings)
+ * - Idle periods:       0-2 containers (90% savings)
+ * - Average daily:      ~6 containers (70% savings!)
+ */

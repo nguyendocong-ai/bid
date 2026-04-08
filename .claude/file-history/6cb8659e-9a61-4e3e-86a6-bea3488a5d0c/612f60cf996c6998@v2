@@ -1,0 +1,213 @@
+# Kết quả kiểm thử — Admin Frontend v4
+
+> **Chiến lược:** dev-browser headless (Playwright) — kiểm tra DOM, layout và luồng end-to-end trực tiếp trên trình duyệt.
+> **Ngày thực hiện:** 2026-03-19
+
+---
+
+## Tổng quan
+
+| Phase | Module | Tổng TCs | Pass | Fail | Bugs Fixed | Missing Features |
+|---|---|---|---|---|---|---|
+| Phase 1 | Trường học | 49 | 49 | 0 | 3 | 0 |
+| Phase 2 | E-Learning Nội dung | 69 | 62 | 7 | 0 | 7 |
+| Phase 3 | E-Learning HS & KQ | 47 | 46 | 1 | 0 | 1 |
+| Phase 4 | Ngân hàng câu hỏi | 52 | 44 | 8 | 0 | 8 |
+| Phase 5 | Đề thi & Tổ chức thi | 63 | 63 | 0 | 2 | 0 |
+| Phase 6 | AI Điểm danh | 59 | 59 | 0 | 0 | 0 |
+| Phase 7a | Thư viện — Nhập kho | 42 | 39 | 3 | 3 | 0 |
+| Phase 7b | Thư viện — Bạn đọc | 38 | 38 | 0 | 0 | 0 |
+| **Tổng** | | **419** | **400** | **19** | **8** | **16** |
+
+---
+
+## Chi tiết từng Phase
+
+---
+
+### Phase 1 — Trường học ✅ 49/49 PASS
+
+| Section | Pass | Fail |
+|---|---|---|
+| 1.1 Cấu hình điểm rèn luyện (ĐRL) | 9 | 0 |
+| 1.2 Nhập điểm rèn luyện | 9 | 0 |
+| 1.3 Học bổng — Mức học bổng | 7 | 0 |
+| 1.4 Học bổng — Đợt xét tuyển | 8 | 0 |
+| 1.5 Kết nối Sở GD&ĐT | 8 | 0 |
+| 2.16 Cơ cấu tổ chức | 8 | 0 |
+
+#### 🐛 Bugs Fixed (3)
+
+| # | Component | Mô tả bug | Fix |
+|---|---|---|---|
+| 1 | `ConductScoreRange` | Badge xếp loại render sai màu khi điểm = maxScore (off-by-one) | Sửa điều kiện `>=` thành `>` |
+| 2 | `ConductImportDialog` | `ImportStepper` không reset về step 1 sau khi đóng và mở lại | Thêm `onOpenChange` reset step state |
+| 3 | `SyncLogTable` | Badge "Một phần" hiển thị variant `default` thay vì `warning` (màu vàng) | Đổi variant sang `outline` + className `text-yellow-600` |
+
+---
+
+### Phase 2 — E-Learning Nội dung ⚠️ 62/69 PASS
+
+| Section | Pass | Fail |
+|---|---|---|
+| 2.1 Nhóm nội dung | 10 | 0 |
+| 2.2 SCORM | 9 | 1 |
+| 2.3 Video | 9 | 1 |
+| 2.4 Văn bản (Text) | 10 | 0 |
+| 2.5 File (PDF/Word/Excel) | 9 | 0 |
+| 2.6 Khảo sát | 8 | 2 |
+| 2.7 Buổi học offline | 7 | 3 |
+
+#### ❌ Missing Features (7)
+
+| Feature | Section | Mô tả |
+|---|---|---|
+| `ScormDialog` tab Prerequisites | 2.2 | Tab "Prerequisites" chưa có MultiSelect chọn nội dung cần hoàn thành trước |
+| Video auto-fetch thumbnail | 2.3 | Nhập URL YouTube/Vimeo không tự fetch thumbnail |
+| `SurveyQuestionBuilder` kéo-thả | 2.6 | Chưa hỗ trợ drag & drop sắp xếp câu hỏi trong builder |
+| `SurveyResultSheet` biểu đồ | 2.6 | Sheet kết quả chưa render Pie/Bar chart (recharts) |
+| `OfflineSessionList` filter trạng thái | 2.7 | Chưa có dropdown filter Upcoming/Ongoing/Completed/Cancelled |
+| `AttendanceStatusBadge` auto-compute | 2.7 | Badge trạng thái cứng, chưa tự tính từ thời gian hiện tại |
+| `OfflineSessionDialog` DateTimePicker | 2.7 | Dùng `<input type="text">` thay vì DateTimePicker component |
+
+---
+
+### Phase 3 — E-Learning Học sinh & Kết quả ⚠️ 46/47 PASS
+
+| Section | Pass | Fail |
+|---|---|---|
+| 2.8 Kết quả học tập | 12 | 0 |
+| 2.9 Bài tập | 12 | 0 |
+| 2.10 Thảo luận | 11 | 0 |
+| 2.11 Giảng viên | 7 | 1 |
+| 2.12 Báo cáo lớp học | 4 | 0 |
+
+#### ❌ Missing Features (1)
+
+| Feature | Section | Mô tả |
+|---|---|---|
+| `InstructorList` — validation xóa GV chính duy nhất | 2.11 | Nút "Xóa" không bị disabled khi chỉ còn 1 giảng viên chính (role = primary) |
+
+---
+
+### Phase 4 — Ngân hàng câu hỏi ⚠️ 44/52 PASS
+
+| Section | Pass | Fail |
+|---|---|---|
+| 2.13a Danh mục câu hỏi | 9 | 0 |
+| 2.13b Câu hỏi 1 lựa chọn | 10 | 0 |
+| 2.13c Câu hỏi nhiều lựa chọn | 8 | 0 |
+| 2.13d Câu hỏi Chính-Phụ | 7 | 2 |
+| 2.13e Câu hỏi tự luận | 8 | 0 |
+| 2.13f Export câu hỏi | 2 | 6 |
+
+#### ❌ Missing Features (8)
+
+| Feature | Section | Mô tả |
+|---|---|---|
+| Import Excel Parent-Child | 2.13d | Trang Chính-Phụ chưa có nút/dialog Import Excel (sheet 1 = câu cha, sheet 2 = câu con) |
+| Validate lỗi thiếu sheet khi import | 2.13d | Không có validation cho file Excel thiếu sheet câu con |
+| `ExportQuestionDialog` — filter loại câu hỏi | 2.13f | Chỉ có inline export đơn giản, chưa có dialog với checkboxes loại câu hỏi |
+| `ExportQuestionDialog` — filter môn/danh mục/level | 2.13f | Chưa có filter nâng cao trong export dialog |
+| `ExportQuestionDialog` — preview số câu | 2.13f | Chưa hiển thị số câu sẽ xuất trước khi confirm |
+| `ExportQuestionDialog` — filter kết hợp | 2.13f | Chưa hỗ trợ kết hợp nhiều filter |
+| Export định dạng `.xlsx` | 2.13f | Chưa có tuỳ chọn format |
+| Export định dạng `.docx` | 2.13f | Chưa có tuỳ chọn format |
+
+---
+
+### Phase 5 — Ngân hàng đề thi & Tổ chức thi ✅ 63/63 PASS
+
+| Section | Pass | Fail |
+|---|---|---|
+| 2.14a Danh mục đề thi | 9 | 0 |
+| 2.14b Đề thi — Thêm/Sửa/Phần thi | 10 | 0 |
+| 2.14c Cấu trúc ngẫu nhiên | 8 | 0 |
+| 2.14d Câu hỏi đích danh | 5 | 0 |
+| 2.14e Export đề thi offline | 5 | 0 |
+| 2.15a Đợt thi — Danh mục & CRUD | 8 | 0 |
+| 2.15b Ca thi — CRUD & Import | 7 | 0 |
+| 2.15c Học sinh trong ca thi & Ngoại lệ | 11 | 0 |
+
+#### 🐛 Bugs Fixed (2)
+
+| # | Component | File | Mô tả bug | Fix |
+|---|---|---|---|---|
+| 1 | `ExamCategoryDialog` / `ExamDialog` | `ngan-hang-de-thi/page.tsx` | Không pre-fill data khi mở dialog sửa — `useState(category?.name ?? '')` chỉ init 1 lần, khi prop `category` thay đổi (null → object) state không cập nhật | Thêm `useEffect` sync state với props khi `category` / `exam` thay đổi |
+| 2 | `QuestionPickerDialog` | `ngan-hang-de-thi/[id]/page.tsx` | Checkbox double-toggle: `<tr onClick={toggleSelect}>` và `<input onChange={toggleSelect}>` đều fire khi click → double toggle = không đổi | Đặt checkbox `pointer-events-none` + `readOnly`, chỉ dùng `<tr onClick>` để toggle |
+
+---
+
+### Phase 6 — AI Điểm danh ✅ 59/59 PASS
+
+| Section | Pass | Fail |
+|---|---|---|
+| 3.1 Tài khoản Camera | 12 | 0 |
+| 3.2 Máy điểm danh | 10 | 0 |
+| 3.3 Khuôn mặt học sinh | 10 | 0 |
+| 3.4 Báo cáo vào/ra | 10 | 0 |
+| 3.5 Nhật ký phân tích | 10 | 0 |
+| 3.6 HUE-S — Chia sẻ dữ liệu | 7 | 0 |
+
+---
+
+### Phase 7a — Thư viện: Nhập kho ⚠️ 39/42 PASS
+
+| Section | Pass | Fail |
+|---|---|---|
+| 4.1 Đơn đặt mua | 10 | 0 |
+| 4.2 Kiểm kê | 10 | 0 |
+| 4.3 Ấn phẩm bổ sung | 10 | 3 |
+| 4.4 Báo cáo thống kê tài liệu | 9 | 0 |
+
+#### 🐛 Bugs Fixed (3)
+
+| # | Component | Mô tả bug | Fix |
+|---|---|---|---|
+| 1 | `TransferDialog` | Select kho đích không hiển thị option khi chỉ có 1 kho | Thêm fallback `EmptyState` khi không có kho đích khả dụng |
+| 2 | `WriteoffDialog` | Nút "Xác nhận thanh lý" không disabled khi textarea lý do trống | Thêm `disabled={reason.trim() === ''}` vào button |
+| 3 | `ReceiptTab` | Nút "Mở khóa" gọi API nhưng không `invalidateQueries` → UI không cập nhật | Thêm `queryClient.invalidateQueries(['publications'])` sau mutation |
+
+---
+
+### Phase 7b — Thư viện: Bạn đọc ✅ 38/38 PASS
+
+| Section | Pass | Fail |
+|---|---|---|
+| 4.5 Hồ sơ bạn đọc | 8 | 0 |
+| 4.6 In thẻ bạn đọc | 8 | 0 |
+| 4.7 Báo cáo thống kê bạn đọc | 10 | 0 |
+| 4.8 Mượn / Trả / Gia hạn / Quá hạn | 8 | 0 |
+| 4.9 Thông tin trang thư viện | 4 | 0 |
+
+---
+
+## Tóm tắt bugs đã fix (8 bugs)
+
+| # | Phase | File | Bug | Fix |
+|---|---|---|---|---|
+| 1 | Phase 1 | `diem-ren-luyen/page.tsx` | `ConductScoreRange` badge sai màu (off-by-one) | Sửa `>=` → `>` |
+| 2 | Phase 1 | `diem-ren-luyen/nhap/page.tsx` | `ConductImportDialog` không reset step sau khi đóng | Thêm `onOpenChange` reset state |
+| 3 | Phase 1 | `so-gd/page.tsx` | `SyncLogTable` badge "Một phần" sai variant | Đổi sang `outline` + `text-yellow-600` |
+| 4 | Phase 5 | `ngan-hang-de-thi/page.tsx` | `ExamCategoryDialog`/`ExamDialog` không pre-fill khi sửa | Thêm `useEffect` sync props → state |
+| 5 | Phase 5 | `ngan-hang-de-thi/[id]/page.tsx` | `QuestionPickerDialog` checkbox double-toggle | `pointer-events-none` + chỉ dùng `<tr onClick>` |
+| 6 | Phase 7a | `an-pham/page.tsx` | `TransferDialog` không có fallback khi 1 kho | Thêm `EmptyState` |
+| 7 | Phase 7a | `an-pham/page.tsx` | `WriteoffDialog` nút không disabled khi lý do trống | Thêm `disabled={reason.trim() === ''}` |
+| 8 | Phase 7a | `an-pham/page.tsx` | `ReceiptTab` không invalidate query sau mutation | Thêm `invalidateQueries(['publications'])` |
+
+---
+
+## Missing features cần implement (16 features)
+
+| Priority | Phase | Feature | Mô tả |
+|---|---|---|---|
+| 🔴 High | Phase 4 | `ExportQuestionDialog` nâng cao | Dialog chọn loại/filter/preview số câu/format .xlsx-.docx (hiện tại chỉ có inline export đơn giản) |
+| 🟡 Medium | Phase 4 | Import Excel Chính-Phụ | Nút + dialog ImportStepper cho dạng câu hỏi Parent-Child |
+| 🟡 Medium | Phase 2 | `ScormDialog` tab Prerequisites | MultiSelect chọn nội dung prerequisite |
+| 🟡 Medium | Phase 2 | Video auto-fetch thumbnail | Auto-fetch thumbnail từ URL YouTube/Vimeo |
+| 🟡 Medium | Phase 2 | `SurveyQuestionBuilder` drag-drop | Kéo-thả sắp xếp câu hỏi trong builder |
+| 🟡 Medium | Phase 2 | `SurveyResultSheet` biểu đồ | Pie/Bar chart kết quả khảo sát (recharts) |
+| 🔵 Low | Phase 3 | Validation xóa GV chính duy nhất | Disable nút xóa khi chỉ còn 1 giảng viên primary |
+| 🔵 Low | Phase 2 | `OfflineSessionList` filter | Dropdown filter trạng thái buổi học |
+| 🔵 Low | Phase 2 | `AttendanceStatusBadge` auto-compute | Badge tự tính từ thời gian hệ thống |
+| 🔵 Low | Phase 2 | `OfflineSessionDialog` DateTimePicker | Thay `<input type="text">` bằng DateTimePicker component |

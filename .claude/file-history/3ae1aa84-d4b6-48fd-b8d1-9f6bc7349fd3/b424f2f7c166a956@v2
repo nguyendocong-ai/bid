@@ -1,0 +1,907 @@
+'use client'
+
+import { useState, useMemo } from 'react'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { Button } from '@/components/ui/button'
+import { Badge } from '@/components/ui/badge'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { Textarea } from '@/components/ui/textarea'
+import { Switch } from '@/components/ui/switch'
+import { Separator } from '@/components/ui/separator'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import {
+  Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger,
+} from '@/components/ui/dialog'
+import { DataTable } from '@/components/patterns/data-table'
+import { toast } from 'sonner'
+import {
+  Bell, Mail, MessageSquare, Zap, Send, Eye, Save, Plus,
+  Pencil, Trash2, Play, RotateCcw, Clock, Users, Search,
+  FileText, GraduationCap, BookOpen, Calendar, School, Settings2,
+  X, Check, ChevronRight,
+} from 'lucide-react'
+import { cn } from '@/lib/utils'
+import type { ColumnDef } from '@tanstack/react-table'
+
+// ═══════════════════════ MOCK DATA ═══════════════════════
+
+const notificationTemplates = [
+  { id: 't1', name: 'Nhắc điểm danh', type: 'attendance', subject: 'Nhắc lịch điểm danh', body: 'Kính gửi {recipientName},\n\nHệ thống ghi nhận {studentName} - lớp {className} vắng mặt {missedDays} ngày liên tiếp...', variables: ['recipientName', 'studentName', 'className', 'missedDays'], usageCount: 45 },
+  { id: 't2', name: 'Thông báo lịch thi', type: 'exam', subject: 'Thông báo kỳ thi {examName}', body: 'Kính thông báo: Kỳ thi {examName} sẽ diễn ra vào {examDate} tại {examRoom}. Học sinh cần...', variables: ['examName', 'examDate', 'examRoom'], usageCount: 12 },
+  { id: 't3', name: 'Nhắc hạn sách', type: 'library', subject: 'Sách mượn sắp đến hạn', body: 'Bạn đang mượn cuốn "{bookTitle}" và sẽ đến hạn vào {dueDate}. Vui lòng trả đúng hạn...', variables: ['bookTitle', 'dueDate'], usageCount: 89 },
+  { id: 't4', name: 'Lịch học mới', type: 'schedule', subject: 'Thay đổi lịch học', body: 'Thông báo lịch học mới áp dụng từ {startDate}. Vui lòng xem chi tiết trên hệ thống...', variables: ['startDate'], usageCount: 23 },
+  { id: 't5', name: 'Sự kiện nhà trường', type: 'event', subject: 'Thông báo sự kiện {eventName}', body: 'Trường tổ chức sự kiện {eventName} vào ngày {eventDate}. Mọi thành viên vui lòng tham gia...', variables: ['eventName', 'eventDate'], usageCount: 8 },
+  { id: 't6', name: 'Tùy chỉnh', type: 'custom', subject: '', body: '', variables: [], usageCount: 0 },
+]
+
+const automationRules = [
+  { id: 'r1', name: 'Cảnh báo vắng nhiều', trigger: 'attendance_missed', condition: 'Vắng ≥ 3 ngày liên tiếp', channel: ['app', 'email'], targetType: 'parent', templateId: 't1', isActive: true, lastTriggered: '2025-01-15 08:00' },
+  { id: 'r2', name: 'Nhắc kỳ thi', trigger: 'exam_approaching', condition: 'Trước 3 ngày', channel: ['app', 'sms'], targetType: 'students', templateId: 't2', isActive: true, lastTriggered: '2025-01-10 07:00' },
+  { id: 'r3', name: 'Nhắc hạn thư viện', trigger: 'book_due_soon', condition: 'Còn 2 ngày', channel: ['app'], targetType: 'borrower', templateId: 't3', isActive: false, lastTriggered: '2025-01-14 09:00' },
+  { id: 'r4', name: 'Điểm thấp', trigger: 'low_score', condition: 'Điểm < 5', channel: ['app', 'email'], targetType: 'parent', templateId: 't1', isActive: true, lastTriggered: '2025-01-12 10:30' },
+  { id: 'r5', name: 'Hạn thẻ TV sắp hết', trigger: 'card_expiring', condition: 'Còn 7 ngày', channel: ['app'], targetType: 'students', templateId: 't3', isActive: false, lastTriggered: '2025-01-08 09:00' },
+]
+
+const notificationHistory = [
+  { id: 'h1', title: 'Thông báo nghỉ Tết Nguyên Đán', sender: 'Admin', sentAt: '2025-01-10 08:00', targetCount: 1247, openCount: 923, clickCount: 312, channels: ['app', 'email'], status: 'sent' },
+  { id: 'h2', title: 'Lịch thi học kỳ 1 năm 2025', sender: 'Admin', sentAt: '2025-01-08 14:30', targetCount: 960, openCount: 892, clickCount: 445, channels: ['app', 'email', 'sms'], status: 'sent' },
+  { id: 'h3', title: 'Kế hoạch hoạt động tháng 2', sender: 'CBQL', sentAt: null, targetCount: 1247, openCount: 0, clickCount: 0, channels: ['app', 'email'], status: 'scheduled', scheduledAt: '2025-02-01 07:00' },
+  { id: 'h4', title: 'Thông báo đóng học phí HK2', sender: 'Admin', sentAt: '2025-01-05 09:00', targetCount: 1100, openCount: 876, clickCount: 234, channels: ['app', 'email', 'sms'], status: 'sent' },
+  { id: 'h5', title: 'Nhắc nhở nội quy nhà trường', sender: 'CBQL', sentAt: null, targetCount: 0, openCount: 0, clickCount: 0, channels: ['app'], status: 'draft' },
+  { id: 'h6', title: 'Thông báo cập nhật hệ thống', sender: 'Admin', sentAt: '2025-01-03 22:00', targetCount: 200, openCount: 0, clickCount: 0, channels: ['email'], status: 'failed' },
+]
+
+type HistoryItem = typeof notificationHistory[number]
+type AutoRule = typeof automationRules[number]
+
+const TEMPLATE_CARDS = [
+  { id: 'attendance', label: 'Nhắc điểm danh', icon: Users, color: 'text-blue-500' },
+  { id: 'exam', label: 'Thông báo thi', icon: FileText, color: 'text-red-500' },
+  { id: 'schedule', label: 'Lịch học mới', icon: Calendar, color: 'text-green-500' },
+  { id: 'event', label: 'Sự kiện nhà trường', icon: School, color: 'text-purple-500' },
+  { id: 'library', label: 'Nhắc hạn mượn sách', icon: BookOpen, color: 'text-amber-500' },
+  { id: 'custom', label: 'Tùy chỉnh', icon: Settings2, color: 'text-slate-500' },
+]
+
+const CHANNELS = [
+  { id: 'app', label: 'In-app', icon: Bell, defaultChecked: true },
+  { id: 'email', label: 'Email', icon: Mail, defaultChecked: true },
+  { id: 'sms', label: 'SMS', icon: MessageSquare, defaultChecked: false },
+  { id: 'zalo', label: 'Zalo', icon: Zap, defaultChecked: false },
+]
+
+const ROLE_GROUPS = [
+  { group: 'Quản lý', roles: ['CBQL', 'Admin'] },
+  { group: 'Giáo viên', roles: ['GV Toán', 'GV Văn', 'GV Lý', 'GV Hóa', 'GV Anh', 'GV Sinh', 'GV Sử', 'GV Địa'] },
+  { group: 'Nhân viên', roles: ['Thủ thư', 'Kế toán', 'Bảo vệ'] },
+]
+
+const CLASSES = ['10A1', '10A2', '10A3', '10A4', '10A5', '11A1', '11A2', '11A3', '11A4', '11A5', '12A1', '12A2', '12A3', '12A4', '12A5']
+
+const channelBadge = (ch: string) => {
+  const map: Record<string, { label: string; variant: 'default' | 'secondary' | 'outline' }> = {
+    app: { label: 'In-app', variant: 'default' },
+    email: { label: 'Email', variant: 'secondary' },
+    sms: { label: 'SMS', variant: 'outline' },
+    zalo: { label: 'Zalo', variant: 'outline' },
+  }
+  return map[ch] || { label: ch, variant: 'outline' as const }
+}
+
+const statusBadge = (s: string) => {
+  const map: Record<string, { label: string; className: string }> = {
+    sent: { label: 'Đã gửi', className: 'bg-green-100 text-green-700 hover:bg-green-100' },
+    scheduled: { label: 'Đã lên lịch', className: 'bg-blue-100 text-blue-700 hover:bg-blue-100' },
+    failed: { label: 'Thất bại', className: 'bg-red-100 text-red-700 hover:bg-red-100' },
+    draft: { label: 'Nháp', className: 'bg-slate-100 text-slate-600 hover:bg-slate-100' },
+  }
+  return map[s] || { label: s, className: '' }
+}
+
+const triggerLabel = (t: string) => {
+  const map: Record<string, string> = {
+    attendance_missed: 'Điểm danh vắng',
+    exam_approaching: 'Kỳ thi đến gần',
+    book_due_soon: 'Sách quá hạn',
+    low_score: 'Điểm < 5',
+    card_expiring: 'Hạn thẻ TV sắp hết',
+  }
+  return map[t] || t
+}
+
+// ═══════════════════════ NOTIFICATION COMPOSER ═══════════════════════
+
+function NotificationComposer() {
+  const [selectedTemplate, setSelectedTemplate] = useState<string>('custom')
+  const [title, setTitle] = useState('')
+  const [content, setContent] = useState('')
+  const [channels, setChannels] = useState<Record<string, boolean>>({ app: true, email: true, sms: false, zalo: false })
+  const [targetTab, setTargetTab] = useState('all')
+  const [selectedRoles, setSelectedRoles] = useState<string[]>([])
+  const [selectedClasses, setSelectedClasses] = useState<string[]>([])
+  const [individualSearch, setIndividualSearch] = useState('')
+  const [individualTags, setIndividualTags] = useState<string[]>([])
+  const [sendMode, setSendMode] = useState<'now' | 'schedule'>('now')
+  const [scheduleDate, setScheduleDate] = useState('')
+  const [scheduleTime, setScheduleTime] = useState('08:00')
+
+  const handleTemplateSelect = (templateType: string) => {
+    setSelectedTemplate(templateType)
+    const tpl = notificationTemplates.find(t => t.type === templateType)
+    if (tpl && templateType !== 'custom') {
+      setTitle(tpl.subject)
+      setContent(tpl.body)
+    } else if (templateType === 'custom') {
+      setTitle('')
+      setContent('')
+    }
+  }
+
+  const toggleChannel = (ch: string) => setChannels(prev => ({ ...prev, [ch]: !prev[ch] }))
+
+  const toggleRole = (role: string) => {
+    setSelectedRoles(prev => prev.includes(role) ? prev.filter(r => r !== role) : [...prev, role])
+  }
+
+  const toggleClass = (cls: string) => {
+    setSelectedClasses(prev => prev.includes(cls) ? prev.filter(c => c !== cls) : [...prev, cls])
+  }
+
+  const addIndividual = () => {
+    if (individualSearch.trim() && !individualTags.includes(individualSearch.trim())) {
+      setIndividualTags(prev => [...prev, individualSearch.trim()])
+      setIndividualSearch('')
+    }
+  }
+
+  const removeIndividual = (tag: string) => {
+    setIndividualTags(prev => prev.filter(t => t !== tag))
+  }
+
+  const estimatedCount = useMemo(() => {
+    if (targetTab === 'all') return 1247
+    if (targetTab === 'role') return selectedRoles.length * 45
+    if (targetTab === 'class') return selectedClasses.length * 40
+    return individualTags.length
+  }, [targetTab, selectedRoles, selectedClasses, individualTags])
+
+  const activeChannels = Object.entries(channels).filter(([, v]) => v).map(([k]) => k)
+
+  const handleSend = () => {
+    if (!title.trim()) { toast.error('Vui lòng nhập tiêu đề thông báo'); return }
+    if (!content.trim()) { toast.error('Vui lòng nhập nội dung thông báo'); return }
+    if (activeChannels.length === 0) { toast.error('Vui lòng chọn ít nhất 1 kênh gửi'); return }
+    toast.success(`Đã gửi thông báo đến ~${estimatedCount.toLocaleString()} người nhận`)
+  }
+
+  const handleSaveDraft = () => {
+    toast.success('Đã lưu nháp thông báo')
+  }
+
+  return (
+    <div className="grid grid-cols-1 lg:grid-cols-[55%_45%] gap-6">
+      {/* LEFT PANEL - Editor */}
+      <div className="space-y-6">
+        {/* Title */}
+        <div className="space-y-2">
+          <div className="flex items-center justify-between">
+            <Label htmlFor="notif-title" className="text-sm font-medium">Tiêu đề thông báo</Label>
+            <span className="text-xs text-muted-foreground">{title.length}/100</span>
+          </div>
+          <Input
+            id="notif-title"
+            value={title}
+            onChange={e => setTitle(e.target.value.slice(0, 100))}
+            placeholder="Nhập tiêu đề thông báo..."
+          />
+        </div>
+
+        {/* Content */}
+        <div className="space-y-2">
+          <div className="flex items-center justify-between">
+            <Label htmlFor="notif-content" className="text-sm font-medium">Nội dung</Label>
+            <span className="text-xs text-muted-foreground">{content.length}/2000</span>
+          </div>
+          <Textarea
+            id="notif-content"
+            value={content}
+            onChange={e => setContent(e.target.value.slice(0, 2000))}
+            placeholder="Nhập nội dung thông báo..."
+            rows={8}
+            className="resize-none"
+          />
+        </div>
+
+        {/* Template Selector */}
+        <div className="space-y-2">
+          <Label className="text-sm font-medium">Chọn mẫu</Label>
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+            {TEMPLATE_CARDS.map(t => {
+              const Icon = t.icon
+              return (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => handleTemplateSelect(t.id)}
+                  className={cn(
+                    'flex items-center gap-2 rounded-lg border p-3 text-left text-sm transition-all hover:shadow-sm',
+                    selectedTemplate === t.id
+                      ? 'border-primary bg-primary/5 ring-1 ring-primary'
+                      : 'border-border hover:border-primary/50'
+                  )}
+                >
+                  <Icon className={cn('h-4 w-4 shrink-0', t.color)} />
+                  <span className="truncate">{t.label}</span>
+                </button>
+              )
+            })}
+          </div>
+        </div>
+
+        {/* Channels */}
+        <div className="space-y-2">
+          <Label className="text-sm font-medium">Kênh gửi</Label>
+          <div className="flex flex-wrap gap-3">
+            {CHANNELS.map(ch => {
+              const Icon = ch.icon
+              return (
+                <label
+                  key={ch.id}
+                  className={cn(
+                    'flex items-center gap-2 rounded-lg border px-3 py-2 cursor-pointer transition-all text-sm',
+                    channels[ch.id]
+                      ? 'border-primary bg-primary/5'
+                      : 'border-border hover:border-primary/30'
+                  )}
+                >
+                  <input
+                    type="checkbox"
+                    checked={channels[ch.id]}
+                    onChange={() => toggleChannel(ch.id)}
+                    className="rounded border-primary"
+                  />
+                  <Icon className="h-4 w-4" />
+                  <span>{ch.label}</span>
+                </label>
+              )
+            })}
+          </div>
+        </div>
+
+        {/* Target */}
+        <div className="space-y-3">
+          <div className="flex items-center justify-between">
+            <Label className="text-sm font-medium">Đối tượng nhận</Label>
+            <Badge variant="secondary" className="gap-1">
+              <Users className="h-3 w-3" />
+              ~{estimatedCount.toLocaleString()} người nhận
+            </Badge>
+          </div>
+          <Tabs value={targetTab} onValueChange={setTargetTab}>
+            <TabsList className="grid w-full grid-cols-4">
+              <TabsTrigger value="all">Tất cả</TabsTrigger>
+              <TabsTrigger value="role">Theo vai trò</TabsTrigger>
+              <TabsTrigger value="class">Theo lớp</TabsTrigger>
+              <TabsTrigger value="individual">Cá nhân</TabsTrigger>
+            </TabsList>
+            <TabsContent value="all" className="pt-2">
+              <p className="text-sm text-muted-foreground">Gửi đến tất cả người dùng trong hệ thống (~1,247 người)</p>
+            </TabsContent>
+            <TabsContent value="role" className="pt-2 space-y-3">
+              {ROLE_GROUPS.map(group => (
+                <div key={group.group}>
+                  <p className="text-xs font-medium text-muted-foreground mb-1.5">{group.group}</p>
+                  <div className="flex flex-wrap gap-2">
+                    {group.roles.map(role => (
+                      <label key={role} className={cn(
+                        'flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs cursor-pointer transition-all',
+                        selectedRoles.includes(role) ? 'border-primary bg-primary/5' : 'border-border hover:border-primary/30'
+                      )}>
+                        <input type="checkbox" checked={selectedRoles.includes(role)} onChange={() => toggleRole(role)} className="rounded h-3 w-3" />
+                        {role}
+                      </label>
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </TabsContent>
+            <TabsContent value="class" className="pt-2">
+              <div className="grid grid-cols-5 gap-1.5">
+                {CLASSES.map(cls => (
+                  <label key={cls} className={cn(
+                    'flex items-center justify-center gap-1 rounded-md border px-2 py-1.5 text-xs cursor-pointer transition-all',
+                    selectedClasses.includes(cls) ? 'border-primary bg-primary/5 font-medium' : 'border-border hover:border-primary/30'
+                  )}>
+                    <input type="checkbox" checked={selectedClasses.includes(cls)} onChange={() => toggleClass(cls)} className="hidden" />
+                    {cls}
+                  </label>
+                ))}
+              </div>
+            </TabsContent>
+            <TabsContent value="individual" className="pt-2 space-y-2">
+              <div className="flex gap-2">
+                <div className="relative flex-1">
+                  <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+                  <Input
+                    value={individualSearch}
+                    onChange={e => setIndividualSearch(e.target.value)}
+                    onKeyDown={e => e.key === 'Enter' && addIndividual()}
+                    placeholder="Tìm và thêm người nhận..."
+                    className="pl-9"
+                  />
+                </div>
+                <Button variant="outline" size="sm" onClick={addIndividual} className="shrink-0">
+                  <Plus className="h-4 w-4" />
+                </Button>
+              </div>
+              {individualTags.length > 0 && (
+                <div className="flex flex-wrap gap-1.5">
+                  {individualTags.map(tag => (
+                    <Badge key={tag} variant="secondary" className="gap-1 pr-1">
+                      {tag}
+                      <button type="button" onClick={() => removeIndividual(tag)} className="ml-0.5 rounded-full hover:bg-muted p-0.5">
+                        <X className="h-3 w-3" />
+                      </button>
+                    </Badge>
+                  ))}
+                </div>
+              )}
+            </TabsContent>
+          </Tabs>
+        </div>
+
+        {/* Send Time */}
+        <div className="space-y-3">
+          <Label className="text-sm font-medium">Thời gian gửi</Label>
+          <div className="flex gap-4">
+            <label className={cn(
+              'flex items-center gap-2 rounded-lg border px-4 py-2 cursor-pointer transition-all text-sm',
+              sendMode === 'now' ? 'border-primary bg-primary/5' : 'border-border'
+            )}>
+              <input type="radio" name="sendMode" checked={sendMode === 'now'} onChange={() => setSendMode('now')} className="accent-primary" />
+              <Send className="h-4 w-4" /> Gửi ngay
+            </label>
+            <label className={cn(
+              'flex items-center gap-2 rounded-lg border px-4 py-2 cursor-pointer transition-all text-sm',
+              sendMode === 'schedule' ? 'border-primary bg-primary/5' : 'border-border'
+            )}>
+              <input type="radio" name="sendMode" checked={sendMode === 'schedule'} onChange={() => setSendMode('schedule')} className="accent-primary" />
+              <Clock className="h-4 w-4" /> Đặt lịch
+            </label>
+          </div>
+          {sendMode === 'schedule' && (
+            <div className="flex gap-3 items-center">
+              <Input type="date" value={scheduleDate} onChange={e => setScheduleDate(e.target.value)} className="w-auto" />
+              <Input type="time" value={scheduleTime} onChange={e => setScheduleTime(e.target.value)} className="w-auto" />
+              <span className="text-xs text-muted-foreground">(GMT+7)</span>
+            </div>
+          )}
+        </div>
+
+        {/* Action Buttons */}
+        <div className="flex gap-3 pt-2">
+          <Button variant="outline" className="gap-2" onClick={() => toast.info('Đang xem trước...')}>
+            <Eye className="h-4 w-4" /> Xem trước
+          </Button>
+          <Button variant="outline" className="gap-2" onClick={handleSaveDraft}>
+            <Save className="h-4 w-4" /> Lưu nháp
+          </Button>
+          <Button className="gap-2" onClick={handleSend}>
+            <Send className="h-4 w-4" /> Gửi thông báo
+          </Button>
+        </div>
+      </div>
+
+      {/* RIGHT PANEL - Preview */}
+      <div className="lg:sticky lg:top-4 self-start space-y-4">
+        {/* Phone Mockup */}
+        <div className="rounded-2xl border-2 border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-4 max-w-[340px] mx-auto shadow-lg">
+          <div className="flex items-center gap-2 mb-4 pb-2 border-b">
+            <div className="h-2 w-2 rounded-full bg-red-400" />
+            <div className="h-2 w-2 rounded-full bg-yellow-400" />
+            <div className="h-2 w-2 rounded-full bg-green-400" />
+            <span className="text-[10px] text-muted-foreground ml-auto">Preview</span>
+          </div>
+
+          {/* App notification preview */}
+          <div className="rounded-xl border bg-slate-50 dark:bg-slate-800 p-3 mb-3">
+            <div className="flex items-start gap-2">
+              <div className="rounded-full bg-primary/10 p-1.5 shrink-0">
+                <Bell className="h-3.5 w-3.5 text-primary" />
+              </div>
+              <div className="min-w-0">
+                <p className="text-xs font-semibold truncate">{title || 'Tiêu đề thông báo'}</p>
+                <p className="text-[11px] text-muted-foreground line-clamp-2 mt-0.5">
+                  {content || 'Nội dung thông báo sẽ hiển thị tại đây...'}
+                </p>
+                <p className="text-[10px] text-muted-foreground mt-1">Vừa xong</p>
+              </div>
+            </div>
+          </div>
+
+          {/* Email preview */}
+          <div className="rounded-xl border bg-slate-50 dark:bg-slate-800 p-3">
+            <div className="flex items-center gap-2 mb-2">
+              <Mail className="h-3.5 w-3.5 text-muted-foreground" />
+              <span className="text-[10px] text-muted-foreground">Email Preview</span>
+            </div>
+            <p className="text-[10px] text-muted-foreground">From: noreply@quochoc.edu.vn</p>
+            <p className="text-xs font-medium mt-1 truncate">{title || 'Chủ đề email'}</p>
+            <p className="text-[11px] text-muted-foreground line-clamp-2 mt-0.5">
+              {content || 'Nội dung email sẽ hiển thị tại đây...'}
+            </p>
+          </div>
+        </div>
+
+        {/* Metadata */}
+        <div className="rounded-xl border p-4 space-y-3">
+          <h4 className="text-sm font-medium">Thông tin gửi</h4>
+          <div className="space-y-2">
+            <div className="flex items-center justify-between text-sm">
+              <span className="text-muted-foreground">Kênh</span>
+              <div className="flex gap-1">
+                {activeChannels.length > 0 ? activeChannels.map(ch => {
+                  const b = channelBadge(ch)
+                  return <Badge key={ch} variant={b.variant} className="text-[10px]">{b.label}</Badge>
+                }) : <span className="text-xs text-muted-foreground">Chưa chọn</span>}
+              </div>
+            </div>
+            <Separator />
+            <div className="flex items-center justify-between text-sm">
+              <span className="text-muted-foreground">Ước tính nhận</span>
+              <span className="font-medium">{estimatedCount.toLocaleString()} người</span>
+            </div>
+            <Separator />
+            <div className="flex items-center justify-between text-sm">
+              <span className="text-muted-foreground">Lên lịch</span>
+              <span className="font-medium text-xs">
+                {sendMode === 'now' ? 'Gửi ngay' : (scheduleDate ? `${scheduleDate} ${scheduleTime}` : 'Chưa chọn')}
+              </span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+// ═══════════════════════ TEMPLATES MANAGEMENT ═══════════════════════
+
+function TemplatesSection() {
+  const [templates, setTemplates] = useState(notificationTemplates)
+  const [addOpen, setAddOpen] = useState(false)
+  const [newName, setNewName] = useState('')
+  const [newBody, setNewBody] = useState('')
+  const [newType, setNewType] = useState('custom')
+  const [newVars, setNewVars] = useState('')
+
+  const typeBadge = (type: string) => {
+    const map: Record<string, { label: string; variant: 'default' | 'secondary' | 'outline' }> = {
+      attendance: { label: 'Điểm danh', variant: 'default' },
+      exam: { label: 'Thi', variant: 'secondary' },
+      library: { label: 'Thư viện', variant: 'outline' },
+      schedule: { label: 'Lịch học', variant: 'secondary' },
+      event: { label: 'Sự kiện', variant: 'outline' },
+      custom: { label: 'Tùy chỉnh', variant: 'outline' },
+    }
+    return map[type] || { label: type, variant: 'outline' as const }
+  }
+
+  const handleAdd = () => {
+    if (!newName.trim()) { toast.error('Vui lòng nhập tên template'); return }
+    const id = `t${templates.length + 1}`
+    setTemplates(prev => [...prev, {
+      id, name: newName, type: newType, subject: newName,
+      body: newBody, variables: newVars.split(',').map(v => v.trim()).filter(Boolean), usageCount: 0,
+    }])
+    toast.success('Đã thêm template mới')
+    setAddOpen(false)
+    setNewName(''); setNewBody(''); setNewType('custom'); setNewVars('')
+  }
+
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center justify-between">
+        <h3 className="text-sm font-medium text-muted-foreground">Quản lý mẫu thông báo</h3>
+        <Dialog open={addOpen} onOpenChange={setAddOpen}>
+          <DialogTrigger>
+            <Button size="sm" className="gap-1.5" onClick={() => setAddOpen(true)} type="button"><Plus className="h-4 w-4" /> Thêm template</Button>
+          </DialogTrigger>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>Thêm template mới</DialogTitle>
+              <DialogDescription>Tạo mẫu thông báo để sử dụng lại</DialogDescription>
+            </DialogHeader>
+            <div className="space-y-4 py-2">
+              <div className="space-y-1.5">
+                <Label>Tên template</Label>
+                <Input value={newName} onChange={e => setNewName(e.target.value)} placeholder="VD: Nhắc điểm danh" />
+              </div>
+              <div className="space-y-1.5">
+                <Label>Loại</Label>
+                <Select value={newType} onValueChange={(v) => { if (v !== null) setNewType(v) }}>
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="attendance">Điểm danh</SelectItem>
+                    <SelectItem value="exam">Thi</SelectItem>
+                    <SelectItem value="library">Thư viện</SelectItem>
+                    <SelectItem value="schedule">Lịch học</SelectItem>
+                    <SelectItem value="event">Sự kiện</SelectItem>
+                    <SelectItem value="custom">Tùy chỉnh</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-1.5">
+                <Label>Nội dung</Label>
+                <Textarea value={newBody} onChange={e => setNewBody(e.target.value)} rows={5} placeholder="Kính gửi {recipientName},..." />
+              </div>
+              <div className="space-y-1.5">
+                <Label>Biến động (cách nhau bởi dấu phẩy)</Label>
+                <Input value={newVars} onChange={e => setNewVars(e.target.value)} placeholder="recipientName, studentName, className" />
+              </div>
+            </div>
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setAddOpen(false)}>Hủy</Button>
+              <Button onClick={handleAdd}>Thêm</Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      </div>
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+        {templates.map(tpl => {
+          const tb = typeBadge(tpl.type)
+          return (
+            <div key={tpl.id} className="rounded-xl border p-4 space-y-3 hover:shadow-sm transition-shadow">
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <h4 className="font-medium text-sm">{tpl.name}</h4>
+                  <p className="text-xs text-muted-foreground mt-0.5">{tpl.subject || 'Không có tiêu đề'}</p>
+                </div>
+                <Badge variant={tb.variant}>{tb.label}</Badge>
+              </div>
+              <p className="text-xs text-muted-foreground line-clamp-2">{tpl.body || 'Chưa có nội dung'}</p>
+              {tpl.variables.length > 0 && (
+                <div className="flex flex-wrap gap-1">
+                  {tpl.variables.map(v => (
+                    <code key={v} className="text-[10px] bg-muted px-1.5 py-0.5 rounded">{`{${v}}`}</code>
+                  ))}
+                </div>
+              )}
+              <div className="flex items-center justify-between pt-1">
+                <span className="text-[10px] text-muted-foreground">Đã dùng {tpl.usageCount} lần</span>
+                <div className="flex gap-1">
+                  <Button variant="ghost" size="sm" className="h-7 px-2 text-xs" onClick={() => toast.info(`Đã chọn mẫu "${tpl.name}"`)}>
+                    <Play className="h-3 w-3 mr-1" /> Dùng
+                  </Button>
+                  <Button variant="ghost" size="sm" className="h-7 px-2 text-xs">
+                    <Pencil className="h-3 w-3" />
+                  </Button>
+                  <Button variant="ghost" size="sm" className="h-7 px-2 text-xs text-destructive hover:text-destructive"
+                    onClick={() => { setTemplates(prev => prev.filter(t => t.id !== tpl.id)); toast.success('Đã xóa template') }}>
+                    <Trash2 className="h-3 w-3" />
+                  </Button>
+                </div>
+              </div>
+            </div>
+          )
+        })}
+      </div>
+    </div>
+  )
+}
+
+// ═══════════════════════ AUTOMATION RULES ═══════════════════════
+
+function AutomationRulesSection() {
+  const [rules, setRules] = useState(automationRules)
+  const [addOpen, setAddOpen] = useState(false)
+  const [wizardStep, setWizardStep] = useState(0)
+  const [newRule, setNewRule] = useState({ name: '', trigger: 'attendance_missed', condition: '', channels: ['app'] as string[], templateId: 't1' })
+
+  const toggleRuleActive = (id: string) => {
+    setRules(prev => prev.map(r => r.id === id ? { ...r, isActive: !r.isActive } : r))
+    const rule = rules.find(r => r.id === id)
+    toast.success(rule?.isActive ? `Đã tắt rule "${rule.name}"` : `Đã bật rule "${rule?.name}"`)
+  }
+
+  const ruleColumns: ColumnDef<AutoRule, unknown>[] = [
+    { accessorKey: 'name', header: 'Tên rule', cell: ({ row }) => <span className="font-medium text-sm">{row.original.name}</span> },
+    { accessorKey: 'trigger', header: 'Trigger', cell: ({ row }) => <Badge variant="outline">{triggerLabel(row.original.trigger)}</Badge> },
+    { accessorKey: 'condition', header: 'Điều kiện', cell: ({ row }) => <span className="text-sm">{row.original.condition}</span> },
+    {
+      accessorKey: 'channel', header: 'Kênh',
+      cell: ({ row }) => (
+        <div className="flex gap-1">
+          {row.original.channel.map(ch => {
+            const b = channelBadge(ch)
+            return <Badge key={ch} variant={b.variant} className="text-[10px]">{b.label}</Badge>
+          })}
+        </div>
+      ),
+    },
+    {
+      accessorKey: 'isActive', header: 'Trạng thái',
+      cell: ({ row }) => (
+        <Switch checked={row.original.isActive} onCheckedChange={() => toggleRuleActive(row.original.id)} />
+      ),
+    },
+    {
+      accessorKey: 'lastTriggered', header: 'Lần cuối',
+      cell: ({ row }) => <span className="text-xs text-muted-foreground">{row.original.lastTriggered}</span>,
+    },
+    {
+      id: 'actions', header: '',
+      cell: ({ row }) => (
+        <div className="flex gap-1">
+          <Button variant="ghost" size="sm" className="h-7 px-2"><Pencil className="h-3 w-3" /></Button>
+          <Button variant="ghost" size="sm" className="h-7 px-2 text-destructive hover:text-destructive"
+            onClick={() => { setRules(prev => prev.filter(r => r.id !== row.original.id)); toast.success('Đã xóa rule') }}>
+            <Trash2 className="h-3 w-3" />
+          </Button>
+        </div>
+      ),
+    },
+  ]
+
+  const handleAddRule = () => {
+    if (!newRule.name.trim()) { toast.error('Vui lòng nhập tên rule'); return }
+    const id = `r${rules.length + 1}`
+    setRules(prev => [...prev, {
+      id, name: newRule.name, trigger: newRule.trigger, condition: newRule.condition,
+      channel: newRule.channels, targetType: 'students', templateId: newRule.templateId,
+      isActive: true, lastTriggered: '-',
+    }])
+    toast.success('Đã thêm rule tự động')
+    setAddOpen(false)
+    setWizardStep(0)
+    setNewRule({ name: '', trigger: 'attendance_missed', condition: '', channels: ['app'], templateId: 't1' })
+  }
+
+  const wizardSteps = ['Thông tin', 'Điều kiện', 'Kênh & Template']
+
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center justify-between">
+        <h3 className="text-sm font-medium text-muted-foreground">Quy tắc gửi tự động</h3>
+        <Dialog open={addOpen} onOpenChange={o => { setAddOpen(o); if (!o) setWizardStep(0) }}>
+          <DialogTrigger asChild>
+            <Button size="sm" className="gap-1.5"><Plus className="h-4 w-4" /> Thêm rule</Button>
+          </DialogTrigger>
+          <DialogContent className="max-w-lg">
+            <DialogHeader>
+              <DialogTitle>Thêm rule tự động</DialogTitle>
+              <DialogDescription>Bước {wizardStep + 1}/3: {wizardSteps[wizardStep]}</DialogDescription>
+            </DialogHeader>
+            {/* Step indicator */}
+            <div className="flex items-center gap-2 py-2">
+              {wizardSteps.map((s, i) => (
+                <div key={s} className="flex items-center gap-1">
+                  <div className={cn(
+                    'h-7 w-7 rounded-full flex items-center justify-center text-xs font-medium transition-colors',
+                    i <= wizardStep ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground'
+                  )}>{i + 1}</div>
+                  <span className="text-xs hidden sm:inline">{s}</span>
+                  {i < 2 && <ChevronRight className="h-3 w-3 text-muted-foreground" />}
+                </div>
+              ))}
+            </div>
+
+            <div className="space-y-4 py-2">
+              {wizardStep === 0 && (
+                <>
+                  <div className="space-y-1.5">
+                    <Label>Tên rule</Label>
+                    <Input value={newRule.name} onChange={e => setNewRule(p => ({ ...p, name: e.target.value }))} placeholder="VD: Cảnh báo vắng nhiều" />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label>Trigger</Label>
+                    <Select value={newRule.trigger} onValueChange={v => setNewRule(p => ({ ...p, trigger: v }))}>
+                      <SelectTrigger><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="attendance_missed">Điểm danh vắng quá 3 ngày</SelectItem>
+                        <SelectItem value="low_score">Điểm {'<'} 5</SelectItem>
+                        <SelectItem value="book_due_soon">Sách quá hạn</SelectItem>
+                        <SelectItem value="exam_approaching">Kỳ thi trong 3 ngày</SelectItem>
+                        <SelectItem value="card_expiring">Hạn thẻ TV sắp hết</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </>
+              )}
+              {wizardStep === 1 && (
+                <div className="space-y-1.5">
+                  <Label>Điều kiện</Label>
+                  <Input value={newRule.condition} onChange={e => setNewRule(p => ({ ...p, condition: e.target.value }))} placeholder="VD: Vắng ≥ 3 ngày liên tiếp" />
+                </div>
+              )}
+              {wizardStep === 2 && (
+                <>
+                  <div className="space-y-1.5">
+                    <Label>Kênh gửi</Label>
+                    <div className="flex flex-wrap gap-2">
+                      {CHANNELS.map(ch => (
+                        <label key={ch.id} className={cn(
+                          'flex items-center gap-1.5 rounded border px-2.5 py-1.5 cursor-pointer text-xs',
+                          newRule.channels.includes(ch.id) ? 'border-primary bg-primary/5' : 'border-border'
+                        )}>
+                          <input type="checkbox" checked={newRule.channels.includes(ch.id)}
+                            onChange={() => setNewRule(p => ({
+                              ...p, channels: p.channels.includes(ch.id) ? p.channels.filter(c => c !== ch.id) : [...p.channels, ch.id]
+                            }))} className="h-3 w-3 rounded" />
+                          {ch.label}
+                        </label>
+                      ))}
+                    </div>
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label>Template</Label>
+                    <Select value={newRule.templateId} onValueChange={v => setNewRule(p => ({ ...p, templateId: v }))}>
+                      <SelectTrigger><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        {notificationTemplates.map(t => (
+                          <SelectItem key={t.id} value={t.id}>{t.name}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </>
+              )}
+            </div>
+
+            <DialogFooter>
+              {wizardStep > 0 && (
+                <Button variant="outline" onClick={() => setWizardStep(p => p - 1)}>Quay lại</Button>
+              )}
+              {wizardStep < 2 ? (
+                <Button onClick={() => setWizardStep(p => p + 1)}>Tiếp tục</Button>
+              ) : (
+                <Button onClick={handleAddRule}>Thêm rule</Button>
+              )}
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      </div>
+
+      <DataTable data={rules} columns={ruleColumns} searchable searchPlaceholder="Tìm rule..." />
+    </div>
+  )
+}
+
+// ═══════════════════════ HISTORY ═══════════════════════
+
+function HistorySection() {
+  const totalSent = notificationHistory.filter(h => h.status === 'sent').reduce((a, b) => a + b.targetCount, 0)
+  const totalOpen = notificationHistory.filter(h => h.status === 'sent').reduce((a, b) => a + b.openCount, 0)
+  const totalClick = notificationHistory.filter(h => h.status === 'sent').reduce((a, b) => a + b.clickCount, 0)
+  const openRate = totalSent > 0 ? ((totalOpen / totalSent) * 100).toFixed(1) : '0'
+  const clickRate = totalSent > 0 ? ((totalClick / totalSent) * 100).toFixed(1) : '0'
+
+  const historyColumns: ColumnDef<HistoryItem, unknown>[] = [
+    { accessorKey: 'title', header: 'Tiêu đề', cell: ({ row }) => <span className="font-medium text-sm">{row.original.title}</span> },
+    { accessorKey: 'sender', header: 'Người gửi', cell: ({ row }) => <span className="text-sm">{row.original.sender}</span> },
+    {
+      accessorKey: 'sentAt', header: 'Thời gian',
+      cell: ({ row }) => <span className="text-xs text-muted-foreground">{row.original.sentAt || (row.original as HistoryItem & { scheduledAt?: string }).scheduledAt || '-'}</span>,
+    },
+    { accessorKey: 'targetCount', header: 'Đối tượng', cell: ({ row }) => <span className="text-sm">{row.original.targetCount.toLocaleString()}</span> },
+    {
+      accessorKey: 'channels', header: 'Kênh',
+      cell: ({ row }) => (
+        <div className="flex gap-1">
+          {row.original.channels.map(ch => {
+            const b = channelBadge(ch)
+            return <Badge key={ch} variant={b.variant} className="text-[10px]">{b.label}</Badge>
+          })}
+        </div>
+      ),
+    },
+    {
+      id: 'readRate', header: 'Đã đọc/Tổng',
+      cell: ({ row }) => <span className="text-xs">{row.original.openCount.toLocaleString()}/{row.original.targetCount.toLocaleString()}</span>,
+    },
+    {
+      accessorKey: 'status', header: 'Trạng thái',
+      cell: ({ row }) => {
+        const sb = statusBadge(row.original.status)
+        return <Badge className={sb.className}>{sb.label}</Badge>
+      },
+    },
+    {
+      id: 'actions', header: '',
+      cell: ({ row }) => (
+        <div className="flex gap-1">
+          <Button variant="ghost" size="sm" className="h-7 px-2 text-xs" onClick={() => toast.info(`Chi tiết: ${row.original.title}`)}>
+            <Eye className="h-3 w-3" />
+          </Button>
+          {row.original.status === 'sent' && (
+            <Button variant="ghost" size="sm" className="h-7 px-2 text-xs" onClick={() => toast.success('Đã gửi lại thông báo')}>
+              <RotateCcw className="h-3 w-3" />
+            </Button>
+          )}
+        </div>
+      ),
+    },
+  ]
+
+  return (
+    <div className="space-y-4">
+      {/* Stats bar */}
+      <div className="flex flex-wrap gap-4 rounded-xl border p-4 bg-muted/30">
+        <div className="flex items-center gap-2 text-sm">
+          <Send className="h-4 w-4 text-muted-foreground" />
+          <span className="text-muted-foreground">Đã gửi:</span>
+          <span className="font-semibold">{totalSent.toLocaleString()}</span>
+        </div>
+        <Separator orientation="vertical" className="h-5" />
+        <div className="flex items-center gap-2 text-sm">
+          <Eye className="h-4 w-4 text-muted-foreground" />
+          <span className="text-muted-foreground">Tỷ lệ mở:</span>
+          <span className="font-semibold">{openRate}%</span>
+        </div>
+        <Separator orientation="vertical" className="h-5" />
+        <div className="flex items-center gap-2 text-sm">
+          <Check className="h-4 w-4 text-muted-foreground" />
+          <span className="text-muted-foreground">Tỷ lệ click:</span>
+          <span className="font-semibold">{clickRate}%</span>
+        </div>
+      </div>
+
+      <DataTable data={notificationHistory} columns={historyColumns} searchable searchPlaceholder="Tìm thông báo..." />
+    </div>
+  )
+}
+
+// ═══════════════════════ NOTIFICATION MANAGEMENT ═══════════════════════
+
+function NotificationManagement() {
+  const [subTab, setSubTab] = useState('templates')
+
+  return (
+    <Tabs value={subTab} onValueChange={setSubTab}>
+      <TabsList>
+        <TabsTrigger value="templates" className="gap-1.5"><FileText className="h-3.5 w-3.5" /> Templates</TabsTrigger>
+        <TabsTrigger value="automation" className="gap-1.5"><Settings2 className="h-3.5 w-3.5" /> Tự động</TabsTrigger>
+        <TabsTrigger value="history" className="gap-1.5"><Clock className="h-3.5 w-3.5" /> Lịch sử</TabsTrigger>
+      </TabsList>
+      <TabsContent value="templates" className="mt-4">
+        <TemplatesSection />
+      </TabsContent>
+      <TabsContent value="automation" className="mt-4">
+        <AutomationRulesSection />
+      </TabsContent>
+      <TabsContent value="history" className="mt-4">
+        <HistorySection />
+      </TabsContent>
+    </Tabs>
+  )
+}
+
+// ═══════════════════════ MAIN PAGE ═══════════════════════
+
+export default function ThongBaoPage() {
+  const [mainTab, setMainTab] = useState('compose')
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <h1 className="text-2xl font-bold">Thông báo</h1>
+        <p className="text-muted-foreground text-sm mt-1">Soạn, gửi và quản lý thông báo hệ thống</p>
+      </div>
+
+      <Tabs value={mainTab} onValueChange={setMainTab}>
+        <TabsList>
+          <TabsTrigger value="compose" className="gap-1.5"><Send className="h-3.5 w-3.5" /> Soạn thảo</TabsTrigger>
+          <TabsTrigger value="manage" className="gap-1.5"><Settings2 className="h-3.5 w-3.5" /> Quản lý</TabsTrigger>
+        </TabsList>
+        <TabsContent value="compose" className="mt-6">
+          <NotificationComposer />
+        </TabsContent>
+        <TabsContent value="manage" className="mt-6">
+          <NotificationManagement />
+        </TabsContent>
+      </Tabs>
+    </div>
+  )
+}

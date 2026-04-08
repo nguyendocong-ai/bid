@@ -1,0 +1,8 @@
+{
+  "id": "59",
+  "subject": "Re-run admin tests 04+05 và fix SKIP confidence badge",
+  "description": "Chạy lại run_admin_04_05_tests.mjs, ghi lại kết quả, fix SKIP TC-ADM-063/064/065 bằng cách thêm mock data có confidence thấp hơn vào mockAttendance",
+  "status": "completed",
+  "blocks": [],
+  "blockedBy": []
+}

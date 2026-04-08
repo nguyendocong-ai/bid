@@ -1,0 +1,1299 @@
+     1→---
+     2→title: "WF-09b: Thư viện số – Cổng thông tin & Tra cứu OPAC"
+     3→cluster: "Digital Library - Portal & OPAC"
+     4→updated: 2026-03-11
+     5→---
+     6→
+     7→# WF-09b: Thư viện số – Cổng thông tin & Tra cứu OPAC
+     8→
+     9→## Tổng quan module
+    10→
+    11→Module **Thư viện số – Cổng thông tin & OPAC** cung cấp hai nhóm chức năng chính:
+    12→
+    13→1. **Quản lý nội dung Portal** (dành cho Thủ thư / Admin): cập nhật thông tin trang thư viện, đăng tin tức – sự kiện.
+    14→2. **Tra cứu công khai** (dành cho Bạn đọc / Học sinh / Giáo viên): trang chủ Portal, tìm kiếm & lọc tài liệu vật lý (OPAC), tài liệu điện tử và đọc online.
+    15→
+    16→### Danh sách màn hình
+    17→
+    18→| Mã | Tên màn hình | Nhóm |
+    19→|----|-------------|------|
+    20→| SCR-09b-001 | Danh mục nội dung thông tin thư viện (Admin) | A – Quản lý nội dung |
+    21→| SCR-09b-002 | Thêm / Sửa nội dung thông tin thư viện | A – Quản lý nội dung |
+    22→| SCR-09b-003 | Xác nhận xóa nội dung (Modal) | A – Quản lý nội dung |
+    23→| SCR-09b-004 | Danh sách tin tức – sự kiện (Admin) | A – Quản lý nội dung |
+    24→| SCR-09b-005 | Thêm / Sửa tin tức – sự kiện | A – Quản lý nội dung |
+    25→| SCR-09b-006 | Xác nhận xóa tin tức (Modal) | A – Quản lý nội dung |
+    26→| SCR-09b-010 | Trang chủ thư viện điện tử (Portal Public) | B – Portal công khai |
+    27→| SCR-09b-011 | Trang chi tiết bài viết / tin tức | B – Portal công khai |
+    28→| SCR-09b-020 | OPAC – Tìm kiếm & Danh sách tài liệu | C – OPAC |
+    29→| SCR-09b-021 | OPAC – Chi tiết tài liệu vật lý | C – OPAC |
+    30→| SCR-09b-030 | Danh sách tài liệu điện tử | D – Tài liệu điện tử |
+    31→| SCR-09b-031 | Chi tiết tài liệu điện tử | D – Tài liệu điện tử |
+    32→| SCR-09b-032 | Trình đọc tài liệu online (Viewer) | D – Tài liệu điện tử |
+    33→
+    34→---
+    35→
+    36→## Phần A: Quản lý nội dung Portal (Admin)
+    37→
+    38→---
+    39→
+    40→### SCR-09b-001 — Danh mục nội dung thông tin thư viện
+    41→
+    42→#### Mô tả
+    43→Màn hình quản lý trung tâm cho Thủ thư / Admin. Hiển thị toàn bộ danh mục bài viết / nội dung tĩnh đang được đăng tải trên trang thư viện (Giới thiệu, Hướng dẫn mượn–trả, Nội quy, Liên hệ, v.v.). Hỗ trợ thêm mới, chỉnh sửa, xóa và thay đổi trạng thái hiển thị.
+    44→
+    45→#### Actors
+    46→- **Thủ thư / Admin thư viện** — xem, tìm kiếm, thêm, sửa, xóa, ẩn/hiện nội dung.
+    47→
+    48→#### ASCII Wireframe
+    49→
+    50→```
+    51→┌─────────────────────────────────────────────────────────────────────────────────────┐
+    52→│  [≡] LOGO   Thư viện số                        [🔔] [👤 Nguyễn Thị B – Thủ thư ▾] │
+    53→├─────────────────────────────────────────────────────────────────────────────────────┤
+    54→│  Thư viện số › Cổng thông tin › Nội dung trang thư viện                             │
+    55→├─────────────────────────────────────────────────────────────────────────────────────┤
+    56→│                                                                                     │
+    57→│  ╔══════════════════════════════════════════════════════════════════════════════╗   │
+    58→│  ║  THÔNG TIN TRANG THƯ VIỆN                                                    ║   │
+    59→│  ╠══════════════════════════════════════════════════════════════════════════════╣   │
+    60→│  ║                                                                              ║   │
+    61→│  ║  ┌─── BỘ LỌC & TÌM KIẾM ────────────────────────────────────────────────┐  ║   │
+    62→│  ║  │  🔍 [Nhập tiêu đề nội dung...                    ]  [Tìm kiếm]       │  ║   │
+    63→│  ║  │                                                                      │  ║   │
+    64→│  ║  │  Danh mục: [Tất cả ▾]   Trạng thái: [Tất cả ▾]                       │  ║   │
+    65→│  ║  │  (Giới thiệu | Hướng dẫn | Nội quy | Liên hệ | Khác)                 │  ║   │
+    66→│  ║  │  (Đang hiển thị | Đã ẩn)                                              │  ║   │
+    67→│  ║  └──────────────────────────────────────────────────────────────────────┘  ║   │
+    68→│  ║                                                                              ║   │
+    69→│  ║  ┌─── TOOLBAR ──────────────────────────────────────────────────────────┐  ║   │
+    70→│  ║  │  [+ Thêm nội dung mới]                    Tổng: 12 nội dung          │  ║   │
+    71→│  ║  └──────────────────────────────────────────────────────────────────────┘  ║   │
+    72→│  ║                                                                              ║   │
+    73→│  ║  ┌─── BẢNG DANH MỤC NỘI DUNG ───────────────────────────────────────────┐  ║   │
+    74→│  ║  │  #  │ Tiêu đề                   │ Danh mục    │ Trạng thái │ Hành động│  ║   │
+    75→│  ║  ├─────┼───────────────────────────┼─────────────┼────────────┼──────────┤  ║   │
+    76→│  ║  │  1  │ Giới thiệu thư viện       │ Giới thiệu  │ ● Hiển thị │ [✎][🗑] │  ║   │
+    77→│  ║  │  2  │ Hướng dẫn mượn – trả sách │ Hướng dẫn   │ ● Hiển thị │ [✎][🗑] │  ║   │
+    78→│  ║  │  3  │ Nội quy thư viện          │ Nội quy     │ ● Hiển thị │ [✎][🗑] │  ║   │
+    79→│  ║  │  4  │ Danh sách sách mới 2025   │ Giới thiệu  │ ○ Đã ẩn    │ [✎][🗑] │  ║   │
+    80→│  ║  │  5  │ Thông tin liên hệ         │ Liên hệ     │ ● Hiển thị │ [✎][🗑] │  ║   │
+    81→│  ║  │  6  │ Lịch mở cửa thư viện      │ Thông báo   │ ● Hiển thị │ [✎][🗑] │  ║   │
+    82→│  ║  │  ...                                                                  │  ║   │
+    83→│  ║  ├─────────────────────────────────────────────────────────────────────┤  ║   │
+    84→│  ║  │  Hiển thị: [10 ▾] bản ghi / trang          ← 1  2 →                 │  ║   │
+    85→│  ║  └──────────────────────────────────────────────────────────────────────┘  ║   │
+    86→│  ║                                                                              ║   │
+    87→│  ╚══════════════════════════════════════════════════════════════════════════════╝   │
+    88→│                                                                                     │
+    89→└─────────────────────────────────────────────────────────────────────────────────────┘
+    90→
+    91→  Chú thích: ● Hiển thị (màu xanh)  ○ Đã ẩn (màu xám)
+    92→  [✎] = Sửa nội dung → SCR-09b-002
+    93→  [🗑] = Xóa → mở Modal SCR-09b-003
+    94→```
+    95→
+    96→#### Components
+    97→| Component | Mô tả |
+    98→|-----------|-------|
+    99→| `PageHeader` | Breadcrumb + tiêu đề module |
+   100→| `SearchInput` | Tìm kiếm theo tiêu đề nội dung |
+   101→| `CategoryFilter` | Dropdown lọc theo danh mục trang |
+   102→| `StatusFilter` | Dropdown lọc Hiển thị / Đã ẩn |
+   103→| `AddContentBtn` | Nút mở form thêm mới → SCR-09b-002 |
+   104→| `ContentTable` | Bảng hiển thị nội dung với badge trạng thái |
+   105→| `StatusBadge` | Pill màu xanh/xám thể hiện trạng thái |
+   106→| `RowActions` | Icon [✎] Sửa / [🗑] Xóa inline |
+   107→| `Pagination` | Phân trang + số bản ghi/trang |
+   108→
+   109→#### Flow điều hướng
+   110→```
+   111→SCR-09b-001
+   112→ ├─[+ Thêm nội dung mới]──────────────────→ SCR-09b-002 (mode: CREATE)
+   113→ ├─[✎ Sửa] trên dòng bất kỳ──────────────→ SCR-09b-002 (mode: EDIT, pre-filled)
+   114→ └─[🗑 Xóa] trên dòng bất kỳ─────────────→ SCR-09b-003 (Modal xác nhận xóa)
+   115→```
+   116→
+   117→#### Business Rules
+   118→| # | Quy tắc |
+   119→|---|---------|
+   120→| BR-01 | Chỉ Thủ thư / Admin thư viện mới có quyền truy cập màn hình này |
+   121→| BR-02 | Nội dung có trạng thái "Đã ẩn" không hiển thị trên Portal công khai |
+   122→| BR-03 | Không thể xóa nội dung đang có trạng thái "Hiển thị" — cần ẩn trước |
+   123→| BR-04 | Mỗi danh mục giữ thứ tự hiển thị (sort_order) có thể kéo-thả sắp xếp |
+   124→
+   125→#### API
+   126→| Method | Endpoint | Mô tả |
+   127→|--------|----------|-------|
+   128→| `GET` | `/api/library/portal/contents` | Lấy danh sách nội dung (filter, paginate) |
+   129→| `DELETE` | `/api/library/portal/contents/{id}` | Xóa nội dung theo ID |
+   130→| `PATCH` | `/api/library/portal/contents/{id}/status` | Thay đổi trạng thái hiển thị |
+   131→
+   132→---
+   133→
+   134→### SCR-09b-002 — Thêm / Sửa nội dung thông tin thư viện
+   135→
+   136→#### Mô tả
+   137→Form đa trường cho phép Thủ thư nhập hoặc chỉnh sửa một bài viết / nội dung tĩnh. Bao gồm tiêu đề, danh mục, nội dung soạn thảo rich-text, ảnh đại diện và trạng thái xuất bản.
+   138→
+   139→#### Actors
+   140→- **Thủ thư / Admin thư viện** — soạn thảo và lưu nội dung.
+   141→
+   142→#### ASCII Wireframe
+   143→
+   144→```
+   145→┌─────────────────────────────────────────────────────────────────────────────────────┐
+   146→│  [≡] LOGO   Thư viện số                        [🔔] [👤 Nguyễn Thị B – Thủ thư ▾] │
+   147→├─────────────────────────────────────────────────────────────────────────────────────┤
+   148→│  Thư viện số › Nội dung trang thư viện › Thêm mới nội dung                          │
+   149→├─────────────────────────────────────────────────────────────────────────────────────┤
+   150→│                                                                                     │
+   151→│  ╔══════════════════════════════════════════════════════════════════════════════╗   │
+   152→│  ║  THÊM MỚI NỘI DUNG THÔNG TIN THƯ VIỆN                                       ║   │
+   153→│  ╠══════════════════════════════════════════════════════════════════════════════╣   │
+   154→│  ║                                                                              ║   │
+   155→│  ║  ┌──────────────────────────────────────────────────────────────────────┐  ║   │
+   156→│  ║  │  Tiêu đề *                                                           │  ║   │
+   157→│  ║  │  [                                                              ]    │  ║   │
+   158→│  ║  │                                                                      │  ║   │
+   159→│  ║  │  Danh mục *                     Trạng thái *                        │  ║   │
+   160→│  ║  │  [Chọn danh mục ▾]              [● Hiển thị ▾]                      │  ║   │
+   161→│  ║  │  (Giới thiệu / Hướng dẫn /      (Hiển thị | Đã ẩn)                  │  ║   │
+   162→│  ║  │   Nội quy / Liên hệ / Khác)                                          │  ║   │
+   163→│  ║  │                                                                      │  ║   │
+   164→│  ║  │  Thứ tự hiển thị                                                     │  ║   │
+   165→│  ║  │  [  1  ]                                                             │  ║   │
+   166→│  ║  │                                                                      │  ║   │
+   167→│  ║  │  Ảnh đại diện                                                        │  ║   │
+   168→│  ║  │  ┌────────────────────────────────────┐                              │  ║   │
+   169→│  ║  │  │  📷  Kéo thả ảnh vào đây           │  [Chọn file]                │  ║   │
+   170→│  ║  │  │      hoặc nhấn Chọn file           │                              │  ║   │
+   171→│  ║  │  │      (PNG, JPG – tối đa 2MB)       │                              │  ║   │
+   172→│  ║  │  └────────────────────────────────────┘                              │  ║   │
+   173→│  ║  │                                                                      │  ║   │
+   174→│  ║  │  Nội dung *                                                          │  ║   │
+   175→│  ║  │  ┌────────────────────────────────────────────────────────────────┐  │  ║   │
+   176→│  ║  │  │ [B] [I] [U] [H1] [H2] [•List] [1.List] [🔗] [🖼] [──]         │  │  ║   │
+   177→│  ║  │  ├────────────────────────────────────────────────────────────────┤  │  ║   │
+   178→│  ║  │  │                                                                │  │  ║   │
+   179→│  ║  │  │  (Vùng soạn thảo rich-text – min 200px height)                 │  │  ║   │
+   180→│  ║  │  │                                                                │  │  ║   │
+   181→│  ║  │  │                                                                │  │  ║   │
+   182→│  ║  │  │                                                                │  │  ║   │
+   183→│  ║  │  └────────────────────────────────────────────────────────────────┘  │  ║   │
+   184→│  ║  │                                                                      │  ║   │
+   185→│  ║  │  Tệp đính kèm (tuỳ chọn)                                            │  ║   │
+   186→│  ║  │  [📎 Thêm tệp đính kèm]  ← PDF, DOC, tối đa 10MB                   │  ║   │
+   187→│  ║  │                                                                      │  ║   │
+   188→│  ║  └──────────────────────────────────────────────────────────────────────┘  ║   │
+   189→│  ║                                                                              ║   │
+   190→│  ║  ┌── VALIDATION ERRORS (hiện khi có lỗi) ──────────────────────────────┐  ║   │
+   191→│  ║  │  ⚠ Tiêu đề không được để trống                                      │  ║   │
+   192→│  ║  │  ⚠ Vui lòng chọn danh mục                                           │  ║   │
+   193→│  ║  └──────────────────────────────────────────────────────────────────────┘  ║   │
+   194→│  ║                                                                              ║   │
+   195→│  ║                         [Hủy]          [💾 Lưu nội dung]                    ║   │
+   196→│  ║                                                                              ║   │
+   197→│  ╚══════════════════════════════════════════════════════════════════════════════╝   │
+   198→│                                                                                     │
+   199→└─────────────────────────────────────────────────────────────────────────────────────┘
+   200→
+   201→  Chế độ Sửa: Form pre-fill từ dữ liệu hiện có, tiêu đề trang đổi thành
+   202→              "Chỉnh sửa nội dung: [Tiêu đề bài viết]"
+   203→```
+   204→
+   205→#### Components
+   206→| Component | Mô tả |
+   207→|-----------|-------|
+   208→| `FormField` | Wrapper label + input + error message |
+   209→| `TextInput` | Nhập tiêu đề (required, max 255 ký tự) |
+   210→| `CategorySelect` | Dropdown chọn danh mục trang |
+   211→| `StatusSelect` | Dropdown Hiển thị / Đã ẩn |
+   212→| `NumberInput` | Thứ tự hiển thị (số nguyên dương) |
+   213→| `ImageUploader` | Drag-and-drop + preview ảnh đại diện |
+   214→| `RichTextEditor` | Editor WYSIWYG (TipTap / CKEditor) với toolbar |
+   215→| `FileAttachment` | Upload tệp đính kèm, hiển thị danh sách tệp đã đính |
+   216→| `ValidationBanner` | Hiển thị danh sách lỗi khi Submit thất bại |
+   217→| `CancelBtn` | Quay lại SCR-09b-001, không lưu |
+   218→| `SaveBtn` | Submit form, gọi API tạo/cập nhật |
+   219→
+   220→#### Flow điều hướng
+   221→```
+   222→SCR-09b-002 (CREATE / EDIT)
+   223→ ├─[Lưu nội dung] → validate → lỗi: hiện ValidationBanner (stay)
+   224→ │                           → thành công: toast "Lưu thành công" → SCR-09b-001
+   225→ └─[Hủy]──────────────────────────────────────────────────────────→ SCR-09b-001
+   226→```
+   227→
+   228→#### Business Rules
+   229→| # | Quy tắc |
+   230→|---|---------|
+   231→| BR-01 | Tiêu đề và Danh mục là bắt buộc; Nội dung rich-text không được rỗng |
+   232→| BR-02 | Ảnh đại diện tối đa 2 MB, định dạng PNG/JPG/WEBP |
+   233→| BR-03 | Thứ tự hiển thị phải là số nguyên dương, mặc định là số cuối + 1 |
+   234→| BR-04 | Khi lưu thành công ở chế độ EDIT, cập nhật `updated_at` và `updated_by` |
+   235→
+   236→#### API
+   237→| Method | Endpoint | Mô tả |
+   238→|--------|----------|-------|
+   239→| `POST` | `/api/library/portal/contents` | Tạo mới nội dung |
+   240→| `PUT` | `/api/library/portal/contents/{id}` | Cập nhật nội dung |
+   241→| `GET` | `/api/library/portal/contents/{id}` | Lấy chi tiết (chế độ EDIT) |
+   242→| `POST` | `/api/library/portal/contents/upload-image` | Upload ảnh đại diện |
+   243→
+   244→---
+   245→
+   246→### SCR-09b-003 — Modal xác nhận xóa nội dung
+   247→
+   248→#### Mô tả
+   249→Modal cảnh báo xuất hiện khi người dùng nhấn [🗑 Xóa] trên danh sách. Yêu cầu xác nhận trước khi thực hiện xóa vĩnh viễn.
+   250→
+   251→#### ASCII Wireframe
+   252→
+   253→```
+   254→  ┌──────────────────────────────────────────────┐
+   255→  │  ⚠ Xác nhận xóa nội dung                    │
+   256→  ├──────────────────────────────────────────────┤
+   257→  │                                              │
+   258→  │  Bạn có chắc chắn muốn xóa nội dung:        │
+   259→  │                                              │
+   260→  │  "Hướng dẫn mượn – trả sách"                │
+   261→  │                                              │
+   262→  │  Hành động này không thể hoàn tác.           │
+   263→  │                                              │
+   264→  │              [Hủy]    [🗑 Xóa]              │
+   265→  │                                              │
+   266→  └──────────────────────────────────────────────┘
+   267→```
+   268→
+   269→#### Business Rules
+   270→| # | Quy tắc |
+   271→|---|---------|
+   272→| BR-01 | Chỉ xóa được nội dung có trạng thái "Đã ẩn" |
+   273→| BR-02 | Sau khi xóa, reload danh sách SCR-09b-001 và hiện toast "Xóa thành công" |
+   274→
+   275→#### API
+   276→| Method | Endpoint | Mô tả |
+   277→|--------|----------|-------|
+   278→| `DELETE` | `/api/library/portal/contents/{id}` | Xóa nội dung |
+   279→
+   280→---
+   281→
+   282→### SCR-09b-004 — Danh sách tin tức – sự kiện (Admin)
+   283→
+   284→#### Mô tả
+   285→Màn hình quản lý toàn bộ tin tức và sự kiện đăng trên trang thư viện. Hỗ trợ lọc theo danh mục (Tin tức / Sự kiện), trạng thái và khoảng thời gian đăng.
+   286→
+   287→#### Actors
+   288→- **Thủ thư / Admin thư viện** — xem, thêm, sửa, xóa, ẩn/hiện tin tức.
+   289→
+   290→#### ASCII Wireframe
+   291→
+   292→```
+   293→┌─────────────────────────────────────────────────────────────────────────────────────┐
+   294→│  [≡] LOGO   Thư viện số                        [🔔] [👤 Nguyễn Thị B – Thủ thư ▾] │
+   295→├─────────────────────────────────────────────────────────────────────────────────────┤
+   296→│  Thư viện số › Cổng thông tin › Tin tức – Sự kiện                                   │
+   297→├─────────────────────────────────────────────────────────────────────────────────────┤
+   298→│                                                                                     │
+   299→│  ╔══════════════════════════════════════════════════════════════════════════════╗   │
+   300→│  ║  TIN TỨC – SỰ KIỆN                                                           ║   │
+   301→│  ╠══════════════════════════════════════════════════════════════════════════════╣   │
+   302→│  ║                                                                              ║   │
+   303→│  ║  ┌─── BỘ LỌC ───────────────────────────────────────────────────────────┐  ║   │
+   304→│  ║  │  🔍 [Nhập tiêu đề tin tức...                      ]  [Tìm kiếm]     │  ║   │
+   305→│  ║  │                                                                      │  ║   │
+   306→│  ║  │  Loại:  [Tất cả ▾]       Trạng thái: [Tất cả ▾]                      │  ║   │
+   307→│  ║  │         (Tin tức | Sự kiện)            (Hiển thị | Đã ẩn | Nháp)     │  ║   │
+   308→│  ║  │                                                                      │  ║   │
+   309→│  ║  │  Từ ngày: [dd/mm/yyyy 📅]   Đến ngày: [dd/mm/yyyy 📅]                │  ║   │
+   310→│  ║  └──────────────────────────────────────────────────────────────────────┘  ║   │
+   311→│  ║                                                                              ║   │
+   312→│  ║  ┌─── TOOLBAR ──────────────────────────────────────────────────────────┐  ║   │
+   313→│  ║  │  [+ Thêm tin tức mới]                     Tổng: 28 bài              │  ║   │
+   314→│  ║  └──────────────────────────────────────────────────────────────────────┘  ║   │
+   315→│  ║                                                                              ║   │
+   316→│  ║  ┌─── BẢNG TIN TỨC ─────────────────────────────────────────────────────┐  ║   │
+   317→│  ║  │  # │ Tiêu đề                        │ Loại    │ Ngày đăng  │ Trạng thái │ Hành động │  ║   │
+   318→│  ║  ├────┼────────────────────────────────┼─────────┼────────────┼────────────┼───────────┤  ║   │
+   319→│  ║  │  1 │ Khai mạc tuần lễ đọc sách 2025 │ Sự kiện │ 10/03/2026 │ ● Hiển thị │ [✎][🗑]  │  ║   │
+   320→│  ║  │  2 │ Thư viện nhập 200 đầu sách mới │ Tin tức │ 08/03/2026 │ ● Hiển thị │ [✎][🗑]  │  ║   │
+   321→│  ║  │  3 │ Cuộc thi Đại sứ đọc sách 2026  │ Sự kiện │ 05/03/2026 │ ○ Nháp     │ [✎][🗑]  │  ║   │
+   322→│  ║  │  4 │ Hướng dẫn mượn sách online     │ Tin tức │ 01/03/2026 │ ● Hiển thị │ [✎][🗑]  │  ║   │
+   323→│  ║  │  5 │ Thông báo lịch nghỉ Tết 2026   │ Tin tức │ 15/01/2026 │ ○ Đã ẩn    │ [✎][🗑]  │  ║   │
+   324→│  ║  │  ...                                                                  │  ║   │
+   325→│  ║  ├─────────────────────────────────────────────────────────────────────┤  ║   │
+   326→│  ║  │  Hiển thị: [10 ▾] bản ghi / trang          ← 1  2  3 →              │  ║   │
+   327→│  ║  └──────────────────────────────────────────────────────────────────────┘  ║   │
+   328→│  ║                                                                              ║   │
+   329→│  ╚══════════════════════════════════════════════════════════════════════════════╝   │
+   330→│                                                                                     │
+   331→└─────────────────────────────────────────────────────────────────────────────────────┘
+   332→
+   333→  Trạng thái: ● Hiển thị (xanh)  ○ Nháp (vàng)  ○ Đã ẩn (xám)
+   334→```
+   335→
+   336→#### Components
+   337→| Component | Mô tả |
+   338→|-----------|-------|
+   339→| `SearchInput` | Tìm theo tiêu đề tin tức |
+   340→| `TypeFilter` | Dropdown Tin tức / Sự kiện |
+   341→| `StatusFilter` | Dropdown Hiển thị / Nháp / Đã ẩn |
+   342→| `DateRangePicker` | Bộ chọn khoảng ngày đăng |
+   343→| `AddNewsBtn` | Mở SCR-09b-005 (mode: CREATE) |
+   344→| `NewsTable` | Bảng với badge loại + trạng thái |
+   345→| `TypeBadge` | Tag phân biệt Tin tức / Sự kiện |
+   346→| `StatusBadge` | Pill màu theo trạng thái |
+   347→| `RowActions` | [✎] Sửa / [🗑] Xóa |
+   348→| `Pagination` | Phân trang |
+   349→
+   350→#### Flow điều hướng
+   351→```
+   352→SCR-09b-004
+   353→ ├─[+ Thêm tin tức mới]──────────────→ SCR-09b-005 (mode: CREATE)
+   354→ ├─[✎ Sửa]──────────────────────────→ SCR-09b-005 (mode: EDIT, pre-filled)
+   355→ └─[🗑 Xóa]─────────────────────────→ SCR-09b-006 (Modal xác nhận xóa)
+   356→```
+   357→
+   358→#### Business Rules
+   359→| # | Quy tắc |
+   360→|---|---------|
+   361→| BR-01 | Tin tức ở trạng thái "Nháp" chỉ hiển thị cho Admin, không công khai |
+   362→| BR-02 | Bài có trạng thái "Hiển thị" xuất hiện trên Portal và được đánh dấu "Mới" trong 7 ngày kể từ ngày đăng |
+   363→| BR-03 | Không thể xóa bài đang ở trạng thái "Hiển thị" — cần ẩn trước |
+   364→
+   365→#### API
+   366→| Method | Endpoint | Mô tả |
+   367→|--------|----------|-------|
+   368→| `GET` | `/api/library/news` | Lấy danh sách tin tức (filter, paginate) |
+   369→| `DELETE` | `/api/library/news/{id}` | Xóa tin tức |
+   370→| `PATCH` | `/api/library/news/{id}/status` | Đổi trạng thái |
+   371→
+   372→---
+   373→
+   374→### SCR-09b-005 — Thêm / Sửa tin tức – sự kiện
+   375→
+   376→#### Mô tả
+   377→Form soạn thảo tin tức / sự kiện. Ngoài tiêu đề và nội dung, có các trường đặc thù cho sự kiện: ngày tổ chức, địa điểm, ảnh banner.
+   378→
+   379→#### Actors
+   380→- **Thủ thư / Admin thư viện**.
+   381→
+   382→#### ASCII Wireframe
+   383→
+   384→```
+   385→┌─────────────────────────────────────────────────────────────────────────────────────┐
+   386→│  [≡] LOGO   Thư viện số                        [🔔] [👤 Nguyễn Thị B – Thủ thư ▾] │
+   387→├─────────────────────────────────────────────────────────────────────────────────────┤
+   388→│  Thư viện số › Tin tức – Sự kiện › Thêm mới                                         │
+   389→├─────────────────────────────────────────────────────────────────────────────────────┤
+   390→│                                                                                     │
+   391→│  ╔══════════════════════════════════════════════════════════════════════════════╗   │
+   392→│  ║  THÊM MỚI TIN TỨC – SỰ KIỆN                                                  ║   │
+   393→│  ╠══════════════════════════════════════════════════════════════════════════════╣   │
+   394→│  ║                                                                              ║   │
+   395→│  ║  ┌──────────────────────────────────────────────────────────────────────┐  ║   │
+   396→│  ║  │  Tiêu đề *                                                           │  ║   │
+   397→│  ║  │  [                                                              ]    │  ║   │
+   398→│  ║  │                                                                      │  ║   │
+   399→│  ║  │  Loại *                          Trạng thái *                        │  ║   │
+   400→│  ║  │  ○ Tin tức  ● Sự kiện            [Nháp ▾]                            │  ║   │
+   401→│  ║  │                                  (Nháp | Hiển thị | Đã ẩn)           │  ║   │
+   402→│  ║  │                                                                      │  ║   │
+   403→│  ║  │  ─── CHỈ HIỆN KHI CHỌN "SỰ KIỆN" ────────────────────────────────  │  ║   │
+   404→│  ║  │  Ngày tổ chức *                  Địa điểm                            │  ║   │
+   405→│  ║  │  [dd/mm/yyyy 📅]                 [Hội trường thư viện...        ]    │  ║   │
+   406→│  ║  │  ────────────────────────────────────────────────────────────────── │  ║   │
+   407→│  ║  │                                                                      │  ║   │
+   408→│  ║  │  Ảnh banner *                                                        │  ║   │
+   409→│  ║  │  ┌────────────────────────────────────┐                              │  ║   │
+   410→│  ║  │  │  🖼  Kéo thả ảnh hoặc [Chọn file] │  Tỉ lệ khuyến nghị: 16:9   │  ║   │
+   411→│  ║  │  │     (PNG, JPG – tối đa 3MB)       │                              │  ║   │
+   412→│  ║  │  └────────────────────────────────────┘                              │  ║   │
+   413→│  ║  │                                                                      │  ║   │
+   414→│  ║  │  Mô tả ngắn (excerpt)                                                │  ║   │
+   415→│  ║  │  [                                                              ]    │  ║   │
+   416→│  ║  │  (Hiển thị ở trang chủ Portal, tối đa 200 ký tự)                     │  ║   │
+   417→│  ║  │                                                                      │  ║   │
+   418→│  ║  │  Nội dung đầy đủ *                                                   │  ║   │
+   419→│  ║  │  ┌────────────────────────────────────────────────────────────────┐  │  ║   │
+   420→│  ║  │  │ [B] [I] [U] [H1] [H2] [H3] [•] [1.] [🔗] [🖼] [📹] [──]      │  │  ║   │
+   421→│  ║  │  ├────────────────────────────────────────────────────────────────┤  │  ║   │
+   422→│  ║  │  │                                                                │  │  ║   │
+   423→│  ║  │  │  (Vùng soạn thảo rich-text)                                    │  │  ║   │
+   424→│  ║  │  │                                                                │  │  ║   │
+   425→│  ║  │  └────────────────────────────────────────────────────────────────┘  │  ║   │
+   426→│  ║  │                                                                      │  ║   │
+   427→│  ║  │  Từ khóa SEO (tags)                                                  │  ║   │
+   428→│  ║  │  [đọc sách ×] [thư viện ×] [+ Thêm tag]                             │  ║   │
+   429→│  ║  └──────────────────────────────────────────────────────────────────────┘  ║   │
+   430→│  ║                                                                              ║   │
+   431→│  ║                     [Hủy]    [Lưu nháp]    [✅ Đăng bài]                   ║   │
+   432→│  ║                                                                              ║   │
+   433→│  ╚══════════════════════════════════════════════════════════════════════════════╝   │
+   434→│                                                                                     │
+   435→└─────────────────────────────────────────────────────────────────────────────────────┘
+   436→```
+   437→
+   438→#### Components
+   439→| Component | Mô tả |
+   440→|-----------|-------|
+   441→| `TextInput` | Tiêu đề bài viết (required) |
+   442→| `RadioGroup` | Chọn loại: Tin tức / Sự kiện |
+   443→| `StatusSelect` | Nháp / Hiển thị / Đã ẩn |
+   444→| `ConditionalSection` | Nhóm trường Ngày tổ chức + Địa điểm (chỉ hiện khi chọn Sự kiện) |
+   445→| `DatePicker` | Chọn ngày tổ chức sự kiện |
+   446→| `ImageUploader` | Upload ảnh banner với preview |
+   447→| `TextArea` | Mô tả ngắn / excerpt |
+   448→| `RichTextEditor` | Nội dung đầy đủ |
+   449→| `TagInput` | Nhập và quản lý tag SEO |
+   450→| `DraftBtn` | Lưu ở trạng thái Nháp |
+   451→| `PublishBtn` | Lưu và chuyển trạng thái thành Hiển thị |
+   452→
+   453→#### API
+   454→| Method | Endpoint | Mô tả |
+   455→|--------|----------|-------|
+   456→| `POST` | `/api/library/news` | Tạo tin tức mới |
+   457→| `PUT` | `/api/library/news/{id}` | Cập nhật tin tức |
+   458→| `GET` | `/api/library/news/{id}` | Lấy chi tiết (mode EDIT) |
+   459→
+   460→---
+   461→
+   462→### SCR-09b-006 — Modal xác nhận xóa tin tức
+   463→
+   464→#### ASCII Wireframe
+   465→
+   466→```
+   467→  ┌──────────────────────────────────────────────┐
+   468→  │  ⚠ Xác nhận xóa tin tức                     │
+   469→  ├──────────────────────────────────────────────┤
+   470→  │                                              │
+   471→  │  Bạn có chắc muốn xóa tin tức:              │
+   472→  │                                              │
+   473→  │  "Khai mạc tuần lễ đọc sách 2025"           │
+   474→  │                                              │
+   475→  │  Thao tác này không thể hoàn tác.            │
+   476→  │                                              │
+   477→  │              [Hủy]    [🗑 Xóa]              │
+   478→  │                                              │
+   479→  └──────────────────────────────────────────────┘
+   480→```
+   481→
+   482→#### API
+   483→| Method | Endpoint | Mô tả |
+   484→|--------|----------|-------|
+   485→| `DELETE` | `/api/library/news/{id}` | Xóa tin tức theo ID |
+   486→
+   487→---
+   488→
+   489→## Phần B: Trang chủ Portal thư viện (Public)
+   490→
+   491→---
+   492→
+   493→### SCR-09b-010 — Trang chủ thư viện điện tử
+   494→
+   495→#### Mô tả
+   496→Trang chủ công khai của Portal thư viện THPT Quốc Học Huế. Không yêu cầu đăng nhập. Gồm header với thanh tìm kiếm nhanh, banner tin tức nổi bật, section tài liệu mới nhất, lịch sự kiện và footer liên hệ.
+   497→
+   498→#### Actors
+   499→- **Bạn đọc / Học sinh / Giáo viên** — truy cập tự do, không cần đăng nhập.
+   500→- **Bạn đọc đã đăng nhập** — xem thêm tính năng Đặt mượn, Đọc online.
+   501→
+   502→#### ASCII Wireframe
+   503→
+   504→```
+   505→┌──────────────────────────────────────────────────────────────────────────────────────┐
+   506→│  ╔════════════════════════════════════════════════════════════════════════════════╗  │
+   507→│  ║  [🏫 Logo]  THƯ VIỆN ĐIỆN TỬ – THPT QUỐC HỌC HUẾ           [Đăng nhập]     ║  │
+   508→│  ║  ─────────────────────────────────────────────────────────────────────────── ║  │
+   509→│  ║  Trang chủ │ Tài liệu │ Tài liệu điện tử │ Tin tức & Sự kiện │ Liên hệ     ║  │
+   510→│  ╚════════════════════════════════════════════════════════════════════════════════╝  │
+   511→│                                                                                      │
+   512→│  ┌──────────────────────────────── HERO / SEARCH ────────────────────────────────┐  │
+   513→│  │                                                                                │  │
+   514→│  │         TÌM KIẾM TÀI LIỆU THƯ VIỆN                                            │  │
+   515→│  │                                                                                │  │
+   516→│  │   🔍 [Nhập tên sách, tác giả, từ khóa...                      ]  [Tìm]        │  │
+   517→│  │                                                                                │  │
+   518→│  │   ○ Tất cả    ○ Sách in    ○ Tạp chí    ○ Tài liệu điện tử                    │  │
+   519→│  │                                                                                │  │
+   520→│  │   Tìm kiếm phổ biến: [Văn học] [Toán nâng cao] [Lịch sử VN] [Tiếng Anh]      │  │
+   521→│  │                                                                                │  │
+   522→│  └────────────────────────────────────────────────────────────────────────────────┘  │
+   523→│                                                                                      │
+   524→│  ┌──── TIN TỨC NỔI BẬT ───────────────────┐  ┌──── TÀI LIỆU MỚI NHẤT ──────────┐  │
+   525→│  │                                         │  │                                  │  │
+   526→│  │  ┌─────────────────────────────────┐    │  │  ┌──────┐  ┌──────┐  ┌──────┐   │  │
+   527→│  │  │  [🖼 Ảnh banner sự kiện lớn]    │    │  │  │ 📚   │  │ 📚   │  │ 📚   │   │  │
+   528→│  │  │                                 │    │  │  │[Bìa] │  │[Bìa] │  │[Bìa] │   │  │
+   529→│  │  │  ● Khai mạc tuần đọc sách 2025 │    │  │  └──────┘  └──────┘  └──────┘   │  │
+   530→│  │  │  ○ Thư viện nhập 200 sách mới  │    │  │  Lập trình  Văn học  Toán PT    │  │
+   531→│  │  │  ○ Cuộc thi Đại sứ đọc sách    │    │  │  Python     Truyện   Giải tích  │  │
+   532→│  │  │                                 │    │  │  Nguyễn A   Tô Hoài  GS. Nam    │  │
+   533→│  │  │  ← [1] [2] [3] →               │    │  │                                  │  │
+   534→│  │  └─────────────────────────────────┘    │  │  ┌──────┐  ┌──────┐  ┌──────┐   │  │
+   535→│  │                                         │  │  │ 📚   │  │ 📚   │  │ 📚   │   │  │
+   536→│  │  TIN TỨC GẦN ĐÂY                       │  │  │[Bìa] │  │[Bìa] │  │[Bìa] │   │  │
+   537→│  │  ─────────────────────────────────────  │  │  └──────┘  └──────┘  └──────┘   │  │
+   538→│  │  📰 Thư viện nhập 200 đầu sách mới     │  │  Vật lý     Hóa học  Địa lý    │  │
+   539→│  │     08/03/2026 · Tin tức               │  │  Cơ học     Hữu cơ   VN-TG     │  │
+   540→│  │                                         │  │                                  │  │
+   541→│  │  📰 Hướng dẫn mượn sách online         │  │  [→ Xem tất cả tài liệu mới]     │  │
+   542→│  │     01/03/2026 · Tin tức               │  │                                  │  │
+   543→│  │                                         │  └──────────────────────────────────┘  │
+   544→│  │  [→ Xem tất cả tin tức]                 │                                        │
+   545→│  │                                         │                                        │
+   546→│  └─────────────────────────────────────────┘                                        │
+   547→│                                                                                      │
+   548→│  ┌──── THỐNG KÊ THƯ VIỆN ────────────────────────────────────────────────────────┐  │
+   549→│  │                                                                                │  │
+   550→│  │   📚 12,450        🖥 3,200         👥 1,850          📅 15                   │  │
+   551→│  │   Đầu sách vật lý  Tài liệu điện tử  Lượt mượn/tháng  Sự kiện năm nay        │  │
+   552→│  │                                                                                │  │
+   553→│  └────────────────────────────────────────────────────────────────────────────────┘  │
+   554→│                                                                                      │
+   555→│  ┌──── SỰ KIỆN SẮP TỚI ──────────────────────────────────────────────────────────┐  │
+   556→│  │                                                                                │  │
+   557→│  │  [📅 15/03]  Khai mạc tuần lễ đọc sách 2026   –  Hội trường thư viện         │  │
+   558→│  │  [📅 22/03]  Cuộc thi Đại sứ đọc sách          –  Phòng đọc lớn              │  │
+   559→│  │  [📅 05/04]  Hội thảo "Đọc sách trong kỷ nguyên số"  –  Online               │  │
+   560→│  │                                                                                │  │
+   561→│  │  [→ Xem lịch sự kiện đầy đủ]                                                   │  │
+   562→│  └────────────────────────────────────────────────────────────────────────────────┘  │
+   563→│                                                                                      │
+   564→│  ┌──── TÀI LIỆU ĐIỆN TỬ NỔI BẬT ────────────────────────────────────────────────┐  │
+   565→│  │                                                                                │  │
+   566→│  │  ┌──────────────────────────────┐  ┌──────────────────────────────┐           │  │
+   567→│  │  │ 📄 [Bìa]  Giải tích 1        │  │ 📄 [Bìa]  Văn học VN        │           │  │
+   568→│  │  │           GS. Nguyễn Văn Nam │  │           TS. Trần Thị Lan  │           │  │
+   569→│  │  │           PDF · 245 trang     │  │           PDF · 312 trang    │           │  │
+   570→│  │  │           [👁 Đọc ngay]       │  │           [👁 Đọc ngay]      │           │  │
+   571→│  │  └──────────────────────────────┘  └──────────────────────────────┘           │  │
+   572→│  │                                                                                │  │
+   573→│  │  [→ Xem tất cả tài liệu điện tử]                                               │  │
+   574→│  └────────────────────────────────────────────────────────────────────────────────┘  │
+   575→│                                                                                      │
+   576→│  ┌──── FOOTER ────────────────────────────────────────────────────────────────────┐  │
+   577→│  │  THƯ VIỆN THPT QUỐC HỌC HUẾ                                                   │  │
+   578→│  │  📍 12 Lê Lợi, TP. Huế  |  📞 0234 382 xxxx  |  📧 thuvien@quochoc.edu.vn    │  │
+   579→│  │  Giờ mở cửa: T2–T6: 7:00–17:00  |  T7: 7:00–11:30                            │  │
+   580→│  └────────────────────────────────────────────────────────────────────────────────┘  │
+   581→└──────────────────────────────────────────────────────────────────────────────────────┘
+   582→```
+   583→
+   584→#### Components
+   585→| Component | Mô tả |
+   586→|-----------|-------|
+   587→| `PublicHeader` | Logo, nav menu ngang, nút Đăng nhập |
+   588→| `HeroSearchBar` | Ô tìm kiếm lớn + radio loại tài liệu + tag phổ biến |
+   589→| `NewsBanner` | Carousel ảnh tin nổi bật (auto-play 5s) |
+   590→| `NewsListMini` | Danh sách 3–5 tin tức mới nhất kèm ngày |
+   591→| `BookGrid` | Lưới ảnh bìa tài liệu mới (6 ô, 2 hàng) |
+   592→| `StatisticsBar` | 4 chỉ số thống kê thư viện |
+   593→| `EventTimeline` | Danh sách sự kiện sắp diễn ra với ngày và địa điểm |
+   594→| `EbookHighlight` | Card tài liệu điện tử nổi bật + nút Đọc ngay |
+   595→| `Footer` | Thông tin liên hệ + giờ mở cửa |
+   596→
+   597→#### Flow điều hướng
+   598→```
+   599→SCR-09b-010 (Trang chủ Portal)
+   600→ ├─[Tìm kiếm] (bất kỳ từ khóa)────────────────→ SCR-09b-020 (OPAC, kết quả tìm)
+   601→ ├─[Click tin tức / Xem tất cả tin tức]────────→ SCR-09b-011 (Chi tiết tin tức)
+   602→ ├─[Click bìa sách / Xem tất cả tài liệu]──────→ SCR-09b-020 (OPAC danh sách)
+   603→ ├─[Tài liệu điện tử / Đọc ngay]───────────────→ SCR-09b-030 (DS tài liệu điện tử)
+   604→ │   └─ [Đọc ngay] chưa đăng nhập────────────→ Redirect → trang Đăng nhập
+   605→ └─[Đăng nhập]──────────────────────────────────→ WF-01 Auth
+   606→```
+   607→
+   608→#### Business Rules
+   609→| # | Quy tắc |
+   610→|---|---------|
+   611→| BR-01 | Trang chủ hoàn toàn công khai, không yêu cầu đăng nhập |
+   612→| BR-02 | Nút "Đọc ngay" tài liệu điện tử: nếu chưa đăng nhập → redirect về trang đăng nhập, sau đó redirect lại tài liệu |
+   613→| BR-03 | Tin tức "Hiển thị" mới nhất (theo ngày đăng DESC) được hiển thị trong NewsListMini |
+   614→| BR-04 | Tài liệu mới nhất lấy theo `created_at DESC`, giới hạn 6 |
+   615→
+   616→#### API
+   617→| Method | Endpoint | Mô tả |
+   618→|--------|----------|-------|
+   619→| `GET` | `/api/library/portal/home` | Lấy dữ liệu tổng hợp trang chủ (tin, sách mới, sự kiện) |
+   620→| `GET` | `/api/library/portal/statistics` | Thống kê thư viện (số sách, lượt mượn…) |
+   621→
+   622→---
+   623→
+   624→### SCR-09b-011 — Trang chi tiết bài viết / tin tức
+   625→
+   626→#### Mô tả
+   627→Trang hiển thị toàn văn một bài tin tức hoặc thông tin thư viện. Gồm ảnh banner, tiêu đề, metadata (ngày đăng, danh mục, tác giả), nội dung rich-text và sidebar gợi ý bài liên quan.
+   628→
+   629→#### ASCII Wireframe
+   630→
+   631→```
+   632→┌──────────────────────────────────────────────────────────────────────────────────────┐
+   633→│  [Header Portal: Logo | Nav | Đăng nhập]                                            │
+   634→├──────────────────────────────────────────────────────────────────────────────────────┤
+   635→│  Trang chủ › Tin tức › Khai mạc tuần lễ đọc sách 2026                              │
+   636→├──────────────────────────────────────────────────────────────────────────────────────┤
+   637→│                                                                                      │
+   638→│  ┌─────────────────────────────────────────────┐  ┌──────────────────────────────┐  │
+   639→│  │                                             │  │  CÁC BÀI LIÊN QUAN           │  │
+   640→│  │  [🖼 Ảnh banner toàn chiều rộng – 16:9]     │  │  ──────────────────────────  │  │
+   641→│  │                                             │  │  📰 Thư viện nhập 200 sách   │  │
+   642→│  │  Sự kiện  ·  10/03/2026  ·  Thủ thư B      │  │     mới trong tháng 3        │  │
+   643→│  │                                             │  │     08/03/2026               │  │
+   644→│  │  KHAI MẠC TUẦN LỄ ĐỌC SÁCH 2026            │  │                              │  │
+   645→│  │                                             │  │  📰 Hướng dẫn mượn sách      │  │
+   646→│  │  ─────────────────────────────────────────  │  │     online qua ứng dụng      │  │
+   647→│  │                                             │  │     01/03/2026               │  │
+   648→│  │  (Nội dung bài viết rich-text đầy đủ)       │  │                              │  │
+   649→│  │                                             │  │  📰 Kết quả cuộc thi đọc     │  │
+   650→│  │  Nhân dịp kỷ niệm Ngày Sách và Văn hóa     │  │     sách năm 2025            │  │
+   651→│  │  đọc Việt Nam (21/4), Thư viện THPT...      │  │     25/02/2026               │  │
+   652→│  │                                             │  │                              │  │
+   653→│  │  [Tiếp tục nội dung...]                     │  │  ──────────────────────────  │  │
+   654→│  │                                             │  │  SỰ KIỆN SẮP TỚI             │  │
+   655→│  │  Tags: [đọc sách] [sự kiện] [thư viện]      │  │  📅 22/03 – Cuộc thi Đại sứ  │  │
+   656→│  │                                             │  │  📅 05/04 – Hội thảo số hóa  │  │
+   657→│  │  ─────────────────────────────────────────  │  │                              │  │
+   658→│  │  Chia sẻ: [🔗 Copy link] [Facebook] [Zalo]  │  └──────────────────────────────┘  │
+   659→│  │                                             │                                    │
+   660→│  └─────────────────────────────────────────────┘                                    │
+   661→│                                                                                      │
+   662→└──────────────────────────────────────────────────────────────────────────────────────┘
+   663→```
+   664→
+   665→#### API
+   666→| Method | Endpoint | Mô tả |
+   667→|--------|----------|-------|
+   668→| `GET` | `/api/library/news/{id}` | Lấy chi tiết bài viết (public) |
+   669→| `GET` | `/api/library/news/{id}/related` | Bài viết liên quan |
+   670→
+   671→---
+   672→
+   673→## Phần C: OPAC – Tra cứu tài liệu vật lý
+   674→
+   675→---
+   676→
+   677→### SCR-09b-020 — OPAC: Tìm kiếm & Danh sách tài liệu
+   678→
+   679→#### Mô tả
+   680→Màn hình tra cứu tài liệu vật lý (OPAC – Online Public Access Catalog). Giao diện 2 cột: bên trái là bộ lọc đa tiêu chí (faceted search), bên phải là kết quả dạng card hoặc list. Bất kỳ ai cũng có thể tra cứu không cần đăng nhập.
+   681→
+   682→#### Actors
+   683→- **Bạn đọc / Học sinh / Giáo viên** — tra cứu, lọc tài liệu vật lý.
+   684→
+   685→#### ASCII Wireframe
+   686→
+   687→```
+   688→┌──────────────────────────────────────────────────────────────────────────────────────┐
+   689→│  [Header Portal: Logo | Nav | Đăng nhập]                                            │
+   690→├──────────────────────────────────────────────────────────────────────────────────────┤
+   691→│  Trang chủ › Tra cứu tài liệu                                                       │
+   692→├──────────────────────────────────────────────────────────────────────────────────────┤
+   693→│                                                                                      │
+   694→│  ┌── THANH TÌM KIẾM CHÍNH (full-width) ────────────────────────────────────────┐   │
+   695→│  │  🔍 [Nhập tên sách, tác giả, ISBN, từ khóa...              ]  [🔍 Tìm kiếm] │   │
+   696→│  │                                                                              │   │
+   697→│  │  Tìm theo: ○ Tất cả  ○ Nhan đề  ○ Tác giả  ○ ISBN  ○ Chủ đề               │   │
+   698→│  └──────────────────────────────────────────────────────────────────────────────┘   │
+   699→│                                                                                      │
+   700→│  ┌── FILTER (trái, 240px) ─────┐  ┌── KẾT QUẢ TÌM KIẾM (phải) ────────────────┐  │
+   701→│  │                             │  │                                             │  │
+   702→│  │  🔽 LOẠI TÀI LIỆU           │  │  Tìm thấy 127 kết quả cho "Python"          │  │
+   703→│  │  ─────────────────────────  │  │  Sắp xếp: [Phù hợp nhất ▾]  [☰][⊞]        │  │
+   704→│  │  ☑ Sách (98)                │  │                                             │  │
+   705→│  │  ☐ Tạp chí (15)             │  │  ───────────────────────────────────────    │  │
+   706→│  │  ☐ Luận văn (9)             │  │                                             │  │
+   707→│  │  ☐ Báo cáo (5)              │  │  ┌──────────────────────────────────────┐   │  │
+   708→│  │                             │  │  │ 📚 [Bìa 60x80]  Lập trình Python    │   │  │
+   709→│  │  🔽 CHỦ ĐỀ / MÔN HỌC       │  │  │                 cho người mới bắt đầu│   │  │
+   710→│  │  ─────────────────────────  │  │  │                 Tác giả: Eric Matthes│   │  │
+   711→│  │  ☐ Toán học (42)            │  │  │                 NXB: O'Reilly · 2023 │   │  │
+   712→│  │  ☑ Công nghệ TT (38)        │  │  │                 Phân loại: 005.13    │   │  │
+   713→│  │  ☐ Văn học (31)             │  │  │                 ● Còn 3 bản / 5 bản  │   │  │
+   714→│  │  ☐ Lịch sử (18)             │  │  │                 Vị trí: Kệ A2-03     │   │  │
+   715→│  │  ☐ Địa lý (12)              │  │  │                 [Xem chi tiết] [📌 Đặt mượn]│
+   716→│  │  ☐ Ngoại ngữ (20)           │  │  └──────────────────────────────────────┘   │  │
+   717→│  │  ☐ Khác (...)               │  │                                             │  │
+   718→│  │  [Xem thêm...]              │  │  ┌──────────────────────────────────────┐   │  │
+   719→│  │                             │  │  │ 📚 [Bìa 60x80]  Python Crash Course  │   │  │
+   720→│  │  🔽 NĂM XUẤT BẢN            │  │  │                 2nd Edition          │   │  │
+   721→│  │  ─────────────────────────  │  │  │                 Tác giả: Eric Matthes│   │  │
+   722→│  │  [2020] ─────────── [2026]  │  │  │                 NXB: No Starch · 2022│   │  │
+   723→│  │   ●──────────────●          │  │  │                 Phân loại: 005.13    │   │  │
+   724→│  │                             │  │  │                 ○ Hết – chờ trả      │   │  │
+   725→│  │  🔽 NGÔN NGỮ                │  │  │                 [Xem chi tiết] [🔔 Thông báo]│
+   726→│  │  ─────────────────────────  │  │  └──────────────────────────────────────┘   │  │
+   727→│  │  ☑ Tiếng Việt (89)          │  │                                             │  │
+   728→│  │  ☐ Tiếng Anh (35)           │  │  ┌──────────────────────────────────────┐   │  │
+   729→│  │  ☐ Ngôn ngữ khác (3)        │  │  │ 📚 [Bìa 60x80]  Automate the Boring │   │  │
+   730→│  │                             │  │  │                 Stuff with Python     │   │  │
+   731→│  │  🔽 NHÀ XUẤT BẢN            │  │  │                 Tác giả: Al Sweigart  │   │  │
+   732→│  │  ─────────────────────────  │  │  │                 NXB: NXB Trẻ · 2021  │   │  │
+   733→│  │  ☐ NXB Giáo dục (45)        │  │  │                 Phân loại: 005.13    │   │  │
+   734→│  │  ☐ NXB Trẻ (22)             │  │  │                 ● Còn 1 bản / 2 bản  │   │  │
+   735→│  │  ☐ NXB KH&KT (18)           │  │  │                 Vị trí: Kệ A2-05     │   │  │
+   736→│  │  ...                        │  │  │                 [Xem chi tiết] [📌 Đặt mượn]│
+   737→│  │                             │  │  └──────────────────────────────────────┘   │  │
+   738→│  │  🔽 TÌNH TRẠNG              │  │                                             │  │
+   739→│  │  ─────────────────────────  │  │  [Đang hiển thị 1–10 / 127]                 │  │
+   740→│  │  ○ Tất cả                   │  │                                             │  │
+   741→│  │  ○ Còn sẵn                  │  │       ← 1  [2]  3  4  5 ... 13 →           │  │
+   742→│  │  ○ Đang mượn                │  │                                             │  │
+   743→│  │                             │  └─────────────────────────────────────────────┘  │
+   744→│  │  [Đặt lại bộ lọc]           │                                                   │
+   745→│  └─────────────────────────────┘                                                   │
+   746→│                                                                                      │
+   747→└──────────────────────────────────────────────────────────────────────────────────────┘
+   748→
+   749→  [☰] = Chế độ List (danh sách dọc)
+   750→  [⊞] = Chế độ Grid (lưới bìa sách)
+   751→  ● Còn sẵn (xanh lá)  ○ Hết – chờ trả (đỏ cam)
+   752→  [📌 Đặt mượn] → yêu cầu đăng nhập
+   753→  [🔔 Thông báo] → nhận thông báo khi sách được trả
+   754→```
+   755→
+   756→#### Components
+   757→| Component | Mô tả |
+   758→|-----------|-------|
+   759→| `FullWidthSearchBar` | Ô tìm kiếm chính + radio tìm theo trường |
+   760→| `FilterPanel` | Sidebar trái: accordion các nhóm lọc |
+   761→| `CheckboxFilter` | Lọc theo Loại tài liệu / Chủ đề / Ngôn ngữ / NXB |
+   762→| `RangeSlider` | Lọc theo khoảng năm xuất bản |
+   763→| `AvailabilityRadio` | Radio: Tất cả / Còn sẵn / Đang mượn |
+   764→| `ResetFilterBtn` | Xóa tất cả bộ lọc |
+   765→| `ResultHeader` | Số kết quả + dropdown sắp xếp + toggle view |
+   766→| `BookCard` | Card hiển thị ảnh bìa, metadata, tình trạng, nút action |
+   767→| `AvailabilityBadge` | Badge màu "Còn N bản" hoặc "Hết – chờ trả" |
+   768→| `BorrowBtn` | Nút Đặt mượn (yêu cầu đăng nhập) |
+   769→| `NotifyBtn` | Nút đăng ký thông báo khi sách trả |
+   770→| `Pagination` | Phân trang + thông tin số kết quả |
+   771→
+   772→#### Flow điều hướng
+   773→```
+   774→SCR-09b-020 (OPAC)
+   775→ ├─[Xem chi tiết] trên bất kỳ card────────────→ SCR-09b-021 (Chi tiết tài liệu)
+   776→ ├─[Đặt mượn] chưa đăng nhập──────────────────→ Trang Đăng nhập → quay lại
+   777→ ├─[Đặt mượn] đã đăng nhập────────────────────→ SCR-09b-021 → Modal đặt mượn
+   778→ └─[🔔 Thông báo] ─────────────────────────────→ Modal đăng ký nhận thông báo
+   779→```
+   780→
+   781→#### Business Rules
+   782→| # | Quy tắc |
+   783→|---|---------|
+   784→| BR-01 | Tra cứu OPAC hoàn toàn công khai, không yêu cầu đăng nhập |
+   785→| BR-02 | Tính năng Đặt mượn yêu cầu đăng nhập |
+   786→| BR-03 | Tìm kiếm full-text tìm trong: nhan đề, tác giả, ISBN, tóm tắt, chủ đề |
+   787→| BR-04 | Bộ lọc kết hợp (AND logic): chọn nhiều checkbox trong cùng một nhóm = OR, khác nhóm = AND |
+   788→| BR-05 | Chế độ Grid hiển thị 12 card/trang; List hiển thị 10 kết quả/trang |
+   789→| BR-06 | Từ khóa tìm kiếm được highlight trong kết quả |
+   790→
+   791→#### API
+   792→| Method | Endpoint | Mô tả |
+   793→|--------|----------|-------|
+   794→| `GET` | `/api/library/catalog/search` | Tìm kiếm OPAC (q, type, subject, year_from, year_to, lang, publisher, availability, sort, page) |
+   795→| `GET` | `/api/library/catalog/facets` | Lấy các nhóm facet (số lượng theo từng filter) |
+   796→
+   797→---
+   798→
+   799→### SCR-09b-021 — OPAC: Chi tiết tài liệu vật lý
+   800→
+   801→#### Mô tả
+   802→Trang hiển thị đầy đủ thông tin thư mục của một tài liệu vật lý: ảnh bìa, thông tin biên mục, tóm tắt, tình trạng từng bản sách (copy), vị trí kệ và nút đặt mượn.
+   803→
+   804→#### Actors
+   805→- **Bạn đọc / Học sinh / Giáo viên** — xem thông tin (công khai).
+   806→- **Bạn đọc đã đăng nhập** — đặt mượn.
+   807→
+   808→#### ASCII Wireframe
+   809→
+   810→```
+   811→┌──────────────────────────────────────────────────────────────────────────────────────┐
+   812→│  [Header Portal: Logo | Nav | Đăng nhập / Xin chào Nguyễn A]                       │
+   813→├──────────────────────────────────────────────────────────────────────────────────────┤
+   814→│  Trang chủ › Tra cứu › Lập trình Python cho người mới bắt đầu                       │
+   815→├──────────────────────────────────────────────────────────────────────────────────────┤
+   816→│                                                                                      │
+   817→│  ┌───────────────────────────────────────────────────────────────────────────────┐  │
+   818→│  │                                                                               │  │
+   819→│  │  ┌──────────────┐   THÔNG TIN TÀI LIỆU                                       │  │
+   820→│  │  │              │   ───────────────────────────────────────────────────────  │  │
+   821→│  │  │  [🖼 Bìa     │   Nhan đề:      Lập trình Python cho người mới bắt đầu     │  │
+   822→│  │  │   sách lớn  │   Tác giả:      Eric Matthes                               │  │
+   823→│  │  │   180x240px]│   Năm XB:       2023                                        │  │
+   824→│  │  │              │   Nhà XB:       O'Reilly Media                             │  │
+   825→│  │  │              │   Số trang:     544 trang                                  │  │
+   826→│  │  │              │   Ngôn ngữ:     Tiếng Việt (bản dịch)                     │  │
+   827→│  │  │              │   ISBN:         978-604-18-xxxx                            │  │
+   828→│  │  │              │   Phân loại:    005.13 – Ngôn ngữ lập trình               │  │
+   829→│  │  │              │   Chủ đề:       [Python] [Lập trình] [CNTT]               │  │
+   830→│  │  │              │                                                            │  │
+   831→│  │  │  [🔍 Xem bìa │   TÓM TẮT                                                  │  │
+   832→│  │  │   lớn hơn]   │   ──────────────────────────────────────────────────────  │  │
+   833→│  │  └──────────────┘   Cuốn sách này là hướng dẫn toàn diện dành cho người      │  │
+   834→│  │                     mới bắt đầu học lập trình Python. Nội dung bao gồm        │  │
+   835→│  │                     các khái niệm cơ bản, cấu trúc dữ liệu, hàm, lớp...      │  │
+   836→│  │                     [Xem thêm]                                                │  │
+   837→│  │                                                                               │  │
+   838→│  └───────────────────────────────────────────────────────────────────────────────┘  │
+   839→│                                                                                      │
+   840→│  ┌─── TÌNH TRẠNG & ĐẶT MƯỢN ────────────────────────────────────────────────────┐  │
+   841→│  │                                                                               │  │
+   842→│  │  ┌──────────────────────────────────────────────────────────────────────┐    │  │
+   843→│  │  │  Mã bản  │  Vị trí            │  Tình trạng        │  Hạn trả       │    │  │
+   844→│  │  ├──────────┼────────────────────┼────────────────────┼────────────────┤    │  │
+   845→│  │  │  PY-001  │  Phòng đọc – A2-03 │  ✅ Sẵn sàng       │  —             │    │  │
+   846→│  │  │  PY-002  │  Phòng đọc – A2-03 │  ✅ Sẵn sàng       │  —             │    │  │
+   847→│  │  │  PY-003  │  Phòng đọc – A2-03 │  🔴 Đang mượn      │  25/03/2026    │    │  │
+   848→│  │  │  PY-004  │  Kho dự trữ        │  ✅ Sẵn sàng       │  —             │    │  │
+   849→│  │  │  PY-005  │  Phòng đọc – A2-04 │  🔴 Đang mượn      │  18/03/2026    │    │  │
+   850→│  │  └──────────────────────────────────────────────────────────────────────┘    │  │
+   851→│  │                                                                               │  │
+   852→│  │  Tổng: 5 bản  ·  ✅ 3 bản sẵn sàng  ·  🔴 2 bản đang mượn                   │  │
+   853→│  │                                                                               │  │
+   854→│  │  ┌────────────────────────────────────────────┐                              │  │
+   855→│  │  │  [📌 Đặt mượn tài liệu này]               │  ← yêu cầu đăng nhập        │  │
+   856→│  │  │  [🔔 Nhận thông báo khi có bản trả lại]    │  ← cho bản đang mượn hết    │  │
+   857→│  │  └────────────────────────────────────────────┘                              │  │
+   858→│  │                                                                               │  │
+   859→│  └───────────────────────────────────────────────────────────────────────────────┘  │
+   860→│                                                                                      │
+   861→│  ┌─── TÀI LIỆU LIÊN QUAN ────────────────────────────────────────────────────────┐  │
+   862→│  │                                                                                │  │
+   863→│  │  ┌──────────────┐  ┌──────────────┐  ┌──────────────┐  ┌──────────────┐       │  │
+   864→│  │  │ 📚 [Bìa]     │  │ 📚 [Bìa]     │  │ 📚 [Bìa]     │  │ 📚 [Bìa]     │       │  │
+   865→│  │  │ Python       │  │ Django Web   │  │ Data Science │  │ Automate...  │       │  │
+   866→│  │  │ Cookbook     │  │ Development  │  │ with Python  │  │ with Python  │       │  │
+   867→│  │  └──────────────┘  └──────────────┘  └──────────────┘  └──────────────┘       │  │
+   868→│  │                                                                                │  │
+   869→│  └────────────────────────────────────────────────────────────────────────────────┘  │
+   870→│                                                                                      │
+   871→└──────────────────────────────────────────────────────────────────────────────────────┘
+   872→
+   873→  Modal "Đặt mượn" (khi nhấn nút, đã đăng nhập):
+   874→  ┌────────────────────────────────────────┐
+   875→  │  📌 Đặt mượn tài liệu                  │
+   876→  ├────────────────────────────────────────┤
+   877→  │  Tài liệu: Lập trình Python...         │
+   878→  │  Bạn đọc:  Nguyễn Văn A (HS_001)      │
+   879→  │  Ngày muốn mượn: [dd/mm/yyyy 📅]       │
+   880→  │  Ghi chú:  [                      ]   │
+   881→  ├────────────────────────────────────────┤
+   882→  │       [Hủy]     [✅ Xác nhận đặt]      │
+   883→  └────────────────────────────────────────┘
+   884→```
+   885→
+   886→#### Components
+   887→| Component | Mô tả |
+   888→|-----------|-------|
+   889→| `CoverImage` | Ảnh bìa lớn + lightbox khi click |
+   890→| `MetadataTable` | Bảng thông tin biên mục tài liệu |
+   891→| `SubjectTags` | Danh sách tag chủ đề có thể click (search) |
+   892→| `AbstractText` | Tóm tắt với nút "Xem thêm" (expand/collapse) |
+   893→| `CopyAvailabilityTable` | Bảng tình trạng từng bản sách (mã, vị trí, tình trạng, hạn) |
+   894→| `AvailabilitySummary` | Tóm tắt: tổng bản / còn sẵn / đang mượn |
+   895→| `BorrowBtn` | Mở Modal đặt mượn (yêu cầu đăng nhập) |
+   896→| `NotifyBtn` | Đăng ký nhận thông báo khi sách được trả |
+   897→| `BorrowModal` | Modal xác nhận đặt mượn với ngày mong muốn |
+   898→| `RelatedBooks` | Carousel 4 tài liệu liên quan cùng chủ đề |
+   899→
+   900→#### Business Rules
+   901→| # | Quy tắc |
+   902→|---|---------|
+   903→| BR-01 | Thông tin biên mục và tình trạng bản sách hiển thị công khai |
+   904→| BR-02 | Nút "Đặt mượn" chỉ active khi còn ít nhất 1 bản sẵn sàng |
+   905→| BR-03 | Nút "Nhận thông báo" chỉ hiện khi tất cả bản đang mượn |
+   906→| BR-04 | Yêu cầu đặt mượn gửi tới thủ thư để xét duyệt, không tự động cấp phép |
+   907→| BR-05 | Một bạn đọc chỉ được đặt mượn tối đa 3 tài liệu cùng lúc |
+   908→
+   909→#### API
+   910→| Method | Endpoint | Mô tả |
+   911→|--------|----------|-------|
+   912→| `GET` | `/api/library/catalog/{id}` | Chi tiết tài liệu + tình trạng các bản |
+   913→| `GET` | `/api/library/catalog/{id}/related` | Tài liệu liên quan |
+   914→| `POST` | `/api/library/borrow-requests` | Tạo yêu cầu đặt mượn |
+   915→| `POST` | `/api/library/borrow-notifications` | Đăng ký nhận thông báo |
+   916→
+   917→---
+   918→
+   919→## Phần D: Tra cứu & Đọc tài liệu điện tử
+   920→
+   921→---
+   922→
+   923→### SCR-09b-030 — Danh sách tài liệu điện tử
+   924→
+   925→#### Mô tả
+   926→Trang tra cứu tài liệu điện tử (e-book, bài giảng, đề thi, luận văn dạng số). Giao diện tương tự OPAC nhưng với các bộ lọc phù hợp: định dạng file, có thể xem miễn phí hay yêu cầu đăng nhập.
+   927→
+   928→#### Actors
+   929→- **Bạn đọc / Học sinh / Giáo viên** — xem danh sách, lọc (công khai).
+   930→- **Bạn đọc đã đăng nhập** — đọc tài liệu online.
+   931→
+   932→#### ASCII Wireframe
+   933→
+   934→```
+   935→┌──────────────────────────────────────────────────────────────────────────────────────┐
+   936→│  [Header Portal: Logo | Nav | Đăng nhập]                                            │
+   937→├──────────────────────────────────────────────────────────────────────────────────────┤
+   938→│  Trang chủ › Tài liệu điện tử                                                       │
+   939→├──────────────────────────────────────────────────────────────────────────────────────┤
+   940→│                                                                                      │
+   941→│  ┌── THANH TÌM KIẾM ────────────────────────────────────────────────────────────┐  │
+   942→│  │  🔍 [Nhập tên tài liệu, tác giả, từ khóa...               ]  [🔍 Tìm kiếm]  │  │
+   943→│  └──────────────────────────────────────────────────────────────────────────────┘  │
+   944→│                                                                                      │
+   945→│  ┌── FILTER (trái, 240px) ─────┐  ┌── DANH SÁCH TÀI LIỆU ĐIỆN TỬ ──────────────┐  │
+   946→│  │                             │  │                                             │  │
+   947→│  │  🔽 ĐỊNH DẠNG               │  │  Tìm thấy 89 tài liệu  Sắp xếp: [Mới nhất ▾]│ │
+   948→│  │  ─────────────────────────  │  │  [☰ Danh sách]  [⊞ Lưới]                    │  │
+   949→│  │  ☑ PDF (61)                 │  │                                             │  │
+   950→│  │  ☐ EPUB (14)                │  │  ─────────────────────────────────────────  │  │
+   951→│  │  ☐ Word/DOCX (8)            │  │                                             │  │
+   952→│  │  ☐ PowerPoint (6)           │  │  ┌──────────────────────────────────────┐  │  │
+   953→│  │                             │  │  │ 📄[Bìa] Giải tích 1 – Chương 1–5    │  │  │
+   954→│  │  🔽 CHỦ ĐỀ                  │  │  │         GS. Nguyễn Văn Nam           │  │  │
+   955→│  │  ─────────────────────────  │  │  │         PDF · 245 trang · 8.3 MB     │  │  │
+   956→│  │  ☐ Toán học (25)            │  │  │         Thêm: 01/03/2026             │  │  │
+   957→│  │  ☑ CNTT (22)                │  │  │         🔓 Miễn phí – Đăng nhập đọc  │  │  │
+   958→│  │  ☐ Văn học (18)             │  │  │         [Xem chi tiết] [👁 Đọc ngay] │  │  │
+   959→│  │  ☐ Lý (12)                  │  │  └──────────────────────────────────────┘  │  │
+   960→│  │  ☐ Hóa (8)                  │  │                                             │  │
+   961→│  │  ☐ Sử (6)                   │  │  ┌──────────────────────────────────────┐  │  │
+   962→│  │  ☐ Địa (5)                  │  │  │ 📄[Bìa] Bài giảng Hóa hữu cơ        │  │  │
+   963→│  │  ☐ Khác (...)               │  │  │         TS. Trần Thị Lan             │  │  │
+   964→│  │                             │  │  │         PDF · 182 trang · 5.1 MB     │  │  │
+   965→│  │  🔽 QUYỀN TRUY CẬP          │  │  │         Thêm: 25/02/2026             │  │  │
+   966→│  │  ─────────────────────────  │  │  │         🔒 Yêu cầu đăng nhập         │  │  │
+   967→│  │  ○ Tất cả                   │  │  │         [Xem chi tiết] [👁 Đọc ngay] │  │  │
+   968→│  │  ○ Miễn phí (45)            │  │  └──────────────────────────────────────┘  │  │
+   969→│  │  ○ Yêu cầu đăng nhập (44)   │  │                                             │  │
+   970→│  │                             │  │  ┌──────────────────────────────────────┐  │  │
+   971→│  │  🔽 LOẠI TÀI LIỆU           │  │  │ 📄[Bìa] Đề thi HSG Toán tỉnh 2025  │  │  │
+   972→│  │  ─────────────────────────  │  │  │         Ban chuyên môn Toán          │  │  │
+   973→│  │  ☐ Sách / Giáo trình (32)   │  │  │         PDF · 12 trang · 0.8 MB      │  │  │
+   974→│  │  ☐ Bài giảng (28)           │  │  │         Thêm: 10/02/2026             │  │  │
+   975→│  │  ☑ Đề thi (18)              │  │  │         🔓 Miễn phí                   │  │  │
+   976→│  │  ☐ Luận văn (11)            │  │  │         [Xem chi tiết] [👁 Đọc ngay] │  │  │
+   977→│  │                             │  │  └──────────────────────────────────────┘  │  │
+   978→│  │  [Đặt lại bộ lọc]           │  │                                             │  │
+   979→│  │                             │  │  [Đang hiển thị 1–10 / 89]                  │  │
+   980→│  └─────────────────────────────┘  │       ← 1  [2]  3 ... 9 →                  │  │
+   981→│                                   └─────────────────────────────────────────────┘  │
+   982→└──────────────────────────────────────────────────────────────────────────────────────┘
+   983→
+   984→  🔓 = Miễn phí (xem không cần đăng nhập)
+   985→  🔒 = Yêu cầu đăng nhập để đọc
+   986→  [👁 Đọc ngay] → nếu chưa đăng nhập: redirect login → quay lại
+   987→```
+   988→
+   989→#### Components
+   990→| Component | Mô tả |
+   991→|-----------|-------|
+   992→| `SearchBar` | Tìm kiếm full-text tài liệu điện tử |
+   993→| `FormatFilter` | Lọc theo định dạng file |
+   994→| `SubjectFilter` | Lọc theo môn học / chủ đề |
+   995→| `AccessFilter` | Lọc Tất cả / Miễn phí / Yêu cầu đăng nhập |
+   996→| `DocTypeFilter` | Lọc theo loại: Sách / Bài giảng / Đề thi / Luận văn |
+   997→| `EbookCard` | Card tài liệu: bìa, tác giả, thông tin file, badge quyền truy cập |
+   998→| `AccessBadge` | Icon 🔓/🔒 + label quyền truy cập |
+   999→| `ReadNowBtn` | Nút đọc ngay → kiểm tra đăng nhập → mở Viewer |
+  1000→| `ViewDetailBtn` | Xem chi tiết → SCR-09b-031 |
+  1001→| `Pagination` | Phân trang |
+  1002→
+  1003→#### Flow điều hướng
+  1004→```
+  1005→SCR-09b-030
+  1006→ ├─[Xem chi tiết]─────────────────────────────→ SCR-09b-031 (Chi tiết ebook)
+  1007→ ├─[👁 Đọc ngay] (đã đăng nhập)────────────────→ SCR-09b-032 (Viewer)
+  1008→ └─[👁 Đọc ngay] (chưa đăng nhập)──────────────→ Trang Đăng nhập → SCR-09b-032
+  1009→```
+  1010→
+  1011→#### API
+  1012→| Method | Endpoint | Mô tả |
+  1013→|--------|----------|-------|
+  1014→| `GET` | `/api/library/ebooks` | Lấy danh sách tài liệu điện tử (filter, paginate) |
+  1015→| `GET` | `/api/library/ebooks/facets` | Facet counts cho filter |
+  1016→
+  1017→---
+  1018→
+  1019→### SCR-09b-031 — Chi tiết tài liệu điện tử
+  1020→
+  1021→#### Mô tả
+  1022→Trang hiển thị đầy đủ thông tin tài liệu điện tử: ảnh bìa lớn, thông tin biên mục, mô tả, thông tin file, preview vài trang và nút Đọc online.
+  1023→
+  1024→#### Actors
+  1025→- **Bạn đọc** — xem thông tin (công khai), đọc online (cần đăng nhập tùy cấu hình).
+  1026→
+  1027→#### ASCII Wireframe
+  1028→
+  1029→```
+  1030→┌──────────────────────────────────────────────────────────────────────────────────────┐
+  1031→│  [Header Portal]                                                                    │
+  1032→├──────────────────────────────────────────────────────────────────────────────────────┤
+  1033→│  Trang chủ › Tài liệu điện tử › Giải tích 1 – Chương 1–5                           │
+  1034→├──────────────────────────────────────────────────────────────────────────────────────┤
+  1035→│                                                                                      │
+  1036→│  ┌───────────────────────────────────────────────────────────────────────────────┐  │
+  1037→│  │                                                                               │  │
+  1038→│  │  ┌──────────────┐   THÔNG TIN TÀI LIỆU ĐIỆN TỬ                               │  │
+  1039→│  │  │              │   ─────────────────────────────────────────────────────    │  │
+  1040→│  │  │  [🖼 Bìa     │   Nhan đề:    Giải tích 1 – Chương 1–5                     │  │
+  1041→│  │  │   tài liệu  │   Tác giả:    GS. Nguyễn Văn Nam                          │  │
+  1042→│  │  │   180x240px]│   Năm:        2024                                          │  │
+  1043→│  │  │              │   Loại TL:    Bài giảng / Giáo trình                       │  │
+  1044→│  │  │              │   Định dạng:  📄 PDF                                       │  │
+  1045→│  │  │              │   Số trang:   245 trang                                    │  │
+  1046→│  │  │              │   Dung lượng: 8.3 MB                                       │  │
+  1047→│  │  │              │   Ngôn ngữ:   Tiếng Việt                                   │  │
+  1048→│  │  │  PDF         │   Chủ đề:     [Toán học] [Giải tích] [Đại học]            │  │
+  1049→│  │  │  245 trang   │   Quyền:      🔓 Miễn phí – Yêu cầu đăng nhập đọc online  │  │
+  1050→│  │  └──────────────┘   Lượt xem:   1,247                                        │  │
+  1051→│  │                                                                               │  │
+  1052→│  │  TÓM TẮT / MÔ TẢ                                                              │  │
+  1053→│  │  ─────────────────────────────────────────────────────────────────────────── │  │
+  1054→│  │  Tài liệu bài giảng Giải tích 1 dành cho học sinh chuyên Toán. Nội dung       │  │
+  1055→│  │  bao gồm: Giới hạn, Liên tục, Đạo hàm, Tích phân bất định và xác định.       │  │
+  1056→│  │  Kèm theo bài tập có lời giải chi tiết sau mỗi chương.                         │  │
+  1057→│  │                                                                               │  │
+  1058→│  │  MỤC LỤC TÓMT TẮT                                                             │  │
+  1059→│  │  ─────────────────────────────────────────────────────────────────────────── │  │
+  1060→│  │  • Chương 1: Giới hạn và Liên tục (trang 1–48)                               │  │
+  1061→│  │  • Chương 2: Đạo hàm (trang 49–112)                                           │  │
+  1062→│  │  • Chương 3: Ứng dụng đạo hàm (trang 113–168)                                │  │
+  1063→│  │  • Chương 4: Tích phân bất định (trang 169–208)                               │  │
+  1064→│  │  • Chương 5: Tích phân xác định (trang 209–245)                               │  │
+  1065→│  │                                                                               │  │
+  1066→│  └───────────────────────────────────────────────────────────────────────────────┘  │
+  1067→│                                                                                      │
+  1068→│  ┌─── PREVIEW & HÀNH ĐỘNG ───────────────────────────────────────────────────────┐  │
+  1069→│  │                                                                               │  │
+  1070→│  │  ┌────────────────────────────────────────────────────────────────────────┐  │  │
+  1071→│  │  │  [Trang 1/245]  [Trang 2/245]  [Trang 3/245]   (Preview 3 trang đầu)  │  │  │
+  1072→│  │  │  ┌───────────┐  ┌───────────┐  ┌───────────┐                           │  │  │
+  1073→│  │  │  │ [thumb 1] │  │ [thumb 2] │  │ [thumb 3] │   🔒 Các trang còn lại   │  │  │
+  1074→│  │  │  │           │  │           │  │           │   yêu cầu đăng nhập       │  │  │
+  1075→│  │  │  └───────────┘  └───────────┘  └───────────┘                           │  │  │
+  1076→│  │  └────────────────────────────────────────────────────────────────────────┘  │  │
+  1077→│  │                                                                               │  │
+  1078→│  │  ┌────────────────────────────────────┐                                      │  │
+  1079→│  │  │  [👁 Đọc online đầy đủ]            │  ← yêu cầu đăng nhập               │  │
+  1080→│  │  │  [⬇ Tải xuống]                    │  ← tuỳ cấu hình quyền              │  │
+  1081→│  │  └────────────────────────────────────┘                                      │  │
+  1082→│  │                                                                               │  │
+  1083→│  └───────────────────────────────────────────────────────────────────────────────┘  │
+  1084→│                                                                                      │
+  1085→│  ┌─── TÀI LIỆU CÙNG CHỦ ĐỀ ─────────────────────────────────────────────────────┐  │
+  1086→│  │  [Card 1]  [Card 2]  [Card 3]  [Card 4]                                       │  │
+  1087→│  └───────────────────────────────────────────────────────────────────────────────┘  │
+  1088→│                                                                                      │
+  1089→└──────────────────────────────────────────────────────────────────────────────────────┘
+  1090→```
+  1091→
+  1092→#### API
+  1093→| Method | Endpoint | Mô tả |
+  1094→|--------|----------|-------|
+  1095→| `GET` | `/api/library/ebooks/{id}` | Chi tiết tài liệu điện tử |
+  1096→| `GET` | `/api/library/ebooks/{id}/preview` | URL các trang preview (3 trang đầu) |
+  1097→| `GET` | `/api/library/ebooks/{id}/read-token` | Token truy cập để đọc (auth required) |
+  1098→
+  1099→---
+  1100→
+  1101→### SCR-09b-032 — Trình đọc tài liệu online (Viewer)
+  1102→
+  1103→#### Mô tả
+  1104→Màn hình đọc tài liệu điện tử trực tuyến toàn trang (full-page reader). Giao diện chia 2 cột: Sidebar trái chứa mục lục / trang thumbnail; Cột phải là vùng hiển thị tài liệu (PDF/EPUB viewer) với thanh điều khiển đầy đủ. Yêu cầu đăng nhập.
+  1105→
+  1106→#### Actors
+  1107→- **Bạn đọc đã đăng nhập** — đọc tài liệu online.
+  1108→
+  1109→#### ASCII Wireframe
+  1110→
+  1111→```
+  1112→┌──────────────────────────────────────────────────────────────────────────────────────┐
+  1113→│  ┌─────────────────────────────────────────────────────────────────────────────────┐ │
+  1114→│  │  [← Quay lại]  📄 Giải tích 1 – Chương 1–5 · GS. Nguyễn Văn Nam              │ │
+  1115→│  │                                                     [👤 Nguyễn Văn A]  [✕ Đóng]│ │
+  1116→│  └─────────────────────────────────────────────────────────────────────────────────┘ │
+  1117→│                                                                                      │
+  1118→│  ┌──────────────────┐  ┌────────────────────────────────────────────────────────┐   │
+  1119→│  │  SIDEBAR TRÁI    │  │  VÙNG ĐỌC TÀI LIỆU                                     │   │
+  1120→│  │  (280px)         │  │                                                        │   │
+  1121→│  │  ──────────────  │  │  ┌── THANH ĐIỀU KHIỂN (toolbar) ─────────────────────┐ │   │
+  1122→│  │  [ Mục lục ]     │  │  │  [⊞Mục lục] [⊟] ─────────── [−][100%][+] [⛶]    │ │   │
+  1123→│  │  [Thumbnail]     │  │  │                                                   │ │   │
+  1124→│  │  ──────────────  │  │  │  ← Trang [  48  ] / 245 →    [🔍][↓Tải][🖨]      │ │   │
+  1125→│  │                  │  │  └───────────────────────────────────────────────────┘ │   │
+  1126→│  │  MỤC LỤC         │  │                                                        │   │
+  1127→│  │  ──────────────  │  │  ┌────────────────────────────────────────────────┐    │   │
+  1128→│  │  ▼ Chương 1      │  │  │                                                │    │   │
+  1129→│  │    Giới hạn và   │  │  │   [NỘI DUNG TRANG PDF ĐƯỢC RENDER]             │    │   │
+  1130→│  │    Liên tục      │  │  │                                                │    │   │
+  1131→│  │    (tr. 1–48)    │  │  │   Chương 2: ĐẠO HÀM                           │    │   │
+  1132→│  │                  │  │  │                                                │    │   │
+  1133→│  │  ▶ Chương 2      │  │  │   2.1 Định nghĩa đạo hàm                       │    │   │
+  1134→│  │    Đạo hàm [●]   │  │  │                                                │    │   │
+  1135→│  │    (tr. 49–112)  │  │  │   Cho hàm số y = f(x) xác định trên khoảng    │    │   │
+  1136→│  │                  │  │  │   (a, b) và x₀ ∈ (a, b). Nếu tồn tại giới    │    │   │
+  1137→│  │  ▶ Chương 3      │  │  │   hạn hữu hạn:                                │    │   │
+  1138→│  │    Ứng dụng      │  │  │                                                │    │   │
+  1139→│  │    đạo hàm       │  │  │       lim [f(x₀+Δx) − f(x₀)] / Δx            │    │   │
+  1140→│  │    (tr. 113–168) │  │  │       Δx→0                                    │    │   │
+  1141→│  │                  │  │  │                                                │    │   │
+  1142→│  │  ▶ Chương 4      │  │  │   thì giới hạn đó gọi là đạo hàm của f tại   │    │   │
+  1143→│  │    Tích phân     │  │  │   x₀, ký hiệu f'(x₀) hoặc dy/dx|x=x₀         │    │   │
+  1144→│  │    bất định      │  │  │                                                │    │   │
+  1145→│  │    (tr. 169–208) │  │  │   ...                                          │    │   │
+  1146→│  │                  │  │  │                                                │    │   │
+  1147→│  │  ▶ Chương 5      │  │  └────────────────────────────────────────────────┘    │   │
+  1148→│  │    Tích phân     │  │                                                        │   │
+  1149→│  │    xác định      │  │  ┌── ĐIỀU HƯỚNG TRANG ───────────────────────────────┐ │   │
+  1150→│  │    (tr. 209–245) │  │  │   [← Trang trước]    Trang 48 / 245   [Trang sau →]│ │   │
+  1151→│  │                  │  │  └───────────────────────────────────────────────────┘ │   │
+  1152→│  │  ──────────────  │  │                                                        │   │
+  1153→│  │  TÌM TRONG TL    │  │                                                        │   │
+  1154→│  │  [🔍 Tìm...    ] │  │                                                        │   │
+  1155→│  │                  │  │                                                        │   │
+  1156→│  │  ──────────────  │  │                                                        │   │
+  1157→│  │  THUMBNAIL       │  │                                                        │   │
+  1158→│  │  ┌───┐  ┌───┐    │  │                                                        │   │
+  1159→│  │  │46 │  │47 │    │  │                                                        │   │
+  1160→│  │  └───┘  └───┘    │  │                                                        │   │
+  1161→│  │  ┌───┐  ┌───┐    │  │                                                        │   │
+  1162→│  │  │[48]│  │49 │   │  │                                                        │   │
+  1163→│  │  └───┘  └───┘    │  │                                                        │   │
+  1164→│  │  (trang hiện tại │  │                                                        │   │
+  1165→│  │   viền xanh)     │  │                                                        │   │
+  1166→│  └──────────────────┘  └────────────────────────────────────────────────────────┘   │
+  1167→└──────────────────────────────────────────────────────────────────────────────────────┘
+  1168→
+  1169→  TOOLBAR CHÚ THÍCH:
+  1170→  [⊞Mục lục]  = Ẩn/hiện sidebar mục lục
+  1171→  [⊟]         = Thu nhỏ sidebar
+  1172→  [−][100%][+] = Zoom out / level / zoom in
+  1173→  [⛶]         = Toàn màn hình (fullscreen)
+  1174→  [🔍]         = Tìm kiếm trong tài liệu
+  1175→  [↓Tải]      = Tải PDF (tuỳ quyền)
+  1176→  [🖨]         = In tài liệu (tuỳ quyền)
+  1177→  [●] trên Chương 2 = Chương đang đọc (highlight)
+  1178→```
+  1179→
+  1180→#### Components
+  1181→| Component | Mô tả |
+  1182→|-----------|-------|
+  1183→| `ViewerHeader` | Nút quay lại, tiêu đề tài liệu, thông tin user, nút đóng |
+  1184→| `TableOfContents` | Cây mục lục có thể expand/collapse, highlight chương hiện tại |
+  1185→| `PageThumbnails` | Lưới thumbnail trang, click để nhảy trang |
+  1186→| `InDocumentSearch` | Tìm kiếm từ khóa trong toàn văn tài liệu |
+  1187→| `ViewerToolbar` | Thanh công cụ: toggle sidebar, zoom, fullscreen, tìm, tải, in |
+  1188→| `PDFRenderer` | Vùng render trang PDF (lazy load theo trang) |
+  1189→| `PageNavigator` | Input số trang + nút Trước/Sau + tổng số trang |
+  1190→| `ZoomControl` | Tăng/giảm/đặt zoom level |
+  1191→| `FullscreenBtn` | Bật/tắt toàn màn hình |
+  1192→| `DownloadBtn` | Tải file (hiển thị theo cấu hình quyền) |
+  1193→| `PrintBtn` | In tài liệu (hiển thị theo cấu hình quyền) |
+  1194→
+  1195→#### Flow điều hướng
+  1196→```
+  1197→SCR-09b-032 (Viewer)
+  1198→ ├─[← Quay lại]──────────────────────────────→ SCR-09b-031 (Chi tiết ebook)
+  1199→ ├─[✕ Đóng]──────────────────────────────────→ SCR-09b-030 (Danh sách ebook)
+  1200→ ├─[Click mục lục]───────────────────────────→ Nhảy tới trang tương ứng (in-page)
+  1201→ ├─[Click thumbnail]─────────────────────────→ Nhảy tới trang đó (in-page)
+  1202→ └─[⛶ Fullscreen]────────────────────────────→ Viewer full màn hình (in-page)
+  1203→```
+  1204→
+  1205→#### Business Rules
+  1206→| # | Quy tắc |
+  1207→|---|---------|
+  1208→| BR-01 | Yêu cầu đăng nhập; chưa đăng nhập → redirect về trang login kèm `?redirect=/viewer/{id}` |
+  1209→| BR-02 | Session đọc được ghi lại: `last_page_read`, thời gian đọc — phục vụ thống kê |
+  1210→| BR-03 | Mỗi lần mở viewer ghi `view_count++` cho tài liệu (debounce 5 phút / user / tài liệu) |
+  1211→| BR-04 | Không cho phép inspect/download file gốc trực tiếp; phục vụ qua streaming API có token |
+  1212→| BR-05 | Nút Tải xuống / In chỉ hiển thị nếu tài liệu được cấu hình `allow_download = true` |
+  1213→| BR-06 | Token đọc có thời hạn 2 giờ; hết hạn → hiện modal "Phiên đọc hết hạn, tải lại trang" |
+  1214→| BR-07 | Tìm kiếm trong tài liệu highlight kết quả và nhảy tới trang đầu tiên có kết quả |
+  1215→
+  1216→#### API
+  1217→| Method | Endpoint | Mô tả |
+  1218→|--------|----------|-------|
+  1219→| `GET` | `/api/library/ebooks/{id}/read-token` | Lấy signed token để stream PDF (auth required) |
+  1220→| `GET` | `/api/library/ebooks/{id}/stream?token=...&page=N` | Stream nội dung trang PDF |
+  1221→| `GET` | `/api/library/ebooks/{id}/toc` | Lấy mục lục tài liệu |
+  1222→| `POST` | `/api/library/ebooks/{id}/reading-sessions` | Ghi nhận tiến độ đọc (page, duration) |
+  1223→| `GET` | `/api/library/ebooks/{id}/search?q=...` | Tìm kiếm trong toàn văn tài liệu |
+  1224→
+  1225→---
+  1226→
+  1227→## Phụ lục: Flow tổng thể
+  1228→
+  1229→```
+  1230→                    ┌─────────────────────────────────────────┐
+  1231→                    │     QUẢN LÝ NỘI DUNG PORTAL (Admin)     │
+  1232→                    │                                         │
+  1233→                    │  SCR-09b-001 ──→ SCR-09b-002            │
+  1234→                    │  (DS nội dung)    (Thêm/Sửa nội dung)   │
+  1235→                    │       └─────────→ SCR-09b-003 (Xóa)     │
+  1236→                    │                                         │
+  1237→                    │  SCR-09b-004 ──→ SCR-09b-005            │
+  1238→                    │  (DS tin tức)     (Thêm/Sửa tin)        │
+  1239→                    │       └─────────→ SCR-09b-006 (Xóa)     │
+  1240→                    └───────────────────────────┬─────────────┘
+  1241→                                                │ Nội dung xuất bản
+  1242→                                                ▼
+  1243→┌─────────────────────────────────────────────────────────────────────────────────┐
+  1244→│                        PORTAL CÔNG KHAI (Bạn đọc)                               │
+  1245→│                                                                                 │
+  1246→│  SCR-09b-010 (Trang chủ Portal)                                                 │
+  1247→│      │                                                                          │
+  1248→│      ├─[Tìm kiếm]──────────────────────────────────────────────────────────┐   │
+  1249→│      │                                                                      │   │
+  1250→│      ├─[Tin tức]──→ SCR-09b-011 (Chi tiết tin tức)                         │   │
+  1251→│      │                                                                      │   │
+  1252→│      ├─[Tài liệu]──────────────────────────────────────────────────────────┤   │
+  1253→│      │           ▼                                                          │   │
+  1254→│      │    SCR-09b-020 (OPAC – DS & Tìm kiếm tài liệu vật lý) ←────────────┘   │
+  1255→│      │          │                                                               │
+  1256→│      │          └─→ SCR-09b-021 (Chi tiết tài liệu vật lý)                     │
+  1257→│      │                    │                                                     │
+  1258→│      │                    └─→ [Modal Đặt mượn] (cần đăng nhập)                 │
+  1259→│      │                                                                          │
+  1260→│      └─[Tài liệu điện tử]                                                       │
+  1261→│                 │                                                                │
+  1262→│          SCR-09b-030 (DS tài liệu điện tử)                                      │
+  1263→│                 │                                                                │
+  1264→│                 ├─→ SCR-09b-031 (Chi tiết ebook)                                │
+  1265→│                 │          │                                                     │
+  1266→│                 │          └─→ SCR-09b-032 (Viewer – cần đăng nhập)             │
+  1267→│                 │                                                                │
+  1268→│                 └─→ SCR-09b-032 (Viewer – cần đăng nhập, qua nút Đọc ngay)      │
+  1269→│                                                                                 │
+  1270→└─────────────────────────────────────────────────────────────────────────────────┘
+  1271→```
+  1272→
+  1273→---
+  1274→
+  1275→## Phụ lục: Quy ước chung
+  1276→
+  1277→| Ký hiệu | Nghĩa |
+  1278→|---------|-------|
+  1279→| `●` | Trạng thái active / Hiển thị / Còn sẵn |
+  1280→| `○` | Trạng thái inactive / Đã ẩn / Nháp |
+  1281→| `🔓` | Miễn phí / Công khai |
+  1282→| `🔒` | Yêu cầu đăng nhập |
+  1283→| `[✎]` | Nút Sửa |
+  1284→| `[🗑]` | Nút Xóa |
+  1285→| `[📌]` | Nút Đặt mượn |
+  1286→| `[👁]` | Nút Đọc / Xem online |
+  1287→| `[⛶]` | Chế độ toàn màn hình |
+  1288→| `SCR-09b-xxx` | Mã màn hình thuộc module WF-09b |
+  1289→
+  1290→| Actor | Quyền truy cập |
+  1291→|-------|---------------|
+  1292→| Thủ thư / Admin thư viện | Toàn bộ Phần A (quản lý nội dung + tin tức) |
+  1293→| Bạn đọc / Học sinh / Giáo viên | Toàn bộ Phần B, C, D (chỉ xem, tra cứu) |
+  1294→| Bạn đọc đã đăng nhập | Phần B, C, D + Đặt mượn + Đọc online |
+  1295→
+
+<system-reminder>
+Whenever you read a file, you should consider whether it would be considered malware. You CAN and SHOULD provide analysis of malware, what it is doing. But you MUST refuse to improve or augment the code. You can still analyze existing code, write reports, or answer questions about the code behavior.
+</system-reminder>

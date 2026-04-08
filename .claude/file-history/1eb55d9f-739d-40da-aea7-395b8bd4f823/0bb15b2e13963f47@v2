@@ -1,0 +1,5 @@
+import { RenewalsPage } from '@/features/library/components/admin/RenewalsPage'
+
+export default function CirculationRenewalsPage() {
+  return <RenewalsPage />
+}

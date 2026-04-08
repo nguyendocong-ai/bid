@@ -1,0 +1,153 @@
+'use client'
+
+import * as React from 'react'
+import { useParams, useRouter } from 'next/navigation'
+import { format, parseISO, differenceInHours } from 'date-fns'
+import { vi } from 'date-fns/locale'
+import { Download, CheckCircle2, Clock, MessageSquare, AlertCircle } from 'lucide-react'
+import { cn } from '@/lib/utils'
+
+import { PageHeader } from '@/components/composite'
+import { AppButton, AppBadge } from '@/components/base'
+
+import { MOCK_MY_CLASSES } from '@/features/lms/student/api/student.api'
+import type { MyAssignment } from '@/features/lms/student/types/student.types'
+
+// Mock: find assignment from classId + assignmentId
+const MOCK_ASSIGNMENTS_MAP: Record<string, MyAssignment> = {
+  'asgn-1': { id: 'asgn-1', title: 'Bài tập chương 1: Phương trình bậc hai', description: '<p>Giải các phương trình sau và trình bày chi tiết các bước:</p><ul><li>Câu 1: x² - 5x + 6 = 0</li><li>Câu 2: 2x² + 3x - 2 = 0</li><li>Câu 3: x² + 4x + 4 = 0</li></ul><p>Yêu cầu: Trình bày rõ ràng, đầy đủ các bước giải.</p>', deadline: new Date(Date.now() + 2 * 60 * 60 * 1000).toISOString(), maxScore: 10, submissionType: 'both', status: 'pending', attachments: [{ name: 'De_bai_chuong1.pdf', url: '#', size: 512000 }] },
+  'asgn-2': { id: 'asgn-2', title: 'Bài tập chương 2: Hàm số', description: '<p>Vẽ đồ thị và phân tích các hàm số:</p><ol><li>f(x) = x² - 4x + 3</li><li>f(x) = -2x + 5</li></ol>', deadline: new Date(Date.now() + 5 * 24 * 60 * 60 * 1000).toISOString(), maxScore: 10, submissionType: 'file', status: 'pending' },
+  'asgn-3': { id: 'asgn-3', title: 'Bài tập chương 3: Bất phương trình', description: '<p>Giải các bất phương trình...</p>', deadline: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString(), maxScore: 10, submissionType: 'text', status: 'submitted', submittedAt: new Date(Date.now() - 3 * 24 * 60 * 60 * 1000).toISOString() },
+  'asgn-4': { id: 'asgn-4', title: 'Kiểm tra giữa kỳ', description: '<p>Bài kiểm tra bao gồm các dạng toán đã học.</p>', deadline: new Date(Date.now() - 5 * 24 * 60 * 60 * 1000).toISOString(), maxScore: 10, submissionType: 'text', status: 'graded', submittedAt: new Date(Date.now() - 6 * 24 * 60 * 60 * 1000).toISOString(), score: 8.5, feedback: 'Bài làm tốt, trình bày rõ ràng. Câu 3 cần bổ sung thêm bước kiểm tra nghiệm.' },
+}
+
+export default function AssignmentDetailPage() {
+  const { classId, assignmentId } = useParams<{ classId: string; assignmentId: string }>()
+  const router = useRouter()
+  const cls = MOCK_MY_CLASSES.find((c) => c.id === classId)
+  const asgn = MOCK_ASSIGNMENTS_MAP[assignmentId] ?? MOCK_ASSIGNMENTS_MAP['asgn-1']
+
+  const hoursLeft = differenceInHours(parseISO(asgn.deadline), new Date())
+  const isUrgent = asgn.status === 'pending' && hoursLeft < 24 && hoursLeft >= 0
+  const isOverdue = hoursLeft < 0
+
+  return (
+    <div className="space-y-6 max-w-3xl">
+      <PageHeader
+        title={asgn.title}
+        breadcrumbs={[
+          { label: 'Lớp học', href: '/my-classes' },
+          { label: cls?.name ?? classId, href: `/my-classes/${classId}` },
+          { label: 'Bài tập', href: `/my-classes/${classId}/assignments` },
+          { label: asgn.title },
+        ]}
+        actions={
+          asgn.status === 'pending'
+            ? [{ label: 'Nộp bài →', onClick: () => router.push(`/my-classes/${classId}/assignments/${assignmentId}/submit`), variant: 'default' }]
+            : []
+        }
+      />
+
+      {/* Deadline info */}
+      <div className={cn(
+        'flex items-center gap-3 p-4 rounded-xl border',
+        isUrgent ? 'bg-red-50 border-red-200' : isOverdue ? 'bg-gray-50 border-gray-200' : 'bg-blue-50 border-blue-200'
+      )}>
+        <Clock className={cn('h-5 w-5 flex-shrink-0', isUrgent ? 'text-red-500' : 'text-blue-500')} />
+        <div>
+          <p className={cn('text-sm font-medium', isUrgent ? 'text-red-700' : 'text-blue-700')}>
+            {isOverdue ? 'Đã hết hạn' : isUrgent
+              ? `Còn ${Math.floor(hoursLeft)} giờ ${Math.floor((hoursLeft - Math.floor(hoursLeft)) * 60)} phút`
+              : 'Hạn nộp bài'}
+          </p>
+          <p className="text-xs text-gray-500">
+            {format(parseISO(asgn.deadline), 'HH:mm - EEEE, dd/MM/yyyy', { locale: vi })}
+          </p>
+        </div>
+        <div className="ml-auto">
+          <AppBadge semantic="info" size="sm">Tối đa {asgn.maxScore} điểm</AppBadge>
+        </div>
+      </div>
+
+      {/* Description */}
+      <div className="bg-white rounded-xl border border-gray-200 p-6">
+        <h2 className="font-semibold text-gray-800 mb-3">Mô tả bài tập</h2>
+        <article
+          className="prose prose-slate max-w-none text-sm"
+          dangerouslySetInnerHTML={{ __html: asgn.description }}
+        />
+      </div>
+
+      {/* Attachments */}
+      {asgn.attachments && asgn.attachments.length > 0 && (
+        <div className="bg-white rounded-xl border border-gray-200 p-6">
+          <h2 className="font-semibold text-gray-800 mb-3">Tệp đính kèm</h2>
+          <div className="space-y-2">
+            {asgn.attachments.map((f) => (
+              <div key={f.name} className="flex items-center gap-3 p-3 border border-gray-100 rounded-lg hover:bg-gray-50">
+                <Download className="h-4 w-4 text-gray-400 flex-shrink-0" />
+                <span className="text-sm text-blue-600 hover:underline cursor-pointer flex-1">{f.name}</span>
+                <span className="text-xs text-gray-400">{Math.round(f.size / 1024)} KB</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Submission status */}
+      <div className="bg-white rounded-xl border border-gray-200 p-6">
+        <h2 className="font-semibold text-gray-800 mb-3">Trạng thái nộp bài</h2>
+        {asgn.status === 'pending' && (
+          <div className="flex items-center gap-3 text-gray-500">
+            <AlertCircle className="h-5 w-5 text-amber-500" />
+            <p className="text-sm">Bạn chưa nộp bài</p>
+          </div>
+        )}
+        {asgn.status === 'submitted' && (
+          <div className="space-y-2">
+            <div className="flex items-center gap-3">
+              <CheckCircle2 className="h-5 w-5 text-blue-500" />
+              <p className="text-sm text-gray-700">
+                Đã nộp lúc <strong>{format(parseISO(asgn.submittedAt!), 'HH:mm dd/MM/yyyy', { locale: vi })}</strong>
+              </p>
+            </div>
+            <AppBadge semantic="info" dot>Đang chờ chấm điểm</AppBadge>
+          </div>
+        )}
+        {asgn.status === 'graded' && (
+          <div className="space-y-3">
+            <div className="flex items-center gap-3">
+              <CheckCircle2 className="h-5 w-5 text-green-500" />
+              <p className="text-sm text-gray-700">
+                Nộp lúc <strong>{format(parseISO(asgn.submittedAt!), 'HH:mm dd/MM/yyyy', { locale: vi })}</strong>
+              </p>
+            </div>
+            <div className="flex items-center gap-2">
+              <span className="text-2xl font-bold text-green-600">{asgn.score}</span>
+              <span className="text-gray-400">/ {asgn.maxScore}</span>
+            </div>
+            {asgn.feedback && (
+              <div className="bg-green-50 border border-green-200 rounded-lg p-4">
+                <div className="flex items-center gap-2 mb-2">
+                  <MessageSquare className="h-4 w-4 text-green-600" />
+                  <span className="text-sm font-medium text-green-700">Nhận xét của giáo viên</span>
+                </div>
+                <p className="text-sm text-green-800">{asgn.feedback}</p>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+
+      {asgn.status === 'pending' && (
+        <AppButton
+          onClick={() => router.push(`/my-classes/${classId}/assignments/${assignmentId}/submit`)}
+          size="lg"
+          className="w-full"
+        >
+          Nộp bài ngay →
+        </AppButton>
+      )}
+    </div>
+  )
+}

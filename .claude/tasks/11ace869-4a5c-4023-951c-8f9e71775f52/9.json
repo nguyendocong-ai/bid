@@ -1,0 +1,8 @@
+{
+  "id": "9",
+  "subject": "Fix API mock URL mismatch: student.api.ts dùng /api/v1/ nhưng test mock **/api/student/",
+  "description": "Frontend gọi /api/v1/student/classes nhưng test mock **/api/student/classes**. Cần thêm alias hoặc sửa useQuery key để test mock khớp. Giải pháp: thêm interceptor trong student.api.ts để strip /v1 prefix hoặc modify apiFetch để dùng /api/student/ thay vì /api/v1/student/",
+  "status": "completed",
+  "blocks": [],
+  "blockedBy": []
+}

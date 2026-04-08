@@ -1,0 +1,243 @@
+'use client'
+
+import * as React from 'react'
+import { PageHeader } from '@/components/composite'
+import { AppBadge, AppButton, AppAvatar } from '@/components/base'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Input } from '@/components/ui/input'
+import { MOCK_READERS, MOCK_BORROWS, useBorrowBook } from '@/features/library/api/library.api'
+import type { Reader, BorrowRecord } from '@/features/library/types/library.types'
+import { toast } from 'sonner'
+import { Search, X, CheckCircle2, AlertTriangle } from 'lucide-react'
+
+interface SessionBook {
+  barcode: string; title: string; author: string
+}
+
+const STATUS_MAP: Record<BorrowRecord['status'], { label: string; semantic: 'neutral'|'success'|'error'|'info' }> = {
+  active:   { label: 'Đang mượn', semantic: 'info' },
+  returned: { label: 'Đã trả', semantic: 'success' },
+  overdue:  { label: 'Quá hạn', semantic: 'error' },
+  lost:     { label: 'Mất', semantic: 'neutral' },
+}
+
+const MOCK_BOOKS_BY_BARCODE: Record<string, { title: string; author: string }> = {
+  'BC010001': { title: 'Dế Mèn Phiêu Lưu Ký', author: 'Tô Hoài' },
+  'BC010002': { title: 'Số Đỏ', author: 'Vũ Trọng Phụng' },
+  'BC010003': { title: 'Tắt Đèn', author: 'Ngô Tất Tố' },
+  'BC010004': { title: 'Chí Phèo', author: 'Nam Cao' },
+  'BC010005': { title: 'Lão Hạc', author: 'Nam Cao' },
+}
+
+export default function BorrowPage() {
+  const borrowMutation = useBorrowBook()
+
+  const [readerInput, setReaderInput] = React.useState('')
+  const [bookInput, setBookInput] = React.useState('')
+  const [reader, setReader] = React.useState<Reader | null>(null)
+  const [readerLoading, setReaderLoading] = React.useState(false)
+  const [sessionBooks, setSessionBooks] = React.useState<SessionBook[]>([])
+  const [todayStats, setTodayStats] = React.useState({ sessions: 12, books: 34 })
+
+  const readerInputRef = React.useRef<HTMLInputElement>(null)
+  const bookInputRef = React.useRef<HTMLInputElement>(null)
+
+  // Auto-focus reader input on mount
+  React.useEffect(() => { readerInputRef.current?.focus() }, [])
+
+  const lookupReader = async () => {
+    if (!readerInput.trim()) return
+    setReaderLoading(true)
+    await new Promise((r) => setTimeout(r, 500))
+    setReaderLoading(false)
+    const found = MOCK_READERS.find(
+      (r) => r.code === readerInput.trim() || r.name.toLowerCase().includes(readerInput.toLowerCase())
+    )
+    if (found) {
+      setReader(found)
+      toast.success(`Tìm thấy: ${found.name}`)
+      setTimeout(() => bookInputRef.current?.focus(), 100)
+    } else {
+      toast.error('Không tìm thấy bạn đọc')
+    }
+  }
+
+  const addBook = () => {
+    const bc = bookInput.trim()
+    if (!bc) return
+    if (sessionBooks.find((b) => b.barcode === bc)) {
+      toast.error('Sách đã có trong phiên mượn')
+      return
+    }
+    const info = MOCK_BOOKS_BY_BARCODE[bc] ?? { title: `Sách ${bc}`, author: 'Unknown' }
+    setSessionBooks((prev) => [...prev, { barcode: bc, ...info }])
+    setBookInput('')
+    bookInputRef.current?.focus()
+  }
+
+  const removeBook = (barcode: string) => {
+    setSessionBooks((prev) => prev.filter((b) => b.barcode !== barcode))
+  }
+
+  const confirmBorrow = async () => {
+    if (!reader || sessionBooks.length === 0) return
+    await borrowMutation.mutateAsync({ readerId: reader.id, barcodes: sessionBooks.map((b) => b.barcode) })
+    toast.success(`Đã mượn ${sessionBooks.length} sách cho ${reader.name}`)
+    setTodayStats((p) => ({ sessions: p.sessions + 1, books: p.books + sessionBooks.length }))
+    setSessionBooks([])
+    setReader(null)
+    setReaderInput('')
+    readerInputRef.current?.focus()
+  }
+
+  const readerBorrows = reader
+    ? MOCK_BORROWS.filter((b) => b.reader.id === reader.id && (b.status === 'active' || b.status === 'overdue'))
+    : []
+
+  return (
+    <div className="space-y-6">
+      <PageHeader title="Mượn sách" />
+
+      <div className="grid grid-cols-2 gap-6">
+        {/* Left */}
+        <div className="space-y-4">
+          <Card>
+            <CardHeader><CardTitle className="text-base flex items-center gap-2"><Search className="w-4 h-4" />Tra cứu bạn đọc</CardTitle></CardHeader>
+            <CardContent className="space-y-3">
+              <div className="flex gap-2">
+                <Input
+                  ref={readerInputRef}
+                  className="text-lg h-12 font-mono"
+                  placeholder="Quét mã thẻ / nhập mã bạn đọc..."
+                  value={readerInput}
+                  onChange={(e) => setReaderInput(e.target.value)}
+                  onKeyDown={(e) => e.key === 'Enter' && lookupReader()}
+                  autoFocus
+                />
+                <AppButton onClick={lookupReader} loading={readerLoading} className="h-12">Tra cứu</AppButton>
+              </div>
+
+              {reader && (
+                <div className="border rounded-lg p-4 bg-green-50 border-green-200">
+                  <div className="flex items-center gap-3 mb-3">
+                    <AppAvatar name={reader.name} size="md" />
+                    <div>
+                      <p className="font-semibold">{reader.name}</p>
+                      <p className="text-sm text-muted-foreground font-mono">{reader.code}</p>
+                      {reader.class && <p className="text-sm">Lớp: {reader.class}</p>}
+                    </div>
+                    <button onClick={() => { setReader(null); setReaderInput('') }} className="ml-auto text-muted-foreground hover:text-red-500">
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
+                  <div className="flex items-center gap-2 text-sm">
+                    <span>Đang mượn: <strong>{reader.currentBorrowed}/5</strong> cuốn</span>
+                    {reader.overdue > 0 && (
+                      <span className="flex items-center gap-1 text-red-600">
+                        <AlertTriangle className="w-3.5 h-3.5" />
+                        {reader.overdue} cuốn quá hạn
+                      </span>
+                    )}
+                  </div>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader><CardTitle className="text-base">Sách mượn trong phiên này</CardTitle></CardHeader>
+            <CardContent className="space-y-3">
+              <div className="flex gap-2">
+                <Input
+                  ref={bookInputRef}
+                  className="h-11 font-mono"
+                  placeholder="Quét/nhập mã vạch sách..."
+                  value={bookInput}
+                  onChange={(e) => setBookInput(e.target.value)}
+                  onKeyDown={(e) => e.key === 'Enter' && addBook()}
+                  disabled={!reader}
+                />
+                <AppButton onClick={addBook} disabled={!reader} className="h-11">Thêm</AppButton>
+              </div>
+
+              {sessionBooks.length === 0 ? (
+                <p className="text-sm text-muted-foreground text-center py-4">Chưa có sách nào trong phiên</p>
+              ) : (
+                <div className="space-y-2">
+                  {sessionBooks.map((book) => (
+                    <div key={book.barcode} className="flex items-center gap-3 p-3 border rounded-lg bg-white">
+                      <div className="flex-1 min-w-0">
+                        <p className="text-sm font-medium truncate">{book.title}</p>
+                        <div className="flex gap-3 text-xs text-muted-foreground">
+                          <span>{book.author}</span>
+                          <span className="font-mono">{book.barcode}</span>
+                        </div>
+                      </div>
+                      <button onClick={() => removeBook(book.barcode)} className="text-muted-foreground hover:text-red-500">
+                        <X className="w-4 h-4" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {sessionBooks.length > 0 && reader && (
+                <AppButton
+                  className="w-full"
+                  loading={borrowMutation.isPending}
+                  onClick={confirmBorrow}
+                  icon={<CheckCircle2 className="w-4 h-4" />}
+                >
+                  Xác nhận mượn {sessionBooks.length} sách
+                </AppButton>
+              )}
+            </CardContent>
+          </Card>
+        </div>
+
+        {/* Right */}
+        <div className="space-y-4">
+          {reader && (
+            <Card>
+              <CardHeader><CardTitle className="text-base">Sách đang mượn của {reader.name}</CardTitle></CardHeader>
+              <CardContent>
+                {readerBorrows.length === 0 ? (
+                  <p className="text-sm text-muted-foreground">Không có sách đang mượn</p>
+                ) : (
+                  <div className="space-y-2">
+                    {readerBorrows.map((b) => (
+                      <div key={b.id} className="flex items-start justify-between p-3 border rounded text-sm">
+                        <div>
+                          <p className="font-medium">{b.book.title}</p>
+                          <p className="text-xs font-mono text-muted-foreground">{b.book.barcode}</p>
+                          <p className="text-xs text-muted-foreground">Hạn: {b.dueDate}</p>
+                        </div>
+                        <AppBadge semantic={STATUS_MAP[b.status].variant} size="sm">
+                          {STATUS_MAP[b.status].label}
+                        </AppBadge>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          )}
+
+          <Card>
+            <CardHeader><CardTitle className="text-base">Thống kê hôm nay</CardTitle></CardHeader>
+            <CardContent className="grid grid-cols-2 gap-4">
+              <div className="text-center p-4 bg-blue-50 rounded-lg">
+                <p className="text-3xl font-bold text-blue-600">{todayStats.sessions}</p>
+                <p className="text-sm text-muted-foreground">Số lần mượn</p>
+              </div>
+              <div className="text-center p-4 bg-amber-50 rounded-lg">
+                <p className="text-3xl font-bold text-amber-600">{todayStats.books}</p>
+                <p className="text-sm text-muted-foreground">Sách đã mượn</p>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+      </div>
+    </div>
+  )
+}

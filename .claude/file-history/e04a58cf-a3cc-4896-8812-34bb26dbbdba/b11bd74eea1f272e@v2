@@ -1,0 +1,168 @@
+#!/usr/bin/env python3
+"""
+Camera Scanner — Tìm camera trong mạng LAN
+Phương pháp: IEEE OUI database + RTSP port 554
+Không cần credentials, không brute-force
+"""
+
+import csv, socket, os, subprocess, ipaddress, json
+from concurrent.futures import ThreadPoolExecutor
+from urllib.request import urlretrieve
+
+# ─── Cấu hình ────────────────────────────────────────────────────────────────
+OUI_FILE   = "/tmp/oui.csv"          # Cache IEEE database
+OUI_URL    = "https://standards-oui.ieee.org/oui/oui.csv"
+RTSP_PORT  = 554
+SCAN_TIMEOUT = 1                     # giây, cho mỗi IP
+MAX_WORKERS  = 80
+
+# Từ khóa nhận diện hãng camera trong IEEE database
+CAMERA_KEYWORDS = [
+    "hikvision", "dahua", "axis", "reolink", "uniview",
+    "hanwha", "bosch", "vivotek", "pelco", "tiandy",
+    "milesight", "amcrest", "foscam", "imou", "ezviz",
+    "cp plus", "tvt", "kedacom", "zkteco", "idis",
+    "lilin", "longse", "jovision", "sunell", "provision",
+    "avtech", "acti", "geovision", "mobotix", "flir",
+    "avigilon", "wisenet", "digital watchdog", "speco",
+]
+
+# ─── Bước 1: Load IEEE OUI database ──────────────────────────────────────────
+def load_oui_db():
+    if not os.path.exists(OUI_FILE):
+        print("📥 Download IEEE OUI database (~6MB, chỉ lần đầu)...")
+        urlretrieve(OUI_URL, OUI_FILE)
+        print("   ✅ Xong\n")
+
+    db = {}
+    with open(OUI_FILE, encoding="utf-8", errors="ignore") as f:
+        for row in csv.DictReader(f):
+            db[row["Assignment"].upper()] = row["Organization Name"]
+    return db
+
+# ─── Bước 2: Quét subnet, populate ARP table ─────────────────────────────────
+def ping_subnet(subnet):
+    print(f"📡 Ping subnet {subnet} để tìm thiết bị online...")
+    hosts = [str(ip) for ip in ipaddress.IPv4Network(subnet, strict=False).hosts()]
+
+    def ping(ip):
+        subprocess.run(
+            ["ping", "-c1", "-W1", ip],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL
+        )
+
+    with ThreadPoolExecutor(max_workers=MAX_WORKERS) as ex:
+        list(ex.map(ping, hosts))
+
+# ─── Bước 3: Đọc ARP table ───────────────────────────────────────────────────
+def read_arp():
+    devices = {}
+    with open("/proc/net/arp") as f:
+        for line in f.readlines()[1:]:
+            parts = line.split()
+            if len(parts) >= 4 and parts[3] != "00:00:00:00:00:00":
+                devices[parts[0]] = parts[3].lower()
+    return devices
+
+# ─── Bước 4: Tra OUI + check RTSP ────────────────────────────────────────────
+def is_camera_vendor(company):
+    name = company.lower()
+    return any(kw in name for kw in CAMERA_KEYWORDS)
+
+def check_rtsp(ip):
+    try:
+        s = socket.socket()
+        s.settimeout(SCAN_TIMEOUT)
+        result = s.connect_ex((ip, RTSP_PORT)) == 0
+        s.close()
+        return result
+    except:
+        return False
+
+def analyze(ip, mac, oui_db):
+    prefix  = mac.replace(":", "")[:6].upper()
+    company = oui_db.get(prefix, "")
+    rtsp    = check_rtsp(ip)
+    cam_oui = is_camera_vendor(company)
+
+    score = 0
+    if cam_oui: score += 2
+    if rtsp:    score += 3
+
+    return {
+        "ip":      ip,
+        "mac":     mac,
+        "company": company or "Unknown",
+        "rtsp":    rtsp,
+        "cam_oui": cam_oui,
+        "score":   score,
+    }
+
+# ─── Lấy subnet tự động ──────────────────────────────────────────────────────
+def get_subnet():
+    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    s.connect(("8.8.8.8", 80))
+    ip = s.getsockname()[0]
+    s.close()
+    base = ".".join(ip.split(".")[:3])
+    return f"{base}.0/24", ip
+
+# ─── Main ─────────────────────────────────────────────────────────────────────
+def main():
+    print("=" * 60)
+    print("  Camera Scanner — IEEE OUI + RTSP")
+    print("=" * 60 + "\n")
+
+    # 1. Load OUI DB
+    oui_db = load_oui_db()
+    print(f"✅ IEEE OUI database: {len(oui_db):,} bản ghi\n")
+
+    # 2. Ping subnet
+    subnet, my_ip = get_subnet()
+    ping_subnet(subnet)
+
+    # 3. Đọc ARP
+    devices = read_arp()
+    devices.pop(my_ip, None)           # bỏ chính mình
+    print(f"\n🔍 Tìm thấy {len(devices)} thiết bị, đang phân tích...\n")
+
+    # 4. Phân tích song song
+    with ThreadPoolExecutor(max_workers=MAX_WORKERS) as ex:
+        results = list(ex.map(
+            lambda kv: analyze(kv[0], kv[1], oui_db),
+            devices.items()
+        ))
+
+    cameras = sorted(
+        [r for r in results if r["score"] >= 3],
+        key=lambda x: x["ip"]
+    )
+
+    # 5. In kết quả
+    print("=" * 60)
+    print(f"  📷 Tìm được {len(cameras)} camera")
+    print("=" * 60)
+
+    if not cameras:
+        print("\n  Không tìm thấy camera nào.")
+        print("  → Kiểm tra camera có cùng mạng LAN không?")
+        return
+
+    for cam in cameras:
+        oui_tag  = f"📌 {cam['company']}" if cam["cam_oui"] else f"   {cam['company']}"
+        rtsp_tag = "✅ RTSP:554" if cam["rtsp"] else "✗ RTSP:554"
+        print(f"\n  IP  : {cam['ip']}")
+        print(f"  MAC : {cam['mac']}  {oui_tag}")
+        print(f"  Port: {rtsp_tag}")
+        if cam["rtsp"]:
+            print(f"  URL : rtsp://[user]:[pass]@{cam['ip']}:554/")
+
+    # 6. Lưu JSON
+    output = "/tmp/cameras_found.json"
+    with open(output, "w") as f:
+        json.dump(cameras, f, indent=2, ensure_ascii=False)
+    print(f"\n💾 Lưu tại: {output}")
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,179 @@
+#!/usr/bin/env bash
+# export_diagrams.sh — Export draw.io diagrams to SVG (headless, no X11 needed)
+#
+# Approach from https://fasterthanli.me/series/dont-shell-out/part-1:
+#   Uses headless Chromium + draw.io's export3.html render() function.
+#
+# Requirements:
+#   - chromium (snap) or google-chrome
+#   - node + npm  (for puppeteer-core, installed automatically on first run)
+#
+# Usage:
+#   ./export_diagrams.sh           # export all diagrams
+#   ./export_diagrams.sh arch      # export only matching diagram (substring)
+
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+DIAGRAMS_DIR="$SCRIPT_DIR/docs/diagrams"
+OUTPUT_DIR="$SCRIPT_DIR/docs"
+TOOL_DIR="$SCRIPT_DIR/.drawio-export-tool"
+EXPORT_SCRIPT="$TOOL_DIR/export.mjs"
+
+# ── Mapping: source filename → output SVG name ──────────────────────────────
+# Output names mirror the source filenames (strip .xml, keep .drawio.svg)
+declare -A DIAGRAM_MAP=(
+  ["arch_overview.drawio.xml"]="arch_overview.drawio.svg"
+  ["kb1.drawio.xml"]="kb1.drawio.svg"
+  ["kb2.drawio.xml"]="kb2.drawio.svg"
+  ["kb3.drawio.xml"]="kb3.drawio.svg"
+  ["pipe.drawio.xml"]="pipe.drawio.svg"
+  ["plan.drawio.xml"]="plan.drawio.svg"
+  ["problem.drawio.xml"]="problem.drawio.svg"
+)
+
+# ── Install tool if not present ──────────────────────────────────────────────
+setup_tool() {
+  if [[ -f "$EXPORT_SCRIPT" ]]; then
+    return 0
+  fi
+
+  echo "→ Setting up draw.io export tool..."
+  mkdir -p "$TOOL_DIR"
+
+  # Install puppeteer-core (uses system chromium, no 170MB download)
+  cd "$TOOL_DIR"
+  npm init -y >/dev/null 2>&1
+  npm install puppeteer-core --save >/dev/null 2>&1
+  cd "$SCRIPT_DIR"
+
+  # Write the export script (headless draw.io via puppeteer)
+  cat > "$EXPORT_SCRIPT" << 'EXPORT_SCRIPT_EOF'
+/**
+ * Headless draw.io SVG exporter
+ * Inspired by https://fasterthanli.me/series/dont-shell-out/part-1
+ *
+ * Loads draw.io's export3.html in headless Chromium and calls render({xml})
+ * to produce SVG from .drawio.xml files. No X11/Wayland display required.
+ */
+import puppeteer from "puppeteer-core";
+import { readFileSync, writeFileSync } from "fs";
+import { resolve, basename } from "path";
+
+const CHROMIUM_PATH = process.env.CHROMIUM_PATH ||
+  ["/snap/bin/chromium", "/usr/bin/chromium", "/usr/bin/chromium-browser",
+   "/usr/bin/google-chrome-stable", "/usr/bin/google-chrome"]
+  .find(p => { try { require("fs").accessSync(p); return true; } catch { return false; } })
+  || "chromium";
+
+const [inputFile, outputFile] = process.argv.slice(2);
+if (!inputFile || !outputFile) {
+  console.error("Usage: node export.mjs <input.drawio.xml> <output.svg>");
+  process.exit(1);
+}
+
+const xml = readFileSync(resolve(inputFile), "utf8");
+
+const browser = await puppeteer.launch({
+  executablePath: CHROMIUM_PATH,
+  headless: true,
+  args: ["--no-sandbox", "--disable-setuid-sandbox",
+         "--disable-dev-shm-usage", "--disable-gpu",
+         "--font-render-hinting=none"],
+});
+
+try {
+  const page = await browser.newPage();
+  page.on("pageerror", err => process.stderr.write(`[page] ${err.message}\n`));
+
+  // draw.io's export3.html exposes render({xml}) which populates the DOM with SVG
+  await page.goto("https://app.diagrams.net/export3.html", {
+    waitUntil: "networkidle2", timeout: 30000,
+  });
+  await page.evaluate(xmlContent => render({ xml: xmlContent }), xml);
+  await page.waitForSelector("svg", { timeout: 15000 });
+
+  // Wait for fonts to finish loading before capturing SVG (prevents missing text)
+  await page.evaluate(() => document.fonts.ready);
+  // Extra settling time for draw.io's async text layout
+  await new Promise(r => setTimeout(r, 600));
+
+  const svg = await page.evaluate(() => {
+    const el = document.querySelector("svg");
+    if (!el) throw new Error("No SVG found after render()");
+    if (!el.getAttribute("xmlns")) el.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+    const b = el.getBoundingClientRect();
+    if (b.width  > 0) el.setAttribute("width",  `${Math.ceil(b.width)}px`);
+    if (b.height > 0) el.setAttribute("height", `${Math.ceil(b.height)}px`);
+    return el.outerHTML;
+  });
+
+  writeFileSync(resolve(outputFile), svg, "utf8");
+  console.log(`  ✓  ${basename(inputFile).padEnd(30)} → ${basename(outputFile)}  (${Math.round(svg.length/1024)} KB)`);
+} finally {
+  await browser.close();
+}
+EXPORT_SCRIPT_EOF
+
+  echo "→ Tool ready."
+}
+
+# ── Export one diagram ───────────────────────────────────────────────────────
+export_one() {
+  local src="$1"  # full path to .drawio.xml
+  local dst="$2"  # full path to output .svg
+
+  node "$EXPORT_SCRIPT" "$src" "$dst"
+}
+
+# ── Main ─────────────────────────────────────────────────────────────────────
+setup_tool
+
+FILTER="${1:-}"
+
+echo ""
+echo "Exporting draw.io diagrams → SVG  (headless Chromium + draw.io render())"
+echo "─────────────────────────────────────────────────────────────────────────"
+
+# Arrays to track parallel jobs: pids, src names, dst names
+declare -a PIDS=()
+declare -a JOB_SRC=()
+declare -a JOB_DST=()
+
+for src_name in "${!DIAGRAM_MAP[@]}"; do
+  dst_name="${DIAGRAM_MAP[$src_name]}"
+  src_path="$DIAGRAMS_DIR/$src_name"
+  dst_path="$OUTPUT_DIR/$dst_name"
+
+  # Apply filter if given
+  if [[ -n "$FILTER" && "$src_name" != *"$FILTER"* && "$dst_name" != *"$FILTER"* ]]; then
+    continue
+  fi
+
+  if [[ ! -f "$src_path" ]]; then
+    echo "  ✗  $src_name: source file not found"
+    continue
+  fi
+
+  # Fork export job to background
+  node "$EXPORT_SCRIPT" "$src_path" "$dst_path" &
+  PIDS+=($!)
+  JOB_SRC+=("$src_name")
+  JOB_DST+=("$dst_name")
+done
+
+# Wait for all jobs and collect results
+ERRORS=0
+COUNT=0
+for i in "${!PIDS[@]}"; do
+  if wait "${PIDS[$i]}"; then
+    ((COUNT++)) || true
+  else
+    echo "  ✗  ${JOB_SRC[$i]}: export failed"
+    ((ERRORS++)) || true
+  fi
+done
+
+echo "─────────────────────────────────────────────────────────────────────────"
+echo "Done: $COUNT exported, $ERRORS errors."
+echo ""

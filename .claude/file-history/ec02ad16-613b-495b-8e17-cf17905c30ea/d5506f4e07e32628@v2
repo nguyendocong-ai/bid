@@ -1,0 +1,114 @@
+# Yêu cầu hệ thống Camera AI - v1
+
+## Chức năng (Functional Requirements)
+
+### 1. Phát hiện con người
+- Phân biệt với động vật, không báo động giả (cây cối xào xạc)
+- Cần thêm 1-2 tuần tuning CAM
+- **Rulebase:** Có thể tùy chỉnh alert detection
+  - Threshold
+  - Góc cam
+  - Tracking: Người
+  - Tùy chỉnh thời gian alert: 2 - 5 giây
+- **Phát hiện động vật:**
+  - Chó mèo: precision ~90%
+  - Trâu bò: Chưa hỗ trợ
+
+---
+
+### 2. Phát hiện phương tiện di chuyển
+- Nếu đo được tốc độ thì càng tốt
+- Phát hiện nguy cơ thùng xe mở
+- **Phân loại phương tiện:**
+  - Xe máy
+  - Car, truck
+- **Tốc độ:** Chưa làm được ở phase 1. Detect được nhanh/chậm
+- **Thùng xe mở:**
+  - Khảo sát thêm để tìm hiểu data đặc thù
+
+---
+
+### 3. Phát hiện xâm nhập vùng
+- Phát hiện khi có người đi vào vùng vẽ sẵn
+- **Trạng thái:** OK
+
+---
+
+### 4. Phát hiện vượt qua hàng rào ảo
+- Phát hiện vượt qua hàng rào ảo vẽ sẵn
+- **Trạng thái:** OK
+- **Tính năng mở rộng:** Phát hiện đưa đồ vào/ra qua hàng rào
+  - Xác định trong và ngoài hàng rào → đưa ra cảnh báo
+
+---
+
+### 5. Phát hiện tụ tập đông người
+- Tùy chỉnh số lượng người ngưỡng cảnh báo
+- Phân tích thêm: theo cam, theo giờ
+
+---
+
+### 6. Phát hiện lửa & khói
+- Đã phát hiện được lửa, khói
+- Cần chuẩn bị thêm mẫu (data)
+
+---
+
+> **Yêu cầu chung cho tất cả sự kiện:**
+> - Khoanh đỏ hoặc xanh vùng có sự vụ
+> - Phát tiếng kêu báo động (bíp bíp)
+> - Lưu lại sự kiện
+
+---
+
+### 7. Giám sát nhiệt độ liên tục (max - min)
+- Khảo sát camera, SDK tích hợp
+
+---
+
+### 8. Giao diện thay đổi chế độ hiển thị
+- Hỗ trợ chế độ: đen / trắng / màu
+- Nếu tác động đến encode: ảnh hưởng lớn đến solution
+- Cần khảo sát để xác định số cam hỗ trợ, đề xuất 2-3 cam
+
+---
+
+### 9. Cảnh báo 2 mức
+- Tùy theo accuracy để khoanh theo màu sắc tương ứng
+
+---
+
+### 10. Kiểm tra nhiệt độ bằng cách click vào điểm bất kỳ
+- Khảo sát camera hiện tại: màu sắc đi theo phổ nhiệt như thế nào?
+- Hiện chưa có solution
+
+---
+
+### 11. Thêm ngoại lệ không cảnh báo trong vùng đã vẽ
+- **Trạng thái:** OK
+
+---
+
+### 12. Cảnh báo âm thanh & ghi nhận sự kiện
+- Phát tiếng Bíp khi có cảnh báo
+- Ghi nhận lại vấn đề cảnh báo
+- **Trạng thái:** OK
+
+---
+
+## Yêu cầu phi chức năng (Non-Functional Requirements)
+
+| # | Tiêu chí | Yêu cầu |
+|---|----------|---------|
+| 1 | Tỷ lệ chính xác | > 95% |
+| 2 | Performance | ≤ 40 ms (25 fps) |
+| 3 | Phân quyền người dùng | Operation (monitor trực tiếp), Manager (xem thống kê), Admin (thiết lập thông số) |
+| 4 | Bảo mật | Nội bộ, không public internet; Authen & Authorize |
+| 5 | License / Copyright | Yolo / Alternative: DFINE model |
+| 6 | Procurement | Thuê hoặc Mua (cần xác định thêm) |
+
+---
+
+## QA / Câu hỏi mở
+
+- **Phát hiện động vật:** Cụ thể là những loại động vật nào cần hỗ trợ?

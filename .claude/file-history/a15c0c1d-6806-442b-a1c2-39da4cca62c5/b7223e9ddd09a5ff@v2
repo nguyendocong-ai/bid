@@ -1,0 +1,68 @@
+flowchart TD
+    CAM(["📷 Camera IP / Ổ Cứng"])
+
+    subgraph SYSRAM ["🖥️  SYSTEM RAM  —  CPU Domain  (CPU gần như rảnh)"]
+        direction TB
+        BUF["📦 Bộ đệm Video Nén
+        (H.264 bitstream)
+        Dữ liệu DUY NHẤT CPU phải xử lý"]
+
+        PTR["🔖 Con trỏ DMA-BUF / NVMM
+        (Chỉ là địa chỉ bộ nhớ VRAM — vài byte)
+        Không có pixel nào ở đây!"]
+
+        META["📊 Metadata Kết quả AI
+        BBox, Class, Confidence Score
+        (vài KB — CPU đọc để điều phối)"]
+    end
+
+    PCIE{{"✅  PCIe Bus  ✅
+    Upload : ~50 MB/s  (chỉ bitstream nén)
+    Download: vài KB metadata
+    ── GẦN NHƯ RẢNH ──"}}
+
+    subgraph GPUVRAM ["🎮  GPU VRAM  —  GPU Domain  (Toàn bộ pixel sống ở đây)"]
+        direction TB
+        NVDEC(["🔧 NVDEC  (Hardware Decode)
+        Giải mã H.264 → frame thô
+        Kết quả GIỮ NGUYÊN trong VRAM ✅"])
+
+        RAW_VRAM["🖼️ Khung Hình Thô
+        (6,22 MB — nằm trong VRAM)
+        ✅ Không đi đâu cả!"]
+
+        TENSORRT(["🤖 TensorRT
+        Nhận con trỏ DMA-BUF / NVMM
+        Đọc thẳng từ VRAM — ZERO-COPY ✅"])
+
+        INF["⚡ AI Inference
+        GPU internal bus ~900 GB/s
+        Không tốn PCIe!"]
+
+        RES["✅ Kết quả AI
+        BBox, Class ID
+        (vài chục KB)"]
+    end
+
+    CAM         -->|"Video nén H.264 — ~5 MB/s / cam"| BUF
+    BUF         -->|"📤 Upload bitstream — 10 cam × 5 MB/s = 50 MB/s"| PCIE
+    PCIE        -->|"Bitstream vào NVDEC"| NVDEC
+    NVDEC       -->|"Decode xong — GIỮ TRONG VRAM"| RAW_VRAM
+    NVDEC       -.->|"Trả con trỏ NVMM về CPU"| PTR
+    RAW_VRAM    -->|"🔖 Chia sẻ con trỏ nội bộ
+    ZERO-COPY — trong VRAM
+    Không qua PCIe!"| TENSORRT
+    TENSORRT    --> INF
+    INF         --> RES
+    RES         -->|"📥 Download metadata — vài KB"| PCIE
+    PCIE        -->|"Kết quả về CPU"| META
+
+    style CAM       fill:#2980b9,color:#fff,stroke:#1a5276
+    style PCIE      fill:#1e8449,color:#fff,stroke:#145a32,stroke-width:3px
+    style NVDEC     fill:#d5f5e3,stroke:#1e8449,stroke-width:2px
+    style RAW_VRAM  fill:#d5f5e3,stroke:#1e8449,stroke-width:3px
+    style TENSORRT  fill:#d5f5e3,stroke:#1e8449,stroke-width:2px
+    style INF       fill:#a9dfbf,stroke:#1e8449,stroke-width:2px
+    style PTR       fill:#fef9e7,stroke:#f39c12,stroke-width:2px
+    style SYSRAM    fill:#eaf2ff,stroke:#2980b9,stroke-width:2px
+    style GPUVRAM   fill:#eafaf1,stroke:#1e8449,stroke-width:2px

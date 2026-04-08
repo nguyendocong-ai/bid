@@ -1,0 +1,1184 @@
+     1→'use client'
+     2→
+     3→import { useState, useMemo } from 'react'
+     4→import { useQuery, useMutation } from '@tanstack/react-query'
+     5→import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+     6→import { Button } from '@/components/ui/button'
+     7→import { Badge } from '@/components/ui/badge'
+     8→import { Input } from '@/components/ui/input'
+     9→import { Label } from '@/components/ui/label'
+    10→import { Progress } from '@/components/ui/progress'
+    11→import { Textarea } from '@/components/ui/textarea'
+    12→import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+    13→import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog'
+    14→import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetFooter } from '@/components/ui/sheet'
+    15→import { DataTable } from '@/components/patterns/data-table'
+    16→import { KPICard, BulkActionBar } from '@/components/shared'
+    17→import { toast } from 'sonner'
+    18→import {
+    19→  BookOpen, BookMarked, Users, Clock, AlertTriangle,
+    20→  Eye, Pencil, Trash2, Plus, Search, RotateCcw,
+    21→  Library, FileText, Download, Copy, CreditCard,
+    22→  FileDown, ArrowRightLeft, CheckCircle, XCircle,
+    23→  BarChart3, TrendingUp, FileUp, Globe,
+    24→} from 'lucide-react'
+    25→import {
+    26→  BarChart, Bar, PieChart, Pie, Cell,
+    27→  XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer,
+    28→} from 'recharts'
+    29→import { cn } from '@/lib/utils'
+    30→import type { ColumnDef } from '@tanstack/react-table'
+    31→
+    32→// ==================== MOCK DATA ====================
+    33→
+    34→interface Book {
+    35→  id: string
+    36→  title: string
+    37→  author: string
+    38→  isbn: string
+    39→  category: string
+    40→  publisher: string
+    41→  year: number
+    42→  totalCopies: number
+    43→  availableCopies: number
+    44→  location: string
+    45→  status: 'active' | 'damaged' | 'lost'
+    46→}
+    47→
+    48→const mockBooks: Book[] = [
+    49→  { id: 'b1', title: 'Giải tích toán học Tập 1', author: 'Nguyễn Đình Trí', isbn: '978-604-1-12345-0', category: 'Toán học', publisher: 'NXB Giáo dục', year: 2020, totalCopies: 15, availableCopies: 8, location: 'Kệ A1-01', status: 'active' },
+    50→  { id: 'b2', title: 'Vật lý đại cương Tập 1', author: 'Lương Duyên Bình', isbn: '978-604-1-12346-7', category: 'Vật lý', publisher: 'NXB Giáo dục', year: 2019, totalCopies: 12, availableCopies: 3, location: 'Kệ A2-03', status: 'active' },
+    51→  { id: 'b3', title: 'Hóa học vô cơ', author: 'Hoàng Nhâm', isbn: '978-604-1-12347-4', category: 'Hóa học', publisher: 'NXB ĐHQG', year: 2021, totalCopies: 10, availableCopies: 0, location: 'Kệ A3-02', status: 'active' },
+    52→  { id: 'b4', title: 'Truyện Kiều', author: 'Nguyễn Du', isbn: '978-604-1-12348-1', category: 'Văn học', publisher: 'NXB Văn học', year: 2018, totalCopies: 20, availableCopies: 14, location: 'Kệ B1-01', status: 'active' },
+    53→  { id: 'b5', title: 'Tiếng Anh giao tiếp B1', author: 'Cambridge', isbn: '978-604-1-12349-8', category: 'Ngoại ngữ', publisher: 'Cambridge Press', year: 2022, totalCopies: 8, availableCopies: 2, location: 'Kệ C1-05', status: 'active' },
+    54→  { id: 'b6', title: 'Sinh học phân tử', author: 'Nguyễn Như Hiền', isbn: '978-604-1-12350-4', category: 'Sinh học', publisher: 'NXB Giáo dục', year: 2020, totalCopies: 6, availableCopies: 6, location: 'Kệ A4-01', status: 'active' },
+    55→  { id: 'b7', title: 'Lịch sử Việt Nam TK XX', author: 'Trần Văn Giàu', isbn: '978-604-1-12351-1', category: 'Lịch sử', publisher: 'NXB Chính trị', year: 2017, totalCopies: 5, availableCopies: 1, location: 'Kệ B2-03', status: 'active' },
+    56→  { id: 'b8', title: 'Địa lý tự nhiên đại cương', author: 'Lê Bá Thảo', isbn: '978-604-1-12352-8', category: 'Địa lý', publisher: 'NXB Giáo dục', year: 2019, totalCopies: 7, availableCopies: 4, location: 'Kệ B3-01', status: 'active' },
+    57→  { id: 'b9', title: 'Tin học cơ sở', author: 'Hồ Sĩ Đàm', isbn: '978-604-1-12353-5', category: 'Tin học', publisher: 'NXB ĐHQG', year: 2021, totalCopies: 10, availableCopies: 7, location: 'Kệ C2-02', status: 'active' },
+    58→  { id: 'b10', title: 'Đại số tuyến tính', author: 'Nguyễn Hữu Việt Hưng', isbn: '978-604-1-12354-2', category: 'Toán học', publisher: 'NXB ĐHQG', year: 2020, totalCopies: 8, availableCopies: 0, location: 'Kệ A1-04', status: 'active' },
+    59→  { id: 'b11', title: 'Ngữ pháp tiếng Anh nâng cao', author: 'Raymond Murphy', isbn: '978-604-1-12355-9', category: 'Ngoại ngữ', publisher: 'Cambridge Press', year: 2022, totalCopies: 6, availableCopies: 3, location: 'Kệ C1-06', status: 'damaged' },
+    60→  { id: 'b12', title: 'Thí nghiệm Vật lý', author: 'Phạm Quý Tư', isbn: '978-604-1-12356-6', category: 'Vật lý', publisher: 'NXB Giáo dục', year: 2018, totalCopies: 4, availableCopies: 0, location: 'Kệ A2-05', status: 'lost' },
+    61→]
+    62→
+    63→type BorrowStatus = 'borrowing' | 'overdue' | 'returned'
+    64→
+    65→interface BorrowRecord {
+    66→  id: string
+    67→  studentId: string
+    68→  studentName: string
+    69→  studentClass: string
+    70→  bookId: string
+    71→  bookTitle: string
+    72→  borrowDate: string
+    73→  dueDate: string
+    74→  returnDate: string | null
+    75→  status: BorrowStatus
+    76→  note: string
+    77→}
+    78→
+    79→const mockBorrows: BorrowRecord[] = [
+    80→  { id: 'br1', studentId: 'hs-001', studentName: 'Nguyễn Văn An', studentClass: '12A1', bookId: 'b1', bookTitle: 'Giải tích toán học Tập 1', borrowDate: '2025-01-05', dueDate: '2025-01-19', returnDate: null, status: 'borrowing', note: '' },
+    81→  { id: 'br2', studentId: 'hs-002', studentName: 'Trần Thị Bình', studentClass: '12A1', bookId: 'b5', bookTitle: 'Tiếng Anh giao tiếp B1', borrowDate: '2024-12-20', dueDate: '2025-01-03', returnDate: null, status: 'overdue', note: '' },
+    82→  { id: 'br3', studentId: 'hs-003', studentName: 'Lê Đức Chi', studentClass: '11A1', bookId: 'b2', bookTitle: 'Vật lý đại cương Tập 1', borrowDate: '2025-01-10', dueDate: '2025-01-24', returnDate: null, status: 'borrowing', note: '' },
+    83→  { id: 'br4', studentId: 'hs-004', studentName: 'Phạm Thị Dung', studentClass: '11A2', bookId: 'b4', bookTitle: 'Truyện Kiều', borrowDate: '2024-12-15', dueDate: '2024-12-29', returnDate: null, status: 'overdue', note: '' },
+    84→  { id: 'br5', studentId: 'hs-005', studentName: 'Hoàng Văn Em', studentClass: '10A1', bookId: 'b7', bookTitle: 'Lịch sử Việt Nam TK XX', borrowDate: '2025-01-08', dueDate: '2025-01-22', returnDate: null, status: 'borrowing', note: '' },
+    85→  { id: 'br6', studentId: 'hs-006', studentName: 'Ngô Thị Phương', studentClass: '10A2', bookId: 'b9', bookTitle: 'Tin học cơ sở', borrowDate: '2024-12-01', dueDate: '2024-12-15', returnDate: null, status: 'overdue', note: '' },
+    86→  { id: 'br7', studentId: 'hs-007', studentName: 'Vũ Minh Quang', studentClass: '12A2', bookId: 'b8', bookTitle: 'Địa lý tự nhiên đại cương', borrowDate: '2025-01-12', dueDate: '2025-01-26', returnDate: null, status: 'borrowing', note: '' },
+    87→  { id: 'br8', studentId: 'hs-008', studentName: 'Đỗ Hải Yến', studentClass: '11A1', bookId: 'b6', bookTitle: 'Sinh học phân tử', borrowDate: '2024-11-15', dueDate: '2024-11-29', returnDate: '2024-11-28', status: 'returned', note: '' },
+    88→  { id: 'br9', studentId: 'hs-009', studentName: 'Bùi Thanh Hà', studentClass: '10A1', bookId: 'b1', bookTitle: 'Giải tích toán học Tập 1', borrowDate: '2024-12-01', dueDate: '2024-12-15', returnDate: '2024-12-14', status: 'returned', note: '' },
+    89→  { id: 'br10', studentId: 'hs-010', studentName: 'Lý Văn Minh', studentClass: '12A3', bookId: 'b4', bookTitle: 'Truyện Kiều', borrowDate: '2024-11-20', dueDate: '2024-12-04', returnDate: '2024-12-10', status: 'returned', note: 'Trả muộn 6 ngày' },
+    90→]
+    91→
+    92→interface LibraryCard {
+    93→  id: string
+    94→  studentId: string
+    95→  studentName: string
+    96→  studentClass: string
+    97→  issueDate: string
+    98→  expiryDate: string
+    99→  status: 'active' | 'expired' | 'suspended'
+   100→  borrowCount: number
+   101→  maxBorrow: number
+   102→}
+   103→
+   104→const mockLibraryCards: LibraryCard[] = [
+   105→  { id: 'lc1', studentId: 'hs-001', studentName: 'Nguyễn Văn An', studentClass: '12A1', issueDate: '2024-09-01', expiryDate: '2025-06-30', status: 'active', borrowCount: 2, maxBorrow: 5 },
+   106→  { id: 'lc2', studentId: 'hs-002', studentName: 'Trần Thị Bình', studentClass: '12A1', issueDate: '2024-09-01', expiryDate: '2025-06-30', status: 'suspended', borrowCount: 1, maxBorrow: 5 },
+   107→  { id: 'lc3', studentId: 'hs-003', studentName: 'Lê Đức Chi', studentClass: '11A1', issueDate: '2024-09-01', expiryDate: '2025-06-30', status: 'active', borrowCount: 1, maxBorrow: 5 },
+   108→  { id: 'lc4', studentId: 'hs-004', studentName: 'Phạm Thị Dung', studentClass: '11A2', issueDate: '2024-09-01', expiryDate: '2025-06-30', status: 'active', borrowCount: 3, maxBorrow: 5 },
+   109→  { id: 'lc5', studentId: 'hs-005', studentName: 'Hoàng Văn Em', studentClass: '10A1', issueDate: '2024-09-01', expiryDate: '2025-06-30', status: 'active', borrowCount: 1, maxBorrow: 5 },
+   110→  { id: 'lc6', studentId: 'hs-006', studentName: 'Ngô Thị Phương', studentClass: '10A2', issueDate: '2024-09-01', expiryDate: '2024-12-31', status: 'expired', borrowCount: 0, maxBorrow: 5 },
+   111→  { id: 'lc7', studentId: 'hs-007', studentName: 'Vũ Minh Quang', studentClass: '12A2', issueDate: '2024-09-01', expiryDate: '2025-06-30', status: 'active', borrowCount: 1, maxBorrow: 5 },
+   112→  { id: 'lc8', studentId: 'hs-008', studentName: 'Đỗ Hải Yến', studentClass: '11A1', issueDate: '2024-09-01', expiryDate: '2025-06-30', status: 'active', borrowCount: 0, maxBorrow: 5 },
+   113→]
+   114→
+   115→interface EDoc {
+   116→  id: string
+   117→  title: string
+   118→  author: string
+   119→  category: string
+   120→  format: 'pdf' | 'epub' | 'doc'
+   121→  size: string
+   122→  uploadDate: string
+   123→  downloads: number
+   124→  status: 'published' | 'draft'
+   125→}
+   126→
+   127→const mockEDocs: EDoc[] = [
+   128→  { id: 'ed1', title: 'Hướng dẫn giải bài tập Giải tích', author: 'Nguyễn Đình Trí', category: 'Toán học', format: 'pdf', size: '12.5 MB', uploadDate: '2025-01-10', downloads: 156, status: 'published' },
+   129→  { id: 'ed2', title: 'Bài giảng Vật lý hạt nhân', author: 'Lương Duyên Bình', category: 'Vật lý', format: 'pdf', size: '8.3 MB', uploadDate: '2025-01-08', downloads: 89, status: 'published' },
+   130→  { id: 'ed3', title: 'Tuyển tập thơ Việt Nam', author: 'Nhiều tác giả', category: 'Văn học', format: 'epub', size: '3.2 MB', uploadDate: '2025-01-05', downloads: 234, status: 'published' },
+   131→  { id: 'ed4', title: 'Đề cương ôn thi Hóa học', author: 'Hoàng Nhâm', category: 'Hóa học', format: 'doc', size: '2.1 MB', uploadDate: '2025-01-12', downloads: 45, status: 'draft' },
+   132→  { id: 'ed5', title: 'Grammar in Use - Bài tập bổ trợ', author: 'GV Tiếng Anh', category: 'Ngoại ngữ', format: 'pdf', size: '5.7 MB', uploadDate: '2025-01-14', downloads: 178, status: 'published' },
+   133→  { id: 'ed6', title: 'Bản đồ Địa lý Việt Nam HD', author: 'Lê Bá Thảo', category: 'Địa lý', format: 'pdf', size: '25.4 MB', uploadDate: '2024-12-20', downloads: 67, status: 'published' },
+   134→]
+   135→
+   136→const mockCategoryChart = [
+   137→  { name: 'Toán học', value: 23, color: '#3b82f6' },
+   138→  { name: 'Vật lý', value: 16, color: '#ef4444' },
+   139→  { name: 'Hóa học', value: 10, color: '#f59e0b' },
+   140→  { name: 'Văn học', value: 20, color: '#10b981' },
+   141→  { name: 'Ngoại ngữ', value: 14, color: '#8b5cf6' },
+   142→  { name: 'Sinh học', value: 6, color: '#ec4899' },
+   143→  { name: 'Lịch sử', value: 5, color: '#6366f1' },
+   144→  { name: 'Địa lý', value: 7, color: '#14b8a6' },
+   145→  { name: 'Tin học', value: 10, color: '#f97316' },
+   146→]
+   147→
+   148→const mockBorrowTrend = [
+   149→  { month: 'T9', borrows: 45, returns: 38 },
+   150→  { month: 'T10', borrows: 62, returns: 55 },
+   151→  { month: 'T11', borrows: 78, returns: 70 },
+   152→  { month: 'T12', borrows: 54, returns: 65 },
+   153→  { month: 'T1', borrows: 40, returns: 35 },
+   154→]
+   155→
+   156→const CATEGORIES = ['Toán học', 'Vật lý', 'Hóa học', 'Sinh học', 'Văn học', 'Lịch sử', 'Địa lý', 'Ngoại ngữ', 'Tin học', 'Khác']
+   157→
+   158→// ==================== STATUS HELPERS ====================
+   159→
+   160→const bookStatusConfig: Record<string, { label: string; className: string }> = {
+   161→  active: { label: 'Hoạt động', className: 'bg-green-100 text-green-800 border-green-300 hover:bg-green-100' },
+   162→  damaged: { label: 'Hư hỏng', className: 'bg-yellow-100 text-yellow-800 border-yellow-300 hover:bg-yellow-100' },
+   163→  lost: { label: 'Mất', className: 'bg-red-100 text-red-800 border-red-300 hover:bg-red-100' },
+   164→}
+   165→
+   166→const borrowStatusConfig: Record<BorrowStatus, { label: string; className: string }> = {
+   167→  borrowing: { label: 'Đang mượn', className: 'bg-blue-100 text-blue-800 border-blue-300 hover:bg-blue-100' },
+   168→  overdue: { label: 'Quá hạn', className: 'bg-red-100 text-red-800 border-red-300 hover:bg-red-100' },
+   169→  returned: { label: 'Đã trả', className: 'bg-green-100 text-green-800 border-green-300 hover:bg-green-100' },
+   170→}
+   171→
+   172→const cardStatusConfig: Record<string, { label: string; className: string }> = {
+   173→  active: { label: 'Còn hiệu lực', className: 'bg-green-100 text-green-800 border-green-300 hover:bg-green-100' },
+   174→  expired: { label: 'Hết hạn', className: 'bg-gray-100 text-gray-800 border-gray-300 hover:bg-gray-100' },
+   175→  suspended: { label: 'Tạm khóa', className: 'bg-red-100 text-red-800 border-red-300 hover:bg-red-100' },
+   176→}
+   177→
+   178→// ==================== TAB 1: DASHBOARD ====================
+   179→
+   180→function LibraryDashboard() {
+   181→  const totalBooks = mockBooks.reduce((sum, b) => sum + b.totalCopies, 0)
+   182→  const availableBooks = mockBooks.reduce((sum, b) => sum + b.availableCopies, 0)
+   183→  const borrowingCount = mockBorrows.filter(b => b.status === 'borrowing').length
+   184→  const overdueCount = mockBorrows.filter(b => b.status === 'overdue').length
+   185→
+   186→  return (
+   187→    <div className="space-y-6">
+   188→      {/* KPI Cards */}
+   189→      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+   190→        <KPICard
+   191→          title="Tổng đầu sách"
+   192→          value={mockBooks.length}
+   193→          subtitle={`${totalBooks} bản sách`}
+   194→          icon={BookOpen}
+   195→          trend={{ value: 3, label: '+3 đầu sách tháng này' }}
+   196→          variant="default"
+   197→        />
+   198→        <KPICard
+   199→          title="Đang cho mượn"
+   200→          value={borrowingCount}
+   201→          subtitle={`${availableBooks} bản còn sẵn`}
+   202→          icon={BookMarked}
+   203→          trend={{ value: 5, label: '+5 so với tuần trước' }}
+   204→          variant="success"
+   205→        />
+   206→        <KPICard
+   207→          title="Sách quá hạn"
+   208→          value={overdueCount}
+   209→          icon={AlertTriangle}
+   210→          trend={{ value: 1, label: '+1 so với hôm qua', isPositive: false }}
+   211→          variant="danger"
+   212→        />
+   213→        <KPICard
+   214→          title="Thẻ thư viện hoạt động"
+   215→          value={mockLibraryCards.filter(c => c.status === 'active').length}
+   216→          subtitle={`${mockLibraryCards.length} thẻ tổng`}
+   217→          icon={CreditCard}
+   218→          variant="default"
+   219→        />
+   220→      </div>
+   221→
+   222→      {/* Charts */}
+   223→      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+   224→        <div className="rounded-xl border bg-card p-4">
+   225→          <h3 className="font-semibold mb-4">Lượt mượn/trả theo tháng</h3>
+   226→          <ResponsiveContainer width="100%" height={220}>
+   227→            <BarChart data={mockBorrowTrend}>
+   228→              <CartesianGrid strokeDasharray="3 3" />
+   229→              <XAxis dataKey="month" tick={{ fontSize: 11 }} />
+   230→              <YAxis tick={{ fontSize: 11 }} />
+   231→              <Tooltip />
+   232→              <Legend />
+   233→              <Bar dataKey="borrows" name="Mượn" fill="#3b82f6" radius={[4, 4, 0, 0]} />
+   234→              <Bar dataKey="returns" name="Trả" fill="#10b981" radius={[4, 4, 0, 0]} />
+   235→            </BarChart>
+   236→          </ResponsiveContainer>
+   237→        </div>
+   238→
+   239→        <div className="rounded-xl border bg-card p-4">
+   240→          <h3 className="font-semibold mb-4">Phân bổ sách theo thể loại</h3>
+   241→          <ResponsiveContainer width="100%" height={220}>
+   242→            <PieChart>
+   243→              <Pie
+   244→                data={mockCategoryChart}
+   245→                cx="50%"
+   246→                cy="50%"
+   247→                outerRadius={80}
+   248→                dataKey="value"
+   249→                nameKey="name"
+   250→                label={({ name, value }) => `${name}: ${value}`}
+   251→              >
+   252→                {mockCategoryChart.map((entry, index) => (
+   253→                  <Cell key={`cell-${index}`} fill={entry.color} />
+   254→                ))}
+   255→              </Pie>
+   256→              <Tooltip />
+   257→            </PieChart>
+   258→          </ResponsiveContainer>
+   259→        </div>
+   260→      </div>
+   261→    </div>
+   262→  )
+   263→}
+   264→
+   265→// ==================== TAB 2: BOOK CATALOG ====================
+   266→
+   267→function BookCatalogSection() {
+   268→  const [filterCategory, setFilterCategory] = useState<string>('all')
+   269→  const [selectedBooks, setSelectedBooks] = useState<Book[]>([])
+   270→  const [drawerBook, setDrawerBook] = useState<Book | null>(null)
+   271→  const [drawerMode, setDrawerMode] = useState<'create' | 'edit'>('create')
+   272→  const [showDrawer, setShowDrawer] = useState(false)
+   273→  const [copyManagerBook, setCopyManagerBook] = useState<Book | null>(null)
+   274→
+   275→  // Form state for drawer
+   276→  const [formTitle, setFormTitle] = useState('')
+   277→  const [formAuthor, setFormAuthor] = useState('')
+   278→  const [formIsbn, setFormIsbn] = useState('')
+   279→  const [formCategory, setFormCategory] = useState('')
+   280→  const [formPublisher, setFormPublisher] = useState('')
+   281→  const [formYear, setFormYear] = useState('')
+   282→  const [formTotalCopies, setFormTotalCopies] = useState('')
+   283→  const [formLocation, setFormLocation] = useState('')
+   284→
+   285→  const { data: books = mockBooks, isLoading } = useQuery({
+   286→    queryKey: ['admin-library-books'],
+   287→    queryFn: async () => {
+   288→      await new Promise(r => setTimeout(r, 300))
+   289→      return mockBooks
+   290→    },
+   291→  })
+   292→
+   293→  const saveMutation = useMutation({
+   294→    mutationFn: async () => {
+   295→      await new Promise(r => setTimeout(r, 500))
+   296→    },
+   297→    onSuccess: () => {
+   298→      toast.success(drawerMode === 'create' ? 'Đã thêm sách mới thành công' : 'Đã cập nhật sách thành công')
+   299→      handleCloseDrawer()
+   300→    },
+   301→    onError: () => toast.error('Có lỗi xảy ra'),
+   302→  })
+   303→
+   304→  const filteredBooks = useMemo(() => {
+   305→    return books.filter(b => {
+   306→      if (filterCategory !== 'all' && b.category !== filterCategory) return false
+   307→      return true
+   308→    })
+   309→  }, [books, filterCategory])
+   310→
+   311→  const openCreateDrawer = () => {
+   312→    setDrawerMode('create')
+   313→    setDrawerBook(null)
+   314→    resetForm()
+   315→    setShowDrawer(true)
+   316→  }
+   317→
+   318→  const openEditDrawer = (book: Book) => {
+   319→    setDrawerMode('edit')
+   320→    setDrawerBook(book)
+   321→    setFormTitle(book.title)
+   322→    setFormAuthor(book.author)
+   323→    setFormIsbn(book.isbn)
+   324→    setFormCategory(book.category)
+   325→    setFormPublisher(book.publisher)
+   326→    setFormYear(String(book.year))
+   327→    setFormTotalCopies(String(book.totalCopies))
+   328→    setFormLocation(book.location)
+   329→    setShowDrawer(true)
+   330→  }
+   331→
+   332→  const resetForm = () => {
+   333→    setFormTitle('')
+   334→    setFormAuthor('')
+   335→    setFormIsbn('')
+   336→    setFormCategory('')
+   337→    setFormPublisher('')
+   338→    setFormYear('')
+   339→    setFormTotalCopies('')
+   340→    setFormLocation('')
+   341→  }
+   342→
+   343→  const handleCloseDrawer = () => {
+   344→    setShowDrawer(false)
+   345→    setDrawerBook(null)
+   346→    resetForm()
+   347→  }
+   348→
+   349→  const columns: ColumnDef<Book, unknown>[] = [
+   350→    {
+   351→      accessorKey: 'title',
+   352→      header: 'Tên sách',
+   353→      cell: ({ row }) => (
+   354→        <div className="flex items-center gap-2">
+   355→          <div className="h-9 w-6 shrink-0 rounded bg-gradient-to-br from-primary/20 to-primary/5 flex items-center justify-center">
+   356→            <BookOpen className="h-3.5 w-3.5 text-primary" />
+   357→          </div>
+   358→          <div>
+   359→            <p className="font-medium text-sm max-w-[200px] truncate">{row.original.title}</p>
+   360→            <p className="text-xs text-muted-foreground">{row.original.author}</p>
+   361→          </div>
+   362→        </div>
+   363→      ),
+   364→    },
+   365→    {
+   366→      accessorKey: 'isbn',
+   367→      header: 'ISBN',
+   368→      cell: ({ row }) => <code className="text-xs bg-muted px-1.5 py-0.5 rounded">{row.original.isbn}</code>,
+   369→    },
+   370→    { accessorKey: 'category', header: 'Thể loại' },
+   371→    {
+   372→      id: 'availability',
+   373→      header: 'Có sẵn',
+   374→      cell: ({ row }) => {
+   375→        const { availableCopies, totalCopies } = row.original
+   376→        const pct = totalCopies > 0 ? availableCopies / totalCopies : 0
+   377→        return (
+   378→          <div className="flex items-center gap-2">
+   379→            <Badge
+   380→              variant={availableCopies === 0 ? 'destructive' : 'outline'}
+   381→              className={cn(
+   382→                'text-xs',
+   383→                availableCopies > 0 && pct < 0.3 && 'bg-orange-100 text-orange-700 border-orange-300 hover:bg-orange-100',
+   384→                availableCopies > 0 && pct >= 0.3 && 'text-green-700 border-green-300',
+   385→              )}
+   386→            >
+   387→              {availableCopies === 0 ? 'Hết sách' : `${availableCopies}/${totalCopies}`}
+   388→            </Badge>
+   389→          </div>
+   390→        )
+   391→      },
+   392→    },
+   393→    { accessorKey: 'location', header: 'Vị trí' },
+   394→    {
+   395→      accessorKey: 'status',
+   396→      header: 'Trạng thái',
+   397→      cell: ({ row }) => {
+   398→        const config = bookStatusConfig[row.original.status]
+   399→        return <Badge className={config?.className}>{config?.label}</Badge>
+   400→      },
+   401→    },
+   402→    {
+   403→      id: 'actions',
+   404→      header: 'Hành động',
+   405→      enableSorting: false,
+   406→      cell: ({ row }) => (
+   407→        <div className="flex items-center gap-1">
+   408→          <Button variant="ghost" size="sm" className="h-7 w-7 p-0 cursor-pointer" title="Xem chi tiết"
+   409→            onClick={() => toast.info(`Xem chi tiết: ${row.original.title}`)}>
+   410→            <Eye className="h-3.5 w-3.5" />
+   411→          </Button>
+   412→          <Button variant="ghost" size="sm" className="h-7 w-7 p-0 cursor-pointer" title="Sửa"
+   413→            onClick={() => openEditDrawer(row.original)}>
+   414→            <Pencil className="h-3.5 w-3.5" />
+   415→          </Button>
+   416→          <Button variant="ghost" size="sm" className="h-7 w-7 p-0 cursor-pointer" title="Quản lý bản sao"
+   417→            onClick={() => setCopyManagerBook(row.original)}>
+   418→            <Copy className="h-3.5 w-3.5" />
+   419→          </Button>
+   420→          <Button variant="ghost" size="sm" className="h-7 w-7 p-0 cursor-pointer text-red-600" title="Xóa"
+   421→            onClick={() => toast.success(`Đã xóa sách "${row.original.title}"`)}>
+   422→            <Trash2 className="h-3.5 w-3.5" />
+   423→          </Button>
+   424→        </div>
+   425→      ),
+   426→    },
+   427→  ]
+   428→
+   429→  return (
+   430→    <div className="space-y-4">
+   431→      {/* Filter bar */}
+   432→      <div className="flex flex-wrap items-center justify-between gap-3">
+   433→        <div className="flex items-center gap-3">
+   434→          <Select value={filterCategory} onValueChange={(v: string | null) => v != null && setFilterCategory(v)}>
+   435→            <SelectTrigger className="w-[160px]"><SelectValue placeholder="Thể loại" /></SelectTrigger>
+   436→            <SelectContent>
+   437→              <SelectItem value="all">Tất cả thể loại</SelectItem>
+   438→              {CATEGORIES.map(c => <SelectItem key={c} value={c}>{c}</SelectItem>)}
+   439→            </SelectContent>
+   440→          </Select>
+   441→        </div>
+   442→        <Button className="cursor-pointer" onClick={openCreateDrawer}>
+   443→          <Plus className="h-4 w-4 mr-1" /> Thêm sách mới
+   444→        </Button>
+   445→      </div>
+   446→
+   447→      <DataTable
+   448→        data={filteredBooks}
+   449→        columns={columns}
+   450→        loading={isLoading}
+   451→        selectable
+   452→        onSelectionChange={setSelectedBooks}
+   453→        searchable
+   454→        searchPlaceholder="Tìm ISBN, tên sách, tác giả..."
+   455→      />
+   456→
+   457→      <BulkActionBar
+   458→        selectedCount={selectedBooks.length}
+   459→        totalCount={filteredBooks.length}
+   460→        onClearSelection={() => setSelectedBooks([])}
+   461→        actions={[
+   462→          {
+   463→            label: 'Xuất danh sách',
+   464→            icon: Download,
+   465→            variant: 'outline',
+   466→            onClick: () => {
+   467→              toast.success(`Đã xuất ${selectedBooks.length} sách`)
+   468→              setSelectedBooks([])
+   469→            },
+   470→          },
+   471→          {
+   472→            label: 'Xóa',
+   473→            icon: Trash2,
+   474→            variant: 'destructive',
+   475→            onClick: () => {
+   476→              toast.success(`Đã xóa ${selectedBooks.length} sách`)
+   477→              setSelectedBooks([])
+   478→            },
+   479→          },
+   480→        ]}
+   481→      />
+   482→
+   483→      {/* Book Form Drawer (Sheet) */}
+   484→      <Sheet open={showDrawer} onOpenChange={handleCloseDrawer}>
+   485→        <SheetContent className="sm:max-w-md overflow-y-auto">
+   486→          <SheetHeader>
+   487→            <SheetTitle>{drawerMode === 'create' ? 'Thêm sách mới' : `Sửa: ${drawerBook?.title}`}</SheetTitle>
+   488→          </SheetHeader>
+   489→          <div className="space-y-4 p-4">
+   490→            <div className="space-y-1.5">
+   491→              <Label>Tên sách <span className="text-red-500">*</span></Label>
+   492→              <Input value={formTitle} onChange={e => setFormTitle(e.target.value)} placeholder="Nhập tên sách" />
+   493→            </div>
+   494→            <div className="grid grid-cols-2 gap-3">
+   495→              <div className="space-y-1.5">
+   496→                <Label>Tác giả <span className="text-red-500">*</span></Label>
+   497→                <Input value={formAuthor} onChange={e => setFormAuthor(e.target.value)} placeholder="Tên tác giả" />
+   498→              </div>
+   499→              <div className="space-y-1.5">
+   500→                <Label>ISBN</Label>
+   501→                <Input value={formIsbn} onChange={e => setFormIsbn(e.target.value)} placeholder="978-..." />
+   502→              </div>
+   503→            </div>
+   504→            <div className="grid grid-cols-2 gap-3">
+   505→              <div className="space-y-1.5">
+   506→                <Label>Thể loại</Label>
+   507→                <Select value={formCategory} onValueChange={(v: string | null) => v != null && setFormCategory(v)}>
+   508→                  <SelectTrigger><SelectValue placeholder="Chọn thể loại" /></SelectTrigger>
+   509→                  <SelectContent>
+   510→                    {CATEGORIES.map(c => <SelectItem key={c} value={c}>{c}</SelectItem>)}
+   511→                  </SelectContent>
+   512→                </Select>
+   513→              </div>
+   514→              <div className="space-y-1.5">
+   515→                <Label>Nhà xuất bản</Label>
+   516→                <Input value={formPublisher} onChange={e => setFormPublisher(e.target.value)} placeholder="NXB..." />
+   517→              </div>
+   518→            </div>
+   519→            <div className="grid grid-cols-3 gap-3">
+   520→              <div className="space-y-1.5">
+   521→                <Label>Năm XB</Label>
+   522→                <Input type="number" value={formYear} onChange={e => setFormYear(e.target.value)} placeholder="2024" />
+   523→              </div>
+   524→              <div className="space-y-1.5">
+   525→                <Label>Số lượng</Label>
+   526→                <Input type="number" value={formTotalCopies} onChange={e => setFormTotalCopies(e.target.value)} placeholder="1" min="1" />
+   527→              </div>
+   528→              <div className="space-y-1.5">
+   529→                <Label>Vị trí</Label>
+   530→                <Input value={formLocation} onChange={e => setFormLocation(e.target.value)} placeholder="Kệ A1" />
+   531→              </div>
+   532→            </div>
+   533→          </div>
+   534→          <SheetFooter>
+   535→            <Button variant="outline" className="cursor-pointer" onClick={handleCloseDrawer}>Hủy</Button>
+   536→            <Button className="cursor-pointer" onClick={() => saveMutation.mutate()} disabled={saveMutation.isPending}>
+   537→              {saveMutation.isPending ? 'Đang lưu...' : drawerMode === 'create' ? 'Thêm sách' : 'Lưu thay đổi'}
+   538→            </Button>
+   539→          </SheetFooter>
+   540→        </SheetContent>
+   541→      </Sheet>
+   542→
+   543→      {/* Book Copy Manager Dialog */}
+   544→      <Dialog open={!!copyManagerBook} onOpenChange={() => setCopyManagerBook(null)}>
+   545→        <DialogContent className="max-w-lg">
+   546→          <DialogHeader>
+   547→            <DialogTitle>Quản lý bản sao: {copyManagerBook?.title}</DialogTitle>
+   548→          </DialogHeader>
+   549→          {copyManagerBook && (
+   550→            <div className="space-y-4">
+   551→              <div className="grid grid-cols-3 gap-3">
+   552→                <div className="rounded-lg border p-3 text-center">
+   553→                  <p className="text-xl font-bold">{copyManagerBook.totalCopies}</p>
+   554→                  <p className="text-xs text-muted-foreground">Tổng bản</p>
+   555→                </div>
+   556→                <div className="rounded-lg border p-3 text-center">
+   557→                  <p className="text-xl font-bold text-green-600">{copyManagerBook.availableCopies}</p>
+   558→                  <p className="text-xs text-muted-foreground">Có sẵn</p>
+   559→                </div>
+   560→                <div className="rounded-lg border p-3 text-center">
+   561→                  <p className="text-xl font-bold text-blue-600">{copyManagerBook.totalCopies - copyManagerBook.availableCopies}</p>
+   562→                  <p className="text-xs text-muted-foreground">Đang mượn</p>
+   563→                </div>
+   564→              </div>
+   565→              <div className="rounded-lg border">
+   566→                <div className="px-3 py-2 border-b bg-muted/50 text-xs font-medium text-muted-foreground flex">
+   567→                  <span className="flex-1">Mã bản sao</span>
+   568→                  <span className="w-24 text-center">Trạng thái</span>
+   569→                  <span className="w-20 text-right">Hành động</span>
+   570→                </div>
+   571→                {Array.from({ length: copyManagerBook.totalCopies }, (_, i) => {
+   572→                  const isBorrowed = i >= copyManagerBook.availableCopies
+   573→                  return (
+   574→                    <div key={i} className="px-3 py-2 border-b last:border-b-0 flex items-center text-sm">
+   575→                      <span className="flex-1 font-mono text-xs">{copyManagerBook.id}-{String(i + 1).padStart(3, '0')}</span>
+   576→                      <span className="w-24 text-center">
+   577→                        <Badge className={isBorrowed ? 'bg-blue-100 text-blue-800 hover:bg-blue-100' : 'bg-green-100 text-green-800 hover:bg-green-100'} variant="outline">
+   578→                          {isBorrowed ? 'Đang mượn' : 'Có sẵn'}
+   579→                        </Badge>
+   580→                      </span>
+   581→                      <span className="w-20 text-right">
+   582→                        {!isBorrowed && (
+   583→                          <Button variant="ghost" size="sm" className="h-6 text-xs cursor-pointer text-red-600"
+   584→                            onClick={() => toast.success(`Đã đánh dấu hư hỏng: ${copyManagerBook.id}-${String(i + 1).padStart(3, '0')}`)}>
+   585→                            Hư hỏng
+   586→                          </Button>
+   587→                        )}
+   588→                      </span>
+   589→                    </div>
+   590→                  )
+   591→                })}
+   592→              </div>
+   593→              <div className="flex gap-2">
+   594→                <Button variant="outline" size="sm" className="cursor-pointer"
+   595→                  onClick={() => toast.success(`Đã thêm 1 bản sao cho "${copyManagerBook.title}"`)}>
+   596→                  <Plus className="h-3.5 w-3.5 mr-1" /> Thêm bản sao
+   597→                </Button>
+   598→              </div>
+   599→            </div>
+   600→          )}
+   601→        </DialogContent>
+   602→      </Dialog>
+   603→    </div>
+   604→  )
+   605→}
+   606→
+   607→// ==================== TAB 3: BORROW MANAGEMENT ====================
+   608→
+   609→function BorrowManagementSection() {
+   610→  const [borrowTab, setBorrowTab] = useState('borrowing')
+   611→  const [showBorrowForm, setShowBorrowForm] = useState(false)
+   612→  const [returnDialog, setReturnDialog] = useState<BorrowRecord | null>(null)
+   613→  const [returnNote, setReturnNote] = useState('')
+   614→
+   615→  // Borrow form state
+   616→  const [borrowStudentId, setBorrowStudentId] = useState('')
+   617→  const [borrowBookId, setBorrowBookId] = useState('')
+   618→  const [borrowDueDate, setBorrowDueDate] = useState('')
+   619→
+   620→  const borrowingRecords = mockBorrows.filter(b => b.status === 'borrowing')
+   621→  const overdueRecords = mockBorrows.filter(b => b.status === 'overdue')
+   622→  const historyRecords = mockBorrows.filter(b => b.status === 'returned')
+   623→
+   624→  const borrowMutation = useMutation({
+   625→    mutationFn: async () => {
+   626→      await new Promise(r => setTimeout(r, 500))
+   627→    },
+   628→    onSuccess: () => {
+   629→      toast.success('Đã tạo phiếu mượn sách thành công')
+   630→      setShowBorrowForm(false)
+   631→      resetBorrowForm()
+   632→    },
+   633→    onError: () => toast.error('Có lỗi xảy ra khi tạo phiếu mượn'),
+   634→  })
+   635→
+   636→  const returnMutation = useMutation({
+   637→    mutationFn: async () => {
+   638→      await new Promise(r => setTimeout(r, 500))
+   639→    },
+   640→    onSuccess: () => {
+   641→      toast.success(`${returnDialog?.studentName} đã trả sách "${returnDialog?.bookTitle}" thành công`)
+   642→      setReturnDialog(null)
+   643→      setReturnNote('')
+   644→    },
+   645→    onError: () => toast.error('Có lỗi xảy ra khi trả sách'),
+   646→  })
+   647→
+   648→  const resetBorrowForm = () => {
+   649→    setBorrowStudentId('')
+   650→    setBorrowBookId('')
+   651→    setBorrowDueDate('')
+   652→  }
+   653→
+   654→  const borrowColumns: ColumnDef<BorrowRecord, unknown>[] = [
+   655→    {
+   656→      accessorKey: 'studentName',
+   657→      header: 'Học sinh',
+   658→      cell: ({ row }) => (
+   659→        <div>
+   660→          <p className="font-medium text-sm">{row.original.studentName}</p>
+   661→          <p className="text-xs text-muted-foreground">{row.original.studentClass} | {row.original.studentId}</p>
+   662→        </div>
+   663→      ),
+   664→    },
+   665→    {
+   666→      accessorKey: 'bookTitle',
+   667→      header: 'Sách',
+   668→      cell: ({ row }) => <span className="text-sm max-w-[180px] truncate block">{row.original.bookTitle}</span>,
+   669→    },
+   670→    { accessorKey: 'borrowDate', header: 'Ngày mượn' },
+   671→    { accessorKey: 'dueDate', header: 'Hạn trả' },
+   672→    {
+   673→      id: 'remaining',
+   674→      header: 'Tình trạng',
+   675→      cell: ({ row }) => {
+   676→        if (row.original.status === 'overdue') {
+   677→          const diff = Math.ceil((Date.now() - new Date(row.original.dueDate).getTime()) / (1000 * 60 * 60 * 24))
+   678→          return <Badge className="bg-red-100 text-red-800 border-red-300 hover:bg-red-100">Quá hạn {diff} ngày</Badge>
+   679→        }
+   680→        const diff = Math.ceil((new Date(row.original.dueDate).getTime() - Date.now()) / (1000 * 60 * 60 * 24))
+   681→        if (diff <= 3) return <Badge className="bg-yellow-100 text-yellow-800 border-yellow-300 hover:bg-yellow-100">Còn {diff} ngày</Badge>
+   682→        return <span className="text-xs text-muted-foreground">Còn {diff} ngày</span>
+   683→      },
+   684→    },
+   685→    {
+   686→      accessorKey: 'status',
+   687→      header: 'Trạng thái',
+   688→      cell: ({ row }) => {
+   689→        const config = borrowStatusConfig[row.original.status]
+   690→        return <Badge className={config.className}>{config.label}</Badge>
+   691→      },
+   692→    },
+   693→    {
+   694→      id: 'actions',
+   695→      header: 'Hành động',
+   696→      enableSorting: false,
+   697→      cell: ({ row }) => (
+   698→        <div className="flex items-center gap-1">
+   699→          {row.original.status !== 'returned' && (
+   700→            <>
+   701→              <Button variant="outline" size="sm" className="h-7 gap-1 text-xs cursor-pointer"
+   702→                onClick={() => toast.success(`Đã gia hạn cho ${row.original.studentName}`)}>
+   703→                <Clock className="h-3 w-3" /> Gia hạn
+   704→              </Button>
+   705→              <Button variant="ghost" size="sm" className="h-7 gap-1 text-xs cursor-pointer"
+   706→                onClick={() => setReturnDialog(row.original)}>
+   707→                <RotateCcw className="h-3 w-3" /> Trả sách
+   708→              </Button>
+   709→            </>
+   710→          )}
+   711→        </div>
+   712→      ),
+   713→    },
+   714→  ]
+   715→
+   716→  const historyColumns: ColumnDef<BorrowRecord, unknown>[] = [
+   717→    {
+   718→      accessorKey: 'studentName',
+   719→      header: 'Học sinh',
+   720→      cell: ({ row }) => (
+   721→        <div>
+   722→          <p className="font-medium text-sm">{row.original.studentName}</p>
+   723→          <p className="text-xs text-muted-foreground">{row.original.studentClass}</p>
+   724→        </div>
+   725→      ),
+   726→    },
+   727→    { accessorKey: 'bookTitle', header: 'Sách' },
+   728→    { accessorKey: 'borrowDate', header: 'Ngày mượn' },
+   729→    { accessorKey: 'dueDate', header: 'Hạn trả' },
+   730→    {
+   731→      accessorKey: 'returnDate',
+   732→      header: 'Ngày trả',
+   733→      cell: ({ row }) => <span className="text-sm">{row.original.returnDate ?? '-'}</span>,
+   734→    },
+   735→    {
+   736→      accessorKey: 'note',
+   737→      header: 'Ghi chú',
+   738→      cell: ({ row }) => <span className="text-xs text-muted-foreground">{row.original.note || '-'}</span>,
+   739→    },
+   740→  ]
+   741→
+   742→  const currentRecords = borrowTab === 'borrowing' ? borrowingRecords : borrowTab === 'overdue' ? overdueRecords : historyRecords
+   743→
+   744→  return (
+   745→    <div className="space-y-4">
+   746→      <div className="flex items-center justify-between">
+   747→        <Tabs value={borrowTab} onValueChange={(v: string | null) => v != null && setBorrowTab(v)}>
+   748→          <TabsList>
+   749→            <TabsTrigger value="borrowing" className="cursor-pointer">
+   750→              Đang mượn ({borrowingRecords.length})
+   751→            </TabsTrigger>
+   752→            <TabsTrigger value="overdue" className="cursor-pointer">
+   753→              Quá hạn
+   754→              {overdueRecords.length > 0 && (
+   755→                <Badge variant="destructive" className="ml-1 h-4 min-w-4 px-1 text-[9px]">{overdueRecords.length}</Badge>
+   756→              )}
+   757→            </TabsTrigger>
+   758→            <TabsTrigger value="history" className="cursor-pointer">
+   759→              Lịch sử ({historyRecords.length})
+   760→            </TabsTrigger>
+   761→          </TabsList>
+   762→        </Tabs>
+   763→        <Button className="cursor-pointer" onClick={() => setShowBorrowForm(true)}>
+   764→          <Plus className="h-4 w-4 mr-1" /> Tạo phiếu mượn
+   765→        </Button>
+   766→      </div>
+   767→
+   768→      {borrowTab === 'history' ? (
+   769→        <DataTable
+   770→          data={historyRecords}
+   771→          columns={historyColumns}
+   772→          loading={false}
+   773→          searchable
+   774→          searchPlaceholder="Tìm lịch sử mượn..."
+   775→        />
+   776→      ) : (
+   777→        <DataTable
+   778→          data={currentRecords}
+   779→          columns={borrowColumns}
+   780→          loading={false}
+   781→          searchable
+   782→          searchPlaceholder="Tìm phiếu mượn..."
+   783→        />
+   784→      )}
+   785→
+   786→      {/* Borrow Form Dialog */}
+   787→      <Dialog open={showBorrowForm} onOpenChange={(open) => { if (!open) { setShowBorrowForm(false); resetBorrowForm() } }}>
+   788→        <DialogContent className="max-w-md">
+   789→          <DialogHeader>
+   790→            <DialogTitle>Tạo phiếu mượn sách</DialogTitle>
+   791→          </DialogHeader>
+   792→          <div className="space-y-4">
+   793→            <div className="space-y-1.5">
+   794→              <Label>Học sinh <span className="text-red-500">*</span></Label>
+   795→              <Select value={borrowStudentId} onValueChange={(v: string | null) => v != null && setBorrowStudentId(v)}>
+   796→                <SelectTrigger><SelectValue placeholder="Chọn học sinh..." /></SelectTrigger>
+   797→                <SelectContent>
+   798→                  {mockLibraryCards.filter(c => c.status === 'active').map(c => (
+   799→                    <SelectItem key={c.studentId} value={c.studentId}>{c.studentName} ({c.studentClass})</SelectItem>
+   800→                  ))}
+   801→                </SelectContent>
+   802→              </Select>
+   803→            </div>
+   804→            <div className="space-y-1.5">
+   805→              <Label>Sách <span className="text-red-500">*</span></Label>
+   806→              <Select value={borrowBookId} onValueChange={(v: string | null) => v != null && setBorrowBookId(v)}>
+   807→                <SelectTrigger><SelectValue placeholder="Chọn sách..." /></SelectTrigger>
+   808→                <SelectContent>
+   809→                  {mockBooks.filter(b => b.availableCopies > 0 && b.status === 'active').map(b => (
+   810→                    <SelectItem key={b.id} value={b.id}>{b.title} (Còn {b.availableCopies})</SelectItem>
+   811→                  ))}
+   812→                </SelectContent>
+   813→              </Select>
+   814→            </div>
+   815→            <div className="space-y-1.5">
+   816→              <Label>Hạn trả <span className="text-red-500">*</span></Label>
+   817→              <Input type="date" value={borrowDueDate} onChange={e => setBorrowDueDate(e.target.value)} className="cursor-pointer" />
+   818→            </div>
+   819→          </div>
+   820→          <DialogFooter>
+   821→            <Button variant="outline" className="cursor-pointer" onClick={() => { setShowBorrowForm(false); resetBorrowForm() }}>Hủy</Button>
+   822→            <Button className="cursor-pointer" onClick={() => borrowMutation.mutate()}
+   823→              disabled={borrowMutation.isPending || !borrowStudentId || !borrowBookId || !borrowDueDate}>
+   824→              {borrowMutation.isPending ? 'Đang xử lý...' : 'Tạo phiếu mượn'}
+   825→            </Button>
+   826→          </DialogFooter>
+   827→        </DialogContent>
+   828→      </Dialog>
+   829→
+   830→      {/* Return Dialog */}
+   831→      <Dialog open={!!returnDialog} onOpenChange={() => { setReturnDialog(null); setReturnNote('') }}>
+   832→        <DialogContent>
+   833→          <DialogHeader>
+   834→            <DialogTitle>Xác nhận trả sách</DialogTitle>
+   835→          </DialogHeader>
+   836→          {returnDialog && (
+   837→            <div className="space-y-4">
+   838→              <div className="rounded-lg border bg-muted/50 p-3 space-y-1 text-sm">
+   839→                <p><strong>Học sinh:</strong> {returnDialog.studentName} ({returnDialog.studentClass})</p>
+   840→                <p><strong>Sách:</strong> {returnDialog.bookTitle}</p>
+   841→                <p><strong>Ngày mượn:</strong> {returnDialog.borrowDate}</p>
+   842→                <p><strong>Hạn trả:</strong> {returnDialog.dueDate}</p>
+   843→                {returnDialog.status === 'overdue' && (
+   844→                  <p className="text-red-600 font-medium">
+   845→                    Quá hạn {Math.ceil((Date.now() - new Date(returnDialog.dueDate).getTime()) / (1000 * 60 * 60 * 24))} ngày
+   846→                  </p>
+   847→                )}
+   848→              </div>
+   849→              <div className="space-y-1.5">
+   850→                <Label>Ghi chú (tùy chọn)</Label>
+   851→                <Textarea value={returnNote} onChange={e => setReturnNote(e.target.value)} placeholder="Ghi chú khi trả sách (vd: sách bị hư hỏng nhẹ...)" rows={3} />
+   852→              </div>
+   853→            </div>
+   854→          )}
+   855→          <DialogFooter>
+   856→            <Button variant="outline" className="cursor-pointer" onClick={() => { setReturnDialog(null); setReturnNote('') }}>Hủy</Button>
+   857→            <Button className="cursor-pointer" onClick={() => returnMutation.mutate()} disabled={returnMutation.isPending}>
+   858→              {returnMutation.isPending ? 'Đang xử lý...' : 'Xác nhận trả sách'}
+   859→            </Button>
+   860→          </DialogFooter>
+   861→        </DialogContent>
+   862→      </Dialog>
+   863→    </div>
+   864→  )
+   865→}
+   866→
+   867→// ==================== TAB 4: LIBRARY CARDS ====================
+   868→
+   869→function LibraryCardSection() {
+   870→  const [filterStatus, setFilterStatus] = useState<string>('all')
+   871→  const [showIssueCard, setShowIssueCard] = useState(false)
+   872→  const [newCardStudent, setNewCardStudent] = useState('')
+   873→  const [newCardExpiry, setNewCardExpiry] = useState('')
+   874→
+   875→  const filteredCards = useMemo(() => {
+   876→    return mockLibraryCards.filter(c => {
+   877→      if (filterStatus !== 'all' && c.status !== filterStatus) return false
+   878→      return true
+   879→    })
+   880→  }, [filterStatus])
+   881→
+   882→  const columns: ColumnDef<LibraryCard, unknown>[] = [
+   883→    {
+   884→      accessorKey: 'studentName',
+   885→      header: 'Học sinh',
+   886→      cell: ({ row }) => (
+   887→        <div className="flex items-center gap-3">
+   888→          <div className="h-9 w-9 shrink-0 rounded-full bg-primary/10 flex items-center justify-center text-sm font-medium text-primary">
+   889→            {row.original.studentName.split(' ').pop()?.[0]}
+   890→          </div>
+   891→          <div>
+   892→            <p className="font-medium text-sm">{row.original.studentName}</p>
+   893→            <p className="text-xs text-muted-foreground">{row.original.studentId} | {row.original.studentClass}</p>
+   894→          </div>
+   895→        </div>
+   896→      ),
+   897→    },
+   898→    { accessorKey: 'issueDate', header: 'Ngày cấp' },
+   899→    { accessorKey: 'expiryDate', header: 'Hạn sử dụng' },
+   900→    {
+   901→      id: 'borrowUsage',
+   902→      header: 'Sách đang mượn',
+   903→      cell: ({ row }) => (
+   904→        <div className="flex items-center gap-2 min-w-[100px]">
+   905→          <Progress value={(row.original.borrowCount / row.original.maxBorrow) * 100} className="h-1.5 flex-1" />
+   906→          <span className="text-xs tabular-nums">{row.original.borrowCount}/{row.original.maxBorrow}</span>
+   907→        </div>
+   908→      ),
+   909→    },
+   910→    {
+   911→      accessorKey: 'status',
+   912→      header: 'Trạng thái',
+   913→      cell: ({ row }) => {
+   914→        const config = cardStatusConfig[row.original.status]
+   915→        return <Badge className={config?.className}>{config?.label}</Badge>
+   916→      },
+   917→    },
+   918→    {
+   919→      id: 'actions',
+   920→      header: 'Hành động',
+   921→      enableSorting: false,
+   922→      cell: ({ row }) => (
+   923→        <div className="flex items-center gap-1">
+   924→          {row.original.status === 'active' && (
+   925→            <Button variant="ghost" size="sm" className="h-7 text-xs cursor-pointer text-yellow-600"
+   926→              onClick={() => toast.success(`Đã tạm khóa thẻ của ${row.original.studentName}`)}>
+   927→              Tạm khóa
+   928→            </Button>
+   929→          )}
+   930→          {row.original.status === 'suspended' && (
+   931→            <Button variant="ghost" size="sm" className="h-7 text-xs cursor-pointer text-green-600"
+   932→              onClick={() => toast.success(`Đã mở khóa thẻ của ${row.original.studentName}`)}>
+   933→              Mở khóa
+   934→            </Button>
+   935→          )}
+   936→          {row.original.status === 'expired' && (
+   937→            <Button variant="ghost" size="sm" className="h-7 text-xs cursor-pointer text-blue-600"
+   938→              onClick={() => toast.success(`Đã gia hạn thẻ cho ${row.original.studentName}`)}>
+   939→              Gia hạn
+   940→            </Button>
+   941→          )}
+   942→        </div>
+   943→      ),
+   944→    },
+   945→  ]
+   946→
+   947→  return (
+   948→    <div className="space-y-4">
+   949→      <div className="flex flex-wrap items-center justify-between gap-3">
+   950→        <Select value={filterStatus} onValueChange={(v: string | null) => v != null && setFilterStatus(v)}>
+   951→          <SelectTrigger className="w-[160px]"><SelectValue placeholder="Trạng thái thẻ" /></SelectTrigger>
+   952→          <SelectContent>
+   953→            <SelectItem value="all">Tất cả trạng thái</SelectItem>
+   954→            <SelectItem value="active">Còn hiệu lực</SelectItem>
+   955→            <SelectItem value="expired">Hết hạn</SelectItem>
+   956→            <SelectItem value="suspended">Tạm khóa</SelectItem>
+   957→          </SelectContent>
+   958→        </Select>
+   959→        <Button className="cursor-pointer" onClick={() => setShowIssueCard(true)}>
+   960→          <Plus className="h-4 w-4 mr-1" /> Cấp thẻ mới
+   961→        </Button>
+   962→      </div>
+   963→
+   964→      <DataTable
+   965→        data={filteredCards}
+   966→        columns={columns}
+   967→        loading={false}
+   968→        searchable
+   969→        searchPlaceholder="Tìm thẻ thư viện..."
+   970→      />
+   971→
+   972→      {/* Issue Card Dialog */}
+   973→      <Dialog open={showIssueCard} onOpenChange={(open) => { if (!open) { setShowIssueCard(false); setNewCardStudent(''); setNewCardExpiry('') } }}>
+   974→        <DialogContent className="max-w-sm">
+   975→          <DialogHeader>
+   976→            <DialogTitle>Cấp thẻ thư viện mới</DialogTitle>
+   977→          </DialogHeader>
+   978→          <div className="space-y-4">
+   979→            <div className="space-y-1.5">
+   980→              <Label>Học sinh <span className="text-red-500">*</span></Label>
+   981→              <Input value={newCardStudent} onChange={e => setNewCardStudent(e.target.value)} placeholder="Nhập tên hoặc mã HS..." />
+   982→            </div>
+   983→            <div className="space-y-1.5">
+   984→              <Label>Ngày hết hạn <span className="text-red-500">*</span></Label>
+   985→              <Input type="date" value={newCardExpiry} onChange={e => setNewCardExpiry(e.target.value)} className="cursor-pointer" />
+   986→            </div>
+   987→          </div>
+   988→          <DialogFooter>
+   989→            <Button variant="outline" className="cursor-pointer" onClick={() => { setShowIssueCard(false); setNewCardStudent(''); setNewCardExpiry('') }}>Hủy</Button>
+   990→            <Button className="cursor-pointer" disabled={!newCardStudent || !newCardExpiry}
+   991→              onClick={() => { toast.success('Đã cấp thẻ thư viện mới'); setShowIssueCard(false); setNewCardStudent(''); setNewCardExpiry('') }}>
+   992→              Cấp thẻ
+   993→            </Button>
+   994→          </DialogFooter>
+   995→        </DialogContent>
+   996→      </Dialog>
+   997→    </div>
+   998→  )
+   999→}
+  1000→
+  1001→// ==================== TAB 5: E-DOCUMENTS ====================
+  1002→
+  1003→function EDocSection() {
+  1004→  const [filterCategory, setFilterCategory] = useState<string>('all')
+  1005→  const [filterFormat, setFilterFormat] = useState<string>('all')
+  1006→
+  1007→  const filteredDocs = useMemo(() => {
+  1008→    return mockEDocs.filter(d => {
+  1009→      if (filterCategory !== 'all' && d.category !== filterCategory) return false
+  1010→      if (filterFormat !== 'all' && d.format !== filterFormat) return false
+  1011→      return true
+  1012→    })
+  1013→  }, [filterCategory, filterFormat])
+  1014→
+  1015→  const formatIcon: Record<string, React.ComponentType<{ className?: string }>> = {
+  1016→    pdf: FileText,
+  1017→    epub: BookOpen,
+  1018→    doc: FileText,
+  1019→  }
+  1020→
+  1021→  const columns: ColumnDef<EDoc, unknown>[] = [
+  1022→    {
+  1023→      accessorKey: 'title',
+  1024→      header: 'Tên tài liệu',
+  1025→      cell: ({ row }) => {
+  1026→        const FormatIcon = formatIcon[row.original.format] ?? FileText
+  1027→        return (
+  1028→          <div className="flex items-center gap-2">
+  1029→            <div className="rounded-lg bg-primary/10 p-1.5 shrink-0">
+  1030→              <FormatIcon className="h-4 w-4 text-primary" />
+  1031→            </div>
+  1032→            <div>
+  1033→              <p className="font-medium text-sm max-w-[220px] truncate">{row.original.title}</p>
+  1034→              <p className="text-xs text-muted-foreground">{row.original.author}</p>
+  1035→            </div>
+  1036→          </div>
+  1037→        )
+  1038→      },
+  1039→    },
+  1040→    { accessorKey: 'category', header: 'Thể loại' },
+  1041→    {
+  1042→      accessorKey: 'format',
+  1043→      header: 'Định dạng',
+  1044→      cell: ({ row }) => (
+  1045→        <Badge variant="outline" className="text-xs uppercase">{row.original.format}</Badge>
+  1046→      ),
+  1047→    },
+  1048→    { accessorKey: 'size', header: 'Dung lượng' },
+  1049→    { accessorKey: 'uploadDate', header: 'Ngày tải lên' },
+  1050→    {
+  1051→      accessorKey: 'downloads',
+  1052→      header: 'Lượt tải',
+  1053→      cell: ({ row }) => <span className="tabular-nums">{row.original.downloads}</span>,
+  1054→    },
+  1055→    {
+  1056→      accessorKey: 'status',
+  1057→      header: 'Trạng thái',
+  1058→      cell: ({ row }) => (
+  1059→        <Badge className={row.original.status === 'published' ? 'bg-green-100 text-green-800 hover:bg-green-100' : 'bg-gray-100 text-gray-800 hover:bg-gray-100'}>
+  1060→          {row.original.status === 'published' ? 'Đã xuất bản' : 'Bản nháp'}
+  1061→        </Badge>
+  1062→      ),
+  1063→    },
+  1064→    {
+  1065→      id: 'actions',
+  1066→      header: 'Hành động',
+  1067→      enableSorting: false,
+  1068→      cell: ({ row }) => (
+  1069→        <div className="flex items-center gap-1">
+  1070→          <Button variant="ghost" size="sm" className="h-7 w-7 p-0 cursor-pointer" title="Xem"
+  1071→            onClick={() => toast.info(`Xem trước: ${row.original.title}`)}>
+  1072→            <Eye className="h-3.5 w-3.5" />
+  1073→          </Button>
+  1074→          <Button variant="ghost" size="sm" className="h-7 w-7 p-0 cursor-pointer" title="Tải xuống"
+  1075→            onClick={() => toast.success(`Đang tải: ${row.original.title}`)}>
+  1076→            <Download className="h-3.5 w-3.5" />
+  1077→          </Button>
+  1078→          <Button variant="ghost" size="sm" className="h-7 w-7 p-0 cursor-pointer text-red-600" title="Xóa"
+  1079→            onClick={() => toast.success(`Đã xóa tài liệu "${row.original.title}"`)}>
+  1080→            <Trash2 className="h-3.5 w-3.5" />
+  1081→          </Button>
+  1082→        </div>
+  1083→      ),
+  1084→    },
+  1085→  ]
+  1086→
+  1087→  return (
+  1088→    <div className="space-y-4">
+  1089→      <div className="flex flex-wrap items-center justify-between gap-3">
+  1090→        <div className="flex items-center gap-3">
+  1091→          <Select value={filterCategory} onValueChange={(v: string | null) => v != null && setFilterCategory(v)}>
+  1092→            <SelectTrigger className="w-[160px]"><SelectValue placeholder="Thể loại" /></SelectTrigger>
+  1093→            <SelectContent>
+  1094→              <SelectItem value="all">Tất cả thể loại</SelectItem>
+  1095→              {CATEGORIES.map(c => <SelectItem key={c} value={c}>{c}</SelectItem>)}
+  1096→            </SelectContent>
+  1097→          </Select>
+  1098→          <Select value={filterFormat} onValueChange={(v: string | null) => v != null && setFilterFormat(v)}>
+  1099→            <SelectTrigger className="w-[130px]"><SelectValue placeholder="Định dạng" /></SelectTrigger>
+  1100→            <SelectContent>
+  1101→              <SelectItem value="all">Tất cả</SelectItem>
+  1102→              <SelectItem value="pdf">PDF</SelectItem>
+  1103→              <SelectItem value="epub">EPUB</SelectItem>
+  1104→              <SelectItem value="doc">DOC</SelectItem>
+  1105→            </SelectContent>
+  1106→          </Select>
+  1107→        </div>
+  1108→        <Button className="cursor-pointer" onClick={() => toast.info('Mở form tải lên tài liệu')}>
+  1109→          <FileUp className="h-4 w-4 mr-1" /> Tải lên tài liệu
+  1110→        </Button>
+  1111→      </div>
+  1112→
+  1113→      <DataTable
+  1114→        data={filteredDocs}
+  1115→        columns={columns}
+  1116→        loading={false}
+  1117→        searchable
+  1118→        searchPlaceholder="Tìm tài liệu điện tử..."
+  1119→      />
+  1120→
+  1121→      <div className="flex justify-end">
+  1122→        <Button variant="outline" className="cursor-pointer" onClick={() => toast.info('Đang xuất danh sách tài liệu...')}>
+  1123→          <Download className="h-4 w-4 mr-1" /> Xuất danh sách
+  1124→        </Button>
+  1125→      </div>
+  1126→    </div>
+  1127→  )
+  1128→}
+  1129→
+  1130→// ==================== MAIN PAGE ====================
+  1131→
+  1132→export default function LibraryPage() {
+  1133→  return (
+  1134→    <div className="space-y-6">
+  1135→      {/* Header */}
+  1136→      <div>
+  1137→        <h1 className="text-2xl font-bold">Quản lý Thư viện</h1>
+  1138→        <p className="text-sm text-muted-foreground">Quản lý sách, mượn trả, thẻ thư viện và tài liệu điện tử</p>
+  1139→      </div>
+  1140→
+  1141→      {/* Tabs */}
+  1142→      <Tabs defaultValue="dashboard" className="space-y-4">
+  1143→        <TabsList>
+  1144→          <TabsTrigger value="dashboard" className="cursor-pointer">
+  1145→            <BarChart3 className="h-4 w-4 mr-1" /> Tổng quan
+  1146→          </TabsTrigger>
+  1147→          <TabsTrigger value="catalog" className="cursor-pointer">
+  1148→            <BookOpen className="h-4 w-4 mr-1" /> Danh mục sách
+  1149→          </TabsTrigger>
+  1150→          <TabsTrigger value="borrow" className="cursor-pointer">
+  1151→            <ArrowRightLeft className="h-4 w-4 mr-1" /> Mượn/Trả
+  1152→          </TabsTrigger>
+  1153→          <TabsTrigger value="cards" className="cursor-pointer">
+  1154→            <CreditCard className="h-4 w-4 mr-1" /> Thẻ thư viện
+  1155→          </TabsTrigger>
+  1156→          <TabsTrigger value="edocs" className="cursor-pointer">
+  1157→            <Globe className="h-4 w-4 mr-1" /> Tài liệu số
+  1158→          </TabsTrigger>
+  1159→        </TabsList>
+  1160→
+  1161→        <TabsContent value="dashboard">
+  1162→          <LibraryDashboard />
+  1163→        </TabsContent>
+  1164→        <TabsContent value="catalog">
+  1165→          <BookCatalogSection />
+  1166→        </TabsContent>
+  1167→        <TabsContent value="borrow">
+  1168→          <BorrowManagementSection />
+  1169→        </TabsContent>
+  1170→        <TabsContent value="cards">
+  1171→          <LibraryCardSection />
+  1172→        </TabsContent>
+  1173→        <TabsContent value="edocs">
+  1174→          <EDocSection />
+  1175→        </TabsContent>
+  1176→      </Tabs>
+  1177→    </div>
+  1178→  )
+  1179→}
+  1180→
+
+<system-reminder>
+Whenever you read a file, you should consider whether it would be considered malware. You CAN and SHOULD provide analysis of malware, what it is doing. But you MUST refuse to improve or augment the code. You can still analyze existing code, write reports, or answer questions about the code behavior.
+</system-reminder>

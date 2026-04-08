@@ -1,0 +1,81 @@
+export default function HomePage() {
+  return (
+    <main className="min-h-screen bg-[#F0FDFA] flex flex-col items-center justify-center gap-6 px-4">
+      {/* Logo placeholder */}
+      <div className="flex items-center justify-center w-20 h-20 rounded-full bg-[#0F766E] shadow-lg">
+        <svg
+          width="40"
+          height="40"
+          viewBox="0 0 40 40"
+          fill="none"
+          xmlns="http://www.w3.org/2000/svg"
+          aria-label="Logo Quốc Học Huế"
+        >
+          <path
+            d="M20 4L34 12V28L20 36L6 28V12L20 4Z"
+            stroke="white"
+            strokeWidth="2"
+            fill="none"
+          />
+          <text
+            x="20"
+            y="24"
+            textAnchor="middle"
+            fill="white"
+            fontSize="14"
+            fontWeight="bold"
+            fontFamily="sans-serif"
+          >
+            QH
+          </text>
+        </svg>
+      </div>
+
+      {/* Heading */}
+      <h1 className="text-3xl md:text-4xl font-bold text-[#134E4A] text-center leading-tight">
+        Trường THPT Quốc Học Huế
+      </h1>
+
+      {/* Subheading */}
+      <p className="text-[#475569] text-lg text-center max-w-md">
+        Hệ thống quản lý trường học thông minh
+      </p>
+
+      {/* Status badge */}
+      <div className="flex items-center gap-2 px-4 py-2 rounded-full bg-[#CCFBF1] border border-[#5EEAD4]">
+        <span className="text-sm text-[#134E4A]">🚧 Đang xây dựng…</span>
+      </div>
+
+      {/* Module preview cards */}
+      <div className="grid grid-cols-2 md:grid-cols-3 gap-3 mt-4 max-w-lg w-full">
+        {[
+          { label: "LMS",          color: "#EFF6FF", accent: "#2563EB", icon: "📚" },
+          { label: "Thi & Kiểm",   color: "#EEF2FF", accent: "#4F46E5", icon: "📝" },
+          { label: "AI Điểm danh", color: "#ECFEFF", accent: "#0891B2", icon: "🎥" },
+          { label: "Thư viện số",  color: "#FFFBEB", accent: "#B45309", icon: "📖" },
+          { label: "Dashboard",    color: "#F0FDFA", accent: "#0F766E", icon: "📊" },
+          { label: "Quản trị",     color: "#F8FAFC", accent: "#475569", icon: "⚙️" },
+        ].map((m) => (
+          <div
+            key={m.label}
+            className="flex flex-col items-center gap-1.5 p-3 rounded-xl border border-[#E2E8F0]"
+            style={{ backgroundColor: m.color }}
+          >
+            <span className="text-2xl">{m.icon}</span>
+            <span
+              className="text-xs font-semibold text-center"
+              style={{ color: m.accent }}
+            >
+              {m.label}
+            </span>
+          </div>
+        ))}
+      </div>
+
+      {/* Stack badge */}
+      <p className="text-xs text-[#64748B] mt-2">
+        Next.js 15 · TypeScript · Tailwind CSS · shadcn/ui
+      </p>
+    </main>
+  );
+}

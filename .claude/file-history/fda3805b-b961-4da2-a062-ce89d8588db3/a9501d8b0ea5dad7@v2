@@ -1,0 +1,117 @@
+# Bước 4 — AI Code theo Module + Role
+
+Chỉ bắt đầu bước này sau khi BA đã ký duyệt phase2-contract.md.
+
+---
+
+## Người thực hiện
+
+2 AI agent chạy song song:
+```
+Agent Data   →  sinh hooks/
+Agent UI     →  sinh pages/ + components/
+```
+
+---
+
+## Điều kiện tiên quyết
+
+```
+- [ ] phase2-contract.md có dòng "BA Review: ... ĐÃ DUYỆT"
+- [ ] project.md đã được điền đầy đủ
+- [ ] core/ đã được khởi tạo (bước 1)
+```
+
+Nếu chưa đủ → không chạy bước này.
+
+---
+
+## Chạy Agent Data (hooks)
+
+Nạp cho agent:
+```
+1. project.md
+2. docs/modules/{module}/phase1-foundation.md
+3. docs/modules/{module}/phase2-contract.md
+4. docs/modules/{module}/{role}/phase3-behaviour.md
+5. new_docs/prompt-code-from-phase.md  →  dùng Prompt A
+```
+
+Agent sẽ tạo:
+```
+src/modules/{module}/{role}/hooks/
+└── use{TenChucNang}.ts   (1 file mỗi nhóm chức năng)
+```
+
+Làm lần lượt từng role — không làm tất cả role cùng lúc nếu chưa chắc.
+
+---
+
+## Chạy Agent UI (pages + components)
+
+Nạp cho agent:
+```
+1. project.md
+2. docs/modules/{module}/phase2-contract.md
+3. docs/modules/{module}/{role}/phase4-compose.md
+4. new_docs/prompt-code-from-phase.md  →  dùng Prompt B
+```
+
+Agent sẽ tạo:
+```
+src/modules/{module}/{role}/pages/
+src/modules/{module}/{role}/components/
+```
+
+---
+
+## Chạy song song như thế nào
+
+```
+Cùng module, cùng role:
+  Agent Data và Agent UI có thể chạy song song
+  vì 2 agent chỉ cần đồng ý với nhau qua phase2-contract
+
+Khác role trong cùng module:
+  Có thể chạy song song (Teacher và Student độc lập nhau)
+
+Khác module:
+  Chỉ làm sau khi module trước đã được BA check xong (bước 5)
+```
+
+---
+
+## Đăng ký module sau khi code xong
+
+Sau khi cả hooks lẫn UI đã được tạo:
+
+```
+1. Tạo file src/modules/{module}/_module.config.ts
+   — khai báo routes và menu items của module
+
+2. Thêm 1 dòng vào src/app/App.tsx:
+   import '@/modules/{module}/_module.config'
+```
+
+---
+
+## Kiểm tra nhanh trước khi chuyển BA
+
+```
+- [ ] Ứng dụng chạy không bị lỗi compile
+- [ ] Không có lỗi TypeScript
+- [ ] Đổi role trong auth.mock.ts → thấy đúng menu và màn hình
+- [ ] Dữ liệu giả hiển thị lên màn hình
+- [ ] Loading state hoạt động
+```
+
+---
+
+## Kết quả bước này
+
+```
+✓ hooks/ đã có đủ theo phase2-contract
+✓ pages/ và components/ đã có đủ theo phase4-compose
+✓ Module đã đăng ký vào App.tsx
+✓ Sẵn sàng để BA check
+```

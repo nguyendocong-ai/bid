@@ -1,0 +1,9 @@
+{
+  "id": "2",
+  "subject": "Clean invalid DB entries",
+  "description": "Remove invalid entries from chats and messages tables in SQLite database",
+  "activeForm": "Cleaning database",
+  "status": "pending",
+  "blocks": [],
+  "blockedBy": []
+}

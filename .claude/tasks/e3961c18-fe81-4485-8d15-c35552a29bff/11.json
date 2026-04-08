@@ -1,0 +1,9 @@
+{
+  "id": "11",
+  "subject": "Phase 4 - LMS Results + Exam (34 screens)",
+  "description": "Implement Phase 4: Kết quả học tập (list + detail + modals), Bài tập GV (CRUD + submission grading 2-panel), Thảo luận GV (thread + reply), Ngân hàng câu hỏi (MCQ/essay + import/export), Đề thi builder (parts + random/manual question picker), Tổ chức thi (đợt thi tree + ca thi + HS + ngoại lệ + hồ sơ thi). Routes: src/app/(dashboard)/lms/classes/[id]/results|assignments|discussions, src/app/(dashboard)/exam/. Docker dev: frontend-dev at :3000",
+  "activeForm": "Implementing Phase 4 LMS Results + Exam",
+  "status": "in_progress",
+  "blocks": [],
+  "blockedBy": []
+}

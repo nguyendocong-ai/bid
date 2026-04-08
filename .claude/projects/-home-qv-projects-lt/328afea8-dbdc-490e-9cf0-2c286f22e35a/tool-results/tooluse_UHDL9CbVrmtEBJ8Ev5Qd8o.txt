@@ -1,0 +1,12 @@
+total 192
+drwxrwxr-x 4 qv qv  4096 Feb 23 20:33 .
+drwxrwxr-x 3 qv qv  4096 Feb 23 20:14 ..
+-rw-rw-r-- 1 qv qv 76661 Feb 23 20:13 cas-common.sty
+-rw-rw-r-- 1 qv qv  4131 Feb 23 20:13 cas-dc.cls
+-rw-rw-r-- 1 qv qv 16762 Feb 23 20:13 cas-dc-template.tex
+-rw-rw-r-- 1 qv qv  8294 Feb 23 20:13 cas-refs.bib
+drwxrwxr-x 2 qv qv  4096 Feb 23 20:13 figs
+-rw-rw-r-- 1 qv qv 14621 Feb 23 20:20 main.tex
+-rw-rw-r-- 1 qv qv 28801 Feb 23 20:13 model1-num-names.bst
+-rw-rw-r-- 1 qv qv 10584 Feb 23 20:48 refs.bib
+drwxrwxr-x 2 qv qv  4096 Feb 23 20:13 thumbnails

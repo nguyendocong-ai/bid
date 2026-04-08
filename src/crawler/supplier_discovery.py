@@ -1,3 +1,5 @@
+"""Định nghĩa các chiến lược khám phá nguồn datasheet theo từng nhà cung cấp."""
+
 from __future__ import annotations
 
 from dataclasses import dataclass, field
@@ -7,11 +9,13 @@ if TYPE_CHECKING:
     from src.crawler.supplier_datasheet import SupplierDatasheetCrawler
 
 
+# Chiến lược mặc định là gieo hạt trực tiếp từ URL PDF/doc đã biết.
 DIRECT_PDF_DISCOVERY_STRATEGY_NAME = "direct_pdf_seed"
 
 
 @dataclass
 class SupplierDiscoveryRequest:
+    # Request này gom toàn bộ ngữ cảnh cần cho một lượt khám phá nguồn.
     product_type: str
     supplier: str
     homepage: str
@@ -23,6 +27,7 @@ class SupplierDiscoveryRequest:
 
 @dataclass
 class SupplierDiscoveryResult:
+    # Kết quả khám phá có thể chứa candidate URL, URL sản phẩm và URL hỗ trợ.
     strategy_name: str
     candidate_urls: list[str] = field(default_factory=list)
     product_urls: list[str] = field(default_factory=list)
@@ -51,6 +56,7 @@ class DirectPdfSeedStrategy(SupplierDiscoveryStrategy):
         crawler: "SupplierDatasheetCrawler",
         request: SupplierDiscoveryRequest,
     ) -> SupplierDiscoveryResult:
+        # Chiến lược cơ bản: lấy domain của homepage rồi gieo hạt datasheet trực tiếp.
         supplier_domain = crawler._extract_domain(request.homepage)
         if not supplier_domain:
             return SupplierDiscoveryResult(strategy_name=self.name)
@@ -83,6 +89,7 @@ class SamsungMonitorCategorySupportDocsStrategy(SupplierDiscoveryStrategy):
         crawler: "SupplierDatasheetCrawler",
         request: SupplierDiscoveryRequest,
     ) -> SupplierDiscoveryResult:
+        # Samsung monitor thường có luồng category/support docs riêng.
         return crawler._discover_samsung_monitor_category_support_docs(
             homepage=request.homepage,
             query=request.query,
@@ -101,6 +108,7 @@ class SamsungMonitorDownloadCenterStrategy(SupplierDiscoveryStrategy):
         crawler: "SupplierDatasheetCrawler",
         request: SupplierDiscoveryRequest,
     ) -> SupplierDiscoveryResult:
+        # Một số tài liệu Samsung nằm trong download center/API riêng.
         candidate_urls = crawler._discover_samsung_monitor_download_center_docs(
             homepage=request.homepage,
             query=request.query,
@@ -123,6 +131,7 @@ class SonyMonitorCategoryPdfStrategy(SupplierDiscoveryStrategy):
         crawler: "SupplierDatasheetCrawler",
         request: SupplierDiscoveryRequest,
     ) -> SupplierDiscoveryResult:
+        # Sony monitor thường lộ PDF trực tiếp từ trang category.
         return crawler._discover_sony_monitor_category_pdf_docs(
             homepage=request.homepage,
             query=request.query,
@@ -132,6 +141,7 @@ class SonyMonitorCategoryPdfStrategy(SupplierDiscoveryStrategy):
 
 
 def build_supplier_discovery_strategy_registry() -> dict[tuple[str, str] | str, tuple[SupplierDiscoveryStrategy, ...]]:
+    # Registry ánh xạ theo supplier/product_type để chọn đúng chiến lược.
     return {
         "__default__": (DirectPdfSeedStrategy(),),
         ("Monitor", "Samsung"): (

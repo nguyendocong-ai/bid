@@ -1,0 +1,17 @@
+2026-03-03T01:49:41.693Z [DEBUG] Getting matching hook commands for SessionEnd with query: clear
+2026-03-03T01:49:41.693Z [DEBUG] Found 0 hook matchers in settings
+2026-03-03T01:49:41.693Z [DEBUG] Matched 0 unique hooks for query "clear" (0 before deduplication)
+2026-03-03T01:49:41.694Z [DEBUG] Cleared all session hooks for session e0d78efb-5d3d-45d7-a801-4c669ceb8ab8
+2026-03-03T01:49:41.695Z [DEBUG] Getting matching hook commands for SessionStart with query: clear
+2026-03-03T01:49:41.695Z [DEBUG] Found 0 hook matchers in settings
+2026-03-03T01:49:41.695Z [DEBUG] Matched 0 unique hooks for query "clear" (0 before deduplication)
+2026-03-03T01:49:41.696Z [DEBUG] FileHistory: Added snapshot for 27c6686a-9c77-4dce-bdb4-42ff07ef82a9, tracking 0 files
+2026-03-03T01:49:41.720Z [DEBUG] [BackendRegistry] isInProcessEnabled: true (mode=auto, insideTmux=false)
+2026-03-03T01:49:41.746Z [DEBUG] High write ratio: blit=0, write=2328 (100.0% writes), screen=73x94
+2026-03-03T01:49:41.768Z [DEBUG] High write ratio: blit=1615, write=1789 (52.6% writes), screen=73x94
+2026-03-03T01:49:41.769Z [DEBUG] AutoUpdaterWrapper: Installation type: npm-global
+2026-03-03T01:49:41.769Z [DEBUG] [claudeai-mcp] Checking gate (cached)...
+2026-03-03T01:49:41.769Z [DEBUG] [claudeai-mcp] Gate returned: true
+2026-03-03T01:49:41.769Z [DEBUG] [claudeai-mcp] No access token
+2026-03-03T01:49:41.775Z [DEBUG] [BackendRegistry] isInProcessEnabled: true (mode=auto, insideTmux=false)
+2026-03-03T01:49:41.779Z [DEBUG] Full reset (shrink->below): prevHeight=73, nextHeight=23, viewport=43

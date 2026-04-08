@@ -1,0 +1,8 @@
+{
+  "id": "3",
+  "subject": "Run E2E tests: 04_quan_ly_lop_hoc",
+  "description": "Write and run Playwright test script for Class Management module, write results to 04_quan_ly_lop_hoc_report.md",
+  "status": "completed",
+  "blocks": [],
+  "blockedBy": []
+}

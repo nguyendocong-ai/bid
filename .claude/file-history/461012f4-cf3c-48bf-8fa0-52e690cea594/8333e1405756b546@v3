@@ -1,0 +1,62 @@
+# Executive Summary
+
+> **VMS AI-Powered Surveillance System — Phase 1 Proposal**
+> KEFICO-HYUNDAI Manufacturing Plant
+
+---
+
+## Vấn đề
+
+KEFICO-HYUNDAI hiện vận hành hệ thống camera giám sát 360 camera Hanwha, trong đó 20 camera outdoor tại khu vực hàng rào và hơn 300 camera indoor. Toàn bộ quy trình giám sát phụ thuộc vào **nhân viên bảo vệ theo dõi thủ công 24/7**, dẫn đến:
+
+- **Tỷ lệ false alarm cao** — hệ thống không phân biệt được người, phương tiện, động vật, gây quá tải cảnh báo.
+- **Phản ứng chậm** — trung bình 5–15 phút từ lúc sự cố xảy ra đến khi bảo vệ tiếp cận hiện trường.
+- **Chi phí nhân công lớn** — duy trì đội bảo vệ 3 ca liên tục, mỗi ca cần tối thiểu 2–3 người chỉ để giám sát màn hình.
+
+## Giải pháp đề xuất
+
+Triển khai **AI Video Analytics** tích hợp trực tiếp vào hạ tầng camera Hanwha hiện có, bao gồm 6 tính năng phân tích thông minh:
+
+| # | Tính năng AI | Mục tiêu |
+|---|-------------|----------|
+| 1 | Phát hiện người | Nhận diện người trong khu vực giám sát |
+| 2 | Phát hiện phương tiện | Nhận diện xe cộ ra vào khu vực |
+| 3 | Xâm nhập vùng cấm | Cảnh báo khi có đối tượng vào vùng hạn chế |
+| 4 | Vượt hàng rào ảo (Tripwire) | Phát hiện vượt ranh giới ảo định trước |
+| 5 | Tụ tập đông người | Cảnh báo khi phát hiện nhóm người bất thường |
+| 6 | Phát hiện lửa & khói | Cảnh báo cháy nổ sớm |
+
+**Hardware:** 1 server Intel i7-13700K, GPU RTX A4000 16 GB, 32 GB RAM, Ubuntu 22.04 LTS — đã benchmark xử lý **25+ camera realtime đồng thời** (scope 20 camera = 80% công suất đã kiểm chứng).
+
+## Kết quả kỳ vọng
+
+| KPI | Mục tiêu Phase 1 | Phương pháp đo lường |
+|-----|-------------------|----------------------|
+| Tỉ lệ phát hiện đúng (True Positive Rate) | **> 95%** | Test với 200 tình huống mẫu mỗi tính năng |
+| Tỉ lệ báo động giả (False Positive Rate) | **< 5%** | Thống kê trong 30 ngày vận hành thực tế |
+| Độ trễ cảnh báo (Alert Latency) | **< 3 giây** | Đo thời gian từ khi sự kiện xảy ra đến khi cảnh báo hiển thị |
+| Uptime hệ thống | **> 99.5%** | Monitoring hệ thống 24/7 trong 3 tháng đầu |
+| Xử lý đồng thời | **20 luồng camera realtime** | Load test toàn bộ 20 camera cùng lúc |
+
+## Timeline
+
+| Giai đoạn | Thời gian | Nội dung |
+|-----------|-----------|----------|
+| Khảo sát & thiết kế | Tuần 1 | Khảo sát hiện trường, topology mạng, thiết kế vùng giám sát |
+| Core Development | Tuần 2–4 | DeepStream pipeline, AI models, business logic 6 tính năng |
+| Web UI & Integration | Tuần 5–7 | Dashboard, BFF API, Auth/RBAC, Notification |
+| On-site Installation | Tuần 8 | Lắp đặt server, kết nối 20 camera, cấu hình VLAN |
+| Fine-tuning & Testing | Tuần 9 | Fine-tune AI thực tế, stress test, UAT |
+| Go-live & Bàn giao | Tuần 10 | Đào tạo vận hành, go-live chính thức, bàn giao tài liệu |
+
+**Tổng thời gian dự kiến: 10 tuần**
+
+## Call to Action
+
+Phase 1 tập trung vào **20 camera outdoor** — khu vực hàng rào và vùng nguy hiểm — nơi có rủi ro an ninh cao nhất và ROI rõ ràng nhất. Sau khi nghiệm thu Phase 1 thành công, hệ thống có thể mở rộng sang toàn bộ 300+ camera indoor trong các phase tiếp theo mà không cần thay đổi kiến trúc.
+
+Chúng tôi đề nghị KEFICO-HYUNDAI phê duyệt triển khai Phase 1 để bắt đầu quy trình khảo sát hiện trường trong vòng **2 tuần tới**.
+
+---
+
+[<< Quay về Mục lục](index.md) | [Tiếp: Phân tích hiện trạng >>](01-problem-analysis.md)

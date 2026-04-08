@@ -1,0 +1,200 @@
+features/Phase_3_Thu_Vien/roadmap.md:| UAT với QTHT và người dùng thực              | PM + Users| 21/06/2026   | 27/06/2026    |
+features/Phase_3_Thu_Vien/roadmap.md:| 1 | QTHT lưu cấu hình email SMTP và test gửi mail thành công                            | Bắt buộc |
+features/Phase_3_Thu_Vien/roadmap.md:| 4 | Chỉ QTHT truy cập được trang cấu hình, role khác nhận 403                           | Bắt buộc |
+features/Phase_3_Thu_Vien/module_list.md:| Cấu hình email (SMTP)          | QTHT cấu hình máy chủ gửi email (host, port, user, pass, bảo mật TLS/SSL)                 | F16   |
+features/Phase_3_Thu_Vien/module_list.md:| Tìm kiếm tài liệu              | HV và người dùng tìm kiếm tài liệu theo tiêu đề, tác giả, năm, phân loại; fulltext search | F17   |
+features/Phase_3_Thu_Vien/module_list.md:| QTHT     | Cấu hình hệ thống, quản lý toàn bộ tài liệu, xem nhật ký                          |
+features/Phase_3_Thu_Vien/module_list.md:| CBQL     | Xem tài liệu theo quyền, xem nhật ký sử dụng                                      |
+features/Phase_3_Thu_Vien/module_list.md:| GV       | Xem/download tài liệu được phép                                                    |
+features/Phase_3_Thu_Vien/module_list.md:| HV       | Tìm kiếm, xem, download và mượn/trả tài liệu theo quyền                           |
+features/Phase_3_Thu_Vien/flows/F16_cau_hinh_he_thong/test_checklist.md:| TC-F16-023  | Truy cập trang cấu hình với role CBQL                    | Đăng nhập CBQL, vào URL /admin/config                         | Trả về HTTP 403, không hiển thị trang cấu hình                  | P0       |
+features/Phase_3_Thu_Vien/flows/F16_cau_hinh_he_thong/test_checklist.md:| TC-F16-024  | Truy cập trang cấu hình với role HV                      | Đăng nhập HV                                                   | Trả về HTTP 403                                                  | P0       |
+features/Phase_3_Thu_Vien/flows/F16_cau_hinh_he_thong/test_checklist.md:| TC-F16-025  | Gọi API lưu cấu hình không có token QTHT                 | POST /api/config/smtp không có JWT hoặc JWT của GV            | Trả về HTTP 401/403, cấu hình không bị thay đổi                 | P0       |
+features/Phase_3_Thu_Vien/flows/F16_cau_hinh_he_thong/flow.md:| **Tác nhân**  | QTHT (Quản trị hệ thống)                         |
+features/Phase_3_Thu_Vien/flows/F16_cau_hinh_he_thong/flow.md:Cho phép QTHT cấu hình các tham số nền tảng của hệ thống thư viện số, bao gồm: cấu hình máy chủ email SMTP (để gửi thông báo), ngôn ngữ hiển thị của hệ thống (VI/EN), và thiết lập khung phân loại tài liệu – làm cơ sở cho toàn bộ hoạt động phân loại kho tài liệu tại F17.
+features/Phase_3_Thu_Vien/flows/F16_cau_hinh_he_thong/flow.md:| QTHT     | Người dùng duy nhất – cấu hình toàn bộ tham số hệ thống thư viện  |
+features/Phase_3_Thu_Vien/flows/F16_cau_hinh_he_thong/flow.md:- QTHT đã đăng nhập qua SSO (F01).
+features/Phase_3_Thu_Vien/flows/F16_cau_hinh_he_thong/flow.md:- QTHT có role QTHT với quyền truy cập trang cấu hình hệ thống (F02).
+features/Phase_3_Thu_Vien/flows/F16_cau_hinh_he_thong/flow.md:QTHT                        Hệ thống
+features/Phase_3_Thu_Vien/flows/F16_cau_hinh_he_thong/flow.md:QTHT                        Hệ thống
+features/Phase_3_Thu_Vien/flows/F16_cau_hinh_he_thong/flow.md:QTHT                        Hệ thống
+features/Phase_3_Thu_Vien/flows/F16_cau_hinh_he_thong/flow.md:QTHT                        Hệ thống
+features/Phase_3_Thu_Vien/flows/F16_cau_hinh_he_thong/flow.md:QTHT                        Hệ thống
+features/Phase_3_Thu_Vien/flows/F16_cau_hinh_he_thong/flow.md:| **Test fail**  | QTHT nhận thông báo lỗi chi tiết, cấu hình chưa được lưu        |
+features/Phase_3_Thu_Vien/flows/F16_cau_hinh_he_thong/business_rules.md:| BR-F16-001  | **Chỉ role QTHT** mới có quyền truy cập và chỉnh sửa trang cấu hình hệ thống thư viện.                    | Bắt buộc |
+features/Phase_3_Thu_Vien/flows/F16_cau_hinh_he_thong/business_rules.md:| BR-F16-002  | Tất cả các role khác (CBQL, GV, HV) truy cập URL cấu hình nhận lỗi **HTTP 403 Forbidden**.                 | Bắt buộc |
+features/Phase_3_Thu_Vien/flows/F16_cau_hinh_he_thong/business_rules.md:| BR-F16-010  | QTHT **không bắt buộc** phải test kết nối trước khi lưu, nhưng hệ thống cảnh báo nếu chưa test.              | Khuyến nghị |
+features/Phase_3_Thu_Vien/flows/F16_cau_hinh_he_thong/screens.md:Form cho phép QTHT cấu hình máy chủ email để hệ thống gửi thông báo cho người dùng. Hỗ trợ test kết nối trước khi lưu.
+features/Phase_3_Thu_Vien/flows/F16_cau_hinh_he_thong/screens.md:║  [LOGO]  HỆ THỐNG THƯ VIỆN SỐ                    [Admin: QTHT ▼]  [≡]     ║
+features/Phase_3_Thu_Vien/flows/F16_cau_hinh_he_thong/screens.md:Cho phép QTHT chọn ngôn ngữ hiển thị mặc định của toàn bộ hệ thống thư viện.
+features/Phase_3_Thu_Vien/flows/F16_cau_hinh_he_thong/screens.md:║  [LOGO]  HỆ THỐNG THƯ VIỆN SỐ                    [Admin: QTHT ▼]  [≡]     ║
+features/Phase_3_Thu_Vien/flows/F16_cau_hinh_he_thong/screens.md:Màn hình quản lý cây phân loại tài liệu dạng cây (tree view) cho phép QTHT thêm/sửa/xóa danh mục và tiểu danh mục.
+features/Phase_3_Thu_Vien/flows/F16_cau_hinh_he_thong/screens.md:║  [LOGO]  HỆ THỐNG THƯ VIỆN SỐ                    [Admin: QTHT ▼]  [≡]     ║
+features/Phase_3_Thu_Vien/flows/F16_cau_hinh_he_thong/screens.md:║  KHUNG PHÂN LOẠI TÀI LIỆU                          [+ Thêm danh mục gốc]  ║
+features/Phase_3_Thu_Vien/flows/F18_nhat_ky_su_dung/test_checklist.md:| TC-F18-001  | Tải nhật ký mặc định 7 ngày gần nhất                    | QTHT vào trang nhật ký                                         | Hiển thị nhật ký 7 ngày gần nhất, sắp xếp mới nhất lên đầu       | P0       |
+features/Phase_3_Thu_Vien/flows/F18_nhat_ky_su_dung/test_checklist.md:| TC-F18-014  | Xem tài liệu ghi nhận log "Xem"                          | HV xem tài liệu "Toán CC", sau đó QTHT xem nhật ký           | Log xuất hiện: user HV, hành động "Xem", tên tài liệu "Toán CC"  | P0       |
+features/Phase_3_Thu_Vien/flows/F18_nhat_ky_su_dung/test_checklist.md:| TC-F18-015  | Download tài liệu ghi nhận log "Download"                | HV download tài liệu, QTHT xem nhật ký                        | Log xuất hiện: user HV, hành động "Download", tên tài liệu        | P0       |
+features/Phase_3_Thu_Vien/flows/F18_nhat_ky_su_dung/test_checklist.md:| TC-F18-016  | Tìm kiếm ghi nhận log "Tìm kiếm" + từ khóa              | HV tìm "hóa học", QTHT xem nhật ký                           | Log xuất hiện: hành động "Tìm kiếm", từ khóa "hóa học"           | P0       |
+features/Phase_3_Thu_Vien/flows/F18_nhat_ky_su_dung/test_checklist.md:| TC-F18-017  | Timestamp ghi đúng múi giờ                               | HV xem tài liệu lúc 08:45 GMT+7                               | Log hiển thị 08:45 (không phải UTC 01:45)                         | P1       |
+features/Phase_3_Thu_Vien/flows/F18_nhat_ky_su_dung/test_checklist.md:| TC-F18-018  | Nhật ký không thể sửa hoặc xóa                           | QTHT thử gọi API DELETE /api/logs/{id}                        | API trả về 405 Method Not Allowed, log không bị xóa               | P0       |
+features/Phase_3_Thu_Vien/flows/F18_nhat_ky_su_dung/test_checklist.md:| TC-F18-019  | GV cố truy cập trang nhật ký                             | Đăng nhập GV, vào URL /library/logs                           | Trả về HTTP 403 Forbidden                                          | P0       |
+features/Phase_3_Thu_Vien/flows/F18_nhat_ky_su_dung/test_checklist.md:| TC-F18-020  | HV cố truy cập trang nhật ký                             | Đăng nhập HV                                                   | Trả về HTTP 403 Forbidden                                          | P0       |
+features/Phase_3_Thu_Vien/flows/F18_nhat_ky_su_dung/test_checklist.md:| TC-F18-021  | CBQL truy cập và xem nhật ký                             | Đăng nhập CBQL                                                 | Xem được nhật ký và xuất Excel thành công                          | P0       |
+features/Phase_3_Thu_Vien/flows/F18_nhat_ky_su_dung/test_checklist.md:| TC-F18-022  | QTHT xem được nhật ký của tất cả người dùng             | QTHT lọc không giới hạn user                                  | Nhật ký hiển thị đầy đủ mọi user trong hệ thống                   | P0       |
+features/Phase_3_Thu_Vien/flows/F18_nhat_ky_su_dung/flow.md:| **Tác nhân**  | QTHT, CBQL                                       |
+features/Phase_3_Thu_Vien/flows/F18_nhat_ky_su_dung/flow.md:Cho phép QTHT và CBQL xem nhật ký toàn bộ hoạt động sử dụng thư viện số: ai đã xem tài liệu gì, khi nào, download, tìm kiếm gì. Hỗ trợ lọc theo ngày, người dùng, loại hành động và xuất dữ liệu ra Excel để báo cáo và kiểm toán.
+features/Phase_3_Thu_Vien/flows/F18_nhat_ky_su_dung/flow.md:| QTHT     | Xem toàn bộ nhật ký mọi người dùng, xuất Excel                |
+features/Phase_3_Thu_Vien/flows/F18_nhat_ky_su_dung/flow.md:| CBQL     | Xem nhật ký trong phạm vi quản lý, xuất Excel                 |
+features/Phase_3_Thu_Vien/flows/F18_nhat_ky_su_dung/flow.md:QTHT / CBQL                  Hệ thống
+features/Phase_3_Thu_Vien/flows/F18_nhat_ky_su_dung/flow.md:QTHT / CBQL                  Hệ thống
+features/Phase_3_Thu_Vien/flows/F18_nhat_ky_su_dung/business_rules.md:| BR-F18-001  | Chỉ **QTHT** và **CBQL** được truy cập trang nhật ký sử dụng.                                 | Bắt buộc |
+features/Phase_3_Thu_Vien/flows/F18_nhat_ky_su_dung/business_rules.md:| BR-F18-002  | Role GV, HV và các role khác truy cập nhận lỗi **HTTP 403 Forbidden**.                        | Bắt buộc |
+features/Phase_3_Thu_Vien/flows/F18_nhat_ky_su_dung/screens.md:║  [LOGO]  THƯ VIỆN SỐ                              [Admin: QTHT ▼]  [≡]    ║
+features/Phase_3_Thu_Vien/flows/F18_nhat_ky_su_dung/screens.md:║  │  1   │ 16/03 08:45:12  │ Nguyễn Văn An (HV)           │ 👁 Xem       │ Toán CC T1   │  ║
+features/Phase_3_Thu_Vien/flows/F18_nhat_ky_su_dung/screens.md:║  │  2   │ 16/03 08:43:05  │ Trần Thị Bình (GV)           │ ⬇ Download   │ Vật lý 10   │  ║
+features/Phase_3_Thu_Vien/flows/F18_nhat_ky_su_dung/screens.md:║  │  3   │ 16/03 08:30:22  │ Lê Minh Cường (HV)           │ 🔍 Tìm kiếm  │ "hóa học"   │  ║
+features/Phase_3_Thu_Vien/flows/F18_nhat_ky_su_dung/screens.md:║  │  4   │ 16/03 08:15:00  │ Phạm Văn Dũng (HV)           │ 📚 Mượn      │ Lịch sử VN  │  ║
+features/Phase_3_Thu_Vien/flows/F18_nhat_ky_su_dung/screens.md:║  │  5   │ 15/03 17:50:33  │ Hoàng Thị Em (HV)            │ 👁 Xem       │ Ngữ văn 11  │  ║
+features/Phase_3_Thu_Vien/flows/F18_nhat_ky_su_dung/screens.md:║  │  6   │ 15/03 17:20:18  │ Vũ Thanh Phương (CBQL)       │ ⬇ Download   │ Báo cáo TH  │  ║
+features/Phase_3_Thu_Vien/flows/F18_nhat_ky_su_dung/screens.md:║  │  7   │ 15/03 16:00:45  │ Nguyễn Văn An (HV)           │ 📖 Trả       │ Lịch sử VN  │  ║
+features/Phase_3_Thu_Vien/flows/F17_quan_ly_tai_lieu/test_checklist.md:| TC-F17-010  | Download tài liệu có quyền                       | HV có quyền, tài liệu quyền "Tất cả"               | Download thành công, file đúng nội dung                    | P0       |
+features/Phase_3_Thu_Vien/flows/F17_quan_ly_tai_lieu/test_checklist.md:| TC-F17-011  | Download tài liệu không có quyền                 | HV cố download tài liệu "Chỉ GV và CBQL"           | Từ chối, thông báo "Không có quyền tải tài liệu này"      | P0       |
+features/Phase_3_Thu_Vien/flows/F17_quan_ly_tai_lieu/test_checklist.md:| TC-F17-012  | Bypass download qua URL trực tiếp                | HV dùng URL download trực tiếp của tài liệu hạn chế | API kiểm tra quyền, trả về 403 Forbidden                  | P0       |
+features/Phase_3_Thu_Vien/flows/F17_quan_ly_tai_lieu/test_checklist.md:| TC-F17-013  | Download ghi nhận vào nhật ký                    | HV download tài liệu thành công                     | Nhật ký F18 ghi nhận: user, tài liệu, thời gian, "download" | P1     |
+features/Phase_3_Thu_Vien/flows/F17_quan_ly_tai_lieu/test_checklist.md:| TC-F17-018  | Kết quả tìm kiếm chỉ hiển thị tài liệu có quyền | Tài liệu "Nội bộ", HV tìm kiếm từ khóa liên quan   | Tài liệu nội bộ không xuất hiện trong kết quả của HV      | P0       |
+features/Phase_3_Thu_Vien/flows/F17_quan_ly_tai_lieu/test_checklist.md:| TC-F17-021  | QTHT thêm/sửa/xóa tài liệu                       | Đăng nhập QTHT                                      | Thao tác CRUD thành công                                   | P0       |
+features/Phase_3_Thu_Vien/flows/F17_quan_ly_tai_lieu/test_checklist.md:| TC-F17-022  | CBQL không có nút thêm/sửa/xóa tài liệu          | Đăng nhập CBQL                                      | Không hiển thị nút "+ Thêm tài liệu", ✏, 🗑               | P0       |
+features/Phase_3_Thu_Vien/flows/F17_quan_ly_tai_lieu/test_checklist.md:| TC-F17-023  | HV xem tài liệu "Tất cả người dùng"              | HV xem chi tiết và đọc tài liệu mở                  | Xem được bình thường                                       | P0       |
+features/Phase_3_Thu_Vien/flows/F17_quan_ly_tai_lieu/test_checklist.md:| TC-F17-024  | HV không xem được tài liệu "Chỉ CBQL"            | HV truy cập tài liệu với quyền hạn chế              | Hiển thị "Bạn không có quyền xem tài liệu này"            | P0       |
+features/Phase_3_Thu_Vien/flows/F17_quan_ly_tai_lieu/test_checklist.md:| TC-F17-028  | Đăng ký mượn thành công khi còn bản              | Tài liệu có 3 bản, HV đăng ký mượn                 | Yêu cầu được ghi nhận, QTHT nhận thông báo                | P1       |
+features/Phase_3_Thu_Vien/flows/F17_quan_ly_tai_lieu/test_checklist.md:| TC-F17-030  | Xác nhận mượn bởi QTHT                           | QTHT duyệt yêu cầu                                  | Trạng thái mượn cập nhật, số bản giảm 1                   | P1       |
+features/Phase_3_Thu_Vien/flows/F17_quan_ly_tai_lieu/test_checklist.md:| TC-F17-031  | Trả sách và cập nhật số lượng                    | QTHT cập nhật trạng thái "Đã trả"                   | Số bản tăng 1, trạng thái "Đã trả" hiển thị               | P1       |
+features/Phase_3_Thu_Vien/flows/F17_quan_ly_tai_lieu/flow.md:| **Tác nhân**  | QTHT, CBQL, GV, HV                               |
+features/Phase_3_Thu_Vien/flows/F17_quan_ly_tai_lieu/flow.md:Quản lý toàn bộ kho tài liệu số của thư viện: QTHT thêm/sửa/xóa tài liệu và upload file; người dùng (HV, GV, CBQL) tìm kiếm, xem và download tài liệu theo quyền; hỗ trợ quản lý mượn/trả tài liệu vật lý.
+features/Phase_3_Thu_Vien/flows/F17_quan_ly_tai_lieu/flow.md:| QTHT     | Quản lý toàn bộ kho tài liệu: thêm, sửa, xóa, upload file                     |
+features/Phase_3_Thu_Vien/flows/F17_quan_ly_tai_lieu/flow.md:| CBQL     | Xem, tìm kiếm, download tài liệu được phép; xem danh sách mượn/trả            |
+features/Phase_3_Thu_Vien/flows/F17_quan_ly_tai_lieu/flow.md:| GV       | Xem, tìm kiếm, download tài liệu được phép                                     |
+features/Phase_3_Thu_Vien/flows/F17_quan_ly_tai_lieu/flow.md:| HV       | Tìm kiếm, xem, download và đăng ký mượn/trả tài liệu vật lý                  |
+features/Phase_3_Thu_Vien/flows/F17_quan_ly_tai_lieu/flow.md:### 3.1. QTHT – Thêm Tài Liệu Mới
+features/Phase_3_Thu_Vien/flows/F17_quan_ly_tai_lieu/flow.md:QTHT                         Hệ thống
+features/Phase_3_Thu_Vien/flows/F17_quan_ly_tai_lieu/flow.md:### 3.2. HV – Tìm Kiếm và Xem/Download Tài Liệu
+features/Phase_3_Thu_Vien/flows/F17_quan_ly_tai_lieu/flow.md:HV                           Hệ thống
+features/Phase_3_Thu_Vien/flows/F17_quan_ly_tai_lieu/flow.md:### 3.3. HV – Mượn/Trả Tài Liệu Vật Lý
+features/Phase_3_Thu_Vien/flows/F17_quan_ly_tai_lieu/flow.md:HV                           Hệ thống                     QTHT/Thủ thư
+features/Phase_3_Thu_Vien/flows/F17_quan_ly_tai_lieu/flow.md:  |                               |-- Thông báo cho QTHT -------> |
+features/Phase_3_Thu_Vien/flows/F17_quan_ly_tai_lieu/flow.md:  |                               |<-- QTHT xác nhận mượn -------- |
+features/Phase_3_Thu_Vien/flows/F17_quan_ly_tai_lieu/flow.md:QTHT                         Hệ thống
+features/Phase_3_Thu_Vien/flows/F17_quan_ly_tai_lieu/flow.md:HV (không có quyền)          Hệ thống
+features/Phase_3_Thu_Vien/flows/F17_quan_ly_tai_lieu/business_rules.md:| BR-F17-014  | Mỗi tài liệu có thuộc tính **Quyền xem**: `Tất cả`, `Chỉ GV và CBQL`, `Chỉ CBQL và QTHT`, `Nội bộ (QTHT)`.    | Bắt buộc |
+features/Phase_3_Thu_Vien/flows/F17_quan_ly_tai_lieu/business_rules.md:| BR-F17-024  | QTHT/Thủ thư phải **xác nhận** yêu cầu mượn – không tự động duyệt.                                   | Bắt buộc    |
+features/Phase_3_Thu_Vien/flows/F17_quan_ly_tai_lieu/screens.md:## SCR-F17-01 – Danh Sách Tài Liệu (Quản lý – QTHT)
+features/Phase_3_Thu_Vien/flows/F17_quan_ly_tai_lieu/screens.md:║  [LOGO]  THƯ VIỆN SỐ                              [Admin: QTHT ▼]  [≡]    ║
+features/Phase_3_Thu_Vien/flows/F17_quan_ly_tai_lieu/screens.md:║  [LOGO]  THƯ VIỆN SỐ                              [Admin: QTHT ▼]  [≡]    ║
+features/Phase_3_Thu_Vien/flows/F17_quan_ly_tai_lieu/screens.md:## SCR-F17-03 – Tìm Kiếm Tài Liệu (Người dùng – HV/GV)
+features/Phase_3_Thu_Vien/flows/F17_quan_ly_tai_lieu/screens.md:║  [LOGO]  THƯ VIỆN SỐ                               [HV: Nguyễn A ▼]  [≡] ║
+features/Phase_3_Thu_Vien/flows/F17_quan_ly_tai_lieu/screens.md:║  [LOGO]  THƯ VIỆN SỐ                               [HV: Nguyễn A ▼]  [≡] ║
+features/Phase_3_Thu_Vien/flows/F17_quan_ly_tai_lieu/screens.md:| Mô tả / Tóm tắt   | Nội dung mô tả do QTHT nhập khi upload                                    |
+features/Phase_3_Thu_Vien/dependency.md:| F16  | F01 (SSO)         | QTHT phải đăng nhập trước khi truy cập cấu hình hệ thống                                   | Bắt buộc      |
+features/Phase_3_Thu_Vien/dependency.md:| F18  | F01 (SSO)         | QTHT/CBQL phải đăng nhập để xem nhật ký                                                    | Bắt buộc      |
+features/Phase_3_Thu_Vien/dependency.md:   │  │  Tác nhân: QTHT                                  │ │
+features/Phase_3_Thu_Vien/dependency.md:   │  │  Tác nhân: QTHT, CBQL, GV, HV                  │ │
+features/Phase_3_Thu_Vien/dependency.md:   │  │  Tác nhân: QTHT, CBQL                           │ │
+features/Phase_3_Thu_Vien/flow_list.md:| F16     | Cấu hình hệ thống thư viện      | QTHT cấu hình các tham số hệ thống: email SMTP, ngôn ngữ (VI/EN), khung phân loại tài liệu. Đây là bước nền tảng phải hoàn thành trước F17. | QTHT            | P0       | Đang phát triển |
+features/Phase_3_Thu_Vien/flow_list.md:| F17     | Quản lý tài liệu thư viện số   | QTHT thêm/sửa/xóa tài liệu số; HV và người dùng tìm kiếm, đọc/download; quản lý mượn/trả tài liệu vật lý.  | QTHT, HV, GV   | P0       | Đang phát triển |
+features/Phase_3_Thu_Vien/flow_list.md:| F18     | Nhật ký sử dụng thư viện        | QTHT/CBQL xem và xuất nhật ký hoạt động thư viện: ai xem gì, khi nào, download, tìm kiếm. Xuất Excel.       | QTHT, CBQL      | P1       | Đang phát triển |
+features/Phase_3_Thu_Vien/flow_list.md:| Flow | QTHT | CBQL | GV | HV |
+features/Phase_2_QL_Dao_Tao/roadmap.md:  │         │                   │   Chi tiết HS      │         │         │
+features/Phase_2_QL_Dao_Tao/roadmap.md:| M2.5      | 28/04/2026   | UAT hoàn thành, sign-off từ CBQL                   | F03, F04       |
+features/Phase_2_QL_Dao_Tao/roadmap.md:| Develop UI SCR-F04-02 (chi tiết HS)      | FE Dev     | 07/04/2026   | 10/04/2026    | 5            |
+features/Phase_2_QL_Dao_Tao/roadmap.md:| Phân quyền GV xem theo lớp phụ trách     | BE Dev     | 10/04/2026   | 12/04/2026    | 5            |
+features/Phase_2_QL_Dao_Tao/roadmap.md:| UAT với CBQL thực tế                     | PM + CBQL  | 22/04/2026   | 28/04/2026    |
+features/Phase_2_QL_Dao_Tao/roadmap.md:| 1  | CBQL xem được danh sách lớp học từ HUE-S qua LGSP với dữ liệu chính xác                       | Bắt buộc  |
+features/Phase_2_QL_Dao_Tao/roadmap.md:| 5  | Role GV, HV bị từ chối truy cập (403 Forbidden)                                               | Bắt buộc  |
+features/Phase_2_QL_Dao_Tao/roadmap.md:| 1  | CBQL xem được danh sách học sinh tất cả lớp, GV chỉ xem lớp mình phụ trách                   | Bắt buộc  |
+features/Phase_2_QL_Dao_Tao/roadmap.md:| 4  | GV không phụ trách lớp bị từ chối ở cả frontend và API                                        | Bắt buộc  |
+features/Phase_2_QL_Dao_Tao/module_list.md:| **M03** | Quản lý lớp học (GDĐT) | Xem, đồng bộ danh sách lớp học từ hệ thống Sở GD&ĐT. Lọc theo năm học, khối, tên. | CBQL |
+features/Phase_2_QL_Dao_Tao/module_list.md:| **M04** | Quản lý học sinh trong lớp | Xem danh sách học sinh, tìm kiếm, phân trang theo lớp học. | CBQL, GV |
+features/Phase_2_QL_Dao_Tao/module_list.md:| 3.1 | Xem danh sách lớp học theo năm học | CBQL |
+features/Phase_2_QL_Dao_Tao/module_list.md:| 3.2 | Xem danh sách lớp học theo khối | CBQL |
+features/Phase_2_QL_Dao_Tao/module_list.md:| 3.3 | Xem danh sách lớp học theo tên | CBQL |
+features/Phase_2_QL_Dao_Tao/module_list.md:| 3.4 | Phân trang danh sách lớp học | CBQL |
+features/Phase_2_QL_Dao_Tao/module_list.md:| 3.5 | Đồng bộ dữ liệu từ HUE-S (LGSP/NGSP) | HT (tự động) |
+features/Phase_2_QL_Dao_Tao/module_list.md:| 4.1 | Xem danh sách học sinh theo từ khóa | CBQL, GV |
+features/Phase_2_QL_Dao_Tao/module_list.md:| 4.2 | Phân trang danh sách học sinh | CBQL, GV |
+features/Phase_2_QL_Dao_Tao/module_list.md:| 4.3 | Lựa chọn số bản ghi hiển thị | CBQL, GV |
+features/Phase_2_QL_Dao_Tao/module_list.md:| 4.4 | Xem chi tiết thông tin học sinh | CBQL, GV |
+features/Phase_2_QL_Dao_Tao/flows/F04_quan_ly_hoc_sinh_trong_lop/test_checklist.md:| TC-F04-001  | Tải danh sách học sinh mặc định                              | CBQL vào xem lớp 10A1                          | Hiển thị đầy đủ danh sách HS lớp 10A1, phân trang 20 bản ghi            | P0       |
+features/Phase_2_QL_Dao_Tao/flows/F04_quan_ly_hoc_sinh_trong_lop/test_checklist.md:| TC-F04-003  | Tìm kiếm theo tên bộ phận                                    | Nhập "An"                                      | Hiển thị tất cả HS có chứa "An" trong tên                               | P0       |
+features/Phase_2_QL_Dao_Tao/flows/F04_quan_ly_hoc_sinh_trong_lop/test_checklist.md:| TC-F04-004  | Tìm kiếm theo mã học sinh                                    | Nhập "HS2025-0001"                             | Hiển thị đúng học sinh có mã HS2025-0001                                 | P0       |
+features/Phase_2_QL_Dao_Tao/flows/F04_quan_ly_hoc_sinh_trong_lop/test_checklist.md:| TC-F04-010  | Phân trang mặc định 20 bản ghi                               | Lớp có 38 HS                                   | Bảng hiển thị 20 HS, có thanh phân trang "Trang 1/2"                    | P0       |
+features/Phase_2_QL_Dao_Tao/flows/F04_quan_ly_hoc_sinh_trong_lop/test_checklist.md:| TC-F04-011  | Chuyển sang trang 2                                           | Nhấn "Trang sau"                               | Hiển thị HS từ 21-38 đúng thứ tự                                        | P1       |
+features/Phase_2_QL_Dao_Tao/flows/F04_quan_ly_hoc_sinh_trong_lop/test_checklist.md:| TC-F04-012  | Thay đổi số bản ghi sang 10                                  | Chọn "10" từ dropdown                          | Bảng hiển thị 10 HS, phân trang cập nhật lại                            | P1       |
+features/Phase_2_QL_Dao_Tao/flows/F04_quan_ly_hoc_sinh_trong_lop/test_checklist.md:| TC-F04-013  | Thay đổi số bản ghi sang 50                                  | Chọn "50" từ dropdown                          | Bảng hiển thị tất cả 38 HS trên 1 trang                                 | P1       |
+features/Phase_2_QL_Dao_Tao/flows/F04_quan_ly_hoc_sinh_trong_lop/test_checklist.md:| TC-F04-015  | Xem lớp chưa có học sinh                                     | Chọn lớp mới tạo, chưa có HS trong LGSP       | Hiển thị thông báo "Lớp này chưa có học sinh", không hiện bảng trống    | P0       |
+features/Phase_2_QL_Dao_Tao/flows/F04_quan_ly_hoc_sinh_trong_lop/test_checklist.md:| TC-F04-016  | Lớp có HS nhưng LGSP trả về lỗi                              | Mock LGSP trả lỗi 500                          | Hiển thị thông báo lỗi và nút "Thử lại", không hiển thị bảng rỗng      | P0       |
+features/Phase_2_QL_Dao_Tao/flows/F04_quan_ly_hoc_sinh_trong_lop/test_checklist.md:| TC-F04-019  | Học sinh không có ảnh                                         | Xem chi tiết HS không có ảnh trong HUE-S      | Hiển thị ảnh placeholder, không lỗi                                     | P2       |
+features/Phase_2_QL_Dao_Tao/flows/F04_quan_ly_hoc_sinh_trong_lop/test_checklist.md:| TC-F04-020  | Học sinh có trường thông tin bị thiếu                        | Xem HS có email phụ huynh là null             | Hiển thị "–" hoặc "Chưa cập nhật" thay vì lỗi                          | P1       |
+features/Phase_2_QL_Dao_Tao/flows/F04_quan_ly_hoc_sinh_trong_lop/test_checklist.md:| TC-F04-021  | CBQL xem học sinh mọi lớp                                    | CBQL chọn bất kỳ lớp nào                       | Hiển thị danh sách học sinh thành công                                   | P0       |
+features/Phase_2_QL_Dao_Tao/flows/F04_quan_ly_hoc_sinh_trong_lop/test_checklist.md:| TC-F04-022  | GV xem lớp mình phụ trách                                    | GV có GVCN lớp 10A1, chọn lớp 10A1            | Hiển thị danh sách học sinh lớp 10A1                                    | P0       |
+features/Phase_2_QL_Dao_Tao/flows/F04_quan_ly_hoc_sinh_trong_lop/test_checklist.md:| TC-F04-023  | GV xem lớp không phụ trách                                   | GV chỉ phụ trách 10A1, cố truy cập URL lớp 11B1 | Trả về lỗi 403 Forbidden, thông báo "Không có quyền xem lớp này"       | P0       |
+features/Phase_2_QL_Dao_Tao/flows/F04_quan_ly_hoc_sinh_trong_lop/test_checklist.md:| TC-F04-024  | HV cố truy cập danh sách học sinh                            | Đăng nhập với tài khoản HV                     | Trả về lỗi 403 Forbidden                                                | P0       |
+features/Phase_2_QL_Dao_Tao/flows/F04_quan_ly_hoc_sinh_trong_lop/test_checklist.md:| TC-F04-026  | Gọi API trực tiếp với token của GV truy cập lớp không có quyền | Dùng Postman/curl gọi API với token GV        | API trả về HTTP 403, không trả dữ liệu                                  | P0       |
+features/Phase_2_QL_Dao_Tao/flows/F04_quan_ly_hoc_sinh_trong_lop/flow.md:| **Tác nhân**  | CBQL (Cán bộ Quản lý), GV (Giáo viên)           |
+features/Phase_2_QL_Dao_Tao/flows/F04_quan_ly_hoc_sinh_trong_lop/flow.md:Cho phép CBQL và GV xem, tìm kiếm danh sách học sinh thuộc một lớp học cụ thể được đồng bộ từ hệ thống HUE-S. Hỗ trợ tra cứu nhanh theo tên hoặc mã học sinh, phân trang kết quả và xem chi tiết hồ sơ từng học sinh.
+features/Phase_2_QL_Dao_Tao/flows/F04_quan_ly_hoc_sinh_trong_lop/flow.md:| CBQL     | Xem toàn bộ danh sách học sinh trong mọi lớp                              |
+features/Phase_2_QL_Dao_Tao/flows/F04_quan_ly_hoc_sinh_trong_lop/flow.md:| GV       | Xem danh sách học sinh trong lớp mình phụ trách (GVCN hoặc GV bộ môn)   |
+features/Phase_2_QL_Dao_Tao/flows/F04_quan_ly_hoc_sinh_trong_lop/flow.md:- Người dùng có role CBQL hoặc GV với quyền phù hợp (F02 – Phân quyền).
+features/Phase_2_QL_Dao_Tao/flows/F04_quan_ly_hoc_sinh_trong_lop/flow.md:Người dùng (CBQL/GV)       Hệ thống                      HUE-S / LGSP
+features/Phase_2_QL_Dao_Tao/flows/F04_quan_ly_hoc_sinh_trong_lop/flow.md:       |                       |-- Gọi API LGSP/lấy DS HS --> |
+features/Phase_2_QL_Dao_Tao/flows/F04_quan_ly_hoc_sinh_trong_lop/flow.md:       |   (tên hoặc mã HS)   |                                |
+features/Phase_2_QL_Dao_Tao/flows/F04_quan_ly_hoc_sinh_trong_lop/flow.md:       |-- Click tên HS -----> |                                |
+features/Phase_2_QL_Dao_Tao/flows/F04_quan_ly_hoc_sinh_trong_lop/flow.md:| 1    | Người dùng đăng nhập qua SSO                                 | CBQL / GV       | Trang đăng nhập |
+features/Phase_2_QL_Dao_Tao/flows/F04_quan_ly_hoc_sinh_trong_lop/flow.md:| 2    | Chọn lớp học từ F03 hoặc menu "Quản lý học sinh"             | CBQL / GV       | SCR-F03-01      |
+features/Phase_2_QL_Dao_Tao/flows/F04_quan_ly_hoc_sinh_trong_lop/flow.md-| 3    | Hệ thống kiểm tra quyền xem lớp theo role                    | Hệ thống        | –               |
+features/Phase_2_QL_Dao_Tao/flows/F04_quan_ly_hoc_sinh_trong_lop/flow.md:| 6    | Người dùng nhập từ khóa (tên hoặc mã HS) để tìm kiếm        | CBQL / GV       | SCR-F04-01      |
+features/Phase_2_QL_Dao_Tao/flows/F04_quan_ly_hoc_sinh_trong_lop/flow.md:| 8    | Người dùng điều chỉnh số bản ghi/trang hoặc chuyển trang     | CBQL / GV       | SCR-F04-01      |
+features/Phase_2_QL_Dao_Tao/flows/F04_quan_ly_hoc_sinh_trong_lop/flow.md:| 9    | Người dùng click vào tên học sinh để xem chi tiết            | CBQL / GV       | SCR-F04-02      |
+features/Phase_2_QL_Dao_Tao/flows/F04_quan_ly_hoc_sinh_trong_lop/flow.md:### 5.1. GV cố xem lớp không phụ trách
+features/Phase_2_QL_Dao_Tao/flows/F04_quan_ly_hoc_sinh_trong_lop/flow.md:GV                        Hệ thống
+features/Phase_2_QL_Dao_Tao/flows/F04_quan_ly_hoc_sinh_trong_lop/flow.md:  |   mà GV không phụ trách  |
+features/Phase_2_QL_Dao_Tao/flows/F04_quan_ly_hoc_sinh_trong_lop/flow.md:  |                           |   [GV không thuộc lớp]
+features/Phase_2_QL_Dao_Tao/flows/F04_quan_ly_hoc_sinh_trong_lop/flow.md:  |<-- HTTP 403 Forbidden --- |
+features/Phase_2_QL_Dao_Tao/flows/F04_quan_ly_hoc_sinh_trong_lop/flow.md:  |-- Tải danh sách HS
+features/Phase_2_QL_Dao_Tao/flows/F04_quan_ly_hoc_sinh_trong_lop/flow.md:  |   khớp với bất kỳ HS     |
+features/Phase_2_QL_Dao_Tao/flows/F04_quan_ly_hoc_sinh_trong_lop/flow.md:  |<-- Hiển thị lại ds HS -- |
+features/Phase_2_QL_Dao_Tao/flows/F04_quan_ly_hoc_sinh_trong_lop/flow.md:| **Không có HS**   | Hiển thị thông báo lớp chưa có học sinh                           |
+features/Phase_2_QL_Dao_Tao/flows/F04_quan_ly_hoc_sinh_trong_lop/flow.md:- GV chỉ thấy học sinh trong **lớp mình phụ trách** – kiểm tra ở backend, không chỉ ẩn UI.
+features/Phase_2_QL_Dao_Tao/flows/F04_quan_ly_hoc_sinh_trong_lop/business_rules.md:| BR-F04-001  | **CBQL** có quyền xem danh sách học sinh trong **tất cả** lớp học thuộc phạm vi quản lý.                                   | Bắt buộc |
+features/Phase_2_QL_Dao_Tao/flows/F04_quan_ly_hoc_sinh_trong_lop/business_rules.md:| BR-F04-002  | **GV** chỉ có quyền xem danh sách học sinh trong **lớp mình phụ trách** (GVCN hoặc GV bộ môn phụ trách lớp đó).           | Bắt buộc |
+features/Phase_2_QL_Dao_Tao/flows/F04_quan_ly_hoc_sinh_trong_lop/business_rules.md:| BR-F04-004  | **HV (Học viên)** và các role khác **không** được truy cập danh sách học sinh. Hệ thống trả về lỗi HTTP 403.               | Bắt buộc |
+features/Phase_2_QL_Dao_Tao/flows/F04_quan_ly_hoc_sinh_trong_lop/business_rules.md:| BR-F04-005  | GV cố truy cập URL lớp mình không phụ trách bị từ chối với thông báo rõ ràng "Bạn không có quyền xem lớp này".            | Bắt buộc |
+features/Phase_2_QL_Dao_Tao/flows/F04_quan_ly_hoc_sinh_trong_lop/business_rules.md:| BR-F04-013  | Tìm kiếm theo kiểu **bộ phận (partial match)** – nhập "An" sẽ ra tất cả HS có chứa "An" trong tên.        | Bắt buộc |
+features/Phase_2_QL_Dao_Tao/flows/F04_quan_ly_hoc_sinh_trong_lop/business_rules.md:| BR-F04-020  | Màn hình chi tiết (SCR-F04-02) hiển thị: Họ tên, Mã HS, Ngày sinh, Giới tính, Dân tộc, Quốc tịch, Lớp, Năm học, GVCN, Địa chỉ, SĐT PH, Email PH, Thông tin cha/mẹ. | Bắt buộc |
+features/Phase_2_QL_Dao_Tao/flows/F04_quan_ly_hoc_sinh_trong_lop/screens.md:║  │  1   │ HS2025-0001  │ Nguyễn Văn An        │ Nam    │ [👁 Chi tiết]│    ║
+features/Phase_2_QL_Dao_Tao/flows/F04_quan_ly_hoc_sinh_trong_lop/screens.md:║  │  2   │ HS2025-0002  │ Trần Thị Bảo         │ Nữ     │ [👁 Chi tiết]│    ║
+features/Phase_2_QL_Dao_Tao/flows/F04_quan_ly_hoc_sinh_trong_lop/screens.md:║  │  3   │ HS2025-0003  │ Lê Minh Cường        │ Nam    │ [👁 Chi tiết]│    ║
+features/Phase_2_QL_Dao_Tao/flows/F04_quan_ly_hoc_sinh_trong_lop/screens.md:║  │  4   │ HS2025-0004  │ Phạm Thị Duyên       │ Nữ     │ [👁 Chi tiết]│    ║
+features/Phase_2_QL_Dao_Tao/flows/F04_quan_ly_hoc_sinh_trong_lop/screens.md:║  │  5   │ HS2025-0005  │ Hoàng Văn Em         │ Nam    │ [👁 Chi tiết]│    ║
+features/Phase_2_QL_Dao_Tao/flows/F04_quan_ly_hoc_sinh_trong_lop/screens.md:║  │  6   │ HS2025-0006  │ Vũ Thị Phương        │ Nữ     │ [👁 Chi tiết]│    ║
+features/Phase_2_QL_Dao_Tao/flows/F04_quan_ly_hoc_sinh_trong_lop/screens.md:║  │  7   │ HS2025-0007  │ Đặng Văn Giang       │ Nam    │ [👁 Chi tiết]│    ║
+features/Phase_2_QL_Dao_Tao/flows/F04_quan_ly_hoc_sinh_trong_lop/screens.md:║  │  8   │ HS2025-0008  │ Bùi Thị Hạnh         │ Nữ     │ [👁 Chi tiết]│    ║
+features/Phase_2_QL_Dao_Tao/flows/F04_quan_ly_hoc_sinh_trong_lop/screens.md:| Bảng học sinh       | Table       | STT, Mã HS, Họ tên, Giới tính, Thao tác                             |
+features/Phase_2_QL_Dao_Tao/flows/F04_quan_ly_hoc_sinh_trong_lop/screens.md:| Lớp không có HS   | Thông báo "Lớp này chưa có học sinh" + hướng dẫn               |
+features/Phase_2_QL_Dao_Tao/flows/F04_quan_ly_hoc_sinh_trong_lop/screens.md:║  │  [Ảnh HS] │  ├──────────────────────────────────────────────────────┤  ║
+features/Phase_2_QL_Dao_Tao/flows/F04_quan_ly_hoc_sinh_trong_lop/screens.md:║  │           │  │  Mã học sinh:    HS2025-0001                          │  ║
+features/Phase_2_QL_Dao_Tao/flows/F04_quan_ly_hoc_sinh_trong_lop/screens.md:║  │  GVCN:           Trần Thị Bình                                       │  ║
+features/Phase_2_QL_Dao_Tao/flows/F04_quan_ly_hoc_sinh_trong_lop/screens.md:║  │  Email PH:       phuhuynhan@email.com                                │  ║
+features/Phase_2_QL_Dao_Tao/flows/F04_quan_ly_hoc_sinh_trong_lop/screens.md:║  │  THÔNG TIN PHỤ HUYNH                                                 │  ║
+features/Phase_2_QL_Dao_Tao/flows/F04_quan_ly_hoc_sinh_trong_lop/screens.md:| Thẻ Thông tin cơ bản | Card   | Họ tên, mã HS, ngày sinh, giới tính, dân tộc, quốc tịch          |
+features/Phase_2_QL_Dao_Tao/flows/F04_quan_ly_hoc_sinh_trong_lop/screens.md:| Thẻ Lớp học           | Card   | Lớp hiện tại, năm học, tên GVCN                                   |
+features/Phase_2_QL_Dao_Tao/flows/F03_xem_danh_sach_lop_hoc/test_checklist.md:| TC-F03-001  | Tải danh sách lớp mặc định                                                   | CBQL đăng nhập, vào menu "Danh sách lớp học"              | Hiển thị danh sách lớp năm học hiện tại, phân trang 20 bản ghi     | P0       |
+features/Phase_2_QL_Dao_Tao/flows/F03_xem_danh_sach_lop_hoc/test_checklist.md:| TC-F03-024  | Nhiều người dùng đồng thời                                                    | 50 CBQL cùng truy cập danh sách lớp                       | Tất cả nhận phản hồi trong vòng 5 giây, không lỗi                 | P1       |
+features/Phase_2_QL_Dao_Tao/flows/F03_xem_danh_sach_lop_hoc/test_checklist.md:| TC-F03-026  | Truy cập với role không được phép (GV)                                       | Đăng nhập với tài khoản GV, cố truy cập URL danh sách lớp | Trả về lỗi 403 Forbidden, không hiển thị dữ liệu                  | P0       |
+features/Phase_2_QL_Dao_Tao/flows/F03_xem_danh_sach_lop_hoc/test_checklist.md:| TC-F03-027  | Truy cập với role không được phép (HV)                                       | Đăng nhập với tài khoản HV                                | Trả về lỗi 403 Forbidden                                           | P0       |
+features/Phase_2_QL_Dao_Tao/flows/F03_xem_danh_sach_lop_hoc/flow.md:| **Tác nhân**  | CBQL (Cán bộ Quản lý)                       |
+features/Phase_2_QL_Dao_Tao/flows/F03_xem_danh_sach_lop_hoc/flow.md:Cho phép CBQL xem danh sách lớp học được đồng bộ từ hệ thống GDĐT (HUE-S) thông qua cổng kết nối LGSP. Hỗ trợ lọc, tìm kiếm và xem chi tiết thông tin từng lớp học.
+features/Phase_2_QL_Dao_Tao/flows/F03_xem_danh_sach_lop_hoc/flow.md:| CBQL     | Người dùng chính – tra cứu, lọc và xem chi tiết lớp học     |
+features/Phase_2_QL_Dao_Tao/flows/F03_xem_danh_sach_lop_hoc/flow.md:- CBQL đã đăng nhập thành công qua SSO (F01).
+features/Phase_2_QL_Dao_Tao/flows/F03_xem_danh_sach_lop_hoc/flow.md:- CBQL có quyền truy cập chức năng "Danh sách lớp học" (F02 – Phân quyền).
+features/Phase_2_QL_Dao_Tao/flows/F03_xem_danh_sach_lop_hoc/flow.md:CBQL                      Hệ thống                     HUE-S / LGSP
+features/Phase_2_QL_Dao_Tao/flows/F03_xem_danh_sach_lop_hoc/flow.md:| 1    | CBQL đăng nhập vào hệ thống qua SSO         | CBQL    | Trang đăng nhập |

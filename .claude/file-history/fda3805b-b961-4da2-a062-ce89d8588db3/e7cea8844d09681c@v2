@@ -1,0 +1,178 @@
+# project.md — Template cho dự án mới
+
+Hướng dẫn dùng:
+  1. Copy file này
+  2. Đổi tên thành project.md trong thư mục dự án
+  3. Điền vào tất cả các mục có ghi [ĐIỀN VÀO]
+  4. Xóa toàn bộ dòng ghi chú (dòng bắt đầu bằng //)
+  5. Commit file này trước khi bắt đầu làm việc với bất kỳ agent nào
+
+---
+
+## Tech Stack
+
+// Liệt kê đầy đủ, bao gồm version nếu có ràng buộc cụ thể
+// Ví dụ: React 18, Next.js 14, Vue 3, ...
+
+- Framework:        [ĐIỀN VÀO]
+- Language:         [ĐIỀN VÀO]  // TypeScript / JavaScript
+- Routing:          [ĐIỀN VÀO]
+- State management: [ĐIỀN VÀO]
+- Styling:          [ĐIỀN VÀO]
+- UI Component lib: [ĐIỀN VÀO]
+- Bundler:          [ĐIỀN VÀO]
+- Form library:     [ĐIỀN VÀO]  // react-hook-form / formik / vee-validate / ...
+
+---
+
+## Danh sách User Role
+
+// Liệt kê tất cả role trong hệ thống
+// Tên role dùng làm tên thư mục — viết thường, không dấu, không khoảng trắng
+
+```
+[ĐIỀN VÀO]
+Ví dụ:
+  admin
+  teacher
+  student
+  cbql        (cán bộ quản lý)
+```
+
+---
+
+## Cấu trúc thư mục gốc
+
+// Giữ nguyên cấu trúc này, chỉ thay đổi nếu framework yêu cầu khác
+// Ví dụ Next.js dùng app/ thay vì src/
+
+```
+[ĐIỀN VÀO nếu khác mặc định, hoặc ghi "Dùng cấu trúc mặc định"]
+
+Mặc định:
+src/
+├── core/
+├── mocks/
+├── modules/
+└── docs/
+```
+
+---
+
+## Import Alias
+
+// Khai báo alias để agent dùng nhất quán
+// Phải khớp với config trong vite.config.ts / tsconfig.json / next.config.ts
+
+```
+[ĐIỀN VÀO]
+Ví dụ:
+  @/core      → src/core
+  @/modules   → src/modules
+  @/mocks     → src/mocks
+  @/ui        → src/core/ui
+```
+
+---
+
+## Naming Convention
+
+### File & Thư mục
+```
+[ĐIỀN VÀO hoặc dùng mặc định]
+
+Mặc định:
+  Thư mục module      kebab-case
+  Thư mục role        kebab-case
+  File component      PascalCase.tsx
+  File hook           camelCase.ts
+  File types          kebab-case.types.ts
+  File mock           kebab-case.mock.ts
+```
+
+### Component & Hook
+```
+[ĐIỀN VÀO hoặc dùng mặc định]
+
+Mặc định:
+  Page component      PascalCase + suffix "Page"
+  UI component        PascalCase
+  Hook                use + PascalCase
+```
+
+---
+
+## Quy tắc tuyệt đối — Không được vi phạm
+
+// Giữ nguyên 6 quy tắc mặc định + thêm quy tắc riêng của dự án nếu có
+
+```
+1. KHÔNG import chéo giữa các module
+2. KHÔNG đặt logic trong Page component
+3. KHÔNG tự bịa data trong component hoặc hook
+4. KHÔNG dùng `any` trong TypeScript
+5. KHÔNG đặt state global cho dữ liệu của module
+6. KHÔNG sửa core/ khi thêm module mới
+
+[ĐIỀN THÊM nếu có quy tắc riêng của dự án]
+```
+
+---
+
+## Cấu trúc Hook — Shape bắt buộc
+
+// Giữ nguyên shape này để đồng nhất giữa các agent và dễ swap API sau
+
+```
+{
+  data: ...,
+  isLoading: boolean,
+  ...actions
+}
+```
+
+---
+
+## Quy tắc Form
+
+// Điền theo conventions-form.md hoặc tự định nghĩa
+
+```
+Form library:       [ĐIỀN VÀO]
+Validation đặt ở:   [ĐIỀN VÀO]  // trong hook / trong component / schema riêng
+Submit flow:        [ĐIỀN VÀO]  // optimistic / wait for response
+```
+
+---
+
+## Quy tắc Notification
+
+// Điền theo conventions-notification.md hoặc tự định nghĩa
+
+```
+Toast library:      [ĐIỀN VÀO]
+Cách gọi toast:     [ĐIỀN VÀO]  // qua core/notification hoặc trực tiếp
+```
+
+---
+
+## Cách đăng ký module mới
+
+// Giữ nguyên nếu dùng registry pattern
+// Điều chỉnh nếu framework có cách khác (ví dụ Next.js dùng file-based routing)
+
+```
+[ĐIỀN VÀO hoặc ghi "Dùng registry pattern mặc định"]
+```
+
+---
+
+## Thứ tự đọc tài liệu trước khi làm việc
+
+```
+Bước 1   Đọc file này (project.md)
+Bước 2   Đọc docs/modules/{module}/phase1-foundation.md
+Bước 3   Đọc docs/modules/{module}/phase2-contract.md
+Bước 4   Đọc docs/modules/{module}/{role}/phase3-behaviour.md   (nếu làm phase 3)
+Bước 5   Đọc docs/modules/{module}/{role}/phase4-compose.md     (nếu làm phase 4)
+```

@@ -1,0 +1,16 @@
+# 5. WEB & INTEGRATION LAYER
+
+---
+
+> **Chưa xác định solution** — Phần này sẽ được thiết kế chi tiết sau khi khảo sát hiện trường và xác nhận yêu cầu cụ thể.
+
+Lớp Web & Integration cung cấp giao diện vận hành cho người dùng, bao gồm:
+
+- **Dashboard** hiển thị live feed (WebRTC), event log, và cảnh báo realtime
+- **Zone Config** cho phép cấu hình vùng giám sát trực tiếp trên camera
+- **API Gateway** xác thực, phân quyền và điều phối request tới VMS Core
+- **WebSocket** đẩy event từ backend xuống dashboard không cần polling
+
+---
+
+[← Quay về Mục lục](index.md) | [← Backend Core](03-backend-core.md) | [Tiếp: Hạ tầng →](05-infrastructure.md)

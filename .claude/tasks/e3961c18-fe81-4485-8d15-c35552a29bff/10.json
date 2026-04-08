@@ -1,0 +1,9 @@
+{
+  "id": "10",
+  "subject": "Phase 3 - LMS Class + Content (36 screens)",
+  "description": "Implement Phase 3: Quản lý lớp học (CRUD, import, student management, enrollment approval) + Nội dung lớp học (groups drag-drop dnd-kit, SCORM upload/preview, Video upload/embed, Tiptap text editor, File PDF viewer, Survey builder drag-drop, Offline sessions). Routes: src/app/(dashboard)/lms/classes/. Docker dev: frontend-dev at :3000",
+  "activeForm": "Implementing Phase 3 LMS Classes + Content",
+  "status": "in_progress",
+  "blocks": [],
+  "blockedBy": []
+}

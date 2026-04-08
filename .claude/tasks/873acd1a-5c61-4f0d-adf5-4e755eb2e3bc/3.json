@@ -1,0 +1,9 @@
+{
+  "id": "3",
+  "subject": "Viết test plan: Exam Management (Exams + Question Bank)",
+  "description": "Viết file 02_exam_management.md vào docs/test_v1",
+  "activeForm": "Đang viết test plan Exam",
+  "status": "pending",
+  "blocks": [],
+  "blockedBy": []
+}

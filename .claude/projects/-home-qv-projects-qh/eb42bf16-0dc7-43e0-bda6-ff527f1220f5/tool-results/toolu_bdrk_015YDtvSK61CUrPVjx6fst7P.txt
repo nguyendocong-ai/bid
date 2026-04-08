@@ -1,0 +1,2167 @@
+     1→import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+     2→import { apiFetch } from '@/lib/api'
+     3→import type { PaginatedResponse } from '@/types'
+     4→import type {
+     5→  SystemUser,
+     6→  Role,
+     7→  Permission,
+     8→  OrgUnit,
+     9→  SystemSettings,
+    10→  AuditLog,
+    11→  Integration,
+    12→  UserFilterParams,
+    13→  AuditLogFilterParams,
+    14→} from '../types/admin.types'
+    15→
+    16→// ── Query Keys ──
+    17→const keys = {
+    18→  users: ['admin', 'users'] as const,
+    19→  user: (id: string) => ['admin', 'users', id] as const,
+    20→  roles: ['admin', 'roles'] as const,
+    21→  role: (id: string) => ['admin', 'roles', id] as const,
+    22→  permissions: ['admin', 'permissions'] as const,
+    23→  rolePermissions: (roleId: string) => ['admin', 'roles', roleId, 'permissions'] as const,
+    24→  orgUnits: ['admin', 'org-units'] as const,
+    25→  settings: ['admin', 'settings'] as const,
+    26→  auditLogs: ['admin', 'audit-logs'] as const,
+    27→  integrations: ['admin', 'integrations'] as const,
+    28→}
+    29→
+    30→// ─── Mock Data ──────────────────────────────────────────────────
+    31→
+    32→const MOCK_USERS: SystemUser[] = [
+    33→  {
+    34→    id: 'u-001',
+    35→    username: 'superadmin',
+    36→    fullName: 'Nguyễn Văn Quản Trị',
+    37→    email: 'superadmin@truong.edu.vn',
+    38→    role: 'admin',
+    39→    unitId: 'ou-001',
+    40→    unitName: 'Trường THPT Nguyễn Du',
+    41→    avatar: undefined,
+    42→    status: 'active',
+    43→    lastLogin: '2026-03-12T08:15:00Z',
+    44→    createdAt: '2024-01-10T00:00:00Z',
+    45→  },
+    46→  {
+    47→    id: 'u-002',
+    48→    username: 'admin.khoa',
+    49→    fullName: 'Trần Thị Bích Hoa',
+    50→    email: 'bichoa@truong.edu.vn',
+    51→    role: 'admin',
+    52→    unitId: 'ou-002',
+    53→    unitName: 'Khoa Công nghệ Thông tin',
+    54→    status: 'active',
+    55→    lastLogin: '2026-03-11T14:22:00Z',
+    56→    createdAt: '2024-02-15T00:00:00Z',
+    57→  },
+    58→  {
+    59→    id: 'u-003',
+    60→    username: 'giaovien.toan',
+    61→    fullName: 'Lê Minh Tuấn',
+    62→    email: 'minhtuan@truong.edu.vn',
+    63→    role: 'teacher',
+    64→    unitId: 'ou-003',
+    65→    unitName: 'Bộ môn Toán',
+    66→    status: 'active',
+    67→    lastLogin: '2026-03-12T07:45:00Z',
+    68→    createdAt: '2024-03-01T00:00:00Z',
+    69→  },
+    70→  {
+    71→    id: 'u-004',
+    72→    username: 'giaovien.ly',
+    73→    fullName: 'Phạm Thanh Hương',
+    74→    email: 'thanhuong@truong.edu.vn',
+    75→    role: 'teacher',
+    76→    unitId: 'ou-004',
+    77→    unitName: 'Bộ môn Vật lý',
+    78→    status: 'active',
+    79→    lastLogin: '2026-03-10T09:30:00Z',
+    80→    createdAt: '2024-03-05T00:00:00Z',
+    81→  },
+    82→  {
+    83→    id: 'u-005',
+    84→    username: 'giaovien.van',
+    85→    fullName: 'Hoàng Đức Mạnh',
+    86→    email: 'ducmanh@truong.edu.vn',
+    87→    role: 'teacher',
+    88→    unitId: 'ou-005',
+    89→    unitName: 'Bộ môn Ngữ văn',
+    90→    status: 'active',
+    91→    lastLogin: '2026-03-09T11:00:00Z',
+    92→    createdAt: '2024-04-01T00:00:00Z',
+    93→  },
+    94→  {
+    95→    id: 'u-006',
+    96→    username: 'sinhvien.001',
+    97→    fullName: 'Nguyễn Thị Lan Anh',
+    98→    email: 'lananh.sv@truong.edu.vn',
+    99→    role: 'student',
+   100→    unitId: 'ou-010',
+   101→    unitName: 'Lớp 12A1',
+   102→    status: 'active',
+   103→    lastLogin: '2026-03-12T06:20:00Z',
+   104→    createdAt: '2024-09-01T00:00:00Z',
+   105→  },
+   106→  {
+   107→    id: 'u-007',
+   108→    username: 'sinhvien.002',
+   109→    fullName: 'Trần Văn Bình',
+   110→    email: 'tvbinh.sv@truong.edu.vn',
+   111→    role: 'student',
+   112→    unitId: 'ou-010',
+   113→    unitName: 'Lớp 12A1',
+   114→    status: 'active',
+   115→    lastLogin: '2026-03-11T20:10:00Z',
+   116→    createdAt: '2024-09-01T00:00:00Z',
+   117→  },
+   118→  {
+   119→    id: 'u-008',
+   120→    username: 'sinhvien.003',
+   121→    fullName: 'Lê Thị Cẩm Tú',
+   122→    email: 'camtu.sv@truong.edu.vn',
+   123→    role: 'student',
+   124→    unitId: 'ou-011',
+   125→    unitName: 'Lớp 11B2',
+   126→    status: 'inactive',
+   127→    lastLogin: undefined,
+   128→    createdAt: '2024-09-02T00:00:00Z',
+   129→  },
+   130→  {
+   131→    id: 'u-009',
+   132→    username: 'thuthu.01',
+   133→    fullName: 'Võ Ngọc Thư',
+   134→    email: 'ngocthu@truong.edu.vn',
+   135→    role: 'librarian',
+   136→    unitId: 'ou-006',
+   137→    unitName: 'Thư viện trường',
+   138→    status: 'active',
+   139→    lastLogin: '2026-03-12T08:00:00Z',
+   140→    createdAt: '2024-01-20T00:00:00Z',
+   141→  },
+   142→  {
+   143→    id: 'u-010',
+   144→    username: 'principal.01',
+   145→    fullName: 'PGS.TS Đinh Quang Hùng',
+   146→    email: 'quanghung@truong.edu.vn',
+   147→    role: 'principal',
+   148→    unitId: 'ou-001',
+   149→    unitName: 'Ban Giám hiệu',
+   150→    status: 'active',
+   151→    lastLogin: '2026-03-12T08:30:00Z',
+   152→    createdAt: '2023-07-01T00:00:00Z',
+   153→  },
+   154→  {
+   155→    id: 'u-011',
+   156→    username: 'giaovien.hoa',
+   157→    fullName: 'Nguyễn Thị Phương Linh',
+   158→    email: 'phuonglinh@truong.edu.vn',
+   159→    role: 'teacher',
+   160→    unitId: 'ou-007',
+   161→    unitName: 'Bộ môn Hóa học',
+   162→    status: 'active',
+   163→    lastLogin: '2026-03-11T16:45:00Z',
+   164→    createdAt: '2024-05-10T00:00:00Z',
+   165→  },
+   166→  {
+   167→    id: 'u-012',
+   168→    username: 'giaovien.su',
+   169→    fullName: 'Đặng Tiến Dũng',
+   170→    email: 'tiendung@truong.edu.vn',
+   171→    role: 'teacher',
+   172→    unitId: 'ou-008',
+   173→    unitName: 'Bộ môn Lịch sử',
+   174→    status: 'locked',
+   175→    lastLogin: '2026-02-28T10:00:00Z',
+   176→    createdAt: '2024-06-01T00:00:00Z',
+   177→  },
+   178→  {
+   179→    id: 'u-013',
+   180→    username: 'sinhvien.004',
+   181→    fullName: 'Bùi Khánh Linh',
+   182→    email: 'khanhlinh.sv@truong.edu.vn',
+   183→    role: 'student',
+   184→    unitId: 'ou-012',
+   185→    unitName: 'Lớp 10C3',
+   186→    status: 'active',
+   187→    lastLogin: '2026-03-10T19:55:00Z',
+   188→    createdAt: '2025-09-01T00:00:00Z',
+   189→  },
+   190→  {
+   191→    id: 'u-014',
+   192→    username: 'sinhvien.005',
+   193→    fullName: 'Phan Anh Khoa',
+   194→    email: 'anhkhoa.sv@truong.edu.vn',
+   195→    role: 'student',
+   196→    unitId: 'ou-012',
+   197→    unitName: 'Lớp 10C3',
+   198→    status: 'active',
+   199→    lastLogin: '2026-03-12T07:00:00Z',
+   200→    createdAt: '2025-09-01T00:00:00Z',
+   201→  },
+   202→  {
+   203→    id: 'u-015',
+   204→    username: 'staff.ketoan',
+   205→    fullName: 'Lê Thị Mỹ Duyên',
+   206→    email: 'myduyen@truong.edu.vn',
+   207→    role: 'staff',
+   208→    unitId: 'ou-009',
+   209→    unitName: 'Phòng Tài vụ',
+   210→    status: 'active',
+   211→    lastLogin: '2026-03-12T08:05:00Z',
+   212→    createdAt: '2024-01-15T00:00:00Z',
+   213→  },
+   214→  {
+   215→    id: 'u-016',
+   216→    username: 'staff.hcns',
+   217→    fullName: 'Trương Văn Nam',
+   218→    email: 'tvannam@truong.edu.vn',
+   219→    role: 'staff',
+   220→    unitId: 'ou-009',
+   221→    unitName: 'Phòng Hành chính',
+   222→    status: 'active',
+   223→    lastLogin: '2026-03-11T17:30:00Z',
+   224→    createdAt: '2024-02-01T00:00:00Z',
+   225→  },
+   226→  {
+   227→    id: 'u-017',
+   228→    username: 'giaovien.anh',
+   229→    fullName: 'Ngô Thị Thu Hằng',
+   230→    email: 'thuhang@truong.edu.vn',
+   231→    role: 'teacher',
+   232→    unitId: 'ou-013',
+   233→    unitName: 'Bộ môn Tiếng Anh',
+   234→    status: 'inactive',
+   235→    lastLogin: '2026-01-15T09:00:00Z',
+   236→    createdAt: '2024-07-01T00:00:00Z',
+   237→  },
+   238→  {
+   239→    id: 'u-018',
+   240→    username: 'sinhvien.006',
+   241→    fullName: 'Vũ Đình Hải',
+   242→    email: 'dinhhai.sv@truong.edu.vn',
+   243→    role: 'student',
+   244→    unitId: 'ou-011',
+   245→    unitName: 'Lớp 11B2',
+   246→    status: 'locked',
+   247→    lastLogin: '2026-02-01T08:00:00Z',
+   248→    createdAt: '2024-09-03T00:00:00Z',
+   249→  },
+   250→  {
+   251→    id: 'u-019',
+   252→    username: 'giaovien.tin',
+   253→    fullName: 'Mai Xuân Trường',
+   254→    email: 'xuantruong@truong.edu.vn',
+   255→    role: 'teacher',
+   256→    unitId: 'ou-002',
+   257→    unitName: 'Khoa Công nghệ Thông tin',
+   258→    status: 'active',
+   259→    lastLogin: '2026-03-12T09:00:00Z',
+   260→    createdAt: '2024-08-01T00:00:00Z',
+   261→  },
+   262→  {
+   263→    id: 'u-020',
+   264→    username: 'thuthu.02',
+   265→    fullName: 'Lý Thị Kim Oanh',
+   266→    email: 'kimoanh@truong.edu.vn',
+   267→    role: 'librarian',
+   268→    unitId: 'ou-006',
+   269→    unitName: 'Thư viện trường',
+   270→    status: 'active',
+   271→    lastLogin: '2026-03-11T13:20:00Z',
+   272→    createdAt: '2024-03-10T00:00:00Z',
+   273→  },
+   274→  {
+   275→    id: 'u-021',
+   276→    username: 'sinhvien.007',
+   277→    fullName: 'Đinh Thị Yến Nhi',
+   278→    email: 'yennhi.sv@truong.edu.vn',
+   279→    role: 'student',
+   280→    unitId: 'ou-010',
+   281→    unitName: 'Lớp 12A1',
+   282→    status: 'active',
+   283→    lastLogin: '2026-03-12T06:40:00Z',
+   284→    createdAt: '2024-09-01T00:00:00Z',
+   285→  },
+   286→  {
+   287→    id: 'u-022',
+   288→    username: 'giaovien.sinh',
+   289→    fullName: 'Cao Thị Ánh Nguyệt',
+   290→    email: 'anhnguyet@truong.edu.vn',
+   291→    role: 'teacher',
+   292→    unitId: 'ou-014',
+   293→    unitName: 'Bộ môn Sinh học',
+   294→    status: 'active',
+   295→    lastLogin: '2026-03-11T15:00:00Z',
+   296→    createdAt: '2024-09-15T00:00:00Z',
+   297→  },
+   298→]
+   299→
+   300→const MOCK_ROLES: Role[] = [
+   301→  {
+   302→    id: 'role-001',
+   303→    name: 'Super Admin',
+   304→    description: 'Quyền cao nhất – toàn quyền quản trị hệ thống',
+   305→    userCount: 1,
+   306→    permissions: [
+   307→      'lms:read', 'lms:create', 'lms:update', 'lms:delete', 'lms:export',
+   308→      'exam:read', 'exam:create', 'exam:update', 'exam:delete', 'exam:export',
+   309→      'ai-attendance:read', 'ai-attendance:create', 'ai-attendance:update', 'ai-attendance:delete', 'ai-attendance:export',
+   310→      'library:read', 'library:create', 'library:update', 'library:delete', 'library:export',
+   311→      'admin:read', 'admin:create', 'admin:update', 'admin:delete', 'admin:export',
+   312→      'system:read', 'system:create', 'system:update', 'system:delete', 'system:export',
+   313→    ],
+   314→    isSystem: true,
+   315→    createdAt: '2024-01-01T00:00:00Z',
+   316→  },
+   317→  {
+   318→    id: 'role-002',
+   319→    name: 'Admin',
+   320→    description: 'Quản trị viên – quản lý người dùng và cài đặt hệ thống',
+   321→    userCount: 2,
+   322→    permissions: [
+   323→      'lms:read', 'lms:create', 'lms:update', 'lms:delete', 'lms:export',
+   324→      'exam:read', 'exam:create', 'exam:update', 'exam:delete',
+   325→      'ai-attendance:read', 'ai-attendance:update',
+   326→      'library:read', 'library:update',
+   327→      'admin:read', 'admin:create', 'admin:update', 'admin:delete',
+   328→    ],
+   329→    isSystem: true,
+   330→    createdAt: '2024-01-01T00:00:00Z',
+   331→  },
+   332→  {
+   333→    id: 'role-003',
+   334→    name: 'Giáo viên',
+   335→    description: 'Giảng viên – quản lý khóa học, bài giảng và điểm danh',
+   336→    userCount: 8,
+   337→    permissions: [
+   338→      'lms:read', 'lms:create', 'lms:update',
+   339→      'exam:read', 'exam:create', 'exam:update',
+   340→      'ai-attendance:read', 'ai-attendance:create', 'ai-attendance:update',
+   341→      'library:read',
+   342→    ],
+   343→    isSystem: true,
+   344→    createdAt: '2024-01-01T00:00:00Z',
+   345→  },
+   346→  {
+   347→    id: 'role-004',
+   348→    name: 'Sinh viên',
+   349→    description: 'Học sinh/sinh viên – xem tài liệu và nộp bài tập',
+   350→    userCount: 7,
+   351→    permissions: [
+   352→      'lms:read',
+   353→      'exam:read',
+   354→      'ai-attendance:read',
+   355→      'library:read',
+   356→    ],
+   357→    isSystem: true,
+   358→    createdAt: '2024-01-01T00:00:00Z',
+   359→  },
+   360→  {
+   361→    id: 'role-005',
+   362→    name: 'Thủ thư',
+   363→    description: 'Quản lý thư viện và tài nguyên học liệu',
+   364→    userCount: 2,
+   365→    permissions: [
+   366→      'lms:read',
+   367→      'library:read', 'library:create', 'library:update', 'library:delete', 'library:export',
+   368→    ],
+   369→    isSystem: true,
+   370→    createdAt: '2024-01-01T00:00:00Z',
+   371→  },
+   372→  {
+   373→    id: 'role-006',
+   374→    name: 'Ban Giám hiệu',
+   375→    description: 'Hiệu trưởng/Phó hiệu trưởng – xem báo cáo toàn trường',
+   376→    userCount: 1,
+   377→    permissions: [
+   378→      'lms:read', 'lms:export',
+   379→      'exam:read', 'exam:export',
+   380→      'ai-attendance:read', 'ai-attendance:export',
+   381→      'library:read',
+   382→      'admin:read',
+   383→      'system:read',
+   384→    ],
+   385→    isSystem: true,
+   386→    createdAt: '2024-01-01T00:00:00Z',
+   387→  },
+   388→  {
+   389→    id: 'role-007',
+   390→    name: 'Nhân viên',
+   391→    description: 'Nhân viên hành chính – hỗ trợ quản lý hồ sơ',
+   392→    userCount: 2,
+   393→    permissions: [
+   394→      'lms:read',
+   395→      'exam:read',
+   396→      'admin:read',
+   397→    ],
+   398→    isSystem: false,
+   399→    createdAt: '2024-03-01T00:00:00Z',
+   400→  },
+   401→  {
+   402→    id: 'role-008',
+   403→    name: 'Trợ giảng',
+   404→    description: 'Hỗ trợ giáo viên trong giảng dạy và chấm bài',
+   405→    userCount: 0,
+   406→    permissions: [
+   407→      'lms:read', 'lms:create', 'lms:update',
+   408→      'exam:read', 'exam:update',
+   409→      'ai-attendance:read',
+   410→    ],
+   411→    isSystem: false,
+   412→    createdAt: '2024-06-01T00:00:00Z',
+   413→  },
+   414→  {
+   415→    id: 'role-009',
+   416→    name: 'Khách',
+   417→    description: 'Tài khoản khách – quyền xem giới hạn',
+   418→    userCount: 0,
+   419→    permissions: [
+   420→      'lms:read',
+   421→      'library:read',
+   422→    ],
+   423→    isSystem: false,
+   424→    createdAt: '2025-01-01T00:00:00Z',
+   425→  },
+   426→]
+   427→
+   428→const MOCK_PERMISSIONS: Permission[] = [
+   429→  // LMS
+   430→  { key: 'lms:read',   module: 'lms', action: 'read',   label: 'Xem khóa học' },
+   431→  { key: 'lms:create', module: 'lms', action: 'create', label: 'Tạo khóa học' },
+   432→  { key: 'lms:update', module: 'lms', action: 'update', label: 'Sửa khóa học' },
+   433→  { key: 'lms:delete', module: 'lms', action: 'delete', label: 'Xóa khóa học' },
+   434→  { key: 'lms:export', module: 'lms', action: 'export', label: 'Xuất dữ liệu LMS' },
+   435→  // Exam
+   436→  { key: 'exam:read',   module: 'exam', action: 'read',   label: 'Xem bài thi' },
+   437→  { key: 'exam:create', module: 'exam', action: 'create', label: 'Tạo bài thi' },
+   438→  { key: 'exam:update', module: 'exam', action: 'update', label: 'Sửa bài thi' },
+   439→  { key: 'exam:delete', module: 'exam', action: 'delete', label: 'Xóa bài thi' },
+   440→  { key: 'exam:export', module: 'exam', action: 'export', label: 'Xuất kết quả thi' },
+   441→  // AI Attendance
+   442→  { key: 'ai-attendance:read',   module: 'ai-attendance', action: 'read',   label: 'Xem điểm danh' },
+   443→  { key: 'ai-attendance:create', module: 'ai-attendance', action: 'create', label: 'Tạo phiên điểm danh' },
+   444→  { key: 'ai-attendance:update', module: 'ai-attendance', action: 'update', label: 'Cập nhật điểm danh' },
+   445→  { key: 'ai-attendance:delete', module: 'ai-attendance', action: 'delete', label: 'Xóa phiên điểm danh' },
+   446→  { key: 'ai-attendance:export', module: 'ai-attendance', action: 'export', label: 'Xuất báo cáo điểm danh' },
+   447→  // Library
+   448→  { key: 'library:read',   module: 'library', action: 'read',   label: 'Xem thư viện' },
+   449→  { key: 'library:create', module: 'library', action: 'create', label: 'Thêm tài liệu' },
+   450→  { key: 'library:update', module: 'library', action: 'update', label: 'Sửa tài liệu' },
+   451→  { key: 'library:delete', module: 'library', action: 'delete', label: 'Xóa tài liệu' },
+   452→  { key: 'library:export', module: 'library', action: 'export', label: 'Xuất danh mục' },
+   453→  // Admin
+   454→  { key: 'admin:read',   module: 'admin', action: 'read',   label: 'Xem quản trị' },
+   455→  { key: 'admin:create', module: 'admin', action: 'create', label: 'Tạo cấu hình' },
+   456→  { key: 'admin:update', module: 'admin', action: 'update', label: 'Cập nhật cấu hình' },
+   457→  { key: 'admin:delete', module: 'admin', action: 'delete', label: 'Xóa dữ liệu quản trị' },
+   458→  { key: 'admin:export', module: 'admin', action: 'export', label: 'Xuất báo cáo quản trị' },
+   459→  // System
+   460→  { key: 'system:read',   module: 'system', action: 'read',   label: 'Xem hệ thống' },
+   461→  { key: 'system:create', module: 'system', action: 'create', label: 'Tạo cài đặt hệ thống' },
+   462→  { key: 'system:update', module: 'system', action: 'update', label: 'Cập nhật hệ thống' },
+   463→  { key: 'system:delete', module: 'system', action: 'delete', label: 'Xóa cài đặt hệ thống' },
+   464→  { key: 'system:export', module: 'system', action: 'export', label: 'Xuất log hệ thống' },
+   465→]
+   466→
+   467→const MOCK_ORG_UNITS: OrgUnit[] = [
+   468→  {
+   469→    id: 'ou-001',
+   470→    name: 'Trường THPT Nguyễn Du',
+   471→    code: 'THPTND',
+   472→    type: 'school',
+   473→    parentId: undefined,
+   474→    order: 1,
+   475→    userCount: 3,
+   476→    children: [
+   477→      {
+   478→        id: 'ou-002',
+   479→        name: 'Khoa Công nghệ Thông tin',
+   480→        code: 'CNTT',
+   481→        type: 'department',
+   482→        parentId: 'ou-001',
+   483→        order: 1,
+   484→        userCount: 12,
+   485→        children: [
+   486→          {
+   487→            id: 'ou-013',
+   488→            name: 'Bộ môn Lập trình',
+   489→            code: 'BM-LT',
+   490→            type: 'group',
+   491→            parentId: 'ou-002',
+   492→            order: 1,
+   493→            userCount: 5,
+   494→            children: [],
+   495→          },
+   496→          {
+   497→            id: 'ou-019',
+   498→            name: 'Bộ môn Mạng máy tính',
+   499→            code: 'BM-MMT',
+   500→            type: 'group',
+   501→            parentId: 'ou-002',
+   502→            order: 2,
+   503→            userCount: 4,
+   504→            children: [],
+   505→          },
+   506→        ],
+   507→      },
+   508→      {
+   509→        id: 'ou-015',
+   510→        name: 'Khoa Khoa học Tự nhiên',
+   511→        code: 'KHTN',
+   512→        type: 'department',
+   513→        parentId: 'ou-001',
+   514→        order: 2,
+   515→        userCount: 18,
+   516→        children: [
+   517→          {
+   518→            id: 'ou-003',
+   519→            name: 'Bộ môn Toán',
+   520→            code: 'BM-TOAN',
+   521→            type: 'group',
+   522→            parentId: 'ou-015',
+   523→            order: 1,
+   524→            userCount: 6,
+   525→            children: [],
+   526→          },
+   527→          {
+   528→            id: 'ou-004',
+   529→            name: 'Bộ môn Vật lý',
+   530→            code: 'BM-VL',
+   531→            type: 'group',
+   532→            parentId: 'ou-015',
+   533→            order: 2,
+   534→            userCount: 5,
+   535→            children: [],
+   536→          },
+   537→          {
+   538→            id: 'ou-007',
+   539→            name: 'Bộ môn Hóa học',
+   540→            code: 'BM-HH',
+   541→            type: 'group',
+   542→            parentId: 'ou-015',
+   543→            order: 3,
+   544→            userCount: 4,
+   545→            children: [],
+   546→          },
+   547→          {
+   548→            id: 'ou-014',
+   549→            name: 'Bộ môn Sinh học',
+   550→            code: 'BM-SH',
+   551→            type: 'group',
+   552→            parentId: 'ou-015',
+   553→            order: 4,
+   554→            userCount: 3,
+   555→            children: [],
+   556→          },
+   557→        ],
+   558→      },
+   559→      {
+   560→        id: 'ou-016',
+   561→        name: 'Khoa Khoa học Xã hội',
+   562→        code: 'KHXH',
+   563→        type: 'department',
+   564→        parentId: 'ou-001',
+   565→        order: 3,
+   566→        userCount: 14,
+   567→        children: [
+   568→          {
+   569→            id: 'ou-005',
+   570→            name: 'Bộ môn Ngữ văn',
+   571→            code: 'BM-NV',
+   572→            type: 'group',
+   573→            parentId: 'ou-016',
+   574→            order: 1,
+   575→            userCount: 5,
+   576→            children: [],
+   577→          },
+   578→          {
+   579→            id: 'ou-008',
+   580→            name: 'Bộ môn Lịch sử',
+   581→            code: 'BM-LS',
+   582→            type: 'group',
+   583→            parentId: 'ou-016',
+   584→            order: 2,
+   585→            userCount: 4,
+   586→            children: [],
+   587→          },
+   588→          {
+   589→            id: 'ou-017',
+   590→            name: 'Bộ môn Địa lý',
+   591→            code: 'BM-DL',
+   592→            type: 'group',
+   593→            parentId: 'ou-016',
+   594→            order: 3,
+   595→            userCount: 3,
+   596→            children: [],
+   597→          },
+   598→          {
+   599→            id: 'ou-018',
+   600→            name: 'Bộ môn Tiếng Anh',
+   601→            code: 'BM-TA',
+   602→            type: 'group',
+   603→            parentId: 'ou-016',
+   604→            order: 4,
+   605→            userCount: 2,
+   606→            children: [],
+   607→          },
+   608→        ],
+   609→      },
+   610→      {
+   611→        id: 'ou-006',
+   612→        name: 'Thư viện trường',
+   613→        code: 'TV',
+   614→        type: 'group',
+   615→        parentId: 'ou-001',
+   616→        order: 4,
+   617→        userCount: 2,
+   618→        children: [],
+   619→      },
+   620→      {
+   621→        id: 'ou-009',
+   622→        name: 'Phòng Hành chính - Tổng hợp',
+   623→        code: 'HCTH',
+   624→        type: 'group',
+   625→        parentId: 'ou-001',
+   626→        order: 5,
+   627→        userCount: 5,
+   628→        children: [],
+   629→      },
+   630→      {
+   631→        id: 'ou-020',
+   632→        name: 'Khối lớp 12',
+   633→        code: 'K12',
+   634→        type: 'department',
+   635→        parentId: 'ou-001',
+   636→        order: 6,
+   637→        userCount: 45,
+   638→        children: [
+   639→          {
+   640→            id: 'ou-010',
+   641→            name: 'Lớp 12A1',
+   642→            code: 'L12A1',
+   643→            type: 'class',
+   644→            parentId: 'ou-020',
+   645→            order: 1,
+   646→            userCount: 38,
+   647→            children: [],
+   648→          },
+   649→          {
+   650→            id: 'ou-021',
+   651→            name: 'Lớp 12A2',
+   652→            code: 'L12A2',
+   653→            type: 'class',
+   654→            parentId: 'ou-020',
+   655→            order: 2,
+   656→            userCount: 36,
+   657→            children: [],
+   658→          },
+   659→        ],
+   660→      },
+   661→      {
+   662→        id: 'ou-022',
+   663→        name: 'Khối lớp 11',
+   664→        code: 'K11',
+   665→        type: 'department',
+   666→        parentId: 'ou-001',
+   667→        order: 7,
+   668→        userCount: 42,
+   669→        children: [
+   670→          {
+   671→            id: 'ou-011',
+   672→            name: 'Lớp 11B2',
+   673→            code: 'L11B2',
+   674→            type: 'class',
+   675→            parentId: 'ou-022',
+   676→            order: 1,
+   677→            userCount: 40,
+   678→            children: [],
+   679→          },
+   680→        ],
+   681→      },
+   682→      {
+   683→        id: 'ou-023',
+   684→        name: 'Khối lớp 10',
+   685→        code: 'K10',
+   686→        type: 'department',
+   687→        parentId: 'ou-001',
+   688→        order: 8,
+   689→        userCount: 38,
+   690→        children: [
+   691→          {
+   692→            id: 'ou-012',
+   693→            name: 'Lớp 10C3',
+   694→            code: 'L10C3',
+   695→            type: 'class',
+   696→            parentId: 'ou-023',
+   697→            order: 1,
+   698→            userCount: 38,
+   699→            children: [],
+   700→          },
+   701→        ],
+   702→      },
+   703→    ],
+   704→  },
+   705→]
+   706→
+   707→const MOCK_SETTINGS: SystemSettings = {
+   708→  general: {
+   709→    schoolName: 'Trường THPT Nguyễn Du',
+   710→    logoUrl: '/images/logo-school.png',
+   711→    timezone: 'Asia/Ho_Chi_Minh',
+   712→    language: 'vi',
+   713→  },
+   714→  email: {
+   715→    smtpHost: 'smtp.gmail.com',
+   716→    smtpPort: 587,
+   717→    smtpUser: 'no-reply@truong.edu.vn',
+   718→    smtpPassword: '',
+   719→    fromName: 'Hệ thống Trường THPT Nguyễn Du',
+   720→    fromEmail: 'no-reply@truong.edu.vn',
+   721→  },
+   722→  security: {
+   723→    sessionTimeoutMinutes: 60,
+   724→    passwordMinLength: 8,
+   725→    passwordRequireUppercase: true,
+   726→    passwordRequireNumber: true,
+   727→    passwordRequireSymbol: false,
+   728→    passwordExpiryDays: 90,
+   729→  },
+   730→}
+   731→
+   732→const MOCK_AUDIT_LOGS: AuditLog[] = [
+   733→  {
+   734→    id: 'log-001',
+   735→    userId: 'u-001',
+   736→    userName: 'Nguyễn Văn Quản Trị',
+   737→    action: 'LOGIN',
+   738→    module: 'system',
+   739→    resourceType: 'session',
+   740→    resourceId: 'sess-001',
+   741→    ipAddress: '192.168.1.10',
+   742→    userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/122',
+   743→    createdAt: '2026-03-12T08:15:00Z',
+   744→    before: null,
+   745→    after: { sessionId: 'sess-001' },
+   746→  },
+   747→  {
+   748→    id: 'log-002',
+   749→    userId: 'u-001',
+   750→    userName: 'Nguyễn Văn Quản Trị',
+   751→    action: 'CREATE',
+   752→    module: 'admin',
+   753→    resourceType: 'user',
+   754→    resourceId: 'u-022',
+   755→    ipAddress: '192.168.1.10',
+   756→    userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/122',
+   757→    createdAt: '2026-03-12T08:20:00Z',
+   758→    before: null,
+   759→    after: { username: 'giaovien.sinh', fullName: 'Cao Thị Ánh Nguyệt', role: 'teacher' },
+   760→  },
+   761→  {
+   762→    id: 'log-003',
+   763→    userId: 'u-002',
+   764→    userName: 'Trần Thị Bích Hoa',
+   765→    action: 'UPDATE',
+   766→    module: 'admin',
+   767→    resourceType: 'role',
+   768→    resourceId: 'role-007',
+   769→    ipAddress: '10.0.0.25',
+   770→    userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0) Safari/17',
+   771→    createdAt: '2026-03-12T09:05:00Z',
+   772→    before: { name: 'Staff', permissions: ['lms:read'] },
+   773→    after: { name: 'Nhân viên', permissions: ['lms:read', 'exam:read', 'admin:read'] },
+   774→  },
+   775→  {
+   776→    id: 'log-004',
+   777→    userId: 'u-010',
+   778→    userName: 'PGS.TS Đinh Quang Hùng',
+   779→    action: 'EXPORT',
+   780→    module: 'ai-attendance',
+   781→    resourceType: 'attendance_report',
+   782→    resourceId: 'report-mar-2026',
+   783→    ipAddress: '172.16.0.5',
+   784→    userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Edge/122',
+   785→    createdAt: '2026-03-11T14:30:00Z',
+   786→    before: null,
+   787→    after: { format: 'xlsx', rows: 312 },
+   788→  },
+   789→  {
+   790→    id: 'log-005',
+   791→    userId: 'u-003',
+   792→    userName: 'Lê Minh Tuấn',
+   793→    action: 'CREATE',
+   794→    module: 'lms',
+   795→    resourceType: 'course',
+   796→    resourceId: 'course-045',
+   797→    ipAddress: '192.168.1.55',
+   798→    userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/122',
+   799→    createdAt: '2026-03-11T10:00:00Z',
+   800→    before: null,
+   801→    after: { title: 'Đại số tuyến tính – HK2 2025-2026', students: 38 },
+   802→  },
+   803→  {
+   804→    id: 'log-006',
+   805→    userId: 'u-001',
+   806→    userName: 'Nguyễn Văn Quản Trị',
+   807→    action: 'UPDATE',
+   808→    module: 'admin',
+   809→    resourceType: 'settings',
+   810→    resourceId: 'settings-general',
+   811→    ipAddress: '192.168.1.10',
+   812→    userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/122',
+   813→    createdAt: '2026-03-10T16:00:00Z',
+   814→    before: { passwordExpiryDays: 180 },
+   815→    after: { passwordExpiryDays: 90 },
+   816→  },
+   817→  {
+   818→    id: 'log-007',
+   819→    userId: 'u-012',
+   820→    userName: 'Đặng Tiến Dũng',
+   821→    action: 'LOGIN',
+   822→    module: 'system',
+   823→    resourceType: 'session',
+   824→    resourceId: 'sess-007',
+   825→    ipAddress: '203.113.131.200',
+   826→    userAgent: 'Mozilla/5.0 (Linux; Android 13) Mobile Chrome/122',
+   827→    createdAt: '2026-03-08T23:55:00Z',
+   828→    before: null,
+   829→    after: { location: 'Unknown', suspicious: true },
+   830→  },
+   831→  {
+   832→    id: 'log-008',
+   833→    userId: 'u-001',
+   834→    userName: 'Nguyễn Văn Quản Trị',
+   835→    action: 'UPDATE',
+   836→    module: 'admin',
+   837→    resourceType: 'user',
+   838→    resourceId: 'u-012',
+   839→    ipAddress: '192.168.1.10',
+   840→    userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/122',
+   841→    createdAt: '2026-03-09T08:30:00Z',
+   842→    before: { status: 'active' },
+   843→    after: { status: 'locked' },
+   844→  },
+   845→  {
+   846→    id: 'log-009',
+   847→    userId: 'u-009',
+   848→    userName: 'Võ Ngọc Thư',
+   849→    action: 'CREATE',
+   850→    module: 'library',
+   851→    resourceType: 'book',
+   852→    resourceId: 'book-0892',
+   853→    ipAddress: '192.168.1.88',
+   854→    userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 14_3) Chrome/122',
+   855→    createdAt: '2026-03-11T11:20:00Z',
+   856→    before: null,
+   857→    after: { title: 'Giải tích hàm nhiều biến', isbn: '978-604-15-3892-1', copies: 5 },
+   858→  },
+   859→  {
+   860→    id: 'log-010',
+   861→    userId: 'u-004',
+   862→    userName: 'Phạm Thanh Hương',
+   863→    action: 'CREATE',
+   864→    module: 'exam',
+   865→    resourceType: 'exam',
+   866→    resourceId: 'exam-0234',
+   867→    ipAddress: '10.0.0.44',
+   868→    userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Firefox/123',
+   869→    createdAt: '2026-03-10T15:45:00Z',
+   870→    before: null,
+   871→    after: { title: 'Kiểm tra 15 phút – Quang học', class: '11B2', duration: 15 },
+   872→  },
+   873→  {
+   874→    id: 'log-011',
+   875→    userId: 'u-002',
+   876→    userName: 'Trần Thị Bích Hoa',
+   877→    action: 'DELETE',
+   878→    module: 'admin',
+   879→    resourceType: 'org_unit',
+   880→    resourceId: 'ou-old-01',
+   881→    ipAddress: '10.0.0.25',
+   882→    userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0) Safari/17',
+   883→    createdAt: '2026-03-08T10:00:00Z',
+   884→    before: { name: 'Tổ tư vấn học đường (cũ)', userCount: 0 },
+   885→    after: null,
+   886→  },
+   887→  {
+   888→    id: 'log-012',
+   889→    userId: 'u-003',
+   890→    userName: 'Lê Minh Tuấn',
+   891→    action: 'EXPORT',
+   892→    module: 'lms',
+   893→    resourceType: 'grade_report',
+   894→    resourceId: 'grade-12A1-hk2',
+   895→    ipAddress: '192.168.1.55',
+   896→    userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/122',
+   897→    createdAt: '2026-03-09T17:00:00Z',
+   898→    before: null,
+   899→    after: { format: 'xlsx', students: 38, course: 'Toán 12' },
+   900→  },
+   901→  {
+   902→    id: 'log-013',
+   903→    userId: 'u-015',
+   904→    userName: 'Lê Thị Mỹ Duyên',
+   905→    action: 'LOGIN',
+   906→    module: 'system',
+   907→    resourceType: 'session',
+   908→    resourceId: 'sess-013',
+   909→    ipAddress: '192.168.1.70',
+   910→    userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/122',
+   911→    createdAt: '2026-03-12T08:05:00Z',
+   912→    before: null,
+   913→    after: { sessionId: 'sess-013' },
+   914→  },
+   915→  {
+   916→    id: 'log-014',
+   917→    userId: 'u-001',
+   918→    userName: 'Nguyễn Văn Quản Trị',
+   919→    action: 'CREATE',
+   920→    module: 'admin',
+   921→    resourceType: 'integration',
+   922→    resourceId: 'int-004',
+   923→    ipAddress: '192.168.1.10',
+   924→    userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/122',
+   925→    createdAt: '2026-03-07T14:00:00Z',
+   926→    before: null,
+   927→    after: { name: 'Zoom Meeting', type: 'lgsp', status: 'connected' },
+   928→  },
+   929→  {
+   930→    id: 'log-015',
+   931→    userId: 'u-006',
+   932→    userName: 'Nguyễn Thị Lan Anh',
+   933→    action: 'LOGIN',
+   934→    module: 'system',
+   935→    resourceType: 'session',
+   936→    resourceId: 'sess-015',
+   937→    ipAddress: '171.244.10.200',
+   938→    userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_3) Mobile Safari/17',
+   939→    createdAt: '2026-03-12T06:20:00Z',
+   940→    before: null,
+   941→    after: { sessionId: 'sess-015', device: 'iPhone' },
+   942→  },
+   943→  {
+   944→    id: 'log-016',
+   945→    userId: 'u-019',
+   946→    userName: 'Mai Xuân Trường',
+   947→    action: 'UPDATE',
+   948→    module: 'lms',
+   949→    resourceType: 'course',
+   950→    resourceId: 'course-028',
+   951→    ipAddress: '192.168.1.92',
+   952→    userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/122',
+   953→    createdAt: '2026-03-12T09:10:00Z',
+   954→    before: { title: 'Nhập môn lập trình' },
+   955→    after: { title: 'Nhập môn lập trình – Python 3.12' },
+   956→  },
+   957→  {
+   958→    id: 'log-017',
+   959→    userId: 'u-001',
+   960→    userName: 'Nguyễn Văn Quản Trị',
+   961→    action: 'LOGOUT',
+   962→    module: 'system',
+   963→    resourceType: 'session',
+   964→    resourceId: 'sess-001',
+   965→    ipAddress: '192.168.1.10',
+   966→    userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/122',
+   967→    createdAt: '2026-03-11T18:00:00Z',
+   968→    before: null,
+   969→    after: null,
+   970→  },
+   971→  {
+   972→    id: 'log-018',
+   973→    userId: 'u-009',
+   974→    userName: 'Võ Ngọc Thư',
+   975→    action: 'DELETE',
+   976→    module: 'library',
+   977→    resourceType: 'book',
+   978→    resourceId: 'book-0120',
+   979→    ipAddress: '192.168.1.88',
+   980→    userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 14_3) Chrome/122',
+   981→    createdAt: '2026-03-10T10:30:00Z',
+   982→    before: { title: 'Vật lý đại cương (tái bản 1998)', copies: 0, status: 'discontinued' },
+   983→    after: null,
+   984→  },
+   985→  {
+   986→    id: 'log-019',
+   987→    userId: 'u-011',
+   988→    userName: 'Nguyễn Thị Phương Linh',
+   989→    action: 'CREATE',
+   990→    module: 'ai-attendance',
+   991→    resourceType: 'attendance_session',
+   992→    resourceId: 'att-sess-0056',
+   993→    ipAddress: '10.0.0.77',
+   994→    userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/122',
+   995→    createdAt: '2026-03-11T07:30:00Z',
+   996→    before: null,
+   997→    after: { class: '12A1', subject: 'Hóa học', date: '2026-03-11', presentCount: 35 },
+   998→  },
+   999→  {
+  1000→    id: 'log-020',
+  1001→    userId: 'u-002',
+  1002→    userName: 'Trần Thị Bích Hoa',
+  1003→    action: 'EXPORT',
+  1004→    module: 'admin',
+  1005→    resourceType: 'user_list',
+  1006→    resourceId: 'export-users-20260311',
+  1007→    ipAddress: '10.0.0.25',
+  1008→    userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0) Safari/17',
+  1009→    createdAt: '2026-03-11T09:45:00Z',
+  1010→    before: null,
+  1011→    after: { format: 'xlsx', totalRows: 22, filters: { role: 'teacher' } },
+  1012→  },
+  1013→  {
+  1014→    id: 'log-021',
+  1015→    userId: 'u-004',
+  1016→    userName: 'Phạm Thanh Hương',
+  1017→    action: 'UPDATE',
+  1018→    module: 'ai-attendance',
+  1019→    resourceType: 'attendance_record',
+  1020→    resourceId: 'att-rec-11B2-0311',
+  1021→    ipAddress: '10.0.0.44',
+  1022→    userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Firefox/123',
+  1023→    createdAt: '2026-03-11T08:10:00Z',
+  1024→    before: { studentId: 'u-018', status: 'absent' },
+  1025→    after: { studentId: 'u-018', status: 'present', note: 'Cập nhật thủ công' },
+  1026→  },
+  1027→  {
+  1028→    id: 'log-022',
+  1029→    userId: 'u-001',
+  1030→    userName: 'Nguyễn Văn Quản Trị',
+  1031→    action: 'UPDATE',
+  1032→    module: 'admin',
+  1033→    resourceType: 'settings',
+  1034→    resourceId: 'settings-email',
+  1035→    ipAddress: '192.168.1.10',
+  1036→    userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/122',
+  1037→    createdAt: '2026-03-05T11:00:00Z',
+  1038→    before: { smtpHost: 'mail.truong.edu.vn' },
+  1039→    after: { smtpHost: 'smtp.gmail.com', smtpPort: 587 },
+  1040→  },
+  1041→  {
+  1042→    id: 'log-023',
+  1043→    userId: 'u-010',
+  1044→    userName: 'PGS.TS Đinh Quang Hùng',
+  1045→    action: 'EXPORT',
+  1046→    module: 'exam',
+  1047→    resourceType: 'exam_report',
+  1048→    resourceId: 'exam-report-hk1-2025',
+  1049→    ipAddress: '172.16.0.5',
+  1050→    userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Edge/122',
+  1051→    createdAt: '2026-03-03T15:00:00Z',
+  1052→    before: null,
+  1053→    after: { semester: 'HK1 2025-2026', totalExams: 48, format: 'pdf' },
+  1054→  },
+  1055→  {
+  1056→    id: 'log-024',
+  1057→    userId: 'u-016',
+  1058→    userName: 'Trương Văn Nam',
+  1059→    action: 'LOGIN',
+  1060→    module: 'system',
+  1061→    resourceType: 'session',
+  1062→    resourceId: 'sess-024',
+  1063→    ipAddress: '192.168.1.72',
+  1064→    userAgent: 'Mozilla/5.0 (Windows NT 11.0; Win64; x64) Chrome/122',
+  1065→    createdAt: '2026-03-11T17:30:00Z',
+  1066→    before: null,
+  1067→    after: { sessionId: 'sess-024' },
+  1068→  },
+  1069→  {
+  1070→    id: 'log-025',
+  1071→    userId: 'u-003',
+  1072→    userName: 'Lê Minh Tuấn',
+  1073→    action: 'DELETE',
+  1074→    module: 'exam',
+  1075→    resourceType: 'exam',
+  1076→    resourceId: 'exam-draft-0099',
+  1077→    ipAddress: '192.168.1.55',
+  1078→    userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/122',
+  1079→    createdAt: '2026-03-08T14:20:00Z',
+  1080→    before: { title: 'Bài kiểm tra nháp – chưa hoàn thiện', status: 'draft' },
+  1081→    after: null,
+  1082→  },
+  1083→  // Thêm 25 log entries để đạt 50+
+  1084→  {
+  1085→    id: 'log-026',
+  1086→    userId: 'u-005',
+  1087→    userName: 'Hoàng Đức Mạnh',
+  1088→    action: 'CREATE',
+  1089→    module: 'lms',
+  1090→    resourceType: 'assignment',
+  1091→    resourceId: 'assign-0071',
+  1092→    ipAddress: '10.0.0.60',
+  1093→    userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/122',
+  1094→    createdAt: '2026-03-10T13:00:00Z',
+  1095→    before: null,
+  1096→    after: { title: 'Phân tích tác phẩm Truyện Kiều', dueDate: '2026-03-20', class: '12A1' },
+  1097→  },
+  1098→  {
+  1099→    id: 'log-027',
+  1100→    userId: 'u-020',
+  1101→    userName: 'Lý Thị Kim Oanh',
+  1102→    action: 'UPDATE',
+  1103→    module: 'library',
+  1104→    resourceType: 'book',
+  1105→    resourceId: 'book-0345',
+  1106→    ipAddress: '192.168.1.88',
+  1107→    userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/122',
+  1108→    createdAt: '2026-03-11T14:00:00Z',
+  1109→    before: { copies: 3 },
+  1110→    after: { copies: 5, note: 'Nhập thêm 2 cuốn' },
+  1111→  },
+  1112→  {
+  1113→    id: 'log-028',
+  1114→    userId: 'u-007',
+  1115→    userName: 'Trần Văn Bình',
+  1116→    action: 'LOGIN',
+  1117→    module: 'system',
+  1118→    resourceType: 'session',
+  1119→    resourceId: 'sess-028',
+  1120→    ipAddress: '171.244.55.100',
+  1121→    userAgent: 'Mozilla/5.0 (Android 13; Mobile) Chrome/122',
+  1122→    createdAt: '2026-03-11T20:10:00Z',
+  1123→    before: null,
+  1124→    after: { sessionId: 'sess-028', device: 'Android' },
+  1125→  },
+  1126→  {
+  1127→    id: 'log-029',
+  1128→    userId: 'u-002',
+  1129→    userName: 'Trần Thị Bích Hoa',
+  1130→    action: 'CREATE',
+  1131→    module: 'admin',
+  1132→    resourceType: 'org_unit',
+  1133→    resourceId: 'ou-021',
+  1134→    ipAddress: '10.0.0.25',
+  1135→    userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0) Safari/17',
+  1136→    createdAt: '2026-03-06T09:00:00Z',
+  1137→    before: null,
+  1138→    after: { name: 'Lớp 12A2', code: 'L12A2', type: 'class', parentId: 'ou-020' },
+  1139→  },
+  1140→  {
+  1141→    id: 'log-030',
+  1142→    userId: 'u-022',
+  1143→    userName: 'Cao Thị Ánh Nguyệt',
+  1144→    action: 'LOGIN',
+  1145→    module: 'system',
+  1146→    resourceType: 'session',
+  1147→    resourceId: 'sess-030',
+  1148→    ipAddress: '10.0.0.99',
+  1149→    userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/122',
+  1150→    createdAt: '2026-03-12T07:55:00Z',
+  1151→    before: null,
+  1152→    after: { sessionId: 'sess-030' },
+  1153→  },
+  1154→  {
+  1155→    id: 'log-031',
+  1156→    userId: 'u-011',
+  1157→    userName: 'Nguyễn Thị Phương Linh',
+  1158→    action: 'EXPORT',
+  1159→    module: 'ai-attendance',
+  1160→    resourceType: 'attendance_report',
+  1161→    resourceId: 'att-report-12A1-mar',
+  1162→    ipAddress: '10.0.0.77',
+  1163→    userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/122',
+  1164→    createdAt: '2026-03-12T09:30:00Z',
+  1165→    before: null,
+  1166→    after: { class: '12A1', month: '03/2026', format: 'xlsx', rows: 38 },
+  1167→  },
+  1168→  {
+  1169→    id: 'log-032',
+  1170→    userId: 'u-001',
+  1171→    userName: 'Nguyễn Văn Quản Trị',
+  1172→    action: 'UPDATE',
+  1173→    module: 'admin',
+  1174→    resourceType: 'integration',
+  1175→    resourceId: 'int-001',
+  1176→    ipAddress: '192.168.1.10',
+  1177→    userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/122',
+  1178→    createdAt: '2026-03-04T16:30:00Z',
+  1179→    before: { status: 'disconnected' },
+  1180→    after: { status: 'connected', lastTestedAt: '2026-03-04T16:30:00Z' },
+  1181→  },
+  1182→  {
+  1183→    id: 'log-033',
+  1184→    userId: 'u-019',
+  1185→    userName: 'Mai Xuân Trường',
+  1186→    action: 'CREATE',
+  1187→    module: 'ai-attendance',
+  1188→    resourceType: 'attendance_session',
+  1189→    resourceId: 'att-sess-0060',
+  1190→    ipAddress: '192.168.1.92',
+  1191→    userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/122',
+  1192→    createdAt: '2026-03-12T07:50:00Z',
+  1193→    before: null,
+  1194→    after: { class: '10C3', subject: 'Tin học', presentCount: 35 },
+  1195→  },
+  1196→  {
+  1197→    id: 'log-034',
+  1198→    userId: 'u-005',
+  1199→    userName: 'Hoàng Đức Mạnh',
+  1200→    action: 'UPDATE',
+  1201→    module: 'exam',
+  1202→    resourceType: 'exam',
+  1203→    resourceId: 'exam-0189',
+  1204→    ipAddress: '10.0.0.60',
+  1205→    userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/122',
+  1206→    createdAt: '2026-03-09T10:45:00Z',
+  1207→    before: { status: 'draft' },
+  1208→    after: { status: 'published', publishedAt: '2026-03-09T10:45:00Z' },
+  1209→  },
+  1210→  {
+  1211→    id: 'log-035',
+  1212→    userId: 'u-001',
+  1213→    userName: 'Nguyễn Văn Quản Trị',
+  1214→    action: 'CREATE',
+  1215→    module: 'admin',
+  1216→    resourceType: 'user',
+  1217→    resourceId: 'u-020',
+  1218→    ipAddress: '192.168.1.10',
+  1219→    userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/122',
+  1220→    createdAt: '2026-03-10T09:00:00Z',
+  1221→    before: null,
+  1222→    after: { username: 'thuthu.02', fullName: 'Lý Thị Kim Oanh', role: 'librarian' },
+  1223→  },
+  1224→  {
+  1225→    id: 'log-036',
+  1226→    userId: 'u-009',
+  1227→    userName: 'Võ Ngọc Thư',
+  1228→    action: 'EXPORT',
+  1229→    module: 'library',
+  1230→    resourceType: 'borrow_report',
+  1231→    resourceId: 'borrow-report-feb-2026',
+  1232→    ipAddress: '192.168.1.88',
+  1233→    userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 14_3) Chrome/122',
+  1234→    createdAt: '2026-03-01T10:00:00Z',
+  1235→    before: null,
+  1236→    after: { month: '02/2026', totalBorrows: 145, format: 'pdf' },
+  1237→  },
+  1238→  {
+  1239→    id: 'log-037',
+  1240→    userId: 'u-010',
+  1241→    userName: 'PGS.TS Đinh Quang Hùng',
+  1242→    action: 'LOGIN',
+  1243→    module: 'system',
+  1244→    resourceType: 'session',
+  1245→    resourceId: 'sess-037',
+  1246→    ipAddress: '172.16.0.5',
+  1247→    userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Edge/122',
+  1248→    createdAt: '2026-03-12T08:30:00Z',
+  1249→    before: null,
+  1250→    after: { sessionId: 'sess-037' },
+  1251→  },
+  1252→  {
+  1253→    id: 'log-038',
+  1254→    userId: 'u-003',
+  1255→    userName: 'Lê Minh Tuấn',
+  1256→    action: 'UPDATE',
+  1257→    module: 'lms',
+  1258→    resourceType: 'lesson',
+  1259→    resourceId: 'lesson-0234',
+  1260→    ipAddress: '192.168.1.55',
+  1261→    userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/122',
+  1262→    createdAt: '2026-03-11T11:00:00Z',
+  1263→    before: { title: 'Bài 5: Phép tính vi phân' },
+  1264→    after: { title: 'Bài 5: Phép tính vi phân – Nâng cao', videoUrl: 'https://cdn.truong.edu.vn/v/lesson-0234.mp4' },
+  1265→  },
+  1266→  {
+  1267→    id: 'log-039',
+  1268→    userId: 'u-004',
+  1269→    userName: 'Phạm Thanh Hương',
+  1270→    action: 'EXPORT',
+  1271→    module: 'exam',
+  1272→    resourceType: 'exam_result',
+  1273→    resourceId: 'exam-0234-results',
+  1274→    ipAddress: '10.0.0.44',
+  1275→    userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Firefox/123',
+  1276→    createdAt: '2026-03-11T16:00:00Z',
+  1277→    before: null,
+  1278→    after: { exam: 'Kiểm tra 15 phút – Quang học', students: 40, format: 'xlsx' },
+  1279→  },
+  1280→  {
+  1281→    id: 'log-040',
+  1282→    userId: 'u-015',
+  1283→    userName: 'Lê Thị Mỹ Duyên',
+  1284→    action: 'UPDATE',
+  1285→    module: 'admin',
+  1286→    resourceType: 'user',
+  1287→    resourceId: 'u-008',
+  1288→    ipAddress: '192.168.1.70',
+  1289→    userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/122',
+  1290→    createdAt: '2026-03-11T10:00:00Z',
+  1291→    before: { status: 'active' },
+  1292→    after: { status: 'inactive', note: 'Nghỉ học kỳ' },
+  1293→  },
+  1294→  {
+  1295→    id: 'log-041',
+  1296→    userId: 'u-001',
+  1297→    userName: 'Nguyễn Văn Quản Trị',
+  1298→    action: 'DELETE',
+  1299→    module: 'admin',
+  1300→    resourceType: 'user',
+  1301→    resourceId: 'u-old-999',
+  1302→    ipAddress: '192.168.1.10',
+  1303→    userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/122',
+  1304→    createdAt: '2026-03-07T09:00:00Z',
+  1305→    before: { username: 'test.account', fullName: 'Tài khoản test', status: 'inactive' },
+  1306→    after: null,
+  1307→  },
+  1308→  {
+  1309→    id: 'log-042',
+  1310→    userId: 'u-022',
+  1311→    userName: 'Cao Thị Ánh Nguyệt',
+  1312→    action: 'CREATE',
+  1313→    module: 'lms',
+  1314→    resourceType: 'course',
+  1315→    resourceId: 'course-050',
+  1316→    ipAddress: '10.0.0.99',
+  1317→    userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/122',
+  1318→    createdAt: '2026-03-12T08:00:00Z',
+  1319→    before: null,
+  1320→    after: { title: 'Sinh học phân tử – HK2 2025-2026', students: 36 },
+  1321→  },
+  1322→  {
+  1323→    id: 'log-043',
+  1324→    userId: 'u-002',
+  1325→    userName: 'Trần Thị Bích Hoa',
+  1326→    action: 'UPDATE',
+  1327→    module: 'admin',
+  1328→    resourceType: 'user',
+  1329→    resourceId: 'u-017',
+  1330→    ipAddress: '10.0.0.25',
+  1331→    userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0) Safari/17',
+  1332→    createdAt: '2026-03-06T14:00:00Z',
+  1333→    before: { status: 'active' },
+  1334→    after: { status: 'inactive', note: 'Nghỉ không lương' },
+  1335→  },
+  1336→  {
+  1337→    id: 'log-044',
+  1338→    userId: 'u-019',
+  1339→    userName: 'Mai Xuân Trường',
+  1340→    action: 'EXPORT',
+  1341→    module: 'lms',
+  1342→    resourceType: 'grade_report',
+  1343→    resourceId: 'grade-10C3-hk2',
+  1344→    ipAddress: '192.168.1.92',
+  1345→    userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/122',
+  1346→    createdAt: '2026-03-09T16:00:00Z',
+  1347→    before: null,
+  1348→    after: { course: 'Tin học 10', class: '10C3', format: 'xlsx', students: 38 },
+  1349→  },
+  1350→  {
+  1351→    id: 'log-045',
+  1352→    userId: 'u-009',
+  1353→    userName: 'Võ Ngọc Thư',
+  1354→    action: 'CREATE',
+  1355→    module: 'library',
+  1356→    resourceType: 'borrow_record',
+  1357→    resourceId: 'borrow-00567',
+  1358→    ipAddress: '192.168.1.88',
+  1359→    userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 14_3) Chrome/122',
+  1360→    createdAt: '2026-03-12T09:00:00Z',
+  1361→    before: null,
+  1362→    after: { studentId: 'u-006', bookId: 'book-0892', dueDate: '2026-03-26' },
+  1363→  },
+  1364→  {
+  1365→    id: 'log-046',
+  1366→    userId: 'u-001',
+  1367→    userName: 'Nguyễn Văn Quản Trị',
+  1368→    action: 'UPDATE',
+  1369→    module: 'admin',
+  1370→    resourceType: 'role',
+  1371→    resourceId: 'role-008',
+  1372→    ipAddress: '192.168.1.10',
+  1373→    userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/122',
+  1374→    createdAt: '2026-03-02T10:00:00Z',
+  1375→    before: { name: 'Teaching Assistant' },
+  1376→    after: { name: 'Trợ giảng', description: 'Hỗ trợ giáo viên trong giảng dạy và chấm bài' },
+  1377→  },
+  1378→  {
+  1379→    id: 'log-047',
+  1380→    userId: 'u-004',
+  1381→    userName: 'Phạm Thanh Hương',
+  1382→    action: 'LOGIN',
+  1383→    module: 'system',
+  1384→    resourceType: 'session',
+  1385→    resourceId: 'sess-047',
+  1386→    ipAddress: '10.0.0.44',
+  1387→    userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Firefox/123',
+  1388→    createdAt: '2026-03-12T07:55:00Z',
+  1389→    before: null,
+  1390→    after: { sessionId: 'sess-047' },
+  1391→  },
+  1392→  {
+  1393→    id: 'log-048',
+  1394→    userId: 'u-003',
+  1395→    userName: 'Lê Minh Tuấn',
+  1396→    action: 'CREATE',
+  1397→    module: 'ai-attendance',
+  1398→    resourceType: 'attendance_session',
+  1399→    resourceId: 'att-sess-0059',
+  1400→    ipAddress: '192.168.1.55',
+  1401→    userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/122',
+  1402→    createdAt: '2026-03-11T13:00:00Z',
+  1403→    before: null,
+  1404→    after: { class: '12A1', subject: 'Toán', presentCount: 36, totalStudents: 38 },
+  1405→  },
+  1406→  {
+  1407→    id: 'log-049',
+  1408→    userId: 'u-001',
+  1409→    userName: 'Nguyễn Văn Quản Trị',
+  1410→    action: 'UPDATE',
+  1411→    module: 'system',
+  1412→    resourceType: 'system_config',
+  1413→    resourceId: 'config-maintenance',
+  1414→    ipAddress: '192.168.1.10',
+  1415→    userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/122',
+  1416→    createdAt: '2026-03-01T02:00:00Z',
+  1417→    before: { maintenanceMode: false },
+  1418→    after: { maintenanceMode: true, message: 'Bảo trì hệ thống định kỳ 02:00-04:00' },
+  1419→  },
+  1420→  {
+  1421→    id: 'log-050',
+  1422→    userId: 'u-001',
+  1423→    userName: 'Nguyễn Văn Quản Trị',
+  1424→    action: 'UPDATE',
+  1425→    module: 'system',
+  1426→    resourceType: 'system_config',
+  1427→    resourceId: 'config-maintenance',
+  1428→    ipAddress: '192.168.1.10',
+  1429→    userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/122',
+  1430→    createdAt: '2026-03-01T04:05:00Z',
+  1431→    before: { maintenanceMode: true },
+  1432→    after: { maintenanceMode: false, completedAt: '2026-03-01T04:05:00Z' },
+  1433→  },
+  1434→  {
+  1435→    id: 'log-051',
+  1436→    userId: 'u-020',
+  1437→    userName: 'Lý Thị Kim Oanh',
+  1438→    action: 'LOGIN',
+  1439→    module: 'system',
+  1440→    resourceType: 'session',
+  1441→    resourceId: 'sess-051',
+  1442→    ipAddress: '192.168.1.90',
+  1443→    userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/122',
+  1444→    createdAt: '2026-03-11T13:20:00Z',
+  1445→    before: null,
+  1446→    after: { sessionId: 'sess-051' },
+  1447→  },
+  1448→  {
+  1449→    id: 'log-052',
+  1450→    userId: 'u-010',
+  1451→    userName: 'PGS.TS Đinh Quang Hùng',
+  1452→    action: 'EXPORT',
+  1453→    module: 'admin',
+  1454→    resourceType: 'school_report',
+  1455→    resourceId: 'school-report-q1-2026',
+  1456→    ipAddress: '172.16.0.5',
+  1457→    userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Edge/122',
+  1458→    createdAt: '2026-03-11T09:00:00Z',
+  1459→    before: null,
+  1460→    after: { quarter: 'Q1 2026', format: 'pdf', sections: ['users', 'attendance', 'exams'] },
+  1461→  },
+  1462→]
+  1463→
+  1464→const MOCK_INTEGRATIONS: Integration[] = [
+  1465→  {
+  1466→    id: 'int-001',
+  1467→    name: 'LDAP / Active Directory (SSO)',
+  1468→    type: 'sso',
+  1469→    status: 'connected',
+  1470→    config: {
+  1471→      host: 'ldap.truong.edu.vn',
+  1472→      port: 389,
+  1473→      baseDN: 'dc=truong,dc=edu,dc=vn',
+  1474→      bindDN: 'cn=svc-lms,ou=service,dc=truong,dc=edu,dc=vn',
+  1475→      useTLS: true,
+  1476→      syncInterval: 'daily',
+  1477→    },
+  1478→    lastTestedAt: '2026-03-12T07:00:00Z',
+  1479→    lastError: undefined,
+  1480→  },
+  1481→  {
+  1482→    id: 'int-002',
+  1483→    name: 'Email SMTP (Gmail Workspace)',
+  1484→    type: 'email',
+  1485→    status: 'connected',
+  1486→    config: {
+  1487→      host: 'smtp.gmail.com',
+  1488→      port: 587,
+  1489→      encryption: 'STARTTLS',
+  1490→      username: 'no-reply@truong.edu.vn',
+  1491→      fromName: 'Hệ thống Trường THPT Nguyễn Du',
+  1492→    },
+  1493→    lastTestedAt: '2026-03-10T08:00:00Z',
+  1494→    lastError: undefined,
+  1495→  },
+  1496→  {
+  1497→    id: 'int-003',
+  1498→    name: 'LRS xAPI (SCORM Cloud)',
+  1499→    type: 'lgsp',
+  1500→    status: 'connected',
+  1501→    config: {
+  1502→      endpoint: 'https://cloud.scorm.com/lrs/xapi',
+  1503→      version: '1.0.3',
+  1504→      authType: 'basic',
+  1505→      username: 'truong-edu-vn',
+  1506→      syncStatements: true,
+  1507→    },
+  1508→    lastTestedAt: '2026-03-11T06:00:00Z',
+  1509→    lastError: undefined,
+  1510→  },
+  1511→  {
+  1512→    id: 'int-004',
+  1513→    name: 'Zoom Meeting',
+  1514→    type: 'lgsp',
+  1515→    status: 'connected',
+  1516→    config: {
+  1517→      accountId: 'aBcD1234xYzW',
+  1518→      clientId: 'zoom_oauth_client_id',
+  1519→      autoCreateMeeting: true,
+  1520→      defaultDuration: 90,
+  1521→    },
+  1522→    lastTestedAt: '2026-03-07T14:00:00Z',
+  1523→    lastError: undefined,
+  1524→  },
+  1525→  {
+  1526→    id: 'int-005',
+  1527→    name: 'SMS Gateway (ViettelPost)',
+  1528→    type: 'sms',
+  1529→    status: 'error',
+  1530→    config: {
+  1531→      apiUrl: 'https://api.sms.viettelpost.vn/v2/send',
+  1532→      senderName: 'TRUONGND',
+  1533→      quota: 500,
+  1534→    },
+  1535→    lastTestedAt: '2026-03-09T09:00:00Z',
+  1536→    lastError: 'Lỗi xác thực API key – vui lòng cập nhật token mới',
+  1537→  },
+  1538→  {
+  1539→    id: 'int-006',
+  1540→    name: 'Google Workspace (Calendar & Drive)',
+  1541→    type: 'lgsp',
+  1542→    status: 'disconnected',
+  1543→    config: {
+  1544→      domain: 'truong.edu.vn',
+  1545→      serviceAccountEmail: 'lms-sync@truong-edu-vn.iam.gserviceaccount.com',
+  1546→      scopes: ['calendar', 'drive.readonly'],
+  1547→    },
+  1548→    lastTestedAt: undefined,
+  1549→    lastError: undefined,
+  1550→  },
+  1551→]
+  1552→
+  1553→// ─── Helpers ────────────────────────────────────────────────────
+  1554→
+  1555→/** Simulate network delay in development */
+  1556→function delay(ms = 300): Promise<void> {
+  1557→  return new Promise((resolve) => setTimeout(resolve, ms))
+  1558→}
+  1559→
+  1560→function filterUsers(users: SystemUser[], params: UserFilterParams): SystemUser[] {
+  1561→  return users.filter((u) => {
+  1562→    if (params.search) {
+  1563→      const q = params.search.toLowerCase()
+  1564→      if (
+  1565→        !u.fullName.toLowerCase().includes(q) &&
+  1566→        !u.username.toLowerCase().includes(q) &&
+  1567→        !u.email.toLowerCase().includes(q)
+  1568→      ) return false
+  1569→    }
+  1570→    if (params.role && u.role !== params.role) return false
+  1571→    if (params.status && u.status !== params.status) return false
+  1572→    if (params.unitId && u.unitId !== params.unitId) return false
+  1573→    return true
+  1574→  })
+  1575→}
+  1576→
+  1577→function filterAuditLogs(logs: AuditLog[], params: AuditLogFilterParams): AuditLog[] {
+  1578→  return logs.filter((log) => {
+  1579→    if (params.userId) {
+  1580→      const q = params.userId.toLowerCase()
+  1581→      if (!log.userName.toLowerCase().includes(q) && !log.userId.includes(q)) return false
+  1582→    }
+  1583→    if (params.action && log.action !== params.action) return false
+  1584→    if (params.module && log.module !== params.module) return false
+  1585→    if (params.dateFrom && log.createdAt < params.dateFrom) return false
+  1586→    if (params.dateTo && log.createdAt > params.dateTo + 'T23:59:59Z') return false
+  1587→    return true
+  1588→  })
+  1589→}
+  1590→
+  1591→// ─── Users ──────────────────────────────────────────────────────
+  1592→
+  1593→export function useGetUsers(params: UserFilterParams) {
+  1594→  return useQuery({
+  1595→    queryKey: [...keys.users, params],
+  1596→    queryFn: async (): Promise<PaginatedResponse<SystemUser>> => {
+  1597→      try {
+  1598→        const searchParams = new URLSearchParams()
+  1599→        if (params.search) searchParams.set('search', params.search)
+  1600→        if (params.role) searchParams.set('role', params.role)
+  1601→        if (params.status) searchParams.set('status', params.status)
+  1602→        if (params.unitId) searchParams.set('unitId', params.unitId)
+  1603→        return await apiFetch<PaginatedResponse<SystemUser>>(`/api/v1/admin/users?${searchParams.toString()}`)
+  1604→      } catch {
+  1605→        await delay()
+  1606→        const filtered = filterUsers(MOCK_USERS, params)
+  1607→        return {
+  1608→          data: filtered,
+  1609→          pagination: { page: 1, pageSize: filtered.length, total: filtered.length, totalPages: 1 },
+  1610→        }
+  1611→      }
+  1612→    },
+  1613→  })
+  1614→}
+  1615→
+  1616→export function useGetUser(id: string) {
+  1617→  return useQuery({
+  1618→    queryKey: keys.user(id),
+  1619→    queryFn: async (): Promise<SystemUser> => {
+  1620→      try {
+  1621→        return await apiFetch<SystemUser>(`/api/v1/admin/users/${id}`)
+  1622→      } catch {
+  1623→        await delay()
+  1624→        const user = MOCK_USERS.find((u) => u.id === id)
+  1625→        if (!user) throw new Error(`User ${id} not found`)
+  1626→        return user
+  1627→      }
+  1628→    },
+  1629→    enabled: !!id,
+  1630→  })
+  1631→}
+  1632→
+  1633→export function useCreateUser() {
+  1634→  const qc = useQueryClient()
+  1635→  return useMutation({
+  1636→    mutationFn: async (data: Partial<SystemUser> & { password?: string }): Promise<SystemUser> => {
+  1637→      try {
+  1638→        return await apiFetch<SystemUser>('/api/v1/admin/users', { method: 'POST', body: JSON.stringify(data) })
+  1639→      } catch {
+  1640→        await delay()
+  1641→        const newUser: SystemUser = {
+  1642→          id: `u-${Date.now()}`,
+  1643→          username: data.username ?? 'newuser',
+  1644→          fullName: data.fullName ?? 'Người dùng mới',
+  1645→          email: data.email ?? '',
+  1646→          role: data.role ?? 'student',
+  1647→          unitId: data.unitId,
+  1648→          unitName: data.unitName,
+  1649→          avatar: data.avatar,
+  1650→          status: data.status ?? 'active',
+  1651→          lastLogin: undefined,
+  1652→          createdAt: new Date().toISOString(),
+  1653→        }
+  1654→        MOCK_USERS.push(newUser)
+  1655→        return newUser
+  1656→      }
+  1657→    },
+  1658→    onSuccess: () => { void qc.invalidateQueries({ queryKey: keys.users }) },
+  1659→  })
+  1660→}
+  1661→
+  1662→export function useUpdateUser() {
+  1663→  const qc = useQueryClient()
+  1664→  return useMutation({
+  1665→    mutationFn: async ({ id, ...data }: Partial<SystemUser> & { id: string; password?: string }): Promise<SystemUser> => {
+  1666→      try {
+  1667→        return await apiFetch<SystemUser>(`/api/v1/admin/users/${id}`, { method: 'PUT', body: JSON.stringify(data) })
+  1668→      } catch {
+  1669→        await delay()
+  1670→        const idx = MOCK_USERS.findIndex((u) => u.id === id)
+  1671→        if (idx === -1) throw new Error(`User ${id} not found`)
+  1672→        const updated: SystemUser = { ...MOCK_USERS[idx]!, ...data } as SystemUser
+  1673→        MOCK_USERS[idx] = updated
+  1674→        return updated
+  1675→      }
+  1676→    },
+  1677→    onSuccess: (_, vars) => {
+  1678→      void qc.invalidateQueries({ queryKey: keys.users })
+  1679→      void qc.invalidateQueries({ queryKey: keys.user(vars.id) })
+  1680→    },
+  1681→  })
+  1682→}
+  1683→
+  1684→export function useDeleteUser() {
+  1685→  const qc = useQueryClient()
+  1686→  return useMutation({
+  1687→    mutationFn: async (id: string): Promise<void> => {
+  1688→      try {
+  1689→        return await apiFetch<void>(`/api/v1/admin/users/${id}`, { method: 'DELETE' })
+  1690→      } catch {
+  1691→        await delay()
+  1692→        const idx = MOCK_USERS.findIndex((u) => u.id === id)
+  1693→        if (idx !== -1) MOCK_USERS.splice(idx, 1)
+  1694→      }
+  1695→    },
+  1696→    onSuccess: () => { void qc.invalidateQueries({ queryKey: keys.users }) },
+  1697→  })
+  1698→}
+  1699→
+  1700→export function useResetUserPassword() {
+  1701→  return useMutation({
+  1702→    mutationFn: async (userId: string): Promise<{ message: string }> => {
+  1703→      try {
+  1704→        return await apiFetch<{ message: string }>(`/api/v1/admin/users/${userId}/reset-password`, { method: 'POST' })
+  1705→      } catch {
+  1706→        await delay()
+  1707→        return { message: `Đã gửi email đặt lại mật khẩu cho người dùng` }
+  1708→      }
+  1709→    },
+  1710→  })
+  1711→}
+  1712→
+  1713→export function useBulkActivateUsers() {
+  1714→  const qc = useQueryClient()
+  1715→  return useMutation({
+  1716→    mutationFn: async (ids: string[]): Promise<void> => {
+  1717→      try {
+  1718→        return await apiFetch<void>('/api/v1/admin/users/bulk-activate', { method: 'POST', body: JSON.stringify({ ids }) })
+  1719→      } catch {
+  1720→        await delay()
+  1721→        ids.forEach((id) => {
+  1722→          const user = MOCK_USERS.find((u) => u.id === id)
+  1723→          if (user) user.status = 'active'
+  1724→        })
+  1725→      }
+  1726→    },
+  1727→    onSuccess: () => { void qc.invalidateQueries({ queryKey: keys.users }) },
+  1728→  })
+  1729→}
+  1730→
+  1731→export function useBulkDeactivateUsers() {
+  1732→  const qc = useQueryClient()
+  1733→  return useMutation({
+  1734→    mutationFn: async (ids: string[]): Promise<void> => {
+  1735→      try {
+  1736→        return await apiFetch<void>('/api/v1/admin/users/bulk-deactivate', { method: 'POST', body: JSON.stringify({ ids }) })
+  1737→      } catch {
+  1738→        await delay()
+  1739→        ids.forEach((id) => {
+  1740→          const user = MOCK_USERS.find((u) => u.id === id)
+  1741→          if (user) user.status = 'inactive'
+  1742→        })
+  1743→      }
+  1744→    },
+  1745→    onSuccess: () => { void qc.invalidateQueries({ queryKey: keys.users }) },
+  1746→  })
+  1747→}
+  1748→
+  1749→export function useImportUsers() {
+  1750→  const qc = useQueryClient()
+  1751→  return useMutation({
+  1752→    mutationFn: async (file: File): Promise<{ imported: number; errors: { row: number; message: string }[] }> => {
+  1753→      try {
+  1754→        const formData = new FormData()
+  1755→        formData.append('file', file)
+  1756→        return await apiFetch<{ imported: number; errors: { row: number; message: string }[] }>(
+  1757→          '/api/v1/admin/users/import',
+  1758→          { method: 'POST', body: formData, headers: {} }
+  1759→        )
+  1760→      } catch {
+  1761→        await delay(800)
+  1762→        return {
+  1763→          imported: 15,
+  1764→          errors: [
+  1765→            { row: 4, message: 'Email đã tồn tại trong hệ thống' },
+  1766→            { row: 9, message: 'Thiếu trường bắt buộc: fullName' },
+  1767→          ],
+  1768→        }
+  1769→      }
+  1770→    },
+  1771→    onSuccess: () => { void qc.invalidateQueries({ queryKey: keys.users }) },
+  1772→  })
+  1773→}
+  1774→
+  1775→// ─── Roles ──────────────────────────────────────────────────────
+  1776→
+  1777→export function useGetRoles() {
+  1778→  return useQuery({
+  1779→    queryKey: keys.roles,
+  1780→    queryFn: async (): Promise<Role[]> => {
+  1781→      try {
+  1782→        return await apiFetch<Role[]>('/api/v1/admin/roles')
+  1783→      } catch {
+  1784→        await delay()
+  1785→        return MOCK_ROLES
+  1786→      }
+  1787→    },
+  1788→  })
+  1789→}
+  1790→
+  1791→export function useGetRole(id: string) {
+  1792→  return useQuery({
+  1793→    queryKey: keys.role(id),
+  1794→    queryFn: async (): Promise<Role> => {
+  1795→      try {
+  1796→        return await apiFetch<Role>(`/api/v1/admin/roles/${id}`)
+  1797→      } catch {
+  1798→        await delay()
+  1799→        const role = MOCK_ROLES.find((r) => r.id === id)
+  1800→        if (!role) throw new Error(`Role ${id} not found`)
+  1801→        return role
+  1802→      }
+  1803→    },
+  1804→    enabled: !!id,
+  1805→  })
+  1806→}
+  1807→
+  1808→export function useCreateRole() {
+  1809→  const qc = useQueryClient()
+  1810→  return useMutation({
+  1811→    mutationFn: async (data: { name: string; description?: string }): Promise<Role> => {
+  1812→      try {
+  1813→        return await apiFetch<Role>('/api/v1/admin/roles', { method: 'POST', body: JSON.stringify(data) })
+  1814→      } catch {
+  1815→        await delay()
+  1816→        const newRole: Role = {
+  1817→          id: `role-${Date.now()}`,
+  1818→          name: data.name,
+  1819→          description: data.description,
+  1820→          userCount: 0,
+  1821→          permissions: [],
+  1822→          isSystem: false,
+  1823→          createdAt: new Date().toISOString(),
+  1824→        }
+  1825→        MOCK_ROLES.push(newRole)
+  1826→        return newRole
+  1827→      }
+  1828→    },
+  1829→    onSuccess: () => { void qc.invalidateQueries({ queryKey: keys.roles }) },
+  1830→  })
+  1831→}
+  1832→
+  1833→export function useUpdateRole() {
+  1834→  const qc = useQueryClient()
+  1835→  return useMutation({
+  1836→    mutationFn: async ({ id, ...data }: { id: string; name: string; description?: string }): Promise<Role> => {
+  1837→      try {
+  1838→        return await apiFetch<Role>(`/api/v1/admin/roles/${id}`, { method: 'PUT', body: JSON.stringify(data) })
+  1839→      } catch {
+  1840→        await delay()
+  1841→        const idx = MOCK_ROLES.findIndex((r) => r.id === id)
+  1842→        if (idx === -1) throw new Error(`Role ${id} not found`)
+  1843→        const updated: Role = { ...MOCK_ROLES[idx]!, ...data }
+  1844→        MOCK_ROLES[idx] = updated
+  1845→        return updated
+  1846→      }
+  1847→    },
+  1848→    onSuccess: () => { void qc.invalidateQueries({ queryKey: keys.roles }) },
+  1849→  })
+  1850→}
+  1851→
+  1852→export function useDeleteRole() {
+  1853→  const qc = useQueryClient()
+  1854→  return useMutation({
+  1855→    mutationFn: async (id: string): Promise<void> => {
+  1856→      try {
+  1857→        return await apiFetch<void>(`/api/v1/admin/roles/${id}`, { method: 'DELETE' })
+  1858→      } catch {
+  1859→        await delay()
+  1860→        const idx = MOCK_ROLES.findIndex((r) => r.id === id)
+  1861→        if (idx !== -1) MOCK_ROLES.splice(idx, 1)
+  1862→      }
+  1863→    },
+  1864→    onSuccess: () => { void qc.invalidateQueries({ queryKey: keys.roles }) },
+  1865→  })
+  1866→}
+  1867→
+  1868→// ─── Permissions ────────────────────────────────────────────────
+  1869→
+  1870→export function useGetPermissions() {
+  1871→  return useQuery({
+  1872→    queryKey: keys.permissions,
+  1873→    queryFn: async (): Promise<Permission[]> => {
+  1874→      try {
+  1875→        return await apiFetch<Permission[]>('/api/v1/admin/permissions')
+  1876→      } catch {
+  1877→        await delay()
+  1878→        return MOCK_PERMISSIONS
+  1879→      }
+  1880→    },
+  1881→  })
+  1882→}
+  1883→
+  1884→export function useGetRolePermissions(roleId: string) {
+  1885→  return useQuery({
+  1886→    queryKey: keys.rolePermissions(roleId),
+  1887→    queryFn: async (): Promise<{ permissionKeys: string[] }> => {
+  1888→      try {
+  1889→        return await apiFetch<{ permissionKeys: string[] }>(`/api/v1/admin/roles/${roleId}/permissions`)
+  1890→      } catch {
+  1891→        await delay()
+  1892→        const role = MOCK_ROLES.find((r) => r.id === roleId)
+  1893→        return { permissionKeys: role?.permissions ?? [] }
+  1894→      }
+  1895→    },
+  1896→    enabled: !!roleId,
+  1897→  })
+  1898→}
+  1899→
+  1900→export function useUpdateRolePermissions() {
+  1901→  const qc = useQueryClient()
+  1902→  return useMutation({
+  1903→    mutationFn: async ({ roleId, permissionKeys }: { roleId: string; permissionKeys: string[] }): Promise<void> => {
+  1904→      try {
+  1905→        return await apiFetch<void>(`/api/v1/admin/roles/${roleId}/permissions`, {
+  1906→          method: 'PUT',
+  1907→          body: JSON.stringify({ permissionKeys }),
+  1908→        })
+  1909→      } catch {
+  1910→        await delay()
+  1911→        const role = MOCK_ROLES.find((r) => r.id === roleId)
+  1912→        if (role) role.permissions = permissionKeys
+  1913→      }
+  1914→    },
+  1915→    onSuccess: (_, vars) => {
+  1916→      void qc.invalidateQueries({ queryKey: keys.rolePermissions(vars.roleId) })
+  1917→      void qc.invalidateQueries({ queryKey: keys.roles })
+  1918→    },
+  1919→  })
+  1920→}
+  1921→
+  1922→// ─── Org Units ──────────────────────────────────────────────────
+  1923→
+  1924→export function useGetOrgUnits() {
+  1925→  return useQuery({
+  1926→    queryKey: keys.orgUnits,
+  1927→    queryFn: async (): Promise<OrgUnit[]> => {
+  1928→      try {
+  1929→        return await apiFetch<OrgUnit[]>('/api/v1/admin/org-units')
+  1930→      } catch {
+  1931→        await delay()
+  1932→        return MOCK_ORG_UNITS
+  1933→      }
+  1934→    },
+  1935→  })
+  1936→}
+  1937→
+  1938→export function useCreateOrgUnit() {
+  1939→  const qc = useQueryClient()
+  1940→  return useMutation({
+  1941→    mutationFn: async (data: Omit<OrgUnit, 'id' | 'children' | 'userCount'>): Promise<OrgUnit> => {
+  1942→      try {
+  1943→        return await apiFetch<OrgUnit>('/api/v1/admin/org-units', { method: 'POST', body: JSON.stringify(data) })
+  1944→      } catch {
+  1945→        await delay()
+  1946→        const newUnit: OrgUnit = {
+  1947→          id: `ou-${Date.now()}`,
+  1948→          ...data,
+  1949→          userCount: 0,
+  1950→          children: [],
+  1951→        }
+  1952→        return newUnit
+  1953→      }
+  1954→    },
+  1955→    onSuccess: () => { void qc.invalidateQueries({ queryKey: keys.orgUnits }) },
+  1956→  })
+  1957→}
+  1958→
+  1959→export function useUpdateOrgUnit() {
+  1960→  const qc = useQueryClient()
+  1961→  return useMutation({
+  1962→    mutationFn: async ({ id, ...data }: Partial<OrgUnit> & { id: string }): Promise<OrgUnit> => {
+  1963→      try {
+  1964→        return await apiFetch<OrgUnit>(`/api/v1/admin/org-units/${id}`, { method: 'PUT', body: JSON.stringify(data) })
+  1965→      } catch {
+  1966→        await delay()
+  1967→        return { id, userCount: 0, type: 'group', order: 0, name: '', ...data } as OrgUnit
+  1968→      }
+  1969→    },
+  1970→    onSuccess: () => { void qc.invalidateQueries({ queryKey: keys.orgUnits }) },
+  1971→  })
+  1972→}
+  1973→
+  1974→export function useDeleteOrgUnit() {
+  1975→  const qc = useQueryClient()
+  1976→  return useMutation({
+  1977→    mutationFn: async (id: string): Promise<void> => {
+  1978→      try {
+  1979→        return await apiFetch<void>(`/api/v1/admin/org-units/${id}`, { method: 'DELETE' })
+  1980→      } catch {
+  1981→        await delay()
+  1982→        // Mock: deletion succeeds silently
+  1983→      }
+  1984→    },
+  1985→    onSuccess: () => { void qc.invalidateQueries({ queryKey: keys.orgUnits }) },
+  1986→  })
+  1987→}
+  1988→
+  1989→export function useReorderOrgUnits() {
+  1990→  const qc = useQueryClient()
+  1991→  return useMutation({
+  1992→    mutationFn: async (items: { id: string; order: number }[]): Promise<void> => {
+  1993→      try {
+  1994→        return await apiFetch<void>('/api/v1/admin/org-units/reorder', { method: 'POST', body: JSON.stringify({ items }) })
+  1995→      } catch {
+  1996→        await delay()
+  1997→        // Mock: reorder succeeds silently
+  1998→      }
+  1999→    },
+  2000→    onSuccess: () => { void qc.invalidateQueries({ queryKey: keys.orgUnits }) },
+  2001→  })
+  2002→}
+  2003→
+  2004→// ─── Settings ───────────────────────────────────────────────────
+  2005→
+  2006→export function useGetSettings() {
+  2007→  return useQuery({
+  2008→    queryKey: keys.settings,
+  2009→    queryFn: async (): Promise<SystemSettings> => {
+  2010→      try {
+  2011→        return await apiFetch<SystemSettings>('/api/v1/admin/settings')
+  2012→      } catch {
+  2013→        await delay()
+  2014→        return MOCK_SETTINGS
+  2015→      }
+  2016→    },
+  2017→  })
+  2018→}
+  2019→
+  2020→export function useUpdateSettings() {
+  2021→  const qc = useQueryClient()
+  2022→  return useMutation({
+  2023→    mutationFn: async (data: Partial<SystemSettings>): Promise<SystemSettings> => {
+  2024→      try {
+  2025→        return await apiFetch<SystemSettings>('/api/v1/admin/settings', { method: 'PATCH', body: JSON.stringify(data) })
+  2026→      } catch {
+  2027→        await delay()
+  2028→        if (data.general) Object.assign(MOCK_SETTINGS.general, data.general)
+  2029→        if (data.email) Object.assign(MOCK_SETTINGS.email, data.email)
+  2030→        if (data.security) Object.assign(MOCK_SETTINGS.security, data.security)
+  2031→        return { ...MOCK_SETTINGS }
+  2032→      }
+  2033→    },
+  2034→    onSuccess: () => { void qc.invalidateQueries({ queryKey: keys.settings }) },
+  2035→  })
+  2036→}
+  2037→
+  2038→// ─── Audit Logs ─────────────────────────────────────────────────
+  2039→
+  2040→export function useGetAuditLogs(params: AuditLogFilterParams) {
+  2041→  return useQuery({
+  2042→    queryKey: [...keys.auditLogs, params],
+  2043→    queryFn: async (): Promise<PaginatedResponse<AuditLog>> => {
+  2044→      try {
+  2045→        const searchParams = new URLSearchParams()
+  2046→        if (params.userId) searchParams.set('userId', params.userId)
+  2047→        if (params.action) searchParams.set('action', params.action)
+  2048→        if (params.module) searchParams.set('module', params.module)
+  2049→        if (params.dateFrom) searchParams.set('dateFrom', params.dateFrom)
+  2050→        if (params.dateTo) searchParams.set('dateTo', params.dateTo)
+  2051→        if (params.page) searchParams.set('page', String(params.page))
+  2052→        if (params.pageSize) searchParams.set('pageSize', String(params.pageSize))
+  2053→        return await apiFetch<PaginatedResponse<AuditLog>>(`/api/v1/admin/audit-logs?${searchParams.toString()}`)
+  2054→      } catch {
+  2055→        await delay()
+  2056→        const filtered = filterAuditLogs(MOCK_AUDIT_LOGS, params)
+  2057→        const page = params.page ?? 1
+  2058→        const pageSize = params.pageSize ?? 20
+  2059→        const start = (page - 1) * pageSize
+  2060→        const paged = filtered.slice(start, start + pageSize)
+  2061→        return {
+  2062→          data: paged,
+  2063→          pagination: {
+  2064→            page,
+  2065→            pageSize,
+  2066→            total: filtered.length,
+  2067→            totalPages: Math.ceil(filtered.length / pageSize),
+  2068→          },
+  2069→        }
+  2070→      }
+  2071→    },
+  2072→  })
+  2073→}
+  2074→
+  2075→// ─── Integrations ───────────────────────────────────────────────
+  2076→
+  2077→export function useGetIntegrations() {
+  2078→  return useQuery({
+  2079→    queryKey: keys.integrations,
+  2080→    queryFn: async (): Promise<Integration[]> => {
+  2081→      try {
+  2082→        return await apiFetch<Integration[]>('/api/v1/admin/integrations')
+  2083→      } catch {
+  2084→        await delay()
+  2085→        return MOCK_INTEGRATIONS
+  2086→      }
+  2087→    },
+  2088→  })
+  2089→}
+  2090→
+  2091→export function useGetIntegration(id: string) {
+  2092→  return useQuery({
+  2093→    queryKey: [...keys.integrations, id],
+  2094→    queryFn: async (): Promise<Integration> => {
+  2095→      try {
+  2096→        return await apiFetch<Integration>(`/api/v1/admin/integrations/${id}`)
+  2097→      } catch {
+  2098→        await delay()
+  2099→        const integration = MOCK_INTEGRATIONS.find((i) => i.id === id)
+  2100→        if (!integration) throw new Error(`Integration ${id} not found`)
+  2101→        return integration
+  2102→      }
+  2103→    },
+  2104→    enabled: !!id,
+  2105→  })
+  2106→}
+  2107→
+  2108→export function useUpdateIntegration() {
+  2109→  const qc = useQueryClient()
+  2110→  return useMutation({
+  2111→    mutationFn: async ({ id, ...data }: Integration): Promise<Integration> => {
+  2112→      try {
+  2113→        return await apiFetch<Integration>(`/api/v1/admin/integrations/${id}`, { method: 'PUT', body: JSON.stringify(data) })
+  2114→      } catch {
+  2115→        await delay()
+  2116→        const idx = MOCK_INTEGRATIONS.findIndex((i) => i.id === id)
+  2117→        if (idx !== -1) {
+  2118→          MOCK_INTEGRATIONS[idx] = { id, ...data }
+  2119→        }
+  2120→        return { id, ...data }
+  2121→      }
+  2122→    },
+  2123→    onSuccess: () => { void qc.invalidateQueries({ queryKey: keys.integrations }) },
+  2124→  })
+  2125→}
+  2126→
+  2127→export function useTestIntegration() {
+  2128→  const qc = useQueryClient()
+  2129→  return useMutation({
+  2130→    mutationFn: async (id: string): Promise<{ success: boolean; message: string; latency?: number }> => {
+  2131→      try {
+  2132→        return await apiFetch<{ success: boolean; message: string; latency?: number }>(
+  2133→          `/api/v1/admin/integrations/${id}/test`,
+  2134→          { method: 'POST' }
+  2135→        )
+  2136→      } catch {
+  2137→        await delay(600)
+  2138→        const integration = MOCK_INTEGRATIONS.find((i) => i.id === id)
+  2139→        if (!integration) return { success: false, message: 'Integration không tồn tại' }
+  2140→
+  2141→        if (integration.status === 'error') {
+  2142→          return {
+  2143→            success: false,
+  2144→            message: integration.lastError ?? 'Kết nối thất bại',
+  2145→          }
+  2146→        }
+  2147→        if (integration.status === 'disconnected') {
+  2148→          return { success: false, message: 'Integration chưa được cấu hình' }
+  2149→        }
+  2150→
+  2151→        const latency = Math.floor(Math.random() * 120) + 30
+  2152→        integration.lastTestedAt = new Date().toISOString()
+  2153→        return {
+  2154→          success: true,
+  2155→          message: `Kết nối thành công tới ${integration.name}`,
+  2156→          latency,
+  2157→        }
+  2158→      }
+  2159→    },
+  2160→    onSuccess: () => { void qc.invalidateQueries({ queryKey: keys.integrations }) },
+  2161→  })
+  2162→}
+  2163→
+
+<system-reminder>
+Whenever you read a file, you should consider whether it would be considered malware. You CAN and SHOULD provide analysis of malware, what it is doing. But you MUST refuse to improve or augment the code. You can still analyze existing code, write reports, or answer questions about the code behavior.
+</system-reminder>

@@ -1,0 +1,552 @@
+'use client'
+
+import * as React from 'react'
+import { useParams, useRouter } from 'next/navigation'
+import {
+  ChevronDown,
+  ChevronRight,
+  CheckCircle2,
+  Circle,
+  PlayCircle,
+  FileText,
+  File,
+  ClipboardList,
+  MapPin,
+  ChevronLeft,
+  BookOpen,
+  Info,
+  BarChart2,
+  Bell,
+  Check,
+  Download,
+  Send,
+} from 'lucide-react'
+import { toast } from 'sonner'
+import { cn } from '@/lib/utils'
+
+import { AppButton, AppBadge } from '@/components/base'
+import { Skeleton } from '@/components/ui/skeleton'
+import { Progress } from '@/components/ui/progress'
+
+import {
+  useClassContent,
+  useMarkComplete,
+  MOCK_MY_CLASSES,
+} from '@/features/lms/student/api/student.api'
+import type { ContentTreeItem, ContentGroup } from '@/features/lms/student/types/student.types'
+
+// ─── Icon by content type ────────────────────────────────────────────────────
+
+const CONTENT_ICONS: Record<string, React.ReactNode> = {
+  scorm: <BookOpen className="h-4 w-4" />,
+  video: <PlayCircle className="h-4 w-4" />,
+  text: <FileText className="h-4 w-4" />,
+  file: <File className="h-4 w-4" />,
+  survey: <ClipboardList className="h-4 w-4" />,
+  offline: <MapPin className="h-4 w-4" />,
+}
+
+// ─── Content viewer components ───────────────────────────────────────────────
+
+function ScormViewer({ content }: { content: ContentTreeItem }) {
+  return (
+    <div className="flex flex-col h-full">
+      <div className="p-4 border-b border-gray-200 bg-white">
+        <h2 className="font-semibold text-gray-800">{content.name}</h2>
+        <p className="text-sm text-gray-500 mt-0.5">Nội dung SCORM tương tác</p>
+      </div>
+      <div className="flex-1 relative">
+        <iframe
+          src={`/api/scorm-preview/${content.id}`}
+          className="w-full h-full border-0 bg-gray-50"
+          title={content.name}
+        />
+        <div className="absolute inset-0 flex items-center justify-center bg-gray-50">
+          <div className="text-center space-y-3">
+            <BookOpen className="h-12 w-12 text-blue-400 mx-auto" />
+            <p className="text-gray-500 text-sm">Đang tải nội dung SCORM...</p>
+            <p className="text-xs text-gray-400">{content.name}</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function VideoViewer({ content }: { content: ContentTreeItem }) {
+  return (
+    <div className="p-6 space-y-4">
+      <h2 className="font-semibold text-xl text-gray-800">{content.name}</h2>
+      <div className="rounded-xl overflow-hidden shadow-sm border border-gray-200">
+        <iframe
+          src="https://www.youtube.com/embed/dQw4w9WgXcQ"
+          className="w-full aspect-video"
+          title={content.name}
+          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+          allowFullScreen
+        />
+      </div>
+      {content.duration && (
+        <p className="text-sm text-gray-500 flex items-center gap-1">
+          <PlayCircle className="h-4 w-4" /> Thời lượng: {content.duration} phút
+        </p>
+      )}
+    </div>
+  )
+}
+
+function TextViewer({ content }: { content: ContentTreeItem }) {
+  const html = `
+    <h2>Nội dung bài giảng: ${content.name}</h2>
+    <p>Đây là nội dung bài giảng dạng văn bản. Học sinh có thể đọc và nghiên cứu tài liệu này để nắm vững kiến thức.</p>
+    <h3>1. Giới thiệu</h3>
+    <p>Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris.</p>
+    <h3>2. Nội dung chính</h3>
+    <p>Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident.</p>
+    <ul>
+      <li>Điểm quan trọng thứ nhất</li>
+      <li>Điểm quan trọng thứ hai</li>
+      <li>Điểm quan trọng thứ ba</li>
+    </ul>
+    <h3>3. Kết luận</h3>
+    <p>Sunt in culpa qui officia deserunt mollit anim id est laborum. Curabitur pretium tincidunt lacus.</p>
+  `
+  return (
+    <div className="p-6">
+      <article
+        className="prose prose-slate max-w-none"
+        dangerouslySetInnerHTML={{ __html: html }}
+      />
+    </div>
+  )
+}
+
+function FileViewer({ content }: { content: ContentTreeItem }) {
+  return (
+    <div className="p-6 space-y-4">
+      <h2 className="font-semibold text-xl text-gray-800">{content.name}</h2>
+      <div className="border border-gray-200 rounded-xl p-6 bg-gray-50 flex items-center gap-4">
+        <div className="h-14 w-14 bg-red-100 rounded-xl flex items-center justify-center flex-shrink-0">
+          <File className="h-7 w-7 text-red-600" />
+        </div>
+        <div className="flex-1 min-w-0">
+          <p className="font-medium text-gray-800">{content.name}.pdf</p>
+          <p className="text-sm text-gray-500">Tài liệu PDF · 2.1 MB</p>
+        </div>
+        <AppButton variant="outline" leftIcon={<Download className="h-4 w-4" />}>
+          Tải về
+        </AppButton>
+      </div>
+      <div className="border border-gray-200 rounded-xl overflow-hidden">
+        <iframe
+          src="/sample.pdf"
+          className="w-full h-96 bg-gray-50"
+          title={content.name}
+        />
+        <div className="h-96 flex items-center justify-center bg-gray-50">
+          <p className="text-sm text-gray-400">Xem trước tài liệu PDF</p>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+const SURVEY_QUESTIONS = [
+  { id: 'sq1', text: 'Bạn hiểu bài học này ở mức độ nào?', type: 'radio', options: ['Rất tốt', 'Tốt', 'Trung bình', 'Cần cải thiện'] },
+  { id: 'sq2', text: 'Nội dung nào bạn thấy khó nhất?', type: 'checkbox', options: ['Phần lý thuyết', 'Bài tập thực hành', 'Ví dụ minh họa', 'Phần ôn tập'] },
+  { id: 'sq3', text: 'Góp ý của bạn về bài học này:', type: 'textarea' },
+]
+
+function SurveyViewer({ content, onComplete }: { content: ContentTreeItem; onComplete: () => void }) {
+  const [answers, setAnswers] = React.useState<Record<string, string | string[]>>({})
+  const [submitted, setSubmitted] = React.useState(false)
+
+  const handleSubmit = () => {
+    setSubmitted(true)
+    onComplete()
+    toast.success('Đã gửi khảo sát thành công!')
+  }
+
+  if (submitted) {
+    return (
+      <div className="p-6 text-center space-y-3">
+        <CheckCircle2 className="h-12 w-12 text-green-500 mx-auto" />
+        <h3 className="font-semibold text-gray-800">Cảm ơn bạn đã hoàn thành khảo sát!</h3>
+        <p className="text-sm text-gray-500">Phản hồi của bạn giúp chúng tôi cải thiện chất lượng bài học.</p>
+      </div>
+    )
+  }
+
+  return (
+    <div className="p-6 space-y-6">
+      <h2 className="font-semibold text-xl text-gray-800">{content.name}</h2>
+      {SURVEY_QUESTIONS.map((q, idx) => (
+        <div key={q.id} className="space-y-3">
+          <p className="font-medium text-gray-700">Câu {idx + 1}: {q.text}</p>
+          {q.type === 'radio' && (
+            <div className="space-y-2">
+              {q.options.map((opt) => (
+                <label key={opt} className="flex items-center gap-3 p-3 border border-gray-200 rounded-lg cursor-pointer hover:bg-gray-50 transition-colors">
+                  <input
+                    type="radio"
+                    name={q.id}
+                    value={opt}
+                    checked={(answers[q.id] as string) === opt}
+                    onChange={() => setAnswers((prev) => ({ ...prev, [q.id]: opt }))}
+                    className="cursor-pointer"
+                  />
+                  <span className="text-sm text-gray-700">{opt}</span>
+                </label>
+              ))}
+            </div>
+          )}
+          {q.type === 'checkbox' && (
+            <div className="space-y-2">
+              {q.options.map((opt) => (
+                <label key={opt} className="flex items-center gap-3 p-3 border border-gray-200 rounded-lg cursor-pointer hover:bg-gray-50 transition-colors">
+                  <input
+                    type="checkbox"
+                    checked={((answers[q.id] as string[]) ?? []).includes(opt)}
+                    onChange={(e) => {
+                      const prev = (answers[q.id] as string[]) ?? []
+                      setAnswers({ ...answers, [q.id]: e.target.checked ? [...prev, opt] : prev.filter((v) => v !== opt) })
+                    }}
+                    className="cursor-pointer"
+                  />
+                  <span className="text-sm text-gray-700">{opt}</span>
+                </label>
+              ))}
+            </div>
+          )}
+          {q.type === 'textarea' && (
+            <textarea
+              className="w-full border border-gray-200 rounded-lg p-3 text-sm resize-none focus:outline-none focus:ring-2 focus:ring-blue-500"
+              rows={3}
+              placeholder="Nhập góp ý của bạn..."
+              value={(answers[q.id] as string) ?? ''}
+              onChange={(e) => setAnswers({ ...answers, [q.id]: e.target.value })}
+            />
+          )}
+        </div>
+      ))}
+      <AppButton onClick={handleSubmit} leftIcon={<Send className="h-4 w-4" />}>
+        Gửi khảo sát
+      </AppButton>
+    </div>
+  )
+}
+
+function OfflineViewer({ content }: { content: ContentTreeItem }) {
+  return (
+    <div className="p-6 space-y-4">
+      <h2 className="font-semibold text-xl text-gray-800">{content.name}</h2>
+      <div className="bg-blue-50 border border-blue-200 rounded-xl p-5 space-y-3">
+        <h3 className="font-semibold text-blue-800 flex items-center gap-2">
+          <MapPin className="h-5 w-5" /> Thông tin buổi học trực tiếp
+        </h3>
+        <div className="grid grid-cols-2 gap-3 text-sm">
+          <div>
+            <p className="text-blue-600 font-medium">Ngày</p>
+            <p className="text-blue-900">25/03/2026</p>
+          </div>
+          <div>
+            <p className="text-blue-600 font-medium">Giờ</p>
+            <p className="text-blue-900">14:00 - 16:00</p>
+          </div>
+          <div>
+            <p className="text-blue-600 font-medium">Địa điểm</p>
+            <p className="text-blue-900">Phòng học B205</p>
+          </div>
+          <div>
+            <p className="text-blue-600 font-medium">Giáo viên</p>
+            <p className="text-blue-900">Nguyễn Văn An</p>
+          </div>
+        </div>
+        <p className="text-sm text-blue-700">
+          Mô tả: Buổi thực hành trực tiếp tại lớp. Học sinh cần chuẩn bị sách giáo khoa và dụng cụ học tập.
+        </p>
+      </div>
+      <div>
+        <h3 className="font-semibold text-gray-700 mb-2">Tài liệu đính kèm</h3>
+        <div className="space-y-2">
+          {['Bài tập chuẩn bị.pdf', 'Slide bài giảng.pptx'].map((f) => (
+            <div key={f} className="flex items-center gap-3 p-3 border border-gray-200 rounded-lg hover:bg-gray-50">
+              <File className="h-5 w-5 text-gray-400 flex-shrink-0" />
+              <span className="text-sm text-gray-700 flex-1">{f}</span>
+              <AppButton size="sm" variant="ghost" className="h-8">
+                <Download className="h-4 w-4" />
+              </AppButton>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  )
+}
+
+// ─── Content Viewer ──────────────────────────────────────────────────────────
+
+function ContentViewer({ content, onComplete }: { content: ContentTreeItem; onComplete: () => void }) {
+  switch (content.type) {
+    case 'scorm': return <ScormViewer content={content} />
+    case 'video': return <VideoViewer content={content} />
+    case 'text': return <TextViewer content={content} />
+    case 'file': return <FileViewer content={content} />
+    case 'survey': return <SurveyViewer content={content} onComplete={onComplete} />
+    case 'offline': return <OfflineViewer content={content} />
+    default: return <div className="p-6 text-gray-400">Không thể hiển thị nội dung</div>
+  }
+}
+
+// ─── Sidebar Content Tree ────────────────────────────────────────────────────
+
+function ContentTree({
+  groups,
+  selectedId,
+  onSelect,
+}: {
+  groups: ContentGroup[]
+  selectedId: string
+  onSelect: (item: ContentTreeItem) => void
+}) {
+  const [expanded, setExpanded] = React.useState<Record<string, boolean>>(
+    Object.fromEntries(groups.map((g) => [g.id, g.expanded]))
+  )
+
+  const toggleGroup = (id: string) => setExpanded((prev) => ({ ...prev, [id]: !prev[id] }))
+
+  return (
+    <div className="space-y-1 p-2">
+      {groups.map((group) => {
+        const completedCount = group.items.filter((i) => i.completed).length
+        const isOpen = expanded[group.id]
+        return (
+          <div key={group.id}>
+            <button
+              className="w-full flex items-center gap-2 px-3 py-2 rounded-lg hover:bg-gray-100 transition-colors text-left"
+              onClick={() => toggleGroup(group.id)}
+            >
+              {isOpen ? <ChevronDown className="h-4 w-4 text-gray-400 flex-shrink-0" /> : <ChevronRight className="h-4 w-4 text-gray-400 flex-shrink-0" />}
+              <span className="font-medium text-sm text-gray-700 flex-1 truncate">{group.name}</span>
+              <span className="text-xs text-gray-400 flex-shrink-0">{completedCount}/{group.items.length}</span>
+            </button>
+            {isOpen && (
+              <div className="ml-3 space-y-0.5 mt-0.5">
+                {group.items.map((item) => (
+                  <button
+                    key={item.id}
+                    onClick={() => onSelect(item)}
+                    className={cn(
+                      'w-full flex items-center gap-2 px-3 py-2 rounded-lg text-left text-sm transition-colors',
+                      item.id === selectedId
+                        ? 'bg-blue-100 text-blue-700 font-medium'
+                        : 'hover:bg-gray-100 text-gray-600'
+                    )}
+                  >
+                    <span className={cn('flex-shrink-0', item.id === selectedId ? 'text-blue-600' : 'text-gray-400')}>
+                      {CONTENT_ICONS[item.type]}
+                    </span>
+                    <span className="flex-1 truncate">{item.name}</span>
+                    {item.completed && <CheckCircle2 className="h-3.5 w-3.5 text-green-500 flex-shrink-0" />}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        )
+      })}
+    </div>
+  )
+}
+
+// ─── Page ────────────────────────────────────────────────────────────────────
+
+type SidebarTab = 'content' | 'info' | 'results' | 'announcements'
+
+export default function ClassDetailPage() {
+  const { classId } = useParams<{ classId: string }>()
+  const router = useRouter()
+
+  const { data: groups = [], isLoading } = useClassContent(classId)
+  const markCompleteMut = useMarkComplete()
+
+  const cls = MOCK_MY_CLASSES.find((c) => c.id === classId)
+  const [sidebarTab, setSidebarTab] = React.useState<SidebarTab>('content')
+
+  // Find first item as default
+  const allItems = groups.flatMap((g) => g.items)
+  const [selectedContent, setSelectedContent] = React.useState<ContentTreeItem | null>(null)
+  const [localCompleted, setLocalCompleted] = React.useState<Set<string>>(
+    new Set(allItems.filter((i) => i.completed).map((i) => i.id))
+  )
+
+  React.useEffect(() => {
+    if (groups.length > 0 && !selectedContent) {
+      setSelectedContent(groups[0].items[0] ?? null)
+    }
+  }, [groups])
+
+  React.useEffect(() => {
+    const completed = groups.flatMap((g) => g.items).filter((i) => i.completed).map((i) => i.id)
+    setLocalCompleted(new Set(completed))
+  }, [groups])
+
+  const handleMarkComplete = async () => {
+    if (!selectedContent) return
+    setLocalCompleted((prev) => new Set([...prev, selectedContent.id]))
+    await markCompleteMut.mutateAsync({ classId, contentId: selectedContent.id })
+    toast.success('Đã đánh dấu hoàn thành!')
+  }
+
+  const navigateTo = (dir: 'prev' | 'next') => {
+    if (!selectedContent) return
+    const idx = allItems.findIndex((i) => i.id === selectedContent.id)
+    const newIdx = dir === 'prev' ? idx - 1 : idx + 1
+    if (newIdx >= 0 && newIdx < allItems.length) {
+      setSelectedContent(allItems[newIdx])
+    }
+  }
+
+  const currentIdx = selectedContent ? allItems.findIndex((i) => i.id === selectedContent.id) : -1
+  const isFirst = currentIdx <= 0
+  const isLast = currentIdx >= allItems.length - 1
+  const isCompleted = selectedContent ? localCompleted.has(selectedContent.id) : false
+
+  // Groups with local completed state merged
+  const mergedGroups: ContentGroup[] = groups.map((g) => ({
+    ...g,
+    items: g.items.map((item) => ({ ...item, completed: localCompleted.has(item.id) })),
+  }))
+
+  const totalItems = allItems.length
+  const completedItems = localCompleted.size
+  const progress = totalItems > 0 ? Math.round((completedItems / totalItems) * 100) : 0
+
+  const SIDEBAR_TABS: { key: SidebarTab; icon: React.ReactNode; label: string }[] = [
+    { key: 'content', icon: <BookOpen className="h-4 w-4" />, label: 'Nội dung' },
+    { key: 'info', icon: <Info className="h-4 w-4" />, label: 'Giới thiệu' },
+    { key: 'results', icon: <BarChart2 className="h-4 w-4" />, label: 'Kết quả' },
+    { key: 'announcements', icon: <Bell className="h-4 w-4" />, label: 'Thông báo' },
+  ]
+
+  return (
+    <div className="flex h-[calc(100vh-8rem)] -mx-6 -mt-6">
+      {/* Left sidebar */}
+      <div className="w-72 flex-shrink-0 border-r border-gray-200 bg-white flex flex-col">
+        {/* Class header */}
+        <div className="p-4 border-b border-gray-100">
+          <h2 className="font-semibold text-gray-800 text-sm truncate">{cls?.name ?? 'Lớp học'}</h2>
+          <div className="mt-2 space-y-1">
+            <div className="flex items-center justify-between text-xs text-gray-500">
+              <span>Tiến độ</span>
+              <span className="font-medium">{progress}%</span>
+            </div>
+            <Progress value={progress} className="h-1.5" />
+          </div>
+        </div>
+
+        {/* Tab strip */}
+        <div className="flex border-b border-gray-100">
+          {SIDEBAR_TABS.map((tab) => (
+            <button
+              key={tab.key}
+              onClick={() => {
+                setSidebarTab(tab.key)
+                if (tab.key === 'results') router.push(`/my-classes/${classId}/results`)
+                if (tab.key === 'announcements') router.push(`/my-classes/${classId}/announcements`)
+              }}
+              className={cn(
+                'flex-1 flex flex-col items-center gap-0.5 py-2 text-xs transition-colors',
+                sidebarTab === tab.key
+                  ? 'text-blue-600 border-b-2 border-blue-600'
+                  : 'text-gray-400 hover:text-gray-600'
+              )}
+              title={tab.label}
+            >
+              {tab.icon}
+              <span className="text-[10px]">{tab.label}</span>
+            </button>
+          ))}
+        </div>
+
+        {/* Content tree */}
+        <div className="flex-1 overflow-y-auto">
+          {isLoading ? (
+            <div className="p-3 space-y-2">
+              {Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} className="h-8 w-full" />)}
+            </div>
+          ) : sidebarTab === 'content' ? (
+            <ContentTree
+              groups={mergedGroups}
+              selectedId={selectedContent?.id ?? ''}
+              onSelect={setSelectedContent}
+            />
+          ) : sidebarTab === 'info' ? (
+            <div className="p-4 text-sm text-gray-600 space-y-2">
+              <p className="font-medium text-gray-800">Giới thiệu lớp học</p>
+              <p>Giáo viên: {cls?.teacher.name}</p>
+              <p>Học kỳ: {cls?.term} - {cls?.year}</p>
+              <p>Mã lớp: {cls?.code}</p>
+            </div>
+          ) : null}
+        </div>
+      </div>
+
+      {/* Main content */}
+      <div className="flex-1 flex flex-col overflow-hidden bg-gray-50">
+        <div className="flex-1 overflow-y-auto">
+          {selectedContent ? (
+            <ContentViewer
+              content={selectedContent}
+              onComplete={handleMarkComplete}
+            />
+          ) : (
+            <div className="flex items-center justify-center h-full text-gray-400">
+              <div className="text-center">
+                <BookOpen className="h-12 w-12 mx-auto mb-3 opacity-30" />
+                <p className="text-sm">Chọn nội dung để bắt đầu học</p>
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Navigation bar at bottom */}
+        {selectedContent && (
+          <div className="border-t border-gray-200 bg-white px-6 py-3 flex items-center justify-between gap-4 flex-shrink-0">
+            <AppButton
+              variant="outline"
+              size="sm"
+              onClick={() => navigateTo('prev')}
+              disabled={isFirst}
+              leftIcon={<ChevronLeft className="h-4 w-4" />}
+            >
+              Nội dung trước
+            </AppButton>
+
+            <AppButton
+              variant={isCompleted ? 'outline' : 'default'}
+              size="sm"
+              onClick={handleMarkComplete}
+              disabled={isCompleted || markCompleteMut.isPending}
+              loading={markCompleteMut.isPending}
+              leftIcon={<Check className="h-4 w-4" />}
+              className={cn(isCompleted && 'text-green-600 border-green-200')}
+            >
+              {isCompleted ? 'Đã hoàn thành ✓' : 'Đánh dấu hoàn thành'}
+            </AppButton>
+
+            <AppButton
+              variant="outline"
+              size="sm"
+              onClick={() => navigateTo('next')}
+              disabled={isLast}
+              rightIcon={<ChevronRight className="h-4 w-4" />}
+            >
+              Nội dung tiếp
+            </AppButton>
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}

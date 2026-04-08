@@ -1,0 +1,8 @@
+{
+  "id": "1",
+  "subject": "Chạy test SCR-01-001 (Trang Đăng nhập SSO) - 20 cases",
+  "description": "Chạy 20 test cases cho màn hình login: render, SSO button, form validation, API mock, lockout, session, responsive. Dùng Playwright headless với frontend-dev tại localhost:3000. Ghi kết quả PASS/FAIL/SKIP cho từng case.",
+  "status": "in_progress",
+  "blocks": [],
+  "blockedBy": []
+}

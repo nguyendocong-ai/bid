@@ -1,0 +1,8 @@
+{
+  "id": "1",
+  "subject": "Sửa CV main.tex - loại bỏ AI-sounding language",
+  "description": "Sửa trực tiếp file /home/qv/projects/cv/main.tex theo review: xóa buzzwords, rewrite outcome bullets, xóa sub-bullets Honors vô nghĩa",
+  "status": "in_progress",
+  "blocks": [],
+  "blockedBy": []
+}

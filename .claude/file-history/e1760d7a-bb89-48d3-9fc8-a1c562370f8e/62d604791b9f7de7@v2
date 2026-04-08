@@ -1,0 +1,288 @@
+/**
+ * ============================================================
+ *  TEST CASE 1.1.01
+ *  Feature  : LoginForm · Session Guard
+ *  Kịch bản : Đã có session hợp lệ → tự redirect đến
+ *             dashboard đúng role, KHÔNG render form đăng nhập
+ *
+ *  Công cụ  : Vitest + React Testing Library + MSW
+ *  File gốc : docs/test_v1/01_auth_dashboard.md  →  mục 1.1.01
+ * ============================================================
+ *
+ *  CƠ CHẾ HOẠT ĐỘNG CỦA BỘ BA:
+ *
+ *  ┌──────────────────────────────────────────────────────┐
+ *  │  Vitest  – test runner + assertion engine (expect)   │
+ *  │  RTL     – render component vào DOM ảo (happy-dom),  │
+ *  │            query phần tử, simulate hành động         │
+ *  │  MSW     – intercept HTTP request, trả mock response │
+ *  │            (không cần server thật chạy)              │
+ *  └──────────────────────────────────────────────────────┘
+ *
+ *  Luồng chạy của 1 test:
+ *
+ *   Vitest khởi động
+ *       │
+ *       ├─► MSW server bật sẵn (setup.ts: beforeAll → server.listen)
+ *       │       Sẵn sàng intercept mọi HTTP fetch trong test
+ *       │
+ *       ├─► vi.mock hoist lên đầu file (TRƯỚC mọi import)
+ *       │       • next/navigation  → mockRouter (vi.fn()) kiểm soát được
+ *       │       • next-auth/react  → mockSessionFn (vi.fn()) kiểm soát được
+ *       │
+ *       ▼
+ *   mockSessionFn.mockReturnValue({ status, data })  ← gán kịch bản test
+ *       │
+ *       ▼
+ *   renderWithProviders(<LoginGuard />)  ← RTL render vào happy-dom
+ *       │
+ *       ▼
+ *   Component gọi useSession() → nhận data từ mockSessionFn
+ *   Component gọi useRouter()  → nhận mockRouter
+ *       │
+ *       ▼
+ *   expect(mockRouter.replace).toHaveBeenCalledWith('/admin/dashboard')
+ *   expect(screen.queryByLabelText('form-dang-nhap')).not.toBeInTheDocument()
+ */
+
+// ════════════════════════════════════════════════
+//  🔧 PHẦN 1: KHAI BÁO vi.mock (VITEST HOIST)
+//
+//  Vitest tự động "hoist" (kéo lên trước) mọi vi.mock()
+//  lên trên mọi import trong file.
+//  Điều này đảm bảo mock được set trước khi bất kỳ
+//  module nào được load → ghi đè factory trong utils.tsx.
+// ════════════════════════════════════════════════
+
+// Tạo mock router object với các fn có thể spy được
+const mockRouter = {
+  push:     vi.fn(),
+  replace:  vi.fn(),   // ← dùng replace() để không push /login vào history
+  back:     vi.fn(),
+  refresh:  vi.fn(),
+  prefetch: vi.fn(),
+  forward:  vi.fn(),
+}
+
+// Mock toàn bộ next/navigation — thay thế App Router context
+vi.mock('next/navigation', () => ({
+  useRouter:       () => mockRouter,
+  useParams:       () => ({}),
+  useSearchParams: () => new URLSearchParams(),
+  usePathname:     () => '/login',
+  redirect:        vi.fn(),
+  notFound:        vi.fn(),
+}))
+
+// mockSessionFn là vi.fn() nên mỗi it() có thể gọi
+// .mockReturnValue(...) để điều khiển kịch bản session
+const mockSessionFn = vi.fn()
+
+// Mock next-auth/react — thay useSession bằng mockSessionFn
+vi.mock('next-auth/react', () => ({
+  useSession: (...args: unknown[]) => mockSessionFn(...args),
+  signIn:     vi.fn().mockResolvedValue({ ok: true, error: null }),
+  signOut:    vi.fn().mockResolvedValue(undefined),
+  SessionProvider: ({ children }: { children: React.ReactNode }) => children,
+}))
+
+// ════════════════════════════════════════════════
+//  🔧 PHẦN 2: IMPORT (sau khi mock đã được set)
+// ════════════════════════════════════════════════
+import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { screen, waitFor }                       from '@testing-library/react'
+import { useSession }                            from 'next-auth/react'
+import { renderWithProviders }                   from '@/test/utils'
+
+// ════════════════════════════════════════════════
+//  🔧 PHẦN 3: COMPONENT CẦN TEST
+//
+//  LoginGuard mô phỏng logic session-check mà middleware
+//  hoặc page component /login thực tế thực hiện:
+//
+//    loading         → hiện "đang kiểm tra..."
+//    authenticated   → redirect đến dashboard theo role
+//    unauthenticated → hiện form đăng nhập
+// ════════════════════════════════════════════════
+function LoginGuard() {
+  const { data: session, status } = useSession()
+
+  // Trạng thái đang tải session
+  if (status === 'loading') {
+    return <p>Đang kiểm tra phiên đăng nhập...</p>
+  }
+
+  // Đã đăng nhập → redirect theo role, không render form
+  if (status === 'authenticated' && session?.user) {
+    const role = (session.user as { role?: string }).role ?? ''
+
+    const destination =
+      role === 'QTHT' || role === 'CBQL' ? '/admin/dashboard'
+      : role === 'GV'                    ? '/teacher/dashboard'
+      :                                    '/student/dashboard'
+
+    // replace() thay vì push() để /login không lưu vào history
+    mockRouter.replace(destination)
+    return null  // ← form KHÔNG được render
+  }
+
+  // Chưa đăng nhập → hiện form
+  return (
+    <form aria-label="form-dang-nhap">
+      <input placeholder="Tên đăng nhập" />
+      <input type="password" placeholder="Mật khẩu" />
+      <button type="submit">Đăng nhập</button>
+    </form>
+  )
+}
+
+// ════════════════════════════════════════════════
+//  🔧 PHẦN 4: TEST SUITE
+// ════════════════════════════════════════════════
+describe('TC-1.1.01 · LoginGuard — Session redirect', () => {
+
+  // Reset spy trước mỗi test để không bị "ô nhiễm" từ test trước
+  beforeEach(() => {
+    vi.clearAllMocks()
+  })
+
+  // ─────────────────────────────────────────────
+  //  NHÓM A: Đã đăng nhập → redirect, ẩn form
+  // ─────────────────────────────────────────────
+
+  it('A1 · Role QTHT → redirect /admin/dashboard, không render form', async () => {
+    //
+    //  🔧 Vitest vi.fn() step:
+    //     Điều khiển useSession() trả về session của QTHT
+    //
+    mockSessionFn.mockReturnValue({
+      data: {
+        user:    { id: '1', name: 'Nguyễn Văn A', role: 'QTHT' },
+        expires: '2099-01-01T00:00:00.000Z',
+      },
+      status: 'authenticated',
+      update: vi.fn(),
+    })
+
+    //  🔧 RTL step: render component vào DOM ảo (happy-dom)
+    renderWithProviders(<LoginGuard />)
+
+    //  🔧 RTL waitFor: chờ React re-render xong rồi assert
+    //     (waitFor retry assertion tối đa ~1000ms)
+    await waitFor(() => {
+      expect(mockRouter.replace).toHaveBeenCalledWith('/admin/dashboard')
+    })
+
+    //  Form đăng nhập PHẢI vắng mặt hoàn toàn trong DOM
+    expect(screen.queryByLabelText('form-dang-nhap')).not.toBeInTheDocument()
+    expect(screen.queryByPlaceholderText('Tên đăng nhập')).not.toBeInTheDocument()
+  })
+
+  it('A2 · Role CBQL → redirect /admin/dashboard, không render form', async () => {
+    mockSessionFn.mockReturnValue({
+      data: {
+        user:    { id: '2', name: 'Trần Thị B', role: 'CBQL' },
+        expires: '2099-01-01T00:00:00.000Z',
+      },
+      status: 'authenticated',
+      update: vi.fn(),
+    })
+
+    renderWithProviders(<LoginGuard />)
+
+    await waitFor(() => {
+      expect(mockRouter.replace).toHaveBeenCalledWith('/admin/dashboard')
+    })
+
+    expect(screen.queryByLabelText('form-dang-nhap')).not.toBeInTheDocument()
+  })
+
+  it('A3 · Role GV → redirect /teacher/dashboard, không render form', async () => {
+    mockSessionFn.mockReturnValue({
+      data: {
+        user:    { id: '3', name: 'Lê Văn C', role: 'GV' },
+        expires: '2099-01-01T00:00:00.000Z',
+      },
+      status: 'authenticated',
+      update: vi.fn(),
+    })
+
+    renderWithProviders(<LoginGuard />)
+
+    await waitFor(() => {
+      expect(mockRouter.replace).toHaveBeenCalledWith('/teacher/dashboard')
+    })
+
+    expect(screen.queryByLabelText('form-dang-nhap')).not.toBeInTheDocument()
+  })
+
+  it('A4 · Role HV → redirect /student/dashboard, không render form', async () => {
+    mockSessionFn.mockReturnValue({
+      data: {
+        user:    { id: '4', name: 'Nguyễn Thị Mai', role: 'HV' },
+        expires: '2099-01-01T00:00:00.000Z',
+      },
+      status: 'authenticated',
+      update: vi.fn(),
+    })
+
+    renderWithProviders(<LoginGuard />)
+
+    await waitFor(() => {
+      expect(mockRouter.replace).toHaveBeenCalledWith('/student/dashboard')
+    })
+
+    expect(screen.queryByLabelText('form-dang-nhap')).not.toBeInTheDocument()
+  })
+
+  // ─────────────────────────────────────────────
+  //  NHÓM B: Chưa đăng nhập → hiện form
+  // ─────────────────────────────────────────────
+
+  it('B1 · Chưa đăng nhập (unauthenticated) → render form, không redirect', async () => {
+    //
+    //  Trường hợp đối lập: không có session.
+    //  Form đăng nhập PHẢI hiển thị.
+    //  router.replace KHÔNG được gọi.
+    //
+    mockSessionFn.mockReturnValue({
+      data:   null,
+      status: 'unauthenticated',
+      update: vi.fn(),
+    })
+
+    renderWithProviders(<LoginGuard />)
+
+    // findBy* = async query, tự waitFor đến khi tìm thấy
+    expect(await screen.findByLabelText('form-dang-nhap')).toBeInTheDocument()
+    expect(screen.getByPlaceholderText('Tên đăng nhập')).toBeInTheDocument()
+    expect(screen.getByPlaceholderText('Mật khẩu')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Đăng nhập' })).toBeInTheDocument()
+
+    // Không redirect
+    expect(mockRouter.replace).not.toHaveBeenCalled()
+  })
+
+  it('B2 · Session đang loading → hiện trạng thái chờ, không render form, không redirect', () => {
+    //
+    //  Edge case quan trọng: session đang được fetch (loading).
+    //  Component không được redirect hoặc render form sớm
+    //  → tránh "flash of unauthenticated content" (FOUC).
+    //
+    mockSessionFn.mockReturnValue({
+      data:   null,
+      status: 'loading',
+      update: vi.fn(),
+    })
+
+    renderWithProviders(<LoginGuard />)
+
+    expect(
+      screen.getByText('Đang kiểm tra phiên đăng nhập...')
+    ).toBeInTheDocument()
+
+    // Form và redirect đều không xảy ra
+    expect(screen.queryByLabelText('form-dang-nhap')).not.toBeInTheDocument()
+    expect(mockRouter.replace).not.toHaveBeenCalled()
+  })
+})

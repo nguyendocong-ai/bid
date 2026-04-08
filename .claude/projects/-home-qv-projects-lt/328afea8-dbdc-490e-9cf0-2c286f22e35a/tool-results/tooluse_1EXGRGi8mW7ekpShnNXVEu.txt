@@ -1,0 +1,6 @@
+total 4624
+drwxrwxr-x 3 qv qv    4096 Feb 23 20:14 .
+drwxrwxr-x 9 qv qv    4096 Feb 23 19:32 ..
+-rw-rw-r-- 1 qv qv   35452 Feb 23 20:13 elsarticle.zip
+drwxrwxr-x 4 qv qv    4096 Feb 23 20:33 Elsevier
+-rw-rw-r-- 1 qv qv 4683417 Feb 23 19:32 paper.docx

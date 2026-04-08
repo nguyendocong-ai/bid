@@ -1,0 +1,8 @@
+{
+  "id": "8",
+  "subject": "Chạy test Bảo mật & Phân quyền - 10 cases",
+  "description": "Chạy 10 test cases bảo mật: CSRF, HTTPS, JWT, HttpOnly cookie, role isolation, session timeout. Ghi kết quả.",
+  "status": "pending",
+  "blocks": [],
+  "blockedBy": []
+}

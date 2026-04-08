@@ -1,0 +1,335 @@
+/home/qv/projects/vms_proposal/docs/index.md-22-| 2 | [Kiến trúc hệ thống](02-system-architecture.md) | Kiến trúc tổng thể, network topology, Zero-Copy pipeline (KB1/KB2/KB3), data flow, capacity planning | Tech Lead |
+/home/qv/projects/vms_proposal/docs/index.md-23-| 3 | [Backend Core — VMS Engine](03-backend-core.md) | DeepStream 7.1, software stack, multi-branch pipeline, AI models, REST API, storage design, MediaMTX | Tech Lead |
+/home/qv/projects/vms_proposal/docs/index.md-24-| 4 | [Web & Integration Layer](04-web-integration.md) | Frontend (Next.js), BFF API (FastAPI), Auth/RBAC, Notification, Monitoring (Prometheus+Grafana), Docker Compose | Tech Lead |
+docs/index.md:25:| 5 | [Hạ tầng & Infrastructure](05-infrastructure.md) | Server config (i7-13700K + Tesla T4), bandwidth calc, storage calc (23 TB), GPU perf, VLAN/firewall | Tech Lead |
+/home/qv/projects/vms_proposal/docs/index.md-26-| 6 | [Kế hoạch triển khai](06-deployment-plan.md) | Lộ trình 10 tuần, 6 giai đoạn, Gantt table, deliverables, post-launch support 12 tháng | PM, Tech Lead |
+/home/qv/projects/vms_proposal/docs/index.md-27-| 7 | [Ước tính chi phí & ROI](07-cost-estimate.md) | CAPEX 207M VND (server mới + dev, kèm link giá thực tế), OPEX 48M/năm, ROI payback ~17 tháng, tiết kiệm ~144M/năm | CTO, PM |
+/home/qv/projects/vms_proposal/docs/index.md-28-| 8 | [Rủi ro & Giới hạn](08-risk-limitations.md) | Risk Register (7 rủi ro), known limitations (4 mục), scale-out roadmap Phase 2–4 | CTO, PM, Tech Lead |
+--
+/home/qv/projects/vms_proposal/docs/05-infrastructure.md-8-
+/home/qv/projects/vms_proposal/docs/05-infrastructure.md-9-| Thành phần | Đề xuất | Thông số | Justification |
+/home/qv/projects/vms_proposal/docs/05-infrastructure.md-10-|---|---|---|---|
+docs/05-infrastructure.md:11:| **CPU** | Intel Core i7-13700K | 16 cores (8P+8E), 24 threads, 5.4 GHz boost | CPU **không** xử lý AI inference — chỉ điều phối pipeline DeepStream, quản lý network I/O, chạy API server. DeepStream zero-copy: CPU load chỉ 5–10%. i7 thừa sức cho vai trò orchestrator |
+docs/05-infrastructure.md:12:| **GPU** | NVIDIA Tesla T4 16GB | 2560 CUDA cores, 320 Tensor cores, 16GB GDDR6, 320 GB/s bandwidth, 130 TOPS INT8, NVDEC (2 engines) | **Server-grade**: thiết kế chạy 24/7 liên tục, không throttle. **TDP 70W**: tiết kiệm điện, không cần PSU đặc biệt. **NVDEC hardware decoder**: giải mã 20+ luồng H.265 đồng thời. **TensorRT optimized**: inference INT8 cực nhanh. So với RTX: RTX là consumer-grade, TDP 300W+, không đảm bảo 24/7, warranty khác |
+docs/05-infrastructure.md-13-| **RAM** | 32GB DDR4-3200 | Dual-channel, ECC optional | DeepStream pipeline: ~4GB. OS + Docker containers: ~4GB. PostgreSQL + Redis: ~2GB. Buffer & overhead: ~6GB. **Tổng ước tính: ~16GB sử dụng, 32GB cho headroom 2×** |
+/home/qv/projects/vms_proposal/docs/05-infrastructure.md-14-| **Storage (OS)** | SSD NVMe 512GB | Samsung 980 PRO hoặc tương đương | OS Ubuntu 22.04 + Docker images + logs. SSD cho tốc độ boot và I/O nhanh |
+/home/qv/projects/vms_proposal/docs/05-infrastructure.md-15-| **Storage (Video)** | HDD 4TB × 2 (RAID 1) | WD Red Plus 4TB NAS (WD40EFPX) | Lưu trữ video event-based recording. RAID 1 bảo vệ dữ liệu khi 1 ổ hỏng. Xem tính toán dung lượng mục 6.3 |
+docs/05-infrastructure.md-16-| **Network** | Intel I225-V 2.5GbE (onboard) | 2.5 Gbps, hỗ trợ VLAN | Đủ bandwidth cho 20 camera + web clients. **Lưu ý**: Switch hiện tại negotiate 100Mbps — đủ cho Phase 1, cần nâng lên 1GbE trước Phase 2 |
+docs/05-infrastructure.md:17:| **PSU** | 650W 80+ Gold | Seasonic / Corsair | Server tiêu thụ ước tính: CPU ~125W + GPU 70W + RAM/SSD/HDD ~50W + fans ~30W ≈ **275W peak**. PSU 650W cho hiệu suất tối ưu ở 40–50% tải |
+/home/qv/projects/vms_proposal/docs/05-infrastructure.md-18-| **Case** | Tower workstation hoặc 4U rackmount | Thông gió tốt, lọc bụi | Đặt trong phòng server có điều hòa |
+/home/qv/projects/vms_proposal/docs/05-infrastructure.md-19-
+/home/qv/projects/vms_proposal/docs/05-infrastructure.md-20-### 6.1.2. Tại sao Tesla T4 thay vì RTX 4090/3090?
+--
+/home/qv/projects/vms_proposal/docs/05-infrastructure.md-22-| Tiêu chí | Tesla T4 | RTX 4090 |
+/home/qv/projects/vms_proposal/docs/05-infrastructure.md-23-|---|---|---|
+/home/qv/projects/vms_proposal/docs/05-infrastructure.md-24-| Thiết kế mục đích | **Data center / 24/7 inference** | Gaming / Desktop |
+docs/05-infrastructure.md:25:| TDP (công suất tiêu thụ) | **70W** | 450W |
+/home/qv/projects/vms_proposal/docs/05-infrastructure.md-26-| Chạy liên tục 24/7 | ✅ Thiết kế cho 24/7 | ⚠️ Không được NVIDIA khuyến nghị 24/7 |
+/home/qv/projects/vms_proposal/docs/05-infrastructure.md-27-| Thermal throttling | Không (passive cooling, thiết kế cho airflow server) | Có thể xảy ra khi chạy liên tục |
+/home/qv/projects/vms_proposal/docs/05-infrastructure.md-28-| NVDEC engines | 2 engines (decode 20+ streams) | 2 engines |
+docs/05-infrastructure.md:29:| INT8 inference (TOPS) | **130 TOPS** | 660 TOPS (thừa cho 20 cam) |
+/home/qv/projects/vms_proposal/docs/05-infrastructure.md-30-| VRAM | 16GB GDDR6 | 24GB GDDR6X |
+docs/05-infrastructure.md:31:| Giá thành | ~$500–900 (refurbished datacenter) | ~$1,600–1,800 |
+/home/qv/projects/vms_proposal/docs/05-infrastructure.md-32-| Warranty (server use) | ✅ Bảo hành enterprise | ❌ Void nếu dùng trong server |
+/home/qv/projects/vms_proposal/docs/05-infrastructure.md-33-| Driver support | NVIDIA Data Center Driver (ổn định, LTS) | GeForce Driver (cập nhật thường xuyên) |
+/home/qv/projects/vms_proposal/docs/05-infrastructure.md-34-
+--
+/home/qv/projects/vms_proposal/docs/05-infrastructure.md-47-| FHD 1080p | H.264 | 2 Mbps | **46 cam** | **463 cam** |
+/home/qv/projects/vms_proposal/docs/05-infrastructure.md-48-| **FHD 1080p** | **H.265 (HEVC)** | **1 Mbps** | **92 cam** | **925 cam** |
+/home/qv/projects/vms_proposal/docs/05-infrastructure.md-49-| FHD 1080p | H.265 | 2 Mbps | 46 cam | 463 cam |
+docs/05-infrastructure.md:50:| 4K 2160p | H.265 | 4 Mbps | 23 cam | 231 cam |
+/home/qv/projects/vms_proposal/docs/05-infrastructure.md-51-
+docs/05-infrastructure.md-52-> **Công thức**: Max cameras = (Link speed × 0.925 overhead) ÷ Bitrate per camera
+/home/qv/projects/vms_proposal/docs/05-infrastructure.md-53-> Hệ số 0.925 tính cho Ethernet frame overhead, TCP/IP headers, và RTSP protocol overhead.
+--
+docs/05-infrastructure.md-81-| Phase 1: 20 cam outdoor | ~43 Mbps | ✅ Đủ | ✅ Thừa |
+docs/05-infrastructure.md-82-| Phase 2: +30 cam indoor | ~93 Mbps | ⚠️ Sát giới hạn | ✅ Đủ |
+docs/05-infrastructure.md-83-| Phase 3: 100 cam tổng | ~200 Mbps | ❌ Không đủ | ✅ Đủ |
+docs/05-infrastructure.md:84:| Full: 360 cam (toàn nhà máy) | ~720 Mbps | ❌ | ⚠️ Cần 10GbE |
+/home/qv/projects/vms_proposal/docs/05-infrastructure.md-85-
+docs/05-infrastructure.md-86-> **Khuyến nghị**: Nâng switch từ 100Mbps lên **Gigabit (1GbE)** ngay từ đầu để future-proof cho Phase 2/3. Chi phí switch Gigabit managed 24-port: ~$200–500 — rất thấp so với tổng dự án.
+/home/qv/projects/vms_proposal/docs/05-infrastructure.md-87-
+--
+docs/05-infrastructure.md-121-| **B: HDD RAID 5** | 4 × HDD 8TB Enterprise | ~24 TB usable | Đủ cho 24/7 continuous recording 23 TB, chịu lỗi 1 ổ |
+docs/05-infrastructure.md-122-| **C: NAS chuyên dụng** | Synology DS1621+ / QNAP, 4–6 bay | 24–48 TB+ | Khuyến nghị cho Phase 2–3 (100+ camera), dễ mở rộng |
+/home/qv/projects/vms_proposal/docs/05-infrastructure.md-123-
+docs/05-infrastructure.md:124:> **Khuyến nghị Phase 1**: BOM bao gồm **2 × HDD 4TB RAID 1** (~4 TB usable). Đủ dung lượng nếu áp dụng **event-based recording** (chỉ ghi khi có sự kiện + 30s trước/sau) thay vì 24/7 liên tục — thực tế tiết kiệm 50–70% storage so với continuous recording. Nếu yêu cầu lưu 24/7 đầy đủ, cần nâng lên phương án B hoặc C.
+/home/qv/projects/vms_proposal/docs/05-infrastructure.md-125->
+docs/05-infrastructure.md-126-> **Phương án mở rộng**: Khi triển khai Phase 2–3, bổ sung **NAS chuyên dụng** (Synology/QNAP) hoặc nâng cấp lên RAID 5 với HDD dung lượng lớn hơn.
+/home/qv/projects/vms_proposal/docs/05-infrastructure.md-127-
+--
+/home/qv/projects/vms_proposal/docs/05-infrastructure.md-134-| Thông số | Giá trị |
+/home/qv/projects/vms_proposal/docs/05-infrastructure.md-135-|---|---|
+/home/qv/projects/vms_proposal/docs/05-infrastructure.md-136-| Kiến trúc | Turing (TU104) |
+docs/05-infrastructure.md:137:| CUDA Cores | 2,560 |
+/home/qv/projects/vms_proposal/docs/05-infrastructure.md-138-| Tensor Cores | 320 |
+/home/qv/projects/vms_proposal/docs/05-infrastructure.md-139-| VRAM | 16 GB GDDR6 |
+/home/qv/projects/vms_proposal/docs/05-infrastructure.md-140-| Memory Bandwidth | 320 GB/s |
+--
+/home/qv/projects/vms_proposal/docs/05-infrastructure.md-143-| FP32 Performance | 8.1 TFLOPS |
+/home/qv/projects/vms_proposal/docs/05-infrastructure.md-144-| NVDEC Engines | 2 (hỗ trợ H.264, H.265, VP9) |
+docs/05-infrastructure.md-145-| Max decode streams (H.265 1080p) | ~32 streams (per NVDEC engine: ~16) |
+docs/05-infrastructure.md:146:| TDP | 70W |
+/home/qv/projects/vms_proposal/docs/05-infrastructure.md-147-| Form factor | Single-slot, passive cooling |
+/home/qv/projects/vms_proposal/docs/05-infrastructure.md-148-| PCIe | Gen 3.0 x16 |
+/home/qv/projects/vms_proposal/docs/05-infrastructure.md-149-
+--
+/home/qv/projects/vms_proposal/docs/05-infrastructure.md-168-| Mục tiêu Phase 1 | **20 streams** | = 80% tải đã test → margin an toàn |
+/home/qv/projects/vms_proposal/docs/05-infrastructure.md-169-| FPS per stream | 25–30 FPS | Real-time inference |
+/home/qv/projects/vms_proposal/docs/05-infrastructure.md-170-| Inference latency (end-to-end) | 30–50 ms | Từ frame decode → detection result |
+docs/05-infrastructure.md:171:| GPU utilization @ 20 cam | ~70–80% | Còn headroom cho burst |
+/home/qv/projects/vms_proposal/docs/05-infrastructure.md-172-| CPU utilization @ 20 cam | ~8–12% | DeepStream zero-copy, CPU rảnh |
+/home/qv/projects/vms_proposal/docs/05-infrastructure.md-173-| VRAM peak usage @ 20 cam | ~10 GB / 16 GB | 62.5% sử dụng |
+/home/qv/projects/vms_proposal/docs/05-infrastructure.md-174-
+--
+/home/qv/projects/vms_proposal/docs/05-infrastructure.md-189-
+/home/qv/projects/vms_proposal/docs/05-infrastructure.md-190-| Thành phần | Phiên bản | Mục đích |
+/home/qv/projects/vms_proposal/docs/05-infrastructure.md-191-|---|---|---|
+docs/05-infrastructure.md:192:| **NVIDIA Driver** | 560+ (Data Center Driver) | GPU driver, NVDEC/NVENC support |
+/home/qv/projects/vms_proposal/docs/05-infrastructure.md-193-| **CUDA Toolkit** | 12.6 | CUDA runtime cho DeepStream và TensorRT |
+/home/qv/projects/vms_proposal/docs/05-infrastructure.md-194-| **TensorRT** | 10.x | Model optimization & inference engine (INT8/FP16) |
+/home/qv/projects/vms_proposal/docs/05-infrastructure.md-195-| **cuDNN** | 9.x | Deep learning primitives |
+--
+/home/qv/projects/vms_proposal/docs/01-problem-analysis.md-13-
+/home/qv/projects/vms_proposal/docs/01-problem-analysis.md-14-| Thành phần | Mô tả | Số lượng / Thông số |
+/home/qv/projects/vms_proposal/docs/01-problem-analysis.md-15-|-----------|-------|---------------------|
+docs/01-problem-analysis.md:16:| Camera outdoor | Hanwha 360, lắp tại hàng rào & khu vực ngoài trời | 20 camera |
+docs/01-problem-analysis.md:17:| Camera indoor | Hanwha 360, lắp tại xưởng sản xuất & khu vực nội bộ | 300+ camera |
+/home/qv/projects/vms_proposal/docs/01-problem-analysis.md-18-| NVR (Network Video Recorder) | Lưu trữ video liên tục | Lưu trữ 90 ngày |
+/home/qv/projects/vms_proposal/docs/01-problem-analysis.md-19-| Phần mềm giám sát | Hanwha native CMS | Chỉ hiển thị & playback |
+/home/qv/projects/vms_proposal/docs/01-problem-analysis.md-20-| Nhân lực giám sát | Bảo vệ theo dõi thủ công | 3 ca/ngày, 2–3 người/ca |
+--
+/home/qv/projects/vms_proposal/docs/01-problem-analysis.md-58-
+/home/qv/projects/vms_proposal/docs/01-problem-analysis.md-59-## 2.3 Pain Points — Phân tích định lượng
+/home/qv/projects/vms_proposal/docs/01-problem-analysis.md-60-
+docs/01-problem-analysis.md:61:### 2.3.1 False Alarm
+/home/qv/projects/vms_proposal/docs/01-problem-analysis.md-62-
+/home/qv/projects/vms_proposal/docs/01-problem-analysis.md-63-| Chỉ số | Giá trị hiện tại | Ghi chú |
+/home/qv/projects/vms_proposal/docs/01-problem-analysis.md-64-|--------|-------------------|---------|
+/home/qv/projects/vms_proposal/docs/01-problem-analysis.md-65-| Tổng cảnh báo/ngày (ước tính) | 80–120 lần | Motion detection cơ bản từ NVR |
+/home/qv/projects/vms_proposal/docs/01-problem-analysis.md-66-| Cảnh báo thực sự (true positive) | ~30–40% | Phần còn lại do động vật, thời tiết, cây cối |
+docs/01-problem-analysis.md:67:| Cảnh báo sai (false positive) | ~60–70% | Bảo vệ phải kiểm tra từng cảnh báo, mất thời gian |
+docs/01-problem-analysis.md:68:| Thời gian xử lý mỗi false alarm | 3–5 phút | Xem lại camera, xác minh, ghi nhận |
+docs/01-problem-analysis.md:69:| Tổng thời gian lãng phí/ngày | 3–6 giờ | Chỉ tính riêng việc xử lý false alarm |
+/home/qv/projects/vms_proposal/docs/01-problem-analysis.md-70-
+/home/qv/projects/vms_proposal/docs/01-problem-analysis.md-71-### 2.3.2 Chi phí nhân công giám sát
+/home/qv/projects/vms_proposal/docs/01-problem-analysis.md-72-
+--
+/home/qv/projects/vms_proposal/docs/06-deployment-plan.md-55-| 2 | VMS Core deployment | T2 | Deploy VMS Core (DeepStream pipeline + REST API + RTSP streaming) trong Docker containers |
+docs/06-deployment-plan.md-56-| 3 | Cấu hình AI models | T2–T3 | Tích hợp và tối ưu các models: YOLOv8 (person/vehicle detection), Fire/Smoke CNN, Crowd Counting. Convert sang TensorRT FP16 |
+/home/qv/projects/vms_proposal/docs/06-deployment-plan.md-57-| 4 | Zone & Tripwire engine | T3 | Phát triển module vẽ polygon zone (xâm nhập vùng cấm) và virtual tripwire (vượt hàng rào ảo) |
+docs/06-deployment-plan.md:58:| 5 | Business logic — Event rules | T3–T4 | Phát triển rule engine: ngưỡng cảnh báo, thời gian trigger, mức độ ưu tiên, lọc false alarm |
+docs/06-deployment-plan.md-59-| 6 | Alert configuration | T4 | Cấu hình hệ thống alert: phân loại sự kiện (Critical/Warning/Info), âm thanh, video clip capture (30s trước/sau) |
+/home/qv/projects/vms_proposal/docs/06-deployment-plan.md-60-| 7 | Integration testing | T4 | Test end-to-end với simulated RTSP streams (5–10 camera mô phỏng) |
+/home/qv/projects/vms_proposal/docs/06-deployment-plan.md-61-
+--
+/home/qv/projects/vms_proposal/docs/06-deployment-plan.md-98-
+/home/qv/projects/vms_proposal/docs/06-deployment-plan.md-99-| # | Hạng mục | Mô tả chi tiết |
+/home/qv/projects/vms_proposal/docs/06-deployment-plan.md-100-|---|---|---|
+docs/06-deployment-plan.md:101:| 1 | Lắp đặt server | Lắp đặt AI Server (i7-13700K + Tesla T4 + 32GB RAM) vào rack tại phòng server Kefico. Cài đặt Ubuntu 22.04, drivers, Docker |
+/home/qv/projects/vms_proposal/docs/06-deployment-plan.md-102-| 2 | Cấu hình network/VLAN | Thiết lập VLAN riêng cho hệ thống AI, cấu hình firewall rules, đảm bảo băng thông cho 20 camera streams |
+/home/qv/projects/vms_proposal/docs/06-deployment-plan.md-103-| 3 | Kết nối 20 camera | Kết nối lần lượt 20 camera outdoor Hanwha qua RTSP, verify stream quality từng camera |
+/home/qv/projects/vms_proposal/docs/06-deployment-plan.md-104-| 4 | Deploy production stack | Deploy toàn bộ Docker containers (VMS Core, Web UI, BFF API, Database, Monitoring) lên server production |
+--
+/home/qv/projects/vms_proposal/docs/06-deployment-plan.md-131-### Deliverables
+/home/qv/projects/vms_proposal/docs/06-deployment-plan.md-132-
+/home/qv/projects/vms_proposal/docs/06-deployment-plan.md-133-- ✅ UAT sign-off từ phía Kefico-Hyundai
+docs/06-deployment-plan.md:134:- ✅ Báo cáo KPI: True Positive Rate, False Positive Rate, Alert Latency, System Uptime
+/home/qv/projects/vms_proposal/docs/06-deployment-plan.md-135-- ✅ Fine-tuned parameters document cho từng camera
+/home/qv/projects/vms_proposal/docs/06-deployment-plan.md-136-
+/home/qv/projects/vms_proposal/docs/06-deployment-plan.md-137----
+--
+/home/qv/projects/vms_proposal/docs/06-deployment-plan.md-170-| **Hotfix response** | Trong vòng **48 giờ** kể từ khi nhận báo cáo lỗi |
+/home/qv/projects/vms_proposal/docs/06-deployment-plan.md-171-| **On-site support** | Khi cần thiết, kỹ thuật viên đến trực tiếp trong vòng 24h (khu vực TP.HCM) |
+/home/qv/projects/vms_proposal/docs/06-deployment-plan.md-172-| **Nội dung hỗ trợ** | Điều chỉnh tham số AI, xử lý sự cố hệ thống, cập nhật phần mềm, tư vấn vận hành |
+docs/06-deployment-plan.md:173:| **Báo cáo định kỳ** | Báo cáo tình trạng hệ thống hàng tháng: uptime, số sự kiện, false positive rate |
+/home/qv/projects/vms_proposal/docs/06-deployment-plan.md-174-
+docs/06-deployment-plan.md-175-> **Sau 12 tháng:** Khách hàng có thể gia hạn hợp đồng bảo trì theo năm với ưu đãi 10–15% so với năm đầu. Tùy chọn nâng cấp SLA lên 24×7.
+/home/qv/projects/vms_proposal/docs/06-deployment-plan.md-176-
+--
+/home/qv/projects/vms_proposal/docs/00-executive-summary.md-7-
+/home/qv/projects/vms_proposal/docs/00-executive-summary.md-8-## Vấn đề
+/home/qv/projects/vms_proposal/docs/00-executive-summary.md-9-
+docs/00-executive-summary.md:10:KEFICO-HYUNDAI hiện vận hành hệ thống camera giám sát 360 camera Hanwha, trong đó 20 camera outdoor tại khu vực hàng rào và hơn 300 camera indoor. Toàn bộ quy trình giám sát phụ thuộc vào **nhân viên bảo vệ theo dõi thủ công 24/7**, dẫn đến:
+/home/qv/projects/vms_proposal/docs/00-executive-summary.md-11-
+docs/00-executive-summary.md:12:- **Tỷ lệ false alarm cao** — hệ thống không phân biệt được người, phương tiện, động vật, gây quá tải cảnh báo.
+/home/qv/projects/vms_proposal/docs/00-executive-summary.md-13-- **Phản ứng chậm** — trung bình 5–15 phút từ lúc sự cố xảy ra đến khi bảo vệ tiếp cận hiện trường.
+/home/qv/projects/vms_proposal/docs/00-executive-summary.md-14-- **Chi phí nhân công lớn** — duy trì đội bảo vệ 3 ca liên tục, mỗi ca cần tối thiểu 2–3 người chỉ để giám sát màn hình.
+/home/qv/projects/vms_proposal/docs/00-executive-summary.md-15-
+--
+/home/qv/projects/vms_proposal/docs/00-executive-summary.md-26-| 5 | Tụ tập đông người | Cảnh báo khi phát hiện nhóm người bất thường |
+/home/qv/projects/vms_proposal/docs/00-executive-summary.md-27-| 6 | Phát hiện lửa & khói | Cảnh báo cháy nổ sớm |
+/home/qv/projects/vms_proposal/docs/00-executive-summary.md-28-
+docs/00-executive-summary.md:29:**Hardware:** 1 server Intel i7-13700K, GPU Tesla T4 16 GB, 32 GB RAM, Ubuntu 22.04 LTS — đã benchmark xử lý **25+ camera realtime đồng thời** (scope 20 camera = 80% công suất đã kiểm chứng).
+/home/qv/projects/vms_proposal/docs/00-executive-summary.md-30-
+/home/qv/projects/vms_proposal/docs/00-executive-summary.md-31-## Kết quả kỳ vọng
+/home/qv/projects/vms_proposal/docs/00-executive-summary.md-32-
+/home/qv/projects/vms_proposal/docs/00-executive-summary.md-33-| KPI | Hiện tại | Mục tiêu Phase 1 |
+/home/qv/projects/vms_proposal/docs/00-executive-summary.md-34-|-----|----------|-------------------|
+/home/qv/projects/vms_proposal/docs/00-executive-summary.md-35-| Thời gian phản ứng sự cố | 5–15 phút | **< 30 giây** (cảnh báo tự động) |
+docs/00-executive-summary.md:36:| Tỷ lệ false alarm | ~60–70% | **< 5%** (AI lọc thông minh) |
+/home/qv/projects/vms_proposal/docs/00-executive-summary.md-37-| Nhân lực giám sát camera | 6–9 người/ngày (3 ca) | **Giảm 50%** (AI hỗ trợ) |
+/home/qv/projects/vms_proposal/docs/00-executive-summary.md-38-
+/home/qv/projects/vms_proposal/docs/00-executive-summary.md-39-## Timeline
+--
+/home/qv/projects/vms_proposal/docs/02-system-architecture.md-15-│  │  CAMERA IP   │     │   NETWORK    │     │         AI SERVER                │  │
+/home/qv/projects/vms_proposal/docs/02-system-architecture.md-16-│  │  (Hanwha)    │     │  SWITCH      │     │  ┌────────────────────────────┐  │  │
+/home/qv/projects/vms_proposal/docs/02-system-architecture.md-17-│  │              │     │  (1GbE)      │     │  │  NVIDIA Tesla T4 16GB      │  │  │
+docs/02-system-architecture.md:18:│  │  360 cameras │────►│              │────►│  │  ┌──────┐  ┌───────────┐  │  │  │
+/home/qv/projects/vms_proposal/docs/02-system-architecture.md-19-│  │  H.264/H.265 │     │  VLAN        │     │  │  │NVDEC │─►│ TensorRT  │  │  │  │
+/home/qv/projects/vms_proposal/docs/02-system-architecture.md-20-│  │  1080p/30fps │     │  Separation  │     │  │  │Decode│  │ INT8/FP16 │  │  │  │
+/home/qv/projects/vms_proposal/docs/02-system-architecture.md-21-│  └─────────────┘     └──────────────┘     │  │  └──────┘  └─────┬─────┘  │  │  │
+--
+/home/qv/projects/vms_proposal/docs/02-system-architecture.md-70-│  │  VLAN 10         │  │  VLAN 20         │  │  VLAN 30             │  │
+/home/qv/projects/vms_proposal/docs/02-system-architecture.md-71-│  │  CAMERA NETWORK  │  │  MANAGEMENT      │  │  STREAMING / CLIENT  │  │
+/home/qv/projects/vms_proposal/docs/02-system-architecture.md-72-│  │                  │  │                  │  │                      │  │
+docs/02-system-architecture.md:73:│  │  360 camera IP   │  │  AI Server       │  │  Dashboard clients   │  │
+docs/02-system-architecture.md-74-│  │  Subnet:         │  │  NVR/Storage     │  │  Mobile devices      │  │
+/home/qv/projects/vms_proposal/docs/02-system-architecture.md-75-│  │  10.10.10.0/22   │  │  Monitoring      │  │  VLC/RTSP viewers    │  │
+docs/02-system-architecture.md-76-│  │                  │  │  Subnet:         │  │  Subnet:             │  │
+docs/02-system-architecture.md-77-│  │  Bandwidth:      │  │  10.20.20.0/24   │  │  10.30.30.0/24       │  │
+/home/qv/projects/vms_proposal/docs/02-system-architecture.md-78-│  │  Inbound only    │  │                  │  │                      │  │
+docs/02-system-architecture.md:79:│  │  ~360 Mbps peak  │  │  API + SSH +     │  │  RTSP out via        │  │
+docs/02-system-architecture.md-80-│  │  (H.265 @1Mbps)  │  │  SNMP Monitoring │  │  MediaMTX (:8554)    │  │
+/home/qv/projects/vms_proposal/docs/02-system-architecture.md-81-│  └──────────────────┘  └──────────────────┘  └──────────────────────┘  │
+/home/qv/projects/vms_proposal/docs/02-system-architecture.md-82-│           │                     │                       │               │
+--
+/home/qv/projects/vms_proposal/docs/02-system-architecture.md-84-│                                 │                                       │
+/home/qv/projects/vms_proposal/docs/02-system-architecture.md-85-│                    ┌────────────▼────────────┐                          │
+/home/qv/projects/vms_proposal/docs/02-system-architecture.md-86-│                    │   AI SERVER             │                          │
+docs/02-system-architecture.md:87:│                    │   Intel i7-13700K       │                          │
+/home/qv/projects/vms_proposal/docs/02-system-architecture.md-88-│                    │   Tesla T4 16GB         │                          │
+/home/qv/projects/vms_proposal/docs/02-system-architecture.md-89-│                    │   32GB DDR4             │                          │
+/home/qv/projects/vms_proposal/docs/02-system-architecture.md-90-│                    │                         │                          │
+--
+/home/qv/projects/vms_proposal/docs/02-system-architecture.md-103-| Phân đoạn | Chiều | Tính toán | Băng thông |
+/home/qv/projects/vms_proposal/docs/02-system-architecture.md-104-|---|---|---|---|
+/home/qv/projects/vms_proposal/docs/02-system-architecture.md-105-| Camera → AI Server | Inbound | 20 cam FHD H.265 @1Mbps | 20 Mbps |
+docs/02-system-architecture.md:106:| Camera → AI Server (max) | Inbound | 360 cam FHD H.265 @1Mbps | 360 Mbps |
+/home/qv/projects/vms_proposal/docs/02-system-architecture.md-107-| AI Server → MediaMTX | Internal | 25 stream re-encode H.264 @4Mbps | 100 Mbps |
+/home/qv/projects/vms_proposal/docs/02-system-architecture.md-108-| MediaMTX → Clients | Outbound | 10 viewer × 4Mbps | 40 Mbps |
+docs/02-system-architecture.md:109:| **Tổng peak (1 server, 20 cam)** | | | **~160 Mbps** |
+/home/qv/projects/vms_proposal/docs/02-system-architecture.md-110-
+docs/02-system-architecture.md-111-> **Lưu ý:** Với link 100Mbps hiện tại (~92.7 Mbps thực đo), Phase 1 với 20 camera H.265 dùng ~43 Mbps tổng — vẫn thoải mái. Tuy nhiên, cần nâng lên 1Gbps trước Phase 2 để tránh bottleneck khi mở rộng thêm camera.
+/home/qv/projects/vms_proposal/docs/02-system-architecture.md-112-
+--
+/home/qv/projects/vms_proposal/docs/02-system-architecture.md-135-
+/home/qv/projects/vms_proposal/docs/02-system-architecture.md-136-```
+docs/02-system-architecture.md-137-Kịch bản 1 (CPU Decode):
+docs/02-system-architecture.md:138:  Camera ──RTSP──► [CPU Decode] ──PCIe 1,860 MB/s──► [GPU/VRAM] ──► AI
+/home/qv/projects/vms_proposal/docs/02-system-architecture.md-139-  → CPU tải 80-100%, PCIe nghẽn nặng
+/home/qv/projects/vms_proposal/docs/02-system-architecture.md-140-
+docs/02-system-architecture.md-141-Kịch bản 2 (Boomerang — ANTI-PATTERN):
+--
+/home/qv/projects/vms_proposal/docs/02-system-architecture.md-225-
+/home/qv/projects/vms_proposal/docs/02-system-architecture.md-226-| Thành phần | Thông số | Vai trò |
+/home/qv/projects/vms_proposal/docs/02-system-architecture.md-227-|---|---|---|
+docs/02-system-architecture.md:228:| **CPU** | Intel i7-13700K (16C/24T, 5.4GHz) | Pipeline orchestration, API, event processing |
+/home/qv/projects/vms_proposal/docs/02-system-architecture.md-229-| **GPU** | NVIDIA Tesla T4 16GB VRAM | NVDEC decode + TensorRT inference + NVENC encode |
+/home/qv/projects/vms_proposal/docs/02-system-architecture.md-230-| **RAM** | 32GB DDR4 | Metadata buffer, event queue, API server |
+/home/qv/projects/vms_proposal/docs/02-system-architecture.md-231-| **NIC** | Intel I225-V 2.5GbE | RTSP ingest + streaming output |
+--
+/home/qv/projects/vms_proposal/docs/02-system-architecture.md-239-|---|---|---|---|
+/home/qv/projects/vms_proposal/docs/02-system-architecture.md-240-| **Phase 1** (hiện tại) | 1 server | 1× Tesla T4 | 20–25 cam AI analytics |
+/home/qv/projects/vms_proposal/docs/02-system-architecture.md-241-| **Phase 2** | 2 server | 2× Tesla T4 | 50 cam |
+docs/02-system-architecture.md:242:| **Phase 3** (full 360 cam) | 8 server hoặc 2× A100 | Cluster | 360 cam |
+/home/qv/projects/vms_proposal/docs/02-system-architecture.md-243-
+docs/02-system-architecture.md:244:> **Ghi chú Phase 3:** Với 360 camera, có thể dùng **8 × T4 server** (mỗi server ~45 cam), **2 × A100 80GB**, hoặc mô hình hybrid (20–50 cam AI realtime, còn lại record-only + AI on-demand).
+/home/qv/projects/vms_proposal/docs/02-system-architecture.md-245-
+/home/qv/projects/vms_proposal/docs/02-system-architecture.md-246----
+/home/qv/projects/vms_proposal/docs/02-system-architecture.md-247-
+--
+docs/08-risk-limitations.md-12-|---|---|:---:|:---:|---|---|
+/home/qv/projects/vms_proposal/docs/08-risk-limitations.md-13-| R1 | **Camera IR ban đêm ảnh hưởng AI accuracy** — Chất lượng hình ảnh IR của camera Hanwha outdoor có thể không đủ sáng hoặc bị nhiễu, làm giảm độ chính xác nhận diện ban đêm | Trung bình | Cao | Kiểm tra chất lượng IR từng camera trong giai đoạn khảo sát (Tuần 1). Fine-tune model riêng cho điều kiện IR/night-mode. Bổ sung đèn hồng ngoại phụ trợ nếu cần thiết | Đội AI / Đội khảo sát |
+/home/qv/projects/vms_proposal/docs/08-risk-limitations.md-14-| R2 | **Network switch 100Mbps gây nghẽn khi mở rộng** — Hạ tầng switch hiện tại chỉ đàm phán 100Mbps, đủ cho Phase 1 (20 cam outdoor) nhưng sẽ là bottleneck khi mở rộng lên 50+ camera | Cao | Trung bình | Lên kế hoạch nâng cấp switch lên 1GbE trước khi triển khai Phase 2. Tối ưu codec H.265 để giảm bandwidth yêu cầu. Thiết kế VLAN phân tách traffic từ đầu | Kefico IT / Đội triển khai |
+docs/08-risk-limitations.md:15:| R3 | **AI false positive rate > target trong điều kiện thực tế** — Điều kiện môi trường thực (ánh sáng, thời tiết, bóng đổ) có thể khiến tỉ lệ cảnh báo giả vượt mục tiêu < 5% | Trung bình | Cao | Dành buffer 2 tuần (Tuần 9) chuyên để fine-tuning. Thiết lập trigger delay để lọc bớt false alarm. Thu thập dataset thực tế để retrain model nếu cần | Đội AI |
+/home/qv/projects/vms_proposal/docs/08-risk-limitations.md-16-| R4 | **Server downtime** — Sự cố phần cứng (PSU, ổ cứng, quá nhiệt) hoặc phần mềm (crash, memory leak) gây gián đoạn hệ thống | Thấp | Cao | Cài đặt monitoring stack (Prometheus/Grafana) giám sát 24/7. Cấu hình Docker auto-restart policy. On-call support trong 12 tháng bảo hành. Thiết lập UPS cho server | Đội vận hành |
+docs/08-risk-limitations.md-17-| R5 | **Camera thay đổi vị trí hoặc góc nhìn** — Sau khi cấu hình zone/tripwire, nếu camera bị xoay, lệch hoặc di chuyển thì tất cả vùng phát hiện sẽ sai | Trung bình | Trung bình | Xây dựng quy trình Zone Reconfiguration: phát hiện camera shift qua image hash comparison, gửi alert cho admin. Tài liệu hóa quy trình reconfigure cho đội IT Kefico | Đội vận hành / Kefico IT |
+docs/08-risk-limitations.md:18:| R6 | **Model drift theo thời gian** — Thay đổi mùa (ánh sáng, thời tiết, cây cối) có thể làm giảm accuracy của AI model so với thời điểm fine-tune ban đầu | Thấp | Trung bình | Lên lịch **quarterly model review** (mỗi quý): phân tích false positive/negative trend, retrain model nếu cần. Thu thập dữ liệu liên tục để xây dựng dataset theo mùa | Đội AI |
+docs/08-risk-limitations.md:19:[Omitted long matching line]
+/home/qv/projects/vms_proposal/docs/08-risk-limitations.md-20-
+/home/qv/projects/vms_proposal/docs/08-risk-limitations.md-21----
+/home/qv/projects/vms_proposal/docs/08-risk-limitations.md-22-
+--
+docs/08-risk-limitations.md-46-| **Phần mềm** | Scale horizontal: thêm DeepStream pipeline instances, load balancing giữa 2 GPU |
+/home/qv/projects/vms_proposal/docs/08-risk-limitations.md-47-| **Lưu ý** | Cần DPIA assessment cho camera indoor (privacy), face blur/anonymization |
+/home/qv/projects/vms_proposal/docs/08-risk-limitations.md-48-
+docs/08-risk-limitations.md:49:### Phase 3: Full 360 Camera Coverage
+/home/qv/projects/vms_proposal/docs/08-risk-limitations.md-50-
+/home/qv/projects/vms_proposal/docs/08-risk-limitations.md-51-| Hạng mục | Chi tiết |
+/home/qv/projects/vms_proposal/docs/08-risk-limitations.md-52-|---|---|
+docs/08-risk-limitations.md:53:| **Phạm vi** | Toàn bộ 360 camera Hanwha — bao phủ 100% nhà máy |
+/home/qv/projects/vms_proposal/docs/08-risk-limitations.md-54-| **Hạ tầng cần bổ sung** | Multi-server cluster (2–3 AI servers), nâng cấp backbone lên **10GbE**, load balancer |
+/home/qv/projects/vms_proposal/docs/08-risk-limitations.md-55-| **Phần mềm** | Distributed DeepStream pipeline, centralized management, cross-server event correlation |
+/home/qv/projects/vms_proposal/docs/08-risk-limitations.md-56-| **Kiến trúc** | Chuyển từ single-server sang cluster architecture với shared storage |
+--
+/home/qv/projects/vms_proposal/docs/07-cost-estimate.md-26-
+/home/qv/projects/vms_proposal/docs/07-cost-estimate.md-27-| # | Hạng mục | Model cụ thể | Đơn giá (VND) | SL | Thành tiền (VND) | Nguồn tham khảo |
+/home/qv/projects/vms_proposal/docs/07-cost-estimate.md-28-|---|---|---|---|---|---|---|
+docs/07-cost-estimate.md:29:| 1 | CPU | Intel Core i7-13700K (16C/24T, 5.4GHz, LGA1700) | 11.492.000 | 1 | 11.492.000 | [Newegg $450.66](https://www.newegg.com/intel-core-i7-13700k-core-i7-13th-gen/p/N82E16819118414) |
+docs/07-cost-estimate.md:30:| 2 | Mainboard | ASUS PRIME B660-PLUS D4 (LGA1700, DDR4, PCIe 4.0) | 3.825.000 | 1 | 3.825.000 | [Newegg ~$150](https://www.newegg.com/p/pl?d=asus+prime+b660-plus+d4) |
+docs/07-cost-estimate.md-31-| 3 | GPU | NVIDIA Tesla T4 16GB GDDR6 (Refurbished — data center) | 15.300.000 | 1 | 15.300.000 | [eBay ~$599 refurb (search)](https://www.ebay.com/sch/i.html?_nkw=NVIDIA+Tesla+T4+16GB&LH_BIN=1) |
+docs/07-cost-estimate.md-32-| 4 | RAM | Kingston Fury Beast 32GB DDR4 3200MHz (2×16GB) | 1.785.000 | 1 | 1.785.000 | [Amazon ~$69.97](https://www.amazon.com/s?k=Kingston+Fury+Beast+32GB+DDR4+3200MHz+2x16GB) |
+docs/07-cost-estimate.md-33-| 5 | SSD OS | Samsung 980 500GB NVMe M.2 PCIe 3.0 | 1.785.000 | 1 | 1.785.000 | [Amazon ~$69.97](https://www.amazon.com/s?k=Samsung+980+500GB+NVMe) |
+docs/07-cost-estimate.md:34:| 6 | HDD NAS | WD Red Plus 4TB 3.5" NAS (WD40EFPX, CMR, 5400RPM) | 3.570.000 | 2 | 7.140.000 | [Amazon ~$139.99/chiếc](https://www.amazon.com/s?k=WD+Red+Plus+4TB+NAS) |
+docs/07-cost-estimate.md-35-| 7 | PSU | Corsair RM750 750W 80+ Gold Full Modular | 3.315.000 | 1 | 3.315.000 | [Amazon ~$129.99](https://www.amazon.com/s?k=Corsair+RM750+80+Gold) |
+docs/07-cost-estimate.md-36-| 8 | Chassis | Supermicro CSE-825TQ 2U Rackmount (used/refurb) | 3.028.000 | 1 | 3.028.000 | [eBay ~$118.74 used](https://www.ebay.com/sch/i.html?_nkw=2U+rackmount+server+chassis+supermicro&LH_BIN=1) |
+docs/07-cost-estimate.md-37-| 9 | CPU Cooler | Noctua NH-U12S redux (air cooler, rack-compatible) | 1.453.000 | 1 | 1.453.000 | [Newegg $56.95](https://www.newegg.com/p/pl?d=noctua+nh-u12s) |
+--
+/home/qv/projects/vms_proposal/docs/07-cost-estimate.md-112-
+/home/qv/projects/vms_proposal/docs/07-cost-estimate.md-113-| Thiết bị | Công suất (TDP) | Thời gian | Đơn giá điện | Thành tiền/năm (VND) |
+/home/qv/projects/vms_proposal/docs/07-cost-estimate.md-114-|---|---|---|---|---|
+docs/07-cost-estimate.md:115:| GPU NVIDIA Tesla T4 | 70W | 24h × 365 ngày | 3.000 ₫/kWh | 1.839.600 |
+docs/07-cost-estimate.md:116:| CPU i7-13700K (trung bình load) | 100W | 24h × 365 ngày | 3.000 ₫/kWh | 2.628.000 |
+/home/qv/projects/vms_proposal/docs/07-cost-estimate.md-117-| RAM + SSD + HDD + quạt | ~50W | 24h × 365 ngày | 3.000 ₫/kWh | 1.314.000 |
+/home/qv/projects/vms_proposal/docs/07-cost-estimate.md-118-| Network Switch 24-port | 15W | 24h × 365 ngày | 3.000 ₫/kWh | 394.200 |
+/home/qv/projects/vms_proposal/docs/07-cost-estimate.md-119-| **Tổng điện năng/năm** | **~235W** | | | **6.175.800** |
+--
+/home/qv/projects/vms_proposal/docs/07-cost-estimate.md-160-| Năm 2 | 48.175.800 ₫ | 192.000.000 ₫ → tiết kiệm **143.824.200 ₫** |
+/home/qv/projects/vms_proposal/docs/07-cost-estimate.md-161-| Năm 3 | 48.175.800 ₫ | 192.000.000 ₫ → tiết kiệm **143.824.200 ₫** |
+/home/qv/projects/vms_proposal/docs/07-cost-estimate.md-162-| **Tổng 3 năm** | **352.041.400 ₫** | **576.000.000 ₫** |
+docs/07-cost-estimate.md:163:| **Tiết kiệm ròng 3 năm** | **223.958.600 ₫ (~39%)** | |
+/home/qv/projects/vms_proposal/docs/07-cost-estimate.md-164-
+/home/qv/projects/vms_proposal/docs/07-cost-estimate.md-165-### Payback Period (Thời gian hoàn vốn)
+/home/qv/projects/vms_proposal/docs/07-cost-estimate.md-166-
+--
+/home/qv/projects/vms_proposal/docs/07-cost-estimate.md-185-> | **Ngày kiểm tra giá** | 20/03/2026 |
+/home/qv/projects/vms_proposal/docs/07-cost-estimate.md-186-> | **Tỷ giá USD/VND** | 1 USD ≈ 25.500 VND (tham khảo) |
+/home/qv/projects/vms_proposal/docs/07-cost-estimate.md-187-> | **GPU Tesla T4** | Giá refurbished thị trường $500–$900 USD — dao động theo nguồn cung datacenter. Khuyến nghị đặt hàng trước 2–3 tuần. |
+docs/07-cost-estimate.md:188:> | **CPU i7-13700K** | Tham khảo [Newegg](https://www.newegg.com/p/N82E16819118412) ~$461. Tại VN có thể cao hơn ~10–15% do thuế nhập khẩu. |
+/home/qv/projects/vms_proposal/docs/07-cost-estimate.md-189-> | **HDD, RAM, SSD** | Giá phổ thông thị trường VN, ít biến động. |
+/home/qv/projects/vms_proposal/docs/07-cost-estimate.md-190-> | **Chi phí nhân công dev** | Ước tính theo mặt bằng lương IT Việt Nam Q1/2026 (25M VND/dev/tháng senior). |
+/home/qv/projects/vms_proposal/docs/07-cost-estimate.md-191-> | **Lương bảo vệ** | Tham khảo khu công nghiệp miền Bắc, bao gồm BHXH + phụ cấp ca đêm. |
+--
+/home/qv/projects/vms_proposal/docs/04-web-integration.md-329-| **Disk** | Disk usage (%) | node_exporter | > 90% |
+/home/qv/projects/vms_proposal/docs/04-web-integration.md-330-| **Pipeline** | FPS per camera | VMS Core API | < 15 FPS |
+/home/qv/projects/vms_proposal/docs/04-web-integration.md-331-| **Pipeline** | Inference latency (ms) | VMS Core API | > 100ms |
+docs/04-web-integration.md:332:| **Camera** | Connection status | VMS Core API | Disconnect > 60s |
+/home/qv/projects/vms_proposal/docs/04-web-integration.md-333-| **Network** | Bandwidth in/out (Mbps) | node_exporter | > 80% capacity |
+/home/qv/projects/vms_proposal/docs/04-web-integration.md-334-
+/home/qv/projects/vms_proposal/docs/04-web-integration.md-335-### 5.6.3. Grafana Dashboards
+--
+/home/qv/projects/vms_proposal/docs/04-web-integration.md-455-
+/home/qv/projects/vms_proposal/docs/04-web-integration.md-456-```json
+/home/qv/projects/vms_proposal/docs/04-web-integration.md-457-{
+docs/04-web-integration.md:458:  "event_id": "evt_20260320_143052_001",
+docs/04-web-integration.md-459-  "timestamp": "2026-03-20T14:30:52+07:00",
+docs/04-web-integration.md-460-  "camera_id": "cam-05",
+docs/04-web-integration.md-461-  "camera_name": "Hàng rào phía Bắc",
+--
+docs/03-backend-core.md-257-│  │  Tính toán dung lượng (20 camera):                          │  │
+/home/qv/projects/vms_proposal/docs/03-backend-core.md-258-│  │  20 cam × 1 Mbps × 86400s × 90 ngày ÷ 8 × 1.15 = ~23 TB          │  │
+/home/qv/projects/vms_proposal/docs/03-backend-core.md-259-│  │                                                             │  │
+docs/03-backend-core.md:260:│  │  Tính toán dung lượng (360 camera, full):                   │  │
+docs/03-backend-core.md:261:│  │  360 cam × 1 Mbps × 86400s × 90 ngày ÷ 8 × 1.15 = ~415 TB      │  │
+/home/qv/projects/vms_proposal/docs/03-backend-core.md-262-│  └─────────────────────────────────────────────────────────────┘  │
+/home/qv/projects/vms_proposal/docs/03-backend-core.md-263-│                                                                    │
+/home/qv/projects/vms_proposal/docs/03-backend-core.md-264-│  ┌─────────────────────────────────────────────────────────────┐  │
+--
+/home/qv/projects/vms_proposal/docs/03-backend-core.md-293-
+/home/qv/projects/vms_proposal/docs/03-backend-core.md-294-### Bảng tổng hợp dung lượng lưu trữ
+/home/qv/projects/vms_proposal/docs/03-backend-core.md-295-
+docs/03-backend-core.md:296:| Loại | 20 camera (Phase 1) | 360 camera (Full) | Retention |
+/home/qv/projects/vms_proposal/docs/03-backend-core.md-297-|---|---|---|---|
+/home/qv/projects/vms_proposal/docs/03-backend-core.md-298-| Video liên tục (H.265) | ~23 TB | ~415 TB | 90 ngày |
+/home/qv/projects/vms_proposal/docs/03-backend-core.md-299-| Event clips + thumbnails | ~450 GB | ~8 TB | 180 ngày |

@@ -1,0 +1,8 @@
+{
+  "id": "9",
+  "subject": "QA kiểm tra và fix mock data trong dự án Next.js",
+  "description": "Kiểm tra toàn bộ 12 files mock data được implement bởi 7 agents trước đó. Theo checklist: pattern check, TypeScript check, data integrity check, coverage check, và pages rendering check. Fix ngay các vấn đề phát hiện được.",
+  "status": "in_progress",
+  "blocks": [],
+  "blockedBy": []
+}

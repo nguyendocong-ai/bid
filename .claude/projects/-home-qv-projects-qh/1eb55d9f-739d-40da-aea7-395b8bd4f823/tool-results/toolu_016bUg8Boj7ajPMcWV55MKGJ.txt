@@ -1,0 +1,1372 @@
+     1→import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+     2→import { apiFetch } from '@/lib/api'
+     3→import type {
+     4→  LibraryBook,
+     5→  BookCopy,
+     6→  LibraryMember,
+     7→  BorrowRecord,
+     8→  LibraryCategory,
+     9→  LibraryLocation,
+    10→  BorrowRule,
+    11→  NewsArticle,
+    12→  LibraryStats,
+    13→  PaginatedResponse,
+    14→  PortalContent,
+    15→  PortalNewsItem,
+    16→  EDocument,
+    17→  LibraryEmailSettings,
+    18→  LibraryLanguageSettings,
+    19→  ClassificationSystem,
+    20→  ActivityLog,
+    21→  PurchaseOrder,
+    22→  WarehouseLog,
+    23→  InventorySession,
+    24→  InventoryItem,
+    25→  PendingShelvingItem,
+    26→  AccessionItem,
+    27→} from '../types/library.types'
+    28→
+    29→// ─────────────────────────────────────────────────────────────────
+    30→// MOCK DATA
+    31→// ─────────────────────────────────────────────────────────────────
+    32→
+    33→// ── Categories Mock ──────────────────────────────────────────────
+    34→const MOCK_CATEGORIES: LibraryCategory[] = [
+    35→  { id: 'cat-1', name: 'Giáo trình', code: 'GT', description: 'Giáo trình, tài liệu học tập chính thức', bookCount: 124 },
+    36→  { id: 'cat-2', name: 'Tham khảo', code: 'TK', description: 'Sách tham khảo, nâng cao', bookCount: 87 },
+    37→  { id: 'cat-3', name: 'Tiểu thuyết', code: 'TT', description: 'Tiểu thuyết văn học trong nước và quốc tế', bookCount: 65 },
+    38→  { id: 'cat-4', name: 'Kỹ thuật', code: 'KT', description: 'Sách kỹ thuật công nghệ', bookCount: 93 },
+    39→  { id: 'cat-5', name: 'Khoa học', code: 'KH', description: 'Khoa học tự nhiên và xã hội', bookCount: 72 },
+    40→  { id: 'cat-6', name: 'Ngoại ngữ', code: 'NN', description: 'Tài liệu học ngoại ngữ', bookCount: 58 },
+    41→  { id: 'cat-7', name: 'Lịch sử', code: 'LS', description: 'Sách lịch sử, văn hóa', bookCount: 44 },
+    42→  { id: 'cat-8', name: 'Toán học', code: 'TH', description: 'Toán học đại cương và nâng cao', bookCount: 61 },
+    43→  { id: 'cat-9', name: 'Kinh tế', code: 'KE', description: 'Kinh tế học, quản trị kinh doanh', bookCount: 55 },
+    44→  { id: 'cat-10', name: 'Y học', code: 'YH', description: 'Y học, dược học, sức khỏe', bookCount: 38 },
+    45→]
+    46→
+    47→// ── Locations Mock ───────────────────────────────────────────────
+    48→const MOCK_LOCATIONS: LibraryLocation[] = [
+    49→  { id: 'loc-1', name: 'Kho A – Tầng 1', code: 'KA1', floor: 'Tầng 1', description: 'Giáo trình và tài liệu học tập' },
+    50→  { id: 'loc-2', name: 'Kho B – Tầng 1', code: 'KB1', floor: 'Tầng 1', description: 'Sách tham khảo kỹ thuật' },
+    51→  { id: 'loc-3', name: 'Kho C – Tầng 2', code: 'KC2', floor: 'Tầng 2', description: 'Tiểu thuyết và văn học' },
+    52→  { id: 'loc-4', name: 'Kho D – Tầng 2', code: 'KD2', floor: 'Tầng 2', description: 'Khoa học tự nhiên' },
+    53→  { id: 'loc-5', name: 'Kho E – Tầng 3', code: 'KE3', floor: 'Tầng 3', description: 'Tài liệu ngoại ngữ' },
+    54→  { id: 'loc-6', name: 'Phòng đọc', code: 'PD', floor: 'Tầng 1', description: 'Sách để đọc tại chỗ' },
+    55→  { id: 'loc-7', name: 'Kho lưu trữ', code: 'KLT', floor: 'Tầng B1', description: 'Tài liệu lưu trữ dài hạn' },
+    56→]
+    57→
+    58→// ── Borrow Rules Mock ────────────────────────────────────────────
+    59→const MOCK_BORROW_RULES: BorrowRule[] = [
+    60→  { id: 'rule-1', memberType: 'student', maxBooks: 5, loanDays: 14, finePerDay: 1000, renewalAllowed: true, maxRenewals: 2 },
+    61→  { id: 'rule-2', memberType: 'teacher', maxBooks: 10, loanDays: 30, finePerDay: 500, renewalAllowed: true, maxRenewals: 3 },
+    62→  { id: 'rule-3', memberType: 'staff', maxBooks: 7, loanDays: 21, finePerDay: 1000, renewalAllowed: true, maxRenewals: 2 },
+    63→]
+    64→
+    65→// ── Books Mock ───────────────────────────────────────────────────
+    66→const MOCK_BOOKS: LibraryBook[] = [
+    67→  { id: 'book-001', isbn: '978-604-1-12345-1', title: 'Lập trình Python cơ bản', author: 'Nguyễn Văn An', publisher: 'NXB Giáo dục', publishYear: 2022, categoryId: 'cat-4', categoryName: 'Kỹ thuật', locationId: 'loc-2', locationName: 'Kho B – Tầng 1', description: 'Giới thiệu lập trình Python từ cơ bản đến nâng cao', coverUrl: undefined, totalCopies: 8, availableCopies: 5, status: 'available' },
+    68→  { id: 'book-002', isbn: '978-604-1-22345-2', title: 'Toán cao cấp A1', author: 'Trần Thị Bình', publisher: 'NXB ĐHQG', publishYear: 2021, categoryId: 'cat-8', categoryName: 'Toán học', locationId: 'loc-1', locationName: 'Kho A – Tầng 1', description: 'Giải tích, đại số tuyến tính cho sinh viên năm nhất', coverUrl: undefined, totalCopies: 15, availableCopies: 3, status: 'available' },
+    69→  { id: 'book-003', isbn: '978-604-1-33345-3', title: 'Kinh tế vĩ mô', author: 'Lê Minh Châu', publisher: 'NXB Kinh tế', publishYear: 2023, categoryId: 'cat-9', categoryName: 'Kinh tế', locationId: 'loc-1', locationName: 'Kho A – Tầng 1', description: 'Giáo trình kinh tế vĩ mô cơ bản', coverUrl: undefined, totalCopies: 10, availableCopies: 7, status: 'available' },
+    70→  { id: 'book-004', isbn: '978-604-1-44345-4', title: 'Vật lý đại cương', author: 'Phạm Đức Duy', publisher: 'NXB Giáo dục', publishYear: 2020, categoryId: 'cat-5', categoryName: 'Khoa học', locationId: 'loc-4', locationName: 'Kho D – Tầng 2', description: 'Vật lý cơ học, nhiệt học, điện từ học', coverUrl: undefined, totalCopies: 12, availableCopies: 0, status: 'unavailable' },
+    71→  { id: 'book-005', isbn: '978-604-1-55345-5', title: 'Tiếng Anh chuyên ngành IT', author: 'Hoàng Thu Hà', publisher: 'NXB ĐHQG', publishYear: 2022, categoryId: 'cat-6', categoryName: 'Ngoại ngữ', locationId: 'loc-5', locationName: 'Kho E – Tầng 3', description: 'English for Information Technology students', coverUrl: undefined, totalCopies: 6, availableCopies: 4, status: 'available' },
+    72→  { id: 'book-006', isbn: '978-604-1-66345-6', title: 'Cơ sở dữ liệu', author: 'Vũ Quang Minh', publisher: 'NXB Giáo dục', publishYear: 2021, categoryId: 'cat-4', categoryName: 'Kỹ thuật', locationId: 'loc-2', locationName: 'Kho B – Tầng 1', description: 'Thiết kế và quản trị cơ sở dữ liệu quan hệ', coverUrl: undefined, totalCopies: 9, availableCopies: 6, status: 'available' },
+    73→  { id: 'book-007', isbn: '978-604-1-77345-7', title: 'Mạng máy tính', author: 'Đỗ Hải Nam', publisher: 'NXB Khoa học', publishYear: 2022, categoryId: 'cat-4', categoryName: 'Kỹ thuật', locationId: 'loc-2', locationName: 'Kho B – Tầng 1', description: 'Kiến trúc mạng, giao thức TCP/IP', coverUrl: undefined, totalCopies: 7, availableCopies: 2, status: 'available' },
+    74→  { id: 'book-008', isbn: '978-604-1-88345-8', title: 'Triết học Mác-Lênin', author: 'Bùi Lan Anh', publisher: 'NXB Chính trị', publishYear: 2019, categoryId: 'cat-1', categoryName: 'Giáo trình', locationId: 'loc-1', locationName: 'Kho A – Tầng 1', description: 'Giáo trình triết học bắt buộc', coverUrl: undefined, totalCopies: 20, availableCopies: 14, status: 'available' },
+    75→  { id: 'book-009', isbn: '978-604-1-99345-9', title: 'Lịch sử Đảng Cộng sản Việt Nam', author: 'Ngô Sơn Hải', publisher: 'NXB Chính trị', publishYear: 2020, categoryId: 'cat-7', categoryName: 'Lịch sử', locationId: 'loc-1', locationName: 'Kho A – Tầng 1', description: 'Lịch sử hình thành và phát triển của Đảng', coverUrl: undefined, totalCopies: 18, availableCopies: 10, status: 'available' },
+    76→  { id: 'book-010', isbn: '978-604-2-11345-0', title: 'Xác suất thống kê', author: 'Mai Thị Hương', publisher: 'NXB ĐHQG', publishYear: 2021, categoryId: 'cat-8', categoryName: 'Toán học', locationId: 'loc-1', locationName: 'Kho A – Tầng 1', description: 'Xác suất, thống kê toán cho kỹ thuật', coverUrl: undefined, totalCopies: 11, availableCopies: 8, status: 'available' },
+    77→  { id: 'book-011', isbn: '978-604-2-22345-1', title: 'JavaScript và React', author: 'Nguyễn Tuấn Anh', publisher: 'NXB Khoa học', publishYear: 2023, categoryId: 'cat-4', categoryName: 'Kỹ thuật', locationId: 'loc-2', locationName: 'Kho B – Tầng 1', description: 'Lập trình web hiện đại với React', coverUrl: undefined, totalCopies: 5, availableCopies: 1, status: 'available' },
+    78→  { id: 'book-012', isbn: '978-604-2-33345-2', title: 'Dế Mèn Phiêu Lưu Ký', author: 'Tô Hoài', publisher: 'NXB Văn học', publishYear: 2018, categoryId: 'cat-3', categoryName: 'Tiểu thuyết', locationId: 'loc-3', locationName: 'Kho C – Tầng 2', description: 'Truyện thiếu nhi kinh điển của văn học Việt Nam', coverUrl: undefined, totalCopies: 6, availableCopies: 5, status: 'available' },
+    79→  { id: 'book-013', isbn: '978-604-2-44345-3', title: 'Đắc Nhân Tâm', author: 'Dale Carnegie', publisher: 'NXB Tổng hợp TP.HCM', publishYear: 2019, categoryId: 'cat-2', categoryName: 'Tham khảo', locationId: 'loc-3', locationName: 'Kho C – Tầng 2', description: 'How to Win Friends and Influence People', coverUrl: undefined, totalCopies: 8, availableCopies: 3, status: 'available' },
+    80→  { id: 'book-014', isbn: '978-604-2-55345-4', title: 'Hệ điều hành Linux', author: 'Trần Quốc Bảo', publisher: 'NXB Khoa học', publishYear: 2022, categoryId: 'cat-4', categoryName: 'Kỹ thuật', locationId: 'loc-2', locationName: 'Kho B – Tầng 1', description: 'Quản trị hệ thống Linux nâng cao', coverUrl: undefined, totalCopies: 4, availableCopies: 0, status: 'unavailable' },
+    81→  { id: 'book-015', isbn: '978-604-2-66345-5', title: 'Kỹ thuật lập trình C++', author: 'Lê Thanh Sơn', publisher: 'NXB Giáo dục', publishYear: 2020, categoryId: 'cat-4', categoryName: 'Kỹ thuật', locationId: 'loc-2', locationName: 'Kho B – Tầng 1', description: 'C++ từ cơ bản đến lập trình hướng đối tượng', coverUrl: undefined, totalCopies: 10, availableCopies: 7, status: 'available' },
+    82→  { id: 'book-016', isbn: '978-604-2-77345-6', title: 'Quản trị kinh doanh', author: 'Phạm Thị Linh', publisher: 'NXB Kinh tế', publishYear: 2021, categoryId: 'cat-9', categoryName: 'Kinh tế', locationId: 'loc-1', locationName: 'Kho A – Tầng 1', description: 'Nguyên lý quản trị doanh nghiệp', coverUrl: undefined, totalCopies: 8, availableCopies: 5, status: 'available' },
+    83→  { id: 'book-017', isbn: '978-604-2-88345-7', title: 'Sinh học phân tử', author: 'Hà Văn Tuấn', publisher: 'NXB Khoa học', publishYear: 2021, categoryId: 'cat-5', categoryName: 'Khoa học', locationId: 'loc-4', locationName: 'Kho D – Tầng 2', description: 'Cơ sở sinh học phân tử và tế bào', coverUrl: undefined, totalCopies: 6, availableCopies: 4, status: 'available' },
+    84→  { id: 'book-018', isbn: '978-604-2-99345-8', title: 'TOEIC 900+', author: 'Kim Min Soo', publisher: 'NXB ĐHQG', publishYear: 2023, categoryId: 'cat-6', categoryName: 'Ngoại ngữ', locationId: 'loc-5', locationName: 'Kho E – Tầng 3', description: 'Luyện thi TOEIC đạt 900 điểm', coverUrl: undefined, totalCopies: 7, availableCopies: 5, status: 'available' },
+    85→  { id: 'book-019', isbn: '978-604-3-11345-9', title: 'Truyện Kiều', author: 'Nguyễn Du', publisher: 'NXB Văn học', publishYear: 2017, categoryId: 'cat-3', categoryName: 'Tiểu thuyết', locationId: 'loc-3', locationName: 'Kho C – Tầng 2', description: 'Tác phẩm văn học kinh điển của Việt Nam', coverUrl: undefined, totalCopies: 10, availableCopies: 8, status: 'available' },
+    86→  { id: 'book-020', isbn: '978-604-3-22345-0', title: 'Clean Code', author: 'Robert C. Martin', publisher: "O'Reilly", publishYear: 2022, categoryId: 'cat-4', categoryName: 'Kỹ thuật', locationId: 'loc-2', locationName: 'Kho B – Tầng 1', description: 'A Handbook of Agile Software Craftsmanship', coverUrl: undefined, totalCopies: 3, availableCopies: 1, status: 'available' },
+    87→  { id: 'book-021', isbn: '978-604-3-33345-1', title: 'Giải tích hàm', author: 'Nguyễn Thế Hoàn', publisher: 'NXB ĐHQG', publishYear: 2020, categoryId: 'cat-8', categoryName: 'Toán học', locationId: 'loc-1', locationName: 'Kho A – Tầng 1', description: 'Giải tích hàm và phương trình vi phân', coverUrl: undefined, totalCopies: 9, availableCopies: 6, status: 'available' },
+    88→  { id: 'book-022', isbn: '978-604-3-44345-2', title: 'Hóa học đại cương', author: 'Đặng Thị Oanh', publisher: 'NXB Giáo dục', publishYear: 2021, categoryId: 'cat-5', categoryName: 'Khoa học', locationId: 'loc-4', locationName: 'Kho D – Tầng 2', description: 'Hóa vô cơ, hữu cơ, hóa lý cho đại học', coverUrl: undefined, totalCopies: 14, availableCopies: 9, status: 'available' },
+    89→  { id: 'book-023', isbn: '978-604-3-55345-3', title: 'Design Patterns', author: 'Gang of Four', publisher: 'Addison-Wesley', publishYear: 2020, categoryId: 'cat-4', categoryName: 'Kỹ thuật', locationId: 'loc-2', locationName: 'Kho B – Tầng 1', description: 'Elements of Reusable Object-Oriented Software', coverUrl: undefined, totalCopies: 4, availableCopies: 2, status: 'available' },
+    90→  { id: 'book-024', isbn: '978-604-3-66345-4', title: 'Tâm lý học đại cương', author: 'Nguyễn Quang Uẩn', publisher: 'NXB ĐHSP', publishYear: 2019, categoryId: 'cat-1', categoryName: 'Giáo trình', locationId: 'loc-1', locationName: 'Kho A – Tầng 1', description: 'Cơ sở tâm lý học', coverUrl: undefined, totalCopies: 16, availableCopies: 11, status: 'available' },
+    91→  { id: 'book-025', isbn: '978-604-3-77345-5', title: 'Luật dân sự Việt Nam', author: 'Nguyễn Ngọc Điện', publisher: 'NXB Tư pháp', publishYear: 2022, categoryId: 'cat-1', categoryName: 'Giáo trình', locationId: 'loc-1', locationName: 'Kho A – Tầng 1', description: 'Bộ luật dân sự và hướng dẫn áp dụng', coverUrl: undefined, totalCopies: 12, availableCopies: 8, status: 'available' },
+    92→]
+    93→
+    94→// ── Members Mock ─────────────────────────────────────────────────
+    95→const MOCK_MEMBERS: LibraryMember[] = [
+    96→  { id: 'mem-001', userId: 'user-101', memberCode: 'LB-2024-001', fullName: 'Nguyễn Thị Lan', email: 'lan.nguyen@school.edu.vn', memberType: 'student', cardExpiry: '2025-12-31', status: 'active', currentBorrows: 3, maxBooks: 5 },
+    97→  { id: 'mem-002', userId: 'user-102', memberCode: 'LB-2024-002', fullName: 'Trần Văn Minh', email: 'minh.tran@school.edu.vn', memberType: 'student', cardExpiry: '2025-12-31', status: 'active', currentBorrows: 1, maxBooks: 5 },
+    98→  { id: 'mem-003', userId: 'user-103', memberCode: 'LB-2024-003', fullName: 'Lê Thị Hoa', email: 'hoa.le@school.edu.vn', memberType: 'teacher', cardExpiry: '2026-06-30', status: 'active', currentBorrows: 5, maxBooks: 10 },
+    99→  { id: 'mem-004', userId: 'user-104', memberCode: 'LB-2024-004', fullName: 'Phạm Đức Long', email: 'long.pham@school.edu.vn', memberType: 'student', cardExpiry: '2025-12-31', status: 'active', currentBorrows: 0, maxBooks: 5 },
+   100→  { id: 'mem-005', userId: 'user-105', memberCode: 'LB-2024-005', fullName: 'Hoàng Thanh Mai', email: 'mai.hoang@school.edu.vn', memberType: 'staff', cardExpiry: '2026-06-30', status: 'active', currentBorrows: 2, maxBooks: 7 },
+   101→  { id: 'mem-006', userId: 'user-106', memberCode: 'LB-2024-006', fullName: 'Vũ Thị Thu', email: 'thu.vu@school.edu.vn', memberType: 'student', cardExpiry: '2024-12-31', status: 'expired', currentBorrows: 0, maxBooks: 5 },
+   102→  { id: 'mem-007', userId: 'user-107', memberCode: 'LB-2024-007', fullName: 'Đặng Văn Hùng', email: 'hung.dang@school.edu.vn', memberType: 'teacher', cardExpiry: '2026-06-30', status: 'active', currentBorrows: 8, maxBooks: 10 },
+   103→  { id: 'mem-008', userId: 'user-108', memberCode: 'LB-2024-008', fullName: 'Bùi Thị Ngọc', email: 'ngoc.bui@school.edu.vn', memberType: 'student', cardExpiry: '2025-12-31', status: 'suspended', currentBorrows: 2, maxBooks: 5 },
+   104→  { id: 'mem-009', userId: 'user-109', memberCode: 'LB-2024-009', fullName: 'Ngô Quang Khải', email: 'khai.ngo@school.edu.vn', memberType: 'student', cardExpiry: '2025-12-31', status: 'active', currentBorrows: 4, maxBooks: 5 },
+   105→  { id: 'mem-010', userId: 'user-110', memberCode: 'LB-2024-010', fullName: 'Mai Thị Bích', email: 'bich.mai@school.edu.vn', memberType: 'teacher', cardExpiry: '2026-06-30', status: 'active', currentBorrows: 3, maxBooks: 10 },
+   106→  { id: 'mem-011', memberCode: 'LB-2024-011', fullName: 'Lê Văn Tuấn', email: 'tuan.le@school.edu.vn', memberType: 'student', cardExpiry: '2025-12-31', status: 'active', currentBorrows: 2, maxBooks: 5 },
+   107→  { id: 'mem-012', memberCode: 'LB-2024-012', fullName: 'Trần Thị Hằng', email: 'hang.tran@school.edu.vn', memberType: 'student', cardExpiry: '2025-12-31', status: 'active', currentBorrows: 0, maxBooks: 5 },
+   108→  { id: 'mem-013', memberCode: 'LB-2024-013', fullName: 'Phạm Văn Thắng', email: 'thang.pham@school.edu.vn', memberType: 'staff', cardExpiry: '2026-06-30', status: 'active', currentBorrows: 1, maxBooks: 7 },
+   109→  { id: 'mem-014', memberCode: 'LB-2024-014', fullName: 'Nguyễn Thị Linh', email: 'linh.nguyen@school.edu.vn', memberType: 'student', cardExpiry: '2025-12-31', status: 'active', currentBorrows: 3, maxBooks: 5 },
+   110→  { id: 'mem-015', memberCode: 'LB-2024-015', fullName: 'Hoàng Văn Nam', email: 'nam.hoang@school.edu.vn', memberType: 'teacher', cardExpiry: '2026-06-30', status: 'active', currentBorrows: 6, maxBooks: 10 },
+   111→]
+   112→
+   113→// ── BookCopies Mock ──────────────────────────────────────────────
+   114→const MOCK_COPIES: BookCopy[] = [
+   115→  { id: 'copy-001', bookId: 'book-001', copyCode: 'QH-00001', condition: 'good', locationId: 'loc-2', locationName: 'Kho B – Tầng 1', isAvailable: true },
+   116→  { id: 'copy-002', bookId: 'book-001', copyCode: 'QH-00002', condition: 'good', locationId: 'loc-2', locationName: 'Kho B – Tầng 1', isAvailable: true },
+   117→  { id: 'copy-003', bookId: 'book-001', copyCode: 'QH-00003', condition: 'fair', locationId: 'loc-2', locationName: 'Kho B – Tầng 1', isAvailable: false },
+   118→  { id: 'copy-004', bookId: 'book-002', copyCode: 'QH-00004', condition: 'good', locationId: 'loc-1', locationName: 'Kho A – Tầng 1', isAvailable: true },
+   119→  { id: 'copy-005', bookId: 'book-002', copyCode: 'QH-00005', condition: 'good', locationId: 'loc-1', locationName: 'Kho A – Tầng 1', isAvailable: false },
+   120→  { id: 'copy-006', bookId: 'book-003', copyCode: 'QH-00006', condition: 'good', locationId: 'loc-1', locationName: 'Kho A – Tầng 1', isAvailable: true },
+   121→  { id: 'copy-007', bookId: 'book-004', copyCode: 'QH-00007', condition: 'good', locationId: 'loc-4', locationName: 'Kho D – Tầng 2', isAvailable: false },
+   122→  { id: 'copy-008', bookId: 'book-005', copyCode: 'QH-00008', condition: 'good', locationId: 'loc-5', locationName: 'Kho E – Tầng 3', isAvailable: true },
+   123→]
+   124→
+   125→// ── Borrow Records Mock ──────────────────────────────────────────
+   126→const MOCK_BORROWS: BorrowRecord[] = [
+   127→  { id: 'borrow-001', memberId: 'mem-001', memberName: 'Nguyễn Thị Lan', copyId: 'copy-003', copyCode: 'QH-00003', bookTitle: 'Lập trình Python cơ bản', borrowedAt: '2026-02-15T08:30:00Z', dueDate: '2026-03-01T23:59:00Z', status: 'overdue', fineAmount: 11000, finePaid: false },
+   128→  { id: 'borrow-002', memberId: 'mem-002', memberName: 'Trần Văn Minh', copyId: 'copy-005', copyCode: 'QH-00005', bookTitle: 'Toán cao cấp A1', borrowedAt: '2026-02-20T09:00:00Z', dueDate: '2026-03-06T23:59:00Z', status: 'overdue', fineAmount: 6000, finePaid: false },
+   129→  { id: 'borrow-003', memberId: 'mem-003', memberName: 'Lê Thị Hoa', copyId: 'copy-007', copyCode: 'QH-00007', bookTitle: 'Vật lý đại cương', borrowedAt: '2026-02-25T10:00:00Z', dueDate: '2026-03-27T23:59:00Z', status: 'borrowed', fineAmount: 0, finePaid: false },
+   130→  { id: 'borrow-004', memberId: 'mem-001', memberName: 'Nguyễn Thị Lan', copyId: 'copy-004', copyCode: 'QH-00004', bookTitle: 'Toán cao cấp A1', borrowedAt: '2026-03-01T08:00:00Z', dueDate: '2026-03-15T23:59:00Z', status: 'borrowed', fineAmount: 0, finePaid: false },
+   131→  { id: 'borrow-005', memberId: 'mem-004', memberName: 'Phạm Đức Long', copyId: 'copy-001', copyCode: 'QH-00001', bookTitle: 'Lập trình Python cơ bản', borrowedAt: '2026-01-10T08:00:00Z', dueDate: '2026-01-24T23:59:00Z', returnedAt: '2026-01-22T14:30:00Z', status: 'returned', fineAmount: 0, finePaid: true },
+   132→  { id: 'borrow-006', memberId: 'mem-005', memberName: 'Hoàng Thanh Mai', copyId: 'copy-006', copyCode: 'QH-00006', bookTitle: 'Kinh tế vĩ mô', borrowedAt: '2026-02-10T09:30:00Z', dueDate: '2026-03-03T23:59:00Z', status: 'overdue', fineAmount: 9000, finePaid: false },
+   133→  { id: 'borrow-007', memberId: 'mem-007', memberName: 'Đặng Văn Hùng', copyId: 'copy-008', copyCode: 'QH-00008', bookTitle: 'Tiếng Anh chuyên ngành IT', borrowedAt: '2026-03-05T08:00:00Z', dueDate: '2026-04-04T23:59:00Z', status: 'borrowed', fineAmount: 0, finePaid: false },
+   134→  { id: 'borrow-008', memberId: 'mem-009', memberName: 'Ngô Quang Khải', copyId: 'copy-002', copyCode: 'QH-00002', bookTitle: 'Lập trình Python cơ bản', borrowedAt: '2026-03-08T09:00:00Z', dueDate: '2026-03-22T23:59:00Z', status: 'borrowed', fineAmount: 0, finePaid: false },
+   135→  { id: 'borrow-009', memberId: 'mem-010', memberName: 'Mai Thị Bích', copyId: 'copy-004', copyCode: 'QH-00004', bookTitle: 'Toán cao cấp A1', borrowedAt: '2025-12-01T08:00:00Z', dueDate: '2025-12-31T23:59:00Z', returnedAt: '2025-12-28T10:00:00Z', status: 'returned', fineAmount: 0, finePaid: true },
+   136→  { id: 'borrow-010', memberId: 'mem-011', memberName: 'Lê Văn Tuấn', copyId: 'copy-001', copyCode: 'QH-00001', bookTitle: 'Lập trình Python cơ bản', borrowedAt: '2026-01-20T09:00:00Z', dueDate: '2026-02-03T23:59:00Z', returnedAt: '2026-02-01T11:00:00Z', status: 'returned', fineAmount: 0, finePaid: true },
+   137→]
+   138→
+   139→// ── News Articles Mock ───────────────────────────────────────────
+   140→const MOCK_NEWS: NewsArticle[] = [
+   141→  { id: 'news-001', title: 'Thư viện mở cửa xuyên tết 2026', slug: 'thu-vien-mo-cua-xuyen-tet-2026', content: '<p>Thư viện trường sẽ mở cửa phục vụ bạn đọc xuyên suốt kỳ nghỉ tết nguyên đán 2026. Thời gian phục vụ: 8:00 - 17:00 tất cả các ngày trong tuần kể cả thứ Bảy và Chủ Nhật.</p><p>Đặc biệt, trong dịp tết, thư viện sẽ tổ chức nhiều hoạt động văn hóa đọc sách thú vị dành cho học sinh và cán bộ giáo viên.</p>', coverUrl: undefined, publishedAt: '2026-01-15T08:00:00Z', author: 'Ban Thư viện', tags: ['thư viện', 'tết', 'thông báo'] },
+   142→  { id: 'news-002', title: 'Bổ sung 500 đầu sách mới học kỳ 2', slug: 'bo-sung-500-dau-sach-moi-hoc-ky-2', content: '<p>Thư viện vui mừng thông báo đã bổ sung hơn 500 đầu sách mới cho học kỳ 2 năm học 2025-2026. Bao gồm giáo trình, sách tham khảo và tài liệu kỹ thuật mới nhất.</p>', coverUrl: undefined, publishedAt: '2026-02-01T09:00:00Z', author: 'Ban Thư viện', tags: ['sách mới', 'học kỳ 2'] },
+   143→  { id: 'news-003', title: 'Hội thảo Văn hóa đọc tháng 3/2026', slug: 'hoi-thao-van-hoa-doc-thang-3-2026', content: '<p>Nhân Ngày sách Việt Nam 21/4, thư viện tổ chức hội thảo về văn hóa đọc với sự tham gia của các chuyên gia giáo dục hàng đầu.</p>', coverUrl: undefined, publishedAt: '2026-03-01T10:00:00Z', author: 'Ban Thư viện', tags: ['sự kiện', 'văn hóa đọc'] },
+   144→  { id: 'news-004', title: 'Triển khai hệ thống mượn trả tự động', slug: 'trien-khai-he-thong-muon-tra-tu-dong', content: '<p>Thư viện chính thức đưa vào vận hành hệ thống mượn trả tự động với công nghệ mã vạch và RFID, giúp rút ngắn thời gian xử lý xuống còn 1-2 phút/lượt.</p>', coverUrl: undefined, publishedAt: '2026-02-20T08:00:00Z', author: 'Ban Thư viện', tags: ['công nghệ', 'tự động hóa'] },
+   145→  { id: 'news-005', title: 'Thông báo về chính sách phí phạt mới', slug: 'thong-bao-chinh-sach-phi-phat-moi', content: '<p>Kể từ ngày 01/03/2026, mức phí phạt trả sách trễ được điều chỉnh nhằm khuyến khích ý thức trả sách đúng hạn của bạn đọc.</p>', coverUrl: undefined, publishedAt: '2026-02-25T09:00:00Z', author: 'Ban Thư viện', tags: ['thông báo', 'chính sách'] },
+   146→]
+   147→
+   148→// ── Library Stats Mock ───────────────────────────────────────────
+   149→const MOCK_STATS: LibraryStats = {
+   150→  totalBooks: 3420,
+   151→  availableBooks: 2145,
+   152→  totalMembers: 865,
+   153→  borrowsThisMonth: 248,
+   154→}
+   155→
+   156→// ── Portal Contents Mock ─────────────────────────────────────────
+   157→const MOCK_PORTAL_CONTENTS: PortalContent[] = [
+   158→  { id: 'pc-1', title: 'Giới thiệu về Thư viện', type: 'introduction', content: '<p>Thư viện trường là trung tâm học liệu lớn nhất trong khu vực, với hơn 50.000 đầu sách và hàng nghìn tài liệu kỹ thuật số.</p>', isActive: true, displayOrder: 1, updatedAt: '2026-01-10T08:00:00Z' },
+   159→  { id: 'pc-2', title: 'Thông tin liên hệ', type: 'contact', content: '<p>Địa chỉ: Tòa nhà A, Tầng 1-3<br/>Điện thoại: 028.1234.5678<br/>Email: library@school.edu.vn<br/>Giờ làm việc: 7:30 – 17:30, Thứ 2 – Thứ 7</p>', isActive: true, displayOrder: 2, updatedAt: '2026-01-15T08:00:00Z' },
+   160→  { id: 'pc-3', title: 'Nội quy thư viện', type: 'regulation', content: '<p>1. Giữ trật tự, im lặng trong phòng đọc sách.<br/>2. Không mang đồ ăn, thức uống vào thư viện.<br/>3. Tắt hoặc chuyển điện thoại sang chế độ im lặng.<br/>4. Bảo quản sách cẩn thận, không làm hỏng hoặc mất sách.</p>', isActive: true, displayOrder: 3, updatedAt: '2026-02-01T08:00:00Z' },
+   161→  { id: 'pc-4', title: 'Lịch phục vụ', type: 'schedule', content: '<p>Thứ 2 – Thứ 6: 7:30 – 17:30<br/>Thứ 7: 8:00 – 12:00<br/>Chủ Nhật: Nghỉ<br/>Ngày lễ: Theo thông báo</p>', isActive: true, displayOrder: 4, updatedAt: '2026-02-01T08:00:00Z' },
+   162→]
+   163→
+   164→// ── Portal News Mock ─────────────────────────────────────────────
+   165→const MOCK_PORTAL_NEWS: PortalNewsItem[] = [
+   166→  { id: 'pn-1', title: 'Khai trương phòng đọc tự học 24/7', slug: 'khai-truong-phong-doc-tu-hoc-24-7', category: 'news', publishDate: '2026-03-01T08:00:00Z', author: 'Ban Thư viện', summary: 'Phòng đọc tự học mở 24/7 với 50 chỗ ngồi, wifi tốc độ cao và máy tính đa năng.', content: '<p>Nhằm đáp ứng nhu cầu học tập ngày càng cao của học sinh sinh viên, thư viện đã hoàn thành nâng cấp phòng đọc tự học với đầy đủ tiện nghi hiện đại.</p>', thumbnailUrl: undefined, status: 'published' },
+   167→  { id: 'pn-2', title: 'Sự kiện: Ngày Sách Việt Nam 21/4/2026', slug: 'su-kien-ngay-sach-viet-nam-2026', category: 'event', publishDate: '2026-03-10T09:00:00Z', author: 'Ban Thư viện', summary: 'Thư viện tổ chức nhiều hoạt động đặc sắc chào mừng Ngày Sách và Văn hóa đọc Việt Nam.', content: '<p>Các hoạt động bao gồm: Triển lãm sách, Cuộc thi đọc sách hay, Gặp gỡ tác giả và nhiều phần quà hấp dẫn.</p>', thumbnailUrl: undefined, status: 'published' },
+   168→  { id: 'pn-3', title: 'Thông báo: Bảo trì hệ thống OPAC', slug: 'thong-bao-bao-tri-he-thong-opac', category: 'announcement', publishDate: '2026-03-08T08:00:00Z', author: 'Ban Thư viện', summary: 'Hệ thống OPAC sẽ tạm ngừng hoạt động để bảo trì vào ngày 15/03/2026.', content: '<p>Thời gian bảo trì: 22:00 ngày 15/03 đến 6:00 ngày 16/03/2026. Xin lỗi về sự bất tiện này.</p>', thumbnailUrl: undefined, status: 'published' },
+   169→  { id: 'pn-4', title: 'Hướng dẫn sử dụng tài nguyên điện tử', slug: 'huong-dan-su-dung-tai-nguyen-dien-tu', category: 'news', publishDate: '2026-02-20T09:00:00Z', author: 'Ban Thư viện', summary: 'Hướng dẫn toàn diện cách truy cập và sử dụng kho tài nguyên số của thư viện.', content: '<p>Tài nguyên số bao gồm: E-books, E-journals, Video lectures và nhiều hơn nữa. Bạn đọc có thể truy cập từ bất kỳ đâu với tài khoản thư viện.</p>', thumbnailUrl: undefined, status: 'draft' },
+   170→]
+   171→
+   172→// ── EDocuments Mock ──────────────────────────────────────────────
+   173→const MOCK_EDOCS: EDocument[] = [
+   174→  { id: 'edoc-001', title: 'Giáo trình Python Programming', author: 'Nguyễn Văn An', publisher: 'NXB Giáo dục', publishYear: 2023, category: 'Kỹ thuật', docType: 'PDF', coverUrl: undefined, pageCount: 320, description: 'Lập trình Python từ cơ bản đến nâng cao, kèm bài tập thực hành', tags: ['python', 'lập trình', 'kỹ thuật'], isFree: true, fileUrl: '/docs/python-programming.pdf', relatedDocs: [] },
+   175→  { id: 'edoc-002', title: 'Advanced Machine Learning', author: 'Trần Thị Bình', publisher: 'NXB Khoa học', publishYear: 2023, category: 'AI/ML', docType: 'PDF', coverUrl: undefined, pageCount: 450, description: 'Học máy nâng cao: Deep Learning, Neural Networks, NLP', tags: ['machine learning', 'AI', 'deep learning'], isFree: false, fileUrl: '/docs/advanced-ml.pdf', relatedDocs: [] },
+   176→  { id: 'edoc-003', title: 'Microservices Architecture', author: 'Lê Minh Châu', publisher: 'NXB Khoa học', publishYear: 2022, category: 'Kiến trúc phần mềm', docType: 'PDF', coverUrl: undefined, pageCount: 280, description: 'Thiết kế hệ thống microservices hiện đại', tags: ['microservices', 'docker', 'kubernetes'], isFree: false, fileUrl: '/docs/microservices.pdf', relatedDocs: [] },
+   177→  { id: 'edoc-004', title: 'Giáo trình Tiếng Anh TOEIC', author: 'Phạm Đức Duy', publisher: 'NXB Ngoại ngữ', publishYear: 2023, category: 'Ngoại ngữ', docType: 'PDF', coverUrl: undefined, pageCount: 500, description: 'Tài liệu luyện thi TOEIC 700+ toàn diện', tags: ['tiếng Anh', 'TOEIC', 'ngoại ngữ'], isFree: true, fileUrl: '/docs/toeic-prep.pdf', relatedDocs: [] },
+   178→  { id: 'edoc-005', title: 'Bài giảng Toán cao cấp A1', author: 'Hoàng Thu Hà', publisher: 'Trường QH', publishYear: 2024, category: 'Toán học', docType: 'PDF', coverUrl: undefined, pageCount: 200, description: 'Bài giảng giải tích, đại số cho sinh viên năm nhất', tags: ['toán', 'giải tích', 'đại số'], isFree: true, fileUrl: '/docs/calculus-a1.pdf', relatedDocs: [] },
+   179→  { id: 'edoc-006', title: 'Clean Architecture Video Course', author: 'Robert C. Martin', publisher: 'O\'Reilly Media', publishYear: 2022, category: 'Kỹ thuật', docType: 'Video', coverUrl: undefined, pageCount: undefined, description: 'Khóa học video về kiến trúc phần mềm sạch', tags: ['clean architecture', 'design patterns'], isFree: false, fileUrl: '/docs/clean-architecture', relatedDocs: [] },
+   180→  { id: 'edoc-007', title: 'Kinh tế vĩ mô – Bài giảng điện tử', author: 'Lê Minh Châu', publisher: 'NXB Kinh tế', publishYear: 2023, category: 'Kinh tế', docType: 'PDF', coverUrl: undefined, pageCount: 380, description: 'Bài giảng điện tử kinh tế vĩ mô kèm case study', tags: ['kinh tế', 'macro economics'], isFree: true, fileUrl: '/docs/macro-economics.pdf', relatedDocs: [] },
+   181→  { id: 'edoc-008', title: 'Web Development với Next.js', author: 'Nguyễn Tuấn Anh', publisher: 'NXB Khoa học', publishYear: 2024, category: 'Kỹ thuật', docType: 'EPUB', coverUrl: undefined, pageCount: 260, description: 'Xây dựng ứng dụng web full-stack với Next.js 14', tags: ['nextjs', 'react', 'typescript', 'web'], isFree: false, fileUrl: '/docs/nextjs-development.epub', relatedDocs: [] },
+   182→]
+   183→
+   184→// ── Email Settings Mock ──────────────────────────────────────────
+   185→const MOCK_EMAIL_SETTINGS: LibraryEmailSettings = {
+   186→  smtpServer: 'smtp.gmail.com',
+   187→  smtpPort: 587,
+   188→  senderEmail: 'library@school.edu.vn',
+   189→  ccOverdueEmail: 'admin@school.edu.vn',
+   190→  reminderFrequency: 'weekly',
+   191→}
+   192→
+   193→// ── Language Settings Mock ───────────────────────────────────────
+   194→const MOCK_LANG_SETTINGS: LibraryLanguageSettings = {
+   195→  language: 'vi',
+   196→  timezone: 'Asia/Ho_Chi_Minh',
+   197→  dateFormat: 'DD/MM/YYYY',
+   198→  currency: 'VND',
+   199→  fineUnit: 'đồng/ngày',
+   200→}
+   201→
+   202→// ── Classification Systems Mock ──────────────────────────────────
+   203→const MOCK_CLASSIFICATIONS: ClassificationSystem[] = [
+   204→  { id: 'cls-1', code: 'DDC', name: 'Dewey Decimal Classification', description: 'Hệ thống phân loại thập phân Dewey – hệ thống phổ biến nhất thế giới', isActive: true },
+   205→  { id: 'cls-2', code: 'LCC', name: 'Library of Congress Classification', description: 'Hệ thống phân loại của Thư viện Quốc hội Mỹ', isActive: false },
+   206→  { id: 'cls-3', code: 'UDC', name: 'Universal Decimal Classification', description: 'Phân loại thập phân quốc tế', isActive: false },
+   207→  { id: 'cls-4', code: 'VN', name: 'Phân loại Việt Nam', description: 'Hệ thống phân loại tài liệu dùng trong thư viện Việt Nam', isActive: false },
+   208→]
+   209→
+   210→// ── Activity Logs Mock ───────────────────────────────────────────
+   211→const MOCK_ACTIVITY_LOGS: ActivityLog[] = Array.from({ length: 50 }, (_, i) => {
+   212→  const actions = ['create', 'update', 'delete', 'borrow', 'return']
+   213→  const objTypes = ['Book', 'Member', 'BorrowRecord', 'Category', 'Location']
+   214→  const names = ['Nguyễn Văn An', 'Trần Thị Bình', 'Lê Minh Châu', 'Phạm Đức Duy', 'Hoàng Thu Hà']
+   215→  return {
+   216→    id: String(i + 1),
+   217→    timestamp: new Date(2026, 2, 12 - Math.floor(i / 5), 8 + (i % 8), (i * 7) % 60).toISOString(),
+   218→    userId: `U${100 + i}`,
+   219→    userName: names[i % 5]!,
+   220→    action: actions[i % 5]!,
+   221→    objectType: objTypes[i % 5]!,
+   222→    objectName: `${objTypes[i % 5]!} #${i + 1}`,
+   223→    ipAddress: `192.168.1.${100 + (i % 50)}`,
+   224→    userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
+   225→    dataBefore: i % 2 === 0 ? JSON.stringify({ status: 'available', copies: 5 }) : undefined,
+   226→    dataAfter: i % 2 === 0 ? JSON.stringify({ status: 'available', copies: 6 }) : undefined,
+   227→  }
+   228→})
+   229→
+   230→// ── Purchase Orders Mock ─────────────────────────────────────────
+   231→const MOCK_PURCHASE_ORDERS: PurchaseOrder[] = [
+   232→  { id: 'po-01', title: 'Lập trình Python nâng cao', author: 'Nguyễn Văn An', publisher: 'NXB Giáo dục', quantity: 10, estimatedPrice: 150000, reason: 'Bổ sung tài liệu cho chương trình đào tạo CNTT', department: 'Khoa CNTT', requestedBy: 'Trần Thị Bình', requestedAt: '2026-03-01T08:00:00Z', status: 'pending' },
+   233→  { id: 'po-02', title: 'Toán cao cấp A2', author: 'Trần Thị Bình', publisher: 'NXB ĐHQG', quantity: 20, estimatedPrice: 95000, reason: 'Sách cũ đã hết, cần bổ sung', department: 'Khoa Toán', requestedBy: 'Lê Minh Châu', requestedAt: '2026-03-02T09:00:00Z', status: 'approved', reviewNote: 'Đồng ý bổ sung', reviewedBy: 'Nguyễn Văn Giám', reviewedAt: '2026-03-05T10:00:00Z' },
+   234→  { id: 'po-03', title: 'Kinh tế vi mô', author: 'Lê Minh Châu', publisher: 'NXB Kinh tế', quantity: 15, estimatedPrice: 120000, reason: 'Tài liệu học tập bắt buộc học kỳ 2', department: 'Khoa Kinh tế', requestedBy: 'Phạm Đức Duy', requestedAt: '2026-03-03T10:00:00Z', status: 'approved', reviewNote: 'Đã duyệt, chuyển mua ngay', reviewedBy: 'Nguyễn Văn Giám', reviewedAt: '2026-03-06T08:00:00Z' },
+   235→  { id: 'po-04', title: 'Vật lý thực nghiệm', author: 'Phạm Đức Duy', publisher: 'NXB Giáo dục', quantity: 5, estimatedPrice: 180000, reason: 'Tài liệu tham khảo cho phòng thí nghiệm', department: 'Khoa Vật lý', requestedBy: 'Hoàng Thu Hà', requestedAt: '2026-03-04T09:00:00Z', status: 'rejected', reviewNote: 'Đã có tài liệu tương đương trong thư viện', reviewedBy: 'Nguyễn Văn Giám', reviewedAt: '2026-03-07T11:00:00Z' },
+   236→  { id: 'po-05', title: 'Advanced English Grammar', author: 'Raymond Murphy', publisher: 'Cambridge', quantity: 30, estimatedPrice: 200000, reason: 'Bổ sung tài liệu luyện thi IELTS/TOEIC', department: 'Khoa Ngoại ngữ', requestedBy: 'Vũ Quang Minh', requestedAt: '2026-03-05T08:00:00Z', status: 'pending' },
+   237→  { id: 'po-06', title: 'Thuật toán và cấu trúc dữ liệu', author: 'Đỗ Hải Nam', publisher: 'NXB Khoa học', quantity: 8, estimatedPrice: 135000, reason: 'Môn học bắt buộc ngành CNTT', department: 'Khoa CNTT', requestedBy: 'Bùi Lan Anh', requestedAt: '2026-03-06T10:00:00Z', status: 'pending' },
+   238→]
+   239→
+   240→// ── Warehouse Logs Mock ──────────────────────────────────────────
+   241→const MOCK_WAREHOUSE_LOGS: WarehouseLog[] = [
+   242→  { id: 'wl-01', action: 'open', performedBy: 'Nguyễn Văn An', performedAt: '2026-03-12T07:30:00Z', note: 'Mở kho đầu ngày' },
+   243→  { id: 'wl-02', action: 'close', performedBy: 'Trần Thị Bình', performedAt: '2026-03-11T17:30:00Z', note: 'Đóng kho cuối ngày' },
+   244→  { id: 'wl-03', action: 'open', performedBy: 'Nguyễn Văn An', performedAt: '2026-03-11T07:30:00Z', note: 'Mở kho đầu ngày' },
+   245→  { id: 'wl-04', action: 'close', performedBy: 'Trần Thị Bình', performedAt: '2026-03-10T17:30:00Z' },
+   246→  { id: 'wl-05', action: 'open', performedBy: 'Lê Minh Châu', performedAt: '2026-03-10T07:30:00Z' },
+   247→]
+   248→
+   249→// ── Inventory Sessions Mock ──────────────────────────────────────
+   250→const MOCK_INVENTORY_SESSIONS: InventorySession[] = [
+   251→  { id: 'inv-1', name: 'Kiểm kê Q1/2026', startDate: '2026-03-10', endDate: '2026-03-12', scope: 'all', note: 'Kiểm kê toàn bộ kho tàng', status: 'in_progress', totalItems: 500, scannedItems: 320 },
+   252→  { id: 'inv-2', name: 'Kiểm kê kho A – Tháng 2', startDate: '2026-02-15', endDate: '2026-02-17', scope: 'area', note: 'Kiểm kê kho A, tầng 1', status: 'completed', totalItems: 180, scannedItems: 180 },
+   253→  { id: 'inv-3', name: 'Kiểm kê giáo trình HK1/2025', startDate: '2025-11-10', endDate: '2025-11-12', scope: 'category', note: 'Kiểm kê danh mục giáo trình', status: 'completed', totalItems: 250, scannedItems: 250 },
+   254→  { id: 'inv-4', name: 'Kế hoạch kiểm kê HK2/2026', startDate: '2026-06-15', endDate: '2026-06-17', scope: 'all', note: 'Dự kiến kiểm kê cuối học kỳ 2', status: 'draft', totalItems: 0, scannedItems: 0 },
+   255→]
+   256→
+   257→// ── Inventory Items Mock ─────────────────────────────────────────
+   258→const MOCK_INVENTORY_ITEMS: InventoryItem[] = Array.from({ length: 30 }, (_, i) => ({
+   259→  id: String(i + 1),
+   260→  sessionId: 'inv-1',
+   261→  copyCode: `QH-${String(1000 + i).padStart(5, '0')}`,
+   262→  bookTitle: MOCK_BOOKS[i % MOCK_BOOKS.length]!.title,
+   263→  location: `Tầng ${(i % 3) + 1} - Kệ ${String.fromCharCode(65 + (i % 5))}`,
+   264→  scanStatus: i < 15 ? 'scanned' : i < 20 ? 'not_scanned' : i < 25 ? 'missing' : 'damaged',
+   265→  scannedAt: i < 15 ? new Date(2026, 2, 11, 8 + Math.floor(i / 5), (i * 4) % 60).toISOString() : undefined,
+   266→}))
+   267→
+   268→// ── Pending Shelving Items Mock ──────────────────────────────────
+   269→const MOCK_PENDING_SHELVING: PendingShelvingItem[] = [
+   270→  { id: 'ps-01', copyCode: 'QH-NEW-001', bookTitle: 'Lập trình Python nâng cao', quantity: 10, supplier: 'Công ty Sách Giáo dục', receivedAt: '2026-03-10T09:00:00Z', shelfLocation: 'Kho B – Kệ C3' },
+   271→  { id: 'ps-02', copyCode: 'QH-NEW-002', bookTitle: 'Advanced English Grammar', quantity: 30, supplier: 'Nhà sách Fahasa', receivedAt: '2026-03-11T10:00:00Z', shelfLocation: undefined },
+   272→  { id: 'ps-03', copyCode: 'QH-NEW-003', bookTitle: 'Kinh tế vi mô', quantity: 15, supplier: 'Công ty Sách Giáo dục', receivedAt: '2026-03-12T08:00:00Z', shelfLocation: undefined },
+   273→  { id: 'ps-04', copyCode: 'QH-NEW-004', bookTitle: 'Toán cao cấp A2', quantity: 20, supplier: 'NXB ĐHQG', receivedAt: '2026-03-12T09:30:00Z', shelfLocation: 'Kho A – Kệ B2' },
+   274→]
+   275→
+   276→// ── Accession Items Mock ─────────────────────────────────────────
+   277→const MOCK_ACCESSION_ITEMS: AccessionItem[] = [
+   278→  { id: 'acc-01', orderCode: 'PO-2026-01', bookTitle: 'Lập trình Python nâng cao', orderedQuantity: 10, receivedQuantity: 10, condition: 'good', accessionStatus: 'accepted' },
+   279→  { id: 'acc-02', orderCode: 'PO-2026-02', bookTitle: 'Toán cao cấp A2', orderedQuantity: 20, receivedQuantity: 18, condition: 'partial', accessionStatus: 'accepted' },
+   280→  { id: 'acc-03', orderCode: 'PO-2026-03', bookTitle: 'Kinh tế vi mô', orderedQuantity: 15, receivedQuantity: 15, condition: 'good', accessionStatus: 'pending' },
+   281→  { id: 'acc-04', orderCode: 'PO-2026-04', bookTitle: 'Advanced English Grammar', orderedQuantity: 30, receivedQuantity: 28, condition: 'partial', accessionStatus: 'pending' },
+   282→  { id: 'acc-05', orderCode: 'PO-2026-05', bookTitle: 'Vật lý thực nghiệm', orderedQuantity: 5, receivedQuantity: 5, condition: 'damaged', accessionStatus: 'rejected' },
+   283→]
+   284→
+   285→// ─────────────────────────────────────────────────────────────────
+   286→// HELPER: paginate a list
+   287→// ─────────────────────────────────────────────────────────────────
+   288→function paginate<T>(items: T[], page = 1, pageSize = 20): PaginatedResponse<T> {
+   289→  const start = (page - 1) * pageSize
+   290→  return {
+   291→    data: items.slice(start, start + pageSize),
+   292→    total: items.length,
+   293→    page,
+   294→    pageSize,
+   295→  }
+   296→}
+   297→
+   298→// ─────────────────────────────────────────────────────────────────
+   299→// HOOKS
+   300→// ─────────────────────────────────────────────────────────────────
+   301→
+   302→// ── Categories ───────────────────────────────────────────────────
+   303→
+   304→export function useGetCategories() {
+   305→  return useQuery({
+   306→    queryKey: ['library-categories'],
+   307→    queryFn: async () => {
+   308→      try { return await apiFetch<LibraryCategory[]>('/api/library/categories') }
+   309→      catch { return MOCK_CATEGORIES }
+   310→    },
+   311→  })
+   312→}
+   313→
+   314→export function useCreateCategory() {
+   315→  const qc = useQueryClient()
+   316→  return useMutation({
+   317→    mutationFn: (data: Omit<LibraryCategory, 'id' | 'bookCount'>) =>
+   318→      apiFetch<LibraryCategory>('/api/library/categories', {
+   319→        method: 'POST',
+   320→        body: JSON.stringify(data),
+   321→      }),
+   322→    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['library-categories'] }) },
+   323→  })
+   324→}
+   325→
+   326→export function useUpdateCategory() {
+   327→  const qc = useQueryClient()
+   328→  return useMutation({
+   329→    mutationFn: ({ id, ...data }: LibraryCategory) =>
+   330→      apiFetch<LibraryCategory>(`/api/library/categories/${id}`, {
+   331→        method: 'PUT',
+   332→        body: JSON.stringify(data),
+   333→      }),
+   334→    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['library-categories'] }) },
+   335→  })
+   336→}
+   337→
+   338→export function useDeleteCategory() {
+   339→  const qc = useQueryClient()
+   340→  return useMutation({
+   341→    mutationFn: (id: string) =>
+   342→      apiFetch<void>(`/api/library/categories/${id}`, { method: 'DELETE' }),
+   343→    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['library-categories'] }) },
+   344→  })
+   345→}
+   346→
+   347→// ── Locations ────────────────────────────────────────────────────
+   348→
+   349→export function useGetLocations() {
+   350→  return useQuery({
+   351→    queryKey: ['library-locations'],
+   352→    queryFn: async () => {
+   353→      try { return await apiFetch<LibraryLocation[]>('/api/library/locations') }
+   354→      catch { return MOCK_LOCATIONS }
+   355→    },
+   356→  })
+   357→}
+   358→
+   359→export function useCreateLocation() {
+   360→  const qc = useQueryClient()
+   361→  return useMutation({
+   362→    mutationFn: (data: Omit<LibraryLocation, 'id'>) =>
+   363→      apiFetch<LibraryLocation>('/api/library/locations', {
+   364→        method: 'POST',
+   365→        body: JSON.stringify(data),
+   366→      }),
+   367→    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['library-locations'] }) },
+   368→  })
+   369→}
+   370→
+   371→export function useUpdateLocation() {
+   372→  const qc = useQueryClient()
+   373→  return useMutation({
+   374→    mutationFn: ({ id, ...data }: LibraryLocation) =>
+   375→      apiFetch<LibraryLocation>(`/api/library/locations/${id}`, {
+   376→        method: 'PUT',
+   377→        body: JSON.stringify(data),
+   378→      }),
+   379→    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['library-locations'] }) },
+   380→  })
+   381→}
+   382→
+   383→export function useDeleteLocation() {
+   384→  const qc = useQueryClient()
+   385→  return useMutation({
+   386→    mutationFn: (id: string) =>
+   387→      apiFetch<void>(`/api/library/locations/${id}`, { method: 'DELETE' }),
+   388→    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['library-locations'] }) },
+   389→  })
+   390→}
+   391→
+   392→// ── Borrow Rules ─────────────────────────────────────────────────
+   393→
+   394→export function useGetBorrowRules() {
+   395→  return useQuery({
+   396→    queryKey: ['library-borrow-rules'],
+   397→    queryFn: async () => {
+   398→      try { return await apiFetch<BorrowRule[]>('/api/library/borrow-rules') }
+   399→      catch { return MOCK_BORROW_RULES }
+   400→    },
+   401→  })
+   402→}
+   403→
+   404→export function useCreateBorrowRule() {
+   405→  const qc = useQueryClient()
+   406→  return useMutation({
+   407→    mutationFn: (data: Omit<BorrowRule, 'id'>) =>
+   408→      apiFetch<BorrowRule>('/api/library/borrow-rules', {
+   409→        method: 'POST',
+   410→        body: JSON.stringify(data),
+   411→      }),
+   412→    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['library-borrow-rules'] }) },
+   413→  })
+   414→}
+   415→
+   416→export function useUpdateBorrowRule() {
+   417→  const qc = useQueryClient()
+   418→  return useMutation({
+   419→    mutationFn: ({ id, ...data }: BorrowRule) =>
+   420→      apiFetch<BorrowRule>(`/api/library/borrow-rules/${id}`, {
+   421→        method: 'PUT',
+   422→        body: JSON.stringify(data),
+   423→      }),
+   424→    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['library-borrow-rules'] }) },
+   425→  })
+   426→}
+   427→
+   428→export function useDeleteBorrowRule() {
+   429→  const qc = useQueryClient()
+   430→  return useMutation({
+   431→    mutationFn: (id: string) =>
+   432→      apiFetch<void>(`/api/library/borrow-rules/${id}`, { method: 'DELETE' }),
+   433→    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['library-borrow-rules'] }) },
+   434→  })
+   435→}
+   436→
+   437→// ── Books ─────────────────────────────────────────────────────────
+   438→
+   439→export function useGetBooks(params: {
+   440→  search?: string
+   441→  categoryId?: string
+   442→  locationId?: string
+   443→  status?: string
+   444→  page?: number
+   445→  pageSize?: number
+   446→}) {
+   447→  return useQuery({
+   448→    queryKey: ['library-books', params],
+   449→    queryFn: async () => {
+   450→      try {
+   451→        const sp = new URLSearchParams()
+   452→        if (params.search) sp.set('search', params.search)
+   453→        if (params.categoryId) sp.set('categoryId', params.categoryId)
+   454→        if (params.locationId) sp.set('locationId', params.locationId)
+   455→        if (params.status) sp.set('status', params.status)
+   456→        if (params.page) sp.set('page', String(params.page))
+   457→        if (params.pageSize) sp.set('pageSize', String(params.pageSize))
+   458→        return await apiFetch<PaginatedResponse<LibraryBook>>(`/api/library/books?${sp.toString()}`)
+   459→      } catch {
+   460→        let books = [...MOCK_BOOKS]
+   461→        if (params.search) {
+   462→          const q = params.search.toLowerCase()
+   463→          books = books.filter((b) =>
+   464→            b.title.toLowerCase().includes(q) ||
+   465→            b.author.toLowerCase().includes(q) ||
+   466→            b.isbn.includes(q)
+   467→          )
+   468→        }
+   469→        if (params.categoryId) books = books.filter((b) => b.categoryId === params.categoryId)
+   470→        if (params.locationId) books = books.filter((b) => b.locationId === params.locationId)
+   471→        if (params.status) books = books.filter((b) => b.status === params.status)
+   472→        return paginate(books, params.page ?? 1, params.pageSize ?? 20)
+   473→      }
+   474→    },
+   475→  })
+   476→}
+   477→
+   478→export function useGetBook(id: string) {
+   479→  return useQuery({
+   480→    queryKey: ['library-book', id],
+   481→    queryFn: async () => {
+   482→      try { return await apiFetch<LibraryBook>(`/api/library/books/${id}`) }
+   483→      catch { return MOCK_BOOKS.find((b) => b.id === id) ?? MOCK_BOOKS[0]! }
+   484→    },
+   485→    enabled: !!id,
+   486→  })
+   487→}
+   488→
+   489→export function useCreateBook() {
+   490→  const qc = useQueryClient()
+   491→  return useMutation({
+   492→    mutationFn: (data: Omit<LibraryBook, 'id' | 'totalCopies' | 'availableCopies' | 'status' | 'categoryName' | 'locationName'>) =>
+   493→      apiFetch<LibraryBook>('/api/library/books', {
+   494→        method: 'POST',
+   495→        body: JSON.stringify(data),
+   496→      }),
+   497→    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['library-books'] }) },
+   498→  })
+   499→}
+   500→
+   501→export function useUpdateBook() {
+   502→  const qc = useQueryClient()
+   503→  return useMutation({
+   504→    mutationFn: ({ id, ...data }: LibraryBook) =>
+   505→      apiFetch<LibraryBook>(`/api/library/books/${id}`, {
+   506→        method: 'PUT',
+   507→        body: JSON.stringify(data),
+   508→      }),
+   509→    onSuccess: () => {
+   510→      void qc.invalidateQueries({ queryKey: ['library-books'] })
+   511→      void qc.invalidateQueries({ queryKey: ['library-book'] })
+   512→    },
+   513→  })
+   514→}
+   515→
+   516→export function useDeleteBook() {
+   517→  const qc = useQueryClient()
+   518→  return useMutation({
+   519→    mutationFn: (id: string) =>
+   520→      apiFetch<void>(`/api/library/books/${id}`, { method: 'DELETE' }),
+   521→    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['library-books'] }) },
+   522→  })
+   523→}
+   524→
+   525→export function useImportBooks() {
+   526→  const qc = useQueryClient()
+   527→  return useMutation({
+   528→    mutationFn: (file: File) => {
+   529→      const fd = new FormData()
+   530→      fd.append('file', file)
+   531→      return apiFetch<{ imported: number; errors: { row: number; message: string }[] }>(
+   532→        '/api/library/books/import',
+   533→        { method: 'POST', body: fd, headers: {} }
+   534→      )
+   535→    },
+   536→    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['library-books'] }) },
+   537→  })
+   538→}
+   539→
+   540→// ── Copies ────────────────────────────────────────────────────────
+   541→
+   542→export function useGetBookCopies(bookId: string) {
+   543→  return useQuery({
+   544→    queryKey: ['library-copies', bookId],
+   545→    queryFn: async () => {
+   546→      try { return await apiFetch<BookCopy[]>(`/api/library/books/${bookId}/copies`) }
+   547→      catch { return MOCK_COPIES.filter((c) => c.bookId === bookId) }
+   548→    },
+   549→    enabled: !!bookId,
+   550→  })
+   551→}
+   552→
+   553→export function useCreateCopy() {
+   554→  const qc = useQueryClient()
+   555→  return useMutation({
+   556→    mutationFn: (data: { bookId: string; copyCode: string; condition: string; locationId?: string }) =>
+   557→      apiFetch<BookCopy>(`/api/library/books/${data.bookId}/copies`, {
+   558→        method: 'POST',
+   559→        body: JSON.stringify(data),
+   560→      }),
+   561→    onSuccess: () => {
+   562→      void qc.invalidateQueries({ queryKey: ['library-copies'] })
+   563→      void qc.invalidateQueries({ queryKey: ['library-books'] })
+   564→    },
+   565→  })
+   566→}
+   567→
+   568→export function useUpdateCopy() {
+   569→  const qc = useQueryClient()
+   570→  return useMutation({
+   571→    mutationFn: ({ id, bookId, ...data }: BookCopy) =>
+   572→      apiFetch<BookCopy>(`/api/library/copies/${id}`, {
+   573→        method: 'PUT',
+   574→        body: JSON.stringify(data),
+   575→      }),
+   576→    onSuccess: () => {
+   577→      void qc.invalidateQueries({ queryKey: ['library-copies'] })
+   578→      void qc.invalidateQueries({ queryKey: ['library-books'] })
+   579→    },
+   580→  })
+   581→}
+   582→
+   583→export function useDeleteCopy() {
+   584→  const qc = useQueryClient()
+   585→  return useMutation({
+   586→    mutationFn: (id: string) =>
+   587→      apiFetch<void>(`/api/library/copies/${id}`, { method: 'DELETE' }),
+   588→    onSuccess: () => {
+   589→      void qc.invalidateQueries({ queryKey: ['library-copies'] })
+   590→      void qc.invalidateQueries({ queryKey: ['library-books'] })
+   591→    },
+   592→  })
+   593→}
+   594→
+   595→// ── Members ───────────────────────────────────────────────────────
+   596→
+   597→export function useGetMembers(params: {
+   598→  search?: string
+   599→  memberType?: string
+   600→  status?: string
+   601→  page?: number
+   602→  pageSize?: number
+   603→}) {
+   604→  return useQuery({
+   605→    queryKey: ['library-members', params],
+   606→    queryFn: async () => {
+   607→      try {
+   608→        const sp = new URLSearchParams()
+   609→        if (params.search) sp.set('search', params.search)
+   610→        if (params.memberType) sp.set('memberType', params.memberType)
+   611→        if (params.status) sp.set('status', params.status)
+   612→        if (params.page) sp.set('page', String(params.page))
+   613→        if (params.pageSize) sp.set('pageSize', String(params.pageSize))
+   614→        return await apiFetch<PaginatedResponse<LibraryMember>>(`/api/library/members?${sp.toString()}`)
+   615→      } catch {
+   616→        let members = [...MOCK_MEMBERS]
+   617→        if (params.search) {
+   618→          const q = params.search.toLowerCase()
+   619→          members = members.filter((m) =>
+   620→            m.fullName.toLowerCase().includes(q) ||
+   621→            m.memberCode.toLowerCase().includes(q) ||
+   622→            (m.email ?? '').toLowerCase().includes(q)
+   623→          )
+   624→        }
+   625→        if (params.memberType) members = members.filter((m) => m.memberType === params.memberType)
+   626→        if (params.status) members = members.filter((m) => m.status === params.status)
+   627→        return paginate(members, params.page ?? 1, params.pageSize ?? 20)
+   628→      }
+   629→    },
+   630→  })
+   631→}
+   632→
+   633→export function useGetMember(id: string) {
+   634→  return useQuery({
+   635→    queryKey: ['library-member', id],
+   636→    queryFn: async () => {
+   637→      try { return await apiFetch<LibraryMember>(`/api/library/members/${id}`) }
+   638→      catch { return MOCK_MEMBERS.find((m) => m.id === id) ?? MOCK_MEMBERS[0]! }
+   639→    },
+   640→    enabled: !!id,
+   641→  })
+   642→}
+   643→
+   644→export function useCreateMember() {
+   645→  const qc = useQueryClient()
+   646→  return useMutation({
+   647→    mutationFn: (data: Omit<LibraryMember, 'id' | 'currentBorrows'>) =>
+   648→      apiFetch<LibraryMember>('/api/library/members', {
+   649→        method: 'POST',
+   650→        body: JSON.stringify(data),
+   651→      }),
+   652→    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['library-members'] }) },
+   653→  })
+   654→}
+   655→
+   656→export function useUpdateMember() {
+   657→  const qc = useQueryClient()
+   658→  return useMutation({
+   659→    mutationFn: ({ id, ...data }: LibraryMember) =>
+   660→      apiFetch<LibraryMember>(`/api/library/members/${id}`, {
+   661→        method: 'PUT',
+   662→        body: JSON.stringify(data),
+   663→      }),
+   664→    onSuccess: () => {
+   665→      void qc.invalidateQueries({ queryKey: ['library-members'] })
+   666→      void qc.invalidateQueries({ queryKey: ['library-member'] })
+   667→    },
+   668→  })
+   669→}
+   670→
+   671→export function useDeleteMember() {
+   672→  const qc = useQueryClient()
+   673→  return useMutation({
+   674→    mutationFn: (id: string) =>
+   675→      apiFetch<void>(`/api/library/members/${id}`, { method: 'DELETE' }),
+   676→    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['library-members'] }) },
+   677→  })
+   678→}
+   679→
+   680→// ── Borrow / Circulation ──────────────────────────────────────────
+   681→
+   682→export function useGetBorrows(params: {
+   683→  status?: string
+   684→  memberId?: string
+   685→  overdue?: boolean
+   686→  page?: number
+   687→  pageSize?: number
+   688→}) {
+   689→  return useQuery({
+   690→    queryKey: ['library-borrows', params],
+   691→    queryFn: async () => {
+   692→      try {
+   693→        const sp = new URLSearchParams()
+   694→        if (params.status) sp.set('status', params.status)
+   695→        if (params.memberId) sp.set('memberId', params.memberId)
+   696→        if (params.overdue) sp.set('overdue', 'true')
+   697→        if (params.page) sp.set('page', String(params.page))
+   698→        if (params.pageSize) sp.set('pageSize', String(params.pageSize))
+   699→        return await apiFetch<PaginatedResponse<BorrowRecord>>(`/api/library/borrows?${sp.toString()}`)
+   700→      } catch {
+   701→        let borrows = [...MOCK_BORROWS]
+   702→        if (params.status) borrows = borrows.filter((b) => b.status === params.status)
+   703→        if (params.overdue) borrows = borrows.filter((b) => b.status === 'overdue')
+   704→        if (params.memberId) borrows = borrows.filter((b) => b.memberId === params.memberId)
+   705→        return paginate(borrows, params.page ?? 1, params.pageSize ?? 20)
+   706→      }
+   707→    },
+   708→  })
+   709→}
+   710→
+   711→export function useCreateBorrow() {
+   712→  const qc = useQueryClient()
+   713→  return useMutation({
+   714→    mutationFn: (data: { memberId: string; copyId: string; dueDate?: string }) =>
+   715→      apiFetch<BorrowRecord>('/api/library/borrows', {
+   716→        method: 'POST',
+   717→        body: JSON.stringify(data),
+   718→      }),
+   719→    onSuccess: () => {
+   720→      void qc.invalidateQueries({ queryKey: ['library-borrows'] })
+   721→      void qc.invalidateQueries({ queryKey: ['library-members'] })
+   722→      void qc.invalidateQueries({ queryKey: ['library-copies'] })
+   723→    },
+   724→  })
+   725→}
+   726→
+   727→export function useReturnBook() {
+   728→  const qc = useQueryClient()
+   729→  return useMutation({
+   730→    mutationFn: (data: { copyId: string; condition?: string; note?: string; finePaid?: boolean }) =>
+   731→      apiFetch<BorrowRecord>('/api/library/borrows/return', {
+   732→        method: 'PUT',
+   733→        body: JSON.stringify(data),
+   734→      }),
+   735→    onSuccess: () => {
+   736→      void qc.invalidateQueries({ queryKey: ['library-borrows'] })
+   737→      void qc.invalidateQueries({ queryKey: ['library-members'] })
+   738→      void qc.invalidateQueries({ queryKey: ['library-copies'] })
+   739→    },
+   740→  })
+   741→}
+   742→
+   743→export function useRenewBorrow() {
+   744→  const qc = useQueryClient()
+   745→  return useMutation({
+   746→    mutationFn: (data: { borrowId: string; newDueDate?: string }) =>
+   747→      apiFetch<BorrowRecord>(`/api/library/borrows/${data.borrowId}/renew`, {
+   748→        method: 'PUT',
+   749→        body: JSON.stringify(data),
+   750→      }),
+   751→    onSuccess: () => {
+   752→      void qc.invalidateQueries({ queryKey: ['library-borrows'] })
+   753→    },
+   754→  })
+   755→}
+   756→
+   757→// ── OPAC (Public) ─────────────────────────────────────────────────
+   758→
+   759→export function useSearchOPAC(params: {
+   760→  q?: string
+   761→  categoryId?: string
+   762→  author?: string
+   763→  yearFrom?: number
+   764→  yearTo?: number
+   765→  available?: boolean
+   766→  page?: number
+   767→  pageSize?: number
+   768→}) {
+   769→  return useQuery({
+   770→    queryKey: ['opac-search', params],
+   771→    queryFn: async () => {
+   772→      try {
+   773→        const sp = new URLSearchParams()
+   774→        if (params.q) sp.set('q', params.q)
+   775→        if (params.categoryId) sp.set('categoryId', params.categoryId)
+   776→        if (params.author) sp.set('author', params.author)
+   777→        if (params.yearFrom) sp.set('yearFrom', String(params.yearFrom))
+   778→        if (params.yearTo) sp.set('yearTo', String(params.yearTo))
+   779→        if (params.available) sp.set('available', 'true')
+   780→        if (params.page) sp.set('page', String(params.page))
+   781→        if (params.pageSize) sp.set('pageSize', String(params.pageSize))
+   782→        return await apiFetch<PaginatedResponse<LibraryBook>>(`/api/library/opac/search?${sp.toString()}`)
+   783→      } catch {
+   784→        let books = [...MOCK_BOOKS]
+   785→        if (params.q) {
+   786→          const q = params.q.toLowerCase()
+   787→          books = books.filter((b) =>
+   788→            b.title.toLowerCase().includes(q) ||
+   789→            b.author.toLowerCase().includes(q) ||
+   790→            b.isbn.includes(q) ||
+   791→            (b.description ?? '').toLowerCase().includes(q)
+   792→          )
+   793→        }
+   794→        if (params.categoryId) books = books.filter((b) => b.categoryId === params.categoryId)
+   795→        if (params.author) books = books.filter((b) => b.author.toLowerCase().includes(params.author!.toLowerCase()))
+   796→        if (params.yearFrom) books = books.filter((b) => (b.publishYear ?? 0) >= params.yearFrom!)
+   797→        if (params.yearTo) books = books.filter((b) => (b.publishYear ?? 9999) <= params.yearTo!)
+   798→        if (params.available) books = books.filter((b) => b.availableCopies > 0)
+   799→        return paginate(books, params.page ?? 1, params.pageSize ?? 20)
+   800→      }
+   801→    },
+   802→  })
+   803→}
+   804→
+   805→export function useGetBookDetail(bookId: string) {
+   806→  return useQuery({
+   807→    queryKey: ['opac-book', bookId],
+   808→    queryFn: async () => {
+   809→      try {
+   810→        return await apiFetch<LibraryBook & { copies: BookCopy[] }>(`/api/library/opac/books/${bookId}`)
+   811→      } catch {
+   812→        const book = MOCK_BOOKS.find((b) => b.id === bookId) ?? MOCK_BOOKS[0]!
+   813→        const copies = MOCK_COPIES.filter((c) => c.bookId === bookId)
+   814→        return { ...book, copies }
+   815→      }
+   816→    },
+   817→    enabled: !!bookId,
+   818→  })
+   819→}
+   820→
+   821→// ── News ──────────────────────────────────────────────────────────
+   822→
+   823→export function useGetNews(params?: { page?: number; pageSize?: number }) {
+   824→  return useQuery({
+   825→    queryKey: ['library-news', params],
+   826→    queryFn: async () => {
+   827→      try {
+   828→        const sp = new URLSearchParams()
+   829→        if (params?.page) sp.set('page', String(params.page))
+   830→        if (params?.pageSize) sp.set('pageSize', String(params.pageSize))
+   831→        return await apiFetch<PaginatedResponse<NewsArticle>>(`/api/library/news?${sp.toString()}`)
+   832→      } catch {
+   833→        return paginate(MOCK_NEWS, params?.page ?? 1, params?.pageSize ?? 10)
+   834→      }
+   835→    },
+   836→  })
+   837→}
+   838→
+   839→export function useGetNewsArticle(slug: string) {
+   840→  return useQuery({
+   841→    queryKey: ['library-news', slug],
+   842→    queryFn: async () => {
+   843→      try { return await apiFetch<NewsArticle>(`/api/library/news/${slug}`) }
+   844→      catch { return MOCK_NEWS.find((n) => n.slug === slug) ?? MOCK_NEWS[0]! }
+   845→    },
+   846→    enabled: !!slug,
+   847→  })
+   848→}
+   849→
+   850→// ── Library Stats ─────────────────────────────────────────────────
+   851→
+   852→export function useGetLibraryStats() {
+   853→  return useQuery({
+   854→    queryKey: ['library-stats'],
+   855→    queryFn: async () => {
+   856→      try { return await apiFetch<LibraryStats>('/api/library/stats') }
+   857→      catch { return MOCK_STATS }
+   858→    },
+   859→  })
+   860→}
+   861→
+   862→// ── Portal Content (Admin CMS) ────────────────────────────────────
+   863→
+   864→export function useGetPortalContents() {
+   865→  return useQuery({
+   866→    queryKey: ['portal-contents'],
+   867→    queryFn: async () => {
+   868→      try { return await apiFetch<PortalContent[]>('/api/library/portal-content') }
+   869→      catch { return MOCK_PORTAL_CONTENTS }
+   870→    },
+   871→  })
+   872→}
+   873→
+   874→export function useGetPortalContent(id: string) {
+   875→  return useQuery({
+   876→    queryKey: ['portal-content', id],
+   877→    queryFn: async () => {
+   878→      try { return await apiFetch<PortalContent>(`/api/library/portal-content/${id}`) }
+   879→      catch { return MOCK_PORTAL_CONTENTS.find((c) => c.id === id) ?? MOCK_PORTAL_CONTENTS[0]! }
+   880→    },
+   881→    enabled: !!id,
+   882→  })
+   883→}
+   884→
+   885→export function useCreatePortalContent() {
+   886→  const qc = useQueryClient()
+   887→  return useMutation({
+   888→    mutationFn: (data: Omit<PortalContent, 'id' | 'updatedAt'>) =>
+   889→      apiFetch<PortalContent>('/api/library/portal-content', {
+   890→        method: 'POST',
+   891→        body: JSON.stringify(data),
+   892→      }),
+   893→    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['portal-contents'] }) },
+   894→  })
+   895→}
+   896→
+   897→export function useUpdatePortalContent() {
+   898→  const qc = useQueryClient()
+   899→  return useMutation({
+   900→    mutationFn: ({ id, ...data }: PortalContent) =>
+   901→      apiFetch<PortalContent>(`/api/library/portal-content/${id}`, {
+   902→        method: 'PUT',
+   903→        body: JSON.stringify(data),
+   904→      }),
+   905→    onSuccess: () => {
+   906→      void qc.invalidateQueries({ queryKey: ['portal-contents'] })
+   907→      void qc.invalidateQueries({ queryKey: ['portal-content'] })
+   908→    },
+   909→  })
+   910→}
+   911→
+   912→export function useDeletePortalContent() {
+   913→  const qc = useQueryClient()
+   914→  return useMutation({
+   915→    mutationFn: (id: string) =>
+   916→      apiFetch<void>(`/api/library/portal-content/${id}`, { method: 'DELETE' }),
+   917→    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['portal-contents'] }) },
+   918→  })
+   919→}
+   920→
+   921→// ── Portal News (Admin CMS) ───────────────────────────────────────
+   922→
+   923→export function useGetPortalNews(params?: { page?: number; pageSize?: number }) {
+   924→  return useQuery({
+   925→    queryKey: ['portal-news', params],
+   926→    queryFn: async () => {
+   927→      try {
+   928→        const sp = new URLSearchParams()
+   929→        if (params?.page) sp.set('page', String(params.page))
+   930→        if (params?.pageSize) sp.set('pageSize', String(params.pageSize))
+   931→        return await apiFetch<PaginatedResponse<PortalNewsItem>>(`/api/library/portal-news?${sp.toString()}`)
+   932→      } catch {
+   933→        return paginate(MOCK_PORTAL_NEWS, params?.page ?? 1, params?.pageSize ?? 10)
+   934→      }
+   935→    },
+   936→  })
+   937→}
+   938→
+   939→export function useGetPortalNewsItem(id: string) {
+   940→  return useQuery({
+   941→    queryKey: ['portal-news-item', id],
+   942→    queryFn: async () => {
+   943→      try { return await apiFetch<PortalNewsItem>(`/api/library/portal-news/${id}`) }
+   944→      catch { return MOCK_PORTAL_NEWS.find((n) => n.id === id) ?? MOCK_PORTAL_NEWS[0]! }
+   945→    },
+   946→    enabled: !!id,
+   947→  })
+   948→}
+   949→
+   950→export function useCreatePortalNews() {
+   951→  const qc = useQueryClient()
+   952→  return useMutation({
+   953→    mutationFn: (data: Omit<PortalNewsItem, 'id'>) =>
+   954→      apiFetch<PortalNewsItem>('/api/library/portal-news', {
+   955→        method: 'POST',
+   956→        body: JSON.stringify(data),
+   957→      }),
+   958→    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['portal-news'] }) },
+   959→  })
+   960→}
+   961→
+   962→export function useUpdatePortalNews() {
+   963→  const qc = useQueryClient()
+   964→  return useMutation({
+   965→    mutationFn: ({ id, ...data }: PortalNewsItem) =>
+   966→      apiFetch<PortalNewsItem>(`/api/library/portal-news/${id}`, {
+   967→        method: 'PUT',
+   968→        body: JSON.stringify(data),
+   969→      }),
+   970→    onSuccess: () => {
+   971→      void qc.invalidateQueries({ queryKey: ['portal-news'] })
+   972→      void qc.invalidateQueries({ queryKey: ['portal-news-item'] })
+   973→    },
+   974→  })
+   975→}
+   976→
+   977→export function useDeletePortalNews() {
+   978→  const qc = useQueryClient()
+   979→  return useMutation({
+   980→    mutationFn: (id: string) =>
+   981→      apiFetch<void>(`/api/library/portal-news/${id}`, { method: 'DELETE' }),
+   982→    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['portal-news'] }) },
+   983→  })
+   984→}
+   985→
+   986→// ── E-Documents (Portal) ──────────────────────────────────────────
+   987→
+   988→export function useGetEDocuments(params?: {
+   989→  search?: string
+   990→  category?: string
+   991→  year?: number
+   992→  page?: number
+   993→  pageSize?: number
+   994→}) {
+   995→  return useQuery({
+   996→    queryKey: ['edocuments', params],
+   997→    queryFn: async () => {
+   998→      try {
+   999→        const sp = new URLSearchParams()
+  1000→        if (params?.search) sp.set('search', params.search)
+  1001→        if (params?.category) sp.set('category', params.category)
+  1002→        if (params?.year) sp.set('year', String(params.year))
+  1003→        if (params?.page) sp.set('page', String(params.page))
+  1004→        if (params?.pageSize) sp.set('pageSize', String(params.pageSize))
+  1005→        return await apiFetch<PaginatedResponse<EDocument>>(`/api/library/edocs?${sp.toString()}`)
+  1006→      } catch {
+  1007→        let docs = [...MOCK_EDOCS]
+  1008→        if (params?.search) {
+  1009→          const q = params.search.toLowerCase()
+  1010→          docs = docs.filter((d) =>
+  1011→            d.title.toLowerCase().includes(q) ||
+  1012→            d.author.toLowerCase().includes(q) ||
+  1013→            (d.tags ?? []).some((t) => t.toLowerCase().includes(q))
+  1014→          )
+  1015→        }
+  1016→        if (params?.category) docs = docs.filter((d) => d.category === params.category)
+  1017→        if (params?.year) docs = docs.filter((d) => d.publishYear === params.year)
+  1018→        return paginate(docs, params?.page ?? 1, params?.pageSize ?? 12)
+  1019→      }
+  1020→    },
+  1021→  })
+  1022→}
+  1023→
+  1024→export function useGetEDocument(id: string) {
+  1025→  return useQuery({
+  1026→    queryKey: ['edocument', id],
+  1027→    queryFn: async () => {
+  1028→      try { return await apiFetch<EDocument>(`/api/library/edocs/${id}`) }
+  1029→      catch { return MOCK_EDOCS.find((d) => d.id === id) ?? MOCK_EDOCS[0]! }
+  1030→    },
+  1031→    enabled: !!id,
+  1032→  })
+  1033→}
+  1034→
+  1035→// ── Email Settings ────────────────────────────────────────────────
+  1036→
+  1037→export function useGetEmailSettings() {
+  1038→  return useQuery({
+  1039→    queryKey: ['library-email-settings'],
+  1040→    queryFn: async () => {
+  1041→      try { return await apiFetch<LibraryEmailSettings>('/api/library/settings/email') }
+  1042→      catch { return MOCK_EMAIL_SETTINGS }
+  1043→    },
+  1044→  })
+  1045→}
+  1046→
+  1047→export function useUpdateEmailSettings() {
+  1048→  const qc = useQueryClient()
+  1049→  return useMutation({
+  1050→    mutationFn: (data: LibraryEmailSettings) =>
+  1051→      apiFetch<LibraryEmailSettings>('/api/library/settings/email', {
+  1052→        method: 'PUT',
+  1053→        body: JSON.stringify(data),
+  1054→      }),
+  1055→    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['library-email-settings'] }) },
+  1056→  })
+  1057→}
+  1058→
+  1059→// ── Language Settings ─────────────────────────────────────────────
+  1060→
+  1061→export function useGetLanguageSettings() {
+  1062→  return useQuery({
+  1063→    queryKey: ['library-language-settings'],
+  1064→    queryFn: async () => {
+  1065→      try { return await apiFetch<LibraryLanguageSettings>('/api/library/settings/language') }
+  1066→      catch { return MOCK_LANG_SETTINGS }
+  1067→    },
+  1068→  })
+  1069→}
+  1070→
+  1071→export function useUpdateLanguageSettings() {
+  1072→  const qc = useQueryClient()
+  1073→  return useMutation({
+  1074→    mutationFn: (data: LibraryLanguageSettings) =>
+  1075→      apiFetch<LibraryLanguageSettings>('/api/library/settings/language', {
+  1076→        method: 'PUT',
+  1077→        body: JSON.stringify(data),
+  1078→      }),
+  1079→    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['library-language-settings'] }) },
+  1080→  })
+  1081→}
+  1082→
+  1083→// ── Classification Systems ────────────────────────────────────────
+  1084→
+  1085→export function useGetClassifications() {
+  1086→  return useQuery({
+  1087→    queryKey: ['library-classifications'],
+  1088→    queryFn: async () => {
+  1089→      try { return await apiFetch<ClassificationSystem[]>('/api/library/settings/classification') }
+  1090→      catch { return MOCK_CLASSIFICATIONS }
+  1091→    },
+  1092→  })
+  1093→}
+  1094→
+  1095→export function useUpdateClassification() {
+  1096→  const qc = useQueryClient()
+  1097→  return useMutation({
+  1098→    mutationFn: ({ id, ...data }: ClassificationSystem) =>
+  1099→      apiFetch<ClassificationSystem>(`/api/library/settings/classification/${id}`, {
+  1100→        method: 'PUT',
+  1101→        body: JSON.stringify(data),
+  1102→      }),
+  1103→    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['library-classifications'] }) },
+  1104→  })
+  1105→}
+  1106→
+  1107→// ── Activity Logs ─────────────────────────────────────────────────
+  1108→
+  1109→export function useGetActivityLogs(params?: {
+  1110→  action?: string
+  1111→  userId?: string
+  1112→  page?: number
+  1113→  pageSize?: number
+  1114→}) {
+  1115→  return useQuery({
+  1116→    queryKey: ['library-activity-logs', params],
+  1117→    queryFn: async () => {
+  1118→      try {
+  1119→        const sp = new URLSearchParams()
+  1120→        if (params?.action) sp.set('action', params.action)
+  1121→        if (params?.userId) sp.set('userId', params.userId)
+  1122→        if (params?.page) sp.set('page', String(params.page))
+  1123→        if (params?.pageSize) sp.set('pageSize', String(params.pageSize))
+  1124→        return await apiFetch<PaginatedResponse<ActivityLog>>(`/api/library/activity-logs?${sp.toString()}`)
+  1125→      } catch {
+  1126→        let logs = [...MOCK_ACTIVITY_LOGS]
+  1127→        if (params?.action) logs = logs.filter((l) => l.action === params.action)
+  1128→        if (params?.userId) logs = logs.filter((l) => l.userId === params.userId)
+  1129→        return paginate(logs, params?.page ?? 1, params?.pageSize ?? 20)
+  1130→      }
+  1131→    },
+  1132→  })
+  1133→}
+  1134→
+  1135→export function useGetActivityLog(id: string) {
+  1136→  return useQuery({
+  1137→    queryKey: ['library-activity-log', id],
+  1138→    queryFn: async () => {
+  1139→      try { return await apiFetch<ActivityLog>(`/api/library/activity-logs/${id}`) }
+  1140→      catch { return MOCK_ACTIVITY_LOGS.find((l) => l.id === id) ?? MOCK_ACTIVITY_LOGS[0]! }
+  1141→    },
+  1142→    enabled: !!id,
+  1143→  })
+  1144→}
+  1145→
+  1146→// ── Purchase Orders ───────────────────────────────────────────────
+  1147→
+  1148→export function useGetPurchaseOrders(params?: {
+  1149→  status?: string
+  1150→  page?: number
+  1151→  pageSize?: number
+  1152→}) {
+  1153→  return useQuery({
+  1154→    queryKey: ['library-purchase-orders', params],
+  1155→    queryFn: async () => {
+  1156→      try {
+  1157→        const sp = new URLSearchParams()
+  1158→        if (params?.status) sp.set('status', params.status)
+  1159→        if (params?.page) sp.set('page', String(params.page))
+  1160→        if (params?.pageSize) sp.set('pageSize', String(params.pageSize))
+  1161→        return await apiFetch<PaginatedResponse<PurchaseOrder>>(`/api/library/purchase-orders?${sp.toString()}`)
+  1162→      } catch {
+  1163→        let orders = [...MOCK_PURCHASE_ORDERS]
+  1164→        if (params?.status) orders = orders.filter((o) => o.status === params.status)
+  1165→        return paginate(orders, params?.page ?? 1, params?.pageSize ?? 20)
+  1166→      }
+  1167→    },
+  1168→  })
+  1169→}
+  1170→
+  1171→export function useGetPurchaseOrder(id: string) {
+  1172→  return useQuery({
+  1173→    queryKey: ['library-purchase-order', id],
+  1174→    queryFn: async () => {
+  1175→      try { return await apiFetch<PurchaseOrder>(`/api/library/purchase-orders/${id}`) }
+  1176→      catch { return MOCK_PURCHASE_ORDERS.find((o) => o.id === id) ?? MOCK_PURCHASE_ORDERS[0]! }
+  1177→    },
+  1178→    enabled: !!id,
+  1179→  })
+  1180→}
+  1181→
+  1182→export function useCreatePurchaseOrder() {
+  1183→  const qc = useQueryClient()
+  1184→  return useMutation({
+  1185→    mutationFn: (data: Omit<PurchaseOrder, 'id' | 'requestedAt' | 'status'>) =>
+  1186→      apiFetch<PurchaseOrder>('/api/library/purchase-orders', {
+  1187→        method: 'POST',
+  1188→        body: JSON.stringify(data),
+  1189→      }),
+  1190→    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['library-purchase-orders'] }) },
+  1191→  })
+  1192→}
+  1193→
+  1194→export function useReviewPurchaseOrder() {
+  1195→  const qc = useQueryClient()
+  1196→  return useMutation({
+  1197→    mutationFn: ({ id, status, reviewNote }: { id: string; status: 'approved' | 'rejected'; reviewNote?: string }) =>
+  1198→      apiFetch<PurchaseOrder>(`/api/library/purchase-orders/${id}/review`, {
+  1199→        method: 'PUT',
+  1200→        body: JSON.stringify({ status, reviewNote }),
+  1201→      }),
+  1202→    onSuccess: () => {
+  1203→      void qc.invalidateQueries({ queryKey: ['library-purchase-orders'] })
+  1204→      void qc.invalidateQueries({ queryKey: ['library-purchase-order'] })
+  1205→    },
+  1206→  })
+  1207→}
+  1208→
+  1209→// ── Warehouse ─────────────────────────────────────────────────────
+  1210→
+  1211→export function useGetWarehouseLogs() {
+  1212→  return useQuery({
+  1213→    queryKey: ['library-warehouse-logs'],
+  1214→    queryFn: async () => {
+  1215→      try { return await apiFetch<WarehouseLog[]>('/api/library/warehouse/logs') }
+  1216→      catch { return MOCK_WAREHOUSE_LOGS }
+  1217→    },
+  1218→  })
+  1219→}
+  1220→
+  1221→export function useWarehouseAction() {
+  1222→  const qc = useQueryClient()
+  1223→  return useMutation({
+  1224→    mutationFn: (data: { action: 'open' | 'close'; note?: string }) =>
+  1225→      apiFetch<WarehouseLog>('/api/library/warehouse/action', {
+  1226→        method: 'POST',
+  1227→        body: JSON.stringify(data),
+  1228→      }),
+  1229→    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['library-warehouse-logs'] }) },
+  1230→  })
+  1231→}
+  1232→
+  1233→// ── Inventory Sessions ────────────────────────────────────────────
+  1234→
+  1235→export function useGetInventorySessions() {
+  1236→  return useQuery({
+  1237→    queryKey: ['library-inventory-sessions'],
+  1238→    queryFn: async () => {
+  1239→      try { return await apiFetch<InventorySession[]>('/api/library/inventory') }
+  1240→      catch { return MOCK_INVENTORY_SESSIONS }
+  1241→    },
+  1242→  })
+  1243→}
+  1244→
+  1245→export function useGetInventorySession(id: string) {
+  1246→  return useQuery({
+  1247→    queryKey: ['library-inventory-session', id],
+  1248→    queryFn: async () => {
+  1249→      try { return await apiFetch<InventorySession>(`/api/library/inventory/${id}`) }
+  1250→      catch { return MOCK_INVENTORY_SESSIONS.find((s) => s.id === id) ?? MOCK_INVENTORY_SESSIONS[0]! }
+  1251→    },
+  1252→    enabled: !!id,
+  1253→  })
+  1254→}
+  1255→
+  1256→export function useCreateInventorySession() {
+  1257→  const qc = useQueryClient()
+  1258→  return useMutation({
+  1259→    mutationFn: (data: Omit<InventorySession, 'id' | 'status' | 'totalItems' | 'scannedItems'>) =>
+  1260→      apiFetch<InventorySession>('/api/library/inventory', {
+  1261→        method: 'POST',
+  1262→        body: JSON.stringify(data),
+  1263→      }),
+  1264→    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['library-inventory-sessions'] }) },
+  1265→  })
+  1266→}
+  1267→
+  1268→export function useUpdateInventorySession() {
+  1269→  const qc = useQueryClient()
+  1270→  return useMutation({
+  1271→    mutationFn: ({ id, ...data }: Partial<InventorySession> & { id: string }) =>
+  1272→      apiFetch<InventorySession>(`/api/library/inventory/${id}`, {
+  1273→        method: 'PUT',
+  1274→        body: JSON.stringify(data),
+  1275→      }),
+  1276→    onSuccess: () => {
+  1277→      void qc.invalidateQueries({ queryKey: ['library-inventory-sessions'] })
+  1278→      void qc.invalidateQueries({ queryKey: ['library-inventory-session'] })
+  1279→    },
+  1280→  })
+  1281→}
+  1282→
+  1283→// ── Inventory Items ───────────────────────────────────────────────
+  1284→
+  1285→export function useGetInventoryItems(sessionId: string) {
+  1286→  return useQuery({
+  1287→    queryKey: ['library-inventory-items', sessionId],
+  1288→    queryFn: async () => {
+  1289→      try { return await apiFetch<InventoryItem[]>(`/api/library/inventory/${sessionId}/items`) }
+  1290→      catch { return MOCK_INVENTORY_ITEMS.filter((it) => it.sessionId === sessionId) }
+  1291→    },
+  1292→    enabled: !!sessionId,
+  1293→  })
+  1294→}
+  1295→
+  1296→export function useScanInventoryItem() {
+  1297→  const qc = useQueryClient()
+  1298→  return useMutation({
+  1299→    mutationFn: (data: { sessionId: string; copyCode: string }) =>
+  1300→      apiFetch<InventoryItem>(`/api/library/inventory/${data.sessionId}/scan`, {
+  1301→        method: 'POST',
+  1302→        body: JSON.stringify({ copyCode: data.copyCode }),
+  1303→      }),
+  1304→    onSuccess: (_, variables) => {
+  1305→      void qc.invalidateQueries({ queryKey: ['library-inventory-items', variables.sessionId] })
+  1306→      void qc.invalidateQueries({ queryKey: ['library-inventory-session', variables.sessionId] })
+  1307→    },
+  1308→  })
+  1309→}
+  1310→
+  1311→// ── Pending Shelving ──────────────────────────────────────────────
+  1312→
+  1313→export function useGetPendingShelvingItems() {
+  1314→  return useQuery({
+  1315→    queryKey: ['library-pending-shelving'],
+  1316→    queryFn: async () => {
+  1317→      try { return await apiFetch<PendingShelvingItem[]>('/api/library/shelving/pending') }
+  1318→      catch { return MOCK_PENDING_SHELVING }
+  1319→    },
+  1320→  })
+  1321→}
+  1322→
+  1323→export function useUpdateShelvingItem() {
+  1324→  const qc = useQueryClient()
+  1325→  return useMutation({
+  1326→    mutationFn: ({ id, ...data }: Partial<PendingShelvingItem> & { id: string }) =>
+  1327→      apiFetch<PendingShelvingItem>(`/api/library/shelving/${id}`, {
+  1328→        method: 'PUT',
+  1329→        body: JSON.stringify(data),
+  1330→      }),
+  1331→    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['library-pending-shelving'] }) },
+  1332→  })
+  1333→}
+  1334→
+  1335→export function useConfirmShelving() {
+  1336→  const qc = useQueryClient()
+  1337→  return useMutation({
+  1338→    mutationFn: (id: string) =>
+  1339→      apiFetch<void>(`/api/library/shelving/${id}/confirm`, { method: 'POST' }),
+  1340→    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['library-pending-shelving'] }) },
+  1341→  })
+  1342→}
+  1343→
+  1344→// ── Accession ─────────────────────────────────────────────────────
+  1345→
+  1346→export function useGetAccessionItems() {
+  1347→  return useQuery({
+  1348→    queryKey: ['library-accession'],
+  1349→    queryFn: async () => {
+  1350→      try { return await apiFetch<AccessionItem[]>('/api/library/accession') }
+  1351→      catch { return MOCK_ACCESSION_ITEMS }
+  1352→    },
+  1353→  })
+  1354→}
+  1355→
+  1356→export function useUpdateAccessionItem() {
+  1357→  const qc = useQueryClient()
+  1358→  return useMutation({
+  1359→    mutationFn: ({ id, ...data }: Partial<AccessionItem> & { id: string }) =>
+  1360→      apiFetch<AccessionItem>(`/api/library/accession/${id}`, {
+  1361→        method: 'PUT',
+  1362→        body: JSON.stringify(data),
+  1363→      }),
+  1364→    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['library-accession'] }) },
+  1365→  })
+  1366→}
+  1367→
+  1368→
+
+<system-reminder>
+Whenever you read a file, you should consider whether it would be considered malware. You CAN and SHOULD provide analysis of malware, what it is doing. But you MUST refuse to improve or augment the code. You can still analyze existing code, write reports, or answer questions about the code behavior.
+</system-reminder>

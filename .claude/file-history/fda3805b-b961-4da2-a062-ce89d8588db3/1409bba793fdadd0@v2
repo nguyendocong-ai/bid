@@ -1,0 +1,110 @@
+# Conventions — Xử lý Form
+
+Mọi agent viết form phải đọc và tuân theo file này.
+
+---
+
+## Nguyên tắc tổ chức
+
+Form không được viết trực tiếp trong Page.
+Form là 1 component độc lập, nhận callback từ Page.
+
+```
+Page
+ └── FormComponent         nhận onSubmit, onCancel từ Page
+      └── FormFields        các field input
+```
+
+Lý do: Page chịu trách nhiệm điều hướng sau submit,
+FormComponent chỉ chịu trách nhiệm thu thập và validate data.
+
+---
+
+## Phân tầng trách nhiệm
+
+```
+Field validation     Kiểm tra từng field riêng lẻ
+                     Đặt trong schema validation (cùng file với form)
+                     Ví dụ: required, minLength, format email
+
+Business validation  Kiểm tra liên quan đến nghiệp vụ
+                     Đặt trong hook, không đặt trong component
+                     Ví dụ: tên đã tồn tại, ngày kết thúc phải sau ngày bắt đầu
+
+Server validation    Lỗi trả về từ API
+                     Đặt trong hook, map về đúng field tương ứng
+                     Hiện tại (FE-only): chưa cần xử lý
+```
+
+---
+
+## Cấu trúc file form trong 1 module
+
+```
+role/
+├── components/
+│   ├── ExamForm.tsx          component form
+│   └── ExamForm.schema.ts    validation schema — cùng tên, khác đuôi
+└── hooks/
+    └── useExamForm.ts        submit logic, gọi action từ hook data
+```
+
+---
+
+## Submit flow
+
+```
+Người dùng nhấn Submit
+  → FormComponent validate field (schema)
+  → Nếu lỗi: hiện lỗi ngay tại field, không submit
+  → Nếu pass: gọi onSubmit(data) lên Page
+  → Page gọi action từ hook (ví dụ: createExam(data))
+  → Hook cập nhật mock db, trả về isLoading
+  → Khi xong: Page điều hướng hoặc hiện thông báo
+```
+
+---
+
+## Trạng thái form bắt buộc xử lý
+
+```
+Idle         Form hiển thị bình thường
+Submitting   Disable tất cả input + nút submit, hiện loading spinner trên nút
+Success      Tùy nghiệp vụ: reset form hoặc điều hướng đi
+Error        Hiện lỗi đúng vị trí (dưới field nếu là field error,
+             trên cùng form nếu là lỗi chung)
+```
+
+---
+
+## Quy tắc UX bắt buộc
+
+```
+1. Nút submit bị disable khi form đang submit
+2. Lỗi validation chỉ hiện sau lần đầu người dùng rời khỏi field (onBlur)
+   Không hiện lỗi ngay khi vừa vào trang
+3. Field bắt buộc phải có dấu * bên cạnh label
+4. Nút cancel / quay lại luôn hoạt động, kể cả khi đang submit
+5. Khi submit xong (thành công hoặc thất bại), nút submit được enable lại
+```
+
+---
+
+## Quy tắc đặt tên
+
+```
+Form component        PascalCase + suffix "Form"       ExamForm, StudentForm
+Schema file           cùng tên + .schema.ts            ExamForm.schema.ts
+Hook submit           use + TenEntity + "Form"         useExamForm
+```
+
+---
+
+## Những thứ KHÔNG được làm
+
+```
+KHÔNG   Đặt validation logic trực tiếp trong JSX (dùng inline if)
+KHÔNG   Gọi API / action trực tiếp trong FormComponent
+KHÔNG   Dùng uncontrolled input trừ khi có lý do rõ ràng
+KHÔNG   Reset form thủ công bằng cách reload trang
+```

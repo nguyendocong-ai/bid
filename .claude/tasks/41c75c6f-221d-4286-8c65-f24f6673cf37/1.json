@@ -1,0 +1,8 @@
+{
+  "id": "1",
+  "subject": "Mock data: Admin module (users, roles, org, settings, audit-log)",
+  "description": "Mockup toàn bộ data cho admin module gồm: users, roles, organization units, settings, audit-log, integrations",
+  "status": "completed",
+  "blocks": [],
+  "blockedBy": []
+}

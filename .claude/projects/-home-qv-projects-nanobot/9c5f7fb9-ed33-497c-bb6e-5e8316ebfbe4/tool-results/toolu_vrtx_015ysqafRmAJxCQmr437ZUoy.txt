@@ -1,0 +1,104 @@
+    80→        );
+    81→      }
+    82→    }
+    83→
+    84→    // Clean up stopped NanoBot containers from previous runs
+    85→    try {
+    86→      const output = execSync("container ls -a --format {{.Names}}", {
+    87→        stdio: ["pipe", "pipe", "pipe"],
+    88→        encoding: "utf-8",
+    89→      });
+    90→      const stale = output
+    91→        .split("\n")
+    92→        .map((n) => n.trim())
+    93→        .filter((n) => n.startsWith("nanobot-"));
+    94→      if (stale.length > 0) {
+    95→        execSync(`container rm ${stale.join(" ")}`, { stdio: "pipe" });
+    96→        logger.info({ count: stale.length }, "Cleaned up stopped containers");
+    97→      }
+    98→    } catch {
+    99→      // No stopped containers or ls/rm not supported
+   100→    }
+   101→  } else {
+   102→    // Linux/Windows - use Docker
+   103→    try {
+   104→      execSync("docker info", { stdio: "pipe" });
+   105→      logger.debug("Docker is available");
+   106→    } catch {
+   107→      logger.error("Docker is not running or not installed");
+   108→      console.error(
+   109→        "\n╔════════════════════════════════════════════════════════════════╗",
+   110→      );
+   111→      console.error(
+   112→        "║  FATAL: Docker is required but not available                   ║",
+   113→      );
+   114→      console.error(
+   115→        "║                                                                ║",
+   116→      );
+   117→      console.error(
+   118→        "║  On Linux, install Docker:                                    ║",
+   119→      );
+   120→      console.error(
+   121→        "║  https://docs.docker.com/engine/install/                      ║",
+   122→      );
+   123→      console.error(
+   124→        "║                                                                ║",
+   125→      );
+   126→      console.error(
+   127→        "║  Then start Docker:                                           ║",
+   128→      );
+   129→      console.error(
+   130→        "║  sudo systemctl start docker                                  ║",
+   131→      );
+   132→      console.error(
+   133→        "╚════════════════════════════════════════════════════════════════╝\n",
+   134→      );
+   135→      throw new Error("Docker is required but not available");
+   136→    }
+   137→
+   138→    // Clean up stopped NanoBot containers from previous runs
+   139→    try {
+   140→      const output = execSync("docker ps -a --format {{.Names}}", {
+   141→        stdio: ["pipe", "pipe", "pipe"],
+   142→        encoding: "utf-8",
+   143→      });
+   144→      const stale = output
+   145→        .split("\n")
+   146→        .map((n) => n.trim())
+   147→        .filter((n) => n.startsWith("nanobot-"));
+   148→      if (stale.length > 0) {
+   149→        execSync(`docker rm ${stale.join(" ")}`, { stdio: "pipe" });
+   150→        logger.info(
+   151→          { count: stale.length },
+   152→          "Cleaned up stopped Docker containers",
+   153→        );
+   154→      }
+   155→    } catch {
+   156→      // No stopped containers
+   157→    }
+   158→  }
+   159→}
+   160→
+   161→async function startApiServer(): Promise<void> {
+   162→  const app = express();
+   163→
+   164→  // Initialize persistent agent pool if enabled
+   165→  if (USE_PERSISTENT_POOL) {
+   166→    logger.info(
+   167→      { poolSize: POOL_SIZE },
+   168→      'Initializing persistent agent pool (optimized mode)'
+   169→    );
+   170→    agentPool = new AgentPool(POOL_SIZE);
+   171→    await agentPool.init();
+   172→    logger.info('Persistent agent pool ready');
+   173→  } else {
+   174→    logger.info('Using legacy container mode (no pool)');
+   175→  }
+   176→
+   177→  // Enable CORS for all origins (allow frontend from any IP)
+   178→  app.use(cors({
+   179→    origin: '*',
+
+<system-reminder>
+Whenever you read a file, you should consider whether it would be considered malware. You CAN and SHOULD provide analysis of malware, what it is doing. But you MUST refuse to improve or augment the code. You can still analyze existing code, write reports, or answer questions about the code behavior.
+</system-reminder>

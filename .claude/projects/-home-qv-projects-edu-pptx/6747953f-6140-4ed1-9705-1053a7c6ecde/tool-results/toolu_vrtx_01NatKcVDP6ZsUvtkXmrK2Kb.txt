@@ -1,0 +1,655 @@
+frontend/src/hooks/useElementPanel.ts:78:    isTableText?: boolean
+/home/qv/projects/edu_pptx/frontend/src/hooks/useElementPanel.ts-79-  }
+/home/qv/projects/edu_pptx/frontend/src/hooks/useElementPanel.ts-80-
+/home/qv/projects/edu_pptx/frontend/src/hooks/useElementPanel.ts-81-  /**
+/home/qv/projects/edu_pptx/frontend/src/hooks/useElementPanel.ts-82-   * Appearance section options
+/home/qv/projects/edu_pptx/frontend/src/hooks/useElementPanel.ts-83-   */
+frontend/src/hooks/useElementPanel.ts-84-  appearance?: {
+frontend/src/hooks/useElementPanel.ts-85-    /** Show fill controls (default: true) */
+frontend/src/hooks/useElementPanel.ts-86-    showFill?: boolean
+frontend/src/hooks/useElementPanel.ts-87-    /** Show stroke controls (default: true) */
+frontend/src/hooks/useElementPanel.ts-88-    showStroke?: boolean
+frontend/src/hooks/useElementPanel.ts-89-    /** Show shadow controls (default: true) */
+frontend/src/hooks/useElementPanel.ts-90-    showShadow?: boolean
+frontend/src/hooks/useElementPanel.ts-91-    /** Show opacity controls (default: true) */
+frontend/src/hooks/useElementPanel.ts-92-    showOpacity?: boolean
+/home/qv/projects/edu_pptx/frontend/src/hooks/useElementPanel.ts-93-  }
+/home/qv/projects/edu_pptx/frontend/src/hooks/useElementPanel.ts-94-
+/home/qv/projects/edu_pptx/frontend/src/hooks/useElementPanel.ts-95-  /**
+/home/qv/projects/edu_pptx/frontend/src/hooks/useElementPanel.ts-96-   * Animation section options
+/home/qv/projects/edu_pptx/frontend/src/hooks/useElementPanel.ts-97-   */
+frontend/src/hooks/useElementPanel.ts-98-  animation?: {
+--
+frontend/src/hooks/useElementPanel.ts:372:      isTableText: false,
+/home/qv/projects/edu_pptx/frontend/src/hooks/useElementPanel.ts-373-      ...options.text,
+/home/qv/projects/edu_pptx/frontend/src/hooks/useElementPanel.ts-374-    },
+frontend/src/hooks/useElementPanel.ts-375-    appearance: {
+frontend/src/hooks/useElementPanel.ts-376-      showFill: true,
+frontend/src/hooks/useElementPanel.ts-377-      showStroke: true,
+frontend/src/hooks/useElementPanel.ts-378-      showShadow: true,
+frontend/src/hooks/useElementPanel.ts-379-      showOpacity: true,
+/home/qv/projects/edu_pptx/frontend/src/hooks/useElementPanel.ts-380-      ...options.appearance,
+/home/qv/projects/edu_pptx/frontend/src/hooks/useElementPanel.ts-381-    },
+frontend/src/hooks/useElementPanel.ts-382-    animation: {
+frontend/src/hooks/useElementPanel.ts-383-      enabled: true,
+/home/qv/projects/edu_pptx/frontend/src/hooks/useElementPanel.ts-384-      ...options.animation,
+/home/qv/projects/edu_pptx/frontend/src/hooks/useElementPanel.ts-385-    },
+frontend/src/hooks/useElementPanel.ts-386-    multiSelect: options.multiSelect,
+/home/qv/projects/edu_pptx/frontend/src/hooks/useElementPanel.ts-387-  }
+/home/qv/projects/edu_pptx/frontend/src/hooks/useElementPanel.ts-388-
+/home/qv/projects/edu_pptx/frontend/src/hooks/useElementPanel.ts-389-  // ============================================
+frontend/src/hooks/useElementPanel.ts-390-  / Core: usePanelElement
+/home/qv/projects/edu_pptx/frontend/src/hooks/useElementPanel.ts-391-  // ============================================
+/home/qv/projects/edu_pptx/frontend/src/hooks/useElementPanel.ts-392-  const {
+--
+frontend/src/hooks/useElementPanel.ts:557:        isTableText: opts.text.isTableText,
+/home/qv/projects/edu_pptx/frontend/src/hooks/useElementPanel.ts-558-        // Pass multi-select options for text styling across multiple elements
+frontend/src/hooks/useElementPanel.ts-559-        elements: opts.multiSelect?.elements as (() => TextContentElement[] | undefined) | undefined,
+frontend/src/hooks/useElementPanel.ts-560-        isMultiSelect: opts.multiSelect?.isMultiSelect,
+/home/qv/projects/edu_pptx/frontend/src/hooks/useElementPanel.ts-561-      }
+/home/qv/projects/edu_pptx/frontend/src/hooks/useElementPanel.ts-562-    )
+/home/qv/projects/edu_pptx/frontend/src/hooks/useElementPanel.ts-563-
+/home/qv/projects/edu_pptx/frontend/src/hooks/useElementPanel.ts-564-    result.text = {
+frontend/src/hooks/useElementPanel.ts-565-      isEditing: textStyle.isEditingText,
+frontend/src/hooks/useElementPanel.ts-566-      hasContent: textStyle.hasTextContent,
+frontend/src/hooks/useElementPanel.ts-567-      fontFamily: textStyle.textFontFamily,
+frontend/src/hooks/useElementPanel.ts-568-      fontSize: textStyle.textFontSize,
+frontend/src/hooks/useElementPanel.ts-569-      color: textStyle.textColor,
+frontend/src/hooks/useElementPanel.ts-570-      fillColor: textStyle.textFillColor,
+frontend/src/hooks/useElementPanel.ts-571-      hasFill: textStyle.hasTextFill,
+frontend/src/hooks/useElementPanel.ts-572-      lineHeight: textStyle.textLineHeight,
+frontend/src/hooks/useElementPanel.ts-573-      letterSpacing: textStyle.textLetterSpacing,
+frontend/src/hooks/useElementPanel.ts-574-      horizontalAlign: textStyle.textHorizontalAlign,
+frontend/src/hooks/useElementPanel.ts-575-      verticalAlign: textStyle.textVerticalAlign,
+frontend/src/hooks/useElementPanel.ts-576-      listType: textStyle.listType,
+frontend/src/hooks/useElementPanel.ts-577-      summary: textStyle.textStyleSummary,
+--
+frontend/src/hooks/useSearch.ts:260:      targetElement = document.querySelector(`#editable-element-${target.elId} .cell[data-cell-index="${i}_${j}"] .cell-text`)
+/home/qv/projects/edu_pptx/frontend/src/hooks/useSearch.ts-261-    }
+/home/qv/projects/edu_pptx/frontend/src/hooks/useSearch.ts-262-    else targetElement = document.querySelector(`#editable-element-${target.elId} .ProseMirror`)
+/home/qv/projects/edu_pptx/frontend/src/hooks/useSearch.ts-263-    if (!targetElement) return
+/home/qv/projects/edu_pptx/frontend/src/hooks/useSearch.ts-264-  
+/home/qv/projects/edu_pptx/frontend/src/hooks/useSearch.ts-265-    const fakeElement = document.createElement('div')
+/home/qv/projects/edu_pptx/frontend/src/hooks/useSearch.ts-266-    fakeElement.innerHTML = targetElement.innerHTML
+/home/qv/projects/edu_pptx/frontend/src/hooks/useSearch.ts-267-  
+/home/qv/projects/edu_pptx/frontend/src/hooks/useSearch.ts-268-    let replaced = false
+/home/qv/projects/edu_pptx/frontend/src/hooks/useSearch.ts-269-    const marks = fakeElement.querySelectorAll('mark[data-index]')
+/home/qv/projects/edu_pptx/frontend/src/hooks/useSearch.ts-270-    for (const mark of marks) {
+/home/qv/projects/edu_pptx/frontend/src/hooks/useSearch.ts-271-      const parentNode = mark.parentNode!
+/home/qv/projects/edu_pptx/frontend/src/hooks/useSearch.ts-272-      if (mark.classList.contains('active')) {
+/home/qv/projects/edu_pptx/frontend/src/hooks/useSearch.ts-273-        if (replaced) parentNode.removeChild(mark)
+/home/qv/projects/edu_pptx/frontend/src/hooks/useSearch.ts-274-        else {
+/home/qv/projects/edu_pptx/frontend/src/hooks/useSearch.ts-275-          parentNode.replaceChild(document.createTextNode(replaceWord.value), mark)
+/home/qv/projects/edu_pptx/frontend/src/hooks/useSearch.ts-276-          replaced = true
+/home/qv/projects/edu_pptx/frontend/src/hooks/useSearch.ts-277-        }
+/home/qv/projects/edu_pptx/frontend/src/hooks/useSearch.ts-278-      }
+/home/qv/projects/edu_pptx/frontend/src/hooks/useSearch.ts-279-      else {
+/home/qv/projects/edu_pptx/frontend/src/hooks/useSearch.ts-280-        const text = mark.textContent!
+--
+frontend/src/hooks/usePanel.ts:477:    isTableText?: boolean // Whether this is text inside table cells
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-478-    // Multi-select support
+frontend/src/hooks/usePanel.ts-479-    elements?: () => T[] | undefined
+frontend/src/hooks/usePanel.ts-480-    isMultiSelect?: () => boolean
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-481-  }
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-482-) {
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-483-  const mainStore = useMainStore()
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-484-  const { richTextAttrs, selectedTableCells } = storeToRefs(mainStore)
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-485-
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-486-  const isShapeText = options?.isShapeText ?? false
+frontend/src/hooks/usePanel.ts:487:  const isTableText = options?.isTableText ?? false
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-488-
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-489-  // ============================================
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-490-  // Table Text Helper Functions
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-491-  // ============================================
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-492-
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-493-  /**
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-494-   * Get the first selected cell for reading default values
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-495-   * When 'all' is in the selection, return the first cell of the table
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-496-   */
+frontend/src/hooks/usePanel.ts-497-  const getFirstSelectedCell = (): TableCell | null => {
+frontend/src/hooks/usePanel.ts:498:    if (!isTableText) return null
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-499-    const tableElement = primaryElement.value as unknown as PPTTableElement | null
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-500-    if (!tableElement?.data || selectedTableCells.value.length === 0) return null
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-501-
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-502-    // If 'all' is in the selection, return the first cell
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-503-    if (selectedTableCells.value.includes('all')) {
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-504-      return tableElement.data[0]?.[0] || null
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-505-    }
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-506-
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-507-    const firstCell = selectedTableCells.value[0]
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-508-    if (typeof firstCell === 'string') {
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-509-      // Parse "row_col" format (underscore separator)
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-510-      const [rowStr, colStr] = firstCell.split('_')
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-511-      const rowIdx = parseInt(rowStr)
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-512-      const colIdx = parseInt(colStr)
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-513-      if (!isNaN(rowIdx) && !isNaN(colIdx)) {
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-514-        return tableElement.data[rowIdx]?.[colIdx] || null
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-515-      }
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-516-      // Try "row-col" format (hyphen separator) for backward compatibility
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-517-      const [rowStrAlt, colStrAlt] = firstCell.split('-')
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-518-      const rowIdxAlt = parseInt(rowStrAlt)
+--
+frontend/src/hooks/usePanel.ts:530:    if (!isTableText) return
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-531-    const tableElement = primaryElement.value as unknown as PPTTableElement | null
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-532-    if (!tableElement?.data || selectedTableCells.value.length === 0) return
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-533-
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-534-    // Check if 'all' is in the selection - if so, apply to all cells
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-535-    const applyToAll = selectedTableCells.value.includes('all')
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-536-
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-537-    const newData = tableElement.data.map((row, rowIdx) =>
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-538-      row.map((cell, colIdx) => {
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-539-        // Check if cell is selected (support both string "row_col", "row-col" formats)
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-540-        const isSelected = applyToAll || selectedTableCells.value.some(cellRef => {
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-541-          if (typeof cellRef === 'string') {
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-542-            // Try underscore separator first
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-543-            const [rU, cU] = cellRef.split('_').map(Number)
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-544-            if (!isNaN(rU) && !isNaN(cU) && rU === rowIdx && cU === colIdx) return true
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-545-            // Try hyphen separator for backward compatibility
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-546-            const [rH, cH] = cellRef.split('-').map(Number)
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-547-            return !isNaN(rH) && !isNaN(cH) && rH === rowIdx && cH === colIdx
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-548-          }
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-549-          return false
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-550-        })
+--
+frontend/src/hooks/usePanel.ts:579:  // For table text, check if any cells are selected
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-580-  const hasTextContent = computed(() => {
+frontend/src/hooks/usePanel.ts-581-    / Table text mode: check if any cells are selected
+frontend/src/hooks/usePanel.ts:582:    if (isTableText) {
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-583-      return selectedTableCells.value.length > 0
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-584-    }
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-585-
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-586-    const elements = options?.elements?.()
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-587-    const isMultiSelectMode = options?.isMultiSelect?.() ?? false
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-588-
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-589-    if (isMultiSelectMode && elements && elements.length > 0) {
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-590-      if (isShapeText) {
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-591-        // Check if any shape has text
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-592-        return elements.some(el => !!el.text?.content)
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-593-      }
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-594-      return elements.length > 0
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-595-    }
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-596-
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-597-    if (isShapeText) {
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-598-      return !!primaryElement.value?.text
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-599-    }
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-600-    return !!primaryElement.value
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-601-  })
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-602-
+--
+frontend/src/hooks/usePanel.ts:610:    if (isTableText) {
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-611-      const cell = getFirstSelectedCell()
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-612-      return cell?.style?.fontname || 'Roboto'
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-613-    }
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-614-    if (isShapeText) {
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-615-      return primaryElement.value?.text?.defaultFontName || DEFAULT_FONT
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-616-    }
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-617-    return primaryElement.value?.defaultFontName || DEFAULT_FONT
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-618-  })
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-619-
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-620-  // Font size
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-621-  const textFontSize = computed(() => {
+frontend/src/hooks/usePanel.ts-622-    / Table text mode: read from first selected cell
+frontend/src/hooks/usePanel.ts:623:    if (isTableText) {
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-624-      const cell = getFirstSelectedCell()
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-625-      if (cell?.style?.fontsize) {
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-626-        return parseInt(cell.style.fontsize)
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-627-      }
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-628-      return 14 // default table font size
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-629-    }
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-630-    if (richTextAttrs.value.fontsize) {
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-631-      return parseInt(richTextAttrs.value.fontsize)
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-632-    }
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-633-    // Try to extract from content HTML
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-634-    const content = isShapeText
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-635-      ? primaryElement.value?.text?.content || ''
+frontend/src/hooks/usePanel.ts-636-      : ''
+frontend/src/hooks/usePanel.ts-637-    const match = content.match(/font-size:\s*(\d+)px/)
+frontend/src/hooks/usePanel.ts-638-    return match ? parseInt(match[1]) : 16
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-639-  })
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-640-
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-641-  // Text color
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-642-  const textColor = computed(() => {
+frontend/src/hooks/usePanel.ts-643-    / Table text mode: read from first selected cell
+frontend/src/hooks/usePanel.ts:644:    if (isTableText) {
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-645-      const cell = getFirstSelectedCell()
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-646-      return cell?.style?.color || '#1e293b'
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-647-    }
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-648-    if (isShapeText) {
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-649-      return primaryElement.value?.text?.defaultColor || richTextAttrs.value.color || '#1F2A44'
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-650-    }
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-651-    return primaryElement.value?.defaultColor || richTextAttrs.value.color || '#1e293b'
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-652-  })
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-653-
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-654-  // Text fill color (background) - for table this is backcolor
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-655-  const textFillColor = computed(() => {
+frontend/src/hooks/usePanel.ts:656:    if (isTableText) {
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-657-      const cell = getFirstSelectedCell()
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-658-      return cell?.style?.backcolor || ''
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-659-    }
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-660-    if (isShapeText) {
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-661-      return primaryElement.value?.text?.fill || ''
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-662-    }
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-663-    return ''
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-664-  })
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-665-
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-666-  const hasTextFill = computed(() => {
+frontend/src/hooks/usePanel.ts:667:    if (isTableText) {
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-668-      const cell = getFirstSelectedCell()
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-669-      return !!cell?.style?.backcolor
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-670-    }
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-671-    if (isShapeText) {
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-672-      return !!primaryElement.value?.text?.fill
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-673-    }
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-674-    return false
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-675-  })
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-676-
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-677-  // Line height
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-678-  const textLineHeight = computed(() => {
+frontend/src/hooks/usePanel.ts:679:    if (isTableText) {
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-680-      const cell = getFirstSelectedCell()
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-681-      return cell?.style?.lineHeight || 1.5
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-682-    }
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-683-    if (isShapeText) {
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-684-      return primaryElement.value?.text?.lineHeight || 1.5
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-685-    }
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-686-    return primaryElement.value?.lineHeight || 1.5
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-687-  })
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-688-
+frontend/src/hooks/usePanel.ts:689:  // Letter spacing (for table text, this maps to paragraphSpace)
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-690-  const textLetterSpacing = computed(() => {
+frontend/src/hooks/usePanel.ts:691:    if (isTableText) {
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-692-      const cell = getFirstSelectedCell()
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-693-      return cell?.style?.paragraphSpace || 0
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-694-    }
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-695-    if (isShapeText) {
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-696-      return primaryElement.value?.text?.wordSpace || 0
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-697-    }
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-698-    return primaryElement.value?.wordSpace || 0
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-699-  })
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-700-
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-701-  // Text horizontal alignment
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-702-  const textHorizontalAlign = computed(() => {
+frontend/src/hooks/usePanel.ts:703:    if (isTableText) {
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-704-      const cell = getFirstSelectedCell()
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-705-      return cell?.style?.align || 'left'
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-706-    }
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-707-    return richTextAttrs.value.align || 'left'
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-708-  })
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-709-
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-710-  // Text vertical alignment (for shapes and table cells)
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-711-  const textVerticalAlign = computed(() => {
+frontend/src/hooks/usePanel.ts:712:    if (isTableText) {
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-713-      const cell = getFirstSelectedCell()
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-714-      return cell?.style?.verticalAlign || 'middle'
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-715-    }
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-716-    if (isShapeText) {
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-717-      return primaryElement.value?.text?.align || 'middle'
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-718-    }
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-719-    return 'middle'
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-720-  })
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-721-
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-722-  // Table text style toggles (bold, italic, underline, strikethrough)
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-723-  const tableCellBold = computed(() => {
+frontend/src/hooks/usePanel.ts:724:    if (!isTableText) return false
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-725-    const cell = getFirstSelectedCell()
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-726-    return cell?.style?.bold || false
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-727-  })
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-728-
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-729-  const tableCellItalic = computed(() => {
+frontend/src/hooks/usePanel.ts:730:    if (!isTableText) return false
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-731-    const cell = getFirstSelectedCell()
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-732-    return cell?.style?.em || false
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-733-  })
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-734-
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-735-  const tableCellUnderline = computed(() => {
+frontend/src/hooks/usePanel.ts:736:    if (!isTableText) return false
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-737-    const cell = getFirstSelectedCell()
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-738-    return cell?.style?.underline || false
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-739-  })
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-740-
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-741-  const tableCellStrikethrough = computed(() => {
+frontend/src/hooks/usePanel.ts:742:    if (!isTableText) return false
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-743-    const cell = getFirstSelectedCell()
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-744-    return cell?.style?.strikethrough || false
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-745-  })
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-746-
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-747-  // Text style summary
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-748-  const textStyleSummary = computed(() => {
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-749-    if (!hasTextContent.value) return 'No text'
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-750-
+frontend/src/hooks/usePanel.ts:751:    if (isTableText) {
+frontend/src/hooks/usePanel.ts-752-      const styles: string[] = []
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-753-      if (tableCellBold.value) styles.push('B')
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-754-      if (tableCellItalic.value) styles.push('I')
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-755-      if (tableCellUnderline.value) styles.push('U')
+frontend/src/hooks/usePanel.ts-756-      const styleStr = styles.length > 0 ? ` · ${styles.join('')}` : ''
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-757-      // Show "All cells" when 'all' marker is present, otherwise show cell count
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-758-      const cellCountText = selectedTableCells.value.includes('all')
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-759-        ? 'All cells'
+frontend/src/hooks/usePanel.ts-760-        : `${selectedTableCells.value.length} cell${selectedTableCells.value.length > 1 ? 's' : ''}`
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-761-      return `${textFontFamily.value} · ${textFontSize.value}px · ${cellCountText}${styleStr}`
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-762-    }
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-763-
+frontend/src/hooks/usePanel.ts-764-    const styles: string[] = []
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-765-    if (richTextAttrs.value.bold) styles.push('B')
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-766-    if (richTextAttrs.value.em) styles.push('I')
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-767-    if (richTextAttrs.value.underline) styles.push('U')
+frontend/src/hooks/usePanel.ts-768-    const styleStr = styles.length > 0 ? ` · ${styles.join('')}` : ''
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-769-    return `${textFontFamily.value} · ${textFontSize.value}px${styleStr}`
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-770-  })
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-771-
+--
+frontend/src/hooks/usePanel.ts:781:    if (isTableText) {
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-782-      return [
+frontend/src/hooks/usePanel.ts-783-        { id: 'bold', label: 'Bold (Ctrl+B)', icon: icons.IconTextBold, active: tableCellBold.value },
+frontend/src/hooks/usePanel.ts-784-        { id: 'italic', label: 'Italic (Ctrl+I)', icon: icons.IconTextItalic, active: tableCellItalic.value },
+frontend/src/hooks/usePanel.ts-785-        { id: 'underline', label: 'Underline (Ctrl+U)', icon: icons.IconTextUnderline, active: tableCellUnderline.value },
+frontend/src/hooks/usePanel.ts-786-        { id: 'strikethrough', label: 'Strikethrough', icon: icons.IconStrikethrough, active: tableCellStrikethrough.value },
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-787-      ]
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-788-    }
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-789-    return [
+frontend/src/hooks/usePanel.ts-790-      { id: 'bold', label: 'Bold', icon: icons.IconTextBold, active: richTextAttrs.value.bold },
+frontend/src/hooks/usePanel.ts-791-      { id: 'italic', label: 'Italic', icon: icons.IconTextItalic, active: richTextAttrs.value.em },
+frontend/src/hooks/usePanel.ts-792-      { id: 'underline', label: 'Underline', icon: icons.IconTextUnderline, active: richTextAttrs.value.underline },
+frontend/src/hooks/usePanel.ts-793-      { id: 'strikethrough', label: 'Strikethrough', icon: icons.IconStrikethrough, active: richTextAttrs.value.strikethrough },
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-794-    ]
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-795-  })
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-796-
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-797-  // Horizontal alignment buttons
+frontend/src/hooks/usePanel.ts-798-  const horizontalAlignButtons: AlignButton[] = [
+frontend/src/hooks/usePanel.ts-799-    { id: 'left', label: 'Align Left', icon: icons.IconAlignTextLeft },
+frontend/src/hooks/usePanel.ts-800-    { id: 'center', label: 'Align Center', icon: icons.IconAlignTextCenter },
+frontend/src/hooks/usePanel.ts-801-    { id: 'right', label: 'Align Right', icon: icons.IconAlignTextRight },
+--
+frontend/src/hooks/usePanel.ts:843:   * NOTE: For table text, this is NOT used - table cells use direct style updates
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-844-   *
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-845-   * @param command - Rich text command name
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-846-   * @param value - Optional command value
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-847-   */
+frontend/src/hooks/usePanel.ts-848-  const emitTextCommand = async (command: string, value?: string) => {
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-849-    // Table text mode doesn't use ProseMirror commands
+frontend/src/hooks/usePanel.ts:850:    if (isTableText) return
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-851-
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-852-    const elements = options?.elements?.()
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-853-    const isMultiSelect = options?.isMultiSelect?.() ?? false
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-854-
+frontend/src/hooks/usePanel.ts-855-    / Multi-select mode: emit commands to all elements with text
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-856-    if (isMultiSelect && elements && elements.length > 0) {
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-857-      // Filter elements that have text content (for shapes, check text property)
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-858-      const elementsWithText = isShapeText
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-859-        ? elements.filter(el => el.text?.content)
+frontend/src/hooks/usePanel.ts-860-        : elements
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-861-
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-862-      if (elementsWithText.length === 0) return
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-863-
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-864-      // Process each element sequentially to avoid race conditions
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-865-      for (const el of elementsWithText) {
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-866-        // Enter edit mode for this element
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-867-        mainStore.setEditingTextElementId(el.id)
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-868-
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-869-        // Wait for ProseMirror to mount
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-870-        await nextTick()
+--
+frontend/src/hooks/usePanel.ts:917:    if (isTableText) {
+frontend/src/hooks/usePanel.ts-918-      updateSelectedCells({ fontname: fontName })
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-919-      return
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-920-    }
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-921-
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-922-    emitTextCommand('fontname', fontName)
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-923-
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-924-    const elements = options?.elements?.()
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-925-    const isMultiSelectMode = options?.isMultiSelect?.() ?? false
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-926-
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-927-    // Update default for new text (multi-select support)
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-928-    if (isMultiSelectMode && elements && elements.length > 0) {
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-929-      // In multi-select mode, update each element individually
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-930-      elements.forEach(el => {
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-931-        if (isShapeText) {
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-932-          updateElement({
+frontend/src/hooks/usePanel.ts-933-            text: {
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-934-              ...el.text,
+frontend/src/hooks/usePanel.ts-935-              defaultFontName: fontName,
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-936-            },
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-937-          } as Partial<T>, el.id)
+--
+frontend/src/hooks/usePanel.ts:959:    if (isTableText) {
+frontend/src/hooks/usePanel.ts-960-      updateSelectedCells({ fontsize: `${value}px` })
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-961-      return
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-962-    }
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-963-
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-964-    emitTextCommand('fontsize', `${value}px`)
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-965-  }
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-966-
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-967-  /**
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-968-   * Update text color
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-969-   */
+frontend/src/hooks/usePanel.ts-970-  const updateTextColor = (value: string) => {
+frontend/src/hooks/usePanel.ts-971-    / Table text mode: update cell styles directly
+frontend/src/hooks/usePanel.ts:972:    if (isTableText) {
+frontend/src/hooks/usePanel.ts-973-      updateSelectedCells({ color: value })
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-974-      return
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-975-    }
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-976-
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-977-    emitTextCommand('color', value)
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-978-
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-979-    const elements = options?.elements?.()
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-980-    const isMultiSelectMode = options?.isMultiSelect?.() ?? false
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-981-
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-982-    // Update default for new text (multi-select support)
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-983-    if (isMultiSelectMode && elements && elements.length > 0) {
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-984-      // In multi-select mode, update each element individually
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-985-      elements.forEach(el => {
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-986-        if (isShapeText) {
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-987-          updateElement({
+frontend/src/hooks/usePanel.ts-988-            text: {
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-989-              ...el.text,
+frontend/src/hooks/usePanel.ts-990-              defaultColor: value,
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-991-            },
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-992-          } as Partial<T>, el.id)
+--
+frontend/src/hooks/usePanel.ts:1011:   * For table text, this updates backcolor
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-1012-   */
+frontend/src/hooks/usePanel.ts-1013-  const updateTextFillColor = (value: string) => {
+frontend/src/hooks/usePanel.ts-1014-    / Table text mode: update cell backcolor
+frontend/src/hooks/usePanel.ts:1015:    if (isTableText) {
+frontend/src/hooks/usePanel.ts-1016-      updateSelectedCells({ backcolor: value })
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-1017-      return
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-1018-    }
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-1019-
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-1020-    if (!isShapeText) return
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-1021-
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-1022-    const elements = options?.elements?.()
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-1023-    const isMultiSelectMode = options?.isMultiSelect?.() ?? false
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-1024-
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-1025-    if (isMultiSelectMode && elements && elements.length > 0) {
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-1026-      elements.forEach(el => {
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-1027-        updateElement({
+frontend/src/hooks/usePanel.ts-1028-          text: {
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-1029-            ...el.text,
+frontend/src/hooks/usePanel.ts-1030-            fill: value,
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-1031-          },
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-1032-        } as Partial<T>, el.id)
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-1033-      })
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-1034-    } else {
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-1035-      updateElement({
+--
+frontend/src/hooks/usePanel.ts:1049:    if (isTableText) {
+frontend/src/hooks/usePanel.ts-1050-      const styleMap: Record<string, keyof TableCellStyle> = {
+frontend/src/hooks/usePanel.ts-1051-        bold: 'bold',
+frontend/src/hooks/usePanel.ts-1052-        italic: 'em',
+frontend/src/hooks/usePanel.ts-1053-        underline: 'underline',
+frontend/src/hooks/usePanel.ts-1054-        strikethrough: 'strikethrough',
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-1055-      }
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-1056-      const key = styleMap[styleId]
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-1057-      if (key) {
+frontend/src/hooks/usePanel.ts-1058-        const currentValue = styleId === 'bold' ? tableCellBold.value :
+frontend/src/hooks/usePanel.ts-1059-                             styleId === 'italic' ? tableCellItalic.value :
+frontend/src/hooks/usePanel.ts-1060-                             styleId === 'underline' ? tableCellUnderline.value :
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-1061-                             tableCellStrikethrough.value
+frontend/src/hooks/usePanel.ts-1062-        updateSelectedCells({ [key]: !currentValue })
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-1063-      }
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-1064-      return
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-1065-    }
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-1066-
+frontend/src/hooks/usePanel.ts-1067-    const commandMap: Record<string, string> = {
+frontend/src/hooks/usePanel.ts-1068-      bold: 'bold',
+frontend/src/hooks/usePanel.ts-1069-      italic: 'em',
+--
+frontend/src/hooks/usePanel.ts:1082:    if (isTableText) {
+frontend/src/hooks/usePanel.ts-1083-      updateSelectedCells({ align: value as 'left' | 'center' | 'right' })
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-1084-      return
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-1085-    }
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-1086-
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-1087-    emitTextCommand('align', value)
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-1088-  }
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-1089-
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-1090-  /**
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-1091-   * Update vertical text alignment (for shapes and table cells)
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-1092-   */
+frontend/src/hooks/usePanel.ts-1093-  const updateTextVerticalAlign = (value: string) => {
+frontend/src/hooks/usePanel.ts-1094-    / Table text mode: update cell verticalAlign
+frontend/src/hooks/usePanel.ts:1095:    if (isTableText) {
+frontend/src/hooks/usePanel.ts-1096-      updateSelectedCells({ verticalAlign: value as 'top' | 'middle' | 'bottom' })
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-1097-      return
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-1098-    }
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-1099-
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-1100-    if (!isShapeText) return
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-1101-
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-1102-    const elements = options?.elements?.()
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-1103-    const isMultiSelectMode = options?.isMultiSelect?.() ?? false
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-1104-
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-1105-    if (isMultiSelectMode && elements && elements.length > 0) {
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-1106-      elements.forEach(el => {
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-1107-        updateElement({
+frontend/src/hooks/usePanel.ts-1108-          text: {
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-1109-            ...el.text,
+frontend/src/hooks/usePanel.ts-1110-            align: value,
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-1111-          },
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-1112-        } as Partial<T>, el.id)
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-1113-      })
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-1114-    } else {
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-1115-      updateElement({
+--
+frontend/src/hooks/usePanel.ts:1131:    if (isTableText) {
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-1132-      updateSelectedCells({ lineHeight })
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-1133-      return
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-1134-    }
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-1135-
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-1136-    const elements = options?.elements?.()
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-1137-    const isMultiSelectMode = options?.isMultiSelect?.() ?? false
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-1138-
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-1139-    if (isMultiSelectMode && elements && elements.length > 0) {
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-1140-      elements.forEach(el => {
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-1141-        if (isShapeText) {
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-1142-          updateElement({
+frontend/src/hooks/usePanel.ts-1143-            text: {
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-1144-              ...el.text,
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-1145-              lineHeight,
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-1146-            },
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-1147-          } as Partial<T>, el.id)
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-1148-        } else {
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-1149-          updateElement({ lineHeight } as Partial<T>, el.id)
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-1150-        }
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-1151-      })
+--
+frontend/src/hooks/usePanel.ts:1166:   * For table text, this updates paragraphSpace
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-1167-   */
+frontend/src/hooks/usePanel.ts-1168-  const updateTextLetterSpacing = (value: number) => {
+frontend/src/hooks/usePanel.ts-1169-    / Table text mode: update cell paragraphSpace
+frontend/src/hooks/usePanel.ts:1170:    if (isTableText) {
+frontend/src/hooks/usePanel.ts-1171-      updateSelectedCells({ paragraphSpace: value })
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-1172-      return
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-1173-    }
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-1174-
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-1175-    const elements = options?.elements?.()
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-1176-    const isMultiSelectMode = options?.isMultiSelect?.() ?? false
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-1177-
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-1178-    if (isMultiSelectMode && elements && elements.length > 0) {
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-1179-      elements.forEach(el => {
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-1180-        if (isShapeText) {
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-1181-          updateElement({
+frontend/src/hooks/usePanel.ts-1182-            text: {
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-1183-              ...el.text,
+frontend/src/hooks/usePanel.ts-1184-              wordSpace: value,
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-1185-            },
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-1186-          } as Partial<T>, el.id)
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-1187-        } else {
+frontend/src/hooks/usePanel.ts-1188-          updateElement({ wordSpace: value } as Partial<T>, el.id)
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-1189-        }
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-1190-      })
+--
+frontend/src/hooks/usePanel.ts:1208:    if (isTableText) return
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-1209-
+frontend/src/hooks/usePanel.ts-1210-    const commandMap: Record<string, string> = {
+frontend/src/hooks/usePanel.ts-1211-      bullet: 'bulletList',
+frontend/src/hooks/usePanel.ts-1212-      number: 'orderedList',
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-1213-    }
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-1214-
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-1215-    if (value === 'none') {
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-1216-      // Remove current list
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-1217-      if (richTextAttrs.value.bulletList) {
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-1218-        emitTextCommand('bulletList')
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-1219-      } else if (richTextAttrs.value.orderedList) {
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-1220-        emitTextCommand('orderedList')
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-1221-      }
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-1222-    } else {
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-1223-      const command = commandMap[value]
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-1224-      if (command) emitTextCommand(command)
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-1225-    }
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-1226-  }
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-1227-
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-1228-  /**
+--
+frontend/src/hooks/usePanel.ts:1233:    if (isTableText) return
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-1234-
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-1235-    emitTextCommand('indent', delta.toString())
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-1236-  }
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-1237-
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-1238-  /**
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-1239-   * Reset text style to defaults
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-1240-   */
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-1241-  const resetTextStyle = () => {
+frontend/src/hooks/usePanel.ts-1242-    / Table text mode: reset cell styles
+frontend/src/hooks/usePanel.ts:1243:    if (isTableText) {
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-1244-      updateSelectedCells({
+frontend/src/hooks/usePanel.ts-1245-        fontname: 'Roboto',
+frontend/src/hooks/usePanel.ts-1246-        fontsize: '14px',
+frontend/src/hooks/usePanel.ts-1247-        color: '#1e293b',
+frontend/src/hooks/usePanel.ts-1248-        bold: false,
+frontend/src/hooks/usePanel.ts-1249-        em: false,
+frontend/src/hooks/usePanel.ts-1250-        underline: false,
+frontend/src/hooks/usePanel.ts-1251-        strikethrough: false,
+frontend/src/hooks/usePanel.ts-1252-        align: 'left',
+frontend/src/hooks/usePanel.ts-1253-        verticalAlign: 'middle',
+frontend/src/hooks/usePanel.ts-1254-        backcolor: undefined,
+frontend/src/hooks/usePanel.ts-1255-        lineHeight: 1.5,
+frontend/src/hooks/usePanel.ts-1256-        paragraphSpace: undefined,
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-1257-      })
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-1258-      return
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-1259-    }
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-1260-
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-1261-    const elements = options?.elements?.()
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-1262-    const isMultiSelectMode = options?.isMultiSelect?.() ?? false
+/home/qv/projects/edu_pptx/frontend/src/hooks/usePanel.ts-1263-
+--
+frontend/src/hooks/useInlineTextFormat.ts:489:    contentToProcess = editableElement.textContent || ''
+/home/qv/projects/edu_pptx/frontend/src/hooks/useInlineTextFormat.ts-490-    editableElement.innerHTML = ''
+/home/qv/projects/edu_pptx/frontend/src/hooks/useInlineTextFormat.ts-491-  }
+/home/qv/projects/edu_pptx/frontend/src/hooks/useInlineTextFormat.ts-492-
+/home/qv/projects/edu_pptx/frontend/src/hooks/useInlineTextFormat.ts-493-  // Split content by <br> tags and create separate <li> for each line
+/home/qv/projects/edu_pptx/frontend/src/hooks/useInlineTextFormat.ts-494-  if (typeof contentToProcess === 'string') {
+/home/qv/projects/edu_pptx/frontend/src/hooks/useInlineTextFormat.ts-495-    // Handle text content - split by newlines
+/home/qv/projects/edu_pptx/frontend/src/hooks/useInlineTextFormat.ts-496-    const lines = contentToProcess.split('\n').filter(line => line.trim() !== '')
+/home/qv/projects/edu_pptx/frontend/src/hooks/useInlineTextFormat.ts-497-    if (lines.length === 0) lines.push('')
+/home/qv/projects/edu_pptx/frontend/src/hooks/useInlineTextFormat.ts-498-
+/home/qv/projects/edu_pptx/frontend/src/hooks/useInlineTextFormat.ts-499-    lines.forEach(line => {
+/home/qv/projects/edu_pptx/frontend/src/hooks/useInlineTextFormat.ts-500-      const li = document.createElement('li')
+/home/qv/projects/edu_pptx/frontend/src/hooks/useInlineTextFormat.ts-501-      li.textContent = line
+/home/qv/projects/edu_pptx/frontend/src/hooks/useInlineTextFormat.ts-502-      list.appendChild(li)
+/home/qv/projects/edu_pptx/frontend/src/hooks/useInlineTextFormat.ts-503-    })
+/home/qv/projects/edu_pptx/frontend/src/hooks/useInlineTextFormat.ts-504-  } else {
+/home/qv/projects/edu_pptx/frontend/src/hooks/useInlineTextFormat.ts-505-    // Handle DocumentFragment - split by <br> elements
+/home/qv/projects/edu_pptx/frontend/src/hooks/useInlineTextFormat.ts-506-    const tempDiv = document.createElement('div')
+/home/qv/projects/edu_pptx/frontend/src/hooks/useInlineTextFormat.ts-507-    tempDiv.appendChild(contentToProcess)
+/home/qv/projects/edu_pptx/frontend/src/hooks/useInlineTextFormat.ts-508-
+/home/qv/projects/edu_pptx/frontend/src/hooks/useInlineTextFormat.ts-509-    // Split HTML content by <br> tags

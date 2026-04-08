@@ -1,0 +1,9 @@
+{
+  "id": "9",
+  "subject": "Phase 2 - GDĐT Integration (9 screens)",
+  "description": "Implement Phase 2: Danh sách lớp GDĐT, HS trong lớp, CRUD tiêu chí điểm rèn luyện, nhập điểm RL, import Excel, cấu hình học bổng (mức + đợt), kết quả học bổng. Routes: src/app/(dashboard)/gddt/. Use ImportStepper, DataTable, FilterBar from Phase 0 components. Docker dev: frontend-dev at :3000",
+  "activeForm": "Implementing Phase 2 GDĐT Integration",
+  "status": "completed",
+  "blocks": [],
+  "blockedBy": []
+}

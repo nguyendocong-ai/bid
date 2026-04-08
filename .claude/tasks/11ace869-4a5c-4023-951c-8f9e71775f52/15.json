@@ -1,0 +1,9 @@
+{
+  "id": "15",
+  "subject": "Read all remaining test sessions and full student.api.ts",
+  "description": "Đọc toàn bộ student.api.ts để hiểu các MOCK structures, rồi thêm data với đúng IDs. Xem cả các sessions test còn lại (session2, 5, 6, 7) để biết chính xác data cần.",
+  "activeForm": "Reading full student API",
+  "status": "in_progress",
+  "blocks": [],
+  "blockedBy": []
+}

@@ -1,0 +1,331 @@
+1:2026-02-08T12:08:12.870Z [ERROR] Failed to save config with lock: Error: ENOENT: no such file or directory, lstat '/home/node/.claude.json'
+2-2026-02-08T12:08:12.871Z [DEBUG] Writing to temp file: /home/node/.claude.json.tmp.23.1770552492871
+3-2026-02-08T12:08:12.871Z [DEBUG] Setting permissions for new file: 600
+4-2026-02-08T12:08:12.871Z [DEBUG] Temp file written successfully, size: 82 bytes
+--
+43-2026-02-08T12:08:12.947Z [DEBUG] [STARTUP] Running setup()...
+44-2026-02-08T12:08:12.947Z [DEBUG] Found 0 plugins (0 enabled, 0 disabled)
+45-2026-02-08T12:08:12.961Z [DEBUG] Loading skills from: managed=/etc/claude-code/.claude/skills, user=/home/node/.claude/skills, project=[]
+46:2026-02-08T12:08:12.962Z [DEBUG] Error log sink initialized
+47-2026-02-08T12:08:12.964Z [DEBUG] getPluginSkills: Processing 0 enabled plugins
+48-2026-02-08T12:08:12.964Z [DEBUG] Total plugin skills loaded: 0
+49-2026-02-08T12:08:12.964Z [DEBUG] Total plugin commands loaded: 0
+--
+225-2026-02-08T12:08:13.664Z [DEBUG] Renaming /home/node/.claude.json.tmp.23.1770552493664 to /home/node/.claude.json
+226-2026-02-08T12:08:13.664Z [DEBUG] File /home/node/.claude.json written atomically
+227-2026-02-08T12:08:13.667Z [DEBUG] attribution header x-anthropic-billing-header: cc_version=2.1.29.b2b; cc_entrypoint=sdk-ts;
+228:[Omitted long matching line]
+229-2026-02-08T12:08:13.685Z [DEBUG] [API:request] Creating client, ANTHROPIC_CUSTOM_HEADERS present: false, has Authorization header: false
+230-2026-02-08T12:08:13.685Z [DEBUG] [API:auth] OAuth token check starting
+231-2026-02-08T12:08:13.686Z [DEBUG] Writing to temp file: /home/node/.claude.json.tmp.23.1770552493686
+--
+241-2026-02-08T12:08:13.689Z [DEBUG] Renaming /home/node/.claude.json.tmp.23.1770552493689 to /home/node/.claude.json
+242-2026-02-08T12:08:13.689Z [DEBUG] File /home/node/.claude.json written atomically
+243-2026-02-08T12:08:13.690Z [DEBUG] [API:auth] OAuth token check complete
+244:[Omitted long matching line]
+245-2026-02-08T12:08:13.751Z [DEBUG] countTokensWithFallback: API returned null, trying haiku fallback (18 tools)
+246-2026-02-08T12:08:13.752Z [DEBUG] [API:request] Creating client, ANTHROPIC_CUSTOM_HEADERS present: false, has Authorization header: false
+247-2026-02-08T12:08:13.752Z [DEBUG] [API:auth] OAuth token check starting
+248-2026-02-08T12:08:13.752Z [DEBUG] [API:auth] OAuth token check complete
+249-2026-02-08T12:08:13.756Z [DEBUG] countTokensWithFallback: haiku fallback failed: Cannot read properties of undefined (reading 'input_tokens')
+250:[Omitted long matching line]
+251:2026-02-08T12:08:13.757Z [DEBUG] countToolDefinitionTokens returned null for 18 tools: Task, TaskOutput, Bash, Glob, Grep, ExitPlanMode, Read, Edit, Write, NotebookEdit, WebFetch, TodoWri...
+252-2026-02-08T12:08:16.107Z [DEBUG] Stream started - received first chunk
+253-2026-02-08T12:08:16.629Z [DEBUG] executePreToolHooks called for tool: StructuredOutput
+254-2026-02-08T12:08:16.629Z [DEBUG] Getting matching hook commands for PreToolUse with query: StructuredOutput
+--
+261-2026-02-08T12:08:16.640Z [DEBUG] Hooks: checkForNewResponses returning 0 responses
+262-2026-02-08T12:08:16.640Z [DEBUG] LSP Diagnostics: getLSPDiagnosticAttachments called
+263-2026-02-08T12:08:16.640Z [DEBUG] LSP Diagnostics: Checking registry - 0 pending
+264:[Omitted long matching line]
+265-2026-02-08T12:08:16.645Z [DEBUG] [API:request] Creating client, ANTHROPIC_CUSTOM_HEADERS present: false, has Authorization header: false
+266-2026-02-08T12:08:16.645Z [DEBUG] [API:auth] OAuth token check starting
+267-2026-02-08T12:08:16.646Z [DEBUG] [API:auth] OAuth token check complete
+--
+277-2026-02-08T12:08:20.523Z [DEBUG] Hooks: checkForNewResponses returning 0 responses
+278-2026-02-08T12:08:20.523Z [DEBUG] LSP Diagnostics: getLSPDiagnosticAttachments called
+279-2026-02-08T12:08:20.523Z [DEBUG] LSP Diagnostics: Checking registry - 0 pending
+280:[Omitted long matching line]
+281-2026-02-08T12:08:20.527Z [DEBUG] [API:request] Creating client, ANTHROPIC_CUSTOM_HEADERS present: false, has Authorization header: false
+282-2026-02-08T12:08:20.527Z [DEBUG] [API:auth] OAuth token check starting
+283-2026-02-08T12:08:20.528Z [DEBUG] [API:auth] OAuth token check complete
+--
+295-2026-02-08T12:08:24.488Z [DEBUG] Hooks: checkForNewResponses returning 0 responses
+296-2026-02-08T12:08:24.488Z [DEBUG] LSP Diagnostics: getLSPDiagnosticAttachments called
+297-2026-02-08T12:08:24.488Z [DEBUG] LSP Diagnostics: Checking registry - 0 pending
+298:[Omitted long matching line]
+299-2026-02-08T12:08:24.493Z [DEBUG] [API:request] Creating client, ANTHROPIC_CUSTOM_HEADERS present: false, has Authorization header: false
+300-2026-02-08T12:08:24.493Z [DEBUG] [API:auth] OAuth token check starting
+301-2026-02-08T12:08:24.493Z [DEBUG] [API:auth] OAuth token check complete
+--
+324-2026-02-08T12:08:29.592Z [DEBUG] Hooks: checkForNewResponses returning 0 responses
+325-2026-02-08T12:08:29.592Z [DEBUG] LSP Diagnostics: getLSPDiagnosticAttachments called
+326-2026-02-08T12:08:29.592Z [DEBUG] LSP Diagnostics: Checking registry - 0 pending
+327:[Omitted long matching line]
+328-2026-02-08T12:08:29.598Z [DEBUG] [API:request] Creating client, ANTHROPIC_CUSTOM_HEADERS present: false, has Authorization header: false
+329-2026-02-08T12:08:29.598Z [DEBUG] [API:auth] OAuth token check starting
+330-2026-02-08T12:08:29.599Z [DEBUG] [API:auth] OAuth token check complete
+--
+334-2026-02-08T12:08:32.636Z [DEBUG] Getting matching hook commands for PreToolUse with query: Bash
+335-2026-02-08T12:08:32.636Z [DEBUG] Found 0 hook matchers in settings
+336-2026-02-08T12:08:32.636Z [DEBUG] Matched 0 unique hooks for query "Bash" (0 before deduplication)
+337:2026-02-08T12:08:32.650Z [DEBUG] Bash tool error (11ms): Shell command failed
+338-2026-02-08T12:08:32.651Z [DEBUG] Getting matching hook commands for PostToolUseFailure with query: Bash
+339-2026-02-08T12:08:32.651Z [DEBUG] Found 0 hook matchers in settings
+340-2026-02-08T12:08:32.651Z [DEBUG] Matched 0 unique hooks for query "Bash" (0 before deduplication)
+--
+342-2026-02-08T12:08:32.658Z [DEBUG] Hooks: checkForNewResponses returning 0 responses
+343-2026-02-08T12:08:32.658Z [DEBUG] LSP Diagnostics: getLSPDiagnosticAttachments called
+344-2026-02-08T12:08:32.658Z [DEBUG] LSP Diagnostics: Checking registry - 0 pending
+345:[Omitted long matching line]
+346-2026-02-08T12:08:32.663Z [DEBUG] [API:request] Creating client, ANTHROPIC_CUSTOM_HEADERS present: false, has Authorization header: false
+347-2026-02-08T12:08:32.663Z [DEBUG] [API:auth] OAuth token check starting
+348-2026-02-08T12:08:32.663Z [DEBUG] [API:auth] OAuth token check complete
+--
+362-2026-02-08T12:08:36.801Z [DEBUG] Hooks: checkForNewResponses returning 0 responses
+363-2026-02-08T12:08:36.801Z [DEBUG] LSP Diagnostics: getLSPDiagnosticAttachments called
+364-2026-02-08T12:08:36.801Z [DEBUG] LSP Diagnostics: Checking registry - 0 pending
+365:[Omitted long matching line]
+366-2026-02-08T12:08:36.806Z [DEBUG] [API:request] Creating client, ANTHROPIC_CUSTOM_HEADERS present: false, has Authorization header: false
+367-2026-02-08T12:08:36.806Z [DEBUG] [API:auth] OAuth token check starting
+368-2026-02-08T12:08:36.807Z [DEBUG] [API:auth] OAuth token check complete
+--
+383-2026-02-08T12:08:41.030Z [DEBUG] Hooks: checkForNewResponses returning 0 responses
+384-2026-02-08T12:08:41.030Z [DEBUG] LSP Diagnostics: getLSPDiagnosticAttachments called
+385-2026-02-08T12:08:41.030Z [DEBUG] LSP Diagnostics: Checking registry - 0 pending
+386:[Omitted long matching line]
+387-2026-02-08T12:08:41.036Z [DEBUG] [API:request] Creating client, ANTHROPIC_CUSTOM_HEADERS present: false, has Authorization header: false
+388-2026-02-08T12:08:41.036Z [DEBUG] [API:auth] OAuth token check starting
+389-2026-02-08T12:08:41.036Z [DEBUG] [API:auth] OAuth token check complete
+--
+400-2026-02-08T12:08:47.401Z [DEBUG] Hooks: checkForNewResponses returning 0 responses
+401-2026-02-08T12:08:47.401Z [DEBUG] LSP Diagnostics: getLSPDiagnosticAttachments called
+402-2026-02-08T12:08:47.401Z [DEBUG] LSP Diagnostics: Checking registry - 0 pending
+403:[Omitted long matching line]
+404-2026-02-08T12:08:47.407Z [DEBUG] [API:request] Creating client, ANTHROPIC_CUSTOM_HEADERS present: false, has Authorization header: false
+405-2026-02-08T12:08:47.407Z [DEBUG] [API:auth] OAuth token check starting
+406-2026-02-08T12:08:47.407Z [DEBUG] [API:auth] OAuth token check complete
+--
+420-2026-02-08T12:08:51.176Z [DEBUG] [API:auth] OAuth token check starting
+421-2026-02-08T12:08:51.176Z [DEBUG] [API:auth] OAuth token check complete
+422-2026-02-08T12:08:53.327Z [DEBUG] Stream started - received first chunk
+423:2026-02-08T12:09:01.117Z [DEBUG] Bash tool error (40ms): Shell command failed
+424-2026-02-08T12:09:01.118Z [DEBUG] Getting matching hook commands for PostToolUseFailure with query: Bash
+425-2026-02-08T12:09:01.118Z [DEBUG] Found 0 hook matchers in settings
+426-2026-02-08T12:09:01.118Z [DEBUG] Matched 0 unique hooks for query "Bash" (0 before deduplication)
+--
+428-2026-02-08T12:09:01.125Z [DEBUG] Hooks: checkForNewResponses returning 0 responses
+429-2026-02-08T12:09:01.125Z [DEBUG] LSP Diagnostics: getLSPDiagnosticAttachments called
+430-2026-02-08T12:09:01.125Z [DEBUG] LSP Diagnostics: Checking registry - 0 pending
+431:[Omitted long matching line]
+432-2026-02-08T12:09:01.130Z [DEBUG] [API:request] Creating client, ANTHROPIC_CUSTOM_HEADERS present: false, has Authorization header: false
+433-2026-02-08T12:09:01.130Z [DEBUG] [API:auth] OAuth token check starting
+434-2026-02-08T12:09:01.130Z [DEBUG] [API:auth] OAuth token check complete
+--
+447-2026-02-08T12:09:05.207Z [DEBUG] [API:auth] OAuth token check complete
+448-2026-02-08T12:09:07.330Z [DEBUG] Stream started - received first chunk
+449-2026-02-08T12:09:07.853Z [DEBUG] Stream started - received first chunk
+450:2026-02-08T12:09:12.618Z [DEBUG] Bash tool error (10ms): Shell command failed
+451-2026-02-08T12:09:12.618Z [DEBUG] Getting matching hook commands for PostToolUseFailure with query: Bash
+452-2026-02-08T12:09:12.618Z [DEBUG] Found 0 hook matchers in settings
+453-2026-02-08T12:09:12.618Z [DEBUG] Matched 0 unique hooks for query "Bash" (0 before deduplication)
+--
+455-2026-02-08T12:09:12.625Z [DEBUG] Hooks: checkForNewResponses returning 0 responses
+456-2026-02-08T12:09:12.625Z [DEBUG] LSP Diagnostics: getLSPDiagnosticAttachments called
+457-2026-02-08T12:09:12.625Z [DEBUG] LSP Diagnostics: Checking registry - 0 pending
+458:[Omitted long matching line]
+459-2026-02-08T12:09:12.631Z [DEBUG] [API:request] Creating client, ANTHROPIC_CUSTOM_HEADERS present: false, has Authorization header: false
+460-2026-02-08T12:09:12.631Z [DEBUG] [API:auth] OAuth token check starting
+461-2026-02-08T12:09:12.631Z [DEBUG] [API:auth] OAuth token check complete
+--
+475-2026-02-08T12:09:16.729Z [DEBUG] Hooks: checkForNewResponses returning 0 responses
+476-2026-02-08T12:09:16.729Z [DEBUG] LSP Diagnostics: getLSPDiagnosticAttachments called
+477-2026-02-08T12:09:16.729Z [DEBUG] LSP Diagnostics: Checking registry - 0 pending
+478:[Omitted long matching line]
+479-2026-02-08T12:09:16.734Z [DEBUG] [API:request] Creating client, ANTHROPIC_CUSTOM_HEADERS present: false, has Authorization header: false
+480-2026-02-08T12:09:16.734Z [DEBUG] [API:auth] OAuth token check starting
+481-2026-02-08T12:09:16.735Z [DEBUG] [API:auth] OAuth token check complete
+--
+496-2026-02-08T12:09:24.526Z [DEBUG] Hooks: checkForNewResponses returning 0 responses
+497-2026-02-08T12:09:24.526Z [DEBUG] LSP Diagnostics: getLSPDiagnosticAttachments called
+498-2026-02-08T12:09:24.526Z [DEBUG] LSP Diagnostics: Checking registry - 0 pending
+499:[Omitted long matching line]
+500-2026-02-08T12:09:24.531Z [DEBUG] [API:request] Creating client, ANTHROPIC_CUSTOM_HEADERS present: false, has Authorization header: false
+501-2026-02-08T12:09:24.531Z [DEBUG] [API:auth] OAuth token check starting
+502-2026-02-08T12:09:24.532Z [DEBUG] [API:auth] OAuth token check complete
+--
+506-2026-02-08T12:09:33.419Z [DEBUG] Getting matching hook commands for PreToolUse with query: Bash
+507-2026-02-08T12:09:33.419Z [DEBUG] Found 0 hook matchers in settings
+508-2026-02-08T12:09:33.419Z [DEBUG] Matched 0 unique hooks for query "Bash" (0 before deduplication)
+509:2026-02-08T12:09:33.464Z [DEBUG] Bash tool error (41ms): Shell command failed
+510-2026-02-08T12:09:33.464Z [DEBUG] Getting matching hook commands for PostToolUseFailure with query: Bash
+511-2026-02-08T12:09:33.464Z [DEBUG] Found 0 hook matchers in settings
+512-2026-02-08T12:09:33.464Z [DEBUG] Matched 0 unique hooks for query "Bash" (0 before deduplication)
+--
+514-2026-02-08T12:09:33.471Z [DEBUG] Hooks: checkForNewResponses returning 0 responses
+515-2026-02-08T12:09:33.471Z [DEBUG] LSP Diagnostics: getLSPDiagnosticAttachments called
+516-2026-02-08T12:09:33.471Z [DEBUG] LSP Diagnostics: Checking registry - 0 pending
+517:[Omitted long matching line]
+518-2026-02-08T12:09:33.476Z [DEBUG] [API:request] Creating client, ANTHROPIC_CUSTOM_HEADERS present: false, has Authorization header: false
+519-2026-02-08T12:09:33.476Z [DEBUG] [API:auth] OAuth token check starting
+520-2026-02-08T12:09:33.476Z [DEBUG] [API:auth] OAuth token check complete
+--
+530-2026-02-08T12:09:38.188Z [DEBUG] Hooks: checkForNewResponses returning 0 responses
+531-2026-02-08T12:09:38.188Z [DEBUG] LSP Diagnostics: getLSPDiagnosticAttachments called
+532-2026-02-08T12:09:38.188Z [DEBUG] LSP Diagnostics: Checking registry - 0 pending
+533:[Omitted long matching line]
+534-2026-02-08T12:09:38.193Z [DEBUG] [API:request] Creating client, ANTHROPIC_CUSTOM_HEADERS present: false, has Authorization header: false
+535-2026-02-08T12:09:38.193Z [DEBUG] [API:auth] OAuth token check starting
+536-2026-02-08T12:09:38.193Z [DEBUG] [API:auth] OAuth token check complete
+--
+550-2026-02-08T12:09:46.529Z [DEBUG] Getting matching hook commands for PreToolUse with query: Bash
+551-2026-02-08T12:09:46.530Z [DEBUG] Found 0 hook matchers in settings
+552-2026-02-08T12:09:46.530Z [DEBUG] Matched 0 unique hooks for query "Bash" (0 before deduplication)
+553:2026-02-08T12:09:46.574Z [DEBUG] Bash tool error (42ms): Shell command failed
+554-2026-02-08T12:09:46.574Z [DEBUG] Getting matching hook commands for PostToolUseFailure with query: Bash
+555-2026-02-08T12:09:46.574Z [DEBUG] Found 0 hook matchers in settings
+556-2026-02-08T12:09:46.574Z [DEBUG] Matched 0 unique hooks for query "Bash" (0 before deduplication)
+--
+558-2026-02-08T12:09:46.581Z [DEBUG] Hooks: checkForNewResponses returning 0 responses
+559-2026-02-08T12:09:46.581Z [DEBUG] LSP Diagnostics: getLSPDiagnosticAttachments called
+560-2026-02-08T12:09:46.581Z [DEBUG] LSP Diagnostics: Checking registry - 0 pending
+561:[Omitted long matching line]
+562-2026-02-08T12:09:46.587Z [DEBUG] [API:request] Creating client, ANTHROPIC_CUSTOM_HEADERS present: false, has Authorization header: false
+563-2026-02-08T12:09:46.587Z [DEBUG] [API:auth] OAuth token check starting
+564-2026-02-08T12:09:46.587Z [DEBUG] [API:auth] OAuth token check complete
+--
+578-2026-02-08T12:09:52.576Z [DEBUG] Hooks: checkForNewResponses returning 0 responses
+579-2026-02-08T12:09:52.576Z [DEBUG] LSP Diagnostics: getLSPDiagnosticAttachments called
+580-2026-02-08T12:09:52.576Z [DEBUG] LSP Diagnostics: Checking registry - 0 pending
+581:[Omitted long matching line]
+582-2026-02-08T12:09:52.581Z [DEBUG] [API:request] Creating client, ANTHROPIC_CUSTOM_HEADERS present: false, has Authorization header: false
+583-2026-02-08T12:09:52.581Z [DEBUG] [API:auth] OAuth token check starting
+584-2026-02-08T12:09:52.581Z [DEBUG] [API:auth] OAuth token check complete
+--
+599-2026-02-08T12:09:59.496Z [DEBUG] Hooks: checkForNewResponses returning 0 responses
+600-2026-02-08T12:09:59.496Z [DEBUG] LSP Diagnostics: getLSPDiagnosticAttachments called
+601-2026-02-08T12:09:59.496Z [DEBUG] LSP Diagnostics: Checking registry - 0 pending
+602:[Omitted long matching line]
+603-2026-02-08T12:09:59.501Z [DEBUG] [API:request] Creating client, ANTHROPIC_CUSTOM_HEADERS present: false, has Authorization header: false
+604-2026-02-08T12:09:59.501Z [DEBUG] [API:auth] OAuth token check starting
+605-2026-02-08T12:09:59.501Z [DEBUG] [API:auth] OAuth token check complete
+--
+622-2026-02-08T12:10:07.943Z [DEBUG] Hooks: checkForNewResponses returning 0 responses
+623-2026-02-08T12:10:07.943Z [DEBUG] LSP Diagnostics: getLSPDiagnosticAttachments called
+624-2026-02-08T12:10:07.943Z [DEBUG] LSP Diagnostics: Checking registry - 0 pending
+625:[Omitted long matching line]
+626-2026-02-08T12:10:07.949Z [DEBUG] [API:request] Creating client, ANTHROPIC_CUSTOM_HEADERS present: false, has Authorization header: false
+627-2026-02-08T12:10:07.949Z [DEBUG] [API:auth] OAuth token check starting
+628-2026-02-08T12:10:07.950Z [DEBUG] [API:auth] OAuth token check complete
+--
+642-2026-02-08T12:10:11.957Z [DEBUG] Hooks: checkForNewResponses returning 0 responses
+643-2026-02-08T12:10:11.957Z [DEBUG] LSP Diagnostics: getLSPDiagnosticAttachments called
+644-2026-02-08T12:10:11.957Z [DEBUG] LSP Diagnostics: Checking registry - 0 pending
+645:[Omitted long matching line]
+646-2026-02-08T12:10:11.963Z [DEBUG] [API:request] Creating client, ANTHROPIC_CUSTOM_HEADERS present: false, has Authorization header: false
+647-2026-02-08T12:10:11.963Z [DEBUG] [API:auth] OAuth token check starting
+648-2026-02-08T12:10:11.964Z [DEBUG] [API:auth] OAuth token check complete
+--
+659-2026-02-08T12:10:17.799Z [DEBUG] Hooks: checkForNewResponses returning 0 responses
+660-2026-02-08T12:10:17.799Z [DEBUG] LSP Diagnostics: getLSPDiagnosticAttachments called
+661-2026-02-08T12:10:17.799Z [DEBUG] LSP Diagnostics: Checking registry - 0 pending
+662:[Omitted long matching line]
+663-2026-02-08T12:10:17.804Z [DEBUG] [API:request] Creating client, ANTHROPIC_CUSTOM_HEADERS present: false, has Authorization header: false
+664-2026-02-08T12:10:17.804Z [DEBUG] [API:auth] OAuth token check starting
+665-2026-02-08T12:10:17.804Z [DEBUG] [API:auth] OAuth token check complete
+--
+688-2026-02-08T12:10:22.575Z [DEBUG] Hooks: checkForNewResponses returning 0 responses
+689-2026-02-08T12:10:22.575Z [DEBUG] LSP Diagnostics: getLSPDiagnosticAttachments called
+690-2026-02-08T12:10:22.575Z [DEBUG] LSP Diagnostics: Checking registry - 0 pending
+691:[Omitted long matching line]
+692-2026-02-08T12:10:22.581Z [DEBUG] [API:request] Creating client, ANTHROPIC_CUSTOM_HEADERS present: false, has Authorization header: false
+693-2026-02-08T12:10:22.581Z [DEBUG] [API:auth] OAuth token check starting
+694-2026-02-08T12:10:22.581Z [DEBUG] [API:auth] OAuth token check complete
+--
+710-2026-02-08T12:10:28.207Z [DEBUG] Hooks: checkForNewResponses returning 0 responses
+711-2026-02-08T12:10:28.207Z [DEBUG] LSP Diagnostics: getLSPDiagnosticAttachments called
+712-2026-02-08T12:10:28.207Z [DEBUG] LSP Diagnostics: Checking registry - 0 pending
+713:[Omitted long matching line]
+714-2026-02-08T12:10:28.212Z [DEBUG] [API:request] Creating client, ANTHROPIC_CUSTOM_HEADERS present: false, has Authorization header: false
+715-2026-02-08T12:10:28.212Z [DEBUG] [API:auth] OAuth token check starting
+716-2026-02-08T12:10:28.212Z [DEBUG] [API:auth] OAuth token check complete
+--
+726-2026-02-08T12:10:32.297Z [DEBUG] Hooks: checkForNewResponses returning 0 responses
+727-2026-02-08T12:10:32.297Z [DEBUG] LSP Diagnostics: getLSPDiagnosticAttachments called
+728-2026-02-08T12:10:32.297Z [DEBUG] LSP Diagnostics: Checking registry - 0 pending
+729:[Omitted long matching line]
+730-2026-02-08T12:10:32.302Z [DEBUG] [API:request] Creating client, ANTHROPIC_CUSTOM_HEADERS present: false, has Authorization header: false
+731-2026-02-08T12:10:32.302Z [DEBUG] [API:auth] OAuth token check starting
+732-2026-02-08T12:10:32.302Z [DEBUG] [API:auth] OAuth token check complete
+--
+748-2026-02-08T12:10:38.225Z [DEBUG] Hooks: checkForNewResponses returning 0 responses
+749-2026-02-08T12:10:38.225Z [DEBUG] LSP Diagnostics: getLSPDiagnosticAttachments called
+750-2026-02-08T12:10:38.225Z [DEBUG] LSP Diagnostics: Checking registry - 0 pending
+751:[Omitted long matching line]
+752-2026-02-08T12:10:38.229Z [DEBUG] [API:request] Creating client, ANTHROPIC_CUSTOM_HEADERS present: false, has Authorization header: false
+753-2026-02-08T12:10:38.230Z [DEBUG] [API:auth] OAuth token check starting
+754-2026-02-08T12:10:38.230Z [DEBUG] [API:auth] OAuth token check complete
+--
+770-2026-02-08T12:10:45.902Z [DEBUG] Hooks: checkForNewResponses returning 0 responses
+771-2026-02-08T12:10:45.902Z [DEBUG] LSP Diagnostics: getLSPDiagnosticAttachments called
+772-2026-02-08T12:10:45.902Z [DEBUG] LSP Diagnostics: Checking registry - 0 pending
+773:[Omitted long matching line]
+774-2026-02-08T12:10:45.907Z [DEBUG] [API:request] Creating client, ANTHROPIC_CUSTOM_HEADERS present: false, has Authorization header: false
+775-2026-02-08T12:10:45.907Z [DEBUG] [API:auth] OAuth token check starting
+776-2026-02-08T12:10:45.907Z [DEBUG] [API:auth] OAuth token check complete
+--
+792-2026-02-08T12:10:52.205Z [DEBUG] Hooks: checkForNewResponses returning 0 responses
+793-2026-02-08T12:10:52.205Z [DEBUG] LSP Diagnostics: getLSPDiagnosticAttachments called
+794-2026-02-08T12:10:52.205Z [DEBUG] LSP Diagnostics: Checking registry - 0 pending
+795:[Omitted long matching line]
+796-2026-02-08T12:10:52.211Z [DEBUG] [API:request] Creating client, ANTHROPIC_CUSTOM_HEADERS present: false, has Authorization header: false
+797-2026-02-08T12:10:52.211Z [DEBUG] [API:auth] OAuth token check starting
+798-2026-02-08T12:10:52.211Z [DEBUG] [API:auth] OAuth token check complete
+--
+808-2026-02-08T12:10:56.367Z [DEBUG] Hooks: checkForNewResponses returning 0 responses
+809-2026-02-08T12:10:56.367Z [DEBUG] LSP Diagnostics: getLSPDiagnosticAttachments called
+810-2026-02-08T12:10:56.367Z [DEBUG] LSP Diagnostics: Checking registry - 0 pending
+811:[Omitted long matching line]
+812-2026-02-08T12:10:56.373Z [DEBUG] [API:request] Creating client, ANTHROPIC_CUSTOM_HEADERS present: false, has Authorization header: false
+813-2026-02-08T12:10:56.373Z [DEBUG] [API:auth] OAuth token check starting
+814-2026-02-08T12:10:56.373Z [DEBUG] [API:auth] OAuth token check complete
+--
+824-2026-02-08T12:10:59.864Z [DEBUG] Hooks: checkForNewResponses returning 0 responses
+825-2026-02-08T12:10:59.865Z [DEBUG] LSP Diagnostics: getLSPDiagnosticAttachments called
+826-2026-02-08T12:10:59.865Z [DEBUG] LSP Diagnostics: Checking registry - 0 pending
+827:[Omitted long matching line]
+828-2026-02-08T12:10:59.870Z [DEBUG] [API:request] Creating client, ANTHROPIC_CUSTOM_HEADERS present: false, has Authorization header: false
+829-2026-02-08T12:10:59.870Z [DEBUG] [API:auth] OAuth token check starting
+830-2026-02-08T12:10:59.871Z [DEBUG] [API:auth] OAuth token check complete
+--
+846-2026-02-08T12:11:04.517Z [DEBUG] Hooks: checkForNewResponses returning 0 responses
+847-2026-02-08T12:11:04.518Z [DEBUG] LSP Diagnostics: getLSPDiagnosticAttachments called
+848-2026-02-08T12:11:04.518Z [DEBUG] LSP Diagnostics: Checking registry - 0 pending
+849:[Omitted long matching line]
+850-2026-02-08T12:11:04.523Z [DEBUG] [API:request] Creating client, ANTHROPIC_CUSTOM_HEADERS present: false, has Authorization header: false
+851-2026-02-08T12:11:04.523Z [DEBUG] [API:auth] OAuth token check starting
+852-2026-02-08T12:11:04.523Z [DEBUG] [API:auth] OAuth token check complete
+--
+868-2026-02-08T12:11:08.592Z [DEBUG] Hooks: checkForNewResponses returning 0 responses
+869-2026-02-08T12:11:08.592Z [DEBUG] LSP Diagnostics: getLSPDiagnosticAttachments called
+870-2026-02-08T12:11:08.592Z [DEBUG] LSP Diagnostics: Checking registry - 0 pending
+871:[Omitted long matching line]
+872-2026-02-08T12:11:08.597Z [DEBUG] [API:request] Creating client, ANTHROPIC_CUSTOM_HEADERS present: false, has Authorization header: false
+873-2026-02-08T12:11:08.597Z [DEBUG] [API:auth] OAuth token check starting
+874-2026-02-08T12:11:08.598Z [DEBUG] [API:auth] OAuth token check complete
+--
+884-2026-02-08T12:11:13.283Z [DEBUG] Hooks: checkForNewResponses returning 0 responses
+885-2026-02-08T12:11:13.283Z [DEBUG] LSP Diagnostics: getLSPDiagnosticAttachments called
+886-2026-02-08T12:11:13.283Z [DEBUG] LSP Diagnostics: Checking registry - 0 pending
+887:[Omitted long matching line]
+888-2026-02-08T12:11:13.288Z [DEBUG] [API:request] Creating client, ANTHROPIC_CUSTOM_HEADERS present: false, has Authorization header: false
+889-2026-02-08T12:11:13.288Z [DEBUG] [API:auth] OAuth token check starting
+890-2026-02-08T12:11:13.288Z [DEBUG] [API:auth] OAuth token check complete
+--
+900-2026-02-08T12:11:19.928Z [DEBUG] Hooks: checkForNewResponses returning 0 responses
+901-2026-02-08T12:11:19.928Z [DEBUG] LSP Diagnostics: getLSPDiagnosticAttachments called
+902-2026-02-08T12:11:19.928Z [DEBUG] LSP Diagnostics: Checking registry - 0 pending
+903:[Omitted long matching line]
+904-2026-02-08T12:11:19.934Z [DEBUG] [API:request] Creating client, ANTHROPIC_CUSTOM_HEADERS present: false, has Authorization header: false
+905-2026-02-08T12:11:19.934Z [DEBUG] [API:auth] OAuth token check starting
+906-2026-02-08T12:11:19.934Z [DEBUG] [API:auth] OAuth token check complete

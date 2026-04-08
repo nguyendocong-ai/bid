@@ -1,0 +1,9 @@
+{
+  "id": "13",
+  "subject": "Phase 6 - AI Attendance (20 screens)",
+  "description": "Implement Phase 6: Quản lý camera (CRUD + test connection + live thumbnail), thiết bị điểm danh, quản lý khuôn mặt HS (gallery + upload + batch approve), nhật ký điểm danh (live SSE/polling + filter), báo cáo vào/ra, analytics dashboard (ECharts heatmap + trend charts). Routes: src/app/(dashboard)/ai-attendance/. Auto-refresh 30s polling. Docker dev: frontend-dev at :3000",
+  "activeForm": "Implementing Phase 6 AI Attendance",
+  "status": "completed",
+  "blocks": [],
+  "blockedBy": []
+}

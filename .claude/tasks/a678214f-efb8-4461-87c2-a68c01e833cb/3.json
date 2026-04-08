@@ -1,0 +1,8 @@
+{
+  "id": "3",
+  "subject": "Update index.html for ONVIF UI",
+  "description": "Update static/index.html to: 1) Add ONVIF Discovery checkbox (checked by default) in the scan options section, 2) Pass use_onvif in the fetch body to /api/scan, 3) Show ONVIF badge on camera rows/cards when discovery_method=onvif, 4) Display model name from ONVIF in the table when available.",
+  "status": "pending",
+  "blocks": [],
+  "blockedBy": []
+}

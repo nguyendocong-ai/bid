@@ -1,0 +1,110 @@
+# Bộ tài liệu Frontend — Hướng dẫn sử dụng
+
+Đây là bộ tài liệu dùng để gen toàn bộ code frontend theo kiến trúc
+module hóa theo role, hỗ trợ multi-agent và dễ mở rộng.
+
+---
+
+## Bản đồ các file
+
+```
+README.md                        File này — đọc đầu tiên
+project.md                       Conventions của dự án — mọi agent đọc trước khi làm
+project.template.md              Template trống — dùng khi bắt đầu dự án mới
+
+── Tư duy & Kiến trúc ──
+frontend-architecture-ideas.md  Nguyên tắc tổ chức module theo role
+frontend-implementation-phases.md  Giải thích 4 phase và lý do tồn tại
+
+── Prompts ──
+prompt-init-core.md              Khởi tạo core/ — chạy 1 lần đầu dự án
+prompt-generate-impl-docs.md     Sinh phase files từ đặc tả nghiệp vụ
+prompt-code-from-phase.md        Sinh code từ phase files (2 prompt song song)
+prompt-mock-to-api.md            Chuyển đổi từ mock sang API thật
+
+── Conventions ──
+conventions-form.md              Chiến lược xử lý form
+conventions-notification.md      Chiến lược thông báo xuyên module
+
+── Kiểm tra ──
+checklist-review.md              Tiêu chí done sau mỗi phase
+```
+
+---
+
+## Quy trình end-to-end
+
+### Bắt đầu dự án mới
+
+```
+Bước 1   Copy project.template.md → điền tech stack, roles, conventions
+         Lưu thành project.md trong thư mục dự án
+
+Bước 2   Chạy prompt-init-core.md
+         → Tạo toàn bộ src/core/ và src/mocks/
+         → Chỉ làm 1 lần duy nhất, không làm lại
+```
+
+### Thêm module mới
+
+```
+Bước 3   Chuẩn bị file đặc tả nghiệp vụ của module
+
+Bước 4   Chạy prompt-generate-impl-docs.md
+         → Sinh ra docs/modules/{module}/phase1-foundation.md
+         → Sinh ra docs/modules/{module}/phase2-contract.md
+         → Sinh ra docs/modules/{module}/{role}/phase3-behaviour.md
+         → Sinh ra docs/modules/{module}/{role}/phase4-compose.md
+
+Bước 5   Kiểm tra phase1 + phase2 bằng checklist-review.md
+         → Sửa nếu cần trước khi tiếp tục
+
+Bước 6   Chạy 2 prompt SONG SONG:
+         prompt-code-from-phase.md (Prompt A) → sinh hooks/
+         prompt-code-from-phase.md (Prompt B) → sinh pages/ + components/
+
+Bước 7   Kiểm tra phase3 + phase4 bằng checklist-review.md
+         → Chạy checklist tổng cuối cùng
+
+Bước 8   Thêm 1 dòng import module vào App.tsx
+```
+
+### Khi có API thật
+
+```
+Bước 9   Chạy prompt-mock-to-api.md cho từng module
+         → Thay mock bên trong hooks, không đụng UI
+```
+
+---
+
+## Thứ tự đọc khi mới tiếp cận bộ tài liệu này
+
+```
+1. README.md                         (file này)
+2. frontend-architecture-ideas.md    hiểu tư duy tổng thể
+3. frontend-implementation-phases.md hiểu tại sao có 4 phase
+4. project.md                        hiểu conventions của dự án cụ thể
+5. Các prompts khi cần dùng
+```
+
+---
+
+## Phân công agent theo giai đoạn
+
+```
+Giai đoạn        Agent           Context cần nạp
+─────────────────────────────────────────────────────────────────────
+Init core        Infra agent     project.md + prompt-init-core.md
+
+Sinh docs        Analyst agent   prompt-generate-impl-docs.md
+                                 + file đặc tả nghiệp vụ
+
+Viết hooks       Data agent      project.md + phase1 + phase2 + phase3
+                                 + prompt-code-from-phase.md (Prompt A)
+
+Viết UI          UI agent        project.md + phase2 + phase4
+                                 + prompt-code-from-phase.md (Prompt B)
+```
+
+Mỗi agent chỉ nhận đúng context cần thiết — không nạp thừa.

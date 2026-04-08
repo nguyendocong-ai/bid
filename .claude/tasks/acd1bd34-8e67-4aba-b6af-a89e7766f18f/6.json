@@ -1,0 +1,8 @@
+{
+  "id": "6",
+  "subject": "Chạy test SCR-01-006 (Trang Lỗi) - 18 cases",
+  "description": "Chạy 18 test cases cho Trang Lỗi: mỗi loại error code, countdown, accordion, no-sensitive-data, buttons, audit log. Ghi kết quả.",
+  "status": "pending",
+  "blocks": [],
+  "blockedBy": []
+}

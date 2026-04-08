@@ -1,0 +1,130 @@
+# Prompt — Chuyển đổi từ Mock sang API thật
+
+Chạy prompt này khi API thật đã sẵn sàng cho 1 module.
+Chạy từng module một, không chạy tất cả cùng lúc.
+
+---
+
+## Nguyên tắc
+
+```
+Chỉ thay đổi bên trong hooks/
+Không được đụng vào pages/ hoặc components/
+UI không biết gì về sự thay đổi này
+```
+
+---
+
+## Prompt
+
+```
+Bạn là agent chuyển đổi mock sang API thật. Đọc các file sau trước:
+
+  1. project.md
+  2. docs/modules/{ten-module}/phase2-contract.md
+  3. src/modules/{ten-module}/{role}/hooks/   (đọc toàn bộ file hook hiện có)
+
+---
+
+## PHẠM VI LÀM VIỆC
+
+Chỉ được sửa file trong:
+  src/modules/{ten-module}/{role}/hooks/
+
+Tuyệt đối không được đụng vào:
+  pages/
+  components/
+  core/
+  mocks/        (giữ nguyên để rollback nếu cần)
+
+---
+
+## NHIỆM VỤ
+
+Với mỗi hook trong thư mục hooks/:
+
+  Bước 1   Đọc shape output hiện tại của hook
+           Đây là giao diện đã có — không được thay đổi
+           { data, isLoading, ...actions }
+
+  Bước 2   Thay phần bên trong hook:
+           - Xóa logic đọc từ mocks/db.ts
+           - Thay bằng gọi API thật (fetch / axios / React Query)
+           - Giữ nguyên tên hook, tên output, tên action
+
+  Bước 3   Xử lý các trạng thái mới phát sinh khi có API thật:
+           - isLoading: dùng trạng thái loading từ thư viện
+           - Error: thêm trường isError và error vào output
+           - Retry: thêm hàm refetch nếu cần
+
+---
+
+## THÔNG TIN API CẦN CUNG CẤP TRƯỚC KHI CHẠY
+
+Điền vào đây trước khi nạp prompt cho agent:
+
+  Base URL:         [ĐIỀN VÀO]
+  Authentication:   [Bearer token / Cookie / Basic / Không có]
+  Với mỗi hook:
+    Tên hook             Endpoint             Method     Request body / Params
+    ──────────────────────────────────────────────────────────────────────────
+    useExamList          /api/exams           GET        params: page, limit
+    useCreateExam        /api/exams           POST       body: { title, duration }
+    [ĐIỀN THÊM]
+
+---
+
+## YÊU CẦU KỸ THUẬT
+
+Shape output sau khi đổi phải bao gồm thêm:
+  isError: boolean
+  error: string | null
+
+isLoading vẫn phải tồn tại — không đổi tên thành isPending hay isFetching
+Lý do: UI đang dùng isLoading, đổi tên sẽ làm vỡ UI
+
+Nếu dùng React Query:
+  - Wrap trong custom hook, không để useQuery trực tiếp trong component
+  - invalidateQueries sau mỗi mutation
+
+---
+
+## KIỂM TRA TRƯỚC KHI HOÀN THÀNH
+
+- [ ] Số lượng hook không thay đổi so với trước
+- [ ] Tên hook không thay đổi
+- [ ] Shape output không mất field nào so với contract
+- [ ] Thêm isError và error vào output
+- [ ] Không còn import từ mocks/ trong hook
+- [ ] mocks/ vẫn còn nguyên (chưa xóa — để rollback)
+- [ ] Chạy thử: UI hiển thị đúng với data thật
+- [ ] Chạy thử: loading state hoạt động
+- [ ] Chạy thử: các action (tạo/sửa/xóa) phản ánh đúng lên server
+```
+
+---
+
+## Thứ tự chuyển đổi khi có nhiều module
+
+```
+Không chuyển tất cả cùng lúc. Làm từng module, kiểm tra xong mới làm tiếp.
+
+Gợi ý thứ tự:
+  1. Module ít phụ thuộc nhất trước (thường là module danh sách đơn giản)
+  2. Module có nhiều action (thêm/sửa/xóa) làm sau
+  3. Module phức tạp nhất làm cuối
+
+Sau khi 1 module chạy ổn với API thật:
+  → Xóa phần mock tương ứng trong mocks/db.ts
+  → Commit riêng để dễ rollback nếu cần
+```
+
+---
+
+## Khi cần rollback về mock
+
+```
+Bước 1   Revert file hook về commit trước (git checkout)
+Bước 2   Kiểm tra mocks/db.ts vẫn còn data (lý do không xóa mock ngay)
+Bước 3   UI hoạt động lại với mock ngay lập tức
+```

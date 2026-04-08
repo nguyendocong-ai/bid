@@ -1,0 +1,149 @@
+/**
+ * Container Runner for NanoBot
+ * Spawns agent execution in Apple Container and handles IPC
+ */
+import { ChildProcess, exec, spawn } from 'child_process';
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
+
+import {
+  CONTAINER_IMAGE,
+  CONTAINER_MAX_OUTPUT_SIZE,
+  CONTAINER_TIMEOUT,
+  DATA_DIR,
+  SESSIONS_DIR,
+} from './config.js';
+import { logger } from './config.js';
+import { validateAdditionalMounts } from './mount-security.js';
+import { RegisteredSession } from './config.js';
+import { getAnthropicEnvVarsArray } from './config.js';
+
+// Sentinel markers for robust output parsing (must match agent-runner)
+const OUTPUT_START_MARKER = '---NANOCLAW_OUTPUT_START---';
+const OUTPUT_END_MARKER = '---NANOCLAW_OUTPUT_END---';
+
+function getHomeDir(): string {
+  const home = process.env.HOME || os.homedir();
+  if (!home) {
+    throw new Error(
+      'Unable to determine home directory: HOME environment variable is not set and os.homedir() returned empty',
+    );
+  }
+  return home;
+}
+
+export interface ContainerInput {
+  prompt: string;
+  sessionId?: string;
+  sessionFolder: string;
+  chatJid: string;
+}
+
+export interface AgentResponse {
+  outputType: 'message' | 'log';
+  userMessage?: string;
+  internalLog?: string;
+}
+
+export interface ContainerOutput {
+  status: 'success' | 'error';
+  result: AgentResponse | null;
+  newSessionId?: string;
+  error?: string;
+}
+
+interface VolumeMount {
+  hostPath: string;
+  containerPath: string;
+  readonly: boolean;
+}
+
+function buildVolumeMounts(
+  session: RegisteredSession,
+): VolumeMount[] {
+  const mounts: VolumeMount[] = [];
+  const homeDir = getHomeDir();
+  const projectRoot = process.cwd();
+
+  // All sessions get their session folder as working directory (read-write)
+  mounts.push({
+    hostPath: path.join(SESSIONS_DIR, session.folder),
+    containerPath: '/workspace/session',
+    readonly: false,
+  });
+
+  // Global memory directory (READ-ONLY for ALL sessions)
+  // All sessions can read shared CLAUDE.md but cannot modify it
+  const globalDir = path.join(SESSIONS_DIR, 'global');
+  fs.mkdirSync(globalDir, { recursive: true });
+  mounts.push({
+    hostPath: globalDir,
+    containerPath: '/workspace/global',
+    readonly: true,
+  });
+
+  // Per-session Claude sessions directory (isolated from other sessions)
+  // Each session gets their own .claude/ to prevent cross-session access
+  const sessionDir = path.join(
+    DATA_DIR,
+    'sessions',
+    session.folder,
+    '.claude',
+  );
+  fs.mkdirSync(sessionDir, { recursive: true });
+  mounts.push({
+    hostPath: sessionDir,
+    containerPath: '/home/node/.claude',
+    readonly: false,
+  });
+
+  // Additional mounts validated against external allowlist (tamper-proof from containers)
+  if (session.containerConfig?.additionalMounts) {
+    const validatedMounts = validateAdditionalMounts(
+      session.containerConfig.additionalMounts,
+      session.name,
+    );
+    mounts.push(...validatedMounts);
+  }
+
+  return mounts;
+}
+
+function buildContainerArgs(mounts: VolumeMount[], containerName: string): string[] {
+  const args: string[] = ['run', '-i', '--rm', '--name', containerName];
+
+  // Add environment variables from config
+  const envVars = getAnthropicEnvVarsArray();
+  for (const envVar of envVars) {
+    args.push('-e', envVar);
+  }
+
+  // Apple Container: --mount for readonly, -v for read-write
+  // Docker: both syntaxes work
+  for (const mount of mounts) {
+    if (mount.readonly) {
+      args.push(
+        '--mount',
+        `type=bind,source=${mount.hostPath},target=${mount.containerPath},readonly`,
+      );
+    } else {
+      args.push('-v', `${mount.hostPath}:${mount.containerPath}`);
+    }
+  }
+
+  args.push(CONTAINER_IMAGE);
+
+  return args;
+}
+
+export async function runContainerAgent(
+  session: RegisteredSession,
+  input: ContainerInput,
+  onProcess: (proc: ChildProcess, containerName: string) => void,
+): Promise<ContainerOutput> {
+  const startTime = Date.now();
+
+  // Use input.sessionFolder instead of session.folder to support dynamic folders per session
+  const sessionDir = path.join(SESSIONS_DIR, input.sessionFolder);
+  fs.mkdirSync(sessionDir, { recursive: true });

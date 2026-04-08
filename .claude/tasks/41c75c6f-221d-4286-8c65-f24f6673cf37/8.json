@@ -1,0 +1,8 @@
+{
+  "id": "8",
+  "subject": "QA: Verify toàn bộ mock data hoạt động",
+  "description": "Kiểm tra toàn bộ mock data đã được implement, đảm bảo không thiếu case nào, tất cả pages render đúng",
+  "status": "in_progress",
+  "blocks": [],
+  "blockedBy": []
+}

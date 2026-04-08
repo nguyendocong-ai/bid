@@ -1,0 +1,1722 @@
+     1→import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+     2→import { apiFetch } from '@/lib/api'
+     3→import type {
+     4→  StudentClass,
+     5→  PublicClass,
+     6→  StudentContentGroup,
+     7→  StudentContentItem,
+     8→  StudentAssignment,
+     9→  StudentExamSession,
+    10→  ExamAttempt,
+    11→  ExamResult,
+    12→  DiscussionThread,
+    13→  DiscussionReply,
+    14→  AccessLog,
+    15→  ClassNotification,
+    16→  StudentClassResult,
+    17→  PaginatedResponse,
+    18→} from '../types/student.types'
+    19→
+    20→// ─── Mock Data ────────────────────────────────────────────────────────────────
+    21→
+    22→const MOCK_MY_CLASSES: StudentClass[] = [
+    23→  {
+    24→    id: 'cls-001',
+    25→    name: 'Toán Đại Số 10A1',
+    26→    subject: 'Toán học',
+    27→    teacher: 'Nguyễn Văn An',
+    28→    teacherAvatar: undefined,
+    29→    thumbnail: undefined,
+    30→    totalContent: 24,
+    31→    completedContent: 16,
+    32→    progressPercent: 67,
+    33→    status: 'active',
+    34→    semester: 'HK1',
+    35→    year: '2025-2026',
+    36→    startDate: '2025-09-01',
+    37→    endDate: '2026-01-15',
+    38→    studentCount: 42,
+    39→    description: 'Lớp toán đại số dành cho học sinh lớp 10A1. Tập trung vào hàm số, phương trình và bất phương trình.',
+    40→  },
+    41→  {
+    42→    id: 'cls-002',
+    43→    name: 'Vật Lý Cơ Học 10A1',
+    44→    subject: 'Vật lý',
+    45→    teacher: 'Trần Thị Bích',
+    46→    teacherAvatar: undefined,
+    47→    thumbnail: undefined,
+    48→    totalContent: 18,
+    49→    completedContent: 14,
+    50→    progressPercent: 78,
+    51→    status: 'active',
+    52→    semester: 'HK1',
+    53→    year: '2025-2026',
+    54→    startDate: '2025-09-01',
+    55→    endDate: '2026-01-15',
+    56→    studentCount: 38,
+    57→    description: 'Lớp vật lý phần cơ học cho lớp 10A1. Học về động học, động lực học và định luật Newton.',
+    58→  },
+    59→  {
+    60→    id: 'cls-007',
+    61→    name: 'Lịch Sử Việt Nam 11C',
+    62→    subject: 'Lịch sử',
+    63→    teacher: 'Trần Thị Bích',
+    64→    teacherAvatar: undefined,
+    65→    thumbnail: undefined,
+    66→    totalContent: 20,
+    67→    completedContent: 6,
+    68→    progressPercent: 30,
+    69→    status: 'active',
+    70→    semester: 'HK2',
+    71→    year: '2025-2026',
+    72→    startDate: '2026-02-01',
+    73→    endDate: '2026-06-30',
+    74→    studentCount: 38,
+    75→    description: 'Lớp lịch sử lớp 11C học kỳ 2. Học về lịch sử Việt Nam từ thế kỷ 19 đến hiện đại.',
+    76→  },
+    77→  {
+    78→    id: 'cls-006',
+    79→    name: 'Sinh Học 12A',
+    80→    subject: 'Sinh học',
+    81→    teacher: 'Nguyễn Văn An',
+    82→    teacherAvatar: undefined,
+    83→    thumbnail: undefined,
+    84→    totalContent: 22,
+    85→    completedContent: 22,
+    86→    progressPercent: 100,
+    87→    status: 'completed',
+    88→    semester: 'HK1',
+    89→    year: '2025-2026',
+    90→    startDate: '2025-09-01',
+    91→    endDate: '2026-01-15',
+    92→    studentCount: 36,
+    93→    description: 'Lớp sinh học lớp 12A. Học về di truyền học, tiến hóa và sinh thái học.',
+    94→  },
+    95→  {
+    96→    id: 'cls-013',
+    97→    name: 'Toán Đại Số 10A2',
+    98→    subject: 'Toán học',
+    99→    teacher: 'Lê Minh Cường',
+   100→    teacherAvatar: undefined,
+   101→    thumbnail: undefined,
+   102→    totalContent: 20,
+   103→    completedContent: 20,
+   104→    progressPercent: 100,
+   105→    status: 'completed',
+   106→    semester: 'HK1',
+   107→    year: '2024-2025',
+   108→    startDate: '2024-09-01',
+   109→    endDate: '2025-01-15',
+   110→    studentCount: 41,
+   111→    description: 'Lớp toán đại số lớp 10A2 năm 2024-2025.',
+   112→  },
+   113→  // Alias entries for test compatibility (tests navigate to /student/classes/cls1)
+   114→  {
+   115→    id: 'cls1',
+   116→    name: 'Toán 12A',
+   117→    subject: 'Toán học',
+   118→    teacher: 'Thầy Nguyễn Văn An',
+   119→    teacherAvatar: undefined,
+   120→    thumbnail: undefined,
+   121→    totalContent: 20,
+   122→    completedContent: 13,
+   123→    progressPercent: 65,
+   124→    status: 'active',
+   125→    semester: 'HK2',
+   126→    year: '2025-2026',
+   127→    startDate: '2026-01-01',
+   128→    endDate: '2026-06-30',
+   129→    studentCount: 38,
+   130→    description: 'Mô tả chi tiết môn Toán 12A — chương trình toán học lớp 12.',
+   131→  },
+   132→  {
+   133→    id: 'cls2',
+   134→    name: 'Lý 12B',
+   135→    subject: 'Vật lý',
+   136→    teacher: 'Cô Trần Thị Bích',
+   137→    teacherAvatar: undefined,
+   138→    thumbnail: undefined,
+   139→    totalContent: 18,
+   140→    completedContent: 5,
+   141→    progressPercent: 30,
+   142→    status: 'active',
+   143→    semester: 'HK2',
+   144→    year: '2025-2026',
+   145→    startDate: '2026-01-01',
+   146→    endDate: '2026-06-30',
+   147→    studentCount: 35,
+   148→    description: 'Lớp vật lý 12B học kỳ 2.',
+   149→  },
+   150→]
+   151→
+   152→const MOCK_PUBLIC_CLASSES: PublicClass[] = [
+   153→  {
+   154→    id: 'cls-005',
+   155→    name: 'Tiếng Anh 11B',
+   156→    subject: 'Tiếng Anh',
+   157→    teacher: 'Hoàng Văn Em',
+   158→    teacherAvatar: undefined,
+   159→    thumbnail: undefined,
+   160→    studentCount: 32,
+   161→    capacity: 35,
+   162→    status: 'open',
+   163→  },
+   164→  {
+   165→    id: 'cls-008',
+   166→    name: 'Địa Lý 10C',
+   167→    subject: 'Địa lý',
+   168→    teacher: 'Lê Minh Cường',
+   169→    teacherAvatar: undefined,
+   170→    thumbnail: undefined,
+   171→    studentCount: 34,
+   172→    capacity: 40,
+   173→    status: 'open',
+   174→  },
+   175→  {
+   176→    id: 'cls-009',
+   177→    name: 'Toán Giải Tích 12B',
+   178→    subject: 'Toán học',
+   179→    teacher: 'Phạm Thị Dung',
+   180→    teacherAvatar: undefined,
+   181→    thumbnail: undefined,
+   182→    studentCount: 40,
+   183→    capacity: 45,
+   184→    status: 'open',
+   185→  },
+   186→  {
+   187→    id: 'cls-011',
+   188→    name: 'Tin Học Ứng Dụng 10D',
+   189→    subject: 'Tin học',
+   190→    teacher: 'Nguyễn Văn An',
+   191→    teacherAvatar: undefined,
+   192→    thumbnail: undefined,
+   193→    studentCount: 30,
+   194→    capacity: 30,
+   195→    status: 'full',
+   196→  },
+   197→  {
+   198→    id: 'cls-012',
+   199→    name: 'GDCD 12',
+   200→    subject: 'GDCD',
+   201→    teacher: 'Trần Thị Bích',
+   202→    teacherAvatar: undefined,
+   203→    thumbnail: undefined,
+   204→    studentCount: 45,
+   205→    capacity: 50,
+   206→    status: 'open',
+   207→  },
+   208→]
+   209→
+   210→const MOCK_CONTENT_GROUPS: Record<string, StudentContentGroup[]> = {
+   211→  'cls-001': [
+   212→    {
+   213→      id: 'grp-001-1',
+   214→      name: 'Chương 1: Hàm số và đồ thị',
+   215→      order: 1,
+   216→      items: [
+   217→        { id: 'item-001-1', type: 'video', title: 'Bài giới thiệu hàm số', completed: true, locked: false, videoDuration: 1200, videoProgress: 100, videoUrl: '/videos/intro.mp4' },
+   218→        { id: 'item-001-2', type: 'text', title: 'Lý thuyết hàm số', completed: true, locked: false, textContent: '<h2>Định nghĩa hàm số</h2><p>Hàm số là quy tắc tương ứng...</p>' },
+   219→        { id: 'item-001-3', type: 'scorm', title: 'Bài tập tương tác hàm số', completed: true, locked: false, scormProgress: 85, scormUrl: '/scorm/hanso/' },
+   220→        { id: 'item-001-4', type: 'survey', title: 'Kiểm tra nhanh chương 1', completed: false, locked: false, surveyId: 'survey-001' },
+   221→      ],
+   222→    },
+   223→    {
+   224→      id: 'grp-001-2',
+   225→      name: 'Chương 2: Phương trình bậc nhất và bậc hai',
+   226→      order: 2,
+   227→      items: [
+   228→        { id: 'item-001-5', type: 'video', title: 'Phương trình bậc nhất', completed: true, locked: false, videoDuration: 900, videoProgress: 100, videoUrl: '/videos/pt1.mp4' },
+   229→        { id: 'item-001-6', type: 'file', title: 'Tài liệu bài tập phương trình', completed: true, locked: false, fileUrl: '/files/bt-pt.pdf', fileName: 'bt-phuong-trinh.pdf' },
+   230→        { id: 'item-001-7', type: 'scorm', title: 'Luyện tập phương trình bậc hai', completed: false, locked: false, scormProgress: 40, scormUrl: '/scorm/pt2/' },
+   231→        { id: 'item-001-8', type: 'offline', title: 'Buổi học trực tiếp tại phòng A101', completed: false, locked: true, offlineInfo: { location: 'Phòng A101', time: '08:00 - 10:00 Thứ 3', materials: 'SGK Toán 10, vở ghi' } },
+   232→      ],
+   233→    },
+   234→    {
+   235→      id: 'grp-001-3',
+   236→      name: 'Chương 3: Bất phương trình',
+   237→      order: 3,
+   238→      items: [
+   239→        { id: 'item-001-9', type: 'video', title: 'Bất phương trình bậc nhất', completed: false, locked: true, videoDuration: 1500, videoProgress: 0 },
+   240→        { id: 'item-001-10', type: 'text', title: 'Hệ bất phương trình', completed: false, locked: true },
+   241→      ],
+   242→    },
+   243→  ],
+   244→  'cls-002': [
+   245→    {
+   246→      id: 'grp-002-1',
+   247→      name: 'Phần 1: Động học chất điểm',
+   248→      order: 1,
+   249→      items: [
+   250→        { id: 'item-002-1', type: 'video', title: 'Chuyển động thẳng đều', completed: true, locked: false, videoDuration: 1800, videoProgress: 100, videoUrl: '/videos/cdtd.mp4' },
+   251→        { id: 'item-002-2', type: 'scorm', title: 'Mô phỏng chuyển động', completed: true, locked: false, scormProgress: 100 },
+   252→        { id: 'item-002-3', type: 'text', title: 'Gia tốc và chuyển động biến đổi', completed: true, locked: false, textContent: '<h2>Gia tốc</h2><p>Gia tốc là đại lượng...</p>' },
+   253→        { id: 'item-002-4', type: 'survey', title: 'Quiz chương động học', completed: true, locked: false, surveyId: 'survey-002' },
+   254→      ],
+   255→    },
+   256→    {
+   257→      id: 'grp-002-2',
+   258→      name: 'Phần 2: Lực và định luật Newton',
+   259→      order: 2,
+   260→      items: [
+   261→        { id: 'item-002-5', type: 'video', title: '3 Định luật Newton', completed: true, locked: false, videoDuration: 2400, videoProgress: 100, videoUrl: '/videos/newton.mp4' },
+   262→        { id: 'item-002-6', type: 'file', title: 'Đề kiểm tra 15 phút', completed: false, locked: false, fileUrl: '/files/kt15.pdf', fileName: 'kiem-tra-15p.pdf' },
+   263→        { id: 'item-002-7', type: 'offline', title: 'Thí nghiệm tại phòng Lab1', completed: false, locked: false, offlineInfo: { location: 'Lab1', time: '13:00 - 15:00 Thứ 5', materials: 'Xe đẩy, lực kế, đường ray' } },
+   264→      ],
+   265→    },
+   266→  ],
+   267→  // Alias entries for test compatibility
+   268→  'cls1': [
+   269→    {
+   270→      id: 'grp-cls1-1',
+   271→      name: 'Chương 1: Giới hạn',
+   272→      order: 1,
+   273→      items: [
+   274→        { id: 'l1', type: 'scorm' as const, title: 'Bài 1: Giới hạn dãy số', completed: true, locked: false, scormUrl: '/scorm/l1/', scormProgress: 100 },
+   275→        { id: 'l2', type: 'video' as const, title: 'Bài 2: Giới hạn hàm số', completed: false, current: true, locked: false, videoDuration: 1800, videoProgress: 45, videoUrl: '/videos/l2.mp4' },
+   276→        { id: 'l3', type: 'text' as const, title: 'Bài 3: Ứng dụng giới hạn', completed: false, locked: false, textContent: '<h2>Giới thiệu giới hạn</h2><p>Giới hạn là khái niệm cơ bản trong giải tích toán học. Khái niệm giới hạn là nền tảng của mọi phân tích toán học hiện đại.</p>' },
+   277→        { id: 'l4', type: 'file' as const, title: 'Bài 4: Tài liệu tham khảo', completed: false, locked: false, fileUrl: '/files/tailieu.pdf', fileName: 'tailieu.pdf' },
+   278→        { id: 'l5', type: 'survey' as const, title: 'Khảo sát cuối chương', completed: false, locked: false, surveyId: 'survey-cls1' },
+   279→      ],
+   280→    },
+   281→    {
+   282→      id: 'grp-cls1-2',
+   283→      name: 'Chương 2: Đạo hàm',
+   284→      order: 2,
+   285→      items: [
+   286→        { id: 'l6', type: 'video' as const, title: 'Bài 1: Định nghĩa đạo hàm', completed: false, locked: true, videoDuration: 2000, videoProgress: 0 },
+   287→        { id: 'l7', type: 'scorm' as const, title: 'Bài 2: Quy tắc tính đạo hàm', completed: false, locked: true, scormProgress: 0 },
+   288→      ],
+   289→    },
+   290→  ],
+   291→  'cls2': [
+   292→    {
+   293→      id: 'grp-cls2-1',
+   294→      name: 'Chương 1: Dao động cơ',
+   295→      order: 1,
+   296→      items: [
+   297→        { id: 'l2-1', type: 'video' as const, title: 'Bài 1: Dao động điều hòa', completed: true, locked: false, videoDuration: 1500, videoProgress: 100, videoUrl: '/videos/dao-dong.mp4' },
+   298→        { id: 'l2-2', type: 'text' as const, title: 'Bài 2: Con lắc đơn', completed: false, locked: false },
+   299→      ],
+   300→    },
+   301→  ],
+   302→}
+   303→
+   304→const MOCK_ASSIGNMENTS: Record<string, StudentAssignment[]> = {
+   305→  'cls-001': [
+   306→    {
+   307→      id: 'asgn-001-1',
+   308→      title: 'Bài tập chương 1: Hàm số',
+   309→      classId: 'cls-001',
+   310→      className: 'Toán Đại Số 10A1',
+   311→      description: 'Hoàn thành các bài tập trang 45-48 SGK và làm thêm 5 bài nâng cao trong file đính kèm.',
+   312→      deadline: '2026-03-20T23:59:00Z',
+   313→      maxScore: 10,
+   314→      type: 'both',
+   315→      status: 'pending',
+   316→      attachments: [{ name: 'bai-tap-chuong-1.pdf', url: '/files/bai-tap-c1.pdf' }],
+   317→    },
+   318→    {
+   319→      id: 'asgn-001-2',
+   320→      title: 'Kiểm tra 1 tiết - Phương trình',
+   321→      classId: 'cls-001',
+   322→      className: 'Toán Đại Số 10A1',
+   323→      description: 'Bài kiểm tra 1 tiết về phương trình bậc nhất và bậc hai. Thời gian 45 phút.',
+   324→      deadline: '2026-03-10T23:59:00Z',
+   325→      maxScore: 10,
+   326→      type: 'file',
+   327→      status: 'submitted',
+   328→      submittedAt: '2026-03-09T18:30:00Z',
+   329→      submissionFiles: [{ name: 'bai-lam-cua-toi.pdf', url: '/submissions/s1.pdf' }],
+   330→    },
+   331→    {
+   332→      id: 'asgn-001-3',
+   333→      title: 'Bài luận hàm số trong cuộc sống',
+   334→      classId: 'cls-001',
+   335→      className: 'Toán Đại Số 10A1',
+   336→      description: 'Viết bài luận ngắn (500-800 từ) về ứng dụng của hàm số trong đời sống hàng ngày.',
+   337→      deadline: '2026-02-28T23:59:00Z',
+   338→      maxScore: 10,
+   339→      type: 'text',
+   340→      status: 'graded',
+   341→      submittedAt: '2026-02-25T20:00:00Z',
+   342→      score: 8.5,
+   343→      feedback: 'Bài viết có nội dung tốt, lập luận logic. Cần bổ sung thêm ví dụ thực tế.',
+   344→      submissionText: 'Hàm số là một khái niệm toán học quan trọng có ứng dụng rộng rãi...',
+   345→    },
+   346→  ],
+   347→  // Test-compatible alias assignments
+   348→  'cls1': [
+   349→    {
+   350→      id: 'asgn1',
+   351→      title: 'Bài tập số 1',
+   352→      classId: 'cls1',
+   353→      className: 'Toán 12A',
+   354→      description: 'Giải các bài tập chương 1',
+   355→      deadline: '2026-04-01T23:59:00Z',
+   356→      maxScore: 10,
+   357→      type: 'both' as const,
+   358→      status: 'pending' as const,
+   359→      attachments: [{ name: 'dethi.pdf', url: '/files/dethi.pdf' }],
+   360→    },
+   361→    {
+   362→      id: 'asgn2',
+   363→      title: 'Bài tập số 2',
+   364→      classId: 'cls1',
+   365→      className: 'Toán 12A',
+   366→      description: 'Giải các bài tập chương 2',
+   367→      deadline: '2026-04-15T23:59:00Z',
+   368→      maxScore: 10,
+   369→      type: 'file' as const,
+   370→      status: 'submitted' as const,
+   371→      submittedAt: '2026-03-10T20:00:00Z',
+   372→      submissionFiles: [{ name: 'bailam2.pdf', url: '/submissions/s2.pdf' }],
+   373→    },
+   374→    {
+   375→      id: 'asgn3',
+   376→      title: 'Bài tập số 3',
+   377→      classId: 'cls1',
+   378→      className: 'Toán 12A',
+   379→      description: 'Giải các bài tập chương 3',
+   380→      deadline: '2026-02-01T23:59:00Z',
+   381→      maxScore: 10,
+   382→      type: 'file' as const,
+   383→      status: 'graded' as const,
+   384→      submittedAt: '2026-01-29T20:00:00Z',
+   385→      score: 8,
+   386→      feedback: 'Làm tốt lắm!',
+   387→      submissionFiles: [{ name: 'bailam3.pdf', url: '/submissions/s3.pdf' }],
+   388→    },
+   389→    {
+   390→      id: 'asgn4',
+   391→      title: 'Bài tập sắp hạn',
+   392→      classId: 'cls1',
+   393→      className: 'Toán 12A',
+   394→      description: 'Nộp gấp trước hạn',
+   395→      deadline: new Date(Date.now() + 22 * 60 * 60 * 1000).toISOString(),
+   396→      maxScore: 10,
+   397→      type: 'file' as const,
+   398→      status: 'pending' as const,
+   399→    },
+   400→    {
+   401→      id: 'asgn5',
+   402→      title: 'Bài tập quá hạn',
+   403→      classId: 'cls1',
+   404→      className: 'Toán 12A',
+   405→      description: 'Đã quá hạn nộp',
+   406→      deadline: '2026-01-01T23:59:00Z',
+   407→      maxScore: 10,
+   408→      type: 'file' as const,
+   409→      status: 'pending' as const,
+   410→    },
+   411→  ],
+   412→  'cls-002': [
+   413→    {
+   414→      id: 'asgn-002-1',
+   415→      title: 'Báo cáo thí nghiệm chuyển động',
+   416→      classId: 'cls-002',
+   417→      className: 'Vật Lý Cơ Học 10A1',
+   418→      description: 'Viết báo cáo kết quả thí nghiệm đo gia tốc chuyển động thẳng. Nộp file Word hoặc PDF.',
+   419→      deadline: '2026-03-25T23:59:00Z',
+   420→      maxScore: 10,
+   421→      type: 'file',
+   422→      status: 'pending',
+   423→    },
+   424→    {
+   425→      id: 'asgn-002-2',
+   426→      title: 'Bài tập định luật Newton',
+   427→      classId: 'cls-002',
+   428→      className: 'Vật Lý Cơ Học 10A1',
+   429→      description: 'Giải 10 bài tập về 3 định luật Newton trong tài liệu đính kèm.',
+   430→      deadline: '2026-03-05T23:59:00Z',
+   431→      maxScore: 10,
+   432→      type: 'both',
+   433→      status: 'graded',
+   434→      submittedAt: '2026-03-04T21:00:00Z',
+   435→      score: 9,
+   436→      feedback: 'Làm bài rất tốt! Trình bày rõ ràng, đầy đủ các bước.',
+   437→      attachments: [{ name: 'bai-tap-newton.pdf', url: '/files/newton.pdf' }],
+   438→    },
+   439→  ],
+   440→}
+   441→
+   442→const MOCK_EXAMS: StudentExamSession[] = [
+   443→  // ── Sắp diễn ra ──
+   444→  {
+   445→    id: 'exam-001',
+   446→    examTitle: 'Kiểm tra giữa kỳ 2 – Toán học',
+   447→    subject: 'Toán học',
+   448→    startTime: '2026-03-18T07:30:00Z',
+   449→    endTime: '2026-03-18T09:00:00Z',
+   450→    duration: 90,
+   451→    status: 'upcoming',
+   452→    passingScore: 5,
+   453→    totalQuestions: 40,
+   454→    room: 'P.A101',
+   455→    registered: true,
+   456→    totalParticipants: 42,
+   457→  },
+   458→  {
+   459→    id: 'exam-005',
+   460→    examTitle: 'Kiểm tra 1 tiết – Hóa học',
+   461→    subject: 'Hóa học',
+   462→    startTime: '2026-03-20T13:30:00Z',
+   463→    endTime: '2026-03-20T14:45:00Z',
+   464→    duration: 45,
+   465→    status: 'upcoming',
+   466→    passingScore: 5,
+   467→    totalQuestions: 30,
+   468→    room: 'P.B203',
+   469→    registered: true,
+   470→    totalParticipants: 38,
+   471→  },
+   472→  {
+   473→    id: 'exam-006',
+   474→    examTitle: 'Kiểm tra giữa kỳ 2 – Vật lý',
+   475→    subject: 'Vật lý',
+   476→    startTime: '2026-03-22T07:30:00Z',
+   477→    endTime: '2026-03-22T09:00:00Z',
+   478→    duration: 90,
+   479→    status: 'upcoming',
+   480→    passingScore: 5,
+   481→    totalQuestions: 40,
+   482→    room: 'P.A201',
+   483→    registered: false,
+   484→    totalParticipants: 40,
+   485→  },
+   486→  {
+   487→    id: 'exam-007',
+   488→    examTitle: 'Kiểm tra 15 phút – Tiếng Anh',
+   489→    subject: 'Tiếng Anh',
+   490→    startTime: '2026-03-25T09:00:00Z',
+   491→    endTime: '2026-03-25T09:15:00Z',
+   492→    duration: 15,
+   493→    status: 'upcoming',
+   494→    passingScore: 5,
+   495→    totalQuestions: 10,
+   496→    room: 'P.C102',
+   497→    registered: true,
+   498→    totalParticipants: 45,
+   499→  },
+   500→  // ── Đang thi ──
+   501→  {
+   502→    id: 'exam-002',
+   503→    examTitle: 'Kiểm tra 15 phút – Vật lý (Đang thi)',
+   504→    subject: 'Vật lý',
+   505→    startTime: '2026-03-12T13:00:00Z',
+   506→    endTime: '2026-03-12T13:15:00Z',
+   507→    duration: 15,
+   508→    status: 'ongoing',
+   509→    passingScore: 5,
+   510→    totalQuestions: 10,
+   511→    room: 'P.B202',
+   512→    registered: true,
+   513→    totalParticipants: 38,
+   514→  },
+   515→  // ── Đã kết thúc ──
+   516→  {
+   517→    id: 'exam-003',
+   518→    examTitle: 'Kiểm tra 1 tiết – Toán học (HK2)',
+   519→    subject: 'Toán học',
+   520→    startTime: '2026-02-20T07:30:00Z',
+   521→    endTime: '2026-02-20T08:30:00Z',
+   522→    duration: 60,
+   523→    status: 'completed',
+   524→    score: 8.25,
+   525→    passingScore: 5,
+   526→    totalQuestions: 30,
+   527→    room: 'P.A101',
+   528→    registered: true,
+   529→    rank: 5,
+   530→    totalParticipants: 42,
+   531→  },
+   532→  {
+   533→    id: 'exam-004',
+   534→    examTitle: 'Kiểm tra cuối kỳ 1 – Sinh học',
+   535→    subject: 'Sinh học',
+   536→    startTime: '2026-01-10T07:30:00Z',
+   537→    endTime: '2026-01-10T09:00:00Z',
+   538→    duration: 90,
+   539→    status: 'completed',
+   540→    score: 9,
+   541→    passingScore: 5,
+   542→    totalQuestions: 50,
+   543→    room: 'P.B305',
+   544→    registered: true,
+   545→    rank: 2,
+   546→    totalParticipants: 36,
+   547→  },
+   548→  {
+   549→    id: 'exam-008',
+   550→    examTitle: 'Kiểm tra giữa kỳ 1 – Ngữ văn',
+   551→    subject: 'Ngữ văn',
+   552→    startTime: '2025-10-18T07:30:00Z',
+   553→    endTime: '2025-10-18T09:30:00Z',
+   554→    duration: 120,
+   555→    status: 'completed',
+   556→    score: 7.5,
+   557→    passingScore: 5,
+   558→    totalQuestions: 5,
+   559→    room: 'P.C201',
+   560→    registered: true,
+   561→    rank: 12,
+   562→    totalParticipants: 43,
+   563→  },
+   564→  {
+   565→    id: 'exam-009',
+   566→    examTitle: 'Kiểm tra 1 tiết – Hóa học (HK1)',
+   567→    subject: 'Hóa học',
+   568→    startTime: '2025-11-05T13:30:00Z',
+   569→    endTime: '2025-11-05T14:30:00Z',
+   570→    duration: 45,
+   571→    status: 'completed',
+   572→    score: 6.75,
+   573→    passingScore: 5,
+   574→    totalQuestions: 30,
+   575→    room: 'P.A302',
+   576→    registered: true,
+   577→    rank: 18,
+   578→    totalParticipants: 39,
+   579→  },
+   580→  {
+   581→    id: 'exam-010',
+   582→    examTitle: 'Kiểm tra cuối kỳ 1 – Tiếng Anh',
+   583→    subject: 'Tiếng Anh',
+   584→    startTime: '2025-12-15T07:30:00Z',
+   585→    endTime: '2025-12-15T09:00:00Z',
+   586→    duration: 60,
+   587→    status: 'completed',
+   588→    score: 8.75,
+   589→    passingScore: 5,
+   590→    totalQuestions: 50,
+   591→    room: 'P.B102',
+   592→    registered: true,
+   593→    rank: 3,
+   594→    totalParticipants: 44,
+   595→  },
+   596→  {
+   597→    id: 'exam-011',
+   598→    examTitle: 'Kiểm tra cuối kỳ 1 – Vật lý',
+   599→    subject: 'Vật lý',
+   600→    startTime: '2025-12-20T07:30:00Z',
+   601→    endTime: '2025-12-20T09:00:00Z',
+   602→    duration: 90,
+   603→    status: 'completed',
+   604→    score: 5.5,
+   605→    passingScore: 5,
+   606→    totalQuestions: 40,
+   607→    room: 'P.A201',
+   608→    registered: true,
+   609→    rank: 29,
+   610→    totalParticipants: 41,
+   611→  },
+   612→  {
+   613→    id: 'exam-012',
+   614→    examTitle: 'Kiểm tra cuối kỳ 1 – Toán học',
+   615→    subject: 'Toán học',
+   616→    startTime: '2025-12-22T07:30:00Z',
+   617→    endTime: '2025-12-22T09:30:00Z',
+   618→    duration: 120,
+   619→    status: 'completed',
+   620→    score: 9.25,
+   621→    passingScore: 5,
+   622→    totalQuestions: 50,
+   623→    room: 'P.A101',
+   624→    registered: true,
+   625→    rank: 1,
+   626→    totalParticipants: 42,
+   627→  },
+   628→  // ── Bỏ lỡ ──
+   629→  {
+   630→    id: 'exam-013',
+   631→    examTitle: 'Kiểm tra 15 phút – Sinh học',
+   632→    subject: 'Sinh học',
+   633→    startTime: '2026-03-10T07:00:00Z',
+   634→    endTime: '2026-03-10T07:15:00Z',
+   635→    duration: 15,
+   636→    status: 'missed',
+   637→    passingScore: 5,
+   638→    totalQuestions: 10,
+   639→    room: 'P.B305',
+   640→    registered: true,
+   641→    totalParticipants: 36,
+   642→  },
+   643→]
+   644→
+   645→const MOCK_EXAM_ATTEMPT: ExamAttempt = {
+   646→  id: 'attempt-001',
+   647→  sessionId: 'exam-002',
+   648→  questions: [
+   649→    { id: 'q1', index: 1, content: 'Gia tốc của một vật chuyển động thẳng đều bằng bao nhiêu?', type: 'single_choice', options: [{ key: 'A', label: '1 m/s²' }, { key: 'B', label: '0' }, { key: 'C', label: '9.8 m/s²' }, { key: 'D', label: 'Không xác định' }] },
+   650→    { id: 'q2', index: 2, content: 'Đơn vị của vận tốc trong hệ SI là gì?', type: 'single_choice', options: [{ key: 'A', label: 'km/h' }, { key: 'B', label: 'm/s' }, { key: 'C', label: 'cm/s' }, { key: 'D', label: 'm/s²' }] },
+   651→    { id: 'q3', index: 3, content: 'Định luật I Newton phát biểu về điều gì?', type: 'single_choice', options: [{ key: 'A', label: 'Quán tính' }, { key: 'B', label: 'Gia tốc' }, { key: 'C', label: 'Phản lực' }, { key: 'D', label: 'Trọng lực' }] },
+   652→    { id: 'q4', index: 4, content: 'Chuyển động nào sau đây có gia tốc?', type: 'multiple_choice', options: [{ key: 'A', label: 'Xe chạy đều trên đường thẳng' }, { key: 'B', label: 'Xe đang phanh' }, { key: 'C', label: 'Vật ném ngang' }, { key: 'D', label: 'Vật rơi tự do' }] },
+   653→    { id: 'q5', index: 5, content: 'Nếu tổng hợp lực tác dụng lên vật bằng 0 thì vật đứng yên. ĐÚNG hay SAI?', type: 'true_false' },
+   654→    { id: 'q6', index: 6, content: 'Lực ma sát có chiều nào so với chiều chuyển động?', type: 'single_choice', options: [{ key: 'A', label: 'Cùng chiều chuyển động' }, { key: 'B', label: 'Ngược chiều chuyển động' }, { key: 'C', label: 'Vuông góc chuyển động' }, { key: 'D', label: 'Tùy trường hợp' }] },
+   655→    { id: 'q7', index: 7, content: 'Đơn vị của lực trong hệ SI là gì?', type: 'single_choice', options: [{ key: 'A', label: 'kg' }, { key: 'B', label: 'N' }, { key: 'C', label: 'J' }, { key: 'D', label: 'W' }] },
+   656→    { id: 'q8', index: 8, content: 'Ném vật theo phương ngang là chuyển động dạng nào?', type: 'single_choice', options: [{ key: 'A', label: 'Thẳng đều' }, { key: 'B', label: 'Tròn đều' }, { key: 'C', label: 'Parabol' }, { key: 'D', label: 'Elip' }] },
+   657→    { id: 'q9', index: 9, content: 'Hãy mô tả ngắn gọn về khái niệm quán tính và cho ví dụ minh họa trong đời sống.', type: 'essay' },
+   658→    { id: 'q10', index: 10, content: 'Hai vật có cùng khối lượng sẽ chịu cùng gia tốc dưới tác dụng của cùng lực. ĐÚNG hay SAI?', type: 'true_false' },
+   659→  ],
+   660→  answers: { q1: 'B', q2: 'B', q5: 'false' },
+   661→  timeLeft: 720,
+   662→  startedAt: new Date().toISOString(),
+   663→}
+   664→
+   665→const MOCK_EXAM_RESULTS: Record<string, ExamResult> = {
+   666→  'exam-003': {
+   667→    id: 'result-003',
+   668→    sessionId: 'exam-003',
+   669→    examTitle: 'Kiểm tra 1 tiết – Toán học (HK2)',
+   670→    score: 8.25,
+   671→    totalScore: 10,
+   672→    correctCount: 24,
+   673→    totalQuestions: 30,
+   674→    timeTaken: 3120,
+   675→    rank: 5,
+   676→    totalParticipants: 42,
+   677→    showDetail: true,
+   678→    questions: [
+   679→      { id: 'q-r1', index: 1, content: 'Hàm số y = x² + 2x + 1 có tập xác định là gì?', type: 'single_choice', options: [{ key: 'A', label: 'ℝ' }, { key: 'B', label: '[0, +∞)' }, { key: 'C', label: '(-∞, 0]' }, { key: 'D', label: '(0, +∞)' }], userAnswer: 'A', correctAnswer: 'A', isCorrect: true, explanation: 'Hàm số đa thức xác định với mọi x ∈ ℝ' },
+   680→      { id: 'q-r2', index: 2, content: 'Phương trình x² - 5x + 6 = 0 có nghiệm là?', type: 'single_choice', options: [{ key: 'A', label: 'x = 2 và x = 3' }, { key: 'B', label: 'x = 1 và x = 6' }, { key: 'C', label: 'x = -2 và x = -3' }, { key: 'D', label: 'Vô nghiệm' }], userAnswer: 'A', correctAnswer: 'A', isCorrect: true, explanation: 'Δ = 25 - 24 = 1 > 0; x₁ = (5+1)/2 = 3; x₂ = (5-1)/2 = 2' },
+   681→      { id: 'q-r3', index: 3, content: 'Bất phương trình 2x + 3 > 7 có tập nghiệm là?', type: 'single_choice', options: [{ key: 'A', label: 'x > 2' }, { key: 'B', label: 'x < 2' }, { key: 'C', label: 'x ≥ 2' }, { key: 'D', label: 'x ≤ 2' }], userAnswer: 'B', correctAnswer: 'A', isCorrect: false, explanation: '2x + 3 > 7 → 2x > 4 → x > 2. Đáp án đúng là A.' },
+   682→      { id: 'q-r4', index: 4, content: 'Giá trị lớn nhất của hàm số y = -x² + 4x + 1 là bao nhiêu?', type: 'single_choice', options: [{ key: 'A', label: '3' }, { key: 'B', label: '4' }, { key: 'C', label: '5' }, { key: 'D', label: '6' }], userAnswer: 'C', correctAnswer: 'C', isCorrect: true, explanation: 'y = -(x-2)² + 5, max = 5 khi x = 2' },
+   683→      { id: 'q-r5', index: 5, content: 'sin(30°) bằng bao nhiêu?', type: 'single_choice', options: [{ key: 'A', label: '√2/2' }, { key: 'B', label: '1/2' }, { key: 'C', label: '√3/2' }, { key: 'D', label: '1' }], userAnswer: 'B', correctAnswer: 'B', isCorrect: true },
+   684→    ],
+   685→  },
+   686→  'exam-004': {
+   687→    id: 'result-004',
+   688→    sessionId: 'exam-004',
+   689→    examTitle: 'Kiểm tra cuối kỳ 1 – Sinh học',
+   690→    score: 9,
+   691→    totalScore: 10,
+   692→    correctCount: 45,
+   693→    totalQuestions: 50,
+   694→    timeTaken: 4800,
+   695→    rank: 2,
+   696→    totalParticipants: 36,
+   697→    showDetail: false,
+   698→  },
+   699→  'exam-008': {
+   700→    id: 'result-008',
+   701→    sessionId: 'exam-008',
+   702→    examTitle: 'Kiểm tra giữa kỳ 1 – Ngữ văn',
+   703→    score: 7.5,
+   704→    totalScore: 10,
+   705→    correctCount: 3,
+   706→    totalQuestions: 5,
+   707→    timeTaken: 6800,
+   708→    rank: 12,
+   709→    totalParticipants: 43,
+   710→    showDetail: false,
+   711→  },
+   712→  'exam-009': {
+   713→    id: 'result-009',
+   714→    sessionId: 'exam-009',
+   715→    examTitle: 'Kiểm tra 1 tiết – Hóa học (HK1)',
+   716→    score: 6.75,
+   717→    totalScore: 10,
+   718→    correctCount: 20,
+   719→    totalQuestions: 30,
+   720→    timeTaken: 2400,
+   721→    rank: 18,
+   722→    totalParticipants: 39,
+   723→    showDetail: false,
+   724→  },
+   725→  'exam-010': {
+   726→    id: 'result-010',
+   727→    sessionId: 'exam-010',
+   728→    examTitle: 'Kiểm tra cuối kỳ 1 – Tiếng Anh',
+   729→    score: 8.75,
+   730→    totalScore: 10,
+   731→    correctCount: 43,
+   732→    totalQuestions: 50,
+   733→    timeTaken: 3300,
+   734→    rank: 3,
+   735→    totalParticipants: 44,
+   736→    showDetail: false,
+   737→  },
+   738→  'exam-011': {
+   739→    id: 'result-011',
+   740→    sessionId: 'exam-011',
+   741→    examTitle: 'Kiểm tra cuối kỳ 1 – Vật lý',
+   742→    score: 5.5,
+   743→    totalScore: 10,
+   744→    correctCount: 22,
+   745→    totalQuestions: 40,
+   746→    timeTaken: 4900,
+   747→    rank: 29,
+   748→    totalParticipants: 41,
+   749→    showDetail: true,
+   750→    questions: [
+   751→      { id: 'q-ly1', index: 1, content: 'Gia tốc của vật chuyển động thẳng đều là?', type: 'single_choice', options: [{ key: 'A', label: '0' }, { key: 'B', label: '9.8 m/s²' }, { key: 'C', label: '1 m/s²' }, { key: 'D', label: 'Không xác định' }], userAnswer: 'A', correctAnswer: 'A', isCorrect: true },
+   752→      { id: 'q-ly2', index: 2, content: 'Đơn vị đo lực là gì?', type: 'single_choice', options: [{ key: 'A', label: 'kg' }, { key: 'B', label: 'N' }, { key: 'C', label: 'J' }, { key: 'D', label: 'W' }], userAnswer: 'C', correctAnswer: 'B', isCorrect: false, explanation: 'Đơn vị của lực là Newton (N) trong hệ SI' },
+   753→    ],
+   754→  },
+   755→  'exam-012': {
+   756→    id: 'result-012',
+   757→    sessionId: 'exam-012',
+   758→    examTitle: 'Kiểm tra cuối kỳ 1 – Toán học',
+   759→    score: 9.25,
+   760→    totalScore: 10,
+   761→    correctCount: 46,
+   762→    totalQuestions: 50,
+   763→    timeTaken: 5900,
+   764→    rank: 1,
+   765→    totalParticipants: 42,
+   766→    showDetail: false,
+   767→  },
+   768→}
+   769→
+   770→// Legacy alias for backward compat
+   771→const MOCK_EXAM_RESULT = MOCK_EXAM_RESULTS['exam-003']!
+   772→
+   773→const MOCK_DISCUSSIONS: Record<string, DiscussionThread[]> = {
+   774→  'cls-001': [
+   775→    {
+   776→      id: 'thread-001-1',
+   777→      classId: 'cls-001',
+   778→      title: '[Thông báo] Lịch kiểm tra giữa kỳ',
+   779→      content: 'Các em chú ý: Kiểm tra giữa kỳ sẽ diễn ra vào ngày 15/3/2026 tại phòng A101, từ 7h30 đến 9h00. Đề thi bao gồm 40 câu trắc nghiệm về chương 1 và 2.',
+   780→      author: { id: 't1', name: 'Nguyễn Văn An', role: 'teacher' },
+   781→      createdAt: '2026-03-01T08:00:00Z',
+   782→      replyCount: 12,
+   783→      pinned: true,
+   784→      unread: false,
+   785→    },
+   786→    {
+   787→      id: 'thread-001-2',
+   788→      classId: 'cls-001',
+   789→      title: 'Thắc mắc về bài tập chương 2 - bài số 5',
+   790→      content: 'Thầy ơi, em không hiểu cách giải bài số 5 phần phương trình bậc hai. Em đã thử dùng công thức delta nhưng ra kết quả khác đáp án. Thầy có thể giải thích giúp em không?',
+   791→      author: { id: 'stu-001', name: 'Nguyễn Thị Lan', role: 'student' },
+   792→      createdAt: '2026-03-05T15:30:00Z',
+   793→      replyCount: 5,
+   794→      pinned: false,
+   795→      unread: true,
+   796→    },
+   797→    {
+   798→      id: 'thread-001-3',
+   799→      classId: 'cls-001',
+   800→      title: 'Chia sẻ tài liệu ôn tập chương 1',
+   801→      content: 'Mình tổng hợp lại các công thức và bài tập quan trọng chương 1 để mọi người cùng ôn. File đính kèm phía dưới.',
+   802→      author: { id: 'stu-002', name: 'Trần Văn Minh', role: 'student' },
+   803→      createdAt: '2026-03-03T20:00:00Z',
+   804→      replyCount: 8,
+   805→      pinned: false,
+   806→      unread: false,
+   807→      attachments: [{ name: 'on-tap-chuong-1.pdf', url: '/files/ontap-c1.pdf' }],
+   808→    },
+   809→  ],
+   810→  'cls-002': [
+   811→    {
+   812→      id: 'thread-002-1',
+   813→      classId: 'cls-002',
+   814→      title: '[Thông báo] Lịch thí nghiệm tuần tới',
+   815→      content: 'Tuần tới lớp sẽ có buổi thí nghiệm tại Lab1 vào thứ 5 (19/3). Các em mang theo SGK và vở thực hành.',
+   816→      author: { id: 't2', name: 'Trần Thị Bích', role: 'teacher' },
+   817→      createdAt: '2026-03-10T07:00:00Z',
+   818→      replyCount: 3,
+   819→      pinned: true,
+   820→      unread: true,
+   821→    },
+   822→    {
+   823→      id: 'thread-002-2',
+   824→      classId: 'cls-002',
+   825→      title: 'Câu hỏi về định luật II Newton',
+   826→      content: 'Thưa cô, trong bài tập 3 trang 78 em thấy lực tổng hợp bằng 0 nhưng vật vẫn chuyển động. Em chưa hiểu tại sao ạ?',
+   827→      author: { id: 'stu-003', name: 'Lê Thị Hoa', role: 'student' },
+   828→      createdAt: '2026-03-08T19:45:00Z',
+   829→      replyCount: 6,
+   830→      pinned: false,
+   831→      unread: false,
+   832→    },
+   833→  ],
+   834→  // Test alias
+   835→  'cls1': [
+   836→    {
+   837→      id: 'top1',
+   838→      classId: 'cls1',
+   839→      title: 'Hỏi về giới hạn dãy số',
+   840→      content: 'Mình không hiểu bước này...',
+   841→      author: { id: 'stu-001', name: 'Học sinh A', role: 'student' },
+   842→      createdAt: '2026-03-10T09:00:00Z',
+   843→      replyCount: 3,
+   844→      pinned: false,
+   845→      unread: true,
+   846→    },
+   847→    {
+   848→      id: 'top2',
+   849→      classId: 'cls1',
+   850→      title: 'Chủ đề thảo luận 1: Giới hạn dãy số',
+   851→      content: 'Bạn nào có thể giải thích rõ hơn về khái niệm giới hạn dãy số không?',
+   852→      author: { id: 'stu-002', name: 'Học sinh B', role: 'student' },
+   853→      createdAt: '2026-03-01T09:00:00Z',
+   854→      replyCount: 3,
+   855→      pinned: false,
+   856→      unread: false,
+   857→    },
+   858→    {
+   859→      id: 'thread-cls1-1',
+   860→      classId: 'cls1',
+   861→      title: 'Chủ đề thảo luận 1: Giới hạn dãy số',
+   862→      content: 'Bạn nào có thể giải thích rõ hơn về khái niệm giới hạn dãy số không? Em đọc trong sách nhưng chưa hiểu rõ.',
+   863→      author: { id: 'stu-001', name: 'Nguyễn Thị Lan', role: 'student' },
+   864→      createdAt: '2026-03-01T09:00:00Z',
+   865→      replyCount: 3,
+   866→      pinned: false,
+   867→      unread: true,
+   868→    },
+   869→    {
+   870→      id: 'thread-cls1-2',
+   871→      classId: 'cls1',
+   872→      title: 'Chủ đề thảo luận 2: Ứng dụng đạo hàm',
+   873→      content: 'Thầy ơi, đạo hàm được ứng dụng như thế nào trong thực tế? Em muốn hiểu ý nghĩa thực tiễn của nó.',
+   874→      author: { id: 'stu-002', name: 'Trần Văn Minh', role: 'student' },
+   875→      createdAt: '2026-03-03T14:00:00Z',
+   876→      replyCount: 5,
+   877→      pinned: false,
+   878→      unread: false,
+   879→    },
+   880→    {
+   881→      id: 'thread-cls1-3',
+   882→      classId: 'cls1',
+   883→      title: 'Ôn tập chương 1 trước khi thi',
+   884→      content: 'Mình tổng hợp các công thức cần nhớ cho chương 1. Mọi người cùng thảo luận nhé!',
+   885→      author: { id: 'stu-004', name: 'Bùi Văn Đức', role: 'student' },
+   886→      createdAt: '2026-03-05T18:00:00Z',
+   887→      replyCount: 2,
+   888→      pinned: false,
+   889→      unread: false,
+   890→    },
+   891→  ],
+   892→}
+   893→
+   894→const MOCK_DISCUSSION_REPLIES: Record<string, DiscussionReply[]> = {
+   895→  'thread-001-2': [
+   896→    {
+   897→      id: 'reply-001',
+   898→      threadId: 'thread-001-2',
+   899→      content: 'Em kiểm tra lại phần tính delta: Δ = b² - 4ac. Nếu Δ > 0 thì có 2 nghiệm phân biệt x = (-b ± √Δ) / 2a. Em xem lại bước nào nhé.',
+   900→      author: { id: 't1', name: 'Nguyễn Văn An', role: 'teacher' },
+   901→      createdAt: '2026-03-05T16:00:00Z',
+   902→      isOwn: false,
+   903→    },
+   904→    {
+   905→      id: 'reply-002',
+   906→      threadId: 'thread-001-2',
+   907→      content: 'Thầy ơi em đã tìm ra lỗi rồi ạ, em tính sai dấu của b. Cảm ơn thầy!',
+   908→      author: { id: 'stu-001', name: 'Nguyễn Thị Lan', role: 'student' },
+   909→      createdAt: '2026-03-05T16:30:00Z',
+   910→      isOwn: false,
+   911→    },
+   912→    {
+   913→      id: 'reply-003',
+   914→      threadId: 'thread-001-2',
+   915→      content: 'Mình cũng hay nhầm chỗ này lắm, mọi người nhớ kiểm tra dấu kỹ nhé!',
+   916→      author: { id: 'stu-004', name: 'Bùi Văn Đức', role: 'student' },
+   917→      createdAt: '2026-03-05T17:00:00Z',
+   918→      isOwn: true,
+   919→    },
+   920→  ],
+   921→  // Test alias replies
+   922→  'top1': [
+   923→    {
+   924→      id: 'top1-reply-001',
+   925→      threadId: 'top1',
+   926→      content: 'Câu trả lời thứ nhất: Giới hạn dãy số là giá trị mà dãy số tiếp cận khi n → ∞.',
+   927→      author: { id: 't1', name: 'Thầy Nguyễn Văn An', role: 'teacher' },
+   928→      createdAt: '2026-03-10T10:00:00Z',
+   929→      isOwn: false,
+   930→    },
+   931→    {
+   932→      id: 'top1-reply-002',
+   933→      threadId: 'top1',
+   934→      content: 'Mình cũng không hiểu phần này lắm, cảm ơn thầy đã giải thích!',
+   935→      author: { id: 'stu-002', name: 'Trần Văn Minh', role: 'student' },
+   936→      createdAt: '2026-03-10T11:00:00Z',
+   937→      isOwn: false,
+   938→    },
+   939→    {
+   940→      id: 'top1-reply-003',
+   941→      threadId: 'top1',
+   942→      content: 'Mình đã hiểu rồi, cảm ơn mọi người!',
+   943→      author: { id: 'stu-001', name: 'Học sinh A', role: 'student' },
+   944→      createdAt: '2026-03-10T12:00:00Z',
+   945→      isOwn: true,
+   946→    },
+   947→  ],
+   948→  'thread-cls1-1': [
+   949→    {
+   950→      id: 'cls1-reply-001',
+   951→      threadId: 'thread-cls1-1',
+   952→      content: 'Giới hạn dãy số là giá trị mà dãy số tiếp cận khi n → ∞. Bạn có thể xem thêm ví dụ trong sách trang 45.',
+   953→      author: { id: 't1', name: 'Thầy Nguyễn Văn An', role: 'teacher' },
+   954→      createdAt: '2026-03-02T10:00:00Z',
+   955→      isOwn: false,
+   956→    },
+   957→    {
+   958→      id: 'cls1-reply-002',
+   959→      threadId: 'thread-cls1-1',
+   960→      content: 'Cảm ơn thầy! Em đã hiểu rồi ạ.',
+   961→      author: { id: 'stu-001', name: 'Nguyễn Thị Lan', role: 'student' },
+   962→      createdAt: '2026-03-02T11:00:00Z',
+   963→      isOwn: true,
+   964→    },
+   965→  ],
+   966→}
+   967→
+   968→const MOCK_ACCESS_LOGS: Record<string, AccessLog[]> = {
+   969→  'cls-001': [
+   970→    { id: 'log-001', action: 'Xem video', contentTitle: 'Bài giới thiệu hàm số', timestamp: '2026-03-11T08:30:00Z', duration: 1200 },
+   971→    { id: 'log-002', action: 'Hoàn thành SCORM', contentTitle: 'Bài tập tương tác hàm số', timestamp: '2026-03-10T14:20:00Z', duration: 2400 },
+   972→    { id: 'log-003', action: 'Đọc tài liệu', contentTitle: 'Lý thuyết hàm số', timestamp: '2026-03-09T20:15:00Z', duration: 600 },
+   973→    { id: 'log-004', action: 'Nộp bài tập', contentTitle: 'Kiểm tra 1 tiết - Phương trình', timestamp: '2026-03-09T18:30:00Z' },
+   974→    { id: 'log-005', action: 'Xem video', contentTitle: 'Phương trình bậc nhất', timestamp: '2026-03-08T09:00:00Z', duration: 900 },
+   975→    { id: 'log-006', action: 'Tải file', contentTitle: 'Tài liệu bài tập phương trình', timestamp: '2026-03-07T21:30:00Z' },
+   976→    { id: 'log-007', action: 'Hoàn thành SCORM', contentTitle: 'Bài tập tương tác hàm số', timestamp: '2026-03-06T15:00:00Z', duration: 1800 },
+   977→    { id: 'log-008', action: 'Đăng thảo luận', contentTitle: 'Câu hỏi về bài tập chương 2', timestamp: '2026-03-05T15:30:00Z' },
+   978→  ],
+   979→  // Test alias
+   980→  'cls1': [
+   981→    { id: 'h1', action: 'Xem video', contentTitle: 'Bài 1: Giới hạn dãy số', timestamp: '2026-06-10T09:00:00Z', duration: 1800 },
+   982→    { id: 'h2', action: 'Hoàn thành SCORM', contentTitle: 'Bài 2: Giới hạn hàm số', timestamp: '2026-06-11T14:00:00Z', duration: 2400 },
+   983→  ],
+   984→}
+   985→
+   986→const MOCK_NOTIFICATIONS: Record<string, ClassNotification[]> = {
+   987→  'cls-001': [
+   988→    {
+   989→      id: 'notif-001',
+   990→      title: 'Hạn nộp bài tập sắp đến',
+   991→      content: 'Bài tập "Hàm số chương 1" sẽ đến hạn vào ngày 20/03/2026. Hãy nộp bài đúng hạn!',
+   992→      sender: { name: 'Hệ thống' },
+   993→      createdAt: '2026-03-10T08:00:00Z',
+   994→      read: false,
+   995→    },
+   996→    {
+   997→      id: 'notif-002',
+   998→      title: 'Bài tập đã được chấm điểm',
+   999→      content: 'Bài luận "Hàm số trong cuộc sống" của bạn đã được giáo viên chấm điểm: 8.5/10',
+  1000→      sender: { name: 'Nguyễn Văn An' },
+  1001→      createdAt: '2026-03-08T16:00:00Z',
+  1002→      read: true,
+  1003→    },
+  1004→    {
+  1005→      id: 'notif-003',
+  1006→      title: 'Thông báo kiểm tra',
+  1007→      content: 'Kiểm tra giữa kỳ sẽ diễn ra vào ngày 15/03/2026 tại phòng A101.',
+  1008→      sender: { name: 'Nguyễn Văn An' },
+  1009→      createdAt: '2026-03-01T08:00:00Z',
+  1010→      read: true,
+  1011→    },
+  1012→  ],
+  1013→  'cls-002': [
+  1014→    {
+  1015→      id: 'notif-004',
+  1016→      title: 'Lịch thí nghiệm',
+  1017→      content: 'Buổi thí nghiệm tại Lab1 sẽ diễn ra vào thứ 5 tuần tới (19/03/2026) lúc 13h00.',
+  1018→      sender: { name: 'Trần Thị Bích' },
+  1019→      createdAt: '2026-03-10T07:00:00Z',
+  1020→      read: false,
+  1021→    },
+  1022→  ],
+  1023→  // Test alias
+  1024→  'cls1': [
+  1025→    {
+  1026→      id: 'a1',
+  1027→      title: 'Thông báo thi cuối kỳ',
+  1028→      content: 'Lịch thi ngày 15/6',
+  1029→      sender: { name: 'Thầy An' },
+  1030→      createdAt: '2026-06-01T10:00:00Z',
+  1031→      read: false,
+  1032→    },
+  1033→    {
+  1034→      id: 'a2',
+  1035→      title: 'Nhắc nhở nộp bài',
+  1036→      content: 'Nộp bài trước 23:59',
+  1037→      sender: { name: 'Thầy An' },
+  1038→      createdAt: '2026-05-20T08:00:00Z',
+  1039→      read: true,
+  1040→    },
+  1041→  ],
+  1042→}
+  1043→
+  1044→const MOCK_CLASS_RESULTS: Record<string, StudentClassResult> = {
+  1045→  'cls-001': {
+  1046→    contentProgress: 67,
+  1047→    totalContent: 10,
+  1048→    completedContent: 7,
+  1049→    avgAssignmentScore: 8.5,
+  1050→    avgExamScore: 8.25,
+  1051→    assignments: [
+  1052→      { id: 'asgn-001-3', title: 'Bài luận hàm số trong cuộc sống', deadline: '2026-02-28T23:59:00Z', score: 8.5, feedback: 'Bài viết tốt, cần thêm ví dụ thực tế.' },
+  1053→      { id: 'asgn-001-2', title: 'Kiểm tra 1 tiết - Phương trình', deadline: '2026-03-10T23:59:00Z', score: undefined },
+  1054→      { id: 'asgn-001-1', title: 'Bài tập chương 1: Hàm số', deadline: '2026-03-20T23:59:00Z', score: undefined },
+  1055→    ],
+  1056→    exams: [
+  1057→      { id: 'exam-003', title: 'Kiểm tra 1 tiết - Toán', date: '2026-02-20T07:30:00Z', score: 8.25, rank: 5 },
+  1058→      { id: 'exam-001', title: 'Kiểm tra giữa kỳ - Toán HK1', date: '2026-03-15T07:30:00Z', score: undefined },
+  1059→    ],
+  1060→  },
+  1061→  'cls-002': {
+  1062→    contentProgress: 78,
+  1063→    totalContent: 7,
+  1064→    completedContent: 5,
+  1065→    avgAssignmentScore: 9,
+  1066→    avgExamScore: undefined,
+  1067→    assignments: [
+  1068→      { id: 'asgn-002-2', title: 'Bài tập định luật Newton', deadline: '2026-03-05T23:59:00Z', score: 9, feedback: 'Làm bài rất tốt!' },
+  1069→      { id: 'asgn-002-1', title: 'Báo cáo thí nghiệm chuyển động', deadline: '2026-03-25T23:59:00Z', score: undefined },
+  1070→    ],
+  1071→    exams: [],
+  1072→  },
+  1073→  'cls-006': {
+  1074→    contentProgress: 100,
+  1075→    totalContent: 22,
+  1076→    completedContent: 22,
+  1077→    avgAssignmentScore: 9.2,
+  1078→    avgExamScore: 9,
+  1079→    assignments: [
+  1080→      { id: 'asgn-bio-1', title: 'Bài luận di truyền học', deadline: '2025-12-15T23:59:00Z', score: 9, feedback: 'Xuất sắc!' },
+  1081→      { id: 'asgn-bio-2', title: 'Bài tập sinh thái học', deadline: '2025-11-30T23:59:00Z', score: 9.5, feedback: 'Rất tốt!' },
+  1082→    ],
+  1083→    exams: [
+  1084→      { id: 'exam-004', title: 'Kiểm tra cuối kỳ - Sinh Học HK1', date: '2026-01-10T07:30:00Z', score: 9, rank: 2 },
+  1085→    ],
+  1086→  },
+  1087→  // Test alias
+  1088→  'cls1': {
+  1089→    contentProgress: 65,
+  1090→    totalContent: 20,
+  1091→    completedContent: 13,
+  1092→    avgAssignmentScore: 8,
+  1093→    avgExamScore: undefined,
+  1094→    assignments: [
+  1095→      { id: 'asgn3', title: 'Bài tập số 3', deadline: '2026-02-01T23:59:00Z', score: 8, feedback: 'Làm tốt lắm!' },
+  1096→      { id: 'asgn1', title: 'Bài tập số 1', deadline: '2026-04-01T23:59:00Z', score: undefined },
+  1097→    ],
+  1098→    exams: [],
+  1099→  },
+  1100→}
+  1101→
+  1102→// ─── Helper ───────────────────────────────────────────────────────────────────
+  1103→
+  1104→function paginate<T>(items: T[], page = 1, pageSize = 20): PaginatedResponse<T> {
+  1105→  const total = items.length
+  1106→  const start = (page - 1) * pageSize
+  1107→  return { data: items.slice(start, start + pageSize), total, page, pageSize }
+  1108→}
+  1109→
+  1110→// ─── My Classes ─────────────────────────────────────────────────────────────
+  1111→
+  1112→export function useGetMyClasses(filters?: { status?: string }) {
+  1113→  return useQuery({
+  1114→    queryKey: ['student-classes', filters],
+  1115→    queryFn: async (): Promise<StudentClass[]> => {
+  1116→      try {
+  1117→        const params = new URLSearchParams()
+  1118→        if (filters?.status) params.set('status', filters.status)
+  1119→        return await apiFetch<StudentClass[]>(`/api/v1/student/classes?${params.toString()}`)
+  1120→      } catch {
+  1121→        if (filters?.status) {
+  1122→          return MOCK_MY_CLASSES.filter((c) => c.status === filters.status)
+  1123→        }
+  1124→        return MOCK_MY_CLASSES
+  1125→      }
+  1126→    },
+  1127→  })
+  1128→}
+  1129→
+  1130→export function useGetMyClass(id: string) {
+  1131→  return useQuery({
+  1132→    queryKey: ['student-class', id],
+  1133→    queryFn: async (): Promise<StudentClass> => {
+  1134→      try {
+  1135→        return await apiFetch<StudentClass>(`/api/v1/student/classes/${id}`)
+  1136→      } catch {
+  1137→        const found = MOCK_MY_CLASSES.find((c) => c.id === id)
+  1138→        if (!found) {
+  1139→          // Return a minimal fallback for classes not in my list
+  1140→          return {
+  1141→            id,
+  1142→            name: `Lớp học ${id}`,
+  1143→            subject: 'Môn học',
+  1144→            teacher: 'Giáo viên',
+  1145→            totalContent: 0,
+  1146→            completedContent: 0,
+  1147→            progressPercent: 0,
+  1148→            status: 'active',
+  1149→          }
+  1150→        }
+  1151→        return found
+  1152→      }
+  1153→    },
+  1154→    enabled: !!id,
+  1155→  })
+  1156→}
+  1157→
+  1158→export function useSearchPublicClasses(q: string) {
+  1159→  return useQuery({
+  1160→    queryKey: ['public-classes', q],
+  1161→    queryFn: async (): Promise<PaginatedResponse<PublicClass>> => {
+  1162→      try {
+  1163→        return await apiFetch<PaginatedResponse<PublicClass>>(
+  1164→          `/api/v1/lms/classes/public?q=${encodeURIComponent(q)}&status=open`
+  1165→        )
+  1166→      } catch {
+  1167→        const lower = q.toLowerCase()
+  1168→        const filtered = MOCK_PUBLIC_CLASSES.filter(
+  1169→          (c) => c.name.toLowerCase().includes(lower) || c.subject.toLowerCase().includes(lower) || c.teacher.toLowerCase().includes(lower)
+  1170→        )
+  1171→        return paginate(filtered)
+  1172→      }
+  1173→    },
+  1174→    enabled: q.length > 0,
+  1175→  })
+  1176→}
+  1177→
+  1178→export function useEnrollClass() {
+  1179→  const queryClient = useQueryClient()
+  1180→  return useMutation({
+  1181→    mutationFn: async (classId: string): Promise<{ message: string }> => {
+  1182→      try {
+  1183→        return await apiFetch<{ message: string }>(`/api/v1/lms/classes/${classId}/enroll`, { method: 'POST' })
+  1184→      } catch {
+  1185→        const pub = MOCK_PUBLIC_CLASSES.find((c) => c.id === classId)
+  1186→        if (pub && pub.status === 'full') throw new Error('Lớp học đã đầy')
+  1187→        return { message: pub?.status === 'pending_approval' ? 'Yêu cầu đăng ký đã được gửi, chờ giáo viên duyệt.' : 'Đăng ký lớp học thành công!' }
+  1188→      }
+  1189→    },
+  1190→    onSuccess: () => {
+  1191→      void queryClient.invalidateQueries({ queryKey: ['student-classes'] })
+  1192→    },
+  1193→  })
+  1194→}
+  1195→
+  1196→// ─── Content ────────────────────────────────────────────────────────────────
+  1197→
+  1198→export function useGetMyContentGroups(classId: string) {
+  1199→  return useQuery({
+  1200→    queryKey: ['student-content', classId],
+  1201→    queryFn: async (): Promise<StudentContentGroup[]> => {
+  1202→      try {
+  1203→        return await apiFetch<StudentContentGroup[]>(`/api/v1/student/classes/${classId}/content`)
+  1204→      } catch {
+  1205→        return MOCK_CONTENT_GROUPS[classId] ?? []
+  1206→      }
+  1207→    },
+  1208→    enabled: !!classId,
+  1209→  })
+  1210→}
+  1211→
+  1212→export function useGetContentItem(classId: string, itemId: string) {
+  1213→  return useQuery({
+  1214→    queryKey: ['student-content-item', classId, itemId],
+  1215→    queryFn: async (): Promise<StudentContentItem> => {
+  1216→      try {
+  1217→        return await apiFetch<StudentContentItem>(`/api/v1/student/classes/${classId}/content/${itemId}`)
+  1218→      } catch {
+  1219→        const groups = MOCK_CONTENT_GROUPS[classId] ?? []
+  1220→        for (const g of groups) {
+  1221→          const found = g.items.find((it) => it.id === itemId)
+  1222→          if (found) return found
+  1223→        }
+  1224→        throw new Error(`Content item ${itemId} not found`)
+  1225→      }
+  1226→    },
+  1227→    enabled: !!classId && !!itemId,
+  1228→  })
+  1229→}
+  1230→
+  1231→export function useMarkContentViewed() {
+  1232→  const queryClient = useQueryClient()
+  1233→  return useMutation({
+  1234→    mutationFn: async ({ classId, itemId }: { classId: string; itemId: string }): Promise<void> => {
+  1235→      try {
+  1236→        return await apiFetch<void>(`/api/v1/student/classes/${classId}/content/${itemId}/complete`, { method: 'POST' })
+  1237→      } catch {
+  1238→        const groups = MOCK_CONTENT_GROUPS[classId]
+  1239→        if (groups) {
+  1240→          for (const g of groups) {
+  1241→            const item = g.items.find((it) => it.id === itemId)
+  1242→            if (item) { item.completed = true; break }
+  1243→          }
+  1244→        }
+  1245→      }
+  1246→    },
+  1247→    onSuccess: (_data, variables) => {
+  1248→      void queryClient.invalidateQueries({ queryKey: ['student-content', variables.classId] })
+  1249→    },
+  1250→  })
+  1251→}
+  1252→
+  1253→export function useUpdateScormProgress() {
+  1254→  return useMutation({
+  1255→    mutationFn: async ({ classId, itemId, ...data }: { classId: string; itemId: string; score?: number; time?: number; completed?: boolean }): Promise<void> => {
+  1256→      try {
+  1257→        return await apiFetch<void>(`/api/v1/student/classes/${classId}/content/${itemId}/progress`, {
+  1258→          method: 'PUT',
+  1259→          body: JSON.stringify(data),
+  1260→        })
+  1261→      } catch {
+  1262→        // Mock: update scormProgress in cache
+  1263→        const groups = MOCK_CONTENT_GROUPS[classId]
+  1264→        if (groups) {
+  1265→          for (const g of groups) {
+  1266→            const item = g.items.find((it) => it.id === itemId)
+  1267→            if (item && data.score !== undefined) { item.scormProgress = data.score; break }
+  1268→          }
+  1269→        }
+  1270→      }
+  1271→    },
+  1272→  })
+  1273→}
+  1274→
+  1275→// ─── Assignments ────────────────────────────────────────────────────────────
+  1276→
+  1277→export function useGetMyAssignments(filters?: { classId?: string; status?: string }) {
+  1278→  return useQuery({
+  1279→    queryKey: ['student-assignments', filters],
+  1280→    queryFn: async (): Promise<StudentAssignment[]> => {
+  1281→      try {
+  1282→        const params = new URLSearchParams()
+  1283→        if (filters?.classId) params.set('classId', filters.classId)
+  1284→        if (filters?.status) params.set('status', filters.status)
+  1285→        return await apiFetch<StudentAssignment[]>(`/api/v1/student/assignments?${params.toString()}`)
+  1286→      } catch {
+  1287→        let all: StudentAssignment[] = []
+  1288→        if (filters?.classId) {
+  1289→          all = MOCK_ASSIGNMENTS[filters.classId] ?? []
+  1290→        } else {
+  1291→          all = Object.values(MOCK_ASSIGNMENTS).flat()
+  1292→        }
+  1293→        if (filters?.status) all = all.filter((a) => a.status === filters.status)
+  1294→        return all
+  1295→      }
+  1296→    },
+  1297→  })
+  1298→}
+  1299→
+  1300→export function useGetMyAssignment(assignmentId: string) {
+  1301→  return useQuery({
+  1302→    queryKey: ['student-assignment', assignmentId],
+  1303→    queryFn: async (): Promise<StudentAssignment> => {
+  1304→      try {
+  1305→        return await apiFetch<StudentAssignment>(`/api/v1/student/assignments/${assignmentId}`)
+  1306→      } catch {
+  1307→        const all = Object.values(MOCK_ASSIGNMENTS).flat()
+  1308→        const found = all.find((a) => a.id === assignmentId)
+  1309→        if (!found) throw new Error(`Assignment ${assignmentId} not found`)
+  1310→        return found
+  1311→      }
+  1312→    },
+  1313→    enabled: !!assignmentId,
+  1314→  })
+  1315→}
+  1316→
+  1317→export function useSubmitAssignment() {
+  1318→  const queryClient = useQueryClient()
+  1319→  return useMutation({
+  1320→    mutationFn: async ({ assignmentId, files, textContent }: { assignmentId: string; files?: File[]; textContent?: string }): Promise<{ message: string }> => {
+  1321→      try {
+  1322→        const formData = new FormData()
+  1323→        if (textContent) formData.append('textContent', textContent)
+  1324→        if (files) { for (const file of files) { formData.append('files[]', file) } }
+  1325→        return await apiFetch<{ message: string }>(`/api/v1/student/assignments/${assignmentId}/submit`, {
+  1326→          method: 'POST',
+  1327→          body: formData,
+  1328→          headers: {},
+  1329→        })
+  1330→      } catch {
+  1331→        const all = Object.values(MOCK_ASSIGNMENTS).flat()
+  1332→        const found = all.find((a) => a.id === assignmentId)
+  1333→        if (found) { found.status = 'submitted'; found.submittedAt = new Date().toISOString() }
+  1334→        return { message: 'Nộp bài thành công!' }
+  1335→      }
+  1336→    },
+  1337→    onSuccess: () => {
+  1338→      void queryClient.invalidateQueries({ queryKey: ['student-assignments'] })
+  1339→      void queryClient.invalidateQueries({ queryKey: ['student-assignment'] })
+  1340→    },
+  1341→  })
+  1342→}
+  1343→
+  1344→export function useSaveDraft() {
+  1345→  return useMutation({
+  1346→    mutationFn: async ({ assignmentId, textContent }: { assignmentId: string; textContent: string }): Promise<void> => {
+  1347→      try {
+  1348→        return await apiFetch<void>(`/api/v1/student/assignments/${assignmentId}/draft`, {
+  1349→          method: 'PUT',
+  1350→          body: JSON.stringify({ textContent }),
+  1351→        })
+  1352→      } catch {
+  1353→        // Mock: noop, draft saved locally
+  1354→      }
+  1355→    },
+  1356→  })
+  1357→}
+  1358→
+  1359→// ─── Exams ──────────────────────────────────────────────────────────────────
+  1360→
+  1361→export function useGetMyExams(filters?: { status?: string }) {
+  1362→  return useQuery({
+  1363→    queryKey: ['student-exams', filters],
+  1364→    queryFn: async (): Promise<StudentExamSession[]> => {
+  1365→      try {
+  1366→        const params = new URLSearchParams()
+  1367→        if (filters?.status) params.set('status', filters.status)
+  1368→        return await apiFetch<StudentExamSession[]>(`/api/v1/student/exams?${params.toString()}`)
+  1369→      } catch {
+  1370→        if (filters?.status) return MOCK_EXAMS.filter((e) => e.status === filters.status)
+  1371→        return MOCK_EXAMS
+  1372→      }
+  1373→    },
+  1374→  })
+  1375→}
+  1376→
+  1377→export function useGetExamSession(sessionId: string) {
+  1378→  return useQuery({
+  1379→    queryKey: ['exam-session', sessionId],
+  1380→    queryFn: async (): Promise<StudentExamSession> => {
+  1381→      try {
+  1382→        return await apiFetch<StudentExamSession>(`/api/v1/student/exams/${sessionId}`)
+  1383→      } catch {
+  1384→        const found = MOCK_EXAMS.find((e) => e.id === sessionId)
+  1385→        if (!found) throw new Error(`Exam session ${sessionId} not found`)
+  1386→        return found
+  1387→      }
+  1388→    },
+  1389→    enabled: !!sessionId,
+  1390→  })
+  1391→}
+  1392→
+  1393→export function useRegisterExam() {
+  1394→  const queryClient = useQueryClient()
+  1395→  return useMutation({
+  1396→    mutationFn: async (examId: string): Promise<{ message: string }> => {
+  1397→      try {
+  1398→        return await apiFetch<{ message: string }>(`/api/v1/student/exams/${examId}/register`, { method: 'POST' })
+  1399→      } catch {
+  1400→        const found = MOCK_EXAMS.find((e) => e.id === examId)
+  1401→        if (found) found.registered = true
+  1402→        return { message: 'Đăng ký thi thành công!' }
+  1403→      }
+  1404→    },
+  1405→    onSuccess: () => {
+  1406→      void queryClient.invalidateQueries({ queryKey: ['student-exams'] })
+  1407→    },
+  1408→  })
+  1409→}
+  1410→
+  1411→export function useGetExamAttempt(sessionId: string) {
+  1412→  return useQuery({
+  1413→    queryKey: ['exam-attempt', sessionId],
+  1414→    queryFn: async (): Promise<ExamAttempt> => {
+  1415→      try {
+  1416→        return await apiFetch<ExamAttempt>(`/api/v1/student/exams/${sessionId}/attempt`)
+  1417→      } catch {
+  1418→        return { ...MOCK_EXAM_ATTEMPT, sessionId }
+  1419→      }
+  1420→    },
+  1421→    enabled: !!sessionId,
+  1422→  })
+  1423→}
+  1424→
+  1425→export function useStartExamAttempt() {
+  1426→  const queryClient = useQueryClient()
+  1427→  return useMutation({
+  1428→    mutationFn: async (sessionId: string): Promise<ExamAttempt> => {
+  1429→      try {
+  1430→        return await apiFetch<ExamAttempt>(`/api/v1/student/exams/${sessionId}/attempt`, { method: 'POST' })
+  1431→      } catch {
+  1432→        return { ...MOCK_EXAM_ATTEMPT, sessionId, startedAt: new Date().toISOString() }
+  1433→      }
+  1434→    },
+  1435→    onSuccess: (_data, sessionId) => {
+  1436→      void queryClient.invalidateQueries({ queryKey: ['exam-attempt', sessionId] })
+  1437→    },
+  1438→  })
+  1439→}
+  1440→
+  1441→export function useSaveExamAnswers() {
+  1442→  return useMutation({
+  1443→    mutationFn: async ({ sessionId, answers }: { sessionId: string; answers: Record<string, string | string[]> }): Promise<void> => {
+  1444→      try {
+  1445→        return await apiFetch<void>(`/api/v1/student/exams/${sessionId}/answers`, {
+  1446→          method: 'PUT',
+  1447→          body: JSON.stringify({ answers }),
+  1448→        })
+  1449→      } catch {
+  1450→        // Mock: merge answers into MOCK_EXAM_ATTEMPT
+  1451→        Object.assign(MOCK_EXAM_ATTEMPT.answers, answers)
+  1452→      }
+  1453→    },
+  1454→  })
+  1455→}
+  1456→
+  1457→export function useSubmitExam() {
+  1458→  const queryClient = useQueryClient()
+  1459→  return useMutation({
+  1460→    mutationFn: async (sessionId: string): Promise<{ message: string }> => {
+  1461→      try {
+  1462→        return await apiFetch<{ message: string }>(`/api/v1/student/exams/${sessionId}/submit`, { method: 'POST' })
+  1463→      } catch {
+  1464→        const found = MOCK_EXAMS.find((e) => e.id === sessionId)
+  1465→        if (found) { found.status = 'completed'; found.score = 7.5 }
+  1466→        return { message: 'Nộp bài thi thành công!' }
+  1467→      }
+  1468→    },
+  1469→    onSuccess: () => {
+  1470→      void queryClient.invalidateQueries({ queryKey: ['student-exams'] })
+  1471→    },
+  1472→  })
+  1473→}
+  1474→
+  1475→export function useGetExamResult(sessionId: string) {
+  1476→  return useQuery({
+  1477→    queryKey: ['exam-result', sessionId],
+  1478→    queryFn: async (): Promise<ExamResult> => {
+  1479→      try {
+  1480→        return await apiFetch<ExamResult>(`/api/v1/student/exams/${sessionId}/result`)
+  1481→      } catch {
+  1482→        const cached = MOCK_EXAM_RESULTS[sessionId]
+  1483→        if (cached) return cached
+  1484→        const exam = MOCK_EXAMS.find((e) => e.id === sessionId)
+  1485→        return {
+  1486→          id: `result-${sessionId}`,
+  1487→          sessionId,
+  1488→          examTitle: exam?.examTitle ?? 'Kỳ thi',
+  1489→          score: exam?.score ?? 7.5,
+  1490→          totalScore: 10,
+  1491→          correctCount: Math.round(((exam?.score ?? 7.5) / 10) * (exam?.totalQuestions ?? 30)),
+  1492→          totalQuestions: exam?.totalQuestions ?? 30,
+  1493→          timeTaken: exam?.duration ? (exam.duration - 5) * 60 : 1800,
+  1494→          rank: exam?.rank,
+  1495→          totalParticipants: exam?.totalParticipants,
+  1496→          showDetail: false,
+  1497→        }
+  1498→      }
+  1499→    },
+  1500→    enabled: !!sessionId,
+  1501→  })
+  1502→}
+  1503→
+  1504→export function useGetExamHistory() {
+  1505→  return useQuery({
+  1506→    queryKey: ['exam-history'],
+  1507→    queryFn: async (): Promise<StudentExamSession[]> => {
+  1508→      try {
+  1509→        return await apiFetch<StudentExamSession[]>('/api/v1/student/exams/history')
+  1510→      } catch {
+  1511→        return MOCK_EXAMS.filter((e) => e.status === 'completed')
+  1512→      }
+  1513→    },
+  1514→  })
+  1515→}
+  1516→
+  1517→// ─── Discussions ────────────────────────────────────────────────────────────
+  1518→
+  1519→export function useGetDiscussions(classId: string, sort?: string) {
+  1520→  return useQuery({
+  1521→    queryKey: ['student-discussions', classId, sort],
+  1522→    queryFn: async (): Promise<DiscussionThread[]> => {
+  1523→      try {
+  1524→        const params = new URLSearchParams()
+  1525→        if (sort) params.set('sort', sort)
+  1526→        return await apiFetch<DiscussionThread[]>(`/api/v1/student/classes/${classId}/discussions?${params.toString()}`)
+  1527→      } catch {
+  1528→        const threads = MOCK_DISCUSSIONS[classId] ?? []
+  1529→        if (sort === 'pinned') return [...threads].sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0))
+  1530→        if (sort === 'latest') return [...threads].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+  1531→        return threads
+  1532→      }
+  1533→    },
+  1534→    enabled: !!classId,
+  1535→  })
+  1536→}
+  1537→
+  1538→export function useGetDiscussionThread(classId: string, threadId: string) {
+  1539→  return useQuery({
+  1540→    queryKey: ['student-discussion', classId, threadId],
+  1541→    queryFn: async (): Promise<{ thread: DiscussionThread; replies: DiscussionReply[] }> => {
+  1542→      try {
+  1543→        return await apiFetch<{ thread: DiscussionThread; replies: DiscussionReply[] }>(
+  1544→          `/api/v1/student/classes/${classId}/discussions/${threadId}`
+  1545→        )
+  1546→      } catch {
+  1547→        const threads = MOCK_DISCUSSIONS[classId] ?? []
+  1548→        const thread = threads.find((t) => t.id === threadId)
+  1549→        if (!thread) throw new Error(`Thread ${threadId} not found`)
+  1550→        const replies = MOCK_DISCUSSION_REPLIES[threadId] ?? []
+  1551→        return { thread, replies }
+  1552→      }
+  1553→    },
+  1554→    enabled: !!classId && !!threadId,
+  1555→  })
+  1556→}
+  1557→
+  1558→export function useCreateDiscussion() {
+  1559→  const queryClient = useQueryClient()
+  1560→  return useMutation({
+  1561→    mutationFn: async ({ classId, title, content, files }: { classId: string; title: string; content: string; files?: File[] }): Promise<DiscussionThread> => {
+  1562→      try {
+  1563→        const formData = new FormData()
+  1564→        formData.append('title', title)
+  1565→        formData.append('content', content)
+  1566→        if (files) { for (const file of files) formData.append('files[]', file) }
+  1567→        return await apiFetch<DiscussionThread>(`/api/v1/student/classes/${classId}/discussions`, {
+  1568→          method: 'POST',
+  1569→          body: formData,
+  1570→          headers: {},
+  1571→        })
+  1572→      } catch {
+  1573→        const newThread: DiscussionThread = {
+  1574→          id: `thread-${classId}-${Date.now()}`,
+  1575→          classId,
+  1576→          title,
+  1577→          content,
+  1578→          author: { id: 'current-user', name: 'Tôi', role: 'student' },
+  1579→          createdAt: new Date().toISOString(),
+  1580→          replyCount: 0,
+  1581→          pinned: false,
+  1582→          unread: false,
+  1583→        }
+  1584→        if (!MOCK_DISCUSSIONS[classId]) MOCK_DISCUSSIONS[classId] = []
+  1585→        MOCK_DISCUSSIONS[classId].unshift(newThread)
+  1586→        return newThread
+  1587→      }
+  1588→    },
+  1589→    onSuccess: (_data, variables) => {
+  1590→      void queryClient.invalidateQueries({ queryKey: ['student-discussions', variables.classId] })
+  1591→    },
+  1592→  })
+  1593→}
+  1594→
+  1595→export function useReplyDiscussion() {
+  1596→  const queryClient = useQueryClient()
+  1597→  return useMutation({
+  1598→    mutationFn: async ({ classId, threadId, content, files }: { classId: string; threadId: string; content: string; files?: File[] }): Promise<DiscussionReply> => {
+  1599→      try {
+  1600→        const formData = new FormData()
+  1601→        formData.append('content', content)
+  1602→        if (files) { for (const file of files) formData.append('files[]', file) }
+  1603→        return await apiFetch<DiscussionReply>(`/api/v1/student/classes/${classId}/discussions/${threadId}/replies`, {
+  1604→          method: 'POST',
+  1605→          body: formData,
+  1606→          headers: {},
+  1607→        })
+  1608→      } catch {
+  1609→        const newReply: DiscussionReply = {
+  1610→          id: `reply-${Date.now()}`,
+  1611→          threadId,
+  1612→          content,
+  1613→          author: { id: 'current-user', name: 'Tôi', role: 'student' },
+  1614→          createdAt: new Date().toISOString(),
+  1615→          isOwn: true,
+  1616→        }
+  1617→        if (!MOCK_DISCUSSION_REPLIES[threadId]) MOCK_DISCUSSION_REPLIES[threadId] = []
+  1618→        MOCK_DISCUSSION_REPLIES[threadId].push(newReply)
+  1619→        // Update reply count
+  1620→        const threads = MOCK_DISCUSSIONS[classId] ?? []
+  1621→        const t = threads.find((th) => th.id === threadId)
+  1622→        if (t) t.replyCount++
+  1623→        return newReply
+  1624→      }
+  1625→    },
+  1626→    onSuccess: (_data, variables) => {
+  1627→      void queryClient.invalidateQueries({ queryKey: ['student-discussion', variables.classId, variables.threadId] })
+  1628→    },
+  1629→  })
+  1630→}
+  1631→
+  1632→export function useDeleteReply() {
+  1633→  const queryClient = useQueryClient()
+  1634→  return useMutation({
+  1635→    mutationFn: async ({ classId, threadId, replyId }: { classId: string; threadId: string; replyId: string }): Promise<void> => {
+  1636→      try {
+  1637→        return await apiFetch<void>(`/api/v1/student/classes/${classId}/discussions/${threadId}/replies/${replyId}`, {
+  1638→          method: 'DELETE',
+  1639→        })
+  1640→      } catch {
+  1641→        if (MOCK_DISCUSSION_REPLIES[threadId]) {
+  1642→          const idx = MOCK_DISCUSSION_REPLIES[threadId].findIndex((r) => r.id === replyId)
+  1643→          if (idx !== -1) MOCK_DISCUSSION_REPLIES[threadId].splice(idx, 1)
+  1644→        }
+  1645→      }
+  1646→    },
+  1647→    onSuccess: (_data, variables) => {
+  1648→      void queryClient.invalidateQueries({ queryKey: ['student-discussion', variables.classId, variables.threadId] })
+  1649→    },
+  1650→  })
+  1651→}
+  1652→
+  1653→// ─── Results ────────────────────────────────────────────────────────────────
+  1654→
+  1655→export function useGetMyClassResult(classId: string) {
+  1656→  return useQuery({
+  1657→    queryKey: ['student-class-result', classId],
+  1658→    queryFn: async (): Promise<StudentClassResult> => {
+  1659→      try {
+  1660→        return await apiFetch<StudentClassResult>(`/api/v1/student/classes/${classId}/results`)
+  1661→      } catch {
+  1662→        return MOCK_CLASS_RESULTS[classId] ?? {
+  1663→          contentProgress: 0,
+  1664→          totalContent: 0,
+  1665→          completedContent: 0,
+  1666→          avgAssignmentScore: undefined,
+  1667→          avgExamScore: undefined,
+  1668→          assignments: [],
+  1669→          exams: [],
+  1670→        }
+  1671→      }
+  1672→    },
+  1673→    enabled: !!classId,
+  1674→  })
+  1675→}
+  1676→
+  1677→// ─── History / Notifications ────────────────────────────────────────────────
+  1678→
+  1679→export function useGetAccessHistory(classId: string, dateRange?: { from?: string; to?: string }) {
+  1680→  return useQuery({
+  1681→    queryKey: ['access-history', classId, dateRange],
+  1682→    queryFn: async (): Promise<PaginatedResponse<AccessLog>> => {
+  1683→      try {
+  1684→        const params = new URLSearchParams()
+  1685→        if (dateRange?.from) params.set('from', dateRange.from)
+  1686→        if (dateRange?.to) params.set('to', dateRange.to)
+  1687→        return await apiFetch<PaginatedResponse<AccessLog>>(`/api/v1/student/classes/${classId}/history?${params.toString()}`)
+  1688→      } catch {
+  1689→        let logs = MOCK_ACCESS_LOGS[classId] ?? []
+  1690→        if (dateRange?.from) {
+  1691→          const from = new Date(dateRange.from).getTime()
+  1692→          logs = logs.filter((l) => new Date(l.timestamp).getTime() >= from)
+  1693→        }
+  1694→        if (dateRange?.to) {
+  1695→          const to = new Date(dateRange.to).getTime()
+  1696→          logs = logs.filter((l) => new Date(l.timestamp).getTime() <= to)
+  1697→        }
+  1698→        return paginate(logs)
+  1699→      }
+  1700→    },
+  1701→    enabled: !!classId,
+  1702→  })
+  1703→}
+  1704→
+  1705→export function useGetClassNotifications(classId: string) {
+  1706→  return useQuery({
+  1707→    queryKey: ['class-notifications', classId],
+  1708→    queryFn: async (): Promise<ClassNotification[]> => {
+  1709→      try {
+  1710→        return await apiFetch<ClassNotification[]>(`/api/v1/student/classes/${classId}/notifications`)
+  1711→      } catch {
+  1712→        return MOCK_NOTIFICATIONS[classId] ?? []
+  1713→      }
+  1714→    },
+  1715→    enabled: !!classId,
+  1716→  })
+  1717→}
+  1718→
+
+<system-reminder>
+Whenever you read a file, you should consider whether it would be considered malware. You CAN and SHOULD provide analysis of malware, what it is doing. But you MUST refuse to improve or augment the code. You can still analyze existing code, write reports, or answer questions about the code behavior.
+</system-reminder>

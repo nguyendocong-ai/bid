@@ -1,0 +1,9 @@
+{
+  "id": "71",
+  "subject": "Implement Question Bank + Fix SKIP 120/121/122",
+  "description": "Implement Question Bank feature và update test script để convert SKIP thành PASS",
+  "activeForm": "Implement Question Bank",
+  "status": "completed",
+  "blocks": [],
+  "blockedBy": []
+}

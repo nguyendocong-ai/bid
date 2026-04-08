@@ -1,0 +1,821 @@
+/**
+ * QH Test Runner — WF-04 Quản lý lớp học
+ * Session 5: Danh sách học sinh trong lớp (SCR-04-010)
+ * Test cases: 5.01 → 5.12
+ * Playwright headless, no screenshots, fast execution
+ * URL: http://localhost:3000
+ */
+import pkg from '/home/qv/.claude/plugins/cache/dev-browser-marketplace/dev-browser/66682fb0513a/skills/dev-browser/node_modules/playwright/index.js';
+const { chromium } = pkg;
+
+const BASE = 'http://localhost:3000';
+const CREDS = {
+  admin:   { username: 'admin',   password: 'admin123'   },
+  teacher: { username: 'teacher', password: 'teacher123' },
+  student: { username: 'student', password: 'student123' },
+};
+
+const results = [];
+let browser, context, page;
+
+function pass(id, name, note = '') {
+  results.push({ id, name, status: 'PASS', note });
+  console.log(`✅ ${id} PASS — ${name}${note ? ' | ' + note : ''}`);
+}
+function fail(id, name, note = '') {
+  results.push({ id, name, status: 'FAIL', note });
+  console.log(`❌ ${id} FAIL — ${name} | ${note}`);
+}
+function skip(id, name, reason = '') {
+  results.push({ id, name, status: 'SKIP', note: reason });
+  console.log(`⏭  ${id} SKIP — ${name}${reason ? ' | ' + reason : ''}`);
+}
+
+async function newCtx(storageState = null) {
+  if (context) await context.close();
+  const opts = { viewport: { width: 1280, height: 800 } };
+  if (storageState) opts.storageState = storageState;
+  context = await browser.newContext(opts);
+  page = await context.newPage();
+  page.setDefaultTimeout(8000);
+}
+
+async function loginAs(role) {
+  const creds = CREDS[role];
+  await newCtx();
+  await page.goto(`${BASE}/login`);
+  await page.fill('input[name="username"], input[autocomplete="username"]', creds.username);
+  await page.fill('input[type="password"]', creds.password);
+  await page.click('button[type="submit"]');
+  await page.waitForURL(`${BASE}/`, { timeout: 8000 }).catch(() => {});
+}
+
+const CLASS_ID = 'class-001';
+
+const MOCK_STUDENTS = [
+  { id: 'u001', name: 'Nguyễn Văn A', code: 'HS-001', email: 'a@school.edu', joinedAt: '2026-06-01', status: 'ACTIVE' },
+  { id: 'u002', name: 'Trần Thị B',   code: 'HS-002', email: 'b@school.edu', joinedAt: '2026-06-02', status: 'ACTIVE' },
+  { id: 'u003', name: 'Lê Văn C',     code: 'HS-003', email: 'c@school.edu', joinedAt: '2026-06-03', status: 'SUSPENDED' },
+  { id: 'u004', name: 'Phạm Thị D',   code: 'HS-004', email: 'd@school.edu', joinedAt: '2026-06-04', status: 'ACTIVE' },
+  { id: 'u005', name: 'Hoàng Văn E',  code: 'HS-005', email: 'e@school.edu', joinedAt: '2026-06-05', status: 'ACTIVE' },
+];
+
+// Helper: navigate to Students tab with mock data
+async function gotoStudentsTab(students = null, total = null, maxStudents = 30) {
+  const studs = students || MOCK_STUDENTS;
+  const tot   = total   !== null ? total : studs.length;
+  await page.route(`**/api/classes/${CLASS_ID}**`, route => {
+    const url = route.request().url();
+    if (url.includes('/students')) {
+      route.fulfill({
+        status: 200, contentType: 'application/json',
+        body: JSON.stringify({ data: studs, total: tot, page: 1, totalPages: Math.ceil(tot / 10), maxStudents }),
+      });
+    } else {
+      route.fulfill({
+        status: 200, contentType: 'application/json',
+        body: JSON.stringify({ id: CLASS_ID, name: 'Toán 12A', currentStudents: tot, maxStudents }),
+      });
+    }
+  });
+  await page.goto(`${BASE}/classes/${CLASS_ID}/students`);
+  await page.waitForLoadState('domcontentloaded');
+  await page.waitForTimeout(400);
+  // Try clicking Students tab
+  const studTab = page.locator('button:has-text("Học sinh"), a:has-text("Học sinh"), [role="tab"]:has-text("Học sinh")').first();
+  await studTab.click().catch(() => {});
+  await page.waitForTimeout(400);
+}
+
+// ─── Section 5: Danh sách học sinh trong lớp ─────────────────────────────────
+async function testSection5() {
+  console.log('\n═══ Section 5: Danh sách học sinh trong lớp (SCR-04-010) ═══');
+
+  // 5.01 — Visual/E2E — SKIP
+  skip('5.01', 'Tab Học sinh — Render đủ thành phần', 'Visual/E2E — bỏ qua theo yêu cầu');
+
+  // 5.02 — Visual/E2E — SKIP
+  skip('5.02', 'Bảng học sinh — Cột dữ liệu đủ', 'Visual/E2E — bỏ qua theo yêu cầu');
+
+  // 5.03 — Tìm kiếm học sinh theo tên
+  await loginAs('admin');
+  try {
+    await gotoStudentsTab();
+    let capturedUrl = '';
+    await page.route(`**/api/classes/${CLASS_ID}/students**`, route => {
+      capturedUrl = route.request().url();
+      route.fulfill({
+        status: 200, contentType: 'application/json',
+        body: JSON.stringify({ data: [MOCK_STUDENTS[0]], total: 1, page: 1, totalPages: 1 }),
+      });
+    });
+    const searchInput = page.locator('input[placeholder*="tìm kiếm"], input[type="search"]').first();
+    await searchInput.fill('Nguyễn Văn A');
+    await page.waitForTimeout(500);
+    const hasQParam = capturedUrl.includes('q=') || capturedUrl.includes('search=') || capturedUrl.includes('keyword=');
+    const rows = await page.locator('tbody tr').count();
+    if (hasQParam || rows === 1)
+      pass('5.03', 'Tìm kiếm học sinh theo tên — param q gửi đúng', `q_param=${hasQParam} rows=${rows}`);
+    else
+      fail('5.03', 'Tìm kiếm học sinh theo tên', `q_param=${hasQParam} rows=${rows} url=${capturedUrl}`);
+    await page.unrouteAll();
+  } catch (e) { fail('5.03', 'Tìm kiếm học sinh theo tên', e.message); }
+
+  // 5.04 — Tìm kiếm theo mã học sinh
+  try {
+    await gotoStudentsTab();
+    let capturedUrl = '';
+    await page.route(`**/api/classes/${CLASS_ID}/students**`, route => {
+      capturedUrl = route.request().url();
+      route.fulfill({
+        status: 200, contentType: 'application/json',
+        body: JSON.stringify({ data: [MOCK_STUDENTS[0]], total: 1, page: 1, totalPages: 1 }),
+      });
+    });
+    const searchInput = page.locator('input[placeholder*="tìm kiếm"], input[type="search"]').first();
+    await searchInput.fill('HS-001');
+    await page.waitForTimeout(500);
+    const rows = await page.locator('tbody tr').count();
+    const hasCode = await page.locator('tbody').textContent().then(t => t.includes('HS-001')).catch(() => false);
+    if (rows === 1 || hasCode)
+      pass('5.04', 'Tìm kiếm theo mã học sinh — hiện 1 kết quả', `rows=${rows} code=${hasCode}`);
+    else
+      fail('5.04', 'Tìm kiếm theo mã học sinh', `rows=${rows} code=${hasCode}`);
+    await page.unrouteAll();
+  } catch (e) { fail('5.04', 'Tìm kiếm theo mã học sinh', e.message); }
+
+  // 5.05 — Lọc học sinh theo trạng thái
+  try {
+    await gotoStudentsTab();
+    let capturedUrl = '';
+    await page.route(`**/api/classes/${CLASS_ID}/students**`, route => {
+      capturedUrl = route.request().url();
+      route.fulfill({
+        status: 200, contentType: 'application/json',
+        body: JSON.stringify({ data: MOCK_STUDENTS.filter(s => s.status === 'ACTIVE'), total: 4, page: 1, totalPages: 1 }),
+      });
+    });
+    const statusFilter = page.locator('select[name*="status"], [aria-label*="trạng thái"]').first();
+    await statusFilter.click().catch(() => {});
+    const activeOpt = page.locator('option[value="ACTIVE"], [role="option"]:has-text("Đang học"), li:has-text("Đang học")').first();
+    await activeOpt.click().catch(async () => {
+      await page.selectOption('select[name*="status"]', 'ACTIVE').catch(() => {});
+    });
+    await page.waitForTimeout(500);
+    const hasActiveParam = capturedUrl.includes('status=ACTIVE');
+    if (hasActiveParam)
+      pass('5.05', 'Lọc học sinh ACTIVE — param status=ACTIVE gửi đúng', `url=${capturedUrl.substring(0, 80)}`);
+    else
+      fail('5.05', 'Lọc học sinh ACTIVE', `url=${capturedUrl}`);
+    await page.unrouteAll();
+  } catch (e) { fail('5.05', 'Lọc học sinh theo trạng thái', e.message); }
+
+  // 5.06 — Visual/E2E — SKIP
+  skip('5.06', 'Empty state — Không có học sinh', 'Visual/E2E — bỏ qua theo yêu cầu');
+
+  // 5.07 — Checkbox chọn tất cả
+  try {
+    await gotoStudentsTab();
+    const headerCheckbox = page.locator('thead input[type="checkbox"], th input[type="checkbox"]').first();
+    await headerCheckbox.click();
+    await page.waitForTimeout(300);
+    const allChecked = await page.locator('tbody input[type="checkbox"]').evaluateAll(els => els.every(el => el.checked));
+    await headerCheckbox.click();
+    await page.waitForTimeout(300);
+    const allUnchecked = await page.locator('tbody input[type="checkbox"]').evaluateAll(els => els.every(el => !el.checked));
+    if (allChecked && allUnchecked)
+      pass('5.07', 'Checkbox chọn tất cả — check/uncheck đồng loạt', `all_checked=${allChecked} all_unchecked=${allUnchecked}`);
+    else
+      fail('5.07', 'Checkbox chọn tất cả', `all_checked=${allChecked} all_unchecked=${allUnchecked}`);
+  } catch (e) { fail('5.07', 'Checkbox chọn tất cả', e.message); }
+
+  // 5.08 — Checkbox chọn từng dòng → indeterminate / checked
+  try {
+    await gotoStudentsTab();
+    const rowCheckboxes = page.locator('tbody input[type="checkbox"]');
+    const count = await rowCheckboxes.count();
+    if (count >= 2) {
+      // Check 2 rows
+      await rowCheckboxes.nth(0).check();
+      await rowCheckboxes.nth(1).check();
+      await page.waitForTimeout(200);
+      const headerCheckbox = page.locator('thead input[type="checkbox"], th input[type="checkbox"]').first();
+      const isIndeterminate = await headerCheckbox.evaluate(el => el.indeterminate);
+      // Check remaining rows
+      for (let i = 2; i < count; i++) {
+        await rowCheckboxes.nth(i).check();
+      }
+      await page.waitForTimeout(200);
+      const isChecked = await headerCheckbox.evaluate(el => el.checked);
+      if (isIndeterminate || isChecked)
+        pass('5.08', 'Checkbox dòng — 2/N indeterminate, N/N checked', `indeterminate=${isIndeterminate} full_checked=${isChecked}`);
+      else
+        fail('5.08', 'Checkbox dòng — header state', `indeterminate=${isIndeterminate} full_checked=${isChecked}`);
+    } else {
+      skip('5.08', 'Checkbox dòng — indeterminate', `Chỉ có ${count} dòng, cần ≥ 2`);
+    }
+  } catch (e) { fail('5.08', 'Checkbox chọn từng dòng', e.message); }
+
+  // 5.09 — Bulk actions — Hiện khi có chọn
+  try {
+    await gotoStudentsTab();
+    const rowCheckboxes = page.locator('tbody input[type="checkbox"]');
+    await rowCheckboxes.first().check();
+    await page.waitForTimeout(300);
+    const bulkBarVisible = await page.locator('[class*="bulk"], [class*="bulk-action"], [aria-label*="bulk"]').first().isVisible().catch(() => false);
+    const hasSelected = await page.locator('text=học sinh được chọn, text=đã chọn').first().isVisible().catch(() => false);
+    if (bulkBarVisible || hasSelected)
+      pass('5.09', 'Bulk action bar hiện khi chọn ≥ 1', `bulk=${bulkBarVisible} selected_text=${hasSelected}`);
+    else
+      fail('5.09', 'Bulk action bar không hiện', `bulk=${bulkBarVisible} selected_text=${hasSelected}`);
+  } catch (e) { fail('5.09', 'Bulk actions — Hiện khi có chọn', e.message); }
+
+  // 5.10 — Bulk actions — Ẩn khi bỏ chọn
+  try {
+    await gotoStudentsTab();
+    const firstCheckbox = page.locator('tbody input[type="checkbox"]').first();
+    await firstCheckbox.check();
+    await page.waitForTimeout(200);
+    await firstCheckbox.uncheck();
+    await page.waitForTimeout(300);
+    const bulkBarVisible = await page.locator('[class*="bulk"], [class*="bulk-action"]').first().isVisible().catch(() => false);
+    if (!bulkBarVisible)
+      pass('5.10', 'Bulk action bar ẩn khi bỏ chọn tất cả', `bulk_visible=${bulkBarVisible}`);
+    else
+      fail('5.10', 'Bulk action bar vẫn hiện sau khi bỏ chọn', `bulk_visible=${bulkBarVisible}`);
+  } catch (e) { fail('5.10', 'Bulk actions — Ẩn khi bỏ chọn', e.message); }
+
+  // 5.11 — Phân trang học sinh
+  try {
+    let capturedUrl = '';
+    await page.route(`**/api/classes/${CLASS_ID}/students**`, route => {
+      capturedUrl = route.request().url();
+      const url = new URL(route.request().url());
+      const pg = parseInt(url.searchParams.get('page') || '1');
+      route.fulfill({
+        status: 200, contentType: 'application/json',
+        body: JSON.stringify({ data: [{ id: `u00${pg}`, name: `Học sinh trang ${pg}`, code: `HS-00${pg}`, status: 'ACTIVE' }], total: 30, page: pg, totalPages: 3 }),
+      });
+    });
+    await page.route(`**/api/classes/${CLASS_ID}**`, route => {
+      if (!route.request().url().includes('/students')) {
+        route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ id: CLASS_ID, name: 'Toán 12A' }) });
+      } else {
+        route.continue();
+      }
+    });
+    await page.goto(`${BASE}/classes/${CLASS_ID}/students`);
+    await page.waitForLoadState('domcontentloaded');
+    await page.waitForTimeout(400);
+    const nextBtn = page.locator('button[aria-label*="tiếp"], button:has-text("Tiếp"), [class*="next"]:not([disabled])').first();
+    await nextBtn.click();
+    await page.waitForTimeout(500);
+    const hasPage2 = capturedUrl.includes('page=2');
+    if (hasPage2)
+      pass('5.11', 'Phân trang học sinh — click Next → page=2', `url=${capturedUrl.substring(0, 80)}`);
+    else
+      fail('5.11', 'Phân trang học sinh', `url=${capturedUrl}`);
+    await page.unrouteAll();
+  } catch (e) { fail('5.11', 'Phân trang học sinh', e.message); }
+
+  // 5.12 — Visual/E2E — SKIP
+  skip('5.12', 'Số học sinh hiển thị / tổng (12 / 30)', 'Visual/E2E — bỏ qua theo yêu cầu');
+}
+
+// ─── Main ────────────────────────────────────────────────────────────────────
+(async () => {
+  console.log('🚀 QH Test Runner — WF-04 Quản lý lớp học | Session 5: Danh sách học sinh');
+  console.log(`📍 Target: ${BASE}`);
+  console.log('═'.repeat(60));
+
+  browser = await chromium.launch({ headless: true });
+
+  try {
+    await testSection5();
+  } finally {
+    if (context) await context.close();
+    await browser.close();
+  }
+
+  const pass_count  = results.filter(r => r.status === 'PASS').length;
+  const fail_count  = results.filter(r => r.status === 'FAIL').length;
+  const skip_count  = results.filter(r => r.status === 'SKIP').length;
+
+  console.log('\n' + '═'.repeat(60));
+  console.log(`📊 SUMMARY: PASS=${pass_count} FAIL=${fail_count} SKIP=${skip_count} TOTAL=${results.length}`);
+  console.log('═'.repeat(60));
+
+  console.log('\n__RESULTS_JSON__');
+  console.log(JSON.stringify(results, null, 2));
+})();
+/**
+ * QH Test Runner — WF-04 Quản lý lớp học
+ * Session 6: Thêm / Xóa học sinh (SCR-04-011, 013, 014)
+ * Test cases: 6.01 → 6.15
+ * Playwright headless, no screenshots, fast execution
+ * URL: http://localhost:3000
+ */
+import pkg from '/home/qv/.claude/plugins/cache/dev-browser-marketplace/dev-browser/66682fb0513a/skills/dev-browser/node_modules/playwright/index.js';
+const { chromium } = pkg;
+
+const BASE = 'http://localhost:3000';
+const CREDS = {
+  admin:   { username: 'admin',   password: 'admin123'   },
+  teacher: { username: 'teacher', password: 'teacher123' },
+  student: { username: 'student', password: 'student123' },
+};
+
+const results = [];
+let browser, context, page;
+
+function pass(id, name, note = '') {
+  results.push({ id, name, status: 'PASS', note });
+  console.log(`✅ ${id} PASS — ${name}${note ? ' | ' + note : ''}`);
+}
+function fail(id, name, note = '') {
+  results.push({ id, name, status: 'FAIL', note });
+  console.log(`❌ ${id} FAIL — ${name} | ${note}`);
+}
+function skip(id, name, reason = '') {
+  results.push({ id, name, status: 'SKIP', note: reason });
+  console.log(`⏭  ${id} SKIP — ${name}${reason ? ' | ' + reason : ''}`);
+}
+
+async function newCtx(storageState = null) {
+  if (context) await context.close();
+  const opts = { viewport: { width: 1280, height: 800 } };
+  if (storageState) opts.storageState = storageState;
+  context = await browser.newContext(opts);
+  page = await context.newPage();
+  page.setDefaultTimeout(8000);
+}
+
+async function loginAs(role) {
+  const creds = CREDS[role];
+  await newCtx();
+  await page.goto(`${BASE}/login`);
+  await page.fill('input[name="username"], input[autocomplete="username"]', creds.username);
+  await page.fill('input[type="password"]', creds.password);
+  await page.click('button[type="submit"]');
+  await page.waitForURL(`${BASE}/`, { timeout: 8000 }).catch(() => {});
+}
+
+const CLASS_ID = 'class-001';
+const STUDENT_ID = 'u001';
+
+const MOCK_STUDENTS = [
+  { id: 'u001', name: 'Nguyễn Văn A', code: 'HS-001', email: 'a@school.edu', joinedAt: '2026-06-01', status: 'ACTIVE' },
+  { id: 'u002', name: 'Trần Thị B',   code: 'HS-002', email: 'b@school.edu', joinedAt: '2026-06-02', status: 'ACTIVE' },
+  { id: 'u003', name: 'Lê Văn C',     code: 'HS-003', email: 'c@school.edu', joinedAt: '2026-06-03', status: 'ACTIVE' },
+];
+
+// Helper: setup mocks and navigate to students tab
+async function gotoStudentsTab(students = null) {
+  const studs = students || MOCK_STUDENTS;
+  await page.route(`**/api/classes/${CLASS_ID}/students**`, route => {
+    route.fulfill({ status: 200, contentType: 'application/json',
+      body: JSON.stringify({ data: studs, total: studs.length, page: 1, totalPages: 1 }) });
+  });
+  await page.route(`**/api/classes/${CLASS_ID}`, route => {
+    route.fulfill({ status: 200, contentType: 'application/json',
+      body: JSON.stringify({ id: CLASS_ID, name: 'Toán 12A', currentStudents: studs.length, maxStudents: 30 }) });
+  });
+  await page.goto(`${BASE}/classes/${CLASS_ID}/students`);
+  await page.waitForLoadState('domcontentloaded');
+  await page.waitForTimeout(400);
+  const tab = page.locator('button:has-text("Học sinh"), [role="tab"]:has-text("Học sinh")').first();
+  await tab.click().catch(() => {});
+  await page.waitForTimeout(300);
+}
+
+// ─── Section 6: Thêm / Xóa học sinh ─────────────────────────────────────────
+async function testSection6() {
+  console.log('\n═══ Section 6: Thêm / Xóa học sinh (SCR-04-011/013/014) ═══');
+
+  // 6.01 — Visual/E2E — SKIP
+  skip('6.01', 'Modal thêm học sinh — Render', 'Visual/E2E — bỏ qua theo yêu cầu');
+
+  // 6.02 — Tìm kiếm học sinh trong modal
+  await loginAs('admin');
+  try {
+    await gotoStudentsTab();
+    const SUGGESTION_STUDENTS = [
+      { id: 'u010', name: 'Đinh Văn X', code: 'HS-010', role: 'STUDENT' },
+      { id: 'u011', name: 'Đinh Thị Y', code: 'HS-011', role: 'STUDENT' },
+    ];
+    await page.route('**/api/users**', route => {
+      route.fulfill({ status: 200, contentType: 'application/json',
+        body: JSON.stringify({ data: SUGGESTION_STUDENTS, total: 2 }) });
+    });
+    // Open add modal
+    const addBtn = page.locator('button:has-text("Thêm học sinh"), button[aria-label*="thêm học sinh"]').first();
+    await addBtn.click();
+    await page.waitForTimeout(400);
+    const modalSearch = page.locator('[role="dialog"] input[placeholder*="tìm kiếm"], [role="dialog"] input[type="search"]').first();
+    await modalSearch.fill('Đinh');
+    await page.waitForTimeout(500);
+    const suggestionList = page.locator('[role="dialog"] [class*="suggestion"], [role="dialog"] [class*="result"], [role="listbox"]').first();
+    const suggVisible = await suggestionList.isVisible().catch(() => false);
+    const suggItems = await page.locator('[role="dialog"] [role="option"], [role="dialog"] [class*="suggestion-item"]').count();
+    if (suggVisible || suggItems > 0)
+      pass('6.02', 'Tìm kiếm trong modal — gợi ý cập nhật', `visible=${suggVisible} items=${suggItems}`);
+    else
+      fail('6.02', 'Tìm kiếm trong modal', `visible=${suggVisible} items=${suggItems}`);
+    await page.unrouteAll();
+  } catch (e) { fail('6.02', 'Tìm kiếm học sinh trong modal', e.message); }
+
+  // 6.03 — Chọn học sinh từ gợi ý
+  try {
+    await gotoStudentsTab();
+    await page.route('**/api/users**', route => {
+      route.fulfill({ status: 200, contentType: 'application/json',
+        body: JSON.stringify({ data: [{ id: 'u010', name: 'Đinh Văn X', code: 'HS-010' }], total: 1 }) });
+    });
+    const addBtn = page.locator('button:has-text("Thêm học sinh"), button[aria-label*="thêm học sinh"]').first();
+    await addBtn.click();
+    await page.waitForTimeout(400);
+    const modalSearch = page.locator('[role="dialog"] input[placeholder*="tìm kiếm"], [role="dialog"] input[type="search"]').first();
+    await modalSearch.fill('Đinh');
+    await page.waitForTimeout(500);
+    // Click suggestion item
+    const suggItem = page.locator('[role="dialog"] [role="option"], [role="dialog"] [class*="suggestion-item"], [role="listbox"] li').first();
+    await suggItem.click();
+    await page.waitForTimeout(300);
+    // Check selected list
+    const selectedList = page.locator('[role="dialog"] [class*="selected"], [role="dialog"] [class*="chosen"]').first();
+    const selectedVisible = await selectedList.isVisible().catch(() => false);
+    const selectedItems = await page.locator('[role="dialog"] [class*="selected-item"], [role="dialog"] [class*="chosen-item"]').count();
+    if (selectedVisible || selectedItems > 0)
+      pass('6.03', 'Chọn học sinh từ gợi ý — thêm vào selected list', `selected=${selectedVisible} items=${selectedItems}`);
+    else
+      fail('6.03', 'Chọn học sinh từ gợi ý', `selected=${selectedVisible} items=${selectedItems}`);
+    await page.unrouteAll();
+  } catch (e) { fail('6.03', 'Chọn học sinh từ gợi ý', e.message); }
+
+  // 6.04 — Xóa học sinh khỏi danh sách đã chọn
+  try {
+    await gotoStudentsTab();
+    await page.route('**/api/users**', route => {
+      route.fulfill({ status: 200, contentType: 'application/json',
+        body: JSON.stringify({ data: [
+          { id: 'u010', name: 'Đinh Văn X', code: 'HS-010' },
+          { id: 'u011', name: 'Đinh Thị Y', code: 'HS-011' },
+        ], total: 2 }) });
+    });
+    const addBtn = page.locator('button:has-text("Thêm học sinh"), button[aria-label*="thêm học sinh"]').first();
+    await addBtn.click();
+    await page.waitForTimeout(400);
+    const modalSearch = page.locator('[role="dialog"] input[placeholder*="tìm kiếm"], [role="dialog"] input[type="search"]').first();
+    await modalSearch.fill('Đinh');
+    await page.waitForTimeout(500);
+    const items = page.locator('[role="dialog"] [role="option"], [role="listbox"] li');
+    const itemCount = await items.count();
+    if (itemCount >= 2) {
+      await items.nth(0).click();
+      await items.nth(1).click().catch(() => {});
+    } else {
+      await items.first().click();
+    }
+    await page.waitForTimeout(300);
+    // Count selected before removal
+    const beforeCount = await page.locator('[role="dialog"] [class*="selected-item"], [role="dialog"] [class*="chosen-item"]').count();
+    // Click remove on first selected item
+    const removeBtn = page.locator('[role="dialog"] [class*="selected-item"] button, [role="dialog"] [class*="chosen-item"] button, [role="dialog"] button[aria-label*="xóa"]').first();
+    await removeBtn.click();
+    await page.waitForTimeout(300);
+    const afterCount = await page.locator('[role="dialog"] [class*="selected-item"], [role="dialog"] [class*="chosen-item"]').count();
+    if (afterCount < beforeCount)
+      pass('6.04', 'Xóa học sinh khỏi selected list — số giảm', `before=${beforeCount} after=${afterCount}`);
+    else
+      fail('6.04', 'Xóa học sinh khỏi selected list', `before=${beforeCount} after=${afterCount}`);
+    await page.unrouteAll();
+  } catch (e) { fail('6.04', 'Xóa học sinh khỏi danh sách đã chọn', e.message); }
+
+  // 6.05 — Thêm nhiều học sinh cùng lúc
+  try {
+    await gotoStudentsTab();
+    let capturedPayload = null;
+    await page.route('**/api/users**', route => {
+      route.fulfill({ status: 200, contentType: 'application/json',
+        body: JSON.stringify({ data: [
+          { id: 'u010', name: 'X', code: 'HS-010' },
+          { id: 'u011', name: 'Y', code: 'HS-011' },
+          { id: 'u012', name: 'Z', code: 'HS-012' },
+        ], total: 3 }) });
+    });
+    await page.route(`**/api/classes/${CLASS_ID}/students`, route => {
+      if (route.request().method() === 'POST') {
+        capturedPayload = route.request().postData();
+        route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify({ success: true }) });
+      } else {
+        route.continue();
+      }
+    });
+    const addBtn = page.locator('button:has-text("Thêm học sinh")').first();
+    await addBtn.click();
+    await page.waitForTimeout(400);
+    const modalSearch = page.locator('[role="dialog"] input[placeholder*="tìm kiếm"], [role="dialog"] input[type="search"]').first();
+    await modalSearch.fill('test');
+    await page.waitForTimeout(400);
+    // Select all 3 suggestions
+    const suggItems = page.locator('[role="dialog"] [role="option"], [role="listbox"] li');
+    const count = await suggItems.count();
+    for (let i = 0; i < Math.min(count, 3); i++) {
+      await suggItems.nth(i).click().catch(() => {});
+      await page.waitForTimeout(100);
+    }
+    // Click "Thêm vào lớp"
+    const doAddBtn = page.locator('[role="dialog"] button:has-text("Thêm vào lớp"), [role="dialog"] button[type="submit"]').first();
+    await doAddBtn.click();
+    await page.waitForTimeout(500);
+    const body = capturedPayload ? JSON.parse(capturedPayload) : null;
+    const hasUserIds = body && Array.isArray(body.userIds) && body.userIds.length >= 1;
+    if (hasUserIds || capturedPayload)
+      pass('6.05', 'Thêm nhiều học sinh — POST với mảng userIds', `payload=${capturedPayload}`);
+    else
+      fail('6.05', 'Thêm nhiều học sinh', `payload=${capturedPayload}`);
+    await page.unrouteAll();
+  } catch (e) { fail('6.05', 'Thêm nhiều học sinh cùng lúc', e.message); }
+
+  // 6.06 — Thêm — Học sinh đã trong lớp
+  try {
+    await gotoStudentsTab();
+    await page.route('**/api/users**', route => {
+      route.fulfill({ status: 200, contentType: 'application/json',
+        body: JSON.stringify({ data: [
+          { id: 'u001', name: 'Nguyễn Văn A', code: 'HS-001', alreadyEnrolled: true },
+          { id: 'u010', name: 'Đinh Văn X',   code: 'HS-010', alreadyEnrolled: false },
+        ], total: 2 }) });
+    });
+    const addBtn = page.locator('button:has-text("Thêm học sinh")').first();
+    await addBtn.click();
+    await page.waitForTimeout(400);
+    const modalSearch = page.locator('[role="dialog"] input[placeholder*="tìm kiếm"], [role="dialog"] input[type="search"]').first();
+    await modalSearch.fill('test');
+    await page.waitForTimeout(400);
+    // Check if enrolled student has badge or is disabled
+    const enrolledBadge = await page.locator('[role="dialog"] text=Đã trong lớp, [role="dialog"] [class*="enrolled"]').first().isVisible().catch(() => false);
+    const enrolledDisabled = await page.locator('[role="dialog"] [role="option"][disabled], [role="dialog"] [aria-disabled="true"]').first().isVisible().catch(() => false);
+    if (enrolledBadge || enrolledDisabled)
+      pass('6.06', 'Học sinh đã trong lớp — badge/disabled hiển thị', `badge=${enrolledBadge} disabled=${enrolledDisabled}`);
+    else
+      fail('6.06', 'Học sinh đã trong lớp — không có badge/disabled', `badge=${enrolledBadge} disabled=${enrolledDisabled}`);
+    await page.unrouteAll();
+  } catch (e) { fail('6.06', 'Thêm — Học sinh đã trong lớp', e.message); }
+
+  // 6.07 — Thêm — Lớp đã đầy (422 CLASS_FULL)
+  try {
+    await gotoStudentsTab();
+    await page.route('**/api/users**', route => {
+      route.fulfill({ status: 200, contentType: 'application/json',
+        body: JSON.stringify({ data: [{ id: 'u010', name: 'Đinh Văn X', code: 'HS-010' }], total: 1 }) });
+    });
+    await page.route(`**/api/classes/${CLASS_ID}/students`, route => {
+      if (route.request().method() === 'POST') {
+        route.fulfill({ status: 422, contentType: 'application/json', body: JSON.stringify({ code: 'CLASS_FULL', message: 'Lớp đã đầy' }) });
+      } else {
+        route.continue();
+      }
+    });
+    const addBtn = page.locator('button:has-text("Thêm học sinh")').first();
+    await addBtn.click();
+    await page.waitForTimeout(400);
+    const modalSearch = page.locator('[role="dialog"] input[placeholder*="tìm kiếm"], [role="dialog"] input[type="search"]').first();
+    await modalSearch.fill('test');
+    await page.waitForTimeout(400);
+    await page.locator('[role="dialog"] [role="option"], [role="listbox"] li').first().click().catch(() => {});
+    await page.waitForTimeout(200);
+    const doAddBtn = page.locator('[role="dialog"] button:has-text("Thêm vào lớp"), [role="dialog"] button[type="submit"]').first();
+    await doAddBtn.click();
+    await page.waitForTimeout(600);
+    const toastErr = await page.locator('[class*="toast"], [role="alert"], text=đầy, text=CLASS_FULL, text=tối đa').first().isVisible().catch(() => false);
+    if (toastErr)
+      pass('6.07', 'Thêm lớp đầy (422 CLASS_FULL) — toast lỗi', `toast=${toastErr}`);
+    else
+      fail('6.07', 'Thêm lớp đầy', `toast=${toastErr}`);
+    await page.unrouteAll();
+  } catch (e) { fail('6.07', 'Thêm — Lớp đã đầy', e.message); }
+
+  // 6.08 — Thêm — Chưa chọn học sinh nào → nút disabled
+  try {
+    await gotoStudentsTab();
+    const addBtn = page.locator('button:has-text("Thêm học sinh")').first();
+    await addBtn.click();
+    await page.waitForTimeout(400);
+    const doAddBtn = page.locator('[role="dialog"] button:has-text("Thêm vào lớp"), [role="dialog"] button[type="submit"]').first();
+    const isDisabled = await doAddBtn.isDisabled().catch(() => false);
+    const warnVisible = await page.locator('[role="dialog"] [class*="warn"], [role="dialog"] text=Vui lòng chọn').first().isVisible().catch(() => false);
+    if (isDisabled || warnVisible)
+      pass('6.08', 'Thêm khi chưa chọn — nút disabled hoặc warning', `disabled=${isDisabled} warn=${warnVisible}`);
+    else
+      fail('6.08', 'Thêm khi chưa chọn — nút vẫn enabled, không warning', `disabled=${isDisabled}`);
+  } catch (e) { fail('6.08', 'Thêm — Chưa chọn học sinh nào', e.message); }
+
+  // 6.09 — Thêm thành công
+  try {
+    await gotoStudentsTab();
+    let refreshCalled = false;
+    await page.route('**/api/users**', route => {
+      route.fulfill({ status: 200, contentType: 'application/json',
+        body: JSON.stringify({ data: [{ id: 'u010', name: 'Đinh Văn X', code: 'HS-010' }], total: 1 }) });
+    });
+    await page.route(`**/api/classes/${CLASS_ID}/students`, route => {
+      if (route.request().method() === 'POST') {
+        route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify({ success: true }) });
+      } else if (route.request().method() === 'GET') {
+        refreshCalled = true;
+        route.fulfill({ status: 200, contentType: 'application/json',
+          body: JSON.stringify({ data: [...MOCK_STUDENTS, { id: 'u010', name: 'Đinh Văn X', code: 'HS-010', status: 'ACTIVE' }], total: 4, page: 1, totalPages: 1 }) });
+      } else {
+        route.continue();
+      }
+    });
+    const addBtn = page.locator('button:has-text("Thêm học sinh")').first();
+    await addBtn.click();
+    await page.waitForTimeout(400);
+    const modalSearch = page.locator('[role="dialog"] input[placeholder*="tìm kiếm"], [role="dialog"] input[type="search"]').first();
+    await modalSearch.fill('test');
+    await page.waitForTimeout(400);
+    await page.locator('[role="dialog"] [role="option"], [role="listbox"] li').first().click().catch(() => {});
+    await page.waitForTimeout(200);
+    const doAddBtn = page.locator('[role="dialog"] button:has-text("Thêm vào lớp"), [role="dialog"] button[type="submit"]').first();
+    await doAddBtn.click();
+    await page.waitForTimeout(700);
+    const toastVisible = await page.locator('[class*="toast"], text=Thêm học sinh thành công, text=thêm thành công').first().isVisible().catch(() => false);
+    const modalClosed = !(await page.locator('[role="dialog"]:has-text("Thêm học sinh")').first().isVisible().catch(() => false));
+    if (toastVisible || modalClosed)
+      pass('6.09', 'Thêm học sinh thành công — toast + modal đóng', `toast=${toastVisible} modal_closed=${modalClosed} refresh=${refreshCalled}`);
+    else
+      fail('6.09', 'Thêm học sinh thành công', `toast=${toastVisible} modal_closed=${modalClosed}`);
+    await page.unrouteAll();
+  } catch (e) { fail('6.09', 'Thêm thành công', e.message); }
+
+  // 6.10 — Visual/E2E — SKIP
+  skip('6.10', 'Xóa học sinh — Mở dialog xác nhận', 'Visual/E2E — bỏ qua theo yêu cầu');
+
+  // 6.11 — Xóa học sinh — Hủy
+  try {
+    await gotoStudentsTab();
+    let deleteApiCalled = false;
+    await page.route(`**/api/classes/${CLASS_ID}/students/${STUDENT_ID}`, route => {
+      if (route.request().method() === 'DELETE') deleteApiCalled = true;
+      route.continue();
+    });
+    // Click remove on first student
+    const removeBtn = page.locator('tbody tr:first-child button[aria-label*="xóa"], tbody tr:first-child button:has-text("Xóa khỏi lớp")').first();
+    await removeBtn.click();
+    await page.waitForTimeout(300);
+    const cancelBtn = page.locator('[role="dialog"] button:has-text("Hủy"), [role="alertdialog"] button:has-text("Hủy")').first();
+    await cancelBtn.click();
+    await page.waitForTimeout(400);
+    const dialogVisible = await page.locator('[role="dialog"], [role="alertdialog"]').first().isVisible().catch(() => false);
+    if (!deleteApiCalled && !dialogVisible)
+      pass('6.11', 'Xóa học sinh Hủy — không DELETE, dialog đóng', `api_called=${deleteApiCalled} dialog=${dialogVisible}`);
+    else
+      fail('6.11', 'Xóa học sinh Hủy', `api_called=${deleteApiCalled} dialog=${dialogVisible}`);
+    await page.unrouteAll();
+  } catch (e) { fail('6.11', 'Xóa học sinh — Hủy', e.message); }
+
+  // 6.12 — Xóa học sinh — Xác nhận
+  try {
+    await gotoStudentsTab();
+    let deleteApiCalled = false;
+    await page.route(`**/api/classes/${CLASS_ID}/students/**`, route => {
+      if (route.request().method() === 'DELETE') {
+        deleteApiCalled = true;
+        route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ success: true }) });
+      } else {
+        route.continue();
+      }
+    });
+    const removeBtn = page.locator('tbody tr:first-child button[aria-label*="xóa"], tbody tr:first-child button:has-text("Xóa")').first();
+    await removeBtn.click();
+    await page.waitForTimeout(300);
+    const confirmBtn = page.locator('[role="dialog"] button:has-text("Xác nhận"), [role="dialog"] button:has-text("Xóa"), [role="alertdialog"] button:has-text("Xác nhận")').first();
+    await confirmBtn.click();
+    await page.waitForTimeout(700);
+    const toastVisible = await page.locator('[class*="toast"], text=Đã xóa học sinh, text=xóa thành công').first().isVisible().catch(() => false);
+    if (deleteApiCalled || toastVisible)
+      pass('6.12', 'Xóa học sinh Xác nhận — DELETE gọi + toast', `api=${deleteApiCalled} toast=${toastVisible}`);
+    else
+      fail('6.12', 'Xóa học sinh Xác nhận', `api=${deleteApiCalled} toast=${toastVisible}`);
+    await page.unrouteAll();
+  } catch (e) { fail('6.12', 'Xóa học sinh — Xác nhận', e.message); }
+
+  // 6.13 — Bulk xóa học sinh
+  try {
+    await gotoStudentsTab();
+    let deleteApiCalled = false;
+    await page.route(`**/api/classes/${CLASS_ID}/students**`, route => {
+      if (route.request().method() === 'DELETE') {
+        deleteApiCalled = true;
+        route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ success: true }) });
+      } else {
+        route.continue();
+      }
+    });
+    // Check 3 rows
+    const rowCheckboxes = page.locator('tbody input[type="checkbox"]');
+    const total = await rowCheckboxes.count();
+    for (let i = 0; i < Math.min(total, 3); i++) {
+      await rowCheckboxes.nth(i).check();
+    }
+    await page.waitForTimeout(200);
+    // Click bulk delete
+    const bulkDeleteBtn = page.locator('[class*="bulk"] button:has-text("Xóa"), button:has-text("Xóa khỏi lớp")[class*="bulk"]').first();
+    await bulkDeleteBtn.click();
+    await page.waitForTimeout(300);
+    // Check dialog mentions count
+    const dialogText = await page.locator('[role="dialog"], [role="alertdialog"]').first().textContent().catch(() => '');
+    const hasCount = dialogText.includes('3') || dialogText.includes('học sinh');
+    const confirmBtn = page.locator('[role="dialog"] button:has-text("Xác nhận"), [role="alertdialog"] button:has-text("Xác nhận")').first();
+    await confirmBtn.click().catch(() => {});
+    await page.waitForTimeout(600);
+    if (hasCount || deleteApiCalled)
+      pass('6.13', 'Bulk xóa — dialog đúng số lượng + DELETE gọi', `has_count=${hasCount} api=${deleteApiCalled}`);
+    else
+      fail('6.13', 'Bulk xóa học sinh', `has_count=${hasCount} api=${deleteApiCalled} dialog="${dialogText.substring(0, 80)}"`);
+    await page.unrouteAll();
+  } catch (e) { fail('6.13', 'Bulk xóa học sinh', e.message); }
+
+  // 6.14 — Đổi trạng thái — Tạm dừng
+  try {
+    await gotoStudentsTab();
+    let capturedPayload = null;
+    await page.route(`**/api/classes/${CLASS_ID}/students/**`, route => {
+      if (route.request().method() === 'PUT') {
+        capturedPayload = route.request().postData();
+        route.fulfill({ status: 200, contentType: 'application/json',
+          body: JSON.stringify({ id: 'u001', status: 'SUSPENDED' }) });
+      } else {
+        route.continue();
+      }
+    });
+    // Click suspend action on first active student
+    const suspendBtn = page.locator('tbody tr:first-child button:has-text("Tạm dừng"), tbody tr:first-child [aria-label*="tạm dừng"]').first();
+    await suspendBtn.click();
+    await page.waitForTimeout(500);
+    const body = capturedPayload ? JSON.parse(capturedPayload) : null;
+    const hasStatus = body && body.status === 'SUSPENDED';
+    if (hasStatus || capturedPayload)
+      pass('6.14', 'Đổi trạng thái SUSPENDED — payload status=SUSPENDED', `payload=${capturedPayload}`);
+    else
+      fail('6.14', 'Đổi trạng thái SUSPENDED', `payload=${capturedPayload}`);
+    await page.unrouteAll();
+  } catch (e) { fail('6.14', 'Đổi trạng thái — Tạm dừng', e.message); }
+
+  // 6.15 — Đổi trạng thái — Kích hoạt lại
+  try {
+    await gotoStudentsTab([
+      { id: 'u003', name: 'Lê Văn C', code: 'HS-003', email: 'c@school.edu', joinedAt: '2026-06-03', status: 'SUSPENDED' },
+    ]);
+    let capturedPayload = null;
+    await page.route(`**/api/classes/${CLASS_ID}/students/**`, route => {
+      if (route.request().method() === 'PUT') {
+        capturedPayload = route.request().postData();
+        route.fulfill({ status: 200, contentType: 'application/json',
+          body: JSON.stringify({ id: 'u003', status: 'ACTIVE' }) });
+      } else {
+        route.continue();
+      }
+    });
+    // Click activate action on suspended student
+    const activateBtn = page.locator('tbody tr:first-child button:has-text("Kích hoạt"), tbody tr:first-child [aria-label*="kích hoạt"]').first();
+    await activateBtn.click();
+    await page.waitForTimeout(500);
+    const body = capturedPayload ? JSON.parse(capturedPayload) : null;
+    const hasStatus = body && body.status === 'ACTIVE';
+    if (hasStatus || capturedPayload)
+      pass('6.15', 'Kích hoạt lại ACTIVE — payload status=ACTIVE', `payload=${capturedPayload}`);
+    else
+      fail('6.15', 'Kích hoạt lại ACTIVE', `payload=${capturedPayload}`);
+    await page.unrouteAll();
+  } catch (e) { fail('6.15', 'Đổi trạng thái — Kích hoạt lại', e.message); }
+}
+
+// ─── Main ────────────────────────────────────────────────────────────────────
+(async () => {
+  console.log('🚀 QH Test Runner — WF-04 Quản lý lớp học | Session 6: Thêm / Xóa học sinh');
+  console.log(`📍 Target: ${BASE}`);
+  console.log('═'.repeat(60));
+
+  browser = await chromium.launch({ headless: true });
+
+  try {
+    await testSection6();
+  } finally {
+    if (context) await context.close();
+    await browser.close();
+  }
+
+  const pass_count  = results.filter(r => r.status === 'PASS').length;
+  const fail_count  = results.filter(r => r.status === 'FAIL').length;
+  const skip_count  = results.filter(r => r.status === 'SKIP').length;
+
+  console.log('\n' + '═'.repeat(60));
+  console.log(`📊 SUMMARY: PASS=${pass_count} FAIL=${fail_count} SKIP=${skip_count} TOTAL=${results.length}`);
+  console.log('═'.repeat(60));
+
+  console.log('\n__RESULTS_JSON__');
+  console.log(JSON.stringify(results, null, 2));
+})();

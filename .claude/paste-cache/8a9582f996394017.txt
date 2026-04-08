@@ -1,0 +1,22 @@
+qv@qv:~/projects/qh/docs/test_v1/01_auth_dashboard$ node session1_01_auth_dashboard.mjs 
+🚀 QH Test Runner — Session 1: SCR-01-001 Trang Đăng nhập SSO
+📍 Target: http://localhost:3000
+════════════════════════════════════════════════════════════
+
+═══ SCR-01-001 Trang Đăng nhập SSO ═══
+✅ 1.01 PASS — Trang login render đủ thành phần | logo=true SSO=true form=true footer=true
+⏭  1.02 SKIP — SSO button style PRIMARY/LARGE nổi bật hơn nút nội bộ | Visual/E2E — so sánh font-size, background-color, height bằng mắt thường
+✅ 1.03 PASS — SSO click → loading overlay / button disabled | disabled=true loading=true
+✅ 1.04 PASS — SSO click gọi đúng endpoint /api/auth/sso/redirect | captured=http://localhost:3000/api/auth/signin/hues?
+⏭  1.05 SKIP — SSO click → redirect đến URL HUE-S portal thực | Visual/E2E — kiểm tra domain bên ngoài
+node:internal/process/promises:394
+    triggerUncaughtException(err, true /* fromPromise */);
+    ^
+
+route.fulfill: Route is already handled!
+    at Timeout._onTimeout (/home/qv/projects/qh/docs/test_v1/01_auth_dashboard/session1_01_auth_dashboard.mjs:81:30) {
+  name: 'Error'
+}
+
+Node.js v22.21.1
+qv@qv:~/projects/qh/docs/test_v1/01_auth_dashboard$ 

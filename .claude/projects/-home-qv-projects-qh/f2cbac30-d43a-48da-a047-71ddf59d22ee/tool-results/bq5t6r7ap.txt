@@ -1,0 +1,1229 @@
+===START:session1_09_thu_vien_so.mjs===
+🚀 QH Test Runner — WF-09 Thư viện số | Session 1: Cấu hình hệ thống
+📍 Target: http://localhost:3000
+════════════════════════════════════════════════════════════
+
+═══ Section 1: Cấu hình hệ thống thư viện ═══
+⏭  1.01 SKIP — Trang cấu hình email render đủ các trường | Visual/E2E — kiểm tra layout thuần túy
+❌ 1.02 FAIL — Submit SMTP trống Host → hiện lỗi inline | locator.fill: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('input[name*="host"], input[placeholder*="Host"], input[placeholder*="SMTP"]').first()[22m
+
+❌ 1.03 FAIL — Port 99999 → hiện lỗi phạm vi | locator.fill: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('input[name*="port"], input[placeholder*="Port"], input[type="number"]').first()[22m
+
+❌ 1.04 FAIL — Gửi email test → mock 200 → toast thành công | locator.click: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('button:has-text("Gửi email kiểm tra"), button:has-text("Test email"), button:has-text("Kiểm tra")').first()[22m
+
+❌ 1.05 FAIL — Gửi email test → mock 502 → toast lỗi SMTP | locator.click: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('button:has-text("Gửi email kiểm tra"), button:has-text("Test email"), button:has-text("Kiểm tra")').first()[22m
+
+❌ 1.06 FAIL — Dropdown ngôn ngữ không tìm thấy | select/button không visible
+⏭  1.07 SKIP — Cấu hình Khung phân loại — radio group render | Visual/E2E — kiểm tra layout thuần túy
+❌ 1.08 FAIL — Chọn LC → lưu → reload → LC vẫn được chọn | input[value="LC"] không tìm thấy
+⏭  1.09 SKIP — Nhật ký sử dụng — bảng log render | Visual/E2E — kiểm tra layout thuần túy
+❌ 1.10 FAIL — Lọc nhật ký theo ngày | locator.fill: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('input[name*="dateFrom"], input[name*="from"], input[type="date"]').first()[22m
+
+❌ 1.11 FAIL — Xuất Excel nhật ký → file .xlsx | page.waitForEvent: Timeout 6000ms exceeded while waiting for event "download"
+=========================== logs ===========================
+waiting for event "download"
+============================================================
+⏭  1.12 SKIP — Nhật ký — empty state khi lọc không có dữ liệu | Visual/E2E — kiểm tra layout thuần túy
+
+════════════════════════════════════════════════════════════
+📊 SUMMARY: PASS=0 FAIL=8 SKIP=4 TOTAL=12
+════════════════════════════════════════════════════════════
+
+__RESULTS_JSON__
+[
+  {
+    "id": "1.01",
+    "name": "Trang cấu hình email render đủ các trường",
+    "status": "SKIP",
+    "note": "Visual/E2E — kiểm tra layout thuần túy"
+  },
+  {
+    "id": "1.02",
+    "name": "Submit SMTP trống Host → hiện lỗi inline",
+    "status": "FAIL",
+    "note": "locator.fill: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('input[name*=\"host\"], input[placeholder*=\"Host\"], input[placeholder*=\"SMTP\"]').first()\u001b[22m\n"
+  },
+  {
+    "id": "1.03",
+    "name": "Port 99999 → hiện lỗi phạm vi",
+    "status": "FAIL",
+    "note": "locator.fill: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('input[name*=\"port\"], input[placeholder*=\"Port\"], input[type=\"number\"]').first()\u001b[22m\n"
+  },
+  {
+    "id": "1.04",
+    "name": "Gửi email test → mock 200 → toast thành công",
+    "status": "FAIL",
+    "note": "locator.click: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('button:has-text(\"Gửi email kiểm tra\"), button:has-text(\"Test email\"), button:has-text(\"Kiểm tra\")').first()\u001b[22m\n"
+  },
+  {
+    "id": "1.05",
+    "name": "Gửi email test → mock 502 → toast lỗi SMTP",
+    "status": "FAIL",
+    "note": "locator.click: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('button:has-text(\"Gửi email kiểm tra\"), button:has-text(\"Test email\"), button:has-text(\"Kiểm tra\")').first()\u001b[22m\n"
+  },
+  {
+    "id": "1.06",
+    "name": "Dropdown ngôn ngữ không tìm thấy",
+    "status": "FAIL",
+    "note": "select/button không visible"
+  },
+  {
+    "id": "1.07",
+    "name": "Cấu hình Khung phân loại — radio group render",
+    "status": "SKIP",
+    "note": "Visual/E2E — kiểm tra layout thuần túy"
+  },
+  {
+    "id": "1.08",
+    "name": "Chọn LC → lưu → reload → LC vẫn được chọn",
+    "status": "FAIL",
+    "note": "input[value=\"LC\"] không tìm thấy"
+  },
+  {
+    "id": "1.09",
+    "name": "Nhật ký sử dụng — bảng log render",
+    "status": "SKIP",
+    "note": "Visual/E2E — kiểm tra layout thuần túy"
+  },
+  {
+    "id": "1.10",
+    "name": "Lọc nhật ký theo ngày",
+    "status": "FAIL",
+    "note": "locator.fill: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('input[name*=\"dateFrom\"], input[name*=\"from\"], input[type=\"date\"]').first()\u001b[22m\n"
+  },
+  {
+    "id": "1.11",
+    "name": "Xuất Excel nhật ký → file .xlsx",
+    "status": "FAIL",
+    "note": "page.waitForEvent: Timeout 6000ms exceeded while waiting for event \"download\"\n=========================== logs ===========================\nwaiting for event \"download\"\n============================================================"
+  },
+  {
+    "id": "1.12",
+    "name": "Nhật ký — empty state khi lọc không có dữ liệu",
+    "status": "SKIP",
+    "note": "Visual/E2E — kiểm tra layout thuần túy"
+  }
+]
+===END:session1_09_thu_vien_so.mjs===
+===START:session2_09_thu_vien_so.mjs===
+🚀 QH Test Runner — WF-09 Thư viện số | Session 2: Đặt mua tài liệu
+📍 Target: http://localhost:3000
+════════════════════════════════════════════════════════════
+
+═══ Section 2: Đặt mua tài liệu ═══
+⏭  2.01 SKIP — Form tạo yêu cầu đặt mua render đủ các trường | Visual/E2E — kiểm tra layout thuần túy
+❌ 2.02 FAIL — Submit form trống Tiêu đề → hiện lỗi inline | locator.click: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('button:has-text("Gửi yêu cầu"), button[type="submit"]').first()[22m
+
+❌ 2.03 FAIL — Số lượng âm → validation | locator.fill: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('input[name*="quantity"], input[name*="soLuong"], input[name*="amount"]').first()[22m
+
+❌ 2.04 FAIL — Lưu nháp → payload status draft | locator.fill: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('input[name*="title"], input[name*="tieu_de"], input[placeholder*="tiêu đề"], input[placeholder*="Tiêu đề"]').first()[22m
+
+❌ 2.05 FAIL — Gửi duyệt → status pending | locator.fill: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('input[name*="title"], input[placeholder*="tiêu đề"], input[placeholder*="Tiêu đề"]').first()[22m
+
+⏭  2.06 SKIP — Danh sách yêu cầu mua — render bảng cột | Visual/E2E — kiểm tra layout thuần túy
+❌ 2.07 FAIL — Lọc Chờ duyệt → API param status=pending | capturedUrl=null
+❌ 2.08 FAIL — Admin duyệt yêu cầu mua | locator.click: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('button:has-text("Duyệt"), [aria-label*="Duyệt"]').first()[22m
+
+❌ 2.09 FAIL — Từ chối yêu cầu mua — validation lý do | locator.click: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('button:has-text("Từ chối"), [aria-label*="Từ chối"]').first()[22m
+
+❌ 2.10 FAIL — Từ chối yêu cầu mua thành công | locator.click: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('button:has-text("Từ chối"), [aria-label*="Từ chối"]').first()[22m
+
+❌ 2.11 FAIL — Export báo cáo đặt mua PDF | page.waitForEvent: Timeout 6000ms exceeded while waiting for event "download"
+=========================== logs ===========================
+waiting for event "download"
+============================================================
+⏭  2.12 SKIP — Danh sách yêu cầu mua — empty state | Visual/E2E — kiểm tra layout thuần túy
+
+════════════════════════════════════════════════════════════
+📊 SUMMARY: PASS=0 FAIL=9 SKIP=3 TOTAL=12
+════════════════════════════════════════════════════════════
+
+__RESULTS_JSON__
+[
+  {
+    "id": "2.01",
+    "name": "Form tạo yêu cầu đặt mua render đủ các trường",
+    "status": "SKIP",
+    "note": "Visual/E2E — kiểm tra layout thuần túy"
+  },
+  {
+    "id": "2.02",
+    "name": "Submit form trống Tiêu đề → hiện lỗi inline",
+    "status": "FAIL",
+    "note": "locator.click: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('button:has-text(\"Gửi yêu cầu\"), button[type=\"submit\"]').first()\u001b[22m\n"
+  },
+  {
+    "id": "2.03",
+    "name": "Số lượng âm → validation",
+    "status": "FAIL",
+    "note": "locator.fill: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('input[name*=\"quantity\"], input[name*=\"soLuong\"], input[name*=\"amount\"]').first()\u001b[22m\n"
+  },
+  {
+    "id": "2.04",
+    "name": "Lưu nháp → payload status draft",
+    "status": "FAIL",
+    "note": "locator.fill: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('input[name*=\"title\"], input[name*=\"tieu_de\"], input[placeholder*=\"tiêu đề\"], input[placeholder*=\"Tiêu đề\"]').first()\u001b[22m\n"
+  },
+  {
+    "id": "2.05",
+    "name": "Gửi duyệt → status pending",
+    "status": "FAIL",
+    "note": "locator.fill: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('input[name*=\"title\"], input[placeholder*=\"tiêu đề\"], input[placeholder*=\"Tiêu đề\"]').first()\u001b[22m\n"
+  },
+  {
+    "id": "2.06",
+    "name": "Danh sách yêu cầu mua — render bảng cột",
+    "status": "SKIP",
+    "note": "Visual/E2E — kiểm tra layout thuần túy"
+  },
+  {
+    "id": "2.07",
+    "name": "Lọc Chờ duyệt → API param status=pending",
+    "status": "FAIL",
+    "note": "capturedUrl=null"
+  },
+  {
+    "id": "2.08",
+    "name": "Admin duyệt yêu cầu mua",
+    "status": "FAIL",
+    "note": "locator.click: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('button:has-text(\"Duyệt\"), [aria-label*=\"Duyệt\"]').first()\u001b[22m\n"
+  },
+  {
+    "id": "2.09",
+    "name": "Từ chối yêu cầu mua — validation lý do",
+    "status": "FAIL",
+    "note": "locator.click: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('button:has-text(\"Từ chối\"), [aria-label*=\"Từ chối\"]').first()\u001b[22m\n"
+  },
+  {
+    "id": "2.10",
+    "name": "Từ chối yêu cầu mua thành công",
+    "status": "FAIL",
+    "note": "locator.click: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('button:has-text(\"Từ chối\"), [aria-label*=\"Từ chối\"]').first()\u001b[22m\n"
+  },
+  {
+    "id": "2.11",
+    "name": "Export báo cáo đặt mua PDF",
+    "status": "FAIL",
+    "note": "page.waitForEvent: Timeout 6000ms exceeded while waiting for event \"download\"\n=========================== logs ===========================\nwaiting for event \"download\"\n============================================================"
+  },
+  {
+    "id": "2.12",
+    "name": "Danh sách yêu cầu mua — empty state",
+    "status": "SKIP",
+    "note": "Visual/E2E — kiểm tra layout thuần túy"
+  }
+]
+===END:session2_09_thu_vien_so.mjs===
+===START:session3_09_thu_vien_so.mjs===
+🚀 QH Test Runner — WF-09 Thư viện số | Session 3: Kiểm kê kho sách
+📍 Target: http://localhost:3000
+════════════════════════════════════════════════════════════
+
+═══ Section 3: Kiểm kê kho sách ═══
+⏭  3.01 SKIP — Form mở kỳ kiểm kê render đủ trường | Visual/E2E — kiểm tra layout thuần túy
+❌ 3.02 FAIL — Ngày kết thúc < bắt đầu → hiện lỗi | Error message không xuất hiện
+❌ 3.03 FAIL — Tạo phiên kiểm kê thành công | locator.fill: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('input[name*="name"], input[placeholder*="tên"], input[placeholder*="Tên"]').first()[22m
+
+❌ 3.04 FAIL — Quét barcode kiểm kê → hàng sách xuất hiện | locator.fill: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('input[name*="barcode"], input[placeholder*="barcode"], input[placeholder*="Barcode"], input[placeholder*="mã"]').first()[22m
+
+❌ 3.05 FAIL — Barcode trùng → cảnh báo | locator.fill: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('input[name*="barcode"], input[placeholder*="barcode"], input[placeholder*="mã"]').first()[22m
+
+❌ 3.06 FAIL — Barcode không tồn tại → hàng đỏ | locator.fill: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('input[name*="barcode"], input[placeholder*="barcode"], input[placeholder*="mã"]').first()[22m
+
+❌ 3.07 FAIL — Đánh dấu thất lạc | locator.fill: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('input[name*="barcode"], input[placeholder*="barcode"], input[placeholder*="mã"]').first()[22m
+
+⏭  3.08 SKIP — Trang kết quả kiểm kê — báo cáo render | Visual/E2E — kiểm tra layout thuần túy
+❌ 3.09 FAIL — Export báo cáo kiểm kê .xlsx | page.waitForEvent: Timeout 6000ms exceeded while waiting for event "download"
+=========================== logs ===========================
+waiting for event "download"
+============================================================
+❌ 3.10 FAIL — Đóng kỳ kiểm kê | locator.click: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('button:has-text("Đóng kỳ kiểm kê"), button:has-text("Đóng kiểm kê")').first()[22m
+
+⏭  3.11 SKIP — Nhập kho ấn phẩm mới — form render | Visual/E2E — kiểm tra layout thuần túy
+❌ 3.12 FAIL — Tra ISBN tự động điền metadata | locator.fill: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('input[name*="isbn"], input[placeholder*="ISBN"]').first()[22m
+
+❌ 3.13 FAIL — Wizard chuyển kho 3 bước | locator.fill: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('input[name*="barcode"], input[placeholder*="barcode"], input[placeholder*="mã"]').first()[22m
+
+
+════════════════════════════════════════════════════════════
+📊 SUMMARY: PASS=0 FAIL=10 SKIP=3 TOTAL=13
+════════════════════════════════════════════════════════════
+
+__RESULTS_JSON__
+[
+  {
+    "id": "3.01",
+    "name": "Form mở kỳ kiểm kê render đủ trường",
+    "status": "SKIP",
+    "note": "Visual/E2E — kiểm tra layout thuần túy"
+  },
+  {
+    "id": "3.02",
+    "name": "Ngày kết thúc < bắt đầu → hiện lỗi",
+    "status": "FAIL",
+    "note": "Error message không xuất hiện"
+  },
+  {
+    "id": "3.03",
+    "name": "Tạo phiên kiểm kê thành công",
+    "status": "FAIL",
+    "note": "locator.fill: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('input[name*=\"name\"], input[placeholder*=\"tên\"], input[placeholder*=\"Tên\"]').first()\u001b[22m\n"
+  },
+  {
+    "id": "3.04",
+    "name": "Quét barcode kiểm kê → hàng sách xuất hiện",
+    "status": "FAIL",
+    "note": "locator.fill: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('input[name*=\"barcode\"], input[placeholder*=\"barcode\"], input[placeholder*=\"Barcode\"], input[placeholder*=\"mã\"]').first()\u001b[22m\n"
+  },
+  {
+    "id": "3.05",
+    "name": "Barcode trùng → cảnh báo",
+    "status": "FAIL",
+    "note": "locator.fill: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('input[name*=\"barcode\"], input[placeholder*=\"barcode\"], input[placeholder*=\"mã\"]').first()\u001b[22m\n"
+  },
+  {
+    "id": "3.06",
+    "name": "Barcode không tồn tại → hàng đỏ",
+    "status": "FAIL",
+    "note": "locator.fill: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('input[name*=\"barcode\"], input[placeholder*=\"barcode\"], input[placeholder*=\"mã\"]').first()\u001b[22m\n"
+  },
+  {
+    "id": "3.07",
+    "name": "Đánh dấu thất lạc",
+    "status": "FAIL",
+    "note": "locator.fill: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('input[name*=\"barcode\"], input[placeholder*=\"barcode\"], input[placeholder*=\"mã\"]').first()\u001b[22m\n"
+  },
+  {
+    "id": "3.08",
+    "name": "Trang kết quả kiểm kê — báo cáo render",
+    "status": "SKIP",
+    "note": "Visual/E2E — kiểm tra layout thuần túy"
+  },
+  {
+    "id": "3.09",
+    "name": "Export báo cáo kiểm kê .xlsx",
+    "status": "FAIL",
+    "note": "page.waitForEvent: Timeout 6000ms exceeded while waiting for event \"download\"\n=========================== logs ===========================\nwaiting for event \"download\"\n============================================================"
+  },
+  {
+    "id": "3.10",
+    "name": "Đóng kỳ kiểm kê",
+    "status": "FAIL",
+    "note": "locator.click: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('button:has-text(\"Đóng kỳ kiểm kê\"), button:has-text(\"Đóng kiểm kê\")').first()\u001b[22m\n"
+  },
+  {
+    "id": "3.11",
+    "name": "Nhập kho ấn phẩm mới — form render",
+    "status": "SKIP",
+    "note": "Visual/E2E — kiểm tra layout thuần túy"
+  },
+  {
+    "id": "3.12",
+    "name": "Tra ISBN tự động điền metadata",
+    "status": "FAIL",
+    "note": "locator.fill: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('input[name*=\"isbn\"], input[placeholder*=\"ISBN\"]').first()\u001b[22m\n"
+  },
+  {
+    "id": "3.13",
+    "name": "Wizard chuyển kho 3 bước",
+    "status": "FAIL",
+    "note": "locator.fill: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('input[name*=\"barcode\"], input[placeholder*=\"barcode\"], input[placeholder*=\"mã\"]').first()\u001b[22m\n"
+  }
+]
+===END:session3_09_thu_vien_so.mjs===
+===START:session4_09_thu_vien_so.mjs===
+🚀 QH Test Runner — WF-09 Thư viện số | Session 4: Quản lý bạn đọc
+📍 Target: http://localhost:3000
+════════════════════════════════════════════════════════════
+
+═══ Section 4: Quản lý bạn đọc ═══
+⏭  4.01 SKIP — Trang nhóm bạn đọc — bảng render | Visual/E2E — kiểm tra layout thuần túy
+❌ 4.02 FAIL — Thêm nhóm bạn đọc mới | locator.click: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('button:has-text("Thêm nhóm"), button:has-text("+ Thêm"), button:has-text("Thêm mới")').first()[22m
+
+❌ 4.03 FAIL — Validation thêm nhóm bạn đọc | locator.click: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('button:has-text("Thêm nhóm"), button:has-text("+ Thêm"), button:has-text("Thêm mới")').first()[22m
+
+❌ 4.04 FAIL — Chỉnh sửa nhóm bạn đọc | locator.click: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('button[aria-label*="Chỉnh sửa"], button[aria-label*="Edit"], button:has-text("Sửa"), [class*="edit"]').first()[22m
+
+❌ 4.05 FAIL — Xóa nhóm bạn đọc | locator.click: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('button[aria-label*="Xóa"], button[aria-label*="Delete"], button:has-text("Xóa")').first()[22m
+
+⏭  4.06 SKIP — Danh sách bạn đọc — render cột + ảnh | Visual/E2E — kiểm tra layout thuần túy
+❌ 4.07 FAIL — Tìm kiếm bạn đọc real-time | locator.fill: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('input[name*="search"], input[name*="q"], input[placeholder*="Tìm"], input[placeholder*="tên"]').first()[22m
+
+❌ 4.08 FAIL — Lọc nhóm Cán bộ → API param group | capturedUrl=null
+⏭  4.09 SKIP — Form tạo hồ sơ bạn đọc — render 8 trường | Visual/E2E — kiểm tra layout thuần túy
+❌ 4.10 FAIL — Validation email bạn đọc | locator.fill: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('input[name*="email"], input[type="email"]').first()[22m
+
+❌ 4.11 FAIL — Tạo hồ sơ bạn đọc thành công | locator.fill: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('input[name*="name"], input[placeholder*="Họ tên"], input[placeholder*="họ tên"]').first()[22m
+
+⏭  4.12 SKIP — Mẫu thẻ bạn đọc — preview canvas render | Visual/E2E — kiểm tra layout thuần túy
+❌ 4.13 FAIL — Color picker không tìm thấy | input[type="color"] không visible
+❌ 4.14 FAIL — "Chọn tất cả" checkbox không tìm thấy | 
+❌ 4.15 FAIL — In thẻ hàng loạt — print preview | locator.click: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('button:has-text("In thẻ đã chọn"), button:has-text("In thẻ")').first()[22m
+
+
+════════════════════════════════════════════════════════════
+📊 SUMMARY: PASS=0 FAIL=11 SKIP=4 TOTAL=15
+════════════════════════════════════════════════════════════
+
+__RESULTS_JSON__
+[
+  {
+    "id": "4.01",
+    "name": "Trang nhóm bạn đọc — bảng render",
+    "status": "SKIP",
+    "note": "Visual/E2E — kiểm tra layout thuần túy"
+  },
+  {
+    "id": "4.02",
+    "name": "Thêm nhóm bạn đọc mới",
+    "status": "FAIL",
+    "note": "locator.click: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('button:has-text(\"Thêm nhóm\"), button:has-text(\"+ Thêm\"), button:has-text(\"Thêm mới\")').first()\u001b[22m\n"
+  },
+  {
+    "id": "4.03",
+    "name": "Validation thêm nhóm bạn đọc",
+    "status": "FAIL",
+    "note": "locator.click: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('button:has-text(\"Thêm nhóm\"), button:has-text(\"+ Thêm\"), button:has-text(\"Thêm mới\")').first()\u001b[22m\n"
+  },
+  {
+    "id": "4.04",
+    "name": "Chỉnh sửa nhóm bạn đọc",
+    "status": "FAIL",
+    "note": "locator.click: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('button[aria-label*=\"Chỉnh sửa\"], button[aria-label*=\"Edit\"], button:has-text(\"Sửa\"), [class*=\"edit\"]').first()\u001b[22m\n"
+  },
+  {
+    "id": "4.05",
+    "name": "Xóa nhóm bạn đọc",
+    "status": "FAIL",
+    "note": "locator.click: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('button[aria-label*=\"Xóa\"], button[aria-label*=\"Delete\"], button:has-text(\"Xóa\")').first()\u001b[22m\n"
+  },
+  {
+    "id": "4.06",
+    "name": "Danh sách bạn đọc — render cột + ảnh",
+    "status": "SKIP",
+    "note": "Visual/E2E — kiểm tra layout thuần túy"
+  },
+  {
+    "id": "4.07",
+    "name": "Tìm kiếm bạn đọc real-time",
+    "status": "FAIL",
+    "note": "locator.fill: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('input[name*=\"search\"], input[name*=\"q\"], input[placeholder*=\"Tìm\"], input[placeholder*=\"tên\"]').first()\u001b[22m\n"
+  },
+  {
+    "id": "4.08",
+    "name": "Lọc nhóm Cán bộ → API param group",
+    "status": "FAIL",
+    "note": "capturedUrl=null"
+  },
+  {
+    "id": "4.09",
+    "name": "Form tạo hồ sơ bạn đọc — render 8 trường",
+    "status": "SKIP",
+    "note": "Visual/E2E — kiểm tra layout thuần túy"
+  },
+  {
+    "id": "4.10",
+    "name": "Validation email bạn đọc",
+    "status": "FAIL",
+    "note": "locator.fill: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('input[name*=\"email\"], input[type=\"email\"]').first()\u001b[22m\n"
+  },
+  {
+    "id": "4.11",
+    "name": "Tạo hồ sơ bạn đọc thành công",
+    "status": "FAIL",
+    "note": "locator.fill: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('input[name*=\"name\"], input[placeholder*=\"Họ tên\"], input[placeholder*=\"họ tên\"]').first()\u001b[22m\n"
+  },
+  {
+    "id": "4.12",
+    "name": "Mẫu thẻ bạn đọc — preview canvas render",
+    "status": "SKIP",
+    "note": "Visual/E2E — kiểm tra layout thuần túy"
+  },
+  {
+    "id": "4.13",
+    "name": "Color picker không tìm thấy",
+    "status": "FAIL",
+    "note": "input[type=\"color\"] không visible"
+  },
+  {
+    "id": "4.14",
+    "name": "\"Chọn tất cả\" checkbox không tìm thấy",
+    "status": "FAIL",
+    "note": ""
+  },
+  {
+    "id": "4.15",
+    "name": "In thẻ hàng loạt — print preview",
+    "status": "FAIL",
+    "note": "locator.click: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('button:has-text(\"In thẻ đã chọn\"), button:has-text(\"In thẻ\")').first()\u001b[22m\n"
+  }
+]
+===END:session4_09_thu_vien_so.mjs===
+===START:session5_09_thu_vien_so.mjs===
+🚀 QH Test Runner — WF-09 Thư viện số | Session 5: Mượn sách Wizard
+📍 Target: http://localhost:3000
+════════════════════════════════════════════════════════════
+
+═══ Section 5: Mượn sách (Wizard 3 bước) ═══
+⏭  5.01 SKIP — Wizard 3 bước — step indicator "Bước 1" render | Visual/E2E — kiểm tra layout thuần túy
+❌ 5.02 FAIL — Trang mượn → input quét thẻ auto focus | activeElement=body
+❌ 5.03 FAIL — Bước 1 — quét thẻ hợp lệ | locator.fill: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('input[name*="card"], input[placeholder*="thẻ"], input[placeholder*="mã thẻ"]').first()[22m
+
+❌ 5.04 FAIL — Bước 1 — thẻ hết hạn | locator.fill: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('input[name*="card"], input[placeholder*="thẻ"], input[placeholder*="mã thẻ"]').first()[22m
+
+❌ 5.05 FAIL — Bước 1 — bạn đọc đạt giới hạn mượn | locator.fill: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('input[name*="card"], input[placeholder*="thẻ"], input[placeholder*="mã thẻ"]').first()[22m
+
+❌ 5.06 FAIL — Bước 1 — mã thẻ không tồn tại | locator.fill: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('input[name*="card"], input[placeholder*="thẻ"], input[placeholder*="mã thẻ"]').first()[22m
+
+❌ 5.07 FAIL — Chuyển Bước 1 → Bước 2 | locator.fill: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('input[name*="card"], input[placeholder*="thẻ"], input[placeholder*="mã thẻ"]').first()[22m
+
+❌ 5.08 FAIL — Bước 2 — quét barcode sách | locator.fill: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('input[name*="card"], input[placeholder*="thẻ"], input[placeholder*="mã thẻ"]').first()[22m
+
+❌ 5.09 FAIL — Bước 2 — sách đang được mượn | locator.fill: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('input[name*="card"], input[placeholder*="thẻ"], input[placeholder*="mã thẻ"]').first()[22m
+
+❌ 5.10 FAIL — Bước 2 — quét nhiều sách | locator.fill: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('input[name*="card"], input[placeholder*="thẻ"], input[placeholder*="mã thẻ"]').first()[22m
+
+❌ 5.11 FAIL — Bước 2 — xóa sách khỏi danh sách | locator.fill: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('input[name*="card"], input[placeholder*="thẻ"], input[placeholder*="mã thẻ"]').first()[22m
+
+❌ 5.12 FAIL — Chuyển Bước 2 → Bước 3 | locator.fill: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('input[name*="card"], input[placeholder*="thẻ"], input[placeholder*="mã thẻ"]').first()[22m
+
+⏭  5.13 SKIP — Bước 3 — Panel xác nhận render | Visual/E2E — kiểm tra layout thuần túy
+❌ 5.14 FAIL — Bước 3 — ngày hạn trả đúng | locator.fill: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('input[name*="card"], input[placeholder*="thẻ"], input[placeholder*="mã thẻ"]').first()[22m
+
+❌ 5.15 FAIL — Bước 3 — xác nhận mượn thành công | locator.fill: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('input[name*="card"], input[placeholder*="thẻ"], input[placeholder*="mã thẻ"]').first()[22m
+
+❌ 5.16 FAIL — Bước 3 — Quay lại Bước 2 | page.goto: Timeout 8000ms exceeded.
+Call log:
+[2m  - navigating to "http://localhost:3000/library/circulation/borrow", waiting until "load"[22m
+
+❌ 5.17 FAIL — Reset wizard về Bước 1 | locator.fill: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('input[name*="card"], input[placeholder*="thẻ"], input[placeholder*="mã thẻ"]').first()[22m
+
+❌ 5.18 FAIL — In phiếu mượn | locator.fill: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('input[name*="card"], input[placeholder*="thẻ"], input[placeholder*="mã thẻ"]').first()[22m
+
+
+════════════════════════════════════════════════════════════
+📊 SUMMARY: PASS=0 FAIL=16 SKIP=2 TOTAL=18
+════════════════════════════════════════════════════════════
+
+__RESULTS_JSON__
+[
+  {
+    "id": "5.01",
+    "name": "Wizard 3 bước — step indicator \"Bước 1\" render",
+    "status": "SKIP",
+    "note": "Visual/E2E — kiểm tra layout thuần túy"
+  },
+  {
+    "id": "5.02",
+    "name": "Trang mượn → input quét thẻ auto focus",
+    "status": "FAIL",
+    "note": "activeElement=body"
+  },
+  {
+    "id": "5.03",
+    "name": "Bước 1 — quét thẻ hợp lệ",
+    "status": "FAIL",
+    "note": "locator.fill: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('input[name*=\"card\"], input[placeholder*=\"thẻ\"], input[placeholder*=\"mã thẻ\"]').first()\u001b[22m\n"
+  },
+  {
+    "id": "5.04",
+    "name": "Bước 1 — thẻ hết hạn",
+    "status": "FAIL",
+    "note": "locator.fill: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('input[name*=\"card\"], input[placeholder*=\"thẻ\"], input[placeholder*=\"mã thẻ\"]').first()\u001b[22m\n"
+  },
+  {
+    "id": "5.05",
+    "name": "Bước 1 — bạn đọc đạt giới hạn mượn",
+    "status": "FAIL",
+    "note": "locator.fill: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('input[name*=\"card\"], input[placeholder*=\"thẻ\"], input[placeholder*=\"mã thẻ\"]').first()\u001b[22m\n"
+  },
+  {
+    "id": "5.06",
+    "name": "Bước 1 — mã thẻ không tồn tại",
+    "status": "FAIL",
+    "note": "locator.fill: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('input[name*=\"card\"], input[placeholder*=\"thẻ\"], input[placeholder*=\"mã thẻ\"]').first()\u001b[22m\n"
+  },
+  {
+    "id": "5.07",
+    "name": "Chuyển Bước 1 → Bước 2",
+    "status": "FAIL",
+    "note": "locator.fill: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('input[name*=\"card\"], input[placeholder*=\"thẻ\"], input[placeholder*=\"mã thẻ\"]').first()\u001b[22m\n"
+  },
+  {
+    "id": "5.08",
+    "name": "Bước 2 — quét barcode sách",
+    "status": "FAIL",
+    "note": "locator.fill: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('input[name*=\"card\"], input[placeholder*=\"thẻ\"], input[placeholder*=\"mã thẻ\"]').first()\u001b[22m\n"
+  },
+  {
+    "id": "5.09",
+    "name": "Bước 2 — sách đang được mượn",
+    "status": "FAIL",
+    "note": "locator.fill: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('input[name*=\"card\"], input[placeholder*=\"thẻ\"], input[placeholder*=\"mã thẻ\"]').first()\u001b[22m\n"
+  },
+  {
+    "id": "5.10",
+    "name": "Bước 2 — quét nhiều sách",
+    "status": "FAIL",
+    "note": "locator.fill: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('input[name*=\"card\"], input[placeholder*=\"thẻ\"], input[placeholder*=\"mã thẻ\"]').first()\u001b[22m\n"
+  },
+  {
+    "id": "5.11",
+    "name": "Bước 2 — xóa sách khỏi danh sách",
+    "status": "FAIL",
+    "note": "locator.fill: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('input[name*=\"card\"], input[placeholder*=\"thẻ\"], input[placeholder*=\"mã thẻ\"]').first()\u001b[22m\n"
+  },
+  {
+    "id": "5.12",
+    "name": "Chuyển Bước 2 → Bước 3",
+    "status": "FAIL",
+    "note": "locator.fill: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('input[name*=\"card\"], input[placeholder*=\"thẻ\"], input[placeholder*=\"mã thẻ\"]').first()\u001b[22m\n"
+  },
+  {
+    "id": "5.13",
+    "name": "Bước 3 — Panel xác nhận render",
+    "status": "SKIP",
+    "note": "Visual/E2E — kiểm tra layout thuần túy"
+  },
+  {
+    "id": "5.14",
+    "name": "Bước 3 — ngày hạn trả đúng",
+    "status": "FAIL",
+    "note": "locator.fill: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('input[name*=\"card\"], input[placeholder*=\"thẻ\"], input[placeholder*=\"mã thẻ\"]').first()\u001b[22m\n"
+  },
+  {
+    "id": "5.15",
+    "name": "Bước 3 — xác nhận mượn thành công",
+    "status": "FAIL",
+    "note": "locator.fill: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('input[name*=\"card\"], input[placeholder*=\"thẻ\"], input[placeholder*=\"mã thẻ\"]').first()\u001b[22m\n"
+  },
+  {
+    "id": "5.16",
+    "name": "Bước 3 — Quay lại Bước 2",
+    "status": "FAIL",
+    "note": "page.goto: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - navigating to \"http://localhost:3000/library/circulation/borrow\", waiting until \"load\"\u001b[22m\n"
+  },
+  {
+    "id": "5.17",
+    "name": "Reset wizard về Bước 1",
+    "status": "FAIL",
+    "note": "locator.fill: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('input[name*=\"card\"], input[placeholder*=\"thẻ\"], input[placeholder*=\"mã thẻ\"]').first()\u001b[22m\n"
+  },
+  {
+    "id": "5.18",
+    "name": "In phiếu mượn",
+    "status": "FAIL",
+    "note": "locator.fill: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('input[name*=\"card\"], input[placeholder*=\"thẻ\"], input[placeholder*=\"mã thẻ\"]').first()\u001b[22m\n"
+  }
+]
+===END:session5_09_thu_vien_so.mjs===
+===START:session6_09_thu_vien_so.mjs===
+🚀 QH Test Runner — WF-09 Thư viện số | Session 6: Trả sách & Tính phạt
+📍 Target: http://localhost:3000
+════════════════════════════════════════════════════════════
+
+═══ Section 6: Trả sách & Tính phạt ═══
+⏭  6.01 SKIP — Trang trả sách — render input scan + empty list | Visual/E2E — kiểm tra layout thuần túy
+❌ 6.02 FAIL — Trả sách — quét mã sách hợp lệ | locator.fill: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('input[name*="barcode"], input[placeholder*="barcode"], input[placeholder*="mã sách"]').first()[22m
+
+❌ 6.03 FAIL — Trả sách đúng hạn — không phạt | locator.fill: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('input[name*="barcode"], input[placeholder*="barcode"], input[placeholder*="mã sách"]').first()[22m
+
+❌ 6.04 FAIL — Trả sách trễ — tính phạt | locator.fill: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('input[name*="barcode"], input[placeholder*="barcode"], input[placeholder*="mã sách"]').first()[22m
+
+✅ 6.05 PASS — Công thức phạt: overdueDays × fineRate đúng | 1d×2000=2000(exp=2000) | 7d×2000=14000(exp=14000) | 30d×2000=60000(exp=60000)
+❌ 6.06 FAIL — Xác nhận trả sách có phạt | locator.fill: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('input[name*="barcode"], input[placeholder*="barcode"], input[placeholder*="mã sách"]').first()[22m
+
+❌ 6.07 FAIL — Trả sách — ghi nhận đã thu tiền | locator.fill: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('input[name*="barcode"], input[placeholder*="barcode"], input[placeholder*="mã sách"]').first()[22m
+
+❌ 6.08 FAIL — Trả sách — thu phí sau | locator.fill: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('input[name*="barcode"], input[placeholder*="barcode"], input[placeholder*="mã sách"]').first()[22m
+
+❌ 6.09 FAIL — Trả sách — mã không trong hệ thống | locator.fill: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('input[name*="barcode"], input[placeholder*="barcode"], input[placeholder*="mã sách"]').first()[22m
+
+❌ 6.10 FAIL — Trả nhiều sách — batch | locator.fill: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('input[name*="barcode"], input[placeholder*="barcode"], input[placeholder*="mã sách"]').first()[22m
+
+⏭  6.11 SKIP — Lịch sử trả sách — bảng hiển thị sau trả thành công | Visual/E2E — kiểm tra layout thuần túy
+
+════════════════════════════════════════════════════════════
+📊 SUMMARY: PASS=1 FAIL=8 SKIP=2 TOTAL=11
+════════════════════════════════════════════════════════════
+
+__RESULTS_JSON__
+[
+  {
+    "id": "6.01",
+    "name": "Trang trả sách — render input scan + empty list",
+    "status": "SKIP",
+    "note": "Visual/E2E — kiểm tra layout thuần túy"
+  },
+  {
+    "id": "6.02",
+    "name": "Trả sách — quét mã sách hợp lệ",
+    "status": "FAIL",
+    "note": "locator.fill: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('input[name*=\"barcode\"], input[placeholder*=\"barcode\"], input[placeholder*=\"mã sách\"]').first()\u001b[22m\n"
+  },
+  {
+    "id": "6.03",
+    "name": "Trả sách đúng hạn — không phạt",
+    "status": "FAIL",
+    "note": "locator.fill: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('input[name*=\"barcode\"], input[placeholder*=\"barcode\"], input[placeholder*=\"mã sách\"]').first()\u001b[22m\n"
+  },
+  {
+    "id": "6.04",
+    "name": "Trả sách trễ — tính phạt",
+    "status": "FAIL",
+    "note": "locator.fill: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('input[name*=\"barcode\"], input[placeholder*=\"barcode\"], input[placeholder*=\"mã sách\"]').first()\u001b[22m\n"
+  },
+  {
+    "id": "6.05",
+    "name": "Công thức phạt: overdueDays × fineRate đúng",
+    "status": "PASS",
+    "note": "1d×2000=2000(exp=2000) | 7d×2000=14000(exp=14000) | 30d×2000=60000(exp=60000)"
+  },
+  {
+    "id": "6.06",
+    "name": "Xác nhận trả sách có phạt",
+    "status": "FAIL",
+    "note": "locator.fill: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('input[name*=\"barcode\"], input[placeholder*=\"barcode\"], input[placeholder*=\"mã sách\"]').first()\u001b[22m\n"
+  },
+  {
+    "id": "6.07",
+    "name": "Trả sách — ghi nhận đã thu tiền",
+    "status": "FAIL",
+    "note": "locator.fill: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('input[name*=\"barcode\"], input[placeholder*=\"barcode\"], input[placeholder*=\"mã sách\"]').first()\u001b[22m\n"
+  },
+  {
+    "id": "6.08",
+    "name": "Trả sách — thu phí sau",
+    "status": "FAIL",
+    "note": "locator.fill: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('input[name*=\"barcode\"], input[placeholder*=\"barcode\"], input[placeholder*=\"mã sách\"]').first()\u001b[22m\n"
+  },
+  {
+    "id": "6.09",
+    "name": "Trả sách — mã không trong hệ thống",
+    "status": "FAIL",
+    "note": "locator.fill: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('input[name*=\"barcode\"], input[placeholder*=\"barcode\"], input[placeholder*=\"mã sách\"]').first()\u001b[22m\n"
+  },
+  {
+    "id": "6.10",
+    "name": "Trả nhiều sách — batch",
+    "status": "FAIL",
+    "note": "locator.fill: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('input[name*=\"barcode\"], input[placeholder*=\"barcode\"], input[placeholder*=\"mã sách\"]').first()\u001b[22m\n"
+  },
+  {
+    "id": "6.11",
+    "name": "Lịch sử trả sách — bảng hiển thị sau trả thành công",
+    "status": "SKIP",
+    "note": "Visual/E2E — kiểm tra layout thuần túy"
+  }
+]
+===END:session6_09_thu_vien_so.mjs===
+===START:session7_09_thu_vien_so.mjs===
+🚀 QH Test Runner — WF-09 Thư viện số | Session 7: Gia hạn & Quá hạn
+📍 Target: http://localhost:3000
+════════════════════════════════════════════════════════════
+
+═══ Section 7: Gia hạn & Quản lý quá hạn ═══
+⏭  7.01 SKIP — Trang yêu cầu gia hạn — bảng render 5 cột | Visual/E2E — kiểm tra layout thuần túy
+❌ 7.02 FAIL — Duyệt gia hạn thành công | locator.click: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('button:has-text("Duyệt"), [aria-label*="Duyệt gia hạn"]').first()[22m
+
+❌ 7.03 FAIL — Từ chối gia hạn | locator.click: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('button:has-text("Từ chối"), [aria-label*="Từ chối gia hạn"]').first()[22m
+
+❌ 7.04 FAIL — Gia hạn tối đa → nút Duyệt disabled | disabled=false tooltip=""
+⏭  7.05 SKIP — Danh sách quá hạn — bảng 4 cột render | Visual/E2E — kiểm tra layout thuần túy
+❌ 7.06 FAIL — Lọc quá hạn theo nhóm → API param | capturedUrl=null
+❌ 7.07 FAIL — Gửi thông báo quá hạn — 1 bạn đọc | locator.click: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('button[aria-label*="Gửi nhắc"], button:has-text("Nhắc nhở"), button[title*="nhắc"]').first()[22m
+
+❌ 7.08 FAIL — Gửi thông báo quá hạn hàng loạt | locator.click: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('button:has-text("Gửi thông báo hàng loạt"), button:has-text("Gửi hàng loạt")').first()[22m
+
+❌ 7.09 FAIL — Không chọn hàng → nút disabled hoặc toast lỗi | disabled=false
+
+════════════════════════════════════════════════════════════
+📊 SUMMARY: PASS=0 FAIL=7 SKIP=2 TOTAL=9
+════════════════════════════════════════════════════════════
+
+__RESULTS_JSON__
+[
+  {
+    "id": "7.01",
+    "name": "Trang yêu cầu gia hạn — bảng render 5 cột",
+    "status": "SKIP",
+    "note": "Visual/E2E — kiểm tra layout thuần túy"
+  },
+  {
+    "id": "7.02",
+    "name": "Duyệt gia hạn thành công",
+    "status": "FAIL",
+    "note": "locator.click: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('button:has-text(\"Duyệt\"), [aria-label*=\"Duyệt gia hạn\"]').first()\u001b[22m\n"
+  },
+  {
+    "id": "7.03",
+    "name": "Từ chối gia hạn",
+    "status": "FAIL",
+    "note": "locator.click: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('button:has-text(\"Từ chối\"), [aria-label*=\"Từ chối gia hạn\"]').first()\u001b[22m\n"
+  },
+  {
+    "id": "7.04",
+    "name": "Gia hạn tối đa → nút Duyệt disabled",
+    "status": "FAIL",
+    "note": "disabled=false tooltip=\"\""
+  },
+  {
+    "id": "7.05",
+    "name": "Danh sách quá hạn — bảng 4 cột render",
+    "status": "SKIP",
+    "note": "Visual/E2E — kiểm tra layout thuần túy"
+  },
+  {
+    "id": "7.06",
+    "name": "Lọc quá hạn theo nhóm → API param",
+    "status": "FAIL",
+    "note": "capturedUrl=null"
+  },
+  {
+    "id": "7.07",
+    "name": "Gửi thông báo quá hạn — 1 bạn đọc",
+    "status": "FAIL",
+    "note": "locator.click: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('button[aria-label*=\"Gửi nhắc\"], button:has-text(\"Nhắc nhở\"), button[title*=\"nhắc\"]').first()\u001b[22m\n"
+  },
+  {
+    "id": "7.08",
+    "name": "Gửi thông báo quá hạn hàng loạt",
+    "status": "FAIL",
+    "note": "locator.click: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('button:has-text(\"Gửi thông báo hàng loạt\"), button:has-text(\"Gửi hàng loạt\")').first()\u001b[22m\n"
+  },
+  {
+    "id": "7.09",
+    "name": "Không chọn hàng → nút disabled hoặc toast lỗi",
+    "status": "FAIL",
+    "note": "disabled=false"
+  }
+]
+===END:session7_09_thu_vien_so.mjs===
+===START:session8_09_thu_vien_so.mjs===
+🚀 QH Test Runner — WF-09 Thư viện số | Session 8: Portal & OPAC
+📍 Target: http://localhost:3000
+════════════════════════════════════════════════════════════
+
+═══ Section 8: Portal & OPAC tìm kiếm ═══
+⏭  8.01 SKIP — Admin Portal — danh sách tin tức render | Visual/E2E — kiểm tra layout thuần túy
+❌ 8.02 FAIL — Admin Portal — tạo bài viết mới | locator.click: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('button:has-text("Thêm tin"), button:has-text("+ Thêm"), button:has-text("Tạo bài")').first()[22m
+
+❌ 8.03 FAIL — Admin Portal — ẩn/hiện bài viết | locator.click: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('input[type="checkbox"][role="switch"], [role="switch"], [class*="toggle"], [class*="switch"]').first()[22m
+
+⏭  8.04 SKIP — Public Portal — trang chủ render banner + tin tức | Visual/E2E — kiểm tra layout thuần túy
+⏭  8.05 SKIP — OPAC — search bar render + dropdown options | Visual/E2E — kiểm tra layout thuần túy
+❌ 8.06 FAIL — OPAC — tìm kiếm từ khoá | locator.fill: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('input[name*="q"], input[name*="search"], input[placeholder*="Tìm"]').first()[22m
+
+❌ 8.07 FAIL — OPAC — tìm kiếm theo nhan đề | locator.fill: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('input[name*="q"], input[placeholder*="Tìm"]').first()[22m
+
+❌ 8.08 FAIL — OPAC — tìm kiếm theo ISBN | locator.fill: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('input[name*="q"], input[placeholder*="Tìm"]').first()[22m
+
+❌ 8.09 FAIL — OPAC — bộ lọc chủ đề facet | locator.fill: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('input[name*="q"], input[placeholder*="Tìm"]').first()[22m
+
+❌ 8.10 FAIL — OPAC — phân trang | locator.fill: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('input[name*="q"], input[placeholder*="Tìm"]').first()[22m
+
+❌ 8.11 FAIL — OPAC — sắp xếp kết quả | locator.fill: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('input[name*="q"], input[placeholder*="Tìm"]').first()[22m
+
+⏭  8.12 SKIP — OPAC — empty state khi không có kết quả | Visual/E2E — kiểm tra layout thuần túy
+⏭  8.13 SKIP — OPAC — trang chi tiết tài liệu render | Visual/E2E — kiểm tra layout thuần túy
+⏭  8.14 SKIP — Trình đọc PDF — mở file PDF và render trang | SKIP — cần xem nội dung PDF/ebook thực tế
+❌ 8.15 FAIL — Trình đọc PDF — nút chuyển trang không tìm thấy | 
+❌ 8.16 FAIL — Trình đọc PDF — nút Zoom không tìm thấy | 
+❌ 8.17 FAIL — Trình đọc PDF — nút fullscreen không tìm thấy | 
+⏭  8.18 SKIP — Trình đọc EPUB — render nội dung chapter | SKIP — cần xem nội dung EPUB thực tế bằng mắt
+❌ 8.19 FAIL — EPUB — nút Mục lục không tìm thấy | 
+❌ 8.20 FAIL — OPAC — đặt trước tài liệu | locator.click: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('button:has-text("Đặt trước"), button:has-text("Reserve"), [aria-label*="Đặt trước"]').first()[22m
+
+
+════════════════════════════════════════════════════════════
+📊 SUMMARY: PASS=0 FAIL=13 SKIP=7 TOTAL=20
+════════════════════════════════════════════════════════════
+
+__RESULTS_JSON__
+[
+  {
+    "id": "8.01",
+    "name": "Admin Portal — danh sách tin tức render",
+    "status": "SKIP",
+    "note": "Visual/E2E — kiểm tra layout thuần túy"
+  },
+  {
+    "id": "8.02",
+    "name": "Admin Portal — tạo bài viết mới",
+    "status": "FAIL",
+    "note": "locator.click: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('button:has-text(\"Thêm tin\"), button:has-text(\"+ Thêm\"), button:has-text(\"Tạo bài\")').first()\u001b[22m\n"
+  },
+  {
+    "id": "8.03",
+    "name": "Admin Portal — ẩn/hiện bài viết",
+    "status": "FAIL",
+    "note": "locator.click: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('input[type=\"checkbox\"][role=\"switch\"], [role=\"switch\"], [class*=\"toggle\"], [class*=\"switch\"]').first()\u001b[22m\n"
+  },
+  {
+    "id": "8.04",
+    "name": "Public Portal — trang chủ render banner + tin tức",
+    "status": "SKIP",
+    "note": "Visual/E2E — kiểm tra layout thuần túy"
+  },
+  {
+    "id": "8.05",
+    "name": "OPAC — search bar render + dropdown options",
+    "status": "SKIP",
+    "note": "Visual/E2E — kiểm tra layout thuần túy"
+  },
+  {
+    "id": "8.06",
+    "name": "OPAC — tìm kiếm từ khoá",
+    "status": "FAIL",
+    "note": "locator.fill: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('input[name*=\"q\"], input[name*=\"search\"], input[placeholder*=\"Tìm\"]').first()\u001b[22m\n"
+  },
+  {
+    "id": "8.07",
+    "name": "OPAC — tìm kiếm theo nhan đề",
+    "status": "FAIL",
+    "note": "locator.fill: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('input[name*=\"q\"], input[placeholder*=\"Tìm\"]').first()\u001b[22m\n"
+  },
+  {
+    "id": "8.08",
+    "name": "OPAC — tìm kiếm theo ISBN",
+    "status": "FAIL",
+    "note": "locator.fill: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('input[name*=\"q\"], input[placeholder*=\"Tìm\"]').first()\u001b[22m\n"
+  },
+  {
+    "id": "8.09",
+    "name": "OPAC — bộ lọc chủ đề facet",
+    "status": "FAIL",
+    "note": "locator.fill: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('input[name*=\"q\"], input[placeholder*=\"Tìm\"]').first()\u001b[22m\n"
+  },
+  {
+    "id": "8.10",
+    "name": "OPAC — phân trang",
+    "status": "FAIL",
+    "note": "locator.fill: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('input[name*=\"q\"], input[placeholder*=\"Tìm\"]').first()\u001b[22m\n"
+  },
+  {
+    "id": "8.11",
+    "name": "OPAC — sắp xếp kết quả",
+    "status": "FAIL",
+    "note": "locator.fill: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('input[name*=\"q\"], input[placeholder*=\"Tìm\"]').first()\u001b[22m\n"
+  },
+  {
+    "id": "8.12",
+    "name": "OPAC — empty state khi không có kết quả",
+    "status": "SKIP",
+    "note": "Visual/E2E — kiểm tra layout thuần túy"
+  },
+  {
+    "id": "8.13",
+    "name": "OPAC — trang chi tiết tài liệu render",
+    "status": "SKIP",
+    "note": "Visual/E2E — kiểm tra layout thuần túy"
+  },
+  {
+    "id": "8.14",
+    "name": "Trình đọc PDF — mở file PDF và render trang",
+    "status": "SKIP",
+    "note": "SKIP — cần xem nội dung PDF/ebook thực tế"
+  },
+  {
+    "id": "8.15",
+    "name": "Trình đọc PDF — nút chuyển trang không tìm thấy",
+    "status": "FAIL",
+    "note": ""
+  },
+  {
+    "id": "8.16",
+    "name": "Trình đọc PDF — nút Zoom không tìm thấy",
+    "status": "FAIL",
+    "note": ""
+  },
+  {
+    "id": "8.17",
+    "name": "Trình đọc PDF — nút fullscreen không tìm thấy",
+    "status": "FAIL",
+    "note": ""
+  },
+  {
+    "id": "8.18",
+    "name": "Trình đọc EPUB — render nội dung chapter",
+    "status": "SKIP",
+    "note": "SKIP — cần xem nội dung EPUB thực tế bằng mắt"
+  },
+  {
+    "id": "8.19",
+    "name": "EPUB — nút Mục lục không tìm thấy",
+    "status": "FAIL",
+    "note": ""
+  },
+  {
+    "id": "8.20",
+    "name": "OPAC — đặt trước tài liệu",
+    "status": "FAIL",
+    "note": "locator.click: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('button:has-text(\"Đặt trước\"), button:has-text(\"Reserve\"), [aria-label*=\"Đặt trước\"]').first()\u001b[22m\n"
+  }
+]
+===END:session8_09_thu_vien_so.mjs===
+===START:session9_09_thu_vien_so.mjs===
+🚀 QH Test Runner — WF-09 Thư viện số | Session 9: Báo cáo thống kê
+📍 Target: http://localhost:3000
+════════════════════════════════════════════════════════════
+
+═══ Section 9: Báo cáo thống kê lưu thông ═══
+⏭  9.01 SKIP — Trang báo cáo — 6 tab/card loại báo cáo render | Visual/E2E — kiểm tra layout thuần túy
+❌ 9.02 FAIL — Báo cáo Mượn/Trả — "Tháng này" → params đúng | url=null
+⏭  9.03 SKIP — Biểu đồ đường Mượn/Trả — render + tooltip | Visual/E2E — kiểm tra biểu đồ và animation
+❌ 9.04 FAIL — Bảng Top 10 — ít hơn 2 hàng | rowCount=0
+⏭  9.05 SKIP — Biểu đồ cột tài liệu phổ biến — render | Visual/E2E — kiểm tra biểu đồ
+⏭  9.06 SKIP — Báo cáo bạn đọc tích cực — bảng 5 cột | Visual/E2E — kiểm tra layout thuần túy
+⏭  9.07 SKIP — Báo cáo tổng hợp kho — 4 thẻ summary | Visual/E2E — kiểm tra layout thuần túy
+❌ 9.08 FAIL — Tổng phí phạt → format "1.250.000 đ" | hasFormatted=false text sample=""7_Yxxx16oGBwztiIZ5MkX"(self.__next_f=self.__next_f||[]).push([0])self.__next_f.push([1,"5:I[\"[proj"
+❌ 9.09 FAIL — Export báo cáo Excel | page.waitForEvent: Timeout 6000ms exceeded while waiting for event "download"
+=========================== logs ===========================
+waiting for event "download"
+============================================================
+❌ 9.10 FAIL — Export báo cáo PDF | page.waitForEvent: Timeout 6000ms exceeded while waiting for event "download"
+=========================== logs ===========================
+waiting for event "download"
+============================================================
+❌ 9.11 FAIL — Export loading state | locator.click: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('button:has-text("Xuất Excel")').first()[22m
+
+⏭  9.12 SKIP — Báo cáo — empty state khi không có dữ liệu | Visual/E2E — kiểm tra layout thuần túy
+❌ 9.13 FAIL — In trực tiếp báo cáo | locator.click: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('button:has-text("In báo cáo"), button:has-text("In"), button[aria-label*="In báo cáo"]').first()[22m
+
+❌ 9.14 FAIL — Lọc báo cáo custom date range | locator.fill: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('input[name*="from"], input[name*="dateFrom"], input[placeholder*="Từ ngày"]').first()[22m
+
+❌ 9.15 FAIL — Validation date range báo cáo | locator.fill: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('input[name*="from"], input[name*="dateFrom"], input[placeholder*="Từ ngày"]').first()[22m
+
+
+════════════════════════════════════════════════════════════
+📊 SUMMARY: PASS=0 FAIL=9 SKIP=6 TOTAL=15
+════════════════════════════════════════════════════════════
+
+__RESULTS_JSON__
+[
+  {
+    "id": "9.01",
+    "name": "Trang báo cáo — 6 tab/card loại báo cáo render",
+    "status": "SKIP",
+    "note": "Visual/E2E — kiểm tra layout thuần túy"
+  },
+  {
+    "id": "9.02",
+    "name": "Báo cáo Mượn/Trả — \"Tháng này\" → params đúng",
+    "status": "FAIL",
+    "note": "url=null"
+  },
+  {
+    "id": "9.03",
+    "name": "Biểu đồ đường Mượn/Trả — render + tooltip",
+    "status": "SKIP",
+    "note": "Visual/E2E — kiểm tra biểu đồ và animation"
+  },
+  {
+    "id": "9.04",
+    "name": "Bảng Top 10 — ít hơn 2 hàng",
+    "status": "FAIL",
+    "note": "rowCount=0"
+  },
+  {
+    "id": "9.05",
+    "name": "Biểu đồ cột tài liệu phổ biến — render",
+    "status": "SKIP",
+    "note": "Visual/E2E — kiểm tra biểu đồ"
+  },
+  {
+    "id": "9.06",
+    "name": "Báo cáo bạn đọc tích cực — bảng 5 cột",
+    "status": "SKIP",
+    "note": "Visual/E2E — kiểm tra layout thuần túy"
+  },
+  {
+    "id": "9.07",
+    "name": "Báo cáo tổng hợp kho — 4 thẻ summary",
+    "status": "SKIP",
+    "note": "Visual/E2E — kiểm tra layout thuần túy"
+  },
+  {
+    "id": "9.08",
+    "name": "Tổng phí phạt → format \"1.250.000 đ\"",
+    "status": "FAIL",
+    "note": "hasFormatted=false text sample=\"\"7_Yxxx16oGBwztiIZ5MkX\"(self.__next_f=self.__next_f||[]).push([0])self.__next_f.push([1,\"5:I[\\\"[proj\""
+  },
+  {
+    "id": "9.09",
+    "name": "Export báo cáo Excel",
+    "status": "FAIL",
+    "note": "page.waitForEvent: Timeout 6000ms exceeded while waiting for event \"download\"\n=========================== logs ===========================\nwaiting for event \"download\"\n============================================================"
+  },
+  {
+    "id": "9.10",
+    "name": "Export báo cáo PDF",
+    "status": "FAIL",
+    "note": "page.waitForEvent: Timeout 6000ms exceeded while waiting for event \"download\"\n=========================== logs ===========================\nwaiting for event \"download\"\n============================================================"
+  },
+  {
+    "id": "9.11",
+    "name": "Export loading state",
+    "status": "FAIL",
+    "note": "locator.click: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('button:has-text(\"Xuất Excel\")').first()\u001b[22m\n"
+  },
+  {
+    "id": "9.12",
+    "name": "Báo cáo — empty state khi không có dữ liệu",
+    "status": "SKIP",
+    "note": "Visual/E2E — kiểm tra layout thuần túy"
+  },
+  {
+    "id": "9.13",
+    "name": "In trực tiếp báo cáo",
+    "status": "FAIL",
+    "note": "locator.click: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('button:has-text(\"In báo cáo\"), button:has-text(\"In\"), button[aria-label*=\"In báo cáo\"]').first()\u001b[22m\n"
+  },
+  {
+    "id": "9.14",
+    "name": "Lọc báo cáo custom date range",
+    "status": "FAIL",
+    "note": "locator.fill: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('input[name*=\"from\"], input[name*=\"dateFrom\"], input[placeholder*=\"Từ ngày\"]').first()\u001b[22m\n"
+  },
+  {
+    "id": "9.15",
+    "name": "Validation date range báo cáo",
+    "status": "FAIL",
+    "note": "locator.fill: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('input[name*=\"from\"], input[name*=\"dateFrom\"], input[placeholder*=\"Từ ngày\"]').first()\u001b[22m\n"
+  }
+]
+===END:session9_09_thu_vien_so.mjs===

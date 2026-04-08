@@ -1,0 +1,119 @@
+# Bước 6 — Xử lý Change Request
+
+---
+
+## Người thực hiện
+
+BA viết change request → AI xử lý → BA check lại.
+
+---
+
+## Cách BA viết change request
+
+Tạo file mới: `docs/modules/{module}/change-request-{so-thu-tu}.md`
+
+Ví dụ: `change-request-01.md`, `change-request-02.md`
+
+### Cấu trúc 1 change request
+
+```
+## CR-{so}: {Tên ngắn gọn}
+
+Role bị ảnh hưởng:  [teacher / student / tất cả]
+Loại thay đổi:      [sai so với spec / nghiệp vụ thay đổi / lỗi kỹ thuật]
+
+Vấn đề:
+  Mô tả rõ điều gì đang sai hoặc cần thay đổi.
+  Kèm ảnh chụp màn hình nếu có thể.
+
+Kỳ vọng:
+  Mô tả rõ sau khi sửa xong thì trông/hoạt động như thế nào.
+
+File bị ảnh hưởng:   [liệt kê nếu biết, không bắt buộc]
+Phase file cần sửa:  [có / không — nếu có thì BA sửa phase file trước]
+```
+
+### Ví dụ change request thực tế
+
+```
+## CR-01: Bảng điểm không hiện tên học sinh
+
+Role bị ảnh hưởng:  teacher
+Loại thay đổi:      sai so với spec
+
+Vấn đề:
+  Màn hình GradeTable hiện cột "studentId" thay vì tên học sinh.
+  Phase4 đã mô tả rõ cột này phải hiện "Họ và tên".
+
+Kỳ vọng:
+  Cột đầu tiên hiện họ và tên học sinh, không hiện ID.
+
+File bị ảnh hưởng:   teacher/components/GradeTable.tsx
+Phase file cần sửa:  Không (phase file đã đúng, AI code sai)
+```
+
+---
+
+## Prompt xử lý change request
+
+Nạp cho AI agent:
+
+```
+Bạn là agent xử lý change request. Đọc các file sau theo thứ tự:
+
+  1. project.md
+  2. docs/modules/{module}/phase2-contract.md
+  3. docs/modules/{module}/{role}/phase4-compose.md   (nếu liên quan UI)
+  4. docs/modules/{module}/{role}/phase3-behaviour.md  (nếu liên quan hook)
+  5. docs/modules/{module}/change-request-{so}.md
+
+NHIỆM VỤ:
+  Với mỗi CR trong file change request:
+
+  Bước 1   Đọc phần "Vấn đề" và "Kỳ vọng"
+  Bước 2   Xác định file nào cần sửa
+  Bước 3   Sửa đúng theo kỳ vọng, không sửa thêm thứ khác
+  Bước 4   Ghi chú ngắn vào cuối CR: "Đã xử lý — [tên file đã sửa]"
+
+PHẠM VI:
+  Chỉ sửa file liên quan đến CR
+  Không tự phát sửa thêm thứ khác dù thấy có thể cải thiện
+
+KIỂM TRA:
+  - [ ] Mỗi CR đã được xử lý
+  - [ ] Không sửa file nào ngoài phạm vi CR
+  - [ ] Không thay đổi shape hook
+```
+
+---
+
+## Sau khi AI xử lý xong
+
+```
+1. BA check lại đúng những điểm đã ghi trong change request
+2. Nếu pass → ghi "BA Confirm: PASS" vào cuối change request file
+3. Nếu vẫn còn vấn đề → tạo change request mới (không sửa CR cũ)
+4. Lặp lại đến khi tất cả CR đều pass
+```
+
+---
+
+## Nguyên tắc
+
+```
+1 CR = 1 vấn đề cụ thể
+Không gộp nhiều vấn đề vào 1 CR — khó track và dễ bỏ sót
+
+Không sửa code trực tiếp ngoài CR
+Mọi thay đổi đều phải đi qua change request để có lịch sử
+```
+
+---
+
+## Kết quả bước này
+
+```
+✓ Tất cả CR đều có trạng thái PASS
+✓ Module hoàn chỉnh
+✓ Chuyển sang module tiếp theo (quay lại bước 2)
+```

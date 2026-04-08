@@ -1,0 +1,8 @@
+{
+  "id": "7",
+  "subject": "Run E2E tests: 08_ai_diem_danh",
+  "description": "Write and run Playwright test script for AI Attendance module, write results to 08_ai_diem_danh_report.md",
+  "status": "completed",
+  "blocks": [],
+  "blockedBy": []
+}

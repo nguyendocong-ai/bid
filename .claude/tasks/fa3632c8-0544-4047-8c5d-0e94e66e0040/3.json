@@ -1,0 +1,10 @@
+{
+  "id": "3",
+  "subject": "Rewrite 07-cost-estimate.md",
+  "description": "Rewrite file 07-cost-estimate.md với phương án duy nhất, thêm cột URL, cập nhật số liệu",
+  "activeForm": "Đang rewrite file cost-estimate",
+  "owner": "price-researcher",
+  "status": "completed",
+  "blocks": [],
+  "blockedBy": []
+}

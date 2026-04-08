@@ -1,0 +1,593 @@
+# Frontend Testing Strategy — Không cần Playwright / Selenium / Screenshots
+
+## Context
+
+Hệ thống hiện tại (Next.js 16 App Router + React 19 + TypeScript) có **0 test files** hoàn toàn. Yêu cầu đặt ra là kiểm thử toàn bộ frontend mà **không dùng Playwright, Selenium, hay chụp màn hình**. Giải pháp là xây dựng một **in-process testing pyramid** thuần JavaScript dựa trên Vitest + Testing Library + MSW.
+
+---
+
+## Kiến trúc tổng thể — Testing Pyramid
+
+```
+         ┌──────────────────────┐
+         │   Accessibility      │  jest-axe (a11y audit tự động)
+         ├──────────────────────┤
+         │  Integration Tests   │  Feature flows: Login, CRUD, Forms
+         ├──────────────────────┤
+         │    Unit Tests        │  Components, Hooks, Stores, Utils
+         └──────────────────────┘
+              API mocked bằng MSW (intercept fetch at network layer)
+```
+
+**Không cần browser thật** — tất cả chạy trong Node.js với `happy-dom` giả lập DOM.
+
+---
+
+## Tooling Stack (cài thêm vào devDependencies)
+
+| Package | Mục đích |
+|---|---|
+| `vitest` | Test runner (nhanh hơn Jest ~5x với Next.js 16 ESM) |
+| `@vitest/coverage-v8` | Coverage report native V8 |
+| `@testing-library/react` | Render component, query by accessible role/text |
+| `@testing-library/user-event` | Simulate click/type/keyboard giống browser thật |
+| `@testing-library/jest-dom` | Custom matchers: `.toBeVisible()`, `.toHaveValue()` |
+| `msw` (v2) | Mock API — intercept `fetch` ở network layer (không mock module) |
+| `jest-axe` | Accessibility audit tự động (WCAG violations) |
+| `@vitejs/plugin-react` | JSX transform cho Vitest |
+| `vite-tsconfig-paths` | Resolve `@/*` aliases tự động từ tsconfig |
+| `happy-dom` | DOM environment, nhanh hơn jsdom |
+| `@faker-js/faker` | Tạo test data giả thực tế |
+
+**Lý do chọn Vitest thay Jest:**
+- Native ESM → không cần babel transform phức tạp cho Next.js 16
+- Tự đọc `tsconfig.json` → `@/*` aliases hoạt động ngay
+- Zustand v5 / React Query v5 đều là ESM thuần → Jest hay bị lỗi `transformIgnorePatterns`
+- Watch mode nhanh hơn ~3-5x
+
+---
+
+## Files cần tạo / chỉnh sửa
+
+### Cấu hình
+| File | Hành động |
+|---|---|
+| `frontend/vitest.config.ts` | TẠO MỚI |
+| `frontend/src/__tests__/setup.ts` | TẠO MỚI |
+| `frontend/src/__tests__/utils/render.tsx` | TẠO MỚI |
+| `frontend/src/__tests__/utils/server.ts` | TẠO MỚI (MSW server) |
+| `frontend/src/__tests__/mocks/next-navigation.ts` | TẠO MỚI |
+| `frontend/src/__tests__/mocks/next-auth.ts` | TẠO MỚI |
+| `frontend/src/__tests__/mocks/next-headers.ts` | TẠO MỚI |
+| `frontend/src/__tests__/utils/factories/` | TẠO MỚI (user, exam, lms factories) |
+| `frontend/package.json` | Thêm scripts `test`, `test:coverage`, `test:watch` |
+
+### Test files (ưu tiên theo layer)
+
+**Layer 1 — Unit: Lib & Stores**
+- `src/lib/api.test.ts` — test `apiFetch()`: 401 redirect, 403 redirect, error handling
+- `src/stores/auth.store.test.ts` — test setUser, clearUser, permission check
+- `src/stores/ui.store.test.ts` — test sidebar toggle, localStorage persist
+- `src/hooks/use-debounce.test.ts`
+- `src/hooks/use-local-storage.test.ts`
+
+**Layer 2 — Unit: Base Components**
+- `src/components/base/app-button/AppButton.test.tsx`
+- `src/components/base/app-input/AppInput.test.tsx`
+- `src/components/base/app-select/AppSelect.test.tsx`
+
+**Layer 3 — Integration: Composite & Patterns**
+- `src/components/composite/form-field/FormField.test.tsx` — validation error display
+- `src/components/composite/confirm-dialog/ConfirmDialog.test.tsx` — confirm/cancel flow
+- `src/components/composite/search-bar/SearchBar.test.tsx` — debounce behavior
+- `src/components/patterns/data-table/DataTable.test.tsx` — sort, filter, pagination
+- `src/components/patterns/crud-page/CRUDPage.test.tsx`
+
+**Layer 4 — Integration: Feature Flows**
+- `src/features/auth/LoginForm.test.tsx` — đăng nhập thành công / sai mật khẩu
+- `src/features/exam/exams/ExamList.test.tsx` — load list, create, delete
+- `src/features/exam/question-bank/QuestionBank.test.tsx`
+- `src/features/lms/classes/ClassList.test.tsx`
+- `src/features/admin/` — CRUD admin flows
+
+---
+
+## Cách hoạt động — Flow kiểm thử
+
+```
+Test file
+    │
+    ├─ renderWithProviders(<LoginForm />, { session: null })
+    │       ↓ wrap với: QueryClientProvider + SessionProvider
+    │
+    ├─ user.type(emailInput, 'admin@school.edu')
+    │   user.click(submitButton)
+    │       ↓ trigger form submit
+    │
+    ├─ MSW intercepts fetch('POST /api/auth/signin')
+    │   → trả về mock response (không cần backend thật)
+    │       ↓
+    └─ expect(screen.getByText('Chào mừng')).toBeVisible()
+       expect(mockRouter.push).toHaveBeenCalledWith('/dashboard')
+```
+
+**MSW hoạt động ở tầng network** — không mock module `apiFetch`, mà intercept HTTP request thật → test sát với production behavior.
+
+---
+
+## vitest.config.ts (full)
+
+```typescript
+import { defineConfig } from 'vitest/config'
+import react from '@vitejs/plugin-react'
+import tsconfigPaths from 'vite-tsconfig-paths'
+import path from 'path'
+
+export default defineConfig({
+  plugins: [react(), tsconfigPaths()],
+  test: {
+    environment: 'happy-dom',
+    globals: true,
+    setupFiles: ['src/__tests__/setup.ts'],
+    include: ['src/**/*.test.{ts,tsx}', 'src/**/*.spec.{ts,tsx}'],
+    exclude: ['node_modules', '.next'],
+    coverage: {
+      provider: 'v8',
+      reporter: ['text', 'lcov', 'html', 'json-summary'],
+      reportsDirectory: './coverage',
+      include: ['src/**/*.{ts,tsx}'],
+      exclude: [
+        'src/**/*.d.ts',
+        'src/app/**/page.tsx',     // Next.js page shells (thin wrappers)
+        'src/app/**/layout.tsx',
+        'src/__tests__/**',
+        'src/types/**',
+      ],
+      thresholds: { lines: 70, functions: 70, branches: 65 },
+    },
+    alias: {
+      'next/navigation': path.resolve(__dirname, 'src/__tests__/mocks/next-navigation.ts'),
+      'next/headers':    path.resolve(__dirname, 'src/__tests__/mocks/next-headers.ts'),
+      'next-auth/react': path.resolve(__dirname, 'src/__tests__/mocks/next-auth.ts'),
+    },
+  },
+})
+```
+
+---
+
+## src/__tests__/setup.ts
+
+```typescript
+import '@testing-library/jest-dom/vitest'
+import { cleanup } from '@testing-library/react'
+import { afterEach, beforeAll, afterAll, vi } from 'vitest'
+import { server } from './utils/server'
+import * as jestAxe from 'jest-axe'
+
+// Extend Vitest expect với jest-axe
+expect.extend(jestAxe.toHaveNoViolations)
+
+// MSW lifecycle
+beforeAll(() => server.listen({ onUnhandledRequest: 'error' }))
+afterEach(() => {
+  server.resetHandlers()
+  cleanup()
+})
+afterAll(() => server.close())
+
+// Stub window.matchMedia (Tailwind responsive hooks, shadcn Drawer)
+Object.defineProperty(window, 'matchMedia', {
+  writable: true,
+  value: vi.fn().mockImplementation((query: string) => ({
+    matches: false, media: query, onchange: null,
+    addListener: vi.fn(), removeListener: vi.fn(),
+    addEventListener: vi.fn(), removeEventListener: vi.fn(),
+    dispatchEvent: vi.fn(),
+  })),
+})
+
+// Stub IntersectionObserver (TanStack Table virtualisation)
+global.IntersectionObserver = vi.fn().mockImplementation(() => ({
+  observe: vi.fn(), unobserve: vi.fn(), disconnect: vi.fn(),
+}))
+
+// Stub ResizeObserver (ECharts / Recharts)
+global.ResizeObserver = vi.fn().mockImplementation(() => ({
+  observe: vi.fn(), unobserve: vi.fn(), disconnect: vi.fn(),
+}))
+```
+
+---
+
+## src/__tests__/mocks/next-navigation.ts
+
+```typescript
+import { vi } from 'vitest'
+
+export const useRouter = vi.fn(() => ({
+  push: vi.fn(), replace: vi.fn(), back: vi.fn(),
+  forward: vi.fn(), refresh: vi.fn(), prefetch: vi.fn(),
+}))
+export const usePathname = vi.fn(() => '/')
+export const useSearchParams = vi.fn(() => new URLSearchParams())
+export const useParams = vi.fn(() => ({}))
+export const redirect = vi.fn()
+export const notFound = vi.fn()
+```
+
+---
+
+## src/__tests__/mocks/next-auth.ts
+
+```typescript
+import { vi } from 'vitest'
+
+export const useSession = vi.fn(() => ({
+  data: null,
+  status: 'unauthenticated',
+}))
+export const signIn = vi.fn()
+export const signOut = vi.fn()
+export const getSession = vi.fn()
+```
+
+---
+
+## src/__tests__/utils/render.tsx
+
+```typescript
+import React, { PropsWithChildren, ReactElement } from 'react'
+import { render, RenderOptions } from '@testing-library/react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { SessionProvider } from 'next-auth/react'
+import type { Session } from 'next-auth'
+
+function makeQueryClient() {
+  return new QueryClient({
+    defaultOptions: {
+      queries: { retry: false, staleTime: Infinity, gcTime: Infinity },
+      mutations: { retry: false },
+    },
+  })
+}
+
+interface RenderWithProvidersOptions extends Omit<RenderOptions, 'wrapper'> {
+  session?: Session | null
+  queryClient?: QueryClient
+}
+
+export function renderWithProviders(
+  ui: ReactElement,
+  {
+    session = null,
+    queryClient = makeQueryClient(),
+    ...renderOptions
+  }: RenderWithProvidersOptions = {}
+) {
+  function Wrapper({ children }: PropsWithChildren) {
+    return (
+      <SessionProvider session={session}>
+        <QueryClientProvider client={queryClient}>
+          {children}
+        </QueryClientProvider>
+      </SessionProvider>
+    )
+  }
+  return { queryClient, ...render(ui, { wrapper: Wrapper, ...renderOptions }) }
+}
+
+export * from '@testing-library/react'
+export { default as userEvent } from '@testing-library/user-event'
+```
+
+---
+
+## src/__tests__/utils/server.ts (MSW)
+
+```typescript
+import { setupServer } from 'msw/node'
+import { http, HttpResponse } from 'msw'
+
+// ─── Default handlers (happy-path) ──────────────────────────────────────────
+export const defaultHandlers = [
+  http.post('/api/auth/signin', () =>
+    HttpResponse.json({ token: 'mock-jwt', user: { id: '1', role: 'admin' } })
+  ),
+  http.get('/api/users', () =>
+    HttpResponse.json({ data: [], total: 0, page: 1, totalPages: 1 })
+  ),
+  http.get('/api/exams', () =>
+    HttpResponse.json({ data: [], total: 0 })
+  ),
+  http.get('/api/classes', () =>
+    HttpResponse.json({ data: [], total: 0 })
+  ),
+]
+
+export const server = setupServer(...defaultHandlers)
+
+// ─── Helpers cho error scenarios ────────────────────────────────────────────
+export function apiError(
+  method: 'get' | 'post' | 'put' | 'delete',
+  path: string,
+  status = 500
+) {
+  return http[method](path, () =>
+    HttpResponse.json({ message: 'Internal server error' }, { status })
+  )
+}
+
+export function networkError(method: 'get' | 'post' | 'put' | 'delete', path: string) {
+  return http[method](path, () => HttpResponse.error())
+}
+```
+
+---
+
+## src/__tests__/utils/factories/index.ts
+
+```typescript
+import { faker } from '@faker-js/faker'
+
+// ─── User factory ────────────────────────────────────────────────────────────
+export function createUser(overrides = {}) {
+  return {
+    id: faker.string.uuid(),
+    email: faker.internet.email(),
+    name: faker.person.fullName(),
+    role: 'student' as const,
+    createdAt: faker.date.past().toISOString(),
+    ...overrides,
+  }
+}
+
+// ─── Exam factory ─────────────────────────────────────────────────────────────
+export function createExam(overrides = {}) {
+  return {
+    id: faker.string.uuid(),
+    title: faker.lorem.words(3),
+    subject: faker.helpers.arrayElement(['Toán', 'Lý', 'Hóa', 'Anh']),
+    totalMarks: faker.number.int({ min: 20, max: 100 }),
+    duration: faker.helpers.arrayElement([30, 60, 90, 120]),
+    status: 'draft' as const,
+    ...overrides,
+  }
+}
+
+// ─── Paginated response helper ───────────────────────────────────────────────
+export function paginate<T>(data: T[], total?: number) {
+  return { data, total: total ?? data.length, page: 1, totalPages: 1 }
+}
+```
+
+---
+
+## Ví dụ test — LoginForm
+
+```typescript
+// src/features/auth/LoginForm.test.tsx
+import { describe, it, expect, vi } from 'vitest'
+import { screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { http, HttpResponse } from 'msw'
+import { renderWithProviders } from '@/__tests__/utils/render'
+import { server } from '@/__tests__/utils/server'
+import { LoginForm } from './components/LoginForm'
+
+const mockPush = vi.fn()
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: mockPush }),
+}))
+
+describe('LoginForm', () => {
+  it('renders email and password fields', () => {
+    renderWithProviders(<LoginForm />)
+    expect(screen.getByLabelText(/email/i)).toBeInTheDocument()
+    expect(screen.getByLabelText(/mật khẩu/i)).toBeInTheDocument()
+  })
+
+  it('shows validation errors on empty submit', async () => {
+    const user = userEvent.setup()
+    renderWithProviders(<LoginForm />)
+    await user.click(screen.getByRole('button', { name: /đăng nhập/i }))
+    expect(await screen.findByText(/email là bắt buộc/i)).toBeVisible()
+  })
+
+  it('redirects to dashboard on successful login', async () => {
+    const user = userEvent.setup()
+    renderWithProviders(<LoginForm />)
+
+    await user.type(screen.getByLabelText(/email/i), 'admin@school.edu')
+    await user.type(screen.getByLabelText(/mật khẩu/i), 'password123')
+    await user.click(screen.getByRole('button', { name: /đăng nhập/i }))
+
+    await waitFor(() => {
+      expect(mockPush).toHaveBeenCalledWith('/dashboard')
+    })
+  })
+
+  it('shows error message on wrong credentials', async () => {
+    server.use(
+      http.post('/api/auth/signin', () =>
+        HttpResponse.json({ message: 'Sai email hoặc mật khẩu' }, { status: 401 })
+      )
+    )
+
+    const user = userEvent.setup()
+    renderWithProviders(<LoginForm />)
+    await user.type(screen.getByLabelText(/email/i), 'wrong@email.com')
+    await user.type(screen.getByLabelText(/mật khẩu/i), 'wrongpass')
+    await user.click(screen.getByRole('button', { name: /đăng nhập/i }))
+
+    expect(await screen.findByText(/sai email hoặc mật khẩu/i)).toBeVisible()
+  })
+})
+```
+
+---
+
+## Ví dụ test — DataTable
+
+```typescript
+// src/components/patterns/data-table/DataTable.test.tsx
+import { describe, it, expect, vi } from 'vitest'
+import { screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { renderWithProviders } from '@/__tests__/utils/render'
+import { DataTable } from './DataTable'
+import { createUser } from '@/__tests__/utils/factories'
+import { ColumnDef } from '@tanstack/react-table'
+
+const columns: ColumnDef<ReturnType<typeof createUser>>[] = [
+  { accessorKey: 'name', header: 'Tên' },
+  { accessorKey: 'email', header: 'Email' },
+  { accessorKey: 'role', header: 'Vai trò' },
+]
+
+describe('DataTable', () => {
+  const users = [
+    createUser({ name: 'Nguyễn Văn A', role: 'teacher' }),
+    createUser({ name: 'Trần Thị B', role: 'student' }),
+    createUser({ name: 'Lê Văn C', role: 'admin' }),
+  ]
+
+  it('renders all rows', () => {
+    renderWithProviders(<DataTable data={users} columns={columns} />)
+    expect(screen.getByText('Nguyễn Văn A')).toBeInTheDocument()
+    expect(screen.getByText('Trần Thị B')).toBeInTheDocument()
+    expect(screen.getByText('Lê Văn C')).toBeInTheDocument()
+  })
+
+  it('sorts by column when header clicked', async () => {
+    const user = userEvent.setup()
+    renderWithProviders(<DataTable data={users} columns={columns} />)
+
+    await user.click(screen.getByText('Tên'))
+
+    const rows = screen.getAllByRole('row').slice(1) // skip header
+    expect(within(rows[0]).getByText('Lê Văn C')).toBeInTheDocument() // A-Z
+  })
+
+  it('shows empty state when no data', () => {
+    renderWithProviders(<DataTable data={[]} columns={columns} />)
+    expect(screen.getByText(/không có dữ liệu/i)).toBeVisible()
+  })
+})
+```
+
+---
+
+## Ví dụ test — Zustand Store
+
+```typescript
+// src/stores/auth.store.test.ts
+import { describe, it, expect, beforeEach } from 'vitest'
+import { useAuthStore } from './auth.store'
+import { act } from '@testing-library/react'
+
+describe('Auth Store', () => {
+  beforeEach(() => {
+    act(() => useAuthStore.getState().clearUser())
+  })
+
+  it('sets user correctly', () => {
+    act(() => {
+      useAuthStore.getState().setUser({
+        id: '1',
+        name: 'Admin',
+        email: 'admin@school.edu',
+        role: 'admin',
+      })
+    })
+    expect(useAuthStore.getState().user?.role).toBe('admin')
+  })
+
+  it('clears user on logout', () => {
+    act(() => {
+      useAuthStore.getState().setUser({ id: '1', name: 'Admin', email: 'a@b.com', role: 'admin' })
+      useAuthStore.getState().clearUser()
+    })
+    expect(useAuthStore.getState().user).toBeNull()
+  })
+
+  it('checks permission correctly', () => {
+    act(() => {
+      useAuthStore.getState().setUser({ id: '1', name: 'T', email: 't@t.com', role: 'teacher' })
+    })
+    expect(useAuthStore.getState().hasRole('teacher')).toBe(true)
+    expect(useAuthStore.getState().hasRole('admin')).toBe(false)
+  })
+})
+```
+
+---
+
+## Scripts trong package.json
+
+```json
+{
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:coverage": "vitest run --coverage",
+    "test:ui": "vitest --ui"
+  }
+}
+```
+
+`vitest --ui` → mở browser dashboard xem test results đẹp (đây là UI của test runner, **không phải** E2E).
+
+---
+
+## Coverage Target theo Phase
+
+| Phase | Target | Mô tả |
+|---|---|---|
+| Phase 1 (tuần 1-2) | `lib/`, `stores/`, `hooks/` | Nền tảng: 100% utils & stores |
+| Phase 2 (tuần 3-4) | `components/base/` + `components/composite/` | UI primitives |
+| Phase 3 (tuần 5-6) | `features/auth/`, `features/exam/`, `features/lms/` | Feature flows chính |
+| Phase 4 (ongoing) | 70%+ toàn dự án | Maintain CI threshold |
+
+---
+
+## Verification
+
+```bash
+cd frontend
+
+# Cài dependencies
+npm install -D vitest @vitest/coverage-v8 @vitejs/plugin-react vite-tsconfig-paths \
+  @testing-library/react @testing-library/user-event @testing-library/jest-dom \
+  msw jest-axe happy-dom @faker-js/faker
+
+# Chạy tests
+npm run test
+
+# Check coverage
+npm run test:coverage
+# → mở coverage/index.html để xem report
+
+# Watch mode khi dev
+npm run test:watch
+
+# UI dashboard
+npm run test:ui
+```
+
+---
+
+## So sánh với Playwright/Selenium
+
+| | Playwright / Selenium | **Vitest + Testing Library + MSW** |
+|---|---|---|
+| Cần browser thật | ✅ | ❌ (happy-dom) |
+| Chụp screenshot | ✅ | ❌ |
+| Tốc độ | 🐢 ~10-60s/test | ⚡ <100ms/test |
+| Flakiness (timing issues) | Cao | Thấp |
+| Debug | Khó | Dễ (console, breakpoint) |
+| CI cost | Cao (cần headless Chrome) | Thấp (chỉ Node.js) |
+| Mock API | Khó | ✅ MSW intercept fetch |
+| Code Coverage | ❌ | ✅ V8 native |
+| Test user flow thực tế | Hạn chế | ✅ userEvent simulate |
+| Kiểm tra accessibility | ❌ | ✅ jest-axe tích hợp |

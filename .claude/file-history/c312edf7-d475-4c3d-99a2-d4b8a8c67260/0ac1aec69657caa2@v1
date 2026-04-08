@@ -1,0 +1,90 @@
+'use client'
+
+import { useAuthStore } from '@/stores/auth-store'
+import { useRouter } from 'next/navigation'
+import { Button } from '@/components/ui/button'
+import { Badge } from '@/components/ui/badge'
+import { getRoleBadgeClass, getRoleLabel } from '@/lib/permissions'
+import { Settings } from 'lucide-react'
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table'
+
+export default function RoleTable() {
+  const router = useRouter()
+  const { roles } = useAuthStore()
+
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center justify-between">
+        <h1 className="text-2xl font-bold text-slate-800">Quản lý vai trò</h1>
+      </div>
+
+      <div className="rounded-md border bg-white">
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Vai trò</TableHead>
+              <TableHead>Tên đầy đủ</TableHead>
+              <TableHead className="max-w-xs">Mô tả</TableHead>
+              <TableHead>Số quyền</TableHead>
+              <TableHead>Hệ thống</TableHead>
+              <TableHead>Thao tác</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {roles.map((role) => (
+              <TableRow key={role.id} className="hover:bg-slate-50">
+                <TableCell>
+                  <Badge
+                    variant="outline"
+                    className={getRoleBadgeClass(role.key)}
+                  >
+                    {role.key}
+                  </Badge>
+                </TableCell>
+                <TableCell className="font-medium">{role.name}</TableCell>
+                <TableCell className="max-w-xs text-sm text-slate-600">
+                  {role.description}
+                </TableCell>
+                <TableCell>
+                  <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-0.5 text-sm font-medium text-slate-700">
+                    {role.permissions.length} quyền
+                  </span>
+                </TableCell>
+                <TableCell>
+                  {role.isSystem ? (
+                    <Badge
+                      variant="outline"
+                      className="bg-blue-100 text-blue-700 border-blue-300"
+                    >
+                      Hệ thống
+                    </Badge>
+                  ) : (
+                    <span className="text-sm text-slate-400">—</span>
+                  )}
+                </TableCell>
+                <TableCell>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => router.push(`/admin/roles/${role.id}`)}
+                    className="gap-1.5"
+                  >
+                    <Settings className="h-3.5 w-3.5" />
+                    Cấu hình quyền
+                  </Button>
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </div>
+    </div>
+  )
+}

@@ -1,0 +1,8 @@
+{
+  "id": "5",
+  "subject": "Chạy test SCR-01-005 (Dashboard HS) - 21 cases",
+  "description": "Chạy 21 test cases cho Dashboard HS: render, route guard, data isolation, stat cards, lịch học, điểm danh tuần, bảng kết quả. Ghi kết quả.",
+  "status": "pending",
+  "blocks": [],
+  "blockedBy": []
+}

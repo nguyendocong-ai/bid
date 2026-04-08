@@ -1,0 +1,8 @@
+{
+  "id": "6",
+  "subject": "Embed submit form in assignment detail page",
+  "description": "The assignment detail page needs a direct submit button on the page (not just a link). Tests look for button:has-text('Nộp bài') on /student/classes/cls1/assignments/asgn1, but currently this page just has a link to /submit. Need to add file input and submit button directly on detail page or update SubmitForm to be embedded in assignment detail.",
+  "status": "completed",
+  "blocks": [],
+  "blockedBy": []
+}

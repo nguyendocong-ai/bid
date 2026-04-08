@@ -1,0 +1,19 @@
+{
+  "name": "qhue-frontend",
+  "description": "Full frontend implementation for QHUE Web — Next.js 15, ~163 screens, 8 phases",
+  "createdAt": 1773245264932,
+  "leadAgentId": "team-lead@qhue-frontend",
+  "leadSessionId": "50e0829e-8c6b-4f79-b0c0-b919be824182",
+  "members": [
+    {
+      "agentId": "team-lead@qhue-frontend",
+      "name": "team-lead",
+      "agentType": "team-lead",
+      "model": "claude-sonnet-4.6",
+      "joinedAt": 1773245264932,
+      "tmuxPaneId": "",
+      "cwd": "/home/qv/projects/qh",
+      "subscriptions": []
+    }
+  ]
+}

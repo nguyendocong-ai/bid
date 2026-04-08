@@ -1,0 +1,113 @@
+# Prompt — Bước 3: Warm-up Codebase (Chạy được bằng Docker)
+
+## Mục tiêu
+Tạo codebase ban đầu chạy được hoàn chỉnh trên Docker — đây là "warm-up" để AI và team có thể bắt đầu implement từng màn hình.
+
+---
+
+## Prompt chính — Khởi tạo codebase
+
+```
+Dựa trên skeleton đã thiết kế ở bước 2, hãy tạo codebase ban đầu (warm-up) cho dự án frontend, đảm bảo chạy được bằng Docker. Frontend dùng hoàn toàn mock data, chưa cần API thật.
+
+Yêu cầu cụ thể:
+
+1. **Docker setup:**
+   - `Dockerfile` cho production (multi-stage build)
+   - `Dockerfile.dev` cho development (hot-reload)
+   - `docker-compose.yml` cho prod
+   - `docker-compose.dev.yml` cho dev (volume mount source code)
+   - Scripts: `start.sh`, `stop.sh`, `start_dev.sh`, `stop_dev.sh`
+   - Script tự động build image nếu chưa có
+
+2. **Các trang cần có ngay (mock data):**
+   - Trang Login (form đơn giản, mock authentication)
+   - Dashboard tổng quan (hiển thị 4 khối: QL Đào tạo, Thư viện, E-learning, Chấm công)
+   - Layout chính: Sidebar navigation + Top navbar + Main content area
+   - Trang 404
+
+3. **Navigation structure:**
+   Sidebar có 4 khối chính:
+   - QL Đào tạo (icon + submenu)
+   - QL Thư viện (icon + submenu)
+   - QL Học & E-learning (icon + submenu)
+   - QL Chấm công (icon + submenu)
+
+4. **Shared components cần có:**
+   - AppButton (primary, secondary, danger, ghost)
+   - AppInput (với label, error state)
+   - DataTable (columns, pagination, search bar — dùng mock data)
+   - PageHeader (title + breadcrumb + action buttons)
+   - StatCard (icon + số liệu + label)
+   - EmptyState (khi không có dữ liệu)
+   - LoadingState (skeleton loading)
+   - ConfirmDialog
+
+5. **Mock data layer:**
+   Tạo file `/src/mocks/index.ts` xuất:
+   - `mockUsers` (admin, giáo viên, học sinh)
+   - `mockCurrentUser` (user đang login)
+   - `delay(ms)` — giả lập network delay
+   - `useMockQuery(mockFn)` — hook giả lập data fetching với loading state
+
+6. **Mock auth:**
+   - Có thể switch role bằng UI (dropdown góc trên phải)
+   - Roles: Admin, Giáo viên, Học sinh, Thư viện viên
+   - Permission guard component
+
+**Acceptance criteria:**
+- `./scripts/start_dev.sh` → chạy được tại http://localhost:3000
+- `./scripts/start.sh` → chạy được production build
+- Login với mock credentials → vào dashboard
+- Sidebar navigation hoạt động
+- Switch role → layout/menu thay đổi theo role
+- Không có lỗi TypeScript, không có lỗi console
+```
+
+---
+
+## Prompt phụ — Kiểm tra Docker hoạt động
+
+```
+Kiểm tra Docker setup của dự án:
+
+1. Chạy `./scripts/start_dev.sh` và xác nhận:
+   - Container khởi động thành công
+   - http://localhost:3000 load được
+   - Hot reload hoạt động (sửa 1 file → browser tự refresh)
+
+2. Chạy `./scripts/start.sh` và xác nhận:
+   - Production build thành công (không warning nghiêm trọng)
+   - http://localhost:3000 load được
+
+3. Nếu có lỗi, hãy:
+   - Đọc log: `docker logs -f [container-name]`
+   - Fix lỗi và report lại nguyên nhân
+
+Báo cáo kết quả theo format:
+- ✅ Dev: [status]
+- ✅ Prod: [status]
+- 🐛 Bugs found: [danh sách nếu có]
+```
+
+---
+
+## Checklist sau khi hoàn thành
+
+- [ ] `start_dev.sh` chạy thành công, hot-reload hoạt động
+- [ ] `start.sh` chạy thành công (prod build)
+- [ ] Trang Login hiển thị đúng
+- [ ] Dashboard hiển thị 4 khối chính với mock data
+- [ ] Sidebar navigation có đủ 4 module
+- [ ] Tất cả shared components render không lỗi
+- [ ] Switch role hoạt động
+- [ ] Zero TypeScript error
+- [ ] Zero console error
+
+---
+
+## Tip sử dụng
+
+- Đây là **gate bắt buộc** — phải pass trước khi làm các bước tiếp theo
+- Nếu Docker không chạy được, fix ngay, không bỏ qua
+- Sau bước này: mọi implement feature đều làm **trong Docker container**

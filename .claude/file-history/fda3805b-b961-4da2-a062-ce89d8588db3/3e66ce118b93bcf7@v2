@@ -1,0 +1,75 @@
+# Bước 2 — Sinh tài liệu Implementation
+
+Làm 1 lần cho mỗi module, trước khi BA review.
+
+---
+
+## Người thực hiện
+
+AI agent (Analyst) — đọc đặc tả nghiệp vụ và sinh ra phase files.
+
+---
+
+## Đầu vào cần có
+
+```
+- File đặc tả nghiệp vụ của module (use case, mô tả chức năng)
+- new_docs/prompt-generate-impl-docs.md
+- project.md (để AI hiểu tech stack và conventions)
+```
+
+---
+
+## Các việc cần làm
+
+### 2.1 — Xác định phạm vi module
+
+Trước khi chạy AI, xác định rõ:
+```
+- Module này bao gồm những use case nào từ tài liệu đặc tả?
+- Những use case nào thuộc module khác? (không đưa vào)
+- Tên module là gì? (dùng làm tên thư mục)
+```
+
+### 2.2 — Chạy AI sinh phase files
+
+Nạp cho AI:
+```
+- new_docs/prompt-generate-impl-docs.md
+- Nội dung đặc tả nghiệp vụ của module
+```
+
+AI sẽ tự động sinh ra:
+```
+docs/modules/{ten-module}/
+├── phase1-foundation.md
+├── phase2-contract.md
+├── {role-1}/
+│   ├── phase3-behaviour.md
+│   └── phase4-compose.md
+└── {role-2}/
+    ├── phase3-behaviour.md
+    └── phase4-compose.md
+```
+
+### 2.3 — Kiểm tra sơ bộ trước khi chuyển BA
+
+Người thiết kế đọc lướt nhanh, kiểm tra:
+```
+- [ ] Số lượng module và role có vẻ hợp lý
+- [ ] Không có use case nào bị bỏ sót (đối chiếu với đặc tả)
+- [ ] Tên module và role viết đúng convention (kebab-case, không dấu)
+- [ ] Mỗi file phase đã có đủ 4 mục: bối cảnh, phạm vi, vùng cấm, giao diện
+```
+
+Nếu có vấn đề lớn → yêu cầu AI sinh lại trước khi chuyển BA.
+
+---
+
+## Kết quả bước này
+
+```
+✓ Tồn tại đủ phase files cho module
+✓ Nội dung phản ánh đúng đặc tả nghiệp vụ đầu vào
+✓ Sẵn sàng để BA review
+```

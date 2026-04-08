@@ -1,0 +1,196 @@
+2026-02-23T12:33:43.891Z [DEBUG] [init] configureGlobalMTLS starting
+2026-02-23T12:33:43.895Z [DEBUG] [init] configureGlobalMTLS complete
+2026-02-23T12:33:43.895Z [DEBUG] [init] configureGlobalAgents starting
+2026-02-23T12:33:43.895Z [DEBUG] [init] configureGlobalAgents complete
+2026-02-23T12:33:43.909Z [DEBUG] [STARTUP] Loading MCP configs...
+2026-02-23T12:33:43.915Z [DEBUG] [ToolSearch:optimistic] mode=standard, ENABLE_TOOL_SEARCH=undefined, result=false
+2026-02-23T12:33:43.916Z [DEBUG] [STARTUP] Running setup()...
+2026-02-23T12:33:43.928Z [DEBUG] [TeammateModeSnapshot] Captured from config: auto
+2026-02-23T12:33:43.929Z [DEBUG] Git remote URL: null
+2026-02-23T12:33:43.929Z [DEBUG] No git remote URL found
+2026-02-23T12:33:43.931Z [DEBUG] Loading skills from: managed=/etc/claude-code/.claude/skills, user=/home/qv/.claude/skills, project=[]
+2026-02-23T12:33:43.944Z [DEBUG] Error log sink initialized
+2026-02-23T12:33:43.962Z [DEBUG] [STARTUP] setup() completed in 46ms
+2026-02-23T12:33:43.962Z [DEBUG] [STARTUP] Loading commands and agents...
+2026-02-23T12:33:43.966Z [DEBUG] Loaded 5 unique skills (5 unconditional, 0 conditional, managed: 0, user: 5, project: 0, additional: 0, legacy commands: 0)
+2026-02-23T12:33:43.967Z [DEBUG] [Claude in Chrome] Found chrome profiles: Default, Profile 8
+2026-02-23T12:33:43.967Z [DEBUG] Found 0 plugins (0 enabled, 0 disabled)
+2026-02-23T12:33:43.967Z [DEBUG] getPluginSkills: Processing 0 enabled plugins
+2026-02-23T12:33:43.967Z [DEBUG] Total plugin skills loaded: 0
+2026-02-23T12:33:43.967Z [DEBUG] Total plugin commands loaded: 0
+2026-02-23T12:33:43.967Z [DEBUG] Registered 0 hooks from 0 plugins
+2026-02-23T12:33:43.967Z [DEBUG] Total plugin agents loaded: 0
+2026-02-23T12:33:43.968Z [DEBUG] getSkills returning: 5 skill dir commands, 0 plugin skills, 3 bundled skills
+2026-02-23T12:33:43.971Z [DEBUG] Writing to temp file: /home/qv/.claude.json.tmp.93157.1771850023971
+2026-02-23T12:33:43.971Z [DEBUG] Preserving file permissions: 100600
+2026-02-23T12:33:43.972Z [DEBUG] Temp file written successfully, size: 51623 bytes
+2026-02-23T12:33:43.972Z [DEBUG] Applied original permissions to temp file
+2026-02-23T12:33:43.972Z [DEBUG] Renaming /home/qv/.claude.json.tmp.93157.1771850023971 to /home/qv/.claude.json
+2026-02-23T12:33:43.972Z [DEBUG] File /home/qv/.claude.json written atomically
+2026-02-23T12:33:43.973Z [DEBUG] [STARTUP] Commands and agents loaded in 11ms
+2026-02-23T12:33:44.007Z [DEBUG] [STARTUP] Running showSetupScreens()...
+2026-02-23T12:33:44.008Z [DEBUG] Not in a GitHub repository, skipping path mapping update
+2026-02-23T12:33:44.041Z [DEBUG] [Perfetto] initializePerfettoTracing called, env value: undefined
+2026-02-23T12:33:44.041Z [DEBUG] [3P telemetry] isTelemetryEnabled=false (CLAUDE_CODE_ENABLE_TELEMETRY=undefined)
+2026-02-23T12:33:44.044Z [DEBUG] [STARTUP] showSetupScreens() completed in 37ms
+2026-02-23T12:33:44.044Z [DEBUG] [LSP MANAGER] initializeLspServerManager() called
+2026-02-23T12:33:44.044Z [DEBUG] [LSP MANAGER] Created manager instance, state=pending
+2026-02-23T12:33:44.044Z [DEBUG] [LSP MANAGER] Starting async initialization (generation 1)
+2026-02-23T12:33:44.046Z [DEBUG] Total LSP servers loaded: 0
+2026-02-23T12:33:44.046Z [DEBUG] Failed to fetch org fast mode status, defaulting to disabled
+2026-02-23T12:33:44.046Z [DEBUG] [STARTUP] MCP configs loaded in 137ms
+2026-02-23T12:33:44.050Z [DEBUG] [LSP SERVER MANAGER] getAllLspServers returned 0 server(s)
+2026-02-23T12:33:44.050Z [DEBUG] LSP manager initialized with 0 servers
+2026-02-23T12:33:44.052Z [DEBUG] Getting matching hook commands for SessionStart with query: startup
+2026-02-23T12:33:44.052Z [DEBUG] Found 0 hook matchers in settings
+2026-02-23T12:33:44.052Z [DEBUG] Matched 0 unique hooks for query "startup" (0 before deduplication)
+2026-02-23T12:33:44.052Z [DEBUG] installed_plugins.json doesn't exist, returning empty V2 object
+2026-02-23T12:33:44.052Z [DEBUG] Initialized versioned plugins system with 0 plugins
+2026-02-23T12:33:44.052Z [DEBUG] LSP server manager initialized successfully
+2026-02-23T12:33:44.052Z [DEBUG] LSP notification handlers registered successfully for all 0 server(s)
+2026-02-23T12:33:44.054Z [DEBUG] [Reconnection] computeInitialTeamContext: No teammate context set (not a teammate)
+2026-02-23T12:33:44.056Z [DEBUG] Writing to temp file: /home/qv/.claude.json.tmp.93157.1771850024056
+2026-02-23T12:33:44.056Z [DEBUG] Preserving file permissions: 100600
+2026-02-23T12:33:44.056Z [DEBUG] Temp file written successfully, size: 51623 bytes
+2026-02-23T12:33:44.056Z [DEBUG] Applied original permissions to temp file
+2026-02-23T12:33:44.056Z [DEBUG] Renaming /home/qv/.claude.json.tmp.93157.1771850024056 to /home/qv/.claude.json
+2026-02-23T12:33:44.056Z [DEBUG] File /home/qv/.claude.json written atomically
+2026-02-23T12:33:44.247Z [DEBUG] [keybindings] KeybindingSetup initialized with 103 bindings, 0 warnings
+2026-02-23T12:33:44.272Z [DEBUG] [BackendRegistry] isInProcessEnabled: true (mode=auto, insideTmux=false)
+2026-02-23T12:33:44.282Z [DEBUG] [BackendRegistry] isInProcessEnabled: true (mode=auto, insideTmux=false)
+2026-02-23T12:33:44.325Z [DEBUG] [REPL:mount] REPL mounted, disabled=false
+2026-02-23T12:33:44.327Z [DEBUG] Official marketplace auto-install skipped: already_attempted
+2026-02-23T12:33:44.328Z [DEBUG] performStartupChecks called
+2026-02-23T12:33:44.328Z [DEBUG] Starting background plugin installations
+2026-02-23T12:33:44.329Z [DEBUG] performBackgroundPluginInstallations called
+2026-02-23T12:33:44.339Z [DEBUG] No CLAUDE.md/rules files found
+2026-02-23T12:33:44.342Z [DEBUG] Watching for changes in setting files /home/qv/.claude/settings.json...
+2026-02-23T12:33:44.344Z [DEBUG] [FileIndex] getProjectFiles called, respectGitignore=true
+2026-02-23T12:33:44.344Z [DEBUG] [FileIndex] getFilesUsingGit called
+2026-02-23T12:33:44.355Z [DEBUG] AutoUpdaterWrapper: Installation type: npm-global
+2026-02-23T12:33:44.357Z [DEBUG] [FileIndex] not a git repo, returning null
+2026-02-23T12:33:44.362Z [DEBUG] [claudeai-mcp] Checking gate (cached)...
+2026-02-23T12:33:44.362Z [DEBUG] [claudeai-mcp] Gate returned: true
+2026-02-23T12:33:44.362Z [DEBUG] [claudeai-mcp] No access token
+2026-02-23T12:33:44.363Z [DEBUG] [FileIndex] git ls-files returned null, falling back to ripgrep
+2026-02-23T12:33:44.384Z [DEBUG] [BackendRegistry] isInProcessEnabled: true (mode=auto, insideTmux=false)
+2026-02-23T12:33:44.408Z [DEBUG] [claudeai-mcp] Checking gate (cached)...
+2026-02-23T12:33:44.408Z [DEBUG] [claudeai-mcp] Gate returned: true
+2026-02-23T12:33:44.408Z [DEBUG] [claudeai-mcp] No access token
+2026-02-23T12:33:44.418Z [DEBUG] MCP server "ide": Starting connection with timeout of 30000ms
+2026-02-23T12:33:44.422Z [DEBUG] [keybindings] Watching for changes to /home/qv/.claude/keybindings.json
+2026-02-23T12:33:44.422Z [DEBUG] Setting installation status: 0 marketplaces, 0 installable plugins, 0 uninstallable plugins
+2026-02-23T12:33:44.434Z [DEBUG] Ripgrep first use test: PASSED (mode=builtin, path=/home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/vendor/ripgrep/x64-linux/rg)
+2026-02-23T12:33:44.441Z [DEBUG] [FileIndex] ripgrep: 25 files in 78ms
+2026-02-23T12:33:44.478Z [DEBUG] MCP server "ide": Successfully connected to ws-ide server in 70ms
+2026-02-23T12:33:44.478Z [DEBUG] MCP server "ide": Connection established with capabilities: {"hasTools":true,"hasPrompts":false,"hasResources":false,"hasResourceSubscribe":false,"serverVersion":{"name":"Claude Code VSCode MCP","version":"2.1.49"}}
+2026-02-23T12:33:44.478Z [DEBUG] [MCP] Server "ide" connected with subscribe=false
+2026-02-23T12:33:44.480Z [DEBUG] [Claude in Chrome] Found chromium profiles: Default
+2026-02-23T12:33:44.482Z [DEBUG] Watching for changes in skill/command directories: /home/qv/.claude/skills...
+2026-02-23T12:33:44.488Z [DEBUG] [FileIndex] Not in bundled mode, using Fuse.js fallback
+2026-02-23T12:33:44.488Z [DEBUG] [FileIndex] cache refresh completed in 144ms (41 files)
+2026-02-23T12:33:44.497Z [DEBUG] [Claude in Chrome] Found opera profiles: Default
+2026-02-23T12:33:44.501Z [DEBUG] Fetching plugin security messages from https://raw.githubusercontent.com/anthropics/claude-plugins-official/refs/heads/security/security.json
+2026-02-23T12:33:44.529Z [DEBUG] [Claude in Chrome] Extension not found in any browser
+2026-02-23T12:33:44.712Z [DEBUG] Security messages saved successfully
+2026-02-23T12:33:44.712Z [DEBUG] Loaded plugins - Enabled: 0, Disabled: 0, Commands: 0, Agents: 0, Errors: 0
+2026-02-23T12:33:48.172Z [DEBUG] [BackendRegistry] isInProcessEnabled: true (mode=auto, insideTmux=false)
+2026-02-23T12:33:48.187Z [DEBUG] [BackendRegistry] isInProcessEnabled: true (mode=auto, insideTmux=false)
+2026-02-23T12:33:48.195Z [DEBUG] [BackendRegistry] isInProcessEnabled: true (mode=auto, insideTmux=false)
+2026-02-23T12:33:48.210Z [DEBUG] [BackendRegistry] isInProcessEnabled: true (mode=auto, insideTmux=false)
+2026-02-23T12:33:48.217Z [DEBUG] High write ratio: blit=714, write=721 (50.2% writes), screen=25x102
+2026-02-23T12:33:48.228Z [DEBUG] [BackendRegistry] isInProcessEnabled: true (mode=auto, insideTmux=false)
+2026-02-23T12:33:48.231Z [DEBUG] High write ratio: blit=714, write=749 (51.2% writes), screen=25x106
+2026-02-23T12:33:48.241Z [DEBUG] [BackendRegistry] isInProcessEnabled: true (mode=auto, insideTmux=false)
+2026-02-23T12:33:48.250Z [DEBUG] [BackendRegistry] isInProcessEnabled: true (mode=auto, insideTmux=false)
+2026-02-23T12:33:48.254Z [DEBUG] High write ratio: blit=714, write=805 (53.0% writes), screen=25x114
+2026-02-23T12:33:48.267Z [DEBUG] [BackendRegistry] isInProcessEnabled: true (mode=auto, insideTmux=false)
+2026-02-23T12:33:48.272Z [DEBUG] High write ratio: blit=714, write=819 (53.4% writes), screen=25x116
+2026-02-23T12:33:48.283Z [DEBUG] [BackendRegistry] isInProcessEnabled: true (mode=auto, insideTmux=false)
+2026-02-23T12:33:48.289Z [DEBUG] High write ratio: blit=714, write=826 (53.6% writes), screen=25x117
+2026-02-23T12:33:48.346Z [DEBUG] [BackendRegistry] isInProcessEnabled: true (mode=auto, insideTmux=false)
+2026-02-23T12:33:48.349Z [DEBUG] High write ratio: blit=714, write=833 (53.8% writes), screen=25x118
+2026-02-23T12:33:58.965Z [DEBUG] [BackendRegistry] isInProcessEnabled: true (mode=auto, insideTmux=false)
+2026-02-23T12:34:46.179Z [DEBUG] [BackendRegistry] isInProcessEnabled: true (mode=auto, insideTmux=false)
+2026-02-23T12:34:46.650Z [DEBUG] [BackendRegistry] isInProcessEnabled: true (mode=auto, insideTmux=false)
+2026-02-23T12:34:46.651Z [DEBUG] [BackendRegistry] isInProcessEnabled: true (mode=auto, insideTmux=false)
+2026-02-23T12:34:48.529Z [DEBUG] LSP Diagnostics: getLSPDiagnosticAttachments called
+2026-02-23T12:34:48.529Z [DEBUG] LSP Diagnostics: Checking registry - 0 pending
+2026-02-23T12:34:48.529Z [DEBUG] Hooks: Found 0 total hooks in registry
+2026-02-23T12:34:48.529Z [DEBUG] Hooks: checkForNewResponses returning 0 responses
+2026-02-23T12:34:48.530Z [DEBUG] Sending 3 skills via attachment (initial, 3 total sent)
+2026-02-23T12:34:48.532Z [WARN] [3P telemetry] Event dropped (no event logger initialized): user_prompt
+2026-02-23T12:34:48.534Z [DEBUG] Getting matching hook commands for UserPromptSubmit with query: undefined
+2026-02-23T12:34:48.534Z [DEBUG] Found 0 hook matchers in settings
+2026-02-23T12:34:48.534Z [DEBUG] Matched 0 unique hooks for query "no match query" (0 before deduplication)
+2026-02-23T12:34:48.535Z [DEBUG] FileHistory: Added snapshot for f6ee03cd-387a-4d14-81eb-85b2fa29fabe, tracking 0 files
+2026-02-23T12:34:48.536Z [DEBUG] [useDeferredValue] Messages deferred by 3 (0→3)
+2026-02-23T12:34:48.557Z [DEBUG] [BackendRegistry] isInProcessEnabled: true (mode=auto, insideTmux=false)
+2026-02-23T12:34:48.568Z [DEBUG] MCP server "ide": Calling MCP tool: closeAllDiffTabs
+2026-02-23T12:34:48.571Z [DEBUG] [SystemPrompt] path=simple proactive=false
+2026-02-23T12:34:48.578Z [DEBUG] Total plugin output styles loaded: 0
+2026-02-23T12:34:48.578Z [DEBUG] Tool search disabled for model 'claude-haiku-4.5': model does not support tool_reference blocks. This feature is only available on Claude Sonnet 4+, Opus 4+, and newer models.
+2026-02-23T12:34:48.582Z [DEBUG] [API:request] Creating client, ANTHROPIC_CUSTOM_HEADERS present: false, has Authorization header: false
+2026-02-23T12:34:48.582Z [DEBUG] [API:auth] OAuth token check starting
+2026-02-23T12:34:48.583Z [DEBUG] [API:auth] OAuth token check complete
+2026-02-23T12:34:48.595Z [DEBUG] MCP server "ide": Tool 'closeAllDiffTabs' completed successfully in 27ms
+2026-02-23T12:34:48.600Z [DEBUG] Writing to temp file: /home/qv/.claude.json.tmp.93157.1771850088600
+2026-02-23T12:34:48.601Z [DEBUG] Preserving file permissions: 100600
+2026-02-23T12:34:48.601Z [DEBUG] Temp file written successfully, size: 51623 bytes
+2026-02-23T12:34:48.601Z [DEBUG] Applied original permissions to temp file
+2026-02-23T12:34:48.601Z [DEBUG] Renaming /home/qv/.claude.json.tmp.93157.1771850088600 to /home/qv/.claude.json
+2026-02-23T12:34:48.601Z [DEBUG] File /home/qv/.claude.json written atomically
+2026-02-23T12:34:48.604Z [DEBUG] autocompact: tokens=507 threshold=167000 effectiveWindow=180000
+2026-02-23T12:34:48.605Z [DEBUG] Tool search disabled: ToolSearchTool is not available (may have been disallowed via disallowedTools).
+2026-02-23T12:34:48.618Z [DEBUG] Writing to temp file: /home/qv/.claude.json.tmp.93157.1771850088618
+2026-02-23T12:34:48.618Z [DEBUG] Preserving file permissions: 100600
+2026-02-23T12:34:48.618Z [DEBUG] Temp file written successfully, size: 51623 bytes
+2026-02-23T12:34:48.618Z [DEBUG] Applied original permissions to temp file
+2026-02-23T12:34:48.618Z [DEBUG] Renaming /home/qv/.claude.json.tmp.93157.1771850088618 to /home/qv/.claude.json
+2026-02-23T12:34:48.618Z [DEBUG] File /home/qv/.claude.json written atomically
+2026-02-23T12:34:48.620Z [DEBUG] [API:request] Creating client, ANTHROPIC_CUSTOM_HEADERS present: false, has Authorization header: false
+2026-02-23T12:34:48.620Z [DEBUG] [API:auth] OAuth token check starting
+2026-02-23T12:34:48.620Z [DEBUG] [API:auth] OAuth token check complete
+2026-02-23T12:34:48.626Z [DEBUG] [useDeferredValue] Messages deferred by 3 (0→3)
+2026-02-23T12:34:48.627Z [DEBUG] [BackendRegistry] isInProcessEnabled: true (mode=auto, insideTmux=false)
+2026-02-23T12:34:58.575Z [DEBUG] [onCancel] focusedInputDialog=undefined streamMode=requesting
+2026-02-23T12:34:58.581Z [DEBUG] Writing to temp file: /home/qv/.claude.json.tmp.93157.1771850098581
+2026-02-23T12:34:58.581Z [DEBUG] Preserving file permissions: 100600
+2026-02-23T12:34:58.581Z [DEBUG] Temp file written successfully, size: 51623 bytes
+2026-02-23T12:34:58.581Z [DEBUG] Applied original permissions to temp file
+2026-02-23T12:34:58.581Z [DEBUG] Renaming /home/qv/.claude.json.tmp.93157.1771850098581 to /home/qv/.claude.json
+2026-02-23T12:34:58.581Z [DEBUG] File /home/qv/.claude.json written atomically
+2026-02-23T12:34:58.582Z [ERROR] API error (attempt 1/11): undefined Request was aborted.
+2026-02-23T12:34:58.602Z [ERROR] Error in API request: Request was aborted.
+2026-02-23T12:34:58.602Z [ERROR] Error: Error: Request was aborted.
+    at QS.makeRequest (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:363:3940)
+    at process.processTicksAndRejections (node:internal/process/task_queues:105:5)
+2026-02-23T12:34:58.605Z [DEBUG] Writing to temp file: /home/qv/.claude.json.tmp.93157.1771850098605
+2026-02-23T12:34:58.605Z [DEBUG] Preserving file permissions: 100600
+2026-02-23T12:34:58.605Z [DEBUG] Temp file written successfully, size: 51623 bytes
+2026-02-23T12:34:58.605Z [DEBUG] Applied original permissions to temp file
+2026-02-23T12:34:58.605Z [DEBUG] Renaming /home/qv/.claude.json.tmp.93157.1771850098605 to /home/qv/.claude.json
+2026-02-23T12:34:58.605Z [DEBUG] File /home/qv/.claude.json written atomically
+2026-02-23T12:34:58.608Z [DEBUG] Writing to temp file: /home/qv/.claude.json.tmp.93157.1771850098608
+2026-02-23T12:34:58.608Z [DEBUG] Preserving file permissions: 100600
+2026-02-23T12:34:58.608Z [DEBUG] Temp file written successfully, size: 51623 bytes
+2026-02-23T12:34:58.608Z [DEBUG] Applied original permissions to temp file
+2026-02-23T12:34:58.608Z [DEBUG] Renaming /home/qv/.claude.json.tmp.93157.1771850098608 to /home/qv/.claude.json
+2026-02-23T12:34:58.608Z [DEBUG] File /home/qv/.claude.json written atomically
+2026-02-23T12:34:58.611Z [DEBUG] [useDeferredValue] Messages deferred by 1 (3→4)
+2026-02-23T12:34:58.613Z [DEBUG] [BackendRegistry] isInProcessEnabled: true (mode=auto, insideTmux=false)
+2026-02-23T12:35:10.673Z [DEBUG] Stream started - received first chunk
+2026-02-23T12:35:13.869Z [ERROR] SyntaxError: SyntaxError: Unexpected token '`', "```json
+{
+"... is not valid JSON
+    at JSON.parse (<anonymous>)
+    at file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:110:1083
+    at K (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:8:7611)
+    at $Y4 (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:1941:28653)
+    at process.processTicksAndRejections (node:internal/process/task_queues:105:5)
+2026-02-23T12:35:55.368Z [DEBUG] [BackendRegistry] isInProcessEnabled: true (mode=auto, insideTmux=false)
+2026-02-23T12:35:55.439Z [DEBUG] [BackendRegistry] isInProcessEnabled: true (mode=auto, insideTmux=false)
+2026-02-23T12:35:55.448Z [DEBUG] High write ratio: blit=714, write=1529 (68.2% writes), screen=32x126
+2026-02-23T12:35:55.497Z [DEBUG] [BackendRegistry] isInProcessEnabled: true (mode=auto, insideTmux=false)
+2026-02-23T12:35:55.514Z [DEBUG] [BackendRegistry] isInProcessEnabled: true (mode=auto, insideTmux=false)
+2026-02-23T12:35:55.518Z [DEBUG] High write ratio: blit=714, write=1482 (67.5% writes), screen=32x121

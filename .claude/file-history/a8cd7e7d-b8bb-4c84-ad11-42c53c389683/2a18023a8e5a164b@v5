@@ -1,0 +1,229 @@
+"""
+RTSP Scanner — FastAPI backend
+Endpoints:
+  POST /api/scan                    → start port scan, return scan_id
+  GET  /api/scan/{id}               → SSE stream of scan events
+  GET  /api/export/{id}             → download JSON result
+  POST /api/agent                   → start Claude agent, return agent_id
+  GET  /api/agent/{id}              → SSE stream of agent events
+  GET  /api/agent/export/{id}       → download agent JSON result
+  POST /api/camera/probe            → probe 1 camera with given credentials (SSE)
+  GET  /                            → serve UI
+"""
+
+import asyncio
+import json
+import uuid
+from pathlib import Path
+
+from fastapi import FastAPI, HTTPException
+from fastapi.responses import HTMLResponse, StreamingResponse, JSONResponse
+from fastapi.middleware.cors import CORSMiddleware
+from pydantic import BaseModel
+from typing import Optional
+
+from scanner import RTSPScanner, DEFAULT_PORTS
+from agent import RTSPAgent
+from agent_tools import probe_rtsp, validate_stream, get_device_info
+
+app = FastAPI(title="RTSP Scanner")
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"], allow_methods=["*"], allow_headers=["*"],
+)
+
+# ── in-memory stores ─────────────────────────────────────────────────
+scans:  dict[str, RTSPScanner] = {}
+agents: dict[str, RTSPAgent]   = {}
+
+# Brand → known routes (best first)
+BRAND_ROUTES: dict[str, list[str]] = {
+    "Hikvision": [
+        "/Streaming/Channels/101", "/Streaming/Channels/102",
+        "/Streaming/Channels/103", "/h264/ch1/main/av_stream",
+        "/h264Preview_01_main",    "/h264Preview_01_sub",
+    ],
+    "Dahua": [
+        "/cam/realmonitor?channel=1&subtype=0",
+        "/cam/realmonitor?channel=1&subtype=1",
+        "/cam/realmonitor?channel=2&subtype=0",
+    ],
+    "Axis":    ["/axis-media/media.amp"],
+    "Reolink": ["/h264Preview_01_main", "/h264Preview_01_sub"],
+    "TP-Link": ["/stream1", "/stream2"],
+    "Uniview": ["/media/video1", "/media/video2"],
+}
+GENERIC_ROUTES = [
+    "/Streaming/Channels/101", "/Streaming/Channels/102",
+    "/cam/realmonitor?channel=1&subtype=0",
+    "/h264Preview_01_main", "/live", "/stream", "/stream1",
+    "/video1", "/media/video1", "/axis-media/media.amp",
+    "/0", "/1", "/ch1",
+]
+
+
+# ── Models ───────────────────────────────────────────────────────────
+class ScanRequest(BaseModel):
+    subnet: str = "192.168.1.0/24"
+    ports: list[int] = DEFAULT_PORTS
+
+
+class Credential(BaseModel):
+    ip:       Optional[str] = None
+    username: str
+    password: str
+
+
+class AgentRequest(BaseModel):
+    subnet:            str              = "192.168.1.0/24"
+    ports:             list[int]        = DEFAULT_PORTS
+    known_credentials: list[Credential] = []
+    model:             Optional[str]    = None
+
+
+class ProbeRequest(BaseModel):
+    ip:       str
+    port:     int
+    username: str
+    password: str
+    brand:    str = "Unknown"
+
+
+# ── Routes ───────────────────────────────────────────────────────────
+@app.get("/", response_class=HTMLResponse)
+async def serve_ui():
+    html = Path("static/index.html").read_text()
+    return HTMLResponse(html)
+
+
+@app.post("/api/scan")
+async def start_scan(req: ScanRequest):
+    scan_id = str(uuid.uuid4())[:8]
+    scanner = RTSPScanner(subnet=req.subnet, ports=req.ports)
+    scans[scan_id] = scanner
+    asyncio.create_task(scanner.run())
+    return {"scan_id": scan_id}
+
+
+@app.get("/api/scan/{scan_id}")
+async def stream_scan(scan_id: str):
+    if scan_id not in scans:
+        raise HTTPException(404, "Scan not found")
+    scanner = scans[scan_id]
+
+    async def generator():
+        async for event in scanner.events():
+            yield f"data: {json.dumps(event)}\n\n"
+        yield 'data: {"type":"stream_end"}\n\n'
+
+    return StreamingResponse(generator(), media_type="text/event-stream",
+                             headers={"Cache-Control":"no-cache","X-Accel-Buffering":"no"})
+
+
+@app.get("/api/export/{scan_id}")
+async def export_json(scan_id: str):
+    if scan_id not in scans:
+        raise HTTPException(404, "Scan not found")
+    return JSONResponse(
+        content=scans[scan_id].to_json(),
+        headers={"Content-Disposition": f'attachment; filename="rtsp-scan-{scan_id}.json"'},
+    )
+
+
+# ── Camera probe endpoint (per-camera, user credentials) ─────────────
+def _sse(ev: dict) -> str:
+    return f"data: {json.dumps(ev)}\n\n"
+
+
+@app.post("/api/camera/probe")
+async def probe_camera_with_creds(req: ProbeRequest):
+    """
+    Probe ONE camera with user-supplied credentials via SSE.
+    Tries brand-specific routes first, then generic fallbacks.
+    """
+    async def generator():
+        # Determine route list: brand-specific first, then generic
+        brand_routes = BRAND_ROUTES.get(req.brand, [])
+        extra_routes = [r for r in GENERIC_ROUTES if r not in brand_routes]
+        routes_to_try = brand_routes + extra_routes
+
+        yield _sse({"type": "info",
+                    "msg": f"Probing {req.ip}:{req.port} ({req.brand}) — {len(routes_to_try)} routes…"})
+
+        found_streams = []
+
+        for i in range(0, len(routes_to_try), 6):
+            batch   = routes_to_try[i:i+6]
+            results = await asyncio.gather(
+                *[probe_rtsp(req.ip, req.port, r, req.username, req.password)
+                  for r in batch],
+                return_exceptions=True,
+            )
+            for route, res in zip(batch, results):
+                if isinstance(res, Exception) or not res:
+                    continue
+                if res.get("success"):
+                    url = res["url"]
+                    yield _sse({"type": "route_found", "route": route, "url": url})
+                    vres = await validate_stream(url)
+                    found_streams.append(vres)
+                    yield _sse({"type": "stream_validated", "camera": vres, "route": route})
+
+        if found_streams:
+            yield _sse({"type": "probe_done", "success": True,
+                        "streams": found_streams, "count": len(found_streams)})
+        else:
+            yield _sse({"type": "probe_done", "success": False, "streams": [],
+                        "msg": "No accessible streams with these credentials"})
+
+        yield 'data: {"type":"stream_end"}\n\n'
+
+    return StreamingResponse(
+        generator(), media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )
+
+
+# ── Agent endpoints ───────────────────────────────────────────────────
+@app.post("/api/agent")
+async def start_agent(req: AgentRequest):
+    agent_id = str(uuid.uuid4())[:8]
+    creds = [c.model_dump() for c in req.known_credentials]
+    agent = RTSPAgent(subnet=req.subnet, ports=req.ports,
+                      known_credentials=creds, model=req.model)
+    agents[agent_id] = agent
+    asyncio.create_task(agent.run())
+    return {"agent_id": agent_id}
+
+
+@app.get("/api/agent/{agent_id}")
+async def stream_agent(agent_id: str):
+    if agent_id not in agents:
+        raise HTTPException(404, "Agent not found")
+    agent = agents[agent_id]
+
+    async def generator():
+        async for event in agent.events():
+            yield f"data: {json.dumps(event, default=str)}\n\n"
+        yield 'data: {"type":"stream_end"}\n\n'
+
+    return StreamingResponse(generator(), media_type="text/event-stream",
+                             headers={"Cache-Control":"no-cache","X-Accel-Buffering":"no"})
+
+
+@app.get("/api/agent/export/{agent_id}")
+async def export_agent_json(agent_id: str):
+    if agent_id not in agents:
+        raise HTTPException(404, "Agent not found")
+    return JSONResponse(
+        content=agents[agent_id].to_json(),
+        headers={"Content-Disposition": f'attachment; filename="agent-scan-{agent_id}.json"'},
+    )
+
+
+# ── Dev entry-point ───────────────────────────────────────────────────
+if __name__ == "__main__":
+    import uvicorn
+    uvicorn.run("main:app", host="0.0.0.0", port=8000, reload=True)
+

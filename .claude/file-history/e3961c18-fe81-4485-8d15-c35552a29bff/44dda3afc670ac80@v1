@@ -1,0 +1,199 @@
+'use client'
+
+import * as React from 'react'
+import { type ColumnDef } from '@tanstack/react-table'
+import { PageHeader } from '@/components/composite'
+import { AppBadge, AppAvatar, AppButton, AppSelect, AppTextarea } from '@/components/base'
+import { DataTable, FilterBar, StatGrid } from '@/components/patterns'
+import {
+  Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter,
+} from '@/components/ui/dialog'
+import { useOverdueBooks } from '@/features/library/api/library.api'
+import type { OverdueRecord } from '@/features/library/types/library.types'
+import { Send, Download } from 'lucide-react'
+import { toast } from 'sonner'
+
+export default function OverduePage() {
+  const { data: records = [], isLoading } = useOverdueBooks()
+  const [filters, setFilters] = React.useState({ overdueRange: '', class: '', search: '' })
+  const [reminderOpen, setReminderOpen] = React.useState(false)
+  const [fineOpen, setFineOpen] = React.useState(false)
+  const [fineTarget, setFineTarget] = React.useState<OverdueRecord | null>(null)
+  const [channel, setChannel] = React.useState('email')
+  const [payMethod, setPayMethod] = React.useState('cash')
+
+  const filtered = records.filter((r) => {
+    if (filters.overdueRange) {
+      const d = r.daysOverdue
+      if (filters.overdueRange === '1-7' && !(d >= 1 && d <= 7)) return false
+      if (filters.overdueRange === '8-14' && !(d >= 8 && d <= 14)) return false
+      if (filters.overdueRange === '15-30' && !(d >= 15 && d <= 30)) return false
+      if (filters.overdueRange === '>30' && d <= 30) return false
+    }
+    if (filters.search && !r.reader.name.toLowerCase().includes(filters.search.toLowerCase())) return false
+    return true
+  })
+
+  const totalFine = filtered.reduce((acc, r) => acc + (r.finePaid ? 0 : r.fine), 0)
+  const paidFine = filtered.reduce((acc, r) => acc + (r.finePaid ? r.fine : 0), 0)
+
+  const columns: ColumnDef<OverdueRecord>[] = [
+    {
+      id: 'reader', header: 'Bạn đọc',
+      cell: ({ row }) => (
+        <div className="flex items-center gap-2">
+          <AppAvatar name={row.original.reader.name} size="sm" />
+          <div>
+            <p className="font-medium text-sm">{row.original.reader.name}</p>
+            {row.original.reader.class && <p className="text-xs text-muted-foreground">{row.original.reader.class}</p>}
+          </div>
+        </div>
+      ),
+    },
+    {
+      id: 'book', header: 'Tên sách',
+      cell: ({ row }) => <span className="text-sm">{row.original.book.title}</span>,
+    },
+    { accessorKey: 'dueDate', header: 'Ngày hạn' },
+    {
+      accessorKey: 'daysOverdue', header: 'Ngày quá hạn',
+      cell: ({ row }) => (
+        <span className="text-red-600 font-bold font-mono">{row.original.daysOverdue}</span>
+      ),
+    },
+    {
+      accessorKey: 'fine', header: 'Tiền phạt',
+      cell: ({ row }) => (
+        <span className="font-semibold">{new Intl.NumberFormat('vi-VN').format(row.original.fine)} ₫</span>
+      ),
+    },
+    {
+      accessorKey: 'finePaid', header: 'Trạng thái phạt',
+      cell: ({ row }) => (
+        <AppBadge semantic={row.original.finePaid ? 'success' : 'error'} size="sm">
+          {row.original.finePaid ? 'Đã thu' : 'Chưa thu'}
+        </AppBadge>
+      ),
+    },
+    {
+      id: 'actions',
+      cell: ({ row }) => (
+        <div className="flex gap-1">
+          <AppButton size="sm" variant="ghost" onClick={() => toast.info(`Đã gửi nhắc nhở đến ${row.original.reader.name}`)}>
+            Nhắc nhở
+          </AppButton>
+          <AppButton size="sm" variant="ghost" onClick={() => toast.success('Đã ghi nhận trả sách')}>
+            Ghi trả
+          </AppButton>
+          {!row.original.finePaid && (
+            <AppButton size="sm" variant="outline" onClick={() => { setFineTarget(row.original); setFineOpen(true) }}>
+              Thu phạt
+            </AppButton>
+          )}
+        </div>
+      ),
+    },
+  ]
+
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        title="Quản lý quá hạn"
+        actions={[
+          { label: 'Gửi nhắc nhở', icon: <Send className="w-4 h-4" />, onClick: () => setReminderOpen(true) },
+          { label: 'Xuất danh sách', icon: <Download className="w-4 h-4" />, variant: 'outline', onClick: () => toast.success('Đã xuất danh sách') },
+        ]}
+      />
+
+      <StatGrid
+        cols={3}
+        stats={[
+          { title: 'Tổng quá hạn', value: String(filtered.length), description: 'bản ghi' },
+          { title: 'Tổng phạt chờ thu', value: `${new Intl.NumberFormat('vi-VN').format(totalFine)} ₫` },
+          { title: 'Phạt đã thu', value: `${new Intl.NumberFormat('vi-VN').format(paidFine)} ₫` },
+        ]}
+      />
+
+      <FilterBar
+        filters={[
+          { type: 'select', key: 'overdueRange', label: 'Mức quá hạn', options: [
+            { value: '1-7', label: '1–7 ngày' },
+            { value: '8-14', label: '8–14 ngày' },
+            { value: '15-30', label: '15–30 ngày' },
+            { value: '>30', label: '> 30 ngày' },
+          ]},
+          { type: 'search', key: 'search', placeholder: 'Tìm tên bạn đọc...' },
+        ]}
+        values={filters}
+        onChange={(k, v) => setFilters((p) => ({ ...p, [k]: v as string }))}
+        onReset={() => setFilters({ overdueRange: '', class: '', search: '' })}
+      />
+
+      <DataTable data={filtered} columns={columns} loading={isLoading} />
+
+      {/* Bulk Reminder Dialog */}
+      <Dialog open={reminderOpen} onOpenChange={setReminderOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader><DialogTitle>Gửi nhắc nhở hàng loạt</DialogTitle></DialogHeader>
+          <div className="space-y-4">
+            <AppSelect
+              label="Kênh gửi"
+              value={channel}
+              onChange={setChannel}
+              options={[{ value: 'email', label: 'Email' }, { value: 'sms', label: 'SMS' }]}
+            />
+            <div className="bg-muted/50 rounded-lg p-3 text-sm">
+              <p className="font-semibold mb-1">Preview tin nhắn:</p>
+              <p className="text-muted-foreground">
+                Kính gửi [Tên bạn đọc], sách bạn mượn đã quá hạn [N] ngày. Vui lòng trả sách và thanh toán phạt tại thư viện. Trân trọng.
+              </p>
+            </div>
+            <p className="text-sm text-muted-foreground">Sẽ gửi đến <strong>{filtered.filter((r) => !r.finePaid).length}</strong> bạn đọc</p>
+          </div>
+          <DialogFooter>
+            <AppButton variant="outline" onClick={() => setReminderOpen(false)}>Hủy</AppButton>
+            <AppButton onClick={() => { setReminderOpen(false); toast.success('Đã gửi nhắc nhở thành công') }}>
+              <Send className="w-4 h-4 mr-2" />Gửi tất cả
+            </AppButton>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Fine Collection Dialog */}
+      <Dialog open={fineOpen} onOpenChange={(o) => { if (!o) { setFineOpen(false); setFineTarget(null) } }}>
+        <DialogContent className="max-w-sm">
+          <DialogHeader><DialogTitle>Thu phạt</DialogTitle></DialogHeader>
+          {fineTarget && (
+            <div className="space-y-3">
+              <div className="text-sm space-y-1">
+                <p><span className="text-muted-foreground">Bạn đọc: </span><strong>{fineTarget.reader.name}</strong></p>
+                <p><span className="text-muted-foreground">Số tiền phạt: </span>
+                  <strong className="text-red-600">{new Intl.NumberFormat('vi-VN').format(fineTarget.fine)} ₫</strong>
+                </p>
+              </div>
+              <AppSelect
+                label="Phương thức thanh toán"
+                value={payMethod}
+                onChange={setPayMethod}
+                options={[
+                  { value: 'cash', label: 'Tiền mặt' },
+                  { value: 'transfer', label: 'Chuyển khoản' },
+                ]}
+              />
+              <AppTextarea label="Ghi chú biên lai" rows={2} />
+            </div>
+          )}
+          <DialogFooter>
+            <AppButton variant="outline" onClick={() => setFineOpen(false)}>Hủy</AppButton>
+            <AppButton onClick={() => {
+              toast.success(`Đã thu phạt ${new Intl.NumberFormat('vi-VN').format(fineTarget?.fine ?? 0)} ₫`)
+              setFineOpen(false); setFineTarget(null)
+            }}>
+              Xác nhận thu
+            </AppButton>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  )
+}

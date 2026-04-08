@@ -1,0 +1,9 @@
+{
+  "id": "64",
+  "subject": "Fix ConfidenceBadge SKIP tests (ADM-063/064/065)",
+  "description": "Fix TC-ADM-063/064/065: mock data, ConfidenceBadge data-testid, row background class",
+  "activeForm": "Fix ConfidenceBadge SKIPs",
+  "status": "completed",
+  "blocks": [],
+  "blockedBy": []
+}

@@ -1,0 +1,61 @@
+#!/usr/bin/env python3
+import time, psutil
+
+G = "\033[92m"; Y = "\033[93m"; R = "\033[91m"; D = "\033[2m"; X = "\033[0m"; B = "\033[1m"
+
+def bps(n):
+    for u in ("B/s","KB/s","MB/s","GB/s"):
+        if n < 1024: return f"{n:6.1f} {u}"
+        n /= 1024
+
+def speed(iface):
+    try: return int(open(f"/sys/class/net/{iface}/speed").read())
+    except: return -1
+
+def state(iface):
+    try: return open(f"/sys/class/net/{iface}/operstate").read().strip()
+    except: return "?"
+
+def is_virtual(iface):
+    return any(iface.startswith(p) for p in ("lo","veth","br-","docker","tun","tap","virbr"))
+
+# ── đo throughput 1 giây ──
+s1 = psutil.net_io_counters(pernic=True); time.sleep(1)
+s2 = psutil.net_io_counters(pernic=True)
+tp = {i: ((s2[i].bytes_recv - s1[i].bytes_recv), (s2[i].bytes_sent - s1[i].bytes_sent)) for i in s1}
+
+# ── tổng boot ──
+t = psutil.net_io_counters()
+print(f"\n{B}🌐 Network Checker{X}")
+print(f"   Boot total  ↓ {t.bytes_recv/1e9:.2f} GB  ↑ {t.bytes_sent/1e9:.2f} GB\n")
+
+ifaces = psutil.net_if_stats()
+addrs  = psutil.net_if_addrs()
+ctrs   = psutil.net_io_counters(pernic=True)
+
+for virt in (False, True):
+    section = [i for i in ifaces if is_virtual(i) == virt]
+    if not section: continue
+    label = f"{D}🐳 Virtual{X}" if virt else f"🖧  Physical / VPN"
+    print(f"{B}{label}  {'─'*40}{X}")
+
+    for iface in sorted(section):
+        st   = state(iface)
+        sp   = speed(iface)
+        rx, tx = tp.get(iface, (0, 0))
+        ctr  = ctrs.get(iface)
+        ips  = [a.address for a in addrs.get(iface, []) if a.family.name == "AF_INET"]
+        col  = G if st == "up" else (R if st == "down" else D)
+
+        sp_str = f"{G}{sp//1000}Gbps{X}" if sp >= 1000 else (f"{Y}{sp}Mbps{X}" if sp > 0 else f"{D}N/A{X}")
+        warn   = f" {R}⚠ cân nhắc nâng Gigabit{X}" if sp == 100 else ""
+        ip_str = f"  {ips[0]}" if ips else ""
+
+        print(f"  {B}{iface:<16}{X}[{col}{st:^7}{X}]  {sp_str}{warn}{ip_str}")
+        print(f"  {'':16} ↓{G}{bps(rx)}{X}  ↑{Y}{bps(tx)}{X}", end="")
+        if ctr:
+            err = ctr.errin + ctr.errout + ctr.dropin + ctr.dropout
+            print(f"  total ↓{ctr.bytes_recv/1e6:.0f}MB ↑{ctr.bytes_sent/1e6:.0f}MB", end="")
+            if err: print(f"  {R}err/drop:{err}{X}", end="")
+        print()
+    print()

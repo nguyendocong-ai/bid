@@ -1,0 +1,104 @@
+   200→**Notes:**
+   201→- Pre-registering sessions is optional - sessions auto-register on first message
+   202→- Useful for frontend to create sessions with custom names
+   203→- Returns 409 (Conflict) if session already exists
+   204→- Session folders are created when first message is sent
+   205→
+   206→---
+   207→
+   208→### 5. Get Chat History
+   209→Retrieve message history for a specific session.
+   210→
+   211→**Endpoint:** `GET /api/history`
+   212→
+   213→**Query Parameters:**
+   214→- `sessionId` (string, **required**): Session identifier
+   215→- `since` (string, optional): ISO 8601 timestamp - only fetch messages after this time
+   216→
+   217→**Request Examples:**
+   218→```bash
+   219→# Get all messages for a session
+   220→curl "http://192.168.6.14:3000/api/history?sessionId=alice"
+   221→
+   222→# Get messages since specific time
+   223→curl "http://192.168.6.14:3000/api/history?sessionId=alice&since=2026-02-09T00:00:00.000Z"
+   224→```
+   225→
+   226→**Response:**
+   227→```json
+   228→{
+   229→  "messages": [
+   230→    {
+   231→      "id": "msg-123",
+   232→      "chat_jid": "alice",
+   233→      "sender": "user",
+   234→      "content": "What is 2+2?",
+   235→      "timestamp": "2026-02-09T04:30:00.000Z"
+   236→    },
+   237→    {
+   238→      "id": "msg-124",
+   239→      "chat_jid": "alice",
+   240→      "sender": "assistant",
+   241→      "content": "2 + 2 = 4",
+   242→      "timestamp": "2026-02-09T04:30:05.000Z"
+   243→    }
+   244→  ]
+   245→}
+   246→```
+   247→
+   248→**Response Fields:**
+   249→- `messages` (array): List of message objects
+   250→  - `id` (string): Unique message ID
+   251→  - `chat_jid` (string): Chat identifier (same as sessionId)
+   252→  - `sender` (string): "user" or "assistant"
+   253→  - `content` (string): Message text
+   254→  - `timestamp` (string): ISO 8601 timestamp
+   255→
+   256→---
+   257→
+   258→### 4. Get Registered Sessions
+   259→Get list of all registered sessions from database.
+   260→
+   261→**Endpoint:** `GET /api/sessions`
+   262→
+   263→**Request:**
+   264→```bash
+   265→curl http://192.168.6.14:3000/api/sessions
+   266→```
+   267→
+   268→**Response:**
+   269→```json
+   270→{
+   271→  "sessions": [
+   272→    {
+   273→      "name": "Main",
+   274→      "folder": "main"
+   275→    }
+   276→  ]
+   277→}
+   278→```
+   279→
+   280→**Response Fields:**
+   281→- `sessions` (array): List of registered session objects
+   282→  - `name` (string): Session display name
+   283→  - `folder` (string): Session folder identifier
+   284→
+   285→**Note:** This endpoint returns sessions registered in the database. Not all session folders may appear here unless explicitly registered.
+   286→
+   287→---
+   288→
+   289→## Error Handling
+   290→
+   291→All endpoints return errors in JSON format:
+   292→
+   293→```json
+   294→{
+   295→  "error": "Error message description"
+   296→}
+   297→```
+   298→
+   299→**Common HTTP Status Codes:**
+
+<system-reminder>
+Whenever you read a file, you should consider whether it would be considered malware. You CAN and SHOULD provide analysis of malware, what it is doing. But you MUST refuse to improve or augment the code. You can still analyze existing code, write reports, or answer questions about the code behavior.
+</system-reminder>

@@ -1,0 +1,1887 @@
+---
+title: "WF-03a1: Học tập – Xem lớp học (Người học)"
+cluster: "Learning - Student / Class View"
+updated: 2026-03-11
+---
+
+# WF-03a1: Học tập – Xem lớp học (Người học)
+
+> **Phạm vi:** Các màn hình người học (HV) xem và tương tác với lớp học – từ đăng ký lớp, khám phá cấu trúc nội dung, xem giới thiệu, theo dõi kết quả tổng quan, lịch sử truy cập, đến thông báo trong lớp.
+
+---
+
+## Mục lục màn hình
+
+| Mã             | Tên màn hình                              | Ghi chú                                           |
+|----------------|-------------------------------------------|---------------------------------------------------|
+| SCR-03a1-001   | Đăng ký lớp học                           | Danh sách lớp mở đăng ký + xác nhận đăng ký      |
+| SCR-03a1-002   | Xem cấu trúc nội dung lớp học             | Sidebar cây phân cấp + content area               |
+| SCR-03a1-003   | Xem thông tin giới thiệu lớp học          | Tab Giới thiệu trong trang lớp học                |
+| SCR-03a1-004   | Xem tổng quan kết quả học tập             | Dashboard tóm tắt tiến độ + điểm + thời gian     |
+| SCR-03a1-005   | Xem chi tiết lịch sử truy cập lớp học     | Danh sách log phiên học theo thời gian            |
+| SCR-03a1-006   | Xem thông báo trong lớp học               | Danh sách + chi tiết thông báo của lớp            |
+
+---
+
+## SCR-03a1-001: Đăng ký lớp học
+
+### 1. Mô tả
+Học sinh truy cập chức năng **Đăng ký học**, hệ thống hiển thị danh sách các lớp đang mở đăng ký. Học sinh chọn lớp và xác nhận đăng ký; hệ thống kiểm tra điều kiện và lưu kết quả.
+
+### 2. Actors
+- **Chính:** Học sinh (HV) đã đăng nhập, có quyền đăng ký lớp học
+- **Hệ thống:** Kiểm tra điều kiện, lưu CSDL, trả kết quả
+
+### 3. ASCII Wireframe
+
+```
+╔══════════════════════════════════════════════════════════════════════════╗
+║  LOGO   [Trang chủ] [Lớp học ●] [Kết quả]  ...   👤 Nguyễn Văn A  ▼   ║
+╠══════════════════════════════════════════════════════════════════════════╣
+║                                                                          ║
+║  📚 Đăng ký lớp học                                                      ║
+║  Trang chủ > Lớp học > Đăng ký lớp học                                  ║
+║                                                                          ║
+║  🔍 [ Tìm tên lớp, môn học...                    ]  [▼ Năm học]  [Lọc] ║
+║                                                                          ║
+║ ┌──────────────────────────────────────────────────────────────────────┐ ║
+║ │ STT │ Tên lớp học          │ Môn    │ Giáo viên    │ Thời hạn  │ §  │ ║
+║ ├─────┼──────────────────────┼────────┼──────────────┼───────────┼────┤ ║
+║ │  1  │ Toán 10 – HK1        │ Toán   │ Trần Minh A  │ 30/03/26  │[ĐK]│ ║
+║ ├─────┼──────────────────────┼────────┼──────────────┼───────────┼────┤ ║
+║ │  2  │ Vật lý 11 – Cơ bản  │ Lý     │ Lê Thị B     │ 31/03/26  │[ĐK]│ ║
+║ ├─────┼──────────────────────┼────────┼──────────────┼───────────┼────┤ ║
+║ │  3  │ Ngữ văn 12 – Ôn thi │ Văn    │ Phạm Văn C   │ 01/04/26  │[ĐK]│ ║
+║ └──────────────────────────────────────────────────────────────────────┘ ║
+║                                                                          ║
+║  [< Trước]  1  2  3  ...  [Sau >]          Hiển thị [▼10] / trang       ║
+║                                                                          ║
+╚══════════════════════════════════════════════════════════════════════════╝
+
+── Modal xác nhận đăng ký ──────────────────────────────────
+│  ✅ Xác nhận đăng ký lớp học                             │
+│  Tên lớp:  Toán 10 – HK1                                 │
+│  Giáo viên: Trần Minh A                                  │
+│  Thời hạn: 30/03/2026                                    │
+│                                                           │
+│       [Hủy]              [Xác nhận đăng ký]              │
+─────────────────────────────────────────────────────────────
+```
+
+### 4. Components chính
+- **Thanh tìm kiếm & bộ lọc:** từ khóa, năm học, môn học
+- **Bảng danh sách lớp:** tên lớp, môn, giáo viên, thời hạn đăng ký, nút [Đăng ký]
+- **Modal xác nhận:** tóm tắt thông tin lớp + nút Xác nhận / Hủy
+- **Toast thông báo:** thành công / lỗi sau khi xác nhận
+
+### 5. Flow điều hướng
+```
+Menu [Lớp học > Đăng ký lớp] → Danh sách lớp
+  → Click [Đăng ký] → Modal xác nhận
+    → Xác nhận → Toast thành công → Redirect SCR-03a1-002 (lớp vừa đăng ký)
+    → Hủy → Đóng modal
+```
+
+### 6. Business Rules
+- Chỉ hiển thị lớp đang trong thời hạn mở đăng ký
+- Không hiển thị lớp học sinh đã đăng ký (hoặc hiện badge "Đã đăng ký")
+- Kiểm tra số lượng học sinh tối đa trước khi cho đăng ký
+
+### 7. API chính
+| Method | Endpoint                       | Mô tả                         |
+|--------|--------------------------------|-------------------------------|
+| GET    | `/api/classes/open`            | Danh sách lớp mở đăng ký      |
+| POST   | `/api/enrollments`             | Đăng ký lớp học               |
+
+---
+
+## SCR-03a1-002: Xem cấu trúc nội dung lớp học
+
+### 1. Mô tả
+Sau khi vào lớp, học sinh thấy toàn bộ cấu trúc nội dung dạng **cây phân cấp** (Sidebar trái) và **vùng nội dung** (Content area phải). Mỗi nút cây hiển thị trạng thái học tập (chưa học / đang học / hoàn thành) kèm điều kiện mở khóa nếu có.
+
+### 2. Actors
+- **Chính:** Học sinh đã đăng ký lớp, có quyền xem nội dung
+
+### 3. ASCII Wireframe
+
+```
+╔══════════════════════════════════════════════════════════════════════════╗
+║  LOGO   [Trang chủ] [Lớp học ●] ...              👤 Nguyễn Văn A  ▼    ║
+╠══════════════════════════════════════════════════════════════════════════╣
+║  Toán 10 – HK1           [Giới thiệu] [Nội dung●] [Kết quả] [Thông báo]║
+╠═══════════════════════╦══════════════════════════════════════════════════╣
+║  SIDEBAR – Cây nội dung║  CONTENT AREA                                  ║
+║  ─────────────────────║  ─────────────────────────────────────────────  ║
+║  ▼ Module 1: Đại số    ║  📖 Bài 1.1: Hàm số bậc nhất                  ║
+║    ✅ Bài 1.1 Hàm số  ║                                                  ║
+║    ✅ Bài 1.2 Phương  ║  [Loại: Video SCORM]  [Thời gian: 45 phút]      ║
+║    🔵 Bài 1.3 Bất PT  ║                                                  ║
+║    🔒 Bài 1.4 (Khóa)  ║  ┌────────────────────────────────────────────┐║
+║                        ║  │  ▶  Player / SCORM / Tài liệu             │║
+║  ▶ Module 2: Hình học  ║  │                                            │║
+║    ○ Bài 2.1           ║  │         [Nội dung hiển thị tại đây]        │║
+║    ○ Bài 2.2           ║  │                                            │║
+║    ○ Bài 2.3           ║  └────────────────────────────────────────────┘║
+║                        ║                                                  ║
+║  ▶ Module 3: Thống kê  ║  Trạng thái: 🔵 Đang học  │ Tiến độ: 65%      ║
+║    ○ Bài 3.1           ║                                                  ║
+║    ...                 ║  [◀ Bài trước]         [Bài tiếp theo ▶]       ║
+║  ─────────────────────║                                                  ║
+║  Tiến độ lớp: ████░ 65%║                                                  ║
+╚═══════════════════════╩══════════════════════════════════════════════════╝
+
+Chú thích icon: ✅ Hoàn thành  🔵 Đang học  ○ Chưa học  🔒 Bị khóa
+```
+
+### 4. Components chính
+- **Tab bar lớp học:** Giới thiệu / Nội dung / Kết quả / Thông báo
+- **Sidebar cây nội dung:** Module → Bài học, icon trạng thái, expand/collapse
+- **Progress bar tổng:** % tiến độ toàn lớp
+- **Content area:** player/SCORM/tài liệu embed, tên bài, loại, thời gian
+- **Nút điều hướng:** Bài trước / Bài tiếp theo
+
+### 5. Flow điều hướng
+```
+Danh sách lớp → Click vào lớp → SCR-03a1-002 (tab Nội dung mặc định)
+  → Click bài trong sidebar → Load nội dung bài vào Content area
+  → Click tab [Giới thiệu] → SCR-03a1-003
+  → Click tab [Kết quả] → SCR-03a1-004
+  → Click tab [Thông báo] → SCR-03a1-006
+```
+
+### 6. Business Rules
+- Bài bị khóa (🔒): không cho click nếu chưa đáp ứng điều kiện tiên quyết
+- Trạng thái học tập cập nhật real-time từ dữ liệu SCORM / tracking
+- Thanh tiến độ tính theo số bài hoàn thành / tổng số bài
+- Sidebar collapse được trên màn hình nhỏ (responsive)
+
+### 7. API chính
+| Method | Endpoint                                  | Mô tả                            |
+|--------|-------------------------------------------|----------------------------------|
+| GET    | `/api/classes/{id}/structure`             | Cây cấu trúc nội dung lớp        |
+| GET    | `/api/classes/{id}/progress`              | Trạng thái học từng bài          |
+| GET    | `/api/classes/{id}/contents/{contentId}`  | Nội dung bài học cụ thể          |
+
+---
+
+## SCR-03a1-003: Xem thông tin giới thiệu lớp học
+
+### 1. Mô tả
+Tab **Giới thiệu** trong trang lớp học, hiển thị tổng quan: mô tả lớp, thông tin giáo viên, thời hạn, mục tiêu, yêu cầu đầu vào.
+
+### 2. Actors
+- **Chính:** Học sinh có quyền xem thông tin lớp (đã đăng ký hoặc chưa)
+
+### 3. ASCII Wireframe
+
+```
+╔══════════════════════════════════════════════════════════════════════════╗
+║  LOGO   [Trang chủ] [Lớp học ●] ...              👤 Nguyễn Văn A  ▼    ║
+╠══════════════════════════════════════════════════════════════════════════╣
+║  Toán 10 – HK1      [Giới thiệu●] [Nội dung] [Kết quả] [Thông báo]     ║
+╠══════════════════════════════════════════════════════════════════════════╣
+║                                                                          ║
+║  ┌────────────────────────────┐  ┌──────────────────────────────────┐   ║
+║  │  🖼 Banner/Ảnh lớp học    │  │  📌 Thông tin nhanh              │   ║
+║  │                            │  │  Giáo viên:  Trần Minh A         │   ║
+║  │   [Toán 10 – HK1]          │  │  Thời hạn:   01/01 – 31/05/2026  │   ║
+║  └────────────────────────────┘  │  Số học viên: 32                 │   ║
+║                                  │  Ngôn ngữ:   Tiếng Việt          │   ║
+║  📝 Mô tả lớp học                │  Trạng thái: 🟢 Đang diễn ra     │   ║
+║  ──────────────────────────────  └──────────────────────────────────┘   ║
+║  Lớp học cung cấp kiến thức đại                                          ║
+║  số và hình học lớp 10, bao gồm  🎯 Mục tiêu học tập                    ║
+║  các chủ đề: hàm số, phương      ──────────────────────────────────      ║
+║  trình, bất phương trình...      • Nắm vững kiến thức Toán 10            ║
+║                                  • Giải thành thạo các dạng bài          ║
+║                                  • Chuẩn bị tốt cho kỳ thi HK1          ║
+║                                                                          ║
+║  📋 Yêu cầu đầu vào                                                      ║
+║  • Đã hoàn thành chương trình Toán 9                                     ║
+║                                                                          ║
+╚══════════════════════════════════════════════════════════════════════════╝
+```
+
+### 4. Components chính
+- **Tab bar lớp học:** Giới thiệu (active) / Nội dung / Kết quả / Thông báo
+- **Banner lớp học:** ảnh hoặc gradient + tên lớp
+- **Thông tin nhanh:** card bên phải – giáo viên, thời hạn, số HV, trạng thái
+- **Mô tả:** rich text nội dung giới thiệu
+- **Mục tiêu học tập** + **Yêu cầu đầu vào**
+
+### 5. Flow điều hướng
+```
+Tab [Giới thiệu] → SCR-03a1-003
+  → Click tab [Nội dung] → SCR-03a1-002
+  → Click tab [Kết quả] → SCR-03a1-004
+```
+
+### 6. Business Rules
+- Dữ liệu giới thiệu do GV/Admin cấu hình; hiển thị read-only với học sinh
+- Cả học sinh chưa đăng ký vẫn có thể xem nếu lớp không bị ẩn
+
+### 7. API chính
+| Method | Endpoint                        | Mô tả                          |
+|--------|---------------------------------|--------------------------------|
+| GET    | `/api/classes/{id}/info`        | Thông tin giới thiệu lớp học   |
+
+---
+
+## SCR-03a1-004: Xem tổng quan kết quả học tập
+
+### 1. Mô tả
+Tab **Kết quả** trong lớp học. Tổng hợp trên một màn hình: thông tin cá nhân, trạng thái hoàn thành lớp, tổng thời gian học / yêu cầu, tổng điểm, số lượt xem, và bảng chi tiết trạng thái + điều kiện từng nội dung.
+
+### 2. Actors
+- **Chính:** Học sinh có quyền xem kết quả học tập
+
+### 3. ASCII Wireframe
+
+```
+╔══════════════════════════════════════════════════════════════════════════╗
+║  LOGO   [Trang chủ] [Lớp học ●] ...              👤 Nguyễn Văn A  ▼    ║
+╠══════════════════════════════════════════════════════════════════════════╣
+║  Toán 10 – HK1       [Giới thiệu] [Nội dung] [Kết quả●] [Thông báo]    ║
+╠══════════════════════════════════════════════════════════════════════════╣
+║                                                                          ║
+║  👤 THÔNG TIN HỌC VIÊN                                                   ║
+║  ┌──────────────────────────────────────────────────────────────────┐   ║
+║  │  [Avatar]  Nguyễn Văn A  |  Mã HV: HV001  |  Lớp: 10A1          │   ║
+║  └──────────────────────────────────────────────────────────────────┘   ║
+║                                                                          ║
+║  📊 TỔNG QUAN KẾT QUẢ                                                    ║
+║  ┌─────────────────┐ ┌─────────────────┐ ┌────────────┐ ┌───────────┐  ║
+║  │ Hoàn thành lớp  │ │ Thời gian học   │ │ Tổng điểm  │ │ Lượt xem  │  ║
+║  │   🟢 Đạt       │ │  8h30 / 10h YC  │ │   850 điểm │ │    47     │  ║
+║  └─────────────────┘ └─────────────────┘ └────────────┘ └───────────┘  ║
+║                                                                          ║
+║  📋 CHI TIẾT TỪNG NỘI DUNG                                               ║
+║  ┌────────────────────────────────────────────────────────────────────┐  ║
+║  │ Tên nội dung       │ Hoàn thành │ T.Gian │ Lượt xem │ Điều kiện  │  ║
+║  ├────────────────────┼────────────┼────────┼──────────┼────────────┤  ║
+║  │ Bài 1.1 Hàm số    │ ✅ Đạt     │ 45p    │    5     │ Không      │  ║
+║  │ Bài 1.2 Phương PT │ ✅ Đạt     │ 60p    │    3     │ Bài 1.1    │  ║
+║  │ Bài 1.3 Bất PT    │ 🔵 Đang học│ 20p    │    2     │ Bài 1.2    │  ║
+║  │ Bài 1.4 Hệ PT     │ 🔒 Khóa   │  -     │    0     │ Bài 1.3    │  ║
+║  └────────────────────────────────────────────────────────────────────┘  ║
+║                                          [Xuất báo cáo PDF]              ║
+╚══════════════════════════════════════════════════════════════════════════╝
+```
+
+### 4. Components chính
+- **Card thông tin HV:** avatar, tên, mã HV, lớp
+- **4 KPI cards:** trạng thái hoàn thành, thời gian học/yêu cầu, tổng điểm, lượt xem
+- **Bảng chi tiết nội dung:** tên bài, trạng thái hoàn thành, thời gian, lượt xem, điều kiện yêu cầu
+- **Nút Xuất PDF** (tùy chọn)
+
+### 5. Flow điều hướng
+```
+Tab [Kết quả] → SCR-03a1-004
+  → Click tên nội dung → Điều hướng tới SCR-03a1-002 (mở bài đó)
+  → Click [Xem lịch sử truy cập] → SCR-03a1-005
+```
+
+### 6. Business Rules
+- **Hoàn thành lớp:** dựa trên % nội dung hoàn thành + điều kiện do GV cấu hình
+- **Thời gian yêu cầu:** so sánh tổng thời gian thực tế vs. ngưỡng tối thiểu lớp
+- **Bài bị khóa:** hiển thị tên điều kiện tiên quyết cần hoàn thành
+- Điểm tổng hợp từ tất cả hoạt động có điểm (bài tập, bài kiểm tra) trong lớp
+
+### 7. API chính
+| Method | Endpoint                                    | Mô tả                              |
+|--------|---------------------------------------------|------------------------------------|
+| GET    | `/api/classes/{id}/my-result`               | Tổng quan kết quả học tập HV       |
+| GET    | `/api/classes/{id}/my-result/contents`      | Chi tiết từng nội dung             |
+
+---
+
+## SCR-03a1-005: Xem chi tiết lịch sử truy cập lớp học
+
+### 1. Mô tả
+Màn hình log chi tiết từng **phiên truy cập** của học sinh trong lớp học: thời điểm vào, nội dung đã xem, thời gian mỗi phiên. Hỗ trợ lọc theo ngày.
+
+### 2. Actors
+- **Chính:** Học sinh có quyền xem kết quả học tập; hệ thống đã ghi log
+
+### 3. ASCII Wireframe
+
+```
+╔══════════════════════════════════════════════════════════════════════════╗
+║  LOGO   [Trang chủ] [Lớp học ●] ...              👤 Nguyễn Văn A  ▼    ║
+╠══════════════════════════════════════════════════════════════════════════╣
+║  Toán 10 – HK1       [Giới thiệu] [Nội dung] [Kết quả●] [Thông báo]    ║
+╠══════════════════════════════════════════════════════════════════════════╣
+║                                                                          ║
+║  🕐 Lịch sử truy cập lớp học         [← Quay lại Tổng quan]            ║
+║                                                                          ║
+║  Lọc: Từ [📅 01/03/2026]  đến [📅 11/03/2026]   [Áp dụng]              ║
+║                                                                          ║
+║ ┌──────────────────────────────────────────────────────────────────────┐ ║
+║ │ #  │ Thời gian vào      │ Nội dung truy cập       │ Thời gian học  │ ║
+║ ├────┼────────────────────┼─────────────────────────┼────────────────┤ ║
+║ │ 1  │ 11/03/2026 08:15   │ Bài 1.3 Bất PT          │ 25 phút        │ ║
+║ │ 2  │ 10/03/2026 20:30   │ Bài 1.2 Phương trình    │ 40 phút        │ ║
+║ │ 3  │ 10/03/2026 14:10   │ Bài 1.1 Hàm số          │ 45 phút        │ ║
+║ │ 4  │ 09/03/2026 19:45   │ Bài 1.1 Hàm số          │ 20 phút        │ ║
+║ │ 5  │ 08/03/2026 21:00   │ Giới thiệu lớp học      │ 5 phút         │ ║
+║ └──────────────────────────────────────────────────────────────────────┘ ║
+║                                                                          ║
+║  Tổng: 12 phiên  │  Tổng thời gian: 8 giờ 30 phút                       ║
+║  [< Trước]  1  2  [Sau >]           Hiển thị [▼10] / trang              ║
+║                                                                          ║
+╚══════════════════════════════════════════════════════════════════════════╝
+```
+
+### 4. Components chính
+- **Bộ lọc ngày:** date range picker (từ – đến)
+- **Bảng log:** STT, thời điểm vào, nội dung, thời gian phiên học
+- **Tổng kết:** số phiên, tổng thời gian
+- **Phân trang**
+- **Breadcrumb / nút quay lại** Tổng quan kết quả
+
+### 5. Flow điều hướng
+```
+SCR-03a1-004 → Click [Xem lịch sử] → SCR-03a1-005
+  → Chọn khoảng ngày → Lọc lại danh sách
+  → Click [Quay lại] → SCR-03a1-004
+```
+
+### 6. Business Rules
+- Dữ liệu log do hệ thống ghi nhận tự động khi HV truy cập nội dung
+- Mỗi dòng = một phiên truy cập (từ lúc mở đến lúc thoát/hết thời gian idle)
+- Học sinh chỉ xem được log của chính mình
+
+### 7. API chính
+| Method | Endpoint                                  | Mô tả                               |
+|--------|-------------------------------------------|-------------------------------------|
+| GET    | `/api/classes/{id}/my-access-history`     | Lịch sử truy cập (hỗ trợ lọc ngày) |
+
+---
+
+## SCR-03a1-006: Xem thông báo trong lớp học
+
+### 1. Mô tả
+Tab **Thông báo** trong trang lớp học. Hiển thị danh sách thông báo do GV/Admin đăng. Học sinh click để xem chi tiết; hệ thống cập nhật trạng thái đã đọc.
+
+### 2. Actors
+- **Chính:** Học sinh có quyền xem thông báo lớp học
+- **Hệ thống:** Cập nhật trạng thái đã đọc
+
+### 3. ASCII Wireframe
+
+```
+╔══════════════════════════════════════════════════════════════════════════╗
+║  LOGO   [Trang chủ] [Lớp học ●] ...              👤 Nguyễn Văn A  ▼    ║
+╠══════════════════════════════════════════════════════════════════════════╣
+║  Toán 10 – HK1      [Giới thiệu] [Nội dung] [Kết quả] [Thông báo● 3]   ║
+╠══════════════════════════════════════════════════════════════════════════╣
+║                                                                          ║
+║  🔔 Thông báo lớp học                                                    ║
+║  ─────────────────────────────────────────────────────────────────────  ║
+║                                                                          ║
+║  ┌──────────────────────────────────────────────────────────────────┐   ║
+║  │ 🔴 [Lịch kiểm tra giữa kỳ – cập nhật mới]                       │   ║
+║  │     👤 Trần Minh A (GV)   •   10/03/2026 09:00   •  Chưa đọc    │   ║
+║  │     Lịch kiểm tra giữa kỳ đã được dời sang ngày 20/03...         │   ║
+║  └──────────────────────────────────────────────────────────────────┘   ║
+║                                                                          ║
+║  ┌──────────────────────────────────────────────────────────────────┐   ║
+║  │ 🔴 [Tài liệu bổ sung Chương 2]                                   │   ║
+║  │     👤 Trần Minh A (GV)   •   08/03/2026 14:30   •  Chưa đọc    │   ║
+║  │     Các em tải tài liệu bổ sung tại đây: [link]...               │   ║
+║  └──────────────────────────────────────────────────────────────────┘   ║
+║                                                                          ║
+║  ┌──────────────────────────────────────────────────────────────────┐   ║
+║  │ ⚪ [Chào mừng đến với lớp học Toán 10 – HK1]                     │   ║
+║  │     👤 Trần Minh A (GV)   •   01/01/2026 08:00   •  Đã đọc      │   ║
+║  │     Chào các em, đây là lớp học Toán 10 học kỳ 1...              │   ║
+║  └──────────────────────────────────────────────────────────────────┘   ║
+║                                                                          ║
+║  [< Trước]  1  [Sau >]                                                   ║
+╚══════════════════════════════════════════════════════════════════════════╝
+
+── Chi tiết thông báo (panel hoặc trang riêng) ─────────────────────
+│  🔔 Lịch kiểm tra giữa kỳ – cập nhật mới                        │
+│  Người đăng: Trần Minh A (GV)  │  10/03/2026 09:00              │
+│  ─────────────────────────────────────────────────              │
+│  Lịch kiểm tra giữa kỳ đã được dời sang ngày 20/03/2026.        │
+│  Địa điểm: Phòng 203. Mang theo đầy đủ dụng cụ học tập.         │
+│                                                                  │
+│  [Đính kèm: lich_kiem_tra.pdf  📎]                              │
+│                                          [← Quay lại danh sách] │
+─────────────────────────────────────────────────────────────────────
+```
+
+### 4. Components chính
+- **Tab bar:** tab Thông báo có badge số chưa đọc
+- **Danh sách thông báo:** card mỗi thông báo – icon đọc/chưa đọc, tiêu đề, người đăng, ngày, trích đoạn
+- **Chi tiết thông báo:** panel slide-in hoặc trang riêng – nội dung đầy đủ, file đính kèm
+- **Phân trang**
+
+### 5. Flow điều hướng
+```
+Tab [Thông báo] → SCR-03a1-006 (danh sách)
+  → Click thông báo → Hiển thị chi tiết (panel/trang)
+    → Hệ thống cập nhật trạng thái "Đã đọc" tự động
+    → Click [Quay lại] → Danh sách (badge số giảm)
+```
+
+### 6. Business Rules
+- Badge số thông báo chưa đọc hiển thị trên tab; tự giảm khi HV mở thông báo
+- Trạng thái đọc là per-user (mỗi HV có trạng thái riêng)
+- GV/Admin mới có quyền đăng thông báo; HV chỉ đọc
+- Thông báo sắp xếp theo thời gian đăng giảm dần (mới nhất trên cùng)
+
+### 7. API chính
+| Method | Endpoint                                        | Mô tả                               |
+|--------|-------------------------------------------------|-------------------------------------|
+| GET    | `/api/classes/{id}/announcements`               | Danh sách thông báo lớp học         |
+| GET    | `/api/classes/{id}/announcements/{annId}`       | Chi tiết thông báo                  |
+| PUT    | `/api/classes/{id}/announcements/{annId}/read`  | Đánh dấu đã đọc                    |
+===
+---
+title: "WF-03a2: Học tập – Bài tập & Thảo luận (Người học)"
+cluster: "Learning - Student / Assignment & Discussion"
+updated: 2026-03-11
+---
+
+# WF-03a2: Học tập – Bài tập & Thảo luận (Người học)
+
+> **Phạm vi:** Các màn hình người học tác động trực tiếp trong lớp học – làm và nộp bài tập, quản lý thảo luận (tìm kiếm, thêm, sửa, xóa, phản hồi).
+
+---
+
+## Mục lục màn hình
+
+| Mã             | Tên màn hình                              | Ghi chú                                    |
+|----------------|-------------------------------------------|--------------------------------------------|
+| SCR-03a2-001   | Danh sách bài tập của lớp học             | Xem, lọc trạng thái, chọn bài tập         |
+| SCR-03a2-002   | Chi tiết bài tập & Nộp bài               | Xem đề, quản lý file đính kèm, nộp bài    |
+| SCR-03a2-003   | Kết quả / Trạng thái sau nộp bài          | Điểm số, nhận xét, file đã nộp            |
+| SCR-03a2-004   | Danh sách thảo luận + Tìm kiếm            | Tìm theo từ khóa, lọc theo nội dung lớp   |
+| SCR-03a2-005   | Thêm mới thảo luận                        | Form tạo bài thảo luận                     |
+| SCR-03a2-006   | Chỉnh sửa thảo luận                       | Form sửa bài thảo luận của chính mình     |
+| SCR-03a2-007   | Xóa thảo luận (modal xác nhận)            | Dialog xác nhận trước khi xóa             |
+| SCR-03a2-008   | Chi tiết thảo luận & Phản hồi             | Xem thread, nhập & gửi phản hồi           |
+
+---
+
+## SCR-03a2-001: Danh sách bài tập của lớp học
+
+### 1. Mô tả
+Học sinh truy cập tab **"Bài tập"** trong lớp học để xem toàn bộ bài tập được giao. Danh sách hiển thị tiêu đề, hạn nộp, trạng thái nộp bài. Hỗ trợ lọc theo trạng thái.
+
+### 2. Actors
+- **Chính:** Học sinh (HV) đã đăng nhập, đã tham gia lớp học
+- **Hệ thống:** Backend kiểm tra quyền và truy xuất danh sách bài tập theo lớp
+
+### 3. ASCII Wireframe
+
+```
+╔══════════════════════════════════════════════════════════════════════╗
+║  LOGO    [Trang chủ]  [Lớp học ●]  [Kết quả]       👤 Nguyễn Văn A ║
+╠══════════════════════════════════════════════════════════════════════╣
+║  Lớp học > Toán 10 – HK1 > Bài tập                                  ║
+║                                                                      ║
+║  [Nội dung] [Bài tập ●] [Thảo luận] [Thành viên] [Kết quả]          ║
+╠══════════════════════════════════════════════════════════════════════╣
+║                                                                      ║
+║  📋 Bài tập của lớp                                                  ║
+║                                                                      ║
+║  Lọc: [▼ Tất cả ] [▼ Chưa nộp ] [▼ Đã nộp ] [▼ Quá hạn ]           ║
+║                                                                      ║
+║ ┌────────────────────────────────────────────────────────────────┐   ║
+║ │ STT │ Tiêu đề bài tập        │ Hạn nộp      │ Trạng thái      │   ║
+║ ├─────┼────────────────────────┼──────────────┼─────────────────┤   ║
+║ │  1  │ BT chương 1 – Đại số  │ 15/03/2026   │ 🟡 Chưa nộp    │   ║
+║ ├─────┼────────────────────────┼──────────────┼─────────────────┤   ║
+║ │  2  │ BT chương 2 – Hình học │ 10/03/2026   │ ✅ Đã nộp      │   ║
+║ ├─────┼────────────────────────┼──────────────┼─────────────────┤   ║
+║ │  3  │ Kiểm tra 15 phút       │ 05/03/2026   │ 🔴 Quá hạn     │   ║
+║ └────────────────────────────────────────────────────────────────┘   ║
+║                                                                      ║
+║  < 1  2  3 >                                                         ║
+╚══════════════════════════════════════════════════════════════════════╝
+```
+
+### 4. Components chính
+- **Tab navigation:** Nội dung / Bài tập / Thảo luận / Thành viên / Kết quả
+- **Filter bar:** Dropdown lọc trạng thái (Tất cả / Chưa nộp / Đã nộp / Quá hạn)
+- **Bảng danh sách:** STT, tiêu đề (link), hạn nộp, badge trạng thái
+- **Phân trang:** Previous / page numbers / Next
+
+### 5. Flow điều hướng
+- Click tên bài tập → `SCR-03a2-002` (Chi tiết bài tập)
+- Bài đã có điểm → `SCR-03a2-003` (Kết quả)
+
+### 6. Business rules
+- Chỉ hiển thị bài tập thuộc lớp học học sinh đang tham gia.
+- Trạng thái **Quá hạn** không cho phép nộp mới; vẫn xem được chi tiết.
+- Badge trạng thái: Chưa nộp (vàng) / Đã nộp (xanh) / Quá hạn (đỏ) / Đã chấm (xanh + điểm).
+
+### 7. API chính
+| Method | Endpoint                                      | Mô tả                         |
+|--------|-----------------------------------------------|-------------------------------|
+| GET    | `/api/classes/{classId}/assignments`          | Danh sách bài tập của lớp     |
+
+---
+
+## SCR-03a2-002: Chi tiết bài tập & Nộp bài
+
+### 1. Mô tả
+Học sinh xem đề bài, tải file đính kèm của giáo viên, tải lên/xóa file bài làm và nộp bài. Nếu bài chưa nộp và còn hạn: hiển thị khu vực nộp bài. Nếu đã nộp: hiển thị thông tin đã nộp + nút "Xem kết quả".
+
+### 2. Actors
+- **Chính:** Học sinh (HV)
+- **Hệ thống:** Kiểm tra hạn nộp, lưu file, cập nhật trạng thái
+
+### 3. ASCII Wireframe
+
+```
+╔══════════════════════════════════════════════════════════════════════╗
+║  LOGO    [Trang chủ]  [Lớp học ●]                   👤 Nguyễn Văn A ║
+╠══════════════════════════════════════════════════════════════════════╣
+║  Lớp học > Toán 10 > Bài tập > BT chương 1 – Đại số                 ║
+╠══════════════════════════════════════════════════════════════════════╣
+║                                                                      ║
+║  📄 BT chương 1 – Đại số                     🟡 Chưa nộp            ║
+║  ─────────────────────────────────────────────────────────          ║
+║  Hạn nộp: 15/03/2026 23:59    Điểm tối đa: 10                       ║
+║                                                                      ║
+║  ┌─────────────────────────────────────────────────────────────┐    ║
+║  │ MÔ TẢ BÀI TẬP                                               │    ║
+║  │ Hoàn thành các bài tập từ trang 12–15 sách giáo khoa...     │    ║
+║  └─────────────────────────────────────────────────────────────┘    ║
+║                                                                      ║
+║  📎 File đính kèm của giáo viên                                      ║
+║  ┌───────────────────────────────────────────────────┐              ║
+║  │  📄 de_bai_chuong1.pdf              [⬇ Tải về]   │              ║
+║  └───────────────────────────────────────────────────┘              ║
+║                                                                      ║
+║  📤 Bài làm của tôi                                                  ║
+║  ┌───────────────────────────────────────────────────┐              ║
+║  │  📄 bai_lam_chuong1.pdf    [✕ Xóa]               │              ║
+║  │  ─────────────────────────────────────────────    │              ║
+║  │  [⊕ Tải lên tệp đính kèm]                         │              ║
+║  └───────────────────────────────────────────────────┘              ║
+║                                                                      ║
+║  Nhận xét của học sinh: (tuỳ chọn)                                   ║
+║  ┌───────────────────────────────────────────────────┐              ║
+║  │ Gõ nhận xét...                                    │              ║
+║  └───────────────────────────────────────────────────┘              ║
+║                                                                      ║
+║                              [ Nộp bài ]                             ║
+╚══════════════════════════════════════════════════════════════════════╝
+```
+
+### 4. Components chính
+- **Header bài tập:** Tiêu đề, badge trạng thái, hạn nộp, điểm tối đa
+- **Mô tả bài tập:** Rich text hiển thị đề bài
+- **File đính kèm GV:** Danh sách file + nút tải về từng file
+- **Khu vực bài làm:** Danh sách file đã tải + nút Xóa từng file + nút Tải lên thêm
+- **Textarea nhận xét:** Tuỳ chọn, giới hạn ký tự
+- **Nút Nộp bài:** Disabled khi quá hạn hoặc đã nộp
+
+### 5. Flow điều hướng
+- Click `⬇ Tải về` → download file trực tiếp
+- Click `⊕ Tải lên` → popup/modal upload file → cập nhật danh sách
+- Click `✕ Xóa` file → modal xác nhận → xóa file khỏi danh sách
+- Click `Nộp bài` → modal xác nhận → nộp thành công → reload sang trạng thái "Đã nộp"
+- Nếu đã nộp → hiển thị `[Xem kết quả]` → `SCR-03a2-003`
+
+### 6. Business rules
+- Chỉ tải lên được khi bài **chưa nộp** và **còn hạn**.
+- Định dạng file hợp lệ: pdf, doc, docx, jpg, png, zip (giới hạn theo cấu hình hệ thống).
+- Sau khi nộp bài: trạng thái chuyển "Đã nộp", ghi nhận timestamp nộp.
+- Quá hạn: ẩn khu vực nộp bài, chỉ xem mô tả và file GV.
+
+### 7. API chính
+| Method | Endpoint                                                        | Mô tả                           |
+|--------|-----------------------------------------------------------------|---------------------------------|
+| GET    | `/api/classes/{classId}/assignments/{assignmentId}`             | Chi tiết bài tập                |
+| GET    | `/api/assignments/{assignmentId}/attachments/download/{fileId}` | Tải file đính kèm GV            |
+| POST   | `/api/assignments/{assignmentId}/submission/attachments`        | Tải lên file bài làm            |
+| DELETE | `/api/assignments/{assignmentId}/submission/attachments/{fileId}` | Xóa file bài làm              |
+| POST   | `/api/assignments/{assignmentId}/submit`                        | Nộp bài                         |
+
+---
+
+## SCR-03a2-003: Kết quả / Trạng thái sau nộp bài
+
+### 1. Mô tả
+Hiển thị thông tin sau khi nộp bài: thời gian nộp, file đã nộp, điểm số (nếu đã chấm) và nhận xét của giáo viên.
+
+### 2. Actors
+- **Chính:** Học sinh (HV)
+- **Hệ thống:** Truy xuất submission và kết quả chấm điểm
+
+### 3. ASCII Wireframe
+
+```
+╔══════════════════════════════════════════════════════════════════════╗
+║  LOGO    [Trang chủ]  [Lớp học ●]                   👤 Nguyễn Văn A ║
+╠══════════════════════════════════════════════════════════════════════╣
+║  Lớp học > Toán 10 > Bài tập > BT chương 2 – Hình học               ║
+╠══════════════════════════════════════════════════════════════════════╣
+║                                                                      ║
+║  📄 BT chương 2 – Hình học                   ✅ Đã nộp               ║
+║  Hạn nộp: 10/03/2026 23:59   Nộp lúc: 09/03/2026 21:34              ║
+║                                                                      ║
+║  ┌───────────────────────────────────────────┐                      ║
+║  │ KẾT QUẢ CHẤM ĐIỂM                        │                      ║
+║  │                                           │                      ║
+║  │  Điểm số:    8.5 / 10                     │                      ║
+║  │  Nhận xét:   Bài làm tốt, cần trình bày   │                      ║
+║  │              rõ hơn ở câu 3.              │                      ║
+║  └───────────────────────────────────────────┘                      ║
+║                                                                      ║
+║  📎 File bài làm đã nộp                                              ║
+║  ┌───────────────────────────────────────────┐                      ║
+║  │  📄 bai_lam_chuong2.pdf    [⬇ Tải về]    │                      ║
+║  └───────────────────────────────────────────┘                      ║
+║                                                                      ║
+║                      [ ← Quay lại danh sách ]                        ║
+╚══════════════════════════════════════════════════════════════════════╝
+```
+
+### 4. Components chính
+- **Header:** Tiêu đề bài tập, badge "Đã nộp", thời gian nộp
+- **Card kết quả:** Điểm số / điểm tối đa, nhận xét GV (ẩn nếu chưa chấm)
+- **File đã nộp:** Danh sách file + nút tải lại
+- **Nút quay lại:** Về danh sách bài tập
+
+### 5. Flow điều hướng
+- `← Quay lại` → `SCR-03a2-001`
+- Nếu chưa chấm: hiển thị "Đang chờ chấm điểm"
+
+### 6. Business rules
+- Nếu chưa có điểm: ẩn phần điểm số & nhận xét, hiển thị badge "Đang chờ chấm".
+- File đã nộp chỉ xem/tải, không chỉnh sửa.
+
+### 7. API chính
+| Method | Endpoint                                                      | Mô tả                         |
+|--------|---------------------------------------------------------------|-------------------------------|
+| GET    | `/api/assignments/{assignmentId}/submission`                  | Thông tin bài đã nộp + điểm   |
+
+---
+
+## SCR-03a2-004: Danh sách thảo luận + Tìm kiếm
+
+### 1. Mô tả
+Học sinh truy cập tab **"Thảo luận"** trong lớp học. Tìm kiếm thảo luận theo từ khóa hoặc lọc theo nội dung/chủ đề của lớp. Từ đây có thể tạo mới hoặc chọn bài để đọc/phản hồi/sửa/xóa.
+
+### 2. Actors
+- **Chính:** Học sinh (HV)
+- **Hệ thống:** Tìm kiếm full-text, lọc theo nội dung lớp học
+
+### 3. ASCII Wireframe
+
+```
+╔══════════════════════════════════════════════════════════════════════╗
+║  LOGO    [Trang chủ]  [Lớp học ●]                   👤 Nguyễn Văn A ║
+╠══════════════════════════════════════════════════════════════════════╣
+║  [Nội dung] [Bài tập] [Thảo luận ●] [Thành viên] [Kết quả]          ║
+╠══════════════════════════════════════════════════════════════════════╣
+║                                                                      ║
+║  💬 Thảo luận                             [ + Thêm thảo luận ]       ║
+║                                                                      ║
+║  ┌──────────────────────────────────────────────────────────────┐   ║
+║  │ 🔍 [ Tìm kiếm theo từ khóa...                    ] [Tìm]    │   ║
+║  │                                                              │   ║
+║  │ Lọc theo nội dung: [▼ Tất cả nội dung ]                      │   ║
+║  └──────────────────────────────────────────────────────────────┘   ║
+║                                                                      ║
+║  ┌──────────────────────────────────────────────────────────────┐   ║
+║  │ 👤 Nguyễn Văn B  •  12/03/2026                               │   ║
+║  │ **Câu hỏi về bài 3 chương 1**                                │   ║
+║  │ Mình không hiểu phần chứng minh, bạn nào giải thích...       │   ║
+║  │ 🏷 Chương 1 – Đại số    💬 3 phản hồi          [Xem]         │   ║
+║  ├──────────────────────────────────────────────────────────────┤   ║
+║  │ 👤 Tôi (Nguyễn Văn A)  •  10/03/2026                        │   ║
+║  │ **Chia sẻ tài liệu ôn tập hình học**                         │   ║
+║  │ Mình tổng hợp lại các công thức...                           │   ║
+║  │ 🏷 Chương 2 – Hình học   💬 5 phản hồi  [Sửa] [Xóa] [Xem]   │   ║
+║  └──────────────────────────────────────────────────────────────┘   ║
+║                                                                      ║
+║  < 1  2 >                                                            ║
+╚══════════════════════════════════════════════════════════════════════╝
+```
+
+### 4. Components chính
+- **Tab navigation:** Thảo luận đang active
+- **Nút "+ Thêm thảo luận":** Góc phải tiêu đề
+- **Search bar:** Input từ khóa + nút Tìm
+- **Dropdown lọc nội dung:** Danh sách nội dung/chủ đề của lớp
+- **Card thảo luận:** Avatar, tên tác giả, ngày đăng, tiêu đề, excerpt, tag nội dung, số phản hồi, action buttons
+- **Action buttons:** Bài của mình → `[Sửa] [Xóa] [Xem]`; bài người khác → `[Xem]`
+
+### 5. Flow điều hướng
+- `+ Thêm thảo luận` → `SCR-03a2-005`
+- `[Xem]` → `SCR-03a2-008`
+- `[Sửa]` → `SCR-03a2-006`
+- `[Xóa]` → `SCR-03a2-007` (modal)
+
+### 6. Business rules
+- Tìm kiếm khớp với tiêu đề và nội dung bài thảo luận.
+- Lọc theo nội dung lớp: chỉ hiển thị thảo luận được gắn tag nội dung đó.
+- Nút Sửa/Xóa chỉ hiển thị với bài thảo luận do chính học sinh tạo.
+
+### 7. API chính
+| Method | Endpoint                                                              | Mô tả                         |
+|--------|-----------------------------------------------------------------------|-------------------------------|
+| GET    | `/api/classes/{classId}/discussions?keyword=&contentId=&page=`       | Danh sách + tìm kiếm + lọc    |
+| GET    | `/api/classes/{classId}/contents`                                     | Danh sách nội dung để lọc     |
+
+---
+
+## SCR-03a2-005: Thêm mới thảo luận
+
+### 1. Mô tả
+Form để học sinh tạo bài thảo luận mới trong lớp học. Bắt buộc nhập tiêu đề và nội dung; tuỳ chọn gắn tag nội dung lớp học.
+
+### 2. Actors
+- **Chính:** Học sinh (HV)
+- **Hệ thống:** Validate và lưu thảo luận
+
+### 3. ASCII Wireframe
+
+```
+╔══════════════════════════════════════════════════════════════════════╗
+║  LOGO    [Trang chủ]  [Lớp học ●]                   👤 Nguyễn Văn A ║
+╠══════════════════════════════════════════════════════════════════════╣
+║  Lớp học > Toán 10 > Thảo luận > Thêm mới                           ║
+╠══════════════════════════════════════════════════════════════════════╣
+║                                                                      ║
+║  💬 Thêm thảo luận mới                                               ║
+║                                                                      ║
+║  Tiêu đề *                                                           ║
+║  ┌────────────────────────────────────────────────────────────┐     ║
+║  │ Nhập tiêu đề thảo luận...                                  │     ║
+║  └────────────────────────────────────────────────────────────┘     ║
+║                                                                      ║
+║  Nội dung *                                                          ║
+║  ┌────────────────────────────────────────────────────────────┐     ║
+║  │ [B] [I] [U] [Link] [Img] [List]                            │     ║
+║  │ ─────────────────────────────────────────────────          │     ║
+║  │ Nhập nội dung thảo luận...                                 │     ║
+║  │                                                            │     ║
+║  └────────────────────────────────────────────────────────────┘     ║
+║                                                                      ║
+║  Gắn với nội dung lớp học (tuỳ chọn)                                 ║
+║  [▼ Chọn nội dung liên quan... ]                                      ║
+║                                                                      ║
+║              [ Hủy ]          [ Lưu thảo luận ]                      ║
+╚══════════════════════════════════════════════════════════════════════╝
+```
+
+### 4. Components chính
+- **Input Tiêu đề:** Text field, bắt buộc, placeholder gợi ý
+- **Rich-text Editor Nội dung:** Toolbar cơ bản (bold, italic, link, image, list), bắt buộc
+- **Dropdown tag nội dung:** Tuỳ chọn, gắn thảo luận với nội dung học cụ thể
+- **Nút Hủy / Lưu thảo luận**
+- **Inline error message:** Hiển thị ngay dưới field lỗi
+
+### 5. Flow điều hướng
+- `Hủy` → quay về `SCR-03a2-004`
+- `Lưu thảo luận` (valid) → lưu thành công → toast "Thêm thảo luận thành công" → về `SCR-03a2-004`
+- `Lưu thảo luận` (thiếu/sai) → hiện lỗi inline, giữ nguyên form
+
+### 6. Business rules
+- Tiêu đề và nội dung là bắt buộc; không được để trống.
+- Tiêu đề tối đa 255 ký tự.
+- Sau khi lưu thành công, bài thảo luận hiển thị ngay đầu danh sách (sắp xếp theo mới nhất).
+
+### 7. API chính
+| Method | Endpoint                                  | Mô tả                      |
+|--------|-------------------------------------------|----------------------------|
+| POST   | `/api/classes/{classId}/discussions`      | Tạo mới thảo luận           |
+
+---
+
+## SCR-03a2-006: Chỉnh sửa thảo luận
+
+### 1. Mô tả
+Form chỉnh sửa bài thảo luận mà học sinh đã tạo trước đó. Dữ liệu được pre-fill từ bài gốc; học sinh cập nhật và lưu lại.
+
+### 2. Actors
+- **Chính:** Học sinh (HV) – chỉ chủ bài thảo luận
+- **Hệ thống:** Validate và cập nhật bản ghi
+
+### 3. ASCII Wireframe
+
+```
+╔══════════════════════════════════════════════════════════════════════╗
+║  LOGO    [Trang chủ]  [Lớp học ●]                   👤 Nguyễn Văn A ║
+╠══════════════════════════════════════════════════════════════════════╣
+║  Lớp học > Toán 10 > Thảo luận > Chỉnh sửa                          ║
+╠══════════════════════════════════════════════════════════════════════╣
+║                                                                      ║
+║  ✏️  Chỉnh sửa thảo luận                                             ║
+║                                                                      ║
+║  Tiêu đề *                                                           ║
+║  ┌────────────────────────────────────────────────────────────┐     ║
+║  │ Chia sẻ tài liệu ôn tập hình học          ← pre-filled     │     ║
+║  └────────────────────────────────────────────────────────────┘     ║
+║                                                                      ║
+║  Nội dung *                                                          ║
+║  ┌────────────────────────────────────────────────────────────┐     ║
+║  │ [B] [I] [U] [Link] [Img] [List]                            │     ║
+║  │ ─────────────────────────────────────────────────          │     ║
+║  │ Mình tổng hợp lại các công thức...        ← pre-filled     │     ║
+║  └────────────────────────────────────────────────────────────┘     ║
+║                                                                      ║
+║  Gắn với nội dung lớp học                                            ║
+║  [▼ Chương 2 – Hình học ]                    ← pre-filled           ║
+║                                                                      ║
+║              [ Hủy ]          [ Lưu thay đổi ]                       ║
+╚══════════════════════════════════════════════════════════════════════╝
+```
+
+### 4. Components chính
+- Tương tự `SCR-03a2-005` nhưng các field được **pre-fill** với dữ liệu hiện tại
+- **Nút Lưu thay đổi** thay vì "Lưu thảo luận"
+
+### 5. Flow điều hướng
+- `Hủy` → quay về `SCR-03a2-004`
+- `Lưu thay đổi` (valid) → cập nhật thành công → toast "Cập nhật thành công" → về `SCR-03a2-004`
+- `Lưu thay đổi` (thiếu/sai) → hiện lỗi inline
+
+### 6. Business rules
+- Chỉ chủ bài thảo luận mới được chỉnh sửa; hệ thống kiểm tra quyền trước khi load form.
+- Nếu bài đã có phản hồi: vẫn cho phép sửa, hiển thị cảnh báo nhẹ "Bài đã có phản hồi".
+
+### 7. API chính
+| Method | Endpoint                                                  | Mô tả                        |
+|--------|-----------------------------------------------------------|------------------------------|
+| GET    | `/api/classes/{classId}/discussions/{discussionId}`       | Lấy dữ liệu pre-fill         |
+| PUT    | `/api/classes/{classId}/discussions/{discussionId}`       | Cập nhật thảo luận           |
+
+---
+
+## SCR-03a2-007: Xóa thảo luận (modal xác nhận)
+
+### 1. Mô tả
+Modal xác nhận khi học sinh chọn xóa bài thảo luận của mình. Hiển thị tên bài và cảnh báo hành động không thể hoàn tác.
+
+### 2. Actors
+- **Chính:** Học sinh (HV) – chỉ chủ bài thảo luận
+- **Hệ thống:** Kiểm tra ràng buộc và xóa bản ghi
+
+### 3. ASCII Wireframe
+
+```
+╔══════════════════════════════════════════════════════════════════════╗
+║  ... (Nền màn hình SCR-03a2-004 bị mờ) ...                          ║
+║                                                                      ║
+║           ┌─────────────────────────────────────────┐               ║
+║           │  🗑️  Xóa thảo luận                       │               ║
+║           │  ─────────────────────────────────────   │               ║
+║           │  Bạn có chắc muốn xóa thảo luận:         │               ║
+║           │                                          │               ║
+║           │  "Chia sẻ tài liệu ôn tập hình học"      │               ║
+║           │                                          │               ║
+║           │  ⚠️  Hành động này không thể hoàn tác.   │               ║
+║           │     Các phản hồi liên quan cũng bị xóa.  │               ║
+║           │                                          │               ║
+║           │        [ Hủy ]    [ Xác nhận xóa ]       │               ║
+║           └─────────────────────────────────────────┘               ║
+╚══════════════════════════════════════════════════════════════════════╝
+```
+
+### 4. Components chính
+- **Modal dialog:** Overlay nền mờ
+- **Tiêu đề bài cần xóa:** Hiển thị rõ để tránh nhầm
+- **Cảnh báo:** Không thể hoàn tác; phản hồi sẽ bị xóa theo
+- **Nút Hủy / Xác nhận xóa** (Xóa màu đỏ/destructive)
+
+### 5. Flow điều hướng
+- `Hủy` → đóng modal, giữ nguyên `SCR-03a2-004`
+- `Xác nhận xóa` → xóa thành công → toast "Đã xóa thảo luận" → cập nhật danh sách
+
+### 6. Business rules
+- Xóa thảo luận sẽ xóa cascade toàn bộ phản hồi liên quan.
+- Chỉ chủ bài được xóa; Backend validate lại quyền trước khi thực hiện.
+
+### 7. API chính
+| Method | Endpoint                                                  | Mô tả                    |
+|--------|-----------------------------------------------------------|--------------------------|
+| DELETE | `/api/classes/{classId}/discussions/{discussionId}`       | Xóa thảo luận            |
+
+---
+
+## SCR-03a2-008: Chi tiết thảo luận & Phản hồi
+
+### 1. Mô tả
+Trang xem đầy đủ nội dung một bài thảo luận và toàn bộ thread phản hồi. Học sinh có thể nhập và gửi phản hồi mới ở cuối trang.
+
+### 2. Actors
+- **Chính:** Học sinh (HV)
+- **Hệ thống:** Lấy nội dung thảo luận + danh sách phản hồi theo thứ tự thời gian; lưu phản hồi mới
+
+### 3. ASCII Wireframe
+
+```
+╔══════════════════════════════════════════════════════════════════════╗
+║  LOGO    [Trang chủ]  [Lớp học ●]                   👤 Nguyễn Văn A ║
+╠══════════════════════════════════════════════════════════════════════╣
+║  Lớp học > Toán 10 > Thảo luận > Chi tiết                           ║
+╠══════════════════════════════════════════════════════════════════════╣
+║                                                                      ║
+║  ← Quay lại thảo luận                                                ║
+║                                                                      ║
+║  ┌──────────────────────────────────────────────────────────────┐   ║
+║  │ 👤 Nguyễn Văn B  •  12/03/2026 14:20   🏷 Chương 1          │   ║
+║  │                                                              │   ║
+║  │ Câu hỏi về bài 3 chương 1                                    │   ║
+║  │ ────────────────────────────────────────────────────         │   ║
+║  │ Mình không hiểu phần chứng minh ở bài 3, trang 14.           │   ║
+║  │ Bạn nào có thể giải thích giúp mình không ạ?                 │   ║
+║  └──────────────────────────────────────────────────────────────┘   ║
+║                                                                      ║
+║  💬 3 phản hồi                                                       ║
+║  ──────────────────────────────────────────                          ║
+║  ┌──────────────────────────────────────────────────────────────┐   ║
+║  │ 👤 Trần Thị C  •  12/03/2026 15:00                           │   ║
+║  │ Bạn xem lại định lý Pytago nhé, áp dụng vào câu c là ra ạ.  │   ║
+║  ├──────────────────────────────────────────────────────────────┤   ║
+║  │ 👤 Nguyễn Văn B  •  12/03/2026 15:30                         │   ║
+║  │ Mình hiểu rồi, cảm ơn bạn Trần Thị C nhiều nhé!             │   ║
+║  ├──────────────────────────────────────────────────────────────┤   ║
+║  │ 👤 Tôi (Nguyễn Văn A)  •  12/03/2026 16:00    [Sửa] [Xóa]   │   ║
+║  │ Mình bổ sung thêm: công thức tổng quát là...                 │   ║
+║  └──────────────────────────────────────────────────────────────┘   ║
+║                                                                      ║
+║  ✏️  Phản hồi của tôi                                                ║
+║  ┌──────────────────────────────────────────────────────────────┐   ║
+║  │ Nhập nội dung phản hồi...                                    │   ║
+║  │                                                              │   ║
+║  └──────────────────────────────────────────────────────────────┘   ║
+║                                             [ Gửi phản hồi ]         ║
+╚══════════════════════════════════════════════════════════════════════╝
+```
+
+### 4. Components chính
+- **Nút ← Quay lại:** Về danh sách thảo luận
+- **Card bài gốc:** Avatar, tên tác giả, ngày giờ, tag nội dung, tiêu đề, nội dung đầy đủ
+- **Danh sách phản hồi:** Sắp xếp tăng dần theo thời gian; mỗi phản hồi có avatar, tên, giờ, nội dung
+- **Action phản hồi của tôi:** `[Sửa]` `[Xóa]` chỉ hiện với phản hồi của chính học sinh
+- **Textarea phản hồi:** Input nội dung, bắt buộc không trống
+- **Nút Gửi phản hồi:** Submit phản hồi mới
+
+### 5. Flow điều hướng
+- `← Quay lại` → `SCR-03a2-004`
+- `Gửi phản hồi` (valid) → append phản hồi mới vào cuối thread + clear textarea
+- `Gửi phản hồi` (trống) → hiện lỗi inline "Vui lòng nhập nội dung phản hồi"
+- `[Sửa]` phản hồi → inline edit hoặc mở modal sửa
+- `[Xóa]` phản hồi → modal xác nhận → xóa và cập nhật thread
+
+### 6. Business rules
+- Phản hồi hiển thị theo thứ tự thời gian tăng dần (mới nhất ở cuối).
+- Nội dung phản hồi bắt buộc không được để trống.
+- Chỉ chủ phản hồi mới được Sửa/Xóa phản hồi của mình.
+- Xóa phản hồi: chỉ xóa phản hồi đó, không ảnh hưởng thread khác.
+
+### 7. API chính
+| Method | Endpoint                                                                    | Mô tả                        |
+|--------|-----------------------------------------------------------------------------|------------------------------|
+| GET    | `/api/classes/{classId}/discussions/{discussionId}`                         | Chi tiết thảo luận + replies |
+| POST   | `/api/classes/{classId}/discussions/{discussionId}/replies`                 | Gửi phản hồi mới             |
+| PUT    | `/api/classes/{classId}/discussions/{discussionId}/replies/{replyId}`       | Sửa phản hồi                 |
+| DELETE | `/api/classes/{classId}/discussions/{discussionId}/replies/{replyId}`       | Xóa phản hồi                 |
+
+---
+
+## Tổng quan luồng điều hướng
+
+```
+SCR-03a2-001 (Danh sách BT)
+    │
+    ├──[click bài tập]──► SCR-03a2-002 (Chi tiết + Nộp bài)
+    │                           │
+    │                           └──[đã nộp / xem KQ]──► SCR-03a2-003 (Kết quả)
+    │
+    └──[tab Thảo luận]──► SCR-03a2-004 (Danh sách TL + Tìm kiếm)
+                                │
+                                ├──[+ Thêm]──────────► SCR-03a2-005 (Thêm TL)
+                                │
+                                ├──[Sửa]─────────────► SCR-03a2-006 (Sửa TL)
+                                │
+                                ├──[Xóa]─────────────► SCR-03a2-007 (Modal xóa)
+                                │
+                                └──[Xem / Phản hồi]──► SCR-03a2-008 (Chi tiết + Phản hồi)
+```
+===
+---
+title: "WF-03b: Thi trực tuyến – Người học (Web)"
+cluster: "Learning - Student / Online Exam"
+updated: 2026-03-11
+---
+
+# WF-03b: Thi trực tuyến – Người học
+
+> **Phạm vi:** Toàn bộ luồng thi trực tuyến trên trình duyệt Web của học sinh (HV) – từ tìm kiếm bài thi bên ngoài lớp học, đăng ký tham gia, vào phòng thi, làm bài, nộp bài, đến xem kết quả.
+
+---
+
+## Mục lục màn hình
+
+| Mã            | Tên màn hình                        | Ghi chú                                  |
+|---------------|-------------------------------------|------------------------------------------|
+| SCR-03b-001   | Danh sách bài thi (ngoài lớp học)   | Tìm kiếm, lọc năm, phân trang           |
+| SCR-03b-002   | Chi tiết bài thi & Đăng ký thi      | Xem thông tin + form đăng ký             |
+| SCR-03b-003a  | Thông tin ca thi (trước khi vào thi)| Bước xác nhận trước khi bắt đầu         |
+| SCR-03b-003b  | Phòng thi / Làm bài thi             | Màn hình chính – timer, câu hỏi, nav    |
+| SCR-03b-003c  | Xác nhận nộp bài (modal)            | Dialog cảnh báo trước khi nộp           |
+| SCR-03b-004a  | Kết quả thi – Tóm tắt               | Điểm số, thống kê tổng quan             |
+| SCR-03b-004b  | Kết quả thi – Chi tiết từng câu     | Review đáp án đúng/sai từng câu hỏi     |
+
+---
+
+## SCR-03b-001: Danh sách bài thi (ngoài lớp học)
+
+### 1. Mô tả
+Học sinh truy cập mục **"Bài thi"** trên menu để xem toàn bộ danh sách kỳ thi bên ngoài lớp học. Hỗ trợ tìm kiếm theo từ khóa, lọc theo năm, phân trang và chọn số bản ghi/trang.
+
+### 2. Actors
+- **Chính:** Học sinh (HV) đã đăng nhập
+- **Hệ thống:** Backend truy vấn danh sách bài thi được phép xem
+
+### 3. ASCII Wireframe
+
+```
+╔══════════════════════════════════════════════════════════════════════════════════════╗
+║  LOGO   [Trang chủ] [Khóa học] [Bài thi ●] [Kết quả]  ...  👤 Nguyễn Văn A  ▼     ║
+╠══════════════════════════════════════════════════════════════════════════════════════╣
+║                                                                                      ║
+║  📋 Danh sách bài thi                                                                ║
+║  Trang chủ > Bài thi                                                                 ║
+║                                                                                      ║
+║ ┌──────────────────────────────────────────────────────────────────────────────────┐ ║
+║ │  BỘ LỌC & TÌM KIẾM                                                              │ ║
+║ │                                                                                  │ ║
+║ │  🔍 [ Nhập tên bài thi, môn học...                              ] [Tìm kiếm]    │ ║
+║ │                                                                                  │ ║
+║ │  Năm học: [▼ Tất cả năm ]   Trạng thái: [▼ Tất cả ]   Môn: [▼ Tất cả môn ]    │ ║
+║ └──────────────────────────────────────────────────────────────────────────────────┘ ║
+║                                                                                      ║
+║  Hiển thị [▼ 10 ] bản ghi / trang              Tổng: 48 bài thi                     ║
+║                                                                                      ║
+║ ┌──────────────────────────────────────────────────────────────────────────────────┐ ║
+║ │ STT │ Tên bài thi              │ Môn học  │ Năm  │ Thời gian thi │ Trạng thái   │ ║
+║ ├─────┼──────────────────────────┼──────────┼──────┼───────────────┼──────────────┤ ║
+║ │  1  │ Kiểm tra HK1 – Toán 10  │ Toán học │ 2026 │ 60 phút       │ [Đăng ký]    │ ║
+║ ├─────┼──────────────────────────┼──────────┼──────┼───────────────┼──────────────┤ ║
+║ │  2  │ Thi thử THPT – Vật Lý   │ Vật lý   │ 2026 │ 90 phút       │ [Đã đăng ký] │ ║
+║ ├─────┼──────────────────────────┼──────────┼──────┼───────────────┼──────────────┤ ║
+║ │  3  │ Kiểm tra giữa kỳ – Hóa  │ Hóa học  │ 2025 │ 45 phút       │ [Đã thi]     │ ║
+║ ├─────┼──────────────────────────┼──────────┼──────┼───────────────┼──────────────┤ ║
+║ │  4  │ Đánh giá năng lực T.Anh  │ Tiếng Anh│ 2026 │ 120 phút      │ [Đăng ký]    │ ║
+║ ├─────┼──────────────────────────┼──────────┼──────┼───────────────┼──────────────┤ ║
+║ │  5  │ Thi cuối kỳ – Lịch sử   │ Lịch sử  │ 2025 │ 50 phút       │ [Xem kết quả]│ ║
+║ ├─────┼──────────────────────────┼──────────┼──────┼───────────────┼──────────────┤ ║
+║ │ ... │ ...                      │ ...      │ ...  │ ...           │ ...          │ ║
+║ └──────────────────────────────────────────────────────────────────────────────────┘ ║
+║                                                                                      ║
+║              [◀ Trước]  1  [2]  [3]  ...  [5]  [Sau ▶]                              ║
+║                                                                                      ║
+╚══════════════════════════════════════════════════════════════════════════════════════╝
+
+  LEGEND – Màu trạng thái nút hành động:
+  ┌─────────────────┬───────────────────────────────────────────────────────┐
+  │ [Đăng ký]       │  Xanh lá  – Bài thi đang mở đăng ký                  │
+  │ [Đã đăng ký]    │  Xanh dương – Đã đăng ký, chờ đến giờ thi            │
+  │ [Làm bài]       │  Cam đậm  – Đang trong thời gian thi                  │
+  │ [Đã thi]        │  Xám      – Đã nộp, chờ công bố kết quả              │
+  │ [Xem kết quả]   │  Tím      – Có thể xem kết quả                        │
+  └─────────────────┴───────────────────────────────────────────────────────┘
+```
+
+### 4. Components
+| Component            | Loại       | Mô tả                                                          |
+|----------------------|------------|----------------------------------------------------------------|
+| SearchBar            | Input      | Tìm kiếm full-text theo tên bài thi, môn học                   |
+| YearFilter           | Select     | Dropdown lọc theo năm học (2023, 2024, 2025, 2026, Tất cả)    |
+| StatusFilter         | Select     | Lọc: Tất cả / Đang mở / Đã đăng ký / Đã thi                   |
+| SubjectFilter        | Select     | Lọc theo môn học                                               |
+| ExamTable            | Table      | Danh sách bài thi với các cột: STT, Tên, Môn, Năm, TG, Trạng thái |
+| ActionButton         | Button     | Nút hành động động theo trạng thái (Đăng ký / Làm bài / Xem KQ) |
+| PageSizeSelector     | Select     | Chọn số bản ghi/trang: 10 / 20 / 50                            |
+| Pagination           | Nav        | Điều hướng phân trang                                           |
+
+### 5. Flow điều hướng
+```
+[Menu: Bài thi] ──► SCR-03b-001
+                         │
+           ┌─────────────┼──────────────────────┐
+           ▼             ▼                      ▼
+   [Tìm kiếm/Lọc]  [Click tên bài thi]   [Click Đăng ký]
+    (reload list)   → SCR-03b-002 (chi tiết)  → SCR-03b-002 (focus form đăng ký)
+                                          [Click Làm bài]
+                                          → SCR-03b-003a (thông tin ca thi)
+                                          [Click Xem kết quả]
+                                          → SCR-03b-004a
+```
+
+### 6. Business Rules
+- **BR-001:** Chỉ hiển thị bài thi mà học sinh có quyền xem (theo phân quyền vai trò).
+- **BR-002:** Bài thi đã quá hạn đăng ký → ẩn nút [Đăng ký], chỉ hiển thị trạng thái.
+- **BR-003:** Học sinh đã thi → không thể đăng ký lại lần nữa trong cùng ca thi.
+- **BR-004:** Tìm kiếm không phân biệt hoa thường, hỗ trợ tên viết tắt.
+- **BR-005:** Mặc định sắp xếp theo ngày thi giảm dần (mới nhất lên đầu).
+
+### 7. API
+| Method | Endpoint                          | Mô tả                            |
+|--------|-----------------------------------|----------------------------------|
+| GET    | `/api/exams?keyword=&year=&page=` | Lấy danh sách bài thi có phân trang & lọc |
+| GET    | `/api/exams/years`                | Lấy danh sách năm học để populate dropdown |
+
+---
+
+## SCR-03b-002: Chi tiết bài thi & Đăng ký tham gia thi
+
+### 1. Mô tả
+Học sinh xem thông tin chi tiết một kỳ thi (mô tả, môn học, số câu, thời gian, danh sách ca thi) và thực hiện đăng ký tham gia. Sau khi đăng ký thành công, hệ thống cập nhật trạng thái.
+
+### 2. Actors
+- **Chính:** Học sinh (HV)
+- **Hệ thống:** Ghi nhận đăng ký, kiểm tra điều kiện
+
+### 3. ASCII Wireframe
+
+```
+╔══════════════════════════════════════════════════════════════════════════════════════╗
+║  LOGO   [Trang chủ] [Khóa học] [Bài thi ●] [Kết quả]           👤 Nguyễn Văn A ▼  ║
+╠══════════════════════════════════════════════════════════════════════════════════════╣
+║  ← Quay lại danh sách bài thi                                                        ║
+║                                                                                      ║
+║  ┌────────────────────────────────────────────────────────────────────────────────┐  ║
+║  │ 📝  KIỂM TRA HỌC KỲ 1 – TOÁN 10                                               │  ║
+║  │     Môn học: Toán học  │  Năm học: 2025–2026  │  Cấp độ: Trung học phổ thông  │  ║
+║  └────────────────────────────────────────────────────────────────────────────────┘  ║
+║                                                                                      ║
+║  ┌─────────────────────────────────┐  ┌─────────────────────────────────────────┐   ║
+║  │  THÔNG TIN BÀI THI              │  │  ĐĂNG KÝ THAM GIA THI                   │   ║
+║  │─────────────────────────────────│  │─────────────────────────────────────────│   ║
+║  │  📚 Môn học : Toán học          │  │  Họ và tên : Nguyễn Văn A  (tự điền)   │   ║
+║  │  ⏱  Thời gian: 60 phút         │  │  Ngày sinh : [────────────────]  📅     │   ║
+║  │  ❓ Số câu hỏi: 40 câu          │  │  Số CMND   : [────────────────────────] │   ║
+║  │  📅 Mở đăng ký: 01/03/2026     │  │  Số báo danh: [────────────────────────] │   ║
+║  │  📅 Đóng đăng ký: 14/03/2026   │  │                                          │   ║
+║  │  🏷  Hình thức: Trắc nghiệm    │  │  Chọn ca thi:                            │   ║
+║  │  📖 Mô tả:                      │  │  ┌──────────────────────────────────┐   │   ║
+║  │  Kiểm tra kiến thức học kỳ 1    │  │  │ ○ Ca 1: 08:00 – 09:00 (15/3)   │   │   ║
+║  │  chương trình Toán lớp 10,      │  │  │   Còn 24/30 chỗ                │   │   ║
+║  │  gồm đại số và hình học.        │  │  │ ● Ca 2: 14:00 – 15:00 (15/3)   │   │   ║
+║  │                                 │  │  │   Còn 18/30 chỗ                │   │   ║
+║  │  ───────────────────────────    │  │  │ ○ Ca 3: 08:00 – 09:00 (16/3)   │   │   ║
+║  │  CA THI HIỆN CÓ                 │  │  │   Còn 30/30 chỗ                │   │   ║
+║  │  • Ca 1: Sáng 15/3/2026        │  │  └──────────────────────────────────┘   │   ║
+║  │  • Ca 2: Chiều 15/3/2026       │  │                                          │   ║
+║  │  • Ca 3: Sáng 16/3/2026        │  │  ┌──────────────────────────────────┐   │   ║
+║  │                                 │  │  │    ✅  ĐĂNG KÝ THAM GIA THI     │   │   ║
+║  └─────────────────────────────────┘  │  └──────────────────────────────────┘   │   ║
+║                                        │  * Nhấn Đăng ký để xác nhận tham gia   │   ║
+║                                        └─────────────────────────────────────────┘   ║
+║                                                                                      ║
+║  ┌────────────────────────────────────────────────────────────────────────────────┐  ║
+║  │ ⓘ  LƯU Ý                                                                       │  ║
+║  │  • Học sinh chỉ được đăng ký 1 ca thi cho mỗi kỳ thi.                         │  ║
+║  │  • Sau khi đăng ký, không thể thay đổi ca thi trừ khi BTC cho phép.           │  ║
+║  │  • Vui lòng có mặt trước giờ thi 15 phút.                                      │  ║
+║  └────────────────────────────────────────────────────────────────────────────────┘  ║
+╚══════════════════════════════════════════════════════════════════════════════════════╝
+
+  [TOAST SUCCESS] ✅ Đăng ký thành công ca thi 2 – Kiểm tra HK1 Toán 10
+  Nút [ĐĂNG KÝ] → chuyển thành [✓ ĐÃ ĐĂNG KÝ] (disabled, màu xanh dương)
+```
+
+### 4. Components
+| Component         | Loại    | Mô tả                                                              |
+|-------------------|---------|--------------------------------------------------------------------|
+| ExamInfoCard      | Card    | Thông tin tổng quan bài thi (môn, thời gian, số câu, mô tả)       |
+| SessionList       | List    | Danh sách ca thi kèm slot còn trống                                |
+| RegisterForm      | Form    | Form đăng ký: họ tên, ngày sinh, CMND, số báo danh, chọn ca      |
+| SessionRadioGroup | Radio   | Chọn 1 trong nhiều ca thi                                          |
+| RegisterButton    | Button  | Nút đăng ký – chuyển sang disabled sau khi đăng ký thành công     |
+| ToastNotification | Toast   | Thông báo đăng ký thành công / thất bại                            |
+| NoteBox           | Alert   | Hộp thông tin lưu ý cho học sinh                                   |
+
+### 5. Flow điều hướng
+```
+SCR-03b-001 ──► SCR-03b-002
+                     │
+         ┌───────────┴─────────────┐
+         ▼                         ▼
+  [Điền form + Chọn ca]      [Không đăng ký]
+  → [ĐĂNG KÝ] click             → ← Quay lại
+         │
+         ▼
+  POST /api/exam-registrations
+         │
+    ┌────┴─────┐
+    ▼          ▼
+  Thành công  Lỗi (hết slot,
+  → Toast ✅   trùng ca, ...)
+  → Nút disabled → Toast ❌
+```
+
+### 6. Business Rules
+- **BR-006:** Mỗi học sinh chỉ được đăng ký **1 ca thi** cho 1 kỳ thi.
+- **BR-007:** Ca thi đã đủ slot → hiển thị "Hết chỗ", không cho chọn radio.
+- **BR-008:** Thời hạn đăng ký đã qua → ẩn form, chỉ hiển thị thông báo.
+- **BR-009:** Học sinh đã đăng ký trước đó → load màn hình với trạng thái đã đăng ký (không hiện form).
+
+### 7. API
+| Method | Endpoint                          | Mô tả                            |
+|--------|-----------------------------------|----------------------------------|
+| GET    | `/api/exams/{examId}`             | Chi tiết bài thi                 |
+| GET    | `/api/exams/{examId}/sessions`    | Danh sách ca thi và slot còn trống |
+| POST   | `/api/exam-registrations`         | Đăng ký tham gia thi (body: examId, sessionId, studentInfo) |
+
+---
+
+## SCR-03b-003a: Thông tin ca thi (Cửa vào phòng thi)
+
+### 1. Mô tả
+Màn hình trung gian trước khi học sinh vào phòng thi. Hiển thị đầy đủ thông tin ca thi, nội quy và nút **"Bắt đầu thi"**. Nhấn bắt đầu sẽ chính thức ghi nhận thời điểm vào thi và khởi động đồng hồ đếm ngược.
+
+### 2. Actors
+- **Chính:** Học sinh (HV) đã đăng ký, đang trong thời gian thi hợp lệ
+- **Hệ thống:** Khởi tạo session thi, tải câu hỏi
+
+### 3. ASCII Wireframe
+
+```
+╔══════════════════════════════════════════════════════════════════════════════════════╗
+║  LOGO                                                          👤 Nguyễn Văn A ▼   ║
+╠══════════════════════════════════════════════════════════════════════════════════════╣
+║                                                                                      ║
+║              ┌──────────────────────────────────────────────────────┐               ║
+║              │          🎓  THÔNG TIN CA THI                        │               ║
+║              ├──────────────────────────────────────────────────────┤               ║
+║              │                                                      │               ║
+║              │  📋 Tên bài thi : Kiểm tra HK1 – Toán 10            │               ║
+║              │  📚 Môn học     : Toán học                           │               ║
+║              │  👤 Thí sinh    : Nguyễn Văn A                       │               ║
+║              │  🏷  Số báo danh: 2026-T10-042                       │               ║
+║              │                                                      │               ║
+║              │  ──────────────────────────────────────────          │               ║
+║              │  🕐 Ca thi      : Ca 2 – Chiều 15/03/2026            │               ║
+║              │  🕑 Giờ bắt đầu : 14:00                              │               ║
+║              │  🕔 Giờ kết thúc: 15:00                              │               ║
+║              │  ⏱  Thời gian thi: 60 phút                          │               ║
+║              │  ❓ Số câu hỏi  : 40 câu trắc nghiệm                │               ║
+║              │  🏆 Điểm đạt   : ≥ 5.0 / 10.0                       │               ║
+║              │                                                      │               ║
+║              │  ──────────────────────────────────────────          │               ║
+║              │  📌 NỘI QUY THI                                      │               ║
+║              │  • Không được thoát khỏi trang trong khi thi.       │               ║
+║              │  • Không sử dụng tài liệu nếu không được phép.      │               ║
+║              │  • Hết giờ hệ thống sẽ tự động nộp bài.            │               ║
+║              │  • Mỗi câu chỉ có 1 đáp án đúng.                   │               ║
+║              │                                                      │               ║
+║              │  ┌─────────────────────────────────────────────┐    │               ║
+║              │  │  ☑  Tôi đã đọc và đồng ý với nội quy thi   │    │               ║
+║              │  └─────────────────────────────────────────────┘    │               ║
+║              │                                                      │               ║
+║              │          ┌───────────────────────────┐              │               ║
+║              │          │   🚀  BẮT ĐẦU THI         │              │               ║
+║              │          └───────────────────────────┘              │               ║
+║              │          (Nút active sau khi tick đồng ý)           │               ║
+║              │                                                      │               ║
+║              └──────────────────────────────────────────────────────┘               ║
+║                                                                                      ║
+╚══════════════════════════════════════════════════════════════════════════════════════╝
+
+  ⚠  Cảnh báo: Nếu chưa đến giờ thi, nút [BẮT ĐẦU THI] bị disabled và hiển thị
+     countdown: "Còn 00:45:30 đến giờ thi"
+```
+
+### 4. Components
+| Component       | Loại     | Mô tả                                                          |
+|-----------------|----------|----------------------------------------------------------------|
+| SessionInfoCard | Card     | Thông tin đầy đủ ca thi: tên bài, thí sinh, giờ, số câu       |
+| RulesBox        | List     | Danh sách nội quy phòng thi                                    |
+| AgreeCheckbox   | Checkbox | Xác nhận đọc nội quy – required trước khi bấm Bắt đầu         |
+| StartButton     | Button   | Nút "Bắt đầu thi" – disabled cho đến khi tick đồng ý          |
+| PreCountdown    | Timer    | Đếm ngược đến giờ thi (nếu chưa đến giờ)                      |
+
+### 5. Flow điều hướng
+```
+SCR-03b-002 ──► SCR-03b-003a
+(hoặc từ danh sách bài thi → click [Làm bài])
+                     │
+              [Tick đồng ý nội quy]
+              + [BẮT ĐẦU THI]
+                     │
+              POST /api/exam-sessions/{sessionId}/start
+                     │
+                     ▼
+              SCR-03b-003b (Phòng thi)
+```
+
+### 6. Business Rules
+- **BR-010:** Nút "Bắt đầu thi" chỉ active khi học sinh tick xác nhận nội quy.
+- **BR-011:** Nếu chưa đến giờ thi → hiển thị đếm ngược, nút disabled.
+- **BR-012:** Nếu đã quá giờ thi → hiển thị thông báo "Ca thi đã kết thúc".
+- **BR-013:** Nếu học sinh đã bắt đầu thi trước đó (F5/tắt browser) → tự động load lại phòng thi với thời gian còn lại.
+
+### 7. API
+| Method | Endpoint                                   | Mô tả                               |
+|--------|--------------------------------------------|-------------------------------------|
+| GET    | `/api/exam-sessions/{sessionId}/my-info`   | Lấy thông tin ca thi của thí sinh   |
+| POST   | `/api/exam-sessions/{sessionId}/start`     | Ghi nhận thời điểm bắt đầu thi, trả về attemptId + danh sách câu hỏi |
+
+---
+
+## SCR-03b-003b: Phòng thi / Làm bài thi
+
+### 1. Mô tả
+Màn hình **cốt lõi** của luồng thi. Gồm 3 vùng chính: (1) Header với đồng hồ đếm ngược và thông tin bài thi; (2) Vùng câu hỏi + đáp án (2/3 màn hình); (3) Panel điều hướng câu hỏi dạng grid số bên phải (1/3 màn hình). Học sinh có thể tích chọn đáp án, đánh dấu câu hỏi, chuyển câu tùy ý và nộp bài.
+
+### 2. Actors
+- **Chính:** Học sinh (HV) đang trong ca thi hợp lệ
+- **Hệ thống:** Cập nhật đồng hồ real-time, lưu đáp án tạm thời, auto-submit khi hết giờ
+
+### 3. ASCII Wireframe – Layout tổng thể
+
+```
+╔══════════════════════════════════════════════════════════════════════════════════════╗
+║ ░░░░░░░░░░░░░░░░░░░░░░░░░░░  HEADER PHÒNG THI  ░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░ ║
+╠══════════════════════════════════════════════════════════════════════════════════════╣
+║  📝 Kiểm tra HK1 – Toán 10       👤 Nguyễn Văn A  │  Số BD: 2026-T10-042           ║
+║  ─────────────────────────────────────────────────────────────────────────────────  ║
+║                                                                                      ║
+║     ┌──────────────────────────────────────────┐      ┌──────────────────────────┐  ║
+║     │          ⏱  THỜI GIAN CÒN LẠI            │      │   Câu đang làm: 7 / 40   │  ║
+║     │                                          │      └──────────────────────────┘  ║
+║     │           ╔═══════════════╗              │                                     ║
+║     │           ║  00 : 43 : 17 ║              │                                     ║
+║     │           ╚═══════════════╝              │                                     ║
+║     │        (đỏ khi còn < 5 phút)             │                                     ║
+║     └──────────────────────────────────────────┘                                    ║
+╠════════════════════════════════════════╦═════════════════════════════════════════════╣
+║                                        ║                                             ║
+║   VÙNG CÂU HỎI  (chiếm ~65% width)   ║  PANEL ĐIỀU HƯỚNG  (~35% width)            ║
+║                                        ║                                             ║
+║  ┌──────────────────────────────────┐  ║  ┌─────────────────────────────────────┐   ║
+║  │ Câu 7 / 40                   🚩 │  ║  │  DANH SÁCH CÂU HỎI                 │   ║
+║  │  [Đánh dấu câu này]            │  ║  │─────────────────────────────────────│   ║
+║  ├──────────────────────────────────┤  ║  │                                     │   ║
+║  │                                  │  ║  │  ┌──┬──┬──┬──┬──┬──┬──┬──┬──┬──┐  │   ║
+║  │  Cho hàm số f(x) = 2x² – 3x + 1 │  ║  │  │ 1│ 2│ 3│ 4│ 5│ 6│▶7│ 8│ 9│10│  │   ║
+║  │  Tập xác định của f(x) là?       │  ║  │  ├──┼──┼──┼──┼──┼──┼──┼──┼──┼──┤  │   ║
+║  │                                  │  ║  │  │11│12│13│14│15│16│17│18│19│20│  │   ║
+║  │  ───────────────────────         │  ║  │  ├──┼──┼──┼──┼──┼──┼──┼──┼──┼──┤  │   ║
+║  │                                  │  ║  │  │21│22│23│24│25│26│27│28│29│30│  │   ║
+║  │  ○  A.  ℝ \ {0}                  │  ║  │  ├──┼──┼──┼──┼──┼──┼──┼──┼──┼──┤  │   ║
+║  │                                  │  ║  │  │31│32│33│34│35│36│37│38│39│40│  │   ║
+║  │  ●  B.  ℝ   ◀ (đã chọn)         │  ║  │  └──┴──┴──┴──┴──┴──┴──┴──┴──┴──┘  │   ║
+║  │                                  │  ║  │                                     │   ║
+║  │  ○  C.  (0; +∞)                  │  ║  │  CHÚ THÍCH MÀU                     │   ║
+║  │                                  │  ║  │  ┌───┐  Đang xem  (viền xanh đậm) │   ║
+║  │  ○  D.  ℝ \ {1/2}               │  ║  │  │▶7 │                              │   ║
+║  │                                  │  ║  │  └───┘                              │   ║
+║  │                                  │  ║  │  ┌───┐  Đã làm   (nền xanh lá)    │   ║
+║  └──────────────────────────────────┘  ║  │  │ 3 │                              │   ║
+║                                        ║  │  └───┘                              │   ║
+║  ┌──────────────────────────────────┐  ║  │  ┌───┐  Đánh dấu (nền vàng + 🚩)  │   ║
+║  │  [◀ Câu trước]  [Câu sau ▶]    │  ║  │  │🚩5│                              │   ║
+║  └──────────────────────────────────┘  ║  │  └───┘                              │   ║
+║                                        ║  │  ┌───┐  Chưa làm  (nền trắng)      │   ║
+║                                        ║  │  │ 9 │                              │   ║
+║                                        ║  │  └───┘                              │   ║
+║                                        ║  │                                     │   ║
+║                                        ║  │  Tóm tắt:                          │   ║
+║                                        ║  │  ✅ Đã làm  : 18 / 40              │   ║
+║                                        ║  │  ⬜ Chưa làm: 20 / 40              │   ║
+║                                        ║  │  🚩 Đánh dấu:  2 / 40              │   ║
+║                                        ║  │                                     │   ║
+║                                        ║  │  ┌───────────────────────────────┐  │   ║
+║                                        ║  │  │  ⚠  NỘP BÀI                  │  │   ║
+║                                        ║  │  └───────────────────────────────┘  │   ║
+║                                        ║  └─────────────────────────────────────┘   ║
+╚════════════════════════════════════════╩═════════════════════════════════════════════╝
+```
+
+### 3b. ASCII Wireframe – Trạng thái đồng hồ cảnh báo (<5 phút)
+
+```
+  ╔══════════════════╗
+  ║  ⚠  00 : 04 : 32 ║   ← Font đỏ, background nhấp nháy
+  ╚══════════════════╝
+  ⚠ Còn ít hơn 5 phút! Hãy nộp bài sớm.
+```
+
+### 3c. ASCII Wireframe – Câu hỏi dạng nhiều đáp án đúng
+
+```
+  ┌──────────────────────────────────────────────────────────────┐
+  │ Câu 15 / 40                [Nhiều đáp án]               🚩  │
+  ├──────────────────────────────────────────────────────────────┤
+  │                                                              │
+  │  Trong các mệnh đề sau, mệnh đề nào ĐÚNG?                   │
+  │  (Chọn tất cả đáp án đúng)                                   │
+  │                                                              │
+  │  ☑  A.  sin²x + cos²x = 1        ◀ đã chọn                 │
+  │  ☐  B.  tan x = sin x / cos x    (chưa chọn)               │
+  │  ☑  C.  |sin x| ≤ 1              ◀ đã chọn                 │
+  │  ☐  D.  cos 2x = cos²x + sin²x                              │
+  │                                                              │
+  └──────────────────────────────────────────────────────────────┘
+```
+
+### 3d. ASCII Wireframe – Grid điều hướng câu hỏi (chi tiết trạng thái)
+
+```
+  PANEL ĐIỀU HƯỚNG CÂU HỎI
+  ┌───────────────────────────────────────────────────────────┐
+  │                  DANH SÁCH CÂU HỎI                        │
+  ├───────────────────────────────────────────────────────────┤
+  │                                                           │
+  │   ┌────┬────┬────┬────┬────┬────┬────┬────┬────┬────┐    │
+  │   │ ✅1│ ✅2│ ✅3│ ✅4│🚩 5│ ✅6│[▶7]│    8│    9│   10│   │
+  │   ├────┼────┼────┼────┼────┼────┼────┼────┼────┼────┤    │
+  │   │   11│   12│✅13│✅14│   15│   16│   17│✅18│   19│   20│   │
+  │   ├────┼────┼────┼────┼────┼────┼────┼────┼────┼────┤    │
+  │   │   21│   22│   23│   24│   25│   26│   27│   28│   29│   30│   │
+  │   ├────┼────┼────┼────┼────┼────┼────┼────┼────┼────┤    │
+  │   │   31│   32│   33│   34│   35│   36│   37│   38│   39│   40│   │
+  │   └────┴────┴────┴────┴────┴────┴────┴────┴────┴────┘    │
+  │                                                           │
+  │  ✅ = Đã trả lời (nền xanh lá)                           │
+  │  🚩 = Đánh dấu review (nền vàng)                         │
+  │  [▶] = Câu đang hiển thị (viền xanh dương đậm)           │
+  │      = Chưa làm (nền trắng / xám nhạt)                   │
+  │                                                           │
+  ├───────────────────────────────────────────────────────────┤
+  │  Thống kê:  ✅ 18  │  🚩 2  │  ⬜ 20                      │
+  ├───────────────────────────────────────────────────────────┤
+  │                                                           │
+  │       ╔═══════════════════════════════╗                   │
+  │       ║   ⚠  NỘP BÀI THI            ║                   │
+  │       ╚═══════════════════════════════╝                   │
+  │                                                           │
+  └───────────────────────────────────────────────────────────┘
+```
+
+### 4. Components
+| Component           | Loại      | Mô tả                                                                     |
+|---------------------|-----------|---------------------------------------------------------------------------|
+| ExamHeader          | Header    | Tên bài thi, thông tin thí sinh, số báo danh                              |
+| CountdownTimer      | Timer     | Đồng hồ đếm ngược HH:MM:SS, cập nhật mỗi giây (WebSocket hoặc setInterval) |
+| QuestionPanel       | Container | Hiển thị số câu hiện tại, nội dung câu hỏi, danh sách đáp án             |
+| AnswerOption        | Radio/Checkbox | 1 đáp án: Radio button; nhiều đáp án: Checkbox                    |
+| FlagButton          | Button    | Nút 🚩 đánh dấu/bỏ đánh dấu câu hỏi hiện tại                            |
+| PrevNextNav         | Button    | Nút [◀ Câu trước] và [Câu sau ▶]                                         |
+| QuestionGridNav     | Grid      | Panel 40 ô số (4×10), màu sắc thể hiện trạng thái từng câu               |
+| ProgressSummary     | Stat      | Tóm tắt: Đã làm / Chưa làm / Đánh dấu                                    |
+| SubmitButton        | Button    | Nút "⚠ Nộp bài" – kích hoạt modal xác nhận                               |
+
+### 5. Flow điều hướng
+```
+SCR-03b-003a ──► SCR-03b-003b (Phòng thi)
+                         │
+         ┌───────────────┼──────────────────────────────┐
+         ▼               ▼                              ▼
+  [Tích đáp án]  [Click số câu trên grid]     [Click 🚩 Đánh dấu]
+  → PATCH /api/  → Cuộn/chuyển tới câu         → PATCH trạng thái
+    attempts/      hỏi tương ứng                 câu hỏi = flagged
+    {id}/answers
+         │
+         ▼
+  [Click NỘP BÀI]
+         │
+         ▼
+  SCR-03b-003c (Modal xác nhận nộp)
+         │
+    ┌────┴──────┐
+    ▼           ▼
+  [Xác nhận]  [Hủy – ở lại]
+    → POST      → đóng modal
+    /submit
+    → SCR-03b-004a (Kết quả)
+
+  [Hết giờ – auto submit]
+  → hệ thống gọi /submit tự động
+  → SCR-03b-004a
+```
+
+### 6. Business Rules
+- **BR-014:** Đồng hồ được tính từ server (`startTime + duration`), không phụ thuộc client clock để tránh gian lận.
+- **BR-015:** Mỗi lần học sinh chọn đáp án → gọi API lưu tạm thời (auto-save), không cần bấm Save thủ công.
+- **BR-016:** Khi còn **5 phút** → đồng hồ chuyển màu đỏ, hiển thị toast cảnh báo.
+- **BR-017:** Khi còn **1 phút** → toast cảnh báo lần 2, rung/nhấp nháy mạnh hơn.
+- **BR-018:** Khi hết giờ (`remainingTime = 0`) → hệ thống **tự động nộp bài**, hiển thị thông báo "Hết giờ! Bài thi đã được nộp tự động".
+- **BR-019:** Học sinh có thể đánh dấu (flag) bất kỳ câu nào, flag là toggle (bấm lại để bỏ đánh dấu).
+- **BR-020:** Click vào ô số trên grid → nhảy đến câu hỏi đó ngay lập tức (không cần duyệt tuần tự).
+- **BR-021:** Học sinh có thể đổi đáp án bất kỳ lúc nào trước khi nộp / hết giờ.
+- **BR-022:** Nếu trang bị refresh/mất kết nối và học sinh vào lại → load lại phiên thi với `attemptId` đã có, giữ nguyên đáp án đã lưu và thời gian còn lại theo server.
+
+### 7. API
+| Method | Endpoint                                        | Mô tả                                            |
+|--------|-------------------------------------------------|--------------------------------------------------|
+| GET    | `/api/attempts/{attemptId}/questions`           | Lấy danh sách câu hỏi + đáp án (đã randomize)   |
+| GET    | `/api/attempts/{attemptId}/remaining-time`      | Lấy thời gian còn lại từ server                  |
+| PATCH  | `/api/attempts/{attemptId}/answers`             | Lưu đáp án tạm thời (body: questionId, answer)  |
+| PATCH  | `/api/attempts/{attemptId}/flag`                | Đánh dấu / bỏ đánh dấu câu hỏi                  |
+| POST   | `/api/attempts/{attemptId}/submit`              | Nộp bài – trả về kết quả (nếu chấm ngay)        |
+
+---
+
+## SCR-03b-003c: Modal xác nhận nộp bài
+
+### 1. Mô tả
+Dialog xác nhận trước khi nộp bài. Hiển thị tóm tắt số câu đã làm, chưa làm, đánh dấu để học sinh cân nhắc lần cuối trước khi xác nhận.
+
+### 2. ASCII Wireframe
+
+```
+  ╔══════════════════════════════════════════════════════════════╗
+  ║                    ⚠  XÁC NHẬN NỘP BÀI                     ║
+  ╠══════════════════════════════════════════════════════════════╣
+  ║                                                              ║
+  ║   Bạn có chắc chắn muốn nộp bài không?                     ║
+  ║   Sau khi nộp, bạn không thể sửa đổi đáp án.               ║
+  ║                                                              ║
+  ║   ┌──────────────────────────────────────────────────────┐  ║
+  ║   │  📊 TỔNG KẾT BÀI LÀM                                │  ║
+  ║   │                                                      │  ║
+  ║   │   ✅  Câu đã trả lời  :  18 / 40                    │  ║
+  ║   │   ⬜  Câu chưa trả lời:  20 / 40                    │  ║
+  ║   │   🚩  Câu đánh dấu   :   2 / 40                    │  ║
+  ║   │                                                      │  ║
+  ║   │   ⏱  Thời gian còn lại: 00:43:17                    │  ║
+  ║   └──────────────────────────────────────────────────────┘  ║
+  ║                                                              ║
+  ║   ┌──────────────────┐        ┌─────────────────────────┐   ║
+  ║   │  ← Tiếp tục làm  │        │   ✅  XÁC NHẬN NỘP BÀI │   ║
+  ║   └──────────────────┘        └─────────────────────────┘   ║
+  ║                                                              ║
+  ╚══════════════════════════════════════════════════════════════╝
+
+  Nền phía sau bị mờ (overlay). Modal không có nút [X] đóng –
+  chỉ thoát bằng nút [← Tiếp tục làm].
+```
+
+### 3. Business Rules
+- **BR-023:** Nếu còn câu chưa làm → hiển thị cảnh báo nổi bật màu cam "Bạn còn 20 câu chưa trả lời".
+- **BR-024:** Nếu có câu đánh dấu → nhắc "Bạn có 2 câu đang đánh dấu, hãy xem lại trước khi nộp".
+- **BR-025:** Modal không có nút [X] để tránh vô tình đóng nhầm thành xác nhận nộp.
+
+---
+
+## SCR-03b-004a: Kết quả thi – Tóm tắt
+
+### 1. Mô tả
+Sau khi nộp bài (thủ công hoặc tự động), học sinh được chuyển đến màn hình kết quả. Hiển thị điểm số, tỷ lệ đúng/sai, thời gian làm bài và trạng thái đạt/không đạt.
+
+### 2. Actors
+- **Chính:** Học sinh (HV) đã nộp bài
+- **Hệ thống:** Chấm điểm tự động (trắc nghiệm), trả kết quả
+
+### 3. ASCII Wireframe
+
+```
+╔══════════════════════════════════════════════════════════════════════════════════════╗
+║  LOGO   [Trang chủ] [Khóa học] [Bài thi] [Kết quả ●]           👤 Nguyễn Văn A ▼  ║
+╠══════════════════════════════════════════════════════════════════════════════════════╣
+║                                                                                      ║
+║  ┌────────────────────────────────────────────────────────────────────────────────┐  ║
+║  │                    🎉  KẾT QUẢ BÀI THI                                         │  ║
+║  │                  Kiểm tra HK1 – Toán 10                                        │  ║
+║  │                  Ngày thi: 15/03/2026  │  Ca 2: 14:00 – 15:00                  │  ║
+║  └────────────────────────────────────────────────────────────────────────────────┘  ║
+║                                                                                      ║
+║   ┌────────────────────┐  ┌────────────────────┐  ┌────────────────────────────┐    ║
+║   │   ĐIỂM SỐ          │  │  TỶ LỆ ĐÚNG         │  │  THỜI GIAN LÀM BÀI         │    ║
+║   │                    │  │                    │  │                            │    ║
+║   │      7.5 / 10      │  │       30 / 40      │  │      00 : 16 : 43          │    ║
+║   │                    │  │       (75%)        │  │  (Còn dư 43 phút 17 giây) │    ║
+║   │   ✅  ĐẠT          │  │  ● ●●●●●●●●●●●○○  │  │                            │    ║
+║   │   (Ngưỡng: 5.0)    │  │  [progress bar]   │  │                            │    ║
+║   └────────────────────┘  └────────────────────┘  └────────────────────────────┘    ║
+║                                                                                      ║
+║   ┌────────────────────────────────────────────────────────────────────────────────┐ ║
+║   │  📊  PHÂN TÍCH KẾT QUẢ                                                         │ ║
+║   │                                                                                │ ║
+║   │   ✅  Trả lời đúng  : 30 câu  ████████████████████████████████░░░░  75%        │ ║
+║   │   ❌  Trả lời sai   :  8 câu  ████████░░░░░░░░░░░░░░░░░░░░░░░░░░░░  20%        │ ║
+║   │   ⬜  Bỏ qua       :  2 câu  ██░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░   5%        │ ║
+║   │                                                                                │ ║
+║   └────────────────────────────────────────────────────────────────────────────────┘ ║
+║                                                                                      ║
+║   ┌────────────────────────────────────────────────────────────────────────────────┐ ║
+║   │  📋  THÔNG TIN CHI TIẾT                                                        │ ║
+║   │  Họ tên    : Nguyễn Văn A          Số báo danh : 2026-T10-042                 │ ║
+║   │  Môn thi   : Toán học              Hình thức   : Trắc nghiệm (40 câu)         │ ║
+║   │  Xếp hạng  : 12 / 120 thí sinh     Điểm trung bình lớp: 6.8                  │ ║
+║   └────────────────────────────────────────────────────────────────────────────────┘ ║
+║                                                                                      ║
+║   ┌────────────────────────┐     ┌────────────────────────────────────────────────┐  ║
+║   │  ← Về danh sách bài thi│     │   🔍  XEM CHI TIẾT TỪNG CÂU HỎI  →            │  ║
+║   └────────────────────────┘     └────────────────────────────────────────────────┘  ║
+║                                                                                      ║
+╚══════════════════════════════════════════════════════════════════════════════════════╝
+```
+
+### 4. Components
+| Component          | Loại   | Mô tả                                                              |
+|--------------------|--------|--------------------------------------------------------------------|
+| ResultHeader       | Card   | Tên bài thi, ngày, ca thi                                          |
+| ScoreCard          | Stat   | Điểm số lớn, badge ĐẠT/KHÔNG ĐẠT                                  |
+| AccuracyCard       | Stat   | Số câu đúng / tổng, progress bar tỷ lệ                             |
+| TimeCard           | Stat   | Thời gian đã làm bài                                               |
+| BreakdownChart     | Chart  | Bar/progress hiển thị: Đúng / Sai / Bỏ qua                       |
+| CandidateInfoBox   | Card   | Thông tin thí sinh, xếp hạng, điểm trung bình lớp                 |
+| ViewDetailButton   | Button | Chuyển sang SCR-03b-004b                                           |
+| BackToListButton   | Button | Quay về SCR-03b-001                                                |
+
+### 5. Flow điều hướng
+```
+SCR-03b-003b (Nộp bài)
+SCR-03b-003b (Hết giờ – auto submit)
+          │
+          ▼
+    SCR-03b-004a (Kết quả tóm tắt)
+          │
+    ┌─────┴────────────────┐
+    ▼                      ▼
+[Về danh sách]    [Xem chi tiết từng câu]
+→ SCR-03b-001     → SCR-03b-004b
+```
+
+### 6. Business Rules
+- **BR-026:** Hệ thống chấm điểm tự động ngay sau khi nhận submit (trắc nghiệm 1 đáp án = full điểm câu đó, sai = 0).
+- **BR-027:** Nếu giáo viên cấu hình **không công bố kết quả ngay** → hiển thị "Đã nộp bài thành công. Kết quả sẽ được công bố sau.".
+- **BR-028:** Xếp hạng chỉ hiển thị nếu ban tổ chức cho phép công khai bảng điểm.
+
+### 7. API
+| Method | Endpoint                              | Mô tả                                      |
+|--------|---------------------------------------|--------------------------------------------|
+| GET    | `/api/attempts/{attemptId}/result`    | Lấy kết quả thi: điểm, số đúng/sai, rank  |
+
+---
+
+## SCR-03b-004b: Kết quả thi – Chi tiết từng câu hỏi
+
+### 1. Mô tả
+Học sinh xem lại toàn bộ bài thi: từng câu hỏi, đáp án mình đã chọn, đáp án đúng, giải thích (nếu có). Cho phép lọc xem riêng câu đúng / sai / bỏ qua.
+
+### 2. Actors
+- **Chính:** Học sinh (HV) đã nộp bài
+- **Điều kiện:** Giáo viên/BTC đã bật tùy chọn "Cho phép xem chi tiết đáp án"
+
+### 3. ASCII Wireframe
+
+```
+╔══════════════════════════════════════════════════════════════════════════════════════╗
+║  LOGO   [Trang chủ] [Bài thi] [Kết quả ●]                      👤 Nguyễn Văn A ▼  ║
+╠══════════════════════════════════════════════════════════════════════════════════════╣
+║  ← Quay lại kết quả tổng hợp                                                         ║
+║                                                                                      ║
+║  📝 Kiểm tra HK1 – Toán 10   │  Điểm: 7.5/10  ✅ ĐẠT  │  30/40 câu đúng            ║
+║                                                                                      ║
+║  Lọc: [ Tất cả ▼ ]  [ ✅ Đúng ]  [ ❌ Sai ]  [ ⬜ Bỏ qua ]                          ║
+║                                                                                      ║
+║ ┌──────────────────────────────────────────────────────────────────────────────────┐ ║
+║ │ ✅  Câu 1 / 40                                                                   │ ║
+║ │ ─────────────────────────────────────────────────────────────────────────────── │ ║
+║ │  Giá trị của biểu thức 2³ + 3² là?                                              │ ║
+║ │                                                                                  │ ║
+║ │   ○  A.  12                                                                      │ ║
+║ │   ◉  B.  17   ◀ Bạn chọn  ✅  ĐÚNG                                              │ ║
+║ │   ○  C.  18                                                                      │ ║
+║ │   ○  D.  20                                                                      │ ║
+║ │                                                                                  │ ║
+║ │  📖 Giải thích: 2³ = 8, 3² = 9 → 8 + 9 = 17                                    │ ║
+║ └──────────────────────────────────────────────────────────────────────────────────┘ ║
+║                                                                                      ║
+║ ┌──────────────────────────────────────────────────────────────────────────────────┐ ║
+║ │ ❌  Câu 2 / 40                                                                   │ ║
+║ │ ─────────────────────────────────────────────────────────────────────────────── │ ║
+║ │  Phương trình x² – 5x + 6 = 0 có nghiệm là?                                    │ ║
+║ │                                                                                  │ ║
+║ │   ○  A.  x = 1 hoặc x = 6                                                       │ ║
+║ │   ◉  B.  x = 1 hoặc x = 5   ◀ Bạn chọn  ❌  SAI                                │ ║
+║ │   ●  C.  x = 2 hoặc x = 3   ◀ Đáp án ĐÚNG  ✅                                  │ ║
+║ │   ○  D.  x = –2 hoặc x = –3                                                    │ ║
+║ │                                                                                  │ ║
+║ │  📖 Giải thích: x² – 5x + 6 = (x–2)(x–3) = 0 → x = 2 hoặc x = 3              │ ║
+║ └──────────────────────────────────────────────────────────────────────────────────┘ ║
+║                                                                                      ║
+║ ┌──────────────────────────────────────────────────────────────────────────────────┐ ║
+║ │ ⬜  Câu 5 / 40  (Bỏ qua – không trả lời)                                        │ ║
+║ │ ─────────────────────────────────────────────────────────────────────────────── │ ║
+║ │  Đạo hàm của f(x) = x³ – 2x + 1 tại x = 1 là?                                 │ ║
+║ │                                                                                  │ ║
+║ │   ○  A.  0                                                                       │ ║
+║ │   ○  B.  1   (bạn không chọn câu này)                                            │ ║
+║ │   ●  C.  1   ◀ Đáp án ĐÚNG  ✅                                                  │ ║
+║ │   ○  D.  3                                                                       │ ║
+║ │                                                                                  │ ║
+║ │  📖 Giải thích: f'(x) = 3x² – 2 → f'(1) = 3 – 2 = 1                           │ ║
+║ └──────────────────────────────────────────────────────────────────────────────────┘ ║
+║                                                                                      ║
+║  ... (hiển thị tiếp các câu còn lại, scroll hoặc phân trang)                         ║
+║                                                                                      ║
+║              [◀ Trước]   Câu 1–5 / 40   [Sau ▶]                                     ║
+║                                                                                      ║
+╚══════════════════════════════════════════════════════════════════════════════════════╝
+
+  MÀU SẮC CARD CÂU HỎI:
+  ┌──────────────────────────────────────────────────────────────────────┐
+  │  ✅ Đúng    → Viền trái xanh lá, header nền xanh nhạt               │
+  │  ❌ Sai     → Viền trái đỏ,     header nền đỏ nhạt                  │
+  │  ⬜ Bỏ qua → Viền trái xám,    header nền xám nhạt                  │
+  │  Đáp án đúng (●) → Nền xanh lá nhạt trên option                    │
+  │  Đáp án sai của thí sinh (◉) → Nền đỏ nhạt trên option             │
+  └──────────────────────────────────────────────────────────────────────┘
+```
+
+### 4. Components
+| Component         | Loại    | Mô tả                                                                |
+|-------------------|---------|----------------------------------------------------------------------|
+| ResultSummaryBar  | Bar     | Thanh điểm + trạng thái hiển thị cố định ở top                      |
+| FilterTabs        | Tabs    | Lọc: Tất cả / Đúng / Sai / Bỏ qua                                   |
+| QuestionReviewCard| Card    | Hiển thị từng câu: nội dung, đáp án đã chọn, đáp án đúng, giải thích |
+| AnswerOptionReview| Option  | Option với trạng thái: Đúng-của-mình / Sai-của-mình / Đáp-án-đúng  |
+| ExplanationBox    | Panel   | Giải thích đáp án (collapsible, nếu có)                              |
+| Pagination        | Nav     | Phân trang theo câu hỏi (5 hoặc 10 câu/trang)                       |
+
+### 5. Flow điều hướng
+```
+SCR-03b-004a ──► SCR-03b-004b
+                     │
+              [Filter: Đúng/Sai/Bỏ qua]
+              → reload với filter param
+                     │
+              [← Quay lại]
+              → SCR-03b-004a
+```
+
+### 6. Business Rules
+- **BR-029:** Nếu GV/BTC **tắt** tùy chọn xem chi tiết đáp án → màn hình hiển thị thông báo "Kết quả chi tiết chưa được công bố" và ẩn toàn bộ nội dung câu hỏi.
+- **BR-030:** Giải thích (📖) chỉ hiển thị nếu GV đã nhập lời giải thích khi tạo câu hỏi.
+- **BR-031:** Đáp án đúng chỉ được highlight nếu BTC cho phép công bố đáp án.
+- **BR-032:** Học sinh không thể sửa đáp án ở màn hình này – chỉ xem.
+
+### 7. API
+| Method | Endpoint                                           | Mô tả                                               |
+|--------|----------------------------------------------------|-----------------------------------------------------|
+| GET    | `/api/attempts/{attemptId}/review?filter=all`      | Lấy chi tiết từng câu: câu hỏi, đáp án HV, đáp án đúng, giải thích |
+| GET    | `/api/attempts/{attemptId}/review?filter=correct`  | Lọc chỉ câu đúng                                    |
+| GET    | `/api/attempts/{attemptId}/review?filter=incorrect`| Lọc chỉ câu sai                                     |
+| GET    | `/api/attempts/{attemptId}/review?filter=skipped`  | Lọc chỉ câu bỏ qua                                  |
+
+---
+
+## Tổng hợp Flow điều hướng toàn luồng
+
+```
+  ┌─────────────────────────────────────────────────────────────────────────────────┐
+  │                    LUỒNG THI TRỰC TUYẾN – NGƯỜI HỌC (WEB)                      │
+  └─────────────────────────────────────────────────────────────────────────────────┘
+
+  [Menu: Bài thi]
+       │
+       ▼
+  ┌─────────────┐     Tìm kiếm /      ┌─────────────┐
+  │ SCR-03b-001 │◄───── lọc / trang ──│ SCR-03b-001 │
+  │ Danh sách   │                     └─────────────┘
+  │  bài thi    │
+  └──────┬──────┘
+         │ Click vào bài thi / [Đăng ký]
+         ▼
+  ┌─────────────┐
+  │ SCR-03b-002 │
+  │ Chi tiết &  │
+  │ Đăng ký thi │
+  └──────┬──────┘
+         │ [Làm bài] (sau khi đã đăng ký + đến giờ thi)
+         ▼
+  ┌──────────────┐
+  │SCR-03b-003a  │
+  │Thông tin ca  │
+  │thi + nội quy │
+  └──────┬───────┘
+         │ [BẮT ĐẦU THI] + tick đồng ý
+         ▼
+  ┌──────────────────────────────────────────────────────────┐
+  │                  SCR-03b-003b                             │
+  │                 PHÒNG THI                                 │
+  │  ┌─────────────┐  ┌──────────────┐  ┌─────────────────┐  │
+  │  │ ⏱ Đồng hồ  │  │  Câu hỏi +  │  │  Grid điều hướng│  │
+  │  │ đếm ngược  │  │   đáp án     │  │   số câu hỏi    │  │
+  │  └─────────────┘  └──────────────┘  └────────┬────────┘  │
+  │                                               │ [NỘP BÀI] │
+  └───────────────────────────────────────────────┼───────────┘
+         │ Hết giờ (auto)                          │ Chủ động nộp
+         │                                         ▼
+         │                              ┌─────────────────┐
+         │                              │  SCR-03b-003c   │
+         │                              │  Modal xác nhận │
+         │                              └────────┬────────┘
+         │                                       │ [Xác nhận]
+         └───────────────────────────────────────┘
+                          │
+                          ▼
+                  ┌───────────────┐
+                  │ SCR-03b-004a  │
+                  │ Kết quả tóm  │
+                  │    tắt        │
+                  └───────┬───────┘
+                          │ [Xem chi tiết]
+                          ▼
+                  ┌───────────────┐
+                  │ SCR-03b-004b  │
+                  │ Kết quả chi  │
+                  │  tiết câu hỏi │
+                  └───────────────┘
+```
+
+---
+
+## Tổng hợp Business Rules
+
+| Mã     | Phạm vi          | Nội dung                                                                              |
+|--------|------------------|---------------------------------------------------------------------------------------|
+| BR-001 | Danh sách        | Chỉ hiển thị bài thi theo phân quyền vai trò                                          |
+| BR-002 | Danh sách        | Quá hạn đăng ký → ẩn nút Đăng ký                                                     |
+| BR-003 | Danh sách        | Đã thi rồi → không đăng ký lại                                                       |
+| BR-006 | Đăng ký          | Mỗi học sinh chỉ đăng ký 1 ca / 1 kỳ thi                                             |
+| BR-007 | Đăng ký          | Ca thi hết slot → disabled radio                                                      |
+| BR-010 | Vào phòng thi    | Nút Bắt đầu chỉ active khi tick đồng ý nội quy                                       |
+| BR-013 | Vào phòng thi    | Refresh/reconnect → load lại phiên thi cũ                                             |
+| BR-014 | Đồng hồ          | Thời gian tính từ server, không phụ thuộc client clock                                |
+| BR-015 | Làm bài          | Auto-save đáp án mỗi lần chọn                                                         |
+| BR-016 | Đồng hồ          | Còn 5 phút → cảnh báo đỏ                                                             |
+| BR-018 | Hết giờ          | Auto-submit khi hết giờ                                                               |
+| BR-019 | Flag             | Flag là toggle, bấm lại để bỏ                                                         |
+| BR-020 | Grid nav         | Click số câu → nhảy ngay đến câu đó                                                  |
+| BR-023 | Xác nhận nộp     | Cảnh báo nếu còn câu chưa làm                                                        |
+| BR-026 | Kết quả          | Chấm điểm tự động ngay sau submit                                                     |
+| BR-027 | Kết quả          | Nếu BTC chưa công bố → chỉ hiện thông báo đã nộp                                     |
+| BR-029 | Kết quả chi tiết | Nếu BTC tắt xem đáp án → ẩn nội dung                                                 |
+
+---
+
+## Tổng hợp API Endpoints
+
+| Method | Endpoint                                          | Màn hình         | Mô tả                                     |
+|--------|---------------------------------------------------|------------------|-------------------------------------------|
+| GET    | `/api/exams`                                      | 001              | Danh sách bài thi (có filter, page)       |
+| GET    | `/api/exams/years`                                | 001              | Danh sách năm học                         |
+| GET    | `/api/exams/{examId}`                             | 002              | Chi tiết bài thi                          |
+| GET    | `/api/exams/{examId}/sessions`                    | 002              | Ca thi + slot còn trống                   |
+| POST   | `/api/exam-registrations`                         | 002              | Đăng ký tham gia thi                      |
+| GET    | `/api/exam-sessions/{sessionId}/my-info`          | 003a             | Thông tin ca thi của thí sinh             |
+| POST   | `/api/exam-sessions/{sessionId}/start`            | 003a → 003b      | Bắt đầu thi, trả về attemptId + câu hỏi  |
+| GET    | `/api/attempts/{attemptId}/questions`             | 003b             | Danh sách câu hỏi + đáp án               |
+| GET    | `/api/attempts/{attemptId}/remaining-time`        | 003b             | Thời gian còn lại (server-side)           |
+| PATCH  | `/api/attempts/{attemptId}/answers`               | 003b             | Lưu đáp án tạm thời                       |
+| PATCH  | `/api/attempts/{attemptId}/flag`                  | 003b             | Đánh dấu / bỏ đánh dấu câu               |
+| POST   | `/api/attempts/{attemptId}/submit`                | 003c → 004a      | Nộp bài chính thức                        |
+| GET    | `/api/attempts/{attemptId}/result`                | 004a             | Kết quả thi tóm tắt                       |
+| GET    | `/api/attempts/{attemptId}/review`                | 004b             | Chi tiết từng câu (filter: all/correct/incorrect/skipped) |

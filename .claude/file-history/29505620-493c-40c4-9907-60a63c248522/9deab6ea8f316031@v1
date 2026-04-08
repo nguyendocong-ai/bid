@@ -1,0 +1,2 @@
+#!/usr/bin/env bash
+xvfb-run -a drawio -x -f png -o docs/png/ docs/diagrams/

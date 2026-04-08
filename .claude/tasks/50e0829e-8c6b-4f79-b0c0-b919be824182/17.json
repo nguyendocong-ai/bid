@@ -1,0 +1,9 @@
+{
+  "id": "17",
+  "subject": "Tạo folder và 10 file kế hoạch frontend implementation cho QHUE Web",
+  "description": "Tạo folder /home/qv/projects/qh/docs/frontend_implement/ và 10 file markdown kế hoạch implement frontend chi tiết cho dự án QHUE Web (THPT Quốc Học Huế), bao gồm: 00_INDEX.md, PHASE-00 đến PHASE-08.md",
+  "activeForm": "Tạo file kế hoạch frontend implementation",
+  "status": "completed",
+  "blocks": [],
+  "blockedBy": []
+}

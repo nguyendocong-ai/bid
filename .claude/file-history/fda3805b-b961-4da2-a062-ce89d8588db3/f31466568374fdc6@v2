@@ -1,0 +1,201 @@
+# Implementation Phase Files — Module hóa theo Role
+
+---
+
+## Vấn đề khi không có phase
+
+```
+Agent nhận 1 file spec dài → tự quyết định làm gì trước, làm gì sau
+→ Agent A đang viết UI nhưng types chưa có
+→ Agent B đang viết hook nhưng không biết UI cần gì
+→ 2 agent tạo ra 2 thứ không khớp nhau
+```
+
+Phase file giải quyết vấn đề này bằng cách ra lệnh thứ tự, không để agent tự phán đoán.
+
+---
+
+## Ý tưởng trung tâm — Phase như "cửa khẩu"
+
+```
+Không đi qua cửa khẩu này thì không được vào vùng tiếp theo.
+
+Phase 1 xong → mở khóa Phase 2
+Phase 2 xong → mở khóa Phase 3
+```
+
+Mỗi phase có điều kiện hoàn thành rõ ràng, không phải cảm tính.
+
+---
+
+## 4 Phase cho mỗi cặp Module + Role
+
+```
+Phase 1 — FOUNDATION      Định nghĩa hình dạng data
+Phase 2 — CONTRACT        Thỏa thuận giao diện giữa các agent
+Phase 3 — BEHAVIOUR       Lấp đầy logic bên trong
+Phase 4 — COMPOSE         Ghép lại thành màn hình hoàn chỉnh
+```
+
+---
+
+## Phase 1 — FOUNDATION
+
+**Câu hỏi cần trả lời:** Data trông như thế nào?
+
+Nội dung file phase này:
+- Liệt kê tất cả entities của module
+- Mô tả từng field, kiểu dữ liệu, ràng buộc
+- Mô tả data giả cần có (bao nhiêu bản ghi, trạng thái nào)
+- Quan hệ giữa các entity
+
+Ai làm phase này: 1 agent duy nhất cho cả module, không tách theo role ở bước này vì Teacher và Student dùng chung entity.
+
+Điều kiện hoàn thành: File types tồn tại và file mock data tồn tại.
+
+---
+
+## Phase 2 — CONTRACT
+
+**Câu hỏi cần trả lời:** Agent UI cần nhận gì từ agent Data?
+
+Nội dung file phase này:
+- Liệt kê từng hook cần có theo từng role
+- Mô tả hook nhận tham số gì, trả về gì
+- Không mô tả bên trong hook làm gì — chỉ mô tả mặt ngoài
+
+```
+Ví dụ mô tả contract (không phải code):
+  useExamList
+    - không nhận tham số
+    - trả về: danh sách exam, trạng thái đang tải, hàm xóa, hàm xuất bản
+```
+
+Tại sao phase này quan trọng: Đây là điểm duy nhất 2 agent (UI và Data) phải đồng ý với nhau.
+Sau khi phase này xong, 2 agent có thể làm hoàn toàn song song.
+
+Điều kiện hoàn thành: Tất cả mọi người đọc file này đều hiểu rõ hook trả về gì, không cần đọc code.
+
+---
+
+## Phase 3 — BEHAVIOUR
+
+**Câu hỏi cần trả lời:** Hook hoạt động như thế nào?
+
+Nội dung file phase này (theo từng role):
+- Mô tả logic bên trong từng hook
+- Điều kiện lọc data (Teacher thấy gì khác Student thấy gì)
+- Các hành động làm thay đổi data (thêm, sửa, xóa)
+- Các trường hợp đặc biệt cần xử lý
+
+Agent làm phase này chỉ đọc Phase 1 + Phase 2 + file phase 3 của role mình.
+Không cần biết role khác làm gì.
+
+Điều kiện hoàn thành: Mỗi hook hoạt động đúng theo contract đã định nghĩa ở Phase 2.
+
+---
+
+## Phase 4 — COMPOSE
+
+**Câu hỏi cần trả lời:** Màn hình trông như thế nào và hoạt động ra sao?
+
+Nội dung file phase này (theo từng role):
+- Liệt kê từng màn hình cần có
+- Mô tả layout tổng thể của màn hình
+- Liệt kê các thành phần nhỏ trong màn hình
+- Mô tả tương tác người dùng (click vào đâu thì gì xảy ra)
+- Mô tả trạng thái đặc biệt (khi đang tải, khi rỗng, khi lỗi)
+
+Agent làm phase này chỉ cần biết contract (Phase 2) và không cần quan tâm Phase 3 bên trong hook làm gì.
+
+Điều kiện hoàn thành: Mọi màn hình trong danh sách đều dùng được, kể cả với data giả.
+
+---
+
+## Tổ chức file theo cấu trúc thư mục
+
+```
+docs/
+└── modules/
+    └── exam/
+        ├── phase1-foundation.md       1 file cho cả module
+        ├── phase2-contract.md         1 file cho cả module
+        │
+        ├── teacher/
+        │   ├── phase3-behaviour.md    riêng cho teacher
+        │   └── phase4-compose.md      riêng cho teacher
+        │
+        └── student/
+            ├── phase3-behaviour.md    riêng cho student
+            └── phase4-compose.md      riêng cho student
+```
+
+---
+
+## Quan hệ phụ thuộc giữa các phase
+
+```
+phase1 ──► phase2 ──► phase3-teacher ──► phase4-teacher
+                  └──► phase3-student ──► phase4-student
+```
+
+- Phase 1 và 2 phải xong trước khi bất kỳ agent role nào bắt đầu
+- Phase 3 teacher và phase 3 student chạy song song được
+- Phase 4 của một role chỉ cần phase 3 của chính role đó xong
+
+---
+
+## Nguyên tắc viết phase file
+
+Mỗi phase file chỉ trả lời đúng 1 câu hỏi. Không viết thêm thông tin thuộc phase khác vào.
+
+```
+Phase 1 hỏi:  Data trông như thế nào?
+Phase 2 hỏi:  Giao diện giữa các agent là gì?
+Phase 3 hỏi:  Logic hoạt động thế nào?
+Phase 4 hỏi:  Màn hình trông và hoạt động ra sao?
+```
+
+Nếu thấy mình đang viết thông tin về UI vào phase 1 — dừng lại, chuyển sang phase 4.
+
+---
+
+## Dấu hiệu nhận biết phase file viết tốt
+
+```
+Tốt:    Agent đọc xong biết chính xác cần tạo file gì, viết gì vào đó
+        Agent không cần hỏi thêm bất kỳ câu nào
+        Agent không thể hiểu nhầm theo cách khác
+
+Tệ:     Agent phải tự đoán cách implement
+        Agent phải đọc nhiều file khác mới hiểu
+        2 agent đọc cùng file nhưng làm ra 2 kết quả khác nhau
+```
+
+---
+
+## Thứ tự thực tế khi bắt đầu 1 module mới
+
+```
+Bước 1   Viết phase1-foundation.md     (người thiết kế viết, không phải agent)
+Bước 2   Viết phase2-contract.md       (người thiết kế viết, không phải agent)
+Bước 3   Assign agent làm Phase 1      → tạo types + mock data
+Bước 4   Assign agent làm Phase 2      → tạo file contract hook rỗng
+Bước 5   Viết phase3 + phase4 theo role
+Bước 6   Assign agent Teacher làm Phase 3 + 4   song song với
+         Assign agent Student làm Phase 3 + 4
+```
+
+Người thiết kế chỉ viết phase 1 và 2.
+Phase 3 và 4 có thể giao cho agent phân tích từ bản mô tả nghiệp vụ.
+
+---
+
+## Tóm lại
+
+| Phase | Câu hỏi | Ai làm | Song song? |
+|---|---|---|---|
+| 1 Foundation | Data trông như thế nào? | 1 agent / module | Không |
+| 2 Contract | Giao diện giữa agent là gì? | 1 agent / module | Không |
+| 3 Behaviour | Logic hoạt động thế nào? | 1 agent / role | Có |
+| 4 Compose | Màn hình trông ra sao? | 1 agent / role | Có |

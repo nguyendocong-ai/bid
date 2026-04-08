@@ -1,3 +1,5 @@
+"""Trích văn bản từ file đính kèm và chọn backend phù hợp theo từng định dạng."""
+
 from __future__ import annotations
 
 import re
@@ -6,12 +8,17 @@ import unicodedata
 import zipfile
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from typing import Any
 
+from src.files.docling_pdf_extractor import DoclingPdfExtractor
 from src.files.ocr import OcrExtractor, OcrUnavailableError
+from src.files.pdfplumber_pdf_extractor import PdfPlumberPdfExtractor
+from src.files.procurement_table_extractor import ProcurementTablePdfExtractor
+from src.files.surya_pdf_extractor import SuryaPdfExtractor
 
 
 class UnsupportedFormatError(RuntimeError):
-    """Raised when attachment format is unsupported."""
+    """Bắn ra khi file đính kèm không thuộc định dạng đã hỗ trợ."""
 
 
 INLINE_PDF_HIERARCHICAL_ITEM_PATTERN = re.compile(r"(?<=\S)\s+(\d{1,2}(?:\.\d{1,2}){1,2})(?=\s+[^\W\d_])", re.UNICODE)
@@ -31,43 +38,182 @@ INLINE_TABLE_HEADER_TOKEN_SEQUENCES: tuple[tuple[str, ...], ...] = (
 
 
 class DocumentTextExtractor:
-    def __init__(self, logger, enable_ocr_fallback: bool = True, pdf_extraction_strategy: str = "plain") -> None:
+    """Điều phối mọi backend trích xuất text cho PDF/Word/Excel/ZIP."""
+
+    def __init__(
+        self,
+        logger,
+        enable_ocr_fallback: bool = True,
+        pdf_extraction_strategy: str = "plain",
+        *,
+        try_procurement_table_pdf: bool = False,
+        try_pdfplumber_pdf: bool = False,
+        pdfplumber_prefer_layout: bool = True,
+        try_docling_pdf: bool = False,
+        try_surya_pdf: bool = False,
+        docling_do_ocr: bool = False,
+        docling_do_table_structure: bool = True,
+        docling_document_timeout_seconds: float = 90.0,
+        surya_timeout_seconds: float = 180.0,
+    ) -> None:
         self._logger = logger
         self._enable_ocr_fallback = enable_ocr_fallback
         self._ocr_extractor = OcrExtractor(logger=logger) if enable_ocr_fallback else None
+        self.last_extraction_details: dict[str, Any] = {}
         normalized_strategy = str(pdf_extraction_strategy or "plain").strip().lower()
         if normalized_strategy not in {"plain", "layout", "auto"}:
             raise ValueError("pdf_extraction_strategy must be one of: plain, layout, auto")
         self._pdf_extraction_strategy = normalized_strategy
+        self._try_procurement_table_pdf = bool(try_procurement_table_pdf)
+        self._try_pdfplumber_pdf = bool(try_pdfplumber_pdf)
+        self._pdfplumber_prefer_layout = bool(pdfplumber_prefer_layout)
+        self._try_docling_pdf = bool(try_docling_pdf)
+        self._try_surya_pdf = bool(try_surya_pdf)
+        self._docling_do_ocr = bool(docling_do_ocr)
+        self._docling_do_table_structure = bool(docling_do_table_structure)
+        self._docling_document_timeout_seconds = max(1.0, float(docling_document_timeout_seconds or 90.0))
+        self._surya_timeout_seconds = max(1.0, float(surya_timeout_seconds or 180.0))
 
     def extract_text(self, file_path: Path) -> str:
+        # Luồng chính: nhận diện đuôi file, thử backend ưu tiên, rồi fallback dần.
         suffix = file_path.suffix.lower()
+        self.last_extraction_details = {
+            "file_path": str(file_path),
+            "file_type": suffix.lstrip("."),
+            "attempted_backends": [],
+            "backend_failures": {},
+            "used_backend": None,
+        }
         if suffix == ".pdf":
+            if self._try_procurement_table_pdf:
+                self.last_extraction_details["attempted_backends"].append("procurement")
+                try:
+                    procurement_text = self._build_procurement_table_pdf_extractor().extract_text(file_path)
+                except Exception as exc:
+                    self.last_extraction_details["backend_failures"]["procurement"] = str(exc)
+                    if hasattr(self._logger, "warning"):
+                        self._logger.warning(
+                            "procurement_table_pdf_extraction_failed",
+                            extra={
+                                "event": "procurement_table_pdf_extraction_failed",
+                                "file_path": str(file_path),
+                                "error": str(exc),
+                            },
+                        )
+                else:
+                    if procurement_text:
+                        self.last_extraction_details["used_backend"] = "procurement"
+                        self.last_extraction_details["text_length"] = len(procurement_text)
+                        return self._normalize_text(procurement_text)
+            if self._try_pdfplumber_pdf:
+                self.last_extraction_details["attempted_backends"].append("pdfplumber")
+                try:
+                    pdfplumber_text = self._build_pdfplumber_pdf_extractor().extract_text(file_path)
+                except Exception as exc:
+                    self.last_extraction_details["backend_failures"]["pdfplumber"] = str(exc)
+                    if hasattr(self._logger, "warning"):
+                        self._logger.warning(
+                            "pdfplumber_pdf_extraction_failed",
+                            extra={
+                                "event": "pdfplumber_pdf_extraction_failed",
+                                "file_path": str(file_path),
+                                "error": str(exc),
+                            },
+                        )
+                else:
+                    if pdfplumber_text:
+                        self.last_extraction_details["used_backend"] = "pdfplumber"
+                        self.last_extraction_details["text_length"] = len(pdfplumber_text)
+                        return self._normalize_text(self._repair_pdf_text(pdfplumber_text))
+            if self._try_docling_pdf:
+                self.last_extraction_details["attempted_backends"].append("docling")
+                try:
+                    docling_text = self._build_docling_pdf_extractor().extract_text(file_path)
+                except Exception as exc:
+                    self.last_extraction_details["backend_failures"]["docling"] = str(exc)
+                    if hasattr(self._logger, "warning"):
+                        self._logger.warning(
+                            "docling_pdf_extraction_failed",
+                            extra={
+                                "event": "docling_pdf_extraction_failed",
+                                "file_path": str(file_path),
+                                "error": str(exc),
+                            },
+                        )
+                else:
+                    if docling_text:
+                        self.last_extraction_details["used_backend"] = "docling"
+                        self.last_extraction_details["text_length"] = len(docling_text)
+                        return self._normalize_text(docling_text)
+            if self._try_surya_pdf:
+                self.last_extraction_details["attempted_backends"].append("surya")
+                try:
+                    surya_text = self._build_surya_pdf_extractor().extract_text(file_path)
+                except Exception as exc:
+                    self.last_extraction_details["backend_failures"]["surya"] = str(exc)
+                    if hasattr(self._logger, "warning"):
+                        self._logger.warning(
+                            "surya_pdf_extraction_failed",
+                            extra={
+                                "event": "surya_pdf_extraction_failed",
+                                "file_path": str(file_path),
+                                "error": str(exc),
+                            },
+                        )
+                else:
+                    if surya_text:
+                        self.last_extraction_details["used_backend"] = "surya"
+                        self.last_extraction_details["text_length"] = len(surya_text)
+                        return self._normalize_text(self._repair_pdf_text(surya_text))
+            self.last_extraction_details["attempted_backends"].append("pypdf")
             text = self._extract_pdf_text(file_path)
             if text:
+                self.last_extraction_details["used_backend"] = "pypdf"
+                self.last_extraction_details["text_length"] = len(text)
                 return self._normalize_text(text)
             if self._ocr_extractor is not None:
+                self.last_extraction_details["attempted_backends"].append("ocr")
                 try:
-                    return self._normalize_text(self._repair_pdf_text(self._ocr_extractor.extract_pdf(file_path)))
+                    ocr_text = self._repair_pdf_text(self._ocr_extractor.extract_pdf(file_path))
+                    self.last_extraction_details["used_backend"] = "ocr"
+                    self.last_extraction_details["text_length"] = len(ocr_text)
+                    return self._normalize_text(ocr_text)
                 except OcrUnavailableError:
+                    self.last_extraction_details["backend_failures"]["ocr"] = "OCR is unavailable"
                     self._logger.warning(
                         "ocr_unavailable",
                         extra={"event": "ocr_unavailable", "file_path": str(file_path)},
                     )
             return ""
         if suffix == ".docx":
-            return self._normalize_text(self._extract_docx_text(file_path))
+            text = self._normalize_text(self._extract_docx_text(file_path))
+            self.last_extraction_details["used_backend"] = "docx"
+            self.last_extraction_details["text_length"] = len(text)
+            return text
         if suffix == ".doc":
-            return self._normalize_text(self._extract_doc_text(file_path))
+            text = self._normalize_text(self._extract_doc_text(file_path))
+            self.last_extraction_details["used_backend"] = "doc"
+            self.last_extraction_details["text_length"] = len(text)
+            return text
         if suffix == ".xlsx":
-            return self._normalize_text(self._extract_xlsx_text(file_path))
+            text = self._normalize_text(self._extract_xlsx_text(file_path))
+            self.last_extraction_details["used_backend"] = "xlsx"
+            self.last_extraction_details["text_length"] = len(text)
+            return text
         if suffix == ".xls":
-            return self._normalize_text(self._extract_xls_text(file_path))
+            text = self._normalize_text(self._extract_xls_text(file_path))
+            self.last_extraction_details["used_backend"] = "xls"
+            self.last_extraction_details["text_length"] = len(text)
+            return text
         if suffix == ".zip":
-            return self._normalize_text(self._extract_zip_text(file_path))
+            text = self._normalize_text(self._extract_zip_text(file_path))
+            self.last_extraction_details["used_backend"] = "zip"
+            self.last_extraction_details["text_length"] = len(text)
+            return text
         raise UnsupportedFormatError(f"Unsupported extension: {suffix}")
 
     def _extract_pdf_text(self, file_path: Path) -> str:
+        # PDF có nhiều backend nên chọn theo cấu hình trước khi rơi về pypdf.
         try:
             from pypdf import PdfReader
         except ImportError as exc:  # pragma: no cover - optional dependency at runtime
@@ -87,7 +233,34 @@ class DocumentTextExtractor:
             file_path=file_path,
         )
 
+    def _build_pdfplumber_pdf_extractor(self) -> PdfPlumberPdfExtractor:
+        # pdfplumber thường hữu ích khi cần layout đọc được gần giống trang gốc.
+        return PdfPlumberPdfExtractor(
+            logger=self._logger,
+            prefer_layout=self._pdfplumber_prefer_layout,
+        )
+
+    def _build_procurement_table_pdf_extractor(self) -> ProcurementTablePdfExtractor:
+        return ProcurementTablePdfExtractor(logger=self._logger)
+
+    def _build_docling_pdf_extractor(self) -> DoclingPdfExtractor:
+        # Docling mạnh ở các file có bảng hoặc cấu trúc phức tạp.
+        return DoclingPdfExtractor(
+            logger=self._logger,
+            do_ocr=self._docling_do_ocr,
+            do_table_structure=self._docling_do_table_structure,
+            document_timeout_seconds=self._docling_document_timeout_seconds,
+        )
+
+    def _build_surya_pdf_extractor(self) -> SuryaPdfExtractor:
+        # Surya là backend OCR/layout khác để cứu các PDF khó đọc.
+        return SuryaPdfExtractor(
+            logger=self._logger,
+            timeout_seconds=self._surya_timeout_seconds,
+        )
+
     def _extract_pdf_pages_with_mode(self, reader, *, extraction_mode: str) -> list[str]:
+        # Trích từng trang riêng để so điểm và chọn candidate tốt hơn.
         texts: list[str] = []
         for page in reader.pages:
             page_text = self._extract_pdf_page_text(page, extraction_mode=extraction_mode)
@@ -107,6 +280,7 @@ class DocumentTextExtractor:
         return page.extract_text() or ""
 
     def _extract_pdf_text_with_mode(self, reader, *, extraction_mode: str) -> str:
+        # Ghép các trang đã làm sạch thành một chuỗi text liên tục.
         texts = [
             page_text.strip()
             for page_text in self._extract_pdf_pages_with_mode(
@@ -124,6 +298,7 @@ class DocumentTextExtractor:
         layout_pages: list[str],
         file_path: Path | None = None,
     ) -> str:
+        # So sánh plain/layout theo từng trang rồi chọn candidate tốt hơn.
         max_pages = max(len(plain_pages), len(layout_pages))
         if max_pages <= 0:
             return ""
@@ -150,6 +325,7 @@ class DocumentTextExtractor:
         file_path: Path | None = None,
         page_number: int | None = None,
     ) -> str:
+        # Chấm điểm text bằng cấu trúc dòng/block để chọn bản PDF đọc tốt nhất.
         candidates = {
             "plain": str(plain_text or "").strip(),
             "layout": str(layout_text or "").strip(),
@@ -189,6 +365,7 @@ class DocumentTextExtractor:
 
     @staticmethod
     def _score_pdf_text_candidate(text: str) -> tuple[int, dict[str, int]]:
+        # Điểm cao khi text có cấu trúc hợp lý và ít noise header/table.
         candidate = str(text or "").strip()
         if not candidate:
             return -10_000, {
@@ -257,6 +434,7 @@ class DocumentTextExtractor:
         return score, metrics
 
     def _extract_docx_text(self, file_path: Path) -> str:
+        # DOCX: ghép paragraph và table rows để không mất dữ liệu trong bảng.
         try:
             from docx import Document
         except ImportError as exc:  # pragma: no cover - optional dependency at runtime
@@ -268,6 +446,7 @@ class DocumentTextExtractor:
         return "\n".join(parts)
 
     def _extract_docx_table_rows(self, tables) -> list[str]:
+        # Bảng trong DOCX được flatten thành dòng pipe-separated.
         rows: list[str] = []
         for table in tables:
             for row in table.rows:
@@ -277,6 +456,7 @@ class DocumentTextExtractor:
         return rows
 
     def _extract_doc_text(self, file_path: Path) -> str:
+        # DOC cũ đi qua antiword vì đây là backend đơn giản và ổn định.
         result = subprocess.run(
             ["antiword", str(file_path)],
             capture_output=True,
@@ -288,6 +468,7 @@ class DocumentTextExtractor:
         return result.stdout.strip()
 
     def _extract_xlsx_text(self, file_path: Path) -> str:
+        # XLSX được đọc sheet-by-sheet rồi flatten thành text dòng.
         try:
             from openpyxl import load_workbook
         except ImportError as exc:  # pragma: no cover - optional dependency at runtime
@@ -303,6 +484,7 @@ class DocumentTextExtractor:
         return "\n".join(lines)
 
     def _extract_xls_text(self, file_path: Path) -> str:
+        # XLS cũ thường cần xls2csv để chuyển sang text.
         result = subprocess.run(
             ["xls2csv", str(file_path)],
             capture_output=True,
@@ -314,6 +496,7 @@ class DocumentTextExtractor:
         raise RuntimeError("xls2csv failed for .xls file; install xls2csv or convert file to .xlsx")
 
     def _extract_zip_text(self, file_path: Path) -> str:
+        # ZIP có thể chứa nhiều file con, nên giải nén tạm và trích từng file hợp lệ.
         with TemporaryDirectory(prefix="tbmt_zip_") as tmp_dir:
             base_dir = Path(tmp_dir)
             texts: list[str] = []
@@ -341,6 +524,7 @@ class DocumentTextExtractor:
 
     @staticmethod
     def _normalize_text(text: str) -> str:
+        # Chuẩn hóa line ending và khoảng trắng để downstream dễ parse hơn.
         text = re.sub(r"\r\n?", "\n", text)
         text = re.sub(r"[ \t]+", " ", text)
         text = re.sub(r"\n{3,}", "\n\n", text)
@@ -348,6 +532,7 @@ class DocumentTextExtractor:
 
     @staticmethod
     def _repair_pdf_text(text: str) -> str:
+        # Sửa một số lỗi phổ biến của text PDF như header/table dính vào cùng dòng.
         if not text:
             return ""
 
@@ -363,6 +548,7 @@ class DocumentTextExtractor:
 
     @staticmethod
     def _strip_inline_table_header_tokens(line: str) -> str:
+        # Loại cụm header lặp lại ở đầu dòng để giảm noise khi PDF bị flatten.
         tokens = str(line or "").split()
         if not tokens:
             return ""
@@ -391,6 +577,7 @@ class DocumentTextExtractor:
 
     @staticmethod
     def _normalize_token_for_match(token: str) -> str:
+        # Normalization nhẹ để match token bảng mà không phụ thuộc dấu tiếng Việt.
         decomposed = unicodedata.normalize("NFD", str(token or ""))
         ascii_like = "".join(char for char in decomposed if unicodedata.category(char) != "Mn")
         ascii_like = ascii_like.replace("đ", "d").replace("Đ", "D")
@@ -398,6 +585,7 @@ class DocumentTextExtractor:
 
     @staticmethod
     def _normalize_text_for_match(value: str) -> str:
+        # Normalization cho cả cụm text khi so khớp pattern noise/header.
         decomposed = unicodedata.normalize("NFD", str(value or ""))
         ascii_like = "".join(char for char in decomposed if unicodedata.category(char) != "Mn")
         ascii_like = ascii_like.replace("đ", "d").replace("Đ", "D")
@@ -405,6 +593,7 @@ class DocumentTextExtractor:
 
     @staticmethod
     def _is_safe_zip_member(member_path: str) -> bool:
+        # Chỉ giải nén member an toàn, tránh path traversal trong ZIP.
         normalized = member_path.replace("\\", "/")
         if normalized.startswith("/") or ".." in normalized.split("/"):
             return False

@@ -1,0 +1,11 @@
+Tôi có một hệ thống giáo dục gồm 4 khối chức năng:
+- **QL Đào tạo:** Cơ sở, GV, HS, học bổng, điểm rèn luyện, đồng bộ Sở GD.
+- **QL Thư viện:** Mua sắm, mã thẻ, gộp ID, kiểm thẻ, mượn trả, thống kê, báo cáo.
+- **E-learning & Thi trực tuyến:** Học online, câu hỏi, điểm, hỏi đáp. Tổ chức thi, giám sát, chấm bài.
+- **QL Chấm công:** Thiết bị chấm công, kiểm soát HS/GV ra vào.
+
+Mặc dù đã có SRS (ở file @raw) va code o @frontend nhưng hệ thống hiện tại đang có User Flow rất phức tạp và khó dùng. 
+
+Hãy giúp tôi cấu trúc lại hệ thống này: Đề xuất luồng thao tác (User Flow) tối ưu nhất, gom nhóm tính năng thông minh để giảm tải cho người dùng, phân tích theo từng vai trò (Role-based) như Admin, Giáo viên, và Học sinh. Vì "dễ dùng" với Admin sẽ khác hoàn toàn với "dễ dùng" đối với Học sinh. Sau đó, hãy viết các chức năng cơ bản đáp ứng luồng mới này vào cac file trong cac folder duoc phan theo role @usecases/admin @usecases/giaovien @usecases/hocsinh. Moi file trong moi folder dat ten theo [role]_[chucnang].md (vi du giaovien_homepape.md)
+
+Dung cac agent song song de hoat dong

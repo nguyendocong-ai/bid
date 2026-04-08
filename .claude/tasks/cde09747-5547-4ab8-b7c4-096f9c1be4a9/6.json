@@ -1,0 +1,8 @@
+{
+  "id": "6",
+  "subject": "Viết & chạy test Section 7+8: E2E & Security (20 TCs)",
+  "description": "Viết script qh_test_runner_section7_8.mjs và chạy trên Docker frontend-dev. Test các TC 7.01–7.10 (Luồng E2E xuyên suốt) và 8.01–8.10 (Bảo mật & Phân quyền).",
+  "status": "pending",
+  "blocks": [],
+  "blockedBy": []
+}

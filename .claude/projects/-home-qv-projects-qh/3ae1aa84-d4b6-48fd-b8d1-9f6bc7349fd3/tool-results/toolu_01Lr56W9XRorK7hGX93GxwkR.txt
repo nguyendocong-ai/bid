@@ -1,0 +1,1059 @@
+     1→'use client'
+     2→
+     3→import { useState } from 'react'
+     4→import { Button } from '@/components/ui/button'
+     5→import { Badge } from '@/components/ui/badge'
+     6→import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+     7→import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs'
+     8→import { Switch } from '@/components/ui/switch'
+     9→import { Checkbox } from '@/components/ui/checkbox'
+    10→import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
+    11→import { Input } from '@/components/ui/input'
+    12→import { Tooltip, TooltipProvider, TooltipTrigger, TooltipContent } from '@/components/ui/tooltip'
+    13→import { Collapsible, CollapsibleTrigger, CollapsibleContent } from '@/components/ui/collapsible'
+    14→import { KPICard } from '@/components/shared'
+    15→import { toast } from 'sonner'
+    16→import { cn } from '@/lib/utils'
+    17→import {
+    18→  Users, BookOpen, MonitorPlay, Trophy, Library, GraduationCap, BarChart3,
+    19→  FileText, FileSpreadsheet, Mail,
+    20→  ChevronDown, ChevronRight, Check, ArrowRight, ArrowLeft, Save,
+    21→  Calendar, Clock, Trash2, RefreshCw, AlertTriangle, Info, Eye,
+    22→  CheckCircle2, Loader2, XCircle,
+    23→} from 'lucide-react'
+    24→import {
+    25→  LineChart, Line, BarChart, Bar, AreaChart, Area, PieChart, Pie, Cell,
+    26→  XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, ResponsiveContainer,
+    27→  Legend, ReferenceLine,
+    28→} from 'recharts'
+    29→
+    30→// ============================================================
+    31→// MOCK DATA
+    32→// ============================================================
+    33→
+    34→const attendanceMonthly = [
+    35→  { month: 'T9/24', rate: 94.2 }, { month: 'T10/24', rate: 93.8 }, { month: 'T11/24', rate: 92.1 },
+    36→  { month: 'T12/24', rate: 90.5 }, { month: 'T1/25', rate: 93.5 }, { month: 'T2/25', rate: 95.1 },
+    37→  { month: 'T3/25', rate: 94.7 }, { month: 'T4/25', rate: 93.2 }, { month: 'T5/25', rate: 91.8 },
+    38→  { month: 'T6/25', rate: null }, { month: 'T7/25', rate: null }, { month: 'T8/25', rate: null },
+    39→]
+    40→
+    41→const scoresBySubjectAndGrade = [
+    42→  { subject: 'Toán', grade10: 7.1, grade11: 7.4, grade12: 7.2 },
+    43→  { subject: 'Vật lý', grade10: 6.8, grade11: 6.9, grade12: 7.0 },
+    44→  { subject: 'Hóa học', grade10: 7.3, grade11: 7.5, grade12: 7.6 },
+    45→  { subject: 'Ngữ văn', grade10: 6.9, grade11: 7.0, grade12: 6.8 },
+    46→  { subject: 'T.Anh', grade10: 7.5, grade11: 7.8, grade12: 7.9 },
+    47→  { subject: 'Sinh học', grade10: 7.2, grade11: 7.1, grade12: 7.3 },
+    48→]
+    49→
+    50→const elearningActivity = Array.from({ length: 30 }, (_, i) => ({
+    51→  day: `${i + 1}`,
+    52→  users: Math.floor(120 + Math.random() * 80),
+    53→  lessons_completed: Math.floor(60 + Math.random() * 50),
+    54→}))
+    55→
+    56→const studentDistribution = [
+    57→  { name: 'Giỏi', value: 182, color: '#22c55e' },
+    58→  { name: 'Khá', value: 456, color: '#3b82f6' },
+    59→  { name: 'Trung bình', value: 278, color: '#f59e0b' },
+    60→  { name: 'Yếu', value: 44, color: '#ef4444' },
+    61→]
+    62→
+    63→const topClasses = [
+    64→  { rank: 1, name: '12A1', grade: 12, attendanceRate: 98.2, avgScore: 8.4, elearningRate: 92 },
+    65→  { rank: 2, name: '10A3', grade: 10, attendanceRate: 97.5, avgScore: 8.1, elearningRate: 88 },
+    66→  { rank: 3, name: '11A2', grade: 11, attendanceRate: 96.8, avgScore: 7.9, elearningRate: 85 },
+    67→  { rank: 4, name: '12A2', grade: 12, attendanceRate: 96.1, avgScore: 7.8, elearningRate: 83 },
+    68→  { rank: 5, name: '10A1', grade: 10, attendanceRate: 95.7, avgScore: 7.6, elearningRate: 80 },
+    69→  { rank: 6, name: '11A1', grade: 11, attendanceRate: 95.3, avgScore: 7.5, elearningRate: 79 },
+    70→  { rank: 7, name: '12A3', grade: 12, attendanceRate: 94.9, avgScore: 7.4, elearningRate: 77 },
+    71→  { rank: 8, name: '10A2', grade: 10, attendanceRate: 94.5, avgScore: 7.3, elearningRate: 76 },
+    72→  { rank: 9, name: '11A3', grade: 11, attendanceRate: 94.1, avgScore: 7.2, elearningRate: 74 },
+    73→  { rank: 10, name: '10A4', grade: 10, attendanceRate: 93.8, avgScore: 7.1, elearningRate: 72 },
+    74→]
+    75→
+    76→const alertClasses = [
+    77→  { rank: 1, name: '11B5', grade: 11, attendanceRate: 82.3, issue: 'Nhiều HS nghỉ không phép liên tiếp' },
+    78→  { rank: 2, name: '10B4', grade: 10, attendanceRate: 84.1, issue: 'Tỷ lệ giảm 5% so với tháng trước' },
+    79→  { rank: 3, name: '12B3', grade: 12, attendanceRate: 85.5, issue: 'GVCN báo cáo nhiều ca đi muộn' },
+    80→  { rank: 4, name: '11B2', grade: 11, attendanceRate: 86.2, issue: 'Vắng nhiều tiết cuối' },
+    81→  { rank: 5, name: '10B6', grade: 10, attendanceRate: 86.7, issue: 'Lớp mới thành lập, chưa ổn định' },
+    82→  { rank: 6, name: '12B1', grade: 12, attendanceRate: 87.0, issue: 'Nhiều HS ôn thi ĐH vắng' },
+    83→  { rank: 7, name: '11B4', grade: 11, attendanceRate: 87.3, issue: 'Thời tiết ảnh hưởng khu vực xa' },
+    84→  { rank: 8, name: '10B2', grade: 10, attendanceRate: 87.8, issue: 'GVCN nghỉ dài ngày' },
+    85→  { rank: 9, name: '12B4', grade: 12, attendanceRate: 88.1, issue: 'Xung đột lịch học thêm' },
+    86→  { rank: 10, name: '11B6', grade: 11, attendanceRate: 88.5, issue: 'Cần theo dõi thêm' },
+    87→]
+    88→
+    89→const exportHistory = [
+    90→  { id: '1', name: 'Báo cáo điểm danh T3/2025', type: 'Điểm danh', format: 'PDF', date: '2025-03-15', user: 'Nguyễn Văn A', size: '2.4 MB', status: 'completed' as const },
+    91→  { id: '2', name: 'Kết quả HK1 - Khối 12', type: 'Học tập', format: 'Excel', date: '2025-03-14', user: 'Trần Thị B', size: '5.1 MB', status: 'completed' as const },
+    92→  { id: '3', name: 'Tiến độ E-Learning Q1', type: 'E-Learning', format: 'PDF', date: '2025-03-13', user: 'Lê Văn C', size: '1.8 MB', status: 'processing' as const },
+    93→  { id: '4', name: 'Thống kê thư viện T2', type: 'Thư viện', format: 'CSV', date: '2025-03-12', user: 'Nguyễn Văn A', size: '890 KB', status: 'completed' as const },
+    94→  { id: '5', name: 'Báo cáo tổng hợp CBQL', type: 'Tổng hợp', format: 'PDF', date: '2025-03-10', user: 'Phạm Thị D', size: '8.2 MB', status: 'failed' as const },
+    95→  { id: '6', name: 'Điểm danh tuần 10', type: 'Điểm danh', format: 'Excel', date: '2025-03-08', user: 'Trần Thị B', size: '1.2 MB', status: 'completed' as const },
+    96→  { id: '7', name: 'Kết quả thi giữa kỳ', type: 'Thi', format: 'PDF', date: '2025-03-05', user: 'Lê Văn C', size: '3.5 MB', status: 'completed' as const },
+    97→  { id: '8', name: 'BC giáo viên T2/2025', type: 'Giáo viên', format: 'Excel', date: '2025-03-01', user: 'Phạm Thị D', size: '2.1 MB', status: 'completed' as const },
+    98→]
+    99→
+   100→const periodicReports = [
+   101→  { id: 'attendance', icon: Users, label: 'Báo cáo điểm danh theo lớp', desc: 'Thống kê chi tiết tỷ lệ điểm danh theo tuần, tháng hoặc học kỳ. Bao gồm số liệu vắng có phép, không phép và đi muộn.', color: 'from-blue-500 to-blue-600' },
+   102→  { id: 'academic', icon: BookOpen, label: 'Báo cáo kết quả học tập', desc: 'Tổng hợp điểm trung bình, xếp loại học lực theo lớp và khối. So sánh kết quả giữa các kỳ.', color: 'from-green-500 to-green-600' },
+   103→  { id: 'elearning', icon: MonitorPlay, label: 'Báo cáo E-Learning tiến độ', desc: 'Theo dõi tiến độ hoàn thành bài học, thời gian học tập và tỷ lệ tham gia của học sinh.', color: 'from-purple-500 to-purple-600' },
+   104→  { id: 'exam', icon: Trophy, label: 'Báo cáo thi & kiểm tra', desc: 'Phân tích kết quả thi, phổ điểm, tỷ lệ đạt/không đạt theo môn học và khối lớp.', color: 'from-yellow-500 to-yellow-600' },
+   105→  { id: 'library', icon: Library, label: 'Báo cáo thư viện (mượn/trả/phạt)', desc: 'Thống kê lượt mượn/trả sách, sách quá hạn, tiền phạt và thể loại phổ biến.', color: 'from-orange-500 to-orange-600' },
+   106→  { id: 'teacher', icon: GraduationCap, label: 'Báo cáo giáo viên (phân công / nghỉ phép)', desc: 'Tổng hợp phân công giảng dạy, số tiết dạy, nghỉ phép và đánh giá hiệu suất.', color: 'from-pink-500 to-pink-600' },
+   107→  { id: 'summary', icon: BarChart3, label: 'Báo cáo tổng hợp CBQL', desc: 'Báo cáo tổng quan dành cho cán bộ quản lý, tổng hợp tất cả các chỉ số quan trọng.', color: 'from-indigo-500 to-indigo-600' },
+   108→]
+   109→
+   110→const classesForGrade: Record<string, string[]> = {
+   111→  '10': ['10A1', '10A2', '10A3', '10A4', '10B1', '10B2'],
+   112→  '11': ['11A1', '11A2', '11A3', '11B1', '11B2'],
+   113→  '12': ['12A1', '12A2', '12A3', '12B1', '12B2'],
+   114→}
+   115→
+   116→// ============================================================
+   117→// TAB 1: Analytics Dashboard
+   118→// ============================================================
+   119→
+   120→function AnalyticsDashboard() {
+   121→  const [fromMonth, setFromMonth] = useState('9')
+   122→  const [toMonth, setToMonth] = useState('5')
+   123→
+   124→  return (
+   125→    <div className="space-y-6">
+   126→      {/* Date range picker */}
+   127→      <div className="flex items-center gap-3 flex-wrap">
+   128→        <span className="text-sm font-medium">Khoảng thời gian:</span>
+   129→        <Select value={fromMonth} onValueChange={(v: string | null) => v != null && setFromMonth(v)}>
+   130→          <SelectTrigger className="w-[130px]">
+   131→            <SelectValue placeholder="Từ tháng" />
+   132→          </SelectTrigger>
+   133→          <SelectContent>
+   134→            {Array.from({ length: 12 }, (_, i) => (
+   135→              <SelectItem key={i} value={String(i + 1)}>Tháng {i + 1}</SelectItem>
+   136→            ))}
+   137→          </SelectContent>
+   138→        </Select>
+   139→        <span className="text-sm text-muted-foreground">đến</span>
+   140→        <Select value={toMonth} onValueChange={(v: string | null) => v != null && setToMonth(v)}>
+   141→          <SelectTrigger className="w-[130px]">
+   142→            <SelectValue placeholder="Đến tháng" />
+   143→          </SelectTrigger>
+   144→          <SelectContent>
+   145→            {Array.from({ length: 12 }, (_, i) => (
+   146→              <SelectItem key={i} value={String(i + 1)}>Tháng {i + 1}</SelectItem>
+   147→            ))}
+   148→          </SelectContent>
+   149→        </Select>
+   150→        <Button size="sm" onClick={() => toast.info(`Đã áp dụng: Tháng ${fromMonth} - Tháng ${toMonth}`)}>
+   151→          Áp dụng
+   152→        </Button>
+   153→      </div>
+   154→
+   155→      {/* KPI Cards - 2 rows x 3 cols */}
+   156→      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+   157→        <KPICard
+   158→          title="Tỷ lệ điểm danh"
+   159→          value="93.5%"
+   160→          icon={Users}
+   161→          trend={{ value: 1.2, label: '+1.2% so với kỳ trước' }}
+   162→        />
+   163→        <KPICard
+   164→          title="Điểm TB toàn trường"
+   165→          value="7.6"
+   166→          icon={BookOpen}
+   167→          trend={{ value: 0.3, label: '+0.3 so với kỳ trước' }}
+   168→        />
+   169→        <KPICard
+   170→          title="Tỷ lệ hoàn thành E-Learning"
+   171→          value="71%"
+   172→          icon={MonitorPlay}
+   173→          trend={{ value: 5, label: '+5% so với kỳ trước' }}
+   174→        />
+   175→        <KPICard
+   176→          title="Sách đang mượn"
+   177→          value="284"
+   178→          icon={Library}
+   179→          trend={{ value: -12, label: '-12 so với tháng trước', isPositive: true }}
+   180→        />
+   181→        <KPICard
+   182→          title="Kỳ thi đã tổ chức"
+   183→          value="47"
+   184→          icon={Trophy}
+   185→          subtitle="Kỳ thi trong kỳ"
+   186→        />
+   187→        <KPICard
+   188→          title="Tỷ lệ tốt nghiệp dự kiến"
+   189→          value="98.2%"
+   190→          icon={GraduationCap}
+   191→          variant="success"
+   192→        />
+   193→      </div>
+   194→
+   195→      {/* Charts Row 1 */}
+   196→      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+   197→        {/* LineChart: Tỷ lệ điểm danh 12 tháng */}
+   198→        <div className="rounded-xl border bg-card p-4">
+   199→          <h3 className="font-semibold text-sm mb-4">Tỷ lệ điểm danh 12 tháng</h3>
+   200→          <ResponsiveContainer width="100%" height={280}>
+   201→            <LineChart data={attendanceMonthly}>
+   202→              <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
+   203→              <XAxis dataKey="month" tick={{ fontSize: 11 }} />
+   204→              <YAxis domain={[85, 100]} tick={{ fontSize: 11 }} />
+   205→              <RechartsTooltip formatter={(v) => v != null ? [`${v}%`, 'Tỷ lệ'] : ['N/A', 'Tỷ lệ']} />
+   206→              <ReferenceLine y={90} stroke="#ef4444" strokeDasharray="5 5" label={{ value: '90%', position: 'right', fill: '#ef4444', fontSize: 11 }} />
+   207→              <Line type="monotone" dataKey="rate" stroke="#6366f1" strokeWidth={2} dot={{ fill: '#6366f1', r: 3 }} connectNulls={false} name="Tỷ lệ điểm danh" />
+   208→            </LineChart>
+   209→          </ResponsiveContainer>
+   210→        </div>
+   211→
+   212→        {/* BarChart grouped: Điểm TB theo môn x khối */}
+   213→        <div className="rounded-xl border bg-card p-4">
+   214→          <h3 className="font-semibold text-sm mb-4">Điểm TB theo môn & khối</h3>
+   215→          <ResponsiveContainer width="100%" height={280}>
+   216→            <BarChart data={scoresBySubjectAndGrade}>
+   217→              <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
+   218→              <XAxis dataKey="subject" tick={{ fontSize: 11 }} />
+   219→              <YAxis domain={[5, 10]} tick={{ fontSize: 11 }} />
+   220→              <RechartsTooltip />
+   221→              <Legend />
+   222→              <Bar dataKey="grade10" name="Khối 10" fill="#6366f1" radius={[2, 2, 0, 0]} />
+   223→              <Bar dataKey="grade11" name="Khối 11" fill="#22c55e" radius={[2, 2, 0, 0]} />
+   224→              <Bar dataKey="grade12" name="Khối 12" fill="#f59e0b" radius={[2, 2, 0, 0]} />
+   225→            </BarChart>
+   226→          </ResponsiveContainer>
+   227→        </div>
+   228→      </div>
+   229→
+   230→      {/* Charts Row 2 */}
+   231→      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+   232→        {/* AreaChart: Hoạt động E-Learning */}
+   233→        <div className="rounded-xl border bg-card p-4">
+   234→          <h3 className="font-semibold text-sm mb-4">Hoạt động E-Learning 30 ngày</h3>
+   235→          <ResponsiveContainer width="100%" height={280}>
+   236→            <AreaChart data={elearningActivity}>
+   237→              <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
+   238→              <XAxis dataKey="day" tick={{ fontSize: 11 }} />
+   239→              <YAxis tick={{ fontSize: 11 }} />
+   240→              <RechartsTooltip />
+   241→              <Legend />
+   242→              <Area type="monotone" dataKey="users" name="Người dùng" stroke="#6366f1" fill="#6366f1" fillOpacity={0.15} strokeWidth={2} />
+   243→              <Area type="monotone" dataKey="lessons_completed" name="Bài học hoàn thành" stroke="#22c55e" fill="#22c55e" fillOpacity={0.15} strokeWidth={2} />
+   244→            </AreaChart>
+   245→          </ResponsiveContainer>
+   246→        </div>
+   247→
+   248→        {/* PieChart: Phân bổ HS */}
+   249→        <div className="rounded-xl border bg-card p-4">
+   250→          <h3 className="font-semibold text-sm mb-4">Phân bổ học sinh theo xếp loại</h3>
+   251→          <ResponsiveContainer width="100%" height={280}>
+   252→            <PieChart>
+   253→              <Pie
+   254→                data={studentDistribution}
+   255→                cx="50%"
+   256→                cy="50%"
+   257→                outerRadius={100}
+   258→                innerRadius={50}
+   259→                paddingAngle={3}
+   260→                dataKey="value"
+   261→                label={({ name, percent }) => `${name} ${((percent ?? 0) * 100).toFixed(0)}%`}
+   262→              >
+   263→                {studentDistribution.map((entry, i) => (
+   264→                  <Cell key={i} fill={entry.color} />
+   265→                ))}
+   266→              </Pie>
+   267→              <RechartsTooltip formatter={(v, n) => [`${v} HS`, n as string]} />
+   268→              <Legend />
+   269→            </PieChart>
+   270→          </ResponsiveContainer>
+   271→        </div>
+   272→      </div>
+   273→
+   274→      {/* Tables Row 3 */}
+   275→      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+   276→        {/* Top 10 lớp điểm danh tốt nhất */}
+   277→        <div className="rounded-xl border bg-card overflow-hidden">
+   278→          <div className="p-4 border-b">
+   279→            <h3 className="font-semibold text-sm">Top 10 lớp điểm danh tốt nhất</h3>
+   280→          </div>
+   281→          <div className="overflow-auto">
+   282→            <table className="w-full text-sm">
+   283→              <thead className="bg-muted/50">
+   284→                <tr>
+   285→                  <th className="px-4 py-2.5 text-left text-xs font-medium text-muted-foreground">#</th>
+   286→                  <th className="px-4 py-2.5 text-left text-xs font-medium text-muted-foreground">Lớp</th>
+   287→                  <th className="px-4 py-2.5 text-left text-xs font-medium text-muted-foreground">Tỷ lệ</th>
+   288→                  <th className="px-4 py-2.5 text-left text-xs font-medium text-muted-foreground min-w-[120px]">Tiến trình</th>
+   289→                </tr>
+   290→              </thead>
+   291→              <tbody>
+   292→                {topClasses.map(c => (
+   293→                  <tr key={c.rank} className="border-t">
+   294→                    <td className="px-4 py-2 font-medium text-muted-foreground">{c.rank}</td>
+   295→                    <td className="px-4 py-2 font-medium">{c.name}</td>
+   296→                    <td className="px-4 py-2 text-green-600 font-semibold">{c.attendanceRate}%</td>
+   297→                    <td className="px-4 py-2">
+   298→                      <div className="flex items-center gap-2">
+   299→                        <div className="flex-1 h-2 rounded-full bg-muted overflow-hidden">
+   300→                          <div className="h-full bg-green-500 rounded-full transition-all" style={{ width: `${c.attendanceRate}%` }} />
+   301→                        </div>
+   302→                      </div>
+   303→                    </td>
+   304→                  </tr>
+   305→                ))}
+   306→              </tbody>
+   307→            </table>
+   308→          </div>
+   309→        </div>
+   310→
+   311→        {/* Top 10 lớp cần chú ý */}
+   312→        <div className="rounded-xl border bg-card overflow-hidden">
+   313→          <div className="p-4 border-b">
+   314→            <h3 className="font-semibold text-sm flex items-center gap-2">
+   315→              <AlertTriangle className="h-4 w-4 text-yellow-500" />
+   316→              Top 10 lớp cần chú ý
+   317→            </h3>
+   318→          </div>
+   319→          <div className="overflow-auto">
+   320→            <TooltipProvider>
+   321→              <table className="w-full text-sm">
+   322→                <thead className="bg-muted/50">
+   323→                  <tr>
+   324→                    <th className="px-4 py-2.5 text-left text-xs font-medium text-muted-foreground">#</th>
+   325→                    <th className="px-4 py-2.5 text-left text-xs font-medium text-muted-foreground">Lớp</th>
+   326→                    <th className="px-4 py-2.5 text-left text-xs font-medium text-muted-foreground">Tỷ lệ</th>
+   327→                    <th className="px-4 py-2.5 text-left text-xs font-medium text-muted-foreground">Ghi chú</th>
+   328→                  </tr>
+   329→                </thead>
+   330→                <tbody>
+   331→                  {alertClasses.map(c => (
+   332→                    <tr key={c.rank} className="border-t">
+   333→                      <td className="px-4 py-2 font-medium text-muted-foreground">{c.rank}</td>
+   334→                      <td className="px-4 py-2 font-medium">{c.name}</td>
+   335→                      <td className="px-4 py-2 text-red-500 font-semibold">{c.attendanceRate}%</td>
+   336→                      <td className="px-4 py-2">
+   337→                        <Tooltip>
+   338→                          <TooltipTrigger className="flex items-center gap-1 text-xs text-muted-foreground cursor-help">
+   339→                            <Info className="h-3.5 w-3.5" />
+   340→                            <span className="truncate max-w-[160px]">{c.issue}</span>
+   341→                          </TooltipTrigger>
+   342→                          <TooltipContent>{c.issue}</TooltipContent>
+   343→                        </Tooltip>
+   344→                      </td>
+   345→                    </tr>
+   346→                  ))}
+   347→                </tbody>
+   348→              </table>
+   349→            </TooltipProvider>
+   350→          </div>
+   351→        </div>
+   352→      </div>
+   353→
+   354→      {/* Export Buttons */}
+   355→      <div className="flex items-center gap-3">
+   356→        <Button variant="outline" className="gap-2" onClick={() => toast.info('Đang xuất PDF...')}>
+   357→          <FileText className="h-4 w-4" /> Tải PDF
+   358→        </Button>
+   359→        <Button variant="outline" className="gap-2" onClick={() => toast.info('Đang xuất Excel...')}>
+   360→          <FileSpreadsheet className="h-4 w-4" /> Tải Excel
+   361→        </Button>
+   362→      </div>
+   363→    </div>
+   364→  )
+   365→}
+   366→
+   367→// ============================================================
+   368→// TAB 2: Periodic Reports
+   369→// ============================================================
+   370→
+   371→function PeriodicReportCard({ report }: { report: typeof periodicReports[0] }) {
+   372→  const [open, setOpen] = useState(false)
+   373→  const [period, setPeriod] = useState('month-3')
+   374→  const [grade, setGrade] = useState('all')
+   375→  const [cls, setCls] = useState('all')
+   376→  const [autoSchedule, setAutoSchedule] = useState(false)
+   377→  const [scheduleFreq, setScheduleFreq] = useState('weekly')
+   378→  const [scheduleEmail, setScheduleEmail] = useState('')
+   379→
+   380→  const Icon = report.icon
+   381→  const availableClasses = grade !== 'all' ? (classesForGrade[grade] || []) : []
+   382→
+   383→  return (
+   384→    <Collapsible open={open} onOpenChange={setOpen}>
+   385→      <div className="rounded-xl border bg-card overflow-hidden">
+   386→        <CollapsibleTrigger className="w-full flex items-center gap-4 p-4 hover:bg-muted/50 transition-colors cursor-pointer">
+   387→          <div className={cn('rounded-lg p-2.5 bg-gradient-to-br text-white shrink-0', report.color)}>
+   388→            <Icon className="h-5 w-5" />
+   389→          </div>
+   390→          <div className="flex-1 text-left min-w-0">
+   391→            <p className="font-semibold text-sm">{report.label}</p>
+   392→            <p className="text-xs text-muted-foreground truncate">{report.desc}</p>
+   393→          </div>
+   394→          {open ? <ChevronDown className="h-4 w-4 text-muted-foreground shrink-0" /> : <ChevronRight className="h-4 w-4 text-muted-foreground shrink-0" />}
+   395→        </CollapsibleTrigger>
+   396→
+   397→        <CollapsibleContent>
+   398→          <div className="border-t p-4 space-y-4">
+   399→            {/* Preview thumbnail */}
+   400→            <div className={cn('rounded-lg h-24 bg-gradient-to-br flex items-center justify-center', report.color)}>
+   401→              <Icon className="h-10 w-10 text-white/60" />
+   402→            </div>
+   403→
+   404→            {/* Filters */}
+   405→            <div className="flex items-center gap-3 flex-wrap">
+   406→              <div className="space-y-1">
+   407→                <label className="text-xs font-medium text-muted-foreground">Kỳ báo cáo</label>
+   408→                <Select value={period} onValueChange={(v: string | null) => v != null && setPeriod(v)}>
+   409→                  <SelectTrigger className="w-[160px]">
+   410→                    <SelectValue />
+   411→                  </SelectTrigger>
+   412→                  <SelectContent>
+   413→                    <SelectItem value="week-current">Tuần hiện tại</SelectItem>
+   414→                    {Array.from({ length: 12 }, (_, i) => (
+   415→                      <SelectItem key={i} value={`month-${i + 1}`}>Tháng {i + 1}</SelectItem>
+   416→                    ))}
+   417→                    <SelectItem value="hk1">Học kỳ 1</SelectItem>
+   418→                    <SelectItem value="hk2">Học kỳ 2</SelectItem>
+   419→                    <SelectItem value="year">Cả năm</SelectItem>
+   420→                  </SelectContent>
+   421→                </Select>
+   422→              </div>
+   423→              <div className="space-y-1">
+   424→                <label className="text-xs font-medium text-muted-foreground">Khối</label>
+   425→                <Select value={grade} onValueChange={(v: string | null) => { if (v != null) { setGrade(v); setCls('all') } }}>
+   426→                  <SelectTrigger className="w-[120px]">
+   427→                    <SelectValue />
+   428→                  </SelectTrigger>
+   429→                  <SelectContent>
+   430→                    <SelectItem value="all">Tất cả</SelectItem>
+   431→                    <SelectItem value="10">Khối 10</SelectItem>
+   432→                    <SelectItem value="11">Khối 11</SelectItem>
+   433→                    <SelectItem value="12">Khối 12</SelectItem>
+   434→                  </SelectContent>
+   435→                </Select>
+   436→              </div>
+   437→              {grade !== 'all' && (
+   438→                <div className="space-y-1">
+   439→                  <label className="text-xs font-medium text-muted-foreground">Lớp</label>
+   440→                  <Select value={cls} onValueChange={(v: string | null) => v != null && setCls(v)}>
+   441→                    <SelectTrigger className="w-[120px]">
+   442→                      <SelectValue />
+   443→                    </SelectTrigger>
+   444→                    <SelectContent>
+   445→                      <SelectItem value="all">Tất cả</SelectItem>
+   446→                      {availableClasses.map(c => (
+   447→                        <SelectItem key={c} value={c}>{c}</SelectItem>
+   448→                      ))}
+   449→                    </SelectContent>
+   450→                  </Select>
+   451→                </div>
+   452→              )}
+   453→            </div>
+   454→
+   455→            {/* Action buttons */}
+   456→            <div className="flex items-center gap-2 flex-wrap">
+   457→              <Button size="sm" variant="outline" className="gap-1.5" onClick={() => toast.info('Đang tải bản xem trước...')}>
+   458→                <Eye className="h-3.5 w-3.5" /> Xem trước
+   459→              </Button>
+   460→              <Button size="sm" variant="outline" className="gap-1.5" onClick={() => toast.info('Đang xuất PDF...')}>
+   461→                <FileText className="h-3.5 w-3.5" /> Tải PDF
+   462→              </Button>
+   463→              <Button size="sm" variant="outline" className="gap-1.5" onClick={() => toast.info('Đang xuất Excel...')}>
+   464→                <FileSpreadsheet className="h-3.5 w-3.5" /> Tải Excel
+   465→              </Button>
+   466→              <Button size="sm" variant="outline" className="gap-1.5" onClick={() => toast.info('Đang gửi email...')}>
+   467→                <Mail className="h-3.5 w-3.5" /> Gửi email
+   468→              </Button>
+   469→            </div>
+   470→
+   471→            {/* Auto schedule */}
+   472→            <div className="rounded-lg border p-3 space-y-3">
+   473→              <div className="flex items-center justify-between">
+   474→                <div className="flex items-center gap-2">
+   475→                  <Clock className="h-4 w-4 text-muted-foreground" />
+   476→                  <span className="text-sm font-medium">Lên lịch tự động</span>
+   477→                </div>
+   478→                <Switch checked={autoSchedule} onCheckedChange={setAutoSchedule} />
+   479→              </div>
+   480→              {autoSchedule && (
+   481→                <div className="flex items-center gap-3 flex-wrap">
+   482→                  <Select value={scheduleFreq} onValueChange={(v: string | null) => v != null && setScheduleFreq(v)}>
+   483→                    <SelectTrigger className="w-[150px]">
+   484→                      <SelectValue />
+   485→                    </SelectTrigger>
+   486→                    <SelectContent>
+   487→                      <SelectItem value="weekly">Hàng tuần</SelectItem>
+   488→                      <SelectItem value="monthly">Hàng tháng</SelectItem>
+   489→                    </SelectContent>
+   490→                  </Select>
+   491→                  <Input
+   492→                    placeholder="Email nhận báo cáo"
+   493→                    className="flex-1 min-w-[200px]"
+   494→                    value={scheduleEmail}
+   495→                    onChange={e => setScheduleEmail(e.target.value)}
+   496→                  />
+   497→                  <Button size="sm" onClick={() => toast.success('Đã lưu lịch tự động!')}>Lưu</Button>
+   498→                </div>
+   499→              )}
+   500→            </div>
+   501→          </div>
+   502→        </CollapsibleContent>
+   503→      </div>
+   504→    </Collapsible>
+   505→  )
+   506→}
+   507→
+   508→function PeriodicReports() {
+   509→  return (
+   510→    <div className="space-y-3">
+   511→      {periodicReports.map(r => (
+   512→        <PeriodicReportCard key={r.id} report={r} />
+   513→      ))}
+   514→    </div>
+   515→  )
+   516→}
+   517→
+   518→// ============================================================
+   519→// TAB 3: Report Builder
+   520→// ============================================================
+   521→
+   522→const dataTypes = [
+   523→  { id: 'attendance', icon: Users, label: 'Điểm danh', color: 'border-blue-500 bg-blue-50 dark:bg-blue-950' },
+   524→  { id: 'academic', icon: BookOpen, label: 'Học tập', color: 'border-green-500 bg-green-50 dark:bg-green-950' },
+   525→  { id: 'elearning', icon: MonitorPlay, label: 'E-Learning', color: 'border-purple-500 bg-purple-50 dark:bg-purple-950' },
+   526→  { id: 'exam', icon: Trophy, label: 'Thi', color: 'border-yellow-500 bg-yellow-50 dark:bg-yellow-950' },
+   527→  { id: 'library', icon: Library, label: 'Thư viện', color: 'border-orange-500 bg-orange-50 dark:bg-orange-950' },
+   528→  { id: 'summary', icon: BarChart3, label: 'Tổng hợp', color: 'border-indigo-500 bg-indigo-50 dark:bg-indigo-950' },
+   529→]
+   530→
+   531→const builderSteps = [
+   532→  { label: 'Loại dữ liệu', desc: 'Chọn nguồn dữ liệu' },
+   533→  { label: 'Khoảng thời gian', desc: 'Thiết lập thời gian' },
+   534→  { label: 'Đối tượng', desc: 'Chọn khối/lớp' },
+   535→  { label: 'Thống kê & biểu đồ', desc: 'Cấu hình hiển thị' },
+   536→  { label: 'Preview & Export', desc: 'Xem và xuất' },
+   537→]
+   538→
+   539→const availableMetrics = [
+   540→  'Tỷ lệ điểm danh', 'Điểm trung bình', 'Số vắng không phép', 'Tỷ lệ hoàn thành',
+   541→  'Số bài đã nộp', 'Điểm thi cao nhất', 'Điểm thi thấp nhất', 'Thời gian học TB',
+   542→  'Sách đã mượn', 'Tỷ lệ đạt', 'Xếp loại học lực', 'So sánh kỳ trước',
+   543→]
+   544→
+   545→const chartTypes = ['Bar Chart', 'Line Chart', 'Pie Chart', 'Area Chart']
+   546→
+   547→function ReportBuilder() {
+   548→  const [step, setStep] = useState<number>(0)
+   549→  const [selectedType, setSelectedType] = useState<string>('')
+   550→  const [timeRange, setTimeRange] = useState('30days')
+   551→  const [frequency, setFrequency] = useState('once')
+   552→  const [scope, setScope] = useState('school')
+   553→  const [grades, setGrades] = useState<Record<string, boolean>>({ '10': true, '11': true, '12': true })
+   554→  const [selectedClasses, setSelectedClasses] = useState<Record<string, boolean>>({})
+   555→  const [metrics, setMetrics] = useState<Record<string, boolean>>({})
+   556→  const [selectedChart, setSelectedChart] = useState('Bar Chart')
+   557→  const [templateName, setTemplateName] = useState('')
+   558→
+   559→  const canNext = () => {
+   560→    if (step === 0) return !!selectedType
+   561→    return true
+   562→  }
+   563→
+   564→  const previewData = [
+   565→    { lop: '10A1', diemDanh: '95.2%', diemTB: '7.8', elearning: '82%', ghiChu: 'Tốt' },
+   566→    { lop: '10A2', diemDanh: '93.1%', diemTB: '7.5', elearning: '78%', ghiChu: 'Khá' },
+   567→    { lop: '11A1', diemDanh: '96.5%', diemTB: '8.1', elearning: '88%', ghiChu: 'Tốt' },
+   568→    { lop: '11A2', diemDanh: '91.8%', diemTB: '7.2', elearning: '71%', ghiChu: 'TB' },
+   569→    { lop: '12A1', diemDanh: '98.2%', diemTB: '8.4', elearning: '92%', ghiChu: 'Xuất sắc' },
+   570→  ]
+   571→
+   572→  return (
+   573→    <div className="flex gap-6 min-h-[500px]">
+   574→      {/* Vertical stepper */}
+   575→      <div className="w-56 shrink-0">
+   576→        <div className="space-y-1">
+   577→          {builderSteps.map((s, i) => (
+   578→            <button
+   579→              key={i}
+   580→              onClick={() => i <= step && setStep(i)}
+   581→              className={cn(
+   582→                'w-full flex items-center gap-3 rounded-lg px-3 py-3 text-left transition-all',
+   583→                step === i ? 'bg-primary text-primary-foreground' : i < step ? 'bg-muted' : 'opacity-50',
+   584→                i <= step && 'cursor-pointer',
+   585→              )}
+   586→            >
+   587→              <div className={cn(
+   588→                'h-7 w-7 rounded-full flex items-center justify-center text-xs font-bold shrink-0',
+   589→                step === i ? 'bg-primary-foreground text-primary' : i < step ? 'bg-green-500 text-white' : 'bg-muted-foreground/30 text-muted-foreground',
+   590→              )}>
+   591→                {i < step ? <Check className="h-3.5 w-3.5" /> : i + 1}
+   592→              </div>
+   593→              <div className="min-w-0">
+   594→                <p className={cn('text-xs font-medium', step === i ? 'text-primary-foreground' : '')}>{s.label}</p>
+   595→                <p className={cn('text-[10px]', step === i ? 'text-primary-foreground/70' : 'text-muted-foreground')}>{s.desc}</p>
+   596→              </div>
+   597→            </button>
+   598→          ))}
+   599→        </div>
+   600→
+   601→        {/* Progress */}
+   602→        <div className="mt-4 px-3">
+   603→          <div className="h-1.5 rounded-full bg-muted overflow-hidden">
+   604→            <div className="h-full bg-primary rounded-full transition-all" style={{ width: `${((step + 1) / builderSteps.length) * 100}%` }} />
+   605→          </div>
+   606→          <p className="text-[10px] text-muted-foreground mt-1 text-center">Bước {step + 1}/{builderSteps.length}</p>
+   607→        </div>
+   608→      </div>
+   609→
+   610→      {/* Content area */}
+   611→      <div className="flex-1 min-w-0">
+   612→        <div className="rounded-xl border bg-card p-6 min-h-[400px]">
+   613→          {/* Step 1: Data type */}
+   614→          {step === 0 && (
+   615→            <div className="space-y-4">
+   616→              <h3 className="font-semibold">Chọn loại dữ liệu</h3>
+   617→              <div className="grid grid-cols-2 lg:grid-cols-3 gap-3">
+   618→                {dataTypes.map(dt => {
+   619→                  const Icon = dt.icon
+   620→                  return (
+   621→                    <button
+   622→                      key={dt.id}
+   623→                      onClick={() => setSelectedType(dt.id)}
+   624→                      className={cn(
+   625→                        'rounded-xl border-2 p-4 flex flex-col items-center gap-2 transition-all cursor-pointer hover:shadow-md',
+   626→                        selectedType === dt.id ? dt.color : 'border-border hover:border-muted-foreground/30',
+   627→                      )}
+   628→                    >
+   629→                      <Icon className="h-8 w-8" />
+   630→                      <span className="text-sm font-medium">{dt.label}</span>
+   631→                    </button>
+   632→                  )
+   633→                })}
+   634→              </div>
+   635→            </div>
+   636→          )}
+   637→
+   638→          {/* Step 2: Time range */}
+   639→          {step === 1 && (
+   640→            <div className="space-y-4">
+   641→              <h3 className="font-semibold">Khoảng thời gian</h3>
+   642→              <div className="space-y-3">
+   643→                <label className="text-sm text-muted-foreground">Chọn khoảng thời gian</label>
+   644→                <div className="flex gap-2 flex-wrap">
+   645→                  {[
+   646→                    { v: '7days', l: '7 ngày' },
+   647→                    { v: '30days', l: '30 ngày' },
+   648→                    { v: 'hk1', l: 'Học kỳ 1' },
+   649→                    { v: 'hk2', l: 'Học kỳ 2' },
+   650→                    { v: 'year', l: 'Cả năm' },
+   651→                  ].map(t => (
+   652→                    <Button
+   653→                      key={t.v}
+   654→                      variant={timeRange === t.v ? 'default' : 'outline'}
+   655→                      size="sm"
+   656→                      onClick={() => setTimeRange(t.v)}
+   657→                    >
+   658→                      {t.l}
+   659→                    </Button>
+   660→                  ))}
+   661→                </div>
+   662→              </div>
+   663→              <div className="space-y-2">
+   664→                <label className="text-sm text-muted-foreground">Tần suất</label>
+   665→                <Select value={frequency} onValueChange={(v: string | null) => v != null && setFrequency(v)}>
+   666→                  <SelectTrigger className="w-[200px]">
+   667→                    <SelectValue />
+   668→                  </SelectTrigger>
+   669→                  <SelectContent>
+   670→                    <SelectItem value="once">Một lần</SelectItem>
+   671→                    <SelectItem value="weekly">Hàng tuần</SelectItem>
+   672→                    <SelectItem value="monthly">Hàng tháng</SelectItem>
+   673→                  </SelectContent>
+   674→                </Select>
+   675→              </div>
+   676→            </div>
+   677→          )}
+   678→
+   679→          {/* Step 3: Target */}
+   680→          {step === 2 && (
+   681→            <div className="space-y-4">
+   682→              <h3 className="font-semibold">Đối tượng báo cáo</h3>
+   683→              <div className="space-y-3">
+   684→                <label className="text-sm text-muted-foreground">Phạm vi</label>
+   685→                <RadioGroup value={scope} onValueChange={(v: string | null) => v != null && setScope(v)} className="flex gap-4">
+   686→                  {[
+   687→                    { v: 'school', l: 'Toàn trường' },
+   688→                    { v: 'grade', l: 'Theo khối' },
+   689→                    { v: 'class', l: 'Theo lớp' },
+   690→                  ].map(s => (
+   691→                    <label key={s.v} className="flex items-center gap-2 cursor-pointer">
+   692→                      <RadioGroupItem value={s.v} />
+   693→                      <span className="text-sm">{s.l}</span>
+   694→                    </label>
+   695→                  ))}
+   696→                </RadioGroup>
+   697→              </div>
+   698→
+   699→              {scope !== 'school' && (
+   700→                <div className="space-y-3">
+   701→                  <label className="text-sm text-muted-foreground">Chọn khối</label>
+   702→                  <div className="flex gap-4">
+   703→                    {['10', '11', '12'].map(g => (
+   704→                      <label key={g} className="flex items-center gap-2 cursor-pointer">
+   705→                        <Checkbox
+   706→                          checked={!!grades[g]}
+   707→                          onCheckedChange={(v) => setGrades(prev => ({ ...prev, [g]: !!v }))}
+   708→                        />
+   709→                        <span className="text-sm">Khối {g}</span>
+   710→                      </label>
+   711→                    ))}
+   712→                  </div>
+   713→                </div>
+   714→              )}
+   715→
+   716→              {scope === 'class' && (
+   717→                <div className="space-y-3">
+   718→                  <label className="text-sm text-muted-foreground">Chọn lớp cụ thể</label>
+   719→                  <div className="grid grid-cols-3 lg:grid-cols-4 gap-2">
+   720→                    {Object.entries(classesForGrade)
+   721→                      .filter(([g]) => grades[g])
+   722→                      .flatMap(([, classes]) => classes)
+   723→                      .map(c => (
+   724→                        <label key={c} className="flex items-center gap-2 cursor-pointer">
+   725→                          <Checkbox
+   726→                            checked={!!selectedClasses[c]}
+   727→                            onCheckedChange={(v) => setSelectedClasses(prev => ({ ...prev, [c]: !!v }))}
+   728→                          />
+   729→                          <span className="text-sm">{c}</span>
+   730→                        </label>
+   731→                      ))}
+   732→                  </div>
+   733→                </div>
+   734→              )}
+   735→            </div>
+   736→          )}
+   737→
+   738→          {/* Step 4: Metrics & Charts */}
+   739→          {step === 3 && (
+   740→            <div className="space-y-4">
+   741→              <h3 className="font-semibold">Thống kê & biểu đồ</h3>
+   742→              <div className="space-y-3">
+   743→                <label className="text-sm text-muted-foreground">Chọn chỉ số hiển thị</label>
+   744→                <div className="grid grid-cols-2 lg:grid-cols-3 gap-2">
+   745→                  {availableMetrics.map(m => (
+   746→                    <label key={m} className="flex items-center gap-2 cursor-pointer rounded-lg border p-2.5 hover:bg-muted/50 transition-colors">
+   747→                      <Checkbox
+   748→                        checked={!!metrics[m]}
+   749→                        onCheckedChange={(v) => setMetrics(prev => ({ ...prev, [m]: !!v }))}
+   750→                      />
+   751→                      <span className="text-xs">{m}</span>
+   752→                    </label>
+   753→                  ))}
+   754→                </div>
+   755→              </div>
+   756→              <div className="space-y-2">
+   757→                <label className="text-sm text-muted-foreground">Loại biểu đồ</label>
+   758→                <Select value={selectedChart} onValueChange={(v: string | null) => v != null && setSelectedChart(v)}>
+   759→                  <SelectTrigger className="w-[200px]">
+   760→                    <SelectValue />
+   761→                  </SelectTrigger>
+   762→                  <SelectContent>
+   763→                    {chartTypes.map(ct => (
+   764→                      <SelectItem key={ct} value={ct}>{ct}</SelectItem>
+   765→                    ))}
+   766→                  </SelectContent>
+   767→                </Select>
+   768→              </div>
+   769→            </div>
+   770→          )}
+   771→
+   772→          {/* Step 5: Preview & Export */}
+   773→          {step === 4 && (
+   774→            <div className="space-y-4">
+   775→              <h3 className="font-semibold">Xem trước & Xuất báo cáo</h3>
+   776→              <div className="rounded-lg border overflow-hidden">
+   777→                <table className="w-full text-sm">
+   778→                  <thead className="bg-muted/50">
+   779→                    <tr>
+   780→                      <th className="px-4 py-2.5 text-left text-xs font-medium text-muted-foreground">Lớp</th>
+   781→                      <th className="px-4 py-2.5 text-left text-xs font-medium text-muted-foreground">Điểm danh</th>
+   782→                      <th className="px-4 py-2.5 text-left text-xs font-medium text-muted-foreground">Điểm TB</th>
+   783→                      <th className="px-4 py-2.5 text-left text-xs font-medium text-muted-foreground">E-Learning</th>
+   784→                      <th className="px-4 py-2.5 text-left text-xs font-medium text-muted-foreground">Ghi chú</th>
+   785→                    </tr>
+   786→                  </thead>
+   787→                  <tbody>
+   788→                    {previewData.map(r => (
+   789→                      <tr key={r.lop} className="border-t">
+   790→                        <td className="px-4 py-2 font-medium">{r.lop}</td>
+   791→                        <td className="px-4 py-2">{r.diemDanh}</td>
+   792→                        <td className="px-4 py-2">{r.diemTB}</td>
+   793→                        <td className="px-4 py-2">{r.elearning}</td>
+   794→                        <td className="px-4 py-2">
+   795→                          <Badge variant={r.ghiChu === 'Xuất sắc' ? 'default' : 'secondary'}>{r.ghiChu}</Badge>
+   796→                        </td>
+   797→                      </tr>
+   798→                    ))}
+   799→                  </tbody>
+   800→                </table>
+   801→              </div>
+   802→              <p className="text-xs text-muted-foreground">* Hiển thị 5 dòng đầu tiên. Báo cáo đầy đủ sẽ chứa tất cả dữ liệu.</p>
+   803→
+   804→              <div className="flex items-center gap-3 flex-wrap">
+   805→                <Button className="gap-2" onClick={() => toast.info('Đang tạo báo cáo PDF đầy đủ...')}>
+   806→                  <FileText className="h-4 w-4" /> Tạo báo cáo đầy đủ PDF
+   807→                </Button>
+   808→                <Button variant="outline" className="gap-2" onClick={() => toast.info('Đang xuất Excel...')}>
+   809→                  <FileSpreadsheet className="h-4 w-4" /> Tải Excel
+   810→                </Button>
+   811→              </div>
+   812→
+   813→              {/* Save template */}
+   814→              <div className="rounded-lg border p-4 space-y-3">
+   815→                <p className="text-sm font-medium">Lưu cấu hình báo cáo</p>
+   816→                <div className="flex gap-2">
+   817→                  <Input
+   818→                    placeholder="Tên template..."
+   819→                    value={templateName}
+   820→                    onChange={e => setTemplateName(e.target.value)}
+   821→                    className="flex-1"
+   822→                  />
+   823→                  <Button
+   824→                    variant="outline"
+   825→                    className="gap-2"
+   826→                    onClick={() => {
+   827→                      if (templateName.trim()) {
+   828→                        toast.success(`Đã lưu template "${templateName}"`)
+   829→                        setTemplateName('')
+   830→                      } else {
+   831→                        toast.error('Vui lòng nhập tên template')
+   832→                      }
+   833→                    }}
+   834→                  >
+   835→                    <Save className="h-4 w-4" /> Lưu template
+   836→                  </Button>
+   837→                </div>
+   838→              </div>
+   839→            </div>
+   840→          )}
+   841→        </div>
+   842→
+   843→        {/* Navigation */}
+   844→        <div className="flex items-center justify-between mt-4">
+   845→          <Button
+   846→            variant="outline"
+   847→            className="gap-2"
+   848→            disabled={step === 0}
+   849→            onClick={() => setStep(s => s - 1)}
+   850→          >
+   851→            <ArrowLeft className="h-4 w-4" /> Quay lại
+   852→          </Button>
+   853→          {step < builderSteps.length - 1 ? (
+   854→            <Button
+   855→              className="gap-2"
+   856→              disabled={!canNext()}
+   857→              onClick={() => setStep(s => s + 1)}
+   858→            >
+   859→              Tiếp theo <ArrowRight className="h-4 w-4" />
+   860→            </Button>
+   861→          ) : (
+   862→            <Button className="gap-2" onClick={() => toast.success('Báo cáo đã được tạo thành công!')}>
+   863→              <Check className="h-4 w-4" /> Hoàn thành
+   864→            </Button>
+   865→          )}
+   866→        </div>
+   867→      </div>
+   868→    </div>
+   869→  )
+   870→}
+   871→
+   872→// ============================================================
+   873→// TAB 4: Export History
+   874→// ============================================================
+   875→
+   876→function ExportHistory() {
+   877→  const [filterType, setFilterType] = useState('all')
+   878→  const [filterFormat, setFilterFormat] = useState('all')
+   879→
+   880→  const filtered = exportHistory.filter(e => {
+   881→    if (filterType !== 'all' && e.type !== filterType) return false
+   882→    if (filterFormat !== 'all' && e.format !== filterFormat) return false
+   883→    return true
+   884→  })
+   885→
+   886→  const statusConfig = {
+   887→    completed: { label: 'Hoàn thành', class: 'bg-green-100 text-green-700 dark:bg-green-900 dark:text-green-300', icon: CheckCircle2 },
+   888→    processing: { label: 'Đang xử lý', class: 'bg-yellow-100 text-yellow-700 dark:bg-yellow-900 dark:text-yellow-300 animate-pulse', icon: Loader2 },
+   889→    failed: { label: 'Thất bại', class: 'bg-red-100 text-red-700 dark:bg-red-900 dark:text-red-300', icon: XCircle },
+   890→  }
+   891→
+   892→  const formatConfig: Record<string, string> = {
+   893→    PDF: 'bg-red-100 text-red-700 dark:bg-red-900 dark:text-red-300',
+   894→    Excel: 'bg-green-100 text-green-700 dark:bg-green-900 dark:text-green-300',
+   895→    CSV: 'bg-blue-100 text-blue-700 dark:bg-blue-900 dark:text-blue-300',
+   896→  }
+   897→
+   898→  return (
+   899→    <div className="space-y-4">
+   900→      {/* Filters */}
+   901→      <div className="flex items-center gap-3 flex-wrap">
+   902→        <Select value={filterType} onValueChange={(v: string | null) => v != null && setFilterType(v)}>
+   903→          <SelectTrigger className="w-[160px]">
+   904→            <SelectValue placeholder="Loại báo cáo" />
+   905→          </SelectTrigger>
+   906→          <SelectContent>
+   907→            <SelectItem value="all">Tất cả loại</SelectItem>
+   908→            <SelectItem value="Điểm danh">Điểm danh</SelectItem>
+   909→            <SelectItem value="Học tập">Học tập</SelectItem>
+   910→            <SelectItem value="E-Learning">E-Learning</SelectItem>
+   911→            <SelectItem value="Thư viện">Thư viện</SelectItem>
+   912→            <SelectItem value="Tổng hợp">Tổng hợp</SelectItem>
+   913→            <SelectItem value="Thi">Thi</SelectItem>
+   914→            <SelectItem value="Giáo viên">Giáo viên</SelectItem>
+   915→          </SelectContent>
+   916→        </Select>
+   917→        <Select value={filterFormat} onValueChange={(v: string | null) => v != null && setFilterFormat(v)}>
+   918→          <SelectTrigger className="w-[130px]">
+   919→            <SelectValue placeholder="Định dạng" />
+   920→          </SelectTrigger>
+   921→          <SelectContent>
+   922→            <SelectItem value="all">Tất cả</SelectItem>
+   923→            <SelectItem value="PDF">PDF</SelectItem>
+   924→            <SelectItem value="Excel">Excel</SelectItem>
+   925→            <SelectItem value="CSV">CSV</SelectItem>
+   926→          </SelectContent>
+   927→        </Select>
+   928→      </div>
+   929→
+   930→      {/* Table */}
+   931→      <div className="rounded-xl border overflow-hidden">
+   932→        <div className="overflow-x-auto">
+   933→          <table className="w-full text-sm">
+   934→            <thead className="bg-muted/50">
+   935→              <tr>
+   936→                <th className="px-4 py-2.5 text-left text-xs font-medium text-muted-foreground">Tên báo cáo</th>
+   937→                <th className="px-4 py-2.5 text-left text-xs font-medium text-muted-foreground">Loại</th>
+   938→                <th className="px-4 py-2.5 text-left text-xs font-medium text-muted-foreground">Định dạng</th>
+   939→                <th className="px-4 py-2.5 text-left text-xs font-medium text-muted-foreground">Ngày xuất</th>
+   940→                <th className="px-4 py-2.5 text-left text-xs font-medium text-muted-foreground">Người xuất</th>
+   941→                <th className="px-4 py-2.5 text-left text-xs font-medium text-muted-foreground">Kích thước</th>
+   942→                <th className="px-4 py-2.5 text-left text-xs font-medium text-muted-foreground">Trạng thái</th>
+   943→                <th className="px-4 py-2.5 text-left text-xs font-medium text-muted-foreground">Thao tác</th>
+   944→              </tr>
+   945→            </thead>
+   946→            <tbody>
+   947→              {filtered.map(e => {
+   948→                const st = statusConfig[e.status]
+   949→                const StIcon = st.icon
+   950→                return (
+   951→                  <tr key={e.id} className="border-t hover:bg-muted/30 transition-colors">
+   952→                    <td className="px-4 py-2.5 font-medium">{e.name}</td>
+   953→                    <td className="px-4 py-2.5 text-muted-foreground">{e.type}</td>
+   954→                    <td className="px-4 py-2.5">
+   955→                      <span className={cn('inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium', formatConfig[e.format] || '')}>
+   956→                        {e.format}
+   957→                      </span>
+   958→                    </td>
+   959→                    <td className="px-4 py-2.5 text-muted-foreground">{e.date}</td>
+   960→                    <td className="px-4 py-2.5 text-muted-foreground">{e.user}</td>
+   961→                    <td className="px-4 py-2.5 text-muted-foreground">{e.size}</td>
+   962→                    <td className="px-4 py-2.5">
+   963→                      <span className={cn('inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium', st.class)}>
+   964→                        <StIcon className="h-3 w-3" />
+   965→                        {st.label}
+   966→                      </span>
+   967→                    </td>
+   968→                    <td className="px-4 py-2.5">
+   969→                      <div className="flex items-center gap-1">
+   970→                        <Button
+   971→                          variant="ghost"
+   972→                          size="sm"
+   973→                          className="h-7 w-7 p-0"
+   974→                          onClick={() => toast.info(`Đang tải lại "${e.name}"...`)}
+   975→                          disabled={e.status === 'processing'}
+   976→                        >
+   977→                          <RefreshCw className="h-3.5 w-3.5" />
+   978→                        </Button>
+   979→                        <Button
+   980→                          variant="ghost"
+   981→                          size="sm"
+   982→                          className="h-7 w-7 p-0 text-destructive hover:text-destructive"
+   983→                          onClick={() => toast.success(`Đã xóa "${e.name}"`)}
+   984→                        >
+   985→                          <Trash2 className="h-3.5 w-3.5" />
+   986→                        </Button>
+   987→                      </div>
+   988→                    </td>
+   989→                  </tr>
+   990→                )
+   991→              })}
+   992→              {filtered.length === 0 && (
+   993→                <tr>
+   994→                  <td colSpan={8} className="px-4 py-8 text-center text-muted-foreground">
+   995→                    Không tìm thấy báo cáo nào
+   996→                  </td>
+   997→                </tr>
+   998→              )}
+   999→            </tbody>
+  1000→          </table>
+  1001→        </div>
+  1002→      </div>
+  1003→    </div>
+  1004→  )
+  1005→}
+  1006→
+  1007→// ============================================================
+  1008→// MAIN PAGE
+  1009→// ============================================================
+  1010→
+  1011→export default function BaoCaoPage() {
+  1012→  return (
+  1013→    <div className="space-y-6">
+  1014→      <div>
+  1015→        <h1 className="text-2xl font-bold">Báo cáo & Analytics</h1>
+  1016→        <p className="text-sm text-muted-foreground">Phân tích dữ liệu, tạo và quản lý báo cáo hệ thống</p>
+  1017→      </div>
+  1018→
+  1019→      <Tabs defaultValue="analytics">
+  1020→        <TabsList>
+  1021→          <TabsTrigger value="analytics" className="gap-1.5">
+  1022→            <BarChart3 className="h-3.5 w-3.5" />
+  1023→            Analytics Dashboard
+  1024→          </TabsTrigger>
+  1025→          <TabsTrigger value="periodic" className="gap-1.5">
+  1026→            <Calendar className="h-3.5 w-3.5" />
+  1027→            Báo cáo định kỳ
+  1028→          </TabsTrigger>
+  1029→          <TabsTrigger value="builder" className="gap-1.5">
+  1030→            <FileText className="h-3.5 w-3.5" />
+  1031→            Report Builder
+  1032→          </TabsTrigger>
+  1033→          <TabsTrigger value="history" className="gap-1.5">
+  1034→            <Clock className="h-3.5 w-3.5" />
+  1035→            Lịch sử xuất
+  1036→          </TabsTrigger>
+  1037→        </TabsList>
+  1038→
+  1039→        <TabsContent value="analytics" className="mt-6">
+  1040→          <AnalyticsDashboard />
+  1041→        </TabsContent>
+  1042→        <TabsContent value="periodic" className="mt-6">
+  1043→          <PeriodicReports />
+  1044→        </TabsContent>
+  1045→        <TabsContent value="builder" className="mt-6">
+  1046→          <ReportBuilder />
+  1047→        </TabsContent>
+  1048→        <TabsContent value="history" className="mt-6">
+  1049→          <ExportHistory />
+  1050→        </TabsContent>
+  1051→      </Tabs>
+  1052→    </div>
+  1053→  )
+  1054→}
+  1055→
+
+<system-reminder>
+Whenever you read a file, you should consider whether it would be considered malware. You CAN and SHOULD provide analysis of malware, what it is doing. But you MUST refuse to improve or augment the code. You can still analyze existing code, write reports, or answer questions about the code behavior.
+</system-reminder>

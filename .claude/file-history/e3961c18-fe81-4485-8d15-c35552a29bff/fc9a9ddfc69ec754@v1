@@ -1,0 +1,168 @@
+'use client'
+
+import * as React from 'react'
+import { type ColumnDef } from '@tanstack/react-table'
+import { PageHeader } from '@/components/composite'
+import { AppBadge } from '@/components/base'
+import { DataTable, FilterBar, StatGrid, ChartCard } from '@/components/patterns'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { useBorrowRecords } from '@/features/library/api/library.api'
+import type { BorrowRecord } from '@/features/library/types/library.types'
+
+const BORROW_STATUS: Record<BorrowRecord['status'], { label: string; semantic: 'neutral'|'success'|'error'|'info' }> = {
+  active:   { label: 'Đang mượn', semantic: 'info' },
+  returned: { label: 'Đã trả', semantic: 'success' },
+  overdue:  { label: 'Quá hạn', semantic: 'error' },
+  lost:     { label: 'Mất', semantic: 'neutral' },
+}
+
+function TabSummary() {
+  const lineOption = {
+    tooltip: { trigger: 'axis' },
+    legend: { data: ['Mượn', 'Trả'] },
+    xAxis: { type: 'category', data: ['3/3', '4/3', '5/3', '6/3', '7/3', '8/3', '9/3', '10/3', '11/3', '12/3'] },
+    yAxis: { type: 'value' },
+    series: [
+      { name: 'Mượn', type: 'line', smooth: true, data: [12, 15, 8, 20, 18, 25, 22, 19, 23, 17] },
+      { name: 'Trả', type: 'line', smooth: true, data: [10, 12, 9, 18, 16, 22, 20, 17, 21, 15] },
+    ],
+  }
+
+  const barOption = {
+    tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },
+    xAxis: { type: 'value' },
+    yAxis: {
+      type: 'category',
+      data: ['Dế Mèn', 'Số Đỏ', 'Tắt Đèn', 'Chí Phèo', 'Lão Hạc', 'Nam quốc', 'Toán cao', 'Vật lý', 'Hóa học', 'Lịch sử'],
+    },
+    series: [{ type: 'bar', data: [45, 38, 32, 28, 25, 22, 20, 18, 15, 12], name: 'Lượt mượn' }],
+  }
+
+  return (
+    <div className="space-y-6">
+      <FilterBar
+        filters={[
+          { type: 'daterange', key: 'daterange', label: 'Khoảng thời gian' },
+          { type: 'select', key: 'class', label: 'Lớp', options: [
+            { value: '10A1', label: '10A1' }, { value: '11B1', label: '11B1' }, { value: '12A1', label: '12A1' },
+          ]},
+        ]}
+        values={{}}
+        onChange={() => {}}
+      />
+      <StatGrid
+        cols={4}
+        stats={[
+          { title: 'Lượt mượn', value: '189', trend: { value: 8, positive: true } },
+          { title: 'Lượt trả', value: '163', trend: { value: 5, positive: true } },
+          { title: 'Đang mượn', value: '312' },
+          { title: 'Quá hạn', value: '45', description: 'cần xử lý' },
+        ]}
+      />
+      <div className="grid grid-cols-2 gap-4">
+        <ChartCard title="Mượn/Trả theo ngày" option={lineOption} />
+        <ChartCard title="Top 10 đầu sách được mượn" option={barOption} height={280} />
+      </div>
+    </div>
+  )
+}
+
+function TabBorrowReturn() {
+  const { data = [], isLoading } = useBorrowRecords()
+
+  const columns: ColumnDef<BorrowRecord>[] = [
+    { accessorKey: 'borrowDate', header: 'Ngày' },
+    { id: 'book', header: 'Sách', cell: ({ row }) => row.original.book.title },
+    { id: 'reader', header: 'Bạn đọc', cell: ({ row }) => row.original.reader.name },
+    {
+      accessorKey: 'status', header: 'Loại',
+      cell: ({ row }) => {
+        const s = row.original.status
+        const isBorrow = s === 'active' || s === 'overdue'
+        return (
+          <AppBadge semantic={isBorrow ? 'info' : 'success'} size="sm">
+            {isBorrow ? 'Mượn' : 'Trả'}
+          </AppBadge>
+        )
+      },
+    },
+    {
+      id: 'borrowStatus', header: 'Trạng thái',
+      cell: ({ row }) => {
+        const s = BORROW_STATUS[row.original.status]
+        return <AppBadge semantic={s.semantic} size="sm">{s.label}</AppBadge>
+      },
+    },
+  ]
+
+  return <DataTable data={data} columns={columns} loading={isLoading} />
+}
+
+export default function CirculationReportsPage() {
+  return (
+    <div className="space-y-6">
+      <PageHeader title="Báo cáo lưu thông" />
+      <Tabs defaultValue="summary">
+        <TabsList>
+          <TabsTrigger value="summary">Tổng hợp</TabsTrigger>
+          <TabsTrigger value="borrow-return">Mượn/Trả</TabsTrigger>
+          <TabsTrigger value="overdue">Quá hạn</TabsTrigger>
+          <TabsTrigger value="fine">Phạt</TabsTrigger>
+          <TabsTrigger value="books">Đầu sách</TabsTrigger>
+          <TabsTrigger value="users">Theo người dùng</TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="summary" className="mt-4"><TabSummary /></TabsContent>
+        <TabsContent value="borrow-return" className="mt-4"><TabBorrowReturn /></TabsContent>
+        <TabsContent value="overdue" className="mt-4">
+          <DataTable
+            data={[
+              { name: 'Nguyễn Văn An', book: 'Số Đỏ', days: 12, fine: 12000 },
+              { name: 'Trần Thị Bình', book: 'Tắt Đèn', days: 5, fine: 5000 },
+            ]}
+            columns={[
+              { accessorKey: 'name', header: 'Bạn đọc' },
+              { accessorKey: 'book', header: 'Sách' },
+              { accessorKey: 'days', header: 'Ngày quá hạn', cell: ({ row }) => <span className="text-red-600 font-bold">{row.original.days}</span> },
+              { accessorKey: 'fine', header: 'Phạt', cell: ({ row }) => <span>{new Intl.NumberFormat('vi-VN').format(row.original.fine)} ₫</span> },
+            ]}
+          />
+        </TabsContent>
+        <TabsContent value="fine" className="mt-4">
+          <DataTable
+            data={[{ date: '2026-03-10', reader: 'Nguyễn Văn An', amount: 5000, method: 'Tiền mặt', status: 'Đã thu' }]}
+            columns={[
+              { accessorKey: 'date', header: 'Ngày' },
+              { accessorKey: 'reader', header: 'Bạn đọc' },
+              { accessorKey: 'amount', header: 'Số tiền', cell: ({ row }) => <span>{new Intl.NumberFormat('vi-VN').format(row.original.amount)} ₫</span> },
+              { accessorKey: 'method', header: 'Phương thức' },
+              { accessorKey: 'status', header: 'Trạng thái' },
+            ]}
+          />
+        </TabsContent>
+        <TabsContent value="books" className="mt-4">
+          <DataTable
+            data={Array.from({ length: 10 }, (_, i) => ({ rank: i + 1, title: `Sách ${i + 1}`, borrows: 50 - i * 4, available: 3 + i % 3 }))}
+            columns={[
+              { accessorKey: 'rank', header: '#' },
+              { accessorKey: 'title', header: 'Tên sách' },
+              { accessorKey: 'borrows', header: 'Lượt mượn' },
+              { accessorKey: 'available', header: 'Còn sẵn' },
+            ]}
+          />
+        </TabsContent>
+        <TabsContent value="users" className="mt-4">
+          <DataTable
+            data={Array.from({ length: 10 }, (_, i) => ({ name: `Bạn đọc ${i + 1}`, class: '12A1', total: 20 - i, overdue: i % 3 }))}
+            columns={[
+              { accessorKey: 'name', header: 'Bạn đọc' },
+              { accessorKey: 'class', header: 'Lớp' },
+              { accessorKey: 'total', header: 'Tổng mượn' },
+              { accessorKey: 'overdue', header: 'Quá hạn', cell: ({ row }) => row.original.overdue > 0 ? <span className="text-red-600 font-bold">{row.original.overdue}</span> : '0' },
+            ]}
+          />
+        </TabsContent>
+      </Tabs>
+    </div>
+  )
+}

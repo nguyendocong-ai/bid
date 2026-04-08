@@ -1,0 +1,67 @@
+# 📋 INDEX – Test Cases Admin v3
+
+> **Chiến lược kiểm thử:** Dùng **dev-browser headless** (Playwright) để cover DOM, layout trực quan và luồng end-to-end thực tế trên trình duyệt.
+> **Nguồn tham chiếu:** `docs/frontend_implement_v3_admin/`
+> **Output:** Các file markdown liệt kê kịch bản test theo bảng 3 cột.
+
+---
+
+## 📂 Danh sách File Test Cases
+
+| # | File | Module | Số Test Cases | Mô tả |
+|---|------|--------|:---:|-------|
+| 01 | [TC-01_layout_sidebar.md](./TC-01_layout_sidebar.md) | Layout & Sidebar Navigation | **41** | Sidebar nav, QuickActionHub, AlertBannerBar, Breadcrumb, Role-based visibility, Responsive |
+| 02a | [TC-02a_quan_ly_truong.md](./TC-02a_quan_ly_truong.md) | Quản lý Trường | **68** | Năm học (timeline + wizard 4 bước), Tổ bộ môn, Phòng học (table + floor map), Thông tin trường |
+| 02b | [TC-02b_co_cau_to_chuc.md](./TC-02b_co_cau_to_chuc.md) | Cơ cấu Tổ chức (OrgTree) | **57** | React Flow canvas, OrgNodeCard/Panel/Modal, Drag-drop, Conflict detection, Changelog, Auto-layout, Export |
+| 03 | [TC-03_quan_ly_nguoi_dung.md](./TC-03_quan_ly_nguoi_dung.md) | Quản lý Tài khoản Người dùng | **89** | UserTable (6 filters), UserFormDrawer 3-step wizard, UserDetailSheet 3 tabs, Import Excel, Reset password, Bulk actions |
+| 04 | [TC-04_vai_tro_phan_quyen.md](./TC-04_vai_tro_phan_quyen.md) | Vai trò & Phân quyền (RBAC) | **40** | PermissionMatrix 8×6, RoleCard, Role duplication, ExceptionPermissionDrawer, Snapshot diff, Audit trail, QTHT guard |
+| 05 | [TC-05_quan_ly_giaovien.md](./TC-05_quan_ly_giaovien.md) | Quản lý Giáo viên | **46** | TeacherListPage (8 filters), TeacherProfilePage 5 tabs, AssignmentSection, AvatarUpload AI, Auto-code GVxxxx, Bulk account |
+| 06 | [TC-06_quan_ly_hocsinh.md](./TC-06_quan_ly_hocsinh.md) | Quản lý Học sinh | **52** | StudentListPage (multi-filter + KPI), StudentProfilePage 5 tabs, Academic history timeline, ConductSection, Import batch, GPA/conduct auto-calc |
+| 07 | [TC-07_quan_ly_lop.md](./TC-07_quan_ly_lop.md) | Quản lý Lớp & Thời khóa biểu | **53** | ClassAssignmentBoard drag-drop, ScheduleEditor 6×10 grid (conflict GV+phòng), ClassPromotionWizard 4 bước, Capacity warnings |
+| 08 | [TC-08_thiet_bi_camera.md](./TC-08_thiet_bi_camera.md) | Thiết bị & Camera AI | **40** | DeviceListPage (table+map), DeviceMapView SVG, CameraPreviewCard HLS, Grid 2×2/3×3/4×4, FaceDataManagement, AI threshold, Stream URL |
+| 09 | [TC-09_diem_danh.md](./TC-09_diem_danh.md) | Quản lý Điểm danh | **38** | AttendanceDashboard 5 KPI, LiveBoard auto-refresh 30s, HistoryPage, DetailDrawer (manual override + AI confidence), StatPage 4 tabs, Keyboard shortcuts |
+| 10 | [TC-10_elearning.md](./TC-10_elearning.md) | E-Learning Admin | **34** | ELearningDashboard 4 KPI + charts, CourseManagementSection, ContentReviewSection (approve/reject), AssignmentSection, Content preview, Completion tracking |
+| 11 | [TC-11_thi_kiem_tra.md](./TC-11_thi_kiem_tra.md) | Thi & Kiểm tra | **45** | QuestionBankSection (filter + tags), QuestionFormDrawer (rich text + LaTeX), ExamFormWizard 4 bước, Auto-random, GradeInputSheet keyboard nav |
+| 12 | [TC-12_thu_vien.md](./TC-12_thu_vien.md) | Thư viện Số | **40** | BookCatalogSection (ISBN auto-fetch), BorrowManagement 3 tabs, Fine calculation, LibraryCardSection, EDocSection (PDF/EPUB/Video), Barcode |
+| 13 | [TC-13_bao_cao.md](./TC-13_bao_cao.md) | Báo cáo & Analytics | **40** | AnalyticsDashboard 6 KPI + 3 charts, ReportBuilder 5-step, PeriodicReportList, ExportHistory, Heatmap, Scheduled exports |
+| 14 | [TC-14_thong_bao.md](./TC-14_thong_bao.md) | Thông báo & Templates | **49** | NotificationComposer 2-panel, ChannelSelector SMS counter, Preview (Push/Email/SMS), RecipientSelector dynamic, TemplateManager {{var}}, AutomationRuleList |
+| 15 | [TC-15_he_thong.md](./TC-15_he_thong.md) | Cài đặt Hệ thống | **55** | GeneralSettings, Dirty state detection, SecuritySettings (2FA, IP whitelist), IntegrationSection (SSO + test connection), AuditLog JSON diff, FeatureFlags, QTHT guard |
+| 16 | [TC-16_sao_luu.md](./TC-16_sao_luu.md) | Sao lưu & Phục hồi | **55** | BackupOverview, HistoryList, ManualBackupDialog, RestoreDialog 3-step (typed confirm), ScheduleConfig cron, StorageMonitor donut, Signed URLs |
+
+---
+
+## 📊 Tổng kết
+
+| Nhóm | Phases | Tổng Test Cases |
+|------|--------|:---:|
+| **Nền tảng & Cấu trúc** | 01, 02a, 02b, 03, 04 | **295** |
+| **Quản lý nhân sự & lớp** | 05, 06, 07 | **151** |
+| **Thiết bị & Vận hành** | 08, 09 | **78** |
+| **Học thuật & Nội dung** | 10, 11, 12 | **119** |
+| **Phân tích & Quản trị** | 13, 14, 15, 16 | **199** |
+| **🏁 TỔNG CỘNG** | **16 phases** | **842** |
+
+---
+
+## 🛠️ Công cụ & Chiến lược kiểm thử
+
+### Dev-browser Headless (Playwright) được dùng để:
+
+| Loại kiểm tra | Áp dụng cho |
+|---|---|
+| **DOM Inspection** | Render đúng elements, role attributes, ARIA labels |
+| **CSS / Visual** | Layout, overlapping components, responsive breakpoints, z-index |
+| **End-to-End Flow** | Luồng nhiều bước (wizard, drag-drop, import/export) |
+| **Network / API** | Request params, response handling, loading/error states |
+| **Interaction** | Keyboard shortcuts, debounce, auto-refresh, real-time updates |
+| **Auth & Permission** | Role-based guards (QTHT vs CBQL), 403 redirects |
+
+### Cấu trúc tên Test Case:
+```
+TC-{PHASE}-{NNN}: {Tên ngắn gọn}
+Ví dụ: TC-07-012: ScheduleEditor – Conflict detection GV trùng tiết
+```
+
+---
+
+*Generated: 2026-03-18 | Team: test-v3-writers | Nguồn: docs/frontend_implement_v3_admin/*

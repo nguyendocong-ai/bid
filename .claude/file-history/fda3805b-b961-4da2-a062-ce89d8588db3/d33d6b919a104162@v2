@@ -1,0 +1,98 @@
+# Bước 7 — Kết nối API thật
+
+Thực hiện sau khi tất cả module đã hoàn thành và API thật đã sẵn sàng.
+Làm từng module một, không làm tất cả cùng lúc.
+
+---
+
+## Người thực hiện
+
+AI agent — chỉ sửa bên trong hooks/, không đụng UI.
+
+---
+
+## Nguyên tắc
+
+```
+Chỉ thay đổi bên trong hooks/
+UI không biết gì về sự thay đổi này
+Shape output của hook phải giữ nguyên
+```
+
+---
+
+## Thứ tự thực hiện
+
+```
+1. Bắt đầu từ module đơn giản nhất (ít action nhất)
+2. Kiểm tra kỹ trước khi chuyển module tiếp theo
+3. Sau khi module nào chạy ổn → xóa mock data của module đó
+4. Module phức tạp nhất làm cuối cùng
+```
+
+---
+
+## Cách thực hiện
+
+Nạp cho AI agent:
+```
+1. project.md
+2. docs/modules/{module}/phase2-contract.md
+3. src/modules/{module}/{role}/hooks/  (toàn bộ file hook hiện có)
+4. new_docs/prompt-mock-to-api.md
+```
+
+Điền thêm thông tin API trước khi chạy:
+```
+- Base URL
+- Phương thức xác thực
+- Endpoint tương ứng với từng hook
+```
+
+---
+
+## Kiểm tra sau khi đổi
+
+```
+- [ ] Ứng dụng không bị lỗi compile
+- [ ] Dữ liệu thật hiển thị lên giao diện
+- [ ] Loading state hoạt động trong lúc chờ API
+- [ ] Các action (thêm/sửa/xóa) phản ánh lên server
+- [ ] isError hiển thị thông báo lỗi khi API thất bại
+- [ ] Shape output hook không thay đổi (UI vẫn chạy bình thường)
+```
+
+---
+
+## Rollback nếu có vấn đề
+
+```
+Vì mocks/ chưa bị xóa:
+  git checkout src/modules/{module}/{role}/hooks/
+  → Hook trở về dùng mock ngay lập tức
+  → UI hoạt động bình thường
+  → Debug API trước khi thử lại
+```
+
+---
+
+## Dọn dẹp sau khi xong
+
+Sau khi module đã chạy ổn với API thật:
+```
+1. Xóa phần mock data của module trong mocks/db.ts
+2. Commit riêng với message rõ ràng:
+   "feat(module): connect {ten-module} to real API"
+3. Không commit dọn mock cùng với commit sửa hook
+   (để dễ rollback nếu cần)
+```
+
+---
+
+## Kết quả bước này
+
+```
+✓ Tất cả module đã kết nối API thật
+✓ Mock data đã được dọn sạch
+✓ Dự án hoàn chỉnh
+```

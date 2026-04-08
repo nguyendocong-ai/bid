@@ -1,0 +1,201 @@
+'use client'
+
+import * as React from 'react'
+import Link from 'next/link'
+import { type ColumnDef } from '@tanstack/react-table'
+import { PageHeader } from '@/components/composite'
+import { AppAvatar, AppBadge, AppButton } from '@/components/base'
+import { DataTable, StatGrid } from '@/components/patterns'
+import { Card, CardContent } from '@/components/ui/card'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { useReader, useBorrowRecords } from '@/features/library/api/library.api'
+import { useRenewBorrow } from '@/features/library/api/library.api'
+import type { BorrowRecord } from '@/features/library/types/library.types'
+import { Pencil, BookOpen, Printer } from 'lucide-react'
+import { toast } from 'sonner'
+import { cn } from '@/lib/utils'
+
+const STATUS_MAP: Record<BorrowRecord['status'], { label: string; variant: 'default'|'success'|'error'|'info'|'warning' }> = {
+  active:   { label: 'Đang mượn', variant: 'info' },
+  returned: { label: 'Đã trả', variant: 'success' },
+  overdue:  { label: 'Quá hạn', variant: 'error' },
+  lost:     { label: 'Mất', variant: 'warning' },
+}
+
+const TYPE_LABELS: Record<string, string> = {
+  student: 'Học sinh', teacher: 'Giáo viên', staff: 'Nhân viên',
+}
+
+const READER_STATUS: Record<string, { label: string; variant: 'default'|'success'|'error'|'warning' }> = {
+  active:    { label: 'Hoạt động', variant: 'success' },
+  suspended: { label: 'Đình chỉ', variant: 'error' },
+  expired:   { label: 'Hết hạn', variant: 'warning' },
+}
+
+export default function ReaderDetailPage({ params }: { params: Promise<{ readerId: string }> }) {
+  const { readerId } = React.use(params)
+  const { data: reader, isLoading } = useReader(readerId)
+  const { data: allBorrows = [] } = useBorrowRecords({ readerId })
+  const renewMutation = useRenewBorrow()
+
+  const activeBorrows = allBorrows.filter((b) => b.status === 'active' || b.status === 'overdue').slice(0, 3)
+  const history = allBorrows.filter((b) => b.status === 'returned').slice(0, 15)
+
+  const activeColumns: ColumnDef<BorrowRecord>[] = [
+    { accessorKey: 'book', header: 'Tên sách', cell: ({ row }) => <span className="font-medium">{row.original.book.title}</span> },
+    { accessorKey: 'book', id: 'barcode', header: 'Mã sách', cell: ({ row }) => <span className="font-mono text-xs">{row.original.book.barcode}</span> },
+    { accessorKey: 'borrowDate', header: 'Mượn ngày' },
+    { accessorKey: 'dueDate', header: 'Hạn trả', cell: ({ row }) => {
+      const isOver = new Date(row.original.dueDate) < new Date() && row.original.status !== 'returned'
+      return <span className={cn(isOver ? 'text-red-600 font-semibold' : '')}>{row.original.dueDate}</span>
+    }},
+    {
+      accessorKey: 'status', header: 'Trạng thái',
+      cell: ({ row }) => {
+        const s = STATUS_MAP[row.original.status]
+        return <AppBadge semantic={s.semantic} size="sm">{s.label}</AppBadge>
+      },
+    },
+    {
+      id: 'actions',
+      cell: ({ row }) => (
+        <div className="flex gap-1">
+          <AppButton
+            size="sm" variant="outline"
+            loading={renewMutation.isPending}
+            onClick={() => { renewMutation.mutate(row.original.id); toast.success('Đã gia hạn') }}
+          >
+            Gia hạn
+          </AppButton>
+          <AppButton size="sm" variant="ghost" onClick={() => toast.success('Đã ghi nhận trả sách')}>
+            Trả
+          </AppButton>
+        </div>
+      ),
+    },
+  ]
+
+  const historyColumns: ColumnDef<BorrowRecord>[] = [
+    { accessorKey: 'book', header: 'Tên sách', cell: ({ row }) => row.original.book.title },
+    { accessorKey: 'borrowDate', header: 'Mượn' },
+    { accessorKey: 'returnDate', header: 'Trả', cell: ({ row }) => row.original.returnDate ?? '—' },
+    {
+      accessorKey: 'status', header: 'Tình trạng',
+      cell: ({ row }) => {
+        const s = STATUS_MAP[row.original.status]
+        return <AppBadge semantic={s.semantic} size="sm">{s.label}</AppBadge>
+      },
+    },
+    {
+      accessorKey: 'fine', header: 'Phạt',
+      cell: ({ row }) => row.original.fine
+        ? <span className="text-red-600">{new Intl.NumberFormat('vi-VN').format(row.original.fine)} ₫</span>
+        : '-',
+    },
+  ]
+
+  if (isLoading) return <div className="py-8 text-center text-muted-foreground">Đang tải...</div>
+  if (!reader) return <div>Không tìm thấy bạn đọc</div>
+
+  const rs = READER_STATUS[reader.status]
+
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        title={reader.name}
+        breadcrumbs={[
+          { label: 'Thư viện' },
+          { label: 'Bạn đọc', href: '/library/readers' },
+          { label: reader.name },
+        ]}
+        actions={[
+          { label: 'Sửa', href: `/library/readers/${readerId}/edit`, variant: 'outline', icon: <Pencil className="w-4 h-4" /> },
+          { label: 'Mượn sách', href: '/library/circulation/borrow', icon: <BookOpen className="w-4 h-4" /> },
+          { label: 'In thẻ', variant: 'outline', icon: <Printer className="w-4 h-4" />, onClick: () => window.print() },
+        ]}
+      />
+
+      {/* Reader card */}
+      <Card>
+        <CardContent className="pt-6 flex items-start gap-6">
+          <AppAvatar name={reader.name} size="lg" />
+          <div className="flex-1 grid grid-cols-3 gap-4">
+            <div>
+              <p className="text-xs text-muted-foreground">Họ tên</p>
+              <p className="font-semibold">{reader.name}</p>
+            </div>
+            <div>
+              <p className="text-xs text-muted-foreground">Mã thẻ</p>
+              <p className="font-mono">{reader.code}</p>
+            </div>
+            <div>
+              <p className="text-xs text-muted-foreground">Loại</p>
+              <p>{TYPE_LABELS[reader.type]}</p>
+            </div>
+            <div>
+              <p className="text-xs text-muted-foreground">Lớp/Đơn vị</p>
+              <p>{reader.class ?? '—'}</p>
+            </div>
+            <div>
+              <p className="text-xs text-muted-foreground">Email</p>
+              <p>{reader.email ?? '—'}</p>
+            </div>
+            <div>
+              <p className="text-xs text-muted-foreground">Trạng thái</p>
+              <AppBadge semantic={rs.variant} size="sm">{rs.label}</AppBadge>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Stats */}
+      <StatGrid
+        cols={4}
+        stats={[
+          { title: 'Đang mượn', value: String(reader.currentBorrowed) },
+          { title: 'Tổng đã mượn', value: String(reader.totalBorrowed) },
+          { title: 'Quá hạn', value: String(reader.overdue), description: reader.overdue > 0 ? 'Cần xử lý' : 'Tốt' },
+          { title: 'Phạt còn nợ', value: '0 ₫' },
+        ]}
+      />
+
+      <Tabs defaultValue="active">
+        <TabsList>
+          <TabsTrigger value="active">Đang mượn ({activeBorrows.length})</TabsTrigger>
+          <TabsTrigger value="history">Lịch sử</TabsTrigger>
+          <TabsTrigger value="violations">Vi phạm</TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="active" className="mt-4">
+          <DataTable data={activeBorrows} columns={activeColumns} />
+        </TabsContent>
+
+        <TabsContent value="history" className="mt-4">
+          <DataTable data={history} columns={historyColumns} />
+        </TabsContent>
+
+        <TabsContent value="violations" className="mt-4">
+          <DataTable
+            data={reader.overdue > 0 ? [
+              { id: 'v1', date: '2026-02-20', type: 'Trả sách trễ', fine: 5000, paid: false },
+            ] : []}
+            columns={[
+              { accessorKey: 'date', header: 'Ngày' },
+              { accessorKey: 'type', header: 'Loại vi phạm' },
+              {
+                accessorKey: 'fine', header: 'Phạt (VNĐ)',
+                cell: ({ row }) => <span>{new Intl.NumberFormat('vi-VN').format(row.original.fine)} ₫</span>,
+              },
+              {
+                accessorKey: 'paid', header: 'Thanh toán',
+                cell: ({ row }) => <AppBadge semantic={row.original.paid ? 'success' : 'error'} size="sm">
+                  {row.original.paid ? 'Đã nộp' : 'Chưa nộp'}
+                </AppBadge>,
+              },
+            ]}
+          />
+        </TabsContent>
+      </Tabs>
+    </div>
+  )
+}

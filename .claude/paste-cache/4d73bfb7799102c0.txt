@@ -1,0 +1,12 @@
+Chúng ta áp dụng chiến lược kiểm thử dùng công cụ skill dev-browser headless mode(Dev-browser dùng Playwright bên dưới) để thấy được DOM, cover phần "nhìn" và luồng thực tế trên trình duyệt (Layout, đè component, luồng end-to-end).
+
+**Nhiệm vụ:**
+Hãy đọc các tài liệu tham khảo tại `@docs/wireframe` hoặc các file liên quan trong `@sections` để hiểu rõ các chức năng cốt lõi của các cụm chức năng . Sau đó tạo ra các file markdown ghi vào trong folder @docs/test_v1 (tach cac file markdown theo cac cum chuc nang, phần auth_dashboard đã có nên không cần xử lý cho phần này) tất cả các testcase cần thiết cho các module này.
+**Yêu cầu chi tiết:**
+1. **Không viết code** (không cần file setup, không cần code implementation). Chỉ tập trung liệt kê kịch bản test (Test Cases).
+2. **Trình bày dưới dạng Bảng (Markdown Table)** cho từng file markdown với các cột sau:
+* **Feature / Component:** (Ví dụ: LoginForm, Nút SSO, Admin Dashboard...)
+* **Tên Test Case:** Mô tả ngắn gọn kịch bản (Ví dụ: "Trạng thái loading — nút disabled và spinner visible").
+* **Công cụ đề xuất:** chỉ dùng skill dev-browser headless mode.
+* **Mục đích kiểm tra:** Dòng giải thích ngắn gọn tại sao lại dùng công cụ đó cho case này.
+3. Chay nhieu agent song song de thuc hien dieu nay

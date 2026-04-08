@@ -1,0 +1,998 @@
+     1→'use client'
+     2→
+     3→import { useState, useMemo } from 'react'
+     4→import { useQuery, useMutation } from '@tanstack/react-query'
+     5→import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+     6→import { Button } from '@/components/ui/button'
+     7→import { Badge } from '@/components/ui/badge'
+     8→import { Input } from '@/components/ui/input'
+     9→import { Label } from '@/components/ui/label'
+    10→import { Progress } from '@/components/ui/progress'
+    11→import { Textarea } from '@/components/ui/textarea'
+    12→import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+    13→import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog'
+    14→import { DataTable } from '@/components/patterns/data-table'
+    15→import { KPICard, BulkActionBar } from '@/components/shared'
+    16→import { toast } from 'sonner'
+    17→import {
+    18→  BookOpen, Users, CheckCircle, Clock, Eye, Check, X,
+    19→  Video, FileText, ClipboardList, TrendingUp, BarChart3,
+    20→  GraduationCap, Download, Trash2, EyeOff, Plus, ArrowRight,
+    21→  PieChart as PieChartIcon, Activity,
+    22→} from 'lucide-react'
+    23→import {
+    24→  LineChart, Line, BarChart, Bar, AreaChart, Area,
+    25→  PieChart, Pie, Cell,
+    26→  XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer,
+    27→} from 'recharts'
+    28→import { cn } from '@/lib/utils'
+    29→import type { ColumnDef } from '@tanstack/react-table'
+    30→
+    31→// ==================== MOCK DATA ====================
+    32→
+    33→const mockCourses = [
+    34→  { id: 'c1', title: 'Giải tích hàm một biến', subject: 'Toán', grade: 12, teacherId: 'gv-001', teacherName: 'Nguyễn Thị Bích', status: 'published' as const, enrolledCount: 78, completionRate: 82, totalLessons: 24, createdAt: '2024-09-01' },
+    35→  { id: 'c2', title: 'Điện học nâng cao', subject: 'Vật lý', grade: 11, teacherId: 'gv-002', teacherName: 'Trần Văn Hùng', status: 'published' as const, enrolledCount: 65, completionRate: 71, totalLessons: 18, createdAt: '2024-09-05' },
+    36→  { id: 'c3', title: 'Hóa hữu cơ cơ bản', subject: 'Hóa học', grade: 11, teacherId: 'gv-003', teacherName: 'Lê Thị Lan', status: 'pending_review' as const, enrolledCount: 0, completionRate: 0, totalLessons: 20, createdAt: '2024-12-10' },
+    37→  { id: 'c4', title: 'Văn học Việt Nam HĐ', subject: 'Ngữ văn', grade: 12, teacherId: 'gv-004', teacherName: 'Phạm Văn Đức', status: 'published' as const, enrolledCount: 112, completionRate: 56, totalLessons: 30, createdAt: '2024-09-03' },
+    38→  { id: 'c5', title: 'Tiếng Anh giao tiếp', subject: 'Tiếng Anh', grade: 10, teacherId: 'gv-007', teacherName: 'Đặng Thị Hoa', status: 'draft' as const, enrolledCount: 0, completionRate: 0, totalLessons: 15, createdAt: '2025-01-05' },
+    39→  { id: 'c6', title: 'Di truyền học', subject: 'Sinh học', grade: 12, teacherId: 'gv-009', teacherName: 'Ngô Thị Hương', status: 'published' as const, enrolledCount: 89, completionRate: 43, totalLessons: 22, createdAt: '2024-09-08' },
+    40→  { id: 'c7', title: 'Lịch sử Việt Nam cận đại', subject: 'Lịch sử', grade: 11, teacherId: 'gv-005', teacherName: 'Hoàng Thị Mai', status: 'archived' as const, enrolledCount: 34, completionRate: 95, totalLessons: 16, createdAt: '2024-01-10' },
+    41→  { id: 'c8', title: 'Địa lý tự nhiên', subject: 'Địa lý', grade: 10, teacherId: 'gv-006', teacherName: 'Bùi Thị Nga', status: 'pending_review' as const, enrolledCount: 0, completionRate: 0, totalLessons: 14, createdAt: '2025-01-12' },
+    42→]
+    43→
+    44→type CourseStatus = 'draft' | 'pending_review' | 'published' | 'archived'
+    45→type Course = typeof mockCourses[number]
+    46→
+    47→type ContentStatus = 'pending' | 'approved' | 'rejected'
+    48→type ContentType = 'video' | 'document' | 'quiz'
+    49→
+    50→interface ContentItem {
+    51→  id: string
+    52→  type: ContentType
+    53→  title: string
+    54→  courseName: string
+    55→  teacherName: string
+    56→  submittedAt: string
+    57→  duration: string | null
+    58→  size: string | null
+    59→  status: ContentStatus
+    60→}
+    61→
+    62→const mockContentItems: ContentItem[] = [
+    63→  { id: 'ct1', type: 'video', title: 'Bài giảng: Giới hạn hàm số', courseName: 'Giải tích hàm một biến', teacherName: 'Nguyễn Thị Bích', submittedAt: '2025-01-14', duration: '45 phút', size: '320 MB', status: 'pending' },
+    64→  { id: 'ct2', type: 'document', title: 'Tài liệu: Định luật Ohm', courseName: 'Điện học nâng cao', teacherName: 'Trần Văn Hùng', submittedAt: '2025-01-13', duration: null, size: '2.4 MB', status: 'pending' },
+    65→  { id: 'ct3', type: 'quiz', title: 'Kiểm tra: Hóa hữu cơ chương 1', courseName: 'Hóa hữu cơ cơ bản', teacherName: 'Lê Thị Lan', submittedAt: '2025-01-14', duration: '30 câu', size: null, status: 'pending' },
+    66→  { id: 'ct4', type: 'video', title: 'Bài giảng: Thơ Xuân Diệu', courseName: 'Văn học Việt Nam HĐ', teacherName: 'Phạm Văn Đức', submittedAt: '2025-01-12', duration: '38 phút', size: '280 MB', status: 'approved' },
+    67→  { id: 'ct5', type: 'document', title: 'Tài liệu: Grammar Unit 5', courseName: 'Tiếng Anh giao tiếp', teacherName: 'Đặng Thị Hoa', submittedAt: '2025-01-15', duration: null, size: '1.8 MB', status: 'pending' },
+    68→  { id: 'ct6', type: 'quiz', title: 'Kiểm tra: Di truyền Mendel', courseName: 'Di truyền học', teacherName: 'Ngô Thị Hương', submittedAt: '2025-01-11', duration: '25 câu', size: null, status: 'rejected' },
+    69→  { id: 'ct7', type: 'video', title: 'Bài giảng: Phép tính đạo hàm', courseName: 'Giải tích hàm một biến', teacherName: 'Nguyễn Thị Bích', submittedAt: '2025-01-15', duration: '52 phút', size: '410 MB', status: 'pending' },
+    70→  { id: 'ct8', type: 'document', title: 'Tài liệu: Chiến tranh TG II', courseName: 'Lịch sử Việt Nam cận đại', teacherName: 'Hoàng Thị Mai', submittedAt: '2025-01-10', duration: null, size: '5.1 MB', status: 'pending' },
+    71→]
+    72→
+    73→const mockAssignments = [
+    74→  { id: 'a1', courseTitle: 'Giải tích hàm một biến', assignTo: 'Lớp 12A1', deadline: '2025-02-28', progress: 72, status: 'in_progress' as const },
+    75→  { id: 'a2', courseTitle: 'Điện học nâng cao', assignTo: 'Lớp 11A1', deadline: '2025-03-15', progress: 45, status: 'in_progress' as const },
+    76→  { id: 'a3', courseTitle: 'Văn học Việt Nam HĐ', assignTo: 'Lớp 12A2', deadline: '2025-01-31', progress: 100, status: 'completed' as const },
+    77→  { id: 'a4', courseTitle: 'Tiếng Anh giao tiếp', assignTo: 'Nhóm HS nâng cao K10', deadline: '2025-04-01', progress: 18, status: 'in_progress' as const },
+    78→  { id: 'a5', courseTitle: 'Di truyền học', assignTo: 'Lớp 12A3', deadline: '2025-03-20', progress: 55, status: 'in_progress' as const },
+    79→  { id: 'a6', courseTitle: 'Hóa hữu cơ cơ bản', assignTo: 'Nguyễn Văn An (HS)', deadline: '2025-02-15', progress: 0, status: 'not_started' as const },
+    80→]
+    81→
+    82→type Assignment = typeof mockAssignments[number]
+    83→
+    84→const mockActivity30Days = Array.from({ length: 30 }, (_, i) => ({
+    85→  day: `${i + 1}/01`,
+    86→  activeUsers: Math.floor(Math.random() * 60) + 20,
+    87→  lessonsCompleted: Math.floor(Math.random() * 40) + 10,
+    88→}))
+    89→
+    90→const mockTopCourses = [
+    91→  { name: 'Giải tích hàm', students: 78 },
+    92→  { name: 'Văn học VN HĐ', students: 112 },
+    93→  { name: 'Di truyền học', students: 89 },
+    94→  { name: 'Điện học NC', students: 65 },
+    95→  { name: 'Lịch sử VN', students: 34 },
+    96→]
+    97→
+    98→const mockSubjectDistribution = [
+    99→  { name: 'Toán', value: 3, color: '#3b82f6' },
+   100→  { name: 'Vật lý', value: 2, color: '#ef4444' },
+   101→  { name: 'Hóa học', value: 2, color: '#f59e0b' },
+   102→  { name: 'Ngữ văn', value: 2, color: '#10b981' },
+   103→  { name: 'Tiếng Anh', value: 1, color: '#8b5cf6' },
+   104→  { name: 'Sinh học', value: 1, color: '#ec4899' },
+   105→  { name: 'Lịch sử', value: 1, color: '#6366f1' },
+   106→  { name: 'Địa lý', value: 1, color: '#14b8a6' },
+   107→]
+   108→
+   109→const mockEngagementActivity = Array.from({ length: 30 }, (_, i) => ({
+   110→  day: `${i + 1}/01`,
+   111→  sessions: Math.floor(Math.random() * 100) + 30,
+   112→  timeMinutes: Math.floor(Math.random() * 200) + 50,
+   113→}))
+   114→
+   115→const mockClassCompletion = [
+   116→  { className: '12A1', completionRate: 82, enrolled: 39 },
+   117→  { className: '12A2', completionRate: 68, enrolled: 35 },
+   118→  { className: '11A1', completionRate: 55, enrolled: 40 },
+   119→  { className: '11A2', completionRate: 73, enrolled: 37 },
+   120→  { className: '10A1', completionRate: 41, enrolled: 38 },
+   121→]
+   122→
+   123→const SUBJECTS = ['Toán', 'Vật lý', 'Hóa học', 'Ngữ văn', 'Tiếng Anh', 'Sinh học', 'Lịch sử', 'Địa lý']
+   124→const GRADES = [10, 11, 12]
+   125→
+   126→// ==================== STATUS HELPERS ====================
+   127→
+   128→const statusConfig: Record<CourseStatus, { label: string; variant: 'outline' | 'default' | 'secondary' | 'destructive'; className: string }> = {
+   129→  draft: { label: 'Nháp', variant: 'outline', className: '' },
+   130→  pending_review: { label: 'Chờ duyệt', variant: 'default', className: 'bg-yellow-100 text-yellow-800 border-yellow-300 hover:bg-yellow-100' },
+   131→  published: { label: 'Đã xuất bản', variant: 'default', className: 'bg-green-100 text-green-800 border-green-300 hover:bg-green-100' },
+   132→  archived: { label: 'Lưu trữ', variant: 'secondary', className: '' },
+   133→}
+   134→
+   135→function StatusBadge({ status }: { status: CourseStatus }) {
+   136→  const config = statusConfig[status]
+   137→  return <Badge variant={config.variant} className={config.className}>{config.label}</Badge>
+   138→}
+   139→
+   140→const assignmentStatusConfig: Record<string, { label: string; className: string }> = {
+   141→  in_progress: { label: 'Đang thực hiện', className: 'bg-blue-100 text-blue-800 border-blue-300 hover:bg-blue-100' },
+   142→  completed: { label: 'Hoàn thành', className: 'bg-green-100 text-green-800 border-green-300 hover:bg-green-100' },
+   143→  not_started: { label: 'Chưa bắt đầu', className: 'bg-gray-100 text-gray-800 border-gray-300 hover:bg-gray-100' },
+   144→}
+   145→
+   146→const contentTypeIcon: Record<string, React.ComponentType<{ className?: string }>> = {
+   147→  video: Video,
+   148→  document: FileText,
+   149→  quiz: ClipboardList,
+   150→}
+   151→
+   152→const contentTypeLabel: Record<string, string> = {
+   153→  video: 'Video',
+   154→  document: 'Tài liệu',
+   155→  quiz: 'Bài kiểm tra',
+   156→}
+   157→
+   158→// ==================== TAB 1: DASHBOARD ====================
+   159→
+   160→function DashboardTab() {
+   161→  return (
+   162→    <div className="space-y-6">
+   163→      {/* KPI Cards */}
+   164→      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+   165→        <KPICard
+   166→          title="Khóa học đang publish"
+   167→          value={42}
+   168→          icon={BookOpen}
+   169→          trend={{ value: 5, label: '+5 so với tháng trước' }}
+   170→          variant="default"
+   171→        />
+   172→        <KPICard
+   173→          title="Học sinh tích cực tuần này"
+   174→          value="78%"
+   175→          icon={Users}
+   176→          trend={{ value: 12, label: '+12% so với tuần trước' }}
+   177→          variant="success"
+   178→        />
+   179→        <KPICard
+   180→          title="Tỷ lệ hoàn thành trung bình"
+   181→          value="67%"
+   182→          icon={CheckCircle}
+   183→          trend={{ value: -3, label: '-3% so với tháng trước', isPositive: false }}
+   184→          variant="warning"
+   185→        />
+   186→        <KPICard
+   187→          title="Nội dung chờ duyệt"
+   188→          value={8}
+   189→          icon={Clock}
+   190→          trend={{ value: 2, label: '+2 so với hôm qua' }}
+   191→          variant="danger"
+   192→        />
+   193→      </div>
+   194→
+   195→      {/* Line Chart: Activity 30 days */}
+   196→      <div className="rounded-xl border bg-card p-4">
+   197→        <h3 className="font-semibold mb-4">Hoạt động học tập 30 ngày</h3>
+   198→        <ResponsiveContainer width="100%" height={220}>
+   199→          <LineChart data={mockActivity30Days}>
+   200→            <CartesianGrid strokeDasharray="3 3" />
+   201→            <XAxis dataKey="day" tick={{ fontSize: 11 }} />
+   202→            <YAxis tick={{ fontSize: 11 }} />
+   203→            <Tooltip />
+   204→            <Legend />
+   205→            <Line type="monotone" dataKey="activeUsers" name="Người dùng hoạt động" stroke="#3b82f6" strokeWidth={2} dot={false} />
+   206→            <Line type="monotone" dataKey="lessonsCompleted" name="Bài học hoàn thành" stroke="#10b981" strokeWidth={2} dot={false} />
+   207→          </LineChart>
+   208→        </ResponsiveContainer>
+   209→      </div>
+   210→
+   211→      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+   212→        {/* Bar Chart: Top 5 courses */}
+   213→        <div className="rounded-xl border bg-card p-4">
+   214→          <h3 className="font-semibold mb-4">Top 5 khóa học nhiều học sinh</h3>
+   215→          <ResponsiveContainer width="100%" height={220}>
+   216→            <BarChart data={mockTopCourses}>
+   217→              <CartesianGrid strokeDasharray="3 3" />
+   218→              <XAxis dataKey="name" tick={{ fontSize: 11 }} />
+   219→              <YAxis tick={{ fontSize: 11 }} />
+   220→              <Tooltip />
+   221→              <Bar dataKey="students" name="Học sinh" fill="#3b82f6" radius={[4, 4, 0, 0]} />
+   222→            </BarChart>
+   223→          </ResponsiveContainer>
+   224→        </div>
+   225→
+   226→        {/* Pie Chart: Subject distribution */}
+   227→        <div className="rounded-xl border bg-card p-4">
+   228→          <h3 className="font-semibold mb-4">Phân bổ khóa học theo môn</h3>
+   229→          <ResponsiveContainer width="100%" height={220}>
+   230→            <PieChart>
+   231→              <Pie
+   232→                data={mockSubjectDistribution}
+   233→                cx="50%"
+   234→                cy="50%"
+   235→                outerRadius={80}
+   236→                dataKey="value"
+   237→                nameKey="name"
+   238→                label={({ name, value }) => `${name}: ${value}`}
+   239→              >
+   240→                {mockSubjectDistribution.map((entry, index) => (
+   241→                  <Cell key={`cell-${index}`} fill={entry.color} />
+   242→                ))}
+   243→              </Pie>
+   244→              <Tooltip />
+   245→            </PieChart>
+   246→          </ResponsiveContainer>
+   247→        </div>
+   248→      </div>
+   249→    </div>
+   250→  )
+   251→}
+   252→
+   253→// ==================== TAB 2: COURSE MANAGEMENT ====================
+   254→
+   255→function CourseManagementTab() {
+   256→  const [filterSubject, setFilterSubject] = useState<string>('all')
+   257→  const [filterGrade, setFilterGrade] = useState<string>('all')
+   258→  const [filterTeacher, setFilterTeacher] = useState<string>('all')
+   259→  const [filterStatus, setFilterStatus] = useState<string>('all')
+   260→  const [selectedCourses, setSelectedCourses] = useState<Course[]>([])
+   261→
+   262→  const { data: courses = mockCourses, isLoading } = useQuery({
+   263→    queryKey: ['admin-elearning-courses'],
+   264→    queryFn: async () => {
+   265→      await new Promise(r => setTimeout(r, 300))
+   266→      return mockCourses
+   267→    },
+   268→  })
+   269→
+   270→  const approveMutation = useMutation({
+   271→    mutationFn: async (ids: string[]) => {
+   272→      await new Promise(r => setTimeout(r, 500))
+   273→      return ids
+   274→    },
+   275→    onSuccess: (ids) => {
+   276→      toast.success(`Đã duyệt ${ids.length} khóa học thành công`)
+   277→      setSelectedCourses([])
+   278→    },
+   279→    onError: () => toast.error('Có lỗi xảy ra khi duyệt khóa học'),
+   280→  })
+   281→
+   282→  const teachers = useMemo(() => {
+   283→    const unique = new Map<string, string>()
+   284→    mockCourses.forEach(c => unique.set(c.teacherId, c.teacherName))
+   285→    return Array.from(unique, ([id, name]) => ({ id, name }))
+   286→  }, [])
+   287→
+   288→  const filteredCourses = useMemo(() => {
+   289→    return courses.filter(c => {
+   290→      if (filterSubject !== 'all' && c.subject !== filterSubject) return false
+   291→      if (filterGrade !== 'all' && c.grade !== Number(filterGrade)) return false
+   292→      if (filterTeacher !== 'all' && c.teacherId !== filterTeacher) return false
+   293→      if (filterStatus !== 'all' && c.status !== filterStatus) return false
+   294→      return true
+   295→    })
+   296→  }, [courses, filterSubject, filterGrade, filterTeacher, filterStatus])
+   297→
+   298→  const columns: ColumnDef<Course, unknown>[] = [
+   299→    {
+   300→      accessorKey: 'title',
+   301→      header: 'Tên khóa học',
+   302→      cell: ({ row }) => (
+   303→        <div>
+   304→          <p className="font-medium">{row.original.title}</p>
+   305→          <p className="text-xs text-muted-foreground">{row.original.totalLessons} bài học</p>
+   306→        </div>
+   307→      ),
+   308→    },
+   309→    { accessorKey: 'subject', header: 'Môn' },
+   310→    {
+   311→      accessorKey: 'grade',
+   312→      header: 'Khối',
+   313→      cell: ({ row }) => <span>Khối {row.original.grade}</span>,
+   314→    },
+   315→    { accessorKey: 'teacherName', header: 'Giáo viên' },
+   316→    {
+   317→      accessorKey: 'enrolledCount',
+   318→      header: 'HS đăng ký',
+   319→      cell: ({ row }) => <span className="tabular-nums">{row.original.enrolledCount}</span>,
+   320→    },
+   321→    {
+   322→      accessorKey: 'completionRate',
+   323→      header: 'Hoàn thành',
+   324→      cell: ({ row }) => (
+   325→        <div className="flex items-center gap-2 min-w-[100px]">
+   326→          <Progress value={row.original.completionRate} className="h-1.5 flex-1" />
+   327→          <span className="text-xs tabular-nums w-8 text-right">{row.original.completionRate}%</span>
+   328→        </div>
+   329→      ),
+   330→    },
+   331→    {
+   332→      accessorKey: 'status',
+   333→      header: 'Trạng thái',
+   334→      cell: ({ row }) => <StatusBadge status={row.original.status} />,
+   335→    },
+   336→    {
+   337→      id: 'actions',
+   338→      header: 'Hành động',
+   339→      enableSorting: false,
+   340→      cell: ({ row }) => (
+   341→        <div className="flex items-center gap-1">
+   342→          <Button variant="ghost" size="sm" className="h-7 w-7 p-0 cursor-pointer" title="Xem chi tiết">
+   343→            <Eye className="h-3.5 w-3.5" />
+   344→          </Button>
+   345→          {row.original.status === 'pending_review' && (
+   346→            <Button
+   347→              variant="ghost"
+   348→              size="sm"
+   349→              className="h-7 w-7 p-0 cursor-pointer text-green-600"
+   350→              title="Duyệt"
+   351→              onClick={() => {
+   352→                approveMutation.mutate([row.original.id])
+   353→              }}
+   354→            >
+   355→              <Check className="h-3.5 w-3.5" />
+   356→            </Button>
+   357→          )}
+   358→          {row.original.status === 'published' && (
+   359→            <Button variant="ghost" size="sm" className="h-7 w-7 p-0 cursor-pointer text-yellow-600" title="Ẩn"
+   360→              onClick={() => toast.success(`Đã ẩn khóa học "${row.original.title}"`)}>
+   361→              <EyeOff className="h-3.5 w-3.5" />
+   362→            </Button>
+   363→          )}
+   364→          <Button variant="ghost" size="sm" className="h-7 w-7 p-0 cursor-pointer text-red-600" title="Xóa"
+   365→            onClick={() => toast.success(`Đã xóa khóa học "${row.original.title}"`)}>
+   366→            <Trash2 className="h-3.5 w-3.5" />
+   367→          </Button>
+   368→        </div>
+   369→      ),
+   370→    },
+   371→  ]
+   372→
+   373→  return (
+   374→    <div className="space-y-4">
+   375→      {/* Filter Bar */}
+   376→      <div className="flex flex-wrap items-center gap-3">
+   377→        <Select value={filterSubject} onValueChange={(v: string | null) => v != null && setFilterSubject(v)}>
+   378→          <SelectTrigger className="w-[150px]"><SelectValue placeholder="Môn học" /></SelectTrigger>
+   379→          <SelectContent>
+   380→            <SelectItem value="all">Tất cả môn</SelectItem>
+   381→            {SUBJECTS.map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)}
+   382→          </SelectContent>
+   383→        </Select>
+   384→        <Select value={filterGrade} onValueChange={(v: string | null) => v != null && setFilterGrade(v)}>
+   385→          <SelectTrigger className="w-[130px]"><SelectValue placeholder="Khối" /></SelectTrigger>
+   386→          <SelectContent>
+   387→            <SelectItem value="all">Tất cả khối</SelectItem>
+   388→            {GRADES.map(g => <SelectItem key={g} value={String(g)}>Khối {g}</SelectItem>)}
+   389→          </SelectContent>
+   390→        </Select>
+   391→        <Select value={filterTeacher} onValueChange={(v: string | null) => v != null && setFilterTeacher(v)}>
+   392→          <SelectTrigger className="w-[180px]"><SelectValue placeholder="Giáo viên" /></SelectTrigger>
+   393→          <SelectContent>
+   394→            <SelectItem value="all">Tất cả GV</SelectItem>
+   395→            {teachers.map(t => <SelectItem key={t.id} value={t.id}>{t.name}</SelectItem>)}
+   396→          </SelectContent>
+   397→        </Select>
+   398→        <Select value={filterStatus} onValueChange={(v: string | null) => v != null && setFilterStatus(v)}>
+   399→          <SelectTrigger className="w-[150px]"><SelectValue placeholder="Trạng thái" /></SelectTrigger>
+   400→          <SelectContent>
+   401→            <SelectItem value="all">Tất cả TT</SelectItem>
+   402→            <SelectItem value="draft">Nháp</SelectItem>
+   403→            <SelectItem value="pending_review">Chờ duyệt</SelectItem>
+   404→            <SelectItem value="published">Đã xuất bản</SelectItem>
+   405→            <SelectItem value="archived">Lưu trữ</SelectItem>
+   406→          </SelectContent>
+   407→        </Select>
+   408→      </div>
+   409→
+   410→      {/* DataTable */}
+   411→      <DataTable
+   412→        data={filteredCourses}
+   413→        columns={columns}
+   414→        loading={isLoading}
+   415→        selectable
+   416→        onSelectionChange={setSelectedCourses}
+   417→        searchable
+   418→        searchPlaceholder="Tìm khóa học..."
+   419→      />
+   420→
+   421→      {/* Bulk Action Bar */}
+   422→      <BulkActionBar
+   423→        selectedCount={selectedCourses.length}
+   424→        totalCount={filteredCourses.length}
+   425→        onClearSelection={() => setSelectedCourses([])}
+   426→        actions={[
+   427→          {
+   428→            label: 'Duyệt hàng loạt',
+   429→            icon: Check,
+   430→            onClick: () => {
+   431→              approveMutation.mutate(selectedCourses.map(c => c.id))
+   432→            },
+   433→          },
+   434→          {
+   435→            label: 'Ẩn',
+   436→            icon: EyeOff,
+   437→            variant: 'outline',
+   438→            onClick: () => {
+   439→              toast.success(`Đã ẩn ${selectedCourses.length} khóa học`)
+   440→              setSelectedCourses([])
+   441→            },
+   442→          },
+   443→          {
+   444→            label: 'Xuất danh sách',
+   445→            icon: Download,
+   446→            variant: 'outline',
+   447→            onClick: () => {
+   448→              toast.success('Đã xuất danh sách khóa học')
+   449→              setSelectedCourses([])
+   450→            },
+   451→          },
+   452→        ]}
+   453→      />
+   454→    </div>
+   455→  )
+   456→}
+   457→
+   458→// ==================== TAB 3: CONTENT REVIEW ====================
+   459→
+   460→function ContentReviewTab() {
+   461→  const [filterType, setFilterType] = useState<string>('all')
+   462→  const [filterStatus, setFilterStatus] = useState<string>('all')
+   463→  const [filterTeacher, setFilterTeacher] = useState<string>('all')
+   464→  const [rejectDialogItem, setRejectDialogItem] = useState<ContentItem | null>(null)
+   465→  const [rejectReason, setRejectReason] = useState('')
+   466→  const [previewItem, setPreviewItem] = useState<ContentItem | null>(null)
+   467→  const [contentItems, setContentItems] = useState(mockContentItems)
+   468→
+   469→  const teachers = useMemo(() => {
+   470→    const unique = new Set<string>()
+   471→    mockContentItems.forEach(c => unique.add(c.teacherName))
+   472→    return Array.from(unique)
+   473→  }, [])
+   474→
+   475→  const filteredItems = useMemo(() => {
+   476→    return contentItems.filter(item => {
+   477→      if (filterType !== 'all' && item.type !== filterType) return false
+   478→      if (filterStatus !== 'all' && item.status !== filterStatus) return false
+   479→      if (filterTeacher !== 'all' && item.teacherName !== filterTeacher) return false
+   480→      return true
+   481→    })
+   482→  }, [contentItems, filterType, filterStatus, filterTeacher])
+   483→
+   484→  const handleApprove = (item: ContentItem) => {
+   485→    setContentItems(prev => prev.map(c => c.id === item.id ? { ...c, status: 'approved' as const } : c))
+   486→    toast.success(`Đã duyệt nội dung "${item.title}"`)
+   487→  }
+   488→
+   489→  const handleReject = () => {
+   490→    if (!rejectReason.trim()) {
+   491→      toast.error('Vui lòng nhập lý do từ chối')
+   492→      return
+   493→    }
+   494→    if (rejectDialogItem) {
+   495→      setContentItems(prev => prev.map(c => c.id === rejectDialogItem.id ? { ...c, status: 'rejected' as const } : c))
+   496→      toast.success(`Đã từ chối nội dung "${rejectDialogItem.title}"`)
+   497→    }
+   498→    setRejectDialogItem(null)
+   499→    setRejectReason('')
+   500→  }
+   501→
+   502→  return (
+   503→    <div className="space-y-4">
+   504→      {/* Filter Bar */}
+   505→      <div className="flex flex-wrap items-center gap-3">
+   506→        <Select value={filterType} onValueChange={(v: string | null) => v != null && setFilterType(v)}>
+   507→          <SelectTrigger className="w-[160px]"><SelectValue placeholder="Loại nội dung" /></SelectTrigger>
+   508→          <SelectContent>
+   509→            <SelectItem value="all">Tất cả loại</SelectItem>
+   510→            <SelectItem value="video">Video</SelectItem>
+   511→            <SelectItem value="document">Tài liệu</SelectItem>
+   512→            <SelectItem value="quiz">Bài kiểm tra</SelectItem>
+   513→          </SelectContent>
+   514→        </Select>
+   515→        <Select value={filterStatus} onValueChange={(v: string | null) => v != null && setFilterStatus(v)}>
+   516→          <SelectTrigger className="w-[150px]"><SelectValue placeholder="Trạng thái" /></SelectTrigger>
+   517→          <SelectContent>
+   518→            <SelectItem value="all">Tất cả TT</SelectItem>
+   519→            <SelectItem value="pending">Chờ duyệt</SelectItem>
+   520→            <SelectItem value="approved">Đã duyệt</SelectItem>
+   521→            <SelectItem value="rejected">Từ chối</SelectItem>
+   522→          </SelectContent>
+   523→        </Select>
+   524→        <Select value={filterTeacher} onValueChange={(v: string | null) => v != null && setFilterTeacher(v)}>
+   525→          <SelectTrigger className="w-[180px]"><SelectValue placeholder="Giáo viên" /></SelectTrigger>
+   526→          <SelectContent>
+   527→            <SelectItem value="all">Tất cả GV</SelectItem>
+   528→            {teachers.map(t => <SelectItem key={t} value={t}>{t}</SelectItem>)}
+   529→          </SelectContent>
+   530→        </Select>
+   531→      </div>
+   532→
+   533→      {/* Content Cards */}
+   534→      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+   535→        {filteredItems.map(item => {
+   536→          const IconComp = contentTypeIcon[item.type]
+   537→          return (
+   538→            <div key={item.id} className="rounded-xl border bg-card p-4 space-y-3">
+   539→              <div className="flex items-start gap-3">
+   540→                <div className="rounded-lg bg-primary/10 p-2 shrink-0">
+   541→                  {IconComp && <IconComp className="h-5 w-5 text-primary" />}
+   542→                </div>
+   543→                <div className="flex-1 min-w-0">
+   544→                  <p className="font-medium truncate">{item.title}</p>
+   545→                  <p className="text-xs text-muted-foreground">{item.courseName}</p>
+   546→                  <p className="text-xs text-muted-foreground">{item.teacherName}</p>
+   547→                </div>
+   548→                <Badge
+   549→                  variant={item.status === 'approved' ? 'default' : item.status === 'rejected' ? 'destructive' : 'secondary'}
+   550→                  className={item.status === 'approved' ? 'bg-green-100 text-green-800 hover:bg-green-100' : ''}
+   551→                >
+   552→                  {item.status === 'pending' ? 'Chờ duyệt' : item.status === 'approved' ? 'Đã duyệt' : 'Từ chối'}
+   553→                </Badge>
+   554→              </div>
+   555→              <div className="flex items-center gap-4 text-xs text-muted-foreground">
+   556→                <span>Ngày nộp: {item.submittedAt}</span>
+   557→                {item.duration && <span>{contentTypeLabel[item.type]}: {item.duration}</span>}
+   558→                {item.size && <span>Dung lượng: {item.size}</span>}
+   559→              </div>
+   560→              <div className="flex items-center gap-2">
+   561→                <Button variant="outline" size="sm" className="h-7 text-xs cursor-pointer" onClick={() => setPreviewItem(item)}>
+   562→                  <Eye className="h-3 w-3 mr-1" /> Preview
+   563→                </Button>
+   564→                {item.status === 'pending' && (
+   565→                  <>
+   566→                    <Button size="sm" className="h-7 text-xs cursor-pointer bg-green-600 hover:bg-green-700" onClick={() => handleApprove(item)}>
+   567→                      <Check className="h-3 w-3 mr-1" /> Duyệt
+   568→                    </Button>
+   569→                    <Button variant="destructive" size="sm" className="h-7 text-xs cursor-pointer" onClick={() => setRejectDialogItem(item)}>
+   570→                      <X className="h-3 w-3 mr-1" /> Từ chối
+   571→                    </Button>
+   572→                  </>
+   573→                )}
+   574→              </div>
+   575→            </div>
+   576→          )
+   577→        })}
+   578→      </div>
+   579→
+   580→      {filteredItems.length === 0 && (
+   581→        <div className="text-center py-12 text-muted-foreground">
+   582→          Không có nội dung nào phù hợp với bộ lọc
+   583→        </div>
+   584→      )}
+   585→
+   586→      {/* Reject Dialog */}
+   587→      <Dialog open={!!rejectDialogItem} onOpenChange={() => { setRejectDialogItem(null); setRejectReason('') }}>
+   588→        <DialogContent>
+   589→          <DialogHeader>
+   590→            <DialogTitle>Từ chối nội dung</DialogTitle>
+   591→          </DialogHeader>
+   592→          <div className="space-y-3">
+   593→            <p className="text-sm text-muted-foreground">
+   594→              Bạn đang từ chối: <strong>{rejectDialogItem?.title}</strong>
+   595→            </p>
+   596→            <div>
+   597→              <Label>Lý do từ chối <span className="text-red-500">*</span></Label>
+   598→              <Textarea
+   599→                value={rejectReason}
+   600→                onChange={e => setRejectReason(e.target.value)}
+   601→                placeholder="Nhập lý do từ chối nội dung này..."
+   602→                rows={4}
+   603→                className="mt-1"
+   604→              />
+   605→            </div>
+   606→          </div>
+   607→          <DialogFooter>
+   608→            <Button variant="outline" className="cursor-pointer" onClick={() => { setRejectDialogItem(null); setRejectReason('') }}>
+   609→              Hủy
+   610→            </Button>
+   611→            <Button variant="destructive" className="cursor-pointer" onClick={handleReject}>
+   612→              Xác nhận từ chối
+   613→            </Button>
+   614→          </DialogFooter>
+   615→        </DialogContent>
+   616→      </Dialog>
+   617→
+   618→      {/* Preview Dialog */}
+   619→      <Dialog open={!!previewItem} onOpenChange={() => setPreviewItem(null)}>
+   620→        <DialogContent>
+   621→          <DialogHeader>
+   622→            <DialogTitle>Xem trước: {previewItem?.title}</DialogTitle>
+   623→          </DialogHeader>
+   624→          <div className="space-y-3">
+   625→            <div className="rounded-lg border bg-muted/50 p-8 text-center">
+   626→              {previewItem?.type === 'video' && <Video className="h-12 w-12 text-muted-foreground mx-auto mb-2" />}
+   627→              {previewItem?.type === 'document' && <FileText className="h-12 w-12 text-muted-foreground mx-auto mb-2" />}
+   628→              {previewItem?.type === 'quiz' && <ClipboardList className="h-12 w-12 text-muted-foreground mx-auto mb-2" />}
+   629→              <p className="text-sm text-muted-foreground">Bản xem trước nội dung {contentTypeLabel[previewItem?.type ?? 'video']}</p>
+   630→              <p className="text-xs text-muted-foreground mt-1">(Placeholder - tích hợp player/viewer thực tế sau)</p>
+   631→            </div>
+   632→            <div className="text-sm space-y-1">
+   633→              <p><strong>Khóa học:</strong> {previewItem?.courseName}</p>
+   634→              <p><strong>Giáo viên:</strong> {previewItem?.teacherName}</p>
+   635→              <p><strong>Ngày nộp:</strong> {previewItem?.submittedAt}</p>
+   636→              {previewItem?.duration && <p><strong>Thời lượng:</strong> {previewItem.duration}</p>}
+   637→              {previewItem?.size && <p><strong>Dung lượng:</strong> {previewItem.size}</p>}
+   638→            </div>
+   639→          </div>
+   640→        </DialogContent>
+   641→      </Dialog>
+   642→    </div>
+   643→  )
+   644→}
+   645→
+   646→// ==================== TAB 4: ASSIGNMENT ====================
+   647→
+   648→function AssignmentTab() {
+   649→  const [assignments, setAssignments] = useState(mockAssignments)
+   650→  const [showCreateDialog, setShowCreateDialog] = useState(false)
+   651→  const [createStep, setCreateStep] = useState(1)
+   652→  const [selectedCourse, setSelectedCourse] = useState('')
+   653→  const [assignType, setAssignType] = useState<'class' | 'group' | 'individual'>('class')
+   654→  const [assignTarget, setAssignTarget] = useState('')
+   655→  const [deadline, setDeadline] = useState('')
+   656→
+   657→  const columns: ColumnDef<Assignment, unknown>[] = [
+   658→    { accessorKey: 'courseTitle', header: 'Khóa học' },
+   659→    { accessorKey: 'assignTo', header: 'Gán cho' },
+   660→    { accessorKey: 'deadline', header: 'Deadline' },
+   661→    {
+   662→      accessorKey: 'progress',
+   663→      header: 'Tiến độ',
+   664→      cell: ({ row }) => (
+   665→        <div className="flex items-center gap-2 min-w-[100px]">
+   666→          <Progress value={row.original.progress} className="h-1.5 flex-1" />
+   667→          <span className="text-xs tabular-nums w-8 text-right">{row.original.progress}%</span>
+   668→        </div>
+   669→      ),
+   670→    },
+   671→    {
+   672→      accessorKey: 'status',
+   673→      header: 'Trạng thái',
+   674→      cell: ({ row }) => {
+   675→        const config = assignmentStatusConfig[row.original.status]
+   676→        return <Badge className={config?.className}>{config?.label ?? row.original.status}</Badge>
+   677→      },
+   678→    },
+   679→    {
+   680→      id: 'actions',
+   681→      header: 'Hành động',
+   682→      enableSorting: false,
+   683→      cell: ({ row }) => (
+   684→        <div className="flex items-center gap-1">
+   685→          <Button variant="ghost" size="sm" className="h-7 w-7 p-0 cursor-pointer" title="Xem chi tiết">
+   686→            <Eye className="h-3.5 w-3.5" />
+   687→          </Button>
+   688→          <Button variant="ghost" size="sm" className="h-7 w-7 p-0 cursor-pointer text-red-600" title="Xóa"
+   689→            onClick={() => {
+   690→              setAssignments(prev => prev.filter(a => a.id !== row.original.id))
+   691→              toast.success('Đã xóa phân công')
+   692→            }}>
+   693→            <Trash2 className="h-3.5 w-3.5" />
+   694→          </Button>
+   695→        </div>
+   696→      ),
+   697→    },
+   698→  ]
+   699→
+   700→  const classOptions = ['Lớp 12A1', 'Lớp 12A2', 'Lớp 12A3', 'Lớp 11A1', 'Lớp 11A2', 'Lớp 10A1']
+   701→  const groupOptions = ['Nhóm HS nâng cao K10', 'Nhóm HS nâng cao K11', 'Nhóm HS bổ trợ K12']
+   702→  const individualOptions = ['Nguyễn Văn An', 'Trần Thị Bình', 'Lê Hoàng Cường']
+   703→
+   704→  const targetOptions = assignType === 'class' ? classOptions : assignType === 'group' ? groupOptions : individualOptions
+   705→
+   706→  const handleCreate = () => {
+   707→    if (!selectedCourse || !assignTarget || !deadline) {
+   708→      toast.error('Vui lòng điền đầy đủ thông tin')
+   709→      return
+   710→    }
+   711→    const course = mockCourses.find(c => c.id === selectedCourse)
+   712→    const newAssignment: Assignment = {
+   713→      id: `a${Date.now()}`,
+   714→      courseTitle: course?.title ?? '',
+   715→      assignTo: assignTarget,
+   716→      deadline,
+   717→      progress: 0,
+   718→      status: 'not_started',
+   719→    }
+   720→    setAssignments(prev => [...prev, newAssignment])
+   721→    toast.success('Đã thêm phân công mới')
+   722→    resetCreateDialog()
+   723→  }
+   724→
+   725→  const resetCreateDialog = () => {
+   726→    setShowCreateDialog(false)
+   727→    setCreateStep(1)
+   728→    setSelectedCourse('')
+   729→    setAssignType('class')
+   730→    setAssignTarget('')
+   731→    setDeadline('')
+   732→  }
+   733→
+   734→  return (
+   735→    <div className="space-y-4">
+   736→      <div className="flex items-center justify-between">
+   737→        <h3 className="font-semibold">Danh sách phân công</h3>
+   738→        <Button className="cursor-pointer" onClick={() => setShowCreateDialog(true)}>
+   739→          <Plus className="h-4 w-4 mr-1" /> Thêm phân công
+   740→        </Button>
+   741→      </div>
+   742→
+   743→      <DataTable
+   744→        data={assignments}
+   745→        columns={columns}
+   746→        loading={false}
+   747→        searchable
+   748→        searchPlaceholder="Tìm phân công..."
+   749→      />
+   750→
+   751→      {/* Create Assignment Dialog - 3 steps */}
+   752→      <Dialog open={showCreateDialog} onOpenChange={open => { if (!open) resetCreateDialog() }}>
+   753→        <DialogContent className="max-w-md">
+   754→          <DialogHeader>
+   755→            <DialogTitle>Thêm phân công mới (Bước {createStep}/3)</DialogTitle>
+   756→          </DialogHeader>
+   757→
+   758→          {createStep === 1 && (
+   759→            <div className="space-y-3">
+   760→              <Label>Chọn khóa học</Label>
+   761→              <Select value={selectedCourse} onValueChange={(v: string | null) => v != null && setSelectedCourse(v)}>
+   762→                <SelectTrigger><SelectValue placeholder="Chọn khóa học..." /></SelectTrigger>
+   763→                <SelectContent>
+   764→                  {mockCourses.filter(c => c.status === 'published').map(c => (
+   765→                    <SelectItem key={c.id} value={c.id}>{c.title}</SelectItem>
+   766→                  ))}
+   767→                </SelectContent>
+   768→              </Select>
+   769→            </div>
+   770→          )}
+   771→
+   772→          {createStep === 2 && (
+   773→            <div className="space-y-3">
+   774→              <Label>Gán cho</Label>
+   775→              <div className="flex gap-4">
+   776→                {(['class', 'group', 'individual'] as const).map(type => (
+   777→                  <label key={type} className="flex items-center gap-2 cursor-pointer">
+   778→                    <input
+   779→                      type="radio"
+   780→                      name="assignType"
+   781→                      checked={assignType === type}
+   782→                      onChange={() => { setAssignType(type); setAssignTarget('') }}
+   783→                      className="cursor-pointer"
+   784→                    />
+   785→                    <span className="text-sm">
+   786→                      {type === 'class' ? 'Lớp' : type === 'group' ? 'Nhóm HS' : 'Cá nhân'}
+   787→                    </span>
+   788→                  </label>
+   789→                ))}
+   790→              </div>
+   791→              <Select value={assignTarget} onValueChange={(v: string | null) => v != null && setAssignTarget(v)}>
+   792→                <SelectTrigger><SelectValue placeholder="Chọn đối tượng..." /></SelectTrigger>
+   793→                <SelectContent>
+   794→                  {targetOptions.map(opt => (
+   795→                    <SelectItem key={opt} value={opt}>{opt}</SelectItem>
+   796→                  ))}
+   797→                </SelectContent>
+   798→              </Select>
+   799→            </div>
+   800→          )}
+   801→
+   802→          {createStep === 3 && (
+   803→            <div className="space-y-3">
+   804→              <Label>Ngày hoàn thành</Label>
+   805→              <Input type="date" value={deadline} onChange={e => setDeadline(e.target.value)} className="cursor-pointer" />
+   806→              <div className="rounded-lg border bg-muted/50 p-3 text-sm space-y-1">
+   807→                <p><strong>Khóa học:</strong> {mockCourses.find(c => c.id === selectedCourse)?.title}</p>
+   808→                <p><strong>Gán cho:</strong> {assignTarget}</p>
+   809→                <p><strong>Deadline:</strong> {deadline || '(chưa chọn)'}</p>
+   810→              </div>
+   811→            </div>
+   812→          )}
+   813→
+   814→          <DialogFooter>
+   815→            {createStep > 1 && (
+   816→              <Button variant="outline" className="cursor-pointer" onClick={() => setCreateStep(s => s - 1)}>
+   817→                Quay lại
+   818→              </Button>
+   819→            )}
+   820→            {createStep < 3 ? (
+   821→              <Button
+   822→                className="cursor-pointer"
+   823→                disabled={createStep === 1 ? !selectedCourse : !assignTarget}
+   824→                onClick={() => setCreateStep(s => s + 1)}
+   825→              >
+   826→                Tiếp theo <ArrowRight className="h-4 w-4 ml-1" />
+   827→              </Button>
+   828→            ) : (
+   829→              <Button className="cursor-pointer" onClick={handleCreate}>
+   830→                Tạo phân công
+   831→              </Button>
+   832→            )}
+   833→          </DialogFooter>
+   834→        </DialogContent>
+   835→      </Dialog>
+   836→    </div>
+   837→  )
+   838→}
+   839→
+   840→// ==================== TAB 5: ENGAGEMENT STATS ====================
+   841→
+   842→function EngagementStatsTab() {
+   843→  const topCourses = [...mockCourses]
+   844→    .filter(c => c.status === 'published')
+   845→    .sort((a, b) => b.completionRate - a.completionRate)
+   846→    .slice(0, 5)
+   847→
+   848→  const bottomCourses = [...mockCourses]
+   849→    .filter(c => c.status === 'published')
+   850→    .sort((a, b) => a.completionRate - b.completionRate)
+   851→    .slice(0, 5)
+   852→
+   853→  return (
+   854→    <div className="space-y-6">
+   855→      {/* Area Chart: Activity 30 days */}
+   856→      <div className="rounded-xl border bg-card p-4">
+   857→        <h3 className="font-semibold mb-4">Hoạt động 30 ngày</h3>
+   858→        <ResponsiveContainer width="100%" height={220}>
+   859→          <AreaChart data={mockEngagementActivity}>
+   860→            <CartesianGrid strokeDasharray="3 3" />
+   861→            <XAxis dataKey="day" tick={{ fontSize: 11 }} />
+   862→            <YAxis tick={{ fontSize: 11 }} />
+   863→            <Tooltip />
+   864→            <Legend />
+   865→            <Area type="monotone" dataKey="sessions" name="Phiên học" stroke="#3b82f6" fill="#3b82f6" fillOpacity={0.2} />
+   866→            <Area type="monotone" dataKey="timeMinutes" name="Thời gian (phút)" stroke="#10b981" fill="#10b981" fillOpacity={0.2} />
+   867→          </AreaChart>
+   868→        </ResponsiveContainer>
+   869→      </div>
+   870→
+   871→      {/* Bar Chart: Completion rate by class */}
+   872→      <div className="rounded-xl border bg-card p-4">
+   873→        <h3 className="font-semibold mb-4">Tỷ lệ hoàn thành theo lớp</h3>
+   874→        <ResponsiveContainer width="100%" height={220}>
+   875→          <BarChart data={mockClassCompletion}>
+   876→            <CartesianGrid strokeDasharray="3 3" />
+   877→            <XAxis dataKey="className" tick={{ fontSize: 11 }} />
+   878→            <YAxis tick={{ fontSize: 11 }} />
+   879→            <Tooltip />
+   880→            <Legend />
+   881→            <Bar dataKey="completionRate" name="Tỷ lệ hoàn thành (%)" fill="#3b82f6" radius={[4, 4, 0, 0]} />
+   882→            <Bar dataKey="enrolled" name="HS đăng ký" fill="#10b981" radius={[4, 4, 0, 0]} />
+   883→          </BarChart>
+   884→        </ResponsiveContainer>
+   885→      </div>
+   886→
+   887→      {/* Top 5 & Bottom 5 */}
+   888→      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+   889→        <div className="rounded-xl border bg-card p-4">
+   890→          <h3 className="font-semibold mb-3 flex items-center gap-2">
+   891→            <TrendingUp className="h-4 w-4 text-green-600" />
+   892→            Top 5 khóa học hoàn thành cao nhất
+   893→          </h3>
+   894→          <div className="space-y-3">
+   895→            {topCourses.map((course, idx) => (
+   896→              <div key={course.id} className="flex items-center gap-3">
+   897→                <span className="text-sm font-bold text-muted-foreground w-5">{idx + 1}</span>
+   898→                <div className="flex-1 min-w-0">
+   899→                  <p className="text-sm font-medium truncate">{course.title}</p>
+   900→                  <p className="text-xs text-muted-foreground">{course.teacherName} | {course.enrolledCount} HS</p>
+   901→                </div>
+   902→                <div className="flex items-center gap-2 shrink-0">
+   903→                  <Progress value={course.completionRate} className="h-1.5 w-16" />
+   904→                  <span className="text-xs font-medium tabular-nums w-8 text-right text-green-600">{course.completionRate}%</span>
+   905→                </div>
+   906→              </div>
+   907→            ))}
+   908→          </div>
+   909→        </div>
+   910→
+   911→        <div className="rounded-xl border bg-card p-4">
+   912→          <h3 className="font-semibold mb-3 flex items-center gap-2">
+   913→            <Activity className="h-4 w-4 text-red-600" />
+   914→            Bottom 5 khóa học cần chú ý
+   915→          </h3>
+   916→          <div className="space-y-3">
+   917→            {bottomCourses.map((course, idx) => (
+   918→              <div key={course.id} className="flex items-center gap-3">
+   919→                <span className="text-sm font-bold text-muted-foreground w-5">{idx + 1}</span>
+   920→                <div className="flex-1 min-w-0">
+   921→                  <p className="text-sm font-medium truncate">{course.title}</p>
+   922→                  <p className="text-xs text-muted-foreground">{course.teacherName} | {course.enrolledCount} HS</p>
+   923→                </div>
+   924→                <div className="flex items-center gap-2 shrink-0">
+   925→                  <Progress value={course.completionRate} className="h-1.5 w-16" />
+   926→                  <span className="text-xs font-medium tabular-nums w-8 text-right text-red-600">{course.completionRate}%</span>
+   927→                </div>
+   928→              </div>
+   929→            ))}
+   930→          </div>
+   931→        </div>
+   932→      </div>
+   933→
+   934→      {/* Export Button */}
+   935→      <div className="flex justify-end">
+   936→        <Button className="cursor-pointer" onClick={() => toast.info('Đang xuất báo cáo E-Learning...')}>
+   937→          <Download className="h-4 w-4 mr-1" /> Xuất báo cáo E-Learning
+   938→        </Button>
+   939→      </div>
+   940→    </div>
+   941→  )
+   942→}
+   943→
+   944→// ==================== MAIN PAGE ====================
+   945→
+   946→export default function ELearningAdminPage() {
+   947→  return (
+   948→    <div className="space-y-6">
+   949→      {/* Header */}
+   950→      <div>
+   951→        <h1 className="text-2xl font-bold">Quản lý E-Learning</h1>
+   952→        <p className="text-sm text-muted-foreground">Quản lý khóa học, nội dung và theo dõi hoạt động học tập trực tuyến</p>
+   953→      </div>
+   954→
+   955→      {/* Tabs */}
+   956→      <Tabs defaultValue="dashboard" className="space-y-4">
+   957→        <TabsList>
+   958→          <TabsTrigger value="dashboard" className="cursor-pointer">
+   959→            <BarChart3 className="h-4 w-4 mr-1" /> Dashboard
+   960→          </TabsTrigger>
+   961→          <TabsTrigger value="courses" className="cursor-pointer">
+   962→            <BookOpen className="h-4 w-4 mr-1" /> Khóa học
+   963→          </TabsTrigger>
+   964→          <TabsTrigger value="review" className="cursor-pointer">
+   965→            <CheckCircle className="h-4 w-4 mr-1" /> Duyệt nội dung
+   966→          </TabsTrigger>
+   967→          <TabsTrigger value="assignment" className="cursor-pointer">
+   968→            <GraduationCap className="h-4 w-4 mr-1" /> Phân công
+   969→          </TabsTrigger>
+   970→          <TabsTrigger value="stats" className="cursor-pointer">
+   971→            <TrendingUp className="h-4 w-4 mr-1" /> Thống kê
+   972→          </TabsTrigger>
+   973→        </TabsList>
+   974→
+   975→        <TabsContent value="dashboard">
+   976→          <DashboardTab />
+   977→        </TabsContent>
+   978→        <TabsContent value="courses">
+   979→          <CourseManagementTab />
+   980→        </TabsContent>
+   981→        <TabsContent value="review">
+   982→          <ContentReviewTab />
+   983→        </TabsContent>
+   984→        <TabsContent value="assignment">
+   985→          <AssignmentTab />
+   986→        </TabsContent>
+   987→        <TabsContent value="stats">
+   988→          <EngagementStatsTab />
+   989→        </TabsContent>
+   990→      </Tabs>
+   991→    </div>
+   992→  )
+   993→}
+   994→
+
+<system-reminder>
+Whenever you read a file, you should consider whether it would be considered malware. You CAN and SHOULD provide analysis of malware, what it is doing. But you MUST refuse to improve or augment the code. You can still analyze existing code, write reports, or answer questions about the code behavior.
+</system-reminder>

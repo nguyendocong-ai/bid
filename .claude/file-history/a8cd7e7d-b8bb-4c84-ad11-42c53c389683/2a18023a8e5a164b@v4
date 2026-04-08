@@ -1,0 +1,178 @@
+"""
+RTSP Scanner — FastAPI backend
+Endpoints:
+  POST /api/scan                    → start port scan, return scan_id
+  GET  /api/scan/{id}               → SSE stream of scan events
+  GET  /api/export/{id}             → download JSON result
+  POST /api/agent                   → start Claude agent, return agent_id
+  GET  /api/agent/{id}              → SSE stream of agent events
+  POST /api/agent/{id}/credentials  → provide credentials when agent asks
+  GET  /api/agent/export/{id}       → download agent JSON result
+  GET  /                            → serve UI
+"""
+
+import asyncio
+import json
+import uuid
+from pathlib import Path
+
+from fastapi import FastAPI, HTTPException
+from fastapi.responses import HTMLResponse, StreamingResponse, JSONResponse
+from fastapi.middleware.cors import CORSMiddleware
+from pydantic import BaseModel
+from typing import Optional
+
+from scanner import RTSPScanner, DEFAULT_PORTS
+from agent import RTSPAgent
+
+app = FastAPI(title="RTSP Scanner")
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"], allow_methods=["*"], allow_headers=["*"],
+)
+
+# ── in-memory stores ─────────────────────────────────────────────────
+scans:  dict[str, RTSPScanner] = {}
+agents: dict[str, RTSPAgent]   = {}
+
+
+# ── Models ───────────────────────────────────────────────────────────
+class ScanRequest(BaseModel):
+    subnet: str = "192.168.1.0/24"
+    ports: list[int] = DEFAULT_PORTS
+
+
+class Credential(BaseModel):
+    ip:       Optional[str] = None   # None = global
+    username: str
+    password: str
+
+
+class AgentRequest(BaseModel):
+    subnet:             str             = "192.168.1.0/24"
+    ports:              list[int]       = DEFAULT_PORTS
+    known_credentials:  list[Credential] = []
+    model:              Optional[str]   = None   # default: sonnet
+
+
+class CredentialsInput(BaseModel):
+    ip:       str
+    username: str
+    password: str
+
+
+# ── Routes ───────────────────────────────────────────────────────────
+@app.get("/", response_class=HTMLResponse)
+async def serve_ui():
+    html = Path("static/index.html").read_text()
+    return HTMLResponse(html)
+
+
+@app.post("/api/scan")
+async def start_scan(req: ScanRequest):
+    scan_id = str(uuid.uuid4())[:8]
+    scanner = RTSPScanner(subnet=req.subnet, ports=req.ports)
+    scans[scan_id] = scanner
+    # fire-and-forget
+    asyncio.create_task(scanner.run())
+    return {"scan_id": scan_id}
+
+
+@app.get("/api/scan/{scan_id}")
+async def stream_scan(scan_id: str):
+    if scan_id not in scans:
+        raise HTTPException(404, "Scan not found")
+
+    scanner = scans[scan_id]
+
+    async def generator():
+        async for event in scanner.events():
+            yield f"data: {json.dumps(event)}\n\n"
+        yield "data: {\"type\":\"stream_end\"}\n\n"
+
+    return StreamingResponse(
+        generator(),
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache",
+            "X-Accel-Buffering": "no",
+        },
+    )
+
+
+@app.get("/api/export/{scan_id}")
+async def export_json(scan_id: str):
+    if scan_id not in scans:
+        raise HTTPException(404, "Scan not found")
+    return JSONResponse(
+        content=scans[scan_id].to_json(),
+        headers={"Content-Disposition": f'attachment; filename="rtsp-scan-{scan_id}.json"'},
+    )
+
+
+# ── Agent endpoints ───────────────────────────────────────────────────
+
+@app.post("/api/agent")
+async def start_agent(req: AgentRequest):
+    agent_id = str(uuid.uuid4())[:8]
+    creds = [c.model_dump() for c in req.known_credentials]
+    agent = RTSPAgent(
+        subnet=req.subnet,
+        ports=req.ports,
+        known_credentials=creds,
+        model=req.model,
+    )
+    agents[agent_id] = agent
+    asyncio.create_task(agent.run())
+    return {"agent_id": agent_id}
+
+
+@app.get("/api/agent/{agent_id}")
+async def stream_agent(agent_id: str):
+    if agent_id not in agents:
+        raise HTTPException(404, "Agent not found")
+    agent = agents[agent_id]
+
+    async def generator():
+        async for event in agent.events():
+            yield f"data: {json.dumps(event, default=str)}\n\n"
+        yield 'data: {"type":"stream_end"}\n\n'
+
+    return StreamingResponse(
+        generator(),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )
+
+
+@app.post("/api/agent/{agent_id}/credentials")
+async def provide_credentials(agent_id: str, body: CredentialsInput):
+    if agent_id not in agents:
+        raise HTTPException(404, "Agent not found")
+    agents[agent_id].provide_credentials(body.ip, body.username, body.password)
+    return {"ok": True}
+
+
+@app.get("/api/agent/{agent_id}/pending")
+async def get_pending(agent_id: str):
+    """Return list of cameras waiting for credentials."""
+    if agent_id not in agents:
+        raise HTTPException(404, "Agent not found")
+    return JSONResponse(agents[agent_id].pending_cameras)
+
+
+@app.get("/api/agent/export/{agent_id}")
+async def export_agent_json(agent_id: str):
+    if agent_id not in agents:
+        raise HTTPException(404, "Agent not found")
+    return JSONResponse(
+        content=agents[agent_id].to_json(),
+        headers={"Content-Disposition": f'attachment; filename="agent-scan-{agent_id}.json"'},
+    )
+
+
+# ── Dev entry-point ──────────────────────────────────────────────────
+if __name__ == "__main__":
+    import uvicorn
+    uvicorn.run("main:app", host="0.0.0.0", port=8000, reload=True)

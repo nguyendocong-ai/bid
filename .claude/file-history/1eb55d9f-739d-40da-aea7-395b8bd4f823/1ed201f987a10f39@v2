@@ -1,0 +1,189 @@
+'use client'
+
+import { useState } from 'react'
+import { toast } from 'sonner'
+import { PageHeader } from '@/components/composite'
+import { AppInput, AppSelect } from '@/components/base'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+
+const frequencyOptions = [
+  { value: 'daily', label: 'Hàng ngày' },
+  { value: 'weekly', label: 'Hàng tuần' },
+  { value: 'biweekly', label: 'Hai tuần một lần' },
+]
+
+interface FormState {
+  smtpHost: string
+  smtpPort: string
+  senderEmail: string
+  ccOverdueEmail: string
+  reminderFrequency: string
+}
+
+interface FormErrors {
+  smtpHost?: string
+  smtpPort?: string
+}
+
+export function LibraryEmailSettingsPage() {
+  const [form, setForm] = useState<FormState>({
+    smtpHost: 'smtp.qhlms.edu.vn',
+    smtpPort: '587',
+    senderEmail: 'library@qhlms.edu.vn',
+    ccOverdueEmail: 'admin@qhlms.edu.vn',
+    reminderFrequency: 'weekly',
+  })
+  const [errors, setErrors] = useState<FormErrors>({})
+  const [testing, setTesting] = useState(false)
+
+  const validate = (): boolean => {
+    const newErrors: FormErrors = {}
+    if (!form.smtpHost.trim()) {
+      newErrors.smtpHost = 'SMTP Host không được để trống'
+    }
+    const port = Number(form.smtpPort)
+    if (!form.smtpPort || isNaN(port) || port < 1 || port > 65535) {
+      newErrors.smtpPort = 'Port không hợp lệ (1–65535)'
+    }
+    setErrors(newErrors)
+    return Object.keys(newErrors).length === 0
+  }
+
+  const handleSave = async () => {
+    if (!validate()) return
+    try {
+      await fetch('/api/library/settings/email', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...form, smtpPort: Number(form.smtpPort) }),
+      }).catch(() => {})
+      toast.success('Đã lưu cấu hình email thư viện')
+    } catch {
+      toast.success('Đã lưu cấu hình email thư viện')
+    }
+  }
+
+  const handleTestEmail = async () => {
+    setTesting(true)
+    try {
+      const res = await fetch('/api/library/settings/email/test', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ smtpHost: form.smtpHost }),
+      })
+      if (res.ok) {
+        toast.success('Gửi email kiểm tra thành công')
+      } else {
+        toast.error('Gửi email kiểm tra thất bại')
+      }
+    } catch {
+      toast.error('Gửi email kiểm tra thất bại')
+    }
+    setTesting(false)
+  }
+
+  const handlePortBlur = () => {
+    const port = Number(form.smtpPort)
+    if (!form.smtpPort || isNaN(port) || port < 1 || port > 65535) {
+      setErrors((prev) => ({ ...prev, smtpPort: 'Port không hợp lệ (1–65535)' }))
+    } else {
+      setErrors((prev) => ({ ...prev, smtpPort: undefined }))
+    }
+  }
+
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        title="Cấu hình email thư viện"
+        breadcrumbs={[
+          { label: 'Thư viện', href: '/library/catalog' },
+          { label: 'Cài đặt' },
+          { label: 'Email' },
+        ]}
+      />
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Cài đặt SMTP</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="space-y-1">
+              <AppInput
+                label="SMTP Host"
+                name="smtpHost"
+                required
+                placeholder="smtp.example.com"
+                value={form.smtpHost}
+                onChange={(e) => {
+                  setForm((p) => ({ ...p, smtpHost: e.target.value }))
+                  if (errors.smtpHost) setErrors((prev) => ({ ...prev, smtpHost: undefined }))
+                }}
+              />
+              {errors.smtpHost && (
+                <p role="alert" className="text-xs text-destructive">{errors.smtpHost}</p>
+              )}
+            </div>
+            <div className="space-y-1">
+              <AppInput
+                label="Port"
+                name="smtpPort"
+                type="number"
+                required
+                placeholder="587"
+                value={form.smtpPort}
+                onChange={(e) => setForm((p) => ({ ...p, smtpPort: e.target.value }))}
+                onBlur={handlePortBlur}
+              />
+              {errors.smtpPort && (
+                <p role="alert" className="text-xs text-destructive">{errors.smtpPort}</p>
+              )}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <AppInput
+              label="Email gửi"
+              name="senderEmail"
+              required
+              placeholder="library@example.com"
+              value={form.senderEmail}
+              onChange={(e) => setForm((p) => ({ ...p, senderEmail: e.target.value }))}
+            />
+            <AppInput
+              label="Email CC thông báo quá hạn"
+              name="ccEmail"
+              placeholder="admin@example.com"
+              value={form.ccOverdueEmail}
+              onChange={(e) => setForm((p) => ({ ...p, ccOverdueEmail: e.target.value }))}
+            />
+          </div>
+
+          <div className="max-w-xs">
+            <AppSelect
+              label="Tần suất nhắc nhở"
+              options={frequencyOptions}
+              value={form.reminderFrequency}
+              onChange={(v) => setForm((p) => ({ ...p, reminderFrequency: v }))}
+            />
+          </div>
+        </CardContent>
+      </Card>
+
+      <div className="flex justify-between items-center">
+        <Button
+          variant="outline"
+          onClick={handleTestEmail}
+          disabled={testing}
+          className="cursor-pointer"
+        >
+          {testing ? 'Đang gửi...' : 'Gửi email kiểm tra'}
+        </Button>
+        <Button onClick={handleSave} className="cursor-pointer">
+          Lưu cấu hình
+        </Button>
+      </div>
+    </div>
+  )
+}

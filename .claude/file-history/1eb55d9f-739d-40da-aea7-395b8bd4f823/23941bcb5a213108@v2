@@ -1,0 +1,5 @@
+import { PopularBooksReport } from '@/features/library/components/admin/PopularBooksReport'
+
+export default function PopularBooksPage() {
+  return <PopularBooksReport />
+}

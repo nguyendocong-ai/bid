@@ -1,0 +1,1595 @@
+     1→---
+     2→title: "WF-04: Quản lý lớp học & học sinh"
+     3→cluster: "Learning - Class Management"
+     4→screens: [SCR-04-001, SCR-04-002, SCR-04-003, SCR-04-004, SCR-04-005, SCR-04-006, SCR-04-007, SCR-04-010, SCR-04-011, SCR-04-012, SCR-04-013, SCR-04-014, SCR-04-015]
+     5→updated: 2026-03-11
+     6→---
+     7→
+     8→# WF-04: Quản lý lớp học & học sinh
+     9→
+    10→---
+    11→
+    12→## Tổng quan luồng
+    13→
+    14→Cụm màn hình này bao phủ toàn bộ vòng đời quản lý **lớp học** và **học sinh trong lớp** thuộc phân hệ Học tập - Quản lý (Learning Management). Có hai nhóm chính:
+    15→
+    16→**Nhóm A – Thông tin lớp học (06a):** Cho phép GV/CBQL tìm kiếm, xem danh sách, xem dashboard tổng hợp, thêm mới (thủ công hoặc từ Excel), chỉnh sửa, xóa, sao chép lớp học.
+    17→
+    18→**Nhóm B – Học sinh trong lớp (06b):** Cho phép GV/CBQL xem danh sách học sinh của lớp, thêm nhanh/thêm mới từ hệ thống, import từ Excel, xóa học sinh khỏi lớp, duyệt/bỏ duyệt đăng ký lớp học.
+    19→
+    20→```
+    21→[SCR-04-001: Danh sách lớp học]
+    22→        │
+    23→        ├──[+ Thêm lớp]──────────────→ [SCR-04-003: Form thêm mới lớp]
+    24→        │                                        │ Lưu thành công
+    25→        │                                        └────────────────────→ [SCR-04-001]
+    26→        │
+    27→        ├──[✏️ Chỉnh sửa]─────────────→ [SCR-04-004: Form chỉnh sửa lớp]
+    28→        │                                        │ Lưu thành công
+    29→        │                                        └────────────────────→ [SCR-04-001]
+    30→        │
+    31→        ├──[🗑️ Xóa]──────────────────→ [SCR-04-005: Dialog xác nhận xóa]
+    32→        │                                        │ Đồng ý → xóa → [SCR-04-001]
+    33→        │                                        └ Hủy   → [SCR-04-001]
+    34→        │
+    35→        ├──[📋 Sao chép]──────────────→ [SCR-04-006: Dialog xác nhận sao chép]
+    36→        │                                        │ Đồng ý → tạo mới → [SCR-04-001]
+    37→        │                                        └ Hủy   → [SCR-04-001]
+    38→        │
+    39→        ├──[📥 Import Excel]──────────→ [SCR-04-007: Stepper Import lớp học]
+    40→        │                                        │ Hoàn thành → [SCR-04-001]
+    41→        │
+    42→        ├──[Dashboard]───────────────→ [SCR-04-002: Dashboard lớp học]
+    43→        │
+    44→        └──[Click tên lớp]───────────→ [SCR-04-010: Danh sách học sinh trong lớp]
+    45→                                                │
+    46→                                                ├──[Thêm nhanh HS]────→ [SCR-04-011: Thêm nhanh HS]
+    47→                                                │                               │ Lưu → [SCR-04-010]
+    48→                                                │
+    49→                                                ├──[Thêm mới từ HT]───→ [SCR-04-012: Form tìm & chọn HS]
+    50→                                                │                               │ Lưu → [SCR-04-010]
+    51→                                                │
+    52→                                                ├──[Import Excel]─────→ [SCR-04-013: Stepper Import HS]
+    53→                                                │                               │ Hoàn thành → [SCR-04-010]
+    54→                                                │
+    55→                                                ├──[🗑️ Xóa HS]────────→ [SCR-04-014: Dialog xác nhận xóa HS]
+    56→                                                │                               │ Đồng ý → [SCR-04-010]
+    57→                                                │
+    58→                                                └──[Duyệt/Bỏ duyệt]──→ [SCR-04-015: Màn duyệt đăng ký]
+    59→                                                                                │ Lưu → [SCR-04-010]
+    60→```
+    61→
+    62→---
+    63→
+    64→## Phần A: Quản lý thông tin lớp học
+    65→
+    66→---
+    67→
+    68→### SCR-04-001: Danh sách lớp học
+    69→
+    70→**Mô tả:** Màn hình trung tâm của phân hệ quản lý lớp học. Hiển thị toàn bộ danh sách lớp học dưới dạng bảng có phân trang, hỗ trợ tìm kiếm theo từ khóa, lọc theo năm học và khối lớp. Là điểm xuất phát cho mọi thao tác CRUD lớp học.
+    71→
+    72→**Actors:** Giáo viên (GV), Cán bộ quản lý (CBQL)
+    73→
+    74→**Truy cập từ:** Sidebar menu > Quản lý học tập > Lớp học
+    75→
+    76→#### Layout
+    77→
+    78→```
+    79→┌─────────────────────────────────────────────────────────────────────────────┐
+    80→│ 🏠 Trang chủ > Quản lý học tập > Lớp học                                    │
+    81→├─────────────────────────────────────────────────────────────────────────────┤
+    82→│                        QUẢN LÝ LỚP HỌC                                      │
+    83→├─────────────────────────────────────────────────────────────────────────────┤
+    84→│                                                                             │
+    85→│  ┌──────────────────────────────────────────────────────────────────────┐   │
+    86→│  │ TOOLBAR                                                              │   │
+    87→│  │  [+ Thêm lớp học]  [📥 Import Excel]          [📊 Dashboard]        │   │
+    88→│  └──────────────────────────────────────────────────────────────────────┘   │
+    89→│                                                                             │
+    90→│  ┌──────────────────────────────────────────────────────────────────────┐   │
+    91→│  │ BỘ LỌC & TÌM KIẾM                                                    │   │
+    92→│  │                                                                      │   │
+    93→│  │  Năm học: [2025-2026        ▼]   Khối: [Tất cả  ▼]                  │   │
+    94→│  │                                                                      │   │
+    95→│  │  🔍 [Nhập tên lớp, mã lớp...              ] [Tìm kiếm] [Đặt lại]   │   │
+    96→│  └──────────────────────────────────────────────────────────────────────┘   │
+    97→│                                                                             │
+    98→│  ┌──────────────────────────────────────────────────────────────────────┐   │
+    99→│  │ DANH SÁCH LỚP HỌC                          Tổng: 45 lớp              │   │
+   100→│  ├───┬──────────┬───────┬───────────┬────────┬──────────────────┬───────┤   │
+   101→│  │ ☐ │ Tên lớp  │ Khối  │  Năm học  │ Số HS  │ GV chủ nhiệm     │Thao   │   │
+   102→│  │   │          │       │           │        │                  │tác    │   │
+   103→│  ├───┼──────────┼───────┼───────────┼────────┼──────────────────┼───────┤   │
+   104→│  │ ☐ │ 10A1     │  10   │ 2025-2026 │   35   │ Nguyễn Văn An    │✏️🗑️📋 │   │
+   105→│  ├───┼──────────┼───────┼───────────┼────────┼──────────────────┼───────┤   │
+   106→│  │ ☐ │ 10A2     │  10   │ 2025-2026 │   33   │ Trần Thị Bình    │✏️🗑️📋 │   │
+   107→│  ├───┼──────────┼───────┼───────────┼────────┼──────────────────┼───────┤   │
+   108→│  │ ☐ │ 10B1     │  10   │ 2025-2026 │   36   │ Lê Văn Cường     │✏️🗑️📋 │   │
+   109→│  ├───┼──────────┼───────┼───────────┼────────┼──────────────────┼───────┤   │
+   110→│  │ ☐ │ 11A1     │  11   │ 2025-2026 │   34   │ Phạm Thị Duyên   │✏️🗑️📋 │   │
+   111→│  ├───┼──────────┼───────┼───────────┼────────┼──────────────────┼───────┤   │
+   112→│  │ ☐ │ 11A2     │  11   │ 2025-2026 │   32   │ Hoàng Văn Em     │✏️🗑️📋 │   │
+   113→│  ├───┼──────────┼───────┼───────────┼────────┼──────────────────┼───────┤   │
+   114→│  │ ☐ │ 12A1     │  12   │ 2025-2026 │   30   │ Vũ Thị Fương     │✏️🗑️📋 │   │
+   115→│  ├───┼──────────┼───────┼───────────┼────────┼──────────────────┼───────┤   │
+   116→│  │ ...                                                                  │   │
+   117→│  ├───┴──────────┴───────┴───────────┴────────┴──────────────────┴───────┤   │
+   118→│  │                                                                      │   │
+   119→│  │  Hiển thị 1–10 / 45 bản ghi         [10 ▼] bản ghi/trang            │   │
+   120→│  │                         [◀ Trước]  1  2  3  4  5  [Sau ▶]           │   │
+   121→│  └──────────────────────────────────────────────────────────────────────┘   │
+   122→│                                                                             │
+   123→└─────────────────────────────────────────────────────────────────────────────┘
+   124→
+   125→Chú thích icon thao tác:
+   126→  ✏️  = Chỉnh sửa → SCR-04-004
+   127→  🗑️  = Xóa       → SCR-04-005
+   128→  📋  = Sao chép  → SCR-04-006
+   129→  (Click tên lớp) → SCR-04-010
+   130→```
+   131→
+   132→#### Components
+   133→
+   134→| Component | Loại | Ghi chú |
+   135→|---|---|---|
+   136→| Breadcrumb | Navigation | Trang chủ > Quản lý học tập > Lớp học |
+   137→| Button "Thêm lớp học" | Button (primary) | Quyền: thêm mới; → SCR-04-003 |
+   138→| Button "Import Excel" | Button (secondary) | Quyền: thêm mới; → SCR-04-007 |
+   139→| Button "Dashboard" | Button (outline) | → SCR-04-002 |
+   140→| Dropdown "Năm học" | Filter Select | Mặc định: năm học hiện tại; danh sách từ API |
+   141→| Dropdown "Khối" | Filter Select | Options: Tất cả, 10, 11, 12, ... |
+   142→| Input tìm kiếm | Search Input | Tìm theo tên lớp, mã lớp; debounce 300ms |
+   143→| Button "Tìm kiếm" | Button | Kích hoạt search |
+   144→| Button "Đặt lại" | Button (ghost) | Reset filter về mặc định |
+   145→| Checkbox "chọn tất cả" | Checkbox | Ở header table; chọn/bỏ chọn toàn trang |
+   146→| Checkbox từng hàng | Checkbox | Chọn lớp cho bulk action |
+   147→| Cột "Tên lớp" | Link | Click → SCR-04-010 |
+   148→| Cột "Thao tác" | Action group | ✏️ Sửa / 🗑️ Xóa / 📋 Sao chép |
+   149→| Phân trang (pagination) | Pagination | Hiển thị tổng, trang hiện tại, prev/next |
+   150→| Dropdown "bản ghi/trang" | Select | Options: 10, 20, 50, 100 |
+   151→| Nhãn tổng số | Text | "Tổng: N lớp" |
+   152→
+   153→#### Flow điều hướng
+   154→
+   155→- **[+ Thêm lớp học]** → SCR-04-003
+   156→- **[📥 Import Excel]** → SCR-04-007
+   157→- **[📊 Dashboard]** → SCR-04-002
+   158→- **[Click tên lớp]** → SCR-04-010
+   159→- **[✏️ Sửa]** → SCR-04-004
+   160→- **[🗑️ Xóa]** → SCR-04-005 (dialog)
+   161→- **[📋 Sao chép]** → SCR-04-006 (dialog)
+   162→- **Đổi trang / đổi số bản ghi/trang** → reload danh sách (giữ filter)
+   163→
+   164→#### Business Rules
+   165→
+   166→| # | Quy tắc |
+   167→|---|---|
+   168→| BR-001 | Mặc định filter năm học = năm học hiện tại khi mở màn hình |
+   169→| BR-002 | Tìm kiếm từ khóa áp dụng on tên lớp và mã lớp (ILIKE / không phân biệt hoa thường) |
+   170→| BR-003 | Phân trang mặc định 10 bản ghi/trang; tùy chọn: 10, 20, 50, 100 |
+   171→| BR-004 | GV chỉ thấy lớp mình chủ nhiệm hoặc có liên quan; CBQL thấy tất cả |
+   172→| BR-005 | Không cho phép xóa lớp học đang có học sinh hoặc đang có dữ liệu điểm danh |
+   173→| BR-006 | Khi không có kết quả tìm kiếm → hiển thị empty state: "Không tìm thấy lớp học phù hợp" |
+   174→
+   175→#### API Endpoints
+   176→
+   177→```
+   178→GET  /api/classes
+   179→     ?yearId={id}
+   180→     &grade={10|11|12}
+   181→     &keyword={string}
+   182→     &page={number}
+   183→     &size={10|20|50|100}
+   184→     &sortBy={name|grade|studentCount}
+   185→     &sortDir={asc|desc}
+   186→
+   187→Response:
+   188→{
+   189→  "data": [
+   190→    {
+   191→      "id": "uuid",
+   192→      "name": "10A1",
+   193→      "grade": 10,
+   194→      "yearId": "uuid",
+   195→      "yearName": "2025-2026",
+   196→      "studentCount": 35,
+   197→      "homeroomTeacher": { "id": "uuid", "name": "Nguyễn Văn An" }
+   198→    }
+   199→  ],
+   200→  "total": 45,
+   201→  "page": 1,
+   202→  "size": 10
+   203→}
+   204→
+   205→GET  /api/school-years          → Danh sách năm học cho dropdown
+   206→GET  /api/grades                → Danh sách khối lớp
+   207→```
+   208→
+   209→---
+   210→
+   211→### SCR-04-002: Dashboard / Khối thông tin lớp học
+   212→
+   213→**Mô tả:** Màn hình tổng hợp thống kê dạng dashboard, hiển thị các widget/card thể hiện tình trạng tổng quan của các lớp học: số lớp, số học sinh, tỷ lệ duyệt, biểu đồ phân bố theo khối, danh sách lớp gần đây.
+   214→
+   215→**Actors:** Giáo viên (GV), Cán bộ quản lý (CBQL)
+   216→
+   217→**Truy cập từ:** SCR-04-001 > [📊 Dashboard] hoặc Sidebar > Dashboard Lớp học
+   218→
+   219→#### Layout
+   220→
+   221→```
+   222→┌─────────────────────────────────────────────────────────────────────────────┐
+   223→│ 🏠 Trang chủ > Quản lý học tập > Dashboard Lớp học                          │
+   224→├─────────────────────────────────────────────────────────────────────────────┤
+   225→│                    DASHBOARD LỚP HỌC                                        │
+   226→│                                                                             │
+   227→│  Năm học: [2025-2026  ▼]                             [← Về danh sách lớp]   │
+   228→│                                                                             │
+   229→│  ┌───────────────┐  ┌───────────────┐  ┌───────────────┐  ┌──────────────┐ │
+   230→│  │  📚 Tổng lớp  │  │  👥 Tổng HS  │  │ ✅ Đã duyệt   │  │⏳ Chờ duyệt │ │
+   231→│  │               │  │               │  │               │  │              │ │
+   232→│  │      45       │  │    1,520      │  │    1,380      │  │     140      │ │
+   233→│  │               │  │               │  │   (90.8%)     │  │    (9.2%)    │ │
+   234→│  │  lớp học      │  │  học sinh     │  │   học sinh    │  │  học sinh    │ │
+   235→│  └───────────────┘  └───────────────┘  └───────────────┘  └──────────────┘ │
+   236→│                                                                             │
+   237→│  ┌─────────────────────────────────┐  ┌────────────────────────────────┐   │
+   238→│  │  PHÂN BỐ LỚP THEO KHỐI          │  │  TOP 5 LỚP NHIỀU HS NHẤT      │   │
+   239→│  │                                 │  │                                │   │
+   240→│  │  Khối 10 ████████████ 18 lớp    │  │  1. 10B1 – 38 học sinh        │   │
+   241→│  │  Khối 11 ██████████   15 lớp    │  │  2. 10A1 – 36 học sinh        │   │
+   242→│  │  Khối 12 ████████     12 lớp    │  │  3. 11A3 – 35 học sinh        │   │
+   243→│  │                                 │  │  4. 12A1 – 34 học sinh        │   │
+   244→│  │  [Biểu đồ cột hoặc bánh]        │  │  5. 10A2 – 33 học sinh        │   │
+   245→│  └─────────────────────────────────┘  └────────────────────────────────┘   │
+   246→│                                                                             │
+   247→│  ┌──────────────────────────────────────────────────────────────────────┐   │
+   248→│  │  DANH SÁCH LỚP HỌC GẦN ĐÂY (5 lớp mới nhất được tạo/cập nhật)      │   │
+   249→│  ├──────────┬───────┬───────────┬────────┬──────────────────┬───────────┤   │
+   250→│  │ Tên lớp  │ Khối  │  Năm học  │ Số HS  │ GV chủ nhiệm     │Cập nhật   │   │
+   251→│  ├──────────┼───────┼───────────┼────────┼──────────────────┼───────────┤   │
+   252→│  │ 10A1     │  10   │ 2025-2026 │   35   │ Nguyễn Văn An    │10/03/2026 │   │
+   253→│  ├──────────┼───────┼───────────┼────────┼──────────────────┼───────────┤   │
+   254→│  │ 10A2     │  10   │ 2025-2026 │   33   │ Trần Thị Bình    │09/03/2026 │   │
+   255→│  ├──────────┼───────┼───────────┼────────┼──────────────────┼───────────┤   │
+   256→│  │ ...                                                                  │   │
+   257→│  └──────────────────────────────────────────────────────────────────────┘   │
+   258→│                                          [Xem tất cả lớp học →]             │
+   259→└─────────────────────────────────────────────────────────────────────────────┘
+   260→```
+   261→
+   262→#### Components
+   263→
+   264→| Component | Loại | Ghi chú |
+   265→|---|---|---|
+   266→| Dropdown "Năm học" | Filter Select | Reload toàn bộ widget khi đổi |
+   267→| Button "← Về danh sách lớp" | Button (ghost) | → SCR-04-001 |
+   268→| Card "Tổng lớp" | Stat Card | Số lớp học trong năm được chọn |
+   269→| Card "Tổng HS" | Stat Card | Tổng học sinh tất cả lớp |
+   270→| Card "Đã duyệt" | Stat Card | Số HS trạng thái đã duyệt + % |
+   271→| Card "Chờ duyệt" | Stat Card | Số HS trạng thái chờ duyệt + % |
+   272→| Biểu đồ phân bố theo khối | Bar/Pie Chart | Số lớp / khối |
+   273→| Bảng Top 5 lớp nhiều HS | Table (read-only) | Sắp xếp DESC theo studentCount |
+   274→| Bảng danh sách gần đây | Table | 5 bản ghi, click → SCR-04-010 |
+   275→| Link "Xem tất cả lớp học" | Link | → SCR-04-001 |
+   276→
+   277→#### Flow điều hướng
+   278→
+   279→- **[← Về danh sách lớp]** → SCR-04-001
+   280→- **[Đổi Năm học]** → Reload tất cả widget với yearId mới
+   281→- **[Click tên lớp ở bảng gần đây]** → SCR-04-010
+   282→- **[Xem tất cả lớp học →]** → SCR-04-001
+   283→
+   284→#### Business Rules
+   285→
+   286→| # | Quy tắc |
+   287→|---|---|
+   288→| BR-001 | Widget lọc theo năm học được chọn (mặc định: năm hiện tại) |
+   289→| BR-002 | GV chỉ thấy thống kê các lớp mình liên quan; CBQL thấy tổng trường |
+   290→| BR-003 | Nếu không có dữ liệu → hiển thị "Chưa có dữ liệu lớp học" |
+   291→| BR-004 | Dữ liệu dashboard được cache phía server, làm mới mỗi 5 phút |
+   292→
+   293→#### API Endpoints
+   294→
+   295→```
+   296→GET /api/classes/dashboard?yearId={id}
+   297→
+   298→Response:
+   299→{
+   300→  "totalClasses": 45,
+   301→  "totalStudents": 1520,
+   302→  "approvedStudents": 1380,
+   303→  "pendingStudents": 140,
+   304→  "byGrade": [
+   305→    { "grade": 10, "count": 18 },
+   306→    { "grade": 11, "count": 15 },
+   307→    { "grade": 12, "count": 12 }
+   308→  ],
+   309→  "topClasses": [...],
+   310→  "recentClasses": [...]
+   311→}
+   312→```
+   313→
+   314→---
+   315→
+   316→### SCR-04-003: Form thêm mới lớp học
+   317→
+   318→**Mô tả:** Form nhập thông tin để tạo mới một lớp học trong hệ thống. Bao gồm các trường bắt buộc (tên lớp, khối, năm học) và tùy chọn (GV chủ nhiệm, mô tả). Sau khi lưu thành công, chuyển về danh sách và hiển thị thông báo.
+   319→
+   320→**Actors:** Giáo viên (GV), Cán bộ quản lý (CBQL)
+   321→
+   322→**Truy cập từ:** SCR-04-001 > [+ Thêm lớp học]
+   323→
+   324→#### Layout
+   325→
+   326→```
+   327→┌─────────────────────────────────────────────────────────────────────────────┐
+   328→│ 🏠 Trang chủ > Quản lý học tập > Lớp học > Thêm mới lớp học                 │
+   329→├─────────────────────────────────────────────────────────────────────────────┤
+   330→│                      THÊM MỚI LỚP HỌC                                       │
+   331→├─────────────────────────────────────────────────────────────────────────────┤
+   332→│                                                                             │
+   333→│  ┌──────────────────────────────────────────────────────────────────────┐   │
+   334→│  │                                                                      │   │
+   335→│  │  Tên lớp học *                                                       │   │
+   336→│  │  ┌────────────────────────────────────────────────────────────────┐  │   │
+   337→│  │  │ VD: 10A1                                                       │  │   │
+   338→│  │  └────────────────────────────────────────────────────────────────┘  │   │
+   339→│  │  ⚠ Tên lớp không được để trống                                       │   │
+   340→│  │                                                                      │   │
+   341→│  │  Năm học *                          Khối lớp *                       │   │
+   342→│  │  ┌──────────────────────────────┐   ┌───────────────────────────┐    │   │
+   343→│  │  │ 2025-2026                  ▼ │   │ 10                      ▼ │    │   │
+   344→│  │  └──────────────────────────────┘   └───────────────────────────┘    │   │
+   345→│  │                                                                      │   │
+   346→│  │  Giáo viên chủ nhiệm                                                 │   │
+   347→│  │  ┌────────────────────────────────────────────────────────────────┐  │   │
+   348→│  │  │ 🔍 Tìm giáo viên theo tên hoặc mã GV...                       │  │   │
+   349→│  │  └────────────────────────────────────────────────────────────────┘  │   │
+   350→│  │                                                                      │   │
+   351→│  │  Mô tả / Ghi chú                                                     │   │
+   352→│  │  ┌────────────────────────────────────────────────────────────────┐  │   │
+   353→│  │  │                                                                │  │   │
+   354→│  │  │                                                                │  │   │
+   355→│  │  └────────────────────────────────────────────────────────────────┘  │   │
+   356→│  │  Tối đa 500 ký tự                                                    │   │
+   357→│  │                                                                      │   │
+   358→│  └──────────────────────────────────────────────────────────────────────┘   │
+   359→│                                                                             │
+   360→│                          [Hủy]          [💾 Lưu lớp học]                    │
+   361→│                                                                             │
+   362→└─────────────────────────────────────────────────────────────────────────────┘
+   363→
+   364→Trạng thái khi validation lỗi:
+   365→┌──────────────────────────────────────────────────────────────────────────┐
+   366→│  Tên lớp học *                                                           │
+   367→│  ┌────────────────────────────────────────────────────────────────────┐  │
+   368→│  │                                                         [border-red]│  │
+   369→│  └────────────────────────────────────────────────────────────────────┘  │
+   370→│  ⚠ Vui lòng nhập tên lớp học                   ← error message (red)     │
+   371→└──────────────────────────────────────────────────────────────────────────┘
+   372→```
+   373→
+   374→#### Components
+   375→
+   376→| Component | Loại | Ghi chú |
+   377→|---|---|---|
+   378→| Breadcrumb | Navigation | ... > Thêm mới lớp học |
+   379→| Input "Tên lớp học" | Text Input | Bắt buộc (*); max 50 ký tự |
+   380→| Dropdown "Năm học" | Select | Bắt buộc; API: GET /api/school-years |
+   381→| Dropdown "Khối lớp" | Select | Bắt buộc; Options: 10, 11, 12, ... |
+   382→| Autocomplete "GV chủ nhiệm" | Autocomplete | Không bắt buộc; tìm theo tên/mã GV |
+   383→| Textarea "Mô tả/Ghi chú" | Textarea | Không bắt buộc; max 500 ký tự; counter |
+   384→| Button "Hủy" | Button (ghost) | → SCR-04-001 (không lưu) |
+   385→| Button "Lưu lớp học" | Button (primary) | Submit form |
+   386→| Error message | Inline text (red) | Xuất hiện dưới field khi validation lỗi |
+   387→| Toast thành công | Toast | "Thêm lớp học thành công!" |
+   388→
+   389→#### Flow điều hướng
+   390→
+   391→- **[Hủy]** → SCR-04-001 (không lưu, confirm nếu đã nhập dữ liệu)
+   392→- **[Lưu lớp học] – validation lỗi** → Hiển thị error inline, giữ nguyên form
+   393→- **[Lưu lớp học] – thành công** → Toast "Thêm lớp học thành công!" → SCR-04-001
+   394→
+   395→#### Business Rules
+   396→
+   397→| # | Quy tắc |
+   398→|---|---|
+   399→| BR-001 | Tên lớp học là bắt buộc; không được để trống; max 50 ký tự |
+   400→| BR-002 | Năm học là bắt buộc |
+   401→| BR-003 | Khối lớp là bắt buộc |
+   402→| BR-004 | Tên lớp + Năm học phải là duy nhất trong hệ thống (không trùng lặp) |
+   403→| BR-005 | Nếu người dùng đã nhập dữ liệu và nhấn Hủy → hiện confirm dialog "Bỏ thay đổi?" |
+   404→| BR-006 | Sau khi lưu thành công → redirect về SCR-04-001, highlight dòng lớp mới |
+   405→
+   406→#### API Endpoints
+   407→
+   408→```
+   409→POST /api/classes
+   410→Body:
+   411→{
+   412→  "name": "10A1",
+   413→  "yearId": "uuid",
+   414→  "grade": 10,
+   415→  "homeroomTeacherId": "uuid" | null,
+   416→  "description": "string" | null
+   417→}
+   418→
+   419→Response 201:
+   420→{ "id": "uuid", "name": "10A1", ... }
+   421→
+   422→Response 400:
+   423→{ "error": "CLASS_NAME_DUPLICATE", "message": "Tên lớp đã tồn tại trong năm học này" }
+   424→
+   425→GET /api/teachers/search?keyword={string}    → Autocomplete GV chủ nhiệm
+   426→GET /api/school-years                        → Dropdown năm học
+   427→```
+   428→
+   429→---
+   430→
+   431→### SCR-04-004: Form chỉnh sửa lớp học
+   432→
+   433→**Mô tả:** Form cập nhật thông tin lớp học đã có. Hiển thị dữ liệu hiện tại, cho phép chỉnh sửa các trường, validate và lưu vào CSDL. Cấu trúc tương tự SCR-04-003 nhưng pre-fill dữ liệu cũ.
+   434→
+   435→**Actors:** Giáo viên (GV), Cán bộ quản lý (CBQL)
+   436→
+   437→**Truy cập từ:** SCR-04-001 > [✏️ Chỉnh sửa] trên hàng lớp học
+   438→
+   439→#### Layout
+   440→
+   441→```
+   442→┌─────────────────────────────────────────────────────────────────────────────┐
+   443→│ 🏠 Trang chủ > Quản lý học tập > Lớp học > Chỉnh sửa lớp học               │
+   444→├─────────────────────────────────────────────────────────────────────────────┤
+   445→│                     CHỈNH SỬA LỚP HỌC                                       │
+   446→├─────────────────────────────────────────────────────────────────────────────┤
+   447→│                                                                             │
+   448→│  ┌──────────────────────────────────────────────────────────────────────┐   │
+   449→│  │                                                                      │   │
+   450→│  │  Tên lớp học *                                                       │   │
+   451→│  │  ┌────────────────────────────────────────────────────────────────┐  │   │
+   452→│  │  │ 10A1                                          [pre-filled]     │  │   │
+   453→│  │  └────────────────────────────────────────────────────────────────┘  │   │
+   454→│  │                                                                      │   │
+   455→│  │  Năm học *                          Khối lớp *                       │   │
+   456→│  │  ┌──────────────────────────────┐   ┌───────────────────────────┐    │   │
+   457→│  │  │ 2025-2026           [filled]▼│   │ 10              [filled]▼ │    │   │
+   458→│  │  └──────────────────────────────┘   └───────────────────────────┘    │   │
+   459→│  │                                                                      │   │
+   460→│  │  Giáo viên chủ nhiệm                                                 │   │
+   461→│  │  ┌────────────────────────────────────────────────────────────────┐  │   │
+   462→│  │  │ Nguyễn Văn An                                    [×] [filled] │  │   │
+   463→│  │  └────────────────────────────────────────────────────────────────┘  │   │
+   464→│  │                                                                      │   │
+   465→│  │  Mô tả / Ghi chú                                                     │   │
+   466→│  │  ┌────────────────────────────────────────────────────────────────┐  │   │
+   467→│  │  │ Lớp chọn – chương trình chuẩn năm 2025-2026          [filled] │  │   │
+   468→│  │  └────────────────────────────────────────────────────────────────┘  │   │
+   469→│  │  45/500 ký tự                                                        │   │
+   470→│  │                                                                      │   │
+   471→│  │  ─────────────────────────────────────────────────────────────────  │   │
+   472→│  │  Thông tin hệ thống (chỉ đọc)                                        │   │
+   473→│  │  Tạo lúc: 01/09/2025 08:00  |  Cập nhật lần cuối: 09/03/2026 14:30  │   │
+   474→│  └──────────────────────────────────────────────────────────────────────┘   │
+   475→│                                                                             │
+   476→│                          [Hủy]          [💾 Cập nhật lớp học]               │
+   477→│                                                                             │
+   478→└─────────────────────────────────────────────────────────────────────────────┘
+   479→```
+   480→
+   481→#### Components
+   482→
+   483→| Component | Loại | Ghi chú |
+   484→|---|---|---|
+   485→| Breadcrumb | Navigation | ... > Chỉnh sửa lớp học |
+   486→| Input "Tên lớp học" | Text Input | Pre-filled; bắt buộc (*) |
+   487→| Dropdown "Năm học" | Select | Pre-filled; bắt buộc |
+   488→| Dropdown "Khối lớp" | Select | Pre-filled; bắt buộc |
+   489→| Autocomplete "GV chủ nhiệm" | Autocomplete | Pre-filled nếu có; [×] để xóa GV |
+   490→| Textarea "Mô tả/Ghi chú" | Textarea | Pre-filled; counter ký tự |
+   491→| Metadata section | Read-only text | createdAt, updatedAt |
+   492→| Button "Hủy" | Button (ghost) | → SCR-04-001 |
+   493→| Button "Cập nhật lớp học" | Button (primary) | Submit form PATCH |
+   494→| Toast thành công | Toast | "Cập nhật lớp học thành công!" |
+   495→
+   496→#### Flow điều hướng
+   497→
+   498→- **[Hủy]** → SCR-04-001
+   499→- **[Cập nhật lớp học] – validation lỗi** → Hiển thị error inline
+   500→- **[Cập nhật lớp học] – thành công** → Toast → SCR-04-001
+   501→
+   502→#### Business Rules
+   503→
+   504→| # | Quy tắc |
+   505→|---|---|
+   506→| BR-001 | Tất cả validation giống SCR-04-003 |
+   507→| BR-002 | Không thể thay đổi năm học nếu lớp đã có dữ liệu điểm danh/điểm số |
+   508→| BR-003 | Nếu đổi tên lớp → kiểm tra trùng tên trong cùng năm học |
+   509→| BR-004 | Metadata (createdAt, updatedAt) chỉ hiển thị, không được chỉnh sửa |
+   510→| BR-005 | Nếu người dùng chưa thay đổi gì mà nhấn Cập nhật → cảnh báo "Không có thay đổi" |
+   511→
+   512→#### API Endpoints
+   513→
+   514→```
+   515→GET  /api/classes/{id}           → Load dữ liệu pre-fill
+   516→PATCH /api/classes/{id}
+   517→Body:
+   518→{
+   519→  "name": "10A1",
+   520→  "yearId": "uuid",
+   521→  "grade": 10,
+   522→  "homeroomTeacherId": "uuid" | null,
+   523→  "description": "string" | null
+   524→}
+   525→```
+   526→
+   527→---
+   528→
+   529→### SCR-04-005: Dialog xác nhận xóa lớp học
+   530→
+   531→**Mô tả:** Dialog modal cảnh báo và xác nhận trước khi thực hiện xóa lớp học. Hiển thị tên lớp, cảnh báo hậu quả của việc xóa. Yêu cầu người dùng chủ động xác nhận.
+   532→
+   533→**Actors:** Giáo viên (GV), Cán bộ quản lý (CBQL)
+   534→
+   535→**Truy cập từ:** SCR-04-001 > [🗑️ Xóa] trên hàng lớp học
+   536→
+   537→#### Layout
+   538→
+   539→```
+   540→┌─────────────────────────────────────────────────────────────────────────────┐
+   541→│ [Màn hình nền SCR-04-001 – mờ/blur]                                         │
+   542→│                                                                             │
+   543→│              ┌────────────────────────────────────────┐                    │
+   544→│              │                                        │                    │
+   545→│              │   🗑️  Xác nhận xóa lớp học              │                    │
+   546→│              │   ──────────────────────────────────   │                    │
+   547→│              │                                        │                    │
+   548→│              │   Bạn có chắc chắn muốn xóa lớp học   │                    │
+   549→│              │   sau đây không?                       │                    │
+   550→│              │                                        │                    │
+   551→│              │   ┌────────────────────────────────┐   │                    │
+   552→│              │   │  Lớp: 10A1                     │   │                    │
+   553→│              │   │  Năm học: 2025-2026             │   │                    │
+   554→│              │   │  GV chủ nhiệm: Nguyễn Văn An    │   │                    │
+   555→│              │   │  Số học sinh: 35                │   │                    │
+   556→│              │   └────────────────────────────────┘   │                    │
+   557→│              │                                        │                    │
+   558→│              │   ⚠  Lưu ý: Thao tác này sẽ xóa      │                    │
+   559→│              │   vĩnh viễn lớp học và không thể      │                    │
+   560→│              │   hoàn tác.                            │                    │
+   561→│              │                                        │                    │
+   562→│              │         [Hủy]    [🗑️ Xác nhận xóa]     │                    │
+   563→│              │                                        │                    │
+   564→│              └────────────────────────────────────────┘                    │
+   565→│                                                                             │
+   566→└─────────────────────────────────────────────────────────────────────────────┘
+   567→
+   568→Trạng thái: Lớp có học sinh (không cho xóa):
+   569→┌───────────────────────────────────────────┐
+   570→│  🚫  Không thể xóa lớp học               │
+   571→│  ──────────────────────────────────────   │
+   572→│                                           │
+   573→│  Lớp 10A1 hiện có 35 học sinh. Vui lòng  │
+   574→│  xóa hết học sinh khỏi lớp trước khi     │
+   575→│  thực hiện xóa lớp học.                   │
+   576→│                                           │
+   577→│                        [Đã hiểu]          │
+   578→└───────────────────────────────────────────┘
+   579→```
+   580→
+   581→#### Components
+   582→
+   583→| Component | Loại | Ghi chú |
+   584→|---|---|---|
+   585→| Modal Overlay | Overlay | Background mờ; đóng khi click ngoài = Hủy |
+   586→| Icon cảnh báo | Icon | 🗑️ màu đỏ |
+   587→| Info card | Card (read-only) | Tên lớp, năm học, GV chủ nhiệm, số HS |
+   588→| Warning text | Text (orange/red) | Cảnh báo không thể hoàn tác |
+   589→| Button "Hủy" | Button (ghost) | Đóng dialog, về SCR-04-001 |
+   590→| Button "Xác nhận xóa" | Button (danger/red) | Thực hiện DELETE |
+   591→| Toast thành công | Toast | "Xóa lớp học thành công!" |
+   592→| Dialog lỗi | Alert Dialog | Khi lớp có học sinh: không cho xóa |
+   593→
+   594→#### Flow điều hướng
+   595→
+   596→- **[Hủy]** hoặc **[Click ngoài dialog]** → Đóng dialog, ở lại SCR-04-001
+   597→- **[Xác nhận xóa] – lớp có học sinh** → Hiển thị dialog lỗi "Không thể xóa"
+   598→- **[Xác nhận xóa] – thành công** → Toast → Reload SCR-04-001 (xóa dòng lớp đã xóa)
+   599→
+   600→#### Business Rules
+   601→
+   602→| # | Quy tắc |
+   603→|---|---|
+   604→| BR-001 | Không cho xóa lớp học còn học sinh (studentCount > 0) |
+   605→| BR-002 | Không cho xóa lớp học đã có dữ liệu điểm danh hoặc điểm số |
+   606→| BR-003 | Xóa là xóa mềm (soft delete); dữ liệu vẫn lưu CSDL, flag deleted = true |
+   607→
+   608→#### API Endpoints
+   609→
+   610→```
+   611→DELETE /api/classes/{id}
+   612→
+   613→Response 200: { "message": "Xóa thành công" }
+   614→Response 400: { "error": "CLASS_HAS_STUDENTS", "message": "Lớp học còn học sinh" }
+   615→Response 400: { "error": "CLASS_HAS_DATA",     "message": "Lớp học đã có dữ liệu" }
+   616→```
+   617→
+   618→---
+   619→
+   620→### SCR-04-006: Dialog sao chép lớp học
+   621→
+   622→**Mô tả:** Dialog xác nhận và cấu hình khi sao chép một lớp học có sẵn thành lớp học mới. Cho phép người dùng điều chỉnh tên lớp mới và năm học đích trước khi xác nhận.
+   623→
+   624→**Actors:** Giáo viên (GV), Cán bộ quản lý (CBQL)
+   625→
+   626→**Truy cập từ:** SCR-04-001 > [📋 Sao chép] trên hàng lớp học
+   627→
+   628→#### Layout
+   629→
+   630→```
+   631→┌─────────────────────────────────────────────────────────────────────────────┐
+   632→│ [Màn hình nền SCR-04-001 – mờ/blur]                                         │
+   633→│                                                                             │
+   634→│              ┌─────────────────────────────────────────┐                   │
+   635→│              │                                         │                   │
+   636→│              │   📋  Sao chép lớp học                   │                   │
+   637→│              │   ───────────────────────────────────   │                   │
+   638→│              │                                         │                   │
+   639→│              │   Lớp nguồn:                            │                   │
+   640→│              │   ┌─────────────────────────────────┐   │                   │
+   641→│              │   │  10A1 – Năm học 2025-2026        │   │                   │
+   642→│              │   │  GV chủ nhiệm: Nguyễn Văn An     │   │                   │
+   643→│              │   └─────────────────────────────────┘   │                   │
+   644→│              │                                         │                   │
+   645→│              │   Thông tin lớp mới:                    │                   │
+   646→│              │                                         │                   │
+   647→│              │   Tên lớp mới *                         │                   │
+   648→│              │   ┌─────────────────────────────────┐   │                   │
+   649→│              │   │ 10A1 (Bản sao)                  │   │                   │
+   650→│              │   └─────────────────────────────────┘   │                   │
+   651→│              │                                         │                   │
+   652→│              │   Năm học *                             │                   │
+   653→│              │   ┌─────────────────────────────────┐   │                   │
+   654→│              │   │ 2025-2026                      ▼ │   │                   │
+   655→│              │   └─────────────────────────────────┘   │                   │
+   656→│              │                                         │                   │
+   657→│              │   ℹ Lớp mới sẽ không bao gồm danh      │                   │
+   658→│              │   sách học sinh của lớp gốc.            │                   │
+   659→│              │                                         │                   │
+   660→│              │       [Hủy]     [📋 Xác nhận sao chép]  │                   │
+   661→│              │                                         │                   │
+   662→│              └─────────────────────────────────────────┘                   │
+   663→└─────────────────────────────────────────────────────────────────────────────┘
+   664→```
+   665→
+   666→#### Components
+   667→
+   668→| Component | Loại | Ghi chú |
+   669→|---|---|---|
+   670→| Modal Overlay | Overlay | Background mờ |
+   671→| Card "Lớp nguồn" | Card (read-only) | Tên lớp, năm học, GV chủ nhiệm gốc |
+   672→| Input "Tên lớp mới" | Text Input | Pre-fill: "{TênGốc} (Bản sao)"; bắt buộc |
+   673→| Dropdown "Năm học" | Select | Pre-fill: năm hiện tại; bắt buộc |
+   674→| Info note | Info text (blue) | "Lớp mới sẽ không bao gồm học sinh" |
+   675→| Button "Hủy" | Button (ghost) | Đóng dialog |
+   676→| Button "Xác nhận sao chép" | Button (primary) | Thực hiện POST copy |
+   677→| Toast thành công | Toast | "Sao chép lớp học thành công!" |
+   678→
+   679→#### Flow điều hướng
+   680→
+   681→- **[Hủy]** → Đóng dialog, ở lại SCR-04-001
+   682→- **[Xác nhận sao chép] – validation lỗi** → Hiển thị error inline trên tên lớp
+   683→- **[Xác nhận sao chép] – thành công** → Toast → Reload SCR-04-001 + highlight lớp mới
+   684→
+   685→#### Business Rules
+   686→
+   687→| # | Quy tắc |
+   688→|---|---|
+   689→| BR-001 | Tên lớp mới bắt buộc; không trùng với lớp khác cùng năm học |
+   690→| BR-002 | Sao chép chỉ copy metadata lớp (tên, khối, GV chủ nhiệm, mô tả); KHÔNG copy danh sách học sinh |
+   691→| BR-003 | Năm học mới có thể khác năm học gốc |
+   692→
+   693→#### API Endpoints
+   694→
+   695→```
+   696→POST /api/classes/{sourceId}/copy
+   697→Body:
+   698→{
+   699→  "newName": "10A1 (Bản sao)",
+   700→  "yearId": "uuid"
+   701→}
+   702→
+   703→Response 201: { "id": "uuid", "name": "...", ... }
+   704→Response 400: { "error": "CLASS_NAME_DUPLICATE" }
+   705→```
+   706→
+   707→---
+   708→
+   709→### SCR-04-007: Import lớp học từ file Excel (Stepper)
+   710→
+   711→**Mô tả:** Luồng import nhiều lớp học cùng lúc từ file Excel theo quy trình 4 bước (stepper): Tải mẫu → Upload file → Preview dữ liệu → Xác nhận lưu. Mỗi bước cần hoàn thành mới được chuyển sang bước tiếp theo.
+   712→
+   713→**Actors:** Giáo viên (GV), Cán bộ quản lý (CBQL)
+   714→
+   715→**Truy cập từ:** SCR-04-001 > [📥 Import Excel]
+   716→
+   717→#### Layout – Step 1: Tải file mẫu
+   718→
+   719→```
+   720→┌─────────────────────────────────────────────────────────────────────────────┐
+   721→│ 🏠 Trang chủ > Quản lý học tập > Lớp học > Import từ Excel                  │
+   722→├─────────────────────────────────────────────────────────────────────────────┤
+   723→│                    IMPORT LỚP HỌC TỪ FILE EXCEL                              │
+   724→├─────────────────────────────────────────────────────────────────────────────┤
+   725→│                                                                             │
+   726→│  ┌──────────────────────────────────────────────────────────────────────┐   │
+   727→│  │  STEPPER                                                             │   │
+   728→│  │  ●─────────────○─────────────○─────────────○                        │   │
+   729→│  │  1.Tải mẫu   2.Upload     3.Preview     4.Xác nhận                  │   │
+   730→│  │  [active]    [inactive]   [inactive]    [inactive]                  │   │
+   731→│  └──────────────────────────────────────────────────────────────────────┘   │
+   732→│                                                                             │
+   733→│  ┌──────────────────────────────────────────────────────────────────────┐   │
+   734→│  │  BƯỚC 1: TẢI FILE MẪU NHẬP LIỆU                                     │   │
+   735→│  │                                                                      │   │
+   736→│  │  Vui lòng tải file mẫu Excel về máy, điền thông tin lớp học         │   │
+   737→│  │  theo đúng định dạng, sau đó upload lên hệ thống.                   │   │
+   738→│  │                                                                      │   │
+   739→│  │  ┌────────────────────────────────────────────────────────────────┐  │   │
+   740→│  │  │  📄 Cấu trúc file mẫu (mau_nhap_lop_hoc.xlsx)                 │  │   │
+   741→│  │  │                                                                │  │   │
+   742→│  │  │  Cột A: Tên lớp học *     (VD: 10A1)                          │  │   │
+   743→│  │  │  Cột B: Khối *            (VD: 10)                            │  │   │
+   744→│  │  │  Cột C: Năm học *         (VD: 2025-2026)                     │  │   │
+   745→│  │  │  Cột D: Mã GV chủ nhiệm   (VD: GV001) – tùy chọn             │  │   │
+   746→│  │  │  Cột E: Mô tả             – tùy chọn                          │  │   │
+   747→│  │  └────────────────────────────────────────────────────────────────┘  │   │
+   748→│  │                                                                      │   │
+   749→│  │                  [⬇ Tải file mẫu (mau_lop_hoc.xlsx)]               │   │
+   750→│  │                                                                      │   │
+   751→│  └──────────────────────────────────────────────────────────────────────┘   │
+   752→│                                                                             │
+   753→│                 [Hủy]                            [Tiếp theo →]              │
+   754→└─────────────────────────────────────────────────────────────────────────────┘
+   755→```
+   756→
+   757→#### Layout – Step 2: Upload file
+   758→
+   759→```
+   760→┌─────────────────────────────────────────────────────────────────────────────┐
+   761→│  ●─────────────●─────────────○─────────────○                                │
+   762→│  1.Tải mẫu   2.Upload     3.Preview     4.Xác nhận                          │
+   763→│  [done]      [active]     [inactive]    [inactive]                          │
+   764→├─────────────────────────────────────────────────────────────────────────────┤
+   765→│  BƯỚC 2: UPLOAD FILE EXCEL                                                   │
+   766→│                                                                             │
+   767→│  ┌──────────────────────────────────────────────────────────────────────┐   │
+   768→│  │                                                                      │   │
+   769→│  │         ┌─────────────────────────────────────────────┐             │   │
+   770→│  │         │                                             │             │   │
+   771→│  │         │        📁                                   │             │   │
+   772→│  │         │   Kéo thả file vào đây                      │             │   │
+   773→│  │         │        hoặc                                 │             │   │
+   774→│  │         │   [Chọn file từ máy tính]                   │             │   │
+   775→│  │         │                                             │             │   │
+   776→│  │         │   Chỉ hỗ trợ: .xlsx, .xls                   │             │   │
+   777→│  │         │   Dung lượng tối đa: 5 MB                   │             │   │
+   778→│  │         └─────────────────────────────────────────────┘             │   │
+   779→│  │                                                                      │   │
+   780→│  │   Trạng thái sau khi chọn file:                                      │   │
+   781→│  │   ✅ danh_sach_lop_2026.xlsx (128 KB)  [× Xóa]                       │   │
+   782→│  │                                                                      │   │
+   783→│  └──────────────────────────────────────────────────────────────────────┘   │
+   784→│                                                                             │
+   785→│              [← Quay lại]                    [Tiếp theo →]                  │
+   786→└─────────────────────────────────────────────────────────────────────────────┘
+   787→```
+   788→
+   789→#### Layout – Step 3: Preview dữ liệu
+   790→
+   791→```
+   792→┌─────────────────────────────────────────────────────────────────────────────┐
+   793→│  ●─────────────●─────────────●─────────────○                                │
+   794→│  1.Tải mẫu   2.Upload     3.Preview     4.Xác nhận                          │
+   795→│  [done]      [done]       [active]      [inactive]                          │
+   796→├─────────────────────────────────────────────────────────────────────────────┤
+   797→│  BƯỚC 3: XEM TRƯỚC DỮ LIỆU                                                   │
+   798→│                                                                             │
+   799→│  ┌──────────────────────────────────────────────────────────────────────┐   │
+   800→│  │  Tổng: 12 dòng dữ liệu  |  ✅ Hợp lệ: 10  |  ❌ Lỗi: 2            │   │
+   801→│  ├──────┬──────────┬───────┬───────────┬──────────────┬─────────────────┤   │
+   802→│  │ STT  │ Tên lớp  │ Khối  │  Năm học  │ GV chủ nhiệm │ Trạng thái      │   │
+   803→│  ├──────┼──────────┼───────┼───────────┼──────────────┼─────────────────┤   │
+   804→│  │  1   │ 10A1     │  10   │ 2025-2026 │ Nguyễn V. An │ ✅ Hợp lệ       │   │
+   805→│  ├──────┼──────────┼───────┼───────────┼──────────────┼─────────────────┤   │
+   806→│  │  2   │ 10A2     │  10   │ 2025-2026 │              │ ✅ Hợp lệ       │   │
+   807→│  ├──────┼──────────┼───────┼───────────┼──────────────┼─────────────────┤   │
+   808→│  │  3   │          │  10   │ 2025-2026 │              │ ❌ Thiếu tên lớp │   │
+   809→│  ├──────┼──────────┼───────┼───────────┼──────────────┼─────────────────┤   │
+   810→│  │  4   │ 10A1     │  10   │ 2025-2026 │              │ ❌ Trùng tên lớp │   │
+   811→│  ├──────┼──────────┼───────┼───────────┼──────────────┼─────────────────┤   │
+   812→│  │  ...                                                                 │   │
+   813→│  └──────────────────────────────────────────────────────────────────────┘   │
+   814→│                                                                             │
+   815→│  ⚠ Có 2 dòng lỗi. Chỉ các dòng hợp lệ mới được nhập vào hệ thống.         │
+   816→│    Bạn có thể tiếp tục để nhập 10 dòng hợp lệ.                              │
+   817→│                                                                             │
+   818→│              [← Quay lại]                    [Tiếp theo →]                  │
+   819→└─────────────────────────────────────────────────────────────────────────────┘
+   820→```
+   821→
+   822→#### Layout – Step 4: Xác nhận lưu
+   823→
+   824→```
+   825→┌─────────────────────────────────────────────────────────────────────────────┐
+   826→│  ●─────────────●─────────────●─────────────●                                │
+   827→│  1.Tải mẫu   2.Upload     3.Preview     4.Xác nhận                          │
+   828→│  [done]      [done]       [done]        [active]                            │
+   829→├─────────────────────────────────────────────────────────────────────────────┤
+   830→│  BƯỚC 4: XÁC NHẬN NHẬP DỮ LIỆU                                               │
+   831→│                                                                             │
+   832→│  ┌──────────────────────────────────────────────────────────────────────┐   │
+   833→│  │  Tóm tắt import:                                                     │   │
+   834→│  │                                                                      │   │
+   835→│  │     Tổng dòng dữ liệu trong file:    12                              │   │
+   836→│  │     ✅ Dòng sẽ được nhập:            10                              │   │
+   837→│  │     ❌ Dòng bị bỏ qua (lỗi):         2                              │   │
+   838→│  │                                                                      │   │
+   839→│  │  ℹ Sau khi xác nhận, 10 lớp học mới sẽ được tạo trong hệ thống.    │   │
+   840→│  └──────────────────────────────────────────────────────────────────────┘   │
+   841→│                                                                             │
+   842→│              [← Quay lại]            [💾 Xác nhận nhập dữ liệu]             │
+   843→│                                                                             │
+   844→│   ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─                                       │
+   845→│   Sau khi nhập thành công:                                                  │
+   846→│                                                                             │
+   847→│   ✅  Nhập dữ liệu thành công!                                              │
+   848→│      Đã tạo 10 lớp học mới.                                                 │
+   849→│                                                                             │
+   850→│                          [Về danh sách lớp học]                             │
+   851→└─────────────────────────────────────────────────────────────────────────────┘
+   852→```
+   853→
+   854→#### Components
+   855→
+   856→| Component | Loại | Ghi chú |
+   857→|---|---|---|
+   858→| Stepper (4 bước) | Stepper | Trạng thái: inactive / active / done / error |
+   859→| Button "Tải file mẫu" | Download Button | GET /api/classes/import/template |
+   860→| Bảng cấu trúc file mẫu | Info Table | Hiển thị tên cột, kiểu dữ liệu, bắt buộc |
+   861→| Dropzone upload | Drag-and-drop | Chỉ nhận .xlsx, .xls; max 5MB |
+   862→| Button "Chọn file" | Button | Trigger input[type=file] |
+   863→| Trạng thái file đã chọn | File preview | Tên file, dung lượng, [× Xóa] |
+   864→| Preview table | Table | Cột STT, Tên lớp, Khối, Năm học, GV, Trạng thái |
+   865→| Badge trạng thái | Badge | ✅ Hợp lệ (green) / ❌ + lý do lỗi (red) |
+   866→| Tóm tắt import | Summary card | Tổng / sẽ nhập / bỏ qua |
+   867→| Button "Tiếp theo" | Button (primary) | Chuyển bước; disabled khi chưa đủ điều kiện |
+   868→| Button "Quay lại" | Button (ghost) | Về bước trước |
+   869→| Button "Hủy" | Button | → SCR-04-001 |
+   870→| Success state | Success block | Hiển thị sau khi lưu xong |
+   871→
+   872→#### Flow điều hướng
+   873→
+   874→- **Step 1 [Tải file mẫu]** → Download file .xlsx
+   875→- **Step 1 [Tiếp theo →]** → Step 2
+   876→- **Step 2 [Upload file]** → Parse file, chuyển Step 3
+   877→- **Step 3 [Tiếp theo →]** → Step 4 (summary)
+   878→- **Step 4 [Xác nhận nhập]** → POST /api/classes/import → Hiển thị kết quả
+   879→- **[Về danh sách lớp học]** → SCR-04-001
+   880→- **[Hủy]** (bất kỳ step) → SCR-04-001
+   881→
+   882→#### Business Rules
+   883→
+   884→| # | Quy tắc |
+   885→|---|---|
+   886→| BR-001 | Chỉ chấp nhận file .xlsx / .xls; dung lượng tối đa 5 MB |
+   887→| BR-002 | Dòng thiếu Tên lớp / Khối / Năm học → đánh dấu lỗi, bỏ qua khi nhập |
+   888→| BR-003 | Dòng trùng tên lớp trong cùng năm học → đánh dấu lỗi |
+   889→| BR-004 | Mã GV chủ nhiệm không tồn tại → dòng vẫn hợp lệ nhưng cột GV = null, cảnh báo |
+   890→| BR-005 | Chỉ nhập các dòng hợp lệ; dòng lỗi bị bỏ qua (không rollback toàn bộ) |
+   891→| BR-006 | Nếu tất cả dòng đều lỗi → không cho chuyển sang Step 4 |
+   892→
+   893→#### API Endpoints
+   894→
+   895→```
+   896→GET  /api/classes/import/template          → Download file .xlsx mẫu
+   897→
+   898→POST /api/classes/import/preview
+   899→Body: FormData { file: .xlsx }
+   900→Response:
+   901→{
+   902→  "total": 12,
+   903→  "valid": 10,
+   904→  "errors": [
+   905→    { "row": 3, "error": "MISSING_NAME" },
+   906→    { "row": 4, "error": "DUPLICATE_NAME" }
+   907→  ],
+   908→  "preview": [...]
+   909→}
+   910→
+   911→POST /api/classes/import/confirm
+   912→Body: FormData { file: .xlsx }
+   913→Response:
+   914→{
+   915→  "imported": 10,
+   916→  "skipped": 2,
+   917→  "classes": [...]
+   918→}
+   919→```
+   920→
+   921→---
+   922→
+   923→## Phần B: Quản lý học sinh trong lớp
+   924→
+   925→---
+   926→
+   927→### SCR-04-010: Danh sách học sinh trong lớp
+   928→
+   929→**Mô tả:** Màn hình chi tiết của một lớp học, hiển thị danh sách học sinh thuộc lớp đó. Hỗ trợ tìm kiếm theo từ khóa, lọc theo trạng thái duyệt và trạng thái học, phân trang. Là điểm xuất phát cho các thao tác quản lý học sinh trong lớp.
+   930→
+   931→**Actors:** Giáo viên (GV), Cán bộ quản lý (CBQL)
+   932→
+   933→**Truy cập từ:** SCR-04-001 > Click tên lớp
+   934→
+   935→#### Layout
+   936→
+   937→```
+   938→┌─────────────────────────────────────────────────────────────────────────────┐
+   939→│ 🏠 Trang chủ > Quản lý học tập > Lớp học > 10A1 – Danh sách học sinh        │
+   940→├─────────────────────────────────────────────────────────────────────────────┤
+   941→│                                                                             │
+   942→│  ┌──────────────────────────────────────────────────────────────────────┐   │
+   943→│  │  THÔNG TIN LỚP                                                       │   │
+   944→│  │  Lớp: 10A1  |  Khối: 10  |  Năm học: 2025-2026                      │   │
+   945→│  │  GV chủ nhiệm: Nguyễn Văn An  |  Sĩ số hiện tại: 35 học sinh        │   │
+   946→│  └──────────────────────────────────────────────────────────────────────┘   │
+   947→│                                                                             │
+   948→│  ┌──────────────────────────────────────────────────────────────────────┐   │
+   949→│  │ TOOLBAR                                                              │   │
+   950→│  │  [+ Thêm nhanh HS]  [+ Thêm mới từ hệ thống]  [📥 Import Excel]    │   │
+   951→│  │  [✅ Duyệt/Bỏ duyệt]                                                │   │
+   952→│  └──────────────────────────────────────────────────────────────────────┘   │
+   953→│                                                                             │
+   954→│  ┌──────────────────────────────────────────────────────────────────────┐   │
+   955→│  │ BỘ LỌC & TÌM KIẾM                                                    │   │
+   956→│  │                                                                      │   │
+   957→│  │  TT Duyệt: [Tất cả  ▼]    TT Học: [Tất cả  ▼]                      │   │
+   958→│  │                                                                      │   │
+   959→│  │  🔍 [Nhập tên, mã học sinh...           ] [Tìm kiếm] [Đặt lại]     │   │
+   960→│  └──────────────────────────────────────────────────────────────────────┘   │
+   961→│                                                                             │
+   962→│  ┌──────────────────────────────────────────────────────────────────────┐   │
+   963→│  │ DANH SÁCH HỌC SINH                         Tổng: 35 học sinh         │   │
+   964→│  ├───┬──────┬────────────────┬──────────┬──────────────┬──────────┬─────┤   │
+   965→│  │ ☐ │ STT  │  Họ và tên     │ Mã HS    │  TT Duyệt    │  TT Học  │Xóa  │   │
+   966→│  ├───┼──────┼────────────────┼──────────┼──────────────┼──────────┼─────┤   │
+   967→│  │ ☐ │  1   │ Nguyễn A       │ HS001    │ ✅ Đã duyệt  │ Đang học │ 🗑️  │   │
+   968→│  ├───┼──────┼────────────────┼──────────┼──────────────┼──────────┼─────┤   │
+   969→│  │ ☐ │  2   │ Trần B         │ HS002    │ ⏳ Chờ duyệt │ Đang học │ 🗑️  │   │
+   970→│  ├───┼──────┼────────────────┼──────────┼──────────────┼──────────┼─────┤   │
+   971→│  │ ☐ │  3   │ Lê C           │ HS003    │ ✅ Đã duyệt  │ Nghỉ học │ 🗑️  │   │
+   972→│  ├───┼──────┼────────────────┼──────────┼──────────────┼──────────┼─────┤   │
+   973→│  │ ☐ │  4   │ Phạm D         │ HS004    │ ✅ Đã duyệt  │ Đang học │ 🗑️  │   │
+   974→│  ├───┼──────┼────────────────┼──────────┼──────────────┼──────────┼─────┤   │
+   975→│  │  ...                                                                 │   │
+   976→│  ├───┴──────┴────────────────┴──────────┴──────────────┴──────────┴─────┤   │
+   977→│  │  Hiển thị 1–10 / 35 bản ghi          [10 ▼] bản ghi/trang            │   │
+   978→│  │                         [◀ Trước]  1  2  3  4  [Sau ▶]              │   │
+   979→│  └──────────────────────────────────────────────────────────────────────┘   │
+   980→│                                                                             │
+   981→│  [← Quay lại danh sách lớp]                                                 │
+   982→└─────────────────────────────────────────────────────────────────────────────┘
+   983→```
+   984→
+   985→#### Components
+   986→
+   987→| Component | Loại | Ghi chú |
+   988→|---|---|---|
+   989→| Breadcrumb | Navigation | ... > 10A1 > Danh sách học sinh |
+   990→| Card thông tin lớp | Info card | Tên lớp, khối, năm học, GV, sĩ số |
+   991→| Button "Thêm nhanh HS" | Button (primary) | Quyền: thêm HS; → SCR-04-011 |
+   992→| Button "Thêm mới từ hệ thống" | Button (secondary) | → SCR-04-012 |
+   993→| Button "Import Excel" | Button (secondary) | → SCR-04-013 |
+   994→| Button "Duyệt/Bỏ duyệt" | Button (outline) | → SCR-04-015 |
+   995→| Dropdown "TT Duyệt" | Filter Select | Tất cả / Đã duyệt / Chờ duyệt |
+   996→| Dropdown "TT Học" | Filter Select | Tất cả / Đang học / Nghỉ học / Hoàn thành |
+   997→| Input tìm kiếm | Search Input | Tìm theo tên, mã học sinh; debounce 300ms |
+   998→| Checkbox chọn tất cả | Checkbox | Ở header table |
+   999→| Checkbox từng hàng | Checkbox | Chọn HS cho bulk delete |
+  1000→| Cột "TT Duyệt" | Badge | ✅ Đã duyệt (green) / ⏳ Chờ duyệt (orange) |
+  1001→| Cột "TT Học" | Badge | Đang học / Nghỉ học / Hoàn thành |
+  1002→| Nút 🗑️ xóa hàng | Icon Button | → SCR-04-014 |
+  1003→| Phân trang | Pagination | Tổng, trang hiện tại |
+  1004→| Dropdown bản ghi/trang | Select | 10, 20, 50, 100 |
+  1005→| Button "← Quay lại" | Button (ghost) | → SCR-04-001 |
+  1006→
+  1007→#### Flow điều hướng
+  1008→
+  1009→- **[+ Thêm nhanh HS]** → SCR-04-011
+  1010→- **[+ Thêm mới từ hệ thống]** → SCR-04-012
+  1011→- **[📥 Import Excel]** → SCR-04-013
+  1012→- **[✅ Duyệt/Bỏ duyệt]** → SCR-04-015
+  1013→- **[🗑️ Xóa HS]** → SCR-04-014
+  1014→- **[← Quay lại]** → SCR-04-001
+  1015→- **Thay đổi filter/trang** → Reload danh sách (giữ nguyên filter)
+  1016→
+  1017→#### Business Rules
+  1018→
+  1019→| # | Quy tắc |
+  1020→|---|---|
+  1021→| BR-001 | Danh sách học sinh thuộc đúng lớp đang xem; không hiển thị HS lớp khác |
+  1022→| BR-002 | Tìm kiếm theo tên (họ và tên) hoặc mã học sinh (ILIKE) |
+  1023→| BR-003 | Filter trạng thái duyệt: Tất cả / Đã duyệt / Chờ duyệt |
+  1024→| BR-004 | Filter trạng thái học: Tất cả / Đang học / Nghỉ học / Hoàn thành |
+  1025→| BR-005 | Phân trang mặc định 10/trang; tùy chọn: 10, 20, 50, 100 |
+  1026→| BR-006 | GV chủ nhiệm chỉ xem được lớp mình; CBQL xem tất cả |
+  1027→
+  1028→#### API Endpoints
+  1029→
+  1030→```
+  1031→GET /api/classes/{classId}/students
+  1032→    ?keyword={string}
+  1033→    &approvalStatus={approved|pending|all}
+  1034→    &studyStatus={studying|on_leave|completed|all}
+  1035→    &page={number}
+  1036→    &size={number}
+  1037→
+  1038→Response:
+  1039→{
+  1040→  "classInfo": { "id", "name", "grade", "year", "homeroomTeacher", "studentCount" },
+  1041→  "data": [
+  1042→    {
+  1043→      "id": "uuid",
+  1044→      "studentCode": "HS001",
+  1045→      "fullName": "Nguyễn A",
+  1046→      "approvalStatus": "approved",
+  1047→      "studyStatus": "studying"
+  1048→    }
+  1049→  ],
+  1050→  "total": 35,
+  1051→  "page": 1,
+  1052→  "size": 10
+  1053→}
+  1054→```
+  1055→
+  1056→---
+  1057→
+  1058→### SCR-04-011: Thêm nhanh học sinh từ hệ thống
+  1059→
+  1060→**Mô tả:** Màn hình/Panel cho phép chọn nhanh một hoặc nhiều học sinh từ danh sách có sẵn trong hệ thống (chưa thuộc lớp hiện tại) để thêm vào lớp. Không cần nhập form chi tiết.
+  1061→
+  1062→**Actors:** Giáo viên (GV), Cán bộ quản lý (CBQL)
+  1063→
+  1064→**Truy cập từ:** SCR-04-010 > [+ Thêm nhanh HS]
+  1065→
+  1066→#### Layout
+  1067→
+  1068→```
+  1069→┌─────────────────────────────────────────────────────────────────────────────┐
+  1070→│ 🏠 > Lớp học > 10A1 > Thêm nhanh học sinh                                   │
+  1071→├─────────────────────────────────────────────────────────────────────────────┤
+  1072→│                   THÊM NHANH HỌC SINH VÀO LỚP 10A1                          │
+  1073→├─────────────────────────────────────────────────────────────────────────────┤
+  1074→│                                                                             │
+  1075→│  ┌──────────────────────────────────────────────────────────────────────┐   │
+  1076→│  │  🔍 [Tìm học sinh theo tên hoặc mã HS...          ] [Tìm kiếm]      │   │
+  1077→│  └──────────────────────────────────────────────────────────────────────┘   │
+  1078→│                                                                             │
+  1079→│  ┌─────────────────────────────────────┐  ┌────────────────────────────┐   │
+  1080→│  │  DANH SÁCH HỌC SINH TRONG HỆ THỐNG  │  │  ĐÃ CHỌN (3 học sinh)     │   │
+  1081→│  │  (chưa thuộc lớp 10A1)              │  │                            │   │
+  1082→│  │                                     │  │  ┌──────────────────────┐  │   │
+  1083→│  │  ☐  Nguyễn Văn X  –  HS101          │  │  │ Nguyễn Thị Y  HS201 │  │   │
+  1084→│  │  ☐  Trần Thị Y    –  HS102          │  │  │                  [×] │  │   │
+  1085→│  │  ☑  Nguyễn Thị Y  –  HS201 ←chọn   │  │  └──────────────────────┘  │   │
+  1086→│  │  ☑  Lê Văn Z      –  HS202 ←chọn   │  │  ┌──────────────────────┐  │   │
+  1087→│  │  ☑  Phạm Thị W    –  HS203 ←chọn   │  │  │ Lê Văn Z      HS202 │  │   │
+  1088→│  │  ☐  Hoàng Văn T   –  HS301          │  │  │                  [×] │  │   │
+  1089→│  │  ...                                │  │  └──────────────────────┘  │   │
+  1090→│  │                                     │  │  ┌──────────────────────┐  │   │
+  1091→│  │  Hiển thị 1-6 / 120 bản ghi         │  │  │ Phạm Thị W    HS203 │  │   │
+  1092→│  │  [◀]  1  2  3  ...  [▶]            │  │  │                  [×] │  │   │
+  1093→│  └─────────────────────────────────────┘  │  └──────────────────────┘  │   │
+  1094→│                                           │                            │   │
+  1095→│                                           │  [Xóa tất cả]              │   │
+  1096→│                                           └────────────────────────────┘   │
+  1097→│                                                                             │
+  1098→│              [Hủy]                    [💾 Thêm 3 học sinh vào lớp]          │
+  1099→│                                                                             │
+  1100→└─────────────────────────────────────────────────────────────────────────────┘
+  1101→```
+  1102→
+  1103→#### Components
+  1104→
+  1105→| Component | Loại | Ghi chú |
+  1106→|---|---|---|
+  1107→| Breadcrumb | Navigation | ... > Thêm nhanh học sinh |
+  1108→| Search input | Text Input | Tìm theo tên / mã HS; debounce 300ms |
+  1109→| Danh sách HS bên trái | Checkbox List | Chỉ hiển thị HS chưa thuộc lớp hiện tại; phân trang |
+  1110→| Checkbox từng hàng | Checkbox | Click để chọn/bỏ chọn HS |
+  1111→| Panel "Đã chọn" bên phải | Tag List / Chip List | Danh sách HS đã chọn; [×] để xóa từng người |
+  1112→| Button "Xóa tất cả" | Button (ghost, red) | Xóa toàn bộ danh sách đã chọn |
+  1113→| Badge số đã chọn | Badge | Hiển thị số lượng HS đã chọn ở header panel |
+  1114→| Phân trang (trái) | Pagination | Phân trang danh sách HS hệ thống |
+  1115→| Button "Hủy" | Button (ghost) | → SCR-04-010 |
+  1116→| Button "Thêm N học sinh" | Button (primary) | N = số HS đã chọn; disabled khi = 0 |
+  1117→| Toast thành công | Toast | "Đã thêm 3 học sinh vào lớp 10A1" |
+  1118→
+  1119→#### Flow điều hướng
+  1120→
+  1121→- **[Hủy]** → SCR-04-010
+  1122→- **[Thêm N học sinh] – chưa chọn ai** → Button disabled
+  1123→- **[Thêm N học sinh] – thành công** → Toast → SCR-04-010 (reload danh sách)
+  1124→- **[×] trên tag HS đã chọn** → Bỏ chọn HS đó, tích checkbox bên trái = unchecked
+  1125→
+  1126→#### Business Rules
+  1127→
+  1128→| # | Quy tắc |
+  1129→|---|---|
+  1130→| BR-001 | Chỉ hiển thị HS chưa thuộc lớp đang xem |
+  1131→| BR-002 | Cho phép chọn nhiều HS cùng lúc |
+  1132→| BR-003 | Button "Thêm" disabled khi chưa chọn HS nào |
+  1133→| BR-004 | Sau khi thêm thành công → cập nhật sĩ số lớp |
+  1134→
+  1135→#### API Endpoints
+  1136→
+  1137→```
+  1138→GET /api/students/available-for-class/{classId}
+  1139→    ?keyword={string}&page={n}&size={n}
+  1140→    → Danh sách HS chưa thuộc lớp classId
+  1141→
+  1142→POST /api/classes/{classId}/students/bulk-add
+  1143→Body: { "studentIds": ["uuid1", "uuid2", "uuid3"] }
+  1144→Response 200: { "added": 3, "students": [...] }
+  1145→```
+  1146→
+  1147→---
+  1148→
+  1149→### SCR-04-012: Thêm mới học sinh từ hệ thống (Form tìm kiếm + chọn)
+  1150→
+  1151→**Mô tả:** Màn hình tìm kiếm đầy đủ hơn để chọn học sinh từ toàn bộ danh sách hệ thống và thêm vào lớp. Hỗ trợ tìm kiếm nâng cao, xem chi tiết HS trước khi thêm, phân trang, tùy chọn số bản ghi/trang.
+  1152→
+  1153→**Actors:** Giáo viên (GV), Cán bộ quản lý (CBQL)
+  1154→
+  1155→**Truy cập từ:** SCR-04-010 > [+ Thêm mới từ hệ thống]
+  1156→
+  1157→#### Layout
+  1158→
+  1159→```
+  1160→┌─────────────────────────────────────────────────────────────────────────────┐
+  1161→│ 🏠 > Lớp học > 10A1 > Thêm mới học sinh từ hệ thống                         │
+  1162→├─────────────────────────────────────────────────────────────────────────────┤
+  1163→│              THÊM MỚI HỌC SINH TỪ HỆ THỐNG VÀO LỚP 10A1                     │
+  1164→├─────────────────────────────────────────────────────────────────────────────┤
+  1165→│                                                                             │
+  1166→│  ┌──────────────────────────────────────────────────────────────────────┐   │
+  1167→│  │  TÌM KIẾM HỌC SINH                                                   │   │
+  1168→│  │                                                                      │   │
+  1169→│  │  🔍 [Nhập tên hoặc mã học sinh...              ] [Tìm kiếm]         │   │
+  1170→│  │                                                                      │   │
+  1171→│  │  Lớp hiện tại: [Tất cả ▼]   Trạng thái: [Tất cả ▼]                 │   │
+  1172→│  └──────────────────────────────────────────────────────────────────────┘   │
+  1173→│                                                                             │
+  1174→│  ┌──────────────────────────────────────────────────────────────────────┐   │
+  1175→│  │  KẾT QUẢ TÌM KIẾM                        Tổng: 120 học sinh         │   │
+  1176→│  ├───┬───────────────────┬──────────┬────────────────┬──────────────────┤   │
+  1177→│  │ ☐ │  Họ và tên        │ Mã HS    │ Lớp hiện tại   │ Trạng thái       │   │
+  1178→│  ├───┼───────────────────┼──────────┼────────────────┼──────────────────┤   │
+  1179→│  │ ☐ │ Nguyễn Văn X      │ HS101    │ Chưa có lớp    │ Đang học         │   │
+  1180→│  ├───┼───────────────────┼──────────┼────────────────┼──────────────────┤   │
+  1181→│  │ ☐ │ Trần Thị Y        │ HS102    │ 10B1           │ Đang học         │   │
+  1182→│  ├───┼───────────────────┼──────────┼────────────────┼──────────────────┤   │
+  1183→│  │ ☑ │ Lê Văn Z          │ HS103    │ Chưa có lớp    │ Đang học  ←chọn │   │
+  1184→│  ├───┼───────────────────┼──────────┼────────────────┼──────────────────┤   │
+  1185→│  │ ...                                                                  │   │
+  1186→│  ├───┴───────────────────┴──────────┴────────────────┴──────────────────┤   │
+  1187→│  │  Hiển thị 1–10 / 120  [10 ▼]/trang   [◀]  1  2  3  4  5  [▶]       │   │
+  1188→│  └──────────────────────────────────────────────────────────────────────┘   │
+  1189→│                                                                             │
+  1190→│  Đã chọn: 1 học sinh                                                        │
+  1191→│  [Lê Văn Z – HS103 ×]                                                       │
+  1192→│                                                                             │
+  1193→│              [Hủy]                   [💾 Thêm 1 học sinh vào lớp]           │
+  1194→└─────────────────────────────────────────────────────────────────────────────┘
+  1195→```
+  1196→
+  1197→#### Components
+  1198→
+  1199→| Component | Loại | Ghi chú |
+  1200→|---|---|---|
+  1201→| Breadcrumb | Navigation | ... > Thêm mới học sinh |
+  1202→| Input tìm kiếm | Search Input | Tên / mã HS |
+  1203→| Dropdown "Lớp hiện tại" | Filter Select | Lọc theo lớp HS đang học (để biết HS có lớp chưa) |
+  1204→| Dropdown "Trạng thái" | Filter Select | Đang học / Nghỉ học / Tất cả |
+  1205→| Checkbox chọn tất cả | Checkbox | Ở header table |
+  1206→| Checkbox từng hàng | Checkbox | Chọn HS |
+  1207→| Cột "Lớp hiện tại" | Text | "Chưa có lớp" nếu HS chưa trong lớp nào |
+  1208→| Phân trang | Pagination | Cùng chức năng SCR-04-010 |
+  1209→| Dropdown bản ghi/trang | Select | 10, 20, 50, 100 |
+  1210→| Chip bar "Đã chọn" | Tag/Chip | Tên HS + [×]; hiện ở dưới bảng |
+  1211→| Label "Đã chọn: N HS" | Text | Đếm số đã chọn |
+  1212→| Button "Hủy" | Button (ghost) | → SCR-04-010 |
+  1213→| Button "Thêm N học sinh" | Button (primary) | disabled khi N = 0 |
+  1214→
+  1215→#### Flow điều hướng
+  1216→
+  1217→- **[Hủy]** → SCR-04-010
+  1218→- **[Thêm N học sinh] – thành công** → Toast → SCR-04-010
+  1219→
+  1220→#### Business Rules
+  1221→
+  1222→| # | Quy tắc |
+  1223→|---|---|
+  1224→| BR-001 | Hiển thị tất cả HS trong hệ thống (kể cả HS đã có lớp khác) |
+  1225→| BR-002 | Cột "Lớp hiện tại" giúp người dùng biết HS có thuộc lớp khác không |
+  1226→| BR-003 | Cho phép thêm HS đã có lớp khác (một HS có thể học nhiều lớp) |
+  1227→| BR-004 | Không cho thêm HS đã có trong lớp hiện tại |
+  1228→| BR-005 | Button "Thêm" disabled khi chưa chọn ai |
+  1229→
+  1230→#### API Endpoints
+  1231→
+  1232→```
+  1233→GET /api/students
+  1234→    ?keyword={string}
+  1235→    &currentClassId={uuid}
+  1236→    &status={studying|on_leave|all}
+  1237→    &page={n}&size={n}
+  1238→    → Danh sách tất cả HS hệ thống
+  1239→
+  1240→POST /api/classes/{classId}/students/bulk-add
+  1241→Body: { "studentIds": [...] }
+  1242→```
+  1243→
+  1244→---
+  1245→
+  1246→### SCR-04-013: Import học sinh từ Excel (Stepper)
+  1247→
+  1248→**Mô tả:** Luồng import danh sách học sinh vào một lớp cụ thể từ file Excel theo quy trình 4 bước (stepper), tương tự SCR-04-007 nhưng dành cho học sinh trong lớp.
+  1249→
+  1250→**Actors:** Giáo viên (GV), Cán bộ quản lý (CBQL)
+  1251→
+  1252→**Truy cập từ:** SCR-04-010 > [📥 Import Excel]
+  1253→
+  1254→#### Layout – Tổng quan Stepper
+  1255→
+  1256→```
+  1257→┌─────────────────────────────────────────────────────────────────────────────┐
+  1258→│ 🏠 > Lớp học > 10A1 > Import học sinh từ Excel                               │
+  1259→├─────────────────────────────────────────────────────────────────────────────┤
+  1260→│              IMPORT HỌC SINH VÀO LỚP 10A1 TỪ FILE EXCEL                     │
+  1261→├─────────────────────────────────────────────────────────────────────────────┤
+  1262→│                                                                             │
+  1263→│  ●─────────────○─────────────○─────────────○                                │
+  1264→│  1.Tải mẫu   2.Upload     3.Preview     4.Xác nhận                          │
+  1265→│                                                                             │
+  1266→├── BƯỚC 1: TẢI FILE MẪU ───────────────────────────────────────────────────┤
+  1267→│  ┌────────────────────────────────────────────────────────────────────────┐ │
+  1268→│  │  Cấu trúc file mẫu (mau_nhap_hoc_sinh.xlsx):                          │ │
+  1269→│  │  Cột A: Mã học sinh *    (VD: HS001)                                  │ │
+  1270→│  │  Cột B: Họ và tên *      (VD: Nguyễn Văn A)                           │ │
+  1271→│  │  Cột C: Ngày sinh        (VD: 01/01/2010) – tùy chọn                  │ │
+  1272→│  │  Cột D: Giới tính        (VD: Nam/Nữ)    – tùy chọn                   │ │
+  1273→│  │  Cột E: Email            – tùy chọn                                   │ │
+  1274→│  └────────────────────────────────────────────────────────────────────────┘ │
+  1275→│                  [⬇ Tải file mẫu học sinh]                                   │
+  1276→│                                                                             │
+  1277→├── BƯỚC 2: UPLOAD FILE ────────────────────────────────────────────────────┤
+  1278→│  ┌─────────────────────────────────────────────────────────────────────────┐│
+  1279→│  │     📁  Kéo thả file vào đây hoặc [Chọn file từ máy tính]              ││
+  1280→│  │         Chỉ hỗ trợ: .xlsx, .xls  |  Max: 5 MB                          ││
+  1281→│  └─────────────────────────────────────────────────────────────────────────┘│
+  1282→│                                                                             │
+  1283→├── BƯỚC 3: PREVIEW ────────────────────────────────────────────────────────┤
+  1284→│  ┌──────┬─────────────┬──────────┬────────────┬──────────┬─────────────────┐│
+  1285→│  │ STT  │ Mã HS       │ Họ tên   │ Ngày sinh  │Giới tính │ Trạng thái      ││
+  1286→│  ├──────┼─────────────┼──────────┼────────────┼──────────┼─────────────────┤│
+  1287→│  │  1   │ HS101       │ Ng. A    │ 01/01/2010 │ Nam      │ ✅ Hợp lệ       ││
+  1288→│  │  2   │             │ Trần B   │            │ Nữ       │ ❌ Thiếu mã HS  ││
+  1289→│  │  3   │ HS001       │ Lê C     │ 05/05/2010 │ Nam      │ ❌ Mã HS đã tồn ││
+  1290→│  └──────┴─────────────┴──────────┴────────────┴──────────┴─────────────────┘│
+  1291→│  Tổng: 20  |  ✅ Hợp lệ: 18  |  ❌ Lỗi: 2                                  │
+  1292→│                                                                             │
+  1293→├── BƯỚC 4: XÁC NHẬN ───────────────────────────────────────────────────────┤
+  1294→│  Sẽ thêm 18 học sinh vào lớp 10A1.                                          │
+  1295→│  2 dòng lỗi sẽ bị bỏ qua.                                                   │
+  1296→│                                                                             │
+  1297→│              [← Quay lại]            [💾 Xác nhận nhập dữ liệu]             │
+  1298→└─────────────────────────────────────────────────────────────────────────────┘
+  1299→```
+  1300→
+  1301→#### Components
+  1302→
+  1303→| Component | Loại | Ghi chú |
+  1304→|---|---|---|
+  1305→| Stepper (4 bước) | Stepper | Giống SCR-04-007 |
+  1306→| Button "Tải file mẫu HS" | Download Button | File .xlsx mẫu học sinh |
+  1307→| Dropzone | Drag-and-drop | .xlsx/.xls; max 5MB |
+  1308→| Preview table | Table | STT, Mã HS, Họ tên, Ngày sinh, Giới tính, Trạng thái |
+  1309→| Badge trạng thái dòng | Badge | ✅ Hợp lệ / ❌ + lý do lỗi |
+  1310→| Summary card | Card | Tổng / sẽ nhập / bỏ qua |
+  1311→| Nút điều hướng Stepper | Buttons | Tiếp theo / Quay lại / Hủy |
+  1312→| Toast thành công | Toast | "Đã thêm 18 học sinh vào lớp 10A1" |
+  1313→
+  1314→#### Flow điều hướng
+  1315→
+  1316→- Giống SCR-04-007: Step 1 → 2 → 3 → 4 → Thành công → SCR-04-010
+  1317→- **[Hủy]** bất kỳ step → SCR-04-010
+  1318→
+  1319→#### Business Rules
+  1320→
+  1321→| # | Quy tắc |
+  1322→|---|---|
+  1323→| BR-001 | File .xlsx/.xls; max 5MB |
+  1324→| BR-002 | Bắt buộc: Mã học sinh, Họ và tên |
+  1325→| BR-003 | Mã học sinh đã tồn tại trong lớp → lỗi trùng |
+  1326→| BR-004 | Mã học sinh không tồn tại trong hệ thống → có thể tạo mới HS, hoặc báo lỗi (tùy cấu hình) |
+  1327→| BR-005 | Chỉ nhập dòng hợp lệ; dòng lỗi bỏ qua |
+  1328→
+  1329→#### API Endpoints
+  1330→
+  1331→```
+  1332→GET  /api/classes/{classId}/students/import/template
+  1333→POST /api/classes/{classId}/students/import/preview
+  1334→     Body: FormData { file }
+  1335→POST /api/classes/{classId}/students/import/confirm
+  1336→     Body: FormData { file }
+  1337→```
+  1338→
+  1339→---
+  1340→
+  1341→### SCR-04-014: Dialog xác nhận xóa học sinh khỏi lớp
+  1342→
+  1343→**Mô tả:** Dialog modal xác nhận trước khi xóa một học sinh khỏi lớp học. Hiển thị tên học sinh và cảnh báo hậu quả.
+  1344→
+  1345→**Actors:** Giáo viên (GV), Cán bộ quản lý (CBQL)
+  1346→
+  1347→**Truy cập từ:** SCR-04-010 > [🗑️ Xóa] trên hàng học sinh
+  1348→
+  1349→#### Layout
+  1350→
+  1351→```
+  1352→┌─────────────────────────────────────────────────────────────────────────────┐
+  1353→│ [Màn hình nền SCR-04-010 – mờ/blur]                                         │
+  1354→│                                                                             │
+  1355→│              ┌────────────────────────────────────────┐                    │
+  1356→│              │                                        │                    │
+  1357→│              │   🗑️  Xác nhận xóa học sinh            │                    │
+  1358→│              │   ──────────────────────────────────   │                    │
+  1359→│              │                                        │                    │
+  1360→│              │   Bạn có chắc muốn xóa học sinh        │                    │
+  1361→│              │   sau đây khỏi lớp 10A1?               │                    │
+  1362→│              │                                        │                    │
+  1363→│              │   ┌────────────────────────────────┐   │                    │
+  1364→│              │   │  Học sinh: Nguyễn Văn A        │   │                    │
+  1365→│              │   │  Mã HS: HS001                  │   │                    │
+  1366→│              │   │  Lớp: 10A1                     │   │                    │
+  1367→│              │   │  TT duyệt: ✅ Đã duyệt          │   │                    │
+  1368→│              │   └────────────────────────────────┘   │                    │
+  1369→│              │                                        │                    │
+  1370→│              │   ⚠  Lưu ý: Thao tác này chỉ xóa      │                    │
+  1371→│              │   học sinh khỏi lớp học, không xóa     │                    │
+  1372→│              │   tài khoản học sinh.                   │                    │
+  1373→│              │                                        │                    │
+  1374→│              │         [Hủy]    [🗑️ Xác nhận xóa]     │                    │
+  1375→│              │                                        │                    │
+  1376→│              └────────────────────────────────────────┘                    │
+  1377→│                                                                             │
+  1378→└─────────────────────────────────────────────────────────────────────────────┘
+  1379→```
+  1380→
+  1381→#### Components
+  1382→
+  1383→| Component | Loại | Ghi chú |
+  1384→|---|---|---|
+  1385→| Modal Overlay | Overlay | Click ngoài = Hủy |
+  1386→| Info card | Card (read-only) | Họ tên, mã HS, tên lớp, TT duyệt |
+  1387→| Warning text | Text (orange) | Chỉ xóa khỏi lớp, không xóa tài khoản |
+  1388→| Button "Hủy" | Button (ghost) | Đóng dialog |
+  1389→| Button "Xác nhận xóa" | Button (danger) | DELETE học sinh khỏi lớp |
+  1390→| Toast thành công | Toast | "Đã xóa Nguyễn Văn A khỏi lớp 10A1" |
+  1391→
+  1392→#### Flow điều hướng
+  1393→
+  1394→- **[Hủy]** / **[Click ngoài]** → Đóng dialog, ở lại SCR-04-010
+  1395→- **[Xác nhận xóa] – thành công** → Toast → Reload SCR-04-010
+  1396→
+  1397→#### Business Rules
+  1398→
+  1399→| # | Quy tắc |
+  1400→|---|---|
+  1401→| BR-001 | Xóa khỏi lớp (xóa liên kết student-class), không xóa tài khoản HS |
+  1402→| BR-002 | Sau khi xóa → cập nhật sĩ số lớp (studentCount - 1) |
+  1403→| BR-003 | Nếu HS đã có điểm danh trong lớp → cảnh báo nhưng vẫn cho xóa (admin confirm) |
+  1404→
+  1405→#### API Endpoints
+  1406→
+  1407→```
+  1408→DELETE /api/classes/{classId}/students/{studentId}
+  1409→
+  1410→Response 200: { "message": "Đã xóa học sinh khỏi lớp" }
+  1411→Response 400: { "error": "STUDENT_HAS_ATTENDANCE", "message": "..." }
+  1412→```
+  1413→
+  1414→---
+  1415→
+  1416→### SCR-04-015: Duyệt / Bỏ duyệt đăng ký lớp học
+  1417→
+  1418→**Mô tả:** Màn hình quản lý trạng thái duyệt đăng ký của học sinh trong lớp. Cho phép GV/CBQL xem danh sách học sinh cùng trạng thái duyệt, thực hiện duyệt hoặc bỏ duyệt từng học sinh hoặc hàng loạt.
+  1419→
+  1420→**Actors:** Giáo viên (GV), Cán bộ quản lý (CBQL)
+  1421→
+  1422→**Truy cập từ:** SCR-04-010 > [✅ Duyệt/Bỏ duyệt]
+  1423→
+  1424→#### Layout
+  1425→
+  1426→```
+  1427→┌─────────────────────────────────────────────────────────────────────────────┐
+  1428→│ 🏠 > Lớp học > 10A1 > Duyệt đăng ký lớp học                                 │
+  1429→├─────────────────────────────────────────────────────────────────────────────┤
+  1430→│                DUYỆT / BỎ DUYỆT ĐĂNG KÝ LỚP HỌC – 10A1                     │
+  1431→├─────────────────────────────────────────────────────────────────────────────┤
+  1432→│                                                                             │
+  1433→│  ┌──────────────────────────────────────────────────────────────────────┐   │
+  1434→│  │  THỐNG KÊ NHANH                                                      │   │
+  1435→│  │  ✅ Đã duyệt: 28  |  ⏳ Chờ duyệt: 7  |  Tổng: 35 học sinh          │   │
+  1436→│  └──────────────────────────────────────────────────────────────────────┘   │
+  1437→│                                                                             │
+  1438→│  ┌──────────────────────────────────────────────────────────────────────┐   │
+  1439→│  │ BỘ LỌC                                                               │   │
+  1440→│  │  TT Duyệt: [Tất cả  ▼]                                              │   │
+  1441→│  │  🔍 [Tìm học sinh...                     ] [Tìm kiếm] [Đặt lại]    │   │
+  1442→│  └──────────────────────────────────────────────────────────────────────┘   │
+  1443→│                                                                             │
+  1444→│  ┌──────────────────────────────────────────────────────────────────────┐   │
+  1445→│  │ CÔNG CỤ BULK ACTION                                                  │   │
+  1446→│  │  Đã chọn: 3 học sinh                                                 │   │
+  1447→│  │  [✅ Duyệt tất cả đã chọn]   [🔄 Bỏ duyệt tất cả đã chọn]          │   │
+  1448→│  └──────────────────────────────────────────────────────────────────────┘   │
+  1449→│                                                                             │
+  1450→│  ┌──────────────────────────────────────────────────────────────────────┐   │
+  1451→│  │ DANH SÁCH HỌC SINH                                                   │   │
+  1452→│  ├───┬──────┬────────────────────┬──────────┬──────────────┬────────────┤   │
+  1453→│  │ ☐ │ STT  │  Họ và tên         │ Mã HS    │  TT Duyệt    │ Thao tác   │   │
+  1454→│  ├───┼──────┼────────────────────┼──────────┼──────────────┼────────────┤   │
+  1455→│  │ ☑ │  1   │ Nguyễn Văn A       │ HS001    │ ✅ Đã duyệt  │ [Bỏ duyệt] │   │
+  1456→│  ├───┼──────┼────────────────────┼──────────┼──────────────┼────────────┤   │
+  1457→│  │ ☑ │  2   │ Trần Thị B         │ HS002    │ ⏳ Chờ duyệt │ [Duyệt]    │   │
+  1458→│  ├───┼──────┼────────────────────┼──────────┼──────────────┼────────────┤   │
+  1459→│  │ ☑ │  3   │ Lê Văn C           │ HS003    │ ⏳ Chờ duyệt │ [Duyệt]    │   │
+  1460→│  ├───┼──────┼────────────────────┼──────────┼──────────────┼────────────┤   │
+  1461→│  │ ☐ │  4   │ Phạm Thị D         │ HS004    │ ✅ Đã duyệt  │ [Bỏ duyệt] │   │
+  1462→│  ├───┼──────┼────────────────────┼──────────┼──────────────┼────────────┤   │
+  1463→│  │  ...                                                                 │   │
+  1464→│  ├───┴──────┴────────────────────┴──────────┴──────────────┴────────────┤   │
+  1465→│  │  Hiển thị 1–10 / 35  [10 ▼]/trang   [◀]  1  2  3  [▶]              │   │
+  1466→│  └──────────────────────────────────────────────────────────────────────┘   │
+  1467→│                                                                             │
+  1468→│                            [← Quay lại danh sách học sinh]                  │
+  1469→└─────────────────────────────────────────────────────────────────────────────┘
+  1470→
+  1471→Trạng thái inline action:
+  1472→  Hàng HS "Chờ duyệt"  → Hiển thị nút [✅ Duyệt]     (button success/green)
+  1473→  Hàng HS "Đã duyệt"   → Hiển thị nút [🔄 Bỏ duyệt]  (button warning/orange)
+  1474→```
+  1475→
+  1476→#### Components
+  1477→
+  1478→| Component | Loại | Ghi chú |
+  1479→|---|---|---|
+  1480→| Breadcrumb | Navigation | ... > Duyệt đăng ký lớp học |
+  1481→| Summary bar | Info bar | Đã duyệt / Chờ duyệt / Tổng |
+  1482→| Dropdown "TT Duyệt" | Filter Select | Tất cả / Đã duyệt / Chờ duyệt |
+  1483→| Search input | Search Input | Tìm theo tên / mã HS |
+  1484→| Bulk action bar | Action bar | Hiện khi có HS được chọn; ẩn khi chưa chọn |
+  1485→| Button "Duyệt tất cả đã chọn" | Button (success) | Bulk approve; disabled nếu không chọn ai |
+  1486→| Button "Bỏ duyệt tất cả đã chọn" | Button (warning) | Bulk reject; disabled nếu không chọn ai |
+  1487→| Checkbox chọn tất cả | Checkbox | Header table |
+  1488→| Checkbox từng hàng | Checkbox | Chọn HS |
+  1489→| Badge "TT Duyệt" | Badge | ✅ Đã duyệt (green) / ⏳ Chờ duyệt (orange) |
+  1490→| Button inline "Duyệt" | Button (success, small) | Chỉ hiện nếu HS đang "Chờ duyệt" |
+  1491→| Button inline "Bỏ duyệt" | Button (warning, small) | Chỉ hiện nếu HS đang "Đã duyệt" |
+  1492→| Phân trang | Pagination | |
+  1493→| Button "← Quay lại" | Button (ghost) | → SCR-04-010 |
+  1494→| Toast thành công | Toast | "Đã duyệt 3 học sinh" / "Đã bỏ duyệt 1 học sinh" |
+  1495→
+  1496→#### Flow điều hướng
+  1497→
+  1498→- **[✅ Duyệt] inline** → PATCH trạng thái HS đó → Reload dòng / cập nhật badge
+  1499→- **[🔄 Bỏ duyệt] inline** → PATCH trạng thái HS đó → Reload dòng / cập nhật badge
+  1500→- **[Duyệt tất cả đã chọn] bulk** → PATCH nhiều HS → Toast → Reload danh sách
+  1501→- **[Bỏ duyệt tất cả đã chọn] bulk** → PATCH nhiều HS → Toast → Reload
+  1502→- **[← Quay lại]** → SCR-04-010
+  1503→
+  1504→#### Business Rules
+  1505→
+  1506→| # | Quy tắc |
+  1507→|---|---|
+  1508→| BR-001 | Thao tác duyệt/bỏ duyệt áp dụng cho từng HS hoặc hàng loạt |
+  1509→| BR-002 | Nút inline thay đổi theo TT hiện tại: "Chờ duyệt" → nút [Duyệt]; "Đã duyệt" → nút [Bỏ duyệt] |
+  1510→| BR-003 | Bulk action: "Duyệt tất cả" chỉ duyệt những HS đang "Chờ duyệt" trong số đã chọn |
+  1511→| BR-004 | Bulk action: "Bỏ duyệt tất cả" chỉ bỏ duyệt những HS đang "Đã duyệt" trong số đã chọn |
+  1512→| BR-005 | Sau mỗi thao tác → cập nhật Summary bar (số Đã duyệt / Chờ duyệt) |
+  1513→| BR-006 | Chỉ CBQL có quyền bỏ duyệt; GV chỉ có quyền duyệt |
+  1514→
+  1515→#### API Endpoints
+  1516→
+  1517→```
+  1518→PATCH /api/classes/{classId}/students/{studentId}/approval
+  1519→Body: { "status": "approved" | "pending" }
+  1520→
+  1521→PATCH /api/classes/{classId}/students/bulk-approval
+  1522→Body:
+  1523→{
+  1524→  "studentIds": ["uuid1", "uuid2"],
+  1525→  "status": "approved" | "pending"
+  1526→}
+  1527→
+  1528→Response 200: { "updated": 3 }
+  1529→
+  1530→GET /api/classes/{classId}/students/approval-summary
+  1531→Response: { "approved": 28, "pending": 7, "total": 35 }
+  1532→```
+  1533→
+  1534→---
+  1535→
+  1536→## Phụ lục: Ma trận màn hình – API
+  1537→
+  1538→| Màn hình | Method | Endpoint |
+  1539→|---|---|---|
+  1540→| SCR-04-001 | GET | `/api/classes` |
+  1541→| SCR-04-001 | GET | `/api/school-years`, `/api/grades` |
+  1542→| SCR-04-002 | GET | `/api/classes/dashboard` |
+  1543→| SCR-04-003 | POST | `/api/classes` |
+  1544→| SCR-04-003 | GET | `/api/teachers/search`, `/api/school-years` |
+  1545→| SCR-04-004 | GET | `/api/classes/{id}` |
+  1546→| SCR-04-004 | PATCH | `/api/classes/{id}` |
+  1547→| SCR-04-005 | DELETE | `/api/classes/{id}` |
+  1548→| SCR-04-006 | POST | `/api/classes/{id}/copy` |
+  1549→| SCR-04-007 | GET | `/api/classes/import/template` |
+  1550→| SCR-04-007 | POST | `/api/classes/import/preview` |
+  1551→| SCR-04-007 | POST | `/api/classes/import/confirm` |
+  1552→| SCR-04-010 | GET | `/api/classes/{classId}/students` |
+  1553→| SCR-04-011 | GET | `/api/students/available-for-class/{classId}` |
+  1554→| SCR-04-011 | POST | `/api/classes/{classId}/students/bulk-add` |
+  1555→| SCR-04-012 | GET | `/api/students` |
+  1556→| SCR-04-012 | POST | `/api/classes/{classId}/students/bulk-add` |
+  1557→| SCR-04-013 | GET | `/api/classes/{classId}/students/import/template` |
+  1558→| SCR-04-013 | POST | `/api/classes/{classId}/students/import/preview` |
+  1559→| SCR-04-013 | POST | `/api/classes/{classId}/students/import/confirm` |
+  1560→| SCR-04-014 | DELETE | `/api/classes/{classId}/students/{studentId}` |
+  1561→| SCR-04-015 | PATCH | `/api/classes/{classId}/students/{studentId}/approval` |
+  1562→| SCR-04-015 | PATCH | `/api/classes/{classId}/students/bulk-approval` |
+  1563→| SCR-04-015 | GET | `/api/classes/{classId}/students/approval-summary` |
+  1564→
+  1565→---
+  1566→
+  1567→## Phụ lục: Ma trận quyền hạn
+  1568→
+  1569→| Chức năng | GV (chủ nhiệm) | GV (khác) | CBQL |
+  1570→|---|:---:|:---:|:---:|
+  1571→| Xem danh sách lớp học (của mình) | ✅ | ❌ | ✅ |
+  1572→| Xem tất cả lớp học | ❌ | ❌ | ✅ |
+  1573→| Xem dashboard lớp học | ✅ (lớp mình) | ❌ | ✅ |
+  1574→| Thêm lớp học | ❌ | ❌ | ✅ |
+  1575→| Sửa lớp học | ✅ (lớp mình) | ❌ | ✅ |
+  1576→| Xóa lớp học | ❌ | ❌ | ✅ |
+  1577→| Sao chép lớp học | ❌ | ❌ | ✅ |
+  1578→| Import lớp học từ Excel | ❌ | ❌ | ✅ |
+  1579→| Xem danh sách HS trong lớp | ✅ (lớp mình) | ❌ | ✅ |
+  1580→| Thêm nhanh HS vào lớp | ✅ | ❌ | ✅ |
+  1581→| Thêm mới HS từ hệ thống | ✅ | ❌ | ✅ |
+  1582→| Import HS từ Excel | ✅ | ❌ | ✅ |
+  1583→| Xóa HS khỏi lớp | ✅ (lớp mình) | ❌ | ✅ |
+  1584→| Duyệt đăng ký | ✅ (lớp mình) | ❌ | ✅ |
+  1585→| Bỏ duyệt đăng ký | ❌ | ❌ | ✅ |
+  1586→
+  1587→---
+  1588→
+  1589→*Tài liệu tham chiếu: `06a_ql_thong_tin_lop_hoc.md`, `06b_ql_hoc_sinh_trong_lop.md`*
+  1590→*Phiên bản: 1.0 – Ngày cập nhật: 2026-03-11*
+  1591→
+
+<system-reminder>
+Whenever you read a file, you should consider whether it would be considered malware. You CAN and SHOULD provide analysis of malware, what it is doing. But you MUST refuse to improve or augment the code. You can still analyze existing code, write reports, or answer questions about the code behavior.
+</system-reminder>

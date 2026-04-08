@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+"""Công cụ chuyển dữ liệu datasheet sang dạng evidence để server/UI và retrieval dùng lại."""
+
 import re
 from typing import Any
 
@@ -18,6 +20,7 @@ _LABELED_LINE_PATTERN = re.compile(
     re.IGNORECASE,
 )
 _LOW_SIGNAL_FRAGMENT_PATTERN = re.compile(r"^(?:with|and|or|va|voi|n/?a|none|null|\W*)$", re.IGNORECASE)
+# Một số label có thể kéo theo từ khóa nhiễu riêng, nên cần lọc theo ngữ cảnh.
 _LABEL_REJECT_TERMS: dict[str, tuple[str, ...]] = {
     "cpu": ("graphics", "gpu", "nvidia", "radeon", "ssd", "hdd", "storage", "windows", "operating system", "ddr", "dimm"),
     "memory": ("graphics", "gpu", "nvidia", "radeon", "ssd", "hdd", "storage", "processor", "cpu", "cores", "threads", "cache", "windows", "operating system"),
@@ -30,6 +33,7 @@ _LABEL_REJECT_TERMS: dict[str, tuple[str, ...]] = {
 
 
 def render_normalized_datasheet_specs(normalized_specs: Any) -> str:
+    """Render normalized specs thành text nhiều dòng theo dạng `label: value`."""
     lines: list[str] = []
     for label, value in _iter_normalized_spec_pairs(normalized_specs):
         lines.append(f"{label}: {value}")
@@ -37,6 +41,7 @@ def render_normalized_datasheet_specs(normalized_specs: Any) -> str:
 
 
 def render_structured_datasheet_specs(structured_specs: list[dict[str, str]] | None) -> str:
+    """Render structured specs thành text nhiều dòng để UI/relevance dùng lại."""
     lines: list[str] = []
     for item in structured_specs or []:
         label = _clean_spec_label(
@@ -53,6 +58,7 @@ def render_structured_datasheet_specs(structured_specs: list[dict[str, str]] | N
 
 
 def dedupe_datasheet_spec_labels(value: str) -> str:
+    """Gộp các dòng spec trùng label, đồng thời giữ nguyên thứ tự xuất hiện gốc."""
     output: list[str] = []
     ordered_items: list[tuple[str, str]] = []
     labeled_entries: dict[str, dict[str, Any]] = {}
@@ -121,6 +127,7 @@ def build_preferred_datasheet_spec_text(
     structured_specs: list[dict[str, str]] | None = None,
     normalized_specs: Any = None,
 ) -> str:
+    """Chọn phiên bản spec tốt nhất theo thứ tự: relevance extraction -> summary fallback."""
     evidence_sources = _collect_evidence_sources(
         datasheet_content=datasheet_content,
         datasheet_raw_text=datasheet_raw_text,
@@ -169,6 +176,7 @@ def build_datasheet_relevance_corpus(
     max_raw_chars: int = 8000,
     max_content_chars: int = 4000,
 ) -> str:
+    """Ghép nhiều lớp evidence thành corpus ngắn gọn để relevance extractor chấm điểm."""
     normalized_content = _normalize_text(datasheet_content, limit=max_content_chars)
     normalized_raw_text = _normalize_text(datasheet_raw_text, limit=max_raw_chars)
     evidence_sources = _collect_evidence_sources(
@@ -196,6 +204,7 @@ def build_datasheet_relevance_corpus(
 
 
 def _iter_normalized_spec_pairs(normalized_specs: Any) -> list[tuple[str, str]]:
+    # Normalize đầu vào về danh sách `label, value` thống nhất, bất kể data gốc là dict hay list.
     if not normalized_specs:
         return []
 
@@ -256,6 +265,7 @@ def _collect_evidence_sources(
     structured_specs: list[dict[str, str]] | None,
     normalized_specs: Any,
 ) -> list[str]:
+    # Ưu tiên nguồn đã cấu trúc hơn, nhưng vẫn giữ raw text để có fallback khi extraction thiếu.
     rendered_normalized = render_normalized_datasheet_specs(normalized_specs)
     rendered_structured = render_structured_datasheet_specs(structured_specs)
     candidates = (
@@ -279,6 +289,7 @@ def _collect_evidence_sources(
 
 
 def _clean_spec_label(value: str) -> str:
+    # Dọn label về dạng ngắn gọn, bỏ khoảng trắng và ký tự trang trí ở mép.
     cleaned = re.sub(r"\s+", " ", str(value or "").strip())
     cleaned = cleaned.strip(" -:|")
     if not cleaned:
@@ -289,11 +300,13 @@ def _clean_spec_label(value: str) -> str:
 
 
 def _clean_spec_value(value: str) -> str:
+    # Dọn value nhưng không can thiệp quá sâu để tránh làm mất thông tin đo đạc.
     cleaned = re.sub(r"\s+", " ", str(value or "").strip())
     return cleaned.strip(" -:|")
 
 
 def _normalize_text(value: str, *, limit: int | None = None) -> str:
+    # Chuẩn hóa text đầu vào trước khi so khớp/ghép source.
     cleaned = re.sub(r"\r\n?", "\n", str(value or "").strip())
     cleaned = re.sub(r"[ \t]+", " ", cleaned)
     cleaned = re.sub(r"\n{3,}", "\n\n", cleaned)
@@ -303,6 +316,7 @@ def _normalize_text(value: str, *, limit: int | None = None) -> str:
 
 
 def _extend_unique_extracted_lines(output: list[str], seen: set[str], extracted: str) -> None:
+    # Giữ các dòng trích xuất theo thứ tự gốc nhưng bỏ trùng giữa nhiều nguồn evidence.
     for raw_line in (extracted or "").splitlines():
         line = raw_line.strip()
         if not line:
@@ -315,16 +329,19 @@ def _extend_unique_extracted_lines(output: list[str], seen: set[str], extracted:
 
 
 def _normalize_label_key(value: str) -> str:
+    # Key chuẩn để gom các label cùng nghĩa nhưng khác spacing/casing.
     cleaned = re.sub(r"\s+", " ", str(value or "").strip()).strip(" -:|").lower()
     return cleaned
 
 
 def _split_value_fragments(value: str) -> list[str]:
+    # Tách value thành các mảnh nhỏ hơn để lọc nhiễu và ghép lại an toàn hơn.
     fragments = [part.strip() for part in re.split(r"\s*;\s*", str(value or "").strip()) if part.strip()]
     return fragments or [str(value or "").strip()]
 
 
 def _clean_fragment(value: str) -> str:
+    # Chuẩn hóa từng fragment và loại các mảnh quá yếu.
     cleaned = re.sub(r"\s+", " ", str(value or "").strip())
     cleaned = cleaned.strip(" -:|,")
     if not cleaned:
@@ -335,6 +352,7 @@ def _clean_fragment(value: str) -> str:
 
 
 def _fragment_is_allowed_for_label(label_key: str, fragment: str) -> bool:
+    # Mỗi label có thể kéo theo một số từ khóa nhiễu riêng, nên chặn theo ngữ cảnh label.
     normalized = re.sub(r"\s+", " ", fragment).strip().lower()
     reject_terms = _LABEL_REJECT_TERMS.get(label_key, ())
     if reject_terms and any(term in normalized for term in reject_terms):
@@ -343,6 +361,7 @@ def _fragment_is_allowed_for_label(label_key: str, fragment: str) -> bool:
 
 
 def _append_unique_fragment(fragments: list[str], candidate: str) -> None:
+    # Giữ fragment ngắn gọn nhất nhưng vẫn đủ thông tin khi nhiều mảnh mô tả cùng một giá trị.
     normalized_candidate = re.sub(r"\s+", " ", candidate).strip().lower()
     for index, existing in enumerate(fragments):
         normalized_existing = re.sub(r"\s+", " ", existing).strip().lower()

@@ -1,0 +1,23 @@
+### 8.2.1    Bảng chi tiết phần cứng
+
+| \# | Hạng mục | Model cụ thể | Đơn giá (VND) | SL | Thành tiền (VND) | Nguồn tham khảo |
+| :---- | :---- | :---- | :---- | :---- | :---- | :---- |
+| 1 | CPU | Intel Core i7-13700K (16C/24T, 5.4GHz, LGA1700) | 11.492.000 | 1 | 11.492.000 | [Newegg $450.66](https://www.newegg.com/intel-core-i7-13700k-core-i7-13th-gen/p/N82E16819118414) |
+| 2 | Mainboard | ASUS PRIME B660-PLUS D4 (LGA1700, DDR4, PCIe 4.0) | 4.825.000 | 1 | 4.825.000 | [Newegg \~$187](https://www.newegg.com/p/pl?d=asus+prime+b660-plus+d4) |
+| 3 | GPU | NVIDIA RTX A4000 16GB GDDR6 (Professional GPU) | 23.000.000 | 1 | 23.000.000 | [B\&H/Newegg \~$900–1.000 new](https://www.bhphotovideo.com/c/search?Ntt=nvidia+rtx+a4000) |
+| 4 | RAM | Kingston Fury Beast 32GB DDR4 3200MHz (2×16GB) | 4.090.000 | 1 | 4.090.000 | [Hacom \~$155.44](https://hacom.vn/ram-kingston-fury-beast-16gb-ddr4-3200mhz-kf432c16bb1-16-kf432c16bb-16) |
+| 5 | SSD OS | Samsung 980 500GB NVMe M.2 PCIe 3.0 | 4.390.000 | 1 | 4.390.000 | [Hacom \~$166.84](https://hacom.vn/o-cung-ssd-samsung-980-500gb-m.2-2280-pcie-gen3-x4) |
+| 6 | HDD NAS | WD Red Plus 4TB 3.5” NAS (WD40EFPX, CMR, 5400RPM) | 4.290.000 | 2 | 7.140.000 | [Amazon \~$139.99/chiếc](https://www.amazon.com/s?k=WD+Red+Plus+4TB+NAS) |
+| 7 | PSU | Corsair RM750 750W 80+ Gold Full Modular | 3.315.000 | 1 | 3.315.000 | [Amazon \~$129.99](https://www.amazon.com/s?k=Corsair+RM750+80+Gold) |
+| 8 | Chassis | Supermicro CSE-825TQ 2U Rackmount (used/refurb) | 3.028.000 | 1 | 3.028.000 | [eBay \~$118.74 used](https://www.ebay.com/sch/i.html?_nkw=2U+rackmount+server+chassis+supermicro&LH_BIN=1) |
+| 9 | CPU Cooler | Noctua NH-U12S redux (air cooler, rack-compatible) | 1.453.000 | 1 | 1.453.000 | [Newegg $56.95](https://www.newegg.com/p/pl?d=noctua+nh-u12s) |
+| 10 | Network Card | Intel I225-V 2.5GbE (nếu mainboard chưa tích hợp) | 765.000 | 1 | 765.000 | [Newegg \~$30](https://www.newegg.com/p/pl?d=intel+i225-v+2.5gbe)  |
+| 11 | Network Switch | TP-Link TL-SG1024DE 24-port Gigabit Easy Smart | 3.315.000 | 1 | 3.315.000 | [Amazon \~$130](https://www.amazon.com/s?k=TP-Link+TL-SG1024DE) |
+| 12 | UPS | PROLiNK PRO1501SFCU 1500VA (hoặc APC BVX1200) | 2.929.000 | 1 | 2.929.000 | [tiki.vn — 2.929.000₫](https://tiki.vn/search?q=UPS+1500VA+prolink) |
+| 13 | Cáp mạng Cat6 | Cuộn 100m UTP Cat6 \+ đầu RJ45 \+ patch panel | 1.500.000 | 2 | 3.000.000 | Giá tham khảo thị trường VN |
+| 14 | Phụ kiện lắp đặt | Ốc vít rack, cable management, nhãn dán cổng | 800.000 | 1 | 800.000 | Trọn gói |
+| 15 | Tủ rack | Open Rack 12U wall-mount (đặt tại server room nhà máy) | 5.000.000 | 1 | 5.000.000 | Giá tham khảo thị trường VN |
+| 16 | Màn hình điều khiển | Samsung 24” FHD (phòng bảo vệ / control room) | 3.000.000 | 1 | 3.000.000 | Giá tham khảo thị trường VN |
+| 17 | HDD dự phòng (backup) | WD Red Plus 4TB — cold-standby, tránh mất footage khi 1 HDD hỏng | 3.570.000 | 1 | 3.570.000 | [Amazon \~$139.99](https://www.amazon.com/s?k=WD+Red+Plus+4TB+NAS) |
+| 18 | Thuế & phí nhập khẩu | Ước tính \~15% trên các linh kiện nhập ngoại (GPU, CPU, RAM, SSD, HDD, PSU…) | — | — | 10.000.000 | Ước tính; thực tế theo biểu thuế hải quan |
+|  | **Tổng phần cứng** |  |  |  | **90.202.000** |  |

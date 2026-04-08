@@ -1,0 +1,135 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mxGraphModel dx="1422" dy="762" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1169" pageHeight="827" math="0" shadow="0">
+  <root>
+    <mxCell id="0" />
+    <mxCell id="1" parent="0" />
+
+    <!-- ===== TITLE ===== -->
+    <mxCell id="title" value="Kịch bản 1: Xử lý Truyền Thống — CPU Decode → PCIe → GPU AI"
+      style="text;html=1;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;whiteSpace=wrap;fontSize=16;fontStyle=1;"
+      vertex="1" parent="1">
+      <mxGeometry x="80" y="20" width="820" height="44" as="geometry" />
+    </mxCell>
+
+    <!-- ===== CAMERA SOURCE ===== -->
+    <mxCell id="cam" value="&lt;b&gt;📷 CAMERA IP / Ổ CỨNG&lt;/b&gt;&lt;br&gt;(Nguồn video đầu vào)"
+      style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=12;"
+      vertex="1" parent="1">
+      <mxGeometry x="355" y="84" width="270" height="56" as="geometry" />
+    </mxCell>
+
+    <!-- ===== SYSTEM RAM CONTAINER ===== -->
+    <mxCell id="ram_box" value="&lt;b&gt;SYSTEM RAM&lt;/b&gt; (CPU Side)"
+      style="swimlane;startSize=32;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=13;fontStyle=1;"
+      vertex="1" parent="1">
+      <mxGeometry x="130" y="210" width="720" height="290" as="geometry" />
+    </mxCell>
+
+    <!-- Compressed Video Buffer -->
+    <mxCell id="buf_enc" value="&lt;b&gt;Bộ đệm Video Nén&lt;/b&gt;&lt;br&gt;(H.264 bitstream)&lt;br&gt;&lt;font color=&quot;#666666&quot;&gt;~5 MB/s / camera&lt;/font&gt;"
+      style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=11;"
+      vertex="1" parent="ram_box">
+      <mxGeometry x="210" y="50" width="270" height="70" as="geometry" />
+    </mxCell>
+
+    <!-- CPU Decode label -->
+    <mxCell id="lbl_cpu" value="② &lt;b&gt;CPU giải mã&lt;/b&gt; (Software Decode)&lt;br&gt;CPU load: &lt;font color=&quot;#AE4132&quot;&gt;&lt;b&gt;~80–100% 🔴&lt;/b&gt;&lt;/font&gt;&lt;br&gt;Rất tốn tài nguyên CPU"
+      style="text;html=1;strokeColor=none;fillColor=none;align=center;fontSize=10;"
+      vertex="1" parent="ram_box">
+      <mxGeometry x="210" y="130" width="270" height="56" as="geometry" />
+    </mxCell>
+
+    <!-- Raw Frame in RAM -->
+    <mxCell id="raw_ram" value="&lt;b&gt;KHUNG HÌNH THÔ&lt;/b&gt;&lt;br&gt;(cv::Mat / RGB Buffer)&lt;br&gt;&lt;font color=&quot;#AE4132&quot;&gt;&lt;b&gt;Kích thước: 6,22 MB / frame ⚠️&lt;/b&gt;&lt;/font&gt;"
+      style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;fontSize=11;fontStyle=1;"
+      vertex="1" parent="ram_box">
+      <mxGeometry x="210" y="196" width="270" height="74" as="geometry" />
+    </mxCell>
+
+    <!-- ===== PCIe BUS ===== -->
+    <mxCell id="pcie" value="③ &lt;b&gt;PCIe Bus&lt;/b&gt; — ⚠️ BOTTLENECK ⚠️&lt;br&gt;10 camera × 6,22 MB × 30 fps = &lt;font color=&quot;#AE4132&quot;&gt;&lt;b&gt;~1,86 GB/s&lt;/b&gt;&lt;/font&gt; liên tục&lt;br&gt;Chiếm ~12% băng thông PCIe Gen3 x16"
+      style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#AE4132;fontSize=11;fontStyle=1;strokeWidth=3;"
+      vertex="1" parent="1">
+      <mxGeometry x="130" y="554" width="720" height="66" as="geometry" />
+    </mxCell>
+
+    <!-- ===== GPU VRAM CONTAINER ===== -->
+    <mxCell id="vram_box" value="&lt;b&gt;GPU VRAM&lt;/b&gt;"
+      style="swimlane;startSize=32;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=13;fontStyle=1;"
+      vertex="1" parent="1">
+      <mxGeometry x="130" y="674" width="720" height="290" as="geometry" />
+    </mxCell>
+
+    <!-- Raw Frame in VRAM -->
+    <mxCell id="raw_vram" value="&lt;b&gt;KHUNG HÌNH THÔ&lt;/b&gt;&lt;br&gt;(CUDA Tensor)&lt;br&gt;Kích thước: 6,22 MB"
+      style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;fontStyle=1;"
+      vertex="1" parent="vram_box">
+      <mxGeometry x="215" y="50" width="270" height="70" as="geometry" />
+    </mxCell>
+
+    <!-- AI Inference label -->
+    <mxCell id="lbl_ai" value="④ &lt;b&gt;GPU chạy AI Inference&lt;/b&gt;&lt;br&gt;(TensorRT / YOLO / ...)"
+      style="text;html=1;strokeColor=none;fillColor=none;align=center;fontSize=10;"
+      vertex="1" parent="vram_box">
+      <mxGeometry x="215" y="130" width="270" height="46" as="geometry" />
+    </mxCell>
+
+    <!-- AI Results -->
+    <mxCell id="ai_result" value="&lt;b&gt;Kết quả AI ✅&lt;/b&gt;&lt;br&gt;(Tọa độ BBox, class ID, score)&lt;br&gt;Kích thước: vài chục KB"
+      style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;"
+      vertex="1" parent="vram_box">
+      <mxGeometry x="215" y="186" width="270" height="70" as="geometry" />
+    </mxCell>
+
+    <!-- ===== EDGES ===== -->
+
+    <!-- Camera → Compressed Buffer -->
+    <mxCell id="e1" value="① H.264 ~5 MB/s" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#6c8ebf;strokeWidth=2;fontSize=10;fontStyle=1;" edge="1" source="cam" target="buf_enc" parent="1">
+      <mxGeometry relative="1" as="geometry" />
+    </mxCell>
+
+    <!-- Compressed Buffer → Raw Frame (via CPU Decode) -->
+    <mxCell id="e2" value="" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#d6b656;strokeWidth=2;" edge="1" source="buf_enc" target="raw_ram" parent="ram_box">
+      <mxGeometry relative="1" as="geometry" />
+    </mxCell>
+
+    <!-- Raw Frame (RAM) → PCIe -->
+    <mxCell id="e3" value="" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#AE4132;strokeWidth=3;exitX=0.5;exitY=1;exitDx=0;exitDy=0;" edge="1" source="raw_ram" target="pcie" parent="1">
+      <mxGeometry relative="1" as="geometry" />
+    </mxCell>
+
+    <!-- PCIe → Raw Frame (VRAM) -->
+    <mxCell id="e4" value="" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#AE4132;strokeWidth=3;" edge="1" source="pcie" target="raw_vram" parent="1">
+      <mxGeometry relative="1" as="geometry" />
+    </mxCell>
+
+    <!-- Raw Frame (VRAM) → AI Result -->
+    <mxCell id="e5" value="" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#82b366;strokeWidth=2;" edge="1" source="raw_vram" target="ai_result" parent="vram_box">
+      <mxGeometry relative="1" as="geometry" />
+    </mxCell>
+
+    <!-- ===== SIDE NOTES ===== -->
+
+    <!-- Problems box -->
+    <mxCell id="note_prob" value="&lt;b&gt;❌ Vấn đề kịch bản 1:&lt;/b&gt;&lt;br&gt;• CPU bị chiếm 80–100% chỉ để giải mã&lt;br&gt;• PCIe mang frame thô 6,22 MB mỗi frame&lt;br&gt;• Không mở rộng được&lt;br&gt;• Thêm camera = CPU chết, PCIe nghẽn"
+      style="text;html=1;strokeColor=#b85450;fillColor=#f8cecc;align=left;verticalAlign=top;whiteSpace=wrap;rounded=1;fontSize=11;"
+      vertex="1" parent="1">
+      <mxGeometry x="910" y="440" width="240" height="116" as="geometry" />
+    </mxCell>
+
+    <!-- Stats box -->
+    <mxCell id="note_stat" value="&lt;b&gt;📊 Số liệu chính:&lt;/b&gt;&lt;br&gt;• 1 frame = 1920×1080×3 = 6,22 MB&lt;br&gt;• 10 cam × 30fps = 1,86 GB/s PCIe&lt;br&gt;• PCIe Gen3 x16 max: ~16 GB/s&lt;br&gt;• Sử dụng: &lt;b&gt;~12% băng thông&lt;/b&gt;"
+      style="text;html=1;strokeColor=#6c8ebf;fillColor=#dae8fc;align=left;verticalAlign=top;whiteSpace=wrap;rounded=1;fontSize=11;"
+      vertex="1" parent="1">
+      <mxGeometry x="910" y="84" width="240" height="116" as="geometry" />
+    </mxCell>
+
+    <!-- Framework box -->
+    <mxCell id="note_fw" value="&lt;b&gt;🔧 Framework điển hình:&lt;/b&gt;&lt;br&gt;OpenCV cơ bản (cv::VideoCapture)&lt;br&gt;&lt;br&gt;&lt;b&gt;Phù hợp với:&lt;/b&gt;&lt;br&gt;Demo, thử nghiệm nhỏ"
+      style="text;html=1;strokeColor=#d6b656;fillColor=#fff2cc;align=left;verticalAlign=top;whiteSpace=wrap;rounded=1;fontSize=11;"
+      vertex="1" parent="1">
+      <mxGeometry x="910" y="240" width="240" height="100" as="geometry" />
+    </mxCell>
+
+  </root>
+</mxGraphModel>

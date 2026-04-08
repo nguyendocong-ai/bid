@@ -1,0 +1,33 @@
+import type { Metadata } from 'next'
+import './globals.css'
+import { Geist } from 'next/font/google'
+import { cn } from '@/lib/utils'
+import { Providers } from './providers'
+
+const geist = Geist({ subsets: ['latin'], variable: '--font-sans' })
+
+export const metadata: Metadata = {
+  title: {
+    default: 'QHUE Web - THPT Quốc Học Huế',
+    template: '%s | QHUE Web',
+  },
+  description: 'Hệ thống quản lý giáo dục THPT Quốc Học Huế',
+}
+
+export default function RootLayout({
+  children,
+}: Readonly<{
+  children: React.ReactNode
+}>) {
+  return (
+    <html
+      lang="vi"
+      suppressHydrationWarning
+      className={cn('font-sans', geist.variable)}
+    >
+      <body suppressHydrationWarning>
+        <Providers>{children}</Providers>
+      </body>
+    </html>
+  )
+}

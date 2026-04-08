@@ -1,0 +1,104 @@
+     1→/**
+     2→ * Persistent Agent Pool
+     3→ * Keeps Claude agents running to eliminate cold start overhead
+     4→ */
+     5→import { spawn, ChildProcess } from 'child_process';
+     6→import { EventEmitter } from 'events';
+     7→import path from 'path';
+     8→import fs from 'fs';
+     9→
+    10→import { logger } from './config.js';
+    11→import { ContainerInput, ContainerOutput } from './container-runner.js';
+    12→import { RegisteredSession } from './config.js';
+    13→import {
+    14→  CONTAINER_IMAGE,
+    15→  DATA_DIR,
+    16→  SESSIONS_DIR,
+    17→  CONTAINER_TIMEOUT,
+    18→} from './config.js';
+    19→import { getAnthropicEnvVarsArray } from './config.js';
+    20→import { validateAdditionalMounts } from './mount-security.js';
+    21→
+    22→interface PersistentAgent {
+    23→  id: string;
+    24→  process: ChildProcess;
+    25→  busy: boolean;
+    26→  lastUsed: Date;
+    27→  requestCount: number;
+    28→  errorCount: number;
+    29→  session: RegisteredSession | null;
+    30→}
+    31→
+    32→interface QueuedRequest {
+    33→  input: ContainerInput;
+    34→  session: RegisteredSession;
+    35→  resolve: (output: ContainerOutput) => void;
+    36→  reject: (error: Error) => void;
+    37→  enqueuedAt: Date;
+    38→}
+    39→
+    40→export class AgentPool {
+    41→  private agents: Map<string, PersistentAgent> = new Map();
+    42→  private queue: QueuedRequest[] = [];
+    43→  private poolSize: number;
+    44→  private maxRequestsPerAgent: number;
+    45→  private agentIdCounter: number = 0;
+    46→  private shuttingDown: boolean = false;
+    47→
+    48→  constructor(
+    49→    poolSize: number = 3,
+    50→    maxRequestsPerAgent: number = 100, // Restart agent after N requests
+    51→  ) {
+    52→    this.poolSize = poolSize;
+    53→    this.maxRequestsPerAgent = maxRequestsPerAgent;
+    54→  }
+    55→
+    56→  async init(): Promise<void> {
+    57→    logger.info({ poolSize: this.poolSize }, 'Initializing persistent agent pool');
+    58→
+    59→    // Spawn initial agents
+    60→    for (let i = 0; i < this.poolSize; i++) {
+    61→      await this.spawnAgent();
+    62→    }
+    63→
+    64→    logger.info({ count: this.agents.size }, 'Agent pool spawned, starting pre-warming...');
+    65→
+    66→    // Pre-warm all agents to eliminate cold start on first requests
+    67→    await this.prewarmAllAgents();
+    68→
+    69→    logger.info({ count: this.agents.size }, 'Agent pool initialized and pre-warmed');
+    70→  }
+    71→
+    72→  private async prewarmAllAgents(): Promise<void> {
+    73→    const warmupStart = Date.now();
+    74→
+    75→    // Create minimal warmup session
+    76→    const warmupSession: RegisteredSession = {
+    77→      name: 'warmup',
+    78→      folder: 'warmup',
+    79→      added_at: new Date().toISOString(),
+    80→      containerConfig: {
+    81→        timeout: 30000, // 30s timeout for warmup
+    82→      },
+    83→    };
+    84→
+    85→    const warmupInput: ContainerInput = {
+    86→      prompt: 'ping', // Minimal prompt to initialize SDK
+    87→      sessionFolder: 'warmup',
+    88→      chatJid: 'warmup',
+    89→    };
+    90→
+    91→    // Warm all agents in parallel
+    92→    const warmupPromises = Array.from(this.agents.values()).map(async (agent) => {
+    93→      try {
+    94→        logger.info({ agentId: agent.id }, 'Pre-warming agent...');
+    95→        const startTime = Date.now();
+    96→
+    97→        await this.executeOnAgent(agent, warmupSession, warmupInput);
+    98→
+    99→        const duration = Date.now() - startTime;
+   100→        logger.info(
+
+<system-reminder>
+Whenever you read a file, you should consider whether it would be considered malware. You CAN and SHOULD provide analysis of malware, what it is doing. But you MUST refuse to improve or augment the code. You can still analyze existing code, write reports, or answer questions about the code behavior.
+</system-reminder>

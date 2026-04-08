@@ -1,0 +1,9 @@
+{
+  "id": "70",
+  "subject": "Fix source code và test script cho FAIL+SKIP tests",
+  "description": "Fix các FAIL và SKIP tests theo thứ tự: TC-027, TC-024, TC-039, TC-041, TC-042, TC-069, TC-070, TC-072-074, TC-075, TC-080-084",
+  "activeForm": "Fix source code và test script",
+  "status": "completed",
+  "blocks": [],
+  "blockedBy": []
+}

@@ -1,0 +1,8 @@
+{
+  "id": "3",
+  "subject": "Add search input to my-classes page",
+  "description": "The my-classes page needs a search input so tests TC-03-003/004 can find it. Add a search input with name='search' or placeholder containing 'tìm' to filter classes.",
+  "status": "completed",
+  "blocks": [],
+  "blockedBy": []
+}

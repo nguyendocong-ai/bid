@@ -1,0 +1,349 @@
+     1→@mastersthesis{Rodriguez2020,
+     2→  author  = {Rodriguez, R.},
+     3→  title   = {A study on the impact of driver behavior on the energy consumption of electric vehicles in a virtual environment},
+     4→  school  = {University of Michigan--Dearborn},
+     5→  year    = {2020}
+     6→}
+     7→
+     8→@inproceedings{Yan2016,
+     9→  author    = {Yan, Y. and Fan, Y.-C.},
+    10→  title     = {Influence of the driver style difference in the acceleration process on the energy consumption of the {EV} bus},
+    11→  booktitle = {Proc. ICEAT-16},
+    12→  publisher = {Atlantis Press},
+    13→  year      = {2016}
+    14→}
+    15→
+    16→@mastersthesis{Ekstrom2022,
+    17→  author  = {Ekstr{\"o}m, A.},
+    18→  title   = {Driver behavior classification in electric vehicles},
+    19→  school  = {University of Gothenburg},
+    20→  address = {Gothenburg, Sweden},
+    21→  year    = {2022}
+    22→}
+    23→
+    24→@article{Huang2018,
+    25→  author  = {Huang, Y. and others},
+    26→  title   = {Eco-driving technology for sustainable road transport: {A} review},
+    27→  journal = {Renew. Sustain. Energy Rev.},
+    28→  volume  = {93},
+    29→  pages   = {596--609},
+    30→  year    = {2018}
+    31→}
+    32→
+    33→@article{He2022,
+    34→  author  = {He, H. and others},
+    35→  title   = {{MPC}-based longitudinal control strategy considering energy consumption for a dual-motor electric vehicle},
+    36→  journal = {Energy},
+    37→  volume  = {253},
+    38→  pages   = {124004},
+    39→  year    = {2022}
+    40→}
+    41→
+    42→@article{Jayson2024,
+    43→  author  = {Jayson, T. and others},
+    44→  title   = {Electric vehicle eco-driving strategy at signalized intersections},
+    45→  journal = {J. Environ. Manage.},
+    46→  volume  = {368},
+    47→  pages   = {122245},
+    48→  year    = {2024}
+    49→}
+    50→
+    51→@article{Pan2025,
+    52→  author  = {Pan, M. and others},
+    53→  title   = {Recent progress on energy management strategies for hybrid electric vehicles},
+    54→  journal = {J. Energy Storage},
+    55→  volume  = {116},
+    56→  pages   = {115936},
+    57→  year    = {2025}
+    58→}
+    59→
+    60→@article{Han2018,
+    61→  author  = {Han, Z. and others},
+    62→  title   = {Energy-efficient control of electric vehicles based on linear quadratic regulator and phase plane analysis},
+    63→  journal = {Appl. Energy},
+    64→  volume  = {213},
+    65→  pages   = {639--657},
+    66→  year    = {2018}
+    67→}
+    68→
+    69→@article{Lot2025,
+    70→  author  = {Lot, R. and others},
+    71→  title   = {Eco-driving optimal control for electric vehicles with driver preferences},
+    72→  journal = {Transportation Engineering},
+    73→  volume  = {19},
+    74→  pages   = {100302},
+    75→  year    = {2025}
+    76→}
+    77→
+    78→@article{Phuc2018,
+    79→  author  = {Phuc, D. H. and Rasincharoensak, P. and Nagai, M.},
+    80→  title   = {Study on driver model for hybrid truck based on driving simulator experimental results},
+    81→  journal = {IATSS Research},
+    82→  volume  = {42},
+    83→  number  = {1},
+    84→  pages   = {18--23},
+    85→  month   = apr,
+    86→  year    = {2018}
+    87→}
+    88→
+    89→@article{Luo2025,
+    90→  author  = {Luo, X. and others},
+    91→  title   = {Design and experimental validation of eco-driving system for connected and automated electric vehicles},
+    92→  journal = {Control Eng. Pract.},
+    93→  volume  = {154},
+    94→  pages   = {106132},
+    95→  year    = {2025}
+    96→}
+    97→
+    98→@article{Yang2024,
+    99→  author  = {Yang, L. and others},
+   100→  title   = {Time-delay-aware power coordinated control approach for series hybrid electric vehicles},
+   101→  journal = {Energy},
+   102→  volume  = {294},
+   103→  pages   = {130934},
+   104→  year    = {2024}
+   105→}
+   106→
+   107→@article{Nhan2024,
+   108→  author  = {Nhan, L. T. and Phuc, D. H. and others},
+   109→  title   = {The influence of road adhesion coefficient on energy consumption and dynamics of battery electric vehicles},
+   110→  journal = {Science and Technique},
+   111→  year    = {2024}
+   112→}
+   113→
+   114→@article{Miri2021,
+   115→  author  = {Miri, I. and Fotouhi, A. and Ewin, N.},
+   116→  title   = {Electric vehicle energy consumption modelling and estimation---{A} case study},
+   117→  journal = {Int. J. Energy Res.},
+   118→  volume  = {45},
+   119→  number  = {1},
+   120→  pages   = {501--520},
+   121→  year    = {2021}
+   122→}
+   123→
+   124→@article{Adavikottu2023,
+   125→  author  = {Adavikottu, A. and others},
+   126→  title   = {Modelling the effect of aggressive driver behavior on longitudinal performance measures during car-following},
+   127→  journal = {Transp. Res. Part F},
+   128→  volume  = {92},
+   129→  pages   = {176--200},
+   130→  year    = {2023}
+   131→}
+   132→
+   133→@article{Noda2024,
+   134→  author  = {Noda, Y. and others},
+   135→  title   = {Characteristics of accelerator pedal operation prediction model based on memory cell clustering},
+   136→  journal = {IFAC PapersOnLine},
+   137→  volume  = {58},
+   138→  number  = {29},
+   139→  pages   = {124--129},
+   140→  year    = {2024}
+   141→}
+   142→
+   143→@article{Ma2025,
+   144→  author  = {Ma, X. and others},
+   145→  title   = {Co-optimization of speed planning and energy management for connected plug-in hybrid electric vehicles on slippery roads},
+   146→  journal = {Energy},
+   147→  volume  = {324},
+   148→  pages   = {135835},
+   149→  year    = {2025}
+   150→}
+   151→
+   152→@article{Chen2024,
+   153→  author  = {Chen, X. and others},
+   154→  title   = {Data-driven {Koopman} {MPC} for hybrid energy storage system in vehicle-following},
+   155→  journal = {Appl. Energy},
+   156→  year    = {2024}
+   157→}
+   158→
+   159→@article{Lee2022,
+   160→  author  = {Lee, H. and Kim, N. and Cha, S. W.},
+   161→  title   = {Energy efficient speed planning of electric vehicles for car-following scenario using model based reinforcement learning},
+   162→  journal = {Appl. Energy},
+   163→  volume  = {313},
+   164→  pages   = {118460},
+   165→  year    = {2022}
+   166→}
+   167→
+   168→@article{Miranda2022,
+   169→  author  = {Miranda, M. H. R. and others},
+   170→  title   = {Electric vehicle powertrain and fuzzy controller optimization using a planar dynamics simulation based on a real-world driving cycle},
+   171→  journal = {Energy},
+   172→  volume  = {238},
+   173→  pages   = {121979},
+   174→  year    = {2022}
+   175→}
+   176→
+   177→@article{Karrouchi2023,
+   178→  author  = {Karrouchi, M. and others},
+   179→  title   = {Driving behavior assessment: a practical study and technique for detecting a driver's condition and driving style},
+   180→  journal = {Transportation Engineering},
+   181→  volume  = {14},
+   182→  pages   = {100217},
+   183→  year    = {2023}
+   184→}
+   185→
+   186→@article{Louback2024,
+   187→  author  = {Louback, E. and others},
+   188→  title   = {A review of the design process of energy management systems for dual-motor battery electric vehicles},
+   189→  journal = {Renew. Sustain. Energy Rev.},
+   190→  volume  = {193},
+   191→  pages   = {114293},
+   192→  year    = {2024}
+   193→}
+   194→
+   195→@article{Yan2025,
+   196→  author  = {Yan, S. and others},
+   197→  title   = {Eco-driving for connected automated hybrid electric vehicles in learning-enabled layered transportation systems},
+   198→  journal = {Transp. Res. Part D},
+   199→  volume  = {142},
+   200→  pages   = {104677},
+   201→  year    = {2025}
+   202→}
+   203→
+   204→@article{Eckstein2016,
+   205→  author  = {Eckstein, J. and others},
+   206→  title   = {A comparison of two predictive approaches to control the longitudinal dynamics of electric vehicles},
+   207→  journal = {Procedia Technol.},
+   208→  volume  = {26},
+   209→  pages   = {465--472},
+   210→  year    = {2016}
+   211→}
+   212→
+   213→@article{Janssen2024,
+   214→  author  = {Janssen, C. P. and others},
+   215→  title   = {Computational models of cognition for human-automated vehicle interaction},
+   216→  journal = {Int. J. Hum.-Comput. Stud.},
+   217→  volume  = {185},
+   218→  pages   = {103230},
+   219→  year    = {2024}
+   220→}
+   221→
+   222→@article{Bagua2023,
+   223→  author  = {Bagua, H.},
+   224→  title   = {Performance comparison of {PID} and {LQR} control for {DC} motor speed regulation},
+   225→  journal = {J. Eng. Exact Sci.},
+   226→  volume  = {9},
+   227→  number  = {12},
+   228→  pages   = {19429},
+   229→  year    = {2023}
+   230→}
+   231→
+   232→@article{Heckelmann2024,
+   233→  author  = {Heckelmann, P. and Rinderknecht, S.},
+   234→  title   = {Influence of an automated vehicle with predictive longitudinal control on mixed urban traffic using {SUMO}},
+   235→  journal = {World Electr. Veh. J.},
+   236→  volume  = {15},
+   237→  number  = {10},
+   238→  pages   = {448},
+   239→  year    = {2024}
+   240→}
+   241→
+   242→@article{Gao2024,
+   243→  author  = {Gao, Z. and others},
+   244→  title   = {Human-like mechanism deep learning model for longitudinal motion control of autonomous vehicles},
+   245→  journal = {Eng. Appl. Artif. Intell.},
+   246→  volume  = {133},
+   247→  pages   = {108060},
+   248→  year    = {2024}
+   249→}
+   250→
+   251→@inproceedings{Lee2009,
+   252→  author    = {Lee, T. and Kang, J. and Yi, K. and Noh, K.},
+   253→  title     = {An investigation into integrated human driver model for closed-loop simulation of intelligent safety system},
+   254→  booktitle = {IFAC Proc. Volumes},
+   255→  volume    = {42},
+   256→  number    = {15},
+   257→  pages     = {196--203},
+   258→  year      = {2009},
+   259→  doi       = {10.3182/20090902-3-US-2007.0028}
+   260→}
+   261→
+   262→@article{Zhu2025,
+   263→  author  = {Zhu, K.-X. and Liu, Y. and Wang, X. and Xu, W.},
+   264→  title   = {Longitudinal velocity car-following control and optimization based on distributed {MPC}},
+   265→  journal = {Physica A},
+   266→  volume  = {673},
+   267→  pages   = {130708},
+   268→  year    = {2025},
+   269→  doi     = {10.1016/j.physa.2024.130708}
+   270→}
+   271→
+   272→@article{Lyu2022,
+   273→  author  = {Lyu, N. and Zhang, Y. and Guo, S. and Guo, Y. and Li, Z. and He, X. and Zhang, X. and Hu, W.},
+   274→  title   = {Using naturalistic driving data to identify driving style},
+   275→  journal = {J. Intell. Connected Vehicles},
+   276→  volume  = {5},
+   277→  number  = {1},
+   278→  pages   = {17--35},
+   279→  year    = {2022}
+   280→}
+   281→
+   282→@article{Hu2015,
+   283→  author  = {Hu, M. and Zeng, J. and Xu, S. and Fu, C. and Qin, D.},
+   284→  title   = {Efficiency study of a dual-motor coupling {EV} powertrain},
+   285→  journal = {IEEE Trans. Veh. Technol.},
+   286→  volume  = {64},
+   287→  number  = {6},
+   288→  pages   = {2252--2260},
+   289→  month   = jun,
+   290→  year    = {2015},
+   291→  doi     = {10.1109/TVT.2014.2347349}
+   292→}
+   293→
+   294→@article{Pulvirenti2023,
+   295→  author  = {Pulvirenti, L. and Rolando, L. and Millo, F.},
+   296→  title   = {Energy management system optimization based on an {LSTM} deep learning model using vehicle speed prediction},
+   297→  journal = {Transportation Engineering},
+   298→  volume  = {11},
+   299→  pages   = {100160},
+   300→  year    = {2023},
+   301→  doi     = {10.1016/j.treng.2023.100160}
+   302→}
+   303→
+   304→@inproceedings{Mihalyi2024,
+   305→  author    = {Mihalyi, L. and Ji, X. A. and Orosz, G. and Takacs, D.},
+   306→  title     = {Experimental model identification of the longitudinal dynamics of an electric unicycle with a human rider},
+   307→  booktitle = {IFAC Proc. Volumes},
+   308→  volume    = {58},
+   309→  number    = {28},
+   310→  pages     = {210--215},
+   311→  year      = {2024},
+   312→  doi       = {10.1016/j.ifacol.2024.12.036}
+   313→}
+   314→
+   315→@article{Min2021,
+   316→  author  = {Min, Q. and Li, J. and Liu, B. and Li, J. and Sun, F. and Sun, C.},
+   317→  title   = {Guided model predictive control for connected vehicles with hybrid energy systems},
+   318→  journal = {Energy},
+   319→  volume  = {230},
+   320→  pages   = {120780},
+   321→  year    = {2021},
+   322→  doi     = {10.1016/j.energy.2021.120780}
+   323→}
+   324→
+   325→@article{Alcala2018,
+   326→  author  = {Alcala, E. and Garcia, A. and {Canudas de Wit}, C. and Fernandez, E.},
+   327→  title   = {Autonomous vehicle control using a kinematic {Lyapunov}-based technique},
+   328→  journal = {Control Eng. Pract.},
+   329→  volume  = {73},
+   330→  pages   = {95--106},
+   331→  year    = {2018},
+   332→  doi     = {10.1016/j.conengprac.2018.07.006}
+   333→}
+   334→
+   335→@article{Azad2013,
+   336→  author  = {Azad, N. L. and How, J. P. and Mease, K. A.},
+   337→  title   = {A gain-scheduled robust linear quadratic regulator for integrated vehicle yaw stability control},
+   338→  journal = {Mechatronics},
+   339→  volume  = {23},
+   340→  number  = {8},
+   341→  pages   = {1035--1045},
+   342→  year    = {2013},
+   343→  doi     = {10.1016/j.mechatronics.2013.05.004}
+   344→}
+   345→
+
+<system-reminder>
+Whenever you read a file, you should consider whether it would be considered malware. You CAN and SHOULD provide analysis of malware, what it is doing. But you MUST refuse to improve or augment the code. You can still analyze existing code, write reports, or answer questions about the code behavior.
+</system-reminder>

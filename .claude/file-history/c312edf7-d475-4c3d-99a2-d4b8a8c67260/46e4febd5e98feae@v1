@@ -1,0 +1,26 @@
+'use client'
+
+import type { RoleKey } from '@/types/auth'
+import Sidebar from '@/components/layout/Sidebar'
+import Navbar from '@/components/layout/Navbar'
+
+interface AppShellProps {
+  children: React.ReactNode
+  user: {
+    name: string
+    email: string
+    role: RoleKey
+  }
+}
+
+export default function AppShell({ children, user }: AppShellProps) {
+  return (
+    <div className="flex h-screen bg-gray-50">
+      <Sidebar user={user} />
+      <div className="flex-1 flex flex-col overflow-hidden ml-64">
+        <Navbar user={user} />
+        <main className="flex-1 overflow-auto p-6">{children}</main>
+      </div>
+    </div>
+  )
+}

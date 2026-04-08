@@ -1,0 +1,175 @@
+# 3. KIẾN TRÚC HỆ THỐNG (System Architecture)
+
+[← Quay về Mục lục](index.md)
+
+---
+
+## 3.1. Sơ đồ Kiến trúc Tổng thể
+
+```
+┌──────────────────────────────────────────────────────────────────────────────────┐
+│                          VMS + AI VIDEO ANALYTICS SYSTEM                         │
+├──────────────────────────────────────────────────────────────────────────────────┤
+│                                                                                  │
+│  ┌─────────────┐    ffmpeg     ┌──────────────┐    RTSP     ┌─────────────────┐  │
+│  │  CAMERA IP  │  (pull RTSP)  │   MediaMTX   │  (:8554)   │    AI SERVER    │  │
+│  │  (Hanwha)   │──────────────►│              │───────────►│                 │  │
+│  │             │               │  Re-serve    │             │  ┌───────────┐  │  │
+│  │  20 cameras │               │  stream cho  │  WebRTC    │  │ VMS Core  │  │  │
+│  │  H.264/265  │               │  AI + Client │◄ ─ ─ ─ ─ ─│  │(DeepStream│  │  │
+│  │  1080p/30fps│               │              │  (Dashboard)│  │ Pipeline) │  │  │
+│  └─────────────┘               └──────────────┘             │  └─────┬─────┘  │  │
+│                                       │                      │        │        │  │
+│                                       │ WebRTC (live view)   │        ▼        │  │
+│                                       │ cho Dashboard        │  ┌───────────┐  │  │
+│                                       │                      │  │  Event    │  │  │
+│                                       │                      │  │ Processor │  │  │
+│                                       │                      │  │ REST API  │  │  │
+│                                       │                      │  └─────┬─────┘  │  │
+│                                       │                      └────────┼────────┘  │
+│                                       │                               │           │
+│                              ┌────────┘          ┌────────────────────┘           │
+│                              │                   │                                │
+│                              ▼                   ▼                                │
+│                       ┌───────────┐  ┌───────────────────────────────────────┐   │
+│                       │ Dashboard │  │  Database (PostgreSQL) + Storage       │   │
+│                       │ (Web UI)  │  │  Events, thumbnails, video 90 ngày    │   │
+│                       └───────────┘  └───────────────────────────────────────┘   │
+│                                                                                  │
+└──────────────────────────────────────────────────────────────────────────────────┘
+```
+
+**Luồng dữ liệu chính:**
+
+```
+Camera IP ──RTSP──► ffmpeg (pull) ──push──► MediaMTX ──RTSP──► AI Server (VMS Core)
+                                                │                      │
+                                                │ WebRTC (live view)   ├──► Event Processor
+                                                ▼                      ├──► Database
+                                           Dashboard                   └──► Storage (90 ngày)
+```
+
+---
+
+## 3.2. Kiến trúc AI Pipeline Zero-Copy
+
+### Tại sao chọn Zero-Copy?
+
+Đây là quyết định kiến trúc **quan trọng nhất** ảnh hưởng đến hiệu năng và khả năng mở rộng. Chúng tôi đã phân tích 3 kịch bản và chọn **KB3 (Zero-Copy / DeepStream)**.
+
+### Bảng so sánh 3 kịch bản kiến trúc
+
+| Tiêu chí | KB1: CPU Decode | KB2: Boomerang (Anti-pattern) | **KB3: Zero-Copy ✓** |
+|---|:---:|:---:|:---:|
+| **Giải mã video** | CPU (software) | GPU – NVDEC | GPU – NVDEC |
+| **Tải CPU (10 cam)** | 80–100% | 20–30% | **5–10%** |
+| **Tải PCIe (10 cam)** | 1.86 GB/s | 3.72 GB/s | **~50 MB/s** |
+| **Số lần pixel qua PCIe** | 1 lần | 2 lần (boomerang) | **0 lần** |
+| **Độ trễ (latency)** | Trung bình | Cao nhất | **Thấp nhất** |
+| **Khả năng mở rộng** | Kém (≤5 cam) | Rất kém | **Tốt (25+ cam)** |
+| **Framework** | OpenCV cơ bản | FFmpeg + PyTorch | **DeepStream 7.1** |
+| **Phù hợp** | Demo/prototype | Prototype | **Production** |
+
+### Cơ chế hoạt động Zero-Copy
+
+```
+Kịch bản 1 (CPU Decode):
+  Camera ──RTSP──► [CPU Decode] ──PCIe 1,860 MB/s──► [GPU/VRAM] ──► AI
+  → CPU tải 80-100%, PCIe nghẽn nặng
+
+Kịch bản 2 (Boomerang — ANTI-PATTERN):
+  Camera ──RTSP──► [NVDEC/GPU] ──PCIe──► [RAM/CPU] ──PCIe──► [GPU/VRAM] ──► AI
+  → PCIe gánh gấp đôi: 3,720 MB/s, tệ nhất trong 3 kịch bản
+
+Kịch bản 3 (Zero-Copy — CHỌN):
+  Camera ──RTSP──► [NVDEC] ──NVMM pointer──► [TensorRT] ──► AI result
+                   └── Toàn bộ nằm trong VRAM (320 GB/s) ──┘
+  → PCIe chỉ ~50 MB/s (bitstream nén), CPU 5-10%
+```
+
+**Nguyên lý vàng:** NVDEC giải mã xong, kết quả frame thô nằm ngay trong VRAM. TensorRT nhận **con trỏ NVMM** (< 1KB) trỏ đến vùng VRAM đó và đọc trực tiếp — **không một byte pixel nào đi qua PCIe**.
+
+---
+
+## 3.3. Data Flow Diagram
+
+### Luồng xử lý chi tiết từ Camera đến Dashboard
+
+```
+┌─────────┐    RTSP     ┌──────────┐    push     ┌───────────┐    RTSP     ┌───────────────┐
+│ Camera  │────────────►│  ffmpeg  │────────────►│  MediaMTX │────────────►│  VMS Core     │
+│  IP     │             │  (pull)  │             │  Relay    │             │  (DeepStream) │
+└─────────┘             └──────────┘             └─────┬─────┘             └──────┬────────┘
+                                                        │                          │
+                                                        │ WebRTC (live view)  NVMM Buffer
+                                                        │ cho Dashboard       (Zero-Copy)
+                                                        │                          │
+                                                        │                          ▼
+                                                        │                   ┌───────────────┐
+                                                        │                   │  TensorRT     │
+                                                        │                   │  INT8/FP16    │
+                                                        │                   │  Inference    │
+                                                        │                   └──────┬────────┘
+                                                        │                          │
+                                                        │                  Object Metadata
+                                                        │                  (BBox, class, conf)
+                                                        │                          │
+                                                        │                          ▼
+                                                        │          ┌───────────────────────────┐
+                                                        │          │       EVENT PROCESSOR     │
+                                                        │          │  Zone/Tripwire Detection  │
+                                                        │          │  Business Logic / Rules   │
+                                                        │          │  REST API (:8083)         │
+                                                        │          └──────────┬────────────────┘
+                                                        │                     │
+                                          ┌─────────────┘    ┌────────────────┤
+                                          ▼                   ▼               ▼
+                                   ┌───────────┐  ┌──────────────┐  ┌────────────────┐
+                                   │ Dashboard │  │  PostgreSQL  │  │ Notification   │
+                                   │ (Web UI)  │  │  Events DB   │  │ Service        │
+                                   │ Live grid │  │  Thumbnails  │  │ • Push notif   │
+                                   │ (WebRTC)  │  │  Video Clips │  │ • Webhook      │
+                                   │ Event log │  │  90 ngày     │  │ • Email/SMS    │
+                                   └───────────┘  └──────────────┘  └────────────────┘
+```
+
+### Bảng kích thước dữ liệu tại mỗi stage
+
+| Stage | Dữ liệu | Kích thước / cam | Vị trí |
+|---|---|---|---|
+| RTSP Input | H.265 bitstream | ~1 Mbps (0.125 MB/s) | Network → RAM |
+| NVDEC Output | Raw frame NV12 | 6.22 MB/frame × 30fps | VRAM (NVMM) |
+| TensorRT Input | Resized tensor | ~0.3 MB/frame (640×640) | VRAM |
+| TensorRT Output | BBox metadata | ~0.5 KB/frame | VRAM → RAM |
+| Event Record | Thumbnail + metadata | ~50 KB/event | RAM → Disk |
+| Video Recording | H.264 re-encode | ~4 Mbps (0.5 MB/s) | VRAM → Disk |
+
+---
+
+## 3.4. Capacity Planning
+
+### Thông số AI Server (Phase 1)
+
+| Thành phần | Thông số | Vai trò |
+|---|---|---|
+| **CPU** | Intel i7-13700K (16C/24T, 5.4GHz) | Pipeline orchestration, API, event processing |
+| **GPU** | NVIDIA Tesla T4 16GB VRAM | NVDEC decode + TensorRT inference + NVENC encode |
+| **RAM** | 32GB DDR4 | Metadata buffer, event queue, API server |
+| **NIC** | Intel I225-V 2.5GbE | RTSP ingest + streaming output |
+| **OS** | Ubuntu 22.04 LTS | Docker runtime, DeepStream 7.1 |
+
+**Benchmark thực tế:** Pipeline đã test ổn định ở **25 camera FHD H.265 đồng thời** — GPU ~75%, CPU ~10%. Phase 1 dùng 20 camera = **80% tải đã kiểm chứng**, đủ margin an toàn. Chi tiết specs và benchmark xem tại [Chương 5 — Hạ tầng](05-infrastructure.md).
+
+### Quy hoạch mở rộng (Scaling Plan)
+
+| Quy mô | Số server | GPU | Camera |
+|---|---|---|---|
+| **Phase 1** (hiện tại) | 1 server | 1× Tesla T4 | 20–25 cam AI analytics |
+| **Phase 2** | 2 server | 2× Tesla T4 | 50 cam |
+| **Phase 3** (full 360 cam) | 8 server hoặc 2× A100 | Cluster | 360 cam |
+
+> **Ghi chú Phase 3:** Với 360 camera, có thể dùng **8 × T4 server** (mỗi server ~45 cam), **2 × A100 80GB**, hoặc mô hình hybrid (20–50 cam AI realtime, còn lại record-only + AI on-demand).
+
+---
+
+[← Quay về Mục lục](index.md) | [Tiếp: Backend Core →](03-backend-core.md)

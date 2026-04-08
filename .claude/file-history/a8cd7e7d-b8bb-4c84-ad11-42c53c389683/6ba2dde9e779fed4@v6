@@ -1,0 +1,1235 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RTSP Scanner</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600;700&family=Fira+Sans:wght@300;400;500;600&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            mono: ['Fira Code', 'monospace'],
+            sans: ['Fira Sans', 'sans-serif'],
+          },
+          colors: {
+            bg:      '#020617',
+            surface: '#0F172A',
+            card:    '#1E293B',
+            border:  '#334155',
+            primary: '#0369A1',
+            accent:  '#0EA5E9',
+            green:   '#22C55E',
+            yellow:  '#EAB308',
+            red:     '#EF4444',
+            text:    '#F8FAFC',
+            muted:   '#94A3B8',
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    * { box-sizing: border-box; }
+    body { background: #020617; color: #F8FAFC; font-family: 'Fira Sans', sans-serif; }
+    .mono { font-family: 'Fira Code', monospace; }
+
+    /* scrollbar */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #0F172A; }
+    ::-webkit-scrollbar-thumb { background: #334155; border-radius: 3px; }
+
+    /* log area */
+    #log { scrollbar-width: thin; }
+
+    /* table row hover */
+    .cam-row:hover { background: #1E293B; }
+
+    /* progress bar animation */
+    @keyframes pulse-bar { 0%,100%{opacity:1} 50%{opacity:.6} }
+    .bar-pulse { animation: pulse-bar 1.2s ease-in-out infinite; }
+
+    /* badge */
+    .badge { display:inline-flex; align-items:center; gap:4px;
+             padding:2px 8px; border-radius:9999px; font-size:11px;
+             font-family:'Fira Code',monospace; font-weight:600; }
+    .badge-green  { background:#14532d; color:#22C55E; }
+    .badge-yellow { background:#422006; color:#EAB308; }
+    .badge-red    { background:#450a0a; color:#EF4444; }
+    .badge-gray   { background:#1E293B; color:#94A3B8; }
+
+    /* copy button */
+    .copy-btn { cursor:pointer; opacity:.6; transition:opacity .15s; }
+    .copy-btn:hover { opacity:1; }
+
+    /* checkbox custom */
+    input[type=checkbox] { accent-color:#0EA5E9; width:14px; height:14px; cursor:pointer; }
+    input[type=number], input[type=text] {
+      background:#0F172A; border:1px solid #334155; color:#F8FAFC;
+      border-radius:6px; padding:8px 12px; outline:none; width:100%;
+      font-family:'Fira Code',monospace; font-size:13px;
+      transition:border-color .15s;
+    }
+    input[type=number]:focus, input[type=text]:focus { border-color:#0EA5E9; }
+
+    .btn {
+      display:inline-flex; align-items:center; gap:6px;
+      padding:9px 20px; border-radius:8px; font-weight:600;
+      font-size:13px; cursor:pointer; transition:all .15s;
+      border:none; outline:none;
+    }
+    .btn-primary { background:#0369A1; color:#fff; }
+    .btn-primary:hover:not(:disabled) { background:#0284C7; }
+    .btn-primary:disabled { opacity:.45; cursor:not-allowed; }
+    .btn-danger  { background:#7F1D1D; color:#FCA5A5; }
+    .btn-danger:hover  { background:#991B1B; }
+    .btn-success { background:#14532D; color:#22C55E; }
+    .btn-success:hover { background:#166534; }
+    .btn-ghost   { background:#1E293B; color:#94A3B8; border:1px solid #334155; }
+    .btn-ghost:hover   { background:#334155; color:#F8FAFC; }
+
+    /* tab switcher */
+    .tab-btn { color:#94A3B8; }
+    .tab-btn.active { background:#0369A1; color:#fff; }
+    .tab-btn:hover:not(.active) { background:#1E293B; color:#F8FAFC; }
+
+    /* thinking block */
+    .thinking-block { border-left:2px solid #334155; padding-left:10px;
+                      color:#64748B; font-size:11px; }
+    .thinking-block.open { color:#94A3B8; }
+
+    /* tool call pill */
+    .tool-pill { display:inline-flex; align-items:center; gap:5px;
+                 background:#0F172A; border:1px solid #334155;
+                 border-radius:6px; padding:2px 8px; font-size:11px;
+                 font-family:'Fira Code',monospace; color:#0EA5E9; }
+
+    /* credential row */
+    .cred-row input { font-size:12px; padding:5px 8px; }
+    .cred-row { display:grid; grid-template-columns:1fr 1fr 1fr auto; gap:6px; align-items:center; }
+
+    /* agent log levels */
+    .log-thinking { color:#475569; font-style:italic; }
+    .log-tool     { color:#0EA5E9; }
+    .log-success  { color:#22C55E; }
+    .log-error    { color:#EF4444; }
+    .log-info     { color:#94A3B8; }
+    .log-text     { color:#CBD5E1; }
+
+    .section-title {
+      font-family:'Fira Code',monospace; font-size:11px;
+      text-transform:uppercase; letter-spacing:.1em; color:#64748B;
+      margin-bottom:10px;
+    }
+  </style>
+</head>
+<body class="min-h-screen p-4 md:p-6">
+
+  <!-- ── Header ─────────────────────────────────────────────────── -->
+  <div class="max-w-7xl mx-auto">
+    <div class="flex items-center justify-between mb-6">
+      <div class="flex items-center gap-3">
+        <!-- camera icon -->
+        <div class="w-9 h-9 rounded-lg bg-primary flex items-center justify-center">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+               class="w-5 h-5 text-white">
+            <path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/>
+            <circle cx="12" cy="13" r="3"/>
+          </svg>
+        </div>
+        <div>
+          <h1 class="mono font-bold text-lg text-text leading-none">RTSP Scanner</h1>
+          <p class="text-muted text-xs mt-0.5">Network camera discovery & RTSP export</p>
+        </div>
+      </div>
+      <!-- stats pills -->
+      <div class="hidden md:flex gap-2">
+        <div id="pill-found"   class="badge badge-gray">Found: 0</div>
+        <div id="pill-access"  class="badge badge-gray">Accessible: 0</div>
+        <div id="pill-locked"  class="badge badge-gray">Locked: 0</div>
+      </div>
+    </div>
+
+    <!-- ── Tab switcher ───────────────────────────────────────────── -->
+    <div class="flex gap-1 mb-4 bg-surface rounded-xl p-1 border border-border w-fit">
+      <button id="tab-scan"  onclick="switchTab('scan')"
+              class="tab-btn px-5 py-2 rounded-lg text-sm font-semibold transition-all mono active">
+        Port Scan
+      </button>
+      <button id="tab-agent" onclick="switchTab('agent')"
+              class="tab-btn px-5 py-2 rounded-lg text-sm font-semibold transition-all mono">
+        Agent
+        <span class="ml-1.5 text-xs bg-primary/30 text-accent px-1.5 py-0.5 rounded">Claude</span>
+      </button>
+    </div>
+
+    <!-- ── Main grid ──────────────────────────────────────────────── -->
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+
+      <!-- LEFT: Config panel -->
+      <div class="lg:col-span-1 flex flex-col gap-4">
+
+        <!-- Subnet + Ports -->
+        <div class="bg-surface rounded-xl p-4 border border-border">
+          <div class="section-title">Target</div>
+
+          <label class="block text-xs text-muted mb-1">Subnet / IP Range</label>
+          <input type="text" id="subnet" value="192.168.6.0/24"
+                 placeholder="e.g. 192.168.1.0/24" class="mb-3" />
+
+          <div class="section-title mt-3">Ports to scan</div>
+          <div class="grid grid-cols-2 gap-1.5" id="port-checks">
+            <!-- filled by JS -->
+          </div>
+          <div class="flex gap-2 mt-2">
+            <input type="number" id="custom-port" placeholder="Custom port" min="1" max="65535" />
+            <button class="btn btn-ghost text-xs px-3 whitespace-nowrap" onclick="addCustomPort()">+ Add</button>
+          </div>
+        </div>
+
+        <!-- Advanced -->
+        <div class="bg-surface rounded-xl p-4 border border-border">
+          <div class="section-title">Options</div>
+          <label class="flex items-center gap-2 text-sm text-muted cursor-pointer mb-2">
+            <input type="checkbox" id="opt-aggressive" checked />
+            Aggressive mode (more routes)
+          </label>
+          <label class="flex items-center gap-2 text-sm text-muted cursor-pointer">
+            <input type="checkbox" id="opt-bruteforce" checked />
+            Try default credentials
+          </label>
+        </div>
+
+        <!-- Action buttons -->
+        <button id="btn-scan" class="btn btn-primary w-full justify-center py-3" onclick="startScan()">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="w-4 h-4">
+            <circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/>
+          </svg>
+          Start Scan
+        </button>
+        <button id="btn-stop" class="btn btn-danger w-full justify-center py-3 hidden" onclick="stopScan()">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="w-4 h-4">
+            <rect x="6" y="6" width="12" height="12" rx="2"/>
+          </svg>
+          Stop
+        </button>
+        <button id="btn-export" class="btn btn-success w-full justify-center py-3 hidden" onclick="exportJSON()">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="w-4 h-4">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+            <polyline points="7 10 12 15 17 10"/>
+            <line x1="12" y1="15" x2="12" y2="3"/>
+          </svg>
+          Export JSON
+        </button>
+
+      </div>
+
+      <!-- RIGHT: Log + Results -->
+      <div class="lg:col-span-2 flex flex-col gap-4">
+
+        <!-- Progress -->
+        <div id="progress-wrap" class="hidden bg-surface rounded-xl p-4 border border-border">
+          <div class="flex justify-between text-xs text-muted mb-2 mono">
+            <span id="progress-label">Scanning...</span>
+            <span id="progress-pct">0%</span>
+          </div>
+          <div class="h-2 bg-card rounded-full overflow-hidden">
+            <div id="progress-bar" class="h-full bg-accent rounded-full bar-pulse transition-all duration-300"
+                 style="width:0%"></div>
+          </div>
+        </div>
+
+        <!-- Log terminal -->
+        <div class="bg-surface rounded-xl border border-border overflow-hidden">
+          <div class="flex items-center justify-between px-4 py-2.5 border-b border-border">
+            <span class="section-title mb-0">Live Log</span>
+            <button class="text-xs text-muted hover:text-text cursor-pointer" onclick="clearLog()">Clear</button>
+          </div>
+          <div id="log"
+               class="mono text-xs leading-relaxed p-4 h-52 overflow-y-auto bg-bg">
+            <span class="text-muted">Ready. Configure target and press Start Scan.</span>
+          </div>
+        </div>
+
+        <!-- Results table -->
+        <div class="bg-surface rounded-xl border border-border overflow-hidden">
+          <div class="flex items-center justify-between px-4 py-2.5 border-b border-border">
+            <span class="section-title mb-0">Discovered Cameras (<span id="result-count">0</span>)</span>
+            <div class="flex gap-2">
+              <input type="text" id="filter-input" placeholder="Filter by IP..."
+                     style="width:130px;padding:4px 10px;font-size:12px;"
+                     oninput="filterTable()" />
+            </div>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-sm">
+              <thead>
+                <tr class="text-muted text-xs mono border-b border-border bg-card">
+                  <th class="text-left px-4 py-2.5">IP : Port</th>
+                  <th class="text-left px-4 py-2.5">Brand</th>
+                  <th class="text-left px-4 py-2.5">Auth</th>
+                  <th class="text-left px-4 py-2.5">Status</th>
+                  <th class="text-left px-4 py-2.5">RTSP URL</th>
+                </tr>
+              </thead>
+              <tbody id="result-body">
+                <tr>
+                  <td colspan="5" class="text-center text-muted text-xs py-8">
+                    No results yet — run a scan.
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+      </div>
+    </div><!-- end grid -->
+
+    <!-- ════════════════════════════════════════════════════════════ -->
+    <!-- AGENT PANEL                                                   -->
+    <!-- ════════════════════════════════════════════════════════════ -->
+    <section id="agent-panel" class="hidden mt-0">
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+
+        <!-- LEFT: Config + Credentials ──────────────────────────── -->
+        <div class="lg:col-span-1 flex flex-col gap-4">
+
+          <!-- Target & Model -->
+          <div class="bg-surface rounded-xl p-4 border border-border">
+            <div class="section-title">Agent Target</div>
+            <label class="block text-xs text-muted mb-1">Subnet / IP</label>
+            <input type="text" id="a-subnet" value="192.168.6.0/24"
+                   placeholder="192.168.1.0/24" class="mb-3" />
+
+            <label class="block text-xs text-muted mb-1">Model</label>
+            <select id="a-model"
+                    class="w-full bg-bg border border-border text-text rounded-lg px-3 py-2 text-sm mono mb-3 cursor-pointer">
+              <option value="claude-sonnet-4.6">claude-sonnet-4.6 (fast)</option>
+              <option value="claude-opus-4.6">claude-opus-4.6 (smarter + thinking)</option>
+              <option value="claude-haiku-4.5">claude-haiku-4.5 (cheapest)</option>
+            </select>
+
+            <div class="section-title mt-1">Ports</div>
+            <div class="flex flex-wrap gap-1.5" id="a-port-checks"></div>
+          </div>
+
+          <!-- Credentials panel -->
+          <div class="bg-surface rounded-xl p-4 border border-border">
+            <div class="flex items-center justify-between mb-3">
+              <div class="section-title mb-0">Credentials</div>
+              <button onclick="addCredRow()" class="text-accent text-xs hover:text-white cursor-pointer">+ Add</button>
+            </div>
+
+            <!-- Global credential -->
+            <div class="mb-3">
+              <div class="text-xs text-muted mb-1.5">Global (all cameras)</div>
+              <div class="cred-row">
+                <input type="text"     id="g-user" placeholder="Username" class="mono" />
+                <input type="password" id="g-pass" placeholder="Password" class="mono" />
+                <div></div>
+                <div></div>
+              </div>
+            </div>
+
+            <div class="text-xs text-muted mb-1.5">Per-IP (override)</div>
+            <div id="cred-rows" class="flex flex-col gap-2">
+              <!-- rows added by JS -->
+            </div>
+
+            <div class="mt-3 pt-3 border-t border-border">
+              <button onclick="importCredCSV()"
+                      class="text-xs text-muted hover:text-text cursor-pointer flex items-center gap-1">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="w-3.5 h-3.5">
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                  <polyline points="7 10 12 15 17 10"/>
+                  <line x1="12" y1="15" x2="12" y2="3"/>
+                </svg>
+                Import CSV (ip,user,pass)
+              </button>
+              <input type="file" id="csv-input" accept=".csv" class="hidden" onchange="loadCSV(event)" />
+            </div>
+          </div>
+
+          <!-- Action buttons -->
+          <div class="flex flex-col gap-2">
+            <button id="btn-agent-start" onclick="startAgent()"
+                    class="btn btn-primary w-full justify-center py-3">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="w-4 h-4">
+                <polygon points="5 3 19 12 5 21 5 3"/>
+              </svg>
+              Start Agent
+            </button>
+            <button id="btn-agent-export" onclick="exportAgent()"
+                    class="btn btn-success w-full justify-center py-3 hidden">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="w-4 h-4">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                <polyline points="7 10 12 15 17 10"/>
+                <line x1="12" y1="15" x2="12" y2="3"/>
+              </svg>
+              Export JSON
+            </button>
+          </div>
+        </div>
+
+        <!-- RIGHT: Agent log + Results ───────────────────────────── -->
+        <div class="lg:col-span-2 flex flex-col gap-4">
+
+          <!-- Agent log -->
+          <div class="bg-surface rounded-xl p-4 border border-border flex flex-col"
+               style="min-height:320px">
+            <div class="flex items-center justify-between mb-3">
+              <div class="section-title mb-0">Agent Log</div>
+              <div class="flex items-center gap-2">
+                <label class="flex items-center gap-1.5 text-xs text-muted cursor-pointer">
+                  <input type="checkbox" id="show-thinking" checked onchange="toggleThinking()" />
+                  Show thinking
+                </label>
+                <button onclick="clearAgentLog()" class="text-xs text-muted hover:text-text cursor-pointer">Clear</button>
+              </div>
+            </div>
+            <div id="agent-log"
+                 class="flex-1 overflow-y-auto mono text-xs space-y-0.5"
+                 style="max-height:340px; min-height:200px"></div>
+          </div>
+
+          <!-- Agent results — unified table: streams + pending cameras -->
+          <div class="bg-surface rounded-xl p-4 border border-border">
+            <div class="flex items-center justify-between mb-3">
+              <div class="section-title mb-0">
+                Cameras Found
+                <span id="agent-count" class="ml-2 text-accent">0</span>
+              </div>
+              <div class="flex items-center gap-2 text-xs mono text-muted">
+                <span class="flex items-center gap-1">
+                  <span class="w-2 h-2 rounded-full bg-green-500 inline-block"></span>live
+                </span>
+                <span class="flex items-center gap-1">
+                  <span class="w-2 h-2 rounded-full bg-yellow-500 inline-block"></span>needs credentials
+                </span>
+                <span class="flex items-center gap-1">
+                  <span class="w-2 h-2 rounded-full bg-red-500 inline-block"></span>failed
+                </span>
+              </div>
+            </div>
+            <!-- Camera cards (replaces old table) -->
+            <div id="agent-cam-list" class="flex flex-col gap-2">
+              <div id="agent-cam-empty" class="text-center text-muted text-xs py-10 mono">
+                Agent results will appear here.
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+    <!-- ════════════════════════════════════════════════════════════ -->
+
+    <p class="text-muted text-xs text-center mt-6 mono">
+      Only scan networks you own or have permission to test.
+    </p>
+  </div><!-- end max-w -->
+
+
+
+  <!-- ── Toast ──────────────────────────────────────────────────── -->
+  <div id="toast"
+       class="fixed bottom-5 right-5 mono text-xs px-4 py-2.5 rounded-lg
+              bg-card border border-border text-text shadow-xl
+              transition-all duration-300 opacity-0 translate-y-2 pointer-events-none">
+  </div>
+
+  <!-- ── Scripts ────────────────────────────────────────────────── -->
+  <script>
+  // ── State ──────────────────────────────────────────────────────────
+  let currentScanId = null;
+  let sse           = null;
+  let cameras       = [];
+  let progressTotal = 0;
+
+  const DEFAULT_PORTS = [554, 8554, 5554, 1935, 7447, 8080, 10554];
+
+  // ── Init ports ─────────────────────────────────────────────────────
+  function initPorts() {
+    const wrap = document.getElementById('port-checks');
+    DEFAULT_PORTS.forEach(p => {
+      const checked = [554, 8554, 5554].includes(p) ? 'checked' : '';
+      wrap.insertAdjacentHTML('beforeend', `
+        <label class="flex items-center gap-2 text-sm text-muted cursor-pointer">
+          <input type="checkbox" value="${p}" ${checked} class="port-check" />
+          <span class="mono text-xs">${p}</span>
+        </label>`);
+    });
+  }
+  initPorts();
+
+  function addCustomPort() {
+    const val = parseInt(document.getElementById('custom-port').value);
+    if (!val || val < 1 || val > 65535) { toast('Invalid port', 'red'); return; }
+    const wrap = document.getElementById('port-checks');
+    // avoid duplicate
+    const existing = [...wrap.querySelectorAll('input')].map(i => +i.value);
+    if (existing.includes(val)) { toast('Port already added', 'yellow'); return; }
+    wrap.insertAdjacentHTML('beforeend', `
+      <label class="flex items-center gap-2 text-sm text-muted cursor-pointer">
+        <input type="checkbox" value="${val}" checked class="port-check" />
+        <span class="mono text-xs">${val}</span>
+      </label>`);
+    document.getElementById('custom-port').value = '';
+    toast(`Port ${val} added`, 'green');
+  }
+
+  function getSelectedPorts() {
+    return [...document.querySelectorAll('.port-check:checked')].map(i => +i.value);
+  }
+
+  // ── Scan ───────────────────────────────────────────────────────────
+  async function startScan() {
+    const subnet = document.getElementById('subnet').value.trim();
+    if (!subnet) { toast('Enter a subnet', 'red'); return; }
+    const ports = getSelectedPorts();
+    if (!ports.length) { toast('Select at least one port', 'red'); return; }
+
+    cameras = [];
+    progressTotal = 0;
+    updateResultsTable();
+    updatePills(0, 0, 0);
+    clearLog();
+    logLine('info', `Starting scan: ${subnet}  ports=${ports.join(',')}`);
+
+    // UI state
+    document.getElementById('btn-scan').disabled   = true;
+    document.getElementById('btn-stop').classList.remove('hidden');
+    document.getElementById('btn-export').classList.add('hidden');
+    document.getElementById('progress-wrap').classList.remove('hidden');
+    setProgress(0, 1, 'Initializing...');
+
+    try {
+      const res = await fetch('/api/scan', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ subnet, ports }),
+      });
+      const { scan_id } = await res.json();
+      currentScanId = scan_id;
+      connectSSE(scan_id);
+    } catch (e) {
+      logLine('error', `Failed to start scan: ${e}`);
+      scanDone();
+    }
+  }
+
+  function stopScan() {
+    if (sse) { sse.close(); sse = null; }
+    logLine('warning', 'Scan stopped by user.');
+    scanDone();
+  }
+
+  function connectSSE(scanId) {
+    if (sse) sse.close();
+    sse = new EventSource(`/api/scan/${scanId}`);
+
+    sse.onmessage = (e) => {
+      let ev;
+      try { ev = JSON.parse(e.data); } catch { return; }
+      handleEvent(ev);
+    };
+    sse.onerror = () => {
+      logLine('warning', 'Connection closed.');
+      scanDone();
+    };
+  }
+
+  function handleEvent(ev) {
+    switch (ev.type) {
+      case 'log':
+        logLine(ev.level, ev.msg); break;
+
+      case 'found':
+        logLine(ev.level, ev.msg); break;
+
+      case 'progress':
+        if (ev.total) progressTotal = ev.total;
+        setProgress(ev.current || 0, progressTotal || 1, ev.msg);
+        break;
+
+      case 'result':
+        cameras.push(ev.camera);
+        appendCameraRow(ev.camera);
+        updateCounters(); break;
+
+      case 'done':
+        logLine(ev.level, ev.msg);
+        setProgress(progressTotal, progressTotal, ev.msg);
+        document.getElementById('progress-bar').classList.remove('bar-pulse');
+        toast(`Done — ${ev.total} camera(s) found`, ev.total > 0 ? 'green' : 'yellow');
+        scanDone(); break;
+
+      case 'error':
+        logLine('error', ev.msg);
+        scanDone(); break;
+
+      case 'stream_end':
+        if (sse) { sse.close(); sse = null; }
+        break;
+    }
+  }
+
+  function scanDone() {
+    document.getElementById('btn-scan').disabled = false;
+    document.getElementById('btn-stop').classList.add('hidden');
+    if (cameras.length) {
+      document.getElementById('btn-export').classList.remove('hidden');
+    }
+  }
+
+  // ── Export ─────────────────────────────────────────────────────────
+  function exportJSON() {
+    if (!currentScanId) return;
+    // build export object from local data
+    const data = {
+      scan_id: currentScanId,
+      scanned_at: new Date().toISOString(),
+      subnet: document.getElementById('subnet').value.trim(),
+      ports_scanned: getSelectedPorts(),
+      total_found: cameras.length,
+      cameras: cameras,
+    };
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+    const a    = document.createElement('a');
+    a.href     = URL.createObjectURL(blob);
+    a.download = `rtsp-scan-${currentScanId}.json`;
+    a.click();
+    toast('JSON exported!', 'green');
+  }
+
+  // ── Table ──────────────────────────────────────────────────────────
+  let allRows = [];
+
+  function authBadge(type) {
+    const map = {
+      none:    ['badge-green',  'None'],
+      basic:   ['badge-yellow', 'Basic'],
+      digest:  ['badge-yellow', 'Digest'],
+      unknown: ['badge-gray',   'Unknown'],
+    };
+    const [cls, label] = map[type] || map.unknown;
+    return `<span class="badge ${cls}">${label}</span>`;
+  }
+
+  function statusBadge(cam) {
+    if (cam.accessible)
+      return `<span class="badge badge-green"><svg class="w-2.5 h-2.5" fill="currentColor" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/></svg>Open</span>`;
+    if (cam.auth_type !== 'none' && cam.auth_type !== 'unknown')
+      return `<span class="badge badge-yellow"><svg class="w-2.5 h-2.5" fill="currentColor" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>Locked</span>`;
+    return `<span class="badge badge-gray">Found</span>`;
+  }
+
+  function renderUrlCell(cam) {
+    if (!cam.rtsp_urls || cam.rtsp_urls.length === 0) {
+      // No routes found at all — show raw base URL as fallback
+      const base = `rtsp://<user>:<pass>@${cam.ip}:${cam.port}/`;
+      return `
+        <div class="flex items-center gap-1.5">
+          <span class="text-yellow-600" title="No route discovered — try common path manually">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="w-3 h-3 inline mr-1">
+              <circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>
+            </svg>
+          </span>
+          <span class="text-slate-500 truncate" title="${base}">${base}</span>
+          <button class="copy-btn shrink-0" onclick="copyURL('${base}')" title="Copy base URL">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="w-3.5 h-3.5">
+              <rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
+            </svg>
+          </button>
+        </div>`;
+    }
+
+    const confirmed = cam.url_confirmed !== false && cam.accessible;
+    const url   = cam.rtsp_urls[0];
+    const short = url.length > 44 ? url.slice(0, 41) + '…' : url;
+
+    if (confirmed) {
+      // Green — fully working URL with credentials
+      return `
+        <div class="flex items-center gap-1.5">
+          <span class="text-green-400 truncate font-medium" title="${url}">${short}</span>
+          <button class="copy-btn shrink-0 text-green-500" onclick="copyURL('${url}')" title="Copy RTSP URL">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="w-3.5 h-3.5">
+              <rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
+            </svg>
+          </button>
+          ${cam.rtsp_urls.length > 1 ? `<span class="text-slate-500 text-xs">+${cam.rtsp_urls.length - 1}</span>` : ''}
+        </div>`;
+    } else {
+      // Yellow — route discovered but needs credentials filled in
+      return `
+        <div>
+          <div class="flex items-center gap-1.5 mb-0.5">
+            <svg viewBox="0 0 24 24" fill="none" stroke="#EAB308" stroke-width="2" class="w-3 h-3 shrink-0">
+              <rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+            </svg>
+            <span class="text-yellow-500 truncate" title="${url}">${short}</span>
+            <button class="copy-btn shrink-0 text-yellow-600" onclick="copyURL('${url}')" title="Copy URL template">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="w-3.5 h-3.5">
+                <rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
+              </svg>
+            </button>
+          </div>
+          <span class="text-slate-600 text-xs">Replace &lt;user&gt;:&lt;pass&gt; with credentials</span>
+        </div>`;
+    }
+  }
+
+  function appendCameraRow(cam) {
+    const tbody = document.getElementById('result-body');
+    // remove empty-state row
+    const empty = tbody.querySelector('td[colspan]');
+    if (empty) empty.closest('tr').remove();
+
+    const tr = document.createElement('tr');
+    tr.className   = 'cam-row border-b border-border transition-colors duration-150';
+    tr.dataset.ip  = cam.ip;
+    tr.innerHTML = `
+      <td class="px-4 py-3 mono text-xs text-accent font-medium whitespace-nowrap">
+        ${cam.ip}:<span class="text-muted">${cam.port}</span>
+      </td>
+      <td class="px-4 py-3 text-xs">${cam.brand}${cam.server ? `<br><span class="text-slate-600 text-xs">${escapeHTML(cam.server)}</span>` : ''}</td>
+      <td class="px-4 py-3">${authBadge(cam.auth_type)}</td>
+      <td class="px-4 py-3">${statusBadge(cam)}</td>
+      <td class="px-4 py-3 mono text-xs max-w-xs">${renderUrlCell(cam)}</td>`;
+    tbody.appendChild(tr);
+    allRows = [...tbody.querySelectorAll('tr.cam-row')];
+    document.getElementById('result-count').textContent = cameras.length;
+  }
+
+  function updateResultsTable() {
+    document.getElementById('result-body').innerHTML = `
+      <tr><td colspan="5" class="text-center text-muted text-xs py-8">
+        No results yet — run a scan.
+      </td></tr>`;
+    allRows = [];
+    document.getElementById('result-count').textContent = '0';
+  }
+
+  function filterTable() {
+    const q = document.getElementById('filter-input').value.toLowerCase();
+    allRows.forEach(tr => {
+      tr.style.display = tr.dataset.ip.includes(q) ? '' : 'none';
+    });
+  }
+
+  function updateCounters() {
+    const acc    = cameras.filter(c => c.accessible).length;
+    const locked = cameras.filter(c => !c.accessible && c.auth_type !== 'none' && c.auth_type !== 'unknown').length;
+    updatePills(cameras.length, acc, locked);
+  }
+
+  function updatePills(found, acc, locked) {
+    document.getElementById('pill-found').textContent  = `Found: ${found}`;
+    document.getElementById('pill-access').textContent = `Accessible: ${acc}`;
+    document.getElementById('pill-locked').textContent = `Locked: ${locked}`;
+    document.getElementById('pill-access').className   = `badge ${acc   > 0 ? 'badge-green'  : 'badge-gray'}`;
+    document.getElementById('pill-locked').className   = `badge ${locked > 0 ? 'badge-yellow' : 'badge-gray'}`;
+  }
+
+  // ── Progress ───────────────────────────────────────────────────────
+  function setProgress(current, total, label) {
+    const pct = total > 0 ? Math.round((current / total) * 100) : 0;
+    document.getElementById('progress-bar').style.width = pct + '%';
+    document.getElementById('progress-pct').textContent = pct + '%';
+    document.getElementById('progress-label').textContent = label || '';
+  }
+
+  // ── Log ────────────────────────────────────────────────────────────
+  const LOG_COLORS = {
+    info:    '#94A3B8',
+    success: '#22C55E',
+    warning: '#EAB308',
+    error:   '#EF4444',
+  };
+
+  function logLine(level, msg) {
+    const log = document.getElementById('log');
+    const ts  = new Date().toLocaleTimeString('en-GB');
+    const c   = LOG_COLORS[level] || LOG_COLORS.info;
+    const line = document.createElement('div');
+    line.innerHTML =
+      `<span style="color:#475569">${ts}</span> ` +
+      `<span style="color:${c}">${escapeHTML(msg)}</span>`;
+    // remove placeholder
+    const ph = log.querySelector('span.text-muted');
+    if (ph) ph.remove();
+    log.appendChild(line);
+    log.scrollTop = log.scrollHeight;
+  }
+
+  function clearLog() {
+    document.getElementById('log').innerHTML =
+      '<span class="text-muted">Log cleared.</span>';
+  }
+
+  // ── Helpers ────────────────────────────────────────────────────────
+  function copyURL(url) {
+    navigator.clipboard.writeText(url).then(() => toast('Copied!', 'green'));
+  }
+
+  function escapeHTML(s) {
+    return String(s)
+      .replace(/&/g,'&amp;').replace(/</g,'&lt;')
+      .replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  }
+
+  function toast(msg, color = 'gray') {
+    const map = { green:'#22C55E', yellow:'#EAB308', red:'#EF4444', gray:'#94A3B8' };
+    const el  = document.getElementById('toast');
+    el.textContent = msg;
+    el.style.color = map[color] || map.gray;
+    el.style.opacity   = '1';
+    el.style.transform = 'translateY(0)';
+    setTimeout(() => {
+      el.style.opacity   = '0';
+      el.style.transform = 'translateY(8px)';
+    }, 2500);
+  }
+  </script>
+
+  <!-- ── Agent JS ──────────────────────────────────────────────── -->
+  <script>
+  // ── Tab switching ─────────────────────────────────────────────
+  function switchTab(tab) {
+    const isAgent = tab === 'agent';
+    document.getElementById('tab-scan').classList.toggle('active', !isAgent);
+    document.getElementById('tab-agent').classList.toggle('active', isAgent);
+    // scan panel = the first grid inside max-w div (already exists)
+    document.querySelectorAll('.grid.grid-cols-1.lg\\:grid-cols-3')[0]
+            .classList.toggle('hidden', isAgent);
+    document.getElementById('agent-panel').classList.toggle('hidden', !isAgent);
+  }
+  // Hide scan grid, agent-panel initially
+  document.addEventListener('DOMContentLoaded', () => {
+    document.getElementById('agent-panel').classList.add('hidden');
+    // Build agent port checkboxes (same ports as scan)
+    const PORTS = [554, 8554, 5554, 1935, 7447, 8080, 10554];
+    const apc   = document.getElementById('a-port-checks');
+    PORTS.forEach(p => {
+      const lbl = document.createElement('label');
+      lbl.className = 'flex items-center gap-1.5 text-xs text-muted cursor-pointer';
+      lbl.innerHTML = `<input type="checkbox" class="a-port-cb" value="${p}" checked />${p}`;
+      apc.appendChild(lbl);
+    });
+  });
+
+  // ── Credential rows ───────────────────────────────────────────
+  let credRowId = 0;
+  function addCredRow(ip='', user='', pass='') {
+    const id  = ++credRowId;
+    const div = document.createElement('div');
+    div.className = 'cred-row';
+    div.id = `cred-row-${id}`;
+    div.innerHTML = `
+      <input type="text"     placeholder="IP (optional)" value="${ip}"   class="mono" />
+      <input type="text"     placeholder="Username"      value="${user}" class="mono" />
+      <input type="password" placeholder="Password"      value="${pass}" class="mono" />
+      <button onclick="document.getElementById('cred-row-${id}').remove()"
+              class="text-red text-sm px-2 cursor-pointer hover:text-white">✕</button>`;
+    document.getElementById('cred-rows').appendChild(div);
+  }
+
+  function importCredCSV() {
+    document.getElementById('csv-input').click();
+  }
+  function loadCSV(evt) {
+    const file = evt.target.files[0]; if (!file) return;
+    const reader = new FileReader();
+    reader.onload = e => {
+      e.target.result.split('\n').forEach(line => {
+        const [ip, user, pass] = line.trim().split(',');
+        if (user) addCredRow(ip||'', user||'', pass||'');
+      });
+    };
+    reader.readAsText(file);
+  }
+
+  function collectCredentials() {
+    const creds = [];
+    const gu = document.getElementById('g-user').value.trim();
+    const gp = document.getElementById('g-pass').value.trim();
+    if (gu) creds.push({ username: gu, password: gp });
+    document.querySelectorAll('#cred-rows .cred-row').forEach(row => {
+      const [ip, user, pass] = [...row.querySelectorAll('input')].map(i => i.value.trim());
+      if (user) creds.push({ ip: ip||undefined, username: user, password: pass });
+    });
+    return creds;
+  }
+
+  // ── Agent state ───────────────────────────────────────────────
+  let agentId    = null;
+  let agentSSE   = null;
+  let agentCams  = [];
+  let pendingCams = [];   // cameras needing credentials
+
+  async function startAgent() {
+    const subnet = document.getElementById('a-subnet').value.trim();
+    const model  = document.getElementById('a-model').value;
+    const ports  = [...document.querySelectorAll('.a-port-cb:checked')].map(c => +c.value);
+    if (!subnet || !ports.length) { toast('Fill subnet and select ports', 'red'); return; }
+
+    agentCams  = [];
+    pendingCams = [];
+    Object.keys(camMap).forEach(k => delete camMap[k]);
+    document.getElementById('agent-count').textContent = '0';
+    const list = document.getElementById('agent-cam-list');
+    list.innerHTML = '<div id="agent-cam-empty" class="text-center text-muted text-xs py-10 mono">Scanning...</div>';
+    document.getElementById('agent-log').innerHTML = '';
+    document.getElementById('btn-agent-start').disabled  = true;
+    document.getElementById('btn-agent-export').classList.add('hidden');
+
+    const body = {
+      subnet,
+      ports,
+      model,
+      known_credentials: collectCredentials(),
+    };
+    const res = await fetch('/api/agent', {
+      method: 'POST',
+      headers: {'Content-Type':'application/json'},
+      body: JSON.stringify(body),
+    });
+    const { agent_id } = await res.json();
+    agentId = agent_id;
+    agentLogInfo(`Agent ${agent_id} started  model=${model}`);
+
+    agentSSE = new EventSource(`/api/agent/${agent_id}`);
+    agentSSE.onmessage = e => handleAgentEvent(JSON.parse(e.data));
+    agentSSE.onerror   = () => {
+      agentSSE.close();
+      document.getElementById('btn-agent-start').disabled = false;
+    };
+  }
+
+  // ── Agent event handler ───────────────────────────────────────
+  let thinkingBuf = '';
+  let thinkingEl  = null;
+
+  function handleAgentEvent(ev) {
+    switch (ev.type) {
+
+      case 'agent_start':
+        agentLogInfo(ev.msg); break;
+
+      case 'thinking':
+        thinkingBuf += ev.text;
+        if (!thinkingEl) {
+          thinkingEl = agentLogThinking('');
+        }
+        thinkingEl.querySelector('.think-body').textContent = thinkingBuf.slice(-400);
+        break;
+
+      case 'text':
+        if (thinkingEl) { thinkingEl = null; thinkingBuf = ''; }
+        agentLogText(ev.text); break;
+
+      case 'tool_call':
+        if (thinkingEl) { thinkingEl = null; thinkingBuf = ''; }
+        agentLogTool(ev.msg); break;
+
+      case 'tool_result':
+        agentLogResult(ev.tool, ev.result, ev.level); break;
+
+      case 'result':
+        agentAddCamera(ev.camera); break;
+
+      case 'pending_credentials':
+        addPendingCamera(ev.camera); break;
+
+      case 'ask_credentials':   // legacy — ignore (non-blocking now)
+        break;
+
+      case 'agent_done':
+        agentLogSuccess(ev.msg);
+        document.getElementById('btn-agent-start').disabled = false;
+        if (agentCams.length) document.getElementById('btn-agent-export').classList.remove('hidden');
+        agentSSE.close(); break;
+
+      case 'error':
+        agentLogError(ev.msg);
+        document.getElementById('btn-agent-start').disabled = false;
+        agentSSE.close(); break;
+
+      case 'stream_end':
+        agentSSE.close();
+        document.getElementById('btn-agent-start').disabled = false;
+        break;
+    }
+  }
+
+  // ── Agent log helpers ─────────────────────────────────────────
+  function agentLogLine(html) {
+    const log = document.getElementById('agent-log');
+    const div = document.createElement('div');
+    div.innerHTML = html;
+    log.appendChild(div);
+    log.scrollTop = log.scrollHeight;
+    return div;
+  }
+  const TS = () => new Date().toLocaleTimeString('en', {hour12:false,hour:'2-digit',minute:'2-digit',second:'2-digit'});
+
+  function agentLogInfo(msg) {
+    agentLogLine(`<span class="log-info">[${TS()}] ${escapeHTML(msg)}</span>`);
+  }
+  function agentLogText(text) {
+    // Append to last text node or create new
+    const log = document.getElementById('agent-log');
+    let last = log.lastElementChild;
+    if (last && last.dataset.type === 'text') {
+      last.querySelector('span').textContent += text;
+    } else {
+      const div = document.createElement('div');
+      div.dataset.type = 'text';
+      div.innerHTML = `<span class="log-text"></span>`;
+      div.querySelector('span').textContent = text;
+      log.appendChild(div);
+    }
+    log.scrollTop = log.scrollHeight;
+  }
+  function agentLogTool(msg) {
+    agentLogLine(`<span class="log-tool">${escapeHTML(msg)}</span>`);
+  }
+  function agentLogResult(tool, result, level) {
+    const col = level === 'success' ? '#22C55E' : '#64748B';
+    const icon = level === 'success' ? '✓' : '·';
+    const short = JSON.stringify(result).slice(0, 200);
+    agentLogLine(`<span style="color:${col}">${icon} ${escapeHTML(tool)}: ${escapeHTML(short)}</span>`);
+  }
+  function agentLogSuccess(msg) {
+    agentLogLine(`<span class="log-success font-bold">[DONE] ${escapeHTML(msg)}</span>`);
+  }
+  function agentLogError(msg) {
+    agentLogLine(`<span class="log-error">[ERROR] ${escapeHTML(msg)}</span>`);
+  }
+  function agentLogThinking(text) {
+    const showThinking = document.getElementById('show-thinking').checked;
+    const div = agentLogLine(`
+      <details class="thinking-block ${showThinking ? 'open' : ''}" ${showThinking ? 'open' : ''}>
+        <summary class="cursor-pointer text-slate-600 hover:text-slate-400 select-none">
+          💭 thinking…
+        </summary>
+        <div class="think-body mt-1 whitespace-pre-wrap">${escapeHTML(text)}</div>
+      </details>`);
+    return div.querySelector('details');
+  }
+  function toggleThinking() {
+    const show = document.getElementById('show-thinking').checked;
+    document.querySelectorAll('.thinking-block').forEach(el => {
+      if (show) el.setAttribute('open',''); else el.removeAttribute('open');
+    });
+  }
+  function clearAgentLog() {
+    document.getElementById('agent-log').innerHTML = '';
+    thinkingEl = null; thinkingBuf = '';
+  }
+
+  // ── Camera card helpers ───────────────────────────────────────
+  // camMap: ip:port → card element (so we can update existing cards)
+  const camMap = {};
+
+  function camKey(ip, port) { return `${ip}:${port}`; }
+
+  /** Add or return existing card for (ip, port) */
+  function getOrCreateCard(ip, port, brand, authType, model) {
+    const key = camKey(ip, port);
+    if (camMap[key]) return camMap[key];
+
+    document.getElementById('agent-cam-empty')?.remove();
+
+    const card = document.createElement('div');
+    card.id = `cam-${key.replace(/[:.]/g,'_')}`;
+    card.dataset.ip   = ip;
+    card.dataset.port = port;
+    card.dataset.brand = brand || 'Unknown';
+    card.className = 'bg-bg border border-border rounded-lg overflow-hidden';
+    card.innerHTML = `
+      <!-- Top bar -->
+      <div class="flex items-center gap-3 px-3 py-2.5">
+        <span class="status-dot w-2 h-2 rounded-full bg-gray-500 shrink-0"></span>
+        <span class="mono text-xs text-accent font-semibold">${escapeHTML(ip)}:${port}</span>
+        <span class="mono text-xs text-muted">${escapeHTML(brand||'Unknown')}${model ? ' — '+escapeHTML(model) : ''}</span>
+        <span class="badge auth-badge ml-auto ${authType==='digest'?'badge-yellow':authType==='basic'?'badge-gray':'badge-gray'} text-xs">
+          ${escapeHTML(authType||'—')}
+        </span>
+        <span class="status-text text-xs text-muted mono ml-1">scanning…</span>
+      </div>
+      <!-- Streams (hidden until found) -->
+      <div class="streams-area hidden px-3 pb-2 flex flex-col gap-1.5"></div>
+      <!-- Credentials form (hidden until 401) -->
+      <div class="cred-form hidden border-t border-border px-3 py-2.5">
+        <p class="text-xs text-muted mb-2">Enter credentials to access this camera:</p>
+        <div class="flex gap-2 items-end">
+          <div class="flex flex-col gap-1">
+            <label class="text-xs text-muted">Username</label>
+            <input type="text" class="cred-user mono text-xs" placeholder="admin" style="width:120px"/>
+          </div>
+          <div class="flex flex-col gap-1">
+            <label class="text-xs text-muted">Password</label>
+            <input type="password" class="cred-pass mono text-xs" placeholder="password"
+                   style="width:140px"
+                   onkeydown="if(event.key==='Enter') tryCameraCredentials(this.closest('.cred-form').closest('[data-ip]'))"/>
+          </div>
+          <button onclick="tryCameraCredentials(this.closest('[data-ip]'))"
+                  class="btn btn-primary text-xs px-3 py-1.5 probe-btn">
+            Try
+          </button>
+          <span class="probe-status text-xs text-muted mono"></span>
+        </div>
+      </div>`;
+
+    document.getElementById('agent-cam-list').appendChild(card);
+    camMap[key] = card;
+    return card;
+  }
+
+  function setCardStatus(card, status) {
+    // status: 'scanning' | 'live' | 'auth' | 'failed'
+    const dot  = card.querySelector('.status-dot');
+    const txt  = card.querySelector('.status-text');
+    const form = card.querySelector('.cred-form');
+    const colors = { scanning:'bg-gray-500', live:'bg-green-500', auth:'bg-yellow-500', failed:'bg-red-500' };
+    const labels = { scanning:'scanning…', live:'live', auth:'needs credentials', failed:'no route found' };
+    dot.className  = `status-dot w-2 h-2 rounded-full ${colors[status]||'bg-gray-500'} shrink-0`;
+    txt.textContent = labels[status] || status;
+    if (status === 'auth') form.classList.remove('hidden');
+    else form.classList.add('hidden');
+  }
+
+  function addStreamToCard(card, cam) {
+    const area = card.querySelector('.streams-area');
+    area.classList.remove('hidden');
+    const v   = cam.video || {};
+    const res = v.width ? `${v.width}×${v.height}` : '';
+    const fps = v.fps   ? `${v.fps}fps` : '';
+    const codec = (v.codec || '').toUpperCase();
+    const url = cam.url || '';
+    const row = document.createElement('div');
+    row.className = 'flex items-center gap-2 py-0.5';
+    row.innerHTML = `
+      <span class="badge badge-green text-xs">${escapeHTML(codec)} ${escapeHTML(res)} ${escapeHTML(fps)}</span>
+      <span class="mono text-xs text-green-400 truncate flex-1" title="${escapeHTML(url)}">${escapeHTML(url)}</span>
+      <button class="copy-btn shrink-0" onclick="copyURL('${escapeHTML(url)}')" title="Copy">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="w-3.5 h-3.5">
+          <rect x="9" y="9" width="13" height="13" rx="2"/>
+          <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
+        </svg>
+      </button>`;
+    area.appendChild(row);
+  }
+
+  /** Called from agent events */
+  function agentAddCamera(cam) {
+    agentCams.push(cam);
+    document.getElementById('agent-count').textContent = agentCams.length;
+    const ip   = cam.url?.match(/\/\/(?:[^@]+@)?([^:/]+)/)?.[1] || '';
+    const port = parseInt(cam.url?.match(/:(\d+)\//)?.[1] || '554');
+    const card = getOrCreateCard(ip, port, '', '', '');
+    setCardStatus(card, 'live');
+    addStreamToCard(card, cam);
+  }
+
+  /** Called when agent sends pending_credentials event */
+  function addPendingCamera(cam) {
+    pendingCams.push(cam);
+    const card = getOrCreateCard(cam.ip, cam.port || 554, cam.brand, cam.auth_type, cam.model);
+    setCardStatus(card, 'auth');
+    // update count
+    document.getElementById('agent-count').textContent =
+      document.querySelectorAll('#agent-cam-list > div').length;
+  }
+
+  /** Try credentials for a single camera inline */
+  async function tryCameraCredentials(card) {
+    const ip    = card.dataset.ip;
+    const port  = parseInt(card.dataset.port);
+    const brand = card.dataset.brand || 'Unknown';
+    const user  = card.querySelector('.cred-user').value.trim();
+    const pass  = card.querySelector('.cred-pass').value;
+    const btn   = card.querySelector('.probe-btn');
+    const stat  = card.querySelector('.probe-status');
+
+    if (!user) { stat.textContent = 'Enter username'; stat.style.color='#EAB308'; return; }
+
+    btn.disabled = true;
+    btn.textContent = '…';
+    stat.textContent = 'probing…';
+    stat.style.color = '';
+
+    let found = 0;
+    const sse = new EventSource(
+      `/api/camera/probe?_=${Date.now()}`,   // workaround: POST via fetch+SSE trick below
+    );
+    sse.close(); // We'll use fetch SSE below
+
+    // Fetch-based SSE for POST
+    const resp = await fetch('/api/camera/probe', {
+      method: 'POST',
+      headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({ ip, port, username: user, password: pass, brand }),
+    });
+
+    const reader = resp.body.getReader();
+    const dec    = new TextDecoder();
+    let buf = '';
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buf += dec.decode(value, { stream: true });
+      const lines = buf.split('\n');
+      buf = lines.pop();
+      for (const line of lines) {
+        if (!line.startsWith('data: ')) continue;
+        const ev = JSON.parse(line.slice(6));
+        if (ev.type === 'stream_validated') {
+          found++;
+          addStreamToCard(card, ev.camera);
+          setCardStatus(card, 'live');
+          card.querySelector('.cred-form').classList.add('hidden');
+          // Add validated to export list
+          agentCams.push(ev.camera);
+        } else if (ev.type === 'probe_done') {
+          if (!ev.success) {
+            stat.textContent = 'Wrong credentials or no valid route';
+            stat.style.color = '#EF4444';
+            setCardStatus(card, 'failed');
+          }
+        }
+      }
+    }
+
+    btn.disabled = false;
+    btn.textContent = 'Try';
+    if (found > 0) {
+      stat.textContent = `${found} stream(s) found`;
+      stat.style.color = '#22C55E';
+    }
+  }
+
+  // ── Pending / panel (legacy stubs — no longer used) ────────────
+  function openPendingPanel()  {}
+  function closePendingPanel() {}
+
+  // ── Export ────────────────────────────────────────────────────
+  async function exportAgent() {
+    if (!agentId) return;
+    const res  = await fetch(`/api/agent/export/${agentId}`);
+    const blob = await res.blob();
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `agent-scan-${agentId}.json`;
+    a.click();
+    toast('Agent JSON exported!', 'green');
+  }
+
+  </script>
+</body>
+</html>

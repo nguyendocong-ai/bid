@@ -1,9 +1,12 @@
+"""Phát hiện dấu hiệu chặn truy cập như captcha, access denied hoặc rate limit."""
+
 from __future__ import annotations
 
 import re
 from typing import Any
 
 
+# Những cụm này là tín hiệu phổ biến cho biết page đã bị chặn.
 BLOCK_PATTERNS = [
     re.compile(r"\bcaptcha\b", re.IGNORECASE),
     re.compile(r"\baccess denied\b", re.IGNORECASE),
@@ -15,10 +18,11 @@ BLOCK_PATTERNS = [
 
 
 class CrawlBlockedError(RuntimeError):
-    """Raised when crawler detects captcha or blocked page."""
+    """Bắn ra khi crawler phát hiện captcha hoặc trang bị chặn."""
 
 
 def contains_block_signal(text: str) -> bool:
+    # Chỉ cần một pattern khớp là coi như trang đã có dấu hiệu block.
     normalized = (text or "").strip()
     if not normalized:
         return False
@@ -26,6 +30,7 @@ def contains_block_signal(text: str) -> bool:
 
 
 async def detect_block_signal(page: Any) -> bool:
+    # Ưu tiên đọc body text; nếu thất bại thì fallback sang HTML thô.
     body_text = ""
     try:
         body_text = await page.inner_text("body")

@@ -1,0 +1,41 @@
+[0;34m========================================[0m
+[0;34mTesting Nanobot API - All Endpoints[0m
+[0;34m========================================[0m
+
+[1;33m[1/7] Testing Health Check...[0m
+Response: {"status":"ok","timestamp":"2026-02-11T07:59:15.722Z"}
+[0;32m✓ Health check passed[0m
+
+[1;33m[2/7] Testing List Sessions (initial)...[0m
+Response: {"sessions":[{"name":"Main","folder":"main"},{"name":"session-1770793312012","folder":"session-1770793312012"},{"name":"session-1770793326337","folder":"session-1770793326337"},{"name":"Test Mount","folder":"test-mount-1770793919"},{"name":"Final Test","folder":"final-test-1770794492"}]}
+[0;32m✓ List sessions completed[0m
+
+[1;33m[3/7] Testing Register Session...[0m
+Creating session: test-session-1770796755
+Response: {"success":true,"session":{"name":"Test Session","folder":"test-session-1770796755"}}
+[0;32m✓ Session registered successfully[0m
+
+[1;33m[4/7] Testing Send Message...[0m
+Sending message to session: test-session-1770796755
+Response (truncated): {"error":"Failed to spawn Claude Code process: spawn node ENOENT","_debug":{"timings":{"validation":0,"db_store_user":10,"session_setup":0,"using_pool":1,"container_agent":5,"agent_read_claude_md":0,"...
+[0;31m✗ Message sending failed[0m
+
+[1;33m[5/7] Testing Get Message History...[0m
+Response (truncated): {"messages":[{"id":"web-1770796755769-iq2f9w","chat_jid":"test-session-1770796755","sender":"user","sender_name":"User","content":"Hello! What is 2+2?","timestamp":"2026-02-11T07:59:15.765Z"}]}...
+[0;32m✓ Message history retrieved[0m
+
+[1;33m[6/7] Testing Agent Pool Stats...[0m
+Response: {"poolSize":3,"queueSize":0,"busyCount":0,"availableCount":3,"agents":[{"id":"agent-1","busy":false,"requestCount":2,"errorCount":0,"lastUsed":"2026-02-11T07:59:15.775Z"},{"id":"agent-2","busy":false,"requestCount":1,"errorCount":0,"lastUsed":"2026-02-11T07:55:12.625Z"},{"id":"agent-3","busy":false,"requestCount":1,"errorCount":0,"lastUsed":"2026-02-11T07:55:12.625Z"}]}
+[0;32m✓ Pool stats retrieved[0m
+
+[1;33m[7/7] Testing Delete Session...[0m
+Response: {"success":true,"sessionId":"test-session-1770796755"}
+[0;32m✓ Session deleted successfully[0m
+
+[1;33mVerifying deletion...[0m
+Remaining sessions: {"sessions":[{"name":"Main","folder":"main"},{"name":"session-1770793312012","folder":"session-1770793312012"},{"name":"session-1770793326337","folder":"session-1770793326337"},{"name":"Test Mount","folder":"test-mount-1770793919"},{"name":"Final Test","folder":"final-test-1770794492"}]}
+[0;32m✓ Session deletion verified[0m
+
+[0;34m========================================[0m
+[0;34mAll API tests completed![0m
+[0;34m========================================[0m

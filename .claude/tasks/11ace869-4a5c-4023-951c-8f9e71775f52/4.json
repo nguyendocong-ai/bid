@@ -1,0 +1,8 @@
+{
+  "id": "4",
+  "subject": "Add Giới thiệu and Thông báo tabs to class detail page",
+  "description": "Add tabs for Giới thiệu (about) and Thông báo (announcements) to class detail page (/my-classes/[classId]/page.tsx) so tests TC-03-008, TC-03-010, TC-03-011, TC-03-012 can pass",
+  "status": "completed",
+  "blocks": [],
+  "blockedBy": []
+}

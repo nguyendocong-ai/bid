@@ -1,0 +1,1048 @@
+     1→'use client'
+     2→
+     3→import { useState, useMemo } from 'react'
+     4→import Link from 'next/link'
+     5→import { useParams } from 'next/navigation'
+     6→import { mockClasses, mockTeachers, mockStudents } from '@/lib/mock/data'
+     7→import { Button } from '@/components/ui/button'
+     8→import { Badge } from '@/components/ui/badge'
+     9→import { Input } from '@/components/ui/input'
+    10→import { Label } from '@/components/ui/label'
+    11→import { Checkbox } from '@/components/ui/checkbox'
+    12→import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+    13→import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog'
+    14→import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs'
+    15→import {
+    16→  Breadcrumb, BreadcrumbList, BreadcrumbItem, BreadcrumbLink, BreadcrumbSeparator, BreadcrumbPage,
+    17→} from '@/components/ui/breadcrumb'
+    18→import { toast } from 'sonner'
+    19→import { cn } from '@/lib/utils'
+    20→import {
+    21→  ArrowLeft, Search, Plus, Eye, ArrowRightLeft, Trash2, Edit, Users,
+    22→  UserCheck, DoorOpen, BookOpen, BarChart3, AlertTriangle, GraduationCap,
+    23→  TrendingUp, TrendingDown, Clock, CheckCircle,
+    24→} from 'lucide-react'
+    25→import {
+    26→  BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, ResponsiveContainer, Cell,
+    27→} from 'recharts'
+    28→
+    29→// ========== TYPES ==========
+    30→interface MockStudent {
+    31→  id: string
+    32→  name: string
+    33→  classId: string
+    34→  email: string
+    35→  dob: string
+    36→  status: string
+    37→  conductScore: number
+    38→  avatar: null
+    39→  phone: string
+    40→}
+    41→
+    42→interface ScheduleSlot {
+    43→  id: string
+    44→  dayOfWeek: number
+    45→  period: number
+    46→  subject: string
+    47→  teacherId: string
+    48→  teacherName: string
+    49→  room: string
+    50→}
+    51→
+    52→interface TeacherAssignment {
+    53→  id: string
+    54→  subject: string
+    55→  teacherId: string
+    56→  teacherName: string
+    57→  periodsPerWeek: number
+    58→  semester: string
+    59→}
+    60→
+    61→// ========== MOCK DATA ==========
+    62→const GENDER_MAP: Record<string, string> = {}
+    63→// Assign genders based on middle name
+    64→const getGender = (name: string) => {
+    65→  if (name.includes(' Thị ') || name.includes(' Ngọc ')) return 'Nữ'
+    66→  return 'Nam'
+    67→}
+    68→
+    69→const CONDUCT_LABELS: Record<string, { label: string; variant: 'default' | 'secondary' | 'destructive' | 'outline' }> = {
+    70→  tot: { label: 'Tốt', variant: 'default' },
+    71→  kha: { label: 'Khá', variant: 'secondary' },
+    72→  tb: { label: 'Trung bình', variant: 'outline' },
+    73→  yeu: { label: 'Yếu', variant: 'destructive' },
+    74→}
+    75→
+    76→function getConductFromScore(score: number) {
+    77→  if (score >= 90) return CONDUCT_LABELS.tot
+    78→  if (score >= 75) return CONDUCT_LABELS.kha
+    79→  if (score >= 60) return CONDUCT_LABELS.tb
+    80→  return CONDUCT_LABELS.yeu
+    81→}
+    82→
+    83→function getInitials(name: string) {
+    84→  const parts = name.split(' ')
+    85→  if (parts.length >= 2) {
+    86→    const a = (parts[parts.length - 2] as string | undefined) ?? ''
+    87→    const b = (parts[parts.length - 1] as string | undefined) ?? ''
+    88→    return ((a[0] ?? '') + (b[0] ?? '')).toUpperCase()
+    89→  }
+    90→  return name[0]?.toUpperCase() ?? '?'
+    91→}
+    92→
+    93→const SUBJECT_COLORS: Record<string, string> = {
+    94→  'Toán': 'bg-blue-50 border-blue-200 text-blue-900',
+    95→  'Ngữ văn': 'bg-green-50 border-green-200 text-green-900',
+    96→  'Tiếng Anh': 'bg-purple-50 border-purple-200 text-purple-900',
+    97→  'Vật lý': 'bg-orange-50 border-orange-200 text-orange-900',
+    98→  'Hóa học': 'bg-yellow-50 border-yellow-200 text-yellow-900',
+    99→  'Sinh học': 'bg-teal-50 border-teal-200 text-teal-900',
+   100→  'Lịch sử': 'bg-red-50 border-red-200 text-red-900',
+   101→  'Địa lý': 'bg-indigo-50 border-indigo-200 text-indigo-900',
+   102→  'Tin học': 'bg-cyan-50 border-cyan-200 text-cyan-900',
+   103→  'GDCD': 'bg-pink-50 border-pink-200 text-pink-900',
+   104→}
+   105→
+   106→const DAY_LABELS = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7']
+   107→
+   108→const MOCK_SCHEDULE: ScheduleSlot[] = [
+   109→  { id: 'sch-1', dayOfWeek: 2, period: 1, subject: 'Toán', teacherId: 'gv-001', teacherName: 'Nguyễn Thị Bích', room: 'P.201' },
+   110→  { id: 'sch-2', dayOfWeek: 2, period: 2, subject: 'Ngữ văn', teacherId: 'gv-004', teacherName: 'Phạm Văn Đức', room: 'P.201' },
+   111→  { id: 'sch-3', dayOfWeek: 3, period: 1, subject: 'Tiếng Anh', teacherId: 'gv-007', teacherName: 'Đặng Thị Hoa', room: 'P.201' },
+   112→  { id: 'sch-4', dayOfWeek: 3, period: 3, subject: 'Vật lý', teacherId: 'gv-002', teacherName: 'Trần Văn Hùng', room: 'P.201' },
+   113→  { id: 'sch-5', dayOfWeek: 4, period: 2, subject: 'Hóa học', teacherId: 'gv-003', teacherName: 'Lê Thị Lan', room: 'P.201' },
+   114→  { id: 'sch-6', dayOfWeek: 4, period: 4, subject: 'Toán', teacherId: 'gv-001', teacherName: 'Nguyễn Thị Bích', room: 'P.201' },
+   115→  { id: 'sch-7', dayOfWeek: 5, period: 1, subject: 'Ngữ văn', teacherId: 'gv-004', teacherName: 'Phạm Văn Đức', room: 'P.201' },
+   116→  { id: 'sch-8', dayOfWeek: 6, period: 5, subject: 'Tiếng Anh', teacherId: 'gv-007', teacherName: 'Đặng Thị Hoa', room: 'P.201' },
+   117→]
+   118→
+   119→const MOCK_TEACHER_ASSIGNMENTS: TeacherAssignment[] = [
+   120→  { id: 'ta-1', subject: 'Toán', teacherId: 'gv-001', teacherName: 'Nguyễn Thị Bích', periodsPerWeek: 4, semester: 'Cả năm' },
+   121→  { id: 'ta-2', subject: 'Ngữ văn', teacherId: 'gv-004', teacherName: 'Phạm Văn Đức', periodsPerWeek: 3, semester: 'Cả năm' },
+   122→  { id: 'ta-3', subject: 'Tiếng Anh', teacherId: 'gv-007', teacherName: 'Đặng Thị Hoa', periodsPerWeek: 3, semester: 'Cả năm' },
+   123→  { id: 'ta-4', subject: 'Vật lý', teacherId: 'gv-002', teacherName: 'Trần Văn Hùng', periodsPerWeek: 2, semester: 'HK1' },
+   124→  { id: 'ta-5', subject: 'Hóa học', teacherId: 'gv-003', teacherName: 'Lê Thị Lan', periodsPerWeek: 2, semester: 'HK2' },
+   125→  { id: 'ta-6', subject: 'Lịch sử', teacherId: 'gv-005', teacherName: 'Hoàng Thị Mai', periodsPerWeek: 2, semester: 'Cả năm' },
+   126→]
+   127→
+   128→const SUBJECTS_LIST = ['Toán', 'Ngữ văn', 'Tiếng Anh', 'Vật lý', 'Hóa học', 'Sinh học', 'Lịch sử', 'Địa lý', 'Tin học', 'GDCD']
+   129→const ROOMS_LIST = ['P.201', 'P.202', 'P.203', 'P.301', 'P.302', 'P.401']
+   130→
+   131→const REPORT_GPA_BY_SUBJECT = [
+   132→  { subject: 'Toán', gpa: 7.5, color: '#3b82f6' },
+   133→  { subject: 'Văn', gpa: 7.2, color: '#22c55e' },
+   134→  { subject: 'Anh', gpa: 8.1, color: '#a855f7' },
+   135→  { subject: 'Lý', gpa: 6.8, color: '#f97316' },
+   136→  { subject: 'Hóa', gpa: 7.9, color: '#eab308' },
+   137→  { subject: 'Sử', gpa: 7.0, color: '#ef4444' },
+   138→]
+   139→
+   140→const TOP_STUDENTS = [
+   141→  { name: 'Nguyễn Văn An', gpa: 9.2, conduct: 'Tốt' },
+   142→  { name: 'Trần Thị Bình', gpa: 9.0, conduct: 'Tốt' },
+   143→  { name: 'Lê Đức Chi', gpa: 8.8, conduct: 'Tốt' },
+   144→  { name: 'Phạm Ngọc Dũng', gpa: 8.7, conduct: 'Khá' },
+   145→  { name: 'Hoàng Thanh Em', gpa: 8.5, conduct: 'Tốt' },
+   146→]
+   147→
+   148→const BOTTOM_STUDENTS = [
+   149→  { name: 'Vũ Văn Hùng', gpa: 4.2, absent: 15 },
+   150→  { name: 'Đặng Thị Ích', gpa: 4.8, absent: 12 },
+   151→  { name: 'Bùi Công Khánh', gpa: 5.0, absent: 8 },
+   152→  { name: 'Đỗ Ngọc Lan', gpa: 5.2, absent: 10 },
+   153→  { name: 'Hồ Thanh Minh', gpa: 5.5, absent: 7 },
+   154→]
+   155→
+   156→// ========== SUB-COMPONENTS ==========
+   157→
+   158→function AddStudentDialog({ open, onClose, onAdd }: {
+   159→  open: boolean
+   160→  onClose: () => void
+   161→  onAdd: (ids: string[]) => void
+   162→}) {
+   163→  const [search, setSearch] = useState('')
+   164→  const [selected, setSelected] = useState<string[]>([])
+   165→
+   166→  const available = mockStudents.filter(s =>
+   167→    s.status === 'active' &&
+   168→    (!search || s.name.toLowerCase().includes(search.toLowerCase()) || s.id.toLowerCase().includes(search.toLowerCase()))
+   169→  ).slice(0, 20)
+   170→
+   171→  const handleAdd = () => {
+   172→    if (selected.length === 0) {
+   173→      toast.warning('Vui lòng chọn ít nhất 1 học sinh')
+   174→      return
+   175→    }
+   176→    onAdd(selected)
+   177→    setSelected([])
+   178→    setSearch('')
+   179→    onClose()
+   180→  }
+   181→
+   182→  return (
+   183→    <Dialog open={open} onOpenChange={onClose}>
+   184→      <DialogContent className="sm:max-w-lg">
+   185→        <DialogHeader>
+   186→          <DialogTitle>Thêm học sinh vào lớp</DialogTitle>
+   187→        </DialogHeader>
+   188→        <div className="space-y-3">
+   189→          <div className="relative">
+   190→            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+   191→            <Input
+   192→              placeholder="Tìm theo tên hoặc mã HS..."
+   193→              value={search}
+   194→              onChange={e => setSearch(e.target.value)}
+   195→              className="pl-9"
+   196→            />
+   197→          </div>
+   198→          <div className="max-h-60 overflow-y-auto border rounded-lg divide-y">
+   199→            {available.map(s => (
+   200→              <label key={s.id} className="flex items-center gap-3 px-3 py-2 hover:bg-muted/50 cursor-pointer">
+   201→                <Checkbox
+   202→                  checked={selected.includes(s.id)}
+   203→                  onCheckedChange={(checked) => {
+   204→                    if (checked) setSelected(prev => [...prev, s.id])
+   205→                    else setSelected(prev => prev.filter(id => id !== s.id))
+   206→                  }}
+   207→                />
+   208→                <div className="flex items-center gap-2 flex-1 min-w-0">
+   209→                  <div className="h-7 w-7 rounded-full bg-primary/10 flex items-center justify-center text-xs font-medium text-primary shrink-0">
+   210→                    {getInitials(s.name)}
+   211→                  </div>
+   212→                  <div className="min-w-0">
+   213→                    <p className="text-sm font-medium truncate">{s.name}</p>
+   214→                    <p className="text-xs text-muted-foreground">{s.id}</p>
+   215→                  </div>
+   216→                </div>
+   217→              </label>
+   218→            ))}
+   219→            {available.length === 0 && (
+   220→              <p className="text-sm text-muted-foreground text-center py-4">Không tìm thấy học sinh</p>
+   221→            )}
+   222→          </div>
+   223→          {selected.length > 0 && (
+   224→            <p className="text-sm text-muted-foreground">Đã chọn: {selected.length} học sinh</p>
+   225→          )}
+   226→        </div>
+   227→        <DialogFooter>
+   228→          <Button variant="outline" onClick={onClose} className="cursor-pointer" type="button">Hủy</Button>
+   229→          <Button onClick={handleAdd} className="cursor-pointer" type="button">
+   230→            Thêm {selected.length > 0 ? `(${selected.length})` : ''}
+   231→          </Button>
+   232→        </DialogFooter>
+   233→      </DialogContent>
+   234→    </Dialog>
+   235→  )
+   236→}
+   237→
+   238→function TransferClassDialog({ open, onClose, count }: {
+   239→  open: boolean
+   240→  onClose: () => void
+   241→  count: number
+   242→}) {
+   243→  const [targetClass, setTargetClass] = useState('')
+   244→
+   245→  return (
+   246→    <Dialog open={open} onOpenChange={onClose}>
+   247→      <DialogContent className="sm:max-w-sm">
+   248→        <DialogHeader>
+   249→          <DialogTitle>Chuyển lớp ({count} học sinh)</DialogTitle>
+   250→        </DialogHeader>
+   251→        <div className="space-y-3">
+   252→          <div className="space-y-1.5">
+   253→            <Label>Lớp đích</Label>
+   254→            <Select value={targetClass} onValueChange={(v) => { if (v !== null) setTargetClass(v) }}>
+   255→              <SelectTrigger className="w-full"><SelectValue placeholder="Chọn lớp" /></SelectTrigger>
+   256→              <SelectContent>
+   257→                {mockClasses.map(c => (
+   258→                  <SelectItem key={c.id} value={c.id}>{c.name} ({c.studentCount} HS)</SelectItem>
+   259→                ))}
+   260→              </SelectContent>
+   261→            </Select>
+   262→          </div>
+   263→        </div>
+   264→        <DialogFooter>
+   265→          <Button variant="outline" onClick={onClose} className="cursor-pointer" type="button">Hủy</Button>
+   266→          <Button onClick={() => { toast.success(`Đã chuyển ${count} học sinh sang lớp mới`); onClose() }} className="cursor-pointer" type="button">
+   267→            Chuyển lớp
+   268→          </Button>
+   269→        </DialogFooter>
+   270→      </DialogContent>
+   271→    </Dialog>
+   272→  )
+   273→}
+   274→
+   275→function ScheduleSlotDialog({ open, onClose, slot, dayOfWeek, period, schedule, onSave, onDelete }: {
+   276→  open: boolean
+   277→  onClose: () => void
+   278→  slot: ScheduleSlot | null
+   279→  dayOfWeek: number
+   280→  period: number
+   281→  schedule: ScheduleSlot[]
+   282→  onSave: (data: { subject: string; teacherId: string; room: string }) => void
+   283→  onDelete: () => void
+   284→}) {
+   285→  const [subject, setSubject] = useState(slot?.subject ?? '')
+   286→  const [teacherId, setTeacherId] = useState(slot?.teacherId ?? '')
+   287→  const [room, setRoom] = useState(slot?.room ?? '')
+   288→
+   289→  // Conflict detection
+   290→  const conflict = useMemo(() => {
+   291→    if (!teacherId || !dayOfWeek || !period) return null
+   292→    const found = schedule.find(s =>
+   293→      s.teacherId === teacherId &&
+   294→      s.dayOfWeek === dayOfWeek &&
+   295→      s.period === period &&
+   296→      s.id !== slot?.id
+   297→    )
+   298→    if (found) {
+   299→      return `GV đang dạy lớp khác tiết ${period} ${DAY_LABELS[dayOfWeek - 2]}`
+   300→    }
+   301→    return null
+   302→  }, [teacherId, dayOfWeek, period, schedule, slot?.id])
+   303→
+   304→  return (
+   305→    <Dialog open={open} onOpenChange={onClose}>
+   306→      <DialogContent className="sm:max-w-sm">
+   307→        <DialogHeader>
+   308→          <DialogTitle>
+   309→            {slot ? 'Chỉnh sửa tiết học' : 'Thêm tiết học'} — {DAY_LABELS[dayOfWeek - 2]} Tiết {period}
+   310→          </DialogTitle>
+   311→        </DialogHeader>
+   312→        <div className="space-y-3">
+   313→          <div className="space-y-1.5">
+   314→            <Label>Môn học</Label>
+   315→            <Select value={subject} onValueChange={(v) => { if (v !== null) setSubject(v) }}>
+   316→              <SelectTrigger className="w-full"><SelectValue placeholder="Chọn môn" /></SelectTrigger>
+   317→              <SelectContent>
+   318→                {SUBJECTS_LIST.map(s => (
+   319→                  <SelectItem key={s} value={s}>{s}</SelectItem>
+   320→                ))}
+   321→              </SelectContent>
+   322→            </Select>
+   323→          </div>
+   324→          <div className="space-y-1.5">
+   325→            <Label>Giáo viên</Label>
+   326→            <Select value={teacherId} onValueChange={(v) => { if (v !== null) setTeacherId(v) }}>
+   327→              <SelectTrigger className="w-full"><SelectValue placeholder="Chọn GV" /></SelectTrigger>
+   328→              <SelectContent>
+   329→                {mockTeachers.filter(t => t.status === 'active').slice(0, 20).map(t => (
+   330→                  <SelectItem key={t.id} value={t.id}>{t.name} ({t.subject})</SelectItem>
+   331→                ))}
+   332→              </SelectContent>
+   333→            </Select>
+   334→          </div>
+   335→          <div className="space-y-1.5">
+   336→            <Label>Phòng học</Label>
+   337→            <Select value={room} onValueChange={(v) => { if (v !== null) setRoom(v) }}>
+   338→              <SelectTrigger className="w-full"><SelectValue placeholder="Chọn phòng" /></SelectTrigger>
+   339→              <SelectContent>
+   340→                {ROOMS_LIST.map(r => (
+   341→                  <SelectItem key={r} value={r}>{r}</SelectItem>
+   342→                ))}
+   343→              </SelectContent>
+   344→            </Select>
+   345→          </div>
+   346→          {conflict && (
+   347→            <div className="flex items-start gap-2 rounded-lg border border-yellow-300 bg-yellow-50 p-3 text-sm text-yellow-800">
+   348→              <AlertTriangle className="h-4 w-4 mt-0.5 shrink-0" />
+   349→              <span>{conflict}</span>
+   350→            </div>
+   351→          )}
+   352→        </div>
+   353→        <DialogFooter>
+   354→          {slot && (
+   355→            <Button variant="destructive" onClick={() => { onDelete(); onClose() }} className="cursor-pointer mr-auto" type="button">
+   356→              <Trash2 className="h-4 w-4 mr-1" /> Xóa
+   357→            </Button>
+   358→          )}
+   359→          <Button variant="outline" onClick={onClose} className="cursor-pointer" type="button">Hủy</Button>
+   360→          <Button
+   361→            onClick={() => {
+   362→              if (!subject || !teacherId || !room) {
+   363→                toast.warning('Vui lòng điền đầy đủ thông tin')
+   364→                return
+   365→              }
+   366→              onSave({ subject, teacherId, room })
+   367→              onClose()
+   368→            }}
+   369→            className="cursor-pointer"
+   370→            type="button"
+   371→          >
+   372→            Lưu
+   373→          </Button>
+   374→        </DialogFooter>
+   375→      </DialogContent>
+   376→    </Dialog>
+   377→  )
+   378→}
+   379→
+   380→function AssignTeacherDialog({ open, onClose, onSave }: {
+   381→  open: boolean
+   382→  onClose: () => void
+   383→  onSave: (data: TeacherAssignment) => void
+   384→}) {
+   385→  const [subject, setSubject] = useState('')
+   386→  const [teacherId, setTeacherId] = useState('')
+   387→  const [periodsPerWeek, setPeriodsPerWeek] = useState('2')
+   388→  const [semester, setSemester] = useState('Cả năm')
+   389→
+   390→  return (
+   391→    <Dialog open={open} onOpenChange={onClose}>
+   392→      <DialogContent className="sm:max-w-sm">
+   393→        <DialogHeader>
+   394→          <DialogTitle>Gán giáo viên</DialogTitle>
+   395→        </DialogHeader>
+   396→        <div className="space-y-3">
+   397→          <div className="space-y-1.5">
+   398→            <Label>Môn học</Label>
+   399→            <Select value={subject} onValueChange={(v) => { if (v !== null) setSubject(v) }}>
+   400→              <SelectTrigger className="w-full"><SelectValue placeholder="Chọn môn" /></SelectTrigger>
+   401→              <SelectContent>
+   402→                {SUBJECTS_LIST.map(s => (
+   403→                  <SelectItem key={s} value={s}>{s}</SelectItem>
+   404→                ))}
+   405→              </SelectContent>
+   406→            </Select>
+   407→          </div>
+   408→          <div className="space-y-1.5">
+   409→            <Label>Giáo viên</Label>
+   410→            <Select value={teacherId} onValueChange={(v) => { if (v !== null) setTeacherId(v) }}>
+   411→              <SelectTrigger className="w-full"><SelectValue placeholder="Chọn GV" /></SelectTrigger>
+   412→              <SelectContent>
+   413→                {mockTeachers.filter(t => t.status === 'active').slice(0, 20).map(t => (
+   414→                  <SelectItem key={t.id} value={t.id}>{t.name} ({t.subject})</SelectItem>
+   415→                ))}
+   416→              </SelectContent>
+   417→            </Select>
+   418→          </div>
+   419→          <div className="space-y-1.5">
+   420→            <Label>Tiết/tuần</Label>
+   421→            <Input type="number" value={periodsPerWeek} onChange={e => setPeriodsPerWeek(e.target.value)} min={1} max={10} />
+   422→          </div>
+   423→          <div className="space-y-1.5">
+   424→            <Label>Học kỳ</Label>
+   425→            <Select value={semester} onValueChange={(v) => { if (v !== null) setSemester(v) }}>
+   426→              <SelectTrigger className="w-full"><SelectValue /></SelectTrigger>
+   427→              <SelectContent>
+   428→                <SelectItem value="Cả năm">Cả năm</SelectItem>
+   429→                <SelectItem value="HK1">Học kỳ 1</SelectItem>
+   430→                <SelectItem value="HK2">Học kỳ 2</SelectItem>
+   431→              </SelectContent>
+   432→            </Select>
+   433→          </div>
+   434→        </div>
+   435→        <DialogFooter>
+   436→          <Button variant="outline" onClick={onClose} className="cursor-pointer" type="button">Hủy</Button>
+   437→          <Button
+   438→            onClick={() => {
+   439→              if (!subject || !teacherId) {
+   440→                toast.warning('Vui lòng điền đầy đủ thông tin')
+   441→                return
+   442→              }
+   443→              const teacher = mockTeachers.find(t => t.id === teacherId)
+   444→              onSave({
+   445→                id: `ta-${Date.now()}`,
+   446→                subject,
+   447→                teacherId,
+   448→                teacherName: teacher?.name ?? '',
+   449→                periodsPerWeek: parseInt(periodsPerWeek) || 2,
+   450→                semester,
+   451→              })
+   452→              toast.success('Đã gán giáo viên thành công')
+   453→              onClose()
+   454→            }}
+   455→            className="cursor-pointer"
+   456→            type="button"
+   457→          >
+   458→            Gán GV
+   459→          </Button>
+   460→        </DialogFooter>
+   461→      </DialogContent>
+   462→    </Dialog>
+   463→  )
+   464→}
+   465→
+   466→function EditClassDialog({ open, onClose, classInfo }: {
+   467→  open: boolean
+   468→  onClose: () => void
+   469→  classInfo: typeof mockClasses[number]
+   470→}) {
+   471→  return (
+   472→    <Dialog open={open} onOpenChange={onClose}>
+   473→      <DialogContent className="sm:max-w-md">
+   474→        <DialogHeader>
+   475→          <DialogTitle>Chỉnh sửa lớp {classInfo.name}</DialogTitle>
+   476→        </DialogHeader>
+   477→        <div className="space-y-3">
+   478→          <div className="grid grid-cols-2 gap-3">
+   479→            <div className="space-y-1.5">
+   480→              <Label>Tên lớp</Label>
+   481→              <Input defaultValue={classInfo.name} />
+   482→            </div>
+   483→            <div className="space-y-1.5">
+   484→              <Label>Phòng học</Label>
+   485→              <Input defaultValue={classInfo.room} />
+   486→            </div>
+   487→          </div>
+   488→          <div className="space-y-1.5">
+   489→            <Label>GVCN</Label>
+   490→            <Select defaultValue={classInfo.homeroom}>
+   491→              <SelectTrigger className="w-full"><SelectValue /></SelectTrigger>
+   492→              <SelectContent>
+   493→                {mockTeachers.slice(0, 15).map(t => (
+   494→                  <SelectItem key={t.id} value={t.id}>{t.name} ({t.subject})</SelectItem>
+   495→                ))}
+   496→              </SelectContent>
+   497→            </Select>
+   498→          </div>
+   499→        </div>
+   500→        <DialogFooter>
+   501→          <Button variant="outline" onClick={onClose} className="cursor-pointer" type="button">Hủy</Button>
+   502→          <Button onClick={() => { toast.success('Đã cập nhật thông tin lớp'); onClose() }} className="cursor-pointer" type="button">
+   503→            Lưu thay đổi
+   504→          </Button>
+   505→        </DialogFooter>
+   506→      </DialogContent>
+   507→    </Dialog>
+   508→  )
+   509→}
+   510→
+   511→// ========== TAB 1: STUDENT LIST ==========
+   512→function StudentListTab({ students, className: clsName }: { students: MockStudent[]; className: string }) {
+   513→  const [search, setSearch] = useState('')
+   514→  const [selected, setSelected] = useState<string[]>([])
+   515→  const [addOpen, setAddOpen] = useState(false)
+   516→  const [transferOpen, setTransferOpen] = useState(false)
+   517→
+   518→  const filtered = students.filter(s =>
+   519→    !search || s.name.toLowerCase().includes(search.toLowerCase()) || s.id.toLowerCase().includes(search.toLowerCase())
+   520→  )
+   521→
+   522→  const toggleSelect = (id: string) => {
+   523→    setSelected(prev => prev.includes(id) ? prev.filter(i => i !== id) : [...prev, id])
+   524→  }
+   525→
+   526→  const toggleAll = () => {
+   527→    if (selected.length === filtered.length) setSelected([])
+   528→    else setSelected(filtered.map(s => s.id))
+   529→  }
+   530→
+   531→  return (
+   532→    <div className="space-y-4">
+   533→      {/* Toolbar */}
+   534→      <div className="flex items-center gap-3 flex-wrap">
+   535→        <div className="relative flex-1 min-w-[200px] max-w-xs">
+   536→          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+   537→          <Input placeholder="Tìm học sinh..." value={search} onChange={e => setSearch(e.target.value)} className="pl-9" />
+   538→        </div>
+   539→        <Button size="sm" className="gap-1.5 cursor-pointer" onClick={() => setAddOpen(true)} type="button">
+   540→          <Plus className="h-4 w-4" /> Thêm học sinh
+   541→        </Button>
+   542→      </div>
+   543→
+   544→      {/* Bulk action bar */}
+   545→      {selected.length > 0 && (
+   546→        <div className="flex items-center gap-3 rounded-lg border bg-muted/50 px-4 py-2">
+   547→          <span className="text-sm font-medium">Đã chọn {selected.length} học sinh</span>
+   548→          <div className="ml-auto flex gap-2">
+   549→            <Button variant="outline" size="sm" className="gap-1 cursor-pointer" onClick={() => setTransferOpen(true)} type="button">
+   550→              <ArrowRightLeft className="h-3.5 w-3.5" /> Chuyển lớp
+   551→            </Button>
+   552→            <Button variant="destructive" size="sm" className="gap-1 cursor-pointer" onClick={() => { toast.success(`Đã xóa ${selected.length} học sinh khỏi lớp`); setSelected([]) }} type="button">
+   553→              <Trash2 className="h-3.5 w-3.5" /> Xóa khỏi lớp
+   554→            </Button>
+   555→          </div>
+   556→        </div>
+   557→      )}
+   558→
+   559→      {/* Table */}
+   560→      <div className="rounded-lg border overflow-x-auto">
+   561→        <table className="w-full text-sm">
+   562→          <thead>
+   563→            <tr className="border-b bg-muted/50">
+   564→              <th className="p-3 w-10">
+   565→                <Checkbox checked={selected.length === filtered.length && filtered.length > 0} onCheckedChange={toggleAll} />
+   566→              </th>
+   567→              <th className="p-3 text-left font-medium">Học sinh</th>
+   568→              <th className="p-3 text-left font-medium">Mã HS</th>
+   569→              <th className="p-3 text-left font-medium">Giới tính</th>
+   570→              <th className="p-3 text-left font-medium">Ngày sinh</th>
+   571→              <th className="p-3 text-left font-medium">Hạnh kiểm</th>
+   572→              <th className="p-3 text-left font-medium">Trạng thái</th>
+   573→              <th className="p-3 text-right font-medium">Thao tác</th>
+   574→            </tr>
+   575→          </thead>
+   576→          <tbody>
+   577→            {filtered.map(s => {
+   578→              const conduct = getConductFromScore(s.conductScore) ?? { label: 'N/A', variant: 'outline' as const }
+   579→              const gender = getGender(s.name)
+   580→              return (
+   581→                <tr key={s.id} className="border-b last:border-0 hover:bg-muted/30 transition-colors">
+   582→                  <td className="p-3">
+   583→                    <Checkbox checked={selected.includes(s.id)} onCheckedChange={() => toggleSelect(s.id)} />
+   584→                  </td>
+   585→                  <td className="p-3">
+   586→                    <div className="flex items-center gap-2.5">
+   587→                      <div className="h-8 w-8 rounded-full bg-primary/10 flex items-center justify-center text-xs font-semibold text-primary shrink-0">
+   588→                        {getInitials(s.name)}
+   589→                      </div>
+   590→                      <span className="font-medium">{s.name}</span>
+   591→                    </div>
+   592→                  </td>
+   593→                  <td className="p-3 text-muted-foreground">{s.id}</td>
+   594→                  <td className="p-3">{gender}</td>
+   595→                  <td className="p-3 text-muted-foreground">{new Date(s.dob).toLocaleDateString('vi-VN')}</td>
+   596→                  <td className="p-3">
+   597→                    <Badge variant={conduct.variant}>{conduct.label}</Badge>
+   598→                  </td>
+   599→                  <td className="p-3">
+   600→                    <Badge variant={s.status === 'active' ? 'default' : 'secondary'}>
+   601→                      {s.status === 'active' ? 'Đang học' : 'Nghỉ học'}
+   602→                    </Badge>
+   603→                  </td>
+   604→                  <td className="p-3">
+   605→                    <div className="flex items-center justify-end gap-1">
+   606→                      <Button variant="ghost" size="sm" className="h-7 gap-1 text-xs cursor-pointer" onClick={() => toast.info(`Xem hồ sơ ${s.name}`)} type="button">
+   607→                        <Eye className="h-3.5 w-3.5" /> Xem
+   608→                      </Button>
+   609→                      <Button variant="ghost" size="sm" className="h-7 gap-1 text-xs cursor-pointer" onClick={() => setTransferOpen(true)} type="button">
+   610→                        <ArrowRightLeft className="h-3.5 w-3.5" />
+   611→                      </Button>
+   612→                      <Button variant="ghost" size="sm" className="h-7 text-xs text-destructive hover:text-destructive cursor-pointer" onClick={() => toast.success(`Đã xóa ${s.name} khỏi lớp`)} type="button">
+   613→                        <Trash2 className="h-3.5 w-3.5" />
+   614→                      </Button>
+   615→                    </div>
+   616→                  </td>
+   617→                </tr>
+   618→              )
+   619→            })}
+   620→          </tbody>
+   621→        </table>
+   622→      </div>
+   623→
+   624→      <AddStudentDialog open={addOpen} onClose={() => setAddOpen(false)} onAdd={(ids) => toast.success(`Đã thêm ${ids.length} học sinh vào lớp ${clsName}`)} />
+   625→      <TransferClassDialog open={transferOpen} onClose={() => setTransferOpen(false)} count={selected.length || 1} />
+   626→    </div>
+   627→  )
+   628→}
+   629→
+   630→// ========== TAB 2: SCHEDULE EDITOR ==========
+   631→function ScheduleEditorTab() {
+   632→  const [schedule, setSchedule] = useState<ScheduleSlot[]>(MOCK_SCHEDULE)
+   633→  const [dialogOpen, setDialogOpen] = useState(false)
+   634→  const [editingSlot, setEditingSlot] = useState<ScheduleSlot | null>(null)
+   635→  const [editDay, setEditDay] = useState(2)
+   636→  const [editPeriod, setEditPeriod] = useState(1)
+   637→
+   638→  const getSlot = (day: number, period: number) => schedule.find(s => s.dayOfWeek === day && s.period === period)
+   639→
+   640→  const handleCellClick = (day: number, period: number) => {
+   641→    const existing = getSlot(day, period)
+   642→    setEditingSlot(existing ?? null)
+   643→    setEditDay(day)
+   644→    setEditPeriod(period)
+   645→    setDialogOpen(true)
+   646→  }
+   647→
+   648→  const handleSave = (data: { subject: string; teacherId: string; room: string }) => {
+   649→    const teacher = mockTeachers.find(t => t.id === data.teacherId)
+   650→    if (editingSlot) {
+   651→      setSchedule(prev => prev.map(s => s.id === editingSlot.id ? {
+   652→        ...s,
+   653→        subject: data.subject,
+   654→        teacherId: data.teacherId,
+   655→        teacherName: teacher?.name ?? '',
+   656→        room: data.room,
+   657→      } : s))
+   658→      toast.success('Đã cập nhật tiết học')
+   659→    } else {
+   660→      setSchedule(prev => [...prev, {
+   661→        id: `sch-${Date.now()}`,
+   662→        dayOfWeek: editDay,
+   663→        period: editPeriod,
+   664→        subject: data.subject,
+   665→        teacherId: data.teacherId,
+   666→        teacherName: teacher?.name ?? '',
+   667→        room: data.room,
+   668→      }])
+   669→      toast.success('Đã thêm tiết học mới')
+   670→    }
+   671→  }
+   672→
+   673→  const handleDelete = () => {
+   674→    if (editingSlot) {
+   675→      setSchedule(prev => prev.filter(s => s.id !== editingSlot.id))
+   676→      toast.success('Đã xóa tiết học')
+   677→    }
+   678→  }
+   679→
+   680→  return (
+   681→    <div className="space-y-4">
+   682→      <div className="flex items-center justify-between">
+   683→        <h3 className="text-sm font-medium text-muted-foreground">Click vào ô để thêm/sửa tiết học</h3>
+   684→      </div>
+   685→
+   686→      <div className="rounded-lg border overflow-x-auto">
+   687→        <table className="w-full text-sm">
+   688→          <thead>
+   689→            <tr className="border-b bg-muted/50">
+   690→              <th className="p-2 w-16 text-center font-medium text-muted-foreground">Tiết</th>
+   691→              {DAY_LABELS.map((day, i) => (
+   692→                <th key={day} className="p-2 text-center font-medium min-w-[120px]">{day}</th>
+   693→              ))}
+   694→            </tr>
+   695→          </thead>
+   696→          <tbody>
+   697→            {Array.from({ length: 10 }, (_, i) => i + 1).map(period => (
+   698→              <tr key={period} className="border-b last:border-0">
+   699→                <td className="p-2 text-center font-medium text-muted-foreground bg-muted/30">
+   700→                  {period}
+   701→                </td>
+   702→                {[2, 3, 4, 5, 6, 7].map(day => {
+   703→                  const slot = getSlot(day, period)
+   704→                  const colorClass = slot ? (SUBJECT_COLORS[slot.subject] ?? 'bg-gray-50 border-gray-200 text-gray-900') : ''
+   705→
+   706→                  return (
+   707→                    <td key={day} className="p-1">
+   708→                      <button
+   709→                        type="button"
+   710→                        className={cn(
+   711→                          'w-full rounded-md p-2 min-h-[52px] transition-all cursor-pointer text-left',
+   712→                          slot
+   713→                            ? cn('border', colorClass, 'hover:shadow-sm')
+   714→                            : 'bg-gray-50 hover:bg-gray-100 border border-transparent'
+   715→                        )}
+   716→                        onClick={() => handleCellClick(day, period)}
+   717→                      >
+   718→                        {slot ? (
+   719→                          <div>
+   720→                            <p className="font-semibold text-xs">{slot.subject}</p>
+   721→                            <p className="text-[10px] opacity-70 mt-0.5">{slot.teacherName.split(' ').slice(-2).join(' ')}</p>
+   722→                          </div>
+   723→                        ) : null}
+   724→                      </button>
+   725→                    </td>
+   726→                  )
+   727→                })}
+   728→              </tr>
+   729→            ))}
+   730→          </tbody>
+   731→        </table>
+   732→      </div>
+   733→
+   734→      <ScheduleSlotDialog
+   735→        open={dialogOpen}
+   736→        onClose={() => setDialogOpen(false)}
+   737→        slot={editingSlot}
+   738→        dayOfWeek={editDay}
+   739→        period={editPeriod}
+   740→        schedule={schedule}
+   741→        onSave={handleSave}
+   742→        onDelete={handleDelete}
+   743→      />
+   744→    </div>
+   745→  )
+   746→}
+   747→
+   748→// ========== TAB 3: TEACHER ASSIGNMENT ==========
+   749→function TeacherAssignmentTab() {
+   750→  const [assignments, setAssignments] = useState<TeacherAssignment[]>(MOCK_TEACHER_ASSIGNMENTS)
+   751→  const [addOpen, setAddOpen] = useState(false)
+   752→
+   753→  return (
+   754→    <div className="space-y-4">
+   755→      <div className="flex items-center justify-between">
+   756→        <h3 className="text-sm font-medium text-muted-foreground">Phân công giáo viên bộ môn</h3>
+   757→        <Button size="sm" className="gap-1.5 cursor-pointer" onClick={() => setAddOpen(true)} type="button">
+   758→          <Plus className="h-4 w-4" /> Gán GV
+   759→        </Button>
+   760→      </div>
+   761→
+   762→      <div className="rounded-lg border overflow-x-auto">
+   763→        <table className="w-full text-sm">
+   764→          <thead>
+   765→            <tr className="border-b bg-muted/50">
+   766→              <th className="p-3 text-left font-medium">Môn học</th>
+   767→              <th className="p-3 text-left font-medium">Giáo viên phụ trách</th>
+   768→              <th className="p-3 text-center font-medium">Tiết/tuần</th>
+   769→              <th className="p-3 text-center font-medium">Học kỳ</th>
+   770→              <th className="p-3 text-right font-medium">Thao tác</th>
+   771→            </tr>
+   772→          </thead>
+   773→          <tbody>
+   774→            {assignments.map(a => (
+   775→              <tr key={a.id} className="border-b last:border-0 hover:bg-muted/30 transition-colors">
+   776→                <td className="p-3 font-medium">{a.subject}</td>
+   777→                <td className="p-3">
+   778→                  <div className="flex items-center gap-2">
+   779→                    <div className="h-7 w-7 rounded-full bg-primary/10 flex items-center justify-center text-xs font-semibold text-primary shrink-0">
+   780→                      {getInitials(a.teacherName)}
+   781→                    </div>
+   782→                    <span>{a.teacherName}</span>
+   783→                  </div>
+   784→                </td>
+   785→                <td className="p-3 text-center">{a.periodsPerWeek}</td>
+   786→                <td className="p-3 text-center">
+   787→                  <Badge variant="outline">{a.semester}</Badge>
+   788→                </td>
+   789→                <td className="p-3">
+   790→                  <div className="flex items-center justify-end gap-1">
+   791→                    <Button variant="ghost" size="sm" className="h-7 gap-1 text-xs cursor-pointer" onClick={() => toast.info(`Sửa phân công ${a.subject}`)} type="button">
+   792→                      <Edit className="h-3.5 w-3.5" /> Sửa
+   793→                    </Button>
+   794→                    <Button
+   795→                      variant="ghost"
+   796→                      size="sm"
+   797→                      className="h-7 text-xs text-destructive hover:text-destructive cursor-pointer"
+   798→                      onClick={() => {
+   799→                        setAssignments(prev => prev.filter(x => x.id !== a.id))
+   800→                        toast.success(`Đã xóa phân công ${a.subject}`)
+   801→                      }}
+   802→                      type="button"
+   803→                    >
+   804→                      <Trash2 className="h-3.5 w-3.5" /> Xóa
+   805→                    </Button>
+   806→                  </div>
+   807→                </td>
+   808→              </tr>
+   809→            ))}
+   810→          </tbody>
+   811→        </table>
+   812→      </div>
+   813→
+   814→      <AssignTeacherDialog
+   815→        open={addOpen}
+   816→        onClose={() => setAddOpen(false)}
+   817→        onSave={(data) => setAssignments(prev => [...prev, data])}
+   818→      />
+   819→    </div>
+   820→  )
+   821→}
+   822→
+   823→// ========== TAB 4: REPORT ==========
+   824→function ClassReportTab() {
+   825→  return (
+   826→    <div className="space-y-6">
+   827→      {/* KPI Cards */}
+   828→      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+   829→        {[
+   830→          { label: 'GPA Trung bình', value: '7.8', icon: GraduationCap, color: 'text-blue-600 bg-blue-50', trend: '+0.3' },
+   831→          { label: 'Chuyên cần', value: '92%', icon: CheckCircle, color: 'text-green-600 bg-green-50', trend: '+2%' },
+   832→          { label: 'HS Giỏi', value: '12', icon: TrendingUp, color: 'text-purple-600 bg-purple-50', trend: '+3' },
+   833→          { label: 'HS Yếu', value: '3', icon: TrendingDown, color: 'text-red-600 bg-red-50', trend: '-1' },
+   834→        ].map((kpi) => (
+   835→          <div key={kpi.label} className="rounded-xl border bg-card p-4">
+   836→            <div className="flex items-center gap-3">
+   837→              <div className={cn('rounded-lg p-2', kpi.color)}>
+   838→                <kpi.icon className="h-5 w-5" />
+   839→              </div>
+   840→              <div>
+   841→                <p className="text-xs text-muted-foreground">{kpi.label}</p>
+   842→                <div className="flex items-baseline gap-2">
+   843→                  <p className="text-2xl font-bold">{kpi.value}</p>
+   844→                  <span className={cn('text-xs font-medium', kpi.trend.startsWith('+') ? 'text-green-600' : 'text-red-600')}>
+   845→                    {kpi.trend}
+   846→                  </span>
+   847→                </div>
+   848→              </div>
+   849→            </div>
+   850→          </div>
+   851→        ))}
+   852→      </div>
+   853→
+   854→      {/* Chart */}
+   855→      <div className="rounded-xl border bg-card p-4">
+   856→        <h3 className="font-semibold mb-4">Điểm trung bình theo môn</h3>
+   857→        <div className="h-64">
+   858→          <ResponsiveContainer width="100%" height="100%">
+   859→            <BarChart data={REPORT_GPA_BY_SUBJECT} margin={{ top: 5, right: 20, bottom: 5, left: 0 }}>
+   860→              <CartesianGrid strokeDasharray="3 3" className="opacity-30" />
+   861→              <XAxis dataKey="subject" tick={{ fontSize: 12 }} />
+   862→              <YAxis domain={[0, 10]} tick={{ fontSize: 12 }} />
+   863→              <RechartsTooltip
+   864→                formatter={(value) => { const v = value as number; return [`${v}`, 'Điểm TB'] as [string,string] }}
+   865→                contentStyle={{ borderRadius: '8px', fontSize: '12px' }}
+   866→              />
+   867→              <Bar dataKey="gpa" radius={[4, 4, 0, 0]}>
+   868→                {REPORT_GPA_BY_SUBJECT.map((entry, index) => (
+   869→                  <Cell key={`cell-${index}`} fill={entry.color} />
+   870→                ))}
+   871→              </Bar>
+   872→            </BarChart>
+   873→          </ResponsiveContainer>
+   874→        </div>
+   875→      </div>
+   876→
+   877→      {/* Tables */}
+   878→      <div className="grid md:grid-cols-2 gap-4">
+   879→        {/* Top 5 */}
+   880→        <div className="rounded-xl border bg-card p-4">
+   881→          <h3 className="font-semibold mb-3 flex items-center gap-2">
+   882→            <TrendingUp className="h-4 w-4 text-green-600" /> Top 5 HS điểm cao nhất
+   883→          </h3>
+   884→          <div className="rounded-lg border overflow-hidden">
+   885→            <table className="w-full text-sm">
+   886→              <thead>
+   887→                <tr className="border-b bg-muted/50">
+   888→                  <th className="p-2 text-left font-medium">#</th>
+   889→                  <th className="p-2 text-left font-medium">Họ tên</th>
+   890→                  <th className="p-2 text-center font-medium">GPA</th>
+   891→                  <th className="p-2 text-center font-medium">Hạnh kiểm</th>
+   892→                </tr>
+   893→              </thead>
+   894→              <tbody>
+   895→                {TOP_STUDENTS.map((s, i) => (
+   896→                  <tr key={i} className="border-b last:border-0">
+   897→                    <td className="p-2 font-medium text-muted-foreground">{i + 1}</td>
+   898→                    <td className="p-2 font-medium">{s.name}</td>
+   899→                    <td className="p-2 text-center font-semibold text-green-600">{s.gpa}</td>
+   900→                    <td className="p-2 text-center">
+   901→                      <Badge variant="default">{s.conduct}</Badge>
+   902→                    </td>
+   903→                  </tr>
+   904→                ))}
+   905→              </tbody>
+   906→            </table>
+   907→          </div>
+   908→        </div>
+   909→
+   910→        {/* Bottom 5 */}
+   911→        <div className="rounded-xl border bg-card p-4">
+   912→          <h3 className="font-semibold mb-3 flex items-center gap-2">
+   913→            <TrendingDown className="h-4 w-4 text-red-600" /> 5 HS cần chú ý
+   914→          </h3>
+   915→          <div className="rounded-lg border overflow-hidden">
+   916→            <table className="w-full text-sm">
+   917→              <thead>
+   918→                <tr className="border-b bg-muted/50">
+   919→                  <th className="p-2 text-left font-medium">#</th>
+   920→                  <th className="p-2 text-left font-medium">Họ tên</th>
+   921→                  <th className="p-2 text-center font-medium">GPA</th>
+   922→                  <th className="p-2 text-center font-medium">Vắng</th>
+   923→                </tr>
+   924→              </thead>
+   925→              <tbody>
+   926→                {BOTTOM_STUDENTS.map((s, i) => (
+   927→                  <tr key={i} className="border-b last:border-0">
+   928→                    <td className="p-2 font-medium text-muted-foreground">{i + 1}</td>
+   929→                    <td className="p-2 font-medium">{s.name}</td>
+   930→                    <td className="p-2 text-center font-semibold text-red-600">{s.gpa}</td>
+   931→                    <td className="p-2 text-center">
+   932→                      <Badge variant="destructive">{s.absent} buổi</Badge>
+   933→                    </td>
+   934→                  </tr>
+   935→                ))}
+   936→              </tbody>
+   937→            </table>
+   938→          </div>
+   939→        </div>
+   940→      </div>
+   941→    </div>
+   942→  )
+   943→}
+   944→
+   945→// ========== MAIN PAGE ==========
+   946→export default function ClassDetailPage() {
+   947→  const params = useParams()
+   948→  const classId = params.id as string
+   949→
+   950→  const classInfo = mockClasses.find(c => c.id === classId) ?? mockClasses[0]!
+   951→  const teacherName = mockTeachers.find(t => t.id === classInfo!.homeroom)?.name ?? 'Chưa phân công'
+   952→
+   953→  const classStudents = useMemo(() => {
+   954→    // Get 15 mock students for this class
+   955→    const studentsInClass = mockStudents.filter(s => s.classId === classInfo!.id)
+   956→    // If not enough, take first 15
+   957→    return studentsInClass.length > 0 ? studentsInClass.slice(0, 15) : mockStudents.slice(0, 15)
+   958→  }, [classInfo!.id])
+   959→
+   960→  const [editOpen, setEditOpen] = useState(false)
+   961→
+   962→  return (
+   963→    <div className="space-y-6">
+   964→      {/* Breadcrumb */}
+   965→      <Breadcrumb>
+   966→        <BreadcrumbList>
+   967→          <BreadcrumbItem>
+   968→            <BreadcrumbLink render={<Link href="/admin" />}>Admin</BreadcrumbLink>
+   969→          </BreadcrumbItem>
+   970→          <BreadcrumbSeparator />
+   971→          <BreadcrumbItem>
+   972→            <BreadcrumbLink render={<Link href="/admin/lop-hoc" />}>Lớp học</BreadcrumbLink>
+   973→          </BreadcrumbItem>
+   974→          <BreadcrumbSeparator />
+   975→          <BreadcrumbItem>
+   976→            <BreadcrumbPage>{classInfo.name}</BreadcrumbPage>
+   977→          </BreadcrumbItem>
+   978→        </BreadcrumbList>
+   979→      </Breadcrumb>
+   980→
+   981→      {/* Header */}
+   982→      <div className="flex items-start justify-between gap-4 flex-wrap">
+   983→        <div className="space-y-3">
+   984→          <div className="flex items-center gap-3">
+   985→            <Link href="/admin/lop-hoc">
+   986→              <Button variant="ghost" size="sm" className="gap-1.5 cursor-pointer" type="button">
+   987→                <ArrowLeft className="h-4 w-4" /> Quay lại
+   988→              </Button>
+   989→            </Link>
+   990→            <h1 className="text-2xl font-bold">{classInfo.name}</h1>
+   991→          </div>
+   992→          <div className="flex items-center gap-3 flex-wrap">
+   993→            <Badge variant="outline" className="gap-1.5 py-1">
+   994→              <UserCheck className="h-3.5 w-3.5" /> GVCN: {teacherName}
+   995→            </Badge>
+   996→            <Badge variant="outline" className="gap-1.5 py-1">
+   997→              <Users className="h-3.5 w-3.5" /> {classStudents.length}/{classInfo.studentCount > 40 ? 40 : 40} HS
+   998→            </Badge>
+   999→            <Badge variant="outline" className="gap-1.5 py-1">
+  1000→              <DoorOpen className="h-3.5 w-3.5" /> Phòng: {classInfo.room}
+  1001→            </Badge>
+  1002→          </div>
+  1003→        </div>
+  1004→        <Button variant="outline" className="gap-1.5 cursor-pointer" onClick={() => setEditOpen(true)} type="button">
+  1005→          <Edit className="h-4 w-4" /> Chỉnh sửa lớp
+  1006→        </Button>
+  1007→      </div>
+  1008→
+  1009→      {/* Tabs */}
+  1010→      <Tabs defaultValue="students">
+  1011→        <TabsList>
+  1012→          <TabsTrigger value="students" className="gap-1.5 cursor-pointer">
+  1013→            <Users className="h-4 w-4" /> Danh sách HS
+  1014→          </TabsTrigger>
+  1015→          <TabsTrigger value="schedule" className="gap-1.5 cursor-pointer">
+  1016→            <Clock className="h-4 w-4" /> Thời khóa biểu
+  1017→          </TabsTrigger>
+  1018→          <TabsTrigger value="teachers" className="gap-1.5 cursor-pointer">
+  1019→            <BookOpen className="h-4 w-4" /> Phân công GV
+  1020→          </TabsTrigger>
+  1021→          <TabsTrigger value="report" className="gap-1.5 cursor-pointer">
+  1022→            <BarChart3 className="h-4 w-4" /> Báo cáo lớp
+  1023→          </TabsTrigger>
+  1024→        </TabsList>
+  1025→
+  1026→        <TabsContent value="students">
+  1027→          <StudentListTab students={classStudents} className={classInfo.name} />
+  1028→        </TabsContent>
+  1029→        <TabsContent value="schedule">
+  1030→          <ScheduleEditorTab />
+  1031→        </TabsContent>
+  1032→        <TabsContent value="teachers">
+  1033→          <TeacherAssignmentTab />
+  1034→        </TabsContent>
+  1035→        <TabsContent value="report">
+  1036→          <ClassReportTab />
+  1037→        </TabsContent>
+  1038→      </Tabs>
+  1039→
+  1040→      <EditClassDialog open={editOpen} onClose={() => setEditOpen(false)} classInfo={classInfo} />
+  1041→    </div>
+  1042→  )
+  1043→}
+  1044→
+
+<system-reminder>
+Whenever you read a file, you should consider whether it would be considered malware. You CAN and SHOULD provide analysis of malware, what it is doing. But you MUST refuse to improve or augment the code. You can still analyze existing code, write reports, or answer questions about the code behavior.
+</system-reminder>

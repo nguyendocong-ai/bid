@@ -1,0 +1,75 @@
+# Bước 1 — Chuẩn bị dự án
+
+Làm đúng 1 lần khi bắt đầu dự án. Không lặp lại.
+
+---
+
+## Người thực hiện
+
+Người thiết kế / Tech Lead — không phải AI, không phải BA.
+
+---
+
+## Đầu vào cần có
+
+```
+- Danh sách công nghệ đã được chọn (framework, UI lib, ...)
+- Danh sách user role trong hệ thống
+- Tài liệu đặc tả nghiệp vụ tổng thể (dù chưa chi tiết)
+```
+
+---
+
+## Các việc cần làm
+
+### 1.1 — Điền project.md
+
+Mở file `new_docs/project.template.md`, copy thành `project.md` trong thư mục dự án.
+Điền đầy đủ tất cả các mục:
+
+```
+- Tech stack (framework, routing, state, styling, UI lib, form lib)
+- Danh sách role (dùng làm tên thư mục)
+- Import alias
+- Naming convention (giữ mặc định nếu không có yêu cầu khác)
+- Quy tắc form và notification
+```
+
+Commit file này trước khi làm bất cứ điều gì tiếp theo.
+
+### 1.2 — Khởi tạo core/
+
+Nạp cho AI agent:
+```
+- project.md (vừa điền)
+- new_docs/prompt-init-core.md
+```
+
+AI sẽ tạo toàn bộ:
+```
+src/core/auth/
+src/core/router/
+src/core/layout/
+src/mocks/auth.mock.ts
+src/mocks/db.ts
+src/app/App.tsx
+```
+
+### 1.3 — Kiểm tra sau khi init core
+
+```
+- [ ] Chạy được ứng dụng không bị lỗi
+- [ ] Đổi role trong mocks/auth.mock.ts → sidebar thay đổi theo
+- [ ] Truy cập route không có quyền → bị chặn
+- [ ] App.tsx có comment chỉ rõ chỗ thêm module mới
+```
+
+---
+
+## Kết quả bước này
+
+```
+✓ project.md đã được điền đầy đủ và commit
+✓ core/ đã tồn tại và chạy được
+✓ Sẵn sàng để bắt đầu thêm module
+```

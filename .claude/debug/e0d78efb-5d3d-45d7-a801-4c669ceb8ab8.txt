@@ -1,0 +1,1455 @@
+2026-03-03T01:41:30.243Z [DEBUG] Getting matching hook commands for SessionEnd with query: clear
+2026-03-03T01:41:30.243Z [DEBUG] Found 0 hook matchers in settings
+2026-03-03T01:41:30.243Z [DEBUG] Matched 0 unique hooks for query "clear" (0 before deduplication)
+2026-03-03T01:41:30.243Z [DEBUG] Cleared all session hooks for session 1f8a85d9-8613-494e-85b2-5cc9251a63ab
+2026-03-03T01:41:30.245Z [DEBUG] Getting matching hook commands for SessionStart with query: clear
+2026-03-03T01:41:30.245Z [DEBUG] Found 0 hook matchers in settings
+2026-03-03T01:41:30.245Z [DEBUG] Matched 0 unique hooks for query "clear" (0 before deduplication)
+2026-03-03T01:41:30.246Z [DEBUG] FileHistory: Added snapshot for d13252da-386b-47b2-a905-e81ca2e55de4, tracking 0 files
+2026-03-03T01:41:30.374Z [DEBUG] [BackendRegistry] isInProcessEnabled: true (mode=auto, insideTmux=false)
+2026-03-03T01:41:30.573Z [DEBUG] High write ratio: blit=0, write=31919 (100.0% writes), screen=654x94
+2026-03-03T01:41:30.701Z [DEBUG] High write ratio: blit=2173, write=31259 (93.5% writes), screen=654x94
+2026-03-03T01:41:30.703Z [DEBUG] AutoUpdaterWrapper: Installation type: npm-global
+2026-03-03T01:41:30.703Z [DEBUG] [claudeai-mcp] Checking gate (cached)...
+2026-03-03T01:41:30.703Z [DEBUG] [claudeai-mcp] Gate returned: true
+2026-03-03T01:41:30.703Z [DEBUG] [claudeai-mcp] No access token
+2026-03-03T01:41:30.711Z [DEBUG] [BackendRegistry] isInProcessEnabled: true (mode=auto, insideTmux=false)
+2026-03-03T01:41:30.719Z [DEBUG] Full reset (shrink->below): prevHeight=654, nextHeight=23, viewport=43
+2026-03-03T01:41:31.052Z [DEBUG] [BackendRegistry] isInProcessEnabled: true (mode=auto, insideTmux=false)
+2026-03-03T01:41:34.776Z [DEBUG] [BackendRegistry] isInProcessEnabled: true (mode=auto, insideTmux=false)
+2026-03-03T01:41:37.329Z [DEBUG] [FileIndex] getProjectFiles called, respectGitignore=true
+2026-03-03T01:41:37.329Z [DEBUG] [FileIndex] getFilesUsingGit called
+2026-03-03T01:41:37.330Z [DEBUG] [FileIndex] not a git repo, returning null
+2026-03-03T01:41:37.336Z [DEBUG] [FileIndex] git ls-files returned null, falling back to ripgrep
+2026-03-03T01:41:37.348Z [DEBUG] [FileIndex] ripgrep: 2 files in 12ms
+2026-03-03T01:41:37.351Z [DEBUG] [FileIndex] Not in bundled mode, using Fuse.js fallback
+2026-03-03T01:41:37.352Z [DEBUG] [FileIndex] cache refresh completed in 23ms (18 files)
+2026-03-03T01:41:38.544Z [DEBUG] [FileIndex] getProjectFiles called, respectGitignore=true
+2026-03-03T01:41:38.544Z [DEBUG] [FileIndex] getFilesUsingGit called
+2026-03-03T01:41:38.544Z [DEBUG] [FileIndex] Using Fuse.js fallback for search
+2026-03-03T01:41:38.545Z [DEBUG] [FileIndex] not a git repo, returning null
+2026-03-03T01:41:38.545Z [DEBUG] [FileIndex] generateFileSuggestions: 5 results in 1ms (cache hit)
+2026-03-03T01:41:38.545Z [DEBUG] [FileIndex] git ls-files returned null, falling back to ripgrep
+2026-03-03T01:41:38.555Z [DEBUG] [FileIndex] ripgrep: 2 files in 10ms
+2026-03-03T01:41:38.555Z [DEBUG] [FileIndex] cache refresh completed in 11ms (18 files)
+2026-03-03T01:41:39.423Z [DEBUG] [BackendRegistry] isInProcessEnabled: true (mode=auto, insideTmux=false)
+2026-03-03T01:41:39.425Z [DEBUG] AutoUpdaterWrapper: Installation type: npm-global
+2026-03-03T01:41:47.209Z [DEBUG] [BackendRegistry] isInProcessEnabled: true (mode=auto, insideTmux=false)
+2026-03-03T01:41:47.214Z [DEBUG] [BackendRegistry] isInProcessEnabled: true (mode=auto, insideTmux=false)
+2026-03-03T01:41:47.234Z [DEBUG] Loading skills from: managed=/etc/claude-code/.claude/skills, user=/home/qv/.claude/skills, project=[]
+2026-03-03T01:41:47.234Z [DEBUG] LSP Diagnostics: getLSPDiagnosticAttachments called
+2026-03-03T01:41:47.234Z [DEBUG] LSP Diagnostics: Checking registry - 0 pending
+2026-03-03T01:41:47.234Z [DEBUG] Hooks: Found 0 total hooks in registry
+2026-03-03T01:41:47.234Z [DEBUG] Hooks: checkForNewResponses returning 0 responses
+2026-03-03T01:41:47.234Z [DEBUG] getPluginSkills: Processing 0 enabled plugins
+2026-03-03T01:41:47.234Z [DEBUG] Total plugin skills loaded: 0
+2026-03-03T01:41:47.234Z [DEBUG] Total plugin commands loaded: 0
+2026-03-03T01:41:47.235Z [DEBUG] [BackendRegistry] isInProcessEnabled: true (mode=auto, insideTmux=false)
+2026-03-03T01:41:47.239Z [DEBUG] Loaded 6 unique skills (6 unconditional, 0 conditional, managed: 0, user: 6, project: 0, additional: 0, legacy commands: 0)
+2026-03-03T01:41:47.239Z [DEBUG] getSkills returning: 6 skill dir commands, 0 plugin skills, 5 bundled skills
+2026-03-03T01:41:47.239Z [DEBUG] Sending 5 skills via attachment (initial, 5 total sent)
+2026-03-03T01:41:47.241Z [DEBUG] Getting matching hook commands for UserPromptSubmit with query: undefined
+2026-03-03T01:41:47.241Z [DEBUG] Found 0 hook matchers in settings
+2026-03-03T01:41:47.241Z [DEBUG] Matched 0 unique hooks for query "no match query" (0 before deduplication)
+2026-03-03T01:41:47.241Z [DEBUG] FileHistory: Making snapshot for message 08721741-9665-46c5-b679-65b5b6a7772f
+2026-03-03T01:41:47.241Z [DEBUG] FileHistory: Added snapshot for 08721741-9665-46c5-b679-65b5b6a7772f, tracking 0 files
+2026-03-03T01:41:47.242Z [DEBUG] [useDeferredValue] Messages deferred by 3 (3→6)
+2026-03-03T01:41:47.243Z [DEBUG] [BackendRegistry] isInProcessEnabled: true (mode=auto, insideTmux=false)
+2026-03-03T01:41:47.246Z [DEBUG] autocompact: tokens=668 threshold=167000 effectiveWindow=180000
+2026-03-03T01:41:47.246Z [DEBUG] Tool search disabled: ToolSearchTool is not available (may have been disallowed via disallowedTools).
+2026-03-03T01:41:47.249Z [DEBUG] [API:request] Creating client, ANTHROPIC_CUSTOM_HEADERS present: false, has Authorization header: false
+2026-03-03T01:41:47.249Z [DEBUG] [API:auth] OAuth token check starting
+2026-03-03T01:41:47.249Z [DEBUG] [API:auth] OAuth token check complete
+2026-03-03T01:41:47.253Z [DEBUG] [useDeferredValue] Messages deferred by 3 (3→6)
+2026-03-03T01:41:47.255Z [DEBUG] [BackendRegistry] isInProcessEnabled: true (mode=auto, insideTmux=false)
+2026-03-03T01:41:50.590Z [DEBUG] Stream started - received first chunk
+2026-03-03T01:41:50.919Z [DEBUG] executePreToolHooks called for tool: Skill
+2026-03-03T01:41:50.920Z [DEBUG] Getting matching hook commands for PreToolUse with query: Skill
+2026-03-03T01:41:50.920Z [DEBUG] Found 0 hook matchers in settings
+2026-03-03T01:41:50.920Z [DEBUG] Matched 0 unique hooks for query "Skill" (0 before deduplication)
+2026-03-03T01:41:50.923Z [DEBUG] Writing to temp file: /home/qv/.claude.json.tmp.4858.1772502110923
+2026-03-03T01:41:50.923Z [DEBUG] Preserving file permissions: 100600
+2026-03-03T01:41:50.923Z [DEBUG] Temp file written successfully, size: 58910 bytes
+2026-03-03T01:41:50.923Z [DEBUG] Applied original permissions to temp file
+2026-03-03T01:41:50.923Z [DEBUG] Renaming /home/qv/.claude.json.tmp.4858.1772502110923 to /home/qv/.claude.json
+2026-03-03T01:41:50.924Z [DEBUG] File /home/qv/.claude.json written atomically
+2026-03-03T01:41:50.926Z [DEBUG] Metadata string for extract_md:
+2026-03-03T01:41:50.926Z [DEBUG] <command-message>extract_md</command-message>
+<command-name>/extract_md</command-name>
+<command-args>/home/qv/projects/doctools/fphy-02-00005.pdf</command-args>
+2026-03-03T01:41:50.926Z [DEBUG] command-message tags in metadata: 1
+2026-03-03T01:41:50.927Z [DEBUG] LSP Diagnostics: getLSPDiagnosticAttachments called
+2026-03-03T01:41:50.927Z [DEBUG] LSP Diagnostics: Checking registry - 0 pending
+2026-03-03T01:41:50.927Z [DEBUG] Hooks: Found 0 total hooks in registry
+2026-03-03T01:41:50.927Z [DEBUG] Hooks: checkForNewResponses returning 0 responses
+2026-03-03T01:41:50.927Z [DEBUG] processPromptSlashCommand creating 3 messages for extract_md
+2026-03-03T01:41:50.927Z [DEBUG] Message 1: <command-message>extract_md</command-message>
+<command-name>/extract_md</command-name>
+<command-args>/home/qv/projects/doctools/fphy-02-00005.pdf</command-args>
+2026-03-03T01:41:50.927Z [DEBUG] Message 2 [META]: [{"type":"text","text":"Base directory for this skill: /home/qv/.claude/skills/extract_md\n\n# Extract to Markdown\n\nConvert `.docx` or `.pdf` files to Markdown (`.md`).\n\n## Supported Conversions\n
+2026-03-03T01:41:50.927Z [DEBUG] Message 3: [ATTACHMENT]
+2026-03-03T01:41:50.927Z [DEBUG] SkillTool returning 2 newMessages for skill extract_md
+2026-03-03T01:41:50.928Z [DEBUG] newMessage 1: [{"type":"text","text":"Base directory for this skill: /home/qv/.claude/skills/extract_md\n\n# Extract to Markdown\n\nConvert `.docx` or `.pdf` files ...
+2026-03-03T01:41:50.929Z [DEBUG] Writing to temp file: /home/qv/.claude.json.tmp.4858.1772502110929
+2026-03-03T01:41:50.929Z [DEBUG] Preserving file permissions: 100600
+2026-03-03T01:41:50.930Z [DEBUG] Temp file written successfully, size: 58989 bytes
+2026-03-03T01:41:50.930Z [DEBUG] Applied original permissions to temp file
+2026-03-03T01:41:50.930Z [DEBUG] Renaming /home/qv/.claude.json.tmp.4858.1772502110929 to /home/qv/.claude.json
+2026-03-03T01:41:50.930Z [DEBUG] File /home/qv/.claude.json written atomically
+2026-03-03T01:41:50.932Z [DEBUG] Getting matching hook commands for PostToolUse with query: Skill
+2026-03-03T01:41:50.932Z [DEBUG] Found 5 hook matchers in settings
+2026-03-03T01:41:50.932Z [DEBUG] Matched 0 unique hooks for query "Skill" (0 before deduplication)
+2026-03-03T01:41:50.933Z [DEBUG] [useDeferredValue] Messages deferred by 1 (6→7)
+2026-03-03T01:41:50.934Z [DEBUG] [BackendRegistry] isInProcessEnabled: true (mode=auto, insideTmux=false)
+2026-03-03T01:41:50.944Z [DEBUG] LSP Diagnostics: getLSPDiagnosticAttachments called
+2026-03-03T01:41:50.944Z [DEBUG] LSP Diagnostics: Checking registry - 0 pending
+2026-03-03T01:41:50.944Z [DEBUG] Hooks: Found 0 total hooks in registry
+2026-03-03T01:41:50.944Z [DEBUG] Hooks: checkForNewResponses returning 0 responses
+2026-03-03T01:41:50.945Z [DEBUG] autocompact: tokens=26944 threshold=167000 effectiveWindow=180000
+2026-03-03T01:41:50.945Z [DEBUG] Tool search disabled: ToolSearchTool is not available (may have been disallowed via disallowedTools).
+2026-03-03T01:41:50.948Z [DEBUG] [API:request] Creating client, ANTHROPIC_CUSTOM_HEADERS present: false, has Authorization header: false
+2026-03-03T01:41:50.948Z [DEBUG] [API:auth] OAuth token check starting
+2026-03-03T01:41:50.948Z [DEBUG] [API:auth] OAuth token check complete
+2026-03-03T01:41:50.953Z [DEBUG] [useDeferredValue] Messages deferred by 3 (7→10)
+2026-03-03T01:41:50.955Z [DEBUG] [BackendRegistry] isInProcessEnabled: true (mode=auto, insideTmux=false)
+2026-03-03T01:41:53.438Z [DEBUG] Stream started - received first chunk
+2026-03-03T01:41:54.983Z [DEBUG] [useDeferredValue] Messages deferred by 1 (10→11)
+2026-03-03T01:41:58.615Z [DEBUG] executePreToolHooks called for tool: AskUserQuestion
+2026-03-03T01:41:58.616Z [DEBUG] Getting matching hook commands for PreToolUse with query: AskUserQuestion
+2026-03-03T01:41:58.616Z [DEBUG] Found 0 hook matchers in settings
+2026-03-03T01:41:58.616Z [DEBUG] Matched 0 unique hooks for query "AskUserQuestion" (0 before deduplication)
+2026-03-03T01:41:58.617Z [DEBUG] executePermissionRequestHooks called for tool: AskUserQuestion
+2026-03-03T01:41:58.618Z [DEBUG] Getting matching hook commands for PermissionRequest with query: AskUserQuestion
+2026-03-03T01:41:58.618Z [DEBUG] Found 0 hook matchers in settings
+2026-03-03T01:41:58.618Z [DEBUG] Matched 0 unique hooks for query "AskUserQuestion" (0 before deduplication)
+2026-03-03T01:41:58.620Z [DEBUG] [useDeferredValue] Messages deferred by 1 (11→12)
+2026-03-03T01:41:58.626Z [DEBUG] [useDeferredValue] Messages deferred by 1 (11→12)
+2026-03-03T01:41:58.641Z [DEBUG] High write ratio: blit=0, write=1417 (100.0% writes), screen=41x94
+2026-03-03T01:42:03.228Z [DEBUG] Writing to temp file: /home/qv/.claude.json.tmp.4858.1772502123228
+2026-03-03T01:42:03.229Z [DEBUG] Preserving file permissions: 100600
+2026-03-03T01:42:03.229Z [DEBUG] Temp file written successfully, size: 59078 bytes
+2026-03-03T01:42:03.229Z [DEBUG] Applied original permissions to temp file
+2026-03-03T01:42:03.229Z [DEBUG] Renaming /home/qv/.claude.json.tmp.4858.1772502123228 to /home/qv/.claude.json
+2026-03-03T01:42:03.229Z [DEBUG] File /home/qv/.claude.json written atomically
+2026-03-03T01:42:03.231Z [DEBUG] Getting matching hook commands for PostToolUse with query: AskUserQuestion
+2026-03-03T01:42:03.231Z [DEBUG] Found 5 hook matchers in settings
+2026-03-03T01:42:03.231Z [DEBUG] Matched 0 unique hooks for query "AskUserQuestion" (0 before deduplication)
+2026-03-03T01:42:03.231Z [DEBUG] LSP Diagnostics: getLSPDiagnosticAttachments called
+2026-03-03T01:42:03.231Z [DEBUG] LSP Diagnostics: Checking registry - 0 pending
+2026-03-03T01:42:03.231Z [DEBUG] Hooks: Found 0 total hooks in registry
+2026-03-03T01:42:03.231Z [DEBUG] Hooks: checkForNewResponses returning 0 responses
+2026-03-03T01:42:03.232Z [DEBUG] autocompact: tokens=27323 threshold=167000 effectiveWindow=180000
+2026-03-03T01:42:03.232Z [DEBUG] Tool search disabled: ToolSearchTool is not available (may have been disallowed via disallowedTools).
+2026-03-03T01:42:03.236Z [DEBUG] [API:request] Creating client, ANTHROPIC_CUSTOM_HEADERS present: false, has Authorization header: false
+2026-03-03T01:42:03.236Z [DEBUG] [API:auth] OAuth token check starting
+2026-03-03T01:42:03.236Z [DEBUG] [API:auth] OAuth token check complete
+2026-03-03T01:42:03.240Z [DEBUG] [useDeferredValue] Messages deferred by 1 (12→13)
+2026-03-03T01:42:03.241Z [DEBUG] [BackendRegistry] isInProcessEnabled: true (mode=auto, insideTmux=false)
+2026-03-03T01:42:03.243Z [DEBUG] [BackendRegistry] isInProcessEnabled: true (mode=auto, insideTmux=false)
+2026-03-03T01:42:03.249Z [DEBUG] [useDeferredValue] Messages deferred by 1 (12→13)
+2026-03-03T01:42:03.250Z [DEBUG] AutoUpdaterWrapper: Installation type: npm-global
+2026-03-03T01:42:05.846Z [DEBUG] Stream started - received first chunk
+2026-03-03T01:42:06.572Z [DEBUG] [useDeferredValue] Messages deferred by 1 (13→14)
+2026-03-03T01:42:07.323Z [DEBUG] executePreToolHooks called for tool: Bash
+2026-03-03T01:42:07.324Z [DEBUG] Getting matching hook commands for PreToolUse with query: Bash
+2026-03-03T01:42:07.324Z [DEBUG] Found 0 hook matchers in settings
+2026-03-03T01:42:07.324Z [DEBUG] Matched 0 unique hooks for query "Bash" (0 before deduplication)
+2026-03-03T01:42:07.333Z [DEBUG] [useDeferredValue] Messages deferred by 1 (14→15)
+2026-03-03T01:42:07.334Z [DEBUG] [BackendRegistry] isInProcessEnabled: true (mode=auto, insideTmux=false)
+2026-03-03T01:42:07.336Z [DEBUG] Spawning shell without login (-l flag skipped)
+2026-03-03T01:42:07.347Z [DEBUG] High write ratio: blit=0, write=1453 (100.0% writes), screen=43x94
+2026-03-03T01:42:07.359Z [DEBUG] [BackendRegistry] isInProcessEnabled: true (mode=auto, insideTmux=false)
+2026-03-03T01:42:07.514Z [DEBUG] Writing to temp file: /home/qv/.claude.json.tmp.4858.1772502127514
+2026-03-03T01:42:07.514Z [DEBUG] Preserving file permissions: 100600
+2026-03-03T01:42:07.514Z [DEBUG] Temp file written successfully, size: 59078 bytes
+2026-03-03T01:42:07.514Z [DEBUG] Applied original permissions to temp file
+2026-03-03T01:42:07.514Z [DEBUG] Renaming /home/qv/.claude.json.tmp.4858.1772502127514 to /home/qv/.claude.json
+2026-03-03T01:42:07.514Z [DEBUG] File /home/qv/.claude.json written atomically
+2026-03-03T01:42:07.516Z [DEBUG] Getting matching hook commands for PostToolUse with query: Bash
+2026-03-03T01:42:07.516Z [DEBUG] Found 5 hook matchers in settings
+2026-03-03T01:42:07.516Z [DEBUG] Matched 0 unique hooks for query "Bash" (0 before deduplication)
+2026-03-03T01:42:07.516Z [DEBUG] LSP Diagnostics: getLSPDiagnosticAttachments called
+2026-03-03T01:42:07.516Z [DEBUG] LSP Diagnostics: Checking registry - 0 pending
+2026-03-03T01:42:07.517Z [DEBUG] Hooks: Found 0 total hooks in registry
+2026-03-03T01:42:07.517Z [DEBUG] Hooks: checkForNewResponses returning 0 responses
+2026-03-03T01:42:07.517Z [DEBUG] autocompact: tokens=27432 threshold=167000 effectiveWindow=180000
+2026-03-03T01:42:07.517Z [DEBUG] Tool search disabled: ToolSearchTool is not available (may have been disallowed via disallowedTools).
+2026-03-03T01:42:07.521Z [DEBUG] [API:request] Creating client, ANTHROPIC_CUSTOM_HEADERS present: false, has Authorization header: false
+2026-03-03T01:42:07.521Z [DEBUG] [API:auth] OAuth token check starting
+2026-03-03T01:42:07.521Z [DEBUG] [API:auth] OAuth token check complete
+2026-03-03T01:42:07.525Z [DEBUG] [useDeferredValue] Messages deferred by 1 (15→16)
+2026-03-03T01:42:07.528Z [DEBUG] [BackendRegistry] isInProcessEnabled: true (mode=auto, insideTmux=false)
+2026-03-03T01:42:10.544Z [DEBUG] Stream started - received first chunk
+2026-03-03T01:42:10.877Z [DEBUG] executePreToolHooks called for tool: Bash
+2026-03-03T01:42:10.878Z [DEBUG] Getting matching hook commands for PreToolUse with query: Bash
+2026-03-03T01:42:10.878Z [DEBUG] Found 0 hook matchers in settings
+2026-03-03T01:42:10.878Z [DEBUG] Matched 0 unique hooks for query "Bash" (0 before deduplication)
+2026-03-03T01:42:10.887Z [DEBUG] [useDeferredValue] Messages deferred by 1 (16→17)
+2026-03-03T01:42:10.889Z [DEBUG] [BackendRegistry] isInProcessEnabled: true (mode=auto, insideTmux=false)
+2026-03-03T01:42:10.894Z [DEBUG] High write ratio: blit=0, write=1455 (100.0% writes), screen=43x94
+2026-03-03T01:42:10.895Z [DEBUG] Spawning shell without login (-l flag skipped)
+2026-03-03T01:42:10.911Z [DEBUG] [BackendRegistry] isInProcessEnabled: true (mode=auto, insideTmux=false)
+2026-03-03T01:42:10.931Z [DEBUG] Writing to temp file: /home/qv/.claude.json.tmp.4858.1772502130931
+2026-03-03T01:42:10.931Z [DEBUG] Preserving file permissions: 100600
+2026-03-03T01:42:10.931Z [DEBUG] Temp file written successfully, size: 59078 bytes
+2026-03-03T01:42:10.931Z [DEBUG] Applied original permissions to temp file
+2026-03-03T01:42:10.931Z [DEBUG] Renaming /home/qv/.claude.json.tmp.4858.1772502130931 to /home/qv/.claude.json
+2026-03-03T01:42:10.932Z [DEBUG] File /home/qv/.claude.json written atomically
+2026-03-03T01:42:10.933Z [DEBUG] Getting matching hook commands for PostToolUse with query: Bash
+2026-03-03T01:42:10.933Z [DEBUG] Found 5 hook matchers in settings
+2026-03-03T01:42:10.933Z [DEBUG] Matched 0 unique hooks for query "Bash" (0 before deduplication)
+2026-03-03T01:42:10.934Z [DEBUG] LSP Diagnostics: getLSPDiagnosticAttachments called
+2026-03-03T01:42:10.934Z [DEBUG] LSP Diagnostics: Checking registry - 0 pending
+2026-03-03T01:42:10.934Z [DEBUG] Hooks: Found 0 total hooks in registry
+2026-03-03T01:42:10.934Z [DEBUG] Hooks: checkForNewResponses returning 0 responses
+2026-03-03T01:42:10.934Z [DEBUG] autocompact: tokens=27581 threshold=167000 effectiveWindow=180000
+2026-03-03T01:42:10.935Z [DEBUG] Tool search disabled: ToolSearchTool is not available (may have been disallowed via disallowedTools).
+2026-03-03T01:42:10.939Z [DEBUG] [API:request] Creating client, ANTHROPIC_CUSTOM_HEADERS present: false, has Authorization header: false
+2026-03-03T01:42:10.939Z [DEBUG] [API:auth] OAuth token check starting
+2026-03-03T01:42:10.939Z [DEBUG] [API:auth] OAuth token check complete
+2026-03-03T01:42:10.944Z [DEBUG] [useDeferredValue] Messages deferred by 1 (17→18)
+2026-03-03T01:42:10.947Z [DEBUG] [BackendRegistry] isInProcessEnabled: true (mode=auto, insideTmux=false)
+2026-03-03T01:42:10.950Z [DEBUG] [useDeferredValue] Messages deferred by 1 (17→18)
+2026-03-03T01:42:13.499Z [DEBUG] Stream started - received first chunk
+2026-03-03T01:42:14.448Z [DEBUG] [useDeferredValue] Messages deferred by 1 (18→19)
+2026-03-03T01:42:29.721Z [DEBUG] executePreToolHooks called for tool: Bash
+2026-03-03T01:42:29.722Z [DEBUG] Getting matching hook commands for PreToolUse with query: Bash
+2026-03-03T01:42:29.722Z [DEBUG] Found 0 hook matchers in settings
+2026-03-03T01:42:29.722Z [DEBUG] Matched 0 unique hooks for query "Bash" (0 before deduplication)
+2026-03-03T01:42:29.775Z [DEBUG] [useDeferredValue] Messages deferred by 1 (19→20)
+2026-03-03T01:42:29.777Z [DEBUG] [BackendRegistry] isInProcessEnabled: true (mode=auto, insideTmux=false)
+2026-03-03T01:42:29.784Z [DEBUG] High write ratio: blit=0, write=1690 (100.0% writes), screen=49x94
+2026-03-03T01:42:29.785Z [DEBUG] Spawning shell without login (-l flag skipped)
+2026-03-03T01:42:29.788Z [DEBUG] [useDeferredValue] Messages deferred by 1 (19→20)
+2026-03-03T01:42:29.789Z [DEBUG] [BackendRegistry] isInProcessEnabled: true (mode=auto, insideTmux=false)
+2026-03-03T01:42:32.800Z [DEBUG] [useDeferredValue] Messages deferred by 1 (20→21)
+2026-03-03T01:42:32.802Z [DEBUG] [BackendRegistry] isInProcessEnabled: true (mode=auto, insideTmux=false)
+2026-03-03T01:42:33.800Z [DEBUG] [useDeferredValue] Messages deferred by 1 (21→22)
+2026-03-03T01:42:34.801Z [DEBUG] [useDeferredValue] Messages deferred by 1 (22→23)
+2026-03-03T01:42:35.801Z [DEBUG] [useDeferredValue] Messages deferred by 1 (23→24)
+2026-03-03T01:42:36.801Z [DEBUG] [useDeferredValue] Messages deferred by 1 (24→25)
+2026-03-03T01:42:37.801Z [DEBUG] [useDeferredValue] Messages deferred by 1 (25→26)
+2026-03-03T01:42:37.804Z [DEBUG] [useDeferredValue] Messages deferred by 1 (25→26)
+2026-03-03T01:42:38.803Z [DEBUG] [useDeferredValue] Messages deferred by 1 (26→27)
+2026-03-03T01:42:39.802Z [DEBUG] [useDeferredValue] Messages deferred by 1 (27→28)
+2026-03-03T01:42:40.803Z [DEBUG] [useDeferredValue] Messages deferred by 1 (28→29)
+2026-03-03T01:42:41.804Z [DEBUG] [useDeferredValue] Messages deferred by 1 (29→30)
+2026-03-03T01:42:42.803Z [DEBUG] [useDeferredValue] Messages deferred by 1 (30→31)
+2026-03-03T01:42:43.803Z [DEBUG] [useDeferredValue] Messages deferred by 1 (31→32)
+2026-03-03T01:42:44.805Z [DEBUG] [useDeferredValue] Messages deferred by 1 (32→33)
+2026-03-03T01:42:45.806Z [DEBUG] [useDeferredValue] Messages deferred by 1 (33→34)
+2026-03-03T01:42:46.806Z [DEBUG] [useDeferredValue] Messages deferred by 1 (34→35)
+2026-03-03T01:42:47.807Z [DEBUG] [useDeferredValue] Messages deferred by 1 (35→36)
+2026-03-03T01:42:48.808Z [DEBUG] [useDeferredValue] Messages deferred by 1 (36→37)
+2026-03-03T01:42:49.809Z [DEBUG] [useDeferredValue] Messages deferred by 1 (37→38)
+2026-03-03T01:42:50.811Z [DEBUG] [useDeferredValue] Messages deferred by 1 (38→39)
+2026-03-03T01:42:51.811Z [DEBUG] [useDeferredValue] Messages deferred by 1 (39→40)
+2026-03-03T01:42:52.812Z [DEBUG] [useDeferredValue] Messages deferred by 1 (40→41)
+2026-03-03T01:42:53.812Z [DEBUG] [useDeferredValue] Messages deferred by 1 (41→42)
+2026-03-03T01:42:54.813Z [DEBUG] [useDeferredValue] Messages deferred by 1 (42→43)
+2026-03-03T01:42:55.812Z [DEBUG] [useDeferredValue] Messages deferred by 1 (43→44)
+2026-03-03T01:42:56.814Z [DEBUG] [useDeferredValue] Messages deferred by 1 (44→45)
+2026-03-03T01:42:57.814Z [DEBUG] [useDeferredValue] Messages deferred by 1 (45→46)
+2026-03-03T01:42:58.815Z [DEBUG] [useDeferredValue] Messages deferred by 1 (46→47)
+2026-03-03T01:42:59.815Z [DEBUG] [useDeferredValue] Messages deferred by 1 (47→48)
+2026-03-03T01:43:00.819Z [DEBUG] [useDeferredValue] Messages deferred by 1 (48→49)
+2026-03-03T01:43:01.818Z [DEBUG] [useDeferredValue] Messages deferred by 1 (49→50)
+2026-03-03T01:43:02.819Z [DEBUG] [useDeferredValue] Messages deferred by 1 (50→51)
+2026-03-03T01:43:03.820Z [DEBUG] [useDeferredValue] Messages deferred by 1 (51→52)
+2026-03-03T01:43:04.819Z [DEBUG] [useDeferredValue] Messages deferred by 1 (52→53)
+2026-03-03T01:43:05.819Z [DEBUG] [useDeferredValue] Messages deferred by 1 (53→54)
+2026-03-03T01:43:06.819Z [DEBUG] [useDeferredValue] Messages deferred by 1 (54→55)
+2026-03-03T01:43:07.821Z [DEBUG] [useDeferredValue] Messages deferred by 1 (55→56)
+2026-03-03T01:43:08.820Z [DEBUG] [useDeferredValue] Messages deferred by 1 (56→57)
+2026-03-03T01:43:09.819Z [DEBUG] [useDeferredValue] Messages deferred by 1 (57→58)
+2026-03-03T01:43:10.819Z [DEBUG] [useDeferredValue] Messages deferred by 1 (58→59)
+2026-03-03T01:43:11.819Z [DEBUG] [useDeferredValue] Messages deferred by 1 (59→60)
+2026-03-03T01:43:12.819Z [DEBUG] [useDeferredValue] Messages deferred by 1 (60→61)
+2026-03-03T01:43:13.820Z [DEBUG] [useDeferredValue] Messages deferred by 1 (61→62)
+2026-03-03T01:43:14.819Z [DEBUG] [useDeferredValue] Messages deferred by 1 (62→63)
+2026-03-03T01:43:15.820Z [DEBUG] [useDeferredValue] Messages deferred by 1 (63→64)
+2026-03-03T01:43:16.819Z [DEBUG] [useDeferredValue] Messages deferred by 1 (64→65)
+2026-03-03T01:43:17.819Z [DEBUG] [useDeferredValue] Messages deferred by 1 (65→66)
+2026-03-03T01:43:18.819Z [DEBUG] [useDeferredValue] Messages deferred by 1 (66→67)
+2026-03-03T01:43:19.819Z [DEBUG] [useDeferredValue] Messages deferred by 1 (67→68)
+2026-03-03T01:43:20.820Z [DEBUG] [useDeferredValue] Messages deferred by 1 (68→69)
+2026-03-03T01:43:21.820Z [DEBUG] [useDeferredValue] Messages deferred by 1 (69→70)
+2026-03-03T01:43:22.819Z [DEBUG] [useDeferredValue] Messages deferred by 1 (70→71)
+2026-03-03T01:43:23.820Z [DEBUG] [useDeferredValue] Messages deferred by 1 (71→72)
+2026-03-03T01:43:24.820Z [DEBUG] [useDeferredValue] Messages deferred by 1 (72→73)
+2026-03-03T01:43:25.821Z [DEBUG] [useDeferredValue] Messages deferred by 1 (73→74)
+2026-03-03T01:43:26.820Z [DEBUG] [useDeferredValue] Messages deferred by 1 (74→75)
+2026-03-03T01:43:27.821Z [DEBUG] [useDeferredValue] Messages deferred by 1 (75→76)
+2026-03-03T01:43:28.821Z [DEBUG] [useDeferredValue] Messages deferred by 1 (76→77)
+2026-03-03T01:43:29.822Z [DEBUG] [useDeferredValue] Messages deferred by 1 (77→78)
+2026-03-03T01:43:30.822Z [DEBUG] [useDeferredValue] Messages deferred by 1 (78→79)
+2026-03-03T01:43:31.822Z [DEBUG] [useDeferredValue] Messages deferred by 1 (79→80)
+2026-03-03T01:43:32.823Z [DEBUG] [useDeferredValue] Messages deferred by 1 (80→81)
+2026-03-03T01:43:33.823Z [DEBUG] [useDeferredValue] Messages deferred by 1 (81→82)
+2026-03-03T01:43:34.823Z [DEBUG] [useDeferredValue] Messages deferred by 1 (82→83)
+2026-03-03T01:43:35.823Z [DEBUG] [useDeferredValue] Messages deferred by 1 (83→84)
+2026-03-03T01:43:36.822Z [DEBUG] [useDeferredValue] Messages deferred by 1 (84→85)
+2026-03-03T01:43:37.823Z [DEBUG] [useDeferredValue] Messages deferred by 1 (85→86)
+2026-03-03T01:43:38.824Z [DEBUG] [useDeferredValue] Messages deferred by 1 (86→87)
+2026-03-03T01:43:39.824Z [DEBUG] [useDeferredValue] Messages deferred by 1 (87→88)
+2026-03-03T01:43:40.826Z [DEBUG] [useDeferredValue] Messages deferred by 1 (88→89)
+2026-03-03T01:43:41.823Z [DEBUG] [useDeferredValue] Messages deferred by 1 (89→90)
+2026-03-03T01:43:42.823Z [DEBUG] [useDeferredValue] Messages deferred by 1 (90→91)
+2026-03-03T01:43:43.824Z [DEBUG] [useDeferredValue] Messages deferred by 1 (91→92)
+2026-03-03T01:43:44.824Z [DEBUG] [useDeferredValue] Messages deferred by 1 (92→93)
+2026-03-03T01:43:45.823Z [DEBUG] [useDeferredValue] Messages deferred by 1 (93→94)
+2026-03-03T01:43:46.823Z [DEBUG] [useDeferredValue] Messages deferred by 1 (94→95)
+2026-03-03T01:43:47.824Z [DEBUG] [useDeferredValue] Messages deferred by 1 (95→96)
+2026-03-03T01:43:48.824Z [DEBUG] [useDeferredValue] Messages deferred by 1 (96→97)
+2026-03-03T01:43:49.825Z [DEBUG] [useDeferredValue] Messages deferred by 1 (97→98)
+2026-03-03T01:43:50.825Z [DEBUG] [useDeferredValue] Messages deferred by 1 (98→99)
+2026-03-03T01:43:51.827Z [DEBUG] [useDeferredValue] Messages deferred by 1 (99→100)
+2026-03-03T01:43:52.826Z [DEBUG] [useDeferredValue] Messages deferred by 1 (100→101)
+2026-03-03T01:43:53.827Z [DEBUG] [useDeferredValue] Messages deferred by 1 (101→102)
+2026-03-03T01:43:54.826Z [DEBUG] [useDeferredValue] Messages deferred by 1 (102→103)
+2026-03-03T01:43:55.826Z [DEBUG] [useDeferredValue] Messages deferred by 1 (103→104)
+2026-03-03T01:43:56.826Z [DEBUG] [useDeferredValue] Messages deferred by 1 (104→105)
+2026-03-03T01:43:57.828Z [DEBUG] [useDeferredValue] Messages deferred by 1 (105→106)
+2026-03-03T01:43:58.826Z [DEBUG] [useDeferredValue] Messages deferred by 1 (106→107)
+2026-03-03T01:43:59.826Z [DEBUG] [useDeferredValue] Messages deferred by 1 (107→108)
+2026-03-03T01:44:00.828Z [DEBUG] [useDeferredValue] Messages deferred by 1 (108→109)
+2026-03-03T01:44:01.826Z [DEBUG] [useDeferredValue] Messages deferred by 1 (109→110)
+2026-03-03T01:44:02.827Z [DEBUG] [useDeferredValue] Messages deferred by 1 (110→111)
+2026-03-03T01:44:03.827Z [DEBUG] [useDeferredValue] Messages deferred by 1 (111→112)
+2026-03-03T01:44:04.827Z [DEBUG] [useDeferredValue] Messages deferred by 1 (112→113)
+2026-03-03T01:44:05.829Z [DEBUG] [useDeferredValue] Messages deferred by 1 (113→114)
+2026-03-03T01:44:06.829Z [DEBUG] [useDeferredValue] Messages deferred by 1 (114→115)
+2026-03-03T01:44:07.830Z [DEBUG] [useDeferredValue] Messages deferred by 1 (115→116)
+2026-03-03T01:44:08.831Z [DEBUG] [useDeferredValue] Messages deferred by 1 (116→117)
+2026-03-03T01:44:09.832Z [DEBUG] [useDeferredValue] Messages deferred by 1 (117→118)
+2026-03-03T01:44:10.832Z [DEBUG] [useDeferredValue] Messages deferred by 1 (118→119)
+2026-03-03T01:44:11.832Z [DEBUG] [useDeferredValue] Messages deferred by 1 (119→120)
+2026-03-03T01:44:12.832Z [DEBUG] [useDeferredValue] Messages deferred by 1 (120→121)
+2026-03-03T01:44:13.832Z [DEBUG] [useDeferredValue] Messages deferred by 1 (121→122)
+2026-03-03T01:44:14.833Z [DEBUG] [useDeferredValue] Messages deferred by 1 (122→123)
+2026-03-03T01:44:15.834Z [DEBUG] [useDeferredValue] Messages deferred by 1 (123→124)
+2026-03-03T01:44:16.834Z [DEBUG] [useDeferredValue] Messages deferred by 1 (124→125)
+2026-03-03T01:44:17.833Z [DEBUG] [useDeferredValue] Messages deferred by 1 (125→126)
+2026-03-03T01:44:18.833Z [DEBUG] [useDeferredValue] Messages deferred by 1 (126→127)
+2026-03-03T01:44:19.835Z [DEBUG] [useDeferredValue] Messages deferred by 1 (127→128)
+2026-03-03T01:44:20.834Z [DEBUG] [useDeferredValue] Messages deferred by 1 (128→129)
+2026-03-03T01:44:21.835Z [DEBUG] [useDeferredValue] Messages deferred by 1 (129→130)
+2026-03-03T01:44:22.834Z [DEBUG] [useDeferredValue] Messages deferred by 1 (130→131)
+2026-03-03T01:44:23.835Z [DEBUG] [useDeferredValue] Messages deferred by 1 (131→132)
+2026-03-03T01:44:24.835Z [DEBUG] [useDeferredValue] Messages deferred by 1 (132→133)
+2026-03-03T01:44:25.835Z [DEBUG] [useDeferredValue] Messages deferred by 1 (133→134)
+2026-03-03T01:44:26.836Z [DEBUG] [useDeferredValue] Messages deferred by 1 (134→135)
+2026-03-03T01:44:27.837Z [DEBUG] [useDeferredValue] Messages deferred by 1 (135→136)
+2026-03-03T01:44:28.836Z [DEBUG] [useDeferredValue] Messages deferred by 1 (136→137)
+2026-03-03T01:44:29.839Z [DEBUG] [useDeferredValue] Messages deferred by 1 (137→138)
+2026-03-03T01:44:30.838Z [DEBUG] [useDeferredValue] Messages deferred by 1 (138→139)
+2026-03-03T01:44:31.839Z [DEBUG] [useDeferredValue] Messages deferred by 1 (139→140)
+2026-03-03T01:44:32.837Z [DEBUG] [useDeferredValue] Messages deferred by 1 (140→141)
+2026-03-03T01:44:33.837Z [DEBUG] [useDeferredValue] Messages deferred by 1 (141→142)
+2026-03-03T01:44:34.838Z [DEBUG] [useDeferredValue] Messages deferred by 1 (142→143)
+2026-03-03T01:44:35.839Z [DEBUG] [useDeferredValue] Messages deferred by 1 (143→144)
+2026-03-03T01:44:36.841Z [DEBUG] [useDeferredValue] Messages deferred by 1 (144→145)
+2026-03-03T01:44:37.839Z [DEBUG] [useDeferredValue] Messages deferred by 1 (145→146)
+2026-03-03T01:44:38.839Z [DEBUG] [useDeferredValue] Messages deferred by 1 (146→147)
+2026-03-03T01:44:39.840Z [DEBUG] [useDeferredValue] Messages deferred by 1 (147→148)
+2026-03-03T01:44:40.839Z [DEBUG] [useDeferredValue] Messages deferred by 1 (148→149)
+2026-03-03T01:44:41.839Z [DEBUG] [useDeferredValue] Messages deferred by 1 (149→150)
+2026-03-03T01:44:42.840Z [DEBUG] [useDeferredValue] Messages deferred by 1 (150→151)
+2026-03-03T01:44:43.840Z [DEBUG] [useDeferredValue] Messages deferred by 1 (151→152)
+2026-03-03T01:44:44.840Z [DEBUG] [useDeferredValue] Messages deferred by 1 (152→153)
+2026-03-03T01:44:45.841Z [DEBUG] [useDeferredValue] Messages deferred by 1 (153→154)
+2026-03-03T01:44:46.841Z [DEBUG] [useDeferredValue] Messages deferred by 1 (154→155)
+2026-03-03T01:44:47.844Z [DEBUG] [useDeferredValue] Messages deferred by 1 (155→156)
+2026-03-03T01:44:48.841Z [DEBUG] [useDeferredValue] Messages deferred by 1 (156→157)
+2026-03-03T01:44:49.842Z [DEBUG] [useDeferredValue] Messages deferred by 1 (157→158)
+2026-03-03T01:44:50.842Z [DEBUG] [useDeferredValue] Messages deferred by 1 (158→159)
+2026-03-03T01:44:51.842Z [DEBUG] [useDeferredValue] Messages deferred by 1 (159→160)
+2026-03-03T01:44:52.854Z [DEBUG] [useDeferredValue] Messages deferred by 1 (160→161)
+2026-03-03T01:44:53.843Z [DEBUG] [useDeferredValue] Messages deferred by 1 (161→162)
+2026-03-03T01:44:54.843Z [DEBUG] [useDeferredValue] Messages deferred by 1 (162→163)
+2026-03-03T01:44:55.842Z [DEBUG] [useDeferredValue] Messages deferred by 1 (163→164)
+2026-03-03T01:44:56.844Z [DEBUG] [useDeferredValue] Messages deferred by 1 (164→165)
+2026-03-03T01:44:57.844Z [DEBUG] [useDeferredValue] Messages deferred by 1 (165→166)
+2026-03-03T01:44:58.847Z [DEBUG] [useDeferredValue] Messages deferred by 1 (166→167)
+2026-03-03T01:44:59.844Z [DEBUG] [useDeferredValue] Messages deferred by 1 (167→168)
+2026-03-03T01:45:00.844Z [DEBUG] [useDeferredValue] Messages deferred by 1 (168→169)
+2026-03-03T01:45:01.843Z [DEBUG] [useDeferredValue] Messages deferred by 1 (169→170)
+2026-03-03T01:45:02.844Z [DEBUG] [useDeferredValue] Messages deferred by 1 (170→171)
+2026-03-03T01:45:03.845Z [DEBUG] [useDeferredValue] Messages deferred by 1 (171→172)
+2026-03-03T01:45:04.846Z [DEBUG] [useDeferredValue] Messages deferred by 1 (172→173)
+2026-03-03T01:45:05.847Z [DEBUG] [useDeferredValue] Messages deferred by 1 (173→174)
+2026-03-03T01:45:06.846Z [DEBUG] [useDeferredValue] Messages deferred by 1 (174→175)
+2026-03-03T01:45:07.847Z [DEBUG] [useDeferredValue] Messages deferred by 1 (175→176)
+2026-03-03T01:45:08.848Z [DEBUG] [useDeferredValue] Messages deferred by 1 (176→177)
+2026-03-03T01:45:09.850Z [DEBUG] [useDeferredValue] Messages deferred by 1 (177→178)
+2026-03-03T01:45:10.850Z [DEBUG] [useDeferredValue] Messages deferred by 1 (178→179)
+2026-03-03T01:45:11.850Z [DEBUG] [useDeferredValue] Messages deferred by 1 (179→180)
+2026-03-03T01:45:12.851Z [DEBUG] [useDeferredValue] Messages deferred by 1 (180→181)
+2026-03-03T01:45:13.852Z [DEBUG] [useDeferredValue] Messages deferred by 1 (181→182)
+2026-03-03T01:45:14.498Z [DEBUG] Writing to temp file: /home/qv/.claude.json.tmp.4858.1772502314498
+2026-03-03T01:45:14.498Z [DEBUG] Preserving file permissions: 100600
+2026-03-03T01:45:14.498Z [DEBUG] Temp file written successfully, size: 59078 bytes
+2026-03-03T01:45:14.498Z [DEBUG] Applied original permissions to temp file
+2026-03-03T01:45:14.498Z [DEBUG] Renaming /home/qv/.claude.json.tmp.4858.1772502314498 to /home/qv/.claude.json
+2026-03-03T01:45:14.498Z [DEBUG] File /home/qv/.claude.json written atomically
+2026-03-03T01:45:14.500Z [DEBUG] Getting matching hook commands for PostToolUse with query: Bash
+2026-03-03T01:45:14.500Z [DEBUG] Found 5 hook matchers in settings
+2026-03-03T01:45:14.500Z [DEBUG] Matched 0 unique hooks for query "Bash" (0 before deduplication)
+2026-03-03T01:45:14.501Z [DEBUG] LSP Diagnostics: getLSPDiagnosticAttachments called
+2026-03-03T01:45:14.501Z [DEBUG] LSP Diagnostics: Checking registry - 0 pending
+2026-03-03T01:45:14.501Z [DEBUG] Hooks: Found 0 total hooks in registry
+2026-03-03T01:45:14.501Z [DEBUG] Hooks: checkForNewResponses returning 0 responses
+2026-03-03T01:45:14.501Z [DEBUG] autocompact: tokens=29180 threshold=167000 effectiveWindow=180000
+2026-03-03T01:45:14.502Z [DEBUG] Tool search disabled: ToolSearchTool is not available (may have been disallowed via disallowedTools).
+2026-03-03T01:45:14.505Z [DEBUG] [API:request] Creating client, ANTHROPIC_CUSTOM_HEADERS present: false, has Authorization header: false
+2026-03-03T01:45:14.505Z [DEBUG] [API:auth] OAuth token check starting
+2026-03-03T01:45:14.506Z [DEBUG] [API:auth] OAuth token check complete
+2026-03-03T01:45:14.510Z [DEBUG] [useDeferredValue] Messages deferred by 1 (182→183)
+2026-03-03T01:45:14.513Z [DEBUG] [BackendRegistry] isInProcessEnabled: true (mode=auto, insideTmux=false)
+2026-03-03T01:45:14.520Z [DEBUG] High write ratio: blit=0, write=1741 (100.0% writes), screen=53x94
+2026-03-03T01:45:17.943Z [DEBUG] Stream started - received first chunk
+2026-03-03T01:45:18.190Z [DEBUG] executePreToolHooks called for tool: Read
+2026-03-03T01:45:18.190Z [DEBUG] Getting matching hook commands for PreToolUse with query: Read
+2026-03-03T01:45:18.190Z [DEBUG] Found 0 hook matchers in settings
+2026-03-03T01:45:18.190Z [DEBUG] Matched 0 unique hooks for query "Read" (0 before deduplication)
+2026-03-03T01:45:18.193Z [DEBUG] [useDeferredValue] Messages deferred by 1 (183→184)
+2026-03-03T01:45:18.195Z [DEBUG] [BackendRegistry] isInProcessEnabled: true (mode=auto, insideTmux=false)
+2026-03-03T01:45:18.202Z [DEBUG] High write ratio: blit=0, write=1871 (100.0% writes), screen=57x94
+2026-03-03T01:45:18.210Z [DEBUG] [BackendRegistry] isInProcessEnabled: true (mode=auto, insideTmux=false)
+2026-03-03T01:45:18.214Z [DEBUG] Writing to temp file: /home/qv/.claude.json.tmp.4858.1772502318214
+2026-03-03T01:45:18.214Z [DEBUG] Preserving file permissions: 100600
+2026-03-03T01:45:18.214Z [DEBUG] Temp file written successfully, size: 59078 bytes
+2026-03-03T01:45:18.214Z [DEBUG] Applied original permissions to temp file
+2026-03-03T01:45:18.214Z [DEBUG] Renaming /home/qv/.claude.json.tmp.4858.1772502318214 to /home/qv/.claude.json
+2026-03-03T01:45:18.214Z [DEBUG] File /home/qv/.claude.json written atomically
+2026-03-03T01:45:18.216Z [DEBUG] Getting matching hook commands for PostToolUse with query: Read
+2026-03-03T01:45:18.216Z [DEBUG] Found 5 hook matchers in settings
+2026-03-03T01:45:18.217Z [DEBUG] Matched 1 unique hooks for query "Read" (1 before deduplication)
+2026-03-03T01:45:18.218Z [DEBUG] LSP Diagnostics: getLSPDiagnosticAttachments called
+2026-03-03T01:45:18.218Z [DEBUG] LSP Diagnostics: Checking registry - 0 pending
+2026-03-03T01:45:18.219Z [DEBUG] Hooks: Found 0 total hooks in registry
+2026-03-03T01:45:18.219Z [DEBUG] Hooks: checkForNewResponses returning 0 responses
+2026-03-03T01:45:18.220Z [DEBUG] autocompact: tokens=30138 threshold=167000 effectiveWindow=180000
+2026-03-03T01:45:18.220Z [DEBUG] Tool search disabled: ToolSearchTool is not available (may have been disallowed via disallowedTools).
+2026-03-03T01:45:18.223Z [DEBUG] [API:request] Creating client, ANTHROPIC_CUSTOM_HEADERS present: false, has Authorization header: false
+2026-03-03T01:45:18.223Z [DEBUG] [API:auth] OAuth token check starting
+2026-03-03T01:45:18.223Z [DEBUG] [API:auth] OAuth token check complete
+2026-03-03T01:45:18.227Z [DEBUG] [useDeferredValue] Messages deferred by 3 (184→187)
+2026-03-03T01:45:18.230Z [DEBUG] [BackendRegistry] isInProcessEnabled: true (mode=auto, insideTmux=false)
+2026-03-03T01:45:20.618Z [DEBUG] Stream started - received first chunk
+2026-03-03T01:45:24.042Z [DEBUG] [useDeferredValue] Messages deferred by 1 (187→188)
+2026-03-03T01:45:24.058Z [DEBUG] Getting matching hook commands for Stop with query: undefined
+2026-03-03T01:45:24.058Z [DEBUG] Found 0 hook matchers in settings
+2026-03-03T01:45:24.058Z [DEBUG] Matched 0 unique hooks for query "no match query" (0 before deduplication)
+2026-03-03T01:45:24.060Z [DEBUG] [useDeferredValue] Messages deferred by 1 (188→189)
+2026-03-03T01:45:24.063Z [DEBUG] [BackendRegistry] isInProcessEnabled: true (mode=auto, insideTmux=false)
+2026-03-03T01:46:07.309Z [DEBUG] Metrics export disabled by organization setting
+2026-03-03T01:46:24.070Z [DEBUG] Getting matching hook commands for Notification with query: idle_prompt
+2026-03-03T01:46:24.070Z [DEBUG] Found 0 hook matchers in settings
+2026-03-03T01:46:24.070Z [DEBUG] Matched 0 unique hooks for query "idle_prompt" (0 before deduplication)
+2026-03-03T01:49:40.590Z [DEBUG] [BackendRegistry] isInProcessEnabled: true (mode=auto, insideTmux=false)
+2026-03-03T02:02:03.736Z [DEBUG] Getting matching hook commands for SessionStart with query: resume
+2026-03-03T02:02:03.737Z [DEBUG] Found 0 hook matchers in settings
+2026-03-03T02:02:03.737Z [DEBUG] Matched 0 unique hooks for query "resume" (0 before deduplication)
+2026-03-03T02:02:03.745Z [DEBUG] Writing to temp file: /home/qv/.claude.json.tmp.11206.1772503323745
+2026-03-03T02:02:03.746Z [DEBUG] Preserving file permissions: 100600
+2026-03-03T02:02:03.746Z [DEBUG] Temp file written successfully, size: 62194 bytes
+2026-03-03T02:02:03.746Z [DEBUG] Applied original permissions to temp file
+2026-03-03T02:02:03.746Z [DEBUG] Renaming /home/qv/.claude.json.tmp.11206.1772503323745 to /home/qv/.claude.json
+2026-03-03T02:02:03.746Z [DEBUG] File /home/qv/.claude.json written atomically
+2026-03-03T02:02:03.748Z [DEBUG] [useDeferredValue] Messages deferred by 21 (0→21)
+2026-03-03T02:02:03.813Z [DEBUG] [BackendRegistry] isInProcessEnabled: true (mode=auto, insideTmux=false)
+2026-03-03T02:02:03.815Z [DEBUG] [BackendRegistry] isInProcessEnabled: true (mode=auto, insideTmux=false)
+2026-03-03T02:02:03.843Z [DEBUG] High write ratio: blit=0, write=2210 (100.0% writes), screen=67x94
+2026-03-03T02:02:03.855Z [DEBUG] [useDeferredValue] Messages deferred by 21 (0→21)
+2026-03-03T02:02:03.870Z [DEBUG] High write ratio: blit=1615, write=1671 (50.9% writes), screen=67x94
+2026-03-03T02:02:03.870Z [DEBUG] AutoUpdaterWrapper: Installation type: npm-global
+2026-03-03T02:02:03.871Z [DEBUG] [claudeai-mcp] Checking gate (cached)...
+2026-03-03T02:02:03.871Z [DEBUG] [claudeai-mcp] Gate returned: true
+2026-03-03T02:02:03.871Z [DEBUG] [claudeai-mcp] No access token
+2026-03-03T02:02:03.880Z [DEBUG] Writing to temp file: /home/qv/.claude.json.tmp.11206.1772503323880
+2026-03-03T02:02:03.880Z [DEBUG] Preserving file permissions: 100600
+2026-03-03T02:02:03.880Z [DEBUG] Temp file written successfully, size: 62194 bytes
+2026-03-03T02:02:03.880Z [DEBUG] Applied original permissions to temp file
+2026-03-03T02:02:03.880Z [DEBUG] Renaming /home/qv/.claude.json.tmp.11206.1772503323880 to /home/qv/.claude.json
+2026-03-03T02:02:03.881Z [DEBUG] File /home/qv/.claude.json written atomically
+2026-03-03T02:02:03.892Z [DEBUG] [useDeferredValue] Messages deferred by 21 (0→21)
+2026-03-03T02:02:04.643Z [DEBUG] [BackendRegistry] isInProcessEnabled: true (mode=auto, insideTmux=false)
+2026-03-03T02:03:33.433Z [DEBUG] [BackendRegistry] isInProcessEnabled: true (mode=auto, insideTmux=false)
+2026-03-03T02:03:41.330Z [DEBUG] [BackendRegistry] isInProcessEnabled: true (mode=auto, insideTmux=false)
+2026-03-03T02:03:43.115Z [DEBUG] LSP Diagnostics: getLSPDiagnosticAttachments called
+2026-03-03T02:03:43.115Z [DEBUG] LSP Diagnostics: Checking registry - 0 pending
+2026-03-03T02:03:43.116Z [DEBUG] Hooks: Found 0 total hooks in registry
+2026-03-03T02:03:43.116Z [DEBUG] Hooks: checkForNewResponses returning 0 responses
+2026-03-03T02:03:43.116Z [DEBUG] Sending 5 skills via attachment (initial, 5 total sent)
+2026-03-03T02:03:43.137Z [DEBUG] [BackendRegistry] isInProcessEnabled: true (mode=auto, insideTmux=false)
+2026-03-03T02:03:43.159Z [WARN] [3P telemetry] Event dropped (no event logger initialized): user_prompt
+2026-03-03T02:03:43.161Z [DEBUG] Getting matching hook commands for UserPromptSubmit with query: undefined
+2026-03-03T02:03:43.161Z [DEBUG] Found 0 hook matchers in settings
+2026-03-03T02:03:43.161Z [DEBUG] Matched 0 unique hooks for query "no match query" (0 before deduplication)
+2026-03-03T02:03:43.161Z [DEBUG] FileHistory: Making snapshot for message 251af849-13b2-43fd-a9c6-baa5c255f754
+2026-03-03T02:03:43.162Z [DEBUG] FileHistory: Added snapshot for 251af849-13b2-43fd-a9c6-baa5c255f754, tracking 0 files
+2026-03-03T02:03:43.163Z [DEBUG] [useDeferredValue] Messages deferred by 3 (21→24)
+2026-03-03T02:03:43.165Z [DEBUG] [BackendRegistry] isInProcessEnabled: true (mode=auto, insideTmux=false)
+2026-03-03T02:03:43.175Z [DEBUG] Total plugin output styles loaded: 0
+2026-03-03T02:03:43.189Z [DEBUG] High write ratio: blit=0, write=2294 (100.0% writes), screen=70x94
+2026-03-03T02:03:43.203Z [DEBUG] autocompact: tokens=31138 threshold=167000 effectiveWindow=180000
+2026-03-03T02:03:43.205Z [DEBUG] Tool search disabled: ToolSearchTool is not available (may have been disallowed via disallowedTools).
+2026-03-03T02:03:43.217Z [DEBUG] [API:request] Creating client, ANTHROPIC_CUSTOM_HEADERS present: false, has Authorization header: false
+2026-03-03T02:03:43.217Z [DEBUG] [API:auth] OAuth token check starting
+2026-03-03T02:03:43.219Z [DEBUG] [API:auth] OAuth token check complete
+2026-03-03T02:03:43.236Z [DEBUG] [useDeferredValue] Messages deferred by 3 (21→24)
+2026-03-03T02:03:43.237Z [DEBUG] [BackendRegistry] isInProcessEnabled: true (mode=auto, insideTmux=false)
+2026-03-03T02:03:46.285Z [DEBUG] Stream started - received first chunk
+2026-03-03T02:03:47.071Z [DEBUG] [useDeferredValue] Messages deferred by 1 (24→25)
+2026-03-03T02:03:49.051Z [DEBUG] executePreToolHooks called for tool: Bash
+2026-03-03T02:03:49.052Z [DEBUG] Getting matching hook commands for PreToolUse with query: Bash
+2026-03-03T02:03:49.052Z [DEBUG] Found 0 hook matchers in settings
+2026-03-03T02:03:49.052Z [DEBUG] Matched 0 unique hooks for query "Bash" (0 before deduplication)
+2026-03-03T02:03:49.056Z [DEBUG] tree-sitter: WASM files not found
+2026-03-03T02:03:49.096Z [DEBUG] [useDeferredValue] Messages deferred by 1 (25→26)
+2026-03-03T02:03:49.100Z [DEBUG] [BackendRegistry] isInProcessEnabled: true (mode=auto, insideTmux=false)
+2026-03-03T02:03:49.116Z [DEBUG] High write ratio: blit=0, write=4583 (100.0% writes), screen=98x94
+2026-03-03T02:03:49.120Z [DEBUG] Creating shell snapshot for bash (/bin/bash)
+2026-03-03T02:03:49.121Z [DEBUG] Looking for shell config file: /home/qv/.bashrc
+2026-03-03T02:03:49.121Z [DEBUG] [useDeferredValue] Messages deferred by 1 (25→26)
+2026-03-03T02:03:49.128Z [DEBUG] Snapshots directory: /home/qv/.claude/shell-snapshots
+2026-03-03T02:03:49.145Z [DEBUG] [useDeferredValue] Messages deferred by 1 (25→26)
+2026-03-03T02:03:49.146Z [DEBUG] [BackendRegistry] isInProcessEnabled: true (mode=auto, insideTmux=false)
+2026-03-03T02:03:49.147Z [DEBUG] Creating snapshot at: /home/qv/.claude/shell-snapshots/snapshot-bash-1772503429128-8ig0fn.sh
+2026-03-03T02:03:49.147Z [DEBUG] Execution timeout: 10000ms
+2026-03-03T02:03:49.181Z [DEBUG] Shell snapshot created successfully (3326 bytes)
+2026-03-03T02:03:49.183Z [DEBUG] No session environment scripts found
+2026-03-03T02:03:49.184Z [DEBUG] Spawning shell without login (-l flag skipped)
+2026-03-03T02:03:52.196Z [DEBUG] [useDeferredValue] Messages deferred by 1 (26→27)
+2026-03-03T02:03:52.198Z [DEBUG] [BackendRegistry] isInProcessEnabled: true (mode=auto, insideTmux=false)
+2026-03-03T02:03:53.195Z [DEBUG] [useDeferredValue] Messages deferred by 1 (27→28)
+2026-03-03T02:03:54.194Z [DEBUG] [useDeferredValue] Messages deferred by 1 (28→29)
+2026-03-03T02:03:55.195Z [DEBUG] [useDeferredValue] Messages deferred by 1 (29→30)
+2026-03-03T02:03:56.195Z [DEBUG] [useDeferredValue] Messages deferred by 1 (30→31)
+2026-03-03T02:03:57.151Z [DEBUG] High write ratio: blit=0, write=9317 (100.0% writes), screen=245x94
+2026-03-03T02:03:57.206Z [DEBUG] High write ratio: blit=1615, write=8778 (84.5% writes), screen=245x94
+2026-03-03T02:03:57.211Z [DEBUG] [useDeferredValue] Messages deferred by 1 (31→32)
+2026-03-03T02:03:58.206Z [DEBUG] [useDeferredValue] Messages deferred by 1 (32→33)
+2026-03-03T02:03:59.221Z [DEBUG] [BackendRegistry] isInProcessEnabled: true (mode=auto, insideTmux=false)
+2026-03-03T02:03:59.222Z [DEBUG] [BackendRegistry] isInProcessEnabled: true (mode=auto, insideTmux=false)
+2026-03-03T02:03:59.247Z [DEBUG] High write ratio: blit=0, write=4730 (100.0% writes), screen=103x94
+2026-03-03T02:03:59.247Z [DEBUG] Full reset (scrollback changes): scrollbackRows=203, firstChangeY=24
+  prev: "                                                            08:41 AM claude-sonnet-4.6        "
+  next: "● Đây là file PDF học thuật/khoa học, tôi sẽ hỏi về việc xử lý công thức toán học.            "
+2026-03-03T02:03:59.276Z [DEBUG] High write ratio: blit=1615, write=4191 (72.2% writes), screen=103x94
+2026-03-03T02:03:59.276Z [DEBUG] AutoUpdaterWrapper: Installation type: npm-global
+2026-03-03T02:03:59.277Z [DEBUG] [claudeai-mcp] Checking gate (cached)...
+2026-03-03T02:03:59.277Z [DEBUG] [claudeai-mcp] Gate returned: true
+2026-03-03T02:03:59.277Z [DEBUG] [claudeai-mcp] No access token
+2026-03-03T02:03:59.294Z [DEBUG] [useDeferredValue] Messages deferred by 1 (33→34)
+2026-03-03T02:04:00.278Z [DEBUG] [useDeferredValue] Messages deferred by 1 (34→35)
+2026-03-03T02:04:01.278Z [DEBUG] [useDeferredValue] Messages deferred by 1 (35→36)
+2026-03-03T02:04:02.277Z [DEBUG] [useDeferredValue] Messages deferred by 1 (36→37)
+2026-03-03T02:04:03.278Z [DEBUG] [useDeferredValue] Messages deferred by 1 (37→38)
+2026-03-03T02:04:04.280Z [DEBUG] [useDeferredValue] Messages deferred by 1 (38→39)
+2026-03-03T02:04:04.282Z [DEBUG] [useDeferredValue] Messages deferred by 1 (38→39)
+2026-03-03T02:04:05.279Z [DEBUG] [useDeferredValue] Messages deferred by 1 (39→40)
+2026-03-03T02:04:06.047Z [DEBUG] Writing to temp file: /home/qv/.claude.json.tmp.11206.1772503446047
+2026-03-03T02:04:06.047Z [DEBUG] Preserving file permissions: 100600
+2026-03-03T02:04:06.047Z [DEBUG] Temp file written successfully, size: 62194 bytes
+2026-03-03T02:04:06.047Z [DEBUG] Applied original permissions to temp file
+2026-03-03T02:04:06.047Z [DEBUG] Renaming /home/qv/.claude.json.tmp.11206.1772503446047 to /home/qv/.claude.json
+2026-03-03T02:04:06.047Z [DEBUG] File /home/qv/.claude.json written atomically
+2026-03-03T02:04:06.050Z [DEBUG] Getting matching hook commands for PostToolUse with query: Bash
+2026-03-03T02:04:06.050Z [DEBUG] Found 5 hook matchers in settings
+2026-03-03T02:04:06.050Z [DEBUG] Matched 0 unique hooks for query "Bash" (0 before deduplication)
+2026-03-03T02:04:06.051Z [DEBUG] LSP Diagnostics: getLSPDiagnosticAttachments called
+2026-03-03T02:04:06.051Z [DEBUG] LSP Diagnostics: Checking registry - 0 pending
+2026-03-03T02:04:06.051Z [DEBUG] Hooks: Found 0 total hooks in registry
+2026-03-03T02:04:06.051Z [DEBUG] Hooks: checkForNewResponses returning 0 responses
+2026-03-03T02:04:06.052Z [DEBUG] autocompact: tokens=32522 threshold=167000 effectiveWindow=180000
+2026-03-03T02:04:06.052Z [DEBUG] Tool search disabled: ToolSearchTool is not available (may have been disallowed via disallowedTools).
+2026-03-03T02:04:06.057Z [DEBUG] [API:request] Creating client, ANTHROPIC_CUSTOM_HEADERS present: false, has Authorization header: false
+2026-03-03T02:04:06.057Z [DEBUG] [API:auth] OAuth token check starting
+2026-03-03T02:04:06.057Z [DEBUG] [API:auth] OAuth token check complete
+2026-03-03T02:04:06.065Z [DEBUG] [useDeferredValue] Messages deferred by 1 (40→41)
+2026-03-03T02:04:06.069Z [DEBUG] [BackendRegistry] isInProcessEnabled: true (mode=auto, insideTmux=false)
+2026-03-03T02:04:06.082Z [DEBUG] High write ratio: blit=0, write=4684 (100.0% writes), screen=102x94
+2026-03-03T02:04:09.143Z [DEBUG] Stream started - received first chunk
+2026-03-03T02:04:11.632Z [DEBUG] [useDeferredValue] Messages deferred by 1 (41→42)
+2026-03-03T02:04:13.397Z [DEBUG] executePreToolHooks called for tool: Bash
+2026-03-03T02:04:13.398Z [DEBUG] Getting matching hook commands for PreToolUse with query: Bash
+2026-03-03T02:04:13.398Z [DEBUG] Found 0 hook matchers in settings
+2026-03-03T02:04:13.398Z [DEBUG] Matched 0 unique hooks for query "Bash" (0 before deduplication)
+2026-03-03T02:04:13.406Z [DEBUG] [useDeferredValue] Messages deferred by 1 (42→43)
+2026-03-03T02:04:13.410Z [DEBUG] [BackendRegistry] isInProcessEnabled: true (mode=auto, insideTmux=false)
+2026-03-03T02:04:13.425Z [DEBUG] High write ratio: blit=0, write=5036 (100.0% writes), screen=111x94
+2026-03-03T02:04:13.427Z [DEBUG] Spawning shell without login (-l flag skipped)
+2026-03-03T02:04:13.431Z [DEBUG] [useDeferredValue] Messages deferred by 1 (42→43)
+2026-03-03T02:04:13.432Z [DEBUG] [BackendRegistry] isInProcessEnabled: true (mode=auto, insideTmux=false)
+2026-03-03T02:04:13.608Z [DEBUG] Writing to temp file: /home/qv/.claude.json.tmp.11206.1772503453608
+2026-03-03T02:04:13.608Z [DEBUG] Preserving file permissions: 100600
+2026-03-03T02:04:13.608Z [DEBUG] Temp file written successfully, size: 62194 bytes
+2026-03-03T02:04:13.608Z [DEBUG] Applied original permissions to temp file
+2026-03-03T02:04:13.608Z [DEBUG] Renaming /home/qv/.claude.json.tmp.11206.1772503453608 to /home/qv/.claude.json
+2026-03-03T02:04:13.608Z [DEBUG] File /home/qv/.claude.json written atomically
+2026-03-03T02:04:13.610Z [DEBUG] Getting matching hook commands for PostToolUse with query: Bash
+2026-03-03T02:04:13.610Z [DEBUG] Found 5 hook matchers in settings
+2026-03-03T02:04:13.610Z [DEBUG] Matched 0 unique hooks for query "Bash" (0 before deduplication)
+2026-03-03T02:04:13.611Z [DEBUG] LSP Diagnostics: getLSPDiagnosticAttachments called
+2026-03-03T02:04:13.611Z [DEBUG] LSP Diagnostics: Checking registry - 0 pending
+2026-03-03T02:04:13.611Z [DEBUG] Hooks: Found 0 total hooks in registry
+2026-03-03T02:04:13.611Z [DEBUG] Hooks: checkForNewResponses returning 0 responses
+2026-03-03T02:04:13.611Z [DEBUG] autocompact: tokens=32782 threshold=167000 effectiveWindow=180000
+2026-03-03T02:04:13.612Z [DEBUG] Tool search disabled: ToolSearchTool is not available (may have been disallowed via disallowedTools).
+2026-03-03T02:04:13.616Z [DEBUG] [API:request] Creating client, ANTHROPIC_CUSTOM_HEADERS present: false, has Authorization header: false
+2026-03-03T02:04:13.616Z [DEBUG] [API:auth] OAuth token check starting
+2026-03-03T02:04:13.616Z [DEBUG] [API:auth] OAuth token check complete
+2026-03-03T02:04:13.622Z [DEBUG] [useDeferredValue] Messages deferred by 1 (43→44)
+2026-03-03T02:04:13.625Z [DEBUG] [BackendRegistry] isInProcessEnabled: true (mode=auto, insideTmux=false)
+2026-03-03T02:04:16.444Z [DEBUG] Stream started - received first chunk
+2026-03-03T02:04:19.460Z [DEBUG] [useDeferredValue] Messages deferred by 1 (44→45)
+2026-03-03T02:04:21.724Z [DEBUG] executePreToolHooks called for tool: Bash
+2026-03-03T02:04:21.725Z [DEBUG] Getting matching hook commands for PreToolUse with query: Bash
+2026-03-03T02:04:21.725Z [DEBUG] Found 0 hook matchers in settings
+2026-03-03T02:04:21.725Z [DEBUG] Matched 0 unique hooks for query "Bash" (0 before deduplication)
+2026-03-03T02:04:21.733Z [DEBUG] [useDeferredValue] Messages deferred by 1 (45→46)
+2026-03-03T02:04:21.737Z [DEBUG] [BackendRegistry] isInProcessEnabled: true (mode=auto, insideTmux=false)
+2026-03-03T02:04:21.759Z [DEBUG] High write ratio: blit=0, write=5575 (100.0% writes), screen=125x94
+2026-03-03T02:04:21.760Z [DEBUG] Spawning shell without login (-l flag skipped)
+2026-03-03T02:04:21.790Z [DEBUG] [BackendRegistry] isInProcessEnabled: true (mode=auto, insideTmux=false)
+2026-03-03T02:04:22.139Z [DEBUG] Writing to temp file: /home/qv/.claude.json.tmp.11206.1772503462139
+2026-03-03T02:04:22.139Z [DEBUG] Preserving file permissions: 100600
+2026-03-03T02:04:22.139Z [DEBUG] Temp file written successfully, size: 62194 bytes
+2026-03-03T02:04:22.139Z [DEBUG] Applied original permissions to temp file
+2026-03-03T02:04:22.139Z [DEBUG] Renaming /home/qv/.claude.json.tmp.11206.1772503462139 to /home/qv/.claude.json
+2026-03-03T02:04:22.139Z [DEBUG] File /home/qv/.claude.json written atomically
+2026-03-03T02:04:22.141Z [DEBUG] Getting matching hook commands for PostToolUse with query: Bash
+2026-03-03T02:04:22.141Z [DEBUG] Found 5 hook matchers in settings
+2026-03-03T02:04:22.141Z [DEBUG] Matched 0 unique hooks for query "Bash" (0 before deduplication)
+2026-03-03T02:04:22.142Z [DEBUG] LSP Diagnostics: getLSPDiagnosticAttachments called
+2026-03-03T02:04:22.142Z [DEBUG] LSP Diagnostics: Checking registry - 0 pending
+2026-03-03T02:04:22.142Z [DEBUG] Hooks: Found 0 total hooks in registry
+2026-03-03T02:04:22.142Z [DEBUG] Hooks: checkForNewResponses returning 0 responses
+2026-03-03T02:04:22.143Z [DEBUG] autocompact: tokens=33183 threshold=167000 effectiveWindow=180000
+2026-03-03T02:04:22.143Z [DEBUG] Tool search disabled: ToolSearchTool is not available (may have been disallowed via disallowedTools).
+2026-03-03T02:04:22.147Z [DEBUG] [API:request] Creating client, ANTHROPIC_CUSTOM_HEADERS present: false, has Authorization header: false
+2026-03-03T02:04:22.147Z [DEBUG] [API:auth] OAuth token check starting
+2026-03-03T02:04:22.147Z [DEBUG] [API:auth] OAuth token check complete
+2026-03-03T02:04:22.153Z [DEBUG] [useDeferredValue] Messages deferred by 1 (46→47)
+2026-03-03T02:04:22.157Z [DEBUG] [BackendRegistry] isInProcessEnabled: true (mode=auto, insideTmux=false)
+2026-03-03T02:04:27.316Z [DEBUG] Stream started - received first chunk
+2026-03-03T02:04:27.778Z [DEBUG] executePreToolHooks called for tool: Bash
+2026-03-03T02:04:27.779Z [DEBUG] Getting matching hook commands for PreToolUse with query: Bash
+2026-03-03T02:04:27.779Z [DEBUG] Found 0 hook matchers in settings
+2026-03-03T02:04:27.779Z [DEBUG] Matched 0 unique hooks for query "Bash" (0 before deduplication)
+2026-03-03T02:04:27.784Z [DEBUG] [useDeferredValue] Messages deferred by 1 (47→48)
+2026-03-03T02:04:27.788Z [DEBUG] [BackendRegistry] isInProcessEnabled: true (mode=auto, insideTmux=false)
+2026-03-03T02:04:27.804Z [DEBUG] High write ratio: blit=0, write=5740 (100.0% writes), screen=131x94
+2026-03-03T02:04:27.805Z [DEBUG] Spawning shell without login (-l flag skipped)
+2026-03-03T02:04:27.827Z [DEBUG] [BackendRegistry] isInProcessEnabled: true (mode=auto, insideTmux=false)
+2026-03-03T02:04:28.300Z [DEBUG] Writing to temp file: /home/qv/.claude.json.tmp.11206.1772503468300
+2026-03-03T02:04:28.300Z [DEBUG] Preserving file permissions: 100600
+2026-03-03T02:04:28.301Z [DEBUG] Temp file written successfully, size: 62194 bytes
+2026-03-03T02:04:28.301Z [DEBUG] Applied original permissions to temp file
+2026-03-03T02:04:28.301Z [DEBUG] Renaming /home/qv/.claude.json.tmp.11206.1772503468300 to /home/qv/.claude.json
+2026-03-03T02:04:28.301Z [DEBUG] File /home/qv/.claude.json written atomically
+2026-03-03T02:04:28.303Z [DEBUG] Getting matching hook commands for PostToolUse with query: Bash
+2026-03-03T02:04:28.303Z [DEBUG] Found 5 hook matchers in settings
+2026-03-03T02:04:28.303Z [DEBUG] Matched 0 unique hooks for query "Bash" (0 before deduplication)
+2026-03-03T02:04:28.304Z [DEBUG] LSP Diagnostics: getLSPDiagnosticAttachments called
+2026-03-03T02:04:28.304Z [DEBUG] LSP Diagnostics: Checking registry - 0 pending
+2026-03-03T02:04:28.304Z [DEBUG] Hooks: Found 0 total hooks in registry
+2026-03-03T02:04:28.304Z [DEBUG] Hooks: checkForNewResponses returning 0 responses
+2026-03-03T02:04:28.305Z [DEBUG] autocompact: tokens=33210 threshold=167000 effectiveWindow=180000
+2026-03-03T02:04:28.305Z [DEBUG] Tool search disabled: ToolSearchTool is not available (may have been disallowed via disallowedTools).
+2026-03-03T02:04:28.309Z [DEBUG] [API:request] Creating client, ANTHROPIC_CUSTOM_HEADERS present: false, has Authorization header: false
+2026-03-03T02:04:28.309Z [DEBUG] [API:auth] OAuth token check starting
+2026-03-03T02:04:28.310Z [DEBUG] [API:auth] OAuth token check complete
+2026-03-03T02:04:28.315Z [DEBUG] [useDeferredValue] Messages deferred by 1 (48→49)
+2026-03-03T02:04:28.319Z [DEBUG] [BackendRegistry] isInProcessEnabled: true (mode=auto, insideTmux=false)
+2026-03-03T02:04:30.922Z [DEBUG] Stream started - received first chunk
+2026-03-03T02:04:31.418Z [DEBUG] [useDeferredValue] Messages deferred by 1 (49→50)
+2026-03-03T02:04:35.378Z [DEBUG] executePreToolHooks called for tool: Bash
+2026-03-03T02:04:35.379Z [DEBUG] Getting matching hook commands for PreToolUse with query: Bash
+2026-03-03T02:04:35.379Z [DEBUG] Found 0 hook matchers in settings
+2026-03-03T02:04:35.379Z [DEBUG] Matched 0 unique hooks for query "Bash" (0 before deduplication)
+2026-03-03T02:04:35.396Z [DEBUG] [useDeferredValue] Messages deferred by 1 (50→51)
+2026-03-03T02:04:35.400Z [DEBUG] [BackendRegistry] isInProcessEnabled: true (mode=auto, insideTmux=false)
+2026-03-03T02:04:35.417Z [DEBUG] High write ratio: blit=0, write=5901 (100.0% writes), screen=137x94
+2026-03-03T02:04:35.419Z [DEBUG] Spawning shell without login (-l flag skipped)
+2026-03-03T02:04:35.437Z [DEBUG] [useDeferredValue] Messages deferred by 1 (50→51)
+2026-03-03T02:04:35.438Z [DEBUG] [BackendRegistry] isInProcessEnabled: true (mode=auto, insideTmux=false)
+2026-03-03T02:04:38.437Z [DEBUG] [useDeferredValue] Messages deferred by 1 (51→52)
+2026-03-03T02:04:38.439Z [DEBUG] [BackendRegistry] isInProcessEnabled: true (mode=auto, insideTmux=false)
+2026-03-03T02:04:39.436Z [DEBUG] [useDeferredValue] Messages deferred by 1 (52→53)
+2026-03-03T02:04:40.436Z [DEBUG] [useDeferredValue] Messages deferred by 1 (53→54)
+2026-03-03T02:04:41.436Z [DEBUG] [useDeferredValue] Messages deferred by 1 (54→55)
+2026-03-03T02:04:42.436Z [DEBUG] [useDeferredValue] Messages deferred by 1 (55→56)
+2026-03-03T02:04:43.437Z [DEBUG] [useDeferredValue] Messages deferred by 1 (56→57)
+2026-03-03T02:04:44.437Z [DEBUG] [useDeferredValue] Messages deferred by 1 (57→58)
+2026-03-03T02:04:45.438Z [DEBUG] [useDeferredValue] Messages deferred by 1 (58→59)
+2026-03-03T02:04:46.439Z [DEBUG] [useDeferredValue] Messages deferred by 1 (59→60)
+2026-03-03T02:04:47.439Z [DEBUG] [useDeferredValue] Messages deferred by 1 (60→61)
+2026-03-03T02:04:48.439Z [DEBUG] [useDeferredValue] Messages deferred by 1 (61→62)
+2026-03-03T02:04:49.439Z [DEBUG] [useDeferredValue] Messages deferred by 1 (62→63)
+2026-03-03T02:04:49.570Z [DEBUG] Writing to temp file: /home/qv/.claude.json.tmp.11206.1772503489570
+2026-03-03T02:04:49.570Z [DEBUG] Preserving file permissions: 100600
+2026-03-03T02:04:49.570Z [DEBUG] Temp file written successfully, size: 62195 bytes
+2026-03-03T02:04:49.570Z [DEBUG] Applied original permissions to temp file
+2026-03-03T02:04:49.570Z [DEBUG] Renaming /home/qv/.claude.json.tmp.11206.1772503489570 to /home/qv/.claude.json
+2026-03-03T02:04:49.571Z [DEBUG] File /home/qv/.claude.json written atomically
+2026-03-03T02:04:49.573Z [DEBUG] Getting matching hook commands for PostToolUse with query: Bash
+2026-03-03T02:04:49.573Z [DEBUG] Found 5 hook matchers in settings
+2026-03-03T02:04:49.573Z [DEBUG] Matched 0 unique hooks for query "Bash" (0 before deduplication)
+2026-03-03T02:04:49.573Z [DEBUG] LSP Diagnostics: getLSPDiagnosticAttachments called
+2026-03-03T02:04:49.573Z [DEBUG] LSP Diagnostics: Checking registry - 0 pending
+2026-03-03T02:04:49.573Z [DEBUG] Hooks: Found 0 total hooks in registry
+2026-03-03T02:04:49.573Z [DEBUG] Hooks: checkForNewResponses returning 0 responses
+2026-03-03T02:04:49.574Z [DEBUG] autocompact: tokens=34784 threshold=167000 effectiveWindow=180000
+2026-03-03T02:04:49.575Z [DEBUG] Tool search disabled: ToolSearchTool is not available (may have been disallowed via disallowedTools).
+2026-03-03T02:04:49.578Z [DEBUG] [API:request] Creating client, ANTHROPIC_CUSTOM_HEADERS present: false, has Authorization header: false
+2026-03-03T02:04:49.579Z [DEBUG] [API:auth] OAuth token check starting
+2026-03-03T02:04:49.579Z [DEBUG] [API:auth] OAuth token check complete
+2026-03-03T02:04:49.584Z [DEBUG] [useDeferredValue] Messages deferred by 1 (63→64)
+2026-03-03T02:04:49.589Z [DEBUG] [BackendRegistry] isInProcessEnabled: true (mode=auto, insideTmux=false)
+2026-03-03T02:04:49.607Z [DEBUG] High write ratio: blit=0, write=6006 (100.0% writes), screen=141x94
+2026-03-03T02:04:52.763Z [DEBUG] Stream started - received first chunk
+2026-03-03T02:04:54.150Z [DEBUG] [useDeferredValue] Messages deferred by 1 (64→65)
+2026-03-03T02:04:58.601Z [DEBUG] [BackendRegistry] isInProcessEnabled: true (mode=auto, insideTmux=false)
+2026-03-03T02:05:06.225Z [DEBUG] executePreToolHooks called for tool: Bash
+2026-03-03T02:05:06.226Z [DEBUG] Getting matching hook commands for PreToolUse with query: Bash
+2026-03-03T02:05:06.226Z [DEBUG] Found 0 hook matchers in settings
+2026-03-03T02:05:06.226Z [DEBUG] Matched 0 unique hooks for query "Bash" (0 before deduplication)
+2026-03-03T02:05:06.242Z [DEBUG] [useDeferredValue] Messages deferred by 1 (65→66)
+2026-03-03T02:05:06.247Z [DEBUG] [BackendRegistry] isInProcessEnabled: true (mode=auto, insideTmux=false)
+2026-03-03T02:05:06.264Z [DEBUG] High write ratio: blit=0, write=6204 (100.0% writes), screen=147x94
+2026-03-03T02:05:06.265Z [DEBUG] Spawning shell without login (-l flag skipped)
+2026-03-03T02:05:06.293Z [DEBUG] [useDeferredValue] Messages deferred by 1 (65→66)
+2026-03-03T02:05:06.295Z [DEBUG] [BackendRegistry] isInProcessEnabled: true (mode=auto, insideTmux=false)
+2026-03-03T02:05:09.288Z [DEBUG] [useDeferredValue] Messages deferred by 1 (66→67)
+2026-03-03T02:05:09.291Z [DEBUG] [BackendRegistry] isInProcessEnabled: true (mode=auto, insideTmux=false)
+2026-03-03T02:05:10.288Z [DEBUG] [useDeferredValue] Messages deferred by 1 (67→68)
+2026-03-03T02:05:11.288Z [DEBUG] [useDeferredValue] Messages deferred by 1 (68→69)
+2026-03-03T02:05:12.289Z [DEBUG] [useDeferredValue] Messages deferred by 1 (69→70)
+2026-03-03T02:05:13.292Z [DEBUG] [useDeferredValue] Messages deferred by 1 (70→71)
+2026-03-03T02:05:14.290Z [DEBUG] [useDeferredValue] Messages deferred by 1 (71→72)
+2026-03-03T02:05:15.291Z [DEBUG] [useDeferredValue] Messages deferred by 1 (72→73)
+2026-03-03T02:05:16.291Z [DEBUG] [useDeferredValue] Messages deferred by 1 (73→74)
+2026-03-03T02:05:17.290Z [DEBUG] [useDeferredValue] Messages deferred by 1 (74→75)
+2026-03-03T02:05:18.291Z [DEBUG] [useDeferredValue] Messages deferred by 1 (75→76)
+2026-03-03T02:05:19.290Z [DEBUG] [useDeferredValue] Messages deferred by 1 (76→77)
+2026-03-03T02:05:20.290Z [DEBUG] [useDeferredValue] Messages deferred by 1 (77→78)
+2026-03-03T02:05:21.292Z [DEBUG] [useDeferredValue] Messages deferred by 1 (78→79)
+2026-03-03T02:05:22.296Z [DEBUG] [useDeferredValue] Messages deferred by 1 (79→80)
+2026-03-03T02:05:23.294Z [DEBUG] [useDeferredValue] Messages deferred by 1 (80→81)
+2026-03-03T02:05:24.295Z [DEBUG] [useDeferredValue] Messages deferred by 1 (81→82)
+2026-03-03T02:05:25.295Z [DEBUG] [useDeferredValue] Messages deferred by 1 (82→83)
+2026-03-03T02:05:26.297Z [DEBUG] [useDeferredValue] Messages deferred by 1 (83→84)
+2026-03-03T02:05:27.296Z [DEBUG] [useDeferredValue] Messages deferred by 1 (84→85)
+2026-03-03T02:05:28.295Z [DEBUG] [useDeferredValue] Messages deferred by 1 (85→86)
+2026-03-03T02:05:29.296Z [DEBUG] [useDeferredValue] Messages deferred by 1 (86→87)
+2026-03-03T02:05:30.298Z [DEBUG] [useDeferredValue] Messages deferred by 1 (87→88)
+2026-03-03T02:05:31.299Z [DEBUG] [useDeferredValue] Messages deferred by 1 (88→89)
+2026-03-03T02:05:32.300Z [DEBUG] [useDeferredValue] Messages deferred by 1 (89→90)
+2026-03-03T02:05:33.300Z [DEBUG] [useDeferredValue] Messages deferred by 1 (90→91)
+2026-03-03T02:05:34.302Z [DEBUG] [useDeferredValue] Messages deferred by 1 (91→92)
+2026-03-03T02:05:35.302Z [DEBUG] [useDeferredValue] Messages deferred by 1 (92→93)
+2026-03-03T02:05:36.303Z [DEBUG] [useDeferredValue] Messages deferred by 1 (93→94)
+2026-03-03T02:05:37.303Z [DEBUG] [useDeferredValue] Messages deferred by 1 (94→95)
+2026-03-03T02:05:38.304Z [DEBUG] [useDeferredValue] Messages deferred by 1 (95→96)
+2026-03-03T02:05:39.303Z [DEBUG] [useDeferredValue] Messages deferred by 1 (96→97)
+2026-03-03T02:05:40.305Z [DEBUG] [useDeferredValue] Messages deferred by 1 (97→98)
+2026-03-03T02:05:41.306Z [DEBUG] [useDeferredValue] Messages deferred by 1 (98→99)
+2026-03-03T02:05:42.306Z [DEBUG] [useDeferredValue] Messages deferred by 1 (99→100)
+2026-03-03T02:05:43.308Z [DEBUG] [useDeferredValue] Messages deferred by 1 (100→101)
+2026-03-03T02:05:44.307Z [DEBUG] [useDeferredValue] Messages deferred by 1 (101→102)
+2026-03-03T02:05:45.307Z [DEBUG] [useDeferredValue] Messages deferred by 1 (102→103)
+2026-03-03T02:05:46.308Z [DEBUG] [useDeferredValue] Messages deferred by 1 (103→104)
+2026-03-03T02:05:47.308Z [DEBUG] [useDeferredValue] Messages deferred by 1 (104→105)
+2026-03-03T02:05:48.309Z [DEBUG] [useDeferredValue] Messages deferred by 1 (105→106)
+2026-03-03T02:05:49.308Z [DEBUG] [useDeferredValue] Messages deferred by 1 (106→107)
+2026-03-03T02:05:50.311Z [DEBUG] [useDeferredValue] Messages deferred by 1 (107→108)
+2026-03-03T02:05:51.309Z [DEBUG] [useDeferredValue] Messages deferred by 1 (108→109)
+2026-03-03T02:05:52.309Z [DEBUG] [useDeferredValue] Messages deferred by 1 (109→110)
+2026-03-03T02:05:53.309Z [DEBUG] [useDeferredValue] Messages deferred by 1 (110→111)
+2026-03-03T02:05:53.676Z [DEBUG] Failed to check metrics opt-out status: Auth error: No API key available
+2026-03-03T02:05:53.696Z [ERROR] Error: Error: Auth error: No API key available
+    at ll4 (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:2478:35155)
+    at jmY (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:2478:35433)
+    at Y (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:108:27511)
+    at ZT1 (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:2478:36128)
+    at Qh8.doExport (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:2478:36943)
+    at Qh8.export (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:2478:36646)
+    at file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:118:169640
+    at EfA.with (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:118:70401)
+    at Hi1.with (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:118:70977)
+    at file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:118:169580
+2026-03-03T02:05:53.696Z [DEBUG] Metrics export disabled by organization setting
+2026-03-03T02:05:54.309Z [DEBUG] [useDeferredValue] Messages deferred by 1 (111→112)
+2026-03-03T02:05:55.309Z [DEBUG] [useDeferredValue] Messages deferred by 1 (112→113)
+2026-03-03T02:05:56.311Z [DEBUG] [useDeferredValue] Messages deferred by 1 (113→114)
+2026-03-03T02:05:57.310Z [DEBUG] [useDeferredValue] Messages deferred by 1 (114→115)
+2026-03-03T02:05:58.316Z [DEBUG] [useDeferredValue] Messages deferred by 1 (115→116)
+2026-03-03T02:05:59.310Z [DEBUG] [useDeferredValue] Messages deferred by 1 (116→117)
+2026-03-03T02:06:00.310Z [DEBUG] [useDeferredValue] Messages deferred by 1 (117→118)
+2026-03-03T02:06:01.310Z [DEBUG] [useDeferredValue] Messages deferred by 1 (118→119)
+2026-03-03T02:06:02.310Z [DEBUG] [useDeferredValue] Messages deferred by 1 (119→120)
+2026-03-03T02:06:03.310Z [DEBUG] [useDeferredValue] Messages deferred by 1 (120→121)
+2026-03-03T02:06:04.311Z [DEBUG] [useDeferredValue] Messages deferred by 1 (121→122)
+2026-03-03T02:06:05.312Z [DEBUG] [useDeferredValue] Messages deferred by 1 (122→123)
+2026-03-03T02:06:06.313Z [DEBUG] [useDeferredValue] Messages deferred by 1 (123→124)
+2026-03-03T02:06:07.315Z [DEBUG] [useDeferredValue] Messages deferred by 1 (124→125)
+2026-03-03T02:06:08.315Z [DEBUG] [useDeferredValue] Messages deferred by 1 (125→126)
+2026-03-03T02:06:09.315Z [DEBUG] [useDeferredValue] Messages deferred by 1 (126→127)
+2026-03-03T02:06:10.316Z [DEBUG] [useDeferredValue] Messages deferred by 1 (127→128)
+2026-03-03T02:06:11.315Z [DEBUG] [useDeferredValue] Messages deferred by 1 (128→129)
+2026-03-03T02:06:12.315Z [DEBUG] [useDeferredValue] Messages deferred by 1 (129→130)
+2026-03-03T02:06:13.316Z [DEBUG] [useDeferredValue] Messages deferred by 1 (130→131)
+2026-03-03T02:06:14.317Z [DEBUG] [useDeferredValue] Messages deferred by 1 (131→132)
+2026-03-03T02:06:15.317Z [DEBUG] [useDeferredValue] Messages deferred by 1 (132→133)
+2026-03-03T02:06:16.317Z [DEBUG] [useDeferredValue] Messages deferred by 1 (133→134)
+2026-03-03T02:06:17.318Z [DEBUG] [useDeferredValue] Messages deferred by 1 (134→135)
+2026-03-03T02:06:18.320Z [DEBUG] [useDeferredValue] Messages deferred by 1 (135→136)
+2026-03-03T02:06:19.320Z [DEBUG] [useDeferredValue] Messages deferred by 1 (136→137)
+2026-03-03T02:06:20.320Z [DEBUG] [useDeferredValue] Messages deferred by 1 (137→138)
+2026-03-03T02:06:21.321Z [DEBUG] [useDeferredValue] Messages deferred by 1 (138→139)
+2026-03-03T02:06:22.322Z [DEBUG] [useDeferredValue] Messages deferred by 1 (139→140)
+2026-03-03T02:06:23.323Z [DEBUG] [useDeferredValue] Messages deferred by 1 (140→141)
+2026-03-03T02:06:24.323Z [DEBUG] [useDeferredValue] Messages deferred by 1 (141→142)
+2026-03-03T02:06:25.326Z [DEBUG] [useDeferredValue] Messages deferred by 1 (142→143)
+2026-03-03T02:06:26.325Z [DEBUG] [useDeferredValue] Messages deferred by 1 (143→144)
+2026-03-03T02:06:27.325Z [DEBUG] [useDeferredValue] Messages deferred by 1 (144→145)
+2026-03-03T02:06:28.325Z [DEBUG] [useDeferredValue] Messages deferred by 1 (145→146)
+2026-03-03T02:06:29.326Z [DEBUG] [useDeferredValue] Messages deferred by 1 (146→147)
+2026-03-03T02:06:30.327Z [DEBUG] [useDeferredValue] Messages deferred by 1 (147→148)
+2026-03-03T02:06:31.328Z [DEBUG] [useDeferredValue] Messages deferred by 1 (148→149)
+2026-03-03T02:06:32.329Z [DEBUG] [useDeferredValue] Messages deferred by 1 (149→150)
+2026-03-03T02:06:33.330Z [DEBUG] [useDeferredValue] Messages deferred by 1 (150→151)
+2026-03-03T02:06:34.329Z [DEBUG] [useDeferredValue] Messages deferred by 1 (151→152)
+2026-03-03T02:06:35.330Z [DEBUG] [useDeferredValue] Messages deferred by 1 (152→153)
+2026-03-03T02:06:36.329Z [DEBUG] [useDeferredValue] Messages deferred by 1 (153→154)
+2026-03-03T02:06:37.330Z [DEBUG] [useDeferredValue] Messages deferred by 1 (154→155)
+2026-03-03T02:06:38.330Z [DEBUG] [useDeferredValue] Messages deferred by 1 (155→156)
+2026-03-03T02:06:39.330Z [DEBUG] [useDeferredValue] Messages deferred by 1 (156→157)
+2026-03-03T02:06:40.333Z [DEBUG] [useDeferredValue] Messages deferred by 1 (157→158)
+2026-03-03T02:06:41.332Z [DEBUG] [useDeferredValue] Messages deferred by 1 (158→159)
+2026-03-03T02:06:42.333Z [DEBUG] [useDeferredValue] Messages deferred by 1 (159→160)
+2026-03-03T02:06:43.333Z [DEBUG] [useDeferredValue] Messages deferred by 1 (160→161)
+2026-03-03T02:06:44.333Z [DEBUG] [useDeferredValue] Messages deferred by 1 (161→162)
+2026-03-03T02:06:45.334Z [DEBUG] [useDeferredValue] Messages deferred by 1 (162→163)
+2026-03-03T02:06:46.335Z [DEBUG] [useDeferredValue] Messages deferred by 1 (163→164)
+2026-03-03T02:06:47.336Z [DEBUG] [useDeferredValue] Messages deferred by 1 (164→165)
+2026-03-03T02:06:48.336Z [DEBUG] [useDeferredValue] Messages deferred by 1 (165→166)
+2026-03-03T02:06:49.336Z [DEBUG] [useDeferredValue] Messages deferred by 1 (166→167)
+2026-03-03T02:06:50.335Z [DEBUG] [useDeferredValue] Messages deferred by 1 (167→168)
+2026-03-03T02:06:51.336Z [DEBUG] [useDeferredValue] Messages deferred by 1 (168→169)
+2026-03-03T02:06:52.338Z [DEBUG] [useDeferredValue] Messages deferred by 1 (169→170)
+2026-03-03T02:06:53.338Z [DEBUG] [useDeferredValue] Messages deferred by 1 (170→171)
+2026-03-03T02:06:54.339Z [DEBUG] [useDeferredValue] Messages deferred by 1 (171→172)
+2026-03-03T02:06:55.339Z [DEBUG] [useDeferredValue] Messages deferred by 1 (172→173)
+2026-03-03T02:06:56.340Z [DEBUG] [useDeferredValue] Messages deferred by 1 (173→174)
+2026-03-03T02:06:57.342Z [DEBUG] [useDeferredValue] Messages deferred by 1 (174→175)
+2026-03-03T02:06:58.341Z [DEBUG] [useDeferredValue] Messages deferred by 1 (175→176)
+2026-03-03T02:06:59.345Z [DEBUG] [useDeferredValue] Messages deferred by 1 (176→177)
+2026-03-03T02:07:00.343Z [DEBUG] [useDeferredValue] Messages deferred by 1 (177→178)
+2026-03-03T02:07:01.344Z [DEBUG] [useDeferredValue] Messages deferred by 1 (178→179)
+2026-03-03T02:07:02.344Z [DEBUG] [useDeferredValue] Messages deferred by 1 (179→180)
+2026-03-03T02:07:03.343Z [DEBUG] [useDeferredValue] Messages deferred by 1 (180→181)
+2026-03-03T02:07:04.344Z [DEBUG] [useDeferredValue] Messages deferred by 1 (181→182)
+2026-03-03T02:07:05.345Z [DEBUG] [useDeferredValue] Messages deferred by 1 (182→183)
+2026-03-03T02:07:06.345Z [DEBUG] [useDeferredValue] Messages deferred by 1 (183→184)
+2026-03-03T02:07:07.346Z [DEBUG] [useDeferredValue] Messages deferred by 1 (184→185)
+2026-03-03T02:07:08.347Z [DEBUG] [useDeferredValue] Messages deferred by 1 (185→186)
+2026-03-03T02:07:09.347Z [DEBUG] [useDeferredValue] Messages deferred by 1 (186→187)
+2026-03-03T02:07:10.347Z [DEBUG] [useDeferredValue] Messages deferred by 1 (187→188)
+2026-03-03T02:07:11.348Z [DEBUG] [useDeferredValue] Messages deferred by 1 (188→189)
+2026-03-03T02:07:12.348Z [DEBUG] [useDeferredValue] Messages deferred by 1 (189→190)
+2026-03-03T02:07:13.349Z [DEBUG] [useDeferredValue] Messages deferred by 1 (190→191)
+2026-03-03T02:07:14.348Z [DEBUG] [useDeferredValue] Messages deferred by 1 (191→192)
+2026-03-03T02:07:15.349Z [DEBUG] [useDeferredValue] Messages deferred by 1 (192→193)
+2026-03-03T02:07:16.350Z [DEBUG] [useDeferredValue] Messages deferred by 1 (193→194)
+2026-03-03T02:07:17.350Z [DEBUG] [useDeferredValue] Messages deferred by 1 (194→195)
+2026-03-03T02:07:18.350Z [DEBUG] [useDeferredValue] Messages deferred by 1 (195→196)
+2026-03-03T02:07:19.350Z [DEBUG] [useDeferredValue] Messages deferred by 1 (196→197)
+2026-03-03T02:07:20.350Z [DEBUG] [useDeferredValue] Messages deferred by 1 (197→198)
+2026-03-03T02:07:21.351Z [DEBUG] [useDeferredValue] Messages deferred by 1 (198→199)
+2026-03-03T02:07:22.351Z [DEBUG] [useDeferredValue] Messages deferred by 1 (199→200)
+2026-03-03T02:07:23.351Z [DEBUG] [useDeferredValue] Messages deferred by 1 (200→201)
+2026-03-03T02:07:24.357Z [DEBUG] [useDeferredValue] Messages deferred by 1 (201→202)
+2026-03-03T02:07:25.354Z [DEBUG] [useDeferredValue] Messages deferred by 1 (202→203)
+2026-03-03T02:07:26.355Z [DEBUG] [useDeferredValue] Messages deferred by 1 (203→204)
+2026-03-03T02:07:27.354Z [DEBUG] [useDeferredValue] Messages deferred by 1 (204→205)
+2026-03-03T02:07:28.354Z [DEBUG] [useDeferredValue] Messages deferred by 1 (205→206)
+2026-03-03T02:07:29.354Z [DEBUG] [useDeferredValue] Messages deferred by 1 (206→207)
+2026-03-03T02:07:30.355Z [DEBUG] [useDeferredValue] Messages deferred by 1 (207→208)
+2026-03-03T02:07:31.354Z [DEBUG] [useDeferredValue] Messages deferred by 1 (208→209)
+2026-03-03T02:07:32.355Z [DEBUG] [useDeferredValue] Messages deferred by 1 (209→210)
+2026-03-03T02:07:33.356Z [DEBUG] [useDeferredValue] Messages deferred by 1 (210→211)
+2026-03-03T02:07:34.355Z [DEBUG] [useDeferredValue] Messages deferred by 1 (211→212)
+2026-03-03T02:07:35.355Z [DEBUG] [useDeferredValue] Messages deferred by 1 (212→213)
+2026-03-03T02:07:36.357Z [DEBUG] [useDeferredValue] Messages deferred by 1 (213→214)
+2026-03-03T02:07:37.358Z [DEBUG] [useDeferredValue] Messages deferred by 1 (214→215)
+2026-03-03T02:07:38.358Z [DEBUG] [useDeferredValue] Messages deferred by 1 (215→216)
+2026-03-03T02:07:39.359Z [DEBUG] [useDeferredValue] Messages deferred by 1 (216→217)
+2026-03-03T02:07:40.360Z [DEBUG] [useDeferredValue] Messages deferred by 1 (217→218)
+2026-03-03T02:07:41.371Z [DEBUG] [useDeferredValue] Messages deferred by 1 (218→219)
+2026-03-03T02:07:42.361Z [DEBUG] [useDeferredValue] Messages deferred by 1 (219→220)
+2026-03-03T02:07:43.362Z [DEBUG] [useDeferredValue] Messages deferred by 1 (220→221)
+2026-03-03T02:07:44.365Z [DEBUG] [useDeferredValue] Messages deferred by 1 (221→222)
+2026-03-03T02:07:45.363Z [DEBUG] [useDeferredValue] Messages deferred by 1 (222→223)
+2026-03-03T02:07:46.365Z [DEBUG] [useDeferredValue] Messages deferred by 1 (223→224)
+2026-03-03T02:07:47.364Z [DEBUG] [useDeferredValue] Messages deferred by 1 (224→225)
+2026-03-03T02:07:48.364Z [DEBUG] [useDeferredValue] Messages deferred by 1 (225→226)
+2026-03-03T02:07:49.365Z [DEBUG] [useDeferredValue] Messages deferred by 1 (226→227)
+2026-03-03T02:07:50.365Z [DEBUG] [useDeferredValue] Messages deferred by 1 (227→228)
+2026-03-03T02:07:51.366Z [DEBUG] [useDeferredValue] Messages deferred by 1 (228→229)
+2026-03-03T02:07:52.367Z [DEBUG] [useDeferredValue] Messages deferred by 1 (229→230)
+2026-03-03T02:07:53.366Z [DEBUG] [useDeferredValue] Messages deferred by 1 (230→231)
+2026-03-03T02:07:54.366Z [DEBUG] [useDeferredValue] Messages deferred by 1 (231→232)
+2026-03-03T02:07:55.366Z [DEBUG] [useDeferredValue] Messages deferred by 1 (232→233)
+2026-03-03T02:07:56.367Z [DEBUG] [useDeferredValue] Messages deferred by 1 (233→234)
+2026-03-03T02:07:57.366Z [DEBUG] [useDeferredValue] Messages deferred by 1 (234→235)
+2026-03-03T02:07:58.366Z [DEBUG] [useDeferredValue] Messages deferred by 1 (235→236)
+2026-03-03T02:07:59.369Z [DEBUG] [useDeferredValue] Messages deferred by 1 (236→237)
+2026-03-03T02:08:00.367Z [DEBUG] [useDeferredValue] Messages deferred by 1 (237→238)
+2026-03-03T02:08:01.367Z [DEBUG] [useDeferredValue] Messages deferred by 1 (238→239)
+2026-03-03T02:08:02.368Z [DEBUG] [useDeferredValue] Messages deferred by 1 (239→240)
+2026-03-03T02:08:03.368Z [DEBUG] [useDeferredValue] Messages deferred by 1 (240→241)
+2026-03-03T02:08:04.368Z [DEBUG] [useDeferredValue] Messages deferred by 1 (241→242)
+2026-03-03T02:08:04.371Z [DEBUG] [useDeferredValue] Messages deferred by 1 (241→242)
+2026-03-03T02:08:05.369Z [DEBUG] [useDeferredValue] Messages deferred by 1 (242→243)
+2026-03-03T02:08:06.369Z [DEBUG] [useDeferredValue] Messages deferred by 1 (243→244)
+2026-03-03T02:08:07.369Z [DEBUG] [useDeferredValue] Messages deferred by 1 (244→245)
+2026-03-03T02:08:08.369Z [DEBUG] [useDeferredValue] Messages deferred by 1 (245→246)
+2026-03-03T02:08:09.370Z [DEBUG] [useDeferredValue] Messages deferred by 1 (246→247)
+2026-03-03T02:08:10.369Z [DEBUG] [useDeferredValue] Messages deferred by 1 (247→248)
+2026-03-03T02:08:11.370Z [DEBUG] [useDeferredValue] Messages deferred by 1 (248→249)
+2026-03-03T02:08:12.370Z [DEBUG] [useDeferredValue] Messages deferred by 1 (249→250)
+2026-03-03T02:08:13.370Z [DEBUG] [useDeferredValue] Messages deferred by 1 (250→251)
+2026-03-03T02:08:14.370Z [DEBUG] [useDeferredValue] Messages deferred by 1 (251→252)
+2026-03-03T02:08:15.370Z [DEBUG] [useDeferredValue] Messages deferred by 1 (252→253)
+2026-03-03T02:08:16.370Z [DEBUG] [useDeferredValue] Messages deferred by 1 (253→254)
+2026-03-03T02:08:17.370Z [DEBUG] [useDeferredValue] Messages deferred by 1 (254→255)
+2026-03-03T02:08:18.370Z [DEBUG] [useDeferredValue] Messages deferred by 1 (255→256)
+2026-03-03T02:08:19.371Z [DEBUG] [useDeferredValue] Messages deferred by 1 (256→257)
+2026-03-03T02:08:20.370Z [DEBUG] [useDeferredValue] Messages deferred by 1 (257→258)
+2026-03-03T02:08:21.370Z [DEBUG] [useDeferredValue] Messages deferred by 1 (258→259)
+2026-03-03T02:08:22.370Z [DEBUG] [useDeferredValue] Messages deferred by 1 (259→260)
+2026-03-03T02:08:22.747Z [ERROR] Error: Error: 1P event logging: 6 events failed to export (code=ETIMEDOUT)
+    at ac8.queueFailedEvents (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:6340:2379)
+    at async ac8.doExport (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:6340:1261)
+2026-03-03T02:08:22.747Z [ERROR] Error: Error: {"stack":"Error: Failed to export 6 events (code=ETIMEDOUT)\n    at ac8.doExport (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:6340:1436)","message":"Failed to export 6 events (code=ETIMEDOUT)","name":"Error"}
+    at gh8.error (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:2478:34864)
+    at nl1.error (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:118:64369)
+    at file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:118:95394
+    at PCK (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:118:95940)
+    at file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:119:20250
+2026-03-03T02:08:22.747Z [ERROR] [3P telemetry] OTEL diag error: {"stack":"Error: Failed to export 6 events (code=ETIMEDOUT)\n    at ac8.doExport (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:6340:1436)","message":"Failed to export 6 events (code=ETIMEDOUT)","name":"Error"}
+2026-03-03T02:08:23.370Z [DEBUG] [useDeferredValue] Messages deferred by 1 (260→261)
+2026-03-03T02:08:24.370Z [DEBUG] [useDeferredValue] Messages deferred by 1 (261→262)
+2026-03-03T02:08:25.370Z [DEBUG] [useDeferredValue] Messages deferred by 1 (262→263)
+2026-03-03T02:08:26.370Z [DEBUG] [useDeferredValue] Messages deferred by 1 (263→264)
+2026-03-03T02:08:27.370Z [DEBUG] [useDeferredValue] Messages deferred by 1 (264→265)
+2026-03-03T02:08:28.370Z [DEBUG] [useDeferredValue] Messages deferred by 1 (265→266)
+2026-03-03T02:08:29.370Z [DEBUG] [useDeferredValue] Messages deferred by 1 (266→267)
+2026-03-03T02:08:30.371Z [DEBUG] [useDeferredValue] Messages deferred by 1 (267→268)
+2026-03-03T02:08:31.372Z [DEBUG] [useDeferredValue] Messages deferred by 1 (268→269)
+2026-03-03T02:08:32.371Z [DEBUG] [useDeferredValue] Messages deferred by 1 (269→270)
+2026-03-03T02:08:33.371Z [DEBUG] [useDeferredValue] Messages deferred by 1 (270→271)
+2026-03-03T02:08:34.373Z [DEBUG] [useDeferredValue] Messages deferred by 1 (271→272)
+2026-03-03T02:08:35.373Z [DEBUG] [useDeferredValue] Messages deferred by 1 (272→273)
+2026-03-03T02:08:36.375Z [DEBUG] [useDeferredValue] Messages deferred by 1 (273→274)
+2026-03-03T02:08:37.374Z [DEBUG] [useDeferredValue] Messages deferred by 1 (274→275)
+2026-03-03T02:08:38.374Z [DEBUG] [useDeferredValue] Messages deferred by 1 (275→276)
+2026-03-03T02:08:39.375Z [DEBUG] [useDeferredValue] Messages deferred by 1 (276→277)
+2026-03-03T02:08:40.375Z [DEBUG] [useDeferredValue] Messages deferred by 1 (277→278)
+2026-03-03T02:08:41.376Z [DEBUG] [useDeferredValue] Messages deferred by 1 (278→279)
+2026-03-03T02:08:42.377Z [DEBUG] [useDeferredValue] Messages deferred by 1 (279→280)
+2026-03-03T02:08:43.377Z [DEBUG] [useDeferredValue] Messages deferred by 1 (280→281)
+2026-03-03T02:08:44.377Z [DEBUG] [useDeferredValue] Messages deferred by 1 (281→282)
+2026-03-03T02:08:45.377Z [DEBUG] [useDeferredValue] Messages deferred by 1 (282→283)
+2026-03-03T02:08:46.377Z [DEBUG] [useDeferredValue] Messages deferred by 1 (283→284)
+2026-03-03T02:08:47.377Z [DEBUG] [useDeferredValue] Messages deferred by 1 (284→285)
+2026-03-03T02:08:48.377Z [DEBUG] [useDeferredValue] Messages deferred by 1 (285→286)
+2026-03-03T02:08:49.378Z [DEBUG] [useDeferredValue] Messages deferred by 1 (286→287)
+2026-03-03T02:08:50.378Z [DEBUG] [useDeferredValue] Messages deferred by 1 (287→288)
+2026-03-03T02:08:51.379Z [DEBUG] [useDeferredValue] Messages deferred by 1 (288→289)
+2026-03-03T02:08:52.379Z [DEBUG] [useDeferredValue] Messages deferred by 1 (289→290)
+2026-03-03T02:08:53.379Z [DEBUG] [useDeferredValue] Messages deferred by 1 (290→291)
+2026-03-03T02:08:54.380Z [DEBUG] [useDeferredValue] Messages deferred by 1 (291→292)
+2026-03-03T02:08:55.379Z [DEBUG] [useDeferredValue] Messages deferred by 1 (292→293)
+2026-03-03T02:08:56.379Z [DEBUG] [useDeferredValue] Messages deferred by 1 (293→294)
+2026-03-03T02:08:57.379Z [DEBUG] [useDeferredValue] Messages deferred by 1 (294→295)
+2026-03-03T02:08:57.905Z [ERROR] Error: Error: 1P event logging: 6 events failed to export (code=ETIMEDOUT)
+    at ac8.queueFailedEvents (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:6340:2379)
+    at async ac8.doExport (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:6340:1261)
+2026-03-03T02:08:57.906Z [ERROR] Error: Error: {"stack":"Error: Failed to export 6 events (code=ETIMEDOUT)\n    at ac8.doExport (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:6340:1436)","message":"Failed to export 6 events (code=ETIMEDOUT)","name":"Error"}
+    at gh8.error (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:2478:34864)
+    at nl1.error (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:118:64369)
+    at file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:118:95394
+    at PCK (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:118:95940)
+    at file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:119:20250
+2026-03-03T02:08:57.906Z [ERROR] [3P telemetry] OTEL diag error: {"stack":"Error: Failed to export 6 events (code=ETIMEDOUT)\n    at ac8.doExport (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:6340:1436)","message":"Failed to export 6 events (code=ETIMEDOUT)","name":"Error"}
+2026-03-03T02:08:58.380Z [DEBUG] [useDeferredValue] Messages deferred by 1 (295→296)
+2026-03-03T02:08:59.381Z [DEBUG] [useDeferredValue] Messages deferred by 1 (296→297)
+2026-03-03T02:09:00.381Z [DEBUG] [useDeferredValue] Messages deferred by 1 (297→298)
+2026-03-03T02:09:01.382Z [DEBUG] [useDeferredValue] Messages deferred by 1 (298→299)
+2026-03-03T02:09:02.383Z [DEBUG] [useDeferredValue] Messages deferred by 1 (299→300)
+2026-03-03T02:09:03.383Z [DEBUG] [useDeferredValue] Messages deferred by 1 (300→301)
+2026-03-03T02:09:04.383Z [DEBUG] [useDeferredValue] Messages deferred by 1 (301→302)
+2026-03-03T02:09:05.384Z [DEBUG] [useDeferredValue] Messages deferred by 1 (302→303)
+2026-03-03T02:09:06.384Z [DEBUG] [useDeferredValue] Messages deferred by 1 (303→304)
+2026-03-03T02:09:07.385Z [DEBUG] [useDeferredValue] Messages deferred by 1 (304→305)
+2026-03-03T02:09:08.384Z [DEBUG] [useDeferredValue] Messages deferred by 1 (305→306)
+2026-03-03T02:09:09.385Z [DEBUG] [useDeferredValue] Messages deferred by 1 (306→307)
+2026-03-03T02:09:10.385Z [DEBUG] [useDeferredValue] Messages deferred by 1 (307→308)
+2026-03-03T02:09:11.385Z [DEBUG] [useDeferredValue] Messages deferred by 1 (308→309)
+2026-03-03T02:09:12.385Z [DEBUG] [useDeferredValue] Messages deferred by 1 (309→310)
+2026-03-03T02:09:13.385Z [DEBUG] [useDeferredValue] Messages deferred by 1 (310→311)
+2026-03-03T02:09:14.388Z [DEBUG] [useDeferredValue] Messages deferred by 1 (311→312)
+2026-03-03T02:09:15.389Z [DEBUG] [useDeferredValue] Messages deferred by 1 (312→313)
+2026-03-03T02:09:16.388Z [DEBUG] [useDeferredValue] Messages deferred by 1 (313→314)
+2026-03-03T02:09:17.389Z [DEBUG] [useDeferredValue] Messages deferred by 1 (314→315)
+2026-03-03T02:09:18.390Z [DEBUG] [useDeferredValue] Messages deferred by 1 (315→316)
+2026-03-03T02:09:19.391Z [DEBUG] [useDeferredValue] Messages deferred by 1 (316→317)
+2026-03-03T02:09:20.391Z [DEBUG] [useDeferredValue] Messages deferred by 1 (317→318)
+2026-03-03T02:09:21.391Z [DEBUG] [useDeferredValue] Messages deferred by 1 (318→319)
+2026-03-03T02:09:22.391Z [DEBUG] [useDeferredValue] Messages deferred by 1 (319→320)
+2026-03-03T02:09:23.392Z [DEBUG] [useDeferredValue] Messages deferred by 1 (320→321)
+2026-03-03T02:09:24.393Z [DEBUG] [useDeferredValue] Messages deferred by 1 (321→322)
+2026-03-03T02:09:25.393Z [DEBUG] [useDeferredValue] Messages deferred by 1 (322→323)
+2026-03-03T02:09:26.393Z [DEBUG] [useDeferredValue] Messages deferred by 1 (323→324)
+2026-03-03T02:09:27.394Z [DEBUG] [useDeferredValue] Messages deferred by 1 (324→325)
+2026-03-03T02:09:28.393Z [DEBUG] [useDeferredValue] Messages deferred by 1 (325→326)
+2026-03-03T02:09:29.394Z [DEBUG] [useDeferredValue] Messages deferred by 1 (326→327)
+2026-03-03T02:09:30.395Z [DEBUG] [useDeferredValue] Messages deferred by 1 (327→328)
+2026-03-03T02:09:31.397Z [DEBUG] [useDeferredValue] Messages deferred by 1 (328→329)
+2026-03-03T02:09:32.399Z [DEBUG] [useDeferredValue] Messages deferred by 1 (329→330)
+2026-03-03T02:09:33.399Z [DEBUG] [useDeferredValue] Messages deferred by 1 (330→331)
+2026-03-03T02:09:34.399Z [DEBUG] [useDeferredValue] Messages deferred by 1 (331→332)
+2026-03-03T02:09:35.400Z [DEBUG] [useDeferredValue] Messages deferred by 1 (332→333)
+2026-03-03T02:09:36.399Z [DEBUG] [useDeferredValue] Messages deferred by 1 (333→334)
+2026-03-03T02:09:37.401Z [DEBUG] [useDeferredValue] Messages deferred by 1 (334→335)
+2026-03-03T02:09:38.401Z [DEBUG] [useDeferredValue] Messages deferred by 1 (335→336)
+2026-03-03T02:09:39.403Z [DEBUG] [useDeferredValue] Messages deferred by 1 (336→337)
+2026-03-03T02:09:40.403Z [DEBUG] [useDeferredValue] Messages deferred by 1 (337→338)
+2026-03-03T02:09:40.406Z [DEBUG] [useDeferredValue] Messages deferred by 1 (337→338)
+2026-03-03T02:09:41.403Z [DEBUG] [useDeferredValue] Messages deferred by 1 (338→339)
+2026-03-03T02:09:42.405Z [DEBUG] [useDeferredValue] Messages deferred by 1 (339→340)
+2026-03-03T02:09:43.404Z [DEBUG] [useDeferredValue] Messages deferred by 1 (340→341)
+2026-03-03T02:09:44.405Z [DEBUG] [useDeferredValue] Messages deferred by 1 (341→342)
+2026-03-03T02:09:45.406Z [DEBUG] [useDeferredValue] Messages deferred by 1 (342→343)
+2026-03-03T02:09:46.406Z [DEBUG] [useDeferredValue] Messages deferred by 1 (343→344)
+2026-03-03T02:09:47.406Z [DEBUG] [useDeferredValue] Messages deferred by 1 (344→345)
+2026-03-03T02:09:48.408Z [DEBUG] [useDeferredValue] Messages deferred by 1 (345→346)
+2026-03-03T02:09:49.410Z [DEBUG] [useDeferredValue] Messages deferred by 1 (346→347)
+2026-03-03T02:09:50.411Z [DEBUG] [useDeferredValue] Messages deferred by 1 (347→348)
+2026-03-03T02:09:51.411Z [DEBUG] [useDeferredValue] Messages deferred by 1 (348→349)
+2026-03-03T02:09:52.410Z [DEBUG] [useDeferredValue] Messages deferred by 1 (349→350)
+2026-03-03T02:09:53.411Z [DEBUG] [useDeferredValue] Messages deferred by 1 (350→351)
+2026-03-03T02:09:54.413Z [DEBUG] [useDeferredValue] Messages deferred by 1 (351→352)
+2026-03-03T02:09:55.414Z [DEBUG] [useDeferredValue] Messages deferred by 1 (352→353)
+2026-03-03T02:09:56.416Z [DEBUG] [useDeferredValue] Messages deferred by 1 (353→354)
+2026-03-03T02:09:57.414Z [DEBUG] [useDeferredValue] Messages deferred by 1 (354→355)
+2026-03-03T02:09:58.416Z [DEBUG] [useDeferredValue] Messages deferred by 1 (355→356)
+2026-03-03T02:09:59.417Z [DEBUG] [useDeferredValue] Messages deferred by 1 (356→357)
+2026-03-03T02:10:00.417Z [DEBUG] [useDeferredValue] Messages deferred by 1 (357→358)
+2026-03-03T02:10:01.417Z [DEBUG] [useDeferredValue] Messages deferred by 1 (358→359)
+2026-03-03T02:10:02.417Z [DEBUG] [useDeferredValue] Messages deferred by 1 (359→360)
+2026-03-03T02:10:03.417Z [DEBUG] [useDeferredValue] Messages deferred by 1 (360→361)
+2026-03-03T02:10:04.418Z [DEBUG] [useDeferredValue] Messages deferred by 1 (361→362)
+2026-03-03T02:10:05.419Z [DEBUG] [useDeferredValue] Messages deferred by 1 (362→363)
+2026-03-03T02:10:06.420Z [DEBUG] [useDeferredValue] Messages deferred by 1 (363→364)
+2026-03-03T02:10:07.421Z [DEBUG] [useDeferredValue] Messages deferred by 1 (364→365)
+2026-03-03T02:10:08.420Z [DEBUG] [useDeferredValue] Messages deferred by 1 (365→366)
+2026-03-03T02:10:09.420Z [DEBUG] [useDeferredValue] Messages deferred by 1 (366→367)
+2026-03-03T02:10:10.420Z [DEBUG] [useDeferredValue] Messages deferred by 1 (367→368)
+2026-03-03T02:10:11.420Z [DEBUG] [useDeferredValue] Messages deferred by 1 (368→369)
+2026-03-03T02:10:12.420Z [DEBUG] [useDeferredValue] Messages deferred by 1 (369→370)
+2026-03-03T02:10:13.421Z [DEBUG] [useDeferredValue] Messages deferred by 1 (370→371)
+2026-03-03T02:10:14.420Z [DEBUG] [useDeferredValue] Messages deferred by 1 (371→372)
+2026-03-03T02:10:15.420Z [DEBUG] [useDeferredValue] Messages deferred by 1 (372→373)
+2026-03-03T02:10:16.421Z [DEBUG] [useDeferredValue] Messages deferred by 1 (373→374)
+2026-03-03T02:10:17.421Z [DEBUG] [useDeferredValue] Messages deferred by 1 (374→375)
+2026-03-03T02:10:18.422Z [DEBUG] [useDeferredValue] Messages deferred by 1 (375→376)
+2026-03-03T02:10:18.438Z [DEBUG] Writing to temp file: /home/qv/.claude.json.tmp.11206.1772503818438
+2026-03-03T02:10:18.438Z [DEBUG] Preserving file permissions: 100600
+2026-03-03T02:10:18.439Z [DEBUG] Temp file written successfully, size: 62195 bytes
+2026-03-03T02:10:18.439Z [DEBUG] Applied original permissions to temp file
+2026-03-03T02:10:18.439Z [DEBUG] Renaming /home/qv/.claude.json.tmp.11206.1772503818438 to /home/qv/.claude.json
+2026-03-03T02:10:18.439Z [DEBUG] File /home/qv/.claude.json written atomically
+2026-03-03T02:10:18.441Z [DEBUG] Getting matching hook commands for PostToolUse with query: Bash
+2026-03-03T02:10:18.441Z [DEBUG] Found 5 hook matchers in settings
+2026-03-03T02:10:18.441Z [DEBUG] Matched 0 unique hooks for query "Bash" (0 before deduplication)
+2026-03-03T02:10:18.443Z [DEBUG] LSP Diagnostics: getLSPDiagnosticAttachments called
+2026-03-03T02:10:18.443Z [DEBUG] LSP Diagnostics: Checking registry - 0 pending
+2026-03-03T02:10:18.443Z [DEBUG] Hooks: Found 0 total hooks in registry
+2026-03-03T02:10:18.443Z [DEBUG] Hooks: checkForNewResponses returning 0 responses
+2026-03-03T02:10:18.446Z [DEBUG] [useDeferredValue] Messages deferred by 1 (376→377)
+2026-03-03T02:10:18.451Z [DEBUG] [BackendRegistry] isInProcessEnabled: true (mode=auto, insideTmux=false)
+2026-03-03T02:10:18.470Z [DEBUG] High write ratio: blit=0, write=6259 (100.0% writes), screen=151x94
+2026-03-03T02:10:18.475Z [DEBUG] autocompact: tokens=36260 threshold=167000 effectiveWindow=180000
+2026-03-03T02:10:18.476Z [DEBUG] Tool search disabled: ToolSearchTool is not available (may have been disallowed via disallowedTools).
+2026-03-03T02:10:18.483Z [DEBUG] [API:request] Creating client, ANTHROPIC_CUSTOM_HEADERS present: false, has Authorization header: false
+2026-03-03T02:10:18.483Z [DEBUG] [API:auth] OAuth token check starting
+2026-03-03T02:10:18.483Z [DEBUG] [API:auth] OAuth token check complete
+2026-03-03T02:10:18.493Z [DEBUG] [useDeferredValue] Messages deferred by 2 (376→378)
+2026-03-03T02:10:18.495Z [DEBUG] [BackendRegistry] isInProcessEnabled: true (mode=auto, insideTmux=false)
+2026-03-03T02:10:21.707Z [DEBUG] Stream started - received first chunk
+2026-03-03T02:10:22.216Z [DEBUG] [useDeferredValue] Messages deferred by 1 (378→379)
+2026-03-03T02:10:22.947Z [DEBUG] executePreToolHooks called for tool: Bash
+2026-03-03T02:10:22.948Z [DEBUG] Getting matching hook commands for PreToolUse with query: Bash
+2026-03-03T02:10:22.948Z [DEBUG] Found 0 hook matchers in settings
+2026-03-03T02:10:22.948Z [DEBUG] Matched 0 unique hooks for query "Bash" (0 before deduplication)
+2026-03-03T02:10:22.954Z [DEBUG] [useDeferredValue] Messages deferred by 1 (379→380)
+2026-03-03T02:10:22.959Z [DEBUG] [BackendRegistry] isInProcessEnabled: true (mode=auto, insideTmux=false)
+2026-03-03T02:10:22.960Z [DEBUG] Spawning shell without login (-l flag skipped)
+2026-03-03T02:10:22.981Z [DEBUG] High write ratio: blit=0, write=6426 (100.0% writes), screen=156x94
+2026-03-03T02:10:23.000Z [DEBUG] [useDeferredValue] Messages deferred by 1 (379→380)
+2026-03-03T02:10:23.002Z [DEBUG] [BackendRegistry] isInProcessEnabled: true (mode=auto, insideTmux=false)
+2026-03-03T02:10:23.014Z [DEBUG] Writing to temp file: /home/qv/.claude.json.tmp.11206.1772503823014
+2026-03-03T02:10:23.014Z [DEBUG] Preserving file permissions: 100600
+2026-03-03T02:10:23.014Z [DEBUG] Temp file written successfully, size: 62195 bytes
+2026-03-03T02:10:23.014Z [DEBUG] Applied original permissions to temp file
+2026-03-03T02:10:23.014Z [DEBUG] Renaming /home/qv/.claude.json.tmp.11206.1772503823014 to /home/qv/.claude.json
+2026-03-03T02:10:23.014Z [DEBUG] File /home/qv/.claude.json written atomically
+2026-03-03T02:10:23.016Z [DEBUG] Getting matching hook commands for PostToolUse with query: Bash
+2026-03-03T02:10:23.016Z [DEBUG] Found 5 hook matchers in settings
+2026-03-03T02:10:23.016Z [DEBUG] Matched 0 unique hooks for query "Bash" (0 before deduplication)
+2026-03-03T02:10:23.016Z [DEBUG] LSP Diagnostics: getLSPDiagnosticAttachments called
+2026-03-03T02:10:23.016Z [DEBUG] LSP Diagnostics: Checking registry - 0 pending
+2026-03-03T02:10:23.016Z [DEBUG] Hooks: Found 0 total hooks in registry
+2026-03-03T02:10:23.016Z [DEBUG] Hooks: checkForNewResponses returning 0 responses
+2026-03-03T02:10:23.017Z [DEBUG] autocompact: tokens=36148 threshold=167000 effectiveWindow=180000
+2026-03-03T02:10:23.017Z [DEBUG] Tool search disabled: ToolSearchTool is not available (may have been disallowed via disallowedTools).
+2026-03-03T02:10:23.021Z [DEBUG] [API:request] Creating client, ANTHROPIC_CUSTOM_HEADERS present: false, has Authorization header: false
+2026-03-03T02:10:23.021Z [DEBUG] [API:auth] OAuth token check starting
+2026-03-03T02:10:23.021Z [DEBUG] [API:auth] OAuth token check complete
+2026-03-03T02:10:23.026Z [DEBUG] [useDeferredValue] Messages deferred by 1 (380→381)
+2026-03-03T02:10:23.031Z [DEBUG] [BackendRegistry] isInProcessEnabled: true (mode=auto, insideTmux=false)
+2026-03-03T02:10:23.835Z [ERROR] Error: Error: 1P event logging: 31 events failed to export (code=ETIMEDOUT)
+    at ac8.queueFailedEvents (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:6340:2379)
+    at async ac8.doExport (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:6340:1261)
+2026-03-03T02:10:23.835Z [ERROR] Error: Error: {"stack":"Error: Failed to export 31 events (code=ETIMEDOUT)\n    at ac8.doExport (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:6340:1436)","message":"Failed to export 31 events (code=ETIMEDOUT)","name":"Error"}
+    at gh8.error (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:2478:34864)
+    at nl1.error (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:118:64369)
+    at file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:118:95394
+    at PCK (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:118:95940)
+    at file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:119:20250
+2026-03-03T02:10:23.835Z [ERROR] [3P telemetry] OTEL diag error: {"stack":"Error: Failed to export 31 events (code=ETIMEDOUT)\n    at ac8.doExport (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:6340:1436)","message":"Failed to export 31 events (code=ETIMEDOUT)","name":"Error"}
+2026-03-03T02:10:26.161Z [DEBUG] Stream started - received first chunk
+2026-03-03T02:10:26.369Z [DEBUG] executePreToolHooks called for tool: Read
+2026-03-03T02:10:26.369Z [DEBUG] Getting matching hook commands for PreToolUse with query: Read
+2026-03-03T02:10:26.369Z [DEBUG] Found 0 hook matchers in settings
+2026-03-03T02:10:26.369Z [DEBUG] Matched 0 unique hooks for query "Read" (0 before deduplication)
+2026-03-03T02:10:26.373Z [DEBUG] [useDeferredValue] Messages deferred by 1 (381→382)
+2026-03-03T02:10:26.377Z [DEBUG] [BackendRegistry] isInProcessEnabled: true (mode=auto, insideTmux=false)
+2026-03-03T02:10:26.394Z [DEBUG] High write ratio: blit=0, write=6496 (100.0% writes), screen=159x94
+2026-03-03T02:10:26.404Z [DEBUG] [useDeferredValue] Messages deferred by 1 (381→382)
+2026-03-03T02:10:26.405Z [DEBUG] [BackendRegistry] isInProcessEnabled: true (mode=auto, insideTmux=false)
+2026-03-03T02:10:26.414Z [DEBUG] Writing to temp file: /home/qv/.claude.json.tmp.11206.1772503826414
+2026-03-03T02:10:26.414Z [DEBUG] Preserving file permissions: 100600
+2026-03-03T02:10:26.415Z [DEBUG] Temp file written successfully, size: 62195 bytes
+2026-03-03T02:10:26.415Z [DEBUG] Applied original permissions to temp file
+2026-03-03T02:10:26.415Z [DEBUG] Renaming /home/qv/.claude.json.tmp.11206.1772503826414 to /home/qv/.claude.json
+2026-03-03T02:10:26.415Z [DEBUG] File /home/qv/.claude.json written atomically
+2026-03-03T02:10:26.417Z [DEBUG] Getting matching hook commands for PostToolUse with query: Read
+2026-03-03T02:10:26.417Z [DEBUG] Found 5 hook matchers in settings
+2026-03-03T02:10:26.417Z [DEBUG] Matched 1 unique hooks for query "Read" (1 before deduplication)
+2026-03-03T02:10:26.421Z [DEBUG] LSP Diagnostics: getLSPDiagnosticAttachments called
+2026-03-03T02:10:26.421Z [DEBUG] LSP Diagnostics: Checking registry - 0 pending
+2026-03-03T02:10:26.421Z [DEBUG] Hooks: Found 0 total hooks in registry
+2026-03-03T02:10:26.421Z [DEBUG] Hooks: checkForNewResponses returning 0 responses
+2026-03-03T02:10:26.423Z [DEBUG] autocompact: tokens=37441 threshold=167000 effectiveWindow=180000
+2026-03-03T02:10:26.423Z [DEBUG] Tool search disabled: ToolSearchTool is not available (may have been disallowed via disallowedTools).
+2026-03-03T02:10:26.430Z [DEBUG] [API:request] Creating client, ANTHROPIC_CUSTOM_HEADERS present: false, has Authorization header: false
+2026-03-03T02:10:26.430Z [DEBUG] [API:auth] OAuth token check starting
+2026-03-03T02:10:26.430Z [DEBUG] [API:auth] OAuth token check complete
+2026-03-03T02:10:26.436Z [DEBUG] [useDeferredValue] Messages deferred by 4 (381→385)
+2026-03-03T02:10:26.441Z [DEBUG] [BackendRegistry] isInProcessEnabled: true (mode=auto, insideTmux=false)
+2026-03-03T02:10:30.278Z [DEBUG] Stream started - received first chunk
+2026-03-03T02:10:31.503Z [DEBUG] [useDeferredValue] Messages deferred by 1 (385→386)
+2026-03-03T02:10:32.244Z [DEBUG] executePreToolHooks called for tool: Read
+2026-03-03T02:10:32.245Z [DEBUG] Getting matching hook commands for PreToolUse with query: Read
+2026-03-03T02:10:32.245Z [DEBUG] Found 0 hook matchers in settings
+2026-03-03T02:10:32.245Z [DEBUG] Matched 0 unique hooks for query "Read" (0 before deduplication)
+2026-03-03T02:10:32.248Z [DEBUG] [useDeferredValue] Messages deferred by 1 (386→387)
+2026-03-03T02:10:32.252Z [DEBUG] [BackendRegistry] isInProcessEnabled: true (mode=auto, insideTmux=false)
+2026-03-03T02:10:32.276Z [DEBUG] High write ratio: blit=0, write=6610 (100.0% writes), screen=163x94
+2026-03-03T02:10:32.279Z [DEBUG] Read tool error (32ms): File does not exist. Note: your current working directory is /home/qv/projects/doctools.
+2026-03-03T02:10:32.279Z [ERROR] Error: Error: File does not exist. Note: your current working directory is /home/qv/projects/doctools.
+    at Object.call (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:1851:6285)
+    at async dsY (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:3583:15105)
+2026-03-03T02:10:32.280Z [DEBUG] Getting matching hook commands for PostToolUseFailure with query: Read
+2026-03-03T02:10:32.280Z [DEBUG] Found 0 hook matchers in settings
+2026-03-03T02:10:32.280Z [DEBUG] Matched 0 unique hooks for query "Read" (0 before deduplication)
+2026-03-03T02:10:32.281Z [DEBUG] LSP Diagnostics: getLSPDiagnosticAttachments called
+2026-03-03T02:10:32.281Z [DEBUG] LSP Diagnostics: Checking registry - 0 pending
+2026-03-03T02:10:32.281Z [DEBUG] Hooks: Found 0 total hooks in registry
+2026-03-03T02:10:32.281Z [DEBUG] Hooks: checkForNewResponses returning 0 responses
+2026-03-03T02:10:32.282Z [DEBUG] autocompact: tokens=37607 threshold=167000 effectiveWindow=180000
+2026-03-03T02:10:32.282Z [DEBUG] Tool search disabled: ToolSearchTool is not available (may have been disallowed via disallowedTools).
+2026-03-03T02:10:32.286Z [DEBUG] [API:request] Creating client, ANTHROPIC_CUSTOM_HEADERS present: false, has Authorization header: false
+2026-03-03T02:10:32.286Z [DEBUG] [API:auth] OAuth token check starting
+2026-03-03T02:10:32.286Z [DEBUG] [API:auth] OAuth token check complete
+2026-03-03T02:10:32.293Z [DEBUG] [useDeferredValue] Messages deferred by 2 (386→388)
+2026-03-03T02:10:32.298Z [DEBUG] [BackendRegistry] isInProcessEnabled: true (mode=auto, insideTmux=false)
+2026-03-03T02:10:32.302Z [DEBUG] [useDeferredValue] Messages deferred by 2 (386→388)
+2026-03-03T02:10:35.754Z [DEBUG] Stream started - received first chunk
+2026-03-03T02:10:35.815Z [DEBUG] executePreToolHooks called for tool: Glob
+2026-03-03T02:10:35.816Z [DEBUG] Getting matching hook commands for PreToolUse with query: Glob
+2026-03-03T02:10:35.816Z [DEBUG] Found 0 hook matchers in settings
+2026-03-03T02:10:35.816Z [DEBUG] Matched 0 unique hooks for query "Glob" (0 before deduplication)
+2026-03-03T02:10:35.829Z [DEBUG] [useDeferredValue] Messages deferred by 1 (388→389)
+2026-03-03T02:10:35.833Z [DEBUG] [BackendRegistry] isInProcessEnabled: true (mode=auto, insideTmux=false)
+2026-03-03T02:10:35.843Z [DEBUG] Writing to temp file: /home/qv/.claude.json.tmp.11206.1772503835843
+2026-03-03T02:10:35.843Z [DEBUG] Preserving file permissions: 100600
+2026-03-03T02:10:35.843Z [DEBUG] Temp file written successfully, size: 62195 bytes
+2026-03-03T02:10:35.843Z [DEBUG] Applied original permissions to temp file
+2026-03-03T02:10:35.843Z [DEBUG] Renaming /home/qv/.claude.json.tmp.11206.1772503835843 to /home/qv/.claude.json
+2026-03-03T02:10:35.843Z [DEBUG] File /home/qv/.claude.json written atomically
+2026-03-03T02:10:35.845Z [DEBUG] Getting matching hook commands for PostToolUse with query: Glob
+2026-03-03T02:10:35.845Z [DEBUG] Found 5 hook matchers in settings
+2026-03-03T02:10:35.845Z [DEBUG] Matched 1 unique hooks for query "Glob" (1 before deduplication)
+2026-03-03T02:10:35.847Z [DEBUG] [useDeferredValue] Messages deferred by 1 (388→389)
+2026-03-03T02:10:35.849Z [DEBUG] [BackendRegistry] isInProcessEnabled: true (mode=auto, insideTmux=false)
+2026-03-03T02:10:35.851Z [DEBUG] LSP Diagnostics: getLSPDiagnosticAttachments called
+2026-03-03T02:10:35.851Z [DEBUG] LSP Diagnostics: Checking registry - 0 pending
+2026-03-03T02:10:35.851Z [DEBUG] Hooks: Found 0 total hooks in registry
+2026-03-03T02:10:35.851Z [DEBUG] Hooks: checkForNewResponses returning 0 responses
+2026-03-03T02:10:35.851Z [DEBUG] autocompact: tokens=37724 threshold=167000 effectiveWindow=180000
+2026-03-03T02:10:35.852Z [DEBUG] Tool search disabled: ToolSearchTool is not available (may have been disallowed via disallowedTools).
+2026-03-03T02:10:35.856Z [DEBUG] [API:request] Creating client, ANTHROPIC_CUSTOM_HEADERS present: false, has Authorization header: false
+2026-03-03T02:10:35.856Z [DEBUG] [API:auth] OAuth token check starting
+2026-03-03T02:10:35.856Z [DEBUG] [API:auth] OAuth token check complete
+2026-03-03T02:10:35.861Z [DEBUG] [useDeferredValue] Messages deferred by 4 (388→392)
+2026-03-03T02:10:35.866Z [DEBUG] [BackendRegistry] isInProcessEnabled: true (mode=auto, insideTmux=false)
+2026-03-03T02:10:38.760Z [DEBUG] Stream started - received first chunk
+2026-03-03T02:10:38.801Z [DEBUG] executePreToolHooks called for tool: Read
+2026-03-03T02:10:38.801Z [DEBUG] Getting matching hook commands for PreToolUse with query: Read
+2026-03-03T02:10:38.801Z [DEBUG] Found 0 hook matchers in settings
+2026-03-03T02:10:38.801Z [DEBUG] Matched 0 unique hooks for query "Read" (0 before deduplication)
+2026-03-03T02:10:38.803Z [DEBUG] [useDeferredValue] Messages deferred by 1 (392→393)
+2026-03-03T02:10:38.808Z [DEBUG] [BackendRegistry] isInProcessEnabled: true (mode=auto, insideTmux=false)
+2026-03-03T02:10:38.824Z [DEBUG] [BackendRegistry] isInProcessEnabled: true (mode=auto, insideTmux=false)
+2026-03-03T02:10:38.829Z [DEBUG] Writing to temp file: /home/qv/.claude.json.tmp.11206.1772503838829
+2026-03-03T02:10:38.829Z [DEBUG] Preserving file permissions: 100600
+2026-03-03T02:10:38.829Z [DEBUG] Temp file written successfully, size: 62195 bytes
+2026-03-03T02:10:38.829Z [DEBUG] Applied original permissions to temp file
+2026-03-03T02:10:38.829Z [DEBUG] Renaming /home/qv/.claude.json.tmp.11206.1772503838829 to /home/qv/.claude.json
+2026-03-03T02:10:38.829Z [DEBUG] File /home/qv/.claude.json written atomically
+2026-03-03T02:10:38.831Z [DEBUG] Getting matching hook commands for PostToolUse with query: Read
+2026-03-03T02:10:38.831Z [DEBUG] Found 5 hook matchers in settings
+2026-03-03T02:10:38.831Z [DEBUG] Matched 1 unique hooks for query "Read" (1 before deduplication)
+2026-03-03T02:10:38.833Z [DEBUG] LSP Diagnostics: getLSPDiagnosticAttachments called
+2026-03-03T02:10:38.833Z [DEBUG] LSP Diagnostics: Checking registry - 0 pending
+2026-03-03T02:10:38.833Z [DEBUG] Hooks: Found 0 total hooks in registry
+2026-03-03T02:10:38.833Z [DEBUG] Hooks: checkForNewResponses returning 0 responses
+2026-03-03T02:10:38.834Z [DEBUG] autocompact: tokens=42953 threshold=167000 effectiveWindow=180000
+2026-03-03T02:10:38.834Z [DEBUG] Tool search disabled: ToolSearchTool is not available (may have been disallowed via disallowedTools).
+2026-03-03T02:10:38.838Z [DEBUG] [API:request] Creating client, ANTHROPIC_CUSTOM_HEADERS present: false, has Authorization header: false
+2026-03-03T02:10:38.838Z [DEBUG] [API:auth] OAuth token check starting
+2026-03-03T02:10:38.839Z [DEBUG] [API:auth] OAuth token check complete
+2026-03-03T02:10:38.847Z [DEBUG] [useDeferredValue] Messages deferred by 3 (393→396)
+2026-03-03T02:10:38.853Z [DEBUG] [BackendRegistry] isInProcessEnabled: true (mode=auto, insideTmux=false)
+2026-03-03T02:10:41.893Z [DEBUG] Stream started - received first chunk
+2026-03-03T02:10:43.315Z [DEBUG] [useDeferredValue] Messages deferred by 1 (396→397)
+2026-03-03T02:10:48.550Z [DEBUG] [useDeferredValue] Messages deferred by 1 (397→398)
+2026-03-03T02:10:48.556Z [DEBUG] [BackendRegistry] isInProcessEnabled: true (mode=auto, insideTmux=false)
+2026-03-03T02:10:48.585Z [DEBUG] High write ratio: blit=0, write=6767 (100.0% writes), screen=168x94
+2026-03-03T02:10:48.596Z [DEBUG] [BackendRegistry] isInProcessEnabled: true (mode=auto, insideTmux=false)
+2026-03-03T02:10:48.597Z [DEBUG] executePreToolHooks called for tool: Edit
+2026-03-03T02:10:48.598Z [DEBUG] Getting matching hook commands for PreToolUse with query: Edit
+2026-03-03T02:10:48.598Z [DEBUG] Found 0 hook matchers in settings
+2026-03-03T02:10:48.598Z [DEBUG] Matched 0 unique hooks for query "Edit" (0 before deduplication)
+2026-03-03T02:10:48.603Z [DEBUG] FileHistory: Tracked file modification for /home/qv/.claude/skills/extract_md/SKILL.md
+2026-03-03T02:10:48.606Z [DEBUG] Writing to temp file: /home/qv/.claude/skills/extract_md/SKILL.md.tmp.11206.1772503848606
+2026-03-03T02:10:48.606Z [DEBUG] Preserving file permissions: 100664
+2026-03-03T02:10:48.606Z [DEBUG] Temp file written successfully, size: 17247 bytes
+2026-03-03T02:10:48.606Z [DEBUG] Applied original permissions to temp file
+2026-03-03T02:10:48.606Z [DEBUG] Renaming /home/qv/.claude/skills/extract_md/SKILL.md.tmp.11206.1772503848606 to /home/qv/.claude/skills/extract_md/SKILL.md
+2026-03-03T02:10:48.606Z [DEBUG] File /home/qv/.claude/skills/extract_md/SKILL.md written atomically
+2026-03-03T02:10:48.609Z [DEBUG] Writing to temp file: /home/qv/.claude.json.tmp.11206.1772503848609
+2026-03-03T02:10:48.609Z [DEBUG] Preserving file permissions: 100600
+2026-03-03T02:10:48.609Z [DEBUG] Temp file written successfully, size: 62195 bytes
+2026-03-03T02:10:48.609Z [DEBUG] Applied original permissions to temp file
+2026-03-03T02:10:48.609Z [DEBUG] Renaming /home/qv/.claude.json.tmp.11206.1772503848609 to /home/qv/.claude.json
+2026-03-03T02:10:48.609Z [DEBUG] File /home/qv/.claude.json written atomically
+2026-03-03T02:10:48.612Z [DEBUG] Getting matching hook commands for PostToolUse with query: Edit
+2026-03-03T02:10:48.612Z [DEBUG] Found 5 hook matchers in settings
+2026-03-03T02:10:48.612Z [DEBUG] Matched 1 unique hooks for query "Edit" (1 before deduplication)
+2026-03-03T02:10:48.613Z [DEBUG] LSP Diagnostics: getLSPDiagnosticAttachments called
+2026-03-03T02:10:48.613Z [DEBUG] LSP Diagnostics: Checking registry - 0 pending
+2026-03-03T02:10:48.613Z [DEBUG] Hooks: Found 0 total hooks in registry
+2026-03-03T02:10:48.613Z [DEBUG] Hooks: checkForNewResponses returning 0 responses
+2026-03-03T02:10:48.614Z [DEBUG] autocompact: tokens=43446 threshold=167000 effectiveWindow=180000
+2026-03-03T02:10:48.615Z [DEBUG] Tool search disabled: ToolSearchTool is not available (may have been disallowed via disallowedTools).
+2026-03-03T02:10:48.619Z [DEBUG] [API:request] Creating client, ANTHROPIC_CUSTOM_HEADERS present: false, has Authorization header: false
+2026-03-03T02:10:48.619Z [DEBUG] [API:auth] OAuth token check starting
+2026-03-03T02:10:48.619Z [DEBUG] [API:auth] OAuth token check complete
+2026-03-03T02:10:48.624Z [DEBUG] [useDeferredValue] Messages deferred by 3 (398→401)
+2026-03-03T02:10:48.630Z [DEBUG] [BackendRegistry] isInProcessEnabled: true (mode=auto, insideTmux=false)
+2026-03-03T02:10:48.633Z [DEBUG] [lspRecommendation] Looking for LSP plugins for .md
+2026-03-03T02:10:48.635Z [DEBUG] [useDeferredValue] Messages deferred by 3 (398→401)
+2026-03-03T02:10:49.640Z [DEBUG] Detected skill change: /home/qv/.claude/skills/extract_md/SKILL.md
+2026-03-03T02:10:49.941Z [DEBUG] Getting matching hook commands for ConfigChange with query: skills
+2026-03-03T02:10:49.941Z [DEBUG] Found 0 hook matchers in settings
+2026-03-03T02:10:49.941Z [DEBUG] Matched 0 unique hooks for query "skills" (0 before deduplication)
+2026-03-03T02:10:49.941Z [DEBUG] Loading skills from: managed=/etc/claude-code/.claude/skills, user=/home/qv/.claude/skills, project=[]
+2026-03-03T02:10:49.941Z [DEBUG] getPluginSkills: Processing 0 enabled plugins
+2026-03-03T02:10:49.941Z [DEBUG] Total plugin skills loaded: 0
+2026-03-03T02:10:49.941Z [DEBUG] Total plugin commands loaded: 0
+2026-03-03T02:10:49.952Z [DEBUG] Loaded 6 unique skills (6 unconditional, 0 conditional, managed: 0, user: 6, project: 0, additional: 0, legacy commands: 0)
+2026-03-03T02:10:49.953Z [DEBUG] getSkills returning: 6 skill dir commands, 0 plugin skills, 5 bundled skills
+2026-03-03T02:10:52.304Z [DEBUG] Stream started - received first chunk
+2026-03-03T02:10:53.694Z [DEBUG] Metrics export disabled by organization setting
+2026-03-03T02:10:53.964Z [ERROR] Error: Error: 1P event logging: 23 events failed to export (code=ETIMEDOUT)
+    at ac8.queueFailedEvents (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:6340:2379)
+    at async ac8.doExport (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:6340:1261)
+2026-03-03T02:10:53.964Z [ERROR] Error: Error: {"stack":"Error: Failed to export 23 events (code=ETIMEDOUT)\n    at ac8.doExport (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:6340:1436)","message":"Failed to export 23 events (code=ETIMEDOUT)","name":"Error"}
+    at gh8.error (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:2478:34864)
+    at nl1.error (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:118:64369)
+    at file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:118:95394
+    at PCK (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:118:95940)
+    at file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:119:20250
+2026-03-03T02:10:53.964Z [ERROR] [3P telemetry] OTEL diag error: {"stack":"Error: Failed to export 23 events (code=ETIMEDOUT)\n    at ac8.doExport (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:6340:1436)","message":"Failed to export 23 events (code=ETIMEDOUT)","name":"Error"}
+2026-03-03T02:11:38.907Z [DEBUG] [useDeferredValue] Messages deferred by 1 (401→402)
+2026-03-03T02:11:38.915Z [DEBUG] [BackendRegistry] isInProcessEnabled: true (mode=auto, insideTmux=false)
+2026-03-03T02:11:38.942Z [DEBUG] High write ratio: blit=0, write=8077 (100.0% writes), screen=186x94
+2026-03-03T02:11:38.952Z [DEBUG] [useDeferredValue] Messages deferred by 1 (401→402)
+2026-03-03T02:11:38.953Z [DEBUG] [BackendRegistry] isInProcessEnabled: true (mode=auto, insideTmux=false)
+2026-03-03T02:11:38.959Z [DEBUG] executePreToolHooks called for tool: Edit
+2026-03-03T02:11:38.960Z [DEBUG] Getting matching hook commands for PreToolUse with query: Edit
+2026-03-03T02:11:38.960Z [DEBUG] Found 0 hook matchers in settings
+2026-03-03T02:11:38.960Z [DEBUG] Matched 0 unique hooks for query "Edit" (0 before deduplication)
+2026-03-03T02:11:38.980Z [DEBUG] Writing to temp file: /home/qv/.claude/skills/extract_md/SKILL.md.tmp.11206.1772503898980
+2026-03-03T02:11:38.980Z [DEBUG] Preserving file permissions: 100664
+2026-03-03T02:11:38.980Z [DEBUG] Temp file written successfully, size: 21626 bytes
+2026-03-03T02:11:38.980Z [DEBUG] Applied original permissions to temp file
+2026-03-03T02:11:38.980Z [DEBUG] Renaming /home/qv/.claude/skills/extract_md/SKILL.md.tmp.11206.1772503898980 to /home/qv/.claude/skills/extract_md/SKILL.md
+2026-03-03T02:11:38.980Z [DEBUG] File /home/qv/.claude/skills/extract_md/SKILL.md written atomically
+2026-03-03T02:11:38.985Z [DEBUG] Writing to temp file: /home/qv/.claude.json.tmp.11206.1772503898985
+2026-03-03T02:11:38.985Z [DEBUG] Preserving file permissions: 100600
+2026-03-03T02:11:38.986Z [DEBUG] Temp file written successfully, size: 62195 bytes
+2026-03-03T02:11:38.986Z [DEBUG] Applied original permissions to temp file
+2026-03-03T02:11:38.986Z [DEBUG] Renaming /home/qv/.claude.json.tmp.11206.1772503898985 to /home/qv/.claude.json
+2026-03-03T02:11:38.986Z [DEBUG] File /home/qv/.claude.json written atomically
+2026-03-03T02:11:38.988Z [DEBUG] Getting matching hook commands for PostToolUse with query: Edit
+2026-03-03T02:11:38.988Z [DEBUG] Found 5 hook matchers in settings
+2026-03-03T02:11:38.988Z [DEBUG] Matched 1 unique hooks for query "Edit" (1 before deduplication)
+2026-03-03T02:11:38.991Z [DEBUG] LSP Diagnostics: getLSPDiagnosticAttachments called
+2026-03-03T02:11:38.991Z [DEBUG] LSP Diagnostics: Checking registry - 0 pending
+2026-03-03T02:11:38.991Z [DEBUG] Hooks: Found 0 total hooks in registry
+2026-03-03T02:11:38.991Z [DEBUG] Hooks: checkForNewResponses returning 0 responses
+2026-03-03T02:11:38.991Z [DEBUG] Sending 5 skills via attachment (initial, 5 total sent)
+2026-03-03T02:11:38.993Z [DEBUG] [useDeferredValue] Messages deferred by 4 (401→405)
+2026-03-03T02:11:38.999Z [DEBUG] [BackendRegistry] isInProcessEnabled: true (mode=auto, insideTmux=false)
+2026-03-03T02:11:39.002Z [DEBUG] autocompact: tokens=48595 threshold=167000 effectiveWindow=180000
+2026-03-03T02:11:39.003Z [DEBUG] Tool search disabled: ToolSearchTool is not available (may have been disallowed via disallowedTools).
+2026-03-03T02:11:39.009Z [DEBUG] [API:request] Creating client, ANTHROPIC_CUSTOM_HEADERS present: false, has Authorization header: false
+2026-03-03T02:11:39.009Z [DEBUG] [API:auth] OAuth token check starting
+2026-03-03T02:11:39.010Z [DEBUG] [API:auth] OAuth token check complete
+2026-03-03T02:11:39.019Z [DEBUG] [useDeferredValue] Messages deferred by 6 (401→407)
+2026-03-03T02:11:39.022Z [DEBUG] [BackendRegistry] isInProcessEnabled: true (mode=auto, insideTmux=false)
+2026-03-03T02:11:40.025Z [DEBUG] Detected skill change: /home/qv/.claude/skills/extract_md/SKILL.md
+2026-03-03T02:11:40.326Z [DEBUG] Getting matching hook commands for ConfigChange with query: skills
+2026-03-03T02:11:40.326Z [DEBUG] Found 0 hook matchers in settings
+2026-03-03T02:11:40.326Z [DEBUG] Matched 0 unique hooks for query "skills" (0 before deduplication)
+2026-03-03T02:11:40.326Z [DEBUG] Loading skills from: managed=/etc/claude-code/.claude/skills, user=/home/qv/.claude/skills, project=[]
+2026-03-03T02:11:40.326Z [DEBUG] getPluginSkills: Processing 0 enabled plugins
+2026-03-03T02:11:40.326Z [DEBUG] Total plugin skills loaded: 0
+2026-03-03T02:11:40.326Z [DEBUG] Total plugin commands loaded: 0
+2026-03-03T02:11:40.336Z [DEBUG] Loaded 6 unique skills (6 unconditional, 0 conditional, managed: 0, user: 6, project: 0, additional: 0, legacy commands: 0)
+2026-03-03T02:11:40.336Z [DEBUG] getSkills returning: 6 skill dir commands, 0 plugin skills, 5 bundled skills
+2026-03-03T02:11:42.368Z [DEBUG] Stream started - received first chunk
+2026-03-03T02:11:43.091Z [DEBUG] [useDeferredValue] Messages deferred by 1 (407→408)
+2026-03-03T02:11:50.464Z [DEBUG] [useDeferredValue] Messages deferred by 1 (408→409)
+2026-03-03T02:11:50.469Z [DEBUG] [BackendRegistry] isInProcessEnabled: true (mode=auto, insideTmux=false)
+2026-03-03T02:11:50.526Z [DEBUG] High write ratio: blit=0, write=24278 (100.0% writes), screen=388x94
+2026-03-03T02:11:50.534Z [DEBUG] [useDeferredValue] Messages deferred by 1 (408→409)
+2026-03-03T02:11:50.535Z [DEBUG] [BackendRegistry] isInProcessEnabled: true (mode=auto, insideTmux=false)
+2026-03-03T02:11:50.543Z [DEBUG] executePreToolHooks called for tool: Edit
+2026-03-03T02:11:50.544Z [DEBUG] Getting matching hook commands for PreToolUse with query: Edit
+2026-03-03T02:11:50.544Z [DEBUG] Found 0 hook matchers in settings
+2026-03-03T02:11:50.544Z [DEBUG] Matched 0 unique hooks for query "Edit" (0 before deduplication)
+2026-03-03T02:11:50.546Z [DEBUG] Writing to temp file: /home/qv/.claude/skills/extract_md/SKILL.md.tmp.11206.1772503910546
+2026-03-03T02:11:50.546Z [DEBUG] Preserving file permissions: 100664
+2026-03-03T02:11:50.546Z [DEBUG] Temp file written successfully, size: 21748 bytes
+2026-03-03T02:11:50.546Z [DEBUG] Applied original permissions to temp file
+2026-03-03T02:11:50.546Z [DEBUG] Renaming /home/qv/.claude/skills/extract_md/SKILL.md.tmp.11206.1772503910546 to /home/qv/.claude/skills/extract_md/SKILL.md
+2026-03-03T02:11:50.546Z [DEBUG] File /home/qv/.claude/skills/extract_md/SKILL.md written atomically
+2026-03-03T02:11:50.548Z [DEBUG] Writing to temp file: /home/qv/.claude.json.tmp.11206.1772503910548
+2026-03-03T02:11:50.548Z [DEBUG] Preserving file permissions: 100600
+2026-03-03T02:11:50.548Z [DEBUG] Temp file written successfully, size: 62195 bytes
+2026-03-03T02:11:50.548Z [DEBUG] Applied original permissions to temp file
+2026-03-03T02:11:50.548Z [DEBUG] Renaming /home/qv/.claude.json.tmp.11206.1772503910548 to /home/qv/.claude.json
+2026-03-03T02:11:50.549Z [DEBUG] File /home/qv/.claude.json written atomically
+2026-03-03T02:11:50.551Z [DEBUG] Getting matching hook commands for PostToolUse with query: Edit
+2026-03-03T02:11:50.551Z [DEBUG] Found 5 hook matchers in settings
+2026-03-03T02:11:50.551Z [DEBUG] Matched 1 unique hooks for query "Edit" (1 before deduplication)
+2026-03-03T02:11:50.552Z [DEBUG] LSP Diagnostics: getLSPDiagnosticAttachments called
+2026-03-03T02:11:50.552Z [DEBUG] LSP Diagnostics: Checking registry - 0 pending
+2026-03-03T02:11:50.552Z [DEBUG] Hooks: Found 0 total hooks in registry
+2026-03-03T02:11:50.552Z [DEBUG] Hooks: checkForNewResponses returning 0 responses
+2026-03-03T02:11:50.552Z [DEBUG] Sending 5 skills via attachment (initial, 5 total sent)
+2026-03-03T02:11:50.553Z [DEBUG] autocompact: tokens=48691 threshold=167000 effectiveWindow=180000
+2026-03-03T02:11:50.554Z [DEBUG] Tool search disabled: ToolSearchTool is not available (may have been disallowed via disallowedTools).
+2026-03-03T02:11:50.558Z [DEBUG] [API:request] Creating client, ANTHROPIC_CUSTOM_HEADERS present: false, has Authorization header: false
+2026-03-03T02:11:50.558Z [DEBUG] [API:auth] OAuth token check starting
+2026-03-03T02:11:50.558Z [DEBUG] [API:auth] OAuth token check complete
+2026-03-03T02:11:50.563Z [DEBUG] [useDeferredValue] Messages deferred by 5 (408→413)
+2026-03-03T02:11:50.569Z [DEBUG] [BackendRegistry] isInProcessEnabled: true (mode=auto, insideTmux=false)
+2026-03-03T02:11:51.582Z [DEBUG] Detected skill change: /home/qv/.claude/skills/extract_md/SKILL.md
+2026-03-03T02:11:51.884Z [DEBUG] Getting matching hook commands for ConfigChange with query: skills
+2026-03-03T02:11:51.884Z [DEBUG] Found 0 hook matchers in settings
+2026-03-03T02:11:51.884Z [DEBUG] Matched 0 unique hooks for query "skills" (0 before deduplication)
+2026-03-03T02:11:51.884Z [DEBUG] Loading skills from: managed=/etc/claude-code/.claude/skills, user=/home/qv/.claude/skills, project=[]
+2026-03-03T02:11:51.884Z [DEBUG] getPluginSkills: Processing 0 enabled plugins
+2026-03-03T02:11:51.884Z [DEBUG] Total plugin skills loaded: 0
+2026-03-03T02:11:51.884Z [DEBUG] Total plugin commands loaded: 0
+2026-03-03T02:11:51.889Z [DEBUG] Loaded 6 unique skills (6 unconditional, 0 conditional, managed: 0, user: 6, project: 0, additional: 0, legacy commands: 0)
+2026-03-03T02:11:51.889Z [DEBUG] getSkills returning: 6 skill dir commands, 0 plugin skills, 5 bundled skills
+2026-03-03T02:11:53.617Z [DEBUG] Stream started - received first chunk
+2026-03-03T02:11:55.918Z [ERROR] Error: Error: 1P event logging: 21 events failed to export (code=ETIMEDOUT)
+    at ac8.queueFailedEvents (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:6340:2379)
+    at async ac8.doExport (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:6340:1261)
+2026-03-03T02:11:55.919Z [ERROR] Error: Error: {"stack":"Error: Failed to export 21 events (code=ETIMEDOUT)\n    at ac8.doExport (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:6340:1436)","message":"Failed to export 21 events (code=ETIMEDOUT)","name":"Error"}
+    at gh8.error (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:2478:34864)
+    at nl1.error (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:118:64369)
+    at file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:118:95394
+    at PCK (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:118:95940)
+    at file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:119:20250
+2026-03-03T02:11:55.919Z [ERROR] [3P telemetry] OTEL diag error: {"stack":"Error: Failed to export 21 events (code=ETIMEDOUT)\n    at ac8.doExport (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:6340:1436)","message":"Failed to export 21 events (code=ETIMEDOUT)","name":"Error"}
+2026-03-03T02:12:01.475Z [DEBUG] [useDeferredValue] Messages deferred by 1 (413→414)
+2026-03-03T02:12:01.507Z [DEBUG] Getting matching hook commands for Stop with query: undefined
+2026-03-03T02:12:01.507Z [DEBUG] Found 0 hook matchers in settings
+2026-03-03T02:12:01.507Z [DEBUG] Matched 0 unique hooks for query "no match query" (0 before deduplication)
+2026-03-03T02:12:01.508Z [DEBUG] [useDeferredValue] Messages deferred by 1 (414→415)
+2026-03-03T02:12:01.516Z [DEBUG] [BackendRegistry] isInProcessEnabled: true (mode=auto, insideTmux=false)
+2026-03-03T02:12:01.527Z [DEBUG] Writing to temp file: /home/qv/.claude.json.tmp.11206.1772503921527
+2026-03-03T02:12:01.527Z [DEBUG] Preserving file permissions: 100600
+2026-03-03T02:12:01.528Z [DEBUG] Temp file written successfully, size: 62195 bytes
+2026-03-03T02:12:01.528Z [DEBUG] Applied original permissions to temp file
+2026-03-03T02:12:01.528Z [DEBUG] Renaming /home/qv/.claude.json.tmp.11206.1772503921527 to /home/qv/.claude.json
+2026-03-03T02:12:01.528Z [DEBUG] File /home/qv/.claude.json written atomically
+2026-03-03T02:12:01.531Z [DEBUG] Writing to temp file: /home/qv/.claude.json.tmp.11206.1772503921531
+2026-03-03T02:12:01.531Z [DEBUG] Preserving file permissions: 100600
+2026-03-03T02:12:01.531Z [DEBUG] Temp file written successfully, size: 62195 bytes
+2026-03-03T02:12:01.531Z [DEBUG] Applied original permissions to temp file
+2026-03-03T02:12:01.531Z [DEBUG] Renaming /home/qv/.claude.json.tmp.11206.1772503921531 to /home/qv/.claude.json
+2026-03-03T02:12:01.531Z [DEBUG] File /home/qv/.claude.json written atomically
+2026-03-03T02:12:04.099Z [DEBUG] [onCancel] focusedInputDialog=undefined streamMode=tool-use
+2026-03-03T02:12:04.108Z [DEBUG] Writing to temp file: /home/qv/.claude.json.tmp.11206.1772503924108
+2026-03-03T02:12:04.108Z [DEBUG] Preserving file permissions: 100600
+2026-03-03T02:12:04.108Z [DEBUG] Temp file written successfully, size: 62195 bytes
+2026-03-03T02:12:04.108Z [DEBUG] Applied original permissions to temp file
+2026-03-03T02:12:04.108Z [DEBUG] Renaming /home/qv/.claude.json.tmp.11206.1772503924108 to /home/qv/.claude.json
+2026-03-03T02:12:04.108Z [DEBUG] File /home/qv/.claude.json written atomically
+2026-03-03T02:12:05.125Z [DEBUG] [BackendRegistry] isInProcessEnabled: true (mode=auto, insideTmux=false)
+2026-03-03T02:12:05.342Z [DEBUG] [BackendRegistry] isInProcessEnabled: true (mode=auto, insideTmux=false)
+2026-03-03T02:12:11.369Z [DEBUG] LSP server manager shut down successfully
+2026-03-03T02:12:11.371Z [DEBUG] Metrics export disabled by organization setting
+2026-03-03T02:12:11.371Z [DEBUG] BigQuery metrics exporter flush complete
+2026-03-03T02:12:11.371Z [DEBUG] BigQuery metrics exporter flush complete
+2026-03-03T02:12:11.371Z [DEBUG] BigQuery metrics exporter shutdown complete
+2026-03-03T02:12:11.375Z [DEBUG] Cleaned up session snapshot: /home/qv/.claude/shell-snapshots/snapshot-bash-1772503429128-8ig0fn.sh
+2026-03-03T02:12:11.376Z [DEBUG] Getting matching hook commands for SessionEnd with query: prompt_input_exit
+2026-03-03T02:12:11.376Z [DEBUG] Found 0 hook matchers in settings
+2026-03-03T02:12:11.376Z [DEBUG] Matched 0 unique hooks for query "prompt_input_exit" (0 before deduplication)

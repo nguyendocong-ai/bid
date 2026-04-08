@@ -1,0 +1,103 @@
+#!/usr/bin/env python3
+"""
+Usage:
+  python3 net_check.py          # snapshot một lần
+  python3 net_check.py -live    # monitor liên tục (Ctrl+C để thoát)
+  python3 net_check.py -live 2  # refresh mỗi 2 giây
+"""
+import sys, time, psutil
+
+G = "\033[92m"; Y = "\033[93m"; R = "\033[91m"
+D = "\033[2m";  X = "\033[0m";  B = "\033[1m"; C = "\033[96m"
+
+def bps(n):
+    for u in ("B/s", "KB/s", "MB/s", "GB/s"):
+        if n < 1024: return f"{n:7.1f} {u}"
+        n /= 1024
+
+def bar(ratio, width=20):
+    filled = int(ratio * width)
+    pct    = ratio * 100
+    color  = G if pct < 50 else (Y if pct < 85 else R)
+    return f"{color}{'█' * filled}{'░' * (width - filled)}{X} {color}{pct:5.1f}%{X}"
+
+def link_speed(iface):
+    try: return int(open(f"/sys/class/net/{iface}/speed").read())
+    except: return -1
+
+def operstate(iface):
+    try: return open(f"/sys/class/net/{iface}/operstate").read().strip()
+    except: return "?"
+
+def is_virtual(iface):
+    return any(iface.startswith(p) for p in ("lo","veth","br-","docker","tun","tap","virbr"))
+
+def measure(interval=1.0):
+    s1 = psutil.net_io_counters(pernic=True)
+    time.sleep(interval)
+    s2 = psutil.net_io_counters(pernic=True)
+    return {i: ((s2[i].bytes_recv - s1[i].bytes_recv) / interval,
+                (s2[i].bytes_sent - s1[i].bytes_sent) / interval)
+            for i in s1 if i in s2}
+
+def snapshot(interval=1.0):
+    tp     = measure(interval)
+    ifaces = psutil.net_if_stats()
+    addrs  = psutil.net_if_addrs()
+    ctrs   = psutil.net_io_counters(pernic=True)
+    total  = psutil.net_io_counters()
+
+    lines = []
+    lines.append(f"\n{B}🌐 Network Checker{X}   {D}{time.strftime('%H:%M:%S')}{X}")
+    lines.append(f"   Boot total  ↓ {total.bytes_recv/1e9:.2f} GB  ↑ {total.bytes_sent/1e9:.2f} GB\n")
+
+    for virt in (False, True):
+        section = sorted(i for i in ifaces if is_virtual(i) == virt)
+        if not section: continue
+        label = f"{D}🐳 Virtual{X}" if virt else "🖧  Physical / VPN"
+        lines.append(f"{B}{label}  {'─'*44}{X}")
+
+        for iface in section:
+            st      = operstate(iface)
+            sp      = link_speed(iface)
+            rx, tx  = tp.get(iface, (0, 0))
+            ctr     = ctrs.get(iface)
+            ips     = [a.address for a in addrs.get(iface, []) if a.family.name == "AF_INET"]
+            col     = G if st == "up" else (R if st == "down" else D)
+            sp_str  = f"{G}{sp//1000}Gbps{X}" if sp >= 1000 else (f"{Y}{sp}Mbps{X}" if sp > 0 else f"{D}N/A{X}")
+            warn    = f" {R}⚠ nên nâng Gigabit{X}" if sp == 100 else ""
+            ip_str  = f"  {C}{ips[0]}{X}" if ips else ""
+
+            lines.append(f"  {B}{iface:<16}{X}[{col}{st:^7}{X}]  {sp_str}{warn}{ip_str}")
+
+            # throughput + usage bar
+            max_bps = sp * 1e6 / 8 if sp > 0 else None
+            rx_bar  = f"  {bar(rx / max_bps if max_bps else 0)}" if max_bps else ""
+            tx_bar  = f"  {bar(tx / max_bps if max_bps else 0)}" if max_bps else ""
+            lines.append(f"  {'':16} ↓ {G}{bps(rx)}{X}{rx_bar}")
+            lines.append(f"  {'':16} ↑ {Y}{bps(tx)}{X}{tx_bar}")
+
+            # tổng + lỗi
+            if ctr:
+                err = ctr.errin + ctr.errout + ctr.dropin + ctr.dropout
+                err_str = f"  {R}err/drop:{err}{X}" if err else ""
+                lines.append(f"  {'':16} total ↓{ctr.bytes_recv/1e6:.0f}MB ↑{ctr.bytes_sent/1e6:.0f}MB{err_str}")
+        lines.append("")
+    return "\n".join(lines)
+
+# ── entry point ───────────────────────────────────────────
+args     = sys.argv[1:]
+live     = "-live" in args
+interval = float(next((a for a in args if a.replace(".","").isdigit()), 1.0))
+
+if live:
+    print(f"{D}Live mode — Ctrl+C để thoát  (refresh {interval}s){X}")
+    try:
+        while True:
+            out = snapshot(interval)
+            print("\033[2J\033[H", end="")   # clear screen
+            print(out, flush=True)
+    except KeyboardInterrupt:
+        print(f"\n{D}Stopped.{X}")
+else:
+    print(snapshot(interval))

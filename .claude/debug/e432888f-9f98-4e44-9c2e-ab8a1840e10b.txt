@@ -1,0 +1,188 @@
+2026-02-25T08:41:56.681Z [DEBUG] detectFileEncoding failed for expected reason: ENOENT
+2026-02-25T08:41:56.682Z [DEBUG] MDM settings load completed in 2ms
+2026-02-25T08:41:56.691Z [DEBUG] [init] configureGlobalMTLS starting
+2026-02-25T08:41:56.692Z [DEBUG] [init] configureGlobalMTLS complete
+2026-02-25T08:41:56.692Z [DEBUG] [init] configureGlobalAgents starting
+2026-02-25T08:41:56.692Z [DEBUG] [init] configureGlobalAgents complete
+2026-02-25T08:41:56.703Z [DEBUG] [STARTUP] Loading MCP configs...
+2026-02-25T08:41:56.707Z [DEBUG] [ToolSearch:optimistic] mode=standard, ENABLE_TOOL_SEARCH=undefined, result=false
+2026-02-25T08:41:56.708Z [DEBUG] [STARTUP] Running setup()...
+2026-02-25T08:41:56.721Z [DEBUG] Loading skills from: managed=/etc/claude-code/.claude/skills, user=/home/qv/.claude/skills, project=[]
+2026-02-25T08:41:56.731Z [DEBUG] Error log sink initialized
+2026-02-25T08:41:56.756Z [DEBUG] [STARTUP] setup() completed in 48ms
+2026-02-25T08:41:56.756Z [DEBUG] [STARTUP] Loading commands and agents...
+2026-02-25T08:41:56.760Z [DEBUG] [Claude in Chrome] Found chrome profiles: Default, Profile 8
+2026-02-25T08:41:56.761Z [DEBUG] Found 0 plugins (0 enabled, 0 disabled)
+2026-02-25T08:41:56.761Z [DEBUG] getPluginSkills: Processing 0 enabled plugins
+2026-02-25T08:41:56.761Z [DEBUG] Total plugin skills loaded: 0
+2026-02-25T08:41:56.761Z [DEBUG] Total plugin commands loaded: 0
+2026-02-25T08:41:56.761Z [DEBUG] Registered 0 hooks from 0 plugins
+2026-02-25T08:41:56.804Z [DEBUG] Total plugin agents loaded: 0
+2026-02-25T08:41:56.814Z [DEBUG] Writing to temp file: /home/qv/.claude.json.tmp.691691.1772008916814
+2026-02-25T08:41:56.815Z [DEBUG] Preserving file permissions: 100600
+2026-02-25T08:41:56.815Z [DEBUG] Temp file written successfully, size: 58385 bytes
+2026-02-25T08:41:56.815Z [DEBUG] Applied original permissions to temp file
+2026-02-25T08:41:56.815Z [DEBUG] Renaming /home/qv/.claude.json.tmp.691691.1772008916814 to /home/qv/.claude.json
+2026-02-25T08:41:56.815Z [DEBUG] File /home/qv/.claude.json written atomically
+2026-02-25T08:41:56.816Z [DEBUG] Loaded 5 unique skills (5 unconditional, 0 conditional, managed: 0, user: 5, project: 0, additional: 0, legacy commands: 0)
+2026-02-25T08:41:56.816Z [DEBUG] getSkills returning: 5 skill dir commands, 0 plugin skills, 3 bundled skills
+2026-02-25T08:41:56.818Z [DEBUG] [STARTUP] Commands and agents loaded in 62ms
+2026-02-25T08:41:56.825Z [DEBUG] [STARTUP] Running showSetupScreens()...
+2026-02-25T08:41:56.876Z [DEBUG] [Perfetto] initializePerfettoTracing called, env value: undefined
+2026-02-25T08:41:56.876Z [DEBUG] [3P telemetry] isTelemetryEnabled=false (CLAUDE_CODE_ENABLE_TELEMETRY=undefined)
+2026-02-25T08:41:56.878Z [DEBUG] [STARTUP] showSetupScreens() completed in 53ms
+2026-02-25T08:41:56.878Z [DEBUG] [LSP MANAGER] initializeLspServerManager() called
+2026-02-25T08:41:56.879Z [DEBUG] [LSP MANAGER] Created manager instance, state=pending
+2026-02-25T08:41:56.879Z [DEBUG] [LSP MANAGER] Starting async initialization (generation 1)
+2026-02-25T08:41:56.879Z [DEBUG] Total LSP servers loaded: 0
+2026-02-25T08:41:56.879Z [DEBUG] Failed to fetch org fast mode status, defaulting to disabled
+2026-02-25T08:41:56.880Z [DEBUG] [STARTUP] MCP configs loaded in 177ms
+2026-02-25T08:41:56.882Z [DEBUG] [LSP SERVER MANAGER] getAllLspServers returned 0 server(s)
+2026-02-25T08:41:56.882Z [DEBUG] LSP manager initialized with 0 servers
+2026-02-25T08:41:56.883Z [DEBUG] Getting matching hook commands for SessionStart with query: startup
+2026-02-25T08:41:56.883Z [DEBUG] Found 0 hook matchers in settings
+2026-02-25T08:41:56.883Z [DEBUG] Matched 0 unique hooks for query "startup" (0 before deduplication)
+2026-02-25T08:41:56.883Z [DEBUG] installed_plugins.json doesn't exist, returning empty V2 object
+2026-02-25T08:41:56.883Z [DEBUG] Initialized versioned plugins system with 0 plugins
+2026-02-25T08:41:56.883Z [DEBUG] LSP server manager initialized successfully
+2026-02-25T08:41:56.884Z [DEBUG] LSP notification handlers registered successfully for all 0 server(s)
+2026-02-25T08:41:56.886Z [DEBUG] [Reconnection] computeInitialTeamContext: No teammate context set (not a teammate)
+2026-02-25T08:41:56.887Z [DEBUG] Writing to temp file: /home/qv/.claude.json.tmp.691691.1772008916887
+2026-02-25T08:41:56.887Z [DEBUG] Preserving file permissions: 100600
+2026-02-25T08:41:56.888Z [DEBUG] Temp file written successfully, size: 58385 bytes
+2026-02-25T08:41:56.888Z [DEBUG] Applied original permissions to temp file
+2026-02-25T08:41:56.888Z [DEBUG] Renaming /home/qv/.claude.json.tmp.691691.1772008916887 to /home/qv/.claude.json
+2026-02-25T08:41:56.888Z [DEBUG] File /home/qv/.claude.json written atomically
+2026-02-25T08:41:57.045Z [DEBUG] [keybindings] KeybindingSetup initialized with 103 bindings, 0 warnings
+2026-02-25T08:41:57.115Z [DEBUG] [REPL:mount] REPL mounted, disabled=false
+2026-02-25T08:41:57.117Z [DEBUG] Official marketplace auto-install skipped: already_attempted
+2026-02-25T08:41:57.117Z [DEBUG] performStartupChecks called
+2026-02-25T08:41:57.118Z [DEBUG] Starting background plugin installations
+2026-02-25T08:41:57.118Z [DEBUG] performBackgroundPluginInstallations called
+2026-02-25T08:41:57.121Z [DEBUG] No CLAUDE.md/rules files found
+2026-02-25T08:41:57.131Z [DEBUG] Watching for changes in setting files /home/qv/.claude/settings.json...
+2026-02-25T08:41:57.133Z [DEBUG] [FileIndex] getProjectFiles called, respectGitignore=true
+2026-02-25T08:41:57.133Z [DEBUG] [FileIndex] getFilesUsingGit called
+2026-02-25T08:41:57.134Z [DEBUG] AutoUpdaterWrapper: Installation type: npm-global
+2026-02-25T08:41:57.155Z [DEBUG] [claudeai-mcp] Checking gate (cached)...
+2026-02-25T08:41:57.156Z [DEBUG] [claudeai-mcp] Gate returned: true
+2026-02-25T08:41:57.156Z [DEBUG] [claudeai-mcp] No access token
+2026-02-25T08:41:57.189Z [DEBUG] [keybindings] Watching for changes to /home/qv/.claude/keybindings.json
+2026-02-25T08:41:57.190Z [DEBUG] Setting installation status: 0 marketplaces, 0 installable plugins, 0 uninstallable plugins
+2026-02-25T08:41:57.199Z [DEBUG] Ripgrep first use test: PASSED (mode=builtin, path=/home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/vendor/ripgrep/x64-linux/rg)
+2026-02-25T08:41:57.200Z [DEBUG] [FileIndex] git ls-files (tracked) took 52ms
+2026-02-25T08:41:57.208Z [DEBUG] [Claude in Chrome] Found chromium profiles: Default
+2026-02-25T08:41:57.212Z [DEBUG] [FileIndex] git ls-files: 22 tracked files in 79ms
+2026-02-25T08:41:57.223Z [DEBUG] [FileIndex] using git ls-files result (22 files)
+2026-02-25T08:41:57.225Z [DEBUG] Git remote URL: https://quangvan99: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@github.com/quangvan99/nanobot.git
+2026-02-25T08:41:57.225Z [DEBUG] Parsed repository: github.com/quangvan99/nanobot from URL: https://quangvan99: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@github.com/quangvan99/nanobot.git
+2026-02-25T08:41:57.225Z [DEBUG] Path /home/qv/projects/nanobot already tracked for repo quangvan99/nanobot
+2026-02-25T08:41:57.229Z [DEBUG] Watching for changes in skill/command directories: /home/qv/.claude/skills...
+2026-02-25T08:41:57.241Z [DEBUG] Git remote URL: https://quangvan99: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@github.com/quangvan99/nanobot.git
+2026-02-25T08:41:57.241Z [DEBUG] Parsed repository: github.com/quangvan99/nanobot from URL: https://quangvan99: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@github.com/quangvan99/nanobot.git
+2026-02-25T08:41:57.241Z [DEBUG] [Claude in Chrome] Found opera profiles: Default
+2026-02-25T08:41:57.256Z [DEBUG] [FileIndex] background untracked fetch: 0 files
+2026-02-25T08:41:57.257Z [DEBUG] [Claude in Chrome] Extension not found in any browser
+2026-02-25T08:41:57.260Z [DEBUG] Fetching plugin security messages from https://raw.githubusercontent.com/anthropics/claude-plugins-official/refs/heads/security/security.json
+2026-02-25T08:41:57.290Z [DEBUG] [FileIndex] Not in bundled mode, using Fuse.js fallback
+2026-02-25T08:41:57.291Z [DEBUG] [FileIndex] cache refresh completed in 158ms (41 files)
+2026-02-25T08:41:57.530Z [DEBUG] Security messages saved successfully
+2026-02-25T08:41:57.530Z [DEBUG] Loaded plugins - Enabled: 0, Disabled: 0, Commands: 0, Agents: 0, Errors: 0
+2026-02-25T08:41:59.022Z [DEBUG] LSP Diagnostics: getLSPDiagnosticAttachments called
+2026-02-25T08:41:59.023Z [DEBUG] LSP Diagnostics: Checking registry - 0 pending
+2026-02-25T08:41:59.023Z [DEBUG] Hooks: Found 0 total hooks in registry
+2026-02-25T08:41:59.023Z [DEBUG] Hooks: checkForNewResponses returning 0 responses
+2026-02-25T08:41:59.024Z [DEBUG] Sending 3 skills via attachment (initial, 3 total sent)
+2026-02-25T08:41:59.026Z [WARN] [3P telemetry] Event dropped (no event logger initialized): user_prompt
+2026-02-25T08:41:59.028Z [DEBUG] Getting matching hook commands for UserPromptSubmit with query: undefined
+2026-02-25T08:41:59.028Z [DEBUG] Found 0 hook matchers in settings
+2026-02-25T08:41:59.028Z [DEBUG] Matched 0 unique hooks for query "no match query" (0 before deduplication)
+2026-02-25T08:41:59.029Z [DEBUG] FileHistory: Added snapshot for 98da6830-2b17-4582-8e8a-5c7ef4c50b21, tracking 0 files
+2026-02-25T08:41:59.031Z [DEBUG] [useDeferredValue] Messages deferred by 2 (0→2)
+2026-02-25T08:41:59.064Z [DEBUG] Total plugin output styles loaded: 0
+2026-02-25T08:41:59.064Z [DEBUG] Tool search disabled: ToolSearchTool is not available (may have been disallowed via disallowedTools).
+2026-02-25T08:41:59.067Z [DEBUG] [API:request] Creating client, ANTHROPIC_CUSTOM_HEADERS present: false, has Authorization header: false
+2026-02-25T08:41:59.067Z [DEBUG] [API:auth] OAuth token check starting
+2026-02-25T08:41:59.069Z [DEBUG] [API:auth] OAuth token check complete
+2026-02-25T08:41:59.084Z [DEBUG] Writing to temp file: /home/qv/.claude.json.tmp.691691.1772008919084
+2026-02-25T08:41:59.084Z [DEBUG] Preserving file permissions: 100600
+2026-02-25T08:41:59.084Z [DEBUG] Temp file written successfully, size: 58385 bytes
+2026-02-25T08:41:59.084Z [DEBUG] Applied original permissions to temp file
+2026-02-25T08:41:59.084Z [DEBUG] Renaming /home/qv/.claude.json.tmp.691691.1772008919084 to /home/qv/.claude.json
+2026-02-25T08:41:59.084Z [DEBUG] File /home/qv/.claude.json written atomically
+2026-02-25T08:41:59.088Z [DEBUG] autocompact: tokens=351 threshold=167000 effectiveWindow=180000
+2026-02-25T08:41:59.089Z [DEBUG] Tool search disabled: ToolSearchTool is not available (may have been disallowed via disallowedTools).
+2026-02-25T08:41:59.100Z [DEBUG] Writing to temp file: /home/qv/.claude.json.tmp.691691.1772008919100
+2026-02-25T08:41:59.100Z [DEBUG] Preserving file permissions: 100600
+2026-02-25T08:41:59.100Z [DEBUG] Temp file written successfully, size: 58385 bytes
+2026-02-25T08:41:59.100Z [DEBUG] Applied original permissions to temp file
+2026-02-25T08:41:59.100Z [DEBUG] Renaming /home/qv/.claude.json.tmp.691691.1772008919100 to /home/qv/.claude.json
+2026-02-25T08:41:59.100Z [DEBUG] File /home/qv/.claude.json written atomically
+2026-02-25T08:41:59.102Z [DEBUG] [API:request] Creating client, ANTHROPIC_CUSTOM_HEADERS present: false, has Authorization header: false
+2026-02-25T08:41:59.102Z [DEBUG] [API:auth] OAuth token check starting
+2026-02-25T08:41:59.103Z [DEBUG] [API:auth] OAuth token check complete
+2026-02-25T08:41:59.107Z [DEBUG] [useDeferredValue] Messages deferred by 2 (0→2)
+2026-02-25T08:42:01.949Z [DEBUG] Stream started - received first chunk
+2026-02-25T08:42:03.166Z [DEBUG] Getting matching hook commands for Stop with query: undefined
+2026-02-25T08:42:03.166Z [DEBUG] Found 0 hook matchers in settings
+2026-02-25T08:42:03.166Z [DEBUG] Matched 0 unique hooks for query "no match query" (0 before deduplication)
+2026-02-25T08:42:03.168Z [DEBUG] [useDeferredValue] Messages deferred by 1 (2→3)
+2026-02-25T08:42:03.187Z [DEBUG] [useDeferredValue] Messages deferred by 1 (2→3)
+2026-02-25T08:42:03.191Z [DEBUG] Writing to temp file: /home/qv/.claude.json.tmp.691691.1772008923191
+2026-02-25T08:42:03.191Z [DEBUG] Preserving file permissions: 100600
+2026-02-25T08:42:03.191Z [DEBUG] Temp file written successfully, size: 58385 bytes
+2026-02-25T08:42:03.191Z [DEBUG] Applied original permissions to temp file
+2026-02-25T08:42:03.191Z [DEBUG] Renaming /home/qv/.claude.json.tmp.691691.1772008923191 to /home/qv/.claude.json
+2026-02-25T08:42:03.191Z [DEBUG] File /home/qv/.claude.json written atomically
+2026-02-25T08:42:03.194Z [DEBUG] Writing to temp file: /home/qv/.claude.json.tmp.691691.1772008923194
+2026-02-25T08:42:03.195Z [DEBUG] Preserving file permissions: 100600
+2026-02-25T08:42:03.195Z [DEBUG] Temp file written successfully, size: 58385 bytes
+2026-02-25T08:42:03.195Z [DEBUG] Applied original permissions to temp file
+2026-02-25T08:42:03.195Z [DEBUG] Renaming /home/qv/.claude.json.tmp.691691.1772008923194 to /home/qv/.claude.json
+2026-02-25T08:42:03.195Z [DEBUG] File /home/qv/.claude.json written atomically
+2026-02-25T08:42:03.196Z [DEBUG] [useDeferredValue] Messages deferred by 1 (2→3)
+2026-02-25T08:42:03.458Z [DEBUG] Stream started - received first chunk
+2026-02-25T08:42:23.278Z [DEBUG] [useDeferredValue] Messages deferred by 2 (3→5)
+2026-02-25T08:42:23.296Z [DEBUG] AutoUpdaterWrapper: Installation type: npm-global
+2026-02-25T08:42:23.297Z [DEBUG] [useDeferredValue] Messages deferred by 2 (3→5)
+2026-02-25T08:42:23.317Z [DEBUG] [useDeferredValue] Messages deferred by 2 (3→5)
+2026-02-25T08:42:27.032Z [DEBUG] LSP Diagnostics: getLSPDiagnosticAttachments called
+2026-02-25T08:42:27.032Z [DEBUG] LSP Diagnostics: Checking registry - 0 pending
+2026-02-25T08:42:27.032Z [DEBUG] Hooks: Found 0 total hooks in registry
+2026-02-25T08:42:27.032Z [DEBUG] Hooks: checkForNewResponses returning 0 responses
+2026-02-25T08:42:27.033Z [DEBUG] Getting matching hook commands for UserPromptSubmit with query: undefined
+2026-02-25T08:42:27.033Z [DEBUG] Found 0 hook matchers in settings
+2026-02-25T08:42:27.033Z [DEBUG] Matched 0 unique hooks for query "no match query" (0 before deduplication)
+2026-02-25T08:42:27.033Z [DEBUG] FileHistory: Making snapshot for message 6049be0c-dbb1-40f3-b65e-789fa018d203
+2026-02-25T08:42:27.034Z [DEBUG] FileHistory: Added snapshot for 6049be0c-dbb1-40f3-b65e-789fa018d203, tracking 0 files
+2026-02-25T08:42:27.034Z [DEBUG] [useDeferredValue] Messages deferred by 1 (5→6)
+2026-02-25T08:42:27.041Z [DEBUG] Tool search disabled: ToolSearchTool is not available (may have been disallowed via disallowedTools).
+2026-02-25T08:42:27.042Z [DEBUG] [API:request] Creating client, ANTHROPIC_CUSTOM_HEADERS present: false, has Authorization header: false
+2026-02-25T08:42:27.042Z [DEBUG] [API:auth] OAuth token check starting
+2026-02-25T08:42:27.043Z [DEBUG] [API:auth] OAuth token check complete
+2026-02-25T08:42:27.045Z [DEBUG] Writing to temp file: /home/qv/.claude.json.tmp.691691.1772008947045
+2026-02-25T08:42:27.045Z [DEBUG] Preserving file permissions: 100600
+2026-02-25T08:42:27.045Z [DEBUG] Temp file written successfully, size: 58385 bytes
+2026-02-25T08:42:27.045Z [DEBUG] Applied original permissions to temp file
+2026-02-25T08:42:27.045Z [DEBUG] Renaming /home/qv/.claude.json.tmp.691691.1772008947045 to /home/qv/.claude.json
+2026-02-25T08:42:27.045Z [DEBUG] File /home/qv/.claude.json written atomically
+2026-02-25T08:42:27.047Z [DEBUG] autocompact: tokens=19 threshold=167000 effectiveWindow=180000
+2026-02-25T08:42:27.050Z [DEBUG] Tool search disabled: ToolSearchTool is not available (may have been disallowed via disallowedTools).
+2026-02-25T08:42:27.054Z [DEBUG] Writing to temp file: /home/qv/.claude.json.tmp.691691.1772008947054
+2026-02-25T08:42:27.054Z [DEBUG] Preserving file permissions: 100600
+2026-02-25T08:42:27.054Z [DEBUG] Temp file written successfully, size: 58385 bytes
+2026-02-25T08:42:27.054Z [DEBUG] Applied original permissions to temp file
+2026-02-25T08:42:27.054Z [DEBUG] Renaming /home/qv/.claude.json.tmp.691691.1772008947054 to /home/qv/.claude.json
+2026-02-25T08:42:27.055Z [DEBUG] File /home/qv/.claude.json written atomically
+2026-02-25T08:42:27.057Z [DEBUG] [API:request] Creating client, ANTHROPIC_CUSTOM_HEADERS present: false, has Authorization header: false
+2026-02-25T08:42:27.057Z [DEBUG] [API:auth] OAuth token check starting
+2026-02-25T08:42:27.057Z [DEBUG] [API:auth] OAuth token check complete
+2026-02-25T08:42:27.061Z [DEBUG] [useDeferredValue] Messages deferred by 1 (5→6)
+2026-02-25T08:42:29.831Z [DEBUG] Stream started - received first chunk
+2026-02-25T08:42:31.398Z [DEBUG] Stream started - received first chunk
+2026-02-25T08:42:32.007Z [DEBUG] Getting matching hook commands for Stop with query: undefined
+2026-02-25T08:42:32.007Z [DEBUG] Found 0 hook matchers in settings
+2026-02-25T08:42:32.007Z [DEBUG] Matched 0 unique hooks for query "no match query" (0 before deduplication)
+2026-02-25T08:42:32.008Z [DEBUG] [useDeferredValue] Messages deferred by 1 (6→7)
+2026-02-25T08:42:32.030Z [DEBUG] [useDeferredValue] Messages deferred by 1 (6→7)
+2026-02-25T08:42:48.924Z [DEBUG] [onCancel] focusedInputDialog=undefined streamMode=tool-use

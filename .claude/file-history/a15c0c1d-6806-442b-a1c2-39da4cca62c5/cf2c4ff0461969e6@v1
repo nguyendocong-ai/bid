@@ -1,0 +1,121 @@
+Dưới đây là các bản vẽ ASCII Wireframe mô tả trực quan luồng di chuyển của dữ liệu (Data Flow) giữa RAM (CPU) và VRAM (GPU) qua cổng PCIe trong 3 kịch bản kiến trúc mà chúng ta đã phân tích.
+
+
+
+### Kịch bản 1: Xử lý truyền thống (CPU Giải mã $\rightarrow$ GPU chạy AI)
+Đây là cách viết code C++ bằng OpenCV cơ bản. CPU gánh việc nặng nhất (giải mã), sau đó toàn bộ cục dữ liệu khổng lồ phải nhồi nhét qua khe PCIe.
+
+```text
+       [ CAMERA IP / Ổ CỨNG ]
+                 |
+                 | (Video nén H264: ~5 MB/s)
+                 v
++-------------------------------------------------+
+|                    SYSTEM RAM                   |
+|                                                 |
+|  [ Bộ đệm Video Nén ]                           |
+|         |                                       |
+|         | (CPU Giải mã - Load 100%)             |
+|         v                                       |
+|  [ KHUNG HÌNH THÔ (6.22 MB) ]                   |
+|         |                                       |
++---------|---------------------------------------+
+          |
+==========|========================================  <-- BUS PCIe: Bị nghẽn!
+          | (Tải lên: ~1.86 GB/s cho 10 camera)          (Bottleneck)
+          v
++-------------------------------------------------+
+|                     GPU VRAM                    |
+|                                                 |
+|  [ KHUNG HÌNH THÔ (6.22 MB) ]                   |
+|         |                                       |
+|         | (GPU Cores chạy AI)                   |
+|         v                                       |
+|  [ Kết quả (Tọa độ, BBox) ]                     |
++-------------------------------------------------+
+```
+
+---
+
+### Kịch bản 2: Hiệu ứng Boomerang (GPU Giải mã $\rightarrow$ RAM CPU $\rightarrow$ GPU chạy AI)
+Đây là lỗi kiến trúc phổ biến nhất khi dùng FFmpeg giải mã bằng phần cứng nhưng không chia sẻ được bộ nhớ (Zero-copy) với framework AI (như PyTorch/TensorRT). Băng thông PCIe phải chịu tải gấp đôi!
+
+```text
+       [ CAMERA IP / Ổ CỨNG ]
+                 |
+                 | (Video nén: ~5 MB/s)
+                 v
++-------------------------------------------------+
+|                    SYSTEM RAM                   |
+|                                                 |
+|  [ Bộ đệm Video Nén ]----------------+          |
+|                                      |          |
+|  [ KHUNG HÌNH THÔ (cv::Mat) ]<---+   |          |
+|         |                        |   |          |
+|         | (Đẩy vào AI)           |   |          |
+|         v                        |   |          |
+|  [ KHUNG HÌNH THÔ (Tensor)  ]----+---|---+      |
++---------|------------------------|---|---|------+
+          |                        |   |   |
+==========|========================|===|===|=======  <-- BUS PCIe: Sụp đổ!
+  (Tải lên: ~1.86 GB/s)            |   |   |             (Gánh ~3.7 GB/s)
+          |    (Kéo về: ~1.86 GB/s)|   |   | 
+          v                        |   v   |
++----------------------------------|---|---|------+
+|                     GPU VRAM     |   |   |      |
+|                                  |   |   |      |
+|  [ KHUNG HÌNH THÔ (Sau giải mã)]-+   |   |      |
+|                                      |   |      |
+|  [ KHUNG HÌNH THÔ (Nhận từ CPU)]<----+   |      |
+|         |                                |      |
+|         | (GPU Cores chạy AI)            |      |
+|         v                                |      |
+|  [ Kết quả (Tọa độ, BBox) ]--------------+      |
++-------------------------------------------------+
+```
+
+---
+
+### Kịch bản 3: Tối ưu kiến trúc Zero-copy (DeepStream / DL Streamer)
+Sử dụng **DMA-BUF** hoặc **NVMM**. Dữ liệu thô hoàn toàn nằm yên trên VRAM. PCIe gần như rảnh rỗi tuyệt đối.
+
+```text
+       [ CAMERA IP / Ổ CỨNG ]
+                 |
+                 | (Video nén: ~5 MB/s)
+                 v
++-------------------------------------------------+
+|                    SYSTEM RAM                   |
+|                                                 |
+|  [ Bộ đệm Video Nén ]----------------+          |
+|                                      |          |
+|  [ CON TRỎ DMA-BUF / NVMM ]<---------|---+      | 
+|  (Chỉ chứa mã số, ko có pixel)       |   |      |
+|                                      |   |      |
+|  [ Kết quả (Metadata AI)  ]<---------|---|---+  |
++--------------------------------------|---|---|--+
+                                       |   |   |
+=======================================|===|===|===  <-- BUS PCIe: Rảnh rỗi!
+          (Tải lên: ~5 MB/s)           |   |   |         (Chỉ truyền con trỏ 
+          (Kéo về: Vài KB Metadata)    |   |   |          và bitstream)
+                                       v   |   |
++------------------------------------------|---|--+
+|                     GPU VRAM             |   |  |
+|                                          |   |  |
+|  [ KHUNG HÌNH THÔ (NVDEC giải mã) ]------+   |  |
+|         |                                    |  |
+|         | (GPU tự truyền con trỏ nội bộ)     |  |
+|         | (ZERO-COPY THỰC SỰ)                |  |
+|         v                                    |  |
+|  [ KHUNG HÌNH THÔ (TensorRT đọc)  ]          |  |
+|         |                                    |  |
+|         | (GPU Cores chạy AI)                |  |
+|         v                                    |  |
+|  [ Kết quả (Tọa độ, BBox) ]------------------+  |
++-------------------------------------------------+
+```
+
+### Điểm nhấn quan trọng từ Wireframe:
+Bạn có thể thấy rõ ở **Kịch bản 3**, đường đi qua cổng PCIe (đường gạch kép `===`) hoàn toàn không có sự xuất hiện của khối `[ KHUNG HÌNH THÔ ]`. CPU chỉ đóng vai trò phân phối luồng mạng và nhận kết quả văn bản cuối cùng. Đây chính là "chén thánh" của các kỹ sư lập trình Video/AI hiệu năng cao.
+
+Với việc nắm rõ luồng dữ liệu này, bạn đã có đủ tư duy kiến trúc để thiết kế bất kỳ hệ thống AI Camera nào. Bạn có muốn đi tiếp vào một bài toán thực tế: Phác thảo thiết kế hệ thống C++ (Software Architecture) xử lý kịch bản số 3 này không?

@@ -1,0 +1,8 @@
+{
+  "id": "10",
+  "subject": "Fix session1: ClassCard và API response không match - class card không hiển thị khi API mock trả về data",
+  "description": "TC-03-001 FAIL: cards=0. Test mock /api/student/classes nhưng frontend gọi /api/v1/student/classes. Khi API mock không match, mock data không trả về nên frontend dùng mock data (MOCK_MY_CLASSES). Nhưng test check text=Toán 12A không thấy. Cần fix selectors và API path.",
+  "status": "pending",
+  "blocks": [],
+  "blockedBy": []
+}

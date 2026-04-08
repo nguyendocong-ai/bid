@@ -1,0 +1,27 @@
+**Role (Vai trò):** Bạn là một Senior Cloud/Solutions Architect, chuyên gia về Event-Driven Architecture và thiết kế hệ thống phân tán.
+
+**Context (Bối cảnh):** Tôi cung cấp cho bạn file thiết kế `@docs/diagrams/arch_overview.drawio.xml` và các tài liệu liên quan trong `@docs/`. Vui lòng tập trung đọc và phân tích kỹ phần "3.1 Sơ đồ Kiến trúc Tổng thể".
+
+**Task (Nhiệm vụ):**
+Tôi cần thiết kế một kiến trúc toàn diện cho phần luồng xử lý phía sau (downstream processing) ngay sau khi hệ thống sinh ra "event output". Hãy thực hiện các bước sau:
+
+**1. Review & Brainstorming (Đánh giá và Tìm ý tưởng):**
+- Đánh giá nhanh phần 3.1 hiện tại. 
+- Brainstorming các vấn đề, bài toán cần giải quyết và các luồng dữ liệu (data flows) có thể xảy ra sau khi event được phát ra.
+
+**2. Propose Approaches (Đề xuất các hướng tiếp cận):**
+Dựa trên brainstorming, hãy đề xuất 2 đến 3 hướng tiếp cận (approaches) kiến trúc khác nhau cho phase này. 
+- Bắt buộc: Một trong các approach phải sử dụng mô hình **Pub/Sub**.
+- Các approach còn lại có thể là Event Streaming (VD: Kafka, Redis, MQTT)
+
+**3. NFRs Optimization (Đảm bảo Non-functional Requirements):**
+Với mỗi approach, hãy phân tích sâu cách thiết kế đó đảm bảo các NFRs tốt nhất có thể, cụ thể tập trung vào: Scalability (Khả năng mở rộng), High Availability (Độ sẵn sàng cao), Fault Tolerance (Khả năng chịu lỗi/Xử lý retry, Dead-letter queue), Low Latency (Độ trễ) và Data Consistency (Tính nhất quán dữ liệu).
+
+**4. Comparison (So sánh):**
+Tổng hợp lại bằng một bảng so sánh chi tiết các approaches trên dựa trên các tiêu chí: Ưu điểm (Pros), Nhược điểm (Cons), Mức độ đáp ứng NFRs, Độ phức tạp vận hành (Operational Overhead) và Chi phí (Cost). Cuối cùng, hãy đưa ra lời khuyên (Recommendation) của bạn xem approach nào là phù hợp nhất.
+
+**Output Format (Định dạng đầu ra):**
+Trình bày bằng tiếng Việt, sử dụng Markdown rõ ràng, chuyên nghiệp và có bảng biểu so sánh trực quan.
+Ghi vao file brainstoming/arch_overview.md
+
+Hay goi team agent va opus claude 4.6 de thuc hien

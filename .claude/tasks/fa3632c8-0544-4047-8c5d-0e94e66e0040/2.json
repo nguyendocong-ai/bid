@@ -1,0 +1,9 @@
+{
+  "id": "2",
+  "subject": "Đọc nội dung file hiện tại",
+  "description": "Đọc nội dung 3 file cần sửa: 07-cost-estimate.md, 05-infrastructure.md, index.md",
+  "activeForm": "Đang đọc file hiện tại",
+  "status": "completed",
+  "blocks": [],
+  "blockedBy": []
+}

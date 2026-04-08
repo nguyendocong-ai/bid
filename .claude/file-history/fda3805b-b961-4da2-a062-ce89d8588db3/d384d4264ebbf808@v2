@@ -1,0 +1,75 @@
+# Quy trình Implement Frontend — End to End
+
+---
+
+## Sơ đồ tổng thể
+
+```
+[Tài liệu dự án]
+      │
+      ▼
+BƯỚC 1 — CHUẨN BỊ          Làm 1 lần duy nhất
+  Điền project.md
+  Khởi tạo core/
+      │
+      ▼
+BƯỚC 2 — SINH TÀI LIỆU     Làm 1 lần cho mỗi module
+  AI đọc đặc tả nghiệp vụ
+  Sinh ra phase files
+      │
+      ▼
+BƯỚC 3 — BA REVIEW          BA đọc, chỉnh sửa phase files
+  BA kiểm tra đúng nghiệp vụ chưa
+  BA bổ sung / sửa nội dung
+  BA ký duyệt
+      │
+      ▼
+BƯỚC 4 — AI CODE            AI code từng role song song
+  Agent Data  → hooks/
+  Agent UI    → pages/ + components/
+      │
+      ▼
+BƯỚC 5 — BA CHECK CODE      BA chạy thử, kiểm tra kết quả
+  Đúng → chuyển module tiếp theo
+  Sai  → tạo change request
+      │
+      ├── có change request ──► BƯỚC 6 — XỬ LÝ CHANGE REQUEST
+      │                               AI sửa theo yêu cầu
+      │                               BA check lại
+      │                               ◄── lặp đến khi pass
+      │
+      ▼
+  [Module tiếp theo] ──► quay lại BƯỚC 2
+      │
+      ▼
+  Tất cả module xong
+      │
+      ▼
+BƯỚC 7 — KẾT NỐI API       Khi API thật sẵn sàng
+  Thay mock bằng API thật từng module
+```
+
+---
+
+## Danh sách file hướng dẫn chi tiết
+
+```
+step-01-chuan-bi.md          Bước 1 — Chuẩn bị dự án
+step-02-sinh-tai-lieu.md     Bước 2 — Sinh phase files từ đặc tả
+step-03-ba-review.md         Bước 3 — BA review và chỉnh sửa
+step-04-ai-code.md           Bước 4 — AI code theo module + role
+step-05-ba-check-code.md     Bước 5 — BA kiểm tra kết quả
+step-06-change-request.md    Bước 6 — Xử lý yêu cầu sửa đổi
+step-07-ket-noi-api.md       Bước 7 — Chuyển sang API thật
+```
+
+---
+
+## Nguyên tắc xuyên suốt
+
+```
+1. BA là người duy nhất quyết định "đúng" hay "sai" về nghiệp vụ
+2. AI không được tự phán đoán nghiệp vụ — chỉ làm theo spec đã được BA duyệt
+3. Mỗi module hoàn chỉnh trước khi bắt đầu module tiếp theo
+4. Phase files là nguồn sự thật — mọi thay đổi phải cập nhật phase files trước
+```

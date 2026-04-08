@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+# Export PNG (dùng bởi Pandoc khi build DOCX)
+xvfb-run -a drawio -x -f png -o docs/png/ docs/diagrams/
+# Export SVG (vector — nhúng vào DOCX để ảnh sắc nét)
+mkdir -p docs/svg
+xvfb-run -a drawio -x -f svg --embed-svg-images -o docs/svg/ docs/diagrams/

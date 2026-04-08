@@ -1,0 +1,27 @@
+# VMS AI-Powered Surveillance System — Technical Proposal
+
+| Hạng mục | Nội dung |
+|----------|----------|
+| Phiên bản | 2.0 |
+| Ngày | 20-03-2026 |
+| Khách hàng | KEFICO-HYUNDAI |
+| Phân loại | Tài liệu kỹ thuật nội bộ |
+| Mô tả | Đề xuất kỹ thuật toàn diện cho dự án **VMS AI-Powered Surveillance System — Phase 1**, triển khai phân tích video thông minh trên 20 camera outdoor tại nhà máy KEFICO-HYUNDAI. Nội dung bao gồm phân tích hiện trạng, kiến trúc hệ thống, kế hoạch triển khai, ước tính chi phí và đánh giá rủi ro. |
+
+---
+
+## Mục lục
+
+| Chương | File | Nội dung |
+|--------|------|---------|
+| 00 | [Executive Summary](00-executive-summary.md) | Tóm tắt điều hành — vấn đề, giải pháp, KPI, timeline |
+| 01 | [Problem Analysis](01-problem-analysis.md) | Phân tích hiện trạng, pain points, scope Phase 1 |
+| 01b | [Detailed Requirements](01b-requirements.md) | Yêu cầu chi tiết: 12 FR, NFR, open QA |
+| 02 | [System Architecture](02-system-architecture.md) | Kiến trúc tổng thể, AI pipeline Zero-Copy, capacity planning |
+| 03 | [Backend Core](03-backend-core.md) | VMS Core engine, DeepStream pipeline, REST API, AI models |
+| 04 | [Web & Integration](04-web-integration.md) | Dashboard, Zone Config, API Gateway, WebSocket |
+| 05 | [Infrastructure](05-infrastructure.md) | Hardware specs, network, benchmark |
+| 06 | [Deployment Plan](06-deployment-plan.md) | Lộ trình 10 tuần, deliverables từng giai đoạn |
+| 07 | [Cost Estimate](07-cost-estimate.md) | Ước tính chi phí, phương án mua/thuê |
+| 08 | [Risk & Limitations](08-risk-limitations.md) | Risk register, known limitations, scale-out roadmap |
+

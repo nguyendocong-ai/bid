@@ -1,0 +1,186 @@
+#!/usr/bin/env python3
+"""
+Network Speed Checker
+Kiểm tra tốc độ & thông tin card mạng
+"""
+
+import os
+import time
+import psutil
+
+# ── màu ANSI ──────────────────────────────────────────────
+RESET  = "\033[0m"
+BOLD   = "\033[1m"
+CYAN   = "\033[96m"
+GREEN  = "\033[92m"
+YELLOW = "\033[93m"
+RED    = "\033[91m"
+DIM    = "\033[2m"
+WHITE  = "\033[97m"
+
+# ── helpers ───────────────────────────────────────────────
+def fmt_speed(mbps: float) -> str:
+    if mbps <= 0:
+        return f"{DIM}N/A{RESET}"
+    if mbps >= 1000:
+        return f"{GREEN}{mbps/1000:.0f} Gbps{RESET}"
+    return f"{YELLOW}{mbps:.0f} Mbps{RESET}"
+
+def fmt_bytes(bps: float) -> str:
+    """bytes/s → human readable"""
+    for unit in ("B/s", "KB/s", "MB/s", "GB/s"):
+        if abs(bps) < 1024:
+            return f"{bps:6.1f} {unit}"
+        bps /= 1024
+    return f"{bps:.1f} TB/s"
+
+def read_sys(path: str) -> str:
+    try:
+        with open(path) as f:
+            return f.read().strip()
+    except Exception:
+        return ""
+
+def get_link_speed(iface: str) -> int:
+    """Đọc tốc độ link từ /sys/class/net (Mbps)"""
+    val = read_sys(f"/sys/class/net/{iface}/speed")
+    try:
+        return int(val)
+    except ValueError:
+        return -1
+
+def get_duplex(iface: str) -> str:
+    val = read_sys(f"/sys/class/net/{iface}/duplex")
+    return val.capitalize() if val else "?"
+
+def get_operstate(iface: str) -> str:
+    return read_sys(f"/sys/class/net/{iface}/operstate") or "unknown"
+
+def state_color(state: str) -> str:
+    return GREEN if state == "up" else (RED if state == "down" else DIM)
+
+def is_virtual(iface: str) -> bool:
+    return any(iface.startswith(p) for p in ("lo", "veth", "br-", "docker", "virbr", "tun", "tap"))
+
+# ── live throughput (1 giây snapshot) ────────────────────
+def live_throughput(interval: float = 1.0) -> dict[str, tuple[float, float]]:
+    before = psutil.net_io_counters(pernic=True)
+    time.sleep(interval)
+    after  = psutil.net_io_counters(pernic=True)
+
+    result = {}
+    for iface in before:
+        if iface not in after:
+            continue
+        rx = (after[iface].bytes_recv - before[iface].bytes_recv) / interval
+        tx = (after[iface].bytes_sent - before[iface].bytes_sent) / interval
+        result[iface] = (rx, tx)
+    return result
+
+# ── main ──────────────────────────────────────────────────
+def main():
+    print(f"\n{BOLD}{CYAN}{'═'*62}{RESET}")
+    print(f"{BOLD}{CYAN}   🌐  Network Interface Checker{RESET}")
+    print(f"{BOLD}{CYAN}{'═'*62}{RESET}")
+
+    # ── thống kê tổng toàn máy ──
+    total = psutil.net_io_counters()
+    print(f"\n{BOLD}📦 Tổng lưu lượng từ lúc boot:{RESET}")
+    print(f"   ↓ Received : {total.bytes_recv / 1e9:>8.2f} GB  "
+          f"({total.packets_recv:,} packets)")
+    print(f"   ↑ Sent     : {total.bytes_sent / 1e9:>8.2f} GB  "
+          f"({total.packets_sent:,} packets)")
+
+    # ── đo throughput thực tế ──
+    print(f"\n{DIM}⏱  Đang đo throughput thực tế (1 giây)...{RESET}", end="", flush=True)
+    throughput = live_throughput(1.0)
+    print(f"\r{' '*50}\r", end="")
+
+    # ── thông tin từng interface ──
+    addrs    = psutil.net_if_addrs()
+    stats    = psutil.net_if_stats()
+    counters = psutil.net_io_counters(pernic=True)
+
+    real_ifaces = []
+    virt_ifaces = []
+
+    for iface in stats:
+        (virt_ifaces if is_virtual(iface) else real_ifaces).append(iface)
+
+    def print_iface(iface: str):
+        st       = stats[iface]
+        state    = get_operstate(iface)
+        sc       = state_color(state)
+        lspeed   = get_link_speed(iface)
+        duplex   = get_duplex(iface)
+        rx, tx   = throughput.get(iface, (0.0, 0.0))
+        ctr      = counters.get(iface)
+
+        # tên + trạng thái
+        print(f"\n  {BOLD}{WHITE}{iface:<16}{RESET}"
+              f"[{sc}{state.upper():^6}{RESET}]", end="")
+
+        # tốc độ link
+        if lspeed > 0:
+            print(f"  Link: {fmt_speed(lspeed)}", end="")
+            max_mbs = lspeed / 8
+            print(f"  {DIM}(max ~{max_mbs:.0f} MB/s){RESET}", end="")
+        print()
+
+        # địa chỉ IP
+        ips = [a for a in addrs.get(iface, [])
+               if a.family.name in ("AF_INET", "AF_INET6")]
+        for a in ips:
+            print(f"  {'':16}  IP : {CYAN}{a.address}{RESET}")
+
+        # duplex / MTU
+        print(f"  {'':16}  Duplex: {duplex}  │  MTU: {st.mtu}")
+
+        # throughput live
+        print(f"  {'':16}  ↓ RX: {GREEN}{fmt_bytes(rx)}{RESET}"
+              f"   ↑ TX: {YELLOW}{fmt_bytes(tx)}{RESET}")
+
+        # tổng bytes
+        if ctr:
+            err = ctr.errin + ctr.errout
+            drp = ctr.dropin + ctr.dropout
+            print(f"  {'':16}  Total ↓ {ctr.bytes_recv/1e6:,.1f} MB"
+                  f"  ↑ {ctr.bytes_sent/1e6:,.1f} MB"
+                  f"  {RED if err else DIM}Err:{err} Drop:{drp}{RESET}")
+
+    print(f"\n{BOLD}{'─'*62}")
+    print(f"🖧  Physical / VPN interfaces ({len(real_ifaces)}){RESET}")
+    print(f"{'─'*62}")
+    for iface in sorted(real_ifaces):
+        print_iface(iface)
+
+    if virt_ifaces:
+        print(f"\n{BOLD}{DIM}{'─'*62}")
+        print(f"🐳  Virtual interfaces (Docker/bridge/loopback) — {len(virt_ifaces)} iface(s){RESET}")
+        print(f"{DIM}{'─'*62}{RESET}")
+        for iface in sorted(virt_ifaces):
+            print_iface(iface)
+
+    # ── tóm tắt ──
+    print(f"\n{BOLD}{CYAN}{'═'*62}{RESET}")
+    print(f"{BOLD}📋  Tóm tắt:{RESET}")
+    for iface in sorted(real_ifaces):
+        lspeed = get_link_speed(iface)
+        state  = get_operstate(iface)
+        sc     = state_color(state)
+        rx, tx = throughput.get(iface, (0.0, 0.0))
+        tag = ""
+        if lspeed == 100:
+            tag = f"  {RED}⚠ Chỉ 100Mbps — cân nhắc nâng lên 1Gbps{RESET}"
+        elif lspeed >= 1000:
+            tag = f"  {GREEN}✓ Gigabit OK{RESET}"
+        print(f"  {WHITE}{iface:<14}{RESET} [{sc}{state:^6}{RESET}]"
+              f"  {fmt_speed(lspeed)}{tag}")
+        if rx > 0 or tx > 0:
+            print(f"  {'':14}   Live ↓{fmt_bytes(rx)}  ↑{fmt_bytes(tx)}")
+
+    print(f"{BOLD}{CYAN}{'═'*62}{RESET}\n")
+
+
+if __name__ == "__main__":
+    main()

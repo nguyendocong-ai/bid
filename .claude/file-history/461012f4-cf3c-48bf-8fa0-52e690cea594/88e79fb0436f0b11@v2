@@ -1,0 +1,167 @@
+# 6. INFRASTRUCTURE & HARDWARE PLANNING
+
+---
+
+## 6.1. Cấu hình Server AI đề xuất
+
+### 6.1.1. Bảng cấu hình chi tiết
+
+| Thành phần | Đề xuất | Thông số | Justification |
+|---|---|---|---|
+| **CPU** | Intel Core i7-13700K | 16 cores (8P+8E), 24 threads, 5.4 GHz boost | CPU **không** xử lý AI inference — chỉ điều phối pipeline DeepStream, quản lý network I/O, chạy API server. DeepStream zero-copy: CPU load chỉ 5–10%. i7 thừa sức cho vai trò orchestrator |
+| **GPU** | NVIDIA RTX A4000 16GB | 6144 CUDA cores, 192 Tensor cores, 16GB GDDR6, 448 GB/s bandwidth, NVDEC (2 engines) | **Professional-grade**: thiết kế cho workstation và môi trường 24/7. **TDP 140W**: hiệu năng cao, PSU 650W+ xử lý dễ dàng. **NVDEC hardware decoder**: giải mã 20+ luồng H.265 đồng thời. **TensorRT optimized**: inference FP16/INT8 cực nhanh |
+| **RAM** | 32GB DDR4-3200 | Dual-channel, ECC optional | DeepStream pipeline: ~4GB. OS + Docker containers: ~4GB. PostgreSQL + Redis: ~2GB. Buffer & overhead: ~6GB. **Tổng ước tính: ~16GB sử dụng, 32GB cho headroom 2×** |
+| **Storage (OS)** | SSD NVMe 512GB | Samsung 980 PRO hoặc tương đương | OS Ubuntu 22.04 + Docker images + logs. SSD cho tốc độ boot và I/O nhanh |
+| **Storage (Video)** | HDD 4TB × 2 (RAID 1) | WD Red Plus 4TB NAS (WD40EFPX) | Lưu trữ video event-based recording. RAID 1 bảo vệ dữ liệu khi 1 ổ hỏng. Xem tính toán dung lượng mục 6.3 |
+| **Network** | Intel I225-V 2.5GbE (onboard) | 2.5 Gbps, hỗ trợ VLAN | Đủ bandwidth cho 20 camera + web clients. **Lưu ý**: Switch hiện tại negotiate 100Mbps — đủ cho Phase 1, cần nâng lên 1GbE trước Phase 2 |
+| **PSU** | 750W 80+ Gold | Seasonic / Corsair | Server tiêu thụ ước tính: CPU ~125W + GPU 140W + RAM/SSD/HDD ~50W + fans ~30W ≈ **345W peak**. PSU 750W cho hiệu suất tối ưu ở 45–50% tải |
+| **Case** | Tower workstation hoặc 4U rackmount | Thông gió tốt, lọc bụi | Đặt trong phòng server có điều hòa |
+
+---
+
+## 6.2. Network Bandwidth Calculation
+
+### 6.2.1. Bảng tính bandwidth theo chất lượng video
+
+| Chất lượng | Codec | Bitrate/camera | Max cameras @ 100 Mbps | Max cameras @ 1 Gbps |
+|---|---|---|---|---|
+| SD 480p | H.264 | 0.5 Mbps | **185 cam** | **1,850 cam** |
+| HD 720p | H.264 | 1 Mbps | **92 cam** | **925 cam** |
+| FHD 1080p | H.264 | 2 Mbps | **46 cam** | **463 cam** |
+| **FHD 1080p** | **H.265 (HEVC)** | **1 Mbps** | **92 cam** | **925 cam** |
+| FHD 1080p | H.265 | 2 Mbps | 46 cam | 463 cam |
+| 4K 2160p | H.265 | 4 Mbps | 23 cam | 231 cam |
+
+> **Công thức**: Max cameras = (Link speed × 0.925 overhead) ÷ Bitrate per camera
+> Hệ số 0.925 tính cho Ethernet frame overhead, TCP/IP headers, và RTSP protocol overhead.
+
+### 6.2.2. Phase 1 — 20 Camera H.265 1Mbps
+
+```
+Bandwidth cần thiết:
+ 20 cameras × 1 Mbps = 20 Mbps (inbound RTSP)
+
+Bandwidth khả dụng hiện tại:
+ Switch negotiate 100 Mbps → usable ~92.5 Mbps
+
+Tỉ lệ sử dụng:
+ 20 Mbps ÷ 92.5 Mbps = 21.6% Thoải mái
+
+Bandwidth bổ sung (outbound):
+ + WebRTC/HLS re-stream: ~20 Mbps (cho 5 viewer đồng thời)
+ + API traffic: ~2 Mbps
+ + Monitoring: ~1 Mbps
+ ─────────────────────
+ Tổng: ~43 Mbps / 92.5 Mbps = 46.5% Vẫn đủ
+```
+
+**Kết luận Phase 1**: Link 100 Mbps **đủ** cho 20 camera H.265 + web dashboard + monitoring.
+
+### 6.2.3. Khuyến nghị nâng cấp
+
+| Kịch bản | Bandwidth cần | 100 Mbps | 1 Gbps |
+|---|---|---|---|
+| Phase 1: 20 cam outdoor | ~43 Mbps | Đủ | Thừa |
+| Phase 2: +30 cam indoor | ~93 Mbps | Sát giới hạn | Đủ |
+| Phase 3: 100 cam tổng | ~200 Mbps | Không đủ | Đủ |
+| Full: 360 cam (toàn nhà máy) | ~720 Mbps | | Cần 10GbE |
+
+> **Khuyến nghị**: Nâng switch từ 100Mbps lên **Gigabit (1GbE)** ngay từ đầu để future-proof cho Phase 2/3. Chi phí switch Gigabit managed 24-port: ~$200–500 — rất thấp so với tổng dự án.
+
+---
+
+## 6.3. Storage Calculation
+
+> Chưa phát triển — Sẽ được tính toán chi tiết sau khi xác nhận yêu cầu lưu trữ thực tế (event-based vs continuous recording).
+
+---
+
+## 6.4. GPU Performance Breakdown
+
+### 6.4.1. RTX A4000 — Thông số kỹ thuật
+
+| Thông số | Giá trị |
+|---|---|
+| Kiến trúc | Ampere (GA104) |
+| CUDA Cores | 6,144 |
+| Tensor Cores | 192 (3rd gen) |
+| VRAM | 16 GB GDDR6 |
+| Memory Bandwidth | 448 GB/s |
+| FP16 Performance | ~31.2 TFLOPS |
+| FP32 Performance | ~19.2 TFLOPS |
+| NVDEC Engines | 2 (hỗ trợ H.264, H.265, VP9) |
+| Max decode streams (H.265 1080p) | ~32 streams (per NVDEC engine: ~16) |
+| TDP | 140W |
+| Form factor | Single-slot, professional cooling |
+| PCIe | Gen 4.0 x16 |
+
+### 6.4.2. VRAM Usage Estimate
+
+| Model / Component | VRAM ước tính | Ghi chú |
+|---|---|---|
+| YOLOv8-L (Person/Vehicle detection) | ~2.0 GB | TensorRT INT8, batch size 4 |
+| Fire/Smoke detection (custom CNN) | ~1.5 GB | TensorRT FP16 |
+| Crowd counting (CSRNet) | ~1.0 GB | TensorRT FP16 |
+| Object tracker (ByteTrack) | ~0.5 GB | Chủ yếu CPU-based, buffer trên GPU |
+| DeepStream pipeline buffers | ~3.0 GB | 20 streams × NVDEC decode buffers + mux |
+| Secondary classifiers (open trunk, etc.) | ~1.5 GB | TensorRT INT8 |
+| **Tổng sử dụng** | **~9.5 GB** | |
+| **Headroom** | **~6.5 GB** | 40.6% free — đủ cho thêm model hoặc tăng batch |
+
+### 6.4.3. Benchmark thực tế
+
+| Metric | Kết quả test | Ghi chú |
+|---|---|---|
+| Số camera đã test thành công | **25+ streams** | FHD H.265, DeepStream pipeline |
+| Mục tiêu Phase 1 | **20 streams** | = 80% tải đã test → margin an toàn |
+| FPS per stream | 25–30 FPS | Real-time inference |
+| Inference latency (end-to-end) | 30–50 ms | Từ frame decode → detection result |
+| GPU utilization @ 20 cam | ~70–80% | Còn headroom cho burst |
+| CPU utilization @ 20 cam | ~8–12% | DeepStream zero-copy, CPU rảnh |
+| VRAM peak usage @ 20 cam | ~10 GB / 16 GB | 62.5% sử dụng |
+
+> **Kết luận**: RTX A4000 xử lý thoải mái 20 camera FHD với 6 model AI đồng thời. Headroom ~20–30% đủ cho việc thêm model mới hoặc tối ưu thêm.
+
+---
+
+## 6.5. OS & Software Prerequisites
+
+### 6.5.1. Hệ điều hành
+
+| Thành phần | Phiên bản | Ghi chú |
+|---|---|---|
+| **OS** | Ubuntu 22.04 LTS (Jammy Jellyfish) | LTS support đến tháng 4/2027, ESM đến 2032 |
+| **Kernel** | 5.15+ (default) hoặc HWE 6.x | HWE kernel cho driver mới hơn |
+
+### 6.5.2. NVIDIA Stack
+
+| Thành phần | Phiên bản | Mục đích |
+|---|---|---|
+| **NVIDIA Driver** | 560+ (Studio/Professional Driver) | GPU driver, NVDEC/NVENC support |
+| **CUDA Toolkit** | 12.6 | CUDA runtime cho DeepStream và TensorRT |
+| **TensorRT** | 10.x | Model optimization & inference engine (INT8/FP16) |
+| **cuDNN** | 9.x | Deep learning primitives |
+| **DeepStream SDK** | 7.1 | Video analytics pipeline framework |
+| **NVIDIA Container Toolkit** | latest | GPU passthrough cho Docker containers |
+
+### 6.5.3. Application Stack
+
+| Thành phần | Phiên bản | Mục đích |
+|---|---|---|
+| **Docker Engine** | 24.x+ | Container runtime |
+| **Docker Compose** | v2.x | Multi-container orchestration |
+| **MediaMTX** | latest | RTSP server, WebRTC/HLS re-stream |
+| **PostgreSQL** | 16 | Event database, user management, audit log |
+| **Redis** | 7.x | Cache, session store, pub/sub |
+| **Prometheus** | latest | Metrics collection |
+| **Grafana** | latest | Metrics visualization & alerting |
+| **Nginx** | latest | Reverse proxy, TLS termination |
+| **Node.js** | 20 LTS (nếu dùng) | BFF runtime (alternative: Python FastAPI) |
+| **Python** | 3.10+ (nếu dùng FastAPI) | BFF runtime |
+
+---
+
+*Tài liệu kỹ thuật — VMS + AI Video Analytics — KEFICO-HYUNDAI*
+*Phiên bản 2.0 | Ngày lập: 20-03-2026*
+
+[← Quay về Mục lục](index.md) | [← Web & Integration](04-web-integration.md) | [Tiếp: Kế hoạch triển khai →](06-deployment-plan.md)

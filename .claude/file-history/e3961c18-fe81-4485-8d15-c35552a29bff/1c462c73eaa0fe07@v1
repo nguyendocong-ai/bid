@@ -1,0 +1,137 @@
+'use client'
+
+import * as React from 'react'
+import { useRouter } from 'next/navigation'
+import { PageHeader } from '@/components/composite'
+import { AppButton, AppInput, AppSelect } from '@/components/base'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
+import { Label } from '@/components/ui/label'
+import { toast } from 'sonner'
+import { Printer, Save } from 'lucide-react'
+
+const CLASSES = ['10A1','10A2','10A3','10A4','10A5','11B1','11B2','11B3','12A1','12A2','12B1','12B2']
+
+function generateCode() {
+  return `TV${String(Math.floor(1000 + Math.random() * 9000))}`
+}
+
+function today() {
+  return new Date().toISOString().slice(0, 10)
+}
+
+function plusOneYear() {
+  const d = new Date()
+  d.setFullYear(d.getFullYear() + 1)
+  return d.toISOString().slice(0, 10)
+}
+
+export default function NewReaderPage() {
+  const router = useRouter()
+  const [type, setType] = React.useState('student')
+  const [form, setForm] = React.useState({
+    name: '', email: '', phone: '', dob: '', gender: 'male',
+    class: '', unit: '',
+    code: generateCode(), issuedDate: today(), expiryDate: plusOneYear(),
+    maxBorrow: '5', maxDays: '14',
+  })
+
+  const set = (k: string) => (e: React.ChangeEvent<HTMLInputElement>) =>
+    setForm((p) => ({ ...p, [k]: e.target.value }))
+
+  const handleSave = (print = false) => {
+    if (!form.name || !form.code) return toast.error('Vui lòng điền đầy đủ thông tin bắt buộc')
+    toast.success(`Đã tạo bạn đọc ${form.name}`)
+    if (print) toast.info('Đang mở chức năng in thẻ...')
+    router.push('/library/readers')
+  }
+
+  return (
+    <div className="space-y-6 max-w-3xl">
+      <PageHeader
+        title="Thêm bạn đọc mới"
+        breadcrumbs={[
+          { label: 'Thư viện' },
+          { label: 'Bạn đọc', href: '/library/readers' },
+          { label: 'Thêm mới' },
+        ]}
+      />
+
+      <Card>
+        <CardHeader><CardTitle className="text-base">Thông tin cá nhân</CardTitle></CardHeader>
+        <CardContent className="space-y-4">
+          <div>
+            <Label className="text-sm mb-2 block">Loại bạn đọc *</Label>
+            <RadioGroup value={type} onValueChange={setType} className="flex gap-6">
+              {[['student','Học sinh'],['teacher','Giáo viên'],['staff','Nhân viên']].map(([v,l]) => (
+                <div key={v} className="flex items-center gap-2">
+                  <RadioGroupItem value={v} id={`type-${v}`} />
+                  <Label htmlFor={`type-${v}`} className="font-normal">{l}</Label>
+                </div>
+              ))}
+            </RadioGroup>
+          </div>
+
+          {type === 'student' ? (
+            <AppSelect
+              label="Lớp *"
+              value={form.class}
+              onChange={(v) => setForm((p) => ({ ...p, class: v }))}
+              options={CLASSES.map((c) => ({ value: c, label: c }))}
+              placeholder="Chọn lớp"
+              required
+            />
+          ) : (
+            <AppInput label="Đơn vị" value={form.unit} onChange={set('unit')} />
+          )}
+
+          <div className="grid grid-cols-2 gap-4">
+            <AppInput label="Họ và tên *" value={form.name} onChange={set('name')} required />
+            <AppInput label="Email" type="email" value={form.email} onChange={set('email')} />
+            <AppInput label="Số điện thoại" value={form.phone} onChange={set('phone')} />
+            <AppInput label="Ngày sinh" type="date" value={form.dob} onChange={set('dob')} />
+            <AppSelect
+              label="Giới tính"
+              value={form.gender}
+              onChange={(v) => setForm((p) => ({ ...p, gender: v }))}
+              options={[{ value: 'male', label: 'Nam' }, { value: 'female', label: 'Nữ' }, { value: 'other', label: 'Khác' }]}
+            />
+          </div>
+
+          <div>
+            <Label className="text-sm mb-2 block">Ảnh đại diện</Label>
+            <div className="border-2 border-dashed rounded-lg p-6 text-center text-sm text-muted-foreground cursor-pointer hover:border-amber-400 transition-colors">
+              Nhấn để tải ảnh lên (JPG, PNG — tối đa 2MB)
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader><CardTitle className="text-base">Thẻ thư viện</CardTitle></CardHeader>
+        <CardContent className="grid grid-cols-2 gap-4">
+          <div className="flex gap-2 items-end col-span-2">
+            <AppInput label="Mã thẻ *" value={form.code} onChange={set('code')} className="flex-1" required />
+            <AppButton variant="outline" size="sm" onClick={() => setForm((p) => ({ ...p, code: generateCode() }))}>
+              Tạo tự động
+            </AppButton>
+          </div>
+          <AppInput label="Ngày cấp" type="date" value={form.issuedDate} onChange={set('issuedDate')} />
+          <AppInput label="Ngày hết hạn" type="date" value={form.expiryDate} onChange={set('expiryDate')} />
+          <AppInput label="Số lượng mượn tối đa" type="number" value={form.maxBorrow} onChange={set('maxBorrow')} />
+          <AppInput label="Thời gian mượn tối đa (ngày)" type="number" value={form.maxDays} onChange={set('maxDays')} />
+        </CardContent>
+      </Card>
+
+      <div className="flex gap-3 pt-2">
+        <AppButton onClick={() => handleSave(true)} leftIcon={<Printer className="w-4 h-4" />}>
+          Lưu &amp; In thẻ
+        </AppButton>
+        <AppButton variant="outline" onClick={() => handleSave(false)} leftIcon={<Save className="w-4 h-4" />}>
+          Lưu
+        </AppButton>
+        <AppButton variant="ghost" onClick={() => router.back()}>Hủy</AppButton>
+      </div>
+    </div>
+  )
+}

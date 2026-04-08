@@ -1,0 +1,73 @@
+# Prompt — Bước 1: Thiết kế Design Token
+
+## Mục tiêu
+Tạo ra bộ design token thống nhất cho toàn bộ hệ thống frontend. Token là nền tảng về màu sắc, typography, spacing,... dùng xuyên suốt toàn dự án.
+
+---
+
+## Prompt chính
+
+```
+Tôi đang xây dựng frontend cho hệ thống quản lý trường học gồm 4 khối chính:
+- Quản lý cơ sở, GV, HS, học bổng (QL Đào tạo)
+- Quản lý thư viện (mượn trả, thống kê, báo cáo)
+- Quản lý học & E-learning (học trực tuyến, thi online)
+- Quản lý chấm công (thiết bị, HS/GV ra vào)
+
+Hãy thiết kế đầy đủ bộ Design Token cho hệ thống này bao gồm:
+
+1. **Color tokens**
+   - Brand primary / secondary
+   - Màu riêng cho từng module (mỗi khối 1 màu nhận diện)
+   - Semantic colors: success, warning, error, info
+   - Neutral scale: gray-50 → gray-950
+   - Background, surface, border colors
+
+2. **Typography tokens**
+   - Font family: heading font + body font (gợi ý font phù hợp hệ thống giáo dục VN)
+   - Font size scale: xs → 4xl
+   - Font weight: regular, medium, semibold, bold
+   - Line height, letter spacing
+
+3. **Spacing tokens**
+   - Base scale 4px: 1 → 20 (4px → 80px)
+   - Semantic spacing: component-padding, section-gap, page-margin
+
+4. **Border & Shadow tokens**
+   - Border radius: sm, md, lg, xl, full
+   - Border width, border color
+   - Shadow: sm, md, lg, xl (card shadow, dropdown shadow,...)
+
+5. **Motion tokens**
+   - Duration: fast (150ms), normal (250ms), slow (400ms)
+   - Easing: ease-in, ease-out, ease-in-out, spring
+
+6. **Breakpoint tokens**
+   - sm, md, lg, xl, 2xl
+
+**Output yêu cầu:**
+- File `tailwind.config.ts` với đầy đủ custom tokens
+- File `globals.css` với CSS custom properties tương ứng
+- Bảng tóm tắt token theo từng nhóm (markdown table)
+
+**Lưu ý:** Màu sắc phải đạt chuẩn WCAG AA (contrast ratio ≥ 4.5:1 với text).
+```
+
+---
+
+## Checklist sau khi hoàn thành
+
+- [ ] Có đủ 6 nhóm token: color, typography, spacing, border/shadow, motion, breakpoint
+- [ ] Mỗi khối chính có màu module riêng biệt
+- [ ] Semantic colors đủ 4 loại: success, warning, error, info
+- [ ] `tailwind.config.ts` dùng được ngay (không lỗi syntax)
+- [ ] `globals.css` có đủ CSS variables tương ứng
+- [ ] Contrast ratio đạt WCAG AA
+
+---
+
+## Tip sử dụng
+
+- Chạy prompt này **một lần duy nhất** ở đầu dự án
+- Kết quả lưu vào `docs/design_token/` để tham chiếu suốt dự án
+- Nếu cần điều chỉnh màu, sửa token rồi propagate — **không hardcode màu rải rác**

@@ -1,0 +1,36 @@
+Hãy soạn full proposal và lưu trực tiếp vào thư mục `@docs`.
+
+Yêu cầu triển khai:
+1. Chia proposal thành nhiều file markdown theo từng mục lớn, không gom tất cả vào một file.
+2. Tạo file `index.md` ở thư mục gốc của `@docs` để làm mục lục điều hướng tới các tài liệu con.
+3. Cấu trúc tài liệu cần rõ ràng, chuyên nghiệp, theo hướng có thể dùng để trình bày cho TECH CTO.
+
+Nội dung proposal cần bao gồm tối thiểu:
+- Tổng quan bài toán và mục tiêu hệ thống
+- Phạm vi dự án
+- Hiện trạng hạ tầng/phần cứng hiện có
+- Đề xuất kiến trúc tổng thể của hệ thống
+- Đề xuất kiến trúc triển khai cho core backend / processing / storage / networking
+- Đề xuất phần web/integration layer cho toàn hệ thống
+- Kế hoạch triển khai theo giai đoạn
+- Dự toán chi phí
+- Rủi ro, giới hạn và hướng mở rộng
+
+Lưu ý quan trọng:
+1. Phần cứng:
+   - Giả sử tận dụng cấu hình máy hiện tại như đã nêu trước đó.
+   - Cần tự động tra cứu giá thị trường hiện tại trên web cho các thành phần phần cứng tương ứng, rồi đưa vào phần cost estimate.
+   - Nếu không tìm được đúng model, có thể dùng mức giá tham chiếu của cấu hình tương đương, nhưng phải ghi chú rõ giả định.
+
+2. Phần core VMS:
+   - Source core hiện đã có ở: `/home/qv/projects/vms_core` (chỉ cần code thêm bussiness là xong)
+   - Cần xem đây là phần đã có thể triển khai cho backend/core logic.
+   - Tuy nhiên hiện chưa implement phần tích hợp lên web/UI, nên proposal vẫn phải đề xuất kiến trúc đầy đủ cho toàn bộ hệ thống, bao gồm cả web app, API/integration layer, auth, monitoring, deployment flow, v.v.
+
+3. Đầu ra mong muốn:
+   - Viết nội dung chi tiết, thực tế, có tính triển khai.
+   - Ưu tiên format markdown rõ ràng, dễ đọc.
+   - Mỗi file nên có tiêu đề, mô tả ngắn, và liên kết điều hướng ngược về `index.md` khi phù hợp.
+   - Proposal phải nhất quán giữa phần kỹ thuật, chi phí và lộ trình triển khai.
+
+Hay goi team agent de thuc hien dieu nay cho toi

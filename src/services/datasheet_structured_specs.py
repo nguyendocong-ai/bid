@@ -1,3 +1,5 @@
+"""Tách datasheet thô thành các cặp label/value có cấu trúc để chuẩn hóa tiếp."""
+
 from __future__ import annotations
 
 import json
@@ -6,6 +8,7 @@ from dataclasses import asdict, dataclass
 
 from src.services.datasheet_relevance import normalize_for_spec_match
 
+# Những dòng này thuộc metadata vận hành hoặc mô tả chung, không phải spec thật.
 STRUCTURED_SPEC_SKIP_PREFIXES = (
     "ma_tbmt:",
     "device_index:",
@@ -23,10 +26,13 @@ STRUCTURED_SPEC_SKIP_PREFIXES = (
     "category:",
     "source:",
 )
+# Nhiều nguồn nhồi thêm tiền tố để gắn nhãn vùng content.
 STRUCTURED_SPEC_CONTENT_PREFIXES = ("datasheet_spec:", "datasheet_highlight:")
+# Pattern chính để tách một dòng thành nhiều cặp label/value khi data bị dính.
 FIELD_CHUNK_PATTERN = re.compile(
     r"(^|(?<=[\.,;])\s+)(?P<label>(?!https?\b)[A-Za-z][A-Za-z0-9()./+\-& ]{0,60}?):\s*"
 )
+# Value quá chung chung thì không tạo ra structured spec.
 FIELD_VALUE_STOPWORDS = {"n/a", "na", "not available", "none", "-", "?"}
 FIELD_LABEL_FALLBACK_PATTERN = re.compile(
     r"\b(?P<label>(?!https?\b)[A-Za-z][A-Za-z0-9()./+\-&]*(?: [A-Za-z][A-Za-z0-9()./+\-&]*){0,2}):\s*"
@@ -132,6 +138,8 @@ FIELD_LABEL_TOKENS = {
 ENERGY_LABEL_CONSUMPTION_PATTERN = re.compile(r"\b\d+(?:[.,]\d+)?\s*kWh/1000h\b", re.IGNORECASE)
 ENERGY_LABEL_RESOLUTION_PATTERN = re.compile(r"\b(?P<width>\d{3,5})\s*px\s+(?P<height>\d{3,5})\s*px\b", re.IGNORECASE)
 ENERGY_LABEL_DIAGONAL_PATTERN = re.compile(r"\b(?P<cm>\d{2,3})\s*cm\s+(?P<inch>\d{2,3}(?:[.,]\d+)?)\s*[\"″]")
+# Các label hay bị flatten thành một chuỗi dài; pattern này giúp gắp lại từng
+# cụm label/value riêng biệt.
 KNOWN_FLATTENED_SPEC_LABELS = (
     "Horizontal field of view",
     "Vertical field of view",
@@ -211,6 +219,7 @@ KNOWN_FLATTENED_SPEC_LABEL_PATTERN = re.compile(
     + r")(?:\s*:)?\s+",
     re.IGNORECASE,
 )
+# Một số label chỉ là metadata của hệ thống nên cần loại bỏ khi parse.
 STRUCTURED_SPEC_SKIP_LABELS = {
     "ma_tbmt",
     "device_index",
@@ -245,6 +254,8 @@ def extract_structured_datasheet_specs(
     *,
     max_items: int = 32,
 ) -> list[StructuredDatasheetSpecEntry]:
+    # Ưu tiên đọc theo luồng: normalize -> Icecat special case -> dòng thường
+    # -> flattened fallback -> energy-label fallback.
     text = _normalize_datasheet_content(datasheet_content)
     if not text:
         return []
@@ -292,6 +303,7 @@ def serialize_structured_datasheet_specs(entries: list[StructuredDatasheetSpecEn
 
 
 def deserialize_structured_datasheet_specs(payload: str | None) -> list[dict[str, str]]:
+    # Dữ liệu trong DB được lưu dưới dạng JSON list các dict label/value.
     if not payload:
         return []
     try:
@@ -320,6 +332,7 @@ def deserialize_structured_datasheet_specs(payload: str | None) -> list[dict[str
 
 
 def _normalize_datasheet_content(datasheet_content: str | None) -> str:
+    # Chuẩn hóa xuống một format text ổn định trước khi tách spec.
     text = (datasheet_content or "").strip()
     if not text:
         return ""
@@ -341,6 +354,7 @@ def _strip_content_prefixes(line: str) -> str:
 
 
 def _split_field_chunks(line: str) -> list[str]:
+    # Một số dòng có nhiều cặp "label: value" nên phải tách thành nhiều chunk.
     cleaned = re.sub(r"\s+", " ", (line or "").strip())
     if cleaned.count(":") < 2:
         return [cleaned] if cleaned else []
@@ -394,6 +408,7 @@ def _split_field_chunks(line: str) -> list[str]:
 
 
 def _parse_structured_spec_entry(chunk: str) -> StructuredDatasheetSpecEntry | None:
+    # Mỗi chunk phải đủ sạch thì mới giữ lại thành một spec có cấu trúc.
     cleaned = re.sub(r"\s+", " ", (chunk or "").strip()).strip(" -:|")
     if not cleaned or ":" not in cleaned:
         return None
@@ -422,6 +437,7 @@ def _extract_icecat_next_data_entries(
     *,
     max_items: int,
 ) -> list[StructuredDatasheetSpecEntry]:
+    # Icecat trả JSON/Next.js payload riêng nên cần đường parse đặc biệt.
     stripped = (datasheet_content or "").strip()
     if not stripped.startswith("{") or '"pageProps"' not in stripped or '"featureGroups"' not in stripped:
         return []
@@ -495,6 +511,7 @@ def _extract_icecat_next_data_entries(
 
 
 def _normalize_icecat_scalar(value) -> str:
+    # Icecat payload có thể là scalar, list hoặc dict lồng nhau.
     if value is None:
         return ""
     if isinstance(value, str):
@@ -520,6 +537,7 @@ def _extract_known_flattened_entries(
     *,
     max_items: int,
 ) -> list[StructuredDatasheetSpecEntry]:
+    # Fallback cho các datasheet bị dồn thành một chuỗi label/value liên tiếp.
     compact = re.sub(r"\s+", " ", (datasheet_content or "").strip())
     if not compact:
         return []
@@ -556,6 +574,7 @@ def _extract_energy_label_monitor_entries(
     *,
     max_items: int,
 ) -> list[StructuredDatasheetSpecEntry]:
+    # Một số nhãn năng lượng tách theo format riêng, nên cần fallback riêng.
     compact = re.sub(r"\s+", " ", (datasheet_content or "").strip())
     if not compact:
         return []
@@ -595,6 +614,7 @@ def _extract_energy_label_monitor_entries(
 
 
 def _normalize_label(label: str) -> str:
+    # Label cuối cùng được đưa về snake_case đơn giản để downstream dùng lại.
     normalized = normalize_for_spec_match(label)
     if not normalized:
         return ""

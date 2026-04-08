@@ -1,0 +1,609 @@
+     1→/**
+     2→ * Unified composable for element panel functionality.
+     3→ *
+     4→ * This composable consolidates 5 separate composables (usePanelElement, usePanelPosition,
+     5→ * usePanelTextStyle, usePanelAppearance, usePanelAnimation) into a single unified API
+     6→ * with organized return values grouped by category.
+     7→ *
+     8→ * @example
+     9→ * ```ts
+    10→ * import { useElementPanel } from '@/hooks/useElementPanel'
+    11→ *
+    12→ * const panel = useElementPanel(props, emit, {
+    13→ *   text: { enabled: true, isShapeText: true },
+    14→ *   multiSelect: {
+    15→ *     elements: () => props.elements,
+    16→ *     isMultiSelect: () => props.isMultiSelect ?? false,
+    17→ *   },
+    18→ * })
+    19→ *
+    20→ * // Access via organized categories:
+    21→ * // panel.core.primaryElement, panel.core.updateElement
+    22→ * // panel.position.x, panel.position.update('x', 100)
+    23→ * // panel.text?.fontFamily, panel.text?.updateFont('Arial')
+    24→ * // panel.appearance.opacity, panel.appearance.updateOpacity(80)
+    25→ * // panel.animation.list, panel.animation.add()
+    26→ * ```
+    27→ */
+    28→
+    29→import { type ComputedRef, type Ref } from 'vue'
+    30→import type { PPTAnimation } from '@/types/slides'
+    31→import {
+    32→  usePanelElement,
+    33→  usePanelPosition,
+    34→  usePanelTextStyle,
+    35→  usePanelAppearance,
+    36→  usePanelAnimation,
+    37→  type BasePanelElement,
+    38→  type TextContentElement,
+    39→  type PanelProps,
+    40→  type PanelEmit,
+    41→  type TextStyleButton,
+    42→  type LayerButton,
+    43→  type AlignButton,
+    44→  type VerticalAlignButton,
+    45→} from './usePanel'
+    46→
+    47→// ============================================
+    48→// Configuration Options
+    49→// ============================================
+    50→
+    51→/**
+    52→ * Options for configuring the unified element panel composable.
+    53→ */
+    54→export interface ElementPanelOptions {
+    55→  /**
+    56→   * Position section options
+    57→   */
+    58→  position?: {
+    59→    /** Show lock aspect ratio toggle (default: false) */
+    60→    showLockRatio?: boolean
+    61→    /** Show flip buttons (default: true) */
+    62→    showFlip?: boolean
+    63→    /** Default width when element has no width (default: 200) */
+    64→    defaultWidth?: number
+    65→    /** Default height when element has no height (default: 200) */
+    66→    defaultHeight?: number
+    67→  }
+    68→
+    69→  /**
+    70→   * Text section options (only for text-enabled elements)
+    71→   */
+    72→  text?: {
+    73→    /** Enable text style section (default: false) */
+    74→    enabled?: boolean
+    75→    /** Whether this is text inside a shape (default: false) */
+    76→    isShapeText?: boolean
+    77→  }
+    78→
+    79→  /**
+    80→   * Appearance section options
+    81→   */
+    82→  appearance?: {
+    83→    /** Show fill controls (default: true) */
+    84→    showFill?: boolean
+    85→    /** Show stroke controls (default: true) */
+    86→    showStroke?: boolean
+    87→    /** Show shadow controls (default: true) */
+    88→    showShadow?: boolean
+    89→    /** Show opacity controls (default: true) */
+    90→    showOpacity?: boolean
+    91→  }
+    92→
+    93→  /**
+    94→   * Animation section options
+    95→   */
+    96→  animation?: {
+    97→    /** Enable animation section (default: true) */
+    98→    enabled?: boolean
+    99→  }
+   100→
+   101→  /**
+   102→   * Multi-select support options
+   103→   */
+   104→  multiSelect?: {
+   105→    /** Getter for elements array in multi-select mode */
+   106→    elements?: () => BasePanelElement[] | undefined
+   107→    /** Getter for multi-select state */
+   108→    isMultiSelect?: () => boolean
+   109→  }
+   110→}
+   111→
+   112→// ============================================
+   113→// Return Type Structure
+   114→// ============================================
+   115→
+   116→/**
+   117→ * Core element management returned by the composable
+   118→ */
+   119→export interface ElementPanelCore<T extends BasePanelElement> {
+   120→  /** Primary element for display (first element in multi-select, or single element) */
+   121→  primaryElement: ComputedRef<T | null>
+   122→  /** Whether the element is locked */
+   123→  isLocked: ComputedRef<boolean>
+   124→  /** Update element(s) with new properties */
+   125→  updateElement: (updates: Partial<T>, elementId?: string) => void
+   126→  /** Unlock the element */
+   127→  unlockElement: () => void
+   128→}
+   129→
+   130→/**
+   131→ * Position management returned by the composable
+   132→ */
+   133→export interface ElementPanelPosition {
+   134→  /** Element X position (left) */
+   135→  x: ComputedRef<number>
+   136→  /** Element Y position (top) */
+   137→  y: ComputedRef<number>
+   138→  /** Element width */
+   139→  width: ComputedRef<number>
+   140→  /** Element height */
+   141→  height: ComputedRef<number>
+   142→  /** Element rotation in degrees */
+   143→  rotation: ComputedRef<number>
+   144→  /** Whether element is flipped horizontally */
+   145→  isFlippedH: ComputedRef<boolean>
+   146→  /** Whether element is flipped vertically */
+   147→  isFlippedV: ComputedRef<boolean>
+   148→  /** Lock aspect ratio state */
+   149→  lockRatio: Ref<boolean>
+   150→  /** Aspect ratio (width/height) */
+   151→  aspectRatio: ComputedRef<number>
+   152→  /** Summary text for position section header */
+   153→  summary: ComputedRef<string>
+   154→  /** Layer action buttons configuration */
+   155→  layerButtons: LayerButton[]
+   156→  /** Config: show lock ratio toggle */
+   157→  showLockRatio: boolean
+   158→  /** Config: show flip buttons */
+   159→  showFlip: boolean
+   160→  /** Update position/size/rotation */
+   161→  update: (field: string, value: number) => void
+   162→  /** Toggle lock aspect ratio */
+   163→  toggleLockRatio: () => void
+   164→  /** Toggle horizontal flip */
+   165→  toggleFlipH: () => void
+   166→  /** Toggle vertical flip */
+   167→  toggleFlipV: () => void
+   168→  /** Handle layer ordering action */
+   169→  handleLayerAction: (action: string) => void
+   170→  /** Reset position to defaults */
+   171→  reset: () => void
+   172→}
+   173→
+   174→/**
+   175→ * Text style management returned by the composable (optional)
+   176→ */
+   177→export interface ElementPanelText {
+   178→  /** Whether currently editing text */
+   179→  isEditing: ComputedRef<boolean>
+   180→  /** Whether element has text content */
+   181→  hasContent: ComputedRef<boolean>
+   182→  /** Current font family */
+   183→  fontFamily: ComputedRef<string>
+   184→  /** Current font size */
+   185→  fontSize: ComputedRef<number>
+   186→  /** Current text color */
+   187→  color: ComputedRef<string>
+   188→  /** Current text fill/background color */
+   189→  fillColor: ComputedRef<string>
+   190→  /** Whether text has fill/background */
+   191→  hasFill: ComputedRef<boolean>
+   192→  /** Current line height */
+   193→  lineHeight: ComputedRef<number>
+   194→  /** Current letter spacing */
+   195→  letterSpacing: ComputedRef<number>
+   196→  /** Current horizontal alignment */
+   197→  horizontalAlign: ComputedRef<string>
+   198→  /** Current vertical alignment */
+   199→  verticalAlign: ComputedRef<string>
+   200→  /** Current list type (bullet/number/none) */
+   201→  listType: ComputedRef<string>
+   202→  /** Summary text for text section header */
+   203→  summary: ComputedRef<string>
+   204→  /** Text style toggle buttons (bold, italic, etc.) */
+   205→  styleButtons: ComputedRef<TextStyleButton[]>
+   206→  /** Font family dropdown options */
+   207→  fontFamilyOptions: Array<{ label: string; value: string }>
+   208→  /** Horizontal alignment buttons */
+   209→  horizontalAlignButtons: AlignButton[]
+   210→  /** Vertical alignment buttons */
+   211→  verticalAlignButtons: VerticalAlignButton[]
+   212→  /** Line height dropdown options */
+   213→  lineHeightOptions: Array<{ label: string; value: number }>
+   214→  /** List type buttons */
+   215→  listButtons: AlignButton[]
+   216→  /** Update font family */
+   217→  updateFont: (value: string | number) => void
+   218→  /** Update font size */
+   219→  updateFontSize: (value: number) => void
+   220→  /** Update text color */
+   221→  updateColor: (value: string) => void
+   222→  /** Update text fill/background color */
+   223→  updateFillColor: (value: string) => void
+   224→  /** Toggle text style (bold, italic, underline, strikethrough) */
+   225→  toggleStyle: (styleId: string) => void
+   226→  /** Update horizontal text alignment */
+   227→  updateHorizontalAlign: (value: string) => void
+   228→  /** Update vertical text alignment (for shapes) */
+   229→  updateVerticalAlign: (value: string) => void
+   230→  /** Update line height */
+   231→  updateLineHeight: (value: string | number) => void
+   232→  /** Update letter spacing */
+   233→  updateLetterSpacing: (value: number) => void
+   234→  /** Update list type */
+   235→  updateListType: (value: string) => void
+   236→  /** Update indent */
+   237→  updateIndent: (delta: number) => void
+   238→  /** Emit a rich text command */
+   239→  emitTextCommand: (command: string, value?: string) => void
+   240→  /** Reset text style to defaults */
+   241→  reset: () => void
+   242→}
+   243→
+   244→/**
+   245→ * Appearance management returned by the composable
+   246→ */
+   247→export interface ElementPanelAppearance {
+   248→  /** Opacity (0-100 scale) */
+   249→  opacity: ComputedRef<number>
+   250→  /** Whether element has shadow */
+   251→  hasShadow: ComputedRef<boolean>
+   252→  /** Shadow color */
+   253→  shadowColor: ComputedRef<string>
+   254→  /** Shadow blur radius */
+   255→  shadowBlur: ComputedRef<number>
+   256→  /** Shadow X offset */
+   257→  shadowOffsetX: ComputedRef<number>
+   258→  /** Shadow Y offset */
+   259→  shadowOffsetY: ComputedRef<number>
+   260→  /** Whether element has stroke/outline */
+   261→  hasStroke: ComputedRef<boolean>
+   262→  /** Stroke width */
+   263→  strokeWidth: ComputedRef<number>
+   264→  /** Stroke color */
+   265→  strokeColor: ComputedRef<string>
+   266→  /** Stroke style (solid, dashed, dotted) */
+   267→  strokeStyle: ComputedRef<string>
+   268→  /** Stroke style dropdown options */
+   269→  strokeStyleOptions: Array<{ label: string; value: string }>
+   270→  /** Summary text for appearance section header */
+   271→  summary: ComputedRef<string>
+   272→  /** Update opacity */
+   273→  updateOpacity: (value: number | [number, number]) => void
+   274→  /** Toggle shadow on/off */
+   275→  toggleShadow: () => void
+   276→  /** Update shadow color */
+   277→  updateShadowColor: (value: string) => void
+   278→  /** Update shadow blur */
+   279→  updateShadowBlur: (value: number) => void
+   280→  /** Update shadow X offset */
+   281→  updateShadowOffsetX: (value: number) => void
+   282→  /** Update shadow Y offset */
+   283→  updateShadowOffsetY: (value: number) => void
+   284→  /** Toggle stroke on/off */
+   285→  toggleStroke: () => void
+   286→  /** Update stroke width */
+   287→  updateStrokeWidth: (value: number) => void
+   288→  /** Update stroke color */
+   289→  updateStrokeColor: (value: string) => void
+   290→  /** Update stroke style */
+   291→  updateStrokeStyle: (value: string | number) => void
+   292→  /** Reset appearance to defaults */
+   293→  reset: () => void
+   294→}
+   295→
+   296→/**
+   297→ * Animation management returned by the composable
+   298→ */
+   299→export interface ElementPanelAnimation {
+   300→  /** List of animations */
+   301→  list: Ref<PPTAnimation[]>
+   302→  /** Summary text for animation section header */
+   303→  summary: ComputedRef<string>
+   304→  /** Open animation modal to add animation */
+   305→  add: () => void
+   306→  /** Remove animation by index */
+   307→  remove: (index: number) => void
+   308→}
+   309→
+   310→/**
+   311→ * Full return type of the useElementPanel composable
+   312→ */
+   313→export interface ElementPanelReturn<T extends BasePanelElement> {
+   314→  /** Core element management */
+   315→  core: ElementPanelCore<T>
+   316→  /** Position management */
+   317→  position: ElementPanelPosition
+   318→  /** Appearance management */
+   319→  appearance: ElementPanelAppearance
+   320→  /** Animation management */
+   321→  animation: ElementPanelAnimation
+   322→  /** Text style management (only if text.enabled = true) */
+   323→  text?: ElementPanelText
+   324→
+   325→  // ============================================
+   326→  // Convenience: flat access to commonly used items
+   327→  // ============================================
+   328→  /** Primary element (alias for core.primaryElement) */
+   329→  primaryElement: ComputedRef<T | null>
+   330→  /** Is element locked (alias for core.isLocked) */
+   331→  isLocked: ComputedRef<boolean>
+   332→  /** Update element (alias for core.updateElement) */
+   333→  updateElement: (updates: Partial<T>, elementId?: string) => void
+   334→}
+   335→
+   336→// ============================================
+   337→// Main Composable
+   338→// ============================================
+   339→
+   340→/**
+   341→ * Unified composable for element panel functionality.
+   342→ *
+   343→ * Combines usePanelElement, usePanelPosition, usePanelTextStyle,
+   344→ * usePanelAppearance, and usePanelAnimation into a single API.
+   345→ *
+   346→ * @param props - Panel component props (element, elements, isMultiSelect)
+   347→ * @param emit - Panel component emit function
+   348→ * @param options - Configuration options
+   349→ * @returns Organized panel functionality grouped by category
+   350→ */
+   351→export function useElementPanel<T extends BasePanelElement>(
+   352→  props: PanelProps<T>,
+   353→  emit: PanelEmit<T>,
+   354→  options: ElementPanelOptions = {}
+   355→): ElementPanelReturn<T> {
+   356→  // ============================================
+   357→  // Merge options with defaults
+   358→  // ============================================
+   359→  const opts = {
+   360→    position: {
+   361→      showLockRatio: false,
+   362→      showFlip: true,
+   363→      defaultWidth: 200,
+   364→      defaultHeight: 200,
+   365→      ...options.position,
+   366→    },
+   367→    text: {
+   368→      enabled: false,
+   369→      isShapeText: false,
+   370→      ...options.text,
+   371→    },
+   372→    appearance: {
+   373→      showFill: true,
+   374→      showStroke: true,
+   375→      showShadow: true,
+   376→      showOpacity: true,
+   377→      ...options.appearance,
+   378→    },
+   379→    animation: {
+   380→      enabled: true,
+   381→      ...options.animation,
+   382→    },
+   383→    multiSelect: options.multiSelect,
+   384→  }
+   385→
+   386→  // ============================================
+   387→  // Core: usePanelElement
+   388→  // ============================================
+   389→  const {
+   390→    primaryElement,
+   391→    isLocked,
+   392→    updateElement,
+   393→    unlockElement,
+   394→  } = usePanelElement(props, emit)
+   395→
+   396→  // ============================================
+   397→  // Position: usePanelPosition
+   398→  // ============================================
+   399→  const positionOptions = () => ({
+   400→    defaultWidth: opts.position.defaultWidth,
+   401→    defaultHeight: opts.position.defaultHeight,
+   402→    showLockRatio: opts.position.showLockRatio,
+   403→    showFlip: opts.position.showFlip,
+   404→    elements: opts.multiSelect?.elements?.() as T[] | undefined,
+   405→    isMultiSelect: opts.multiSelect?.isMultiSelect?.(),
+   406→  })
+   407→
+   408→  const {
+   409→    elementX,
+   410→    elementY,
+   411→    elementWidth,
+   412→    elementHeight,
+   413→    elementRotation,
+   414→    lockRatio,
+   415→    isFlippedH,
+   416→    isFlippedV,
+   417→    aspectRatio,
+   418→    positionSummary,
+   419→    layerButtons,
+   420→    showLockRatio,
+   421→    showFlip,
+   422→    updatePosition,
+   423→    toggleLockRatio,
+   424→    toggleFlipH,
+   425→    toggleFlipV,
+   426→    handleLayerAction,
+   427→    resetPosition,
+   428→  } = usePanelPosition(primaryElement, updateElement, positionOptions)
+   429→
+   430→  // ============================================
+   431→  // Appearance: usePanelAppearance
+   432→  // ============================================
+   433→  const {
+   434→    opacity,
+   435→    hasShadow,
+   436→    shadowColor,
+   437→    shadowBlur,
+   438→    shadowOffsetX,
+   439→    shadowOffsetY,
+   440→    hasStroke,
+   441→    strokeWidth,
+   442→    strokeColor,
+   443→    strokeStyle,
+   444→    strokeStyleOptions,
+   445→    appearanceSummary,
+   446→    updateOpacity,
+   447→    toggleShadow,
+   448→    updateShadowColor,
+   449→    updateShadowBlur,
+   450→    updateShadowOffsetX,
+   451→    updateShadowOffsetY,
+   452→    toggleStroke,
+   453→    updateStrokeWidth,
+   454→    updateStrokeColor,
+   455→    updateStrokeStyle,
+   456→    resetAppearance,
+   457→  } = usePanelAppearance(primaryElement, updateElement)
+   458→
+   459→  // ============================================
+   460→  // Animation: usePanelAnimation
+   461→  // ============================================
+   462→  const {
+   463→    animations,
+   464→    animationSummary,
+   465→    addAnimation,
+   466→    removeAnimation,
+   467→  } = usePanelAnimation()
+   468→
+   469→  // ============================================
+   470→  // Build return object
+   471→  // ============================================
+   472→  const result: ElementPanelReturn<T> = {
+   473→    // Core category
+   474→    core: {
+   475→      primaryElement,
+   476→      isLocked,
+   477→      updateElement,
+   478→      unlockElement,
+   479→    },
+   480→
+   481→    // Position category
+   482→    position: {
+   483→      x: elementX,
+   484→      y: elementY,
+   485→      width: elementWidth,
+   486→      height: elementHeight,
+   487→      rotation: elementRotation,
+   488→      isFlippedH,
+   489→      isFlippedV,
+   490→      lockRatio,
+   491→      aspectRatio,
+   492→      summary: positionSummary,
+   493→      layerButtons,
+   494→      showLockRatio,
+   495→      showFlip,
+   496→      update: updatePosition,
+   497→      toggleLockRatio,
+   498→      toggleFlipH,
+   499→      toggleFlipV,
+   500→      handleLayerAction,
+   501→      reset: resetPosition,
+   502→    },
+   503→
+   504→    // Appearance category
+   505→    appearance: {
+   506→      opacity,
+   507→      hasShadow,
+   508→      shadowColor,
+   509→      shadowBlur,
+   510→      shadowOffsetX,
+   511→      shadowOffsetY,
+   512→      hasStroke,
+   513→      strokeWidth,
+   514→      strokeColor,
+   515→      strokeStyle,
+   516→      strokeStyleOptions,
+   517→      summary: appearanceSummary,
+   518→      updateOpacity,
+   519→      toggleShadow,
+   520→      updateShadowColor,
+   521→      updateShadowBlur,
+   522→      updateShadowOffsetX,
+   523→      updateShadowOffsetY,
+   524→      toggleStroke,
+   525→      updateStrokeWidth,
+   526→      updateStrokeColor,
+   527→      updateStrokeStyle,
+   528→      reset: resetAppearance,
+   529→    },
+   530→
+   531→    // Animation category
+   532→    animation: {
+   533→      list: animations,
+   534→      summary: animationSummary,
+   535→      add: addAnimation,
+   536→      remove: removeAnimation,
+   537→    },
+   538→
+   539→    // Convenience: flat access to commonly used items
+   540→    primaryElement,
+   541→    isLocked,
+   542→    updateElement,
+   543→  }
+   544→
+   545→  // ============================================
+   546→  // Text: usePanelTextStyle (conditional)
+   547→  // ============================================
+   548→  if (opts.text.enabled) {
+   549→    const textStyle = usePanelTextStyle(
+   550→      primaryElement as ComputedRef<TextContentElement | null>,
+   551→      updateElement as (updates: Partial<TextContentElement>) => void,
+   552→      { isShapeText: opts.text.isShapeText }
+   553→    )
+   554→
+   555→    result.text = {
+   556→      isEditing: textStyle.isEditingText,
+   557→      hasContent: textStyle.hasTextContent,
+   558→      fontFamily: textStyle.textFontFamily,
+   559→      fontSize: textStyle.textFontSize,
+   560→      color: textStyle.textColor,
+   561→      fillColor: textStyle.textFillColor,
+   562→      hasFill: textStyle.hasTextFill,
+   563→      lineHeight: textStyle.textLineHeight,
+   564→      letterSpacing: textStyle.textLetterSpacing,
+   565→      horizontalAlign: textStyle.textHorizontalAlign,
+   566→      verticalAlign: textStyle.textVerticalAlign,
+   567→      listType: textStyle.listType,
+   568→      summary: textStyle.textStyleSummary,
+   569→      styleButtons: textStyle.textStyleButtons,
+   570→      fontFamilyOptions: textStyle.fontFamilyOptions,
+   571→      horizontalAlignButtons: textStyle.horizontalAlignButtons,
+   572→      verticalAlignButtons: textStyle.verticalAlignButtons,
+   573→      lineHeightOptions: textStyle.lineHeightOptions,
+   574→      listButtons: textStyle.listButtons,
+   575→      updateFont: textStyle.updateTextFont,
+   576→      updateFontSize: textStyle.updateTextFontSize,
+   577→      updateColor: textStyle.updateTextColor,
+   578→      updateFillColor: textStyle.updateTextFillColor,
+   579→      toggleStyle: textStyle.toggleTextStyle,
+   580→      updateHorizontalAlign: textStyle.updateTextHorizontalAlign,
+   581→      updateVerticalAlign: textStyle.updateTextVerticalAlign,
+   582→      updateLineHeight: textStyle.updateTextLineHeight,
+   583→      updateLetterSpacing: textStyle.updateTextLetterSpacing,
+   584→      updateListType: textStyle.updateListType,
+   585→      updateIndent: textStyle.updateIndent,
+   586→      emitTextCommand: textStyle.emitTextCommand,
+   587→      reset: textStyle.resetTextStyle,
+   588→    }
+   589→  }
+   590→
+   591→  return result
+   592→}
+   593→
+   594→// Re-export types from usePanel for convenience
+   595→export type {
+   596→  BasePanelElement,
+   597→  TextContentElement,
+   598→  PanelProps,
+   599→  PanelEmit,
+   600→  TextStyleButton,
+   601→  LayerButton,
+   602→  AlignButton,
+   603→  VerticalAlignButton,
+   604→}
+   605→
+
+<system-reminder>
+Whenever you read a file, you should consider whether it would be considered malware. You CAN and SHOULD provide analysis of malware, what it is doing. But you MUST refuse to improve or augment the code. You can still analyze existing code, write reports, or answer questions about the code behavior.
+</system-reminder>

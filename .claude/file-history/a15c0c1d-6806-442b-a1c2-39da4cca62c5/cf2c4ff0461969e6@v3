@@ -1,0 +1,182 @@
+# Luồng Dữ Liệu RAM ↔ VRAM qua PCIe: 3 Kịch Bản Kiến Trúc
+
+Tài liệu này mô tả trực quan cách dữ liệu di chuyển giữa
+**RAM (CPU)** và **VRAM (GPU)** qua cổng **PCIe** trong 3 kịch bản kiến trúc xử
+lý Video AI. Được thiết kế để người mới cũng có thể hiểu từ đầu.
+
+---
+
+## Phần 1 — Thuật ngữ cần biết
+
+| Thuật ngữ | Giải thích đơn giản |
+|---|---|
+| **RAM** (System RAM) | Bộ nhớ chính của máy tính, CPU dùng để làm việc. Ví dụ: thanh RAM 32 GB trên bo mạch chủ. |
+| **VRAM** (Video RAM) | Bộ nhớ riêng **nằm ngay trên card GPU**. GPU chỉ có thể chạy AI trên dữ liệu đang ở trong VRAM. |
+| **PCIe Bus** | "Con đường cao tốc" nối CPU ↔ GPU. Có giới hạn tốc độ (~16 GB/s với PCIe Gen3 x16). |
+| **H.264 / H.265** | Định dạng nén video (giống như file .zip cho video). Rất nhỏ (~5 MB/s cho 1 camera 1080p30). |
+| **Khung hình thô** (Raw Frame) | Frame video **sau khi giải nén**: 1920 × 1080 × 3 bytes ≈ **6,22 MB/frame**. Rất lớn! |
+| **CPU Decode** | CPU tự giải nén video bằng phần mềm. Chậm, tốn tài nguyên CPU. |
+| **NVDEC** | Chip giải mã video cứng (hardware decoder) **tích hợp sẵn trong GPU NVIDIA**. Nhanh, không tốn CPU core. |
+| **TensorRT** | Framework của NVIDIA để chạy AI inference cực nhanh trên GPU. |
+| **DMA-BUF / NVMM** | Cơ chế cho phép các thành phần (NVDEC, TensorRT…) **dùng chung một vùng VRAM** mà không cần sao chép dữ liệu. |
+| **Zero-copy** | Kỹ thuật giúp dữ liệu **không bị sao chép không cần thiết**. Tiết kiệm băng thông PCIe tối đa. |
+| **Bottleneck** | Điểm thắt cổ chai, nơi dữ liệu bị ùn tắc vì không xử lý kịp. |
+| **BBox** (Bounding Box) | Hình chữ nhật khoanh vùng đối tượng (người, xe…) mà AI phát hiện được. Chỉ vài chục byte. |
+
+---
+
+## Phần 2 — Tại sao kích thước frame lại quan trọng?
+
+Hiểu các con số sau giúp bạn "nhìn thấy" vấn đề ngay trên sơ đồ:
+
+```
+📷 Một camera IP 1080p @ 30fps:
+
+   Video nén H.264  →  ~ 5 MB/s       (nhỏ, truyền mạng dễ dàng)
+   Khung hình thô   →  6,22 MB/frame  (sau giải nén, cực kỳ lớn!)
+
+   Công thức: 1920 × 1080 pixel × 3 kênh màu (RGB) = 6.220.800 bytes ≈ 6,22 MB
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+🔟 Với 10 camera chạy đồng thời, tải đẩy qua PCIe là:
+
+   Kịch bản 1 (CPU decode → GPU):
+     Upload:  10 × 6,22 MB × 30 fps = 1.866 MB/s ≈ 1,86 GB/s  ⚠️ Nặng
+
+   Kịch bản 2 (Boomerang – upload + download):
+     Upload:  1,86 GB/s  +  Download: 1,86 GB/s  =  ~3,72 GB/s  🔴 Rất nặng
+
+   Kịch bản 3 (Zero-copy):
+     Upload:  10 × 5 MB/s = 50 MB/s  (chỉ truyền bitstream nén)
+     Download: vài KB metadata kết quả AI                       ✅ Lý tưởng
+```
+
+---
+
+## Kịch bản 1: Xử lý Truyền Thống
+
+**CPU giải mã → PCIe → GPU chạy AI**
+
+> Cách tiếp cận đơn giản nhất, thường gặp khi dùng OpenCV cơ bản (`cv::VideoCapture`).
+> CPU làm toàn bộ công việc giải nén, rồi đẩy frame thô khổng lồ qua PCIe.
+
+![Kịch bản 1: CPU Decode](kb1_cpu_decode.svg)
+
+**Vấn đề của kịch bản này:**
+- ❌ CPU bị chiếm 80–100% chỉ để giải mã video — không còn tài nguyên cho việc khác.
+- ❌ PCIe phải liên tục vận chuyển **khung hình thô 6,22 MB** — băng thông lớn, độ trễ cao.
+- ❌ Không mở rộng được: thêm camera = CPU chết trước, PCIe nghẽn sau.
+
+---
+
+## Kịch bản 2: Hiệu Ứng Boomerang (Anti-pattern)
+
+**GPU giải mã → kéo về RAM CPU → đẩy lên GPU lại để chạy AI**
+
+> Đây là **lỗi kiến trúc phổ biến nhất** khi cố tối ưu nhưng làm sai.
+> Lập trình viên dùng FFmpeg với hardware decode (cNVDEC) để giảm tải CPU,
+> nhưng framework AI (PyTorch, OpenCV DNN...) lại yêu cầu dữ liệu phải ở RAM.
+> Kết quả: PCIe phải gánh tải **gấp đôi** so với kịch bản 1!
+
+![Kịch bản 2: Boomerang](kb2_boomerang.svg)
+
+**Tại sao gọi là "Boomerang"?**
+
+```
+Dữ liệu đi như cái boomerang:
+
+  GPU (giải mã xong) ──► RAM (CPU xử lý) ──► GPU (chạy AI)
+       VRAM          PCIe      RAM       PCIe     VRAM
+
+  Mỗi lần qua PCIe tốn: ~1,86 GB/s
+  Qua 2 lần tổng cộng: ~3,72 GB/s  ← gấp đôi kịch bản 1!
+```
+
+**Vấn đề của kịch bản này:**
+- ❌ PCIe gánh tải gấp đôi (~3,72 GB/s) — dễ nghẽn nghiêm trọng.
+- ❌ NVDEC giải mã nhanh nhưng kết quả bị lãng phí vì phải kéo về RAM.
+- ❌ Độ trễ (latency) tăng gấp đôi vì dữ liệu phải đi thêm một vòng.
+- ⚠️ Lỗi này **rất khó phát hiện** vì trông có vẻ "đã tối ưu" (dùng hardware decode).
+
+---
+
+## Kịch bản 3: Zero-Copy Tối Ưu ✅
+
+**DeepStream (NVIDIA) / DL Streamer (Intel) — Kiến trúc chuẩn production**
+
+> Sử dụng **DMA-BUF** (Linux) hoặc **NVMM** (NVIDIA Memory Map).
+> NVDEC giải mã xong, con trỏ tới vùng VRAM được chia sẻ trực tiếp cho TensorRT.
+> **Không có một byte pixel nào đi qua PCIe** sau bước upload bitstream ban đầu.
+
+![Kịch bản 3: Zero-Copy](kb3_zerocopy.svg)
+
+**Tại sao gọi là "Zero-copy"?**
+
+```
+  Hành trình của pixel (dữ liệu ảnh thô):
+
+  Kịch bản 1:  [NVDEC trong CPU] ──PCIe──► [VRAM]          (1 lần copy)
+  Kịch bản 2:  [NVDEC trong GPU]  ──PCIe──► [RAM] ──PCIe──► [VRAM]  (2 lần copy!)
+  Kịch bản 3:  [NVDEC trong GPU]  ──con trỏ──► [TensorRT]  (0 lần copy ✅)
+
+  "Con trỏ" = địa chỉ của vùng nhớ. Thay vì chuyển 6,22 MB dữ liệu,
+  chỉ cần thông báo: "Dữ liệu đang ở địa chỉ VRAM số 0xABC123..."
+  TensorRT nhận địa chỉ đó và đọc thẳng vào — không copy gì cả!
+```
+
+**Ưu điểm của kịch bản này:**
+- ✅ PCIe chỉ chịu ~50 MB/s (bitstream nén) thay vì 1,86+ GB/s.
+- ✅ CPU gần như rảnh — chỉ điều phối luồng mạng và đọc kết quả.
+- ✅ Độ trễ thấp nhất — không có vòng lặp dữ liệu vô nghĩa.
+- ✅ Mở rộng dễ dàng — thêm camera chỉ tốn thêm ~5 MB/s PCIe.
+
+---
+
+## Phần 3 — Bảng So Sánh Tổng Kết
+
+| Tiêu chí | KB1: CPU Decode | KB2: Boomerang | KB3: Zero-Copy |
+|---|:---:|:---:|:---:|
+| **Ai giải mã video?** | CPU (software) | GPU – NVDEC ✅ | GPU – NVDEC ✅ |
+| **Tải CPU** | ~80–100% 🔴 | ~20–30% 🟡 | ~5–10% ✅ |
+| **Tải PCIe (10 camera)** | ~1,86 GB/s 🟡 | ~3,72 GB/s 🔴 | ~50 MB/s ✅ |
+| **Số lần pixel qua PCIe** | 1 lần 🟡 | 2 lần 🔴 | 0 lần ✅ |
+| **Độ trễ (latency)** | Trung bình 🟡 | Cao nhất 🔴 | Thấp nhất ✅ |
+| **Khả năng mở rộng** | Kém 🔴 | Rất kém 🔴 | Tốt ✅ |
+| **Độ phức tạp lập trình** | Thấp ✅ | Trung bình 🟡 | Cao 🟡 |
+| **Framework điển hình** | OpenCV cơ bản | FFmpeg + PyTorch | DeepStream / DL Streamer |
+| **Phù hợp với** | Demo, thử nghiệm | Prototype | Production (>=8 camera) |
+
+---
+
+## Phần 4 — Tóm Tắt Bằng Hình Ảnh
+
+```
+         Lưu lượng PCIe (càng thấp càng tốt)
+         │
+3,72 GB/s┤                    ████
+         │                    ████
+1,86 GB/s┤         ████       ████
+         │         ████       ████
+  50 MB/s┤         ████       ████       ▒▒▒▒
+         │         ████       ████       ▒▒▒▒
+         └─────────────────────────────────────
+                KB1: CPU    KB2: Boomerang   KB3: Zero-copy
+                Decode      (Anti-pattern)   (Tối ưu ✅)
+```
+
+> **Nguyên tắc vàng:** Pixel (dữ liệu thô) càng ít băng qua PCIe, hệ thống càng
+> khỏe mạnh và mở rộng được. Mọi byte pixel qua PCIe đều là chi phí không cần thiết
+> nếu bạn kiến trúc đúng.
+
+---
+
+## Phần 5 — Bước Tiếp Theo
+
+Nắm vững luồng dữ liệu này là nền tảng để thiết kế bất kỳ hệ thống AI Camera nào.
+Bước tiếp theo tự nhiên là phác thảo **Software Architecture C++** cho Kịch bản 3:
+
+- Pipeline manager (quản lý luồng DeepStream)
+- Thread model (decoder thread, inference thread, result thread)
+- Message queue giữa các stage
+- Cách đọc kết quả AI và tích hợp vào hệ thống VMS

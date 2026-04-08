@@ -1,0 +1,78 @@
+flowchart TD
+    CAM(["📷 Camera IP / Ổ Cứng"])
+
+    subgraph SYSRAM ["🖥️  SYSTEM RAM  —  CPU Domain"]
+        direction TB
+        BUF["📦 Bộ đệm Video Nén
+        (H.264 bitstream)"]
+
+        CVMAT["🖼️ Khung Hình Thô  ← kéo về từ GPU
+        (cv::Mat — 6,22 MB)
+        CPU nhận xong rồi... lại đẩy lên GPU?!"]
+
+        TENSOR_CPU["📐 Tensor cho AI
+        (copy từ cv::Mat — 6,22 MB)
+        Chuẩn bị đẩy lên GPU lần nữa ❌"]
+    end
+
+    P1["① Upload bitstream
+    ~5 MB/s × 10 cams = 50 MB/s"]
+
+    P2["② ❌ Download raw frame về RAM
+    ~1,86 GB/s  🔴  LÃNG PHÍ!"]
+
+    P3["③ ❌ Upload tensor lên GPU lại
+    ~1,86 GB/s  🔴  LÃNG PHÍ!"]
+
+    NOTE{{"🔴  PCIe Bus  🔴
+    Tổng tải = ① + ② + ③
+    ≈ 3,72 GB/s  —  GẤP ĐÔI KB1
+    ── SỤP ĐỔ ──"}}
+
+    subgraph GPUVRAM ["🎮  GPU VRAM  —  GPU Domain"]
+        direction TB
+        NVDEC(["🔧 NVDEC  (Hardware Decode ✅)
+        GPU tự giải mã — CPU không tốn sức
+        Nhưng kết quả bị kéo ra ngoài ❌"])
+
+        RAW_GPU["🖼️ Khung Hình Thô sau decode
+        (6,22 MB — vừa decode xong)
+        ⚠️ Sắp bị kéo về RAM vô nghĩa"]
+
+        TENSOR_GPU["📐 Tensor nhận lại từ CPU
+        (6,22 MB — y hệt RAW_GPU)
+        Dữ liệu đi một vòng vô ích!"]
+
+        INF(["🤖 AI Inference
+        PyTorch / TensorRT"])
+
+        RES["✅ Kết quả AI
+        BBox, Class ID
+        (vài chục KB)"]
+    end
+
+    CAM         -->|"~5 MB/s / camera"| BUF
+    BUF         -->|"Gửi bitstream qua PCIe"| P1
+    P1          --> NVDEC
+    NVDEC       --> RAW_GPU
+    RAW_GPU     -->|"Kéo về CPU qua PCIe"| P2
+    P2          --> CVMAT
+    CVMAT       --> TENSOR_CPU
+    TENSOR_CPU  -->|"Đẩy lên GPU qua PCIe"| P3
+    P3          --> TENSOR_GPU
+    TENSOR_GPU  --> INF
+    INF         --> RES
+
+    P1 -.-> NOTE
+    P2 -.-> NOTE
+    P3 -.-> NOTE
+
+    style CAM           fill:#2980b9,color:#fff,stroke:#1a5276
+    style P1            fill:#f39c12,color:#fff,stroke:#d35400,stroke-width:2px
+    style P2            fill:#e74c3c,color:#fff,stroke:#922b21,stroke-width:3px
+    style P3            fill:#e74c3c,color:#fff,stroke:#922b21,stroke-width:3px
+    style NOTE          fill:#7b241c,color:#fff,stroke:#641e16,stroke-width:3px
+    style RAW_GPU       fill:#fadbd8,stroke:#e74c3c,stroke-width:2px
+    style TENSOR_GPU    fill:#fadbd8,stroke:#e74c3c,stroke-width:2px
+    style SYSRAM        fill:#eaf2ff,stroke:#2980b9,stroke-width:2px
+    style GPUVRAM       fill:#eafaf1,stroke:#27ae60,stroke-width:2px

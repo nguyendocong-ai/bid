@@ -1,0 +1,9 @@
+{
+  "id": "61",
+  "subject": "Đọc test script và spec files",
+  "description": "Đọc run_admin_02_03_tests.mjs, admin_02_layout_dashboard_spec.md, và admin_03_users_spec.md để hiểu các test case",
+  "activeForm": "Đọc test script và spec files",
+  "status": "completed",
+  "blocks": [],
+  "blockedBy": []
+}

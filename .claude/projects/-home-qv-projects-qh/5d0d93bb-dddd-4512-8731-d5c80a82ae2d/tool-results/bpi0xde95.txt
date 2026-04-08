@@ -1,0 +1,1169 @@
+diff --git a/frontend/src/test/handlers/admin.handlers.ts b/frontend/src/test/handlers/admin.handlers.ts
+deleted file mode 100644
+index bd59f5a..0000000
+--- a/frontend/src/test/handlers/admin.handlers.ts
++++ /dev/null
+@@ -1,190 +0,0 @@
+-import { http, HttpResponse } from 'msw'
+-
+-const BASE = 'http://localhost:8080'
+-
+-// Matches SystemUser interface: fullName (not name), unitId/unitName, lastLogin
+-const mockUsers = [
+-  {
+-    id: 'user-1',
+-    fullName: 'Nguyễn Văn Admin',
+-    email: 'admin@school.edu.vn',
+-    username: 'admin',
+-    role: 'admin',
+-    status: 'active',
+-    unitId: 'ou-1',
+-    unitName: 'Ban giám hiệu',
+-    lastLogin: '2025-03-10T08:00:00Z',
+-    createdAt: '2024-01-01T00:00:00Z',
+-  },
+-  {
+-    id: 'user-2',
+-    fullName: 'GV. Trần Thị Bình',
+-    email: 'binh@school.edu.vn',
+-    username: 'gv_binh',
+-    role: 'teacher',
+-    status: 'active',
+-    unitId: 'ou-2',
+-    unitName: 'Tổ Toán',
+-    lastLogin: '2025-03-11T07:30:00Z',
+-    createdAt: '2024-02-01T00:00:00Z',
+-  },
+-  {
+-    id: 'user-3',
+-    fullName: 'HS. Lê Hoàng Nam',
+-    email: 'nam@school.edu.vn',
+-    username: 'hs_nam',
+-    role: 'student',
+-    status: 'active',
+-    unitId: null,
+-    unitName: null,
+-    lastLogin: null,
+-    createdAt: '2024-03-01T00:00:00Z',
+-  },
+-  {
+-    id: 'user-4',
+-    fullName: 'Phạm Thu Hiệu Trưởng',
+-    email: 'hieupho@school.edu.vn',
+-    username: 'principal',
+-    role: 'principal',
+-    status: 'locked',
+-    unitId: 'ou-1',
+-    unitName: 'Ban giám hiệu',
+-    lastLogin: '2025-02-01T08:00:00Z',
+-    createdAt: '2024-01-15T00:00:00Z',
+-  },
+-]
+-
+-const mockRoles = [
+-  {
+-    id: 'role-1',
+-    name: 'admin',
+-    displayName: 'Quản trị viên',
+-    isSystem: true,
+-    userCount: 2,
+-  },
+-  {
+-    id: 'role-2',
+-    name: 'teacher',
+-    displayName: 'Giáo viên',
+-    isSystem: true,
+-    userCount: 15,
+-  },
+-  {
+-    id: 'role-3',
+-    name: 'custom-role',
+-    displayName: 'Vai trò tùy chỉnh',
+-    isSystem: false,
+-    userCount: 3,
+-  },
+-]
+-
+-// Matches SystemSettings interface: nested general/email/security structure
+-const mockSettings = {
+-  general: {
+-    schoolName: 'Trường THPT Quốc Học',
+-    logoUrl: '',
+-    timezone: 'Asia/Ho_Chi_Minh',
+-    language: 'vi',
+-  },
+-  email: {
+-    smtpHost: 'smtp.gmail.com',
+-    smtpPort: 587,
+-    smtpUser: 'no-reply@quochoc.edu.vn',
+-    fromName: 'Trường THPT Quốc Học',
+-    fromEmail: 'no-reply@quochoc.edu.vn',
+-  },
+-  security: {
+-    sessionTimeoutMinutes: 60,
+-    passwordMinLength: 8,
+-    passwordRequireUppercase: true,
+-    passwordRequireNumber: true,
+-    passwordRequireSymbol: false,
+-  },
+-}
+-
+-export const adminHandlers = [
+-  // Users
+-  http.get(`${BASE}/api/v1/admin/users`, () =>
+-    HttpResponse.json({ data: mockUsers, total: mockUsers.length, page: 1, pageSize: 10 }),
+-  ),
+-  http.get(`${BASE}/api/v1/admin/users/:id`, ({ params }) =>
+-    HttpResponse.json(mockUsers.find((u) => u.id === params['id']) ?? mockUsers[0]),
+-  ),
+-  http.post(`${BASE}/api/v1/admin/users`, async ({ request }) => {
+-    const body = await request.json() as Record<string, unknown>
+-    return HttpResponse.json({ id: 'user-new', status: 'active', ...body }, { status: 201 })
+-  }),
+-  http.put(`${BASE}/api/v1/admin/users/:id`, async ({ params, request }) => {
+-    const body = await request.json() as Record<string, unknown>
+-    return HttpResponse.json({ id: params['id'], ...body })
+-  }),
+-  http.delete(`${BASE}/api/v1/admin/users/:id`, () => new HttpResponse(null, { status: 204 })),
+-  http.post(`${BASE}/api/v1/admin/users/:userId/reset-password`, () =>
+-    HttpResponse.json({ message: 'Đã gửi email đặt lại mật khẩu' }),
+-  ),
+-  http.post(`${BASE}/api/v1/admin/users/bulk-activate`, () =>
+-    HttpResponse.json({ success: true }),
+-  ),
+-  http.post(`${BASE}/api/v1/admin/users/bulk-deactivate`, () =>
+-    HttpResponse.json({ success: true }),
+-  ),
+-
+-  // Roles
+-  http.get(`${BASE}/api/v1/admin/roles`, () =>
+-    HttpResponse.json(mockRoles),
+-  ),
+-  http.get(`${BASE}/api/v1/admin/roles/:id`, ({ params }) =>
+-    HttpResponse.json(mockRoles.find((r) => r.id === params['id']) ?? mockRoles[0]),
+-  ),
+-  http.post(`${BASE}/api/v1/admin/roles`, async ({ request }) => {
+-    const body = await request.json() as Record<string, unknown>
+-    return HttpResponse.json({ id: 'role-new', isSystem: false, userCount: 0, ...body }, { status: 201 })
+-  }),
+-  http.put(`${BASE}/api/v1/admin/roles/:id`, async ({ params, request }) => {
+-    const body = await request.json() as Record<string, unknown>
+-    return HttpResponse.json({ id: params['id'], ...body })
+-  }),
+-  http.delete(`${BASE}/api/v1/admin/roles/:id`, () => new HttpResponse(null, { status: 204 })),
+-
+-  // Permissions
+-  http.get(`${BASE}/api/v1/admin/permissions`, () =>
+-    HttpResponse.json([
+-      { key: 'users.view', name: 'Xem người dùng' },
+-      { key: 'users.create', name: 'Tạo người dùng' },
+-      { key: 'exam.view', name: 'Xem đề thi' },
+-    ]),
+-  ),
+-  http.get(`${BASE}/api/v1/admin/roles/:roleId/permissions`, () =>
+-    HttpResponse.json({ permissionKeys: ['users.view'] }),
+-  ),
+-  http.put(`${BASE}/api/v1/admin/roles/:roleId/permissions`, () =>
+-    HttpResponse.json({ success: true }),
+-  ),
+-
+-  // Settings
+-  http.get(`${BASE}/api/v1/admin/settings`, () =>
+-    HttpResponse.json(mockSettings),
+-  ),
+-  http.patch(`${BASE}/api/v1/admin/settings`, async ({ request }) => {
+-    const body = await request.json() as Record<string, unknown>
+-    return HttpResponse.json({ ...mockSettings, ...body })
+-  }),
+-
+-  // Org units
+-  http.get(`${BASE}/api/v1/admin/org-units`, () =>
+-    HttpResponse.json([
+-      { id: 'ou-1', name: 'Ban giám hiệu', parentId: null },
+-      { id: 'ou-2', name: 'Tổ Toán', parentId: 'ou-1' },
+-    ]),
+-  ),
+-
+-  // Audit logs
+-  http.get(`${BASE}/api/v1/admin/audit-logs`, () =>
+-    HttpResponse.json({
+-      data: [
+-        { id: 'log-1', action: 'user.create', actor: 'admin', createdAt: '2025-03-01T10:00:00Z' },
+-      ],
+-      total: 1,
+-    }),
+-  ),
+-]
+diff --git a/frontend/src/test/handlers/attendance.handlers.ts b/frontend/src/test/handlers/attendance.handlers.ts
+deleted file mode 100644
+index b0c0eb1..0000000
+--- a/frontend/src/test/handlers/attendance.handlers.ts
++++ /dev/null
+@@ -1,201 +0,0 @@
+-import { http, HttpResponse } from 'msw'
+-
+-const BASE = 'http://localhost:8080'
+-
+-// Matches Camera type: status must be 'online' | 'offline' | 'error', uses lastSeen (not lastHeartbeat)
+-const mockCameras = [
+-  {
+-    id: 'cam-1',
+-    name: 'Camera cổng chính',
+-    location: 'Cổng chính',
+-    ipAddress: '192.168.1.100',
+-    rtspUrl: 'rtsp://192.168.1.100:554/live',
+-    status: 'online',
+-    lastSeen: new Date(Date.now() - 2 * 60 * 1000).toISOString(),
+-  },
+-  {
+-    id: 'cam-2',
+-    name: 'Camera sân trường',
+-    location: 'Sân trường',
+-    ipAddress: '192.168.1.101',
+-    rtspUrl: 'rtsp://192.168.1.101:554/live',
+-    status: 'offline',
+-    lastSeen: new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString(),
+-  },
+-  {
+-    id: 'cam-3',
+-    name: 'Camera hành lang A',
+-    location: 'Hành lang A',
+-    ipAddress: '192.168.1.102',
+-    rtspUrl: 'rtsp://192.168.1.102:554/live',
+-    status: 'error',
+-    lastSeen: new Date(Date.now() - 5 * 60 * 1000).toISOString(),
+-  },
+-]
+-
+-// Matches FaceProfile type: uses enrolledAt, status ('active'|'pending'), thumbnail
+-const mockFaceProfiles = [
+-  {
+-    id: 'face-1',
+-    studentId: 'stu-1',
+-    studentName: 'Nguyễn Thị Lan',
+-    studentCode: 'HS001',
+-    photoCount: 5,
+-    enrolledAt: '2025-02-01T07:00:00Z',
+-    status: 'active',
+-    thumbnail: '',
+-  },
+-  {
+-    id: 'face-2',
+-    studentId: 'stu-2',
+-    studentName: 'Trần Văn Minh',
+-    studentCode: 'HS002',
+-    photoCount: 3,
+-    enrolledAt: '2025-01-15T07:00:00Z',
+-    status: 'pending',
+-    thumbnail: '',
+-  },
+-]
+-
+-// Matches AttendanceSession type: uses startedAt/endedAt, status includes 'scheduled', has lateCount
+-const mockSessions = [
+-  {
+-    id: 'att-session-1',
+-    className: 'Lớp 10A1',
+-    classId: 'class-1',
+-    startedAt: '2025-03-10T07:00:00Z',
+-    endedAt: '2025-03-10T11:30:00Z',
+-    status: 'completed',
+-    presentCount: 33,
+-    absentCount: 2,
+-    lateCount: 1,
+-  },
+-  {
+-    id: 'att-session-2',
+-    className: 'Lớp 11B2',
+-    classId: 'class-2',
+-    startedAt: '2025-03-12T07:00:00Z',
+-    endedAt: null,
+-    status: 'active',
+-    presentCount: 28,
+-    absentCount: 2,
+-    lateCount: 0,
+-  },
+-  {
+-    id: 'att-session-3',
+-    className: 'Lớp 10A2',
+-    classId: 'class-3',
+-    startedAt: null,
+-    endedAt: null,
+-    status: 'scheduled',
+-    presentCount: 0,
+-    absentCount: 0,
+-    lateCount: 0,
+-  },
+-]
+-
+-// Matches AttendanceRecord type: uses detectedAt, confidence, isManualOverride
+-const mockRecords = [
+-  {
+-    id: 'rec-1',
+-    studentId: 'stu-1',
+-    studentName: 'Nguyễn Thị Lan',
+-    sessionId: 'att-session-1',
+-    detectedAt: '2025-03-10T07:02:15Z',
+-    status: 'present',
+-    confidence: 98.5,
+-    isManualOverride: false,
+-  },
+-  {
+-    id: 'rec-2',
+-    studentId: 'stu-2',
+-    studentName: 'Trần Văn Minh',
+-    sessionId: 'att-session-1',
+-    detectedAt: '',
+-    status: 'absent',
+-    confidence: null,
+-    isManualOverride: true,
+-    overrideReason: 'Nghỉ ốm',
+-  },
+-]
+-
+-export const attendanceHandlers = [
+-  // Cameras
+-  http.get(`${BASE}/api/v1/ai-attendance/cameras`, () =>
+-    HttpResponse.json(mockCameras),
+-  ),
+-  http.post(`${BASE}/api/v1/ai-attendance/cameras`, async ({ request }) => {
+-    const body = await request.json() as Record<string, unknown>
+-    return HttpResponse.json({ id: 'cam-new', status: 'connecting', ...body }, { status: 201 })
+-  }),
+-  http.put(`${BASE}/api/v1/ai-attendance/cameras/:id`, async ({ params, request }) => {
+-    const body = await request.json() as Record<string, unknown>
+-    return HttpResponse.json({ id: params['id'], ...body })
+-  }),
+-  http.delete(`${BASE}/api/v1/ai-attendance/cameras/:id`, () => new HttpResponse(null, { status: 204 })),
+-  http.post(`${BASE}/api/v1/ai-attendance/cameras/test-connection`, () =>
+-    HttpResponse.json({ success: true, latency: 42 }),
+-  ),
+-
+-  // Face profiles
+-  http.get(`${BASE}/api/v1/ai-attendance/faces`, () =>
+-    HttpResponse.json(mockFaceProfiles),
+-  ),
+-  http.put(`${BASE}/api/v1/ai-attendance/faces/:id`, async ({ params, request }) => {
+-    const body = await request.json() as Record<string, unknown>
+-    return HttpResponse.json({ id: params['id'], ...body })
+-  }),
+-  http.delete(`${BASE}/api/v1/ai-attendance/faces/:id`, () => new HttpResponse(null, { status: 204 })),
+-
+-  // Sessions
+-  http.get(`${BASE}/api/v1/ai-attendance/sessions`, () =>
+-    HttpResponse.json(mockSessions),
+-  ),
+-  http.get(`${BASE}/api/v1/ai-attendance/sessions/:id`, ({ params }) =>
+-    HttpResponse.json(mockSessions.find((s) => s.id === params['id']) ?? mockSessions[0]),
+-  ),
+-  http.post(`${BASE}/api/v1/ai-attendance/sessions`, async ({ request }) => {
+-    const body = await request.json() as Record<string, unknown>
+-    return HttpResponse.json({ id: 'att-session-new', status: 'draft', ...body }, { status: 201 })
+-  }),
+-  http.post(`${BASE}/api/v1/ai-attendance/sessions/:id/start`, ({ params }) =>
+-    HttpResponse.json({ id: params['id'], status: 'active' }),
+-  ),
+-  http.post(`${BASE}/api/v1/ai-attendance/sessions/:id/end`, ({ params }) =>
+-    HttpResponse.json({ id: params['id'], status: 'completed' }),
+-  ),
+-
+-  // Records
+-  http.get(`${BASE}/api/v1/ai-attendance/records`, () =>
+-    HttpResponse.json(mockRecords),
+-  ),
+-  http.put(`${BASE}/api/v1/ai-attendance/records/:recordId/override`, async ({ params, request }) => {
+-    const body = await request.json() as Record<string, unknown>
+-    return HttpResponse.json({ id: params['recordId'], ...body })
+-  }),
+-
+-  // Analytics — matches AttendanceAnalytics type
+-  http.get(`${BASE}/api/v1/ai-attendance/analytics`, () =>
+-    HttpResponse.json({
+-      overallRate: 94.5,
+-      totalSessions: 45,
+-      avgPresent: 38,
+-      byClass: [
+-        { name: '10A1', rate: 95.2 },
+-        { name: '10A2', rate: 92.5 },
+-      ],
+-      dailyTrend: [
+-        { date: '2025-03-10', rate: 94.0 },
+-        { date: '2025-03-11', rate: 93.5 },
+-      ],
+-    }),
+-  ),
+-
+-  // Reports — matches AttendanceReport type
+-  http.get(`${BASE}/api/v1/ai-attendance/reports`, () =>
+-    HttpResponse.json([
+-      { date: '2025-03-10', classId: 'class-1', className: 'Lớp 10A1', present: 38, absent: 2, late: 2, total: 42, attendanceRate: 90.5 },
+-      { date: '2025-03-10', classId: 'class-2', className: 'Lớp 10A2', present: 35, absent: 3, late: 2, total: 40, attendanceRate: 87.5 },
+-    ]),
+-  ),
+-]
+diff --git a/frontend/src/test/handlers/auth.handlers.ts b/frontend/src/test/handlers/auth.handlers.ts
+deleted file mode 100644
+index d6176de..0000000
+--- a/frontend/src/test/handlers/auth.handlers.ts
++++ /dev/null
+@@ -1,23 +0,0 @@
+-import { http, HttpResponse } from 'msw'
+-
+-const BASE = 'http://localhost:8080'
+-
+-export const authHandlers = [
+-  http.post(`${BASE}/api/auth/login`, () =>
+-    HttpResponse.json({
+-      token: 'mock-token-123',
+-      user: { id: '1', name: 'Admin User', email: 'admin@school.edu.vn', role: 'admin' },
+-    }),
+-  ),
+-  http.post(`${BASE}/api/auth/logout`, () =>
+-    HttpResponse.json({ success: true }),
+-  ),
+-  http.get(`${BASE}/api/auth/me`, () =>
+-    HttpResponse.json({
+-      id: '1',
+-      name: 'Admin User',
+-      email: 'admin@school.edu.vn',
+-      role: 'admin',
+-    }),
+-  ),
+-]
+diff --git a/frontend/src/test/handlers/exam.handlers.ts b/frontend/src/test/handlers/exam.handlers.ts
+deleted file mode 100644
+index 313576b..0000000
+--- a/frontend/src/test/handlers/exam.handlers.ts
++++ /dev/null
+@@ -1,286 +0,0 @@
+-import { http, HttpResponse } from 'msw'
+-
+-const BASE = 'http://localhost:8080'
+-
+-const mockExams = [
+-  {
+-    id: 'exam-1',
+-    name: 'Kiểm tra 1 tiết – Toán học (2025)',
+-    subject: 'Toán học',
+-    duration: 45,
+-    status: 'published',
+-    questionCount: 40,
+-    createdAt: '2025-01-15T07:00:00Z',
+-  },
+-  {
+-    id: 'exam-2',
+-    name: 'Kiểm tra giữa kỳ – Vật lý (2025)',
+-    subject: 'Vật lý',
+-    duration: 60,
+-    status: 'draft',
+-    questionCount: 30,
+-    createdAt: '2025-02-01T07:00:00Z',
+-  },
+-  {
+-    id: 'exam-3',
+-    name: 'Kiểm tra cuối kỳ – Hóa học (2025)',
+-    subject: 'Hóa học',
+-    duration: 90,
+-    status: 'published',
+-    questionCount: 50,
+-    createdAt: '2025-03-01T07:00:00Z',
+-  },
+-]
+-
+-const mockQuestions = [
+-  {
+-    id: 'q-1',
+-    content: 'Phương trình bậc hai ax² + bx + c = 0 có nghiệm kép khi nào?',
+-    type: 'single_choice',
+-    difficulty: 'medium',
+-    options: [
+-      { id: 'o-1', text: 'Δ = 0', isCorrect: true },
+-      { id: 'o-2', text: 'Δ > 0', isCorrect: false },
+-      { id: 'o-3', text: 'Δ < 0', isCorrect: false },
+-      { id: 'o-4', text: 'a = 0', isCorrect: false },
+-    ],
+-  },
+-  {
+-    id: 'q-2',
+-    content: 'Phân tích ý nghĩa lịch sử của Cách mạng tháng Tám 1945.',
+-    type: 'essay',
+-    difficulty: 'hard',
+-  },
+-]
+-
+-const mockSessions = [
+-  {
+-    id: 'session-1',
+-    name: 'Kiểm tra 1 tiết lần 1 (2025-2026)',
+-    categoryId: 'sc-2025-hk1',
+-    categoryName: 'HK1 – 2025-2026',
+-    academicYear: '2025-2026',
+-    semester: '1',
+-    startDate: '2026-03-01',
+-    endDate: '2026-03-05',
+-    examCount: 5,
+-    studentCount: 120,
+-    status: 'completed',
+-    showScoreImmediately: true,
+-    createdAt: '2026-01-01',
+-  },
+-  {
+-    id: 'session-2',
+-    name: 'Kiểm tra giữa kỳ (2025-2026)',
+-    categoryId: 'sc-2025-hk1',
+-    categoryName: 'HK1 – 2025-2026',
+-    academicYear: '2025-2026',
+-    semester: '1',
+-    startDate: '2026-03-10',
+-    endDate: '2026-03-15',
+-    examCount: 3,
+-    studentCount: 80,
+-    status: 'active',
+-    showScoreImmediately: false,
+-    createdAt: '2026-02-01',
+-  },
+-  {
+-    id: 'session-3',
+-    name: 'Kiểm tra cuối kỳ (2025-2026)',
+-    categoryId: 'sc-2025-hk2',
+-    categoryName: 'HK2 – 2025-2026',
+-    academicYear: '2025-2026',
+-    semester: '2',
+-    startDate: '2026-06-01',
+-    endDate: '2026-06-10',
+-    examCount: 8,
+-    studentCount: 200,
+-    status: 'preparing',
+-    showScoreImmediately: false,
+-    createdAt: '2026-03-01',
+-  },
+-]
+-
+-const mockQuestionsFull = [
+-  {
+-    id: 'q-sc-0',
+-    type: 'single_choice',
+-    categoryId: 'cat-toan',
+-    categoryName: 'Toán học',
+-    difficulty: 'medium',
+-    content: 'Phương trình bậc hai ax² + bx + c = 0 có nghiệm kép khi nào?',
+-    options: [
+-      { id: 'q0-a', content: 'Δ = 0', isCorrect: true, order: 0 },
+-      { id: 'q0-b', content: 'Δ > 0', isCorrect: false, order: 1 },
+-      { id: 'q0-c', content: 'Δ < 0', isCorrect: false, order: 2 },
+-      { id: 'q0-d', content: 'a = 0', isCorrect: false, order: 3 },
+-    ],
+-    tags: ['toán học', 'medium'],
+-    authorId: 'u-1',
+-    authorName: 'GV. Nguyễn Văn A',
+-    createdAt: '2026-01-01',
+-    updatedAt: '2026-03-01',
+-  },
+-  {
+-    id: 'q-essay-0',
+-    type: 'essay',
+-    categoryId: 'cat-van',
+-    categoryName: 'Ngữ văn',
+-    difficulty: 'hard',
+-    content: 'Phân tích vai trò của nhân vật Mị trong tác phẩm "Vợ chồng A Phủ" của Tô Hoài.',
+-    maxScore: 5,
+-    tags: ['tự luận', 'ngữ văn'],
+-    authorId: 'u-2',
+-    authorName: 'GV. Trần Thị B',
+-    createdAt: '2026-01-15',
+-    updatedAt: '2026-03-05',
+-  },
+-  {
+-    id: 'q-tf-0',
+-    type: 'true_false',
+-    categoryId: 'cat-ly',
+-    categoryName: 'Vật lý',
+-    difficulty: 'easy',
+-    content: 'Nhận định sau là Đúng hay Sai: Tốc độ ánh sáng trong chân không xấp xỉ 300.000 km/s',
+-    options: [
+-      { id: 'qtf0-t', content: 'Đúng', isCorrect: true, order: 0 },
+-      { id: 'qtf0-f', content: 'Sai', isCorrect: false, order: 1 },
+-    ],
+-    tags: ['đúng/sai', 'vật lý'],
+-    authorId: 'u-1',
+-    authorName: 'GV. Nguyễn Văn A',
+-    createdAt: '2026-02-01',
+-    updatedAt: '2026-03-01',
+-  },
+-]
+-
+-const mockCategories = [
+-  {
+-    id: 'cat-toan', name: 'Toán học',
+-    children: [
+-      { id: 'cat-toan-ds', name: 'Đại số', parentId: 'cat-toan' },
+-      { id: 'cat-toan-hh', name: 'Hình học', parentId: 'cat-toan' },
+-    ],
+-  },
+-  {
+-    id: 'cat-ly', name: 'Vật lý',
+-    children: [
+-      { id: 'cat-ly-co', name: 'Cơ học', parentId: 'cat-ly' },
+-    ],
+-  },
+-  { id: 'cat-van', name: 'Ngữ văn' },
+-]
+-
+-const mockSessionCategories = [
+-  {
+-    id: 'sc-2025', name: '2025-2026',
+-    children: [
+-      { id: 'sc-2025-hk1', name: 'Học kỳ 1', parentId: 'sc-2025' },
+-      { id: 'sc-2025-hk2', name: 'Học kỳ 2', parentId: 'sc-2025' },
+-    ],
+-  },
+-]
+-
+-const mockQuestionStats = {
+-  total: 78,
+-  byType: { single_choice: 40, multi_choice: 8, essay: 15, true_false: 5, fill_blank: 10 },
+-  byDifficulty: { easy: 20, medium: 24, hard: 20, very_hard: 14 },
+-  byCategory: [
+-    { id: 'cat-toan', name: 'Toán học', count: 15 },
+-    { id: 'cat-ly', name: 'Vật lý', count: 10 },
+-  ],
+-}
+-
+-export const examHandlers = [
+-  // Exams CRUD
+-  http.get(`${BASE}/api/exam/exams`, () =>
+-    HttpResponse.json({ data: mockExams, total: mockExams.length, page: 1, pageSize: 10 }),
+-  ),
+-  http.get(`${BASE}/api/exam/exams/:id`, ({ params }) =>
+-    HttpResponse.json(mockExams.find((e) => e.id === params['id']) ?? mockExams[0]),
+-  ),
+-  http.post(`${BASE}/api/exam/exams`, async ({ request }) => {
+-    const body = await request.json() as Record<string, unknown>
+-    return HttpResponse.json({ id: 'exam-new', ...body }, { status: 201 })
+-  }),
+-  http.put(`${BASE}/api/exam/exams/:id`, async ({ params, request }) => {
+-    const body = await request.json() as Record<string, unknown>
+-    return HttpResponse.json({ id: params['id'], ...body })
+-  }),
+-  http.delete(`${BASE}/api/exam/exams/:id`, () => new HttpResponse(null, { status: 204 })),
+-
+-  // Publish/unpublish
+-  http.post(`${BASE}/api/exam/exams/:id/publish`, ({ params }) =>
+-    HttpResponse.json({ id: params['id'], status: 'published' }),
+-  ),
+-  http.post(`${BASE}/api/exam/exams/:id/unpublish`, ({ params }) =>
+-    HttpResponse.json({ id: params['id'], status: 'draft' }),
+-  ),
+-
+-  // Paper categories
+-  http.get(`${BASE}/api/exam/paper-categories`, () =>
+-    HttpResponse.json([
+-      { id: 'cat-toan', name: 'Toán học', questionCount: 150 },
+-      { id: 'cat-ly', name: 'Vật lý', questionCount: 80 },
+-      { id: 'cat-van', name: 'Ngữ văn', questionCount: 60 },
+-    ]),
+-  ),
+-
+-  // Question bank
+-  http.get(`${BASE}/api/exam/question-bank`, () =>
+-    HttpResponse.json({ data: mockQuestions, total: mockQuestions.length }),
+-  ),
+-  http.post(`${BASE}/api/exam/question-bank`, async ({ request }) => {
+-    const body = await request.json() as Record<string, unknown>
+-    return HttpResponse.json({ id: 'q-new', ...body }, { status: 201 })
+-  }),
+-  http.put(`${BASE}/api/exam/question-bank/:id`, async ({ params, request }) => {
+-    const body = await request.json() as Record<string, unknown>
+-    return HttpResponse.json({ id: params['id'], ...body })
+-  }),
+-  http.delete(`${BASE}/api/exam/question-bank/:id`, () => new HttpResponse(null, { status: 204 })),
+-
+-  // Questions (actual hook URLs) — stats MUST come before :id to avoid route collision
+-  http.get(`${BASE}/api/exam/questions/stats`, () =>
+-    HttpResponse.json({ data: mockQuestionStats, success: true }),
+-  ),
+-  http.get(`${BASE}/api/exam/questions`, () =>
+-    HttpResponse.json({
+-      data: mockQuestionsFull,
+-      pagination: { page: 1, pageSize: mockQuestionsFull.length, total: mockQuestionsFull.length, totalPages: 1 },
+-    }),
+-  ),
+-  http.get(`${BASE}/api/exam/questions/:id`, ({ params }) =>
+-    HttpResponse.json({ data: mockQuestionsFull.find((q) => q.id === params['id']) ?? mockQuestionsFull[0], success: true }),
+-  ),
+-  http.delete(`${BASE}/api/exam/questions/:id`, () => new HttpResponse(null, { status: 204 })),
+-  http.post(`${BASE}/api/exam/questions/:id/copy`, ({ params }) =>
+-    HttpResponse.json({ data: { ...mockQuestionsFull[0], id: 'q-copy' }, success: true }),
+-  ),
+-
+-  // Question categories (actual hook URL)
+-  http.get(`${BASE}/api/exam/categories`, () =>
+-    HttpResponse.json({ data: mockCategories, success: true }),
+-  ),
+-
+-  // Session categories
+-  http.get(`${BASE}/api/exam/session-categories`, () =>
+-    HttpResponse.json({ data: mockSessionCategories, success: true }),
+-  ),
+-
+-  // Sessions
+-  http.get(`${BASE}/api/exam/sessions`, () =>
+-    HttpResponse.json({
+-      data: mockSessions,
+-      pagination: { page: 1, pageSize: mockSessions.length, total: mockSessions.length, totalPages: 1 },
+-    }),
+-  ),
+-  http.get(`${BASE}/api/exam/sessions/:id`, ({ params }) =>
+-    HttpResponse.json({ data: mockSessions.find((s) => s.id === params['id']) ?? mockSessions[0], success: true }),
+-  ),
+-  http.delete(`${BASE}/api/exam/sessions/:id`, () => new HttpResponse(null, { status: 204 })),
+-  http.post(`${BASE}/api/exam/sessions`, async ({ request }) => {
+-    const body = await request.json() as Record<string, unknown>
+-    return HttpResponse.json({ id: 'session-new', status: 'draft', ...body }, { status: 201 })
+-  }),
+-]
+diff --git a/frontend/src/test/handlers/library.handlers.ts b/frontend/src/test/handlers/library.handlers.ts
+deleted file mode 100644
+index c188ab7..0000000
+--- a/frontend/src/test/handlers/library.handlers.ts
++++ /dev/null
+@@ -1,180 +0,0 @@
+-import { http, HttpResponse } from 'msw'
+-
+-const BASE = 'http://localhost:8080'
+-
+-const mockBooks = [
+-  {
+-    id: 'book-1',
+-    title: 'Toán học lớp 10',
+-    author: 'Nguyễn Văn A',
+-    isbn: '978-604-0-12345-6',
+-    categoryId: 'cat-1',
+-    category: { id: 'cat-1', name: 'Giáo khoa' },
+-    availableCopies: 5,
+-    totalCopies: 8,
+-    status: 'available',
+-  },
+-  {
+-    id: 'book-2',
+-    title: 'Vật lý đại cương',
+-    author: 'Trần Thị B',
+-    isbn: '978-604-0-23456-7',
+-    categoryId: 'cat-2',
+-    category: { id: 'cat-2', name: 'Tham khảo' },
+-    availableCopies: 0,
+-    totalCopies: 3,
+-    status: 'borrowed',
+-  },
+-  {
+-    id: 'book-3',
+-    title: 'Lịch sử Việt Nam',
+-    author: 'Lê Hoàng C',
+-    isbn: '978-604-0-34567-8',
+-    categoryId: 'cat-1',
+-    category: { id: 'cat-1', name: 'Giáo khoa' },
+-    availableCopies: 2,
+-    totalCopies: 2,
+-    status: 'available',
+-  },
+-]
+-
+-const mockMembers = [
+-  { id: 'mem-1', name: 'Nguyễn Thị Lan', studentCode: 'HS001', email: 'lan@school.edu.vn', status: 'active' },
+-  { id: 'mem-2', name: 'Trần Văn Minh', studentCode: 'HS002', email: 'minh@school.edu.vn', status: 'active' },
+-]
+-
+-const mockBorrows = [
+-  {
+-    id: 'borrow-1',
+-    bookId: 'book-1',
+-    bookTitle: 'Toán học lớp 10',
+-    memberId: 'mem-1',
+-    memberName: 'Nguyễn Thị Lan',
+-    borrowDate: '2025-02-01',
+-    dueDate: '2025-03-01',
+-    returnDate: null,
+-    status: 'borrowed',
+-  },
+-  {
+-    id: 'borrow-2',
+-    bookId: 'book-3',
+-    bookTitle: 'Lịch sử Việt Nam',
+-    memberId: 'mem-2',
+-    memberName: 'Trần Văn Minh',
+-    borrowDate: '2025-01-15',
+-    dueDate: '2025-02-15',
+-    returnDate: '2025-02-14',
+-    status: 'returned',
+-  },
+-]
+-
+-export const libraryHandlers = [
+-  // Categories
+-  http.get(`${BASE}/api/library/categories`, () =>
+-    HttpResponse.json([
+-      { id: 'cat-1', name: 'Giáo khoa', bookCount: 50 },
+-      { id: 'cat-2', name: 'Tham khảo', bookCount: 30 },
+-      { id: 'cat-3', name: 'Văn học', bookCount: 20 },
+-    ]),
+-  ),
+-  http.post(`${BASE}/api/library/categories`, async ({ request }) => {
+-    const body = await request.json() as Record<string, unknown>
+-    return HttpResponse.json({ id: 'cat-new', ...body }, { status: 201 })
+-  }),
+-  http.put(`${BASE}/api/library/categories/:id`, async ({ params, request }) => {
+-    const body = await request.json() as Record<string, unknown>
+-    return HttpResponse.json({ id: params['id'], ...body })
+-  }),
+-  http.delete(`${BASE}/api/library/categories/:id`, () => new HttpResponse(null, { status: 204 })),
+-
+-  // Books
+-  http.get(`${BASE}/api/library/books`, () =>
+-    HttpResponse.json({ data: mockBooks, total: mockBooks.length, page: 1, pageSize: 10 }),
+-  ),
+-  http.get(`${BASE}/api/library/books/:id`, ({ params }) =>
+-    HttpResponse.json(mockBooks.find((b) => b.id === params['id']) ?? mockBooks[0]),
+-  ),
+-  http.post(`${BASE}/api/library/books`, async ({ request }) => {
+-    const body = await request.json() as Record<string, unknown>
+-    return HttpResponse.json({ id: 'book-new', availableCopies: 1, totalCopies: 1, ...body }, { status: 201 })
+-  }),
+-  http.put(`${BASE}/api/library/books/:id`, async ({ params, request }) => {
+-    const body = await request.json() as Record<string, unknown>
+-    return HttpResponse.json({ id: params['id'], ...body })
+-  }),
+-  http.delete(`${BASE}/api/library/books/:id`, () => new HttpResponse(null, { status: 204 })),
+-
+-  // Members
+-  http.get(`${BASE}/api/library/members`, () =>
+-    HttpResponse.json({ data: mockMembers, total: mockMembers.length }),
+-  ),
+-  http.get(`${BASE}/api/library/members/:id`, ({ params }) =>
+-    HttpResponse.json(mockMembers.find((m) => m.id === params['id']) ?? mockMembers[0]),
+-  ),
+-  http.post(`${BASE}/api/library/members`, async ({ request }) => {
+-    const body = await request.json() as Record<string, unknown>
+-    return HttpResponse.json({ id: 'mem-new', status: 'active', ...body }, { status: 201 })
+-  }),
+-  http.put(`${BASE}/api/library/members/:id`, async ({ params, request }) => {
+-    const body = await request.json() as Record<string, unknown>
+-    return HttpResponse.json({ id: params['id'], ...body })
+-  }),
+-  http.delete(`${BASE}/api/library/members/:id`, () => new HttpResponse(null, { status: 204 })),
+-
+-  // Borrows
+-  http.get(`${BASE}/api/library/borrows`, () =>
+-    HttpResponse.json({ data: mockBorrows, total: mockBorrows.length }),
+-  ),
+-  http.post(`${BASE}/api/library/borrows`, async ({ request }) => {
+-    const body = await request.json() as Record<string, unknown>
+-    return HttpResponse.json({ id: 'borrow-new', status: 'borrowed', ...body }, { status: 201 })
+-  }),
+-  http.post(`${BASE}/api/library/borrows/:id/return`, ({ params }) =>
+-    HttpResponse.json({ id: params['id'], status: 'returned', returnDate: new Date().toISOString() }),
+-  ),
+-
+-  // OPAC (Portal)
+-  http.get(`${BASE}/api/library/opac/search`, () =>
+-    HttpResponse.json({ data: mockBooks, total: mockBooks.length, page: 1, pageSize: 20 }),
+-  ),
+-  http.get(`${BASE}/api/library/opac/books/:id`, ({ params }) => {
+-    const book = mockBooks.find((b) => b.id === params['id']) ?? mockBooks[0]
+-    return HttpResponse.json({
+-      ...book,
+-      publisher: 'NXB Giáo dục',
+-      publishYear: 2023,
+-      categoryName: book.category.name,
+-      description: 'Sách giáo khoa chính thức',
+-      copies: [
+-        { id: 'copy-1', bookId: book.id, copyCode: 'CB-001', condition: 'good', locationName: 'Kệ A1', isAvailable: true },
+-        { id: 'copy-2', bookId: book.id, copyCode: 'CB-002', condition: 'fair', locationName: 'Kệ A1', isAvailable: false },
+-      ],
+-    })
+-  }),
+-
+-  // Stats
+-  http.get(`${BASE}/api/library/stats`, () =>
+-    HttpResponse.json({ totalBooks: 500, availableBooks: 350, totalMembers: 120, borrowsThisMonth: 45 }),
+-  ),
+-
+-  // News
+-  http.get(`${BASE}/api/library/news`, () =>
+-    HttpResponse.json({
+-      data: [
+-        { id: 'news-1', title: 'Ngày hội đọc sách 2025', slug: 'ngay-hoi-doc-sach', publishedAt: '2025-03-01T00:00:00Z', tags: ['sự kiện'] },
+-        { id: 'news-2', title: 'Sách mới tháng 3', slug: 'sach-moi-thang-3', publishedAt: '2025-03-05T00:00:00Z', tags: ['tin tức'] },
+-      ],
+-      total: 2,
+-      page: 1,
+-      pageSize: 10,
+-    }),
+-  ),
+-
+-  // Locations
+-  http.get(`${BASE}/api/library/locations`, () =>
+-    HttpResponse.json([
+-      { id: 'loc-1', name: 'Kệ A1', code: 'A1' },
+-      { id: 'loc-2', name: 'Kệ B2', code: 'B2' },
+-    ]),
+-  ),
+-]
+diff --git a/frontend/src/test/handlers/lms.handlers.ts b/frontend/src/test/handlers/lms.handlers.ts
+deleted file mode 100644
+index 9220d7e..0000000
+--- a/frontend/src/test/handlers/lms.handlers.ts
++++ /dev/null
+@@ -1,154 +0,0 @@
+-import { http, HttpResponse } from 'msw'
+-
+-const BASE = 'http://localhost:8080'
+-
+-const mockClasses = [
+-  {
+-    id: 'class-1',
+-    name: '10A1',
+-    subject: 'Toán học',
+-    teacher: { id: 'teacher-1', name: 'GV. Nguyễn Văn An' },
+-    studentCount: 35,
+-    status: 'active',
+-    semester: 'HK1 2024-2025',
+-  },
+-  {
+-    id: 'class-2',
+-    name: '11B2',
+-    subject: 'Vật lý',
+-    teacher: { id: 'teacher-2', name: 'GV. Trần Thị Bình' },
+-    studentCount: 30,
+-    status: 'active',
+-    semester: 'HK1 2024-2025',
+-  },
+-  {
+-    id: 'class-3',
+-    name: '12C3',
+-    subject: 'Hóa học',
+-    teacher: { id: 'teacher-1', name: 'GV. Nguyễn Văn An' },
+-    studentCount: 28,
+-    status: 'archived',
+-    semester: 'HK2 2023-2024',
+-  },
+-]
+-
+-const mockStudents = [
+-  { id: 'stu-1', name: 'Nguyễn Thị Lan', studentCode: 'HS001', status: 'approved', avatar: null },
+-  { id: 'stu-2', name: 'Trần Văn Minh', studentCode: 'HS002', status: 'pending', avatar: null },
+-  { id: 'stu-3', name: 'Lê Hoàng Nam', studentCode: 'HS003', status: 'approved', avatar: null },
+-]
+-
+-const mockAssignments = [
+-  {
+-    id: 'asgn-1',
+-    title: 'Bài tập chương 1',
+-    type: 'file',
+-    status: 'published',
+-    deadline: '2025-03-20T23:59:00Z',
+-    submissionCount: 20,
+-    totalStudents: 35,
+-    classId: 'class-1',
+-  },
+-  {
+-    id: 'asgn-2',
+-    title: 'Kiểm tra trắc nghiệm tuần 2',
+-    type: 'quiz',
+-    status: 'draft',
+-    deadline: '2025-03-25T23:59:00Z',
+-    submissionCount: 0,
+-    totalStudents: 35,
+-    classId: 'class-1',
+-  },
+-]
+-
+-const mockContentGroups = [
+-  {
+-    id: 'cg-1',
+-    name: 'Chương 1: Hàm số',
+-    order: 1,
+-    classId: 'class-1',
+-    items: [
+-      { id: 'ci-1', title: 'Bài giảng slide', type: 'file', order: 1 },
+-      { id: 'ci-2', title: 'Video bài giảng', type: 'video', order: 2 },
+-    ],
+-  },
+-  {
+-    id: 'cg-2',
+-    name: 'Chương 2: Đạo hàm',
+-    order: 2,
+-    classId: 'class-1',
+-    items: [],
+-  },
+-]
+-
+-export const lmsHandlers = [
+-  // Classes
+-  http.get(`${BASE}/api/lms/classes`, () =>
+-    HttpResponse.json({ data: mockClasses, total: mockClasses.length, page: 1, pageSize: 10 }),
+-  ),
+-  http.get(`${BASE}/api/lms/classes/dashboard-stats`, () =>
+-    HttpResponse.json({ totalClasses: 3, activeClasses: 2, totalStudents: 93 }),
+-  ),
+-  http.get(`${BASE}/api/lms/classes/:id`, ({ params }) =>
+-    HttpResponse.json(mockClasses.find((c) => c.id === params['id']) ?? mockClasses[0]),
+-  ),
+-  http.post(`${BASE}/api/lms/classes`, async ({ request }) => {
+-    const body = await request.json() as Record<string, unknown>
+-    return HttpResponse.json({ id: 'class-new', ...body }, { status: 201 })
+-  }),
+-  http.put(`${BASE}/api/lms/classes/:id`, async ({ params, request }) => {
+-    const body = await request.json() as Record<string, unknown>
+-    return HttpResponse.json({ id: params['id'], ...body })
+-  }),
+-  http.delete(`${BASE}/api/lms/classes/:id`, () => new HttpResponse(null, { status: 204 })),
+-
+-  // Students
+-  http.get(`${BASE}/api/lms/classes/:classId/students`, () =>
+-    HttpResponse.json({ data: mockStudents, total: mockStudents.length }),
+-  ),
+-  http.post(`${BASE}/api/lms/classes/:classId/students/:studentId/approve`, () =>
+-    HttpResponse.json({ success: true }),
+-  ),
+-  http.post(`${BASE}/api/lms/classes/:classId/students/bulk-approve`, () =>
+-    HttpResponse.json({ success: true }),
+-  ),
+-  http.delete(`${BASE}/api/lms/classes/:classId/students/:studentId`, () =>
+-    new HttpResponse(null, { status: 204 }),
+-  ),
+-
+-  // Assignments
+-  http.get(`${BASE}/api/lms/assignments`, () =>
+-    HttpResponse.json({ data: mockAssignments, total: mockAssignments.length }),
+-  ),
+-  http.get(`${BASE}/api/lms/assignments/:id`, ({ params }) =>
+-    HttpResponse.json(mockAssignments.find((a) => a.id === params['id']) ?? mockAssignments[0]),
+-  ),
+-  http.post(`${BASE}/api/lms/assignments`, async ({ request }) => {
+-    const body = await request.json() as Record<string, unknown>
+-    return HttpResponse.json({ id: 'asgn-new', ...body }, { status: 201 })
+-  }),
+-  http.put(`${BASE}/api/lms/assignments/:id`, async ({ params, request }) => {
+-    const body = await request.json() as Record<string, unknown>
+-    return HttpResponse.json({ id: params['id'], ...body })
+-  }),
+-  http.delete(`${BASE}/api/lms/assignments/:id`, () => new HttpResponse(null, { status: 204 })),
+-
+-  // Content groups
+-  http.get(`${BASE}/api/lms/content-groups`, () =>
+-    HttpResponse.json(mockContentGroups),
+-  ),
+-  http.post(`${BASE}/api/lms/content-groups`, async ({ request }) => {
+-    const body = await request.json() as Record<string, unknown>
+-    return HttpResponse.json({ id: 'cg-new', items: [], ...body }, { status: 201 })
+-  }),
+-  http.put(`${BASE}/api/lms/content-groups/:id`, async ({ params, request }) => {
+-    const body = await request.json() as Record<string, unknown>
+-    return HttpResponse.json({ id: params['id'], ...body })
+-  }),
+-  http.delete(`${BASE}/api/lms/content-groups/:id`, () => new HttpResponse(null, { status: 204 })),
+-
+-  // Users (for student search)
+-  http.get(`${BASE}/api/users`, () =>
+-    HttpResponse.json({ data: mockStudents, total: mockStudents.length }),
+-  ),
+-]
+diff --git a/frontend/src/test/server.ts b/frontend/src/test/server.ts
+deleted file mode 100644
+index 0c64f9e..0000000
+--- a/frontend/src/test/server.ts
++++ /dev/null
+@@ -1,16 +0,0 @@
+-import { setupServer } from 'msw/node'
+-import { authHandlers } from './handlers/auth.handlers'
+-import { examHandlers } from './handlers/exam.handlers'
+-import { lmsHandlers } from './handlers/lms.handlers'
+-import { libraryHandlers } from './handlers/library.handlers'
+-import { adminHandlers } from './handlers/admin.handlers'
+-import { attendanceHandlers } from './handlers/attendance.handlers'
+-
+-export const server = setupServer(
+-  ...authHandlers,
+-  ...examHandlers,
+-  ...lmsHandlers,
+-  ...libraryHandlers,
+-  ...adminHandlers,
+-  ...attendanceHandlers,
+-)
+diff --git a/frontend/src/test/setup.ts b/frontend/src/test/setup.ts
+deleted file mode 100644
+index 54a7b03..0000000
+--- a/frontend/src/test/setup.ts
++++ /dev/null
+@@ -1,7 +0,0 @@
+-import '@testing-library/jest-dom'
+-import { server } from './server'
+-import { beforeAll, afterEach, afterAll } from 'vitest'
+-
+-beforeAll(() => server.listen({ onUnhandledRequest: 'warn' }))
+-afterEach(() => server.resetHandlers())
+-afterAll(() => server.close())
+diff --git a/frontend/src/test/utils.tsx b/frontend/src/test/utils.tsx
+deleted file mode 100644
+index e765e14..0000000
+--- a/frontend/src/test/utils.tsx
++++ /dev/null
+@@ -1,58 +0,0 @@
+-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+-import { render, type RenderOptions } from '@testing-library/react'
+-import { type ReactNode } from 'react'
+-import { vi } from 'vitest'
+-
+-// Mock next/navigation globally
+-vi.mock('next/navigation', () => ({
+-  useRouter: () => ({
+-    push: vi.fn(),
+-    replace: vi.fn(),
+-    back: vi.fn(),
+-    refresh: vi.fn(),
+-    prefetch: vi.fn(),
+-  }),
+-  useParams: () => ({}),
+-  useSearchParams: () => new URLSearchParams(),
+-  usePathname: () => '/',
+-  redirect: vi.fn(),
+-  notFound: vi.fn(),
+-}))
+-
+-// Mock next-auth/react
+-vi.mock('next-auth/react', () => ({
+-  useSession: () => ({
+-    data: {
+-      user: { id: '1', name: 'Admin User', email: 'admin@test.com', role: 'admin' },
+-    },
+-    status: 'authenticated',
+-  }),
+-  signIn: vi.fn().mockResolvedValue({ ok: true, error: null }),
+-  signOut: vi.fn().mockResolvedValue(undefined),
+-  SessionProvider: ({ children }: { children: ReactNode }) => <>{children}</>,
+-}))
+-
+-function createTestQueryClient() {
+-  return new QueryClient({
+-    defaultOptions: {
+-      queries: { retry: false, gcTime: 0, staleTime: 0 },
+-      mutations: { retry: false },
+-    },
+-  })
+-}
+-
+-export function renderWithProviders(
+-  ui: ReactNode,
+-  options?: Omit<RenderOptions, 'wrapper'>,
+-) {
+-  const queryClient = createTestQueryClient()
+-  function Wrapper({ children }: { children: ReactNode }) {
+-    return (
+-      <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+-    )
+-  }
+-  return render(ui, { wrapper: Wrapper, ...options })
+-}
+-
+-export * from '@testing-library/react'
+-export { default as userEvent } from '@testing-library/user-event'

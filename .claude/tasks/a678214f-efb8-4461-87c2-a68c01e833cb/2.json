@@ -1,0 +1,8 @@
+{
+  "id": "2",
+  "subject": "Update scanner.py and main.py",
+  "description": "Copy existing files to /home/qv/projects/onv/ from /tmp/rtsp_extracted/ and update scanner.py _discover_ports() to run ONVIF WS-Discovery parallel with nmap, merge results, annotate cameras with discovery_method. Also update main.py ScanRequest to accept use_onvif: bool = True and pass it to scanner.",
+  "status": "pending",
+  "blocks": [],
+  "blockedBy": []
+}

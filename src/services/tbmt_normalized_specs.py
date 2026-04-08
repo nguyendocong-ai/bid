@@ -1,3 +1,5 @@
+"""Chuẩn hóa technical_spec của TBMT thành dạng gần giống datasheet để match."""
+
 from __future__ import annotations
 
 import hashlib
@@ -14,6 +16,8 @@ from src.services.datasheet_normalized_specs import (
 from src.services.datasheet_relevance import normalize_for_spec_match, strip_trailing_table_header_noise
 
 TBMT_NORMALIZED_SPECS_VERSION = 1
+
+# Các pattern bên dưới giúp bóc nhanh thông số quan trọng từ technical_spec_text.
 
 _BULLET_PREFIX_PATTERN = re.compile(r"^\s*[-+•●◦▪‣*]+\s*")
 _NUMBERED_PREFIX_PATTERN = re.compile(r"^\s*\d{1,2}(?:[.)]|\s+)")
@@ -42,6 +46,7 @@ def build_tbmt_normalized_specs_content_hash(
     device_label: str | None,
     technical_spec_text: str | None,
 ) -> str:
+    # Hash theo version + nội dung đầu vào để biết khi nào phải tính lại.
     payload = {
         "version": TBMT_NORMALIZED_SPECS_VERSION,
         "product_type": str(product_type or "").strip(),
@@ -58,6 +63,7 @@ def extract_normalized_tbmt_specs(
     product_type: str | None,
     device_label: str | None = None,
 ) -> list[NormalizedDatasheetSpecEntry]:
+    # TBMT không có structured specs sẵn, nên phải dựng pseudo-structured specs.
     normalized_type = str(product_type or "").strip()
     if not supports_normalized_specs(normalized_type):
         return []
@@ -83,6 +89,8 @@ def build_normalized_tbmt_query_text(
     technical_spec_text: str | None,
     normalized_specs: list[dict[str, str]] | list[NormalizedDatasheetSpecEntry] | None,
 ) -> str:
+    # Nếu normalized specs đã bao phủ technical_spec_text thì giữ nguyên,
+    # còn thiếu thì ghép thêm để retrieval có thêm tín hiệu.
     base_text = str(technical_spec_text or "").strip()
     rendered = _render_normalized_tbmt_specs(normalized_specs)
     if not rendered:
@@ -102,6 +110,8 @@ def build_tbmt_structured_specs(
     product_type: str | None,
     device_label: str | None = None,
 ) -> list[dict[str, str]]:
+    # Bước này dựng lại danh sách label/value đơn giản để dùng chung với
+    # extractor chuẩn hóa datasheet.
     del product_type
     source_text = str(technical_spec_text or "").strip()
     source_label = str(device_label or "").strip()
@@ -147,6 +157,7 @@ def build_tbmt_structured_specs(
     combined_context = "\n".join(value for value in (source_label, source_text) if value).strip()
     normalized_context = normalize_for_spec_match(combined_context)
 
+    # Nếu technical_spec không ghi rõ thì suy từ ngữ cảnh xung quanh.
     if not any(item["normalized_label"] in {"display_diagonal", "screen_size"} for item in entries):
         if size_value := _extract_first_pattern(combined_context, _INCH_PATTERN):
             add("Display diagonal", size_value)
@@ -196,6 +207,7 @@ def build_tbmt_structured_specs(
 def _render_normalized_tbmt_specs(
     normalized_specs: list[dict[str, str]] | list[NormalizedDatasheetSpecEntry] | None,
 ) -> str:
+    # Render lại normalized specs thành text phẳng để append vào query.
     lines: list[str] = []
     for item in normalized_specs or []:
         if isinstance(item, NormalizedDatasheetSpecEntry):
@@ -212,6 +224,7 @@ def _render_normalized_tbmt_specs(
 
 
 def _clean_tbmt_line(value: str) -> str:
+    # Bỏ bullet/number prefix để mỗi dòng nhìn như một spec sạch.
     candidate = str(value or "").strip()
     if not candidate:
         return ""
@@ -229,6 +242,7 @@ def _clean_tbmt_label(value: str) -> str:
 
 
 def _clean_tbmt_value(value: str) -> str:
+    # Loại noise ở cuối dòng, nhất là header/table artifact.
     candidate = strip_trailing_table_header_noise(value)
     candidate = re.sub(r"\s+", " ", str(candidate or "").strip())
     candidate = candidate.strip(" -:")
@@ -245,6 +259,7 @@ def _extract_first_pattern(source_text: str, pattern: re.Pattern[str]) -> str:
 
 
 def _extract_resolution_name(normalized_text: str) -> str:
+    # Hỗ trợ tên thương mại như FHD/UHD để khỏi phụ thuộc đúng format số.
     compact = normalize_for_spec_match(normalized_text)
     for token, canonical in _RESOLUTION_NAME_MAP.items():
         if normalize_for_spec_match(token) in compact:

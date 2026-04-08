@@ -1,0 +1,124 @@
+# Bước 3 — BA Review Phase Files
+
+BA là người duy nhất quyết định nội dung có đúng nghiệp vụ hay không.
+AI không được bắt đầu code khi chưa có xác nhận của BA.
+
+---
+
+## Người thực hiện
+
+BA (Business Analyst).
+
+---
+
+## Đầu vào cần có
+
+```
+- Phase files vừa được AI sinh ra (bước 2)
+- Tài liệu đặc tả nghiệp vụ gốc (để đối chiếu)
+```
+
+---
+
+## BA cần đọc file theo thứ tự này
+
+```
+1. phase1-foundation.md     Entities và data có đúng không?
+2. phase2-contract.md       Hook có cover đủ chức năng không?
+3. phase3-behaviour.md      Logic có đúng nghiệp vụ không? (từng role)
+4. phase4-compose.md        Màn hình và tương tác có đúng không? (từng role)
+```
+
+---
+
+## BA được phép sửa gì
+
+```
+ĐƯỢC sửa:
+  - Tên field, kiểu dữ liệu, ràng buộc trong phase1
+  - Thêm / bớt hook trong phase2 nếu thiếu hoặc thừa chức năng
+  - Logic lọc, điều kiện, xử lý đặc biệt trong phase3
+  - Layout, tương tác, trạng thái màn hình trong phase4
+  - Bất kỳ nội dung nào sai so với đặc tả nghiệp vụ
+```
+
+```
+KHÔNG được sửa:
+  - Tên thư mục, tên file (đây là quyết định kỹ thuật)
+  - Mục VÙNG CẤM trong phase3, phase4 (quy tắc kỹ thuật)
+  - Shape output của hook: { data, isLoading, ...actions }
+  - Quy tắc viết đã định nghĩa trong project.md
+```
+
+---
+
+## Những điểm BA cần chú ý nhất
+
+### Trong phase1-foundation.md
+```
+- Có đủ tất cả entity không? Có entity nào bị thiếu field không?
+- Quan hệ giữa entity có đúng không? (ví dụ: 1 lớp có nhiều học sinh)
+- Ràng buộc có đúng nghiệp vụ không? (ví dụ: điểm từ 0-10, không âm)
+```
+
+### Trong phase2-contract.md
+```
+- Mỗi chức năng trong đặc tả có tương ứng với ít nhất 1 hook không?
+- Hook có trả về đủ dữ liệu để UI hiển thị không?
+- Phân chia hook theo role có đúng không?
+  (chức năng của Teacher không lọt vào hook của Student)
+```
+
+### Trong phase3-behaviour.md
+```
+- Logic lọc có đúng không?
+  Ví dụ: Teacher chỉ thấy đề thi của mình, không thấy của người khác
+- Điều kiện ràng buộc khi thực hiện action có đúng không?
+  Ví dụ: chỉ được xóa khi ở trạng thái draft
+```
+
+### Trong phase4-compose.md
+```
+- Có đủ màn hình theo đặc tả không?
+- Luồng điều hướng giữa các màn hình có đúng không?
+- Tương tác người dùng có khớp với kỳ vọng không?
+```
+
+---
+
+## Cách BA ghi chú khi sửa
+
+Thêm comment vào đầu đoạn vừa sửa để AI hiểu lý do:
+
+```
+// BA: sửa vì [lý do ngắn gọn]
+nội dung đã sửa
+```
+
+Ví dụ:
+```
+// BA: sửa vì giáo viên phải thấy cả đề thi của giáo viên khác (quy định nhà trường)
+- Teacher thấy tất cả đề thi trong hệ thống, không chỉ đề của mình
+```
+
+---
+
+## Ký duyệt khi xong
+
+Thêm dòng này vào cuối file phase2-contract.md khi đã review xong:
+
+```
+---
+BA Review: [Tên BA] — [Ngày] — ĐÃ DUYỆT
+Ghi chú: [để trống nếu không có]
+```
+
+---
+
+## Kết quả bước này
+
+```
+✓ BA đã đọc và chỉnh sửa toàn bộ phase files
+✓ phase2-contract.md có dòng ký duyệt của BA
+✓ Sẵn sàng để AI bắt đầu code
+```

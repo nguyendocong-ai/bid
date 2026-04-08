@@ -1,0 +1,1571 @@
+     1→---
+     2→title: "WF-08: Phân hệ AI Điểm danh khuôn mặt"
+     3→cluster: "AI Attendance"
+     4→updated: 2026-03-11
+     5→---
+     6→
+     7→# WF-08: Phân hệ AI Điểm danh khuôn mặt
+     8→
+     9→---
+    10→
+    11→## Tổng quan hệ thống
+    12→
+    13→### Phạm vi phân hệ
+    14→
+    15→Phân hệ AI Điểm danh khuôn mặt là hệ thống tự động nhận diện và ghi nhận sự hiện diện của học sinh/giáo viên thông qua camera và thiết bị điểm danh IoT. Hệ thống gồm 4 lớp chức năng chính:
+    16→
+    17→| Lớp | Mô tả |
+    18→|-----|-------|
+    19→| **A – Quản lý tài khoản & thiết bị** | Tài khoản camera, tài khoản máy điểm danh |
+    20→| **B – Quản lý dữ liệu khuôn mặt** | Thu thập ảnh, duyệt khuôn mặt, embedding vector |
+    21→| **C – Nền tảng phân tích hình ảnh** | Pipeline AI realtime: detect khuôn mặt, hình dáng, matching |
+    22→| **D – Báo cáo & phân tích** | Báo cáo vào/ra theo địa điểm, nhật ký phân tích, chia sẻ Hue-S |
+    23→
+    24→### Actors
+    25→
+    26→| Actor | Mô tả |
+    27→|-------|-------|
+    28→| **QTHT** | Quản trị hệ thống – thao tác toàn bộ chức năng |
+    29→| **HT** | Hệ thống tự động – chạy pipeline AI ngầm |
+    30→| **Hue-S** | Hệ thống ngoài – nhận dữ liệu điểm danh qua API |
+    31→
+    32→### Sơ đồ luồng tổng thể
+    33→
+    34→```
+    35→Camera/IoT Device
+    36→      │
+    37→      ▼
+    38→[C] Pipeline AI Realtime
+    39→  ├── Tiền xử lý ảnh
+    40→  ├── Detect khuôn mặt → Embedding → So sánh vector → Lưu điểm danh
+    41→  └── Detect hình dáng → Embedding → So sánh vector → Lưu điểm danh
+    42→      │
+    43→      ▼
+    44→[D] Báo cáo & Phân tích
+    45→  ├── Báo cáo vào/ra theo địa điểm camera
+    46→  ├── Nhật ký phân tích camera / máy điểm danh
+    47→  └── Chia sẻ → Hue-S API
+    48→
+    49→[A] Quản lý thiết bị ─── cấu hình ──▶ Camera / Máy điểm danh
+    50→[B] Quản lý khuôn mặt ── đăng ký ──▶ Vector DB
+    51→```
+    52→
+    53→---
+    54→
+    55→## Phần A: Quản lý tài khoản & thiết bị
+    56→
+    57→---
+    58→
+    59→### SCR-08-001: Danh sách tài khoản camera
+    60→
+    61→#### Mô tả
+    62→Màn hình chính quản lý tất cả tài khoản camera được tích hợp vào hệ thống. QTHT có thể xem, tìm kiếm, sắp xếp, phân trang và kết xuất danh sách.
+    63→
+    64→#### Actors
+    65→- QTHT
+    66→
+    67→#### Layout ASCII Wireframe
+    68→
+    69→```
+    70→┌─────────────────────────────────────────────────────────────────────────┐
+    71→│ ≡  HỆ THỐNG QUẢN LÝ TRƯỜNG HỌC            👤 Admin ▾   🔔   [Đăng xuất] │
+    72→├──────────┬──────────────────────────────────────────────────────────────┤
+    73→│          │  AI Điểm danh  >  Quản lý tài khoản camera                   │
+    74→│  MENU    ├──────────────────────────────────────────────────────────────┤
+    75→│          │                                                              │
+    76→│ 📷 Tài   │  QUẢN LÝ TÀI KHOẢN CAMERA                                    │
+    77→│  khoản  │                                                              │
+    78→│  Camera  │  ┌─────────────────────────────────────────────────────┐    │
+    79→│          │  │ 🔍 Tìm kiếm theo tên / mã camera...    [Tìm kiếm]  │    │
+    80→│ 🖥️ Máy   │  └─────────────────────────────────────────────────────┘    │
+    81→│  Điểm   │                                                              │
+    82→│  danh   │  Sắp xếp: [Tên A-Z ▾]    Hiển thị: [20 ▾] bản ghi/trang    │
+    83→│          │                                                              │
+    84→│ 👤 Khuôn │  [+ Thêm mới]                              [⬇ Xuất Excel]   │
+    85→│  mặt    │                                                              │
+    86→│          │  ┌────┬──────────────┬───────────┬──────────┬────────────┐  │
+    87→│ 📊 Báo   │  │ □  │ Tên camera   │ IP/URL    │ Vị trí  │ Trạng thái │  │
+    88→│  cáo    │  ├────┼──────────────┼───────────┼──────────┼────────────┤  │
+    89→│          │  │ □  │ Camera A101  │ 192.168.. │ Cổng 1  │ 🟢 Online  │  │
+    90→│          │  │ □  │ Camera B201  │ 192.168.. │ Sân T.  │ 🔴 Offline │  │
+    91→│          │  │ □  │ Camera C301  │ 192.168.. │ HT số 1 │ 🟢 Online  │  │
+    92→│          │  │ □  │ Camera D401  │ rtsp://.. │ Cổng 2  │ 🟡 Pending │  │
+    93→│          │  │ □  │ ...          │ ...       │ ...     │ ...        │  │
+    94→│          │  └────┴──────────────┴───────────┴──────────┴────────────┘  │
+    95→│          │         [Hành động ▾]  Đã chọn: 0                           │
+    96→│          │                                                              │
+    97→│          │         Xem chi tiết | Chỉnh sửa | Xóa   (inline actions)   │
+    98→│          │                                                              │
+    99→│          │  ◀ Trước  [1] [2] [3] ... [10]  Tiếp ▶     Tổng: 187 bản  │
+   100→└──────────┴──────────────────────────────────────────────────────────────┘
+   101→```
+   102→
+   103→#### Danh sách components
+   104→| Component | Loại | Mô tả |
+   105→|-----------|------|-------|
+   106→| SearchBar | Input + Button | Tìm theo tên/mã camera |
+   107→| SortDropdown | Select | Sắp xếp A-Z / Z-A / Mới nhất |
+   108→| PageSizeDropdown | Select | 10 / 20 / 50 bản ghi/trang |
+   109→| AddButton | Button (Primary) | Mở form thêm mới |
+   110→| ExportButton | Button (Secondary) | Kết xuất Excel |
+   111→| DataTable | Table | Danh sách camera có checkbox |
+   112→| StatusBadge | Badge | Online / Offline / Pending |
+   113→| RowActions | Button group | Xem chi tiết / Sửa / Xóa |
+   114→| Pagination | Component | Phân trang |
+   115→| BulkActionDropdown | Select | Hành động với nhiều bản ghi |
+   116→
+   117→#### Luồng điều hướng
+   118→```
+   119→[SCR-08-001] Danh sách Camera
+   120→    │
+   121→    ├── [+ Thêm mới]      ──▶  [SCR-08-002] Form thêm mới camera
+   122→    ├── [Xem chi tiết]    ──▶  [SCR-08-003] Chi tiết camera
+   123→    ├── [Chỉnh sửa]       ──▶  [SCR-08-004] Form chỉnh sửa camera
+   124→    ├── [Xóa]             ──▶  [SCR-08-005] Modal xác nhận xóa
+   125→    └── [Xuất Excel]      ──▶  Download file .xlsx
+   126→```
+   127→
+   128→#### Business Rules / Validation
+   129→- Tìm kiếm theo tên camera hoặc mã camera (không phân biệt hoa thường)
+   130→- Sắp xếp mặc định: Tên A-Z
+   131→- Phân trang mặc định: 20 bản ghi/trang
+   132→- Trạng thái camera được refresh tự động mỗi 30 giây
+   133→- Chỉ QTHT có quyền `MANAGE_CAMERA_ACCOUNT` mới được truy cập màn hình này
+   134→
+   135→#### API Endpoints gợi ý
+   136→```
+   137→GET    /api/v1/ai-attendance/cameras
+   138→       ?search=&sort=name_asc&page=1&size=20
+   139→       → { data: [...], total, page, size }
+   140→
+   141→GET    /api/v1/ai-attendance/cameras/export
+   142→       ?search=&sort=name_asc
+   143→       → file: camera_list.xlsx
+   144→```
+   145→
+   146→---
+   147→
+   148→### SCR-08-002: Form thêm mới tài khoản camera
+   149→
+   150→#### Mô tả
+   151→Form nhập thông tin để tạo mới tài khoản camera kết nối vào hệ thống.
+   152→
+   153→#### Actors
+   154→- QTHT
+   155→
+   156→#### Layout ASCII Wireframe
+   157→
+   158→```
+   159→┌─────────────────────────────────────────────────────────────────────────┐
+   160→│ ≡  HỆ THỐNG QUẢN LÝ TRƯỜNG HỌC            👤 Admin ▾   🔔   [Đăng xuất] │
+   161→├──────────┬──────────────────────────────────────────────────────────────┤
+   162→│          │  AI Điểm danh  >  Tài khoản Camera  >  Thêm mới             │
+   163→│  MENU    ├──────────────────────────────────────────────────────────────┤
+   164→│  (thu    │                                                              │
+   165→│  gọn)   │  THÊM MỚI TÀI KHOẢN CAMERA                                  │
+   166→│          │  ─────────────────────────────────────────────────────────  │
+   167→│          │                                                              │
+   168→│          │  ┌─────────────────────────────────────────────────────┐    │
+   169→│          │  │ THÔNG TIN CƠ BẢN                                    │    │
+   170→│          │  │                                                     │    │
+   171→│          │  │  Tên camera *                                       │    │
+   172→│          │  │  ┌───────────────────────────────────────────────┐  │    │
+   173→│          │  │  │ VD: Camera cổng trường A101                   │  │    │
+   174→│          │  │  └───────────────────────────────────────────────┘  │    │
+   175→│          │  │                                                     │    │
+   176→│          │  │  Mã camera *                   Vị trí / Địa điểm * │    │
+   177→│          │  │  ┌──────────────────────┐      ┌───────────────────┐│    │
+   178→│          │  │  │ CAM-001              │      │ [Chọn địa điểm ▾] ││    │
+   179→│          │  │  └──────────────────────┘      └───────────────────┘│    │
+   180→│          │  └─────────────────────────────────────────────────────┘    │
+   181→│          │                                                              │
+   182→│          │  ┌─────────────────────────────────────────────────────┐    │
+   183→│          │  │ KẾT NỐI CAMERA                                      │    │
+   184→│          │  │                                                     │    │
+   185→│          │  │  Loại kết nối *                                     │    │
+   186→│          │  │  ◉ RTSP Stream   ○ HTTP/MJPEG   ○ SDK / IoT        │    │
+   187→│          │  │                                                     │    │
+   188→│          │  │  URL / IP Camera *                                  │    │
+   189→│          │  │  ┌───────────────────────────────────────────────┐  │    │
+   190→│          │  │  │ rtsp://192.168.1.x:554/stream                 │  │    │
+   191→│          │  │  └───────────────────────────────────────────────┘  │    │
+   192→│          │  │                                                     │    │
+   193→│          │  │  Tên đăng nhập            Mật khẩu                 │    │
+   194→│          │  │  ┌──────────────────┐     ┌──────────────────────┐ │    │
+   195→│          │  │  │ admin            │     │ ••••••••             │ │    │
+   196→│          │  │  └──────────────────┘     └──────────────────────┘ │    │
+   197→│          │  │                                                     │    │
+   198→│          │  │  [🔗 Kiểm tra kết nối]  ✅ Kết nối thành công      │    │
+   199→│          │  └─────────────────────────────────────────────────────┘    │
+   200→│          │                                                              │
+   201→│          │  ┌─────────────────────────────────────────────────────┐    │
+   202→│          │  │ CÀI ĐẶT PHÂN TÍCH AI                                │    │
+   203→│          │  │                                                     │    │
+   204→│          │  │  Bật phân tích khuôn mặt   [● ON ]                  │    │
+   205→│          │  │  Bật phân tích hình dáng   [○ OFF]                  │    │
+   206→│          │  │  Loại camera  ◉ Camera vào   ○ Camera ra  ○ Cả hai │    │
+   207→│          │  └─────────────────────────────────────────────────────┘    │
+   208→│          │                                                              │
+   209→│          │         ┌──────────────────┐   ┌────────────────────┐       │
+   210→│          │         │      [Lưu lại]   │   │      [Hủy bỏ]     │       │
+   211→│          │         └──────────────────┘   └────────────────────┘       │
+   212→└──────────┴──────────────────────────────────────────────────────────────┘
+   213→```
+   214→
+   215→#### Danh sách components
+   216→| Component | Loại | Validation |
+   217→|-----------|------|-----------|
+   218→| TênCamera | TextInput | Required, max 100 ký tự |
+   219→| MãCamera | TextInput | Required, unique, format: CAM-xxx |
+   220→| VịTrí | Select | Required, từ danh mục địa điểm |
+   221→| LoạiKếtNối | RadioGroup | Required |
+   222→| URL/IP | TextInput | Required, format URL/IP hợp lệ |
+   223→| Tài khoản | TextInput | Optional |
+   224→| MậtKhẩu | PasswordInput | Optional |
+   225→| TestConnectionBtn | Button | Gọi API kiểm tra kết nối live |
+   226→| BậtKhuônMặt | Toggle | Default: ON |
+   227→| BậtHìnhDáng | Toggle | Default: OFF |
+   228→| LoạiCamera | RadioGroup | Vào / Ra / Cả hai |
+   229→| LưuBtn | Button (Primary) | Submit form |
+   230→| HủyBtn | Button | Quay về danh sách |
+   231→
+   232→#### Luồng điều hướng
+   233→```
+   234→[SCR-08-001] ──▶ [SCR-08-002] ──[Lưu thành công]──▶ [SCR-08-001] + toast "Thêm mới thành công"
+   235→                              ──[Hủy bỏ]──▶ [SCR-08-001]
+   236→                              ──[Lỗi validation]──▶ Hiển thị inline error
+   237→```
+   238→
+   239→#### Business Rules / Validation
+   240→- Mã camera phải là duy nhất trong hệ thống
+   241→- URL phải theo định dạng hợp lệ (rtsp://, http://, https://)
+   242→- Nút "Kiểm tra kết nối" gọi API test live trước khi lưu
+   243→- Nếu test kết nối thất bại, vẫn cho phép lưu nhưng hiển thị cảnh báo
+   244→- Trạng thái ban đầu sau khi tạo: Đang chờ kết nối
+   245→
+   246→#### API Endpoints gợi ý
+   247→```
+   248→POST   /api/v1/ai-attendance/cameras
+   249→       Body: { name, code, location_id, connection_type, url, username, password,
+   250→               face_detection_enabled, body_detection_enabled, camera_type }
+   251→       → 201 Created | 400 Validation Error | 409 Code already exists
+   252→
+   253→POST   /api/v1/ai-attendance/cameras/test-connection
+   254→       Body: { url, username, password, connection_type }
+   255→       → { success: true/false, message }
+   256→```
+   257→
+   258→---
+   259→
+   260→### SCR-08-003: Chi tiết tài khoản camera
+   261→
+   262→#### Mô tả
+   263→Màn hình xem toàn bộ thông tin chi tiết của một camera cụ thể, bao gồm thông tin kết nối, preview live feed và trạng thái hoạt động.
+   264→
+   265→#### Actors
+   266→- QTHT
+   267→
+   268→#### Layout ASCII Wireframe
+   269→
+   270→```
+   271→┌─────────────────────────────────────────────────────────────────────────┐
+   272→│ ≡  HỆ THỐNG QUẢN LÝ TRƯỜNG HỌC            👤 Admin ▾   🔔   [Đăng xuất] │
+   273→├──────────┬──────────────────────────────────────────────────────────────┤
+   274→│          │  AI Điểm danh  >  Tài khoản Camera  >  Chi tiết             │
+   275→│  MENU    ├──────────────────────────────────────────────────────────────┤
+   276→│          │                                                              │
+   277→│          │  ◀ Quay lại       CAMERA A101 – CỔng TRƯỜNG CHÍNH           │
+   278→│          │                                          [Chỉnh sửa] [Xóa]  │
+   279→│          │  ┌─────────────────────────────┬───────────────────────────┐ │
+   280→│          │  │  THÔNG TIN CAMERA           │   LIVE FEED PREVIEW       │ │
+   281→│          │  │                             │                           │ │
+   282→│          │  │  Mã camera:  CAM-001        │  ╔═══════════════════════╗ │ │
+   283→│          │  │  Tên:        Camera A101    │  ║                       ║ │ │
+   284→│          │  │  Vị trí:     Cổng trường 1  │  ║   [🎥 LIVE STREAM]    ║ │ │
+   285→│          │  │  Loại kết:   RTSP           │  ║                       ║ │ │
+   286→│          │  │  URL:        rtsp://192...  │  ║   ● REC  12:34:56     ║ │ │
+   287→│          │  │  Trạng thái: 🟢 Online      │  ╚═══════════════════════╝ │ │
+   288→│          │  │  Loại camera: Vào + Ra      │   FPS: 25  Độ phân giải:  │ │
+   289→│          │  │  AI khuôn mặt: ✅ Bật       │   1920×1080               │ │
+   290→│          │  │  AI hình dáng: ❌ Tắt       │                           │ │
+   291→│          │  │  Tạo lúc: 2026-01-10 08:30  │   [📷 Chụp ảnh thử]       │ │
+   292→│          │  │  Cập nhật: 2026-03-01 14:20 │                           │ │
+   293→│          │  └─────────────────────────────┴───────────────────────────┘ │
+   294→│          │                                                              │
+   295→│          │  ┌─────────────────────────────────────────────────────┐    │
+   296→│          │  │ THỐNG KÊ HOẠT ĐỘNG HÔM NAY                          │    │
+   297→│          │  │                                                     │    │
+   298→│          │  │  Tổng lượt nhận diện: 247    Thành công: 231 (93%)  │    │
+   299→│          │  │  Vào: 142    Ra: 89    Lỗi nhận diện: 16            │    │
+   300→│          │  │                                                     │    │
+   301→│          │  │  [Xem báo cáo chi tiết →]                           │    │
+   302→│          │  └─────────────────────────────────────────────────────┘    │
+   303→└──────────┴──────────────────────────────────────────────────────────────┘
+   304→```
+   305→
+   306→#### Danh sách components
+   307→| Component | Loại | Mô tả |
+   308→|-----------|------|-------|
+   309→| InfoPanel | Card | Thông tin camera |
+   310→| LiveFeedViewer | Video/Canvas | Hiển thị luồng camera realtime |
+   311→| StatusBadge | Badge | Online / Offline |
+   312→| RecordingIndicator | Animated dot | Trạng thái đang ghi |
+   313→| CaptureButton | Button | Chụp ảnh thử từ camera |
+   314→| StatsSummary | Stats Cards | Tổng hợp ngày hôm nay |
+   315→| EditButton | Button | Điều hướng sang chỉnh sửa |
+   316→| DeleteButton | Button (Danger) | Mở modal xóa |
+   317→
+   318→#### API Endpoints gợi ý
+   319→```
+   320→GET    /api/v1/ai-attendance/cameras/{id}
+   321→       → { camera info, stats_today: { total, success, entry, exit, error } }
+   322→
+   323→GET    /api/v1/ai-attendance/cameras/{id}/stream-url
+   324→       → { stream_url, token }
+   325→```
+   326→
+   327→---
+   328→
+   329→### SCR-08-004: Form chỉnh sửa tài khoản camera
+   330→
+   331→#### Mô tả
+   332→Form chỉnh sửa thông tin camera, tương tự SCR-08-002 nhưng pre-fill dữ liệu hiện tại.
+   333→
+   334→> **Layout**: Tương tự SCR-08-002 với các trường được điền sẵn giá trị hiện tại. Tiêu đề thay đổi thành "CHỈNH SỬA TÀI KHOẢN CAMERA". Thêm nút "Reset về mặc định".
+   335→
+   336→#### API Endpoints gợi ý
+   337→```
+   338→GET    /api/v1/ai-attendance/cameras/{id}    → Lấy dữ liệu điền form
+   339→PUT    /api/v1/ai-attendance/cameras/{id}    → Cập nhật
+   340→```
+   341→
+   342→---
+   343→
+   344→### SCR-08-005: Modal xác nhận xóa camera
+   345→
+   346→#### Layout ASCII Wireframe
+   347→
+   348→```
+   349→                ┌──────────────────────────────────┐
+   350→                │  ⚠️  XÁC NHẬN XÓA                │
+   351→                │                                  │
+   352→                │  Bạn có chắc muốn xóa camera:    │
+   353→                │  📷 Camera A101 – Cổng trường 1   │
+   354→                │                                  │
+   355→                │  Thao tác này không thể hoàn tác. │
+   356→                │  Dữ liệu lịch sử điểm danh từ    │
+   357→                │  camera này sẽ vẫn được giữ lại.  │
+   358→                │                                  │
+   359→                │    [Hủy bỏ]    [Xóa camera]       │
+   360→                └──────────────────────────────────┘
+   361→```
+   362→
+   363→#### Business Rules
+   364→- Chỉ được xóa khi camera đang ở trạng thái Offline
+   365→- Nếu camera đang Online: hiển thị lỗi "Vui lòng tắt camera trước khi xóa"
+   366→- Dữ liệu điểm danh lịch sử vẫn được bảo toàn sau khi xóa tài khoản camera
+   367→
+   368→#### API Endpoints gợi ý
+   369→```
+   370→DELETE /api/v1/ai-attendance/cameras/{id}
+   371→       → 200 OK | 409 Camera is Online
+   372→```
+   373→
+   374→---
+   375→
+   376→### SCR-08-006: Danh sách tài khoản máy điểm danh
+   377→
+   378→#### Mô tả
+   379→Quản lý các thiết bị điểm danh IoT (máy chấm công khuôn mặt độc lập). Tương tự SCR-08-001 nhưng dành cho máy điểm danh.
+   380→
+   381→#### Layout ASCII Wireframe
+   382→
+   383→```
+   384→┌─────────────────────────────────────────────────────────────────────────┐
+   385→│ ≡  HỆ THỐNG QUẢN LÝ TRƯỜNG HỌC            👤 Admin ▾   🔔   [Đăng xuất] │
+   386→├──────────┬──────────────────────────────────────────────────────────────┤
+   387→│          │  AI Điểm danh  >  Quản lý máy điểm danh                     │
+   388→│  MENU    ├──────────────────────────────────────────────────────────────┤
+   389→│          │                                                              │
+   390→│          │  QUẢN LÝ TÀI KHOẢN MÁY ĐIỂM DANH                           │
+   391→│          │                                                              │
+   392→│          │  ┌─────────────────────────────────────────────────────┐    │
+   393→│          │  │ 🔍 Tìm kiếm theo tên / mã máy...       [Tìm kiếm]  │    │
+   394→│          │  └─────────────────────────────────────────────────────┘    │
+   395→│          │                                                              │
+   396→│          │  Sắp xếp: [Tên A-Z ▾]    Hiển thị: [20 ▾] bản ghi/trang   │
+   397→│          │                                                              │
+   398→│          │  [+ Thêm mới]                              [⬇ Xuất Excel]   │
+   399→│          │                                                              │
+   400→│          │  ┌────┬───────────────┬──────────────┬──────────┬─────────┐ │
+   401→│          │  │ □  │ Tên máy       │ Mã máy       │ Vị trí  │ Trạng thái│ │
+   402→│          │  ├────┼───────────────┼──────────────┼──────────┼─────────┤ │
+   403→│          │  │ □  │ Máy DD - P.A  │ IOT-001      │ P. A101 │ 🟢 Active │ │
+   404→│          │  │ □  │ Máy DD - P.B  │ IOT-002      │ P. B201 │ 🔴 Error  │ │
+   405→│          │  │ □  │ Máy DD - Gym  │ IOT-003      │ Gym     │ 🟢 Active │ │
+   406→│          │  │ □  │ Máy DD - TV   │ IOT-004      │ T. Viện │ 🟡 Sync.. │ │
+   407→│          │  └────┴───────────────┴──────────────┴──────────┴─────────┘ │
+   408→│          │         [Hành động ▾]  Đã chọn: 0                          │
+   409→│          │                                                              │
+   410→│          │  ◀ Trước  [1] [2] [3]  Tiếp ▶          Tổng: 43 bản ghi   │
+   411→└──────────┴──────────────────────────────────────────────────────────────┘
+   412→```
+   413→
+   414→> **SCR-08-007, SCR-08-008, SCR-08-009**: Form thêm mới, chỉnh sửa, modal xóa máy điểm danh – cấu trúc tương tự SCR-08-002, SCR-08-004, SCR-08-005 với các trường đặc thù: Mã máy, Firmware version, Kết nối (WiFi/LAN/4G), Đồng bộ dữ liệu.
+   415→
+   416→#### API Endpoints gợi ý
+   417→```
+   418→GET    /api/v1/ai-attendance/devices
+   419→POST   /api/v1/ai-attendance/devices
+   420→GET    /api/v1/ai-attendance/devices/{id}
+   421→PUT    /api/v1/ai-attendance/devices/{id}
+   422→DELETE /api/v1/ai-attendance/devices/{id}
+   423→GET    /api/v1/ai-attendance/devices/export
+   424→```
+   425→
+   426→---
+   427→
+   428→## Phần B: Quản lý dữ liệu khuôn mặt
+   429→
+   430→---
+   431→
+   432→### SCR-08-010: Danh sách khuôn mặt điểm danh
+   433→
+   434→#### Mô tả
+   435→Màn hình quản lý toàn bộ dữ liệu khuôn mặt của học sinh/giáo viên đã đăng ký vào hệ thống. Hiển thị dạng gallery + bảng. QTHT có thể xem, thêm mới, chỉnh sửa, xóa khuôn mặt.
+   436→
+   437→#### Actors
+   438→- QTHT
+   439→
+   440→#### Layout ASCII Wireframe
+   441→
+   442→```
+   443→┌─────────────────────────────────────────────────────────────────────────┐
+   444→│ ≡  HỆ THỐNG QUẢN LÝ TRƯỜNG HỌC            👤 Admin ▾   🔔   [Đăng xuất] │
+   445→├──────────┬──────────────────────────────────────────────────────────────┤
+   446→│          │  AI Điểm danh  >  Quản lý khuôn mặt điểm danh               │
+   447→│  MENU    ├──────────────────────────────────────────────────────────────┤
+   448→│          │                                                              │
+   449→│          │  QUẢN LÝ KHUÔN MẶT ĐIỂM DANH                               │
+   450→│          │                                                              │
+   451→│          │  ┌──────────────────────────────────────────────────────┐   │
+   452→│          │  │  🔍 Tìm theo tên / mã học sinh...     [Tìm kiếm]     │   │
+   453→│          │  └──────────────────────────────────────────────────────┘   │
+   454→│          │  Lọc: Lớp [Tất cả ▾]  Trạng thái [Tất cả ▾]               │
+   455→│          │  Hiển thị: [🔲 Lưới] [☰ Bảng]     [+ Thêm mới] [⬇ Excel] │
+   456→│          │  ────────────────────────────────────────────────────────   │
+   457→│          │                                                              │
+   458→│          │  ── CHẾ ĐỘ LƯỚI (GALLERY) ──────────────────────────────   │
+   459→│          │                                                              │
+   460→│          │  ┌─────────┐  ┌─────────┐  ┌─────────┐  ┌─────────┐       │
+   461→│          │  │ ╔═════╗ │  │ ╔═════╗ │  │ ╔═════╗ │  │ ╔═════╗ │       │
+   462→│          │  │ ║ 👤  ║ │  │ ║ 👤  ║ │  │ ║ 👤  ║ │  │ ║ 👤  ║ │       │
+   463→│          │  │ ║     ║ │  │ ║     ║ │  │ ║     ║ │  │ ║     ║ │       │
+   464→│          │  │ ╚═════╝ │  │ ╚═════╝ │  │ ╚═════╝ │  │ ╚═════╝ │       │
+   465→│          │  │ Nguyễn  │  │ Trần    │  │ Lê Thị  │  │ Phạm    │       │
+   466→│          │  │ Văn A   │  │ Thị B   │  │ C       │  │ Văn D   │       │
+   467→│          │  │ 10A1    │  │ 10A2    │  │ GV Toán │  │ 11B1    │       │
+   468→│          │  │ ✅ Đã reg│  │ ✅ Đã reg│  │ ✅ Đã reg│  │ ⚠️ Lỗi  │       │
+   469→│          │  │ [✏][🗑] │  │ [✏][🗑] │  │ [✏][🗑] │  │ [✏][🗑] │       │
+   470→│          │  └─────────┘  └─────────┘  └─────────┘  └─────────┘       │
+   471→│          │                                                              │
+   472→│          │  ┌─────────┐  ┌─────────┐  ┌─────────┐  ┌─────────┐       │
+   473→│          │  │ ╔═════╗ │  │ ╔═════╗ │  │  + Thêm │  │         │       │
+   474→│          │  │ ║ 👤  ║ │  │ ║ 👤  ║ │  │  khuôn  │  │         │       │
+   475→│          │  │ ╚═════╝ │  │ ╚═════╝ │  │  mặt    │  │         │       │
+   476→│          │  │ ...     │  │ ...     │  │  mới    │  │         │       │
+   477→│          │  └─────────┘  └─────────┘  └─────────┘  └─────────┘       │
+   478→│          │                                                              │
+   479→│          │  ◀ Trước  [1] [2] [3] ... [25]  Tiếp ▶  Tổng: 482 người  │
+   480→└──────────┴──────────────────────────────────────────────────────────────┘
+   481→```
+   482→
+   483→#### Chế độ Bảng (Table view)
+   484→
+   485→```
+   486→┌────┬─────────────┬───────────┬────────────┬───────────┬──────────────┐
+   487→│ □  │ Ảnh đại diện│ Họ tên    │ Mã HS/GV  │ Lớp/BP   │ Trạng thái   │
+   488→├────┼─────────────┼───────────┼────────────┼───────────┼──────────────┤
+   489→│ □  │   [👤 thumb] │ Nguyễn A  │ HS-10001  │ 10A1      │ ✅ Đã đăng ký│
+   490→│ □  │   [👤 thumb] │ Trần B    │ HS-10002  │ 10A2      │ ✅ Đã đăng ký│
+   491→│ □  │   [❌ no img] │ Lê C      │ HS-10003  │ 11B1      │ ⚠️ Lỗi vector│
+   492→└────┴─────────────┴───────────┴────────────┴───────────┴──────────────┘
+   493→```
+   494→
+   495→#### Danh sách components
+   496→| Component | Loại | Mô tả |
+   497→|-----------|------|-------|
+   498→| SearchInput | TextInput | Tìm theo tên/mã |
+   499→| ClassFilter | Select | Lọc theo lớp/bộ phận |
+   500→| StatusFilter | Select | Đã đăng ký / Lỗi vector / Chưa đăng ký |
+   501→| ViewToggle | Button group | Chuyển đổi Gallery ↔ Bảng |
+   502→| FaceCard | Card | Thumbnail khuôn mặt + tên + trạng thái |
+   503→| StatusBadge | Badge | Đã đăng ký / Lỗi / Chưa đăng ký |
+   504→| AddButton | Button | Mở form thêm mới khuôn mặt |
+   505→| EditIcon | Icon Button | Chỉnh sửa khuôn mặt |
+   506→| DeleteIcon | Icon Button | Xóa khuôn mặt |
+   507→| Pagination | Component | Phân trang |
+   508→
+   509→#### Luồng điều hướng
+   510→```
+   511→[SCR-08-010] Danh sách Khuôn mặt
+   512→    │
+   513→    ├── [+ Thêm mới]   ──▶  [SCR-08-011] Form thêm khuôn mặt
+   514→    ├── [✏ Chỉnh sửa] ──▶  [SCR-08-012] Form chỉnh sửa khuôn mặt
+   515→    └── [🗑 Xóa]       ──▶  [SCR-08-013] Modal xác nhận xóa
+   516→```
+   517→
+   518→#### Business Rules / Validation
+   519→- Trạng thái "Đã đăng ký" = học sinh có vector embedding hợp lệ trong CSDL
+   520→- Trạng thái "Lỗi vector" = ảnh được tải lên nhưng không thể tạo embedding (chất lượng ảnh kém)
+   521→- Trạng thái "Chưa đăng ký" = học sinh tồn tại trong HT nhưng chưa có ảnh
+   522→- Bộ lọc lớp được lấy từ danh mục lớp học của hệ thống
+   523→- Mỗi học sinh chỉ được có 1 bản ghi khuôn mặt chính (primary face)
+   524→
+   525→#### API Endpoints gợi ý
+   526→```
+   527→GET    /api/v1/ai-attendance/faces
+   528→       ?search=&class_id=&status=&page=1&size=20
+   529→       → { data: [{ id, student_id, student_name, class, avatar_url, status }], total }
+   530→
+   531→GET    /api/v1/ai-attendance/faces/export
+   532→```
+   533→
+   534→---
+   535→
+   536→### SCR-08-011: Form thêm mới khuôn mặt điểm danh
+   537→
+   538→#### Mô tả
+   539→Form đăng ký khuôn mặt cho học sinh/giáo viên. Hệ thống tự động detect khuôn mặt trong ảnh upload, cho phép người dùng chọn khuôn mặt chính xác, sau đó chuyển đổi thành vector và lưu vào CSDL.
+   540→
+   541→#### Actors
+   542→- QTHT
+   543→
+   544→#### Layout ASCII Wireframe
+   545→
+   546→```
+   547→┌─────────────────────────────────────────────────────────────────────────┐
+   548→│ ≡  HỆ THỐNG QUẢN LÝ TRƯỜNG HỌC            👤 Admin ▾   🔔   [Đăng xuất] │
+   549→├──────────┬──────────────────────────────────────────────────────────────┤
+   550→│          │  AI Điểm danh  >  Khuôn mặt  >  Thêm mới                   │
+   551→│  MENU    ├──────────────────────────────────────────────────────────────┤
+   552→│          │                                                              │
+   553→│          │  ĐĂNG KÝ KHUÔN MẶT ĐIỂM DANH                               │
+   554→│          │                                                              │
+   555→│          │  BƯỚC 1: Chọn học sinh / giáo viên                          │
+   556→│          │  ─────────────────────────────────                          │
+   557→│          │  ┌──────────────────────────────────────────────────────┐   │
+   558→│          │  │ 🔍 Tìm theo tên hoặc mã học sinh...    [Tìm kiếm]    │   │
+   559→│          │  └──────────────────────────────────────────────────────┘   │
+   560→│          │  Kết quả: ○ Nguyễn Văn A – 10A1 – HS-10001               │   │
+   561→│          │           ○ Nguyễn Văn An – 10B2 – HS-10045              │   │
+   562→│          │  Đã chọn: ✅ Nguyễn Văn A (HS-10001 – Lớp 10A1)          │   │
+   563→│          │                                                              │
+   564→│          │  BƯỚC 2: Tải lên ảnh khuôn mặt                              │
+   565→│          │  ─────────────────────────────────                          │
+   566→│          │  ┌──────────────────────────────────────────────────────┐   │
+   567→│          │  │                                                      │   │
+   568→│          │  │   ┌─────────────────────────────────────────────┐   │   │
+   569→│          │  │   │                                             │   │   │
+   570→│          │  │   │         ☁️ Kéo thả ảnh vào đây              │   │   │
+   571→│          │  │   │         hoặc [Chọn từ máy tính]            │   │   │
+   572→│          │  │   │                                             │   │   │
+   573→│          │  │   │    Hỗ trợ: JPG, PNG, WEBP (tối đa 5MB)    │   │   │
+   574→│          │  │   └─────────────────────────────────────────────┘   │   │
+   575→│          │  │                                                      │   │
+   576→│          │  └──────────────────────────────────────────────────────┘   │
+   577→│          │                                                              │
+   578→│          │  BƯỚC 3: Phát hiện & chọn khuôn mặt                         │
+   579→│          │  ──────────────────────────────────────                     │
+   580→│          │  ┌──────────────────────────────────────────────────────┐   │
+   581→│          │  │  ⚙️ Đang phân tích ảnh...                            │   │
+   582→│          │  │  ████████████████░░░░  80%                           │   │
+   583→│          │  │                                                      │   │
+   584→│          │  │  Phát hiện 2 khuôn mặt. Vui lòng chọn khuôn mặt    │   │
+   585→│          │  │  cần đăng ký:                                        │   │
+   586→│          │  │                                                      │   │
+   587→│          │  │  ┌───────────────┐    ┌───────────────┐             │   │
+   588→│          │  │  │  ╔═════════╗  │    │  ╔═════════╗  │             │   │
+   589→│          │  │  │  ║  [👤]   ║  │    │  ║  [👤]   ║  │             │   │
+   590→│          │  │  │  ║         ║  │    │  ║         ║  │             │   │
+   591→│          │  │  │  ╚═════════╝  │    │  ╚═════════╝  │             │   │
+   592→│          │  │  │  Khuôn mặt 1  │    │  Khuôn mặt 2  │             │   │
+   593→│          │  │  │  [● Chọn]     │    │  [○ Chọn]     │             │   │
+   594→│          │  │  └───────────────┘    └───────────────┘             │   │
+   595→│          │  └──────────────────────────────────────────────────────┘   │
+   596→│          │                                                              │
+   597→│          │  BƯỚC 4: Xác nhận & lưu                                      │
+   598→│          │  ─────────────────────────                                  │
+   599→│          │  ┌──────────────────────────────────────────────────────┐   │
+   600→│          │  │  Xem trước khuôn mặt đã chọn:                        │   │
+   601→│          │  │  ┌──────────┐  Học sinh: Nguyễn Văn A               │   │
+   602→│          │  │  │ ╔══════╗ │  Mã: HS-10001                         │   │
+   603→│          │  │  │ ║ [👤] ║ │  Lớp: 10A1                            │   │
+   604→│          │  │  │ ╚══════╝ │  Chất lượng ảnh: 🟢 Tốt (score: 0.95)│   │
+   605→│          │  │  └──────────┘                                        │   │
+   606→│          │  └──────────────────────────────────────────────────────┘   │
+   607→│          │                                                              │
+   608→│          │    [⬅ Quay lại]   [Chọn ảnh khác]   [💾 Lưu & Tạo vector]  │
+   609→└──────────┴──────────────────────────────────────────────────────────────┘
+   610→```
+   611→
+   612→#### Danh sách components
+   613→| Component | Loại | Mô tả |
+   614→|-----------|------|-------|
+   615→| StudentSearch | Autocomplete | Tìm và chọn học sinh |
+   616→| ImageDropzone | Upload Area | Kéo thả / chọn file ảnh |
+   617→| FaceDetectionProgress | ProgressBar | Hiển thị tiến trình AI detect |
+   618→| FaceSelector | Card Grid | Hiển thị các khuôn mặt đã detect |
+   619→| FaceHighlight | Canvas Overlay | Khoanh vùng khuôn mặt trên ảnh |
+   620→| QualityScore | Badge | Điểm chất lượng ảnh |
+   621→| FacePreview | Image | Ảnh khuôn mặt đã chọn |
+   622→| SaveButton | Button (Primary) | Lưu & tạo vector embedding |
+   623→| BackButton | Button | Quay lại |
+   624→| RetakeButton | Button | Chọn ảnh khác |
+   625→
+   626→#### Luồng điều hướng
+   627→```
+   628→[SCR-08-010]
+   629→    │
+   630→    ▼
+   631→[SCR-08-011] Thêm khuôn mặt
+   632→    │
+   633→    ├── Upload ảnh → AI detect (background)
+   634→    │       │
+   635→    │       ├── 1 khuôn mặt tìm thấy → Auto chọn → Bước 4
+   636→    │       ├── Nhiều khuôn mặt → Hiện panel chọn → User chọn → Bước 4
+   637→    │       └── 0 khuôn mặt → Thông báo lỗi → Yêu cầu ảnh khác
+   638→    │
+   639→    ├── [Lưu & Tạo vector] → Embedding API → Lưu CSDL
+   640→    │       ├── Thành công → Toast "Đã đăng ký khuôn mặt" → [SCR-08-010]
+   641→    │       └── Thất bại → Toast lỗi
+   642→    │
+   643→    └── [Hủy] → [SCR-08-010]
+   644→```
+   645→
+   646→#### Business Rules / Validation
+   647→- Ảnh phải chứa ít nhất 1 khuôn mặt có thể phát hiện được
+   648→- Chất lượng ảnh tối thiểu: score ≥ 0.7 (độ sắc nét, ánh sáng, góc mặt)
+   649→- Mỗi học sinh chỉ được đăng ký 1 vector khuôn mặt chính
+   650→- Nếu học sinh đã có vector → hỏi "Cập nhật khuôn mặt mới?" trước khi ghi đè
+   651→- Khuôn mặt được chọn phải nằm trong khung ảnh rõ ràng (confidence ≥ 0.85)
+   652→- Sau khi embedding thành công, trạng thái học sinh → "Đã đăng ký"
+   653→
+   654→#### API Endpoints gợi ý
+   655→```
+   656→POST   /api/v1/ai-attendance/faces/detect
+   657→       Body: multipart/form-data { image }
+   658→       → { faces: [{ id, bbox, confidence, crop_url }] }
+   659→
+   660→POST   /api/v1/ai-attendance/faces
+   661→       Body: { student_id, selected_face_id, original_image_id }
+   662→       → { face_id, vector_id, quality_score, status }
+   663→```
+   664→
+   665→---
+   666→
+   667→### SCR-08-012: Form chỉnh sửa khuôn mặt điểm danh
+   668→
+   669→#### Mô tả
+   670→Cập nhật ảnh khuôn mặt và tái tạo vector embedding cho học sinh/giáo viên đã đăng ký.
+   671→
+   672→> **Layout**: Tương tự SCR-08-011 với dữ liệu học sinh đã được điền sẵn. Hiển thị ảnh khuôn mặt cũ để so sánh. Tiêu đề: "CẬP NHẬT KHUÔN MẶT ĐIỂM DANH". Cảnh báo: "Cập nhật khuôn mặt sẽ thay thế vector cũ. Hệ thống sẽ sử dụng khuôn mặt mới cho tất cả điểm danh tiếp theo."
+   673→
+   674→#### API Endpoints gợi ý
+   675→```
+   676→PUT    /api/v1/ai-attendance/faces/{id}
+   677→       Body: { selected_face_id, original_image_id }
+   678→       → { face_id, vector_id, quality_score }
+   679→```
+   680→
+   681→---
+   682→
+   683→### SCR-08-013: Modal xác nhận xóa khuôn mặt
+   684→
+   685→#### Layout ASCII Wireframe
+   686→
+   687→```
+   688→                ┌───────────────────────────────────┐
+   689→                │  ⚠️  XÓA KHUÔN MẶT ĐIỂM DANH     │
+   690→                │                                   │
+   691→                │  Học sinh: Nguyễn Văn A (HS-10001) │
+   692→                │                                   │
+   693→                │  ⚠️ Sau khi xóa, học sinh này sẽ   │
+   694→                │  không thể điểm danh tự động bằng  │
+   695→                │  khuôn mặt cho đến khi đăng ký lại.│
+   696→                │                                   │
+   697→                │  Dữ liệu điểm danh lịch sử vẫn    │
+   698→                │  được giữ nguyên.                  │
+   699→                │                                   │
+   700→                │    [Hủy bỏ]    [Xóa khuôn mặt]    │
+   701→                └───────────────────────────────────┘
+   702→```
+   703→
+   704→#### API Endpoints gợi ý
+   705→```
+   706→DELETE /api/v1/ai-attendance/faces/{id}
+   707→       → 200 OK | 404 Not Found
+   708→```
+   709→
+   710→---
+   711→
+   712→## Phần C: Nền tảng phân tích hình ảnh thông minh
+   713→
+   714→---
+   715→
+   716→### SCR-08-020: Dashboard Live Camera – Giám sát AI realtime
+   717→
+   718→#### Mô tả
+   719→Màn hình dashboard trung tâm hiển thị luồng hình ảnh realtime từ các camera, cùng với kết quả nhận diện AI được overlay trực tiếp trên feed. QTHT có thể bật/tắt camera và theo dõi trạng thái pipeline AI.
+   720→
+   721→#### Actors
+   722→- QTHT, HT (tự động)
+   723→
+   724→#### Layout ASCII Wireframe
+   725→
+   726→```
+   727→┌─────────────────────────────────────────────────────────────────────────┐
+   728→│ ≡  HỆ THỐNG QUẢN LÝ TRƯỜNG HỌC            👤 Admin ▾   🔔   [Đăng xuất] │
+   729→├──────────┬──────────────────────────────────────────────────────────────┤
+   730→│          │  AI Điểm danh  >  Giám sát camera realtime                  │
+   731→│  MENU    ├──────────────────────────────────────────────────────────────┤
+   732→│          │                                                              │
+   733→│          │  🔴 LIVE  GIÁM SÁT AI REALTIME               [Làm mới] [⚙]  │
+   734→│          │                                                              │
+   735→│          │  ┌──────────────────────────────┬──────────────────────────┐ │
+   736→│          │  │  ╔════════════════════════╗  │ ╔════════════════════════╗│ │
+   737→│          │  │  ║  CAMERA A101           ║  │ ║  CAMERA B201           ║│ │
+   738→│          │  │  ║  🟢 Online ● REC       ║  │ ║  🟢 Online ● REC       ║│ │
+   739→│          │  │  ║  ┌──────────────────┐  ║  │ ║  ┌──────────────────┐  ║│ │
+   740→│          │  │  ║  │  [LIVE STREAM]   │  ║  │ ║  │  [LIVE STREAM]   │  ║│ │
+   741→│          │  │  ║  │                  │  ║  │ ║  │                  │  ║│ │
+   742→│          │  │  ║  │  ┌──┐  ┌──┐     │  ║  │ ║  │  ┌──────┐       │  ║│ │
+   743→│          │  │  ║  │  │👤│  │👤│     │  ║  │ ║  │  │  👤  │       │  ║│ │
+   744→│          │  │  ║  │  └──┘  └──┘     │  ║  │ ║  │  └──────┘       │  ║│ │
+   745→│          │  │  ║  │  Nguyễn A ✅    │  ║  │ ║  │  Trần B ✅      │  ║│ │
+   746→│          │  │  ║  │  Trần B ✅      │  ║  │ ║  │  12:34:57       │  ║│ │
+   747→│          │  │  ║  └──────────────────┘  ║  │ ║  └──────────────────┘  ║│ │
+   748→│          │  │  ║  12:34:56 | FPS: 25    ║  │ ║  12:34:56 | FPS: 30   ║│ │
+   749→│          │  │  ║  Đã nhận diện: 2 người ║  │ ║  Đã nhận diện: 1 người║│ │
+   750→│          │  │  ╚════════════════════════╝  │ ╚════════════════════════╝│ │
+   751→│          │  │  [⏸ Tạm dừng] [⚙ Cài đặt]  │ [⏸ Tạm dừng] [⚙ Cài đặt]│ │
+   752→│          │  ├──────────────────────────────┼──────────────────────────┤ │
+   753→│          │  │  ╔════════════════════════╗  │ ╔════════════════════════╗│ │
+   754→│          │  │  ║  CAMERA C301           ║  │ ║  CAMERA D401           ║│ │
+   755→│          │  │  ║  🔴 Offline            ║  │ ║  🟡 Đang kết nối...    ║│ │
+   756→│          │  │  ║  ┌──────────────────┐  ║  │ ║  ┌──────────────────┐  ║│ │
+   757→│          │  │  ║  │  [NO SIGNAL]     │  ║  │ ║  │  [Đang tải...]   │  ║│ │
+   758→│          │  │  ║  │      📵          │  ║  │ ║  │      ⏳          │  ║│ │
+   759→│          │  │  ║  └──────────────────┘  ║  │ ║  └──────────────────┘  ║│ │
+   760→│          │  │  ╚════════════════════════╝  │ ╚════════════════════════╝│ │
+   761→│          │  │  [▶ Bật camera] [⚙]         │ [▶ Bật camera] [⚙]       │ │
+   762→│          │  └──────────────────────────────┴──────────────────────────┘ │
+   763→│          │                                                              │
+   764→│          │  HOẠT ĐỘNG NHẬN DIỆN GẦN ĐÂY (Realtime log)                │
+   765→│          │  ┌─────────────────────────────────────────────────────┐    │
+   766→│          │  │ 12:34:57  Camera A101  Nguyễn Văn A  ✅ Vào  0.97  │    │
+   767→│          │  │ 12:34:55  Camera B201  Trần Thị B    ✅ Vào  0.95  │    │
+   768→│          │  │ 12:34:52  Camera A101  UNKNOWN        ❌ Lỗi  0.43  │    │
+   769→│          │  │ 12:34:48  Camera A101  Lê Văn C      ✅ Ra   0.93  │    │
+   770→│          │  │ [Xem toàn bộ nhật ký →]                            │    │
+   771→│          │  └─────────────────────────────────────────────────────┘    │
+   772→└──────────┴──────────────────────────────────────────────────────────────┘
+   773→```
+   774→
+   775→#### Danh sách components
+   776→| Component | Loại | Mô tả |
+   777→|-----------|------|-------|
+   778→| CameraGrid | Grid Layout | Lưới 2×2 (hoặc 3×2) camera tiles |
+   779→| CameraFeedTile | Video Component | Feed video + AI overlay |
+   780→| FaceDetectionOverlay | Canvas Layer | Bounding box + tên người dùng |
+   781→| StatusIndicator | Live Badge | 🟢 Online / 🔴 Offline / 🟡 Pending |
+   782→| RecordingDot | Animated | Chấm đỏ nhấp nháy khi recording |
+   783→| ToggleCameraBtn | Button | Bật/Tắt camera |
+   784→| SettingsBtn | Icon Button | Cài đặt camera |
+   785→| ActivityLogPanel | Table | Log nhận diện realtime (scroll) |
+   786→| RecognitionRow | Row | Camera / Người / Trạng thái / Score |
+   787→| RefreshBtn | Button | Làm mới tất cả kết nối |
+   788→
+   789→#### Luồng điều hướng
+   790→```
+   791→[SCR-08-020] Dashboard Live
+   792→    │
+   793→    ├── [⚙ Cài đặt camera]   ──▶  [SCR-08-003] Chi tiết camera
+   794→    ├── [▶ Bật camera]        ──▶  API bật camera, cập nhật live
+   795→    ├── [⏸ Tạm dừng]         ──▶  API tạm dừng stream
+   796→    └── [Xem toàn bộ nhật ký] ──▶  [SCR-08-031] Nhật ký phân tích camera
+   797→```
+   798→
+   799→#### Business Rules
+   800→- Tự động kết nối tất cả camera Online khi mở màn hình
+   801→- FPS hiển thị realtime, cảnh báo nếu FPS < 10
+   802→- Nhận diện được overlay ngay trên frame với bounding box màu xanh (nhận diện được) hoặc đỏ (không nhận diện)
+   803→- Log hoạt động cuộn tự động, hiển thị tối đa 50 dòng gần nhất
+   804→- Confidence score < 0.7 → đánh dấu ❌ UNKNOWN
+   805→
+   806→#### API Endpoints gợi ý
+   807→```
+   808→GET    /api/v1/ai-attendance/cameras/live-status
+   809→       → { cameras: [{ id, status, fps, stream_url }] }
+   810→
+   811→GET    /api/v1/ai-attendance/recognition-log/realtime
+   812→       ?limit=50
+   813→       → WebSocket stream: { camera_id, user_id, user_name, type, score, timestamp }
+   814→
+   815→POST   /api/v1/ai-attendance/cameras/{id}/toggle
+   816→       Body: { action: "start" | "stop" }
+   817→       → { status, message }
+   818→```
+   819→
+   820→---
+   821→
+   822→### SCR-08-021: Màn hình Pipeline AI – Trạng thái xử lý
+   823→
+   824→#### Mô tả
+   825→Màn hình kỹ thuật hiển thị trạng thái chi tiết của các bước trong pipeline phân tích hình ảnh AI. Dành cho QTHT khi cần debug hoặc giám sát hiệu năng hệ thống.
+   826→
+   827→#### Layout ASCII Wireframe
+   828→
+   829→```
+   830→┌─────────────────────────────────────────────────────────────────────────┐
+   831→│ ≡  HỆ THỐNG QUẢN LÝ TRƯỜNG HỌC            👤 Admin ▾   🔔   [Đăng xuất] │
+   832→├──────────┬──────────────────────────────────────────────────────────────┤
+   833→│          │  AI Điểm danh  >  Pipeline AI  >  Trạng thái xử lý          │
+   834→│  MENU    ├──────────────────────────────────────────────────────────────┤
+   835→│          │                                                              │
+   836→│          │  TRẠNG THÁI PIPELINE AI                   🔄 Tự động cập nhật│
+   837→│          │                                                              │
+   838→│          │  ┌──────────────────────────────────────────────────────┐   │
+   839→│          │  │  LUỒNG XỬ LÝ (Processing Pipeline)                   │   │
+   840→│          │  │                                                      │   │
+   841→│          │  │  [📷 Camera]──▶[Capture Frame]──▶[Tiền xử lý]       │   │
+   842→│          │  │      ✅              ✅                ✅              │   │
+   843→│          │  │                                    │                 │   │
+   844→│          │  │                    ┌───────────────┤                 │   │
+   845→│          │  │                    ▼               ▼                 │   │
+   846→│          │  │             [Detect Khuôn mặt] [Detect Hình dáng]   │   │
+   847→│          │  │                    ✅                  ⚠️             │   │
+   848→│          │  │                    │                                 │   │
+   849→│          │  │                    ▼                                 │   │
+   850→│          │  │             [Embedding Vector]                       │   │
+   851→│          │  │                    ✅                                │   │
+   852→│          │  │                    │                                 │   │
+   853→│          │  │                    ▼                                 │   │
+   854→│          │  │             [So sánh CSDL]                           │   │
+   855→│          │  │                    ✅                                │   │
+   856→│          │  │                    │                                 │   │
+   857→│          │  │                    ▼                                 │   │
+   858→│          │  │             [Ghi nhận điểm danh]                     │   │
+   859→│          │  │                    ✅                                │   │
+   860→│          │  └──────────────────────────────────────────────────────┘   │
+   861→│          │                                                              │
+   862→│          │  TRẠNG THÁI MÔ HÌNH AI                                      │
+   863→│          │  ┌─────────────────────┬──────────────────────────────────┐ │
+   864→│          │  │ Mô hình             │ Trạng thái                       │ │
+   865→│          │  ├─────────────────────┼──────────────────────────────────┤ │
+   866→│          │  │ Face Detection      │ 🟢 Sẵn sàng   │ v2.1  │ RAM: 512MB│ │
+   867→│          │  │ Face Embedding      │ 🟢 Sẵn sàng   │ v1.8  │ RAM: 1.2GB│ │
+   868→│          │  │ Body Detection      │ ⚠️ Đang tải   │ v1.3  │ RAM: -    │ │
+   869→│          │  │ Body Embedding      │ 🔴 Không khả dụng│ -    │ -        │ │
+   870→│          │  └─────────────────────┴──────────────────────────────────┘ │
+   871→│          │                                                              │
+   872→│          │  HÀNG ĐỢI XỬ LÝ                                             │
+   873→│          │  Queue Camera: ████████░░  83 frames đang chờ               │
+   874→│          │  Queue Embedding: ██░░░░░░  12 faces đang chờ               │
+   875→│          │                                                              │
+   876→│          │  [Tải lại mô hình] [Xóa hàng đợi] [Xem log hệ thống]        │
+   877→└──────────┴──────────────────────────────────────────────────────────────┘
+   878→```
+   879→
+   880→#### API Endpoints gợi ý
+   881→```
+   882→GET    /api/v1/ai-attendance/pipeline/status
+   883→       → { models: [...], queues: { camera_queue, embedding_queue }, pipeline_steps: [...] }
+   884→
+   885→POST   /api/v1/ai-attendance/pipeline/reload-model
+   886→       Body: { model_name }
+   887→       → { success, message }
+   888→
+   889→DELETE /api/v1/ai-attendance/pipeline/clear-queue
+   890→       → { cleared_count }
+   891→```
+   892→
+   893→---
+   894→
+   895→## Phần D: Báo cáo camera & phân tích dữ liệu
+   896→
+   897→---
+   898→
+   899→### SCR-08-030: Báo cáo vào theo địa điểm camera
+   900→
+   901→#### Mô tả
+   902→Màn hình xem danh sách và thống kê dữ liệu người vào theo từng địa điểm camera. Hỗ trợ tìm kiếm, xác nhận tổng hợp và kết xuất Excel.
+   903→
+   904→#### Actors
+   905→- QTHT
+   906→
+   907→#### Layout ASCII Wireframe
+   908→
+   909→```
+   910→┌─────────────────────────────────────────────────────────────────────────┐
+   911→│ ≡  HỆ THỐNG QUẢN LÝ TRƯỜNG HỌC            👤 Admin ▾   🔔   [Đăng xuất] │
+   912→├──────────┬──────────────────────────────────────────────────────────────┤
+   913→│          │  AI Điểm danh  >  Báo cáo  >  Báo cáo Vào theo địa điểm    │
+   914→│  MENU    ├──────────────────────────────────────────────────────────────┤
+   915→│          │                                                              │
+   916→│          │  BÁO CÁO VÀO THEO ĐỊA ĐIỂM CAMERA                          │
+   917→│          │                                                              │
+   918→│          │  ┌──────────────────────────────────────────────────────┐   │
+   919→│          │  │  ĐIỀU KIỆN TÌM KIẾM / LỌC                            │   │
+   920→│          │  │                                                      │   │
+   921→│          │  │  Địa điểm        Từ ngày          Đến ngày           │   │
+   922→│          │  │  ┌─────────────┐ ┌──────────────┐ ┌──────────────┐  │   │
+   923→│          │  │  │[Tất cả ▾]   │ │ 2026-03-01   │ │ 2026-03-11   │  │   │
+   924→│          │  │  └─────────────┘ └──────────────┘ └──────────────┘  │   │
+   925→│          │  │  Camera           Đối tượng                          │   │
+   926→│          │  │  ┌─────────────┐ ┌──────────────────────────────┐  │   │
+   927→│          │  │  │[Tất cả ▾]   │ │[Học sinh / Giáo viên / Tất cả▾]│  │   │
+   928→│          │  │  └─────────────┘ └──────────────────────────────┘  │   │
+   929→│          │  │                              [Tìm kiếm] [Đặt lại]  │   │
+   930→│          │  └──────────────────────────────────────────────────────┘   │
+   931→│          │                                                              │
+   932→│          │  KẾT QUẢ:  Hiển thị: [20 ▾]    [✅ Xác nhận tổng hợp]     │
+   933→│          │            [⬇ Xuất Excel]                                   │
+   934→│          │                                                              │
+   935→│          │  ┌──────────────────────────────────────────────────────┐   │
+   936→│          │  │ THỐNG KÊ NHANH                                        │   │
+   937→│          │  │  ┌──────────────┐ ┌──────────────┐ ┌──────────────┐ │   │
+   938→│          │  │  │  Tổng lượt   │ │  Học sinh    │ │  Giáo viên  │ │   │
+   939→│          │  │  │   vào: 1,248 │ │  vào: 1,102  │ │  vào: 146   │ │   │
+   940→│          │  │  │  (hôm nay)   │ │              │ │             │ │   │
+   941→│          │  │  └──────────────┘ └──────────────┘ └──────────────┘ │   │
+   942→│          │  └──────────────────────────────────────────────────────┘   │
+   943→│          │                                                              │
+   944→│          │  ┌────┬──────────────┬────────────────┬──────────┬────────┐ │
+   945→│          │  │ #  │ Địa điểm     │ Camera         │ Thời gian│ Họ tên │ │
+   946→│          │  ├────┼──────────────┼────────────────┼──────────┼────────┤ │
+   947→│          │  │ 1  │ Cổng trường 1│ Camera A101    │ 07:05:12 │ Ng. A  │ │
+   948→│          │  │ 2  │ Cổng trường 1│ Camera A101    │ 07:05:38 │ Tr. B  │ │
+   949→│          │  │ 3  │ Cổng trường 2│ Camera A102    │ 07:06:14 │ Lê C   │ │
+   950→│          │  │ 4  │ Sân trường   │ Camera B201    │ 07:08:02 │ Ph. D  │ │
+   951→│          │  │ ...│ ...          │ ...            │ ...      │ ...    │ │
+   952→│          │  └────┴──────────────┴────────────────┴──────────┴────────┘ │
+   953→│          │                                                              │
+   954→│          │  ◀ Trước  [1] [2] ... [63]  Tiếp ▶    Tổng: 1,248 bản ghi │
+   955→└──────────┴──────────────────────────────────────────────────────────────┘
+   956→```
+   957→
+   958→#### Danh sách components
+   959→| Component | Loại | Mô tả |
+   960→|-----------|------|-------|
+   961→| LocationFilter | Select | Chọn địa điểm/camera |
+   962→| DateRangePicker | Date inputs | Khoảng thời gian |
+   963→| CameraFilter | Select | Lọc theo camera cụ thể |
+   964→| SubjectFilter | Select | Học sinh / Giáo viên / Tất cả |
+   965→| SearchButton | Button | Áp dụng bộ lọc |
+   966→| ResetButton | Button | Reset bộ lọc |
+   967→| StatsSummary | Card row | Thống kê nhanh |
+   968→| ConfirmSynthBtn | Button (Success) | Xác nhận tổng hợp báo cáo |
+   969→| ExportButton | Button | Xuất Excel |
+   970→| DataTable | Table | Danh sách bản ghi vào |
+   971→| Pagination | Component | Phân trang |
+   972→
+   973→#### Luồng điều hướng
+   974→```
+   975→[SCR-08-030] Báo cáo Vào
+   976→    │
+   977→    ├── [Tìm kiếm]           ──▶  Reload danh sách với filter
+   978→    ├── [Xác nhận tổng hợp]  ──▶  Modal xác nhận → API tổng hợp → Refresh
+   979→    ├── [Xuất Excel]          ──▶  Download file .xlsx
+   980→    └── Click vào tên         ──▶  [SCR-08-034] Chi tiết cá nhân
+   981→```
+   982→
+   983→#### Business Rules / Validation
+   984→- Mặc định hiển thị dữ liệu ngày hôm nay
+   985→- Địa điểm lọc từ danh mục camera đang active
+   986→- Xác nhận tổng hợp: tổng hợp và đánh dấu đã xác nhận các bản ghi trong khoảng ngày đã chọn
+   987→- Chỉ bản ghi có confidence ≥ 0.7 mới hiển thị
+   988→- Kết xuất Excel theo dữ liệu hiển thị (đã lọc)
+   989→
+   990→#### API Endpoints gợi ý
+   991→```
+   992→GET    /api/v1/ai-attendance/reports/entry-by-location
+   993→       ?location_id=&camera_id=&from=&to=&subject=&page=1&size=20
+   994→       → { data: [...], stats: { total, students, teachers }, total_records }
+   995→
+   996→POST   /api/v1/ai-attendance/reports/entry-by-location/confirm
+   997→       Body: { from, to, location_id }
+   998→       → { confirmed_count }
+   999→
+  1000→GET    /api/v1/ai-attendance/reports/entry-by-location/export
+  1001→       ?location_id=&camera_id=&from=&to=&subject=
+  1002→       → file: entry_report.xlsx
+  1003→```
+  1004→
+  1005→---
+  1006→
+  1007→### SCR-08-031: Báo cáo ra theo địa điểm camera
+  1008→
+  1009→#### Mô tả
+  1010→Màn hình xem dữ liệu người ra theo từng địa điểm camera.
+  1011→
+  1012→> **Layout**: Tương tự SCR-08-030. Tiêu đề: "BÁO CÁO RA THEO ĐỊA ĐIỂM CAMERA". Cột trạng thái thay đổi thành "Ra". Thống kê nhanh hiển thị "Tổng lượt ra".
+  1013→
+  1014→#### API Endpoints gợi ý
+  1015→```
+  1016→GET    /api/v1/ai-attendance/reports/exit-by-location
+  1017→POST   /api/v1/ai-attendance/reports/exit-by-location/confirm
+  1018→GET    /api/v1/ai-attendance/reports/exit-by-location/export
+  1019→```
+  1020→
+  1021→---
+  1022→
+  1023→### SCR-08-032: Báo cáo tổng hợp vào/ra theo địa điểm
+  1024→
+  1025→#### Mô tả
+  1026→Màn hình tổng hợp cả lượt vào và ra theo từng địa điểm camera, hỗ trợ phân tích luồng người trong trường.
+  1027→
+  1028→#### Layout ASCII Wireframe
+  1029→
+  1030→```
+  1031→┌─────────────────────────────────────────────────────────────────────────┐
+  1032→│ ≡  HỆ THỐNG QUẢN LÝ TRƯỜNG HỌC            👤 Admin ▾   🔔   [Đăng xuất] │
+  1033→├──────────┬──────────────────────────────────────────────────────────────┤
+  1034→│          │  AI Điểm danh  >  Báo cáo  >  Tổng hợp Vào/Ra              │
+  1035→│  MENU    ├──────────────────────────────────────────────────────────────┤
+  1036→│          │                                                              │
+  1037→│          │  BÁO CÁO TỔNG HỢP VÀO/RA THEO ĐỊA ĐIỂM                    │
+  1038→│          │                                                              │
+  1039→│          │  ┌──────────────────────────────────────────────────────┐   │
+  1040→│          │  │ Địa điểm [Tất cả ▾]  Từ [2026-03-01]  Đến [03-11]  │   │
+  1041→│          │  │ Camera [Tất cả ▾]    Đối tượng [Tất cả ▾]           │   │
+  1042→│          │  │                          [Tìm kiếm] [Đặt lại]       │   │
+  1043→│          │  └──────────────────────────────────────────────────────┘   │
+  1044→│          │                                                              │
+  1045→│          │  [✅ Xác nhận tổng hợp]   [⬇ Xuất Excel]                   │
+  1046→│          │                                                              │
+  1047→│          │  ┌──────────────────────────────────────────────────────┐   │
+  1048→│          │  │ BIỂU ĐỒ VÀO/RA THEO GIỜ (Hôm nay)                   │   │
+  1049→│          │  │  Số lượng                                            │   │
+  1050→│          │  │  │  █                                                │   │
+  1051→│          │  │  │  ██ █                                             │   │
+  1052→│          │  │  │ ████ ██   ████                                    │   │
+  1053→│          │  │  │ ████ ████ ██████ █                                │   │
+  1054→│          │  │  └────────────────────────────── Giờ                 │   │
+  1055→│          │  │    6h  7h  8h  9h  10h 11h  12h 13h 14h ...         │   │
+  1056→│          │  │  ■ Vào (xanh)  ■ Ra (cam)                            │   │
+  1057→│          │  └──────────────────────────────────────────────────────┘   │
+  1058→│          │                                                              │
+  1059→│          │  ┌────┬──────────────┬──────────────┬────────┬───────────┐  │
+  1060→│          │  │ #  │ Địa điểm     │ Camera       │ Loại  │ Thời gian │  │
+  1061→│          │  ├────┼──────────────┼──────────────┼────────┼───────────┤  │
+  1062→│          │  │ 1  │ Cổng trường  │ Camera A101  │ 🟢 Vào │ 07:05:12  │  │
+  1063→│          │  │ 2  │ Cổng trường  │ Camera A101  │ 🔴 Ra  │ 07:06:20  │  │
+  1064→│          │  │ 3  │ Sân trường   │ Camera B201  │ 🟢 Vào │ 07:08:02  │  │
+  1065→│          │  │ ...│ ...          │ ...          │ ...    │ ...       │  │
+  1066→│          │  └────┴──────────────┴──────────────┴────────┴───────────┘  │
+  1067→│          │                                                              │
+  1068→│          │  ◀ Trước  [1] [2] ... Tiếp ▶        Tổng: 2,496 bản ghi   │
+  1069→└──────────┴──────────────────────────────────────────────────────────────┘
+  1070→```
+  1071→
+  1072→#### Danh sách components
+  1073→| Component | Loại | Mô tả |
+  1074→|-----------|------|-------|
+  1075→| FilterPanel | Form | Lọc địa điểm/camera/ngày/đối tượng |
+  1076→| HourlyBarChart | Chart (Bar) | Biểu đồ vào/ra theo giờ |
+  1077→| ChartLegend | Legend | Màu vào / màu ra |
+  1078→| ConfirmSynthBtn | Button | Xác nhận tổng hợp |
+  1079→| ExportButton | Button | Xuất Excel |
+  1080→| DataTable | Table | Bảng dữ liệu vào/ra |
+  1081→| TypeBadge | Badge | 🟢 Vào / 🔴 Ra |
+  1082→| Pagination | Component | Phân trang |
+  1083→
+  1084→#### API Endpoints gợi ý
+  1085→```
+  1086→GET    /api/v1/ai-attendance/reports/entry-exit-by-location
+  1087→       ?location_id=&camera_id=&from=&to=&subject=&page=1&size=20
+  1088→       → { data: [...], chart_data: [{ hour, entry, exit }], total }
+  1089→
+  1090→POST   /api/v1/ai-attendance/reports/entry-exit-by-location/confirm
+  1091→GET    /api/v1/ai-attendance/reports/entry-exit-by-location/export
+  1092→```
+  1093→
+  1094→---
+  1095→
+  1096→### SCR-08-033: Nhật ký phân tích camera
+  1097→
+  1098→#### Mô tả
+  1099→Màn hình xem chi tiết log phân tích từ camera: từng khung hình được phân tích, kết quả nhận diện, confidence score, ảnh snapshot. Dùng để kiểm tra, đối chiếu và tổng hợp báo cáo.
+  1100→
+  1101→#### Actors
+  1102→- QTHT
+  1103→
+  1104→#### Layout ASCII Wireframe
+  1105→
+  1106→```
+  1107→┌─────────────────────────────────────────────────────────────────────────┐
+  1108→│ ≡  HỆ THỐNG QUẢN LÝ TRƯỜNG HỌC            👤 Admin ▾   🔔   [Đăng xuất] │
+  1109→├──────────┬──────────────────────────────────────────────────────────────┤
+  1110→│          │  AI Điểm danh  >  Báo cáo  >  Nhật ký phân tích camera      │
+  1111→│  MENU    ├──────────────────────────────────────────────────────────────┤
+  1112→│          │                                                              │
+  1113→│          │  NHẬT KÝ PHÂN TÍCH CAMERA                                   │
+  1114→│          │                                                              │
+  1115→│          │  ┌──────────────────────────────────────────────────────┐   │
+  1116→│          │  │ Camera [CAM A101 ▾]  Từ [2026-03-11]  Đến [03-11]   │   │
+  1117→│          │  │ Trạng thái [Tất cả ▾]  Confidence từ [0.0] đến [1.0]│   │
+  1118→│          │  │ Người dùng [Tất kiếm...              ]               │   │
+  1119→│          │  │                          [Tìm kiếm] [Đặt lại]       │   │
+  1120→│          │  └──────────────────────────────────────────────────────┘   │
+  1121→│          │                                                              │
+  1122→│          │  [✅ Tổng hợp báo cáo]   [⬇ Xuất Excel]                    │
+  1123→│          │                                                              │
+  1124→│          │  ┌────┬────────────┬──────────────┬────────┬────────┬─────┐ │
+  1125→│          │  │ #  │ Thời gian  │ Camera       │ Người  │ Loại  │Score│ │
+  1126→│          │  ├────┼────────────┼──────────────┼────────┼────────┼─────┤ │
+  1127→│          │  │ 1  │ 07:05:12   │ Camera A101  │ Ng.A   │ 🟢 Vào │0.97 │ │
+  1128→│          │  │    │ [🖼 Xem ảnh]│              │        │        │     │ │
+  1129→│          │  ├────┼────────────┼──────────────┼────────┼────────┼─────┤ │
+  1130→│          │  │ 2  │ 07:05:38   │ Camera A101  │ Tr.B   │ 🟢 Vào │0.95 │ │
+  1131→│          │  │    │ [🖼 Xem ảnh]│              │        │        │     │ │
+  1132→│          │  ├────┼────────────┼──────────────┼────────┼────────┼─────┤ │
+  1133→│          │  │ 3  │ 07:06:44   │ Camera A101  │UNKNOWN │ ❌ Lỗi │0.43 │ │
+  1134→│          │  │    │ [🖼 Xem ảnh]│              │        │        │     │ │
+  1135→│          │  └────┴────────────┴──────────────┴────────┴────────┴─────┘ │
+  1136→│          │                                                              │
+  1137→│          │  ◀ Trước  [1] [2] ... Tiếp ▶          Tổng: 3,847 bản ghi │
+  1138→└──────────┴──────────────────────────────────────────────────────────────┘
+  1139→```
+  1140→
+  1141→#### Modal Xem ảnh snapshot
+  1142→
+  1143→```
+  1144→         ┌──────────────────────────────────────────────────┐
+  1145→         │  📸 SNAPSHOT – Camera A101  07:05:12             │
+  1146→         │                                                  │
+  1147→         │  ┌────────────────────────────────────────────┐  │
+  1148→         │  │                                            │  │
+  1149→         │  │         [ ẢNH TOÀN CẢNH TỪ CAMERA ]       │  │
+  1150→         │  │                                            │  │
+  1151→         │  │    ┌───────┐   Khuôn mặt nhận diện:       │  │
+  1152→         │  │    │  👤   │   Nguyễn Văn A                │  │
+  1153→         │  │    │ ─────── │   Confidence: 0.97          │  │
+  1154→         │  │    └───────┘   Loại: Vào                   │  │
+  1155→         │  │                                            │  │
+  1156→         │  └────────────────────────────────────────────┘  │
+  1157→         │                                                  │
+  1158→         │  ┌─────────┐  ┌─────────────────────────────┐   │
+  1159→         │  │[CROP 👤]│  │ Mã HS: HS-10001             │   │
+  1160→         │  │         │  │ Lớp:  10A1                  │   │
+  1161→         │  │  crop   │  │ Thời gian: 2026-03-11 07:05 │   │
+  1162→         │  └─────────┘  └─────────────────────────────┘   │
+  1163→         │                                      [Đóng]     │
+  1164→         └──────────────────────────────────────────────────┘
+  1165→```
+  1166→
+  1167→#### Danh sách components
+  1168→| Component | Loại | Mô tả |
+  1169→|-----------|------|-------|
+  1170→| FilterPanel | Form | Camera / Ngày / Trạng thái / Score range / Người |
+  1171→| ConfirmBtn | Button (Success) | Tổng hợp báo cáo từ log |
+  1172→| ExportButton | Button | Xuất Excel |
+  1173→| LogTable | Table | Danh sách nhật ký chi tiết |
+  1174→| SnapshotBtn | Icon Button | Mở modal xem ảnh |
+  1175→| SnapshotModal | Modal | Hiển thị ảnh toàn cảnh + crop khuôn mặt |
+  1176→| ConfidenceBar | Progress bar | Hiển thị score trực quan |
+  1177→| TypeBadge | Badge | 🟢 Vào / 🔴 Ra / ❌ Lỗi |
+  1178→
+  1179→#### API Endpoints gợi ý
+  1180→```
+  1181→GET    /api/v1/ai-attendance/logs/camera
+  1182→       ?camera_id=&from=&to=&status=&min_score=&max_score=&user_id=&page=1&size=20
+  1183→       → { data: [{ id, timestamp, camera_id, user_id, type, score, snapshot_url, crop_url }] }
+  1184→
+  1185→GET    /api/v1/ai-attendance/logs/camera/{log_id}/snapshot
+  1186→       → { full_image_url, crop_url, metadata }
+  1187→
+  1188→POST   /api/v1/ai-attendance/logs/camera/aggregate
+  1189→       Body: { camera_id, from, to }
+  1190→       → { aggregated_count }
+  1191→
+  1192→GET    /api/v1/ai-attendance/logs/camera/export
+  1193→```
+  1194→
+  1195→---
+  1196→
+  1197→### SCR-08-034: Nhật ký phân tích máy điểm danh
+  1198→
+  1199→#### Mô tả
+  1200→Tương tự SCR-08-033 nhưng dữ liệu từ các thiết bị IoT máy điểm danh thay vì camera.
+  1201→
+  1202→> **Layout**: Tương tự SCR-08-033. Bộ lọc "Camera" đổi thành "Máy điểm danh". Tiêu đề: "NHẬT KÝ PHÂN TÍCH MÁY ĐIỂM DANH". Cột thêm: "Firmware version", "Kiểu kết nối".
+  1203→
+  1204→#### API Endpoints gợi ý
+  1205→```
+  1206→GET    /api/v1/ai-attendance/logs/device
+  1207→GET    /api/v1/ai-attendance/logs/device/{log_id}/snapshot
+  1208→POST   /api/v1/ai-attendance/logs/device/aggregate
+  1209→GET    /api/v1/ai-attendance/logs/device/export
+  1210→```
+  1211→
+  1212→---
+  1213→
+  1214→### SCR-08-035: Dữ liệu phân tích theo camera
+  1215→
+  1216→#### Mô tả
+  1217→Màn hình phân tích tổng hợp dữ liệu điểm danh theo từng camera, cung cấp thống kê chi tiết với biểu đồ và bảng dữ liệu. Hỗ trợ xem chi tiết, tìm kiếm, sắp xếp, phân trang, kết xuất Excel.
+  1218→
+  1219→#### Actors
+  1220→- QTHT
+  1221→
+  1222→#### Layout ASCII Wireframe
+  1223→
+  1224→```
+  1225→┌─────────────────────────────────────────────────────────────────────────┐
+  1226→│ ≡  HỆ THỐNG QUẢN LÝ TRƯỜNG HỌC            👤 Admin ▾   🔔   [Đăng xuất] │
+  1227→├──────────┬──────────────────────────────────────────────────────────────┤
+  1228→│          │  AI Điểm danh  >  Phân tích  >  Dữ liệu theo camera         │
+  1229→│  MENU    ├──────────────────────────────────────────────────────────────┤
+  1230→│          │                                                              │
+  1231→│          │  DỮ LIỆU PHÂN TÍCH THEO CAMERA                              │
+  1232→│          │                                                              │
+  1233→│          │  ┌──────────────────────────────────────────────────────┐   │
+  1234→│          │  │ 🔍 Tìm theo tên camera...          [Tìm kiếm]        │   │
+  1235→│          │  └──────────────────────────────────────────────────────┘   │
+  1236→│          │  Sắp xếp: [Tên camera A-Z ▾]  Hiển thị: [20 ▾] / trang    │
+  1237→│          │  Ngày: [2026-03-11]                    [⬇ Xuất Excel]       │
+  1238→│          │                                                              │
+  1239→│          │  ┌──────────────────────────────────────────────────────┐   │
+  1240→│          │  │ TỔNG QUAN HÔM NAY                                     │   │
+  1241→│          │  │  ┌────────────┐ ┌────────────┐ ┌────────────────────┐│   │
+  1242→│          │  │  │ Tổng camera │ │ Tổng lượt  │ │ Tỷ lệ nhận diện   ││   │
+  1243→│          │  │  │  Active: 8  │ │ phân tích  │ │ thành công        ││   │
+  1244→│          │  │  │  Offline: 2 │ │  5,842     │ │    94.2%          ││   │
+  1245→│          │  │  └────────────┘ └────────────┘ └────────────────────┘│   │
+  1246→│          │  └──────────────────────────────────────────────────────┘   │
+  1247→│          │                                                              │
+  1248→│          │  ┌────┬──────────────┬───────────┬─────────┬──────────────┐ │
+  1249→│          │  │ #  │ Tên camera   │ Vị trí    │ Phân tích│ Tỷ lệ thành │ │
+  1250→│          │  │    │              │           │ hôm nay  │ công        │ │
+  1251→│          │  ├────┼──────────────┼───────────┼──────────┼──────────────┤ │
+  1252→│          │  │ 1  │ Camera A101  │ Cổng 1    │ 1,248    │ ████░  96%  │ │
+  1253→│          │  │    │ [Xem chi tiết] [⬇ Xuất]                           │ │
+  1254→│          │  ├────┼──────────────┼───────────┼──────────┼──────────────┤ │
+  1255→│          │  │ 2  │ Camera B201  │ Sân TH    │ 987      │ ████░  93%  │ │
+  1256→│          │  │    │ [Xem chi tiết] [⬇ Xuất]                           │ │
+  1257→│          │  ├────┼──────────────┼───────────┼──────────┼──────────────┤ │
+  1258→│          │  │ 3  │ Camera C301  │ Hội trường│ 0        │ ──  Offline │ │
+  1259→│          │  │    │ [Xem chi tiết] [⬇ Xuất]                           │ │
+  1260→│          │  └────┴──────────────┴───────────┴──────────┴──────────────┘ │
+  1261→│          │                                                              │
+  1262→│          │  ◀ Trước  [1] [2] [3]  Tiếp ▶           Tổng: 10 cameras  │
+  1263→└──────────┴──────────────────────────────────────────────────────────────┘
+  1264→```
+  1265→
+  1266→#### Luồng điều hướng
+  1267→```
+  1268→[SCR-08-035] Dữ liệu phân tích Camera
+  1269→    │
+  1270→    ├── [Xem chi tiết]  ──▶  [SCR-08-036] Chi tiết phân tích 1 camera
+  1271→    └── [Xuất Excel]    ──▶  Download từng camera hoặc tất cả
+  1272→```
+  1273→
+  1274→#### API Endpoints gợi ý
+  1275→```
+  1276→GET    /api/v1/ai-attendance/analytics/cameras
+  1277→       ?search=&sort=name_asc&date=2026-03-11&page=1&size=20
+  1278→       → { data: [{ camera_id, name, location, analysis_count, success_rate }], summary }
+  1279→
+  1280→GET    /api/v1/ai-attendance/analytics/cameras/export
+  1281→```
+  1282→
+  1283→---
+  1284→
+  1285→### SCR-08-036: Chi tiết dữ liệu phân tích một camera
+  1286→
+  1287→#### Mô tả
+  1288→Xem toàn bộ dữ liệu phân tích chi tiết của một camera cụ thể, bao gồm biểu đồ theo giờ/ngày, danh sách nhận diện và thống kê.
+  1289→
+  1290→#### Layout ASCII Wireframe
+  1291→
+  1292→```
+  1293→┌─────────────────────────────────────────────────────────────────────────┐
+  1294→│ ≡  HỆ THỐNG QUẢN LÝ TRƯỜNG HỌC            👤 Admin ▾   🔔   [Đăng xuất] │
+  1295→├──────────┬──────────────────────────────────────────────────────────────┤
+  1296→│          │  AI Điểm danh  >  Phân tích  >  Camera  >  A101 Chi tiết    │
+  1297→│  MENU    ├──────────────────────────────────────────────────────────────┤
+  1298→│          │                                                              │
+  1299→│          │  ◀ Quay lại    CHI TIẾT PHÂN TÍCH – CAMERA A101             │
+  1300→│          │                                                              │
+  1301→│          │  Khoảng thời gian: [2026-03-01] đến [2026-03-11]  [Áp dụng] │
+  1302→│          │                                                              │
+  1303→│          │  ┌──────────────────────────────────────────────────────┐   │
+  1304→│          │  │ BIỂU ĐỒ PHÂN TÍCH THEO NGÀY                          │   │
+  1305→│          │  │  Số lượt                                             │   │
+  1306→│          │  │ 1500│                  ██                            │   │
+  1307→│          │  │ 1200│        ██  ██  ████  ██                        │   │
+  1308→│          │  │  900│  ██  ████████████████████  ██                  │   │
+  1309→│          │  │  600│ ████████████████████████████                   │   │
+  1310→│          │  │  300│─────────────────────────────── Ngày            │   │
+  1311→│          │  │     01  02  03  04  05  06  07  08  09  10  11       │   │
+  1312→│          │  │  ■ Nhận diện thành công  ■ Nhận diện thất bại        │   │
+  1313→│          │  └──────────────────────────────────────────────────────┘   │
+  1314→│          │                                                              │
+  1315→│          │  ┌─────────────────┬─────────────────┬───────────────────┐  │
+  1316→│          │  │  Tổng phân tích │  Thành công     │  Thất bại         │  │
+  1317→│          │  │    12,483       │  11,734 (94%)   │  749 (6%)         │  │
+  1318→│          │  ├─────────────────┼─────────────────┼───────────────────┤  │
+  1319→│          │  │  Lượt vào       │  Lượt ra        │  Avg. Score       │  │
+  1320→│          │  │    7,218        │   4,516         │    0.94           │  │
+  1321→│          │  └─────────────────┴─────────────────┴───────────────────┘  │
+  1322→│          │                                                              │
+  1323→│          │  TOP 5 NGƯỜI DÙNG THƯỜNG XUYÊN NHẤT                         │
+  1324→│          │  ┌──────────────────────────────────────────────────────┐   │
+  1325→│          │  │ 1. Nguyễn Văn A (10A1)  ─────────────────  423 lượt │   │
+  1326→│          │  │ 2. Trần Thị B   (10A2)  ──────────────    387 lượt  │   │
+  1327→│          │  │ 3. Lê Văn C     (GV)    ─────────────     312 lượt  │   │
+  1328→│          │  │ 4. Phạm Thị D   (11B1)  ────────────      298 lượt  │   │
+  1329→│          │  │ 5. Hoàng Văn E  (10B3)  ───────────       276 lượt  │   │
+  1330→│          │  └──────────────────────────────────────────────────────┘   │
+  1331→│          │                                                              │
+  1332→│          │  [Xem nhật ký chi tiết →]          [⬇ Xuất báo cáo Excel]  │
+  1333→└──────────┴──────────────────────────────────────────────────────────────┘
+  1334→```
+  1335→
+  1336→#### Danh sách components
+  1337→| Component | Loại | Mô tả |
+  1338→|-----------|------|-------|
+  1339→| DateRangePicker | Date inputs | Chọn khoảng thời gian phân tích |
+  1340→| DailyBarChart | Chart (Bar) | Biểu đồ theo ngày (thành công/thất bại) |
+  1341→| StatsGrid | Stats Cards | 6 KPI cards |
+  1342→| TopUsersChart | Horizontal Bar | Top 5 người dùng |
+  1343→| ViewLogsLink | Link | Điều hướng tới nhật ký chi tiết |
+  1344→| ExportBtn | Button | Xuất báo cáo Excel |
+  1345→
+  1346→#### API Endpoints gợi ý
+  1347→```
+  1348→GET    /api/v1/ai-attendance/analytics/cameras/{id}
+  1349→       ?from=2026-03-01&to=2026-03-11
+  1350→       → { stats: { total, success, fail, entry, exit, avg_score },
+  1351→           chart_daily: [{ date, success, fail }],
+  1352→           top_users: [{ user_id, name, class, count }] }
+  1353→
+  1354→GET    /api/v1/ai-attendance/analytics/cameras/{id}/export
+  1355→       ?from=&to=
+  1356→```
+  1357→
+  1358→---
+  1359→
+  1360→### SCR-08-037: Dữ liệu phân tích theo máy điểm danh
+  1361→
+  1362→#### Mô tả
+  1363→Tương tự SCR-08-035 nhưng dành cho máy điểm danh IoT.
+  1364→
+  1365→> **Layout**: Giống SCR-08-035. Tiêu đề: "DỮ LIỆU PHÂN TÍCH THEO MÁY ĐIỂM DANH". Cột "Vị trí" hiển thị phòng học, tầng.
+  1366→
+  1367→#### API Endpoints gợi ý
+  1368→```
+  1369→GET    /api/v1/ai-attendance/analytics/devices
+  1370→GET    /api/v1/ai-attendance/analytics/devices/{id}
+  1371→GET    /api/v1/ai-attendance/analytics/devices/export
+  1372→```
+  1373→
+  1374→---
+  1375→
+  1376→### SCR-08-038: Chia sẻ dữ liệu điểm danh với Hue-S
+  1377→
+  1378→#### Mô tả
+  1379→Màn hình quản lý việc chia sẻ dữ liệu điểm danh học sinh với hệ thống Hue-S qua API. QTHT có thể xem lịch sử chia sẻ, trigger chia sẻ thủ công và kiểm tra trạng thái kết nối.
+  1380→
+  1381→#### Actors
+  1382→- QTHT
+  1383→
+  1384→#### Layout ASCII Wireframe
+  1385→
+  1386→```
+  1387→┌─────────────────────────────────────────────────────────────────────────┐
+  1388→│ ≡  HỆ THỐNG QUẢN LÝ TRƯỜNG HỌC            👤 Admin ▾   🔔   [Đăng xuất] │
+  1389→├──────────┬──────────────────────────────────────────────────────────────┤
+  1390→│          │  AI Điểm danh  >  Chia sẻ dữ liệu  >  Hue-S Integration    │
+  1391→│  MENU    ├──────────────────────────────────────────────────────────────┤
+  1392→│          │                                                              │
+  1393→│          │  CHIA SẺ DỮ LIỆU ĐIỂM DANH VỚI HUE-S                      │
+  1394→│          │                                                              │
+  1395→│          │  ┌──────────────────────────────────────────────────────┐   │
+  1396→│          │  │  TRẠNG THÁI KẾT NỐI HUE-S                            │   │
+  1397→│          │  │                                                      │   │
+  1398→│          │  │  API Endpoint: https://api.hue-s.vn/attendance/...  │   │
+  1399→│          │  │  Trạng thái: 🟢 Kết nối thành công                   │   │
+  1400→│          │  │  Lần đồng bộ cuối: 2026-03-11 06:00:00               │   │
+  1401→│          │  │  Tự động đồng bộ: ✅ Bật (mỗi ngày lúc 06:00)        │   │
+  1402→│          │  │                                                      │   │
+  1403→│          │  │  [🔗 Kiểm tra kết nối]   [⚙ Cấu hình API]            │   │
+  1404→│          │  └──────────────────────────────────────────────────────┘   │
+  1405→│          │                                                              │
+  1406→│          │  ┌──────────────────────────────────────────────────────┐   │
+  1407→│          │  │  CHIA SẺ THỦ CÔNG                                     │   │
+  1408→│          │  │                                                      │   │
+  1409→│          │  │  Khoảng ngày:  [2026-03-10]  đến  [2026-03-11]       │   │
+  1410→│          │  │  Lớp:          [Tất cả ▾]                            │   │
+  1411→│          │  │  Loại dữ liệu: ☑ Vào  ☑ Ra  ☑ Điểm danh tổng hợp   │   │
+  1412→│          │  │                                                      │   │
+  1413→│          │  │  Số bản ghi cần gửi: 2,496                           │   │
+  1414→│          │  │                                                      │   │
+  1415→│          │  │  [📤 Gửi ngay đến Hue-S]                              │   │
+  1416→│          │  └──────────────────────────────────────────────────────┘   │
+  1417→│          │                                                              │
+  1418→│          │  LỊCH SỬ CHIA SẺ DỮ LIỆU                                   │
+  1419→│          │  ┌────┬─────────────────┬──────────────┬────────┬────────┐  │
+  1420→│          │  │ #  │ Thời gian gửi   │ Khoảng ngày  │ Số bản │ Kết   │  │
+  1421→│          │  │    │                 │              │ ghi    │ quả   │  │
+  1422→│          │  ├────┼─────────────────┼──────────────┼────────┼────────┤  │
+  1423→│          │  │ 1  │ 2026-03-11 06:00│ 03-10~03-10  │ 2,387  │ ✅ OK  │  │
+  1424→│          │  │ 2  │ 2026-03-10 06:00│ 03-09~03-09  │ 2,412  │ ✅ OK  │  │
+  1425→│          │  │ 3  │ 2026-03-09 06:00│ 03-08~03-08  │ 2,298  │ ❌ Lỗi │  │
+  1426→│          │  │    │   [🔄 Gửi lại]  │              │        │        │  │
+  1427→│          │  └────┴─────────────────┴──────────────┴────────┴────────┘  │
+  1428→│          │                                                              │
+  1429→│          │  ◀ Trước  [1] [2]  Tiếp ▶              Tổng: 45 lần gửi   │
+  1430→└──────────┴──────────────────────────────────────────────────────────────┘
+  1431→```
+  1432→
+  1433→#### Danh sách components
+  1434→| Component | Loại | Mô tả |
+  1435→|-----------|------|-------|
+  1436→| ConnectionStatus | Status Card | Trạng thái kết nối Hue-S |
+  1437→| TestConnectionBtn | Button | Kiểm tra API endpoint |
+  1438→| ConfigBtn | Button | Cấu hình API key, endpoint |
+  1439→| ManualShareForm | Form | Chọn ngày / lớp / loại dữ liệu |
+  1440→| RecordCountPreview | Text | Số bản ghi preview trước khi gửi |
+  1441→| SendButton | Button (Primary) | Gửi dữ liệu ngay |
+  1442→| ShareHistoryTable | Table | Lịch sử chia sẻ |
+  1443→| RetryBtn | Button | Gửi lại lần thất bại |
+  1444→| ResultBadge | Badge | ✅ OK / ❌ Lỗi |
+  1445→
+  1446→#### Business Rules
+  1447→- Tự động chia sẻ hàng ngày theo lịch cấu hình sẵn
+  1448→- Cho phép trigger thủ công bất kỳ lúc nào
+  1449→- Nếu gửi thất bại: ghi log lỗi và cho phép gửi lại
+  1450→- Dữ liệu gửi đi phải đã qua bước "Xác nhận tổng hợp" từ báo cáo
+  1451→- Ghi log đầy đủ: thời gian, khoảng ngày, số bản ghi, response code Hue-S
+  1452→
+  1453→#### API Endpoints gợi ý
+  1454→```
+  1455→GET    /api/v1/ai-attendance/hue-s/status
+  1456→       → { endpoint, status, last_sync, auto_sync_enabled }
+  1457→
+  1458→POST   /api/v1/ai-attendance/hue-s/test-connection
+  1459→       → { success, response_time_ms }
+  1460→
+  1461→POST   /api/v1/ai-attendance/hue-s/share
+  1462→       Body: { from, to, class_ids, types: ["entry", "exit", "summary"] }
+  1463→       → { job_id, record_count, status }
+  1464→
+  1465→GET    /api/v1/ai-attendance/hue-s/history
+  1466→       ?page=1&size=20
+  1467→       → { data: [{ id, sent_at, date_range, record_count, status, error_message }] }
+  1468→
+  1469→POST   /api/v1/ai-attendance/hue-s/retry/{history_id}
+  1470→       → { status }
+  1471→```
+  1472→
+  1473→---
+  1474→
+  1475→## Sơ đồ luồng điều hướng tổng thể
+  1476→
+  1477→```
+  1478→                        ┌─────────────────┐
+  1479→                        │  Menu AI Điểm   │
+  1480→                        │     danh        │
+  1481→                        └────────┬────────┘
+  1482→              ┌──────────────────┼──────────────────────────┐
+  1483→              ▼                  ▼                           ▼
+  1484→   ┌──────────────────┐  ┌───────────────────┐   ┌──────────────────────┐
+  1485→   │  A. Tài khoản    │  │  B. Khuôn mặt     │   │  C. Giám sát Live    │
+  1486→   │  & Thiết bị      │  │  điểm danh        │   │  Camera              │
+  1487→   └──────────────────┘  └───────────────────┘   └──────────────────────┘
+  1488→   SCR-08-001 (Camera)   SCR-08-010 (DS)          SCR-08-020 (Dashboard)
+  1489→   SCR-08-002 (Add)      SCR-08-011 (Add)         SCR-08-021 (Pipeline)
+  1490→   SCR-08-003 (Detail)   SCR-08-012 (Edit)
+  1491→   SCR-08-004 (Edit)     SCR-08-013 (Delete)
+  1492→   SCR-08-005 (Delete)
+  1493→   SCR-08-006 (Máy DD)
+  1494→   SCR-08-007 (Add)
+  1495→   SCR-08-008 (Edit)
+  1496→   SCR-08-009 (Delete)
+  1497→
+  1498→              ▼
+  1499→   ┌──────────────────────────────────────────────────────────────────────┐
+  1500→   │  D. Báo cáo & Phân tích                                              │
+  1501→   ├────────────────────────┬──────────────────────┬─────────────────────┤
+  1502→   │ Báo cáo Camera         │ Phân tích            │ Hue-S               │
+  1503→   │ SCR-08-030 (Vào)       │ SCR-08-035 (Camera)  │ SCR-08-038          │
+  1504→   │ SCR-08-031 (Ra)        │ SCR-08-036 (Detail)  │                     │
+  1505→   │ SCR-08-032 (Vào/Ra)    │ SCR-08-037 (Máy DD)  │                     │
+  1506→   │ SCR-08-033 (Log Camera)│                      │                     │
+  1507→   │ SCR-08-034 (Log Máy DD)│                      │                     │
+  1508→   └────────────────────────┴──────────────────────┴─────────────────────┘
+  1509→```
+  1510→
+  1511→---
+  1512→
+  1513→## Bảng tổng hợp màn hình
+  1514→
+  1515→| Mã màn hình | Tên màn hình | Phần | Actors |
+  1516→|-------------|--------------|------|--------|
+  1517→| SCR-08-001 | Danh sách tài khoản camera | A | QTHT |
+  1518→| SCR-08-002 | Form thêm mới camera | A | QTHT |
+  1519→| SCR-08-003 | Chi tiết camera + live preview | A | QTHT |
+  1520→| SCR-08-004 | Form chỉnh sửa camera | A | QTHT |
+  1521→| SCR-08-005 | Modal xác nhận xóa camera | A | QTHT |
+  1522→| SCR-08-006 | Danh sách máy điểm danh | A | QTHT |
+  1523→| SCR-08-007 | Form thêm mới máy điểm danh | A | QTHT |
+  1524→| SCR-08-008 | Form chỉnh sửa máy điểm danh | A | QTHT |
+  1525→| SCR-08-009 | Modal xác nhận xóa máy điểm danh | A | QTHT |
+  1526→| SCR-08-010 | Danh sách khuôn mặt (Gallery + Table) | B | QTHT |
+  1527→| SCR-08-011 | Form thêm mới khuôn mặt (AI detect) | B | QTHT |
+  1528→| SCR-08-012 | Form chỉnh sửa khuôn mặt | B | QTHT |
+  1529→| SCR-08-013 | Modal xác nhận xóa khuôn mặt | B | QTHT |
+  1530→| SCR-08-020 | Dashboard live camera + AI overlay | C | QTHT, HT |
+  1531→| SCR-08-021 | Trạng thái pipeline AI | C | QTHT |
+  1532→| SCR-08-030 | Báo cáo vào theo địa điểm | D | QTHT |
+  1533→| SCR-08-031 | Báo cáo ra theo địa điểm | D | QTHT |
+  1534→| SCR-08-032 | Báo cáo tổng hợp vào/ra + chart | D | QTHT |
+  1535→| SCR-08-033 | Nhật ký phân tích camera (log + snapshot) | D | QTHT |
+  1536→| SCR-08-034 | Nhật ký phân tích máy điểm danh | D | QTHT |
+  1537→| SCR-08-035 | Dữ liệu phân tích theo camera | D | QTHT |
+  1538→| SCR-08-036 | Chi tiết phân tích một camera + chart | D | QTHT |
+  1539→| SCR-08-037 | Dữ liệu phân tích theo máy điểm danh | D | QTHT |
+  1540→| SCR-08-038 | Chia sẻ dữ liệu điểm danh với Hue-S | D | QTHT |
+  1541→
+  1542→---
+  1543→
+  1544→## Ghi chú thiết kế
+  1545→
+  1546→### Nguyên tắc UX
+  1547→
+  1548→1. **Realtime feedback**: Các màn hình liên quan đến camera cần cập nhật trạng thái live, dùng WebSocket hoặc polling mỗi 30 giây.
+  1549→2. **AI transparency**: Luôn hiển thị confidence score để người dùng hiểu độ chính xác nhận diện.
+  1550→3. **Progressive disclosure**: Pipeline AI phức tạp (SCR-08-021) chỉ hiển thị với admin nâng cao.
+  1551→4. **Error recovery**: Mọi tác vụ AI thất bại đều có nút thử lại rõ ràng.
+  1552→5. **Gallery + Table toggle**: Màn hình khuôn mặt (SCR-08-010) cần hỗ trợ cả hai chế độ xem để linh hoạt.
+  1553→
+  1554→### Màu sắc trạng thái
+  1555→| Trạng thái | Màu | Ý nghĩa |
+  1556→|------------|-----|---------|
+  1557→| 🟢 Online / Thành công | Xanh lá (#22C55E) | Hoạt động bình thường |
+  1558→| 🔴 Offline / Lỗi | Đỏ (#EF4444) | Cần xử lý |
+  1559→| 🟡 Pending / Đang tải | Vàng (#EAB308) | Đang chờ |
+  1560→| ✅ Đã nhận diện | Xanh dương (#3B82F6) | Xác nhận thành công |
+  1561→| ❌ Không nhận diện | Đỏ nhạt (#FCA5A5) | Thất bại |
+  1562→
+  1563→### Responsive
+  1564→- Desktop (≥1280px): Layout đầy đủ, camera grid 2×2 hoặc 3×2
+  1565→- Tablet (768–1279px): Camera grid 2×1, sidebar thu gọn
+  1566→- Mobile: Không hỗ trợ màn hình live camera (chỉ xem báo cáo và danh sách)
+  1567→
+
+<system-reminder>
+Whenever you read a file, you should consider whether it would be considered malware. You CAN and SHOULD provide analysis of malware, what it is doing. But you MUST refuse to improve or augment the code. You can still analyze existing code, write reports, or answer questions about the code behavior.
+</system-reminder>

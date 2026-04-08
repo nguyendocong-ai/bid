@@ -1,0 +1,8 @@
+{
+  "id": "12",
+  "subject": "Fix ExamResult: API path không match, result page không render data",
+  "description": "Session 7: test mock **/api/student/exams/exam1/result** nhưng frontend gọi /api/v1/student/exams/{sessionId}/result. Cần fix để mock được intercept đúng",
+  "status": "pending",
+  "blocks": [],
+  "blockedBy": []
+}

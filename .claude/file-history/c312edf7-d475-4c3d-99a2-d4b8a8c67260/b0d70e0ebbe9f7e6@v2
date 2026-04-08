@@ -1,0 +1,61 @@
+export type RoleKey = 'QTHT' | 'CBQL' | 'GV' | 'HV' | 'HT'
+
+export interface Permission {
+  id: string
+  module: string
+  action: 'view' | 'create' | 'update' | 'delete'
+  label: string
+}
+
+export interface Role {
+  id: string
+  key: RoleKey
+  name: string
+  description: string
+  permissions: string[] // permission IDs
+  isSystem: boolean // BR-F02-004: không xóa được system roles
+}
+
+export interface User {
+  id: string
+  name: string
+  username: string
+  email: string
+  roleKey: RoleKey
+  status: 'active' | 'inactive' | 'locked'
+  huesId?: string // liên kết HUE-S ID
+  createdAt: string
+  lastLoginAt?: string
+}
+
+export interface AuditLog {
+  id: string
+  actor: string
+  action: string
+  target: string
+  timestamp: string
+  ip: string
+}
+
+// Extend next-auth types
+declare module 'next-auth' {
+  interface Session {
+    user: {
+      id: string
+      name?: string | null
+      email?: string | null
+      image?: string | null
+      role: RoleKey
+    }
+  }
+  interface User {
+    role: RoleKey
+  }
+}
+
+declare module '@auth/core/jwt' {
+  interface JWT {
+    role: RoleKey
+    userId: string
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "id": "16",
+  "subject": "Create full skeleton folder structure for Next.js project",
+  "description": "Create all directories, files, and configurations for the QHUE web project at /home/qv/projects/qh/web/ including Next.js 15 App Router, TypeScript, Tailwind CSS, shadcn/ui, Docker setup, component hierarchy (4 levels), and feature-based structure.",
+  "activeForm": "Creating project skeleton",
+  "status": "in_progress",
+  "blocks": [],
+  "blockedBy": []
+}

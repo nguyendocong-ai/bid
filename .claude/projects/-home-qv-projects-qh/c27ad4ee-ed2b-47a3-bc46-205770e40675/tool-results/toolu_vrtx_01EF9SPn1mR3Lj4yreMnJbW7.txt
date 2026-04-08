@@ -1,0 +1,2006 @@
+     1→---
+     2→title: "Phase 0 — Shared Components (BẮT BUỘC trước tất cả phase)"
+     3→phase: 0
+     4→agent: "Agent H (base + composite) → Agent I (patterns + layout)"
+     5→parallel: false
+     6→depends_on: null
+     7→screens: []
+     8→estimated_days: "3–5 ngày"
+     9→---
+    10→
+    11→# Phase 0 — Shared Components
+    12→
+    13→> ⚠️ **Phase này PHẢI hoàn thành TRƯỚC** khi bắt đầu bất kỳ Phase nào khác (1–8).
+    14→>
+    15→> Tất cả feature agents đều import từ đây. Không có Phase 0 → không build được Phase 1–8.
+    16→
+    17→---
+    18→
+    19→## 🚦 ĐIỀU KIỆN TIÊN QUYẾT — Bắt buộc pass TRƯỚC KHI làm bất cứ thứ gì
+    20→
+    21→> **Không được bắt đầu Task H-1, H-2, H-3, I-1, I-2 cho đến khi 2 điều kiện dưới đây ĐÃ XANH HẾT.**
+    22→
+    23→### Gate 1 — Docker Infrastructure Dev ✅
+    24→
+    25→Container `frontend-dev` phải khởi động ổn định và giữ được trạng thái `Up` liên tục:
+    26→
+    27→```bash
+    28→# Kiểm tra nhanh:
+    29→./scripts/start_dev.sh
+    30→docker ps --filter "name=frontend-dev"
+    31→# → STATUS phải là: Up X minutes (not Restarting / Exited)
+    32→
+    33→docker logs --tail 30 frontend-dev
+    34→# → Phải thấy: ✓ Ready in Xms  (không có error, không crash-loop)
+    35→
+    36→curl http://localhost:3000
+    37→# → HTTP 200 (bất kể nội dung)
+    38→```
+    39→
+    40→**Checklist Gate 1:**
+    41→- [ ] `docker ps` → `frontend-dev` STATUS `Up` (không `Restarting`, không `Exited`)
+    42→- [ ] `docker logs frontend-dev` → thấy `✓ Ready in Xms`, không có crash
+    43→- [ ] Hot-reload: sửa 1 dòng bất kỳ trong `src/` → browser tự update, **không restart container**
+    44→- [ ] `WATCHPACK_POLLING=true` có trong `docker-compose.dev.yml`
+    45→- [ ] `--hostname 0.0.0.0` có trong `package.json` script `"dev"`
+    46→- [ ] `docker exec -it frontend-dev sh` → vào được shell
+    47→
+    48→> **Nếu Gate 1 fail** → chạy lại Task I-6 (Docker & Scripts). Không được tiếp tục.
+    49→
+    50→---
+    51→
+    52→### Gate 2 — Homepage Chạy Ổn Định ✅
+    53→
+    54→Trang chủ (`/`) phải render thành công trong container dev, không lỗi JS, không lỗi hydration:
+    55→
+    56→```bash
+    57→# Kiểm tra:
+    58→curl -s http://localhost:3000 | grep -i "html"
+    59→# → Phải trả về HTML (không phải lỗi 500)
+    60→
+    61→# Hoặc mở browser: http://localhost:3000
+    62→# → Trang render, không có "Application error" / "500 Internal Server Error"
+    63→```
+    64→
+    65→**Trang homepage tối thiểu** (`src/app/(dashboard)/page.tsx`):
+    66→
+    67→```typescript
+    68→// src/app/(dashboard)/page.tsx
+    69→// Trang placeholder — đủ để confirm routing + AppShell hoạt động
+    70→export default function HomePage() {
+    71→  return (
+    72→    <div className="p-6">
+    73→      <h1 className="text-2xl font-semibold text-teal-700">
+    74→        THPT Quốc Học Huế — Hệ thống quản lý
+    75→      </h1>
+    76→      <p className="text-muted-foreground mt-2">
+    77→        Phase 0 đang được xây dựng...
+    78→      </p>
+    79→    </div>
+    80→  )
+    81→}
+    82→```
+    83→
+    84→**Checklist Gate 2:**
+    85→- [ ] `http://localhost:3000` → HTTP 200, trang render không lỗi
+    86→- [ ] Không có `Application error: a client-side exception has occurred`
+    87→- [ ] Không có React Hydration Error trong console
+    88→- [ ] `http://localhost:3000/api/health` → `{"status":"ok",...}` (cho Docker healthcheck)
+    89→- [ ] `npm run build` (bên trong container) → exit code 0, không có TypeScript/build error
+    90→
+    91→> **Nếu Gate 2 fail** → fix lỗi build/runtime trước. Không được tiếp tục sang các Task component.
+    92→
+    93→---
+    94→
+    95→### Thứ tự thực hiện trong Phase 0
+    96→
+    97→```
+    98→[Gate 1] Docker Dev ổn định
+    99→    ↓
+   100→[Gate 2] Homepage render OK
+   101→    ↓  ← CHỈ SAU KHI CẢ 2 GATE XANH
+   102→Task I-3: Project Scaffold & Dependencies
+   103→Task I-4: Config Files
+   104→Task I-5: Public Assets (fonts)
+   105→Task I-6: Docker & Scripts (hoàn thiện)
+   106→    ↓
+   107→Task H-1: Setup shadcn/ui
+   108→    ↓
+   109→Task H-2: Base Components      ←─ Agent H & I có thể song song sau H-1
+   110→Task H-3: Composite Components    (H-2/H-3 song song với I-1 được)
+   111→Task I-1: Pattern Components
+   112→Task I-2: Layout Components
+   113→    ↓
+   114→[Phase 0 Done] → Mở khoá Phase 1–8 (song song)
+   115→```
+   116→
+   117→> **Lý do:** Agent H và I cần container dev chạy ổn định để `npm run dev`, `npx shadcn@latest add`, `npm run type-check` thực thi bên trong container. Nếu container chưa ổn → mọi lệnh cài đặt, lint, test đều fail ngay.
+   118→
+   119→---
+   120→
+   121→## Phụ thuộc thiết kế
+   122→
+   123→| File design token | Nội dung |
+   124→|---|---|
+   125→| `docs/design_token/01_colors.md` | Brand colors, semantic colors per module |
+   126→| `docs/design_token/02_typography.md` | Font families, sizes, line-heights |
+   127→| `docs/design_token/03_spacing.md` | Spacing scale (4px base) |
+   128→| `docs/design_token/04_shadows.md` | Box shadow tokens |
+   129→| `docs/design_token/05_radius.md` | Border radius |
+   130→| `docs/design_token/06_components.md` | Component-level specs |
+   131→| `docs/design_token/07_motion.md` | Animation durations, easings |
+   132→| `docs/design_token/08_tailwind_config.md` | Tailwind config extension |
+   133→
+   134→---
+   135→
+   136→## AGENT H — Base & Composite Components
+   137→
+   138→### Task H-1: Setup shadcn/ui (Level 0)
+   139→
+   140→**Mục tiêu:** Scaffold tất cả shadcn primitives cần thiết, cài design token
+   141→
+   142→**Bước 1 — Init shadcn:**
+   143→```bash
+   144→npx shadcn@latest init
+   145→# → Style: New York
+   146→# → Base color: Neutral (sẽ override bằng CSS vars)
+   147→# → CSS variables: Yes
+   148→```
+   149→
+   150→**Bước 2 — Cập nhật `tailwind.config.ts`:**
+   151→```typescript
+   152→// Merge với docs/design_token/08_tailwind_config.md
+   153→// Brand colors:
+   154→//   primary: teal (#0d9488)
+   155→//   lms: emerald (#059669)
+   156→//   exam: amber (#d97706)
+   157→//   ai: blue (#2563eb)
+   158→//   library: purple (#7c3aed)
+   159→//   admin: slate (#475569)
+   160→// Custom fonts: Inter + font-mono
+   161→// Custom animations: từ 07_motion.md
+   162→```
+   163→
+   164→**Bước 3 — Cập nhật `src/styles/globals.css`:**
+   165→```css
+   166→/* Map CSS vars cho shadcn override */
+   167→:root {
+   168→  --background: 0 0% 100%;
+   169→  --foreground: 222.2 84% 4.9%;
+   170→  --primary: 173 76% 31%;         /* teal brand */
+   171→  --primary-foreground: 0 0% 100%;
+   172→  --ring: 173 76% 31%;
+   173→  /* ... từ design_token/01_colors.md */
+   174→}
+   175→.dark {
+   176→  /* dark mode vars */
+   177→}
+   178→```
+   179→
+   180→**Bước 4 — Install shadcn components:**
+   181→```bash
+   182→npx shadcn@latest add button input label badge card dialog
+   183→npx shadcn@latest add select textarea table tabs toast
+   184→npx shadcn@latest add dropdown-menu popover sheet separator
+   185→npx shadcn@latest add avatar checkbox radio-group switch
+   186→npx shadcn@latest add progress skeleton tooltip
+   187→npx shadcn@latest add scroll-area command breadcrumb
+   188→npx shadcn@latest add calendar date-picker  # (nếu có hoặc dùng shadcn date)
+   189→npx shadcn@latest add collapsible accordion
+   190→```
+   191→
+   192→**Files tạo ra:**
+   193→```
+   194→src/
+   195→├── components/ui/           # tất cả shadcn components (auto-generated)
+   196→├── styles/globals.css        # updated với CSS vars
+   197→└── tailwind.config.ts        # updated với brand tokens
+   198→```
+   199→
+   200→**Deliverables & Test:**
+   201→- [ ] `npm run dev` không lỗi
+   202→- [ ] `src/app/test-components/page.tsx` render tất cả shadcn primitives
+   203→- [ ] Màu primary là teal brand, không phải blue default
+   204→- [ ] Dark mode toggle hoạt động cơ bản
+   205→
+   206→---
+   207→
+   208→### Task H-2: Base Components — Level 1
+   209→
+   210→**Thư mục:** `src/components/base/`
+   211→
+   212→#### H-2-1: `AppButton` — `src/components/base/app-button/index.tsx`
+   213→
+   214→```typescript
+   215→interface AppButtonProps extends ButtonProps {
+   216→  loading?: boolean
+   217→  module?: 'lms' | 'exam' | 'ai' | 'library' | 'admin'
+   218→  leftIcon?: React.ReactNode
+   219→  rightIcon?: React.ReactNode
+   220→}
+   221→```
+   222→
+   223→**Behavior:**
+   224→- `loading=true`: disable + replace icon/text với Spinner
+   225→- `module` prop: thay đổi màu accent (override primary color per module)
+   226→- Min touch target: `min-h-[44px] min-w-[44px]`
+   227→- Focus ring: visible `focus-visible:ring-2`
+   228→
+   229→**Module colors:**
+   230→```
+   231→lms     → emerald-600 (hover: emerald-700)
+   232→exam    → amber-600   (hover: amber-700)
+   233→ai      → blue-600    (hover: blue-700)
+   234→library → purple-600  (hover: purple-700)
+   235→admin   → slate-600   (hover: slate-700)
+   236→```
+   237→
+   238→**Export:** Named export `AppButton`, default export cũng ok
+   239→
+   240→---
+   241→
+   242→#### H-2-2: `AppInput` — `src/components/base/app-input/index.tsx`
+   243→
+   244→```typescript
+   245→interface AppInputProps extends InputProps {
+   246→  label?: string
+   247→  error?: string
+   248→  helper?: string
+   249→  required?: boolean
+   250→  leftAddon?: React.ReactNode
+   251→  rightAddon?: React.ReactNode
+   252→}
+   253→```
+   254→
+   255→**Behavior:**
+   256→- Hiển thị `label` phía trên (với `*` nếu `required`)
+   257→- `error` prop: border đỏ + error text phía dưới
+   258→- `helper` text: grey text phía dưới (ẩn nếu có error)
+   259→- `aria-describedby`: trỏ tới error hoặc helper
+   260→- `aria-invalid="true"` khi có error
+   261→- `aria-required="true"` khi required
+   262→
+   263→---
+   264→
+   265→#### H-2-3: `AppBadge` — `src/components/base/app-badge/index.tsx`
+   266→
+   267→```typescript
+   268→type UserRole = 'student' | 'teacher' | 'principal' | 'admin' | 'librarian' | 'staff'
+   269→type SemanticVariant = 'success' | 'warning' | 'error' | 'info' | 'neutral'
+   270→
+   271→interface AppBadgeProps {
+   272→  role?: UserRole
+   273→  semantic?: SemanticVariant
+   274→  size?: 'sm' | 'md' | 'lg'
+   275→  dot?: boolean              // hiển thị dot trước text
+   276→  children: React.ReactNode
+   277→}
+   278→```
+   279→
+   280→**Role colors (background/text):**
+   281→```
+   282→student   → sky-100 / sky-800
+   283→teacher   → emerald-100 / emerald-800
+   284→principal → teal-100 / teal-800
+   285→admin     → purple-100 / purple-800
+   286→librarian → violet-100 / violet-800
+   287→staff     → slate-100 / slate-800
+   288→```
+   289→
+   290→**Semantic colors:**
+   291→```
+   292→success → green-100 / green-800
+   293→warning → yellow-100 / yellow-800
+   294→error   → red-100 / red-800
+   295→info    → blue-100 / blue-800
+   296→neutral → gray-100 / gray-700
+   297→```
+   298→
+   299→---
+   300→
+   301→#### H-2-4: `AppAvatar` — `src/components/base/app-avatar/index.tsx`
+   302→
+   303→```typescript
+   304→interface AppAvatarProps {
+   305→  name: string
+   306→  src?: string
+   307→  role?: UserRole
+   308→  size?: 'xs' | 'sm' | 'md' | 'lg' | 'xl'
+   309→  showRing?: boolean    // colored ring based on role
+   310→}
+   311→```
+   312→
+   313→**Behavior:**
+   314→- `src` có: hiển thị img
+   315→- `src` không có: initials (2 ký tự đầu của name)
+   316→- Initials background: hash từ name → consistent color
+   317→- Role ring: `ring-2 ring-{roleColor}`
+   318→
+   319→**Size map:**
+   320→```
+   321→xs → h-6 w-6 (text-xs)
+   322→sm → h-8 w-8 (text-sm)
+   323→md → h-10 w-10 (text-sm)
+   324→lg → h-12 w-12 (text-base)
+   325→xl → h-16 w-16 (text-lg)
+   326→```
+   327→
+   328→---
+   329→
+   330→#### H-2-5: `AppSelect` — `src/components/base/app-select/index.tsx`
+   331→
+   332→```typescript
+   333→interface AppSelectProps {
+   334→  label?: string
+   335→  error?: string
+   336→  options: { value: string; label: string; disabled?: boolean }[]
+   337→  value?: string
+   338→  onChange?: (value: string) => void
+   339→  placeholder?: string
+   340→  searchable?: boolean    // filter options by typing
+   341→  required?: boolean
+   342→  disabled?: boolean
+   343→}
+   344→```
+   345→
+   346→**Behavior:**
+   347→- Wrap shadcn Select
+   348→- `searchable=true`: dùng shadcn Command+Popover pattern
+   349→- Label + error giống AppInput
+   350→
+   351→---
+   352→
+   353→#### H-2-6: `AppTextarea` — `src/components/base/app-textarea/index.tsx`
+   354→
+   355→```typescript
+   356→interface AppTextareaProps extends TextareaProps {
+   357→  label?: string
+   358→  error?: string
+   359→  helper?: string
+   360→  required?: boolean
+   361→  maxLength?: number
+   362→  showCount?: boolean    // hiển thị "X/maxLength"
+   363→  minRows?: number       // default 3
+   364→  autoResize?: boolean   // auto-grow theo content
+   365→}
+   366→```
+   367→
+   368→**Files tạo ra:**
+   369→```
+   370→src/components/base/
+   371→├── app-button/
+   372→│   └── index.tsx
+   373→├── app-input/
+   374→│   └── index.tsx
+   375→├── app-badge/
+   376→│   └── index.tsx
+   377→├── app-avatar/
+   378→│   └── index.tsx
+   379→├── app-select/
+   380→│   └── index.tsx
+   381→└── app-textarea/
+   382→    └── index.tsx
+   383→```
+   384→
+   385→**Export barrel:** `src/components/base/index.ts`
+   386→```typescript
+   387→export { AppButton } from './app-button'
+   388→export { AppInput } from './app-input'
+   389→export { AppBadge } from './app-badge'
+   390→export { AppAvatar } from './app-avatar'
+   391→export { AppSelect } from './app-select'
+   392→export { AppTextarea } from './app-textarea'
+   393→```
+   394→
+   395→**Deliverables & Test:**
+   396→- [ ] Mỗi component render đúng trên test page
+   397→- [ ] `AppButton`: loading state spinner, module colors
+   398→- [ ] `AppInput`: label/error/helper render đúng, aria attributes
+   399→- [ ] `AppBadge`: tất cả role + semantic variants hiển thị
+   400→- [ ] `AppAvatar`: initials fallback, role ring
+   401→- [ ] `AppSelect`: searchable filter hoạt động
+   402→- [ ] `AppTextarea`: char count, auto-resize
+   403→- [ ] Visual check: màu đúng với `docs/design_token/01_colors.md`
+   404→
+   405→---
+   406→
+   407→### Task H-3: Composite Components — Level 2
+   408→
+   409→**Thư mục:** `src/components/composite/`
+   410→
+   411→#### H-3-1: `PageHeader` — `src/components/composite/page-header/index.tsx`
+   412→
+   413→```typescript
+   414→interface Breadcrumb { label: string; href?: string }
+   415→interface Action {
+   416→  label: string
+   417→  onClick?: () => void
+   418→  href?: string
+   419→  variant?: 'default' | 'outline' | 'ghost' | 'destructive'
+   420→  icon?: React.ReactNode
+   421→  loading?: boolean
+   422→}
+   423→
+   424→interface PageHeaderProps {
+   425→  title: string
+   426→  subtitle?: string
+   427→  breadcrumbs?: Breadcrumb[]
+   428→  actions?: Action[]
+   429→  className?: string
+   430→}
+   431→```
+   432→
+   433→**Layout:**
+   434→```
+   435→[Breadcrumb nav — shadcn Breadcrumb] (nếu có)
+   436→[H1: title]  [Action buttons] (flex justify-between)
+   437→[p: subtitle] (grey, smaller)
+   438→```
+   439→
+   440→**Responsive:** Actions collapse to `DropdownMenu` khi `actions.length > 2` trên mobile (`md:hidden`)
+   441→
+   442→---
+   443→
+   444→#### H-3-2: `StatCard` — `src/components/composite/stat-card/index.tsx`
+   445→
+   446→```typescript
+   447→interface StatCardProps {
+   448→  title: string
+   449→  value: string | number
+   450→  delta?: number           // % change: +5.2 hoặc -3.1
+   451→  deltaType?: 'positive-is-good' | 'positive-is-bad'  // để tô màu đúng
+   452→  icon?: React.ReactNode
+   453→  module?: 'lms' | 'exam' | 'ai' | 'library' | 'admin'
+   454→  loading?: boolean
+   455→  unit?: string            // vd: "%" hoặc "học sinh"
+   456→}
+   457→```
+   458→
+   459→**Layout:**
+   460→```
+   461→┌─────────────────────────────┐
+   462→│ border-left-4px moduleColor │
+   463→│                             │
+   464→│  [icon]  [title]            │
+   465→│  [value large] [unit]       │
+   466→│  [▲/▼ delta %] (colored)   │
+   467→└─────────────────────────────┘
+   468→```
+   469→
+   470→**Loading state:** shadcn `Skeleton` placeholder
+   471→
+   472→---
+   473→
+   474→#### H-3-3: `FormField` — `src/components/composite/form-field/index.tsx`
+   475→
+   476→```typescript
+   477→interface FormFieldProps {
+   478→  name: string
+   479→  label?: string
+   480→  required?: boolean
+   481→  description?: string   // helper text
+   482→  children: React.ReactNode  // actual input component
+   483→  // Tự động nhận error từ react-hook-form context nếu có
+   484→}
+   485→```
+   486→
+   487→**Behavior:** Wrap `Controller` từ react-hook-form, pass down field props, display error
+   488→
+   489→---
+   490→
+   491→#### H-3-4: `SearchBar` — `src/components/composite/search-bar/index.tsx`
+   492→
+   493→```typescript
+   494→interface SearchBarProps {
+   495→  value: string
+   496→  onChange: (value: string) => void
+   497→  onClear?: () => void
+   498→  debounceMs?: number         // default 300
+   499→  placeholder?: string
+   500→  className?: string
+   501→  disabled?: boolean
+   502→  loading?: boolean           // show spinner
+   503→}
+   504→```
+   505→
+   506→**Behavior:**
+   507→- Debounce onChange với `debounceMs`
+   508→- Show clear button (×) khi có value
+   509→- `loading=true`: spinner icon bên phải
+   510→
+   511→---
+   512→
+   513→#### H-3-5: `ConfirmDialog` — `src/components/composite/confirm-dialog/index.tsx`
+   514→
+   515→```typescript
+   516→interface ConfirmDialogProps {
+   517→  open: boolean
+   518→  onOpenChange: (open: boolean) => void
+   519→  onConfirm: () => void | Promise<void>
+   520→  onCancel?: () => void
+   521→  title: string
+   522→  description: string
+   523→  confirmLabel?: string        // default: "Xác nhận"
+   524→  cancelLabel?: string         // default: "Hủy"
+   525→  variant?: 'default' | 'danger' | 'warning'
+   526→  loading?: boolean
+   527→}
+   528→```
+   529→
+   530→**Behavior:**
+   531→- `variant=danger`: confirm button màu đỏ
+   532→- `variant=warning`: confirm button màu vàng/orange
+   533→- `loading=true`: disable buttons + spinner trên confirm button
+   534→- Click outside (nếu không loading): close dialog
+   535→
+   536→---
+   537→
+   538→#### H-3-6: `EmptyState` — `src/components/composite/empty-state/index.tsx`
+   539→
+   540→```typescript
+   541→interface EmptyStateProps {
+   542→  title: string
+   543→  description?: string
+   544→  icon?: React.ReactNode       // default: Inbox icon
+   545→  action?: {
+   546→    label: string
+   547→    onClick?: () => void
+   548→    href?: string
+   549→  }
+   550→  secondaryAction?: {
+   551→    label: string
+   552→    onClick?: () => void
+   553→  }
+   554→  className?: string
+   555→}
+   556→```
+   557→
+   558→**Layout:**
+   559→```
+   560→[Centered column]
+   561→  [icon - large, muted color]
+   562→  [title - semibold]
+   563→  [description - muted, text-sm]
+   564→  [action button (primary)] [secondaryAction (ghost)]
+   565→```
+   566→
+   567→---
+   568→
+   569→#### H-3-7: `UserMenu` — `src/components/composite/user-menu/index.tsx`
+   570→
+   571→```typescript
+   572→interface UserMenuProps {
+   573→  user: {
+   574→    name: string
+   575→    email: string
+   576→    avatar?: string
+   577→    role: UserRole
+   578→  }
+   579→  onSignOut: () => void
+   580→}
+   581→```
+   582→
+   583→**Layout (DropdownMenu trigger = Avatar button):**
+   584→```
+   585→[Avatar]  →  Dropdown:
+   586→  ─────────────────
+   587→  [Avatar] [Tên đầy đủ]
+   588→           [AppBadge: role]
+   589→           [Email - muted]
+   590→  ─────────────────
+   591→  [Hồ sơ của tôi]
+   592→  [Đổi mật khẩu]
+   593→  ─────────────────
+   594→  [Đăng xuất] (red text)
+   595→```
+   596→
+   597→**Files tạo ra:**
+   598→```
+   599→src/components/composite/
+   600→├── page-header/index.tsx
+   601→├── stat-card/index.tsx
+   602→├── form-field/index.tsx
+   603→├── search-bar/index.tsx
+   604→├── confirm-dialog/index.tsx
+   605→├── empty-state/index.tsx
+   606→└── user-menu/index.tsx
+   607→```
+   608→
+   609→**Export barrel:** `src/components/composite/index.ts`
+   610→
+   611→**Deliverables & Test:**
+   612→- [ ] `PageHeader`: breadcrumb + title + actions render, responsive collapse
+   613→- [ ] `StatCard`: loading skeleton → data, delta colors đúng
+   614→- [ ] `FormField`: nhận error từ react-hook-form
+   615→- [ ] `SearchBar`: debounce test (type fast → onChange gọi 1 lần)
+   616→- [ ] `ConfirmDialog`: open/close, loading state, variant colors
+   617→- [ ] `EmptyState`: icon + text + action render
+   618→- [ ] `UserMenu`: avatar trigger, dropdown items, signout
+   619→
+   620→---
+   621→
+   622→## AGENT I — Patterns & Layout Components
+   623→
+   624→### Task I-1: Pattern Components — Level 3
+   625→
+   626→**Thư mục:** `src/components/patterns/`
+   627→
+   628→#### I-1-1: `DataTable` — `src/components/patterns/data-table/index.tsx`
+   629→
+   630→**Library:** `@tanstack/react-table` v8
+   631→
+   632→```typescript
+   633→interface DataTableProps<TData> {
+   634→  data: TData[]
+   635→  columns: ColumnDef<TData>[]
+   636→  pageSize?: number              // default 20
+   637→  loading?: boolean
+   638→  onExport?: () => void
+   639→  searchable?: boolean
+   640→  searchPlaceholder?: string
+   641→  selectable?: boolean           // checkbox bulk select
+   642→  onSelectionChange?: (rows: TData[]) => void
+   643→  bulkActions?: BulkAction[]
+   644→  emptyState?: React.ReactNode
+   645→  stickyHeader?: boolean
+   646→}
+   647→```
+   648→
+   649→**Features:**
+   650→- **Sort:** click column header → icon indicator (↑↓)
+   651→- **Search:** SearchBar on top (filter client-side or call onSearch)
+   652→- **Paginate:** `prev | 1 2 3 ... N | next` + page size select
+   653→- **Bulk select:** checkbox per row + header checkbox (select all page/all)
+   654→- **Loading:** Skeleton rows (same columns)
+   655→- **Export button:** gọi `onExport` prop
+   656→- **BulkActions toolbar:** hiện khi có rows selected (ConfirmDialog cho destructive)
+   657→
+   658→**Column helper types:**
+   659→```typescript
+   660→// Feature agents dùng columnHelper.display() cho action column
+   661→// columnHelper.accessor() cho data columns
+   662→```
+   663→
+   664→---
+   665→
+   666→#### I-1-2: `CrudPage` — `src/components/patterns/crud-page/index.tsx`
+   667→
+   668→```typescript
+   669→interface CrudPageProps<TData> {
+   670→  title: string
+   671→  breadcrumbs?: Breadcrumb[]
+   672→  columns: ColumnDef<TData>[]
+   673→  data: TData[]
+   674→  loading?: boolean
+   675→  onAdd?: () => void
+   676→  onEdit?: (row: TData) => void
+   677→  onDelete?: (row: TData) => void
+   678→  onExport?: () => void
+   679→  deleteConfirmMessage?: (row: TData) => string
+   680→  addButtonLabel?: string
+   681→  searchable?: boolean
+   682→  filters?: React.ReactNode   // FilterBar slot
+   683→}
+   684→```
+   685→
+   686→**Auto-wires:**
+   687→- PageHeader (title + breadcrumbs + Add button)
+   688→- DataTable (columns + data)
+   689→- Delete: auto-inserts Actions column với Edit/Delete buttons → opens ConfirmDialog
+   690→
+   691→---
+   692→
+   693→#### I-1-3: `DetailDrawer` — `src/components/patterns/detail-drawer/index.tsx`
+   694→
+   695→```typescript
+   696→interface DetailDrawerProps {
+   697→  open: boolean
+   698→  onClose: () => void
+   699→  title: string
+   700→  subtitle?: string
+   701→  children: React.ReactNode
+   702→  width?: 'sm' | 'md' | 'lg' | 'xl'  // sm=400 md=540 lg=700 xl=900
+   703→  footer?: React.ReactNode
+   704→}
+   705→```
+   706→
+   707→**Layout:** shadcn `Sheet` (side=right) với header/body/footer slots
+   708→
+   709→**Width map:**
+   710→```
+   711→sm → max-w-sm  (400px)
+   712→md → max-w-md  (540px)
+   713→lg → max-w-xl  (700px)
+   714→xl → max-w-2xl (900px)
+   715→```
+   716→
+   717→---
+   718→
+   719→#### I-1-4: `FilterBar` — `src/components/patterns/filter-bar/index.tsx`
+   720→
+   721→```typescript
+   722→type FilterDef =
+   723→  | { type: 'search'; key: string; placeholder?: string }
+   724→  | { type: 'select'; key: string; label: string; options: Option[] }
+   725→  | { type: 'daterange'; key: string; label?: string }
+   726→  | { type: 'multiselect'; key: string; label: string; options: Option[] }
+   727→
+   728→interface FilterBarProps {
+   729→  filters: FilterDef[]
+   730→  values: Record<string, unknown>
+   731→  onChange: (key: string, value: unknown) => void
+   732→  onReset?: () => void
+   733→  loading?: boolean
+   734→  className?: string
+   735→}
+   736→```
+   737→
+   738→**Layout:** `flex flex-wrap gap-2` với mỗi filter là một item, Reset button cuối
+   739→
+   740→---
+   741→
+   742→#### I-1-5: `StatGrid` — `src/components/patterns/stat-grid/index.tsx`
+   743→
+   744→```typescript
+   745→interface StatGridProps {
+   746→  stats: StatCardProps[]
+   747→  cols?: 2 | 3 | 4
+   748→  loading?: boolean    // pass loading to all StatCards
+   749→}
+   750→```
+   751→
+   752→**Layout:**
+   753→```
+   754→cols=2 → grid-cols-1 sm:grid-cols-2
+   755→cols=3 → grid-cols-1 sm:grid-cols-2 lg:grid-cols-3
+   756→cols=4 → grid-cols-1 sm:grid-cols-2 lg:grid-cols-4
+   757→```
+   758→
+   759→---
+   760→
+   761→#### I-1-6: `ChartCard` — `src/components/patterns/chart-card/index.tsx`
+   762→
+   763→```typescript
+   764→interface ChartCardProps {
+   765→  title: string
+   766→  subtitle?: string
+   767→  option: EChartsOption        // from 'echarts'
+   768→  height?: number              // default 300
+   769→  loading?: boolean
+   770→  className?: string
+   771→  onEvents?: Record<string, Function>  // ECharts events
+   772→}
+   773→```
+   774→
+   775→**Library:** `echarts-for-react` (ReactECharts)
+   776→
+   777→**Behavior:**
+   778→- Loading: hiển thị Skeleton placeholder đúng kích thước
+   779→- Responsive: ReactECharts với `style={{ width: '100%', height }}`
+   780→- Error boundary: nếu render lỗi → show "Không thể hiển thị biểu đồ"
+   781→
+   782→---
+   783→
+   784→#### I-1-7: `ImportStepper` — `src/components/patterns/import-stepper/index.tsx`
+   785→
+   786→```typescript
+   787→interface ImportStepperProps {
+   788→  title?: string
+   789→  templateUrl?: string              // download template link
+   790→  onComplete: (data: unknown[]) => Promise<void>
+   791→  validateFn?: (rows: unknown[]) => ValidationResult[]
+   792→  stepLabels?: [string, string, string]  // custom step labels
+   793→  maxFileSize?: number              // default 10MB
+   794→  acceptedFormats?: string[]        // default ['.xlsx', '.csv']
+   795→  previewColumns?: ColumnDef[]      // columns cho preview table
+   796→}
+   797→```
+   798→
+   799→**3 bước:**
+   800→
+   801→**Step 1 — Upload file:**
+   802→```
+   803→[H2: "Bước 1: Tải file lên"]
+   804→[Drag-drop zone:]
+   805→  Kéo thả file .xlsx hoặc .csv vào đây
+   806→  hoặc [Chọn file]
+   807→  [Tải template mẫu] link
+   808→[File info sau chọn: tên | size | type]
+   809→[Progress bar khi parsing]
+   810→[Lỗi: file sai format, quá size]
+   811→[Tiếp theo →]
+   812→```
+   813→
+   814→**Step 2 — Preview & Validate:**
+   815→```
+   816→[H2: "Bước 2: Kiểm tra dữ liệu"]
+   817→[Summary: {n} dòng tìm thấy | {errorCount} lỗi]
+   818→[DataTable preview:]
+   819→  - Valid rows: normal style
+   820→  - Error rows: red background + tooltip lỗi
+   821→  - Max hiển thị 50 rows (paginate nếu nhiều hơn)
+   822→[Error list bên dưới nếu có lỗi]
+   823→[← Quay lại] [Tiếp theo → (disabled nếu có lỗi critical)]
+   824→```
+   825→
+   826→**Step 3 — Confirm:**
+   827→```
+   828→[H2: "Bước 3: Xác nhận nhập liệu"]
+   829→[Summary card: Sẽ nhập {n} dòng]
+   830→[Warning nếu có soft errors]
+   831→[Loading khi đang import]
+   832→[← Quay lại] [✓ Xác nhận nhập liệu]
+   833→```
+   834→
+   835→**Files tạo ra:**
+   836→```
+   837→src/components/patterns/
+   838→├── data-table/index.tsx
+   839→├── crud-page/index.tsx
+   840→├── detail-drawer/index.tsx
+   841→├── filter-bar/index.tsx
+   842→├── stat-grid/index.tsx
+   843→├── chart-card/index.tsx
+   844→└── import-stepper/index.tsx
+   845→```
+   846→
+   847→**Deliverables & Test:**
+   848→- [ ] `DataTable`: sort + search + paginate với 50 mock rows
+   849→- [ ] `DataTable`: bulk select + custom bulk action
+   850→- [ ] `CrudPage`: render với mock data, edit/delete actions
+   851→- [ ] `DetailDrawer`: open/close, 4 widths
+   852→- [ ] `FilterBar`: date range + select + reset
+   853→- [ ] `ChartCard`: render bar chart với mock option
+   854→- [ ] `ImportStepper`: step 1→2→3 flow với mock xlsx parse
+   855→
+   856→---
+   857→
+   858→### Task I-2: Layout Components
+   859→
+   860→**Thư mục:** `src/components/layout/`
+   861→
+   862→#### I-2-1: `AppShell` — `src/components/layout/app-shell/index.tsx`
+   863→
+   864→```typescript
+   865→interface AppShellProps {
+   866→  children: React.ReactNode
+   867→}
+   868→```
+   869→
+   870→**Layout structure:**
+   871→```
+   872→<div className="min-h-screen bg-background">
+   873→  <Navbar />                          /* fixed top, h-16, z-20 */
+   874→  <div className="flex pt-16">
+   875→    <Sidebar />                       /* fixed left, top-16 */
+   876→    <main className="flex-1 ml-[sidebarWidth] p-6">
+   877→      {children}
+   878→    </main>
+   879→  </div>
+   880→</div>
+   881→```
+   882→
+   883→**Sidebar width:** `256px` expanded | `64px` collapsed (từ Zustand `ui.store`)
+   884→
+   885→**Mobile behavior:** Sidebar chuyển thành `Sheet` (drawer overlay, không chiếm space)
+   886→
+   887→**Breakpoints:**
+   888→```
+   889→< md (768px): mobile → sidebar là drawer overlay
+   890→≥ md: desktop → sidebar fixed, main có margin-left
+   891→```
+   892→
+   893→---
+   894→
+   895→#### I-2-2: `Navbar` — `src/components/layout/navbar/index.tsx`
+   896→
+   897→**Layout:**
+   898→```
+   899→<nav className="fixed top-0 left-0 right-0 h-16 z-20 bg-background border-b">
+   900→  <div className="flex items-center h-full px-4 gap-4">
+   901→    [SidebarToggle button]    /* hamburger icon */
+   902→    [Logo: THPT Quốc Học Huế]  /* text hoặc img */
+   903→    <div className="flex-1" />   /* spacer */
+   904→    [NotificationBell]          /* badge count */
+   905→    [UserMenu]                  /* từ composite */
+   906→  </div>
+   907→</nav>
+   908→```
+   909→
+   910→**Logo:**
+   911→- Text: "THPT Quốc Học Huế" với brand teal color
+   912→- Hoặc img từ settings (configurable)
+   913→
+   914→**NotificationBell:**
+   915→- Icon Bell với badge số thông báo chưa đọc
+   916→- Click → Popover danh sách 5 thông báo gần nhất + "Xem tất cả"
+   917→
+   918→---
+   919→
+   920→#### I-2-3: `Sidebar` — `src/components/layout/sidebar/index.tsx`
+   921→
+   922→**Nav items (theo role):**
+   923→```typescript
+   924→const navItems = [
+   925→  {
+   926→    label: 'Tổng quan',
+   927→    href: '/dashboard',
+   928→    icon: LayoutDashboard,
+   929→    roles: ['all']
+   930→  },
+   931→  {
+   932→    label: 'Học tập',
+   933→    icon: BookOpen,
+   934→    module: 'lms',
+   935→    roles: ['teacher', 'student', 'admin'],
+   936→    children: [
+   937→      { label: 'Lớp học', href: '/lms/classes', roles: ['teacher', 'admin'] },
+   938→      { label: 'Lớp của tôi', href: '/my-classes', roles: ['student'] },
+   939→      { label: 'Bài thi', href: '/my-exams', roles: ['student'] },
+   940→      { label: 'GDĐT', href: '/gddt/classes', roles: ['admin', 'teacher'] },
+   941→    ]
+   942→  },
+   943→  {
+   944→    label: 'Thi & Kiểm tra',
+   945→    icon: ClipboardList,
+   946→    module: 'exam',
+   947→    roles: ['teacher', 'admin'],
+   948→    children: [
+   949→      { label: 'Ngân hàng câu hỏi', href: '/exam/question-bank' },
+   950→      { label: 'Đề thi', href: '/exam/exams' },
+   951→      { label: 'Tổ chức thi', href: '/exam/sessions' },
+   952→    ]
+   953→  },
+   954→  {
+   955→    label: 'AI Điểm danh',
+   956→    icon: Camera,
+   957→    module: 'ai',
+   958→    href: '/ai-attendance',
+   959→    roles: ['admin', 'principal'],
+   960→  },
+   961→  {
+   962→    label: 'Thư viện',
+   963→    icon: Library,
+   964→    module: 'library',
+   965→    roles: ['admin', 'librarian', 'teacher', 'student'],
+   966→    children: [
+   967→      { label: 'Quản lý', href: '/library', roles: ['admin', 'librarian'] },
+   968→      { label: 'Tra cứu', href: '/library-portal/opac', roles: ['all'] },
+   969→    ]
+   970→  },
+   971→  {
+   972→    label: 'Quản trị',
+   973→    icon: Settings,
+   974→    module: 'admin',
+   975→    roles: ['admin'],
+   976→    children: [
+   977→      { label: 'Người dùng', href: '/admin/users' },
+   978→      { label: 'Vai trò', href: '/admin/roles' },
+   979→      { label: 'Cơ cấu tổ chức', href: '/admin/organization' },
+   980→      { label: 'Cài đặt', href: '/admin/settings' },
+   981→      { label: 'Audit Log', href: '/admin/audit-log' },
+   982→      { label: 'Tích hợp', href: '/admin/integrations' },
+   983→    ]
+   984→  },
+   985→]
+   986→```
+   987→
+   988→**Active state:**
+   989→- Current route: `border-left: 3px solid moduleColor` + `bg-{moduleColor}-50`
+   990→- Hover: `bg-muted`
+   991→
+   992→**Collapsed state (64px):** chỉ hiển thị icon + Tooltip với label
+   993→
+   994→**Role-based:** ẩn items mà user không có role phù hợp
+   995→
+   996→---
+   997→
+   998→#### I-2-4: Global Setup Files
+   999→
+  1000→**`src/app/layout.tsx` — Root layout:**
+  1001→```typescript
+  1002→export default function RootLayout({ children }) {
+  1003→  return (
+  1004→    <html lang="vi">
+  1005→      <body>
+  1006→        <SessionProvider>          {/* next-auth */}
+  1007→          <QueryClientProvider>    {/* TanStack Query */}
+  1008→            <ThemeProvider>        {/* next-themes dark mode */}
+  1009→              {children}
+  1010→              <Toaster />          {/* shadcn toast */}
+  1011→            </ThemeProvider>
+  1012→          </QueryClientProvider>
+  1013→        </SessionProvider>
+  1014→      </body>
+  1015→    </html>
+  1016→  )
+  1017→}
+  1018→```
+  1019→
+  1020→**`src/app/(dashboard)/layout.tsx` — Dashboard layout:**
+  1021→```typescript
+  1022→export default function DashboardLayout({ children }) {
+  1023→  return <AppShell>{children}</AppShell>
+  1024→}
+  1025→```
+  1026→
+  1027→**`src/lib/query-client.ts`:**
+  1028→```typescript
+  1029→export const queryClient = new QueryClient({
+  1030→  defaultOptions: {
+  1031→    queries: {
+  1032→      staleTime: 5 * 60 * 1000,     // 5 phút
+  1033→      retry: 1,
+  1034→      refetchOnWindowFocus: false,
+  1035→    }
+  1036→  }
+  1037→})
+  1038→```
+  1039→
+  1040→**`src/lib/api.ts` — Base fetch wrapper:**
+  1041→```typescript
+  1042→export async function apiFetch<T>(
+  1043→  path: string,
+  1044→  options?: RequestInit & { params?: Record<string, string> }
+  1045→): Promise<T>
+  1046→// - Tự thêm Authorization header từ session
+  1047→// - Handle 401 → redirect /login
+  1048→// - Handle 403 → redirect /unauthorized
+  1049→// - Parse JSON response
+  1050→// - Throw APIError với message từ server
+  1051→```
+  1052→
+  1053→**`src/stores/ui.store.ts` — Zustand:**
+  1054→```typescript
+  1055→interface UIStore {
+  1056→  sidebarOpen: boolean
+  1057→  sidebarCollapsed: boolean
+  1058→  theme: 'light' | 'dark' | 'system'
+  1059→  toggleSidebar: () => void
+  1060→  collapseSidebar: () => void
+  1061→  setTheme: (theme: UIStore['theme']) => void
+  1062→}
+  1063→```
+  1064→
+  1065→**`src/stores/auth.store.ts` — Zustand:**
+  1066→```typescript
+  1067→interface AuthStore {
+  1068→  currentUser: User | null
+  1069→  role: UserRole | null
+  1070→  permissions: Permission[]
+  1071→  setUser: (user: User) => void
+  1072→  hasPermission: (module: string, action: string) => boolean
+  1073→}
+  1074→```
+  1075→
+  1076→**`src/types/index.ts` — Global types:**
+  1077→```typescript
+  1078→export type UserRole = 'admin' | 'principal' | 'teacher' | 'student' | 'librarian' | 'staff'
+  1079→
+  1080→export interface User {
+  1081→  id: string
+  1082→  username: string
+  1083→  fullName: string
+  1084→  email: string
+  1085→  avatar?: string
+  1086→  role: UserRole
+  1087→  unitId: string
+  1088→}
+  1089→
+  1090→export interface ApiResponse<T> {
+  1091→  data: T
+  1092→  message?: string
+  1093→  success: boolean
+  1094→}
+  1095→
+  1096→export interface PaginatedResponse<T> {
+  1097→  data: T[]
+  1098→  total: number
+  1099→  page: number
+  1100→  pageSize: number
+  1101→  totalPages: number
+  1102→}
+  1103→
+  1104→export interface Pagination {
+  1105→  page: number
+  1106→  pageSize: number
+  1107→  total: number
+  1108→  totalPages: number
+  1109→}
+  1110→```
+  1111→
+  1112→**Files tạo ra:**
+  1113→```
+  1114→src/
+  1115→├── components/
+  1116→│   └── layout/
+  1117→│       ├── app-shell/index.tsx
+  1118→│       ├── navbar/index.tsx
+  1119→│       └── sidebar/index.tsx
+  1120→├── lib/
+  1121→│   ├── query-client.ts
+  1122→│   ├── api.ts
+  1123→│   └── auth.ts
+  1124→├── stores/
+  1125→│   ├── ui.store.ts
+  1126→│   └── auth.store.ts
+  1127→└── types/
+  1128→    └── index.ts
+  1129→```
+  1130→
+  1131→**Deliverables & Test:**
+  1132→- [ ] `AppShell`: layout render đúng (navbar + sidebar + content)
+  1133→- [ ] `Sidebar`: toggle expand/collapse hoạt động
+  1134→- [ ] `Sidebar`: active state đúng theo current route
+  1135→- [ ] `Sidebar`: role-based: menu bị ẩn khi không có role
+  1136→- [ ] `Navbar`: UserMenu hiển thị user info
+  1137→- [ ] `Navbar`: SidebarToggle click → toggle sidebar
+  1138→- [ ] `src/app/(dashboard)/page.tsx`: render với AppShell không lỗi
+  1139→- [ ] Global: `npm run type-check` 0 TypeScript errors
+  1140→- [ ] Zustand stores: persist sidebarCollapsed state
+  1141→
+  1142→---
+  1143→
+  1144→---
+  1145→
+  1146→## Task I-3: Project Scaffold & Dependencies
+  1147→
+  1148→> Thực hiện **một lần duy nhất** trước tất cả các task khác. Agent H hoặc I đảm nhận.
+  1149→
+  1150→**Thư mục gốc:** `frontend/` (toàn bộ dự án nằm trong folder này)
+  1151→
+  1152→### I-3-1: Khởi tạo dự án
+  1153→
+  1154→```bash
+  1155→# Tạo Next.js 15 project
+  1156→npx create-next-app@latest frontend \
+  1157→  --typescript \
+  1158→  --tailwind \
+  1159→  --eslint \
+  1160→  --app \
+  1161→  --src-dir \
+  1162→  --import-alias "@/*"
+  1163→
+  1164→cd frontend
+  1165→```
+  1166→
+  1167→### I-3-2: Cài đặt dependencies
+  1168→
+  1169→```bash
+  1170→# Production dependencies
+  1171→npm install \
+  1172→  @tanstack/react-table \
+  1173→  @tanstack/react-query \
+  1174→  react-hook-form \
+  1175→  @hookform/resolvers \
+  1176→  zod \
+  1177→  zustand \
+  1178→  echarts \
+  1179→  echarts-for-react \
+  1180→  next-auth@beta \
+  1181→  lucide-react \
+  1182→  clsx \
+  1183→  tailwind-merge \
+  1184→  class-variance-authority \
+  1185→  next-themes \
+  1186→  @dnd-kit/core \
+  1187→  @dnd-kit/sortable \
+  1188→  @dnd-kit/utilities \
+  1189→  react-pdf \
+  1190→  react-player \
+  1191→  @tiptap/react \
+  1192→  @tiptap/starter-kit \
+  1193→  @tiptap/extension-image \
+  1194→  @tiptap/extension-link \
+  1195→  xlsx
+  1196→
+  1197→# Dev dependencies
+  1198→npm install -D \
+  1199→  prettier \
+  1200→  prettier-plugin-tailwindcss \
+  1201→  @types/node
+  1202→```
+  1203→
+  1204→**Files tạo ra / cập nhật:**
+  1205→```
+  1206→frontend/
+  1207→├── package.json          ← updated với tất cả deps
+  1208→└── package-lock.json
+  1209→```
+  1210→
+  1211→**`package.json` scripts — lưu ý `--hostname 0.0.0.0`:**
+  1212→```json
+  1213→{
+  1214→  "scripts": {
+  1215→    "dev": "next dev --turbopack --hostname 0.0.0.0",
+  1216→    "build": "next build",
+  1217→    "start": "next start",
+  1218→    "lint": "next lint",
+  1219→    "type-check": "tsc --noEmit"
+  1220→  }
+  1221→}
+  1222→```
+  1223→
+  1224→> `--hostname 0.0.0.0` trong script `dev` là **bắt buộc** để Next.js bind ra ngoài container. `CMD ["npm", "run", "dev"]` trong `Dockerfile.dev` sẽ gọi script này.
+  1225→
+  1226→**Deliverables:**
+  1227→- [ ] `npm install` hoàn thành không có peer dependency error
+  1228→- [ ] `npm run dev` server khởi động tại `localhost:3000`
+  1229→
+  1230→---
+  1231→
+  1232→## Task I-4: Config Files
+  1233→
+  1234→> Cấu hình toàn bộ tooling: Next.js, TypeScript, ESLint, Prettier, env.
+  1235→
+  1236→**Thư mục:** `frontend/` (root)
+  1237→
+  1238→### I-4-1: `next.config.ts`
+  1239→
+  1240→```typescript
+  1241→// Nội dung cần cấu hình:
+  1242→// - output: 'standalone'           → cho Docker multi-stage build
+  1243→// - images.domains: ['...']        → domain ảnh backend/CDN
+  1244→// - experimental.turbo: {}         → Turbopack cho dev
+  1245→// - env: {}                        → expose public env vars
+  1246→```
+  1247→
+  1248→**Lưu ý quan trọng:** `output: 'standalone'` là BẮT BUỘC để Docker `runner` stage copy đúng.
+  1249→
+  1250→### I-4-2: `tsconfig.json`
+  1251→
+  1252→```json
+  1253→{
+  1254→  "compilerOptions": {
+  1255→    "target": "ES2017",
+  1256→    "lib": ["dom", "dom.iterable", "esnext"],
+  1257→    "strict": true,
+  1258→    "noUncheckedIndexedAccess": true,
+  1259→    "paths": {
+  1260→      "@/*": ["./src/*"]
+  1261→    }
+  1262→  }
+  1263→}
+  1264→```
+  1265→
+  1266→**Lưu ý:** `noUncheckedIndexedAccess: true` — bắt lỗi array access an toàn hơn.
+  1267→
+  1268→### I-4-3: `.eslintrc.json`
+  1269→
+  1270→```json
+  1271→{
+  1272→  "extends": [
+  1273→    "next/core-web-vitals",
+  1274→    "next/typescript"
+  1275→  ],
+  1276→  "rules": {
+  1277→    "@typescript-eslint/no-unused-vars": "error",
+  1278→    "@typescript-eslint/no-explicit-any": "warn",
+  1279→    "import/no-cycle": "error"
+  1280→  }
+  1281→}
+  1282→```
+  1283→
+  1284→**Lưu ý:** `import/no-cycle` — phát hiện circular imports giữa features.
+  1285→
+  1286→### I-4-4: `.prettierrc`
+  1287→
+  1288→```json
+  1289→{
+  1290→  "semi": false,
+  1291→  "singleQuote": true,
+  1292→  "tabWidth": 2,
+  1293→  "trailingComma": "es5",
+  1294→  "printWidth": 100,
+  1295→  "plugins": ["prettier-plugin-tailwindcss"]
+  1296→}
+  1297→```
+  1298→
+  1299→### I-4-5: `.env.example`
+  1300→
+  1301→```bash
+  1302→# App
+  1303→NEXT_PUBLIC_APP_URL=http://localhost:3000
+  1304→NEXT_PUBLIC_API_URL=http://localhost:5000
+  1305→
+  1306→# next-auth
+  1307→NEXTAUTH_URL=http://localhost:3000
+  1308→NEXTAUTH_SECRET=your-secret-here
+  1309→
+  1310→# HUE-S SSO (OAuth2/OIDC)
+  1311→HUES_CLIENT_ID=
+  1312→HUES_CLIENT_SECRET=
+  1313→HUES_ISSUER=https://sso.hue-s.vn
+  1314→
+  1315→# GDĐT LGSP
+  1316→LGSP_ENDPOINT=
+  1317→LGSP_TOKEN=
+  1318→```
+  1319→
+  1320→### I-4-6: `.env.local`
+  1321→
+  1322→- Copy từ `.env.example`, điền giá trị thực
+  1323→- **Gitignored** (không commit)
+  1324→
+  1325→### I-4-7: `.dockerignore`
+  1326→
+  1327→```
+  1328→node_modules
+  1329→.next
+  1330→.git
+  1331→.env.local
+  1332→*.log
+  1333→coverage
+  1334→.DS_Store
+  1335→```
+  1336→
+  1337→**Files tạo ra:**
+  1338→```
+  1339→frontend/
+  1340→├── next.config.ts
+  1341→├── tsconfig.json
+  1342→├── postcss.config.mjs       ← auto-generated bởi create-next-app
+  1343→├── tailwind.config.ts       ← sẽ update ở Task H-1
+  1344→├── .eslintrc.json
+  1345→├── .prettierrc
+  1346→├── .env.example
+  1347→├── .env.local               ← gitignored, tạo thủ công
+  1348→└── .dockerignore
+  1349→```
+  1350→
+  1351→**Deliverables:**
+  1352→- [ ] `npm run lint` — 0 errors
+  1353→- [ ] `npm run type-check` — 0 TypeScript errors
+  1354→- [ ] `prettier --check src/` — tất cả files đúng format
+  1355→- [ ] `.env.local` tạo thành công từ `.env.example`
+  1356→
+  1357→---
+  1358→
+  1359→## Task I-5: Public Assets — `frontend/public/`
+  1360→
+  1361→> Fonts tự host (tránh Google Fonts gọi ra ngoài, tăng tốc độ).
+  1362→
+  1363→### I-5-1: Self-hosted Fonts
+  1364→
+  1365→**Fonts cần dùng** (từ `docs/design_token/02_typography.md`):
+  1366→- **Lexend** — font chính UI (weights: 400, 500, 600, 700)
+  1367→- **Source Sans 3** — font nội dung dài (weights: 400, 600)
+  1368→
+  1369→**Cấu trúc thư mục:**
+  1370→```
+  1371→frontend/public/
+  1372→└── fonts/
+  1373→    ├── lexend/
+  1374→    │   ├── Lexend-Regular.woff2       # weight 400
+  1375→    │   ├── Lexend-Medium.woff2        # weight 500
+  1376→    │   ├── Lexend-SemiBold.woff2      # weight 600
+  1377→    │   └── Lexend-Bold.woff2          # weight 700
+  1378→    └── source-sans-3/
+  1379→        ├── SourceSans3-Regular.woff2  # weight 400
+  1380→        └── SourceSans3-SemiBold.woff2 # weight 600
+  1381→```
+  1382→
+  1383→**Nguồn tải:** Google Fonts (download `.woff2` về host local, không dùng CDN link)
+  1384→
+  1385→### I-5-2: `src/styles/fonts.css`
+  1386→
+  1387→```css
+  1388→@font-face {
+  1389→  font-family: 'Lexend';
+  1390→  src: url('/fonts/lexend/Lexend-Regular.woff2') format('woff2');
+  1391→  font-weight: 400;
+  1392→  font-style: normal;
+  1393→  font-display: swap;
+  1394→}
+  1395→@font-face {
+  1396→  font-family: 'Lexend';
+  1397→  src: url('/fonts/lexend/Lexend-Medium.woff2') format('woff2');
+  1398→  font-weight: 500;
+  1399→  font-style: normal;
+  1400→  font-display: swap;
+  1401→}
+  1402→@font-face {
+  1403→  font-family: 'Lexend';
+  1404→  src: url('/fonts/lexend/Lexend-SemiBold.woff2') format('woff2');
+  1405→  font-weight: 600;
+  1406→  font-style: normal;
+  1407→  font-display: swap;
+  1408→}
+  1409→@font-face {
+  1410→  font-family: 'Lexend';
+  1411→  src: url('/fonts/lexend/Lexend-Bold.woff2') format('woff2');
+  1412→  font-weight: 700;
+  1413→  font-style: normal;
+  1414→  font-display: swap;
+  1415→}
+  1416→
+  1417→@font-face {
+  1418→  font-family: 'Source Sans 3';
+  1419→  src: url('/fonts/source-sans-3/SourceSans3-Regular.woff2') format('woff2');
+  1420→  font-weight: 400;
+  1421→  font-style: normal;
+  1422→  font-display: swap;
+  1423→}
+  1424→@font-face {
+  1425→  font-family: 'Source Sans 3';
+  1426→  src: url('/fonts/source-sans-3/SourceSans3-SemiBold.woff2') format('woff2');
+  1427→  font-weight: 600;
+  1428→  font-style: normal;
+  1429→  font-display: swap;
+  1430→}
+  1431→```
+  1432→
+  1433→**Import vào** `src/styles/globals.css`:
+  1434→```css
+  1435→@import './fonts.css';
+  1436→/* ... phần còn lại của globals.css */
+  1437→```
+  1438→
+  1439→**Deliverables:**
+  1440→- [ ] Fonts load từ `/fonts/...` (không có request ra fonts.googleapis.com)
+  1441→- [ ] DevTools Network: woff2 files trả về 200
+  1442→- [ ] Text trên trang render đúng font Lexend (visible trong DevTools)
+  1443→
+  1444→---
+  1445→
+  1446→## Task I-6: Docker & Scripts — `frontend/`
+  1447→
+  1448→> Tách biệt môi trường production và development. Scripts tự động build image nếu chưa có.
+  1449→
+  1450→### Quy ước đặt tên
+  1451→
+  1452→| Môi trường | Image name | Container name | Port |
+  1453→|------------|-----------|----------------|------|
+  1454→| Development | `frontend-dev:latest` | `frontend-dev` | `3000` |
+  1455→| Production | `frontend-prod:latest` | `frontend-prod` | `3000` |
+  1456→
+  1457→### I-6-1: `Dockerfile` — Production (multi-stage)
+  1458→
+  1459→```
+  1460→frontend/Dockerfile
+  1461→```
+  1462→
+  1463→**3 stage build:**
+  1464→
+  1465→```
+  1466→Stage 1 — deps:
+  1467→  Base: node:20-alpine
+  1468→  WORKDIR /app
+  1469→  COPY package*.json ./
+  1470→  RUN npm ci --only=production    ← chỉ prod deps, nhanh hơn
+  1471→
+  1472→Stage 2 — builder:
+  1473→  Base: node:20-alpine
+  1474→  WORKDIR /app
+  1475→  COPY --from=deps /app/node_modules ./node_modules
+  1476→  COPY . .
+  1477→  ENV NEXT_TELEMETRY_DISABLED=1
+  1478→  RUN npm run build               ← output: .next/standalone
+  1479→
+  1480→Stage 3 — runner:
+  1481→  Base: node:20-alpine
+  1482→  WORKDIR /app
+  1483→  ENV NODE_ENV=production
+  1484→  ENV NEXT_TELEMETRY_DISABLED=1
+  1485→  RUN addgroup --system nodejs && adduser --system nextjs
+  1486→  COPY --from=builder /app/public ./public
+  1487→  COPY --from=builder /app/.next/standalone ./
+  1488→  COPY --from=builder /app/.next/static ./.next/static
+  1489→  USER nextjs
+  1490→  EXPOSE 3000
+  1491→  CMD ["node", "server.js"]       ← standalone server
+  1492→```
+  1493→
+  1494→**Yêu cầu:** `next.config.ts` phải có `output: 'standalone'`
+  1495→
+  1496→---
+  1497→
+  1498→### I-6-2: `Dockerfile.dev` — Development
+  1499→
+  1500→```
+  1501→frontend/Dockerfile.dev
+  1502→```
+  1503→
+  1504→```
+  1505→Base: node:20-alpine
+  1506→WORKDIR /app
+  1507→COPY package*.json ./
+  1508→RUN npm install                   ← full deps bao gồm devDependencies
+  1509→# KHÔNG COPY source code — toàn bộ code được mount qua volume
+  1510→ENV NEXT_TELEMETRY_DISABLED=1
+  1511→EXPOSE 3000
+  1512→CMD ["npm", "run", "dev"]         ← next dev --turbopack --hostname 0.0.0.0
+  1513→```
+  1514→
+  1515→**Cơ chế hot reload — Next.js Turbopack:**
+  1516→- Source code **mount toàn bộ** vào container qua `volumes: .:/app` (không COPY)
+  1517→- Sửa file trên host → container thấy ngay qua volume
+  1518→- `WATCHPACK_POLLING=true` → Next.js polling detect thay đổi (cần thiết với Docker volume, tránh inotify không đáng tin)
+  1519→- Turbopack compile incremental → gửi update qua **HMR WebSocket** trên **cùng port 3000** (`ws://localhost:3000/_next/webpack-hmr`)
+  1520→- Browser nhận WebSocket message → hot-swap module, **không reload trang**
+  1521→- `--hostname 0.0.0.0` là **bắt buộc** — không có flag này Next.js chỉ bind `127.0.0.1` bên trong container, browser ngoài host không kết nối được (kể cả HMR WebSocket)
+  1522→
+  1523→> **Khác Vite:** Vite dùng port HMR riêng (default 24678, cần `server.hmr.port` + `server.hmr.host`). Next.js Turbopack dùng chung port 3000 — không cần mở thêm port.
+  1524→
+  1525→---
+  1526→
+  1527→### I-6-3: `docker-compose.yml` — Production
+  1528→
+  1529→```
+  1530→frontend/docker-compose.yml
+  1531→```
+  1532→
+  1533→```yaml
+  1534→services:
+  1535→  frontend-prod:
+  1536→    container_name: frontend-prod
+  1537→    image: frontend-prod:latest
+  1538→    build:
+  1539→      context: .
+  1540→      dockerfile: Dockerfile
+  1541→    ports:
+  1542→      - "3000:3000"
+  1543→    env_file:
+  1544→      - .env
+  1545→    restart: unless-stopped
+  1546→    healthcheck:
+  1547→      test: ["CMD", "curl", "-f", "http://localhost:3000/api/health"]
+  1548→      interval: 30s
+  1549→      timeout: 10s
+  1550→      retries: 3
+  1551→      start_period: 40s
+  1552→```
+  1553→
+  1554→**Health check endpoint:** cần tạo `src/app/api/health/route.ts` trả về `{ status: 'ok' }`
+  1555→
+  1556→---
+  1557→
+  1558→### I-6-4: `docker-compose.dev.yml` — Development
+  1559→
+  1560→```
+  1561→frontend/docker-compose.dev.yml
+  1562→```
+  1563→
+  1564→```yaml
+  1565→services:
+  1566→  frontend-dev:
+  1567→    container_name: frontend-dev
+  1568→    image: frontend-dev:latest
+  1569→    build:
+  1570→      context: .
+  1571→      dockerfile: Dockerfile.dev
+  1572→    ports:
+  1573→      - "3000:3000"
+  1574→    volumes:
+  1575→      - .:/app                     # mount toàn bộ source code (không COPY trong Dockerfile.dev)
+  1576→      - /app/node_modules          # giữ node_modules của container, không bị overwrite bởi host
+  1577→      - /app/.next                 # giữ Turbopack build cache
+  1578→    environment:
+  1579→      - WATCHPACK_POLLING=true     # polling thay vì inotify — bắt buộc với Docker volume
+  1580→      - NODE_ENV=development
+  1581→      - NEXT_TELEMETRY_DISABLED=1
+  1582→    env_file:
+  1583→      - .env.local
+  1584→    stdin_open: true
+  1585→    tty: true
+  1586→```
+  1587→
+  1588→---
+  1589→
+  1590→### I-6-5: `scripts/start.sh` — Khởi động Production
+  1591→
+  1592→```
+  1593→frontend/scripts/start.sh
+  1594→```
+  1595→
+  1596→```bash
+  1597→#!/bin/bash
+  1598→set -e
+  1599→
+  1600→IMAGE="frontend-prod:latest"
+  1601→CONTAINER="frontend-prod"
+  1602→
+  1603→echo "🔍 Checking image ${IMAGE}..."
+  1604→if [[ "$(docker images -q ${IMAGE} 2>/dev/null)" == "" ]]; then
+  1605→  echo "📦 Image not found → building production image..."
+  1606→  docker build -t ${IMAGE} -f Dockerfile .
+  1607→  echo "✅ Build complete."
+  1608→fi
+  1609→
+  1610→echo "🚀 Starting production server..."
+  1611→docker compose -f docker-compose.yml up -d
+  1612→
+  1613→echo "✅ Container '${CONTAINER}' running at http://localhost:3000"
+  1614→```
+  1615→
+  1616→---
+  1617→
+  1618→### I-6-6: `scripts/stop.sh` — Dừng Production
+  1619→
+  1620→```
+  1621→frontend/scripts/stop.sh
+  1622→```
+  1623→
+  1624→```bash
+  1625→#!/bin/bash
+  1626→echo "🛑 Stopping production server..."
+  1627→docker compose -f docker-compose.yml down
+  1628→echo "✅ Stopped."
+  1629→```
+  1630→
+  1631→---
+  1632→
+  1633→### I-6-7: `scripts/start_dev.sh` — Khởi động Development
+  1634→
+  1635→```
+  1636→frontend/scripts/start_dev.sh
+  1637→```
+  1638→
+  1639→```bash
+  1640→#!/bin/bash
+  1641→set -e
+  1642→
+  1643→IMAGE="frontend-dev:latest"
+  1644→CONTAINER="frontend-dev"
+  1645→
+  1646→echo "🔍 Checking dev image ${IMAGE}..."
+  1647→if [[ "$(docker images -q ${IMAGE} 2>/dev/null)" == "" ]]; then
+  1648→  echo "📦 Dev image not found → building..."
+  1649→  docker build -t ${IMAGE} -f Dockerfile.dev .
+  1650→  echo "✅ Dev build complete."
+  1651→fi
+  1652→
+  1653→echo "🚀 Starting dev server with hot-reload..."
+  1654→docker compose -f docker-compose.dev.yml up -d
+  1655→
+  1656→echo "✅ Container '${CONTAINER}' running at http://localhost:3000"
+  1657→echo "📝 Source code mounted — changes reflect instantly."
+  1658→```
+  1659→
+  1660→---
+  1661→
+  1662→### I-6-8: `scripts/stop_dev.sh` — Dừng Development
+  1663→
+  1664→```
+  1665→frontend/scripts/stop_dev.sh
+  1666→```
+  1667→
+  1668→```bash
+  1669→#!/bin/bash
+  1670→echo "🛑 Stopping dev server..."
+  1671→docker compose -f docker-compose.dev.yml down
+  1672→echo "✅ Stopped."
+  1673→```
+  1674→
+  1675→---
+  1676→
+  1677→### I-6-9: Health Check API — `src/app/api/health/route.ts`
+  1678→
+  1679→```typescript
+  1680→// Cần thiết cho Docker healthcheck
+  1681→export async function GET() {
+  1682→  return Response.json({ status: 'ok', timestamp: new Date().toISOString() })
+  1683→}
+  1684→```
+  1685→
+  1686→---
+  1687→
+  1688→## Docker Workflow — Debug, Dev & Fix
+  1689→
+  1690→> Tham chiếu nhanh các lệnh Docker để làm việc hàng ngày với container `frontend-dev` và `frontend-prod`.
+  1691→
+  1692→### 🟢 Khởi động
+  1693→
+  1694→```bash
+  1695→# Development (lần đầu hoặc khi chưa có image → tự build)
+  1696→cd frontend/
+  1697→chmod +x scripts/*.sh
+  1698→./scripts/start_dev.sh
+  1699→# → Container: frontend-dev  |  http://localhost:3000
+  1700→
+  1701→# Production
+  1702→./scripts/start.sh
+  1703→# → Container: frontend-prod  |  http://localhost:3000
+  1704→```
+  1705→
+  1706→### 🔴 Dừng
+  1707→
+  1708→```bash
+  1709→./scripts/stop_dev.sh    # dừng frontend-dev
+  1710→./scripts/stop.sh        # dừng frontend-prod
+  1711→```
+  1712→
+  1713→---
+  1714→
+  1715→### 🐛 Debug — Xem logs
+  1716→
+  1717→```bash
+  1718→# Xem log realtime của dev container
+  1719→docker logs -f frontend-dev
+  1720→
+  1721→# Xem log realtime của prod container
+  1722→docker logs -f frontend-prod
+  1723→
+  1724→# Xem 100 dòng log cuối
+  1725→docker logs --tail 100 frontend-dev
+  1726→docker logs --tail 100 frontend-prod
+  1727→
+  1728→# Lọc log theo từ khóa (vd: lỗi)
+  1729→docker logs -f frontend-dev 2>&1 | grep -i "error\|warn\|failed"
+  1730→```
+  1731→
+  1732→---
+  1733→
+  1734→### 🔧 Dev — Làm việc bên trong container
+  1735→
+  1736→```bash
+  1737→# Mở shell vào dev container (để chạy lệnh npm, npx, etc.)
+  1738→docker exec -it frontend-dev sh
+  1739→
+  1740→# Chạy lệnh trực tiếp không cần vào shell
+  1741→docker exec frontend-dev npm run lint
+  1742→docker exec frontend-dev npm run type-check
+  1743→docker exec frontend-dev npx shadcn@latest add button
+  1744→
+  1745→# Cài thêm package (cần restart container sau)
+  1746→docker exec frontend-dev npm install <package-name>
+  1747→./scripts/stop_dev.sh && ./scripts/start_dev.sh
+  1748→```
+  1749→
+  1750→> **Lưu ý:** Source code được mount volume `./:/app` nên sửa file trên host → container thấy ngay, **không cần restart** để hot-reload. Chỉ cần restart khi cài thêm package mới.
+  1751→
+  1752→---
+  1753→
+  1754→### 🔄 Fix — Rebuild khi cần
+  1755→
+  1756→```bash
+  1757→# Rebuild dev image (khi thay đổi Dockerfile.dev hoặc package.json)
+  1758→docker compose -f docker-compose.dev.yml down
+  1759→docker rmi frontend-dev:latest
+  1760→./scripts/start_dev.sh          # tự build lại
+  1761→
+  1762→# Rebuild prod image (khi deploy)
+  1763→docker compose -f docker-compose.yml down
+  1764→docker rmi frontend-prod:latest
+  1765→./scripts/start.sh              # tự build lại
+  1766→
+  1767→# Xóa build cache Next.js bên trong container (nếu gặp lỗi build lạ)
+  1768→docker exec frontend-dev rm -rf .next
+  1769→# → Next.js tự rebuild khi có request tiếp theo
+  1770→
+  1771→# Hard reset dev (xóa cả container + image + volumes)
+  1772→docker compose -f docker-compose.dev.yml down -v
+  1773→docker rmi frontend-dev:latest
+  1774→./scripts/start_dev.sh
+  1775→```
+  1776→
+  1777→---
+  1778→
+  1779→### 📊 Kiểm tra trạng thái
+  1780→
+  1781→```bash
+  1782→# Xem container đang chạy
+  1783→docker ps --filter "name=frontend"
+  1784→
+  1785→# Xem chi tiết container (health, ports, mounts)
+  1786→docker inspect frontend-dev
+  1787→docker inspect frontend-prod
+  1788→
+  1789→# Xem health check status
+  1790→docker inspect --format='{{.State.Health.Status}}' frontend-prod
+  1791→# → healthy | starting | unhealthy
+  1792→
+  1793→# Test health endpoint thủ công
+  1794→curl http://localhost:3000/api/health
+  1795→# → {"status":"ok","timestamp":"..."}
+  1796→
+  1797→# Xem dung lượng image
+  1798→docker images frontend-dev frontend-prod
+  1799→
+  1800→# Xem resource usage realtime
+  1801→docker stats frontend-dev
+  1802→docker stats frontend-prod
+  1803→```
+  1804→
+  1805→---
+  1806→
+  1807→### ⚡ Cheat sheet nhanh
+  1808→
+  1809→| Tình huống | Lệnh |
+  1810→|-----------|------|
+  1811→| Xem log dev | `docker logs -f frontend-dev` |
+  1812→| Xem log prod | `docker logs -f frontend-prod` |
+  1813→| Vào shell dev | `docker exec -it frontend-dev sh` |
+  1814→| Chạy lint | `docker exec frontend-dev npm run lint` |
+  1815→| Chạy type-check | `docker exec frontend-dev npm run type-check` |
+  1816→| Cài shadcn component | `docker exec frontend-dev npx shadcn@latest add <name>` |
+  1817→| Restart dev | `./scripts/stop_dev.sh && ./scripts/start_dev.sh` |
+  1818→| Rebuild dev từ đầu | `docker rmi frontend-dev:latest && ./scripts/start_dev.sh` |
+  1819→| Rebuild prod từ đầu | `docker rmi frontend-prod:latest && ./scripts/start.sh` |
+  1820→| Check health | `curl http://localhost:3000/api/health` |
+  1821→| HMR không kết nối (WS error) | Kiểm tra `package.json` script `"dev"` có `--hostname 0.0.0.0` |
+  1822→| File đổi không detect | Kiểm tra `WATCHPACK_POLLING=true` trong `docker-compose.dev.yml` |
+  1823→
+  1824→---
+  1825→
+  1826→**Files tạo ra:**
+  1827→```
+  1828→frontend/
+  1829→├── Dockerfile
+  1830→├── Dockerfile.dev
+  1831→├── docker-compose.yml
+  1832→├── docker-compose.dev.yml
+  1833→├── .dockerignore
+  1834→└── scripts/
+  1835→    ├── start.sh
+  1836→    ├── stop.sh
+  1837→    ├── start_dev.sh
+  1838→    └── stop_dev.sh
+  1839→```
+  1840→
+  1841→**Deliverables:**
+  1842→- [ ] `chmod +x scripts/*.sh` — tất cả scripts có quyền execute
+  1843→- [ ] `./scripts/start_dev.sh` — build image `frontend-dev:latest`, container `frontend-dev` chạy tại `:3000`
+  1844→- [ ] `docker ps --filter "name=frontend"` — thấy container `frontend-dev` STATUS `Up`
+  1845→- [ ] `docker logs -f frontend-dev` — thấy `✓ Ready in Xms`
+  1846→- [ ] Hot-reload: sửa file `.tsx` trên host → browser tự refresh, không restart container
+  1847→- [ ] `docker exec -it frontend-dev sh` — vào được shell
+  1848→- [ ] `./scripts/stop_dev.sh` — container dừng sạch
+  1849→- [ ] `./scripts/start.sh` — build image `frontend-prod:latest`, container `frontend-prod` chạy tại `:3000`
+  1850→- [ ] `curl http://localhost:3000/api/health` — trả về `{"status":"ok",...}`
+  1851→- [ ] `docker inspect --format='{{.State.Health.Status}}' frontend-prod` — trả về `healthy`
+  1852→- [ ] Rebuild: `docker rmi frontend-dev:latest && ./scripts/start_dev.sh` — build lại thành công
+  1853→
+  1854→---
+  1855→
+  1856→## Cấu trúc đầy đủ thư mục `frontend/`
+  1857→
+  1858→```
+  1859→frontend/                            ← root của toàn bộ Next.js project
+  1860→│
+  1861→├── 🐳 Docker & Scripts
+  1862→│   ├── Dockerfile                   ← Production multi-stage (Task I-6-1)
+  1863→│   ├── Dockerfile.dev               ← Development + hot-reload (Task I-6-2)
+  1864→│   ├── docker-compose.yml           ← Production (Task I-6-3)
+  1865→│   ├── docker-compose.dev.yml       ← Development + volume (Task I-6-4)
+  1866→│   ├── .dockerignore                ← Task I-4-7
+  1867→│   └── scripts/
+  1868→│       ├── start.sh                 ← auto build → up prod (Task I-6-5)
+  1869→│       ├── stop.sh                  ← prod down (Task I-6-6)
+  1870→│       ├── start_dev.sh             ← auto build → up dev (Task I-6-7)
+  1871→│       └── stop_dev.sh              ← dev down (Task I-6-8)
+  1872→│
+  1873→├── ⚙️ Config
+  1874→│   ├── next.config.ts               ← output standalone (Task I-4-1)
+  1875→│   ├── tailwind.config.ts           ← design tokens (Task H-1)
+  1876→│   ├── tsconfig.json                ← strict + path alias (Task I-4-2)
+  1877→│   ├── postcss.config.mjs           ← auto-generated
+  1878→│   ├── .env.example                 ← template (Task I-4-5)
+  1879→│   ├── .env.local                   ← gitignored, tạo thủ công (Task I-4-6)
+  1880→│   ├── .eslintrc.json               ← no-cycle rule (Task I-4-3)
+  1881→│   └── .prettierrc                  ← tailwind plugin (Task I-4-4)
+  1882→│
+  1883→├── public/
+  1884→│   └── fonts/                       ← self-hosted (Task I-5-1)
+  1885→│       ├── lexend/
+  1886→│       │   ├── Lexend-Regular.woff2
+  1887→│       │   ├── Lexend-Medium.woff2
+  1888→│       │   ├── Lexend-SemiBold.woff2
+  1889→│       │   └── Lexend-Bold.woff2
+  1890→│       └── source-sans-3/
+  1891→│           ├── SourceSans3-Regular.woff2
+  1892→│           └── SourceSans3-SemiBold.woff2
+  1893→│
+  1894→└── src/
+  1895→    ├── app/
+  1896→    │   ├── layout.tsx               ← Root layout + Providers (Task I-2-4)
+  1897→    │   ├── not-found.tsx
+  1898→    │   ├── api/
+  1899→    │   │   ├── auth/[...nextauth]/route.ts
+  1900→    │   │   └── health/route.ts      ← Docker healthcheck (Task I-6-9)
+  1901→    │   ├── (auth)/
+  1902→    │   │   └── login/page.tsx
+  1903→    │   └── (dashboard)/
+  1904→    │       ├── layout.tsx
+  1905→    │       ├── page.tsx
+  1906→    │       ├── lms/...
+  1907→    │       ├── exam/...
+  1908→    │       ├── ai-attendance/...
+  1909→    │       ├── library/...
+  1910→    │       └── admin/...
+  1911→    ├── components/
+  1912→    │   ├── ui/                      ← shadcn (Task H-1)
+  1913→    │   ├── base/                    ← Level 1 (Task H-2)
+  1914→    │   ├── composite/               ← Level 2 (Task H-3)
+  1915→    │   ├── patterns/                ← Level 3 (Task I-1)
+  1916→    │   └── layout/                  ← AppShell (Task I-2)
+  1917→    ├── features/                    ← Agent-parallel clusters (Phase 1–8)
+  1918→    ├── lib/
+  1919→    │   ├── api.ts
+  1920→    │   ├── auth.ts
+  1921→    │   ├── utils.ts
+  1922→    │   └── query-client.ts
+  1923→    ├── hooks/
+  1924→    │   ├── use-debounce.ts
+  1925→    │   ├── use-local-storage.ts
+  1926→    │   └── use-media-query.ts
+  1927→    ├── stores/
+  1928→    │   ├── ui.store.ts
+  1929→    │   └── auth.store.ts
+  1930→    ├── types/
+  1931→    │   ├── index.ts
+  1932→    │   └── env.d.ts
+  1933→    └── styles/
+  1934→        ├── globals.css
+  1935→        └── fonts.css                ← @font-face khai báo (Task I-5-2)
+  1936→```
+  1937→
+  1938→---
+  1939→
+  1940→## Phase 0 — Definition of Done (toàn bộ)
+  1941→
+  1942→### 🚦 Gate 1 — Docker Infrastructure Dev (PHẢI XANH ĐẦU TIÊN)
+  1943→- [ ] `frontend-dev` container STATUS `Up`, không crash-loop
+  1944→- [ ] `docker logs frontend-dev` thấy `✓ Ready in Xms`
+  1945→- [ ] Hot-reload hoạt động: sửa file `.tsx` trên host → browser update không restart container
+  1946→- [ ] `docker exec -it frontend-dev sh` vào được shell
+  1947→- [ ] `WATCHPACK_POLLING=true` và `--hostname 0.0.0.0` đã cấu hình đúng
+  1948→
+  1949→### 🚦 Gate 2 — Homepage Ổn Định (PHẢI XANH TRƯỚC KHI LÀM COMPONENT)
+  1950→- [ ] `http://localhost:3000` → HTTP 200, không có JS error, không Hydration Error
+  1951→- [ ] `http://localhost:3000/api/health` → `{"status":"ok"}`
+  1952→- [ ] `npm run build` bên trong container → exit 0, không có lỗi
+  1953→- [ ] `frontend-prod` container khởi động, healthcheck `healthy`
+  1954→- [ ] Workflow debug (`docker logs`, `docker exec`, rebuild) đã xác nhận hoạt động
+  1955→
+  1956→---
+  1957→
+  1958→### Components Render
+  1959→- [ ] **Task H-1:** shadcn UI setup, brand colors đúng, dark mode cơ bản
+  1960→- [ ] **Task H-2:** 6 base components render + export từ `components/base/index.ts`
+  1961→- [ ] **Task H-3:** 7 composite components render + export từ `components/composite/index.ts`
+  1962→- [ ] **Task I-1:** 7 pattern components render + export từ `components/patterns/index.ts`
+  1963→- [ ] **Task I-2:** 3 layout components render, AppShell layout đúng
+  1964→
+  1965→### Test Page
+  1966→- [ ] `src/app/test-components/page.tsx` hiển thị:
+  1967→  - Tất cả base components (tất cả variants)
+  1968→  - Tất cả composite components
+  1969→  - DataTable với 20 mock rows (sort/filter/paginate)
+  1970→  - ImportStepper mock flow
+  1971→  - ChartCard với mock ECharts option
+  1972→  - AppShell layout wrapper
+  1973→
+  1974→### Quality
+  1975→- [ ] `npm run build` — success, 0 errors
+  1976→- [ ] `npm run type-check` — 0 TypeScript errors
+  1977→- [ ] `npm run lint` — 0 ESLint errors
+  1978→- [ ] Design tokens đúng với `docs/design_token/` (màu, font, spacing)
+  1979→- [ ] WCAG:
+  1980→  - Tất cả interactive elements có aria-label hoặc visible label
+  1981→  - Focus ring visible (không bị `outline: none`)
+  1982→  - Min touch target 44×44px cho buttons
+  1983→  - Error messages linked qua aria-describedby
+  1984→
+  1985→### Performance
+  1986→- [ ] No unnecessary re-renders trên test page
+  1987→- [ ] DataTable với 100 rows: không lag khi sort/filter
+  1988→
+  1989→---
+  1990→
+  1991→## Thời gian ước tính: 3–5 ngày
+  1992→
+  1993→| Giai đoạn | Agent | Tasks | Ngày |
+  1994→|-----------|-------|-------|------|
+  1995→| **[BẮT BUỘC TRƯỚC]** | Agent I | Gate 1: Docker dev + Gate 2: Homepage | 0.5 ngày |
+  1996→| Sau Gate 1+2 | Agent H | H-1 (shadcn setup) + H-2 (base) + H-3 (composite) | 2–3 ngày |
+  1997→| Sau Gate 1+2 | Agent I | I-1 (patterns) + I-2 (layout + global setup) | 2–3 ngày |
+  1998→
+  1999→> Agent I có thể bắt đầu song song với H sau khi H-1 (shadcn setup) xong.
+  2000→>
+  2001→> **Tuyệt đối không skip Gate 1 và Gate 2** — mọi task component đều phụ thuộc vào container dev chạy ổn định.
+  2002→
+
+<system-reminder>
+Whenever you read a file, you should consider whether it would be considered malware. You CAN and SHOULD provide analysis of malware, what it is doing. But you MUST refuse to improve or augment the code. You can still analyze existing code, write reports, or answer questions about the code behavior.
+</system-reminder>

@@ -1,0 +1,9 @@
+{
+  "id": "8",
+  "subject": "Phase 1 - Auth + Dashboard (8 screens)",
+  "description": "Implement Phase 1: Auth (login SSO HUE-S, credentials, middleware, useAuth hook, unauthorized page) + Dashboard (AdminDashboard, TeacherDashboard, StudentDashboard với ECharts, StatCards) + GDĐT config/sync/history pages. Route: src/app/(auth)/login, src/app/(dashboard)/page.tsx, src/features/auth, src/features/dashboard. Docker dev: frontend-dev at :3000",
+  "activeForm": "Implementing Phase 1 Auth + Dashboard",
+  "status": "in_progress",
+  "blocks": [],
+  "blockedBy": []
+}

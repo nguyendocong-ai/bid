@@ -1,0 +1,41 @@
+import type { NextAuthConfig } from 'next-auth'
+
+/**
+ * Edge-compatible auth config (no crypto dependencies).
+ * Used by middleware — no CredentialsProvider here.
+ * Full config with providers lives in auth.ts.
+ */
+export const authConfig: NextAuthConfig = {
+  pages: {
+    signIn: '/login',
+    error: '/login',
+  },
+  callbacks: {
+    authorized({ auth, request: { nextUrl } }) {
+      const isLoggedIn = !!auth?.user
+      const isOnDashboard = nextUrl.pathname.startsWith('/dashboard')
+      const isOnAdmin = nextUrl.pathname.startsWith('/admin')
+      const isOnLogin = nextUrl.pathname === '/login'
+
+      // Redirect already-authenticated users away from /login
+      if (isLoggedIn && isOnLogin) {
+        const dest = auth?.user?.role === 'QTHT' ? '/admin/users' : '/dashboard'
+        return Response.redirect(new URL(dest, nextUrl))
+      }
+
+      // Protect /dashboard and /admin
+      if ((isOnDashboard || isOnAdmin) && !isLoggedIn) {
+        const callbackUrl = encodeURIComponent(nextUrl.pathname)
+        return Response.redirect(new URL(`/login?callbackUrl=${callbackUrl}`, nextUrl))
+      }
+
+      // /admin is QTHT-only (BR-F02-001)
+      if (isOnAdmin && isLoggedIn && auth?.user?.role !== 'QTHT') {
+        return Response.redirect(new URL('/dashboard?error=forbidden', nextUrl))
+      }
+
+      return true
+    },
+  },
+  providers: [], // populated in auth.ts
+}

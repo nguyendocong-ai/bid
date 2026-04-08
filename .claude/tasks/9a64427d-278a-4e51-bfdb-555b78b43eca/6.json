@@ -1,0 +1,8 @@
+{
+  "id": "6",
+  "subject": "Run E2E tests: 07_ngan_hang_cau_hoi",
+  "description": "Write and run Playwright test script for Question Bank & Exam module, write results to 07_ngan_hang_cau_hoi_to_chuc_thi_report.md",
+  "status": "completed",
+  "blocks": [],
+  "blockedBy": []
+}

@@ -1,3 +1,5 @@
+"""Tìm sản phẩm/datasheet từ vector embedding và fallback keyword."""
+
 from __future__ import annotations
 
 import json
@@ -9,6 +11,7 @@ from src.db.repository import ProductVectorMatch
 
 
 class ProductVectorSearchService:
+    # Lớp này bao bọc truy vấn vector để service khác không phải biết chi tiết DB.
     def __init__(self, *, repository: Any) -> None:
         self._repository = repository
 
@@ -20,6 +23,7 @@ class ProductVectorSearchService:
         min_score: float = 0.12,
         fallback_without_product_type: bool = True,
     ) -> ProductVectorMatch | None:
+        # Thử match theo product_type trước, rồi mới rơi về scope rộng hơn nếu cần.
         scoped = self.search_product_vector_matches(
             query_embedding=query_embedding,
             product_type=product_type,
@@ -51,6 +55,7 @@ class ProductVectorSearchService:
         min_score: float = 0.12,
         top_k: int = 5,
     ) -> list[ProductVectorMatch]:
+        # Đây là đường search vector thuần: lấy embedding từ DB rồi chấm cosine.
         if not query_embedding:
             return []
 
@@ -97,6 +102,7 @@ class ProductVectorSearchService:
         supplier: str | None = None,
         top_k: int = 5,
     ) -> list[ProductVectorMatch]:
+        # Khi embedding không đủ mạnh, dùng keyword để giữ lại tín hiệu dự phòng.
         normalized_keywords = [str(keyword or "").strip() for keyword in keywords if str(keyword or "").strip()]
         if not normalized_keywords:
             return []
@@ -141,6 +147,7 @@ class ProductVectorSearchService:
 
     @staticmethod
     def _expand_product_type_scope(product_type: str) -> tuple[str, ...]:
+        # Một số nhóm sản phẩm có thể match chéo nhau nên mở rộng scope có kiểm soát.
         normalized = " ".join((product_type or "").split()).strip()
         if normalized == "Biometric terminal":
             return ("Biometric terminal", "Camera", "Electrical equipment", "Measurement instrument")
@@ -172,6 +179,7 @@ class ProductVectorSearchService:
         content: str | None,
         datasheet_url: str | None,
     ) -> float:
+        # Ưu tiên keyword xuất hiện trong tên sản phẩm, rồi mới đến content/URL.
         haystack_name = str(product_name or "")
         haystack_content = str(content or "")
         haystack_url = str(datasheet_url or "")
@@ -197,6 +205,7 @@ class ProductVectorSearchService:
 
     @staticmethod
     def _parse_embedding(value: str) -> list[float]:
+        # Embedding được lưu dưới dạng JSON list số thực.
         try:
             parsed = json.loads(value or "[]")
         except (TypeError, ValueError):
@@ -213,6 +222,7 @@ class ProductVectorSearchService:
 
     @staticmethod
     def _cosine_similarity(left: list[float], right: list[float]) -> float:
+        # Chấm cosine similarity cơ bản cho vector embedding.
         if not left or not right:
             return 0.0
         size = min(len(left), len(right))

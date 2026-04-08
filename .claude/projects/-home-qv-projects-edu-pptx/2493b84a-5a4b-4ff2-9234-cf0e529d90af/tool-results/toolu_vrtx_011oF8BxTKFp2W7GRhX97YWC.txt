@@ -1,0 +1,498 @@
+     1→"""
+     2→Simplified Layout Repository - Focus on AI generation needs
+     3→Provides layout data for AI slide generator with capacity constraints.
+     4→"""
+     5→import logging
+     6→import random
+     7→import re
+     8→from typing import List, Optional, Dict, Any
+     9→from sqlalchemy import select
+    10→from app.db.models import Layout
+    11→
+    12→logger = logging.getLogger(__name__)
+    13→
+    14→# Font metrics for estimating text capacity (same as estimate_word.py)
+    15→FONT_RATIO = 2.0  # Character width to font size ratio (includes spacing)
+    16→TEXTBOX_PADDING = 20.0  # Total horizontal padding (left + right)
+    17→
+    18→
+    19→class LayoutRepo:
+    20→    """
+    21→    Layout repository optimized for AI generation.
+    22→    All methods are static and manage their own database sessions.
+    23→    """
+    24→
+    25→    # ==================== CORE READ METHODS ====================
+    26→
+    27→    @staticmethod
+    28→    async def get_all() -> List[Dict[str, Any]]:
+    29→        """Get all layouts"""
+    30→        from app.db.database import get_db_context
+    31→
+    32→        async with get_db_context() as session:
+    33→            result = await session.execute(
+    34→                select(Layout).order_by(Layout.display_order, Layout.name)
+    35→            )
+    36→            return [layout.to_dict() for layout in result.scalars().all()]
+    37→
+    38→    @staticmethod
+    39→    async def get_by_name(name: str) -> Optional[Dict[str, Any]]:
+    40→        """Get layout by name"""
+    41→        from app.db.database import get_db_context
+    42→
+    43→        async with get_db_context() as session:
+    44→            result = await session.execute(
+    45→                select(Layout).where(Layout.name == name)
+    46→            )
+    47→            layout = result.scalar_one_or_none()
+    48→            return layout.to_dict() if layout else None
+    49→
+    50→    @staticmethod
+    51→    async def get_by_id(layout_id: int) -> Optional[Dict[str, Any]]:
+    52→        """Get layout by ID"""
+    53→        from app.db.database import get_db_context
+    54→
+    55→        async with get_db_context() as session:
+    56→            result = await session.execute(
+    57→                select(Layout).where(Layout.id == layout_id)
+    58→            )
+    59→            layout = result.scalar_one_or_none()
+    60→            return layout.to_dict() if layout else None
+    61→
+    62→    # ==================== AI HELPER METHODS ====================
+    63→
+    64→    @staticmethod
+    65→    async def get_layouts_description() -> str:
+    66→        """
+    67→        Format layouts as text description for AI prompts.
+    68→        Includes capacity constraints (chars_per_line, max_lines) for each element.
+    69→        """
+    70→        layouts = await LayoutRepo.get_all()
+    71→        if not layouts:
+    72→            return "Khong co layout nao trong database."
+    73→
+    74→        lines = ["=== DANH SACH LAYOUTS KHA DUNG ===\n"]
+    75→        indices = list(range(len(layouts)))
+    76→        random.shuffle(indices)  # Randomize to avoid bias
+    77→
+    78→        for idx in indices:
+    79→            layout = layouts[idx]
+    80→            name = layout.get("name", "")
+    81→            desc = layout.get("description", "")
+    82→            use_cases = layout.get("useCases", [])[:3]
+    83→            elements = layout.get("elements", [])
+    84→
+    85→            # Calculate capacity constraints for each element
+    86→            elements_capacity = LayoutRepo._calculate_elements_capacity(elements)
+    87→            elements_text = LayoutRepo._format_elements_for_ai(elements, elements_capacity)
+    88→            cases_text = "; ".join(use_cases) if use_cases else ""
+    89→
+    90→            lines.append(f"""### {name}
+    91→- Mo ta: {desc}
+    92→- Elements:
+    93→{elements_text}
+    94→- Phu hop cho: {cases_text}
+    95→""")
+    96→
+    97→        return "\n".join(lines)
+    98→
+    99→    # ==================== CRUD METHODS (FOR API) ====================
+   100→
+   101→    @staticmethod
+   102→    async def create(data: Dict[str, Any]) -> Dict[str, Any]:
+   103→        """Create new layout"""
+   104→        from app.db.database import get_db_context
+   105→        from datetime import datetime, timezone
+   106→
+   107→        async with get_db_context() as session:
+   108→            # Check duplicate
+   109→            existing = await session.execute(
+   110→                select(Layout).where(Layout.name == data["name"])
+   111→            )
+   112→            if existing.scalar_one_or_none():
+   113→                raise ValueError(f"Layout '{data['name']}' already exists")
+   114→
+   115→            # Normalize and create
+   116→            normalized = LayoutRepo._normalize_data(data)
+   117→            layout = Layout(
+   118→                name=normalized["name"],
+   119→                description=normalized.get("description"),
+   120→                elements=normalized.get("elements", []),
+   121→                use_cases=normalized.get("use_cases", []),
+   122→                display_order=normalized.get("display_order", 0),
+   123→                author=normalized.get("author"),
+   124→            )
+   125→
+   126→            session.add(layout)
+   127→            await session.commit()
+   128→            await session.refresh(layout)
+   129→
+   130→            logger.info(f"Created layout: {layout.name}")
+   131→            return layout.to_dict()
+   132→
+   133→    @staticmethod
+   134→    async def update(identifier: str, data: Dict[str, Any]) -> Dict[str, Any]:
+   135→        """Update layout by ID or name (partial update)"""
+   136→        from app.db.database import get_db_context
+   137→        from datetime import datetime, timezone
+   138→
+   139→        async with get_db_context() as session:
+   140→            # Find layout
+   141→            layout = await LayoutRepo._find_layout_in_session(session, identifier)
+   142→            if not layout:
+   143→                raise ValueError(f"Layout '{identifier}' not found")
+   144→
+   145→            # Partial update - only update fields present in request
+   146→            # Handle field name mapping (camelCase -> snake_case)
+   147→            field_mapping = {
+   148→                "name": "name",
+   149→                "description": "description",
+   150→                "elements": "elements",
+   151→                "useCases": "use_cases",
+   152→                "use_cases": "use_cases",
+   153→                "displayOrder": "display_order",
+   154→                "display_order": "display_order",
+   155→                "author": "author",
+   156→            }
+   157→
+   158→            for request_key, db_key in field_mapping.items():
+   159→                if request_key in data:
+   160→                    if hasattr(layout, db_key):
+   161→                        setattr(layout, db_key, data[request_key])
+   162→
+   163→            layout.updated_at = datetime.now(timezone.utc)
+   164→            await session.commit()
+   165→            await session.refresh(layout)
+   166→
+   167→            logger.info(f"Updated layout: {layout.name}")
+   168→            return layout.to_dict()
+   169→
+   170→    @staticmethod
+   171→    async def delete(identifier: str) -> bool:
+   172→        """Delete layout by ID or name"""
+   173→        from app.db.database import get_db_context
+   174→
+   175→        async with get_db_context() as session:
+   176→            layout = await LayoutRepo._find_layout_in_session(session, identifier)
+   177→            if not layout:
+   178→                raise ValueError(f"Layout '{identifier}' not found")
+   179→
+   180→            await session.delete(layout)
+   181→            await session.commit()
+   182→
+   183→            logger.info(f"Deleted layout: {layout.name}")
+   184→            return True
+   185→
+   186→    @staticmethod
+   187→    async def duplicate(identifier: str, new_name: Optional[str] = None) -> Dict[str, Any]:
+   188→        """Duplicate existing layout"""
+   189→        from app.db.database import get_db_context
+   190→
+   191→        async with get_db_context() as session:
+   192→            original = await LayoutRepo._find_layout_in_session(session, identifier)
+   193→            if not original:
+   194→                raise ValueError(f"Layout '{identifier}' not found")
+   195→
+   196→            # Generate unique name
+   197→            if not new_name:
+   198→                new_name = await LayoutRepo._generate_copy_name_in_session(session, original.name)
+   199→
+   200→            # Create duplicate
+   201→            dup_data = {
+   202→                "name": new_name,
+   203→                "description": original.description,
+   204→                "elements": original.elements,
+   205→                "use_cases": original.use_cases,
+   206→                "display_order": original.display_order,
+   207→                "author": original.author,
+   208→            }
+   209→
+   210→            return await LayoutRepo.create(dup_data)
+   211→
+   212→    @staticmethod
+   213→    async def export_single(identifier: str, include_metadata: bool = True) -> Dict[str, Any]:
+   214→        """Export single layout"""
+   215→        from app.db.database import get_db_context
+   216→        from datetime import datetime, timezone
+   217→
+   218→        async with get_db_context() as session:
+   219→            layout = await LayoutRepo._find_layout_in_session(session, identifier)
+   220→            if not layout:
+   221→                raise ValueError(f"Layout '{identifier}' not found")
+   222→
+   223→            data = layout.to_dict()
+   224→
+   225→            if include_metadata:
+   226→                return {
+   227→                    "version": "1.0",
+   228→                    "exported": datetime.now(timezone.utc).isoformat(),
+   229→                    "layout": data,
+   230→                }
+   231→            return data
+   232→
+   233→    @staticmethod
+   234→    async def export_bulk(layout_names: List[str], include_metadata: bool = True) -> Dict[str, Any]:
+   235→        """Export multiple layouts"""
+   236→        from app.db.database import get_db_context
+   237→        from datetime import datetime, timezone
+   238→
+   239→        async with get_db_context() as session:
+   240→            layouts = []
+   241→            not_found = []
+   242→
+   243→            for name in layout_names:
+   244→                result = await session.execute(select(Layout).where(Layout.name == name))
+   245→                layout = result.scalar_one_or_none()
+   246→                if layout:
+   247→                    layouts.append(layout.to_dict())
+   248→                else:
+   249→                    not_found.append(name)
+   250→
+   251→            if not layouts:
+   252→                raise ValueError("No layouts found")
+   253→
+   254→            result = {
+   255→                "layouts": layouts,
+   256→                "count": len(layouts),
+   257→            }
+   258→
+   259→            if not_found:
+   260→                result["notFound"] = not_found
+   261→
+   262→            if include_metadata:
+   263→                result["version"] = "1.0"
+   264→                result["exported"] = datetime.now(timezone.utc).isoformat()
+   265→
+   266→            return result
+   267→
+   268→    @staticmethod
+   269→    async def import_single(layout_data: Dict[str, Any], on_duplicate: str = "skip"):
+   270→        """
+   271→        Import single layout
+   272→        Returns: (success, layout, errors, skipped, overwritten)
+   273→        """
+   274→        from typing import Tuple
+   275→
+   276→        try:
+   277→            normalized = LayoutRepo._normalize_data(layout_data)
+   278→            if "name" not in normalized:
+   279→                return False, None, ["Missing required field: name"], False, False
+   280→        except ValueError as e:
+   281→            return False, None, [str(e)], False, False
+   282→
+   283→        # Check duplicate
+   284→        existing = await LayoutRepo.get_by_name(normalized["name"])
+   285→        if existing:
+   286→            if on_duplicate == "skip":
+   287→                return True, None, [], True, False
+   288→            elif on_duplicate == "overwrite":
+   289→                await LayoutRepo.delete(normalized["name"])
+   290→            else:  # ask
+   291→                return False, None, ["Layout already exists"], False, False
+   292→
+   293→        # Create
+   294→        try:
+   295→            created = await LayoutRepo.create(normalized)
+   296→            return True, created, [], False, on_duplicate == "overwrite"
+   297→        except Exception as e:
+   298→            return False, None, [str(e)], False, False
+   299→
+   300→    @staticmethod
+   301→    async def import_bulk(layouts: List[Dict[str, Any]], strategy: Dict[str, Any]) -> Dict[str, Any]:
+   302→        """Import multiple layouts"""
+   303→        results = []
+   304→        success_count = 0
+   305→        failed_count = 0
+   306→        skipped_count = 0
+   307→
+   308→        on_duplicate = strategy.get("onDuplicate", "skip")
+   309→
+   310→        for layout_data in layouts:
+   311→            success, layout, errors, skipped, overwritten = await LayoutRepo.import_single(layout_data, on_duplicate)
+   312→
+   313→            results.append({
+   314→                "success": success,
+   315→                "layoutName": layout_data.get("name", "unknown"),
+   316→                "layout": layout if success else None,
+   317→                "errors": [{"message": e} for e in errors],
+   318→                "skipped": skipped,
+   319→                "overwritten": overwritten,
+   320→            })
+   321→
+   322→            if success:
+   323→                if skipped:
+   324→                    skipped_count += 1
+   325→                else:
+   326→                    success_count += 1
+   327→            else:
+   328→                failed_count += 1
+   329→
+   330→        return {
+   331→            "success": success_count,
+   332→            "failed": failed_count,
+   333→            "skipped": skipped_count,
+   334→            "results": results,
+   335→        }
+   336→
+   337→    # ==================== PRIVATE HELPERS ====================
+   338→
+   339→    @staticmethod
+   340→    def _extract_font_from_html(html_content: str) -> float:
+   341→        """Extract font size from HTML content"""
+   342→        if not html_content:
+   343→            return 16
+   344→        match = re.search(r'font-size:\s*(\d+(?:\.\d+)?)\s*px', html_content, re.I)
+   345→        return float(match.group(1)) if match else 16
+   346→
+   347→    @staticmethod
+   348→    def _calculate_elements_capacity(elements: List[Dict[str, Any]]) -> Dict[str, Dict[str, int]]:
+   349→        """
+   350→        Calculate chars_per_line and max_lines for each text element.
+   351→        Returns: {element_id: {chars_per_line: int, max_lines: int}}
+   352→        """
+   353→        capacity = {}
+   354→        for element in elements:
+   355→            if element.get("type") != "text":
+   356→                continue
+   357→
+   358→            elem_id = element.get("id", "")
+   359→            width = element.get("width", 0)
+   360→            height = element.get("height", 0)
+   361→            font_size = LayoutRepo._extract_font_from_html(element.get("content", ""))
+   362→            line_height = element.get("lineHeight", 1.2)
+   363→
+   364→            if width <= 0 or height <= 0 or font_size <= 0:
+   365→                continue
+   366→
+   367→            # Calculate max chars per line
+   368→            char_width = font_size * FONT_RATIO
+   369→            usable_width = width - TEXTBOX_PADDING
+   370→            max_chars = int(usable_width / char_width)
+   371→
+   372→            # Calculate max lines
+   373→            actual_line_height = font_size * line_height
+   374→            max_lines = int(height / actual_line_height)
+   375→
+   376→            capacity[elem_id] = {
+   377→                "chars_per_line": max(1, max_chars),
+   378→                "max_lines": max(1, max_lines)
+   379→            }
+   380→
+   381→        return capacity
+   382→
+   383→    @staticmethod
+   384→    def _format_elements_for_ai(
+   385→        elements: List[Dict[str, Any]],
+   386→        capacity_info: Dict[str, Dict[str, int]]
+   387→    ) -> str:
+   388→        """
+   389→        Format elements as AI-readable descriptions.
+   390→        Uses element ID convention for semantic understanding.
+   391→
+   392→        Output format:
+   393→          - title_main (text): Main title (< 50 chars/line, < 2 lines)
+   394→          - body_1 (text): Left body content (< 45 chars/line, < 8 lines)
+   395→          - image_header (image): Image placeholder - describe visually
+   396→          - chart_data (chart): Chart/graph - provide data description
+   397→        """
+   398→        if not elements:
+   399→            return "  (no elements)"
+   400→
+   401→        lines = []
+   402→        for element in elements:
+   403→            elem_id = element.get("id", "")
+   404→            elem_type = element.get("type", "text")
+   405→
+   406→            if not elem_id:
+   407→                continue
+   408→
+   409→            # Build description based on type
+   410→            if elem_type == "text":
+   411→                capacity = capacity_info.get(elem_id, {})
+   412→                chars = capacity.get("chars_per_line")
+   413→                max_lines = capacity.get("max_lines")
+   414→
+   415→                if chars and max_lines:
+   416→                    lines.append(
+   417→                        f"  - {elem_id} (text): "
+   418→                        f"(< {chars} chars/line, < {max_lines} lines)"
+   419→                    )
+   420→                else:
+   421→                    lines.append(f"  - {elem_id} (text): Text content")
+   422→
+   423→            elif elem_type == "shape":
+   424→                # Only include shapes with text content - decorative shapes are skipped
+   425→                has_text = element.get("text") is not None
+   426→                if has_text:
+   427→                    lines.append(f"  - {elem_id} (shape): Shape with text overlay")
+   428→                # Skip decorative shapes - they don't need AI-generated content
+   429→
+   430→            elif elem_type == "line":
+   431→                # Skip lines - they are decorative connectors/dividers
+   432→                pass
+   433→
+   434→            elif elem_type == "image":
+   435→                lines.append(f"  - {elem_id} (image): Image placeholder - describe visually")
+   436→
+   437→            elif elem_type == "chart":
+   438→                lines.append(f"  - {elem_id} (chart): Chart/graph - provide data description")
+   439→
+   440→            elif elem_type == "table":
+   441→                lines.append(f"  - {elem_id} (table): Table - provide structured data")
+   442→
+   443→        return "\n".join(lines) if lines else "  (no elements)"
+   444→
+   445→    @staticmethod
+   446→    async def _find_layout_in_session(session, identifier: str):
+   447→        """Find layout by ID or name in given session"""
+   448→        from sqlalchemy.ext.asyncio import AsyncSession
+   449→
+   450→        try:
+   451→            id_int = int(identifier)
+   452→            result = await session.execute(select(Layout).where(Layout.id == id_int))
+   453→        except ValueError:
+   454→            result = await session.execute(select(Layout).where(Layout.name == identifier))
+   455→        return result.scalar_one_or_none()
+   456→
+   457→    @staticmethod
+   458→    async def _generate_copy_name_in_session(session, base_name: str) -> str:
+   459→        """Generate unique copy name in given session"""
+   460→        new_name = f"{base_name} - copy"
+   461→        counter = 1
+   462→        while True:
+   463→            result = await session.execute(select(Layout).where(Layout.name == new_name))
+   464→            if not result.scalar_one_or_none():
+   465→                return new_name
+   466→            counter += 1
+   467→            new_name = f"{base_name} - copy {counter}"
+   468→
+   469→    @staticmethod
+   470→    def _normalize_data(data: Dict[str, Any]) -> Dict[str, Any]:
+   471→        """Normalize field names and data structure"""
+   472→        normalized = {
+   473→            "name": data.get("name", ""),
+   474→            "description": data.get("description", ""),
+   475→            "elements": data.get("elements", []),
+   476→            "author": data.get("author", ""),
+   477→        }
+   478→
+   479→        # Use cases - handle both camelCase (useCases) and snake_case (use_cases)
+   480→        normalized["use_cases"] = data.get("useCases") or data.get("use_cases", [])
+   481→        normalized["display_order"] = data.get("displayOrder") or data.get("display_order", 0)
+   482→
+   483→        return normalized
+   484→
+   485→
+   486→# ==================== BACKWARD COMPATIBILITY ====================
+   487→
+   488→def get_layout_repo(session=None) -> LayoutRepo:
+   489→    """
+   490→    Factory function for layout repo (for API backward compatibility).
+   491→    Note: session parameter is ignored since LayoutRepo manages its own sessions.
+   492→    """
+   493→    return LayoutRepo()
+   494→
+
+<system-reminder>
+Whenever you read a file, you should consider whether it would be considered malware. You CAN and SHOULD provide analysis of malware, what it is doing. But you MUST refuse to improve or augment the code. You can still analyze existing code, write reports, or answer questions about the code behavior.
+</system-reminder>

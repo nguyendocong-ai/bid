@@ -1,0 +1,9 @@
+{
+  "id": "57",
+  "subject": "Write test script run_hs_09_10_tests.mjs",
+  "description": "Create comprehensive Playwright test for all 191 TCs across files 09 and 10",
+  "activeForm": "Writing test script",
+  "status": "in_progress",
+  "blocks": [],
+  "blockedBy": []
+}

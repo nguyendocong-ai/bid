@@ -1,0 +1,9 @@
+### Converging Ideas Diagram
+- Mo ta: Nhiều ý tưởng hội tụ về 1 kết luận. Dùng cho TỔNG HỢP Ý KIẾN, BRAINSTORMING kết quả, hoặc ĐƯA RA QUYẾT ĐỊNH cuối cùng.
+- Elements:
+  - text_title_main (text): (< 12 chars/line, < 2 lines)
+  - shape_input_1 (shape): Shape with text overlay
+  - shape_input_2 (shape): Shape with text overlay
+  - shape_input_3 (shape): Shape with text overlay
+  - shape_result (shape): Shape with text overlay
+- Phu hop cho: 3 điều kiện dẫn đến 1 kết luận (VD: a,b,c → Δ); 3 yếu tố tạo nên thành công; Tổng hợp 3 ý tưởng thành 1 giải pháp

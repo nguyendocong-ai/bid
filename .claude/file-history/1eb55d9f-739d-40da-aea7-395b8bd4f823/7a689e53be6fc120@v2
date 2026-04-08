@@ -1,0 +1,5 @@
+import { OverdueFinesReport } from '@/features/library/components/admin/OverdueFinesReport'
+
+export default function OverdueFinesPage() {
+  return <OverdueFinesReport />
+}

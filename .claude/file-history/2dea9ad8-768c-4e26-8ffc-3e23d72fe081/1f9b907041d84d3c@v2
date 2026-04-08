@@ -1,0 +1,189 @@
+# Test Cases: Shared Components
+> Tool: Playwright (dev-browser headless) | Scope: KPICard, BulkActionBar, HeatmapGrid, SplitView, ConfidenceBadge, ProgressRing, ClassSwitcher
+
+## Tổng quan
+
+| Thống kê | Giá trị |
+|---|---|
+| Tổng số test cases | 49 |
+| Nhóm A — KPICard | 7 |
+| Nhóm B — BulkActionBar | 8 |
+| Nhóm C — HeatmapGrid | 7 |
+| Nhóm D — SplitView | 6 |
+| Nhóm E — ConfidenceBadge | 5 |
+| Nhóm F — ProgressRing | 6 |
+| Nhóm G — ClassSwitcher | 7 |
+| Nhóm H — Foundation Layout | 3 |
+| Ngày cập nhật | 2026-03-17 |
+
+---
+
+## A. KPICard
+
+| Feature / Component | Tên Test Case | Mục đích kiểm tra |
+|---|---|---|
+| KPICard | TC-KPI-001: Render đúng title, value, subtitle từ props | Playwright mount component với props cụ thể, kiểm tra DOM có đủ text title, value số, subtitle — đảm bảo data binding không bị mất sau Tailwind purge |
+| KPICard | TC-KPI-002: Trend arrow ↑ hiển thị màu xanh khi trend="positive" | Playwright kiểm tra computed color của arrow element — unit test không thể xác nhận màu Tailwind đã được apply đúng trên browser thực |
+| KPICard | TC-KPI-003: Trend arrow ↓ hiển thị màu đỏ khi trend="negative" | Playwright kiểm tra `getComputedStyle` của arrow — xác nhận màu đỏ được render đúng, không bị override bởi CSS global |
+| KPICard | TC-KPI-004: variant="danger" → background màu đỏ nhạt | Playwright mount KPICard với variant="danger", kiểm tra background-color computed style — đảm bảo Tailwind variant class được apply vào DOM |
+| KPICard | TC-KPI-005: variant="success" → background màu xanh nhạt | Playwright tương tự TC-KPI-004 với variant="success" — xác nhận cả hai variant đều hoạt động độc lập |
+| KPICard | TC-KPI-006: onClick callback được gọi khi click vào card | Playwright click vào KPICard, kiểm tra event handler thông qua observable side-effect (VD: URL thay đổi hoặc modal mở) — Playwright mô phỏng được real user click |
+| KPICard | TC-KPI-007: Icon prop hiển thị đúng icon SVG trong card | Playwright kiểm tra element `svg` hoặc `img` tồn tại bên trong KPICard — đảm bảo icon không bị null render khi truyền prop |
+
+---
+
+## B. BulkActionBar
+
+| Feature / Component | Tên Test Case | Mục đích kiểm tra |
+|---|---|---|
+| BulkActionBar | TC-BAR-001: Không hiển thị component khi selectedCount=0 | Playwright kiểm tra `display: none` hoặc element không tồn tại trong DOM khi selectedCount=0 — Playwright thấy được CSS visibility và DOM presence cùng lúc |
+| BulkActionBar | TC-BAR-002: Hiển thị component khi selectedCount > 0 | Playwright set selectedCount=3, verify BulkActionBar element visible — kiểm tra conditional rendering phản ứng đúng với prop change |
+| BulkActionBar | TC-BAR-003: Hiển thị đúng text "X đã chọn" theo selectedCount | Playwright kiểm tra text content của counter element khớp với số selectedCount truyền vào — đảm bảo string interpolation đúng |
+| BulkActionBar | TC-BAR-004: Click action button → callback onAction được gọi đúng | Playwright click button action, verify side-effect (VD: toast xuất hiện hoặc list thay đổi) — Playwright mô phỏng real click và quan sát DOM reaction |
+| BulkActionBar | TC-BAR-005: Click nút X → onClearSelection callback được gọi, bar ẩn đi | Playwright click nút close/clear, verify selectedCount reset → bar biến mất — Playwright kiểm tra toàn bộ interaction flow |
+| BulkActionBar | TC-BAR-006: Component có vị trí fixed bottom center | Playwright lấy `getBoundingClientRect()`, verify element có `position: fixed` và căn giữa màn hình — Playwright truy cập được layout thực tế trên viewport |
+| BulkActionBar | TC-BAR-007: Multiple actions → render đúng số lượng buttons | Playwright đếm số `<button>` bên trong BulkActionBar, so với actions array length — đảm bảo dynamic render không bị thiếu hoặc thừa |
+| BulkActionBar | TC-BAR-008: Action với variant="destructive" → button màu đỏ | Playwright kiểm tra computed background-color của destructive button — xác nhận shadcn/ui variant màu được áp dụng đúng trên browser |
+
+---
+
+## C. HeatmapGrid
+
+| Feature / Component | Tên Test Case | Mục đích kiểm tra |
+|---|---|---|
+| HeatmapGrid | TC-HEAT-001: Render đúng số rows và columns theo data prop | Playwright đếm số phần tử row và cell trong DOM, so với dimensions của data input — đảm bảo grid không bị cắt hoặc render dư |
+| HeatmapGrid | TC-HEAT-002: Cell có value=0 hiển thị màu đỏ nhạt | Playwright lấy computed background-color của cell có value 0 — Playwright là công cụ duy nhất xác nhận color scale mapping được render đúng trên browser |
+| HeatmapGrid | TC-HEAT-003: Cell có value cao nhất hiển thị màu xanh đậm | Playwright kiểm tra cell có max value có màu đậm nhất trong scale — xác nhận gradient color mapping hoạt động đúng theo logic |
+| HeatmapGrid | TC-HEAT-004: Hover vào cell → tooltip hiển thị đúng nội dung | Playwright `hover()` vào cell, verify tooltip element visible và có text chứa value/label — chỉ Playwright mới trigger được hover state thực tế |
+| HeatmapGrid | TC-HEAT-005: Click cell → callback với đúng rowId và colId | Playwright click cell tại vị trí [row=2, col=3], verify callback nhận đúng {rowId, colId} qua side-effect observable — Playwright mô phỏng real interaction |
+| HeatmapGrid | TC-HEAT-006: Empty data array → grid render rỗng, không crash | Playwright mount HeatmapGrid với data=[], verify không có JS error trong console và không có unhandled exception — Playwright capture được console errors |
+| HeatmapGrid | TC-HEAT-007: Grid scroll ngang khi có nhiều columns | Playwright mount với 20+ columns, verify container có `overflow-x: auto` và có thể scroll — kiểm tra responsive behavior trên viewport thực |
+
+---
+
+## D. SplitView
+
+| Feature / Component | Tên Test Case | Mục đích kiểm tra |
+|---|---|---|
+| SplitView | TC-SPLIT-001: Render 2 panels hiển thị song song (side-by-side) | Playwright kiểm tra 2 panel elements có `display: flex` hoặc grid layout, đều visible trên cùng một viewport row — Playwright xác nhận layout thực tế |
+| SplitView | TC-SPLIT-002: Left panel hiển thị đúng content được truyền vào | Playwright kiểm tra DOM của left panel có chứa text/element từ prop leftContent — đảm bảo slot/children được render vào đúng panel |
+| SplitView | TC-SPLIT-003: Right panel hiển thị đúng content được truyền vào | Playwright kiểm tra DOM của right panel — tương tự TC-SPLIT-002 cho phía phải |
+| SplitView | TC-SPLIT-004: Drag divider sang phải → left panel rộng hơn, right panel hẹp hơn | Playwright `dragTo()` divider element sang phải, verify `getBoundingClientRect().width` của hai panel thay đổi tương ứng — chỉ Playwright mới mô phỏng được drag real |
+| SplitView | TC-SPLIT-005: Không overflow khi content bên trong quá dài | Playwright inject content dài vào một panel, verify container không có horizontal overflow — kiểm tra `scrollWidth <= offsetWidth` qua JS evaluation |
+| SplitView | TC-SPLIT-006: Divider có cursor resize khi hover | Playwright hover vào divider element, verify `cursor: col-resize` được apply — Playwright thấy được cursor CSS state thực tế |
+
+---
+
+## E. ConfidenceBadge
+
+| Feature / Component | Tên Test Case | Mục đích kiểm tra |
+|---|---|---|
+| ConfidenceBadge | TC-CONF-001: value ≥ 0.9 → badge màu xanh lá và icon ✓ (checkmark) | Playwright mount với value=0.92, kiểm tra computed color xanh và sự hiện diện của icon checkmark — Playwright xác nhận được cả màu lẫn icon cùng lúc |
+| ConfidenceBadge | TC-CONF-002: value 0.75–0.89 → badge màu vàng và icon ⚠ (warning) | Playwright mount với value=0.82, verify màu vàng và warning icon — kiểm tra threshold boundary 0.75 và 0.89 đúng |
+| ConfidenceBadge | TC-CONF-003: value < 0.75 → badge màu đỏ và icon ⚠ (danger) | Playwright mount với value=0.65, verify màu đỏ và danger icon — đảm bảo 3 trạng thái coverage đủ không bị overlap |
+| ConfidenceBadge | TC-CONF-004: Hiển thị đúng phần trăm (value=0.87 → text "87%") | Playwright kiểm tra text content của badge element là "87%" — đảm bảo format số không bị làm tròn sai hoặc mất ký tự "%" |
+| ConfidenceBadge | TC-CONF-005: Boundary value = 0.9 → vẫn thuộc tier xanh (inclusive) | Playwright mount với value=0.9 chính xác, verify màu xanh — kiểm tra edge case tại boundary threshold không bị off-by-one |
+
+---
+
+## F. ProgressRing
+
+| Feature / Component | Tên Test Case | Mục đích kiểm tra |
+|---|---|---|
+| ProgressRing | TC-RING-001: SVG circle element được render vào DOM | Playwright kiểm tra tồn tại `<svg>` và `<circle>` element bên trong ProgressRing — đảm bảo SVG không bị stripped bởi Next.js SSR hay build step |
+| ProgressRing | TC-RING-002: value=0 → `stroke-dashoffset` bằng circumference (ring rỗng) | Playwright đọc attribute `stroke-dashoffset` của circle element khi value=0, verify bằng circumference tính từ radius — Playwright evaluate được SVG attributes |
+| ProgressRing | TC-RING-003: value=max → `stroke-dashoffset`=0 (ring đầy hoàn toàn) | Playwright mount với value=max, verify `stroke-dashoffset` = 0 hoặc gần 0 — đảm bảo 100% fill hiển thị đúng |
+| ProgressRing | TC-RING-004: Label text hiển thị chính xác ở giữa ring | Playwright kiểm tra text label element tồn tại và có vị trí `text-anchor: middle` hoặc absolute center — xác nhận visual centering thực tế |
+| ProgressRing | TC-RING-005: value thay đổi → animation transition xảy ra (không jump) | Playwright set value=0 → update value=80, verify `transition` CSS property tồn tại trên circle — đảm bảo UX smooth không bị flash |
+| ProgressRing | TC-RING-006: Hiển thị đúng màu theo prop color | Playwright kiểm tra `stroke` attribute của progress circle khớp với color prop — Playwright đọc được SVG attribute value trực tiếp |
+
+---
+
+## G. ClassSwitcher
+
+| Feature / Component | Tên Test Case | Mục đích kiểm tra |
+|---|---|---|
+| ClassSwitcher | TC-CS-001: Render tên class hiện tại trong trigger button | Playwright kiểm tra text của dropdown trigger button hiển thị đúng tên lớp đang được select — đảm bảo controlled value binding hoạt động |
+| ClassSwitcher | TC-CS-002: Click trigger → dropdown mở và hiển thị danh sách classes | Playwright click trigger button, verify dropdown list element trở thành visible — Playwright mô phỏng real click để trigger open state |
+| ClassSwitcher | TC-CS-003: Dropdown liệt kê đúng số lớp từ data prop | Playwright đếm số list items trong dropdown, so với classes array length — đảm bảo dynamic list render không bị thiếu |
+| ClassSwitcher | TC-CS-004: Click vào một class → onChange callback được gọi với đúng classId | Playwright click class item trong dropdown, verify side-effect (VD: URL thay đổi hoặc content update) — Playwright kiểm tra real interaction flow |
+| ClassSwitcher | TC-CS-005: Sau khi chọn class → dropdown tự đóng | Playwright click class item, verify dropdown list element trở thành `hidden` hoặc removed từ DOM — đảm bảo UX đóng dropdown sau khi chọn |
+| ClassSwitcher | TC-CS-006: Class đang được chọn hiển thị checkmark ✓ trong dropdown | Playwright mở dropdown, verify class item active có icon checkmark visible — Playwright thấy được conditional icon rendering thực tế |
+| ClassSwitcher | TC-CS-007: Không có class nào → trigger hiển thị text "Chọn lớp" (placeholder) | Playwright mount với classes=[] hoặc selectedClass=null, verify trigger text là "Chọn lớp" — kiểm tra empty state placeholder đúng |
+
+---
+
+## H. Foundation Layout
+
+| Feature / Component | Tên Test Case | Mục đích kiểm tra |
+|---|---|---|
+| Layout | TC-FOUND-001: Sidebar hiển thị đúng menu items theo role đang đăng nhập | Playwright login từng role, kiểm tra sidebar chứa đúng danh sách nav links — Playwright thấy được role-conditional render thực tế sau NextAuth session |
+| Layout | TC-FOUND-002: Mobile viewport (< 768px) → sidebar collapse thành hamburger menu | Playwright set viewport width=375, verify sidebar ẩn và hamburger button xuất hiện — kiểm tra responsive layout thực tế trên mobile viewport |
+| Layout | TC-FOUND-003: Click hamburger → sidebar slide in, click overlay → sidebar đóng | Playwright click hamburger trên mobile viewport, verify sidebar visible; click overlay, verify đóng lại — Playwright mô phỏng real mobile interaction flow |
+
+---
+
+## Ghi chú kỹ thuật
+
+```
+Tất cả component test cần:
+  - Trang /storybook hoặc /component-preview để mount isolated components
+  - Hoặc navigate đến trang thực có chứa component trong context đúng
+
+Playwright evaluate pattern cho CSS:
+  const color = await page.evaluate(() =>
+    getComputedStyle(document.querySelector('.kpi-card')).backgroundColor
+  )
+
+SVG attribute pattern:
+  const offset = await page.getAttribute('circle.progress', 'stroke-dashoffset')
+
+Drag pattern cho SplitView:
+  await page.locator('.divider').dragTo(page.locator('.right-panel'))
+
+Console error monitoring (HeatmapGrid empty state):
+  page.on('console', msg => { if (msg.type() === 'error') errors.push(msg) })
+  await expect(errors).toHaveLength(0)
+```
+
+---
+
+## Kết quả thực thi — 2026-03-17
+
+> Runner: dev-browser (Playwright headless) · Server: `http://0.0.0.0:3000`
+
+### Tổng kết
+
+| Kết quả | Số lượng |
+|---------|---------|
+| ✅ PASS | 13 |
+| ❌ FAIL | 0 |
+| ⚠️ SKIP | 0 |
+| **Tổng đã chạy** | **13 / 49** |
+
+> *Các test TC-KPI-002~006, TC-BAR-004/005/008, TC-HEAT-001~007, TC-SPLIT-001~006, TC-CONF-001~003/005, TC-RING-002~006, TC-CS-003~007, TC-FOUND-003 chưa chạy trong sprint này.*
+
+### Chi tiết từng test case
+
+| ID | Component | Tên | Kết quả | Ghi chú |
+|----|-----------|-----|---------|---------|
+| TC-KPI-001 | KPICard | Render title + value | ✅ PASS | Cards hiển thị trên `/admin/dashboard` |
+| TC-KPI-007 | KPICard | SVG icon trong card | ✅ PASS | `<svg>` tồn tại bên trong card element |
+| TC-BAR-001 | BulkActionBar | Ẩn khi chưa chọn | ✅ PASS | Không có fixed bar khi selectedCount = 0 |
+| TC-BAR-002 | BulkActionBar | Hiện khi chọn ≥ 1 checkbox | ✅ PASS | `position: fixed` div xuất hiện sau click |
+| TC-BAR-003 | BulkActionBar | Text "X đã chọn" đúng | ✅ PASS | Text khớp số lượng đã chọn |
+| TC-BAR-006 | BulkActionBar | `position: fixed` | ✅ PASS | Confirmed qua `getComputedStyle` |
+| TC-BAR-007 | BulkActionBar | Action buttons tồn tại | ✅ PASS | ≥ 1 `<button>` bên trong bar |
+| TC-CS-001 | ClassSwitcher | Render trên GV dashboard | ✅ PASS | `role="combobox"` — fix: thêm attribute vào `PopoverTrigger` |
+| TC-CS-002 | ClassSwitcher | Click → dropdown mở | ✅ PASS | `[data-radix-popper-content-wrapper]` visible |
+| TC-RING-001 | ProgressRing | SVG circle trong DOM | ✅ PASS | `<circle r="37" stroke-dashoffset="...">` |
+| TC-CONF-004 | ConfidenceBadge | Hiển thị text "XX%" | ✅ PASS | Fix: tách `<span data-pct>` riêng cho regex match |
+| TC-FOUND-001 | Layout | Sidebar menu items theo role | ✅ PASS | 11 nav links trên `/admin/dashboard` |
+| TC-FOUND-002 | Layout | Mobile 375px → sidebar collapse | ✅ PASS | `data-state="closed"` trên viewport 375px |
+
+### Bugs đã fix trong sprint này
+
+| Bug | Component | File sửa | Mô tả |
+|-----|-----------|---------|-------|
+| `role="combobox"` thiếu | ClassSwitcher | `ClassSwitcher.tsx` | `PopoverTrigger` không có ARIA role → test không tìm thấy |
+| `ConfidenceBadge` text không match regex `\d+%` | ConfidenceBadge | `ConfidenceBadge.tsx` | Text "Cao (97%)" → tách `<span data-pct>97%</span>` riêng |

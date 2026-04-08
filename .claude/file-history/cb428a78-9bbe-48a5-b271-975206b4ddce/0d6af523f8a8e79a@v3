@@ -1,0 +1,75 @@
+# VMS AI-Powered Surveillance System — Technical Proposal
+
+> **Phiên bản:** 2.0
+> **Ngày:** 20-03-2026
+> **Khách hàng:** KEFICO-HYUNDAI Manufacturing Plant
+> **Phân loại:** Tài liệu kỹ thuật nội bộ
+
+---
+
+## Giới thiệu
+
+Bộ tài liệu này trình bày đề xuất kỹ thuật toàn diện cho dự án **VMS AI-Powered Surveillance System — Phase 1**, triển khai phân tích video thông minh trên 20 camera outdoor tại nhà máy KEFICO-HYUNDAI. Nội dung bao gồm phân tích hiện trạng, kiến trúc hệ thống, kế hoạch triển khai, ước tính chi phí và đánh giá rủi ro — cung cấp đầy đủ thông tin để các bên liên quan ra quyết định phê duyệt và triển khai dự án.
+
+---
+
+## Mục lục
+
+| # | Chương | Mô tả | Đối tượng |
+|---|--------|-------|-----------|
+| 0 | [Executive Summary](00-executive-summary.md) | Tóm tắt điều hành: vấn đề, giải pháp, KPI cốt lõi, timeline 10 tuần, call to action | CTO, PM |
+| 1 | [Phân tích hiện trạng & yêu cầu](01-problem-analysis.md) | Hệ thống hiện có, scope Phase 1 (20 cam outdoor), pain points định lượng, 6 yêu cầu AI | CTO, Tech Lead |
+| 2 | [Kiến trúc hệ thống](02-system-architecture.md) | Kiến trúc tổng thể, network topology, Zero-Copy pipeline (KB1/KB2/KB3), data flow, capacity planning | Tech Lead |
+| 3 | [Backend Core — VMS Engine](03-backend-core.md) | DeepStream 7.1, software stack, multi-branch pipeline, AI models, REST API, storage design, MediaMTX | Tech Lead |
+| 4 | [Web & Integration Layer](04-web-integration.md) | Frontend (Next.js), BFF API (FastAPI), Auth/RBAC, Notification, Monitoring (Prometheus+Grafana), Docker Compose | Tech Lead |
+| 5 | [Hạ tầng & Infrastructure](05-infrastructure.md) | Server config (i7-13700K + Tesla T4), bandwidth calc, storage calc (23 TB), GPU perf, VLAN/firewall | Tech Lead |
+| 6 | [Kế hoạch triển khai](06-deployment-plan.md) | Lộ trình 10 tuần, 6 giai đoạn, Gantt table, deliverables, post-launch support 3 tháng | PM, Tech Lead |
+| 7 | [Ước tính chi phí & ROI](07-cost-estimate.md) | CAPEX 207M VND (server mới + dev, kèm link giá thực tế), OPEX 48M/năm, ROI payback ~17 tháng, tiết kiệm ~144M/năm | CTO, PM |
+| 8 | [Rủi ro & Giới hạn](08-risk-limitations.md) | Risk Register (7 rủi ro), known limitations (4 mục), scale-out roadmap Phase 2–4 | CTO, PM, Tech Lead |
+
+---
+
+## Cách đọc tài liệu này
+
+Tùy theo vai trò, bạn có thể đọc theo thứ tự được đề xuất dưới đây:
+
+### CTO / Lãnh đạo ra quyết định
+
+> Tập trung vào bức tranh tổng thể, chi phí và rủi ro.
+
+1. [Executive Summary](00-executive-summary.md) — Nắm toàn cảnh trong 5 phút
+2. [Ước tính chi phí & ROI](07-cost-estimate.md) — Đánh giá đầu tư và hiệu quả tài chính
+3. [Rủi ro & Giới hạn](08-risk-limitations.md) — Hiểu các rủi ro cần quản lý
+4. [Kiến trúc hệ thống](02-system-architecture.md) — Review kiến trúc kỹ thuật tổng thể
+
+### Tech Lead / Kỹ sư triển khai
+
+> Tập trung vào chi tiết kỹ thuật và quy trình triển khai.
+
+1. [Kiến trúc hệ thống](02-system-architecture.md) — Hiểu kiến trúc tổng thể và data flow
+2. [Backend Core](03-backend-core.md) — Deep dive vào VMS engine và AI pipeline
+3. [Web & Integration](04-web-integration.md) — Frontend, API, monitoring, deployment
+4. [Hạ tầng & Infrastructure](05-infrastructure.md) — Hardware, network, storage planning
+5. [Kế hoạch triển khai](06-deployment-plan.md) — Timeline và deliverables từng giai đoạn
+
+### Project Manager / Quản lý dự án
+
+> Tập trung vào timeline, ngân sách và quản lý rủi ro.
+
+1. [Executive Summary](00-executive-summary.md) — Tổng quan dự án
+2. [Kế hoạch triển khai](06-deployment-plan.md) — Lộ trình 10 tuần, milestones, deliverables
+3. [Ước tính chi phí & ROI](07-cost-estimate.md) — Quản lý ngân sách CAPEX/OPEX
+4. [Rủi ro & Giới hạn](08-risk-limitations.md) — Risk register và mitigation plan
+
+---
+
+## Thông tin tài liệu
+
+| Hạng mục | Chi tiết |
+|----------|---------|
+| Tên dự án | VMS AI-Powered Surveillance System — Phase 1 |
+| Phiên bản | 2.0 |
+| Ngày phát hành | 20-03-2026 |
+| Khách hàng | KEFICO-HYUNDAI Manufacturing Plant |
+| Phân loại | Tài liệu kỹ thuật nội bộ — Không phổ biến bên ngoài |
+| Tổng số chương | 9 chương (00–08) |

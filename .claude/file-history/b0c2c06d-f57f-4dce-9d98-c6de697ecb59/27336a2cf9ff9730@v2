@@ -1,0 +1,199 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mxGraphModel dx="1422" dy="762" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1169" pageHeight="827" math="0" shadow="0">
+  <root>
+    <mxCell id="0" />
+    <mxCell id="1" parent="0" />
+
+    <!-- ===== TITLE ===== -->
+    <mxCell id="title" value="Kịch bản 3: Zero-Copy Tối Ưu ✅ — DeepStream / DL Streamer (Production)"
+      style="text;html=1;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;whiteSpace=wrap;fontSize=16;fontStyle=1;"
+      vertex="1" parent="1">
+      <mxGeometry x="60" y="18" width="900" height="44" as="geometry" />
+    </mxCell>
+
+    <!-- ===== CAMERA ===== -->
+    <mxCell id="cam" value="&lt;b&gt;📷 CAMERA IP / Ổ CỨNG&lt;/b&gt;&lt;br&gt;(10 camera × ~5 MB/s = 50 MB/s tổng)"
+      style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=12;"
+      vertex="1" parent="1">
+      <mxGeometry x="355" y="80" width="290" height="56" as="geometry" />
+    </mxCell>
+
+    <!-- ===== SYSTEM RAM ===== -->
+    <mxCell id="ram_box" value="&lt;b&gt;SYSTEM RAM&lt;/b&gt; (CPU Side)"
+      style="swimlane;startSize=32;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=13;fontStyle=1;"
+      vertex="1" parent="1">
+      <mxGeometry x="80" y="206" width="820" height="270" as="geometry" />
+    </mxCell>
+
+    <!-- Compressed Video Buffer -->
+    <mxCell id="buf_enc" value="&lt;b&gt;Bộ đệm Video Nén&lt;/b&gt;&lt;br&gt;(H.264 bitstream)&lt;br&gt;~5 MB/s / camera"
+      style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=11;"
+      vertex="1" parent="ram_box">
+      <mxGeometry x="100" y="50" width="220" height="70" as="geometry" />
+    </mxCell>
+
+    <!-- DMA-BUF Pointer in RAM -->
+    <mxCell id="dma_ptr" value="&lt;b&gt;CON TRỎ DMA-BUF / NVMM&lt;/b&gt;&lt;br&gt;(Chỉ là &quot;địa chỉ&quot; VRAM)&lt;br&gt;&lt;font color=&quot;#82b366&quot;&gt;&lt;b&gt;Kích thước: vài chục byte ✅&lt;/b&gt;&lt;/font&gt;"
+      style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;fontStyle=1;"
+      vertex="1" parent="ram_box">
+      <mxGeometry x="490" y="50" width="230" height="74" as="geometry" />
+    </mxCell>
+
+    <!-- AI Metadata Result in RAM -->
+    <mxCell id="meta_ram" value="&lt;b&gt;Kết quả AI (Metadata)&lt;/b&gt;&lt;br&gt;(BBox, class, confidence)&lt;br&gt;&lt;font color=&quot;#82b366&quot;&gt;&lt;b&gt;Kích thước: vài KB ✅&lt;/b&gt;&lt;/font&gt;"
+      style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;"
+      vertex="1" parent="ram_box">
+      <mxGeometry x="490" y="172" width="230" height="70" as="geometry" />
+    </mxCell>
+
+    <!-- CPU Role label -->
+    <mxCell id="cpu_lbl" value="CPU chỉ điều phối luồng&lt;br&gt;&lt;font color=&quot;#82b366&quot;&gt;&lt;b&gt;CPU load: ~5–10% ✅&lt;/b&gt;&lt;/font&gt;"
+      style="text;html=1;strokeColor=none;fillColor=none;align=center;fontSize=11;"
+      vertex="1" parent="ram_box">
+      <mxGeometry x="100" y="172" width="220" height="60" as="geometry" />
+    </mxCell>
+
+    <!-- ===== PCIe BUS ===== -->
+    <mxCell id="pcie_box" value="&lt;b&gt;PCIe Bus&lt;/b&gt; — ✅ GẦN NHƯ RẢNH"
+      style="swimlane;startSize=26;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=12;fontStyle=1;"
+      vertex="1" parent="1">
+      <mxGeometry x="80" y="530" width="820" height="110" as="geometry" />
+    </mxCell>
+
+    <!-- PCIe Upload (bitstream only) -->
+    <mxCell id="pcie_up" value="① Upload bitstream nén&lt;br&gt;&lt;b&gt;~50 MB/s&lt;/b&gt; (10 camera tổng)&lt;br&gt;→ → → →"
+      style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;fontStyle=1;"
+      vertex="1" parent="pcie_box">
+      <mxGeometry x="60" y="28" width="220" height="60" as="geometry" />
+    </mxCell>
+
+    <!-- PCIe Download (metadata only) -->
+    <mxCell id="pcie_dn" value="④ Download metadata AI&lt;br&gt;&lt;b&gt;vài KB/s&lt;/b&gt;&lt;br&gt;← ← ← ←"
+      style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;"
+      vertex="1" parent="pcie_box">
+      <mxGeometry x="540" y="28" width="220" height="60" as="geometry" />
+    </mxCell>
+
+    <!-- PCIe comparison note -->
+    <mxCell id="pcie_cmp" value="Không có frame thô 6,22 MB qua PCIe!&lt;br&gt;So sánh: KB1=1,86 GB/s | KB2=3,72 GB/s | &lt;b&gt;KB3=~50 MB/s ✅&lt;/b&gt;"
+      style="text;html=1;strokeColor=none;fillColor=none;align=center;fontSize=11;fontStyle=1;"
+      vertex="1" parent="pcie_box">
+      <mxGeometry x="290" y="30" width="240" height="56" as="geometry" />
+    </mxCell>
+
+    <!-- ===== GPU VRAM ===== -->
+    <mxCell id="vram_box" value="&lt;b&gt;GPU VRAM&lt;/b&gt;"
+      style="swimlane;startSize=32;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=13;fontStyle=1;"
+      vertex="1" parent="1">
+      <mxGeometry x="80" y="698" width="820" height="320" as="geometry" />
+    </mxCell>
+
+    <!-- NVDEC Raw Frame in VRAM -->
+    <mxCell id="nvdec_frame" value="&lt;b&gt;KHUNG HÌNH THÔ&lt;/b&gt;&lt;br&gt;(NVDEC giải mã ✅)&lt;br&gt;Kích thước: 6,22 MB&lt;br&gt;&lt;i&gt;Nằm yên trong VRAM&lt;/i&gt;"
+      style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;fontStyle=1;"
+      vertex="1" parent="vram_box">
+      <mxGeometry x="100" y="50" width="230" height="90" as="geometry" />
+    </mxCell>
+
+    <!-- TensorRT shared VRAM frame -->
+    <mxCell id="trt_frame" value="&lt;b&gt;KHUNG HÌNH THÔ&lt;/b&gt;&lt;br&gt;(TensorRT đọc cùng vùng VRAM)&lt;br&gt;Kích thước: 6,22 MB&lt;br&gt;&lt;font color=&quot;#82b366&quot;&gt;&lt;b&gt;ZERO COPY — không sao chép! ✅&lt;/b&gt;&lt;/font&gt;"
+      style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;fontStyle=1;"
+      vertex="1" parent="vram_box">
+      <mxGeometry x="480" y="50" width="240" height="100" as="geometry" />
+    </mxCell>
+
+    <!-- AI Inference label -->
+    <mxCell id="lbl_ai" value="③ &lt;b&gt;GPU Cores chạy AI Inference&lt;/b&gt;&lt;br&gt;(TensorRT / cuDNN)"
+      style="text;html=1;strokeColor=none;fillColor=none;align=center;fontSize=10;"
+      vertex="1" parent="vram_box">
+      <mxGeometry x="480" y="160" width="240" height="40" as="geometry" />
+    </mxCell>
+
+    <!-- AI Result in VRAM -->
+    <mxCell id="ai_result" value="&lt;b&gt;Kết quả AI ✅&lt;/b&gt;&lt;br&gt;(Tọa độ BBox, class ID)&lt;br&gt;Kích thước: vài KB"
+      style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;"
+      vertex="1" parent="vram_box">
+      <mxGeometry x="480" y="208" width="240" height="70" as="geometry" />
+    </mxCell>
+
+    <!-- GPU bus annotation -->
+    <mxCell id="gpu_bus_lbl" value="② Chia sẻ con trỏ nội bộ (ZERO-COPY)&lt;br&gt;Trong VRAM — không qua PCIe!&lt;br&gt;&lt;b&gt;Tốc độ: ~900 GB/s (GPU internal bus)&lt;/b&gt;"
+      style="text;html=1;strokeColor=#82b366;fillColor=#d5e8d4;align=center;fontSize=10;fontStyle=1;rounded=1;"
+      vertex="1" parent="vram_box">
+      <mxGeometry x="200" y="170" width="260" height="66" as="geometry" />
+    </mxCell>
+
+    <!-- ===== EDGES ===== -->
+
+    <!-- Camera → Compressed Buffer -->
+    <mxCell id="e1" value="① H.264 ~5 MB/s/cam" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#6c8ebf;strokeWidth=2;fontSize=10;fontStyle=1;" edge="1" source="cam" target="buf_enc" parent="1">
+      <mxGeometry relative="1" as="geometry" />
+    </mxCell>
+
+    <!-- Compressed Buffer (RAM) → PCIe Upload -->
+    <mxCell id="e2" value="" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#82b366;strokeWidth=2;exitX=0.5;exitY=1;exitDx=0;exitDy=0;" edge="1" source="buf_enc" target="pcie_up" parent="1">
+      <mxGeometry relative="1" as="geometry" />
+    </mxCell>
+
+    <!-- PCIe Upload → NVDEC Frame in VRAM -->
+    <mxCell id="e3" value="" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#82b366;strokeWidth=2;" edge="1" source="pcie_up" target="nvdec_frame" parent="1">
+      <mxGeometry relative="1" as="geometry" />
+    </mxCell>
+
+    <!-- NVDEC Frame → TensorRT Frame (ZERO-COPY internal pointer) -->
+    <mxCell id="e4" value="" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#82b366;strokeWidth=3;dashed=0;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" source="nvdec_frame" target="trt_frame" parent="vram_box">
+      <mxGeometry relative="1" as="geometry" />
+    </mxCell>
+
+    <!-- TensorRT Frame → AI Result -->
+    <mxCell id="e5" value="" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#82b366;strokeWidth=2;" edge="1" source="trt_frame" target="ai_result" parent="vram_box">
+      <mxGeometry relative="1" as="geometry" />
+    </mxCell>
+
+    <!-- AI Result (VRAM) → PCIe Download (metadata) -->
+    <mxCell id="e6" value="" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#82b366;strokeWidth=2;exitX=0.5;exitY=0;exitDx=0;exitDy=0;" edge="1" source="ai_result" target="pcie_dn" parent="1">
+      <mxGeometry relative="1" as="geometry" />
+    </mxCell>
+
+    <!-- PCIe Download → Metadata (RAM) -->
+    <mxCell id="e7" value="" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#82b366;strokeWidth=2;" edge="1" source="pcie_dn" target="meta_ram" parent="1">
+      <mxGeometry relative="1" as="geometry" />
+    </mxCell>
+
+    <!-- NVDEC frame → DMA pointer (RAM) — returns pointer, not data -->
+    <mxCell id="e8" value="Con trỏ NVMM" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#82b366;strokeWidth=1;dashed=1;fontSize=9;" edge="1" source="nvdec_frame" target="dma_ptr" parent="1">
+      <mxGeometry relative="1" as="geometry" />
+    </mxCell>
+
+    <!-- ===== SIDE NOTES ===== -->
+
+    <!-- Zero-copy explanation -->
+    <mxCell id="note_zero" value="&lt;b&gt;💡 Zero-copy là gì?&lt;/b&gt;&lt;br&gt;&lt;br&gt;Con trỏ = địa chỉ vùng nhớ.&lt;br&gt;Thay vì chuyển 6,22 MB dữ liệu,&lt;br&gt;chỉ cần thông báo:&lt;br&gt;&lt;i&gt;&quot;Dữ liệu tại VRAM addr 0xABC...&quot;&lt;/i&gt;&lt;br&gt;TensorRT đọc thẳng — không copy gì!"
+      style="text;html=1;strokeColor=#82b366;fillColor=#d5e8d4;align=left;verticalAlign=top;whiteSpace=wrap;rounded=1;fontSize=11;"
+      vertex="1" parent="1">
+      <mxGeometry x="960" y="500" width="240" height="150" as="geometry" />
+    </mxCell>
+
+    <!-- Benefits box -->
+    <mxCell id="note_good" value="&lt;b&gt;✅ Ưu điểm kịch bản 3:&lt;/b&gt;&lt;br&gt;• PCIe chỉ ~50 MB/s (thay vì 1,86+ GB/s)&lt;br&gt;• CPU gần như rảnh (~5–10%)&lt;br&gt;• Độ trễ thấp nhất&lt;br&gt;• Mở rộng dễ: thêm cam = +5 MB/s&lt;br&gt;• Pixel không bao giờ rời VRAM"
+      style="text;html=1;strokeColor=#82b366;fillColor=#d5e8d4;align=left;verticalAlign=top;whiteSpace=wrap;rounded=1;fontSize=11;"
+      vertex="1" parent="1">
+      <mxGeometry x="960" y="360" width="240" height="130" as="geometry" />
+    </mxCell>
+
+    <!-- Stats box -->
+    <mxCell id="note_stat" value="&lt;b&gt;📊 So sánh PCIe:&lt;/b&gt;&lt;br&gt;• KB1 (CPU decode): 1,86 GB/s 🟡&lt;br&gt;• KB2 (Boomerang): 3,72 GB/s 🔴&lt;br&gt;• &lt;b&gt;KB3 (Zero-copy): ~50 MB/s ✅&lt;/b&gt;&lt;br&gt;&lt;br&gt;Giảm &lt;b&gt;37× so với KB1&lt;/b&gt;, &lt;b&gt;74× so với KB2&lt;/b&gt;"
+      style="text;html=1;strokeColor=#6c8ebf;fillColor=#dae8fc;align=left;verticalAlign=top;whiteSpace=wrap;rounded=1;fontSize=11;"
+      vertex="1" parent="1">
+      <mxGeometry x="960" y="80" width="240" height="130" as="geometry" />
+    </mxCell>
+
+    <!-- Framework box -->
+    <mxCell id="note_fw" value="&lt;b&gt;🔧 Framework điển hình:&lt;/b&gt;&lt;br&gt;• NVIDIA DeepStream SDK&lt;br&gt;• Intel DL Streamer&lt;br&gt;• GStreamer + NVDEC&lt;br&gt;&lt;br&gt;&lt;b&gt;Phù hợp:&lt;/b&gt; Production (≥8 cam)"
+      style="text;html=1;strokeColor=#d6b656;fillColor=#fff2cc;align=left;verticalAlign=top;whiteSpace=wrap;rounded=1;fontSize=11;"
+      vertex="1" parent="1">
+      <mxGeometry x="960" y="230" width="240" height="116" as="geometry" />
+    </mxCell>
+
+  </root>
+</mxGraphModel>

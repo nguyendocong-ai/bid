@@ -1,0 +1,8 @@
+{
+  "id": "4",
+  "subject": "Chạy test SCR-01-004 (Dashboard GV) - 19 cases",
+  "description": "Chạy 19 test cases cho Dashboard GV: render, route guard, stat cards, lịch dạy, widget điểm danh, panel lớp. Ghi kết quả.",
+  "status": "pending",
+  "blocks": [],
+  "blockedBy": []
+}

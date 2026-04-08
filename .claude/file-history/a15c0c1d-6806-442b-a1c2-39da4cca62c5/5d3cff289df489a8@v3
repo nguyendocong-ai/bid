@@ -1,0 +1,50 @@
+flowchart TB
+    CAM(["📷  CAMERA IP / Ổ CỨNG"])
+
+    subgraph SYSRAM ["  🖥️  SYSTEM RAM  "]
+        direction TB
+        S1["[ Bộ đệm Video Nén ]
+        (H.264 bitstream — ~5 MB/s)"]
+
+        S2["[ CPU Software Decode ]
+        ⚙️  CPU Load: 80–100% 🔴"]
+
+        S3["[ KHUNG HÌNH THÔ ]
+        1920 × 1080 × 3 byte (RGB)
+        = 6,22 MB / frame"]
+    end
+
+    PCIE["══════════════════════════════════════
+    BUS PCIe  ⚠️  BỊ NGHẼN!
+    Tải lên: ~1,86 GB/s
+    (10 cam × 6,22 MB × 30 fps)
+    ══════════════════════════════════════"]
+
+    subgraph GPUVRAM ["  🎮  GPU VRAM  "]
+        direction TB
+        G1["[ KHUNG HÌNH THÔ ]
+        (CUDA Tensor — 6,22 MB)"]
+
+        G2["[ GPU Cores chạy AI ]
+        TensorRT / YOLO / ..."]
+
+        G3["[ Kết quả (Tọa độ, BBox) ]
+        vài chục KB"]
+    end
+
+    CAM  -->|"Video nén H.264 — ~5 MB/s / camera"| S1
+    S1   --> S2
+    S2   -->|"frame thô sau giải nén"| S3
+    S3   -->|"📤 upload 6,22 MB/frame qua PCIe"| PCIE
+    PCIE -->|"frame thô đến VRAM"| G1
+    G1   --> G2
+    G2   --> G3
+
+    style CAM     fill:#2980b9,color:#fff,stroke:#1a5276
+    style PCIE    fill:#c0392b,color:#fff,stroke:#7b241c,stroke-width:4px
+    style SYSRAM  fill:#eaf2ff,stroke:#2980b9,stroke-width:2px
+    style GPUVRAM fill:#eafaf1,stroke:#27ae60,stroke-width:2px
+    classDef sys  fill:#d6eaf8,stroke:#2980b9,stroke-width:1.5px,color:#1a2940
+    classDef gpu  fill:#d5f5e3,stroke:#27ae60,stroke-width:1.5px,color:#1a3a28
+    class S1,S2,S3 sys
+    class G1,G2,G3 gpu

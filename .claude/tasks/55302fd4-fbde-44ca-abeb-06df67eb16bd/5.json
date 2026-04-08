@@ -1,0 +1,8 @@
+{
+  "id": "5",
+  "subject": "Run TC-12 to TC-20 end-to-end tests",
+  "description": "Execute all test cases TC-12 through TC-20 on localhost:3002 using dev-browser skill",
+  "status": "pending",
+  "blocks": [],
+  "blockedBy": []
+}

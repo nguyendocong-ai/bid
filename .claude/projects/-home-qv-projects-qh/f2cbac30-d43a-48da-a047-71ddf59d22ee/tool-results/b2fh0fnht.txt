@@ -1,0 +1,1085 @@
+=== Đang chạy: session1_05_quan_ly_noi_dung.mjs ===
+🚀 QH Test Runner — WF-05 Session 1: Nhóm nội dung (Drag-drop & CRUD)
+📍 Target: http://localhost:3000
+════════════════════════════════════════════════════════════
+
+═══ Section 1: Nhóm nội dung (Drag-drop & CRUD) ═══
+⏭  1.01 SKIP — Danh sách nhóm nội dung render đúng | Visual/E2E — layout thuần túy
+⏭  1.02 SKIP — Kéo nhóm 2 lên vị trí 1 → DOM cập nhật | Không đủ 2 nhóm trong DOM để test drag-drop
+⏭  1.03 SKIP — Drag-drop thành công → toast "Đã lưu thứ tự nhóm" | Visual/E2E — toast animation
+❌ 1.04 FAIL — Kéo-thả API 500 rollback | page.goto: Timeout 8000ms exceeded.
+Call log:
+[2m  - navigating to "http://localhost:3000/login", waiting until "load"[22m
+
+⏭  1.05 SKIP — Click "Thêm nhóm" → modal hiển thị, input focus | Visual/E2E — focus auto
+❌ 1.06 FAIL — Validation tên nhóm trống | locator.click: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('button:has-text("Thêm nhóm"), [data-testid="btn-add-group"]').first()[22m
+
+❌ 1.07 FAIL — Tên nhóm > 200 ký tự validation | locator.click: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('button:has-text("Thêm nhóm"), [data-testid="btn-add-group"]').first()[22m
+
+❌ 1.08 FAIL — Thêm nhóm thành công | locator.click: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('button:has-text("Thêm nhóm"), [data-testid="btn-add-group"]').first()[22m
+
+⏭  1.09 SKIP — Click icon sửa nhóm → modal mở, input điền sẵn | Visual/E2E — pre-filled form check
+❌ 1.10 FAIL — Sửa nhóm lưu thành công | locator.click: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('[data-testid="group-item"]:first-child [data-testid="btn-edit-group"], [data-testid="group-item"]:first-child button[aria-label*="sửa"], [data-testid="group-item"]:first-child button[aria-label*="edit"]').first()[22m
+
+⏭  1.11 SKIP — Click xóa nhóm → dialog xác nhận với cảnh báo | Visual/E2E — nội dung cảnh báo
+❌ 1.12 FAIL — Hủy dialog xóa nhóm | locator.click: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('[data-testid="group-item"]:first-child [data-testid="btn-delete-group"], [data-testid="group-item"]:first-child button[aria-label*="xóa"], [data-testid="group-item"]:first-child button[aria-label*="delete"]').first()[22m
+
+❌ 1.13 FAIL — Xác nhận xóa nhóm | locator.click: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('[data-testid="group-item"]:first-child [data-testid="btn-delete-group"], [data-testid="group-item"]:first-child button[aria-label*="xóa"]').first()[22m
+
+⏭  1.14 SKIP — Sao chép nhóm từ lớp khác → modal mở | Visual/E2E — modal layout
+❌ 1.15 FAIL — Chọn lớp trong modal copy | locator.click: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('button:has-text("Sao chép từ lớp"), [data-testid="btn-copy-from-class"]').first()[22m
+
+❌ 1.16 FAIL — Sao chép 2 nhóm payload | locator.click: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('button:has-text("Sao chép từ lớp"), [data-testid="btn-copy-from-class"]').first()[22m
+
+
+════════════════════════════════════════════════════════════
+📊 SUMMARY: PASS=0 FAIL=9 SKIP=7 TOTAL=16
+════════════════════════════════════════════════════════════
+
+__RESULTS_JSON__
+[
+  {
+    "id": "1.01",
+    "name": "Danh sách nhóm nội dung render đúng",
+    "status": "SKIP",
+    "note": "Visual/E2E — layout thuần túy"
+  },
+  {
+    "id": "1.02",
+    "name": "Kéo nhóm 2 lên vị trí 1 → DOM cập nhật",
+    "status": "SKIP",
+    "note": "Không đủ 2 nhóm trong DOM để test drag-drop"
+  },
+  {
+    "id": "1.03",
+    "name": "Drag-drop thành công → toast \"Đã lưu thứ tự nhóm\"",
+    "status": "SKIP",
+    "note": "Visual/E2E — toast animation"
+  },
+  {
+    "id": "1.04",
+    "name": "Kéo-thả API 500 rollback",
+    "status": "FAIL",
+    "note": "page.goto: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - navigating to \"http://localhost:3000/login\", waiting until \"load\"\u001b[22m\n"
+  },
+  {
+    "id": "1.05",
+    "name": "Click \"Thêm nhóm\" → modal hiển thị, input focus",
+    "status": "SKIP",
+    "note": "Visual/E2E — focus auto"
+  },
+  {
+    "id": "1.06",
+    "name": "Validation tên nhóm trống",
+    "status": "FAIL",
+    "note": "locator.click: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('button:has-text(\"Thêm nhóm\"), [data-testid=\"btn-add-group\"]').first()\u001b[22m\n"
+  },
+  {
+    "id": "1.07",
+    "name": "Tên nhóm > 200 ký tự validation",
+    "status": "FAIL",
+    "note": "locator.click: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('button:has-text(\"Thêm nhóm\"), [data-testid=\"btn-add-group\"]').first()\u001b[22m\n"
+  },
+  {
+    "id": "1.08",
+    "name": "Thêm nhóm thành công",
+    "status": "FAIL",
+    "note": "locator.click: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('button:has-text(\"Thêm nhóm\"), [data-testid=\"btn-add-group\"]').first()\u001b[22m\n"
+  },
+  {
+    "id": "1.09",
+    "name": "Click icon sửa nhóm → modal mở, input điền sẵn",
+    "status": "SKIP",
+    "note": "Visual/E2E — pre-filled form check"
+  },
+  {
+    "id": "1.10",
+    "name": "Sửa nhóm lưu thành công",
+    "status": "FAIL",
+    "note": "locator.click: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('[data-testid=\"group-item\"]:first-child [data-testid=\"btn-edit-group\"], [data-testid=\"group-item\"]:first-child button[aria-label*=\"sửa\"], [data-testid=\"group-item\"]:first-child button[aria-label*=\"edit\"]').first()\u001b[22m\n"
+  },
+  {
+    "id": "1.11",
+    "name": "Click xóa nhóm → dialog xác nhận với cảnh báo",
+    "status": "SKIP",
+    "note": "Visual/E2E — nội dung cảnh báo"
+  },
+  {
+    "id": "1.12",
+    "name": "Hủy dialog xóa nhóm",
+    "status": "FAIL",
+    "note": "locator.click: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('[data-testid=\"group-item\"]:first-child [data-testid=\"btn-delete-group\"], [data-testid=\"group-item\"]:first-child button[aria-label*=\"xóa\"], [data-testid=\"group-item\"]:first-child button[aria-label*=\"delete\"]').first()\u001b[22m\n"
+  },
+  {
+    "id": "1.13",
+    "name": "Xác nhận xóa nhóm",
+    "status": "FAIL",
+    "note": "locator.click: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('[data-testid=\"group-item\"]:first-child [data-testid=\"btn-delete-group\"], [data-testid=\"group-item\"]:first-child button[aria-label*=\"xóa\"]').first()\u001b[22m\n"
+  },
+  {
+    "id": "1.14",
+    "name": "Sao chép nhóm từ lớp khác → modal mở",
+    "status": "SKIP",
+    "note": "Visual/E2E — modal layout"
+  },
+  {
+    "id": "1.15",
+    "name": "Chọn lớp trong modal copy",
+    "status": "FAIL",
+    "note": "locator.click: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('button:has-text(\"Sao chép từ lớp\"), [data-testid=\"btn-copy-from-class\"]').first()\u001b[22m\n"
+  },
+  {
+    "id": "1.16",
+    "name": "Sao chép 2 nhóm payload",
+    "status": "FAIL",
+    "note": "locator.click: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('button:has-text(\"Sao chép từ lớp\"), [data-testid=\"btn-copy-from-class\"]').first()\u001b[22m\n"
+  }
+]
+
+=== Đang chạy: session2_05_quan_ly_noi_dung.mjs ===
+🚀 QH Test Runner — WF-05 Session 2: Nội dung SCORM
+📍 Target: http://localhost:3000
+════════════════════════════════════════════════════════════
+
+═══ Section 2: Nội dung SCORM ═══
+⏭  2.01 SKIP — Mở rộng nhóm → danh sách SCORM hiển thị | Visual/E2E — layout danh sách
+⏭  2.02 SKIP — Click "Thêm SCORM mới" → modal mở với dropzone | Visual/E2E — modal layout
+❌ 2.03 FAIL — Upload SCORM .pdf validation | locator.click: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('button:has-text("Thêm SCORM"), [data-testid="btn-add-scorm"]').first()[22m
+
+❌ 2.04 FAIL — Upload SCORM kích thước | locator.click: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('button:has-text("Thêm SCORM"), [data-testid="btn-add-scorm"]').first()[22m
+
+⏭  2.05 SKIP — Upload .zip hợp lệ → progress bar hiển thị | Visual/E2E — progress animation
+❌ 2.06 FAIL — SCORM upload metadata pre-fill | locator.click: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('button:has-text("Thêm SCORM"), [data-testid="btn-add-scorm"]').first()[22m
+
+❌ 2.07 FAIL — Lưu SCORM metadata | locator.click: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('button:has-text("Thêm SCORM"), [data-testid="btn-add-scorm"]').first()[22m
+
+⏭  2.08 SKIP — Click "Chọn từ thư viện" → modal thư viện SCORM | Visual/E2E — modal layout
+❌ 2.09 FAIL — Tìm kiếm SCORM thư viện | locator.click: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('button:has-text("Chọn từ thư viện"), [data-testid="btn-scorm-library"]').first()[22m
+
+❌ 2.10 FAIL — Lọc SCORM theo môn học | locator.click: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('button:has-text("Chọn từ thư viện"), [data-testid="btn-scorm-library"]').first()[22m
+
+⏭  2.11 SKIP — Preview SCORM trong thư viện → iframe hiển thị | Visual/E2E — iframe panel
+❌ 2.12 FAIL — Chọn SCORM từ thư viện | locator.click: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('button:has-text("Chọn từ thư viện"), [data-testid="btn-scorm-library"]').first()[22m
+
+⏭  2.13 SKIP — Click icon sửa SCORM → modal với trường điền sẵn | Visual/E2E — pre-filled form
+⏭  2.14 SKIP — Preview SCORM fullscreen iframe | Visual/E2E — fullscreen layout
+⏭  2.15 SKIP — Thoát fullscreen SCORM | Không tìm thấy preview fullscreen trong DOM
+⏭  2.16 SKIP — Cấu hình điều kiện hoàn thành → panel hiển thị | Visual/E2E — modal layout
+❌ 2.17 FAIL — Điều kiện hoàn thành theo điểm | locator.click: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('[role="dialog"]').first().locator('button:has-text("Lưu"), button[type="submit"]').first()[22m
+
+❌ 2.18 FAIL — Lịch hiển thị SCORM | locator.click: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('[role="dialog"]').first().locator('button:has-text("Lưu"), button[type="submit"]').first()[22m
+
+❌ 2.19 FAIL — Ngày kết thúc < bắt đầu → không thấy lỗi | err="" disabled=false
+
+════════════════════════════════════════════════════════════
+📊 SUMMARY: PASS=0 FAIL=10 SKIP=9 TOTAL=19
+════════════════════════════════════════════════════════════
+
+__RESULTS_JSON__
+[
+  {
+    "id": "2.01",
+    "name": "Mở rộng nhóm → danh sách SCORM hiển thị",
+    "status": "SKIP",
+    "note": "Visual/E2E — layout danh sách"
+  },
+  {
+    "id": "2.02",
+    "name": "Click \"Thêm SCORM mới\" → modal mở với dropzone",
+    "status": "SKIP",
+    "note": "Visual/E2E — modal layout"
+  },
+  {
+    "id": "2.03",
+    "name": "Upload SCORM .pdf validation",
+    "status": "FAIL",
+    "note": "locator.click: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('button:has-text(\"Thêm SCORM\"), [data-testid=\"btn-add-scorm\"]').first()\u001b[22m\n"
+  },
+  {
+    "id": "2.04",
+    "name": "Upload SCORM kích thước",
+    "status": "FAIL",
+    "note": "locator.click: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('button:has-text(\"Thêm SCORM\"), [data-testid=\"btn-add-scorm\"]').first()\u001b[22m\n"
+  },
+  {
+    "id": "2.05",
+    "name": "Upload .zip hợp lệ → progress bar hiển thị",
+    "status": "SKIP",
+    "note": "Visual/E2E — progress animation"
+  },
+  {
+    "id": "2.06",
+    "name": "SCORM upload metadata pre-fill",
+    "status": "FAIL",
+    "note": "locator.click: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('button:has-text(\"Thêm SCORM\"), [data-testid=\"btn-add-scorm\"]').first()\u001b[22m\n"
+  },
+  {
+    "id": "2.07",
+    "name": "Lưu SCORM metadata",
+    "status": "FAIL",
+    "note": "locator.click: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('button:has-text(\"Thêm SCORM\"), [data-testid=\"btn-add-scorm\"]').first()\u001b[22m\n"
+  },
+  {
+    "id": "2.08",
+    "name": "Click \"Chọn từ thư viện\" → modal thư viện SCORM",
+    "status": "SKIP",
+    "note": "Visual/E2E — modal layout"
+  },
+  {
+    "id": "2.09",
+    "name": "Tìm kiếm SCORM thư viện",
+    "status": "FAIL",
+    "note": "locator.click: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('button:has-text(\"Chọn từ thư viện\"), [data-testid=\"btn-scorm-library\"]').first()\u001b[22m\n"
+  },
+  {
+    "id": "2.10",
+    "name": "Lọc SCORM theo môn học",
+    "status": "FAIL",
+    "note": "locator.click: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('button:has-text(\"Chọn từ thư viện\"), [data-testid=\"btn-scorm-library\"]').first()\u001b[22m\n"
+  },
+  {
+    "id": "2.11",
+    "name": "Preview SCORM trong thư viện → iframe hiển thị",
+    "status": "SKIP",
+    "note": "Visual/E2E — iframe panel"
+  },
+  {
+    "id": "2.12",
+    "name": "Chọn SCORM từ thư viện",
+    "status": "FAIL",
+    "note": "locator.click: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('button:has-text(\"Chọn từ thư viện\"), [data-testid=\"btn-scorm-library\"]').first()\u001b[22m\n"
+  },
+  {
+    "id": "2.13",
+    "name": "Click icon sửa SCORM → modal với trường điền sẵn",
+    "status": "SKIP",
+    "note": "Visual/E2E — pre-filled form"
+  },
+  {
+    "id": "2.14",
+    "name": "Preview SCORM fullscreen iframe",
+    "status": "SKIP",
+    "note": "Visual/E2E — fullscreen layout"
+  },
+  {
+    "id": "2.15",
+    "name": "Thoát fullscreen SCORM",
+    "status": "SKIP",
+    "note": "Không tìm thấy preview fullscreen trong DOM"
+  },
+  {
+    "id": "2.16",
+    "name": "Cấu hình điều kiện hoàn thành → panel hiển thị",
+    "status": "SKIP",
+    "note": "Visual/E2E — modal layout"
+  },
+  {
+    "id": "2.17",
+    "name": "Điều kiện hoàn thành theo điểm",
+    "status": "FAIL",
+    "note": "locator.click: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('[role=\"dialog\"]').first().locator('button:has-text(\"Lưu\"), button[type=\"submit\"]').first()\u001b[22m\n"
+  },
+  {
+    "id": "2.18",
+    "name": "Lịch hiển thị SCORM",
+    "status": "FAIL",
+    "note": "locator.click: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('[role=\"dialog\"]').first().locator('button:has-text(\"Lưu\"), button[type=\"submit\"]').first()\u001b[22m\n"
+  },
+  {
+    "id": "2.19",
+    "name": "Ngày kết thúc < bắt đầu → không thấy lỗi",
+    "status": "FAIL",
+    "note": "err=\"\" disabled=false"
+  }
+]
+
+=== Đang chạy: session3_05_quan_ly_noi_dung.mjs ===
+🚀 QH Test Runner — WF-05 Session 3: Nội dung Video
+📍 Target: http://localhost:3000
+════════════════════════════════════════════════════════════
+
+═══ Section 3: Nội dung Video ═══
+⏭  3.01 SKIP — Mở rộng nhóm → danh sách video hiển thị | Visual/E2E — layout danh sách
+⏭  3.02 SKIP — Click "Thêm video" → modal với hai tab | Visual/E2E — modal layout
+❌ 3.03 FAIL — Upload video .docx validation | locator.click: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('button:has-text("Thêm video"), [data-testid="btn-add-video"]').first()[22m
+
+⏭  3.04 SKIP — Upload .mp4 hợp lệ → progress bar | Visual/E2E — progress animation
+❌ 3.05 FAIL — YouTube URL thumbnail preview | locator.click: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('button:has-text("Thêm video"), [data-testid="btn-add-video"]').first()[22m
+
+❌ 3.06 FAIL — Vimeo URL oembed | locator.click: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('button:has-text("Thêm video"), [data-testid="btn-add-video"]').first()[22m
+
+❌ 3.07 FAIL — URL không hỗ trợ validation | locator.click: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('button:has-text("Thêm video"), [data-testid="btn-add-video"]').first()[22m
+
+❌ 3.08 FAIL — URL malformed validation | locator.click: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('button:has-text("Thêm video"), [data-testid="btn-add-video"]').first()[22m
+
+⏭  3.09 SKIP — Cấu hình ràng buộc video → modal mở | Visual/E2E — modal layout
+❌ 3.10 FAIL — % xem tối thiểu 80% | locator.click: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('[role="dialog"]').first().locator('button:has-text("Lưu"), button[type="submit"]').first()[22m
+
+❌ 3.11 FAIL — % xem range validation | locator.blur: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('[role="dialog"]').first().locator('input[name*="percent"], input[name*="watch"], input[type="number"]').first()[22m
+
+❌ 3.12 FAIL — Date range video | locator.click: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('[role="dialog"]').first().locator('button:has-text("Lưu"), button[type="submit"]').first()[22m
+
+⏭  3.13 SKIP — Chọn video từ thư viện → modal mở | Visual/E2E — modal layout
+❌ 3.14 FAIL — Tìm kiếm video thư viện empty-state | locator.click: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('button:has-text("Chọn từ thư viện"), [data-testid="btn-video-library"]').first()[22m
+
+
+════════════════════════════════════════════════════════════
+📊 SUMMARY: PASS=0 FAIL=9 SKIP=5 TOTAL=14
+════════════════════════════════════════════════════════════
+
+__RESULTS_JSON__
+[
+  {
+    "id": "3.01",
+    "name": "Mở rộng nhóm → danh sách video hiển thị",
+    "status": "SKIP",
+    "note": "Visual/E2E — layout danh sách"
+  },
+  {
+    "id": "3.02",
+    "name": "Click \"Thêm video\" → modal với hai tab",
+    "status": "SKIP",
+    "note": "Visual/E2E — modal layout"
+  },
+  {
+    "id": "3.03",
+    "name": "Upload video .docx validation",
+    "status": "FAIL",
+    "note": "locator.click: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('button:has-text(\"Thêm video\"), [data-testid=\"btn-add-video\"]').first()\u001b[22m\n"
+  },
+  {
+    "id": "3.04",
+    "name": "Upload .mp4 hợp lệ → progress bar",
+    "status": "SKIP",
+    "note": "Visual/E2E — progress animation"
+  },
+  {
+    "id": "3.05",
+    "name": "YouTube URL thumbnail preview",
+    "status": "FAIL",
+    "note": "locator.click: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('button:has-text(\"Thêm video\"), [data-testid=\"btn-add-video\"]').first()\u001b[22m\n"
+  },
+  {
+    "id": "3.06",
+    "name": "Vimeo URL oembed",
+    "status": "FAIL",
+    "note": "locator.click: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('button:has-text(\"Thêm video\"), [data-testid=\"btn-add-video\"]').first()\u001b[22m\n"
+  },
+  {
+    "id": "3.07",
+    "name": "URL không hỗ trợ validation",
+    "status": "FAIL",
+    "note": "locator.click: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('button:has-text(\"Thêm video\"), [data-testid=\"btn-add-video\"]').first()\u001b[22m\n"
+  },
+  {
+    "id": "3.08",
+    "name": "URL malformed validation",
+    "status": "FAIL",
+    "note": "locator.click: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('button:has-text(\"Thêm video\"), [data-testid=\"btn-add-video\"]').first()\u001b[22m\n"
+  },
+  {
+    "id": "3.09",
+    "name": "Cấu hình ràng buộc video → modal mở",
+    "status": "SKIP",
+    "note": "Visual/E2E — modal layout"
+  },
+  {
+    "id": "3.10",
+    "name": "% xem tối thiểu 80%",
+    "status": "FAIL",
+    "note": "locator.click: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('[role=\"dialog\"]').first().locator('button:has-text(\"Lưu\"), button[type=\"submit\"]').first()\u001b[22m\n"
+  },
+  {
+    "id": "3.11",
+    "name": "% xem range validation",
+    "status": "FAIL",
+    "note": "locator.blur: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('[role=\"dialog\"]').first().locator('input[name*=\"percent\"], input[name*=\"watch\"], input[type=\"number\"]').first()\u001b[22m\n"
+  },
+  {
+    "id": "3.12",
+    "name": "Date range video",
+    "status": "FAIL",
+    "note": "locator.click: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('[role=\"dialog\"]').first().locator('button:has-text(\"Lưu\"), button[type=\"submit\"]').first()\u001b[22m\n"
+  },
+  {
+    "id": "3.13",
+    "name": "Chọn video từ thư viện → modal mở",
+    "status": "SKIP",
+    "note": "Visual/E2E — modal layout"
+  },
+  {
+    "id": "3.14",
+    "name": "Tìm kiếm video thư viện empty-state",
+    "status": "FAIL",
+    "note": "locator.click: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('button:has-text(\"Chọn từ thư viện\"), [data-testid=\"btn-video-library\"]').first()\u001b[22m\n"
+  }
+]
+
+=== Đang chạy: session4_05_quan_ly_noi_dung.mjs ===
+🚀 QH Test Runner — WF-05 Session 4: Nội dung Văn bản (Rich-text)
+📍 Target: http://localhost:3000
+════════════════════════════════════════════════════════════
+
+═══ Section 4: Nội dung Văn bản (Rich-text) ═══
+⏭  4.01 SKIP — Mở rộng nhóm → danh sách văn bản hiển thị | Visual/E2E — layout danh sách
+⏭  4.02 SKIP — Click "Thêm văn bản" → modal với rich-text editor | Visual/E2E — editor toolbar layout
+❌ 4.03 FAIL — Rich-text Bold | locator.click: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('button:has-text("Thêm văn bản"), [data-testid="btn-add-text"]').first()[22m
+
+❌ 4.04 FAIL — Rich-text Italic | locator.click: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('button:has-text("Thêm văn bản"), [data-testid="btn-add-text"]').first()[22m
+
+❌ 4.05 FAIL — Rich-text Numbered list | locator.click: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('button:has-text("Thêm văn bản"), [data-testid="btn-add-text"]').first()[22m
+
+❌ 4.06 FAIL — Chèn ảnh vào editor | locator.click: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('button:has-text("Thêm văn bản"), [data-testid="btn-add-text"]').first()[22m
+
+❌ 4.07 FAIL — Validation ảnh .exe | locator.click: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('button:has-text("Thêm văn bản"), [data-testid="btn-add-text"]').first()[22m
+
+❌ 4.08 FAIL — Chèn link vào editor | locator.click: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('button:has-text("Thêm văn bản"), [data-testid="btn-add-text"]').first()[22m
+
+❌ 4.09 FAIL — Đính kèm file PDF | locator.click: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('button:has-text("Thêm văn bản"), [data-testid="btn-add-text"]').first()[22m
+
+❌ 4.10 FAIL — Validation loại file đính kèm | locator.click: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('button:has-text("Thêm văn bản"), [data-testid="btn-add-text"]').first()[22m
+
+❌ 4.11 FAIL — Xóa file đính kèm | locator.click: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('button:has-text("Thêm văn bản"), [data-testid="btn-add-text"]').first()[22m
+
+❌ 4.12 FAIL — Lịch hiển thị văn bản | locator.click: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('button:has-text("Thêm văn bản"), [data-testid="btn-add-text"]').first()[22m
+
+❌ 4.13 FAIL — Validation tiêu đề văn bản | locator.click: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('button:has-text("Thêm văn bản"), [data-testid="btn-add-text"]').first()[22m
+
+❌ 4.14 FAIL — Lưu văn bản thành công | locator.click: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('button:has-text("Thêm văn bản"), [data-testid="btn-add-text"]').first()[22m
+
+
+════════════════════════════════════════════════════════════
+📊 SUMMARY: PASS=0 FAIL=12 SKIP=2 TOTAL=14
+════════════════════════════════════════════════════════════
+
+__RESULTS_JSON__
+[
+  {
+    "id": "4.01",
+    "name": "Mở rộng nhóm → danh sách văn bản hiển thị",
+    "status": "SKIP",
+    "note": "Visual/E2E — layout danh sách"
+  },
+  {
+    "id": "4.02",
+    "name": "Click \"Thêm văn bản\" → modal với rich-text editor",
+    "status": "SKIP",
+    "note": "Visual/E2E — editor toolbar layout"
+  },
+  {
+    "id": "4.03",
+    "name": "Rich-text Bold",
+    "status": "FAIL",
+    "note": "locator.click: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('button:has-text(\"Thêm văn bản\"), [data-testid=\"btn-add-text\"]').first()\u001b[22m\n"
+  },
+  {
+    "id": "4.04",
+    "name": "Rich-text Italic",
+    "status": "FAIL",
+    "note": "locator.click: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('button:has-text(\"Thêm văn bản\"), [data-testid=\"btn-add-text\"]').first()\u001b[22m\n"
+  },
+  {
+    "id": "4.05",
+    "name": "Rich-text Numbered list",
+    "status": "FAIL",
+    "note": "locator.click: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('button:has-text(\"Thêm văn bản\"), [data-testid=\"btn-add-text\"]').first()\u001b[22m\n"
+  },
+  {
+    "id": "4.06",
+    "name": "Chèn ảnh vào editor",
+    "status": "FAIL",
+    "note": "locator.click: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('button:has-text(\"Thêm văn bản\"), [data-testid=\"btn-add-text\"]').first()\u001b[22m\n"
+  },
+  {
+    "id": "4.07",
+    "name": "Validation ảnh .exe",
+    "status": "FAIL",
+    "note": "locator.click: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('button:has-text(\"Thêm văn bản\"), [data-testid=\"btn-add-text\"]').first()\u001b[22m\n"
+  },
+  {
+    "id": "4.08",
+    "name": "Chèn link vào editor",
+    "status": "FAIL",
+    "note": "locator.click: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('button:has-text(\"Thêm văn bản\"), [data-testid=\"btn-add-text\"]').first()\u001b[22m\n"
+  },
+  {
+    "id": "4.09",
+    "name": "Đính kèm file PDF",
+    "status": "FAIL",
+    "note": "locator.click: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('button:has-text(\"Thêm văn bản\"), [data-testid=\"btn-add-text\"]').first()\u001b[22m\n"
+  },
+  {
+    "id": "4.10",
+    "name": "Validation loại file đính kèm",
+    "status": "FAIL",
+    "note": "locator.click: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('button:has-text(\"Thêm văn bản\"), [data-testid=\"btn-add-text\"]').first()\u001b[22m\n"
+  },
+  {
+    "id": "4.11",
+    "name": "Xóa file đính kèm",
+    "status": "FAIL",
+    "note": "locator.click: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('button:has-text(\"Thêm văn bản\"), [data-testid=\"btn-add-text\"]').first()\u001b[22m\n"
+  },
+  {
+    "id": "4.12",
+    "name": "Lịch hiển thị văn bản",
+    "status": "FAIL",
+    "note": "locator.click: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('button:has-text(\"Thêm văn bản\"), [data-testid=\"btn-add-text\"]').first()\u001b[22m\n"
+  },
+  {
+    "id": "4.13",
+    "name": "Validation tiêu đề văn bản",
+    "status": "FAIL",
+    "note": "locator.click: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('button:has-text(\"Thêm văn bản\"), [data-testid=\"btn-add-text\"]').first()\u001b[22m\n"
+  },
+  {
+    "id": "4.14",
+    "name": "Lưu văn bản thành công",
+    "status": "FAIL",
+    "note": "locator.click: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('button:has-text(\"Thêm văn bản\"), [data-testid=\"btn-add-text\"]').first()\u001b[22m\n"
+  }
+]
+
+=== Đang chạy: session5_05_quan_ly_noi_dung.mjs ===
+🚀 QH Test Runner — WF-05 Session 5: File tài liệu
+📍 Target: http://localhost:3000
+════════════════════════════════════════════════════════════
+
+═══ Section 5: File tài liệu ═══
+⏭  5.01 SKIP — Mở rộng nhóm → danh sách file hiển thị | Visual/E2E — layout danh sách
+⏭  5.02 SKIP — Click "Thêm tài liệu" → modal dropzone mở | Visual/E2E — modal layout
+❌ 5.03 FAIL — Upload file .mp3 validation | locator.click: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('button:has-text("Thêm tài liệu"), [data-testid="btn-add-file"]').first()[22m
+
+❌ 5.04 FAIL — Upload file kích thước validation | locator.click: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('button:has-text("Thêm tài liệu"), [data-testid="btn-add-file"]').first()[22m
+
+❌ 5.05 FAIL — Upload PDF thành công | locator.click: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('button:has-text("Thêm tài liệu"), [data-testid="btn-add-file"]').first()[22m
+
+❌ 5.06 FAIL — Thêm file thành công | locator.click: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('button:has-text("Thêm tài liệu"), [data-testid="btn-add-file"]').first()[22m
+
+⏭  5.07 SKIP — Click sửa file → modal với tên điền sẵn | Visual/E2E — pre-filled form
+⏭  5.08 SKIP — Preview PDF → viewer iframe hiển thị | Visual/E2E — iframe viewer layout
+⏭  5.09 SKIP — Điều hướng trang PDF viewer | Không tìm thấy viewer trong DOM
+⏭  5.10 SKIP — Đóng file viewer | Không tìm thấy viewer để test
+⏭  5.11 SKIP — Chọn file từ thư viện → modal mở | Visual/E2E — modal layout
+❌ 5.12 FAIL — Filter file thư viện theo loại PDF | locator.click: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('button:has-text("Chọn từ thư viện"), [data-testid="btn-file-library"]').first()[22m
+
+❌ 5.13 FAIL — Chọn file từ thư viện | locator.click: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('button:has-text("Chọn từ thư viện"), [data-testid="btn-file-library"]').first()[22m
+
+
+════════════════════════════════════════════════════════════
+📊 SUMMARY: PASS=0 FAIL=6 SKIP=7 TOTAL=13
+════════════════════════════════════════════════════════════
+
+__RESULTS_JSON__
+[
+  {
+    "id": "5.01",
+    "name": "Mở rộng nhóm → danh sách file hiển thị",
+    "status": "SKIP",
+    "note": "Visual/E2E — layout danh sách"
+  },
+  {
+    "id": "5.02",
+    "name": "Click \"Thêm tài liệu\" → modal dropzone mở",
+    "status": "SKIP",
+    "note": "Visual/E2E — modal layout"
+  },
+  {
+    "id": "5.03",
+    "name": "Upload file .mp3 validation",
+    "status": "FAIL",
+    "note": "locator.click: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('button:has-text(\"Thêm tài liệu\"), [data-testid=\"btn-add-file\"]').first()\u001b[22m\n"
+  },
+  {
+    "id": "5.04",
+    "name": "Upload file kích thước validation",
+    "status": "FAIL",
+    "note": "locator.click: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('button:has-text(\"Thêm tài liệu\"), [data-testid=\"btn-add-file\"]').first()\u001b[22m\n"
+  },
+  {
+    "id": "5.05",
+    "name": "Upload PDF thành công",
+    "status": "FAIL",
+    "note": "locator.click: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('button:has-text(\"Thêm tài liệu\"), [data-testid=\"btn-add-file\"]').first()\u001b[22m\n"
+  },
+  {
+    "id": "5.06",
+    "name": "Thêm file thành công",
+    "status": "FAIL",
+    "note": "locator.click: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('button:has-text(\"Thêm tài liệu\"), [data-testid=\"btn-add-file\"]').first()\u001b[22m\n"
+  },
+  {
+    "id": "5.07",
+    "name": "Click sửa file → modal với tên điền sẵn",
+    "status": "SKIP",
+    "note": "Visual/E2E — pre-filled form"
+  },
+  {
+    "id": "5.08",
+    "name": "Preview PDF → viewer iframe hiển thị",
+    "status": "SKIP",
+    "note": "Visual/E2E — iframe viewer layout"
+  },
+  {
+    "id": "5.09",
+    "name": "Điều hướng trang PDF viewer",
+    "status": "SKIP",
+    "note": "Không tìm thấy viewer trong DOM"
+  },
+  {
+    "id": "5.10",
+    "name": "Đóng file viewer",
+    "status": "SKIP",
+    "note": "Không tìm thấy viewer để test"
+  },
+  {
+    "id": "5.11",
+    "name": "Chọn file từ thư viện → modal mở",
+    "status": "SKIP",
+    "note": "Visual/E2E — modal layout"
+  },
+  {
+    "id": "5.12",
+    "name": "Filter file thư viện theo loại PDF",
+    "status": "FAIL",
+    "note": "locator.click: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('button:has-text(\"Chọn từ thư viện\"), [data-testid=\"btn-file-library\"]').first()\u001b[22m\n"
+  },
+  {
+    "id": "5.13",
+    "name": "Chọn file từ thư viện",
+    "status": "FAIL",
+    "note": "locator.click: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('button:has-text(\"Chọn từ thư viện\"), [data-testid=\"btn-file-library\"]').first()\u001b[22m\n"
+  }
+]
+
+=== Đang chạy: session6_05_quan_ly_noi_dung.mjs ===
+🚀 QH Test Runner — WF-05 Session 6: Khảo sát (Survey Builder)
+📍 Target: http://localhost:3000
+════════════════════════════════════════════════════════════
+
+═══ Section 6: Khảo sát (Survey Builder) ═══
+⏭  6.01 SKIP — Danh sách khảo sát hiển thị với badge trạng thái | Visual/E2E — layout danh sách
+⏭  6.02 SKIP — Badge màu theo trạng thái khảo sát | Visual/E2E — màu sắc badge
+⏭  6.03 SKIP — Click "Tạo khảo sát mới" → builder mở | Visual/E2E — builder layout
+⏭  6.04 SKIP — Click "Thêm nhóm câu hỏi" → modal mở | Visual/E2E — modal layout
+❌ 6.05 FAIL — Validation nhóm câu hỏi trống | locator.click: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('button:has-text("Tạo khảo sát mới"), [data-testid="btn-new-survey"]').first()[22m
+
+❌ 6.06 FAIL — Thêm nhóm câu hỏi hợp lệ | locator.click: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('button:has-text("Tạo khảo sát mới"), [data-testid="btn-new-survey"]').first()[22m
+
+⏭  6.07 SKIP — Thêm câu hỏi Single choice → form với 2 option mặc định | Visual/E2E — form layout
+❌ 6.08 FAIL — Thêm option câu hỏi | locator.click: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('button:has-text("Tạo khảo sát mới"), [data-testid="btn-new-survey"]').first()[22m
+
+❌ 6.09 FAIL — Xóa option minimum 2 | locator.click: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('button:has-text("Tạo khảo sát mới"), [data-testid="btn-new-survey"]').first()[22m
+
+⏭  6.10 SKIP — Multiple choice → checkbox trong preview | Visual/E2E — input type check
+⏭  6.11 SKIP — Văn bản tự do → không có option list | Visual/E2E — form layout
+⏭  6.12 SKIP — Câu hỏi Matrix → modal bảng hàng/cột | Visual/E2E — modal layout
+❌ 6.13 FAIL — Matrix thêm hàng | locator.click: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('button:has-text("Tạo khảo sát mới"), [data-testid="btn-new-survey"]').first()[22m
+
+❌ 6.14 FAIL — Matrix thêm cột | locator.click: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('button:has-text("Tạo khảo sát mới"), [data-testid="btn-new-survey"]').first()[22m
+
+❌ 6.15 FAIL — Matrix xác nhận | locator.click: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('button:has-text("Tạo khảo sát mới"), [data-testid="btn-new-survey"]').first()[22m
+
+❌ 6.16 FAIL — Toggle bắt buộc câu hỏi | locator.click: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('button:has-text("Tạo khảo sát mới"), [data-testid="btn-new-survey"]').first()[22m
+
+❌ 6.17 FAIL — Drag-drop reorder câu hỏi | locator.click: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('button:has-text("Tạo khảo sát mới"), [data-testid="btn-new-survey"]').first()[22m
+
+❌ 6.18 FAIL — Xóa câu hỏi | locator.click: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('button:has-text("Tạo khảo sát mới"), [data-testid="btn-new-survey"]').first()[22m
+
+❌ 6.19 FAIL — Lưu nháp survey | locator.click: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('button:has-text("Tạo khảo sát mới"), [data-testid="btn-new-survey"]').first()[22m
+
+❌ 6.20 FAIL — Validation tiêu đề lưu nháp | locator.click: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('button:has-text("Tạo khảo sát mới"), [data-testid="btn-new-survey"]').first()[22m
+
+❌ 6.21 FAIL — Phát hành survey | locator.click: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('button:has-text("Tạo khảo sát mới"), [data-testid="btn-new-survey"]').first()[22m
+
+⏭  6.22 SKIP — Click xem trước khảo sát → modal read-only | Visual/E2E — modal read-only layout
+⏭  6.23 SKIP — Preview câu hỏi render đúng loại | Visual/E2E — input type render
+⏭  6.24 SKIP — Preview input disabled | Không tìm thấy modal preview để test
+⏭  6.25 SKIP — Đóng preview survey | Không mở được modal preview để test
+
+════════════════════════════════════════════════════════════
+📊 SUMMARY: PASS=0 FAIL=13 SKIP=12 TOTAL=25
+════════════════════════════════════════════════════════════
+
+__RESULTS_JSON__
+[
+  {
+    "id": "6.01",
+    "name": "Danh sách khảo sát hiển thị với badge trạng thái",
+    "status": "SKIP",
+    "note": "Visual/E2E — layout danh sách"
+  },
+  {
+    "id": "6.02",
+    "name": "Badge màu theo trạng thái khảo sát",
+    "status": "SKIP",
+    "note": "Visual/E2E — màu sắc badge"
+  },
+  {
+    "id": "6.03",
+    "name": "Click \"Tạo khảo sát mới\" → builder mở",
+    "status": "SKIP",
+    "note": "Visual/E2E — builder layout"
+  },
+  {
+    "id": "6.04",
+    "name": "Click \"Thêm nhóm câu hỏi\" → modal mở",
+    "status": "SKIP",
+    "note": "Visual/E2E — modal layout"
+  },
+  {
+    "id": "6.05",
+    "name": "Validation nhóm câu hỏi trống",
+    "status": "FAIL",
+    "note": "locator.click: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('button:has-text(\"Tạo khảo sát mới\"), [data-testid=\"btn-new-survey\"]').first()\u001b[22m\n"
+  },
+  {
+    "id": "6.06",
+    "name": "Thêm nhóm câu hỏi hợp lệ",
+    "status": "FAIL",
+    "note": "locator.click: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('button:has-text(\"Tạo khảo sát mới\"), [data-testid=\"btn-new-survey\"]').first()\u001b[22m\n"
+  },
+  {
+    "id": "6.07",
+    "name": "Thêm câu hỏi Single choice → form với 2 option mặc định",
+    "status": "SKIP",
+    "note": "Visual/E2E — form layout"
+  },
+  {
+    "id": "6.08",
+    "name": "Thêm option câu hỏi",
+    "status": "FAIL",
+    "note": "locator.click: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('button:has-text(\"Tạo khảo sát mới\"), [data-testid=\"btn-new-survey\"]').first()\u001b[22m\n"
+  },
+  {
+    "id": "6.09",
+    "name": "Xóa option minimum 2",
+    "status": "FAIL",
+    "note": "locator.click: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('button:has-text(\"Tạo khảo sát mới\"), [data-testid=\"btn-new-survey\"]').first()\u001b[22m\n"
+  },
+  {
+    "id": "6.10",
+    "name": "Multiple choice → checkbox trong preview",
+    "status": "SKIP",
+    "note": "Visual/E2E — input type check"
+  },
+  {
+    "id": "6.11",
+    "name": "Văn bản tự do → không có option list",
+    "status": "SKIP",
+    "note": "Visual/E2E — form layout"
+  },
+  {
+    "id": "6.12",
+    "name": "Câu hỏi Matrix → modal bảng hàng/cột",
+    "status": "SKIP",
+    "note": "Visual/E2E — modal layout"
+  },
+  {
+    "id": "6.13",
+    "name": "Matrix thêm hàng",
+    "status": "FAIL",
+    "note": "locator.click: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('button:has-text(\"Tạo khảo sát mới\"), [data-testid=\"btn-new-survey\"]').first()\u001b[22m\n"
+  },
+  {
+    "id": "6.14",
+    "name": "Matrix thêm cột",
+    "status": "FAIL",
+    "note": "locator.click: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('button:has-text(\"Tạo khảo sát mới\"), [data-testid=\"btn-new-survey\"]').first()\u001b[22m\n"
+  },
+  {
+    "id": "6.15",
+    "name": "Matrix xác nhận",
+    "status": "FAIL",
+    "note": "locator.click: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('button:has-text(\"Tạo khảo sát mới\"), [data-testid=\"btn-new-survey\"]').first()\u001b[22m\n"
+  },
+  {
+    "id": "6.16",
+    "name": "Toggle bắt buộc câu hỏi",
+    "status": "FAIL",
+    "note": "locator.click: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('button:has-text(\"Tạo khảo sát mới\"), [data-testid=\"btn-new-survey\"]').first()\u001b[22m\n"
+  },
+  {
+    "id": "6.17",
+    "name": "Drag-drop reorder câu hỏi",
+    "status": "FAIL",
+    "note": "locator.click: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('button:has-text(\"Tạo khảo sát mới\"), [data-testid=\"btn-new-survey\"]').first()\u001b[22m\n"
+  },
+  {
+    "id": "6.18",
+    "name": "Xóa câu hỏi",
+    "status": "FAIL",
+    "note": "locator.click: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('button:has-text(\"Tạo khảo sát mới\"), [data-testid=\"btn-new-survey\"]').first()\u001b[22m\n"
+  },
+  {
+    "id": "6.19",
+    "name": "Lưu nháp survey",
+    "status": "FAIL",
+    "note": "locator.click: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('button:has-text(\"Tạo khảo sát mới\"), [data-testid=\"btn-new-survey\"]').first()\u001b[22m\n"
+  },
+  {
+    "id": "6.20",
+    "name": "Validation tiêu đề lưu nháp",
+    "status": "FAIL",
+    "note": "locator.click: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('button:has-text(\"Tạo khảo sát mới\"), [data-testid=\"btn-new-survey\"]').first()\u001b[22m\n"
+  },
+  {
+    "id": "6.21",
+    "name": "Phát hành survey",
+    "status": "FAIL",
+    "note": "locator.click: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('button:has-text(\"Tạo khảo sát mới\"), [data-testid=\"btn-new-survey\"]').first()\u001b[22m\n"
+  },
+  {
+    "id": "6.22",
+    "name": "Click xem trước khảo sát → modal read-only",
+    "status": "SKIP",
+    "note": "Visual/E2E — modal read-only layout"
+  },
+  {
+    "id": "6.23",
+    "name": "Preview câu hỏi render đúng loại",
+    "status": "SKIP",
+    "note": "Visual/E2E — input type render"
+  },
+  {
+    "id": "6.24",
+    "name": "Preview input disabled",
+    "status": "SKIP",
+    "note": "Không tìm thấy modal preview để test"
+  },
+  {
+    "id": "6.25",
+    "name": "Đóng preview survey",
+    "status": "SKIP",
+    "note": "Không mở được modal preview để test"
+  }
+]
+
+=== Đang chạy: session7_05_quan_ly_noi_dung.mjs ===
+🚀 QH Test Runner — WF-05 Session 7: Báo cáo kết quả khảo sát
+📍 Target: http://localhost:3000
+════════════════════════════════════════════════════════════
+
+═══ Section 7: Báo cáo kết quả khảo sát ═══
+⏭  7.01 SKIP — Mở trang báo cáo → thống kê tổng hợp | Visual/E2E — layout trang báo cáo
+⏭  7.02 SKIP — Bảng danh sách tham gia với cột và badge màu | Visual/E2E — bảng và màu badge
+⏭  7.03 SKIP — Phân trang > 20 người | Pagination không hiển thị trong DOM
+⏭  7.04 SKIP — Biểu đồ câu hỏi lựa chọn render | Visual/E2E — chart render SVG/Canvas
+✅ 7.05 PASS — Không có dữ liệu → empty-state, không lỗi JS | emptyState=false jsErrors=0
+⏭  7.06 SKIP — Hover vào biểu đồ → tooltip hiển thị | Visual/E2E — tooltip hover
+⏭  7.07 SKIP — Câu hỏi text tự do → danh sách text | Visual/E2E — layout text responses
+❌ 7.08 FAIL — Xuất XLSX header | locator.click: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('button:has-text("Xuất XLSX"), [data-testid="btn-export-xlsx"]').first()[22m
+
+❌ 7.09 FAIL — Export spinner/disabled state | locator.click: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('button:has-text("Xuất XLSX"), [data-testid="btn-export-xlsx"]').first()[22m
+
+❌ 7.10 FAIL — Export API 500 error | locator.click: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('button:has-text("Xuất XLSX"), [data-testid="btn-export-xlsx"]').first()[22m
+
+❌ 7.11 FAIL — Lọc kết quả theo thời gian | locator.press: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('input[name*="to"], input[placeholder*="Đến ngày"], [data-testid="filter-to"]').first()[22m
+
+❌ 7.12 FAIL — Tìm kiếm danh sách tham gia | locator.fill: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('input[placeholder*="Tìm kiếm"], input[placeholder*="tên học sinh"], [data-testid="participant-search"]').first()[22m
+
+
+════════════════════════════════════════════════════════════
+📊 SUMMARY: PASS=1 FAIL=5 SKIP=6 TOTAL=12
+════════════════════════════════════════════════════════════
+
+__RESULTS_JSON__
+[
+  {
+    "id": "7.01",
+    "name": "Mở trang báo cáo → thống kê tổng hợp",
+    "status": "SKIP",
+    "note": "Visual/E2E — layout trang báo cáo"
+  },
+  {
+    "id": "7.02",
+    "name": "Bảng danh sách tham gia với cột và badge màu",
+    "status": "SKIP",
+    "note": "Visual/E2E — bảng và màu badge"
+  },
+  {
+    "id": "7.03",
+    "name": "Phân trang > 20 người",
+    "status": "SKIP",
+    "note": "Pagination không hiển thị trong DOM"
+  },
+  {
+    "id": "7.04",
+    "name": "Biểu đồ câu hỏi lựa chọn render",
+    "status": "SKIP",
+    "note": "Visual/E2E — chart render SVG/Canvas"
+  },
+  {
+    "id": "7.05",
+    "name": "Không có dữ liệu → empty-state, không lỗi JS",
+    "status": "PASS",
+    "note": "emptyState=false jsErrors=0"
+  },
+  {
+    "id": "7.06",
+    "name": "Hover vào biểu đồ → tooltip hiển thị",
+    "status": "SKIP",
+    "note": "Visual/E2E — tooltip hover"
+  },
+  {
+    "id": "7.07",
+    "name": "Câu hỏi text tự do → danh sách text",
+    "status": "SKIP",
+    "note": "Visual/E2E — layout text responses"
+  },
+  {
+    "id": "7.08",
+    "name": "Xuất XLSX header",
+    "status": "FAIL",
+    "note": "locator.click: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('button:has-text(\"Xuất XLSX\"), [data-testid=\"btn-export-xlsx\"]').first()\u001b[22m\n"
+  },
+  {
+    "id": "7.09",
+    "name": "Export spinner/disabled state",
+    "status": "FAIL",
+    "note": "locator.click: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('button:has-text(\"Xuất XLSX\"), [data-testid=\"btn-export-xlsx\"]').first()\u001b[22m\n"
+  },
+  {
+    "id": "7.10",
+    "name": "Export API 500 error",
+    "status": "FAIL",
+    "note": "locator.click: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('button:has-text(\"Xuất XLSX\"), [data-testid=\"btn-export-xlsx\"]').first()\u001b[22m\n"
+  },
+  {
+    "id": "7.11",
+    "name": "Lọc kết quả theo thời gian",
+    "status": "FAIL",
+    "note": "locator.press: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('input[name*=\"to\"], input[placeholder*=\"Đến ngày\"], [data-testid=\"filter-to\"]').first()\u001b[22m\n"
+  },
+  {
+    "id": "7.12",
+    "name": "Tìm kiếm danh sách tham gia",
+    "status": "FAIL",
+    "note": "locator.fill: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('input[placeholder*=\"Tìm kiếm\"], input[placeholder*=\"tên học sinh\"], [data-testid=\"participant-search\"]').first()\u001b[22m\n"
+  }
+]
+

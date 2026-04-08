@@ -1,0 +1,1565 @@
+     1→'use client'
+     2→
+     3→import { useState, useRef, useEffect, useCallback } from 'react'
+     4→import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+     5→import { Button } from '@/components/ui/button'
+     6→import { Input } from '@/components/ui/input'
+     7→import { Label } from '@/components/ui/label'
+     8→import { Badge } from '@/components/ui/badge'
+     9→import { Switch } from '@/components/ui/switch'
+    10→import { Separator } from '@/components/ui/separator'
+    11→import { Textarea } from '@/components/ui/textarea'
+    12→import { Progress } from '@/components/ui/progress'
+    13→import { Checkbox } from '@/components/ui/checkbox'
+    14→import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
+    15→import {
+    16→  Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
+    17→} from '@/components/ui/select'
+    18→import {
+    19→  Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter,
+    20→} from '@/components/ui/dialog'
+    21→import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+    22→import { DataTable } from '@/components/patterns/data-table'
+    23→import { KPICard } from '@/components/shared'
+    24→import {
+    25→  LineChart, Line, XAxis, YAxis, CartesianGrid,
+    26→  Tooltip as RechartsTooltip, ResponsiveContainer,
+    27→} from 'recharts'
+    28→import { toast } from 'sonner'
+    29→import { cn } from '@/lib/utils'
+    30→import {
+    31→  Settings, Shield, Plug, Key, FileText, Activity,
+    32→  ToggleRight, Save, RefreshCw, AlertCircle, Copy,
+    33→  Search, Download, Eye, Trash2, Ban, Plus, Info,
+    34→  AlertTriangle, XCircle, CheckCircle, Server, Database,
+    35→  HardDrive, Cpu, Camera, Mail, MessageSquare, Globe,
+    36→  Lock, Clock, Wifi, WifiOff, CircleDot, Zap,
+    37→  Smartphone, Monitor, Users,
+    38→} from 'lucide-react'
+    39→import type { ColumnDef } from '@tanstack/react-table'
+    40→
+    41→// Helper for base-ui Select onValueChange which passes (string | null)
+    42→const selectHandler = (setter: (v: string) => void) => (val: string | null) => {
+    43→  if (val) setter(val)
+    44→}
+    45→
+    46→// ============================================================
+    47→// TAB 1: General Settings
+    48→// ============================================================
+    49→
+    50→interface GeneralFormValues {
+    51→  schoolName: string
+    52→  address: string
+    53→  email: string
+    54→  phone: string
+    55→  website: string
+    56→  logoUrl: string
+    57→  academicYear: string
+    58→  semester: string
+    59→  semesterStart: string
+    60→  semesterEnd: string
+    61→  darkMode: boolean
+    62→  language: string
+    63→  timezone: string
+    64→}
+    65→
+    66→const initialGeneralValues: GeneralFormValues = {
+    67→  schoolName: 'THPT Quốc Học Huế',
+    68→  address: '12 Lê Lợi, TP. Huế, Thừa Thiên Huế',
+    69→  email: 'contact@quochoc.edu.vn',
+    70→  phone: '0234 3822 234',
+    71→  website: 'https://quochoc.edu.vn',
+    72→  logoUrl: '/images/logo-qh.png',
+    73→  academicYear: '2024-2025',
+    74→  semester: 'HK1',
+    75→  semesterStart: '2024-09-05',
+    76→  semesterEnd: '2025-01-15',
+    77→  darkMode: false,
+    78→  language: 'vi',
+    79→  timezone: 'Asia/Ho_Chi_Minh',
+    80→}
+    81→
+    82→function GeneralSettings() {
+    83→  const [values, setValues] = useState<GeneralFormValues>({ ...initialGeneralValues })
+    84→  const initialRef = useRef<GeneralFormValues>({ ...initialGeneralValues })
+    85→  const [saving, setSaving] = useState(false)
+    86→
+    87→  const isDirty = JSON.stringify(values) !== JSON.stringify(initialRef.current)
+    88→
+    89→  const update = <K extends keyof GeneralFormValues>(key: K, val: GeneralFormValues[K]) => {
+    90→    setValues(prev => ({ ...prev, [key]: val }))
+    91→  }
+    92→
+    93→  const handleSave = async () => {
+    94→    setSaving(true)
+    95→    await new Promise(r => setTimeout(r, 800))
+    96→    initialRef.current = { ...values }
+    97→    setSaving(false)
+    98→    toast.success('Đã lưu cài đặt chung!')
+    99→  }
+   100→
+   101→  const handleReset = () => {
+   102→    setValues({ ...initialRef.current })
+   103→  }
+   104→
+   105→  return (
+   106→    <div className="max-w-3xl space-y-6">
+   107→      {isDirty && (
+   108→        <div className="sticky top-0 z-20 bg-yellow-50 dark:bg-yellow-950 border border-yellow-200 dark:border-yellow-800 rounded-lg px-4 py-2.5 flex items-center gap-2 text-sm text-yellow-800 dark:text-yellow-200">
+   109→          <AlertCircle className="h-4 w-4 shrink-0" />
+   110→          <span className="font-medium">Có thay đổi chưa lưu</span>
+   111→        </div>
+   112→      )}
+   113→
+   114→      {/* Card: Thông tin trường */}
+   115→      <Card>
+   116→        <CardHeader>
+   117→          <CardTitle className="text-base flex items-center gap-2">
+   118→            <Settings className="h-5 w-5 text-primary" /> Thông tin trường
+   119→          </CardTitle>
+   120→        </CardHeader>
+   121→        <CardContent className="space-y-4">
+   122→          <div className="space-y-1.5">
+   123→            <Label>Tên trường</Label>
+   124→            <Input value={values.schoolName} onChange={e => update('schoolName', e.target.value)} />
+   125→          </div>
+   126→          <div className="space-y-1.5">
+   127→            <Label>Địa chỉ</Label>
+   128→            <Input value={values.address} onChange={e => update('address', e.target.value)} />
+   129→          </div>
+   130→          <div className="grid grid-cols-2 gap-4">
+   131→            <div className="space-y-1.5">
+   132→              <Label>Email</Label>
+   133→              <Input value={values.email} onChange={e => update('email', e.target.value)} />
+   134→            </div>
+   135→            <div className="space-y-1.5">
+   136→              <Label>Số điện thoại</Label>
+   137→              <Input value={values.phone} onChange={e => update('phone', e.target.value)} />
+   138→            </div>
+   139→          </div>
+   140→          <div className="grid grid-cols-2 gap-4">
+   141→            <div className="space-y-1.5">
+   142→              <Label>Website</Label>
+   143→              <Input value={values.website} onChange={e => update('website', e.target.value)} />
+   144→            </div>
+   145→            <div className="space-y-1.5">
+   146→              <Label>Logo URL</Label>
+   147→              <Input value={values.logoUrl} onChange={e => update('logoUrl', e.target.value)} />
+   148→            </div>
+   149→          </div>
+   150→        </CardContent>
+   151→      </Card>
+   152→
+   153→      {/* Card: Học vụ */}
+   154→      <Card>
+   155→        <CardHeader>
+   156→          <CardTitle className="text-base">Học vụ</CardTitle>
+   157→        </CardHeader>
+   158→        <CardContent className="space-y-4">
+   159→          <div className="grid grid-cols-2 gap-4">
+   160→            <div className="space-y-1.5">
+   161→              <Label>Năm học hiện tại</Label>
+   162→              <Select value={values.academicYear} onValueChange={selectHandler(v => update('academicYear', v))}>
+   163→                <SelectTrigger><SelectValue /></SelectTrigger>
+   164→                <SelectContent>
+   165→                  <SelectItem value="2023-2024">2023-2024</SelectItem>
+   166→                  <SelectItem value="2024-2025">2024-2025</SelectItem>
+   167→                  <SelectItem value="2025-2026">2025-2026</SelectItem>
+   168→                </SelectContent>
+   169→              </Select>
+   170→            </div>
+   171→            <div className="space-y-1.5">
+   172→              <Label>Học kỳ hiện tại</Label>
+   173→              <Select value={values.semester} onValueChange={selectHandler(v => update('semester', v))}>
+   174→                <SelectTrigger><SelectValue /></SelectTrigger>
+   175→                <SelectContent>
+   176→                  <SelectItem value="HK1">Học kỳ 1</SelectItem>
+   177→                  <SelectItem value="HK2">Học kỳ 2</SelectItem>
+   178→                </SelectContent>
+   179→              </Select>
+   180→            </div>
+   181→          </div>
+   182→          <div className="grid grid-cols-2 gap-4">
+   183→            <div className="space-y-1.5">
+   184→              <Label>Ngày bắt đầu HK</Label>
+   185→              <Input type="date" value={values.semesterStart} onChange={e => update('semesterStart', e.target.value)} />
+   186→            </div>
+   187→            <div className="space-y-1.5">
+   188→              <Label>Ngày kết thúc HK</Label>
+   189→              <Input type="date" value={values.semesterEnd} onChange={e => update('semesterEnd', e.target.value)} />
+   190→            </div>
+   191→          </div>
+   192→        </CardContent>
+   193→      </Card>
+   194→
+   195→      {/* Card: Giao diện */}
+   196→      <Card>
+   197→        <CardHeader>
+   198→          <CardTitle className="text-base">Giao diện</CardTitle>
+   199→        </CardHeader>
+   200→        <CardContent className="space-y-4">
+   201→          <div className="flex items-center justify-between">
+   202→            <div>
+   203→              <p className="text-sm font-medium">Dark mode</p>
+   204→              <p className="text-xs text-muted-foreground">Bật chế độ tối cho giao diện</p>
+   205→            </div>
+   206→            <Switch checked={values.darkMode} onCheckedChange={v => update('darkMode', v)} />
+   207→          </div>
+   208→          <Separator />
+   209→          <div className="grid grid-cols-2 gap-4">
+   210→            <div className="space-y-1.5">
+   211→              <Label>Ngôn ngữ</Label>
+   212→              <Select value={values.language} onValueChange={selectHandler(v => update('language', v))}>
+   213→                <SelectTrigger><SelectValue /></SelectTrigger>
+   214→                <SelectContent>
+   215→                  <SelectItem value="vi">Tiếng Việt</SelectItem>
+   216→                  <SelectItem value="en">English</SelectItem>
+   217→                </SelectContent>
+   218→              </Select>
+   219→            </div>
+   220→            <div className="space-y-1.5">
+   221→              <Label>Múi giờ</Label>
+   222→              <Select value={values.timezone} onValueChange={selectHandler(v => update('timezone', v))}>
+   223→                <SelectTrigger><SelectValue /></SelectTrigger>
+   224→                <SelectContent>
+   225→                  <SelectItem value="Asia/Ho_Chi_Minh">Asia/Ho_Chi_Minh (UTC+7)</SelectItem>
+   226→                  <SelectItem value="Asia/Bangkok">Asia/Bangkok (UTC+7)</SelectItem>
+   227→                  <SelectItem value="Asia/Tokyo">Asia/Tokyo (UTC+9)</SelectItem>
+   228→                </SelectContent>
+   229→              </Select>
+   230→            </div>
+   231→          </div>
+   232→        </CardContent>
+   233→      </Card>
+   234→
+   235→      <div className="flex gap-3">
+   236→        <Button variant="outline" onClick={handleReset} disabled={!isDirty} className="cursor-pointer">
+   237→          <RefreshCw className="h-4 w-4 mr-2" /> Đặt lại
+   238→        </Button>
+   239→        <Button onClick={handleSave} disabled={!isDirty || saving} className="cursor-pointer">
+   240→          <Save className="h-4 w-4 mr-2" /> {saving ? 'Đang lưu...' : 'Lưu thay đổi'}
+   241→        </Button>
+   242→      </div>
+   243→    </div>
+   244→  )
+   245→}
+   246→
+   247→// ============================================================
+   248→// TAB 2: Security Settings
+   249→// ============================================================
+   250→
+   251→function SecuritySettings() {
+   252→  const [minLength, setMinLength] = useState(8)
+   253→  const [requireUpper, setRequireUpper] = useState(true)
+   254→  const [requireLower, setRequireLower] = useState(true)
+   255→  const [requireNumber, setRequireNumber] = useState(true)
+   256→  const [requireSpecial, setRequireSpecial] = useState(false)
+   257→  const [passwordExpiry, setPasswordExpiry] = useState(90)
+   258→  const [maxLoginAttempts, setMaxLoginAttempts] = useState(5)
+   259→
+   260→  const [twoFaEnabled, setTwoFaEnabled] = useState(false)
+   261→  const [twoFaScope, setTwoFaScope] = useState('admin')
+   262→  const [twoFaApp, setTwoFaApp] = useState(true)
+   263→  const [twoFaSms, setTwoFaSms] = useState(false)
+   264→  const [twoFaEmail, setTwoFaEmail] = useState(true)
+   265→
+   266→  const [sessionTimeout, setSessionTimeout] = useState(30)
+   267→  const [rememberMe, setRememberMe] = useState(true)
+   268→  const [rememberMaxDays, setRememberMaxDays] = useState(30)
+   269→  const [ipWhitelist, setIpWhitelist] = useState('192.168.1.0/24\n10.0.0.0/8')
+   270→  const [ipError, setIpError] = useState('')
+   271→
+   272→  const [saving, setSaving] = useState(false)
+   273→
+   274→  const validateIps = (text: string) => {
+   275→    if (!text.trim()) { setIpError(''); return true }
+   276→    const lines = text.trim().split('\n').filter(l => l.trim())
+   277→    const ipRegex = /^(\d{1,3}\.){3}\d{1,3}(\/\d{1,2})?$/
+   278→    const invalid = lines.filter(l => !ipRegex.test(l.trim()))
+   279→    if (invalid.length > 0) {
+   280→      setIpError(`IP không hợp lệ: ${invalid.join(', ')}`)
+   281→      return false
+   282→    }
+   283→    setIpError('')
+   284→    return true
+   285→  }
+   286→
+   287→  const handleSave = async () => {
+   288→    if (!validateIps(ipWhitelist)) return
+   289→    setSaving(true)
+   290→    await new Promise(r => setTimeout(r, 800))
+   291→    setSaving(false)
+   292→    toast.success('Đã lưu cài đặt bảo mật!')
+   293→  }
+   294→
+   295→  return (
+   296→    <div className="max-w-3xl space-y-6">
+   297→      {/* Chính sách mật khẩu */}
+   298→      <Card>
+   299→        <CardHeader>
+   300→          <CardTitle className="text-base flex items-center gap-2">
+   301→            <Lock className="h-5 w-5 text-primary" /> Chính sách mật khẩu
+   302→          </CardTitle>
+   303→        </CardHeader>
+   304→        <CardContent className="space-y-4">
+   305→          <div className="grid grid-cols-2 gap-4">
+   306→            <div className="space-y-1.5">
+   307→              <Label>Độ dài tối thiểu</Label>
+   308→              <Input
+   309→                type="number" min={6} max={32} value={minLength}
+   310→                onChange={e => setMinLength(Math.max(6, Math.min(32, Number(e.target.value))))}
+   311→              />
+   312→            </div>
+   313→            <div className="space-y-1.5">
+   314→              <Label>Thời hạn đổi mật khẩu (ngày)</Label>
+   315→              <Input
+   316→                type="number" min={0} value={passwordExpiry}
+   317→                onChange={e => setPasswordExpiry(Number(e.target.value))}
+   318→              />
+   319→              <p className="text-xs text-muted-foreground">0 = không bắt buộc</p>
+   320→            </div>
+   321→          </div>
+   322→          <div className="space-y-2">
+   323→            <Label>Yêu cầu ký tự</Label>
+   324→            <div className="grid grid-cols-2 gap-2">
+   325→              {[
+   326→                { label: 'Chữ hoa (A-Z)', checked: requireUpper, set: setRequireUpper },
+   327→                { label: 'Chữ thường (a-z)', checked: requireLower, set: setRequireLower },
+   328→                { label: 'Số (0-9)', checked: requireNumber, set: setRequireNumber },
+   329→                { label: 'Ký tự đặc biệt (!@#$)', checked: requireSpecial, set: setRequireSpecial },
+   330→              ].map(item => (
+   331→                <label key={item.label} className="flex items-center gap-2 text-sm cursor-pointer">
+   332→                  <Checkbox checked={item.checked} onCheckedChange={v => item.set(v === true)} />
+   333→                  {item.label}
+   334→                </label>
+   335→              ))}
+   336→            </div>
+   337→          </div>
+   338→          <div className="space-y-1.5">
+   339→            <Label>Số lần đăng nhập sai tối đa</Label>
+   340→            <Input
+   341→              type="number" min={1} value={maxLoginAttempts}
+   342→              onChange={e => setMaxLoginAttempts(Number(e.target.value))}
+   343→              className="max-w-[200px]"
+   344→            />
+   345→          </div>
+   346→        </CardContent>
+   347→      </Card>
+   348→
+   349→      {/* Xác thực 2 yếu tố */}
+   350→      <Card>
+   351→        <CardHeader>
+   352→          <CardTitle className="text-base flex items-center gap-2">
+   353→            <Shield className="h-5 w-5 text-primary" /> Xác thực 2 yếu tố (2FA)
+   354→          </CardTitle>
+   355→        </CardHeader>
+   356→        <CardContent className="space-y-4">
+   357→          <div className="flex items-center justify-between">
+   358→            <div>
+   359→              <p className="text-sm font-medium">Bật 2FA cho toàn hệ thống</p>
+   360→              <p className="text-xs text-muted-foreground">Yêu cầu xác thực bổ sung khi đăng nhập</p>
+   361→            </div>
+   362→            <Switch checked={twoFaEnabled} onCheckedChange={setTwoFaEnabled} />
+   363→          </div>
+   364→          {twoFaEnabled && (
+   365→            <>
+   366→              <Separator />
+   367→              <div className="space-y-2">
+   368→                <Label>Phạm vi áp dụng</Label>
+   369→                <RadioGroup value={twoFaScope} onValueChange={selectHandler(setTwoFaScope)}>
+   370→                  {[
+   371→                    { value: 'admin', label: 'Bắt buộc cho Admin' },
+   372→                    { value: 'all', label: 'Bắt buộc tất cả' },
+   373→                    { value: 'optional', label: 'Tùy chọn (người dùng tự bật)' },
+   374→                  ].map(opt => (
+   375→                    <label key={opt.value} className="flex items-center gap-2 text-sm cursor-pointer">
+   376→                      <RadioGroupItem value={opt.value} />
+   377→                      {opt.label}
+   378→                    </label>
+   379→                  ))}
+   380→                </RadioGroup>
+   381→              </div>
+   382→              <div className="space-y-2">
+   383→                <Label>Phương thức 2FA</Label>
+   384→                <div className="space-y-2">
+   385→                  {[
+   386→                    { label: 'Ứng dụng Authenticator (TOTP)', checked: twoFaApp, set: setTwoFaApp },
+   387→                    { label: 'SMS', checked: twoFaSms, set: setTwoFaSms },
+   388→                    { label: 'Email', checked: twoFaEmail, set: setTwoFaEmail },
+   389→                  ].map(item => (
+   390→                    <label key={item.label} className="flex items-center gap-2 text-sm cursor-pointer">
+   391→                      <Checkbox checked={item.checked} onCheckedChange={v => item.set(v === true)} />
+   392→                      {item.label}
+   393→                    </label>
+   394→                  ))}
+   395→                </div>
+   396→              </div>
+   397→            </>
+   398→          )}
+   399→        </CardContent>
+   400→      </Card>
+   401→
+   402→      {/* Phiên đăng nhập */}
+   403→      <Card>
+   404→        <CardHeader>
+   405→          <CardTitle className="text-base flex items-center gap-2">
+   406→            <Clock className="h-5 w-5 text-primary" /> Phiên đăng nhập
+   407→          </CardTitle>
+   408→        </CardHeader>
+   409→        <CardContent className="space-y-4">
+   410→          <div className="space-y-1.5">
+   411→            <Label>Session timeout (phút)</Label>
+   412→            <Input
+   413→              type="number" min={0} value={sessionTimeout}
+   414→              onChange={e => setSessionTimeout(Number(e.target.value))}
+   415→              className="max-w-[200px]"
+   416→            />
+   417→            <p className="text-xs text-muted-foreground">0 = không timeout</p>
+   418→          </div>
+   419→          <div className="flex items-center justify-between">
+   420→            <div>
+   421→              <p className="text-sm font-medium">Remember me</p>
+   422→              <p className="text-xs text-muted-foreground">Cho phép ghi nhớ đăng nhập</p>
+   423→            </div>
+   424→            <Switch checked={rememberMe} onCheckedChange={setRememberMe} />
+   425→          </div>
+   426→          {rememberMe && (
+   427→            <div className="space-y-1.5">
+   428→              <Label>Thời gian ghi nhớ tối đa (ngày)</Label>
+   429→              <Input
+   430→                type="number" min={1} value={rememberMaxDays}
+   431→                onChange={e => setRememberMaxDays(Number(e.target.value))}
+   432→                className="max-w-[200px]"
+   433→              />
+   434→            </div>
+   435→          )}
+   436→          <Separator />
+   437→          <div className="space-y-1.5">
+   438→            <Label>IP Whitelist</Label>
+   439→            <Textarea
+   440→              value={ipWhitelist}
+   441→              onChange={e => { setIpWhitelist(e.target.value); validateIps(e.target.value) }}
+   442→              rows={4}
+   443→              placeholder="Mỗi IP/CIDR một dòng&#10;192.168.1.0/24&#10;10.0.0.0/8"
+   444→            />
+   445→            {ipError && <p className="text-xs text-red-500">{ipError}</p>}
+   446→            <p className="text-xs text-muted-foreground">Mỗi IP hoặc CIDR trên một dòng. Để trống = cho phép tất cả.</p>
+   447→          </div>
+   448→        </CardContent>
+   449→      </Card>
+   450→
+   451→      <Button onClick={handleSave} disabled={saving} className="cursor-pointer">
+   452→        <Save className="h-4 w-4 mr-2" /> {saving ? 'Đang lưu...' : 'Lưu cài đặt bảo mật'}
+   453→      </Button>
+   454→    </div>
+   455→  )
+   456→}
+   457→
+   458→// ============================================================
+   459→// TAB 3: Integration Section
+   460→// ============================================================
+   461→
+   462→function SSOSection() {
+   463→  const [googleEnabled, setGoogleEnabled] = useState(true)
+   464→  const [googleClientId, setGoogleClientId] = useState('quochoc-google-client-id')
+   465→  const [googleSecret, setGoogleSecret] = useState('••••••••••••')
+   466→  const [googleDomain, setGoogleDomain] = useState('quochoc.edu.vn')
+   467→
+   468→  const [msEnabled, setMsEnabled] = useState(false)
+   469→  const [msClientId, setMsClientId] = useState('')
+   470→  const [msSecret, setMsSecret] = useState('')
+   471→  const [msTenant, setMsTenant] = useState('')
+   472→
+   473→  const [ldapHost, setLdapHost] = useState('ldap.quochoc.local')
+   474→  const [ldapPort, setLdapPort] = useState('389')
+   475→  const [ldapBaseDn, setLdapBaseDn] = useState('dc=quochoc,dc=local')
+   476→  const [ldapBindDn, setLdapBindDn] = useState('cn=admin,dc=quochoc,dc=local')
+   477→  const [ldapPassword, setLdapPassword] = useState('••••••••')
+   478→
+   479→  const redirectUri = 'https://quochoc.edu.vn/api/auth/callback'
+   480→
+   481→  const testConnection = async (provider: string) => {
+   482→    const toastId = toast.loading(`Đang kiểm tra kết nối ${provider}...`)
+   483→    await new Promise(r => setTimeout(r, 2000))
+   484→    if (provider === 'LDAP/AD') {
+   485→      toast.error(`Không thể kết nối ${provider}. Kiểm tra lại thông tin.`, { id: toastId })
+   486→    } else {
+   487→      toast.success(`Kết nối ${provider} thành công! (124ms)`, { id: toastId })
+   488→    }
+   489→  }
+   490→
+   491→  const copyText = (text: string) => {
+   492→    navigator.clipboard.writeText(text)
+   493→    toast.success('Đã sao chép!')
+   494→  }
+   495→
+   496→  return (
+   497→    <div className="space-y-6">
+   498→      {/* Google */}
+   499→      <Card>
+   500→        <CardHeader>
+   501→          <div className="flex items-center justify-between">
+   502→            <CardTitle className="text-base flex items-center gap-2">
+   503→              <Globe className="h-5 w-5" /> Google Workspace
+   504→            </CardTitle>
+   505→            <Badge className={googleEnabled ? 'bg-green-100 text-green-700' : 'bg-muted text-muted-foreground'}>
+   506→              {googleEnabled ? 'Đã kết nối' : 'Chưa cấu hình'}
+   507→            </Badge>
+   508→          </div>
+   509→        </CardHeader>
+   510→        <CardContent className="space-y-3">
+   511→          <div className="flex items-center justify-between">
+   512→            <Label>Bật Google SSO</Label>
+   513→            <Switch checked={googleEnabled} onCheckedChange={setGoogleEnabled} />
+   514→          </div>
+   515→          {googleEnabled && (
+   516→            <>
+   517→              <div className="space-y-1.5">
+   518→                <Label>Client ID</Label>
+   519→                <Input value={googleClientId} onChange={e => setGoogleClientId(e.target.value)} />
+   520→              </div>
+   521→              <div className="space-y-1.5">
+   522→                <Label>Client Secret</Label>
+   523→                <Input type="password" value={googleSecret} onChange={e => setGoogleSecret(e.target.value)} />
+   524→              </div>
+   525→              <div className="space-y-1.5">
+   526→                <Label>Domain hint</Label>
+   527→                <Input value={googleDomain} onChange={e => setGoogleDomain(e.target.value)} />
+   528→              </div>
+   529→              <div className="space-y-1.5">
+   530→                <Label>Redirect URI</Label>
+   531→                <div className="flex gap-2">
+   532→                  <Input value={`${redirectUri}/google`} readOnly className="bg-muted" />
+   533→                  <Button variant="outline" size="icon" onClick={() => copyText(`${redirectUri}/google`)} className="cursor-pointer shrink-0">
+   534→                    <Copy className="h-4 w-4" />
+   535→                  </Button>
+   536→                </div>
+   537→              </div>
+   538→              <div className="flex gap-2">
+   539→                <Button size="sm" onClick={() => toast.success('Đã lưu cấu hình Google SSO!')} className="cursor-pointer">
+   540→                  <Save className="h-4 w-4 mr-1" /> Lưu
+   541→                </Button>
+   542→                <Button size="sm" variant="outline" onClick={() => testConnection('Google')} className="cursor-pointer">
+   543→                  <RefreshCw className="h-4 w-4 mr-1" /> Test kết nối
+   544→                </Button>
+   545→              </div>
+   546→            </>
+   547→          )}
+   548→        </CardContent>
+   549→      </Card>
+   550→
+   551→      {/* Microsoft AD */}
+   552→      <Card>
+   553→        <CardHeader>
+   554→          <div className="flex items-center justify-between">
+   555→            <CardTitle className="text-base flex items-center gap-2">
+   556→              <Monitor className="h-5 w-5" /> Microsoft AD
+   557→            </CardTitle>
+   558→            <Badge className={msEnabled ? 'bg-green-100 text-green-700' : 'bg-muted text-muted-foreground'}>
+   559→              {msEnabled ? 'Đã kết nối' : 'Chưa cấu hình'}
+   560→            </Badge>
+   561→          </div>
+   562→        </CardHeader>
+   563→        <CardContent className="space-y-3">
+   564→          <div className="flex items-center justify-between">
+   565→            <Label>Bật Microsoft AD SSO</Label>
+   566→            <Switch checked={msEnabled} onCheckedChange={setMsEnabled} />
+   567→          </div>
+   568→          {msEnabled && (
+   569→            <>
+   570→              <div className="space-y-1.5">
+   571→                <Label>Client ID</Label>
+   572→                <Input value={msClientId} onChange={e => setMsClientId(e.target.value)} placeholder="Nhập Client ID" />
+   573→              </div>
+   574→              <div className="space-y-1.5">
+   575→                <Label>Client Secret</Label>
+   576→                <Input type="password" value={msSecret} onChange={e => setMsSecret(e.target.value)} placeholder="Nhập Client Secret" />
+   577→              </div>
+   578→              <div className="space-y-1.5">
+   579→                <Label>Tenant ID</Label>
+   580→                <Input value={msTenant} onChange={e => setMsTenant(e.target.value)} placeholder="Nhập Tenant ID" />
+   581→              </div>
+   582→              <div className="space-y-1.5">
+   583→                <Label>Redirect URI</Label>
+   584→                <div className="flex gap-2">
+   585→                  <Input value={`${redirectUri}/microsoft`} readOnly className="bg-muted" />
+   586→                  <Button variant="outline" size="icon" onClick={() => copyText(`${redirectUri}/microsoft`)} className="cursor-pointer shrink-0">
+   587→                    <Copy className="h-4 w-4" />
+   588→                  </Button>
+   589→                </div>
+   590→              </div>
+   591→              <div className="flex gap-2">
+   592→                <Button size="sm" onClick={() => toast.success('Đã lưu cấu hình Microsoft AD!')} className="cursor-pointer">
+   593→                  <Save className="h-4 w-4 mr-1" /> Lưu
+   594→                </Button>
+   595→                <Button size="sm" variant="outline" onClick={() => testConnection('Microsoft AD')} className="cursor-pointer">
+   596→                  <RefreshCw className="h-4 w-4 mr-1" /> Test kết nối
+   597→                </Button>
+   598→              </div>
+   599→            </>
+   600→          )}
+   601→        </CardContent>
+   602→      </Card>
+   603→
+   604→      {/* LDAP/AD */}
+   605→      <Card>
+   606→        <CardHeader>
+   607→          <div className="flex items-center justify-between">
+   608→            <CardTitle className="text-base flex items-center gap-2">
+   609→              <Server className="h-5 w-5" /> LDAP/AD nội bộ
+   610→            </CardTitle>
+   611→            <Badge className="bg-muted text-muted-foreground">Chưa cấu hình</Badge>
+   612→          </div>
+   613→        </CardHeader>
+   614→        <CardContent className="space-y-3">
+   615→          <div className="grid grid-cols-2 gap-4">
+   616→            <div className="space-y-1.5">
+   617→              <Label>Host</Label>
+   618→              <Input value={ldapHost} onChange={e => setLdapHost(e.target.value)} />
+   619→            </div>
+   620→            <div className="space-y-1.5">
+   621→              <Label>Port</Label>
+   622→              <Input value={ldapPort} onChange={e => setLdapPort(e.target.value)} />
+   623→            </div>
+   624→          </div>
+   625→          <div className="space-y-1.5">
+   626→            <Label>Base DN</Label>
+   627→            <Input value={ldapBaseDn} onChange={e => setLdapBaseDn(e.target.value)} />
+   628→          </div>
+   629→          <div className="space-y-1.5">
+   630→            <Label>Bind DN</Label>
+   631→            <Input value={ldapBindDn} onChange={e => setLdapBindDn(e.target.value)} />
+   632→          </div>
+   633→          <div className="space-y-1.5">
+   634→            <Label>Password</Label>
+   635→            <Input type="password" value={ldapPassword} onChange={e => setLdapPassword(e.target.value)} />
+   636→          </div>
+   637→          <div className="flex gap-2">
+   638→            <Button size="sm" onClick={() => toast.success('Đã lưu cấu hình LDAP!')} className="cursor-pointer">
+   639→              <Save className="h-4 w-4 mr-1" /> Lưu
+   640→            </Button>
+   641→            <Button size="sm" variant="outline" onClick={() => testConnection('LDAP/AD')} className="cursor-pointer">
+   642→              <RefreshCw className="h-4 w-4 mr-1" /> Test kết nối
+   643→            </Button>
+   644→          </div>
+   645→        </CardContent>
+   646→      </Card>
+   647→    </div>
+   648→  )
+   649→}
+   650→
+   651→function EmailSmsSection() {
+   652→  const [emailProvider, setEmailProvider] = useState('smtp')
+   653→  const [smsProvider, setSmsProvider] = useState('vnpt')
+   654→
+   655→  return (
+   656→    <div className="space-y-6">
+   657→      <Card>
+   658→        <CardHeader>
+   659→          <CardTitle className="text-base flex items-center gap-2">
+   660→            <Mail className="h-5 w-5 text-primary" /> Email
+   661→          </CardTitle>
+   662→        </CardHeader>
+   663→        <CardContent className="space-y-4">
+   664→          <div className="space-y-1.5">
+   665→            <Label>Provider</Label>
+   666→            <Select value={emailProvider} onValueChange={selectHandler(setEmailProvider)}>
+   667→              <SelectTrigger><SelectValue /></SelectTrigger>
+   668→              <SelectContent>
+   669→                <SelectItem value="smtp">SMTP</SelectItem>
+   670→                <SelectItem value="sendgrid">SendGrid</SelectItem>
+   671→                <SelectItem value="mailgun">Mailgun</SelectItem>
+   672→              </SelectContent>
+   673→            </Select>
+   674→          </div>
+   675→          {emailProvider === 'smtp' && (
+   676→            <div className="grid grid-cols-2 gap-4">
+   677→              <div className="space-y-1.5"><Label>SMTP Host</Label><Input defaultValue="smtp.gmail.com" /></div>
+   678→              <div className="space-y-1.5"><Label>Port</Label><Input defaultValue="587" /></div>
+   679→              <div className="space-y-1.5"><Label>Username</Label><Input defaultValue="noreply@quochoc.edu.vn" /></div>
+   680→              <div className="space-y-1.5"><Label>Password</Label><Input type="password" defaultValue="••••••" /></div>
+   681→            </div>
+   682→          )}
+   683→          {emailProvider === 'sendgrid' && (
+   684→            <div className="space-y-1.5"><Label>API Key</Label><Input type="password" placeholder="SG.xxx..." /></div>
+   685→          )}
+   686→          {emailProvider === 'mailgun' && (
+   687→            <>
+   688→              <div className="space-y-1.5"><Label>API Key</Label><Input type="password" placeholder="key-xxx" /></div>
+   689→              <div className="space-y-1.5"><Label>Domain</Label><Input placeholder="mg.quochoc.edu.vn" /></div>
+   690→            </>
+   691→          )}
+   692→          <Button size="sm" variant="outline" className="cursor-pointer" onClick={() => {
+   693→            toast.loading('Đang gửi email test...', { id: 'email-test' })
+   694→            setTimeout(() => toast.success('Đã gửi email test thành công!', { id: 'email-test' }), 2000)
+   695→          }}>
+   696→            <Mail className="h-4 w-4 mr-1" /> Gửi email test
+   697→          </Button>
+   698→        </CardContent>
+   699→      </Card>
+   700→
+   701→      <Card>
+   702→        <CardHeader>
+   703→          <CardTitle className="text-base flex items-center gap-2">
+   704→            <MessageSquare className="h-5 w-5 text-primary" /> SMS
+   705→          </CardTitle>
+   706→        </CardHeader>
+   707→        <CardContent className="space-y-4">
+   708→          <div className="space-y-1.5">
+   709→            <Label>Provider</Label>
+   710→            <Select value={smsProvider} onValueChange={selectHandler(setSmsProvider)}>
+   711→              <SelectTrigger><SelectValue /></SelectTrigger>
+   712→              <SelectContent>
+   713→                <SelectItem value="vnpt">VNPT</SelectItem>
+   714→                <SelectItem value="viettel">Viettel</SelectItem>
+   715→                <SelectItem value="twilio">Twilio</SelectItem>
+   716→              </SelectContent>
+   717→            </Select>
+   718→          </div>
+   719→          <div className="space-y-1.5"><Label>API Key</Label><Input type="password" defaultValue="••••••••" /></div>
+   720→          <div className="space-y-1.5"><Label>Sender ID / Brandname</Label><Input defaultValue="QUOC HOC" /></div>
+   721→          <Button size="sm" variant="outline" className="cursor-pointer" onClick={() => {
+   722→            toast.loading('Đang gửi SMS test...', { id: 'sms-test' })
+   723→            setTimeout(() => toast.success('Đã gửi SMS test thành công!', { id: 'sms-test' }), 2000)
+   724→          }}>
+   725→            <Smartphone className="h-4 w-4 mr-1" /> Gửi SMS test
+   726→          </Button>
+   727→        </CardContent>
+   728→      </Card>
+   729→
+   730→      <Card>
+   731→        <CardHeader>
+   732→          <CardTitle className="text-base flex items-center gap-2">
+   733→            <MessageSquare className="h-5 w-5 text-blue-500" /> Zalo OA
+   734→          </CardTitle>
+   735→        </CardHeader>
+   736→        <CardContent className="space-y-4">
+   737→          <div className="space-y-1.5"><Label>OA ID</Label><Input defaultValue="4215678901234" /></div>
+   738→          <div className="space-y-1.5"><Label>Access Token</Label><Input type="password" defaultValue="••••••••" /></div>
+   739→          <Button size="sm" variant="outline" className="cursor-pointer" onClick={() => {
+   740→            toast.loading('Đang test Zalo OA...', { id: 'zalo-test' })
+   741→            setTimeout(() => toast.success('Kết nối Zalo OA thành công!', { id: 'zalo-test' }), 2000)
+   742→          }}>
+   743→            <RefreshCw className="h-4 w-4 mr-1" /> Test kết nối
+   744→          </Button>
+   745→        </CardContent>
+   746→      </Card>
+   747→    </div>
+   748→  )
+   749→}
+   750→
+   751→// API Keys
+   752→
+   753→interface ApiKeyItem {
+   754→  id: string
+   755→  name: string
+   756→  prefix: string
+   757→  fullKey: string
+   758→  createdBy: string
+   759→  createdAt: string
+   760→  lastUsed: string | null
+   761→  permissions: string[]
+   762→  status: 'active' | 'revoked'
+   763→}
+   764→
+   765→const mockApiKeys: ApiKeyItem[] = [
+   766→  { id: 'ak-001', name: 'Mobile App', prefix: 'qh_sk_mob...a3f2', fullKey: 'qh_sk_mob_abc123def456ghi789jkl012mno345pqr678stu901vwx234yza3f2', createdBy: 'Admin', createdAt: '2025-01-10', lastUsed: '2025-01-15 14:30', permissions: ['read', 'write'], status: 'active' },
+   767→  { id: 'ak-002', name: 'Report Service', prefix: 'qh_sk_rpt...b7e1', fullKey: 'qh_sk_rpt_xyz789abc123def456ghi789jkl012mno345pqr678stu901vwxb7e1', createdBy: 'Admin', createdAt: '2025-01-08', lastUsed: '2025-01-14 09:15', permissions: ['read'], status: 'active' },
+   768→  { id: 'ak-003', name: 'Legacy System', prefix: 'qh_sk_leg...c9d4', fullKey: 'qh_sk_leg_mno345pqr678stu901vwx234yza3f2abc123def456ghi789jklc9d4', createdBy: 'CBQL', createdAt: '2024-12-20', lastUsed: null, permissions: ['read', 'write', 'admin'], status: 'revoked' },
+   769→]
+   770→
+   771→function ApiKeysSection() {
+   772→  const [keys, setKeys] = useState<ApiKeyItem[]>(mockApiKeys)
+   773→  const [createOpen, setCreateOpen] = useState(false)
+   774→  const [revealOpen, setRevealOpen] = useState(false)
+   775→  const [revealedKey, setRevealedKey] = useState('')
+   776→  const [confirmRevokeId, setConfirmRevokeId] = useState<string | null>(null)
+   777→  const [newKeyName, setNewKeyName] = useState('')
+   778→  const [newKeyPerms, setNewKeyPerms] = useState<string[]>(['read'])
+   779→
+   780→  const togglePerm = (perm: string) => {
+   781→    setNewKeyPerms(prev => prev.includes(perm) ? prev.filter(p => p !== perm) : [...prev, perm])
+   782→  }
+   783→
+   784→  const handleCreate = () => {
+   785→    if (!newKeyName.trim()) { toast.error('Vui lòng nhập tên key'); return }
+   786→    const prefix = `qh_sk_${newKeyName.toLowerCase().slice(0, 3)}`
+   787→    const fullKey = `${prefix}_${Math.random().toString(36).slice(2)}${Math.random().toString(36).slice(2)}${Math.random().toString(36).slice(2)}`
+   788→    const newKey: ApiKeyItem = {
+   789→      id: `ak-${Date.now()}`,
+   790→      name: newKeyName,
+   791→      prefix: `${prefix}...${fullKey.slice(-4)}`,
+   792→      fullKey,
+   793→      createdBy: 'Admin',
+   794→      createdAt: new Date().toISOString().split('T')[0] ?? '',
+   795→      lastUsed: null,
+   796→      permissions: newKeyPerms,
+   797→      status: 'active',
+   798→    }
+   799→    setKeys(prev => [newKey, ...prev])
+   800→    setCreateOpen(false)
+   801→    setRevealedKey(fullKey)
+   802→    setRevealOpen(true)
+   803→    setNewKeyName('')
+   804→    setNewKeyPerms(['read'])
+   805→  }
+   806→
+   807→  const handleRevoke = (id: string) => {
+   808→    setKeys(prev => prev.map(k => k.id === id ? { ...k, status: 'revoked' as const } : k))
+   809→    setConfirmRevokeId(null)
+   810→    toast.success('Đã thu hồi API Key!')
+   811→  }
+   812→
+   813→  const handleDelete = (id: string) => {
+   814→    setKeys(prev => prev.filter(k => k.id !== id))
+   815→    toast.success('Đã xóa API Key!')
+   816→  }
+   817→
+   818→  const columns: ColumnDef<ApiKeyItem, unknown>[] = [
+   819→    { accessorKey: 'name', header: 'Tên' },
+   820→    {
+   821→      accessorKey: 'prefix',
+   822→      header: 'Prefix',
+   823→      cell: ({ getValue }) => <code className="text-xs bg-muted px-1.5 py-0.5 rounded">{getValue<string>()}</code>,
+   824→    },
+   825→    { accessorKey: 'createdBy', header: 'Tạo bởi' },
+   826→    { accessorKey: 'createdAt', header: 'Tạo lúc' },
+   827→    {
+   828→      accessorKey: 'lastUsed',
+   829→      header: 'Lần dùng cuối',
+   830→      cell: ({ getValue }) => getValue<string | null>() || <span className="text-muted-foreground text-xs">Chưa sử dụng</span>,
+   831→    },
+   832→    {
+   833→      accessorKey: 'permissions',
+   834→      header: 'Quyền',
+   835→      cell: ({ getValue }) => (
+   836→        <div className="flex gap-1 flex-wrap">
+   837→          {getValue<string[]>().map(p => (
+   838→            <Badge key={p} variant="secondary" className="text-[10px]">{p}</Badge>
+   839→          ))}
+   840→        </div>
+   841→      ),
+   842→    },
+   843→    {
+   844→      accessorKey: 'status',
+   845→      header: 'Trạng thái',
+   846→      cell: ({ getValue }) => {
+   847→        const s = getValue<string>()
+   848→        return (
+   849→          <Badge className={s === 'active' ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}>
+   850→            {s === 'active' ? 'Hoạt động' : 'Đã thu hồi'}
+   851→          </Badge>
+   852→        )
+   853→      },
+   854→    },
+   855→    {
+   856→      id: 'actions',
+   857→      header: 'Thao tác',
+   858→      cell: ({ row }) => (
+   859→        <div className="flex gap-1">
+   860→          {row.original.status === 'active' && (
+   861→            <Button variant="ghost" size="icon" className="h-7 w-7 cursor-pointer" onClick={() => setConfirmRevokeId(row.original.id)}>
+   862→              <Ban className="h-3.5 w-3.5 text-yellow-600" />
+   863→            </Button>
+   864→          )}
+   865→          <Button variant="ghost" size="icon" className="h-7 w-7 cursor-pointer" onClick={() => handleDelete(row.original.id)}>
+   866→            <Trash2 className="h-3.5 w-3.5 text-red-500" />
+   867→          </Button>
+   868→        </div>
+   869→      ),
+   870→    },
+   871→  ]
+   872→
+   873→  return (
+   874→    <div className="space-y-4">
+   875→      <div className="flex justify-end">
+   876→        <Button size="sm" onClick={() => setCreateOpen(true)} className="cursor-pointer">
+   877→          <Plus className="h-4 w-4 mr-1" /> Tạo API Key mới
+   878→        </Button>
+   879→      </div>
+   880→
+   881→      <DataTable data={keys} columns={columns} searchable searchPlaceholder="Tìm API key..." pageSize={10} />
+   882→
+   883→      {/* Create Dialog */}
+   884→      <Dialog open={createOpen} onOpenChange={setCreateOpen}>
+   885→        <DialogContent>
+   886→          <DialogHeader>
+   887→            <DialogTitle>Tạo API Key mới</DialogTitle>
+   888→            <DialogDescription>Tạo key để tích hợp với hệ thống bên ngoài</DialogDescription>
+   889→          </DialogHeader>
+   890→          <div className="space-y-4 py-2">
+   891→            <div className="space-y-1.5">
+   892→              <Label>Tên key</Label>
+   893→              <Input value={newKeyName} onChange={e => setNewKeyName(e.target.value)} placeholder="VD: Mobile App" />
+   894→            </div>
+   895→            <div className="space-y-2">
+   896→              <Label>Quyền</Label>
+   897→              {['read', 'write', 'admin'].map(perm => (
+   898→                <label key={perm} className="flex items-center gap-2 text-sm cursor-pointer">
+   899→                  <Checkbox checked={newKeyPerms.includes(perm)} onCheckedChange={() => togglePerm(perm)} />
+   900→                  {perm === 'read' ? 'Đọc dữ liệu' : perm === 'write' ? 'Ghi dữ liệu' : 'Quản trị'}
+   901→                </label>
+   902→              ))}
+   903→            </div>
+   904→          </div>
+   905→          <DialogFooter>
+   906→            <Button variant="outline" onClick={() => setCreateOpen(false)} className="cursor-pointer">Hủy</Button>
+   907→            <Button onClick={handleCreate} className="cursor-pointer">Tạo key</Button>
+   908→          </DialogFooter>
+   909→        </DialogContent>
+   910→      </Dialog>
+   911→
+   912→      {/* Reveal-once Dialog */}
+   913→      <Dialog open={revealOpen} onOpenChange={setRevealOpen}>
+   914→        <DialogContent>
+   915→          <DialogHeader>
+   916→            <DialogTitle>API Key đã tạo</DialogTitle>
+   917→            <DialogDescription className="text-red-600 font-medium flex items-center gap-1">
+   918→              <AlertCircle className="h-4 w-4" /> Chỉ hiện 1 lần! Hãy sao chép và lưu lại ngay.
+   919→            </DialogDescription>
+   920→          </DialogHeader>
+   921→          <div className="space-y-3 py-2">
+   922→            <div className="bg-muted rounded-lg p-3 font-mono text-xs break-all select-all">{revealedKey}</div>
+   923→            <Button
+   924→              className="w-full cursor-pointer"
+   925→              onClick={() => { navigator.clipboard.writeText(revealedKey); toast.success('Đã sao chép API Key!') }}
+   926→            >
+   927→              <Copy className="h-4 w-4 mr-2" /> Sao chép
+   928→            </Button>
+   929→          </div>
+   930→        </DialogContent>
+   931→      </Dialog>
+   932→
+   933→      {/* Confirm Revoke Dialog */}
+   934→      <Dialog open={!!confirmRevokeId} onOpenChange={() => setConfirmRevokeId(null)}>
+   935→        <DialogContent>
+   936→          <DialogHeader>
+   937→            <DialogTitle>Thu hồi API Key?</DialogTitle>
+   938→            <DialogDescription>Key sẽ ngừng hoạt động ngay lập tức. Hành động không thể hoàn tác.</DialogDescription>
+   939→          </DialogHeader>
+   940→          <DialogFooter>
+   941→            <Button variant="outline" onClick={() => setConfirmRevokeId(null)} className="cursor-pointer">Hủy</Button>
+   942→            <Button variant="destructive" onClick={() => confirmRevokeId && handleRevoke(confirmRevokeId)} className="cursor-pointer">Thu hồi</Button>
+   943→          </DialogFooter>
+   944→        </DialogContent>
+   945→      </Dialog>
+   946→    </div>
+   947→  )
+   948→}
+   949→
+   950→function IntegrationSection() {
+   951→  const [subTab, setSubTab] = useState<'sso' | 'email' | 'apikeys'>('sso')
+   952→
+   953→  return (
+   954→    <div className="space-y-6">
+   955→      <div className="flex gap-2 border-b">
+   956→        {[
+   957→          { key: 'sso' as const, label: 'SSO (Single Sign-On)', icon: <Plug className="h-4 w-4" /> },
+   958→          { key: 'email' as const, label: 'Email/SMS', icon: <Mail className="h-4 w-4" /> },
+   959→          { key: 'apikeys' as const, label: 'API Keys', icon: <Key className="h-4 w-4" /> },
+   960→        ].map(tab => (
+   961→          <button
+   962→            key={tab.key}
+   963→            onClick={() => setSubTab(tab.key)}
+   964→            className={cn(
+   965→              'flex items-center gap-1.5 px-4 py-2.5 text-sm font-medium border-b-2 transition-colors cursor-pointer',
+   966→              subTab === tab.key ? 'border-primary text-primary' : 'border-transparent text-muted-foreground hover:text-foreground'
+   967→            )}
+   968→          >
+   969→            {tab.icon} {tab.label}
+   970→          </button>
+   971→        ))}
+   972→      </div>
+   973→      {subTab === 'sso' && <SSOSection />}
+   974→      {subTab === 'email' && <EmailSmsSection />}
+   975→      {subTab === 'apikeys' && <ApiKeysSection />}
+   976→    </div>
+   977→  )
+   978→}
+   979→
+   980→// ============================================================
+   981→// TAB 4: Audit Log
+   982→// ============================================================
+   983→
+   984→interface AuditLogEntry {
+   985→  id: string
+   986→  timestamp: string
+   987→  actorName: string
+   988→  actorRole: string
+   989→  actorId: string | null
+   990→  action: string
+   991→  module: string
+   992→  ip: string
+   993→  level: 'info' | 'warning' | 'error' | 'critical'
+   994→  details: string
+   995→  before: Record<string, unknown> | null
+   996→  after: Record<string, unknown> | null
+   997→}
+   998→
+   999→const auditLogs: AuditLogEntry[] = [
+  1000→  { id: 'al001', timestamp: '2025-01-15 14:32:11', actorName: 'Admin', actorRole: 'QTHT', actorId: 'usr-001', action: 'UPDATE_USER', module: 'users', ip: '192.168.1.5', level: 'info', details: 'Cập nhật thông tin giáo viên Nguyễn Thị Bích', before: { status: 'inactive' }, after: { status: 'active' } },
+  1001→  { id: 'al002', timestamp: '2025-01-15 13:45:22', actorName: 'Nguyễn Thị Bích', actorRole: 'CBQL', actorId: 'gv-001', action: 'LOGIN_SUCCESS', module: 'auth', ip: '10.0.0.24', level: 'info', details: 'Đăng nhập thành công', before: null, after: null },
+  1002→  { id: 'al003', timestamp: '2025-01-15 11:20:05', actorName: 'Unknown', actorRole: '-', actorId: null, action: 'LOGIN_FAILED', module: 'auth', ip: '103.21.48.99', level: 'warning', details: 'Sai mật khẩu 3 lần - tài khoản admin', before: null, after: null },
+  1003→  { id: 'al004', timestamp: '2025-01-15 10:15:33', actorName: 'Admin', actorRole: 'QTHT', actorId: 'usr-001', action: 'DELETE_USER', module: 'users', ip: '192.168.1.5', level: 'warning', details: 'Xóa tài khoản học sinh cũ hs-950', before: { id: 'hs-950', name: 'Lê Văn Z' }, after: null },
+  1004→  { id: 'al005', timestamp: '2025-01-14 16:00:00', actorName: 'System', actorRole: 'SYSTEM', actorId: null, action: 'BACKUP_SUCCESS', module: 'backup', ip: 'localhost', level: 'info', details: 'Backup tự động hoàn thành (2.4 GB)', before: null, after: null },
+  1005→  { id: 'al006', timestamp: '2025-01-14 08:30:11', actorName: 'Admin', actorRole: 'QTHT', actorId: 'usr-001', action: 'CONFIG_CHANGE', module: 'settings', ip: '192.168.1.5', level: 'warning', details: 'Thay đổi cài đặt bảo mật: tắt 2FA', before: { twoFa: true }, after: { twoFa: false } },
+  1006→]
+  1007→
+  1008→const levelConfig = {
+  1009→  info: { icon: Info, color: 'text-blue-500', bg: 'bg-blue-50 dark:bg-blue-950', label: 'Info' },
+  1010→  warning: { icon: AlertTriangle, color: 'text-yellow-500', bg: 'bg-yellow-50 dark:bg-yellow-950', label: 'Warning' },
+  1011→  error: { icon: XCircle, color: 'text-red-500', bg: 'bg-red-50 dark:bg-red-950', label: 'Error' },
+  1012→  critical: { icon: AlertCircle, color: 'text-red-700 font-bold', bg: 'bg-red-100 dark:bg-red-900', label: 'Critical' },
+  1013→}
+  1014→
+  1015→const actionColors: Record<string, string> = {
+  1016→  UPDATE_USER: 'bg-blue-100 text-blue-700',
+  1017→  LOGIN_SUCCESS: 'bg-green-100 text-green-700',
+  1018→  LOGIN_FAILED: 'bg-red-100 text-red-700',
+  1019→  DELETE_USER: 'bg-red-100 text-red-700',
+  1020→  BACKUP_SUCCESS: 'bg-green-100 text-green-700',
+  1021→  CONFIG_CHANGE: 'bg-yellow-100 text-yellow-700',
+  1022→}
+  1023→
+  1024→function AuditLogTab() {
+  1025→  const [searchText, setSearchText] = useState('')
+  1026→  const [moduleFilter, setModuleFilter] = useState('all')
+  1027→  const [levelFilter, setLevelFilter] = useState('all')
+  1028→  const [dateFrom, setDateFrom] = useState('')
+  1029→  const [dateTo, setDateTo] = useState('')
+  1030→  const [selectedLog, setSelectedLog] = useState<AuditLogEntry | null>(null)
+  1031→  const [autoRefresh, setAutoRefresh] = useState(false)
+  1032→  const [showFullJson, setShowFullJson] = useState(false)
+  1033→
+  1034→  useEffect(() => {
+  1035→    if (!autoRefresh) return
+  1036→    const interval = setInterval(() => {
+  1037→      toast.info('Audit log đã tự động cập nhật', { duration: 1500 })
+  1038→    }, 30000)
+  1039→    return () => clearInterval(interval)
+  1040→  }, [autoRefresh])
+  1041→
+  1042→  const filtered = auditLogs.filter(log => {
+  1043→    if (searchText) {
+  1044→      const s = searchText.toLowerCase()
+  1045→      if (!log.actorName.toLowerCase().includes(s) && !log.ip.includes(s) && !log.action.toLowerCase().includes(s) && !log.details.toLowerCase().includes(s)) return false
+  1046→    }
+  1047→    if (moduleFilter !== 'all' && log.module !== moduleFilter) return false
+  1048→    if (levelFilter !== 'all' && log.level !== levelFilter) return false
+  1049→    if (dateFrom && log.timestamp < dateFrom) return false
+  1050→    if (dateTo && log.timestamp > dateTo + ' 23:59:59') return false
+  1051→    return true
+  1052→  })
+  1053→
+  1054→  const columns: ColumnDef<AuditLogEntry, unknown>[] = [
+  1055→    {
+  1056→      accessorKey: 'timestamp',
+  1057→      header: 'Thời gian',
+  1058→      cell: ({ getValue }) => <span className="text-xs whitespace-nowrap">{getValue<string>()}</span>,
+  1059→    },
+  1060→    {
+  1061→      accessorKey: 'actorName',
+  1062→      header: 'Actor',
+  1063→      cell: ({ row }) => (
+  1064→        <div className="flex items-center gap-2">
+  1065→          <div className="h-7 w-7 rounded-full bg-primary/10 flex items-center justify-center text-xs font-medium text-primary">
+  1066→            {row.original.actorName.charAt(0)}
+  1067→          </div>
+  1068→          <div>
+  1069→            <p className="text-sm font-medium leading-tight">{row.original.actorName}</p>
+  1070→            <p className="text-[10px] text-muted-foreground">{row.original.actorRole}</p>
+  1071→          </div>
+  1072→        </div>
+  1073→      ),
+  1074→    },
+  1075→    {
+  1076→      accessorKey: 'action',
+  1077→      header: 'Hành động',
+  1078→      cell: ({ getValue }) => {
+  1079→        const action = getValue<string>()
+  1080→        return <Badge className={cn('text-[10px]', actionColors[action] || 'bg-muted text-muted-foreground')}>{action}</Badge>
+  1081→      },
+  1082→    },
+  1083→    { accessorKey: 'module', header: 'Module', cell: ({ getValue }) => <span className="text-xs">{getValue<string>()}</span> },
+  1084→    {
+  1085→      accessorKey: 'ip',
+  1086→      header: 'IP',
+  1087→      cell: ({ getValue }) => <code className="text-[10px] bg-muted px-1 rounded">{getValue<string>()}</code>,
+  1088→    },
+  1089→    { accessorKey: 'details', header: 'Chi tiết', cell: ({ getValue }) => <span className="text-xs max-w-[200px] truncate block">{getValue<string>()}</span> },
+  1090→    {
+  1091→      accessorKey: 'level',
+  1092→      header: 'Level',
+  1093→      cell: ({ getValue }) => {
+  1094→        const level = getValue<keyof typeof levelConfig>()
+  1095→        const cfg = levelConfig[level]
+  1096→        const Icon = cfg.icon
+  1097→        return <Icon className={cn('h-4 w-4', cfg.color)} />
+  1098→      },
+  1099→    },
+  1100→  ]
+  1101→
+  1102→  return (
+  1103→    <div className="space-y-4">
+  1104→      {/* Filter bar */}
+  1105→      <div className="flex flex-wrap gap-3 items-end">
+  1106→        <div className="flex-1 min-w-[200px]">
+  1107→          <Label className="text-xs">Tìm kiếm</Label>
+  1108→          <div className="relative">
+  1109→            <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+  1110→            <Input
+  1111→              className="pl-9"
+  1112→              placeholder="Tên, IP, hành động..."
+  1113→              value={searchText}
+  1114→              onChange={e => setSearchText(e.target.value)}
+  1115→            />
+  1116→          </div>
+  1117→        </div>
+  1118→        <div className="w-[140px]">
+  1119→          <Label className="text-xs">Module</Label>
+  1120→          <Select value={moduleFilter} onValueChange={selectHandler(setModuleFilter)}>
+  1121→            <SelectTrigger><SelectValue>{(v: string | null) => {
+  1122→              const map: Record<string, string> = { all: 'Tất cả', auth: 'Auth', users: 'Users', settings: 'Settings', backup: 'Backup' }
+  1123→              return map[v ?? ''] ?? v
+  1124→            }}</SelectValue></SelectTrigger>
+  1125→            <SelectContent>
+  1126→              <SelectItem value="all">Tất cả</SelectItem>
+  1127→              <SelectItem value="auth">Auth</SelectItem>
+  1128→              <SelectItem value="users">Users</SelectItem>
+  1129→              <SelectItem value="settings">Settings</SelectItem>
+  1130→              <SelectItem value="backup">Backup</SelectItem>
+  1131→            </SelectContent>
+  1132→          </Select>
+  1133→        </div>
+  1134→        <div className="w-[130px]">
+  1135→          <Label className="text-xs">Level</Label>
+  1136→          <Select value={levelFilter} onValueChange={selectHandler(setLevelFilter)}>
+  1137→            <SelectTrigger><SelectValue>{(v: string | null) => {
+  1138→              const map: Record<string, string> = { all: 'Tất cả', info: 'Info', warning: 'Warning', error: 'Error', critical: 'Critical' }
+  1139→              return map[v ?? ''] ?? v
+  1140→            }}</SelectValue></SelectTrigger>
+  1141→            <SelectContent>
+  1142→              <SelectItem value="all">Tất cả</SelectItem>
+  1143→              <SelectItem value="info">Info</SelectItem>
+  1144→              <SelectItem value="warning">Warning</SelectItem>
+  1145→              <SelectItem value="error">Error</SelectItem>
+  1146→              <SelectItem value="critical">Critical</SelectItem>
+  1147→            </SelectContent>
+  1148→          </Select>
+  1149→        </div>
+  1150→        <div className="w-[140px]">
+  1151→          <Label className="text-xs">Từ ngày</Label>
+  1152→          <Input type="date" value={dateFrom} onChange={e => setDateFrom(e.target.value)} />
+  1153→        </div>
+  1154→        <div className="w-[140px]">
+  1155→          <Label className="text-xs">Đến ngày</Label>
+  1156→          <Input type="date" value={dateTo} onChange={e => setDateTo(e.target.value)} />
+  1157→        </div>
+  1158→      </div>
+  1159→
+  1160→      {/* Toolbar */}
+  1161→      <div className="flex items-center justify-between">
+  1162→        <div className="flex items-center gap-3">
+  1163→          <div className="flex items-center gap-2">
+  1164→            <Switch checked={autoRefresh} onCheckedChange={setAutoRefresh} />
+  1165→            <span className="text-sm">Tự động cập nhật</span>
+  1166→            {autoRefresh && <Badge variant="secondary" className="text-[10px]">30s</Badge>}
+  1167→          </div>
+  1168→        </div>
+  1169→        <Button variant="outline" size="sm" className="cursor-pointer" onClick={() => toast.info('Đang xuất CSV...')}>
+  1170→          <Download className="h-4 w-4 mr-1" /> Xuất CSV
+  1171→        </Button>
+  1172→      </div>
+  1173→
+  1174→      {/* Table - click row for diff */}
+  1175→      <div className="rounded-md border overflow-auto">
+  1176→        <table className="w-full text-sm">
+  1177→          <thead className="bg-muted/50">
+  1178→            <tr>
+  1179→              <th className="px-3 py-2.5 text-left text-xs font-medium text-muted-foreground">Thời gian</th>
+  1180→              <th className="px-3 py-2.5 text-left text-xs font-medium text-muted-foreground">Actor</th>
+  1181→              <th className="px-3 py-2.5 text-left text-xs font-medium text-muted-foreground">Hành động</th>
+  1182→              <th className="px-3 py-2.5 text-left text-xs font-medium text-muted-foreground">Module</th>
+  1183→              <th className="px-3 py-2.5 text-left text-xs font-medium text-muted-foreground">IP</th>
+  1184→              <th className="px-3 py-2.5 text-left text-xs font-medium text-muted-foreground">Chi tiết</th>
+  1185→              <th className="px-3 py-2.5 text-left text-xs font-medium text-muted-foreground">Level</th>
+  1186→            </tr>
+  1187→          </thead>
+  1188→          <tbody>
+  1189→            {filtered.map(log => {
+  1190→              const cfg = levelConfig[log.level]
+  1191→              const LevelIcon = cfg.icon
+  1192→              return (
+  1193→                <tr
+  1194→                  key={log.id}
+  1195→                  className={cn('border-t cursor-pointer hover:bg-muted/50 transition-colors', log.level === 'warning' && 'bg-yellow-50/30 dark:bg-yellow-950/10', log.level === 'error' && 'bg-red-50/30 dark:bg-red-950/10')}
+  1196→                  onClick={() => setSelectedLog(log)}
+  1197→                >
+  1198→                  <td className="px-3 py-2 text-xs whitespace-nowrap">{log.timestamp}</td>
+  1199→                  <td className="px-3 py-2">
+  1200→                    <div className="flex items-center gap-2">
+  1201→                      <div className="h-6 w-6 rounded-full bg-primary/10 flex items-center justify-center text-[10px] font-medium text-primary shrink-0">
+  1202→                        {log.actorName.charAt(0)}
+  1203→                      </div>
+  1204→                      <div className="min-w-0">
+  1205→                        <p className="text-xs font-medium truncate">{log.actorName}</p>
+  1206→                        <p className="text-[10px] text-muted-foreground">{log.actorRole}</p>
+  1207→                      </div>
+  1208→                    </div>
+  1209→                  </td>
+  1210→                  <td className="px-3 py-2">
+  1211→                    <Badge className={cn('text-[10px]', actionColors[log.action] || 'bg-muted text-muted-foreground')}>{log.action}</Badge>
+  1212→                  </td>
+  1213→                  <td className="px-3 py-2 text-xs">{log.module}</td>
+  1214→                  <td className="px-3 py-2"><code className="text-[10px] bg-muted px-1 rounded">{log.ip}</code></td>
+  1215→                  <td className="px-3 py-2 text-xs max-w-[200px] truncate">{log.details}</td>
+  1216→                  <td className="px-3 py-2"><LevelIcon className={cn('h-4 w-4', cfg.color)} /></td>
+  1217→                </tr>
+  1218→              )
+  1219→            })}
+  1220→            {filtered.length === 0 && (
+  1221→              <tr><td colSpan={7} className="px-3 py-8 text-center text-muted-foreground text-sm">Không có bản ghi nào</td></tr>
+  1222→            )}
+  1223→          </tbody>
+  1224→        </table>
+  1225→      </div>
+  1226→
+  1227→      {/* JSON Diff Dialog */}
+  1228→      <Dialog open={!!selectedLog} onOpenChange={() => setSelectedLog(null)}>
+  1229→        <DialogContent className="max-w-2xl">
+  1230→          <DialogHeader>
+  1231→            <DialogTitle>Chi tiết thay đổi</DialogTitle>
+  1232→            <DialogDescription>{selectedLog?.details} — {selectedLog?.timestamp}</DialogDescription>
+  1233→          </DialogHeader>
+  1234→          {selectedLog && (selectedLog.before || selectedLog.after) ? (
+  1235→            <div className="space-y-3">
+  1236→              <div className="flex items-center justify-between">
+  1237→                <span className="text-sm font-medium">JSON Diff</span>
+  1238→                <Button variant="ghost" size="sm" className="cursor-pointer text-xs" onClick={() => setShowFullJson(!showFullJson)}>
+  1239→                  {showFullJson ? 'Thu gọn' : 'Full JSON'}
+  1240→                </Button>
+  1241→              </div>
+  1242→              <div className="grid grid-cols-2 gap-3">
+  1243→                <div>
+  1244→                  <p className="text-xs font-medium text-muted-foreground mb-1">Before</p>
+  1245→                  <pre className="bg-muted/70 rounded-lg p-3 text-xs overflow-auto max-h-[300px] whitespace-pre-wrap">
+  1246→                    {selectedLog.before ? JSON.stringify(selectedLog.before, null, 2) : '(không có)'}
+  1247→                  </pre>
+  1248→                </div>
+  1249→                <div>
+  1250→                  <p className="text-xs font-medium text-green-600 mb-1">After</p>
+  1251→                  <pre className="bg-green-50 dark:bg-green-950/30 rounded-lg p-3 text-xs overflow-auto max-h-[300px] whitespace-pre-wrap">
+  1252→                    {selectedLog.after ? JSON.stringify(selectedLog.after, null, 2) : '(đã xóa)'}
+  1253→                  </pre>
+  1254→                </div>
+  1255→              </div>
+  1256→              {showFullJson && (
+  1257→                <div>
+  1258→                  <p className="text-xs font-medium text-muted-foreground mb-1">Full record</p>
+  1259→                  <pre className="bg-muted rounded-lg p-3 text-xs overflow-auto max-h-[200px] whitespace-pre-wrap">
+  1260→                    {JSON.stringify(selectedLog, null, 2)}
+  1261→                  </pre>
+  1262→                </div>
+  1263→              )}
+  1264→            </div>
+  1265→          ) : (
+  1266→            <p className="text-sm text-muted-foreground py-4">Không có dữ liệu thay đổi cho hành động này.</p>
+  1267→          )}
+  1268→        </DialogContent>
+  1269→      </Dialog>
+  1270→    </div>
+  1271→  )
+  1272→}
+  1273→
+  1274→// ============================================================
+  1275→// TAB 5: System Health
+  1276→// ============================================================
+  1277→
+  1278→const healthResponseData = Array.from({ length: 24 }, (_, i) => ({
+  1279→  hour: `${i}:00`,
+  1280→  response: Math.floor(80 + Math.random() * 80 + (i >= 9 && i <= 11 ? 60 : 0) + (i === 10 ? 120 : 0)),
+  1281→}))
+  1282→
+  1283→interface HealthService {
+  1284→  name: string
+  1285→  icon: React.ElementType
+  1286→  status: 'online' | 'warning' | 'error' | 'offline'
+  1287→  metrics: { label: string; value: string }[]
+  1288→}
+  1289→
+  1290→const healthServices: HealthService[] = [
+  1291→  { name: 'Web Server', icon: Server, status: 'online', metrics: [{ label: 'Uptime', value: '99.97%' }, { label: 'Response', value: '120ms' }] },
+  1292→  { name: 'Database', icon: Database, status: 'online', metrics: [{ label: 'Connections', value: '12/100' }, { label: 'Query avg', value: '45ms' }] },
+  1293→  { name: 'Redis Cache', icon: Zap, status: 'online', metrics: [{ label: 'Memory', value: '256MB/1GB' }, { label: 'Hit rate', value: '94%' }] },
+  1294→  { name: 'Storage', icon: HardDrive, status: 'online', metrics: [{ label: 'Used', value: '24GB/100GB' }, { label: 'IOPS', value: '320' }] },
+  1295→  { name: 'AI Service (Camera)', icon: Camera, status: 'online', metrics: [{ label: 'Models', value: '3' }, { label: 'Queue', value: '2' }] },
+  1296→  { name: 'Email Service', icon: Mail, status: 'warning', metrics: [{ label: 'Queue', value: '5' }, { label: 'Last sent', value: '2min ago' }] },
+  1297→]
+  1298→
+  1299→const statusColors = {
+  1300→  online: 'bg-green-500',
+  1301→  warning: 'bg-yellow-500',
+  1302→  error: 'bg-red-500',
+  1303→  offline: 'bg-gray-400',
+  1304→}
+  1305→
+  1306→const statusBg = {
+  1307→  online: 'border-green-200 bg-green-50/50 dark:border-green-800 dark:bg-green-950/30',
+  1308→  warning: 'border-yellow-200 bg-yellow-50/50 dark:border-yellow-800 dark:bg-yellow-950/30',
+  1309→  error: 'border-red-200 bg-red-50/50 dark:border-red-800 dark:bg-red-950/30',
+  1310→  offline: 'border-gray-200 bg-gray-50/50 dark:border-gray-700 dark:bg-gray-900/30',
+  1311→}
+  1312→
+  1313→function SystemHealthTab() {
+  1314→  const [autoRefresh, setAutoRefresh] = useState(true)
+  1315→  const [lastRefresh, setLastRefresh] = useState(new Date().toLocaleTimeString('vi'))
+  1316→
+  1317→  useEffect(() => {
+  1318→    if (!autoRefresh) return
+  1319→    const interval = setInterval(() => {
+  1320→      setLastRefresh(new Date().toLocaleTimeString('vi'))
+  1321→    }, 30000)
+  1322→    return () => clearInterval(interval)
+  1323→  }, [autoRefresh])
+  1324→
+  1325→  return (
+  1326→    <div className="space-y-6">
+  1327→      <div className="flex items-center justify-between">
+  1328→        <div className="flex items-center gap-3">
+  1329→          <Switch checked={autoRefresh} onCheckedChange={setAutoRefresh} />
+  1330→          <span className="text-sm">Tự động cập nhật</span>
+  1331→          {autoRefresh && <Badge variant="secondary" className="text-[10px]">30s</Badge>}
+  1332→          <span className="text-xs text-muted-foreground">Lần cuối: {lastRefresh}</span>
+  1333→        </div>
+  1334→      </div>
+  1335→
+  1336→      {/* Health cards */}
+  1337→      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+  1338→        {healthServices.map(service => {
+  1339→          const Icon = service.icon
+  1340→          return (
+  1341→            <div key={service.name} className={cn('rounded-xl border p-4 transition-all', statusBg[service.status])}>
+  1342→              <div className="flex items-center justify-between mb-3">
+  1343→                <div className="flex items-center gap-2">
+  1344→                  <Icon className="h-5 w-5 text-muted-foreground" />
+  1345→                  <span className="font-medium text-sm">{service.name}</span>
+  1346→                </div>
+  1347→                <div className="flex items-center gap-1.5">
+  1348→                  <div className={cn('h-2.5 w-2.5 rounded-full animate-pulse', statusColors[service.status])} />
+  1349→                  <span className="text-xs capitalize">{service.status}</span>
+  1350→                </div>
+  1351→              </div>
+  1352→              <div className="space-y-1.5">
+  1353→                {service.metrics.map(m => (
+  1354→                  <div key={m.label} className="flex items-center justify-between text-xs">
+  1355→                    <span className="text-muted-foreground">{m.label}</span>
+  1356→                    <span className="font-medium font-mono">{m.value}</span>
+  1357→                  </div>
+  1358→                ))}
+  1359→              </div>
+  1360→            </div>
+  1361→          )
+  1362→        })}
+  1363→      </div>
+  1364→
+  1365→      {/* Response time chart */}
+  1366→      <Card>
+  1367→        <CardHeader>
+  1368→          <CardTitle className="text-base">Response Time (24h)</CardTitle>
+  1369→        </CardHeader>
+  1370→        <CardContent>
+  1371→          <ResponsiveContainer width="100%" height={300}>
+  1372→            <LineChart data={healthResponseData}>
+  1373→              <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
+  1374→              <XAxis dataKey="hour" className="text-xs" />
+  1375→              <YAxis className="text-xs" unit="ms" />
+  1376→              <RechartsTooltip />
+  1377→              <Line type="monotone" dataKey="response" stroke="#3b82f6" strokeWidth={2} dot={false} name="Response time" />
+  1378→            </LineChart>
+  1379→          </ResponsiveContainer>
+  1380→        </CardContent>
+  1381→      </Card>
+  1382→
+  1383→      {/* Grid stats */}
+  1384→      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+  1385→        <KPICard title="Total requests today" value="12,847" icon={Activity} variant="default" />
+  1386→        <KPICard title="Error rate" value="0.02%" icon={AlertCircle} variant="success" />
+  1387→        <KPICard title="P95 Latency" value="245ms" icon={Clock} variant="default" />
+  1388→      </div>
+  1389→    </div>
+  1390→  )
+  1391→}
+  1392→
+  1393→// ============================================================
+  1394→// TAB 6: Feature Flags
+  1395→// ============================================================
+  1396→
+  1397→interface FeatureFlag {
+  1398→  id: string
+  1399→  name: string
+  1400→  description: string
+  1401→  icon: React.ElementType
+  1402→  enabled: boolean
+  1403→  badge: 'stable' | 'beta' | 'planned' | 'deprecated'
+  1404→  rollout: number
+  1405→}
+  1406→
+  1407→const initialFeatureFlags: FeatureFlag[] = [
+  1408→  { id: 'ai-attendance', name: 'AI Điểm danh', description: 'Nhận diện khuôn mặt tự động bằng camera', icon: Camera, enabled: true, badge: 'stable', rollout: 100 },
+  1409→  { id: 'elearning', name: 'E-Learning module', description: 'Hệ thống học trực tuyến tích hợp', icon: Monitor, enabled: true, badge: 'stable', rollout: 100 },
+  1410→  { id: 'zalo-noti', name: 'Zalo notification', description: 'Gửi thông báo qua Zalo OA', icon: MessageSquare, enabled: false, badge: 'beta', rollout: 0 },
+  1411→  { id: 'multi-lang', name: 'Multi-language', description: 'Hỗ trợ đa ngôn ngữ (VI/EN)', icon: Globe, enabled: false, badge: 'beta', rollout: 0 },
+  1412→  { id: 'adv-reports', name: 'Advanced Reports', description: 'Báo cáo phân tích nâng cao với AI', icon: FileText, enabled: true, badge: 'stable', rollout: 100 },
+  1413→  { id: 'realtime-dash', name: 'Real-time Dashboard', description: 'Dashboard cập nhật thời gian thực', icon: Activity, enabled: true, badge: 'beta', rollout: 75 },
+  1414→  { id: 'parent-portal', name: 'Parent Portal', description: 'Cổng thông tin dành cho phụ huynh', icon: Users, enabled: false, badge: 'planned', rollout: 0 },
+  1415→  { id: 'mobile-api', name: 'Mobile App API', description: 'API cho ứng dụng di động', icon: Smartphone, enabled: true, badge: 'stable', rollout: 100 },
+  1416→]
+  1417→
+  1418→// Import Users icon that wasn't imported above, using existing icons
+  1419→// We'll use the already imported icons
+  1420→
+  1421→const badgeStyles: Record<string, string> = {
+  1422→  stable: 'bg-green-100 text-green-700',
+  1423→  beta: 'bg-blue-100 text-blue-700',
+  1424→  planned: 'bg-purple-100 text-purple-700',
+  1425→  deprecated: 'bg-red-100 text-red-700',
+  1426→}
+  1427→
+  1428→function FeatureFlagsTab() {
+  1429→  const [features, setFeatures] = useState<FeatureFlag[]>(initialFeatureFlags)
+  1430→  const [saving, setSaving] = useState(false)
+  1431→
+  1432→  const toggleFeature = (id: string) => {
+  1433→    setFeatures(prev => prev.map(f =>
+  1434→      f.id === id ? { ...f, enabled: !f.enabled, rollout: !f.enabled ? 50 : 0 } : f
+  1435→    ))
+  1436→  }
+  1437→
+  1438→  const setRollout = (id: string, value: number) => {
+  1439→    setFeatures(prev => prev.map(f =>
+  1440→      f.id === id ? { ...f, rollout: value } : f
+  1441→    ))
+  1442→  }
+  1443→
+  1444→  const handleSave = async () => {
+  1445→    setSaving(true)
+  1446→    await new Promise(r => setTimeout(r, 800))
+  1447→    setSaving(false)
+  1448→    toast.success('Đã lưu cài đặt tính năng!')
+  1449→  }
+  1450→
+  1451→  return (
+  1452→    <div className="space-y-6">
+  1453→      <div className="flex items-center justify-between">
+  1454→        <div>
+  1455→          <p className="text-sm text-muted-foreground">Quản lý các tính năng hệ thống. Chỉ QTHT mới được phép thay đổi.</p>
+  1456→        </div>
+  1457→        <Badge className="bg-yellow-100 text-yellow-700">QTHT Only</Badge>
+  1458→      </div>
+  1459→
+  1460→      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+  1461→        {features.map(feature => {
+  1462→          const Icon = feature.icon
+  1463→          return (
+  1464→            <Card key={feature.id} className={cn(feature.enabled && 'ring-1 ring-primary/20')}>
+  1465→              <CardContent className="p-4 space-y-3">
+  1466→                <div className="flex items-start justify-between">
+  1467→                  <div className="flex items-start gap-3">
+  1468→                    <div className="rounded-lg bg-primary/10 p-2 shrink-0">
+  1469→                      <Icon className="h-5 w-5 text-primary" />
+  1470→                    </div>
+  1471→                    <div className="min-w-0">
+  1472→                      <div className="flex items-center gap-2">
+  1473→                        <p className="font-medium text-sm">{feature.name}</p>
+  1474→                        <Badge className={cn('text-[10px] h-5', badgeStyles[feature.badge])}>{feature.badge}</Badge>
+  1475→                      </div>
+  1476→                      <p className="text-xs text-muted-foreground mt-0.5">{feature.description}</p>
+  1477→                    </div>
+  1478→                  </div>
+  1479→                  <Switch
+  1480→                    checked={feature.enabled}
+  1481→                    onCheckedChange={() => toggleFeature(feature.id)}
+  1482→                    disabled={feature.badge === 'planned'}
+  1483→                  />
+  1484→                </div>
+  1485→                {feature.enabled && (
+  1486→                  <div className="space-y-1.5 pl-11">
+  1487→                    <div className="flex items-center justify-between text-xs">
+  1488→                      <span className="text-muted-foreground">Rollout</span>
+  1489→                      <span className="font-medium">{feature.rollout}%</span>
+  1490→                    </div>
+  1491→                    <input
+  1492→                      type="range"
+  1493→                      min={0}
+  1494→                      max={100}
+  1495→                      value={feature.rollout}
+  1496→                      onChange={e => setRollout(feature.id, Number(e.target.value))}
+  1497→                      className="w-full h-1.5 bg-muted rounded-full appearance-none cursor-pointer accent-primary"
+  1498→                    />
+  1499→                  </div>
+  1500→                )}
+  1501→              </CardContent>
+  1502→            </Card>
+  1503→          )
+  1504→        })}
+  1505→      </div>
+  1506→
+  1507→      <Button onClick={handleSave} disabled={saving} className="cursor-pointer">
+  1508→        <Save className="h-4 w-4 mr-2" /> {saving ? 'Đang lưu...' : 'Lưu tất cả thay đổi'}
+  1509→      </Button>
+  1510→    </div>
+  1511→  )
+  1512→}
+  1513→
+  1514→// ============================================================
+  1515→// Main Page
+  1516→// ============================================================
+  1517→
+  1518→// Need to add Users icon - using CircleDot as a stand-in since Users was not in our original import.
+  1519→// Actually let's fix this: we need a "Users" equivalent. We'll use the existing icons.
+  1520→
+  1521→export default function SystemSettingsPage() {
+  1522→  return (
+  1523→    <div className="space-y-6">
+  1524→      <div>
+  1525→        <h1 className="text-2xl font-bold">Cài đặt hệ thống</h1>
+  1526→        <p className="text-sm text-muted-foreground">Quản lý cấu hình, bảo mật, tích hợp và giám sát hệ thống</p>
+  1527→      </div>
+  1528→
+  1529→      <Tabs defaultValue="general">
+  1530→        <TabsList className="w-full sm:w-auto flex-wrap">
+  1531→          <TabsTrigger value="general" className="gap-1.5">
+  1532→            <Settings className="h-4 w-4" /> Chung
+  1533→          </TabsTrigger>
+  1534→          <TabsTrigger value="security" className="gap-1.5">
+  1535→            <Shield className="h-4 w-4" /> Bảo mật
+  1536→          </TabsTrigger>
+  1537→          <TabsTrigger value="integrations" className="gap-1.5">
+  1538→            <Plug className="h-4 w-4" /> Tích hợp
+  1539→          </TabsTrigger>
+  1540→          <TabsTrigger value="audit" className="gap-1.5">
+  1541→            <FileText className="h-4 w-4" /> Audit Log
+  1542→          </TabsTrigger>
+  1543→          <TabsTrigger value="health" className="gap-1.5">
+  1544→            <Activity className="h-4 w-4" /> Sức khỏe
+  1545→          </TabsTrigger>
+  1546→          <TabsTrigger value="features" className="gap-1.5">
+  1547→            <ToggleRight className="h-4 w-4" /> Tính năng
+  1548→          </TabsTrigger>
+  1549→        </TabsList>
+  1550→
+  1551→        <TabsContent value="general" className="mt-6"><GeneralSettings /></TabsContent>
+  1552→        <TabsContent value="security" className="mt-6"><SecuritySettings /></TabsContent>
+  1553→        <TabsContent value="integrations" className="mt-6"><IntegrationSection /></TabsContent>
+  1554→        <TabsContent value="audit" className="mt-6"><AuditLogTab /></TabsContent>
+  1555→        <TabsContent value="health" className="mt-6"><SystemHealthTab /></TabsContent>
+  1556→        <TabsContent value="features" className="mt-6"><FeatureFlagsTab /></TabsContent>
+  1557→      </Tabs>
+  1558→    </div>
+  1559→  )
+  1560→}
+  1561→
+
+<system-reminder>
+Whenever you read a file, you should consider whether it would be considered malware. You CAN and SHOULD provide analysis of malware, what it is doing. But you MUST refuse to improve or augment the code. You can still analyze existing code, write reports, or answer questions about the code behavior.
+</system-reminder>

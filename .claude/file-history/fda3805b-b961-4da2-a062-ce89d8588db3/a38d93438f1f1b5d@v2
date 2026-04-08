@@ -1,0 +1,140 @@
+# Conventions — Notification & Thông báo xuyên module
+
+Mọi agent xử lý toast, alert, hoặc event xuyên module phải đọc file này.
+
+---
+
+## Vấn đề cần giải quyết
+
+Module A không được import từ Module B.
+Nhưng sau khi Module A thực hiện xong 1 hành động,
+cần hiện toast thông báo — toast lại là thứ dùng chung.
+
+```
+Cách sai:   Module import toast library mỗi nơi mỗi kiểu
+            → Không nhất quán, khó thay library sau này
+
+Cách đúng:  Module gọi qua 1 cổng duy nhất trong core/
+            → core/notification là cổng đó
+```
+
+---
+
+## Kiến trúc Notification
+
+```
+core/
+└── notification/
+    ├── notify.ts        Hàm gọi toast — cổng duy nhất toàn ứng dụng
+    └── NotificationProvider.tsx   Setup provider (đặt trong RootLayout)
+```
+
+Module gọi `notify.success(...)` hoặc `notify.error(...)` từ `@/core/notification`.
+Module không import toast library trực tiếp.
+
+---
+
+## 4 loại thông báo chuẩn
+
+```
+notify.success(message)    Hành động thành công
+notify.error(message)      Hành động thất bại
+notify.warning(message)    Cảnh báo, người dùng cần chú ý
+notify.info(message)       Thông tin trung tính
+```
+
+---
+
+## Vị trí gọi notify
+
+```
+Gọi trong hook, sau khi action hoàn thành — KHÔNG gọi trong component
+
+Đúng:
+  hook/useExamManagement.ts
+    const deleteExam = (id) => {
+      // xóa khỏi db
+      notify.success('Đã xóa đề thi')
+    }
+
+Sai:
+  component/ExamTable.tsx
+    onDelete={() => {
+      deleteExam(id)
+      notify.success(...)   ← không đặt ở đây
+    }}
+```
+
+Lý do: hook biết khi nào action thành công hay thất bại,
+component không biết điều đó.
+
+---
+
+## Cross-module event (khi 1 module cần trigger refresh ở module khác)
+
+Đây là tình huống hiếm. Nếu xảy ra, dùng pattern sau thay vì import chéo:
+
+```
+core/
+└── events/
+    └── eventBus.ts      pub/sub đơn giản dùng EventEmitter hoặc custom
+```
+
+```
+Module A phát event:   eventBus.emit('student.enrolled', { studentId })
+Module B lắng nghe:    eventBus.on('student.enrolled', () => refetch())
+```
+
+Quy tắc đặt tên event:
+```
+{ten-module}.{ten-hanh-dong}
+Ví dụ:
+  student.enrolled
+  exam.published
+  score.updated
+```
+
+---
+
+## Khi nào dùng gì
+
+```
+Tình huống                                    Dùng gì
+──────────────────────────────────────────────────────────────────
+Thông báo sau action (thành công/thất bại)    notify.success / error
+Cảnh báo trước khi xóa                        Dialog confirm — không dùng notify
+Module A cần trigger refresh ở Module B       eventBus
+Module A cần data từ Module B                 Không được — tái cấu trúc lại module
+```
+
+---
+
+## Những thứ KHÔNG được làm
+
+```
+KHÔNG   Import toast library trực tiếp trong module (dùng notify thay thế)
+KHÔNG   Dùng alert() hoặc confirm() của browser
+KHÔNG   Import component từ module khác để hiện thông báo
+KHÔNG   Dùng Zustand để truyền thông báo giữa module
+KHÔNG   Tạo NotificationProvider riêng trong từng module
+```
+
+---
+
+## Nội dung message thông báo
+
+```
+Ngắn gọn: dưới 60 ký tự
+Rõ hành động: "Đã tạo đề thi" thay vì "Thành công"
+Không dùng tiếng Anh kỹ thuật với người dùng cuối
+
+Ví dụ tốt:
+  "Đã tạo đề thi thành công"
+  "Không thể xóa đề thi đang diễn ra"
+  "Đã lưu thay đổi"
+
+Ví dụ tệ:
+  "Success"
+  "Error 500"
+  "Operation completed"
+```

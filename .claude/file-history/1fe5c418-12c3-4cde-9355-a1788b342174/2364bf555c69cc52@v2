@@ -1,0 +1,129 @@
+@mastersthesis{Rodriguez2020,
+  author  = {Rodriguez, R.},
+  title   = {A study on the impact of driver behavior on the energy consumption of electric vehicles in a virtual environment},
+  school  = {University of Michigan--Dearborn},
+  year    = {2020}
+}
+
+@inproceedings{Yan2016,
+  author    = {Yan, Y. and Fan, Y.-C.},
+  title     = {Influence of the driver style difference in the acceleration process on the energy consumption of the {EV} bus},
+  booktitle = {Proc. ICEAT-16},
+  publisher = {Atlantis Press},
+  year      = {2016}
+}
+
+@mastersthesis{Ekstrom2022,
+  author  = {Ekstr{\"o}m, A.},
+  title   = {Driver behavior classification in electric vehicles},
+  school  = {University of Gothenburg},
+  year    = {2022}
+}
+
+@article{Huang2018,
+  author  = {Huang, Y. and others},
+  title   = {Eco-driving technology for sustainable road transport: {A} review},
+  journal = {Renew. Sustain. Energy Rev.},
+  volume  = {93},
+  pages   = {596--609},
+  year    = {2018}
+}
+
+@article{He2022,
+  author  = {He, H. and others},
+  title   = {{MPC}-based longitudinal control strategy considering energy consumption for a dual-motor electric vehicle},
+  journal = {Energy},
+  volume  = {253},
+  pages   = {124004},
+  year    = {2022}
+}
+
+@article{Jayson2024,
+  author  = {Jayson, T. and others},
+  title   = {Electric vehicle eco-driving strategy at signalized intersections},
+  journal = {J. Environ. Manage.},
+  volume  = {368},
+  pages   = {122245},
+  year    = {2024}
+}
+
+@article{Pan2025,
+  author  = {Pan, M. and others},
+  title   = {Recent progress on energy management strategies for hybrid electric vehicles},
+  journal = {J. Energy Storage},
+  volume  = {116},
+  pages   = {115936},
+  year    = {2025}
+}
+
+@article{Han2018,
+  author  = {Han, Z. and others},
+  title   = {Energy-efficient control of electric vehicles based on linear quadratic regulator and phase plane analysis},
+  journal = {Appl. Energy},
+  volume  = {213},
+  pages   = {639--657},
+  year    = {2018}
+}
+
+@article{Lot2025,
+  author  = {Lot, R. and others},
+  title   = {Eco-driving optimal control for electric vehicles with driver preferences},
+  journal = {Transportation Engineering},
+  volume  = {19},
+  pages   = {100302},
+  year    = {2025}
+}
+
+@article{Phuc2018,
+  author  = {Phuc, D. H. and Rasincharoensak, P. and Nagai, M.},
+  title   = {Study on driver model for hybrid truck based on driving simulator experimental results},
+  journal = {IATSS Research},
+  volume  = {42},
+  number  = {1},
+  pages   = {18--23},
+  year    = {2018}
+}
+
+@article{Luo2025,
+  author  = {Luo, X. and others},
+  title   = {Design and experimental validation of eco-driving system for connected and automated electric vehicles},
+  journal = {Control Eng. Pract.},
+  volume  = {154},
+  pages   = {106132},
+  year    = {2025}
+}
+
+@article{Yang2024,
+  author  = {Yang, L. and others},
+  title   = {Time-delay-aware power coordinated control approach for series hybrid electric vehicles},
+  journal = {Energy},
+  volume  = {294},
+  pages   = {130934},
+  year    = {2024}
+}
+
+@article{Nhan2024,
+  author  = {Nhan, L. T. and Phuc, D. H. and others},
+  title   = {The influence of road adhesion coefficient on energy consumption and dynamics of battery electric vehicles},
+  journal = {Science and Technique},
+  year    = {2024}
+}
+
+@article{Miri2021,
+  author  = {Miri, I. and Fotouhi, A. and Ewin, N.},
+  title   = {Electric vehicle energy consumption modelling and estimation---{A} case study},
+  journal = {Int. J. Energy Res.},
+  volume  = {45},
+  number  = {1},
+  pages   = {501--520},
+  year    = {2021}
+}
+
+@article{Adavikottu2023,
+  author  = {Adavikottu, A. and others},
+  title   = {Modelling the effect of aggressive driver behavior on longitudinal performance measures during car-following},
+  journal = {Transp. Res. Part F},
+  volume  = {92},
+  pages   = {176--200},
+  year    = {2023}
+}

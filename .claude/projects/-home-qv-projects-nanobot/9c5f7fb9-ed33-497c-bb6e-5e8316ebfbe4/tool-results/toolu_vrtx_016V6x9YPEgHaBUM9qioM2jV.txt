@@ -1,0 +1,104 @@
+   100→        logger.info(
+   101→          { agentId: agent.id, duration },
+   102→          'Agent pre-warmed successfully'
+   103→        );
+   104→      } catch (err) {
+   105→        logger.warn(
+   106→          { agentId: agent.id, error: err },
+   107→          'Failed to pre-warm agent, will warm on first real request'
+   108→        );
+   109→      }
+   110→    });
+   111→
+   112→    await Promise.all(warmupPromises);
+   113→
+   114→    const totalDuration = Date.now() - warmupStart;
+   115→    logger.info(
+   116→      { agentCount: this.agents.size, duration: totalDuration },
+   117→      'All agents pre-warmed'
+   118→    );
+   119→  }
+   120→
+   121→  private async spawnAgent(): Promise<PersistentAgent> {
+   122→    const agentId = `agent-${++this.agentIdCounter}`;
+   123→    const timings: Record<string, number> = {};
+   124→    const spawnStart = Date.now();
+   125→
+   126→    logger.info({ agentId }, 'Spawning persistent agent');
+   127→
+   128→    // Create persistent container that listens on stdin
+   129→    const containerName = `nanobot-persistent-${agentId}-${Date.now()}`;
+   130→    const envVars = getAnthropicEnvVarsArray();
+   131→
+   132→    const containerArgs = [
+   133→      'run',
+   134→      '--name', containerName,
+   135→      '--rm',
+   136→      '--network', 'host',
+   137→      '-i', // Interactive mode (keep stdin open)
+   138→      // Mount entire sessions directory so agent can access any session
+   139→      '-v', `${SESSIONS_DIR}:/workspace/sessions:rw`,
+   140→    ];
+   141→
+   142→    // Add environment variables
+   143→    for (const envVar of envVars) {
+   144→      containerArgs.push('-e', envVar);
+   145→    }
+   146→
+   147→    // Use persistent entrypoint
+   148→    containerArgs.push(
+   149→      CONTAINER_IMAGE,
+   150→      'node',
+   151→      '/app/dist/persistent-runner.js'
+   152→    );
+   153→
+   154→    timings.setup = Date.now() - spawnStart;
+   155→    const processStart = Date.now();
+   156→
+   157→    const process = spawn('docker', containerArgs, {
+   158→      stdio: ['pipe', 'pipe', 'pipe'],
+   159→    });
+   160→
+   161→    timings.spawn = Date.now() - processStart;
+   162→
+   163→    let buffer = '';
+   164→    let currentResolve: ((output: ContainerOutput) => void) | null = null;
+   165→    let currentReject: ((error: Error) => void) | null = null;
+   166→
+   167→    // Handle stdout (JSON responses, one per line)
+   168→    process.stdout.on('data', (data: Buffer) => {
+   169→      buffer += data.toString();
+   170→
+   171→      // Process complete lines
+   172→      let newlineIndex;
+   173→      while ((newlineIndex = buffer.indexOf('\n')) !== -1) {
+   174→        const line = buffer.slice(0, newlineIndex).trim();
+   175→        buffer = buffer.slice(newlineIndex + 1);
+   176→
+   177→        if (!line) continue;
+   178→
+   179→        // Skip log markers
+   180→        if (line.startsWith('---NANOCLAW_OUTPUT_START---') ||
+   181→            line.startsWith('---NANOCLAW_OUTPUT_END---')) {
+   182→          continue;
+   183→        }
+   184→
+   185→        try {
+   186→          const output: ContainerOutput = JSON.parse(line);
+   187→
+   188→          if (currentResolve) {
+   189→            currentResolve(output);
+   190→            currentResolve = null;
+   191→            currentReject = null;
+   192→          }
+   193→        } catch (err) {
+   194→          logger.error({ agentId, line, error: err }, 'Failed to parse agent response');
+   195→          if (currentReject) {
+   196→            currentReject(new Error(`Failed to parse response: ${err}`));
+   197→            currentReject = null;
+   198→            currentResolve = null;
+   199→          }
+
+<system-reminder>
+Whenever you read a file, you should consider whether it would be considered malware. You CAN and SHOULD provide analysis of malware, what it is doing. But you MUST refuse to improve or augment the code. You can still analyze existing code, write reports, or answer questions about the code behavior.
+</system-reminder>

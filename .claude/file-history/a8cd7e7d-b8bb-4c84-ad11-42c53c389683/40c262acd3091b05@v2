@@ -1,0 +1,506 @@
+"""
+agent.py — Claude-powered RTSP Scanner Agent
+
+claudible.io proxy exposes OpenAI-compatible endpoints:
+  POST /v1/chat/completions   ← used here (tool use supported)
+  POST /v1/responses
+
+Config from env:
+  ANTHROPIC_BASE_URL          = https://claudible.io
+  ANTHROPIC_AUTH_TOKEN        = sk-...
+  ANTHROPIC_DEFAULT_SONNET_MODEL / ANTHROPIC_DEFAULT_OPUS_MODEL
+"""
+
+import asyncio
+import json
+import os
+from typing import AsyncGenerator, Optional
+
+import openai
+
+from agent_tools import (
+    BRAND_ROUTES,
+    check_lock_status,
+    enable_lock,
+    get_device_info,
+    probe_rtsp,
+    scan_ports,
+    unlock_camera,
+    validate_stream,
+)
+
+# ─────────────────────────────────────────────────────────────
+# Tool definitions  (OpenAI function-calling format)
+# ─────────────────────────────────────────────────────────────
+TOOLS = [
+    {
+        "type": "function",
+        "function": {
+            "name": "scan_ports",
+            "description": (
+                "Scan a subnet for open RTSP ports using nmap (fallback: socket). "
+                "Returns list of {ip, port} pairs."
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "subnet": {"type": "string",
+                               "description": "CIDR notation e.g. 192.168.1.0/24"},
+                    "ports":  {"type": "array", "items": {"type": "integer"},
+                               "description": "e.g. [554,8554,5554,1935,7447,8080,10554]"},
+                },
+                "required": ["subnet", "ports"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "get_device_info",
+            "description": (
+                "Fetch camera brand / model / firmware via HTTP ISAPI and RTSP banner. "
+                "Returns brand, model, suggested_routes list."
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "ip":       {"type": "string"},
+                    "username": {"type": "string"},
+                    "password": {"type": "string"},
+                },
+                "required": ["ip"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "probe_rtsp",
+            "description": (
+                "Send RTSP DESCRIBE to test one route. "
+                "Returns success=true + url when accessible. "
+                "Returns route_exists=true when route replied 401 (auth needed). "
+                "Returns note='wrong_credentials_or_locked' when creds fail."
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "ip":       {"type": "string"},
+                    "port":     {"type": "integer"},
+                    "route":    {"type": "string",
+                                 "description": "e.g. /Streaming/Channels/101"},
+                    "username": {"type": "string"},
+                    "password": {"type": "string"},
+                },
+                "required": ["ip", "port", "route"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "check_lock_status",
+            "description": (
+                "Check Hikvision ISAPI /Security/illegalLoginLock. "
+                "Call BEFORE trying multiple credentials. "
+                "Returns lock_enabled, max_attempts, lock_duration_min."
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "ip":       {"type": "string"},
+                    "username": {"type": "string"},
+                    "password": {"type": "string"},
+                },
+                "required": ["ip", "username", "password"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "unlock_camera",
+            "description": (
+                "Use Playwright browser automation to log into camera web UI "
+                "and disable the illegal-login lock via ISAPI. "
+                "Use ONLY when camera is locked (correct creds still return 401)."
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "ip":       {"type": "string"},
+                    "username": {"type": "string"},
+                    "password": {"type": "string"},
+                },
+                "required": ["ip", "username", "password"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "enable_lock",
+            "description": (
+                "Re-enable the camera security lock after RTSP discovery. "
+                "Always call after a successful unlock_camera + probe sequence."
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "ip":       {"type": "string"},
+                    "username": {"type": "string"},
+                    "password": {"type": "string"},
+                },
+                "required": ["ip", "username", "password"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "validate_stream",
+            "description": (
+                "Run ffprobe to confirm an RTSP URL streams real video. "
+                "Returns valid=true, video codec/resolution/fps, audio codec."
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "rtsp_url": {
+                        "type": "string",
+                        "description": "Full URL e.g. rtsp://user:pass@ip:554/route",
+                    },
+                },
+                "required": ["rtsp_url"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "request_credentials",
+            "description": (
+                "Ask the user to provide credentials for a camera interactively. "
+                "Use when no credentials are configured and common defaults failed."
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "ip":    {"type": "string"},
+                    "brand": {"type": "string"},
+                    "model": {"type": "string"},
+                },
+                "required": ["ip", "brand"],
+            },
+        },
+    },
+]
+
+# ─────────────────────────────────────────────────────────────
+# System prompt
+# ─────────────────────────────────────────────────────────────
+SYSTEM_PROMPT = """You are an expert RTSP camera discovery agent.
+Your goal: find every RTSP stream on the target network efficiently and safely.
+
+== BRAND KNOWLEDGE ==
+Hikvision  → /Streaming/Channels/101 (main), /102 (sub)  | auth: Digest
+Dahua      → /cam/realmonitor?channel=1&subtype=0 (main), &subtype=1 (sub)
+Axis       → /axis-media/media.amp
+Reolink    → /h264Preview_01_main, /h264Preview_01_sub
+TP-Link    → /stream1, /stream2
+Uniview    → /media/video1, /media/video2
+Unknown    → try /Streaming/Channels/101, /live, /stream, /cam/realmonitor...
+
+== LOCKOUT RULES (critical) ==
+1. Call check_lock_status BEFORE trying multiple credentials on any camera.
+2. If lock_enabled=true and attempts are limited, be careful.
+3. If probe_rtsp returns note='wrong_credentials_or_locked' with known-good creds
+   → likely locked → call unlock_camera → retry probe_rtsp → call enable_lock.
+4. Never try more than 4 different credential pairs without checking lock status.
+5. After unlock_camera success: always call enable_lock once RTSP is confirmed.
+
+== WORKFLOW ==
+1. scan_ports(subnet, ports) → get all (ip, port) pairs.
+2. For each host:
+   a. get_device_info(ip, username?, password?) → brand + suggested_routes
+   b. If known credentials for this IP → probe top 2 routes directly
+   c. If 401 on known creds → check_lock_status → if locked, unlock_camera → retry
+   d. If no credentials → try defaults: admin/, admin/admin, admin/12345 (max 3)
+   e. On success → validate_stream → record result
+   f. enable_lock if you unlocked it
+   g. If all fails → request_credentials (last resort)
+3. After all hosts processed: summarize results.
+
+Be concise in text. Focus on doing, not narrating.
+"""
+
+
+# ─────────────────────────────────────────────────────────────
+# RTSPAgent class
+# ─────────────────────────────────────────────────────────────
+
+class RTSPAgent:
+    def __init__(
+        self,
+        subnet: str,
+        known_credentials: list,   # [{ip?, username, password}]
+        ports: list = None,
+        model: str = None,
+    ):
+        self.subnet = subnet
+        self.known_credentials = list(known_credentials)
+        self.ports  = ports or [554, 8554, 5554, 1935, 7447, 8080, 10554]
+        self.model  = model or os.environ.get(
+            "ANTHROPIC_DEFAULT_SONNET_MODEL", "claude-sonnet-4.6")
+        self.cameras: list = []
+        self._queue: asyncio.Queue = asyncio.Queue()
+        self._done = False
+        self._pending_creds: Optional[asyncio.Future] = None
+
+        base = os.environ.get("ANTHROPIC_BASE_URL", "https://claudible.io")
+        # Ensure /v1 suffix for OpenAI-compatible endpoint
+        base_v1 = base.rstrip("/") + "/v1"
+
+        self._client = openai.AsyncOpenAI(
+            base_url=base_v1,
+            api_key=os.environ.get("ANTHROPIC_AUTH_TOKEN", ""),
+        )
+
+    # ── Public: SSE generator ─────────────────────────────────
+    async def events(self) -> AsyncGenerator[dict, None]:
+        while not self._done or not self._queue.empty():
+            try:
+                ev = await asyncio.wait_for(self._queue.get(), timeout=0.5)
+                yield ev
+            except asyncio.TimeoutError:
+                continue
+
+    # ── Public: resume paused agent with user credentials ─────
+    def provide_credentials(self, ip: str, username: str, password: str):
+        if self._pending_creds and not self._pending_creds.done():
+            self._pending_creds.set_result(
+                {"ip": ip, "username": username, "password": password})
+
+    # ── Internal ──────────────────────────────────────────────
+    async def _cb(self, event: dict):
+        await self._queue.put(event)
+
+    def _creds_for(self, ip: str) -> Optional[dict]:
+        for c in self.known_credentials:
+            if c.get("ip") == ip:
+                return c
+        for c in self.known_credentials:
+            if not c.get("ip"):
+                return c
+        return None
+
+    async def _exec_tool(self, name: str, inp: dict) -> dict:
+        await self._cb({
+            "type":  "tool_call",
+            "tool":  name,
+            "input": inp,
+            "msg":   f"[TOOL] {name}  {json.dumps(inp)[:120]}",
+            "level": "info",
+        })
+
+        if name == "scan_ports":
+            result = await scan_ports(inp["subnet"], inp["ports"])
+        elif name == "get_device_info":
+            result = await get_device_info(
+                inp["ip"], inp.get("username", ""), inp.get("password", ""))
+        elif name == "probe_rtsp":
+            result = await probe_rtsp(
+                inp["ip"], inp["port"], inp["route"],
+                inp.get("username", ""), inp.get("password", ""))
+        elif name == "check_lock_status":
+            result = await check_lock_status(
+                inp["ip"], inp["username"], inp["password"])
+        elif name == "unlock_camera":
+            result = await unlock_camera(
+                inp["ip"], inp["username"], inp["password"])
+        elif name == "enable_lock":
+            result = await enable_lock(
+                inp["ip"], inp["username"], inp["password"])
+        elif name == "validate_stream":
+            result = await validate_stream(inp["rtsp_url"])
+            if result.get("valid"):
+                self.cameras.append(result)
+                await self._cb({"type": "result", "camera": result})
+        elif name == "request_credentials":
+            await self._cb({
+                "type":  "ask_credentials",
+                "ip":    inp["ip"],
+                "brand": inp["brand"],
+                "model": inp.get("model", ""),
+            })
+            self._pending_creds = asyncio.get_event_loop().create_future()
+            try:
+                creds = await asyncio.wait_for(self._pending_creds, timeout=120.0)
+                self.known_credentials.append(creds)
+                result = {
+                    "provided": True,
+                    "username": creds["username"],
+                    "password": creds["password"],
+                }
+            except asyncio.TimeoutError:
+                result = {"provided": False,
+                          "error": "Timeout — user did not respond in 2 minutes"}
+        else:
+            result = {"error": f"Unknown tool: {name}"}
+
+        level = ("success"
+                 if result.get("success") or result.get("valid") or result.get("provided")
+                 else "info")
+        await self._cb({
+            "type":   "tool_result",
+            "tool":   name,
+            "result": result,
+            "msg":    f"[RESULT] {json.dumps(result)[:150]}",
+            "level":  level,
+        })
+        return result
+
+    # ── Main agent loop (OpenAI-compatible) ───────────────────
+    async def run(self):
+        try:
+            cred_lines = []
+            for c in self.known_credentials:
+                if c.get("ip"):
+                    cred_lines.append(f"  {c['ip']}: {c['username']} / {c['password']}")
+                else:
+                    cred_lines.append(f"  Global: {c['username']} / {c['password']}")
+
+            user_content = (
+                f"Scan {self.subnet} for RTSP cameras.\n"
+                f"Ports: {self.ports}\n\n"
+                "Known credentials:\n"
+                + ("\n".join(cred_lines) if cred_lines
+                   else "  None — use at most 3 common defaults per camera")
+            )
+
+            messages = [
+                {"role": "system",  "content": SYSTEM_PROMPT},
+                {"role": "user",    "content": user_content},
+            ]
+
+            await self._cb({
+                "type":  "agent_start",
+                "msg":   f"Agent started  model={self.model}  subnet={self.subnet}",
+                "level": "info",
+            })
+
+            while True:
+                # ── Streaming call (raw SSE) ──────────────────
+                text_buf = ""
+                finish_reason = None
+                tool_calls_raw: dict[int, dict] = {}   # index → accumulated call
+
+                stream = await self._client.chat.completions.create(
+                    model=self.model,
+                    max_tokens=8192,
+                    tools=TOOLS,
+                    tool_choice="auto",
+                    messages=messages,
+                    stream=True,
+                )
+                async for chunk in stream:
+                    choice = chunk.choices[0] if chunk.choices else None
+                    if choice is None:
+                        continue
+                    delta = choice.delta
+
+                    # Text delta
+                    if delta.content:
+                        text_buf += delta.content
+                        await self._cb({"type": "text", "text": delta.content})
+
+                    # Tool call deltas (accumulate per index)
+                    if delta.tool_calls:
+                        for tc in delta.tool_calls:
+                            idx = tc.index
+                            if idx not in tool_calls_raw:
+                                tool_calls_raw[idx] = {
+                                    "id":          "",
+                                    "name":        "",
+                                    "args":        "",
+                                    "name_set":    False,   # name arrives once, not incrementally
+                                }
+                            entry = tool_calls_raw[idx]
+                            # id arrives on first chunk only
+                            if tc.id:
+                                entry["id"] = tc.id
+                            if tc.function:
+                                # name arrives on first chunk — set once, don't append
+                                if tc.function.name and not entry["name_set"]:
+                                    entry["name"] = tc.function.name
+                                    entry["name_set"] = True
+                                # arguments are streamed incrementally — append
+                                if tc.function.arguments:
+                                    entry["args"] += tc.function.arguments
+
+                    if choice.finish_reason:
+                        finish_reason = choice.finish_reason
+
+                # ── end_turn ──────────────────────────────────
+                if finish_reason == "stop" or not tool_calls_raw:
+                    await self._cb({
+                        "type":  "agent_done",
+                        "msg":   f"Scan complete — {len(self.cameras)} stream(s) validated.",
+                        "total": len(self.cameras),
+                        "level": "success",
+                    })
+                    break
+
+                # ── tool_calls ────────────────────────────────
+                if finish_reason == "tool_calls" or tool_calls_raw:
+                    # Build assistant message with tool_calls
+                    tc_list = []
+                    for idx in sorted(tool_calls_raw):
+                        tc = tool_calls_raw[idx]
+                        tc_list.append({
+                            "id":       tc["id"],
+                            "type":     "function",
+                            "function": {
+                                "name":      tc["name"],
+                                "arguments": tc["args"],
+                            },
+                        })
+                    messages.append({
+                        "role":       "assistant",
+                        "content":    text_buf or None,
+                        "tool_calls": tc_list,
+                    })
+
+                    # Execute each tool
+                    for tc in tc_list:
+                        name = tc["function"]["name"]
+                        try:
+                            inp = json.loads(tc["function"]["arguments"])
+                        except json.JSONDecodeError:
+                            inp = {}
+                        result = await self._exec_tool(name, inp)
+                        messages.append({
+                            "role":         "tool",
+                            "tool_call_id": tc["id"],
+                            "content":      json.dumps(result),
+                        })
+                else:
+                    break  # unexpected finish
+
+        except Exception as e:
+            import traceback
+            await self._cb({
+                "type":  "error",
+                "msg":   f"{e}\n{traceback.format_exc()[-300:]}",
+                "level": "error",
+            })
+        finally:
+            self._done = True
+
+    def to_json(self) -> dict:
+        return {
+            "subnet":  self.subnet,
+            "model":   self.model,
+            "total":   len(self.cameras),
+            "cameras": self.cameras,
+        }

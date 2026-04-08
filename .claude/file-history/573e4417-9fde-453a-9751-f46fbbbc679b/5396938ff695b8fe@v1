@@ -1,0 +1,612 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mxfile host="app.diagrams.net" modified="2026-03-20T00:00:00.000Z" agent="Claude" version="21.0.0" type="device">
+  <diagram id="vms-pipeline" name="VMS AI Engine — Multi-Branch Pipeline">
+    <mxGraphModel dx="1800" dy="1000" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1920" pageHeight="1080" math="0" shadow="1" background="#1a1a2e">
+
+      <!-- =================== TITLE =================== -->
+      <mxCell id="title" value="VMS AI Engine — Multi-Branch Pipeline (DeepStream 7.1)" style="text;html=1;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;whiteSpace=wrap;rounded=0;fontSize=22;fontStyle=1;fontColor=#E0E0FF;" vertex="1" parent="1">
+        <mxGeometry x="400" y="20" width="1100" height="40" as="geometry"/>
+      </mxCell>
+
+      <!-- =================== LEGEND =================== -->
+      <mxCell id="leg-bg" value="" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#16213e;strokeColor=#4a4a8a;arcSize=5;" vertex="1" parent="1">
+        <mxGeometry x="30" y="20" width="340" height="130" as="geometry"/>
+      </mxCell>
+      <mxCell id="leg-title" value="LEGEND" style="text;html=1;strokeColor=none;fillColor=none;align=left;fontStyle=1;fontSize=11;fontColor=#A0A0FF;" vertex="1" parent="1">
+        <mxGeometry x="45" y="28" width="100" height="20" as="geometry"/>
+      </mxCell>
+      <mxCell id="leg1" value="" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#0d3349;strokeColor=#00BFFF;arcSize=10;" vertex="1" parent="1">
+        <mxGeometry x="45" y="52" width="18" height="18" as="geometry"/>
+      </mxCell>
+      <mxCell id="leg1t" value="GStreamer / DeepStream Element" style="text;html=1;strokeColor=none;fillColor=none;align=left;fontSize=10;fontColor=#C0C0FF;" vertex="1" parent="1">
+        <mxGeometry x="70" y="52" width="280" height="18" as="geometry"/>
+      </mxCell>
+      <mxCell id="leg2" value="" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#1a3a1a;strokeColor=#00FF88;arcSize=10;" vertex="1" parent="1">
+        <mxGeometry x="45" y="76" width="18" height="18" as="geometry"/>
+      </mxCell>
+      <mxCell id="leg2t" value="AI Model / Inference (TensorRT)" style="text;html=1;strokeColor=none;fillColor=none;align=left;fontSize=10;fontColor=#C0C0FF;" vertex="1" parent="1">
+        <mxGeometry x="70" y="76" width="280" height="18" as="geometry"/>
+      </mxCell>
+      <mxCell id="leg3" value="" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#3a1a00;strokeColor=#FFA500;arcSize=10;" vertex="1" parent="1">
+        <mxGeometry x="45" y="100" width="18" height="18" as="geometry"/>
+      </mxCell>
+      <mxCell id="leg3t" value="Post-Processing / Business Logic" style="text;html=1;strokeColor=none;fillColor=none;align=left;fontSize=10;fontColor=#C0C0FF;" vertex="1" parent="1">
+        <mxGeometry x="70" y="100" width="280" height="18" as="geometry"/>
+      </mxCell>
+      <mxCell id="leg4" value="" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#3a003a;strokeColor=#FF69B4;arcSize=10;" vertex="1" parent="1">
+        <mxGeometry x="45" y="124" width="18" height="18" as="geometry"/>
+      </mxCell>
+      <mxCell id="leg4t" value="Output / Streaming / Storage" style="text;html=1;strokeColor=none;fillColor=none;align=left;fontSize=10;fontColor=#C0C0FF;" vertex="1" parent="1">
+        <mxGeometry x="70" y="124" width="280" height="18" as="geometry"/>
+      </mxCell>
+
+      <!-- =================== CAMERA SOURCES =================== -->
+      <mxCell id="cam-group-bg" value="" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#0d1117;strokeColor=#3a3a6a;dashed=1;arcSize=3;" vertex="1" parent="1">
+        <mxGeometry x="30" y="180" width="180" height="760" as="geometry"/>
+      </mxCell>
+      <mxCell id="cam-group-title" value="📹 CAMERA SOURCES" style="text;html=1;strokeColor=none;fillColor=none;align=center;fontStyle=1;fontSize=11;fontColor=#8888FF;" vertex="1" parent="1">
+        <mxGeometry x="30" y="184" width="180" height="20" as="geometry"/>
+      </mxCell>
+
+      <mxCell id="cam1" value="Camera 1&#xa;rtsp://192.168.1.101" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#1c2b3a;strokeColor=#4488BB;fontColor=#88CCFF;fontSize=10;fontStyle=1;" vertex="1" parent="1">
+        <mxGeometry x="45" y="215" width="150" height="45" as="geometry"/>
+      </mxCell>
+      <mxCell id="cam2" value="Camera 2&#xa;rtsp://192.168.1.102" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#1c2b3a;strokeColor=#4488BB;fontColor=#88CCFF;fontSize=10;fontStyle=1;" vertex="1" parent="1">
+        <mxGeometry x="45" y="290" width="150" height="45" as="geometry"/>
+      </mxCell>
+      <mxCell id="cam3" value="Camera 3&#xa;rtsp://192.168.1.103" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#1c2b3a;strokeColor=#4488BB;fontColor=#88CCFF;fontSize=10;fontStyle=1;" vertex="1" parent="1">
+        <mxGeometry x="45" y="365" width="150" height="45" as="geometry"/>
+      </mxCell>
+      <mxCell id="cam-dots" value="• • •&#xa;(up to 25+ cameras)" style="text;html=1;strokeColor=none;fillColor=none;align=center;fontSize=11;fontColor=#6688AA;" vertex="1" parent="1">
+        <mxGeometry x="45" y="425" width="150" height="35" as="geometry"/>
+      </mxCell>
+      <mxCell id="camN" value="Camera N&#xa;rtsp://192.168.1.1xx" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#1c2b3a;strokeColor=#4488BB;fontColor=#88CCFF;fontSize=10;fontStyle=1;" vertex="1" parent="1">
+        <mxGeometry x="45" y="470" width="150" height="45" as="geometry"/>
+      </mxCell>
+
+      <!-- =================== NVURISRCBIN COLUMN =================== -->
+      <mxCell id="src-group-bg" value="" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#0d1117;strokeColor=#3a3a6a;dashed=1;arcSize=3;" vertex="1" parent="1">
+        <mxGeometry x="230" y="180" width="160" height="760" as="geometry"/>
+      </mxCell>
+      <mxCell id="src-group-title" value="DECODE (NVDEC)" style="text;html=1;strokeColor=none;fillColor=none;align=center;fontStyle=1;fontSize=11;fontColor=#8888FF;" vertex="1" parent="1">
+        <mxGeometry x="230" y="184" width="160" height="20" as="geometry"/>
+      </mxCell>
+
+      <mxCell id="src1" value="nvurisrcbin&#xa;H.264 → NVMM" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#0d3349;strokeColor=#00BFFF;fontColor=#99DDFF;fontSize=10;" vertex="1" parent="1">
+        <mxGeometry x="245" y="215" width="130" height="45" as="geometry"/>
+      </mxCell>
+      <mxCell id="src2" value="nvurisrcbin&#xa;H.264 → NVMM" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#0d3349;strokeColor=#00BFFF;fontColor=#99DDFF;fontSize=10;" vertex="1" parent="1">
+        <mxGeometry x="245" y="290" width="130" height="45" as="geometry"/>
+      </mxCell>
+      <mxCell id="src3" value="nvurisrcbin&#xa;H.264 → NVMM" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#0d3349;strokeColor=#00BFFF;fontColor=#99DDFF;fontSize=10;" vertex="1" parent="1">
+        <mxGeometry x="245" y="365" width="130" height="45" as="geometry"/>
+      </mxCell>
+      <mxCell id="srcN" value="nvurisrcbin&#xa;H.264 → NVMM" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#0d3349;strokeColor=#00BFFF;fontColor=#99DDFF;fontSize=10;" vertex="1" parent="1">
+        <mxGeometry x="245" y="470" width="130" height="45" as="geometry"/>
+      </mxCell>
+      <mxCell id="src-note" value="1 NVDEC session&#xa;per camera&#xa;(zero-copy NVMM)" style="text;html=1;strokeColor=none;fillColor=none;align=center;fontSize=9;fontColor=#5577AA;fontStyle=2;" vertex="1" parent="1">
+        <mxGeometry x="235" y="535" width="150" height="45" as="geometry"/>
+      </mxCell>
+
+      <!-- =================== TEE COLUMN =================== -->
+      <mxCell id="tee-group-bg" value="" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#0d1117;strokeColor=#3a3a6a;dashed=1;arcSize=3;" vertex="1" parent="1">
+        <mxGeometry x="410" y="180" width="120" height="760" as="geometry"/>
+      </mxCell>
+      <mxCell id="tee-group-title" value="TEE FANOUT" style="text;html=1;strokeColor=none;fillColor=none;align=center;fontStyle=1;fontSize=11;fontColor=#8888FF;" vertex="1" parent="1">
+        <mxGeometry x="410" y="184" width="120" height="20" as="geometry"/>
+      </mxCell>
+
+      <mxCell id="tee1" value="tee&#xa;(zero-copy)" style="rhombus;whiteSpace=wrap;html=1;fillColor=#1a1a4a;strokeColor=#8888FF;fontColor=#AAAAFF;fontSize=10;" vertex="1" parent="1">
+        <mxGeometry x="435" y="210" width="70" height="55" as="geometry"/>
+      </mxCell>
+      <mxCell id="tee2" value="tee&#xa;(zero-copy)" style="rhombus;whiteSpace=wrap;html=1;fillColor=#1a1a4a;strokeColor=#8888FF;fontColor=#AAAAFF;fontSize=10;" vertex="1" parent="1">
+        <mxGeometry x="435" y="285" width="70" height="55" as="geometry"/>
+      </mxCell>
+      <mxCell id="tee3" value="tee&#xa;(zero-copy)" style="rhombus;whiteSpace=wrap;html=1;fillColor=#1a1a4a;strokeColor=#8888FF;fontColor=#AAAAFF;fontSize=10;" vertex="1" parent="1">
+        <mxGeometry x="435" y="360" width="70" height="55" as="geometry"/>
+      </mxCell>
+      <mxCell id="teeN" value="tee&#xa;(zero-copy)" style="rhombus;whiteSpace=wrap;html=1;fillColor=#1a1a4a;strokeColor=#8888FF;fontColor=#AAAAFF;fontSize=10;" vertex="1" parent="1">
+        <mxGeometry x="435" y="465" width="70" height="55" as="geometry"/>
+      </mxCell>
+      <mxCell id="tee-note" value="NVMM buffer pointer&#xa;shared — no pixel copy" style="text;html=1;strokeColor=none;fillColor=none;align=center;fontSize=9;fontColor=#5577AA;fontStyle=2;" vertex="1" parent="1">
+        <mxGeometry x="415" y="540" width="120" height="35" as="geometry"/>
+      </mxCell>
+
+      <!-- =================== BRANCH A — FACE RECOGNITION =================== -->
+      <mxCell id="branchA-bg" value="" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#0a1a0a;strokeColor=#00AA55;dashed=0;arcSize=3;opacity=60;" vertex="1" parent="1">
+        <mxGeometry x="550" y="170" width="510" height="780" as="geometry"/>
+      </mxCell>
+      <mxCell id="branchA-title" value="🔵 BRANCH A — FACE RECOGNITION" style="text;html=1;strokeColor=none;fillColor=none;align=center;fontStyle=1;fontSize=13;fontColor=#00FF88;" vertex="1" parent="1">
+        <mxGeometry x="550" y="178" width="510" height="24" as="geometry"/>
+      </mxCell>
+
+      <!-- nvvideoconvert A -->
+      <mxCell id="nvc-A" value="nvvideoconvert&#xa;(hw-accel copy)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#0d3349;strokeColor=#00BFFF;fontColor=#99DDFF;fontSize=11;" vertex="1" parent="1">
+        <mxGeometry x="570" y="215" width="150" height="45" as="geometry"/>
+      </mxCell>
+
+      <!-- nvstreammux A -->
+      <mxCell id="mux-A" value="nvstreammux&#xa;Batch all cameras&#xa;(1920×1080, fps=30)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#0d3349;strokeColor=#00BFFF;fontColor=#99DDFF;fontSize=10;" vertex="1" parent="1">
+        <mxGeometry x="570" y="285" width="150" height="55" as="geometry"/>
+      </mxCell>
+
+      <!-- nvinfer PGIE A — SCRFD -->
+      <mxCell id="pgie-A" value="nvinfer (PGIE)&#xa;SCRFD Face Detect&#xa;TensorRT FP16" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#1a3a1a;strokeColor=#00FF88;fontColor=#AAFFAA;fontSize=10;" vertex="1" parent="1">
+        <mxGeometry x="570" y="365" width="150" height="55" as="geometry"/>
+      </mxCell>
+
+      <!-- nvtracker A -->
+      <mxCell id="trk-A" value="nvtracker&#xa;NvDCF&#xa;(visual tracking)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#0d3349;strokeColor=#00BFFF;fontColor=#99DDFF;fontSize=10;" vertex="1" parent="1">
+        <mxGeometry x="570" y="445" width="150" height="55" as="geometry"/>
+      </mxCell>
+
+      <!-- nvinfer SGIE A — ArcFace -->
+      <mxCell id="sgie-A" value="nvinfer (SGIE)&#xa;ArcFace Recognition&#xa;TensorRT INT8" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#1a3a1a;strokeColor=#00FF88;fontColor=#AAFFAA;fontSize=10;" vertex="1" parent="1">
+        <mxGeometry x="570" y="525" width="150" height="55" as="geometry"/>
+      </mxCell>
+
+      <!-- OSD A -->
+      <mxCell id="osd-A" value="nvdsosd&#xa;Overlay BBox + Label" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#0d3349;strokeColor=#00BFFF;fontColor=#99DDFF;fontSize=10;" vertex="1" parent="1">
+        <mxGeometry x="570" y="605" width="150" height="45" as="geometry"/>
+      </mxCell>
+
+      <!-- Encoder A -->
+      <mxCell id="enc-A" value="nvv4l2h264enc&#xa;H.264 @4Mbps" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#0d3349;strokeColor=#00BFFF;fontColor=#99DDFF;fontSize=10;" vertex="1" parent="1">
+        <mxGeometry x="570" y="675" width="150" height="45" as="geometry"/>
+      </mxCell>
+
+      <!-- rtspclientsink A -->
+      <mxCell id="rtsp-A" value="rtspclientsink&#xa;/camXX-face" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#3a003a;strokeColor=#FF69B4;fontColor=#FFAAFF;fontSize=10;" vertex="1" parent="1">
+        <mxGeometry x="570" y="745" width="150" height="45" as="geometry"/>
+      </mxCell>
+
+      <!-- GstBuffer Probe A -->
+      <mxCell id="probe-A-bg" value="" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#2a1a00;strokeColor=#FFA500;arcSize=5;" vertex="1" parent="1">
+        <mxGeometry x="740" y="360" width="300" height="230" as="geometry"/>
+      </mxCell>
+      <mxCell id="probe-A-title" value="⚡ GstBuffer Probe (Branch A)" style="text;html=1;strokeColor=none;fillColor=none;align=center;fontStyle=1;fontSize=11;fontColor=#FFA500;" vertex="1" parent="1">
+        <mxGeometry x="740" y="368" width="300" height="20" as="geometry"/>
+      </mxCell>
+      <mxCell id="probe-A-1" value="① Extract face embedding vector" style="text;html=1;strokeColor=none;fillColor=none;align=left;fontSize=10;fontColor=#FFCC88;" vertex="1" parent="1">
+        <mxGeometry x="755" y="393" width="280" height="18" as="geometry"/>
+      </mxCell>
+      <mxCell id="probe-A-2" value="② L2 distance match vs features.json" style="text;html=1;strokeColor=none;fillColor=none;align=left;fontSize=10;fontColor=#FFCC88;" vertex="1" parent="1">
+        <mxGeometry x="755" y="415" width="280" height="18" as="geometry"/>
+      </mxCell>
+      <mxCell id="probe-A-3" value="③ Voting-based confirmation (N frames)" style="text;html=1;strokeColor=none;fillColor=none;align=left;fontSize=10;fontColor=#FFCC88;" vertex="1" parent="1">
+        <mxGeometry x="755" y="437" width="280" height="18" as="geometry"/>
+      </mxCell>
+      <mxCell id="probe-A-4" value="④ Emit: face_recognized / face_unknown" style="text;html=1;strokeColor=none;fillColor=none;align=left;fontSize=10;fontColor=#FFCC88;" vertex="1" parent="1">
+        <mxGeometry x="755" y="459" width="280" height="18" as="geometry"/>
+      </mxCell>
+      <mxCell id="probe-A-5" value="⑤ Trigger Rule Engine → Notification" style="text;html=1;strokeColor=none;fillColor=none;align=left;fontSize=10;fontColor=#FFCC88;" vertex="1" parent="1">
+        <mxGeometry x="755" y="481" width="280" height="18" as="geometry"/>
+      </mxCell>
+      <mxCell id="probe-A-6" value="⑥ Save snapshot to Storage" style="text;html=1;strokeColor=none;fillColor=none;align=left;fontSize=10;fontColor=#FFCC88;" vertex="1" parent="1">
+        <mxGeometry x="755" y="503" width="280" height="18" as="geometry"/>
+      </mxCell>
+      <mxCell id="probe-A-7" value="⑦ Write event to PostgreSQL / TimescaleDB" style="text;html=1;strokeColor=none;fillColor=none;align=left;fontSize=10;fontColor=#FFCC88;" vertex="1" parent="1">
+        <mxGeometry x="755" y="525" width="280" height="18" as="geometry"/>
+      </mxCell>
+      <mxCell id="probe-A-8" value="⑧ Publish to WebSocket (real-time UI)" style="text;html=1;strokeColor=none;fillColor=none;align=left;fontSize=10;fontColor=#FFCC88;" vertex="1" parent="1">
+        <mxGeometry x="755" y="547" width="280" height="18" as="geometry"/>
+      </mxCell>
+
+      <!-- =================== BRANCH B — OBJECT DETECTION =================== -->
+      <mxCell id="branchB-bg" value="" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#0a0a1f;strokeColor=#4466FF;dashed=0;arcSize=3;opacity=60;" vertex="1" parent="1">
+        <mxGeometry x="1080" y="170" width="510" height="780" as="geometry"/>
+      </mxCell>
+      <mxCell id="branchB-title" value="🔴 BRANCH B — OBJECT DETECTION" style="text;html=1;strokeColor=none;fillColor=none;align=center;fontStyle=1;fontSize=13;fontColor=#6699FF;" vertex="1" parent="1">
+        <mxGeometry x="1080" y="178" width="510" height="24" as="geometry"/>
+      </mxCell>
+
+      <!-- nvvideoconvert B -->
+      <mxCell id="nvc-B" value="nvvideoconvert&#xa;(hw-accel copy)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#0d3349;strokeColor=#00BFFF;fontColor=#99DDFF;fontSize=11;" vertex="1" parent="1">
+        <mxGeometry x="1100" y="215" width="150" height="45" as="geometry"/>
+      </mxCell>
+
+      <!-- nvstreammux B -->
+      <mxCell id="mux-B" value="nvstreammux&#xa;Batch all cameras&#xa;(1920×1080, fps=30)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#0d3349;strokeColor=#00BFFF;fontColor=#99DDFF;fontSize=10;" vertex="1" parent="1">
+        <mxGeometry x="1100" y="285" width="150" height="55" as="geometry"/>
+      </mxCell>
+
+      <!-- nvinfer PGIE B — YOLOv8 -->
+      <mxCell id="pgie-B" value="nvinfer (PGIE)&#xa;YOLOv8 Object Detect&#xa;TensorRT INT8" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#1a3a1a;strokeColor=#00FF88;fontColor=#AAFFAA;fontSize=10;" vertex="1" parent="1">
+        <mxGeometry x="1100" y="365" width="150" height="55" as="geometry"/>
+      </mxCell>
+      <mxCell id="pgie-B-classes" value="person │ vehicle │ animal" style="text;html=1;strokeColor=none;fillColor=none;align=center;fontSize=9;fontColor=#66AA66;fontStyle=2;" vertex="1" parent="1">
+        <mxGeometry x="1100" y="422" width="150" height="18" as="geometry"/>
+      </mxCell>
+
+      <!-- nvtracker B -->
+      <mxCell id="trk-B" value="nvtracker&#xa;NvDCF / ByteTrack&#xa;(unique object ID)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#0d3349;strokeColor=#00BFFF;fontColor=#99DDFF;fontSize=10;" vertex="1" parent="1">
+        <mxGeometry x="1100" y="455" width="150" height="55" as="geometry"/>
+      </mxCell>
+
+      <!-- SGIE B — Optional classifiers -->
+      <mxCell id="sgie-B" value="nvinfer (SGIE) — optional&#xa;License Plate OCR&#xa;Attribute (gender/age)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#1a3a1a;strokeColor=#00FF88;fontColor=#AAFFAA;fontSize=10;" vertex="1" parent="1">
+        <mxGeometry x="1100" y="535" width="150" height="55" as="geometry"/>
+      </mxCell>
+
+      <!-- OSD B -->
+      <mxCell id="osd-B" value="nvdsosd&#xa;Overlay BBox + Track ID" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#0d3349;strokeColor=#00BFFF;fontColor=#99DDFF;fontSize=10;" vertex="1" parent="1">
+        <mxGeometry x="1100" y="615" width="150" height="45" as="geometry"/>
+      </mxCell>
+
+      <!-- Encoder B -->
+      <mxCell id="enc-B" value="nvv4l2h264enc&#xa;H.264 @4Mbps" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#0d3349;strokeColor=#00BFFF;fontColor=#99DDFF;fontSize=10;" vertex="1" parent="1">
+        <mxGeometry x="1100" y="685" width="150" height="45" as="geometry"/>
+      </mxCell>
+
+      <!-- rtspclientsink B -->
+      <mxCell id="rtsp-B" value="rtspclientsink&#xa;/camXX-detect" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#3a003a;strokeColor=#FF69B4;fontColor=#FFAAFF;fontSize=10;" vertex="1" parent="1">
+        <mxGeometry x="1100" y="755" width="150" height="45" as="geometry"/>
+      </mxCell>
+
+      <!-- GstBuffer Probe B -->
+      <mxCell id="probe-B-bg" value="" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#2a1a00;strokeColor=#FFA500;arcSize=5;" vertex="1" parent="1">
+        <mxGeometry x="1265" y="360" width="305" height="230" as="geometry"/>
+      </mxCell>
+      <mxCell id="probe-B-title" value="⚡ GstBuffer Probe (Branch B)" style="text;html=1;strokeColor=none;fillColor=none;align=center;fontStyle=1;fontSize=11;fontColor=#FFA500;" vertex="1" parent="1">
+        <mxGeometry x="1265" y="368" width="305" height="20" as="geometry"/>
+      </mxCell>
+      <mxCell id="probe-B-1" value="① Extract BBox metadata (person, vehicle…)" style="text;html=1;strokeColor=none;fillColor=none;align=left;fontSize=10;fontColor=#FFCC88;" vertex="1" parent="1">
+        <mxGeometry x="1275" y="393" width="285" height="18" as="geometry"/>
+      </mxCell>
+      <mxCell id="probe-B-2" value="② Zone Intrusion — point-in-polygon check" style="text;html=1;strokeColor=none;fillColor=none;align=left;fontSize=10;fontColor=#FFCC88;" vertex="1" parent="1">
+        <mxGeometry x="1275" y="415" width="285" height="18" as="geometry"/>
+      </mxCell>
+      <mxCell id="probe-B-3" value="③ Line Crossing — trajectory vs virtual line" style="text;html=1;strokeColor=none;fillColor=none;align=left;fontSize=10;fontColor=#FFCC88;" vertex="1" parent="1">
+        <mxGeometry x="1275" y="437" width="285" height="18" as="geometry"/>
+      </mxCell>
+      <mxCell id="probe-B-4" value="④ Crowd Counting — count in ROI" style="text;html=1;strokeColor=none;fillColor=none;align=left;fontSize=10;fontColor=#FFCC88;" vertex="1" parent="1">
+        <mxGeometry x="1275" y="459" width="285" height="18" as="geometry"/>
+      </mxCell>
+      <mxCell id="probe-B-5" value="⑤ Loitering — dwell time threshold" style="text;html=1;strokeColor=none;fillColor=none;align=left;fontSize=10;fontColor=#FFCC88;" vertex="1" parent="1">
+        <mxGeometry x="1275" y="481" width="285" height="18" as="geometry"/>
+      </mxCell>
+      <mxCell id="probe-B-6" value="⑥ Fire/Smoke — flame/smoke region detect" style="text;html=1;strokeColor=none;fillColor=none;align=left;fontSize=10;fontColor=#FFCC88;" vertex="1" parent="1">
+        <mxGeometry x="1275" y="503" width="285" height="18" as="geometry"/>
+      </mxCell>
+      <mxCell id="probe-B-7" value="⑦ Speed Estimation — px displacement/calib" style="text;html=1;strokeColor=none;fillColor=none;align=left;fontSize=10;fontColor=#FFCC88;" vertex="1" parent="1">
+        <mxGeometry x="1275" y="525" width="285" height="18" as="geometry"/>
+      </mxCell>
+      <mxCell id="probe-B-8" value="⑧ Emit event → Rule Engine + DB + WS" style="text;html=1;strokeColor=none;fillColor=none;align=left;fontSize=10;fontColor=#FFCC88;" vertex="1" parent="1">
+        <mxGeometry x="1275" y="547" width="285" height="18" as="geometry"/>
+      </mxCell>
+
+      <!-- =================== MEDIAMTX =================== -->
+      <mxCell id="mediamtx-bg" value="" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#1a0a2a;strokeColor=#CC44FF;arcSize=5;" vertex="1" parent="1">
+        <mxGeometry x="750" y="755" width="380" height="110" as="geometry"/>
+      </mxCell>
+      <mxCell id="mediamtx-title" value="📡 MediaMTX / SRS — RTSP Re-streaming Server (:8554)" style="text;html=1;strokeColor=none;fillColor=none;align=center;fontStyle=1;fontSize=12;fontColor=#CC44FF;" vertex="1" parent="1">
+        <mxGeometry x="750" y="763" width="380" height="20" as="geometry"/>
+      </mxCell>
+      <mxCell id="mediamtx-paths" value="/cam01-face    /cam01-detect    /cam01-record&#xa;/cam02-face    /cam02-detect    /cam02-record&#xa;Auto-create path on push │ RTSP │ HLS │ WebRTC │ RTMP" style="text;html=1;strokeColor=none;fillColor=none;align=center;fontSize=10;fontColor=#DDAAFF;" vertex="1" parent="1">
+        <mxGeometry x="755" y="788" width="370" height="70" as="geometry"/>
+      </mxCell>
+
+      <!-- =================== CLIENTS =================== -->
+      <mxCell id="clients-bg" value="" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#0d1117;strokeColor=#4488BB;arcSize=5;" vertex="1" parent="1">
+        <mxGeometry x="1180" y="755" width="400" height="110" as="geometry"/>
+      </mxCell>
+      <mxCell id="clients-title" value="👁 STREAM CONSUMERS" style="text;html=1;strokeColor=none;fillColor=none;align=center;fontStyle=1;fontSize=12;fontColor=#88CCFF;" vertex="1" parent="1">
+        <mxGeometry x="1180" y="763" width="400" height="20" as="geometry"/>
+      </mxCell>
+      <mxCell id="clients-list" value="🖥 Web Dashboard (WebRTC ~100ms)    📱 Mobile App (HLS)&#xa;🎬 VLC Player (RTSP ~200ms)          🔗 3rd-party NVR (RTSP)&#xa;Multiple concurrent viewers — no extra GPU load" style="text;html=1;strokeColor=none;fillColor=none;align=center;fontSize=10;fontColor=#AADDFF;" vertex="1" parent="1">
+        <mxGeometry x="1185" y="788" width="390" height="70" as="geometry"/>
+      </mxCell>
+
+      <!-- =================== RULE ENGINE + NOTIFICATION =================== -->
+      <mxCell id="rule-bg" value="" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#1a0a00;strokeColor=#FF6600;arcSize=5;" vertex="1" parent="1">
+        <mxGeometry x="30" y="960" width="760" height="90" as="geometry"/>
+      </mxCell>
+      <mxCell id="rule-title" value="⚙ RULE ENGINE (To Be Built)" style="text;html=1;strokeColor=none;fillColor=none;align=left;fontStyle=1;fontSize=12;fontColor=#FF9933;" vertex="1" parent="1">
+        <mxGeometry x="45" y="968" width="300" height="20" as="geometry"/>
+      </mxCell>
+      <mxCell id="rule-content" value="Triggers: zone_intrusion │ line_crossing │ face_recognized │ face_unknown │ crowd_threshold │ fire_detected │ loitering │ vehicle_speed&#xa;Actions: push_notification │ save_clip │ webhook │ alarm_output │ cooldown + time_schedule per rule" style="text;html=1;strokeColor=none;fillColor=none;align=left;fontSize=10;fontColor=#FFBB77;" vertex="1" parent="1">
+        <mxGeometry x="45" y="992" width="730" height="50" as="geometry"/>
+      </mxCell>
+
+      <!-- Notification Service -->
+      <mxCell id="notif-bg" value="" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#1a001a;strokeColor=#FF69B4;arcSize=5;" vertex="1" parent="1">
+        <mxGeometry x="810" y="960" width="480" height="90" as="geometry"/>
+      </mxCell>
+      <mxCell id="notif-title" value="🔔 NOTIFICATION SERVICE (To Be Built)" style="text;html=1;strokeColor=none;fillColor=none;align=left;fontStyle=1;fontSize=12;fontColor=#FF69B4;" vertex="1" parent="1">
+        <mxGeometry x="825" y="968" width="400" height="20" as="geometry"/>
+      </mxCell>
+      <mxCell id="notif-content" value="Channels: Webhook (HTTP POST JSON) │ Alarm Output (GPIO/serial)&#xa;Payload: {event_type, camera_id, timestamp, confidence, bbox, snapshot_url}" style="text;html=1;strokeColor=none;fillColor=none;align=left;fontSize=10;fontColor=#FFAADD;" vertex="1" parent="1">
+        <mxGeometry x="825" y="992" width="460" height="50" as="geometry"/>
+      </mxCell>
+
+      <!-- Storage -->
+      <mxCell id="storage-bg" value="" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#001a1a;strokeColor=#00CCCC;arcSize=5;" vertex="1" parent="1">
+        <mxGeometry x="1310" y="960" width="280" height="90" as="geometry"/>
+      </mxCell>
+      <mxCell id="storage-title" value="🗄 STORAGE (To Be Built)" style="text;html=1;strokeColor=none;fillColor=none;align=left;fontStyle=1;fontSize=12;fontColor=#00CCCC;" vertex="1" parent="1">
+        <mxGeometry x="1325" y="968" width="250" height="20" as="geometry"/>
+      </mxCell>
+      <mxCell id="storage-content" value="PostgreSQL + TimescaleDB (events)&#xa;Object Storage (snapshots, clips)&#xa;90-day retention policy" style="text;html=1;strokeColor=none;fillColor=none;align=left;fontSize=10;fontColor=#88EEEE;" vertex="1" parent="1">
+        <mxGeometry x="1325" y="992" width="255" height="50" as="geometry"/>
+      </mxCell>
+
+      <!-- REST API Box -->
+      <mxCell id="api-bg" value="" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#001a00;strokeColor=#44FF44;arcSize=5;" vertex="1" parent="1">
+        <mxGeometry x="30" y="870" width="1560" height="70" as="geometry"/>
+      </mxCell>
+      <mxCell id="api-title" value="🌐 REST API — FastAPI / aiohttp  (http://&lt;server&gt;:8083)" style="text;html=1;strokeColor=none;fillColor=none;align=left;fontStyle=1;fontSize=12;fontColor=#44FF44;" vertex="1" parent="1">
+        <mxGeometry x="45" y="878" width="500" height="20" as="geometry"/>
+      </mxCell>
+      <mxCell id="api-content" value="GET/POST/DELETE /api/cameras   │   GET/POST/DELETE /api/branches   │   GET /api/health   │   GET /api/status   │   POST /api/pipeline/kill   │   POST /api/pipeline/stop&#xa;GET /api/streams   │   POST/DELETE /api/cameras/{id}/branches/{branch}/stream   │   GET /api/operations/{op_id}   │   POST /api/cameras/{id}/branches/{branch}" style="text;html=1;strokeColor=none;fillColor=none;align=left;fontSize=10;fontColor=#88FF88;" vertex="1" parent="1">
+        <mxGeometry x="45" y="900" width="1530" height="35" as="geometry"/>
+      </mxCell>
+
+      <!-- =================== EDGES — Cameras to nvurisrcbin =================== -->
+      <mxCell id="e-cam1-src1" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#4488BB;strokeWidth=2;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" source="cam1" target="src1" parent="1">
+        <mxGeometry relative="1" as="geometry"/>
+      </mxCell>
+      <mxCell id="e-cam2-src2" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#4488BB;strokeWidth=2;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" source="cam2" target="src2" parent="1">
+        <mxGeometry relative="1" as="geometry"/>
+      </mxCell>
+      <mxCell id="e-cam3-src3" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#4488BB;strokeWidth=2;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" source="cam3" target="src3" parent="1">
+        <mxGeometry relative="1" as="geometry"/>
+      </mxCell>
+      <mxCell id="e-camN-srcN" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#4488BB;strokeWidth=2;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" source="camN" target="srcN" parent="1">
+        <mxGeometry relative="1" as="geometry"/>
+      </mxCell>
+
+      <!-- Edges nvurisrcbin to tee -->
+      <mxCell id="e-src1-tee1" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#00BFFF;strokeWidth=2;" edge="1" source="src1" target="tee1" parent="1">
+        <mxGeometry relative="1" as="geometry"/>
+      </mxCell>
+      <mxCell id="e-src2-tee2" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#00BFFF;strokeWidth=2;" edge="1" source="src2" target="tee2" parent="1">
+        <mxGeometry relative="1" as="geometry"/>
+      </mxCell>
+      <mxCell id="e-src3-tee3" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#00BFFF;strokeWidth=2;" edge="1" source="src3" target="tee3" parent="1">
+        <mxGeometry relative="1" as="geometry"/>
+      </mxCell>
+      <mxCell id="e-srcN-teeN" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#00BFFF;strokeWidth=2;" edge="1" source="srcN" target="teeN" parent="1">
+        <mxGeometry relative="1" as="geometry"/>
+      </mxCell>
+
+      <!-- Edges tee → Branch A nvc -->
+      <mxCell id="e-tee1-nvcA" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#00FF88;strokeWidth=2;exitX=1;exitY=0.5;exitDx=0;exitDy=0;" edge="1" source="tee1" target="nvc-A" parent="1">
+        <mxGeometry relative="1" as="geometry"/>
+      </mxCell>
+      <mxCell id="e-tee2-nvcA" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#00FF88;strokeWidth=1;dashed=1;exitX=1;exitY=0.5;exitDx=0;exitDy=0;" edge="1" source="tee2" target="nvc-A" parent="1">
+        <mxGeometry relative="1" as="geometry"/>
+      </mxCell>
+      <mxCell id="e-tee3-nvcA" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#00FF88;strokeWidth=1;dashed=1;exitX=1;exitY=0.5;exitDx=0;exitDy=0;" edge="1" source="tee3" target="nvc-A" parent="1">
+        <mxGeometry relative="1" as="geometry"/>
+      </mxCell>
+      <mxCell id="e-teeN-nvcA" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#00FF88;strokeWidth=1;dashed=1;exitX=1;exitY=0.5;exitDx=0;exitDy=0;" edge="1" source="teeN" target="nvc-A" parent="1">
+        <mxGeometry relative="1" as="geometry"/>
+      </mxCell>
+
+      <!-- Edges tee → Branch B nvc -->
+      <mxCell id="e-tee1-nvcB" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#6699FF;strokeWidth=2;exitX=1;exitY=0.5;exitDx=0;exitDy=0;" edge="1" source="tee1" target="nvc-B" parent="1">
+        <mxGeometry relative="1" as="geometry"/>
+      </mxCell>
+      <mxCell id="e-tee2-nvcB" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#6699FF;strokeWidth=1;dashed=1;exitX=1;exitY=0.5;exitDx=0;exitDy=0;" edge="1" source="tee2" target="nvc-B" parent="1">
+        <mxGeometry relative="1" as="geometry"/>
+      </mxCell>
+      <mxCell id="e-tee3-nvcB" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#6699FF;strokeWidth=1;dashed=1;exitX=1;exitY=0.5;exitDx=0;exitDy=0;" edge="1" source="tee3" target="nvc-B" parent="1">
+        <mxGeometry relative="1" as="geometry"/>
+      </mxCell>
+      <mxCell id="e-teeN-nvcB" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#6699FF;strokeWidth=1;dashed=1;exitX=1;exitY=0.5;exitDx=0;exitDy=0;" edge="1" source="teeN" target="nvc-B" parent="1">
+        <mxGeometry relative="1" as="geometry"/>
+      </mxCell>
+
+      <!-- Branch A internal edges -->
+      <mxCell id="e-nvcA-muxA" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#00FF88;strokeWidth=2;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" source="nvc-A" target="mux-A" parent="1">
+        <mxGeometry relative="1" as="geometry"/>
+      </mxCell>
+      <mxCell id="e-muxA-pgieA" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#00FF88;strokeWidth=2;" edge="1" source="mux-A" target="pgie-A" parent="1">
+        <mxGeometry relative="1" as="geometry"/>
+      </mxCell>
+      <mxCell id="e-pgieA-trkA" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#00FF88;strokeWidth=2;" edge="1" source="pgie-A" target="trk-A" parent="1">
+        <mxGeometry relative="1" as="geometry"/>
+      </mxCell>
+      <mxCell id="e-trkA-sgieA" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#00FF88;strokeWidth=2;" edge="1" source="trk-A" target="sgie-A" parent="1">
+        <mxGeometry relative="1" as="geometry"/>
+      </mxCell>
+      <mxCell id="e-sgieA-osdA" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#00FF88;strokeWidth=2;" edge="1" source="sgie-A" target="osd-A" parent="1">
+        <mxGeometry relative="1" as="geometry"/>
+      </mxCell>
+      <mxCell id="e-osdA-encA" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#00FF88;strokeWidth=2;" edge="1" source="osd-A" target="enc-A" parent="1">
+        <mxGeometry relative="1" as="geometry"/>
+      </mxCell>
+      <mxCell id="e-encA-rtspA" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#FF69B4;strokeWidth=2;" edge="1" source="enc-A" target="rtsp-A" parent="1">
+        <mxGeometry relative="1" as="geometry"/>
+      </mxCell>
+
+      <!-- Branch B internal edges -->
+      <mxCell id="e-nvcB-muxB" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#6699FF;strokeWidth=2;" edge="1" source="nvc-B" target="mux-B" parent="1">
+        <mxGeometry relative="1" as="geometry"/>
+      </mxCell>
+      <mxCell id="e-muxB-pgieB" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#6699FF;strokeWidth=2;" edge="1" source="mux-B" target="pgie-B" parent="1">
+        <mxGeometry relative="1" as="geometry"/>
+      </mxCell>
+      <mxCell id="e-pgieB-trkB" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#6699FF;strokeWidth=2;" edge="1" source="pgie-B" target="trk-B" parent="1">
+        <mxGeometry relative="1" as="geometry"/>
+      </mxCell>
+      <mxCell id="e-trkB-sgieB" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#6699FF;strokeWidth=2;" edge="1" source="trk-B" target="sgie-B" parent="1">
+        <mxGeometry relative="1" as="geometry"/>
+      </mxCell>
+      <mxCell id="e-sgieB-osdB" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#6699FF;strokeWidth=2;" edge="1" source="sgie-B" target="osd-B" parent="1">
+        <mxGeometry relative="1" as="geometry"/>
+      </mxCell>
+      <mxCell id="e-osdB-encB" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#6699FF;strokeWidth=2;" edge="1" source="osd-B" target="enc-B" parent="1">
+        <mxGeometry relative="1" as="geometry"/>
+      </mxCell>
+      <mxCell id="e-encB-rtspB" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#FF69B4;strokeWidth=2;" edge="1" source="enc-B" target="rtsp-B" parent="1">
+        <mxGeometry relative="1" as="geometry"/>
+      </mxCell>
+
+      <!-- Probe connections (dashed) -->
+      <mxCell id="e-sgieA-probeA" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#FFA500;strokeWidth=2;dashed=1;exitX=1;exitY=0.5;exitDx=0;exitDy=0;" edge="1" source="sgie-A" target="probe-A-bg" parent="1">
+        <mxGeometry relative="1" as="geometry"/>
+      </mxCell>
+      <mxCell id="e-trkB-probeB" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#FFA500;strokeWidth=2;dashed=1;exitX=1;exitY=0.5;exitDx=0;exitDy=0;" edge="1" source="trk-B" target="probe-B-bg" parent="1">
+        <mxGeometry relative="1" as="geometry"/>
+      </mxCell>
+
+      <!-- RTSP → MediaMTX -->
+      <mxCell id="e-rtspA-mtx" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#CC44FF;strokeWidth=2;" edge="1" source="rtsp-A" target="mediamtx-bg" parent="1">
+        <mxGeometry relative="1" as="geometry"/>
+      </mxCell>
+      <mxCell id="e-rtspB-mtx" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#CC44FF;strokeWidth=2;" edge="1" source="rtsp-B" target="mediamtx-bg" parent="1">
+        <mxGeometry relative="1" as="geometry"/>
+      </mxCell>
+
+      <!-- MediaMTX → Clients -->
+      <mxCell id="e-mtx-clients" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#88CCFF;strokeWidth=2;" edge="1" source="mediamtx-bg" target="clients-bg" parent="1">
+        <mxGeometry relative="1" as="geometry"/>
+      </mxCell>
+
+      <!-- Probe → Rule Engine -->
+      <mxCell id="e-probeA-rule" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#FF6600;strokeWidth=2;dashed=1;" edge="1" source="probe-A-bg" target="rule-bg" parent="1">
+        <mxGeometry relative="1" as="geometry"/>
+      </mxCell>
+      <mxCell id="e-probeB-rule" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#FF6600;strokeWidth=2;dashed=1;" edge="1" source="probe-B-bg" target="rule-bg" parent="1">
+        <mxGeometry relative="1" as="geometry"/>
+      </mxCell>
+
+      <!-- Rule → Notification -->
+      <mxCell id="e-rule-notif" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#FF69B4;strokeWidth=2;" edge="1" source="rule-bg" target="notif-bg" parent="1">
+        <mxGeometry relative="1" as="geometry"/>
+      </mxCell>
+
+      <!-- Rule → Storage -->
+      <mxCell id="e-rule-storage" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#00CCCC;strokeWidth=2;" edge="1" source="rule-bg" target="storage-bg" parent="1">
+        <mxGeometry relative="1" as="geometry"/>
+      </mxCell>
+
+    </mxGraphModel>
+  </diagram>
+
+  <!-- ======================== PAGE 2: SOFTWARE STACK ======================== -->
+  <diagram id="vms-stack" name="Software Stack Diagram">
+    <mxGraphModel dx="1400" dy="900" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1200" pageHeight="900" math="0" shadow="1" background="#1a1a2e">
+
+      <mxCell id="s-title" value="VMS AI Engine — Software Stack" style="text;html=1;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;whiteSpace=wrap;rounded=0;fontSize=20;fontStyle=1;fontColor=#E0E0FF;" vertex="1" parent="1">
+        <mxGeometry x="200" y="20" width="800" height="40" as="geometry"/>
+      </mxCell>
+
+      <!-- Layer 7: VMS Application -->
+      <mxCell id="sl7" value="VMS Application Layer&#xa;Python 3.10 — FastAPI / aiohttp — Business Logic — Camera Manager — Probe Callbacks" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#1a3a1a;strokeColor=#00FF88;fontColor=#AAFFAA;fontSize=12;fontStyle=1;" vertex="1" parent="1">
+        <mxGeometry x="100" y="80" width="1000" height="80" as="geometry"/>
+      </mxCell>
+
+      <!-- Layer 6: DeepStream SDK -->
+      <mxCell id="sl6" value="NVIDIA DeepStream SDK 7.1 (Python bindings)&#xa;Pipeline Builder │ Multi-Branch Manager │ Buffer Probe API │ Metadata API" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#0d3349;strokeColor=#00BFFF;fontColor=#99DDFF;fontSize=12;fontStyle=1;" vertex="1" parent="1">
+        <mxGeometry x="100" y="175" width="1000" height="80" as="geometry"/>
+      </mxCell>
+
+      <!-- Layer 5: GStreamer -->
+      <mxCell id="sl5" value="GStreamer 1.20+ Pipeline Orchestration" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#0d3349;strokeColor=#00BFFF;fontColor=#99DDFF;fontSize=12;fontStyle=1;" vertex="1" parent="1">
+        <mxGeometry x="100" y="270" width="1000" height="40" as="geometry"/>
+      </mxCell>
+      <!-- GStreamer elements -->
+      <mxCell id="sl5a" value="nvurisrcbin" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#0d3349;strokeColor=#5599CC;fontColor=#99DDFF;fontSize=10;" vertex="1" parent="1">
+        <mxGeometry x="100" y="320" width="120" height="40" as="geometry"/>
+      </mxCell>
+      <mxCell id="sl5b" value="nvstreammux" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#0d3349;strokeColor=#5599CC;fontColor=#99DDFF;fontSize=10;" vertex="1" parent="1">
+        <mxGeometry x="230" y="320" width="120" height="40" as="geometry"/>
+      </mxCell>
+      <mxCell id="sl5c" value="nvinfer (PGIE)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#1a3a1a;strokeColor=#00FF88;fontColor=#AAFFAA;fontSize=10;" vertex="1" parent="1">
+        <mxGeometry x="360" y="320" width="120" height="40" as="geometry"/>
+      </mxCell>
+      <mxCell id="sl5d" value="nvinfer (SGIE)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#1a3a1a;strokeColor=#00FF88;fontColor=#AAFFAA;fontSize=10;" vertex="1" parent="1">
+        <mxGeometry x="490" y="320" width="120" height="40" as="geometry"/>
+      </mxCell>
+      <mxCell id="sl5e" value="nvtracker" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#0d3349;strokeColor=#5599CC;fontColor=#99DDFF;fontSize=10;" vertex="1" parent="1">
+        <mxGeometry x="620" y="320" width="120" height="40" as="geometry"/>
+      </mxCell>
+      <mxCell id="sl5f" value="nvvideoconvert" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#0d3349;strokeColor=#5599CC;fontColor=#99DDFF;fontSize=10;" vertex="1" parent="1">
+        <mxGeometry x="750" y="320" width="120" height="40" as="geometry"/>
+      </mxCell>
+      <mxCell id="sl5g" value="nvv4l2h264enc&#xa;rtspclientsink" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#3a003a;strokeColor=#FF69B4;fontColor=#FFAAFF;fontSize=10;" vertex="1" parent="1">
+        <mxGeometry x="880" y="320" width="120" height="40" as="geometry"/>
+      </mxCell>
+      <mxCell id="sl5h" value="tee + nvdsosd" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#0d3349;strokeColor=#5599CC;fontColor=#99DDFF;fontSize=10;" vertex="1" parent="1">
+        <mxGeometry x="1010" y="320" width="90" height="40" as="geometry"/>
+      </mxCell>
+
+      <!-- Layer 4: TensorRT + NVDEC/NVENC -->
+      <mxCell id="sl4a" value="TensorRT 10.x&#xa;INT8 / FP16 Optimized Inference" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#2a1a00;strokeColor=#FFA500;fontColor=#FFCC88;fontSize=11;fontStyle=1;" vertex="1" parent="1">
+        <mxGeometry x="100" y="375" width="470" height="55" as="geometry"/>
+      </mxCell>
+      <mxCell id="sl4b" value="NVDEC / NVENC&#xa;Hardware H.264 Decode / Encode" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#2a1a00;strokeColor=#FFA500;fontColor=#FFCC88;fontSize=11;fontStyle=1;" vertex="1" parent="1">
+        <mxGeometry x="580" y="375" width="420" height="55" as="geometry"/>
+      </mxCell>
+      <mxCell id="sl4c" value="MediaMTX&#xa;RTSP / HLS / WebRTC" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#1a0a2a;strokeColor=#CC44FF;fontColor=#DDAAFF;fontSize=11;fontStyle=1;" vertex="1" parent="1">
+        <mxGeometry x="1010" y="375" width="90" height="55" as="geometry"/>
+      </mxCell>
+
+      <!-- Layer 3: CUDA -->
+      <mxCell id="sl3" value="CUDA 12.6 — GPU Computing Framework" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#1c1c00;strokeColor=#FFFF00;fontColor=#FFFF88;fontSize=13;fontStyle=1;" vertex="1" parent="1">
+        <mxGeometry x="100" y="445" width="1000" height="55" as="geometry"/>
+      </mxCell>
+
+      <!-- Layer 2: NVIDIA Driver + GPU -->
+      <mxCell id="sl2" value="NVIDIA Driver + GPU (RTX A4000 / A5000 / H100)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#2a0a00;strokeColor=#FF4400;fontColor=#FF9966;fontSize=13;fontStyle=1;" vertex="1" parent="1">
+        <mxGeometry x="100" y="515" width="1000" height="55" as="geometry"/>
+      </mxCell>
+
+      <!-- Layer 1: Ubuntu + Docker -->
+      <mxCell id="sl1" value="Ubuntu 22.04 LTS — Docker + NVIDIA Container Toolkit" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#0a0a0a;strokeColor=#888888;fontColor=#AAAAAA;fontSize=13;fontStyle=1;" vertex="1" parent="1">
+        <mxGeometry x="100" y="585" width="1000" height="55" as="geometry"/>
+      </mxCell>
+
+      <!-- Labels -->
+      <mxCell id="sl-lbl7" value="App Layer" style="text;html=1;strokeColor=none;fillColor=none;align=right;fontSize=10;fontColor=#888888;fontStyle=2;" vertex="1" parent="1">
+        <mxGeometry x="20" y="105" width="70" height="30" as="geometry"/>
+      </mxCell>
+      <mxCell id="sl-lbl6" value="SDK Layer" style="text;html=1;strokeColor=none;fillColor=none;align=right;fontSize=10;fontColor=#888888;fontStyle=2;" vertex="1" parent="1">
+        <mxGeometry x="20" y="200" width="70" height="30" as="geometry"/>
+      </mxCell>
+      <mxCell id="sl-lbl5" value="Pipeline" style="text;html=1;strokeColor=none;fillColor=none;align=right;fontSize=10;fontColor=#888888;fontStyle=2;" vertex="1" parent="1">
+        <mxGeometry x="20" y="320" width="70" height="30" as="geometry"/>
+      </mxCell>
+      <mxCell id="sl-lbl4" value="Runtime" style="text;html=1;strokeColor=none;fillColor=none;align=right;fontSize=10;fontColor=#888888;fontStyle=2;" vertex="1" parent="1">
+        <mxGeometry x="20" y="390" width="70" height="30" as="geometry"/>
+      </mxCell>
+      <mxCell id="sl-lbl3" value="GPU Compute" style="text;html=1;strokeColor=none;fillColor=none;align=right;fontSize=10;fontColor=#888888;fontStyle=2;" vertex="1" parent="1">
+        <mxGeometry x="10" y="460" width="80" height="30" as="geometry"/>
+      </mxCell>
+      <mxCell id="sl-lbl2" value="Hardware" style="text;html=1;strokeColor=none;fillColor=none;align=right;fontSize=10;fontColor=#888888;fontStyle=2;" vertex="1" parent="1">
+        <mxGeometry x="20" y="530" width="70" height="30" as="geometry"/>
+      </mxCell>
+      <mxCell id="sl-lbl1" value="OS / Container" style="text;html=1;strokeColor=none;fillColor=none;align=right;fontSize=10;fontColor=#888888;fontStyle=2;" vertex="1" parent="1">
+        <mxGeometry x="5" y="600" width="85" height="30" as="geometry"/>
+      </mxCell>
+
+      <!-- AI Models breakdown -->
+      <mxCell id="ai-models-bg" value="" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#0a1a0a;strokeColor=#00AA55;arcSize=5;" vertex="1" parent="1">
+        <mxGeometry x="100" y="670" width="1000" height="200" as="geometry"/>
+      </mxCell>
+      <mxCell id="ai-models-title" value="AI Models Running on TensorRT" style="text;html=1;strokeColor=none;fillColor=none;align=center;fontStyle=1;fontSize=14;fontColor=#00FF88;" vertex="1" parent="1">
+        <mxGeometry x="100" y="678" width="1000" height="25" as="geometry"/>
+      </mxCell>
+
+      <mxCell id="ai-pgie" value="PRIMARY INFERENCE (PGIE)&#xa;─────────────────&#xa;YOLOv8 (object detect)&#xa;person / vehicle / animal&#xa;─────────────────&#xa;SCRFD (face detect)&#xa;─────────────────&#xa;Fire/Smoke Detect" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#1a3a1a;strokeColor=#00FF88;fontColor=#AAFFAA;fontSize=10;" vertex="1" parent="1">
+        <mxGeometry x="120" y="710" width="200" height="145" as="geometry"/>
+      </mxCell>
+
+      <mxCell id="ai-tracker" value="TRACKER&#xa;─────────────────&#xa;NvDCF&#xa;(visual, per-camera)&#xa;─────────────────&#xa;ByteTrack&#xa;(motion-based)&#xa;─────────────────&#xa;DeepSORT&#xa;(appearance-based)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#0d3349;strokeColor=#00BFFF;fontColor=#99DDFF;fontSize=10;" vertex="1" parent="1">
+        <mxGeometry x="340" y="710" width="180" height="145" as="geometry"/>
+      </mxCell>
+
+      <mxCell id="ai-sgie" value="SECONDARY INFERENCE (SGIE)&#xa;─────────────────&#xa;ArcFace (face recognition)&#xa;identify WHO&#xa;─────────────────&#xa;License Plate OCR&#xa;read plate text&#xa;─────────────────&#xa;Attribute Classification&#xa;gender / age / clothing" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#1a3a1a;strokeColor=#00FF88;fontColor=#AAFFAA;fontSize=10;" vertex="1" parent="1">
+        <mxGeometry x="540" y="710" width="220" height="145" as="geometry"/>
+      </mxCell>
+
+      <mxCell id="ai-post" value="POST-PROCESSING&#xa;─────────────────&#xa;Zone Intrusion&#xa;point-in-polygon&#xa;─────────────────&#xa;Line Crossing&#xa;trajectory vs line&#xa;─────────────────&#xa;Crowd Counting&#xa;Loitering Detection&#xa;Speed Estimation" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#2a1a00;strokeColor=#FFA500;fontColor=#FFCC88;fontSize=10;" vertex="1" parent="1">
+        <mxGeometry x="780" y="710" width="200" height="145" as="geometry"/>
+      </mxCell>
+
+    </mxGraphModel>
+  </diagram>
+
+</mxfile>

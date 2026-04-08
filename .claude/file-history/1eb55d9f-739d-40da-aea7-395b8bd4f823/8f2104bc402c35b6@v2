@@ -1,0 +1,122 @@
+'use client'
+
+import { useState, useEffect, useCallback } from 'react'
+import { toast } from 'sonner'
+import { PageHeader } from '@/components/composite'
+import { AppBadge } from '@/components/base'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Printer } from 'lucide-react'
+
+interface OverdueFineData {
+  totalFine: number
+  unpaidFine: number
+  count: number
+}
+
+export function OverdueFinesReport() {
+  const [data, setData] = useState<OverdueFineData | null>(null)
+  const [loading, setLoading] = useState(false)
+
+  const fetchData = useCallback(async () => {
+    setLoading(true)
+    try {
+      const res = await fetch('/api/library/reports/overdue')
+      if (res.ok) {
+        const json = await res.json()
+        setData(json)
+      }
+    } catch {
+      // ignore
+    }
+    setLoading(false)
+  }, [])
+
+  useEffect(() => {
+    fetchData()
+  }, [fetchData])
+
+  const handlePrint = () => {
+    window.print()
+  }
+
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        title="Báo cáo phí phạt quá hạn"
+        breadcrumbs={[
+          { label: 'Thư viện', href: '/library/catalog' },
+          { label: 'Báo cáo' },
+          { label: 'Phí phạt' },
+        ]}
+        actions={[
+          {
+            label: 'In báo cáo',
+            icon: <Printer className="h-4 w-4" />,
+            onClick: handlePrint,
+          },
+        ]}
+      />
+
+      {loading ? (
+        <p className="text-sm text-muted-foreground">Đang tải...</p>
+      ) : data ? (
+        <>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-sm text-muted-foreground">Số trường hợp quá hạn</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <p className="text-3xl font-bold">{data.count}</p>
+              </CardContent>
+            </Card>
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-sm text-muted-foreground">Tổng phí phạt</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <p className="text-3xl font-bold text-destructive">
+                  {data.totalFine.toLocaleString('vi-VN')} đ
+                </p>
+              </CardContent>
+            </Card>
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-sm text-muted-foreground">Chưa thu</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <p className="text-3xl font-bold text-amber-600">
+                  {data.unpaidFine.toLocaleString('vi-VN')} đ
+                </p>
+              </CardContent>
+            </Card>
+          </div>
+
+          <Card>
+            <CardContent className="pt-6">
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-sm text-muted-foreground">Tổng phí phạt chưa thu</p>
+                  <p className="text-2xl font-bold">
+                    {data.unpaidFine.toLocaleString('vi-VN')} đ
+                  </p>
+                </div>
+                <AppBadge semantic="warning">Chưa thu</AppBadge>
+              </div>
+            </CardContent>
+          </Card>
+        </>
+      ) : (
+        <p className="text-center text-muted-foreground py-8">Không có dữ liệu</p>
+      )}
+
+      <div className="flex justify-end">
+        <Button variant="outline" onClick={handlePrint} className="cursor-pointer">
+          <Printer className="mr-2 h-4 w-4" />
+          In báo cáo
+        </Button>
+      </div>
+    </div>
+  )
+}

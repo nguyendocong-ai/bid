@@ -1,0 +1,8 @@
+{
+  "id": "3",
+  "subject": "Fix ClassForm (Issues 2, 3, 4)",
+  "description": "Fix submit button text from \"Tạo lớp học\"/\"Cập nhật\" to \"Lưu\"/\"Lưu thay đổi\", add maxLength=200 to name field, add startDate required validation + endDate refine check, update maxStudents validation",
+  "status": "completed",
+  "blocks": [],
+  "blockedBy": []
+}

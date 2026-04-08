@@ -1,0 +1,9 @@
+{
+  "id": "2",
+  "subject": "Fix Session Management",
+  "description": "Implement validation and cleanup logic to prevent garbage sessions and properly delete existing ones.",
+  "activeForm": "Cleaning up session management",
+  "status": "pending",
+  "blocks": [],
+  "blockedBy": []
+}

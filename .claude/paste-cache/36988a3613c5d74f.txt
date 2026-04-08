@@ -1,0 +1,18 @@
+Hãy giúp tôi tạo các kịch bản kiểm thử (test scripts) từ tài liệu với các yêu cầu cực kỳ nghiêm ngặt sau:
+
+1. NGUỒN DỮ LIỆU & XỬ LÝ SONG SONG (AGENTS):
+- Đọc các testcase từ tất cả các file markdown trong thư mục @docs/test_v1
+- Giao việc song song: Mỗi file trong @docs/test_v1 sẽ do một Agent đảm nhận để xử lý đồng thời nhằm tiết kiệm thời gian.
+
+2. CẤU TRÚC ĐẦU RA (OUTPUT FORMAT):
+- Tương ứng với mỗi file tài liệu, hãy tạo một thư mục con cùng tên. 
+  (Ví dụ: File @docs/test_v1/01_auth_dashboard.md -> Tạo thư mục con là @docs/test_v1/01_auth_dashboard/).
+- Trong thư mục con đó, chia nhỏ kịch bản thành các file `.mjs` riêng biệt theo từng session. 
+  (Ví dụ: @docs/test_v1/session1_01_auth_dashboard.mjs, @docs/test_v1/session2_01_auth_dashboard.mjs, v.v...).
+
+3. YÊU CẦU KỸ THUẬT CHO CODE PLAYWRIGHT:
+- Chỉ viết code (generate scripts), KHÔNG THỰC THI (no execution).
+- Môi trường: Playwright headless (.mjs).
+- Quản lý lỗi: Bắt buộc bọc từng testcase trong khối `try/catch` để đảm bảo nếu một test lỗi thì không làm crash toàn bộ kịch bản.
+- Bộ lọc: SKIP (bỏ qua) hoàn toàn các testcase có yêu cầu kiểm tra giao diện bằng mắt (visual testing) hoặc cần chụp ảnh màn hình (screenshot).
+- tham khảo cách viết code mẫu của session 1 cua cum chuc nang @docs/test_v1/01_auth_dashboard.md file @session1_01_auth_dashboard.mjs

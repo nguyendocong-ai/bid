@@ -1,0 +1,53 @@
+import { type ClassValue, clsx } from 'clsx'
+import { twMerge } from 'tailwind-merge'
+
+export function cn(...inputs: ClassValue[]) {
+  return twMerge(clsx(inputs))
+}
+
+export function formatDate(date: Date | string, format?: string): string {
+  const d = typeof date === 'string' ? new Date(date) : date
+  return new Intl.DateTimeFormat('vi-VN', {
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(d)
+}
+
+export function formatDateTime(date: Date | string): string {
+  const d = typeof date === 'string' ? new Date(date) : date
+  return new Intl.DateTimeFormat('vi-VN', {
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+  }).format(d)
+}
+
+export function formatNumber(n: number): string {
+  return new Intl.NumberFormat('vi-VN').format(n)
+}
+
+export function getInitials(name: string): string {
+  return name
+    .split(' ')
+    .filter(Boolean)
+    .slice(-2)
+    .map((n) => n[0].toUpperCase())
+    .join('')
+}
+
+export function hashColor(str: string): string {
+  const colors = [
+    '#0F766E', '#0D9488', '#14B8A6', '#2DD4BF',
+    '#2563EB', '#3B82F6', '#7C3AED', '#8B5CF6',
+    '#059669', '#10B981', '#D97706', '#F59E0B',
+    '#DC2626', '#EF4444', '#0891B2', '#06B6D4',
+  ]
+  let hash = 0
+  for (let i = 0; i < str.length; i++) {
+    hash = str.charCodeAt(i) + ((hash << 5) - hash)
+  }
+  return colors[Math.abs(hash) % colors.length]
+}

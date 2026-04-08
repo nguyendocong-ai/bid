@@ -1,0 +1,224 @@
+'use client'
+
+import { useState } from 'react'
+import { signIn } from 'next-auth/react'
+import { useRouter } from 'next/navigation'
+import { useForm } from 'react-hook-form'
+import { zodResolver } from '@hookform/resolvers/zod'
+import { z } from 'zod'
+import { GraduationCap, AlertCircle, Loader2 } from 'lucide-react'
+import { Alert, AlertDescription } from '@/components/ui/alert'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { Separator } from '@/components/ui/separator'
+
+const loginSchema = z.object({
+  email: z.string().email('Email không hợp lệ'),
+  password: z.string().min(1, 'Vui lòng nhập mật khẩu'),
+})
+
+type LoginFormValues = z.infer<typeof loginSchema>
+
+const ERROR_MESSAGES: Record<string, string> = {
+  ERR_SSO_001: 'Dịch vụ HUE-S tạm thời gián đoạn',
+  ERR_SSO_002: 'Thông tin đăng nhập không đúng',
+  ERR_SSO_003: 'Tài khoản bị khóa. Vui lòng liên hệ quản trị viên',
+  ERR_SSO_004: 'Phiên đăng nhập hết hạn. Vui lòng đăng nhập lại',
+  CredentialsSignin: 'Sai email hoặc mật khẩu',
+  Configuration: 'Lỗi cấu hình server',
+  Default: 'Đã xảy ra lỗi. Vui lòng thử lại',
+}
+
+interface LoginCardProps {
+  error?: string
+  callbackUrl?: string
+}
+
+async function doSignIn(
+  email: string,
+  password: string,
+  callbackUrl: string,
+  setError: (e: string) => void,
+  setLoading: (v: boolean) => void,
+  router: ReturnType<typeof useRouter>,
+) {
+  setLoading(true)
+  setError('')
+  try {
+    const result = await signIn('credentials', {
+      email,
+      password,
+      redirect: false,   // handle redirect manually for better error control
+    })
+
+    if (!result) {
+      setError('Không nhận được phản hồi từ server')
+      return
+    }
+
+    if (result.error) {
+      // result.error contains the error code (e.g. "CredentialsSignin")
+      setError(result.error)
+      return
+    }
+
+    // Success — redirect based on callbackUrl, router handles the navigation
+    router.push(callbackUrl)
+    router.refresh()          // refresh server component session state
+  } catch (err) {
+    console.error('signIn error:', err)
+    setError('Default')
+  } finally {
+    setLoading(false)
+  }
+}
+
+export default function LoginCard({ error: urlError, callbackUrl }: LoginCardProps) {
+  const router = useRouter()
+  const [ssoLoading, setSsoLoading] = useState(false)
+  const [formLoading, setFormLoading] = useState(false)
+  const [clientError, setClientError] = useState('')
+
+  const {
+    register,
+    handleSubmit,
+    formState: { errors },
+  } = useForm<LoginFormValues>({
+    resolver: zodResolver(loginSchema),
+  })
+
+  const resolvedCallbackUrl = callbackUrl || '/dashboard'
+
+  const handleSsoLogin = () =>
+    doSignIn(
+      'admin@qhue.edu.vn',
+      'password',
+      '/admin/users',      // SSO nút luôn vào admin
+      setClientError,
+      setSsoLoading,
+      router,
+    )
+
+  const onSubmit = (data: LoginFormValues) =>
+    doSignIn(
+      data.email,
+      data.password,
+      resolvedCallbackUrl,
+      setClientError,
+      setFormLoading,
+      router,
+    )
+
+  // Ưu tiên hiện lỗi từ client state, sau đó URL param
+  const activeError = clientError || urlError
+  const errorMessage = activeError
+    ? (ERROR_MESSAGES[activeError] ?? `Đã xảy ra lỗi (${activeError})`)
+    : null
+
+  return (
+    <div className="w-full max-w-md bg-white rounded-xl shadow-lg p-8">
+      {/* Header */}
+      <div className="flex flex-col items-center gap-3 mb-6">
+        <div className="flex items-center justify-center w-16 h-16 rounded-full bg-brand-700 text-white font-bold text-xl select-none">
+          QH
+        </div>
+        <div className="text-center">
+          <h1 className="text-xl font-bold text-brand-900">Trường THPT Quốc Học Huế</h1>
+          <p className="text-sm text-gray-500 mt-0.5">Hệ thống quản lý trường học</p>
+        </div>
+      </div>
+
+      <Separator className="mb-6" />
+
+      {/* Error Banner */}
+      {errorMessage && (
+        <Alert variant="destructive" className="mb-5">
+          <AlertCircle className="h-4 w-4" />
+          <AlertDescription>{errorMessage}</AlertDescription>
+        </Alert>
+      )}
+
+      {/* SSO Button */}
+      <Button
+        type="button"
+        className="w-full bg-brand-700 hover:bg-brand-800 text-white mb-5"
+        onClick={handleSsoLogin}
+        disabled={ssoLoading || formLoading}
+      >
+        {ssoLoading ? (
+          <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+        ) : (
+          <GraduationCap className="mr-2 h-4 w-4" />
+        )}
+        {ssoLoading ? 'Đang đăng nhập...' : 'Đăng nhập qua HUE-S'}
+      </Button>
+
+      {/* Divider */}
+      <div className="relative flex items-center mb-5">
+        <Separator className="flex-1" />
+        <span className="mx-3 text-xs text-gray-400 whitespace-nowrap">
+          hoặc đăng nhập bằng tài khoản
+        </span>
+        <Separator className="flex-1" />
+      </div>
+
+      {/* Credentials Form */}
+      <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-4">
+        <div className="space-y-1.5">
+          <Label htmlFor="email">Email</Label>
+          <Input
+            id="email"
+            type="email"
+            placeholder="admin@qhue.edu.vn"
+            autoComplete="email"
+            {...register('email')}
+            disabled={ssoLoading || formLoading}
+          />
+          {errors.email && (
+            <p className="text-xs text-red-600">{errors.email.message}</p>
+          )}
+        </div>
+
+        <div className="space-y-1.5">
+          <Label htmlFor="password">Mật khẩu</Label>
+          <Input
+            id="password"
+            type="password"
+            placeholder="••••••"
+            autoComplete="current-password"
+            {...register('password')}
+            disabled={ssoLoading || formLoading}
+          />
+          {errors.password && (
+            <p className="text-xs text-red-600">{errors.password.message}</p>
+          )}
+        </div>
+
+        <Button
+          type="submit"
+          className="w-full bg-cta-700 hover:bg-cta-800 text-white"
+          disabled={ssoLoading || formLoading}
+        >
+          {formLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+          {formLoading ? 'Đang đăng nhập...' : 'Đăng nhập'}
+        </Button>
+      </form>
+
+      {/* Test accounts hint */}
+      <div className="mt-4 p-3 bg-brand-50 rounded-lg text-xs text-brand-700 space-y-1">
+        <p className="font-medium">Tài khoản thử nghiệm:</p>
+        <p>Admin: <code className="font-mono">admin@qhue.edu.vn</code> / <code className="font-mono">password</code></p>
+        <p>Học sinh: <code className="font-mono">student@qhue.edu.vn</code> / <code className="font-mono">password</code></p>
+      </div>
+
+      {/* Footer */}
+      <p className="text-center text-xs text-gray-400 mt-4">
+        Phiên bản 1.0.0 · Hỗ trợ:{' '}
+        <a href="mailto:it@qhue.edu.vn" className="underline">
+          it@qhue.edu.vn
+        </a>
+      </p>
+    </div>
+  )
+}

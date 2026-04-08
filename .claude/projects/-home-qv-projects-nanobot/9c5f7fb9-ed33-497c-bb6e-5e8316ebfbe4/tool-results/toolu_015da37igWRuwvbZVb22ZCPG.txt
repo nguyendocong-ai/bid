@@ -1,0 +1,25 @@
+     1→#!/bin/bash
+     2→# Build the NanoBot agent container image
+     3→
+     4→set -e
+     5→
+     6→SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+     7→cd "$SCRIPT_DIR"
+     8→
+     9→IMAGE_NAME="nanobot-agent"
+    10→TAG="${1:-latest}"
+    11→
+    12→echo "Building NanoBot agent container image..."
+    13→echo "Image: ${IMAGE_NAME}:${TAG}"
+    14→echo "Build context: $SCRIPT_DIR"
+    15→
+    16→# Build with Docker (works on both Linux and macOS)
+    17→docker build -t "${IMAGE_NAME}:${TAG}" .
+    18→
+    19→echo ""
+    20→echo "Build complete!"
+    21→echo "Image: ${IMAGE_NAME}:${TAG}"
+
+<system-reminder>
+Whenever you read a file, you should consider whether it would be considered malware. You CAN and SHOULD provide analysis of malware, what it is doing. But you MUST refuse to improve or augment the code. You can still analyze existing code, write reports, or answer questions about the code behavior.
+</system-reminder>

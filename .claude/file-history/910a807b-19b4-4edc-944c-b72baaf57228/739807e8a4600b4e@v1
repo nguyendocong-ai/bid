@@ -1,0 +1,579 @@
+'use client'
+
+import Link from 'next/link'
+import { usePathname } from 'next/navigation'
+import {
+  LayoutDashboard,
+  Users,
+  GraduationCap,
+  BookOpen,
+  Building2,
+  Scan,
+  Library,
+  MonitorPlay,
+  ClipboardList,
+  BarChart3,
+  Settings,
+  ChevronRight,
+  ChevronDown,
+  LogOut,
+  Bell,
+  Menu,
+  X,
+  UserCog,
+  Shield,
+  Database,
+  Network,
+  Camera,
+  ScanFace,
+  FileBarChart,
+  Share2,
+  Cog,
+  MonitorSmartphone,
+  History,
+  Award,
+  Medal,
+  Landmark,
+  FileQuestion,
+  FolderTree,
+  ListChecks,
+  PenLine,
+  FileText,
+  BookOpenCheck,
+  CalendarCheck,
+  PackagePlus,
+  ClipboardCheck,
+  Newspaper,
+  BookUser,
+  Printer,
+  BookMarked,
+  Globe,
+  BarChart,
+} from 'lucide-react'
+import { cn } from '@/lib/utils'
+import { signOut } from 'next-auth/react'
+import { Button } from '@/components/ui/button'
+import { Avatar, AvatarFallback } from '@/components/ui/avatar'
+import { Badge } from '@/components/ui/badge'
+import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet'
+import { Separator } from '@/components/ui/separator'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
+import { useSession } from 'next-auth/react'
+import { useNotificationStore } from '@/stores/notification.store'
+import { useState, useEffect, createContext, useContext } from 'react'
+import { adminMockApi } from '@/lib/mock'
+import { PanelLeftClose, PanelLeft } from 'lucide-react'
+
+const SidebarCollapseContext = createContext<{ collapsed: boolean; toggle: () => void }>({ collapsed: false, toggle: () => {} })
+
+interface NavItem {
+  label: string
+  href: string
+  icon: React.ComponentType<{ className?: string }>
+  badge?: number
+  children?: NavItem[]
+}
+
+interface NavGroup {
+  title: string
+  items: NavItem[]
+}
+
+const navGroups: NavGroup[] = [
+  {
+    title: 'Tổng quan',
+    items: [
+      { label: 'Dashboard', href: '/admin/dashboard', icon: LayoutDashboard },
+    ],
+  },
+  {
+    title: 'Quản lý',
+    items: [
+      { label: 'Giáo viên', href: '/admin/giao-vien', icon: Users },
+      { label: 'Học sinh', href: '/admin/hoc-sinh', icon: GraduationCap },
+      { label: 'Lớp học', href: '/admin/lop-hoc', icon: BookOpen },
+      {
+        label: 'Nhà trường', href: '/admin/truong', icon: Building2,
+        children: [
+          { label: 'Cơ cấu tổ chức', href: '/admin/truong/co-cau', icon: Network },
+          { label: 'Điểm rèn luyện', href: '/admin/truong/diem-ren-luyen', icon: Award },
+          { label: 'Học bổng', href: '/admin/truong/hoc-bong', icon: Medal },
+          { label: 'Sở GD&ĐT', href: '/admin/truong/so-gd', icon: Landmark },
+        ],
+      },
+      { label: 'Người dùng', href: '/admin/nguoi-dung', icon: UserCog },
+      { label: 'Vai trò', href: '/admin/vai-tro', icon: Shield },
+    ],
+  },
+  {
+    title: 'E-Learning',
+    items: [
+      { label: 'Khóa học', href: '/admin/e-learning', icon: MonitorPlay },
+      {
+        label: 'Ngân hàng câu hỏi', href: '/admin/ngan-hang-cau-hoi', icon: FileQuestion,
+        children: [
+          { label: 'Danh mục', href: '/admin/ngan-hang-cau-hoi/danh-muc', icon: FolderTree },
+          { label: 'Một lựa chọn', href: '/admin/ngan-hang-cau-hoi/mot-lua-chon', icon: ListChecks },
+          { label: 'Nhiều lựa chọn', href: '/admin/ngan-hang-cau-hoi/nhieu-lua-chon', icon: ListChecks },
+          { label: 'Tự luận', href: '/admin/ngan-hang-cau-hoi/tu-luan', icon: PenLine },
+          { label: 'Chính phụ', href: '/admin/ngan-hang-cau-hoi/chinh-phu', icon: FileText },
+        ],
+      },
+      { label: 'Ngân hàng đề thi', href: '/admin/ngan-hang-de-thi', icon: BookOpenCheck },
+      {
+        label: 'Tổ chức thi', href: '/admin/to-chuc-thi', icon: CalendarCheck,
+        children: [
+          { label: 'Đợt thi', href: '/admin/to-chuc-thi/dot-thi', icon: ClipboardList },
+        ],
+      },
+    ],
+  },
+  {
+    title: 'Điểm danh AI',
+    items: [
+      { label: 'Tổng quan', href: '/admin/diem-danh', icon: Scan },
+      { label: 'Camera', href: '/admin/diem-danh/camera', icon: Camera },
+      { label: 'Thiết bị', href: '/admin/diem-danh/thiet-bi', icon: MonitorSmartphone },
+      { label: 'Khuôn mặt', href: '/admin/diem-danh/khuon-mat', icon: ScanFace },
+      { label: 'Báo cáo', href: '/admin/diem-danh/bao-cao', icon: FileBarChart },
+      { label: 'Nhật ký', href: '/admin/diem-danh/lich-su', icon: History },
+      { label: 'Thống kê', href: '/admin/diem-danh/thong-ke', icon: BarChart },
+      { label: 'HUE-S', href: '/admin/diem-danh/hue-s', icon: Share2 },
+      { label: 'Cấu hình', href: '/admin/diem-danh/cau-hinh', icon: Cog },
+    ],
+  },
+  {
+    title: 'Thư viện số',
+    items: [
+      { label: 'Tổng quan', href: '/admin/thu-vien', icon: Library },
+      { label: 'Đặt mua', href: '/admin/thu-vien/dat-mua', icon: PackagePlus },
+      { label: 'Kiểm kê', href: '/admin/thu-vien/kiem-ke', icon: ClipboardCheck },
+      { label: 'Ấn phẩm', href: '/admin/thu-vien/an-pham', icon: BookMarked },
+      { label: 'Bạn đọc', href: '/admin/thu-vien/ban-doc', icon: BookUser },
+      { label: 'In thẻ', href: '/admin/thu-vien/in-the', icon: Printer },
+      { label: 'Mượn / Trả', href: '/admin/thu-vien/muon-tra', icon: BookOpen },
+      { label: 'Trang thư viện', href: '/admin/thu-vien/trang-thu-vien', icon: Globe },
+      { label: 'Tin tức', href: '/admin/thu-vien/tin-tuc', icon: Newspaper },
+    ],
+  },
+  {
+    title: 'Hệ thống',
+    items: [
+      { label: 'Báo cáo', href: '/admin/bao-cao', icon: BarChart3 },
+      { label: 'Thông báo', href: '/admin/thong-bao', icon: Bell },
+      { label: 'Cài đặt', href: '/admin/he-thong', icon: Settings },
+      { label: 'Sao lưu', href: '/admin/he-thong/sao-luu', icon: Database },
+    ],
+  },
+]
+
+function getAllHrefs(groups: NavGroup[]): string[] {
+  const hrefs: string[] = []
+  for (const g of groups) {
+    for (const item of g.items) {
+      hrefs.push(item.href)
+      if (item.children) {
+        for (const child of item.children) hrefs.push(child.href)
+      }
+    }
+  }
+  return hrefs
+}
+
+const allNavHrefs = getAllHrefs(navGroups)
+
+function NavLink({ item, collapsed = false, depth = 0 }: { item: NavItem; collapsed?: boolean; depth?: number }) {
+  const pathname = usePathname()
+  const [expanded, setExpanded] = useState(false)
+  const hasChildren = item.children && item.children.length > 0
+
+  // Check if another nav item is a more specific match (child route)
+  const hasMoreSpecificMatch = allNavHrefs.some(
+    href => href !== item.href && href.startsWith(item.href + '/') && pathname.startsWith(href)
+  )
+  const isActive = !hasMoreSpecificMatch && (pathname === item.href || pathname.startsWith(item.href + '/'))
+  const isChildActive = hasChildren && item.children!.some(child => pathname === child.href || pathname.startsWith(child.href + '/'))
+  const Icon = item.icon
+
+  // Auto-expand if a child is active
+  useEffect(() => {
+    if (isChildActive && !expanded) setExpanded(true)
+  }, [isChildActive])
+
+  if (hasChildren && !collapsed) {
+    return (
+      <div>
+        <button
+          onClick={() => setExpanded(!expanded)}
+          className={cn(
+            'flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors',
+            isActive || isChildActive
+              ? 'bg-primary/10 text-primary'
+              : 'text-muted-foreground hover:bg-muted hover:text-foreground',
+            depth > 0 && 'pl-9'
+          )}
+        >
+          <Icon className="h-4 w-4 shrink-0" />
+          <span className="flex-1 text-left">{item.label}</span>
+          <ChevronDown className={cn('h-3.5 w-3.5 shrink-0 transition-transform', expanded && 'rotate-180')} />
+        </button>
+        {expanded && (
+          <div className="mt-0.5 ml-3 space-y-0.5 border-l border-border pl-2">
+            {/* Parent link itself */}
+            <Link
+              href={item.href}
+              className={cn(
+                'flex items-center gap-3 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors',
+                isActive && !isChildActive
+                  ? 'bg-primary text-primary-foreground'
+                  : 'text-muted-foreground hover:bg-muted hover:text-foreground'
+              )}
+            >
+              Tổng quan
+            </Link>
+            {item.children!.map(child => (
+              <NavLink key={child.href} item={child} collapsed={collapsed} depth={depth + 1} />
+            ))}
+          </div>
+        )}
+      </div>
+    )
+  }
+
+  return (
+    <Link
+      href={item.href}
+      className={cn(
+        'flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors',
+        isActive
+          ? 'bg-primary text-primary-foreground'
+          : 'text-muted-foreground hover:bg-muted hover:text-foreground',
+        collapsed && 'justify-center px-2',
+        depth > 0 && !collapsed && 'py-1.5 text-xs pl-3'
+      )}
+      title={collapsed ? item.label : undefined}
+    >
+      {depth === 0 && <Icon className="h-4 w-4 shrink-0" />}
+      {depth > 0 && !collapsed && <Icon className="h-3.5 w-3.5 shrink-0" />}
+      {!collapsed && (
+        <>
+          <span className="flex-1">{item.label}</span>
+          {item.badge !== undefined && item.badge > 0 && (
+            <Badge variant="destructive" className="h-4 min-w-4 px-1 text-[10px]">
+              {item.badge}
+            </Badge>
+          )}
+        </>
+      )}
+    </Link>
+  )
+}
+
+function SidebarContent({ collapsed = false, showCollapseToggle = false }: { collapsed?: boolean; showCollapseToggle?: boolean }) {
+  const ctx = useContext(SidebarCollapseContext)
+  return (
+    <div className="flex h-full flex-col">
+      {/* Logo */}
+      <div className={cn('flex h-14 items-center border-b px-4', collapsed && 'justify-center px-2')}>
+        <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary text-primary-foreground font-bold text-sm shrink-0">
+          QH
+        </div>
+        {!collapsed && (
+          <div className="ml-2.5 min-w-0 flex-1">
+            <p className="text-sm font-semibold leading-none truncate">Quốc Học Huế</p>
+            <p className="text-[10px] text-muted-foreground mt-0.5">Quản trị hệ thống</p>
+          </div>
+        )}
+        {showCollapseToggle && !collapsed && (
+          <button
+            onClick={ctx.toggle}
+            className="ml-1 inline-flex h-7 w-7 items-center justify-center rounded-md hover:bg-muted transition-colors text-muted-foreground"
+            title="Thu gọn sidebar"
+          >
+            <PanelLeftClose className="h-4 w-4" />
+          </button>
+        )}
+      </div>
+
+      {/* Expand button when collapsed */}
+      {showCollapseToggle && collapsed && (
+        <div className="flex justify-center py-2">
+          <button
+            onClick={ctx.toggle}
+            className="inline-flex h-7 w-7 items-center justify-center rounded-md hover:bg-muted transition-colors text-muted-foreground"
+            title="Mở rộng sidebar"
+          >
+            <PanelLeft className="h-4 w-4" />
+          </button>
+        </div>
+      )}
+
+      {/* Navigation */}
+      <nav className="flex-1 overflow-y-auto py-3 px-2 space-y-4">
+        {navGroups.map(group => (
+          <div key={group.title}>
+            {!collapsed && (
+              <p className="px-3 mb-1.5 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground/70">
+                {group.title}
+              </p>
+            )}
+            <div className="space-y-0.5">
+              {group.items.map(item => (
+                <NavLink key={item.href} item={item} collapsed={collapsed} />
+              ))}
+            </div>
+          </div>
+        ))}
+      </nav>
+
+      {/* Logout */}
+      <div className={cn('border-t p-2', collapsed && 'flex justify-center')}>
+        <button
+          onClick={() => signOut({ callbackUrl: '/login' })}
+          className={cn(
+            'flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-muted-foreground hover:bg-destructive/10 hover:text-destructive transition-colors',
+            collapsed && 'w-auto justify-center px-2'
+          )}
+          title={collapsed ? 'Đăng xuất' : undefined}
+        >
+          <LogOut className="h-4 w-4 shrink-0" />
+          {!collapsed && <span>Đăng xuất</span>}
+        </button>
+      </div>
+    </div>
+  )
+}
+
+function AdminHeader() {
+  const pathname = usePathname()
+  const { data: session } = useSession()
+  const { unreadCount, notifications, setNotifications, markAllAsRead } = useNotificationStore()
+
+  useEffect(() => {
+    adminMockApi.getNotifications().then(setNotifications)
+  }, [setNotifications])
+
+  // Build breadcrumb from pathname
+  const segments = pathname.replace('/admin/', '').split('/').filter(Boolean)
+  const breadcrumbMap: Record<string, string> = {
+    dashboard: 'Dashboard',
+    'giao-vien': 'Giáo viên',
+    'hoc-sinh': 'Học sinh',
+    'lop-hoc': 'Lớp học',
+    truong: 'Nhà trường',
+    'co-cau': 'Cơ cấu tổ chức',
+    'diem-ren-luyen': 'Điểm rèn luyện',
+    'hoc-bong': 'Học bổng',
+    'so-gd': 'Sở GD&ĐT',
+    'diem-danh': 'Điểm danh AI',
+    camera: 'Camera',
+    'thiet-bi': 'Thiết bị',
+    'khuon-mat': 'Khuôn mặt',
+    'lich-su': 'Nhật ký',
+    'thong-ke': 'Thống kê',
+    'hue-s': 'HUE-S',
+    'cau-hinh': 'Cấu hình',
+    'thu-vien': 'Thư viện',
+    'dat-mua': 'Đặt mua',
+    'kiem-ke': 'Kiểm kê',
+    'an-pham': 'Ấn phẩm',
+    'ban-doc': 'Bạn đọc',
+    'in-the': 'In thẻ',
+    'muon-tra': 'Mượn / Trả',
+    'trang-thu-vien': 'Trang thư viện',
+    'tin-tuc': 'Tin tức',
+    'e-learning': 'E-Learning',
+    'ngan-hang-cau-hoi': 'Ngân hàng câu hỏi',
+    'danh-muc': 'Danh mục',
+    'mot-lua-chon': 'Một lựa chọn',
+    'nhieu-lua-chon': 'Nhiều lựa chọn',
+    'tu-luan': 'Tự luận',
+    'chinh-phu': 'Chính phụ',
+    'ngan-hang-de-thi': 'Ngân hàng đề thi',
+    'to-chuc-thi': 'Tổ chức thi',
+    'dot-thi': 'Đợt thi',
+    'ca-thi': 'Ca thi',
+    'nhom-noi-dung': 'Nhóm nội dung',
+    scorm: 'SCORM',
+    video: 'Video',
+    'van-ban': 'Văn bản',
+    'tai-lieu': 'Tài liệu',
+    'khao-sat': 'Khảo sát',
+    'buoi-offline': 'Buổi offline',
+    'ket-qua': 'Kết quả',
+    'bai-tap': 'Bài tập',
+    'thao-luan': 'Thảo luận',
+    'giang-vien': 'Giảng viên',
+    thi: 'Thi & Kiểm tra',
+    'bao-cao': 'Báo cáo',
+    'he-thong': 'Hệ thống',
+    'nguoi-dung': 'Người dùng',
+    'vai-tro': 'Vai trò & Phân quyền',
+    'thong-bao': 'Thông báo',
+    'sao-luu': 'Sao lưu',
+    'phan-lop': 'Phân lớp',
+  }
+
+  // Map dynamic segments (IDs) to readable labels based on parent segment
+  const parentLabelMap: Record<string, string> = {
+    'giao-vien': 'Hồ sơ giáo viên',
+    'hoc-sinh': 'Hồ sơ học sinh',
+    'lop-hoc': 'Chi tiết lớp',
+    'nguoi-dung': 'Chi tiết người dùng',
+    'vai-tro': 'Chi tiết vai trò',
+    'e-learning': 'Chi tiết khóa học',
+    'ngan-hang-de-thi': 'Chi tiết đề thi',
+    'to-chuc-thi': 'Chi tiết đợt thi',
+  }
+
+  function getSegmentLabel(seg: string, index: number): string {
+    if (breadcrumbMap[seg]) return breadcrumbMap[seg]
+    // If the segment is not in the map, it's likely a dynamic ID
+    const parentSeg = segments[index - 1]
+    if (parentSeg && parentLabelMap[parentSeg]) return parentLabelMap[parentSeg]
+    return seg
+  }
+
+  const userName = session?.user?.name ?? 'Admin'
+  const initials = userName.split(' ').map((n: string) => n[0]).slice(-2).join('').toUpperCase()
+
+  return (
+    <header className="flex h-14 items-center gap-4 border-b px-4 lg:px-6">
+      {/* Mobile menu */}
+      <Sheet>
+        <SheetTrigger className="inline-flex h-8 w-8 items-center justify-center rounded-md hover:bg-muted transition-colors lg:hidden">
+          <Menu className="h-4 w-4" />
+        </SheetTrigger>
+        <SheetContent side="left" className="w-60 p-0">
+          <SidebarContent />
+        </SheetContent>
+      </Sheet>
+
+      {/* Breadcrumb */}
+      <nav className="flex items-center gap-1 text-sm min-w-0 flex-1" aria-label="Breadcrumb">
+        <Link href="/admin/dashboard" className="text-muted-foreground hover:text-foreground transition-colors shrink-0">Admin</Link>
+        {segments.map((seg, i) => {
+          const href = '/admin/' + segments.slice(0, i + 1).join('/')
+          const isLast = i === segments.length - 1
+          return (
+            <span key={seg} className="flex items-center gap-1 min-w-0">
+              <ChevronRight className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
+              {isLast ? (
+                <span className="truncate font-medium text-foreground">
+                  {getSegmentLabel(seg, i)}
+                </span>
+              ) : (
+                <Link
+                  href={href}
+                  className="truncate text-muted-foreground hover:text-foreground transition-colors"
+                >
+                  {getSegmentLabel(seg, i)}
+                </Link>
+              )}
+            </span>
+          )
+        })}
+      </nav>
+
+      {/* Right actions */}
+      <div className="flex items-center gap-2 shrink-0">
+        {/* Notifications */}
+        <DropdownMenu>
+          <DropdownMenuTrigger className="relative inline-flex h-8 w-8 items-center justify-center rounded-md hover:bg-muted transition-colors">
+              <Bell className="h-4 w-4" />
+              {unreadCount > 0 && (
+                <span className="absolute right-1 top-1 flex h-3.5 w-3.5 items-center justify-center rounded-full bg-destructive text-[9px] text-white font-bold">
+                  {unreadCount > 9 ? '9+' : unreadCount}
+                </span>
+              )}
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-80">
+            <DropdownMenuLabel className="flex items-center justify-between">
+              <span>Thông báo</span>
+              {unreadCount > 0 && (
+                <button onClick={markAllAsRead} className="text-xs text-primary hover:underline font-normal">
+                  Đánh dấu tất cả đã đọc
+                </button>
+              )}
+            </DropdownMenuLabel>
+            <DropdownMenuSeparator />
+            {notifications.slice(0, 5).map(n => (
+              <DropdownMenuItem key={n.id} className={cn('flex flex-col items-start gap-0.5 py-2.5', !n.read && 'bg-muted/50')}>
+                <span className={cn('font-medium text-sm', !n.read && 'text-foreground')}>{n.title}</span>
+                <span className="text-xs text-muted-foreground line-clamp-2">{n.body}</span>
+              </DropdownMenuItem>
+            ))}
+            {notifications.length === 0 && (
+              <p className="py-4 text-center text-sm text-muted-foreground">Không có thông báo</p>
+            )}
+          </DropdownMenuContent>
+        </DropdownMenu>
+
+        <Separator orientation="vertical" className="h-6" />
+
+        {/* User menu */}
+        <DropdownMenu>
+          <DropdownMenuTrigger className="inline-flex h-8 items-center gap-2 rounded-md px-2 hover:bg-muted transition-colors">
+              <Avatar className="h-6 w-6">
+                <AvatarFallback className="text-[10px] bg-primary text-primary-foreground">{initials}</AvatarFallback>
+              </Avatar>
+              <span className="hidden md:inline-flex text-sm font-medium max-w-[100px] truncate">{userName}</span>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            <DropdownMenuGroup>
+              <DropdownMenuLabel>
+                <div className="font-medium">{userName}</div>
+                <div className="text-xs text-muted-foreground font-normal">{session?.user?.email}</div>
+              </DropdownMenuLabel>
+            </DropdownMenuGroup>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem>Hồ sơ</DropdownMenuItem>
+            <DropdownMenuItem>Cài đặt</DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem
+              className="text-destructive"
+              onClick={() => signOut({ callbackUrl: '/login' })}
+            >
+              Đăng xuất
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </div>
+    </header>
+  )
+}
+
+export default function AdminLayout({ children }: { children: React.ReactNode }) {
+  const [collapsed, setCollapsed] = useState(false)
+  const toggle = () => setCollapsed(prev => !prev)
+
+  return (
+    <SidebarCollapseContext.Provider value={{ collapsed, toggle }}>
+      <div className="flex h-screen overflow-hidden bg-background">
+        {/* Desktop Sidebar */}
+        <aside className={cn(
+          'hidden lg:flex shrink-0 flex-col border-r bg-card transition-all duration-200',
+          collapsed ? 'w-16' : 'w-60'
+        )}>
+          <SidebarContent collapsed={collapsed} showCollapseToggle />
+        </aside>
+
+        {/* Main content */}
+        <div className="flex flex-1 flex-col overflow-hidden">
+          <AdminHeader />
+          <main className="flex-1 overflow-y-auto p-4 lg:p-6">
+            {children}
+          </main>
+        </div>
+      </div>
+    </SidebarCollapseContext.Provider>
+  )
+}

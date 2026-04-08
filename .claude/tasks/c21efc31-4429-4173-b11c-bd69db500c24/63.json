@@ -1,0 +1,9 @@
+{
+  "id": "63",
+  "subject": "Chạy test lần đầu (baseline)",
+  "description": "Chạy node run_admin_04_05_tests.mjs để lấy kết quả baseline PASS/FAIL/SKIP",
+  "activeForm": "Chạy test baseline",
+  "status": "completed",
+  "blocks": [],
+  "blockedBy": []
+}

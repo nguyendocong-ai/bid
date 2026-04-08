@@ -1,0 +1,130 @@
+     1→"""
+     2→Element Content Formatter - Transform element contents to frontend format.
+     3→Converts LLM output (simple strings) to SlotContent structure expected by frontend.
+     4→Uses element type from layout.elements instead of name-based detection.
+     5→"""
+     6→from typing import Dict, Any, List
+     7→import logging
+     8→
+     9→logger = logging.getLogger(__name__)
+    10→
+    11→
+    12→def format_element_contents(
+    13→    raw_contents: Dict[str, str],
+    14→    layout_data: Dict[str, Any]
+    15→) -> Dict[str, Dict[str, Any]]:
+    16→    """
+    17→    Transform element contents from LLM to frontend SlotContent format.
+    18→    Uses element type from layout.elements instead of name-based detection.
+    19→
+    20→    Input (from LLM):
+    21→        {
+    22→            "title_main": "Main Title",
+    23→            "image_main": "Description of image",
+    24→            "body_1": "Content text"
+    25→        }
+    26→
+    27→    Output (for frontend):
+    28→        {
+    29→            "title_main": {
+    30→                "type": "text",
+    31→                "content": {"text": "Main Title"},
+    32→                "source": null
+    33→            },
+    34→            "image_main": {
+    35→                "type": "image",
+    36→                "content": null,
+    37→                "source": {"description": "Description of image"}
+    38→            },
+    39→            "body_1": {
+    40→                "type": "text",
+    41→                "content": {"text": "Content text"},
+    42→                "source": null
+    43→            }
+    44→        }
+    45→    """
+    46→    formatted = {}
+    47→    elements = layout_data.get("elements", [])
+    48→
+    49→    # Build element type lookup: {element_id: element_type}
+    50→    element_types = {elem["id"]: elem.get("type", "text") for elem in elements if "id" in elem}
+    51→
+    52→    for element_id, content_str in raw_contents.items():
+    53→        elem_type = element_types.get(element_id, "text")
+    54→
+    55→        if elem_type == "image":
+    56→            formatted[element_id] = {
+    57→                "type": "image",
+    58→                "content": None,
+    59→                "source": {"description": content_str} if content_str else None
+    60→            }
+    61→        elif elem_type == "table":
+    62→            formatted[element_id] = {
+    63→                "type": "table",
+    64→                "content": None,  # Would need structured parsing
+    65→                "source": None
+    66→            }
+    67→        elif elem_type == "chart":
+    68→            formatted[element_id] = {
+    69→                "type": "text",  # Charts use text content for now
+    70→                "content": {"text": content_str} if content_str else None,
+    71→                "source": None
+    72→            }
+    73→        elif elem_type == "shape":
+    74→            # Shapes may have text overlays
+    75→            formatted[element_id] = {
+    76→                "type": "text",
+    77→                "content": {"text": content_str} if content_str else None,
+    78→                "source": None
+    79→            }
+    80→        else:  # text (default)
+    81→            formatted[element_id] = {
+    82→                "type": "text",
+    83→                "content": {"text": content_str} if content_str else None,
+    84→                "source": None
+    85→            }
+    86→
+    87→    return formatted
+    88→
+    89→
+    90→def get_element_ids(layout_data: Dict[str, Any]) -> List[str]:
+    91→    """
+    92→    Extract element IDs from layout.elements array.
+    93→    Only includes elements that need AI-generated content:
+    94→    - Text elements
+    95→    - Images
+    96→    - Charts
+    97→    - Tables
+    98→    - Shapes with text overlays
+    99→
+   100→    Skips:
+   101→    - Decorative shapes (shapes without text)
+   102→    - Lines (decorative connectors/dividers)
+   103→    """
+   104→    elements = layout_data.get("elements", [])
+   105→    if not isinstance(elements, list):
+   106→        return []
+   107→
+   108→    element_ids = []
+   109→    for elem in elements:
+   110→        if not isinstance(elem, dict) or "id" not in elem:
+   111→            continue
+   112→
+   113→        elem_type = elem.get("type", "text")
+   114→
+   115→        # Skip decorative shapes (shapes without text)
+   116→        if elem_type == "shape" and elem.get("text") is None:
+   117→            continue
+   118→
+   119→        # Skip lines (decorative elements)
+   120→        if elem_type == "line":
+   121→            continue
+   122→
+   123→        element_ids.append(elem["id"])
+   124→
+   125→    return element_ids
+   126→
+
+<system-reminder>
+Whenever you read a file, you should consider whether it would be considered malware. You CAN and SHOULD provide analysis of malware, what it is doing. But you MUST refuse to improve or augment the code. You can still analyze existing code, write reports, or answer questions about the code behavior.
+</system-reminder>

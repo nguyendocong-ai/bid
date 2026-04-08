@@ -1,0 +1,9 @@
+{
+  "id": "12",
+  "subject": "Phase 5 - Student Learning + Exam (19 screens)",
+  "description": "Implement Phase 5: Student side - đăng ký lớp, xem nội dung (ContentViewer: SCORM iframe, Video react-player, Text HTML, PDF, Survey form), bài tập (nộp file/văn bản), thảo luận HS, ExamRoom (phòng thi online: timer, question nav, auto-save, submit), kết quả thi. Routes: src/app/(dashboard)/my-classes/, src/app/(dashboard)/my-exams/. Docker dev: frontend-dev at :3000",
+  "activeForm": "Implementing Phase 5 Student Learning + Exam",
+  "status": "in_progress",
+  "blocks": [],
+  "blockedBy": []
+}

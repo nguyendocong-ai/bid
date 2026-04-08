@@ -1,0 +1,1195 @@
+     1→---
+     2→title: "WF-07a: Ngân hàng câu hỏi & Đề thi"
+     3→cluster: "Learning - Assessment / Question Bank"
+     4→updated: 2026-03-11
+     5→---
+     6→
+     7→# WF-07a: Ngân hàng câu hỏi & Đề thi
+     8→
+     9→## Tổng quan module
+    10→
+    11→Module **Quản lý ngân hàng câu hỏi, đề thi dùng chung** cung cấp giao diện trung tâm để CBQL (Cán bộ quản lý) quản lý toàn bộ kho câu hỏi (trắc nghiệm, tự luận) và đề thi tái sử dụng trong toàn hệ thống. Giao diện được tổ chức thành **2 tab chính**: `Ngân hàng câu hỏi` và `Đề thi`.
+    12→
+    13→### Danh sách màn hình
+    14→
+    15→| Mã | Tên màn hình |
+    16→|----|-------------|
+    17→| SCR-07-001 | Danh sách Ngân hàng câu hỏi (tab Câu hỏi) |
+    18→| SCR-07-002 | Thêm / Sửa câu hỏi trắc nghiệm (Một lựa chọn / Nhiều lựa chọn / Chính-Phụ) |
+    19→| SCR-07-003 | Import câu hỏi trắc nghiệm từ Excel |
+    20→| SCR-07-004 | Sao chép câu hỏi trắc nghiệm |
+    21→| SCR-07-005 | Kết xuất câu hỏi |
+    22→| SCR-07-006 | Thêm / Sửa câu hỏi tự luận |
+    23→| SCR-07-007 | Import câu hỏi tự luận từ Excel |
+    24→| SCR-07-008 | Danh sách Đề thi & Danh mục đề thi (tab Đề thi) |
+    25→| SCR-07-009 | Thêm / Sửa đề thi (form tổng hợp) |
+    26→| SCR-07-010 | Modal: Thêm / Sửa phần thi |
+    27→| SCR-07-011 | Modal: Cấu trúc ngẫu nhiên (Thêm / Sửa / Sao chép / Xóa) |
+    28→| SCR-07-012 | Modal: Chọn câu hỏi đích danh cho đề thi |
+    29→| SCR-07-013 | Xuất đề thi Offline |
+    30→
+    31→---
+    32→
+    33→## SCR-07-001 — Danh sách Ngân hàng câu hỏi
+    34→
+    35→### Mô tả
+    36→Màn hình chính của module. Hiển thị danh sách tất cả câu hỏi dùng chung (trắc nghiệm các loại và tự luận) với bộ lọc đa tiêu chí, phân trang và các action trên từng dòng.
+    37→
+    38→### Actors
+    39→- **Cán bộ quản lý (CBQL)** — xem, tìm kiếm, thêm, sửa, xóa, sao chép, kết xuất câu hỏi.
+    40→
+    41→### ASCII Wireframe
+    42→
+    43→```
+    44→┌─────────────────────────────────────────────────────────────────────────────────────┐
+    45→│  [≡] LOGO   Quản lý học tập            [🔔] [👤 Nguyễn Văn A ▾]                   │
+    46→├─────────────────────────────────────────────────────────────────────────────────────┤
+    47→│  Học tập › Quản lý ngân hàng câu hỏi, đề thi dùng chung                            │
+    48→├─────────────────────────────────────────────────────────────────────────────────────┤
+    49→│                                                                                     │
+    50→│  ╔══════════════════════════════════════════════════════════════════════════════╗   │
+    51→│  ║  [ Ngân hàng câu hỏi ]    [ Đề thi ]                                        ║   │
+    52→│  ╠══════════════════════════════════════════════════════════════════════════════╣   │
+    53→│  ║                                                                              ║   │
+    54→│  ║  ┌─── BỘ LỌC ───────────────────────────────────────────────────────────┐   ║   │
+    55→│  ║  │  🔍 [Nhập từ khóa tìm kiếm câu hỏi...              ]  [Tìm kiếm]    │   ║   │
+    56→│  ║  │                                                                      │   ║   │
+    57→│  ║  │  Danh mục: [Chọn danh mục câu hỏi ▾]                                 │   ║   │
+    58→│  ║  │  Loại CH:  [Tất cả ▾]  ← (Một lựa chọn | Nhiều lựa chọn |           │   ║   │
+    59→│  ║  │                            Chính-Phụ | Tự luận)                      │   ║   │
+    60→│  ║  └──────────────────────────────────────────────────────────────────────┘   ║   │
+    61→│  ║                                                                              ║   │
+    62→│  ║  ┌─── TOOLBAR ──────────────────────────────────────────────────────────┐   ║   │
+    63→│  ║  │  [+ Thêm câu hỏi ▾]  [📥 Thêm từ Excel]  [📤 Kết xuất]             │   ║   │
+    64→│  ║  │                                                                      │   ║   │
+    65→│  ║  │  ┌─── QUẢN LÝ DANH MỤC ──────────────────────────────────────────┐  │   ║   │
+    66→│  ║  │  │  [+ Thêm danh mục cùng cấp]  [+ Thêm danh mục cấp con]        │  │   ║   │
+    67→│  ║  │  │  [✎ Sửa danh mục]  [🗑 Xóa danh mục]                          │  │   ║   │
+    68→│  ║  │  └───────────────────────────────────────────────────────────────┘  │   ║   │
+    69→│  ║  └──────────────────────────────────────────────────────────────────────┘   ║   │
+    70→│  ║                                                                              ║   │
+    71→│  ║  ┌─── BẢNG DANH SÁCH CÂU HỎI ───────────────────────────────────────────┐  ║   │
+    72→│  ║  │ ☐  #   Nội dung câu hỏi       Loại CH        Danh mục      Hành động │  ║   │
+    73→│  ║  ├──────────────────────────────────────────────────────────────────────┤  ║   │
+    74→│  ║  │ ☐  1  [Câu hỏi 1: Thủ đô...]  Một lựa chọn  Địa lý › VN  [✎][⧉][🗑]│  ║   │
+    75→│  ║  │ ☐  2  [Câu hỏi 2: Phương...]  Nhiều lựa chọn Toán học     [✎][⧉][🗑]│  ║   │
+    76→│  ║  │ ☐  3  [Câu hỏi 3 (Chính)...]  Chính - Phụ   Tiếng Anh    [✎][⧉][🗑]│  ║   │
+    77→│  ║  │    ├─ [Câu hỏi con 3a...]     (con)          Tiếng Anh    [✎][🗑]   │  ║   │
+    78→│  ║  │    └─ [Câu hỏi con 3b...]     (con)          Tiếng Anh    [✎][🗑]   │  ║   │
+    79→│  ║  │ ☐  4  [Câu hỏi 4: Trình bày] Tự luận        Văn học      [✎][⧉][🗑]│  ║   │
+    80→│  ║  │  ...                                                                 │  ║   │
+    81→│  ║  ├──────────────────────────────────────────────────────────────────────┤  ║   │
+    82→│  ║  │  Hiển thị: [10 ▾]  bản ghi / trang          ← 1  2  3 ... 10 →      │  ║   │
+    83→│  ║  └──────────────────────────────────────────────────────────────────────┘  ║   │
+    84→│  ║                                                                              ║   │
+    85→│  ╚══════════════════════════════════════════════════════════════════════════════╝   │
+    86→│                                                                                     │
+    87→└─────────────────────────────────────────────────────────────────────────────────────┘
+    88→
+    89→  Chú thích icon: [✎] = Sửa  [⧉] = Sao chép  [🗑] = Xóa
+    90→  Dropdown "+ Thêm câu hỏi ▾":
+    91→  ┌─────────────────────────────────┐
+    92→  │ • Một lựa chọn đúng             │
+    93→  │ • Nhiều lựa chọn đúng           │
+    94→  │ • Câu hỏi dạng Chính - Phụ      │
+    95→  │ • Câu hỏi Tự luận               │
+    96→  └─────────────────────────────────┘
+    97→```
+    98→
+    99→### Components
+   100→| Component | Mô tả |
+   101→|-----------|-------|
+   102→| `TabBar` | 2 tab: "Ngân hàng câu hỏi" (active) / "Đề thi" |
+   103→| `SearchInput` | Tìm kiếm theo từ khóa nội dung câu hỏi |
+   104→| `CategorySelect` | Dropdown cây danh mục câu hỏi (đa cấp) |
+   105→| `TypeSelect` | Dropdown loại câu hỏi (4 loại) |
+   106→| `AddQuestionDropdown` | Nút split-button mở menu chọn loại câu hỏi cần thêm |
+   107→| `ImportExcelBtn` | Mở màn SCR-07-003 hoặc SCR-07-007 tùy loại |
+   108→| `ExportBtn` | Kết xuất câu hỏi đang chọn → SCR-07-005 |
+   109→| `CategoryToolbar` | Thêm cùng cấp / cấp con / Sửa / Xóa danh mục |
+   110→| `QuestionTable` | Bảng có checkbox, hỗ trợ cây Chính-Phụ fold/unfold |
+   111→| `RowActions` | Icon Sửa / Sao chép / Xóa inline |
+   112→| `Pagination` | Phân trang + Chọn số bản ghi/trang (10/20/50) |
+   113→
+   114→### Flow điều hướng
+   115→```
+   116→SCR-07-001
+   117→ ├─[+ Thêm câu hỏi › Một/Nhiều lựa chọn / Chính-Phụ]──→ SCR-07-002
+   118→ ├─[+ Thêm câu hỏi › Tự luận]──────────────────────────→ SCR-07-006
+   119→ ├─[Thêm từ Excel] (trắc nghiệm)───────────────────────→ SCR-07-003
+   120→ ├─[Thêm từ Excel] (tự luận)────────────────────────────→ SCR-07-007
+   121→ ├─[Kết xuất]────────────────────────────────────────────→ SCR-07-005
+   122→ ├─[✎ Sửa câu hỏi trắc nghiệm]─────────────────────────→ SCR-07-002 (edit mode)
+   123→ ├─[✎ Sửa câu hỏi tự luận]──────────────────────────────→ SCR-07-006 (edit mode)
+   124→ ├─[⧉ Sao chép câu hỏi trắc nghiệm]─────────────────────→ SCR-07-004
+   125→ ├─[⧉ Sao chép câu hỏi tự luận]─────────────────────────→ SCR-07-006 (copy mode)
+   126→ └─[tab Đề thi]──────────────────────────────────────────→ SCR-07-008
+   127→```
+   128→
+   129→### Business Rules
+   130→- **BR-001**: Danh mục câu hỏi tổ chức theo cây đa cấp; tên danh mục không được trùng trong cùng cấp cha.
+   131→- **BR-002**: Xóa danh mục cha sẽ xóa cascade toàn bộ danh mục con và câu hỏi bên trong — bắt buộc xác nhận.
+   132→- **BR-003**: Loại câu hỏi "Chính - Phụ" hiển thị dạng tree row (câu hỏi chính + các câu hỏi con); xóa câu hỏi chính sẽ xóa toàn bộ câu hỏi con.
+   133→- **BR-004**: Checkbox chọn tất cả trên header chỉ chọn các câu hỏi cùng loại; khi chọn nhiều câu hỏi mới hiển thị nút "Xóa nhiều".
+   134→- **BR-005**: CBQL phải được cấp quyền tương ứng (xem / thêm / sửa / xóa) mới thực hiện được thao tác.
+   135→- **BR-006**: Kết xuất áp dụng trên tập câu hỏi đang được lọc/chọn; output là file Excel.
+   136→
+   137→### API Endpoints
+   138→```
+   139→GET    /api/v1/question-bank/questions          # Lấy danh sách câu hỏi (filter, paginate)
+   140→GET    /api/v1/question-bank/categories         # Lấy cây danh mục câu hỏi
+   141→POST   /api/v1/question-bank/categories         # Thêm danh mục
+   142→PUT    /api/v1/question-bank/categories/{id}    # Sửa danh mục
+   143→DELETE /api/v1/question-bank/categories/{id}    # Xóa danh mục (cascade)
+   144→DELETE /api/v1/question-bank/questions          # Xóa nhiều câu hỏi (body: {ids})
+   145→GET    /api/v1/question-bank/questions/export   # Kết xuất câu hỏi → file Excel
+   146→```
+   147→
+   148→---
+   149→
+   150→## SCR-07-002 — Thêm / Sửa câu hỏi trắc nghiệm
+   151→
+   152→### Mô tả
+   153→Form nhập/chỉnh sửa câu hỏi dạng **Một lựa chọn đúng**, **Nhiều lựa chọn đúng** hoặc câu hỏi **Chính - Phụ** (câu hỏi chính và các câu hỏi con). Giao diện thống nhất, chỉ khác phần câu trả lời (radio vs checkbox) và block câu hỏi con (chỉ có ở Chính-Phụ).
+   154→
+   155→### Actors
+   156→- **CBQL** — thêm mới hoặc chỉnh sửa câu hỏi.
+   157→
+   158→### ASCII Wireframe
+   159→
+   160→```
+   161→┌─────────────────────────────────────────────────────────────────────────────────────┐
+   162→│  ← Quay lại danh sách          THÊM MỚI CÂU HỎI TRẮC NGHIỆM                       │
+   163→├─────────────────────────────────────────────────────────────────────────────────────┤
+   164→│                                                                                     │
+   165→│  ┌─── THÔNG TIN CÂU HỎI ────────────────────────────────────────────────────────┐  │
+   166→│  │                                                                               │  │
+   167→│  │  Dạng câu hỏi: (*) Một lựa chọn đúng                                         │  │
+   168→│  │               ( ) Nhiều lựa chọn đúng                                        │  │
+   169→│  │               ( ) Câu hỏi dạng Chính - Phụ                                   │  │
+   170→│  │                                                                               │  │
+   171→│  │  Danh mục câu hỏi: [Chọn danh mục ▾]  *                                      │  │
+   172→│  │                                                                               │  │
+   173→│  │  Nội dung câu hỏi: *                                                          │  │
+   174→│  │  ┌────────────────────────────────────────────────────────────────────────┐  │  │
+   175→│  │  │  [B] [I] [U] [Img] [Link] [Math]                                       │  │  │
+   176→│  │  │ ─────────────────────────────────────────────────────────────────────  │  │  │
+   177→│  │  │  Nhập nội dung câu hỏi tại đây...                                      │  │  │
+   178→│  │  └────────────────────────────────────────────────────────────────────────┘  │  │
+   179→│  │                                                                               │  │
+   180→│  │  File audio: [Chọn file .mp3/.wav ...]  [Tải lên]                             │  │
+   181→│  │  ┌── Danh sách audio đã tải ──────────────────────────────────────────────┐  │  │
+   182→│  │  │  🎵 audio_01.mp3  [▶ Nghe]  [🗑 Xóa]                                  │  │  │
+   183→│  │  │  [+ Thêm file audio khác]                                               │  │  │
+   184→│  │  └────────────────────────────────────────────────────────────────────────┘  │  │
+   185→│  │                                                                               │  │
+   186→│  └───────────────────────────────────────────────────────────────────────────────┘  │
+   187→│                                                                                     │
+   188→│  ┌─── CÂU TRẢ LỜI (Một lựa chọn đúng) ────────────────────────────────────────┐   │
+   189→│  │                                                                               │  │
+   190→│  │  Đ/S   Nội dung câu trả lời                               Hành động          │  │
+   191→│  │  ────  ──────────────────────────────────────────────     ────────           │  │
+   192→│  │  (●)   [A. Hà Nội                                    ]   [🗑 Xóa]            │  │
+   193→│  │  ( )   [B. Hải Phòng                                 ]   [🗑 Xóa]            │  │
+   194→│  │  ( )   [C. TP. Hồ Chí Minh                           ]   [🗑 Xóa]            │  │
+   195→│  │  ( )   [D. Đà Nẵng                                   ]   [🗑 Xóa]            │  │
+   196→│  │                                                                               │  │
+   197→│  │  [+ Thêm câu trả lời]                                                         │  │
+   198→│  │                                                                               │  │
+   199→│  │  ⚠ Radio (●) = đánh dấu đáp án đúng (chỉ chọn 1)                            │  │
+   200→│  │    (Nếu dạng Nhiều lựa chọn → thay bằng ☑ checkbox)                          │  │
+   201→│  │                                                                               │  │
+   202→│  └───────────────────────────────────────────────────────────────────────────────┘  │
+   203→│                                                                                     │
+   204→│  ┌─── [CHỈ HIỆN VỚI DẠNG CHÍNH - PHỤ] — CÂU HỎI CON ─────────────────────────┐   │
+   205→│  │                                                                               │  │
+   206→│  │  #  Nội dung câu hỏi con       Câu trả lời               Hành động           │  │
+   207→│  │  ─  ───────────────────────    ──────────────────────     ────────────        │  │
+   208→│  │  1  [Câu hỏi con 1...]         A/B/C/D (Đáp án: B)        [✎ Sửa] [🗑 Xóa]  │  │
+   209→│  │  2  [Câu hỏi con 2...]         A/B/C (Đáp án: A)          [✎ Sửa] [🗑 Xóa]  │  │
+   210→│  │                                                                               │  │
+   211→│  │  [+ Thêm câu hỏi con]                                                         │  │
+   212→│  │                                                                               │  │
+   213→│  └───────────────────────────────────────────────────────────────────────────────┘  │
+   214→│                                                                                     │
+   215→│  ┌─────────────────────────────────────────────────────────────────────────────┐   │
+   216→│  │                              [Hủy]    [💾 Lưu câu hỏi]                      │   │
+   217→│  └─────────────────────────────────────────────────────────────────────────────┘   │
+   218→└─────────────────────────────────────────────────────────────────────────────────────┘
+   219→
+   220→--- Modal: THÊM / SỬA CÂU HỎI CON (Chính - Phụ) ---
+   221→┌────────────────────────────────────────────────────────────────┐
+   222→│  Sửa câu hỏi con                                          [✕] │
+   223→├────────────────────────────────────────────────────────────────┤
+   224→│  Nội dung câu hỏi con: *                                       │
+   225→│  ┌──────────────────────────────────────────────────────────┐  │
+   226→│  │  [B][I][U][Img]  Nhập nội dung câu hỏi con...            │  │
+   227→│  └──────────────────────────────────────────────────────────┘  │
+   228→│                                                                │
+   229→│  File audio: [Chọn file...]  [Tải lên]                         │
+   230→│  🎵 audio_con_01.mp3  [▶][🗑]   [+ Thêm file audio khác]      │
+   231→│                                                                │
+   232→│  Câu trả lời:                                                  │
+   233→│  (●) [A. Đáp án A...      ]  [🗑]                              │
+   234→│  ( ) [B. Đáp án B...      ]  [🗑]                              │
+   235→│  ( ) [C. Đáp án C...      ]  [🗑]                              │
+   236→│                         [+ Thêm câu trả lời]                   │
+   237→│                                                                │
+   238→│                      [Hủy]   [Lưu câu hỏi con]                │
+   239→└────────────────────────────────────────────────────────────────┘
+   240→```
+   241→
+   242→### Components
+   243→| Component | Mô tả |
+   244→|-----------|-------|
+   245→| `QuestionTypeRadio` | 3 radio chọn dạng câu hỏi trắc nghiệm |
+   246→| `CategorySelect` | Dropdown chọn danh mục (bắt buộc) |
+   247→| `RichTextEditor` | Soạn thảo nội dung câu hỏi hỗ trợ rich-text + công thức toán |
+   248→| `AudioUpload` | Upload file âm thanh (.mp3/.wav); danh sách audio đã upload + xóa từng file |
+   249→| `AnswerList` | Danh sách câu trả lời: radio (1 lựa chọn) hoặc checkbox (nhiều lựa chọn); đánh dấu đáp án đúng |
+   250→| `AddAnswerBtn` | Thêm dòng câu trả lời mới |
+   251→| `SubQuestionTable` | Bảng câu hỏi con (chỉ dạng Chính-Phụ) + CRUD |
+   252→| `SubQuestionModal` | Modal thêm/sửa câu hỏi con |
+   253→| `SaveBtn` / `CancelBtn` | Lưu / Hủy form |
+   254→| `ValidationToast` | Hiển thị lỗi validation inline |
+   255→
+   256→### Flow điều hướng
+   257→```
+   258→SCR-07-002 (Thêm/Sửa)
+   259→ ├─[Lưu thành công]──────────────────→ SCR-07-001 (toast "Lưu thành công")
+   260→ ├─[Hủy]─────────────────────────────→ SCR-07-001
+   261→ ├─[Lỗi validation]──────────────────→ Hiển thị inline error, giữ nguyên form
+   262→ └─[+ Thêm câu hỏi con › Lưu]────────→ Cập nhật bảng câu hỏi con, đóng modal
+   263→```
+   264→
+   265→### Business Rules
+   266→- **BR-007**: Bắt buộc chọn danh mục và nhập nội dung câu hỏi; thiếu → hiện thông báo lỗi.
+   267→- **BR-008**: Câu hỏi dạng Một lựa chọn → chỉ được đánh dấu đúng 1 đáp án.
+   268→- **BR-009**: Câu hỏi dạng Nhiều lựa chọn → phải đánh dấu ít nhất 1 đáp án đúng.
+   269→- **BR-010**: Dạng Chính - Phụ → câu hỏi chính không có đáp án riêng; đáp án nằm ở từng câu hỏi con.
+   270→- **BR-011**: File audio chấp nhận `.mp3`, `.wav`; kích thước tối đa theo cấu hình hệ thống; sai định dạng → báo lỗi ngay lúc upload.
+   271→- **BR-012**: Câu hỏi đang được sử dụng trong đề thi → vẫn có thể sửa nhưng cảnh báo ảnh hưởng.
+   272→
+   273→### API Endpoints
+   274→```
+   275→POST   /api/v1/question-bank/questions                      # Thêm câu hỏi mới
+   276→PUT    /api/v1/question-bank/questions/{id}                 # Sửa câu hỏi
+   277→POST   /api/v1/question-bank/questions/{id}/answers         # Thêm câu trả lời
+   278→DELETE /api/v1/question-bank/questions/{id}/answers/{aid}   # Xóa câu trả lời
+   279→POST   /api/v1/question-bank/questions/{id}/audio           # Upload audio
+   280→DELETE /api/v1/question-bank/questions/{id}/audio/{fid}     # Xóa audio
+   281→POST   /api/v1/question-bank/questions/{id}/sub-questions   # Thêm câu hỏi con
+   282→PUT    /api/v1/question-bank/questions/{id}/sub-questions/{sid}  # Sửa câu hỏi con
+   283→DELETE /api/v1/question-bank/questions/{id}/sub-questions/{sid}  # Xóa câu hỏi con
+   284→```
+   285→
+   286→---
+   287→
+   288→## SCR-07-003 — Import câu hỏi trắc nghiệm từ Excel
+   289→
+   290→### Mô tả
+   291→Màn hình nhập câu hỏi trắc nghiệm (Một lựa chọn, Nhiều lựa chọn, Chính-Phụ) hàng loạt qua file Excel. Cung cấp chức năng tải template, upload file và xem kết quả preview trước khi lưu.
+   292→
+   293→### Actors
+   294→- **CBQL** — tải template, upload file, xem preview, lưu lên hệ thống.
+   295→
+   296→### ASCII Wireframe
+   297→
+   298→```
+   299→┌─────────────────────────────────────────────────────────────────────────────────────┐
+   300→│  ← Quay lại            THÊM CÂU HỎI TRẮC NGHIỆM TỪ FILE EXCEL                     │
+   301→├─────────────────────────────────────────────────────────────────────────────────────┤
+   302→│                                                                                     │
+   303→│  ┌─── BƯỚC 1: CHỌN LOẠI CÂU HỎI & TẢI TEMPLATE ──────────────────────────────┐   │
+   304→│  │                                                                              │   │
+   305→│  │  Dạng câu hỏi: [Một lựa chọn đúng ▾]                                        │   │
+   306→│  │  (Một lựa chọn đúng | Nhiều lựa chọn đúng | Câu hỏi Chính - Phụ)            │   │
+   307→│  │                                                                              │   │
+   308→│  │  Danh mục đích: [Chọn danh mục câu hỏi ▾]  *                                │   │
+   309→│  │                                                                              │   │
+   310→│  │  📄 Tải file template Excel:  [📥 Tải file Excel mẫu]                        │   │
+   311→│  │     → Tải file template phù hợp với loại câu hỏi đã chọn.                   │   │
+   312→│  │                                                                              │   │
+   313→│  └──────────────────────────────────────────────────────────────────────────────┘  │
+   314→│                                                                                     │
+   315→│  ┌─── BƯỚC 2: TẢI FILE LÊN ────────────────────────────────────────────────────┐  │
+   316→│  │                                                                              │  │
+   317→│  │  ┌─────────────────────────────────────────────────────────────────────┐    │  │
+   318→│  │  │                                                                     │    │  │
+   319→│  │  │        ☁  Kéo thả file Excel vào đây                               │    │  │
+   320→│  │  │             hoặc  [Chọn file từ máy tính]                           │    │  │
+   321→│  │  │                                                                     │    │  │
+   322→│  │  │        Định dạng hỗ trợ: .xlsx, .xls  (tối đa 10MB)                │    │  │
+   323→│  │  │                                                                     │    │  │
+   324→│  │  └─────────────────────────────────────────────────────────────────────┘    │  │
+   325→│  │                                                                              │  │
+   326→│  │  [Sau khi chọn file]                                                         │  │
+   327→│  │  📎 cau_hoi_tracnghiem.xlsx  (245 KB)   [✕ Xóa file]                        │  │
+   328→│  │  [📤 Tải lên & Xử lý]                                                        │  │
+   329→│  │                                                                              │  │
+   330→│  └──────────────────────────────────────────────────────────────────────────────┘  │
+   331→│                                                                                     │
+   332→│  ┌─── BƯỚC 3: PREVIEW KẾT QUẢ ─────────────────────────────────────────────────┐  │
+   333→│  │                                                                              │  │
+   334→│  │  ✅ Xử lý thành công: 18 câu hỏi                                             │  │
+   335→│  │  ❌ Lỗi: 2 câu hỏi — xem chi tiết bên dưới                                  │  │
+   336→│  │                                                                              │  │
+   337→│  │  ┌─ Danh sách lỗi ─────────────────────────────────────────────────────┐    │  │
+   338→│  │  │  Dòng 5:  Thiếu nội dung câu hỏi (cột B để trống)                   │    │  │
+   339→│  │  │  Dòng 12: Không xác định được đáp án đúng (cột "Đáp án" không hợp lệ│    │  │
+   340→│  │  └─────────────────────────────────────────────────────────────────────┘    │  │
+   341→│  │                                                                              │  │
+   342→│  │  Bảng preview câu hỏi hợp lệ:                                                │  │
+   343→│  │  #   Nội dung câu hỏi              Loại CH          Đáp án đúng             │  │
+   344→│  │  ─────────────────────────────────────────────────────────────────────       │  │
+   345→│  │  1   Thủ đô của Việt Nam là...     Một lựa chọn     A. Hà Nội               │  │
+   346→│  │  2   Chọn các số nguyên tố...      Nhiều lựa chọn   B, D                    │  │
+   347→│  │  ...                                                                         │  │
+   348→│  │                                                                              │  │
+   349→│  └──────────────────────────────────────────────────────────────────────────────┘  │
+   350→│                                                                                     │
+   351→│  ┌─────────────────────────────────────────────────────────────────────────────┐   │
+   352→│  │    [Quay lại]   [Tải lại file khác]          [💾 Lưu câu hỏi hợp lệ]        │   │
+   353→│  └─────────────────────────────────────────────────────────────────────────────┘   │
+   354→└─────────────────────────────────────────────────────────────────────────────────────┘
+   355→```
+   356→
+   357→### Components
+   358→| Component | Mô tả |
+   359→|-----------|-------|
+   360→| `QuestionTypeSelect` | Chọn loại câu hỏi trắc nghiệm để download template tương ứng |
+   361→| `CategorySelect` | Gán danh mục đích cho toàn bộ câu hỏi import |
+   362→| `DownloadTemplateBtn` | Download file Excel template theo loại đã chọn |
+   363→| `FileDropzone` | Drag-drop hoặc click chọn file .xlsx/.xls |
+   364→| `UploadProcessBtn` | Tải lên + xử lý phân tích file |
+   365→| `ErrorList` | Hiển thị danh sách lỗi từng dòng trong file |
+   366→| `PreviewTable` | Bảng xem trước câu hỏi hợp lệ |
+   367→| `SaveValidBtn` | Lưu chỉ câu hỏi hợp lệ vào NHCH |
+   368→
+   369→### Flow điều hướng
+   370→```
+   371→SCR-07-003
+   372→ ├─[Tải file Excel mẫu]──────────────→ Download file .xlsx
+   373→ ├─[Tải lên & Xử lý - Thành công]────→ Hiển thị preview + danh sách lỗi
+   374→ ├─[Tải lên & Xử lý - Sai định dạng]→ Toast error "Sai định dạng file"
+   375→ ├─[Lưu câu hỏi hợp lệ]──────────────→ SCR-07-001 (toast "Lưu thành công X câu hỏi")
+   376→ └─[Quay lại]─────────────────────────→ SCR-07-001
+   377→```
+   378→
+   379→### Business Rules
+   380→- **BR-013**: Chỉ chấp nhận file `.xlsx` hoặc `.xls`; sai định dạng → báo lỗi ngay.
+   381→- **BR-014**: Mỗi loại câu hỏi có template riêng; hệ thống tự detect dựa theo cấu trúc cột.
+   382→- **BR-015**: Các dòng lỗi bị bỏ qua; CBQL vẫn có thể lưu phần hợp lệ.
+   383→- **BR-016**: Sau khi lưu, câu hỏi mới được gán vào danh mục đã chọn ở bước 1.
+   384→
+   385→### API Endpoints
+   386→```
+   387→GET    /api/v1/question-bank/questions/import/template?type={type}  # Download template
+   388→POST   /api/v1/question-bank/questions/import/preview               # Upload + parse (multipart)
+   389→POST   /api/v1/question-bank/questions/import/save                  # Lưu câu hỏi hợp lệ
+   390→```
+   391→
+   392→---
+   393→
+   394→## SCR-07-004 — Sao chép câu hỏi trắc nghiệm
+   395→
+   396→### Mô tả
+   397→Khi nhấn icon **[⧉ Sao chép]** tại danh sách câu hỏi, hệ thống mở form giống SCR-07-002 nhưng tự động điền sẵn dữ liệu từ câu hỏi gốc (clone). CBQL chỉnh sửa nội dung cần thay đổi rồi lưu để tạo câu hỏi mới.
+   398→
+   399→### ASCII Wireframe
+   400→
+   401→```
+   402→┌─────────────────────────────────────────────────────────────────────────────────────┐
+   403→│  ← Quay lại danh sách          SAO CHÉP CÂU HỎI                                    │
+   404→│                                ⚠ Đây là bản sao. Vui lòng chỉnh sửa trước khi lưu.│
+   405→├─────────────────────────────────────────────────────────────────────────────────────┤
+   406→│  [Layout giống SCR-07-002 — toàn bộ trường đã được điền sẵn dữ liệu câu hỏi gốc]  │
+   407→│                                                                                     │
+   408→│  Dạng câu hỏi: (*) Một lựa chọn đúng   (readonly — không thay đổi loại khi sao chép│
+   409→│  Danh mục câu hỏi: [Địa lý › Việt Nam ▾]  (có thể thay đổi danh mục đích)          │
+   410→│                                                                                     │
+   411→│  Nội dung câu hỏi:  [Nội dung câu hỏi gốc — có thể chỉnh sửa]                     │
+   412→│  File audio: (kế thừa từ câu hỏi gốc — có thể xóa/thêm)                           │
+   413→│                                                                                     │
+   414→│  Câu trả lời: (kế thừa toàn bộ — có thể thêm/sửa/xóa)                             │
+   415→│  (●) [A. Hà Nội              ]  [🗑]                                                │
+   416→│  ( ) [B. Hải Phòng           ]  [🗑]                                                │
+   417→│  ...                                                                                │
+   418→│  [+ Thêm câu trả lời]                                                               │
+   419→│                                                                                     │
+   420→│  ┌─────────────────────────────────────────────────────────────────────────────┐   │
+   421→│  │                              [Hủy]    [💾 Lưu câu hỏi mới]                  │   │
+   422→│  └─────────────────────────────────────────────────────────────────────────────┘   │
+   423→└─────────────────────────────────────────────────────────────────────────────────────┘
+   424→```
+   425→
+   426→### Business Rules
+   427→- **BR-017**: Sao chép tạo bản ghi mới hoàn toàn; không liên kết với câu hỏi gốc.
+   428→- **BR-018**: Loại câu hỏi (dạng) không được thay đổi trong luồng sao chép.
+   429→- **BR-019**: Câu hỏi mới sẽ không xuất hiện trong đề thi cũ; chỉ khả dụng sau khi lưu.
+   430→
+   431→### API Endpoints
+   432→```
+   433→GET    /api/v1/question-bank/questions/{id}        # Lấy dữ liệu câu hỏi gốc để pre-fill
+   434→POST   /api/v1/question-bank/questions             # Lưu câu hỏi sao chép (tạo mới)
+   435→```
+   436→
+   437→---
+   438→
+   439→## SCR-07-005 — Kết xuất câu hỏi
+   440→
+   441→### Mô tả
+   442→Cho phép CBQL xuất câu hỏi đang được lọc/chọn trong danh sách ra file Excel. Thao tác thực hiện nhanh — không có màn hình riêng, trigger từ SCR-07-001.
+   443→
+   444→### ASCII Wireframe
+   445→
+   446→```
+   447→[Trigger từ SCR-07-001 — CBQL chọn câu hỏi và nhấn [📤 Kết xuất]]
+   448→
+   449→┌──────────────────────────────────────────────────────┐
+   450→│  Kết xuất câu hỏi                               [✕]  │
+   451→├──────────────────────────────────────────────────────┤
+   452→│                                                      │
+   453→│  Phạm vi kết xuất:                                   │
+   454→│  (●) Toàn bộ câu hỏi đang hiển thị (theo bộ lọc)    │
+   455→│  ( ) Chỉ các câu hỏi đã chọn (18 câu)               │
+   456→│                                                      │
+   457→│  Định dạng: (*) Excel (.xlsx)   ( ) Word (.docx)     │
+   458→│                                                      │
+   459→│  Loại câu hỏi xuất:                                  │
+   460→│  ☑ Một lựa chọn đúng                                 │
+   461→│  ☑ Nhiều lựa chọn đúng                               │
+   462→│  ☑ Chính - Phụ                                       │
+   463→│  ☑ Tự luận                                           │
+   464→│                                                      │
+   465→│              [Hủy]   [📥 Kết xuất ngay]              │
+   466→└──────────────────────────────────────────────────────┘
+   467→
+   468→[Sau khi nhấn Kết xuất → hệ thống tạo file và trình duyệt tự động tải về]
+   469→Toast: ✅ "Kết xuất thành công! File đang được tải về."
+   470→```
+   471→
+   472→### Business Rules
+   473→- **BR-020**: Kết xuất theo bộ lọc hiện tại hoặc chỉ các câu hỏi đã tích chọn.
+   474→- **BR-021**: File kết xuất theo định dạng template chuẩn có thể tái import.
+   475→
+   476→### API Endpoints
+   477→```
+   478→GET    /api/v1/question-bank/questions/export
+   479→       ?scope=[all|selected]&ids=1,2,3&types=single,multiple,essay
+   480→       → trả về file blob (.xlsx)
+   481→```
+   482→
+   483→---
+   484→
+   485→## SCR-07-006 — Thêm / Sửa câu hỏi tự luận
+   486→
+   487→### Mô tả
+   488→Form nhập/chỉnh sửa câu hỏi dạng **Tự luận** (essay). Khác với trắc nghiệm, câu hỏi tự luận không có câu trả lời cố định mà chỉ có nội dung câu hỏi, hướng dẫn chấm (gợi ý đáp án) và file âm thanh tùy chọn.
+   489→
+   490→### Actors
+   491→- **CBQL** — thêm mới hoặc chỉnh sửa câu hỏi tự luận.
+   492→
+   493→### ASCII Wireframe
+   494→
+   495→```
+   496→┌─────────────────────────────────────────────────────────────────────────────────────┐
+   497→│  ← Quay lại danh sách          THÊM MỚI CÂU HỎI TỰ LUẬN                           │
+   498→├─────────────────────────────────────────────────────────────────────────────────────┤
+   499→│                                                                                     │
+   500→│  ┌─── THÔNG TIN CÂU HỎI TỰ LUẬN ────────────────────────────────────────────────┐ │
+   501→│  │                                                                               │ │
+   502→│  │  Dạng câu hỏi: [Tự luận]  (cố định)                                          │ │
+   503→│  │                                                                               │ │
+   504→│  │  Danh mục câu hỏi: [Chọn danh mục ▾]  *                                      │ │
+   505→│  │                                                                               │ │
+   506→│  │  Nội dung câu hỏi: *                                                          │ │
+   507→│  │  ┌────────────────────────────────────────────────────────────────────────┐  │ │
+   508→│  │  │  [B] [I] [U] [Img] [Link] [Math]                                       │  │ │
+   509→│  │  │ ─────────────────────────────────────────────────────────────────────  │  │ │
+   510→│  │  │  Nhập nội dung câu hỏi tự luận tại đây...                              │  │ │
+   511→│  │  └────────────────────────────────────────────────────────────────────────┘  │ │
+   512→│  │                                                                               │ │
+   513→│  │  File audio (tùy chọn):                                                       │ │
+   514→│  │  ┌────────────────────────────────────────────────────────────────────────┐  │ │
+   515→│  │  │  [Chọn file .mp3/.wav...]  [Tải lên]                                   │  │ │
+   516→│  │  │                                                                        │  │ │
+   517→│  │  │  Danh sách audio:                                                      │  │ │
+   518→│  │  │  🎵 essay_audio_01.mp3  [▶ Nghe]  [🔄 Thay thế]  [🗑 Xóa]            │  │ │
+   519→│  │  │  [+ Thêm file audio khác]                                               │  │ │
+   520→│  │  └────────────────────────────────────────────────────────────────────────┘  │ │
+   521→│  │                                                                               │ │
+   522→│  │  Hướng dẫn chấm / Gợi ý đáp án: (tùy chọn)                                  │ │
+   523→│  │  ┌────────────────────────────────────────────────────────────────────────┐  │ │
+   524→│  │  │  [B] [I] [U] [Img]                                                     │  │ │
+   525→│  │  │  Nhập gợi ý đáp án / rubric chấm điểm...                               │  │ │
+   526→│  │  └────────────────────────────────────────────────────────────────────────┘  │ │
+   527→│  │                                                                               │ │
+   528→│  │  Điểm tối đa: [____] (số)                                                     │ │
+   529→│  │                                                                               │ │
+   530→│  └───────────────────────────────────────────────────────────────────────────────┘ │
+   531→│                                                                                     │
+   532→│  ┌─────────────────────────────────────────────────────────────────────────────┐   │
+   533→│  │                              [Hủy]    [💾 Lưu câu hỏi]                      │   │
+   534→│  └─────────────────────────────────────────────────────────────────────────────┘   │
+   535→└─────────────────────────────────────────────────────────────────────────────────────┘
+   536→```
+   537→
+   538→### Components
+   539→| Component | Mô tả |
+   540→|-----------|-------|
+   541→| `CategorySelect` | Dropdown chọn danh mục |
+   542→| `RichTextEditor` | Soạn thảo nội dung câu hỏi |
+   543→| `AudioUploadManager` | Upload + danh sách audio (hỗ trợ thêm nhiều file, thay thế từng file, xóa) |
+   544→| `MarkingGuideEditor` | Rich-text nhập hướng dẫn chấm |
+   545→| `MaxScoreInput` | Nhập điểm tối đa (số nguyên dương) |
+   546→| `SaveBtn` / `CancelBtn` | Lưu / Hủy |
+   547→
+   548→### Business Rules
+   549→- **BR-022**: Câu hỏi tự luận không có câu trả lời cố định; không validate bắt buộc câu trả lời.
+   550→- **BR-023**: Có thể upload nhiều file audio (mỗi file nghe riêng); hỗ trợ thay thế từng file (xóa cũ, upload mới).
+   551→- **BR-024**: Điểm tối đa là số nguyên dương; để trống = 0.
+   552→- **BR-025**: Hướng dẫn chấm chỉ CBQL thấy, không hiển thị cho học sinh khi làm bài.
+   553→
+   554→### API Endpoints
+   555→```
+   556→POST   /api/v1/question-bank/questions                        # Thêm câu hỏi tự luận
+   557→PUT    /api/v1/question-bank/questions/{id}                   # Sửa câu hỏi tự luận
+   558→POST   /api/v1/question-bank/questions/{id}/audio             # Upload audio
+   559→PUT    /api/v1/question-bank/questions/{id}/audio/{fid}       # Thay thế audio
+   560→DELETE /api/v1/question-bank/questions/{id}/audio/{fid}       # Xóa audio
+   561→```
+   562→
+   563→---
+   564→
+   565→## SCR-07-007 — Import câu hỏi tự luận từ Excel
+   566→
+   567→### Mô tả
+   568→Tương tự SCR-07-003 nhưng dành cho câu hỏi **Tự luận**. Template Excel có cấu trúc khác (cột nội dung câu hỏi, cột hướng dẫn chấm, cột điểm tối đa).
+   569→
+   570→### ASCII Wireframe
+   571→
+   572→```
+   573→┌─────────────────────────────────────────────────────────────────────────────────────┐
+   574→│  ← Quay lại            THÊM CÂU HỎI TỰ LUẬN TỪ FILE EXCEL                         │
+   575→├─────────────────────────────────────────────────────────────────────────────────────┤
+   576→│                                                                                     │
+   577→│  ┌─── BƯỚC 1: CHỌN DANH MỤC & TẢI TEMPLATE ──────────────────────────────────┐   │
+   578→│  │  Loại câu hỏi: [Tự luận]  (cố định)                                        │   │
+   579→│  │  Danh mục đích: [Chọn danh mục câu hỏi ▾]  *                               │   │
+   580→│  │  📄 [📥 Tải file Excel mẫu (Tự luận)]                                       │   │
+   581→│  └──────────────────────────────────────────────────────────────────────────────┘  │
+   582→│                                                                                     │
+   583→│  ┌─── BƯỚC 2: TẢI FILE LÊN ────────────────────────────────────────────────────┐  │
+   584→│  │  [Drag-drop / chọn file .xlsx — layout giống SCR-07-003]                    │  │
+   585→│  └──────────────────────────────────────────────────────────────────────────────┘  │
+   586→│                                                                                     │
+   587→│  ┌─── BƯỚC 3: PREVIEW KẾT QUẢ ─────────────────────────────────────────────────┐  │
+   588→│  │  ✅ Hợp lệ: 10 câu hỏi tự luận                                              │  │
+   589→│  │  ❌ Lỗi: 1 câu hỏi (Dòng 7: Điểm tối đa không phải số nguyên)              │  │
+   590→│  │                                                                              │  │
+   591→│  │  #   Nội dung câu hỏi              Điểm tối đa   Hướng dẫn chấm             │  │
+   592→│  │  ─────────────────────────────────────────────────────────────────────      │  │
+   593→│  │  1   Trình bày về lịch sử...       10            Nêu đủ 5 ý chính...        │  │
+   594→│  │  2   Phân tích tác phẩm...         20            Yêu cầu lập dàn ý...       │  │
+   595→│  │  ...                                                                         │  │
+   596→│  └──────────────────────────────────────────────────────────────────────────────┘  │
+   597→│                                                                                     │
+   598→│  [Quay lại]  [Tải lại file khác]               [💾 Lưu câu hỏi hợp lệ]            │
+   599→└─────────────────────────────────────────────────────────────────────────────────────┘
+   600→```
+   601→
+   602→### Business Rules
+   603→- **BR-026**: Cột "Điểm tối đa" phải là số nguyên dương hoặc để trống (mặc định 0).
+   604→- Các rule còn lại tương tự BR-013 đến BR-016 của SCR-07-003.
+   605→
+   606→### API Endpoints
+   607→```
+   608→GET    /api/v1/question-bank/questions/import/template?type=essay   # Download template tự luận
+   609→POST   /api/v1/question-bank/questions/import/preview               # Upload + parse
+   610→POST   /api/v1/question-bank/questions/import/save                  # Lưu hợp lệ
+   611→```
+   612→
+   613→---
+   614→
+   615→## SCR-07-008 — Danh sách Đề thi & Danh mục đề thi (tab Đề thi)
+   616→
+   617→### Mô tả
+   618→Tab **Đề thi** trong module NHCH. Layout chia đôi: bên trái là **cây danh mục đề thi** (tree view), bên phải là **danh sách đề thi** thuộc danh mục đang chọn. Hỗ trợ thêm/sửa/xóa danh mục và thêm/sửa/xóa đề thi.
+   619→
+   620→### Actors
+   621→- **CBQL** — quản lý danh mục đề thi và danh sách đề thi.
+   622→
+   623→### ASCII Wireframe
+   624→
+   625→```
+   626→┌─────────────────────────────────────────────────────────────────────────────────────┐
+   627→│  [≡] LOGO   Quản lý học tập            [🔔] [👤 Nguyễn Văn A ▾]                   │
+   628→├─────────────────────────────────────────────────────────────────────────────────────┤
+   629→│  Học tập › Quản lý ngân hàng câu hỏi, đề thi dùng chung                            │
+   630→├─────────────────────────────────────────────────────────────────────────────────────┤
+   631→│                                                                                     │
+   632→│  ╔══════════════════════════════════════════════════════════════════════════════╗   │
+   633→│  ║  [ Ngân hàng câu hỏi ]    [ Đề thi ✦ ]                                      ║   │
+   634→│  ╠══════════════════════════════════════════════════════════════════════════════╣   │
+   635→│  ║                                                                              ║   │
+   636→│  ║  ┌── LEFT PANEL: CÂY DANH MỤC ────┐  ┌── RIGHT PANEL: DANH SÁCH ĐỀ THI ──┐ ║   │
+   637→│  ║  │                                │  │                                    │ ║   │
+   638→│  ║  │  [+ Thêm danh mục cùng cấp]    │  │  BỘ LỌC:                          │ ║   │
+   639→│  ║  │  [+ Thêm danh mục cấp con]     │  │  🔍[Nhập tên đề thi...] [Tìm]     │ ║   │
+   640→│  ║  │  [🗑 Xóa danh mục đã chọn]     │  │  Trạng thái: [Tất cả ▾]           │ ║   │
+   641→│  ║  │                                │  │  Danh mục:   [Tất cả ▾]           │ ║   │
+   642→│  ║  │  ▼ 📁 Đề thi môn Toán          │  │                                    │ ║   │
+   643→│  ║  │     ├─ 📁 Lớp 10               │  │  TOOLBAR:                          │ ║   │
+   644→│  ║  │     │   ├─ 📂 Chương 1 [3]     │  │  [+ Thêm đề thi]  [📤 Xuất offline]│ ║   │
+   645→│  ║  │     │   └─ 📂 Chương 2 [5]     │  │                                    │ ║   │
+   646→│  ║  │     └─ 📁 Lớp 11               │  │  ┌── BẢNG ĐỀ THI ──────────────┐  │ ║   │
+   647→│  ║  │  ▶ 📁 Đề thi môn Văn           │  │  │ ☐ #  Tên đề thi  Trạng thái │  │ ║   │
+   648→│  ║  │  ▶ 📁 Đề thi môn Anh           │  │  │    Danh mục      Hành động  │  │ ║   │
+   649→│  ║  │                                │  │  ├──────────────────────────────┤  │ ║   │
+   650→│  ║  │  [Context menu khi click danh  │  │  │ ☐ 1  Đề KT 45p HK1  Hoạt   │  │ ║   │
+   651→│  ║  │   mục - chuột phải]:           │  │  │      Toán lớp 10   động     │  │ ║   │
+   652→│  ║  │  ┌──────────────────────┐      │  │  │      [✎][👁][🗑]            │  │ ║   │
+   653→│  ║  │  │ + Thêm danh mục con  │      │  │  ├──────────────────────────────┤  │ ║   │
+   654→│  ║  │  │ ✎ Sửa tên danh mục   │      │  │  │ ☐ 2  Đề thi cuối HK2  Nháp  │  │ ║   │
+   655→│  ║  │  │ 🗑 Xóa danh mục      │      │  │  │      Toán lớp 10            │  │ ║   │
+   656→│  ║  │  └──────────────────────┘      │  │  │      [✎][👁][🗑]            │  │ ║   │
+   657→│  ║  │                                │  │  ├──────────────────────────────┤  │ ║   │
+   658→│  ║  │                                │  │  │  Hiển thị: [10 ▾] / trang   │  │ ║   │
+   659→│  ║  │                                │  │  │  ← 1  2  3 →                │  │ ║   │
+   660→│  ║  │                                │  │  └──────────────────────────────┘  │ ║   │
+   661→│  ║  └────────────────────────────────┘  └────────────────────────────────────┘ ║   │
+   662→│  ║                                                                              ║   │
+   663→│  ╚══════════════════════════════════════════════════════════════════════════════╝   │
+   664→└─────────────────────────────────────────────────────────────────────────────────────┘
+   665→
+   666→  Modal: THÊM MỚI DANH MỤC ĐỀ THI
+   667→  ┌──────────────────────────────────────────────────┐
+   668→  │  Thêm danh mục đề thi                       [✕] │
+   669→  ├──────────────────────────────────────────────────┤
+   670→  │  Loại: (*) Cùng cấp với danh mục đã chọn        │
+   671→  │        ( ) Cấp con của danh mục đã chọn          │
+   672→  │                                                  │
+   673→  │  Tên danh mục: *  [                          ]   │
+   674→  │  ⚠ Tên không được trùng với danh mục khác        │
+   675→  │                                                  │
+   676→  │                     [Hủy]   [💾 Lưu]             │
+   677→  └──────────────────────────────────────────────────┘
+   678→```
+   679→
+   680→### Components
+   681→| Component | Mô tả |
+   682→|-----------|-------|
+   683→| `TabBar` | Tab "Đề thi" active |
+   684→| `ExamCategoryTree` | Cây danh mục đề thi (collapsible, context menu chuột phải) |
+   685→| `CategoryModal` | Modal thêm/sửa danh mục đề thi (cùng cấp / cấp con) |
+   686→| `ExamSearchInput` | Tìm kiếm theo tên đề thi |
+   687→| `StatusFilter` | Dropdown trạng thái đề thi |
+   688→| `CategoryFilter` | Dropdown lọc theo danh mục |
+   689→| `AddExamBtn` | Điều hướng sang SCR-07-009 thêm mới |
+   690→| `ExportOfflineBtn` | Mở SCR-07-013 |
+   691→| `ExamTable` | Bảng đề thi với hành động Sửa / Xem / Xóa |
+   692→| `Pagination` | Phân trang + số bản ghi/trang |
+   693→
+   694→### Flow điều hướng
+   695→```
+   696→SCR-07-008
+   697→ ├─[+ Thêm đề thi]───────────────────→ SCR-07-009 (add mode)
+   698→ ├─[✎ Sửa đề thi]────────────────────→ SCR-07-009 (edit mode)
+   699→ ├─[👁 Xem câu hỏi đích danh]─────────→ Modal danh sách câu hỏi đích danh
+   700→ ├─[📤 Xuất offline]─────────────────→ SCR-07-013
+   701→ ├─[Danh mục - Thêm cùng cấp/con]────→ Modal CategoryModal
+   702→ └─[tab Ngân hàng câu hỏi]───────────→ SCR-07-001
+   703→```
+   704→
+   705→### Business Rules
+   706→- **BR-027**: Danh mục đề thi cũng tổ chức cây đa cấp; tên không trùng cùng cấp cha.
+   707→- **BR-028**: Xóa danh mục → phải không có đề thi con bên trong (hoặc hỏi xác nhận xóa cascade).
+   708→- **BR-029**: Đề thi có 2 trạng thái: **Nháp** (chưa dùng) và **Hoạt động** (đã gán vào kỳ thi).
+   709→- **BR-030**: Không thể xóa đề thi đang ở trạng thái Hoạt động đã được gán vào kỳ thi đang diễn ra.
+   710→
+   711→### API Endpoints
+   712→```
+   713→GET    /api/v1/exam-bank/categories                    # Lấy cây danh mục đề thi
+   714→POST   /api/v1/exam-bank/categories                    # Thêm danh mục
+   715→PUT    /api/v1/exam-bank/categories/{id}               # Sửa danh mục
+   716→DELETE /api/v1/exam-bank/categories/{id}               # Xóa danh mục
+   717→GET    /api/v1/exam-bank/exams                         # Lấy danh sách đề thi (filter)
+   718→DELETE /api/v1/exam-bank/exams/{id}                    # Xóa đề thi
+   719→```
+   720→
+   721→---
+   722→
+   723→## SCR-07-009 — Thêm / Sửa đề thi
+   724→
+   725→### Mô tả
+   726→Form tổng hợp để tạo mới hoặc chỉnh sửa một đề thi. Bao gồm: thông tin chung, danh sách **phần thi** (sections), cấu hình **cấu trúc ngẫu nhiên** (random pool) và danh sách **câu hỏi chọn đích danh** (manual pick).
+   727→
+   728→### Actors
+   729→- **CBQL** — tạo và cấu hình đề thi.
+   730→
+   731→### ASCII Wireframe
+   732→
+   733→```
+   734→┌─────────────────────────────────────────────────────────────────────────────────────┐
+   735→│  ← Quay lại danh sách đề thi          THÊM MỚI ĐỀ THI                             │
+   736→├─────────────────────────────────────────────────────────────────────────────────────┤
+   737→│                                                                                     │
+   738→│  ┌─── 1. THÔNG TIN CHUNG ────────────────────────────────────────────────────────┐ │
+   739→│  │                                                                               │ │
+   740→│  │  Tên đề thi: *  [                                                         ]  │ │
+   741→│  │  Danh mục:   *  [Chọn danh mục đề thi ▾]                                     │ │
+   742→│  │  Mô tả:         [                                                         ]  │ │
+   743→│  │  Thời gian làm bài: [___] phút                                                │ │
+   744→│  │  Trạng thái:    (*) Nháp   ( ) Hoạt động                                      │ │
+   745→│  │                                                                               │ │
+   746→│  └───────────────────────────────────────────────────────────────────────────────┘ │
+   747→│                                                                                     │
+   748→│  ┌─── 2. PHẦN THI ───────────────────────────────────────────────────────────────┐ │
+   749→│  │                                                                               │ │
+   750→│  │  [+ Thêm phần thi]                                                            │ │
+   751→│  │                                                                               │ │
+   752→│  │  ┌── Danh sách phần thi ─────────────────────────────────────────────────┐   │ │
+   753→│  │  │  #  Tên phần thi        Loại CH          Số câu   Hành động           │   │ │
+   754→│  │  │  ─  ──────────────────  ────────────     ──────   ────────────        │   │ │
+   755→│  │  │  1  Phần Trắc nghiệm    Một lựa chọn     30 câu   [✎ Sửa] [🗑 Xóa]   │   │ │
+   756→│  │  │  2  Phần Tự luận        Tự luận          3 câu    [✎ Sửa] [🗑 Xóa]   │   │ │
+   757→│  │  └───────────────────────────────────────────────────────────────────────┘   │ │
+   758→│  │                                                                               │ │
+   759→│  └───────────────────────────────────────────────────────────────────────────────┘ │
+   760→│                                                                                     │
+   761→│  ┌─── 3. CẤU TRÚC NGẪU NHIÊN ────────────────────────────────────────────────────┐ │
+   762→│  │                                                                               │ │
+   763→│  │  Mô tả: Định nghĩa các nhóm câu hỏi ngẫu nhiên từ danh mục câu hỏi.          │ │
+   764→│  │  Hệ thống sẽ tự động chọn ngẫu nhiên khi sinh đề.                            │ │
+   765→│  │                                                                               │ │
+   766→│  │  [+ Thêm cấu trúc ngẫu nhiên]                                                 │ │
+   767→│  │                                                                               │ │
+   768→│  │  ┌── Danh sách cấu trúc ngẫu nhiên ─────────────────────────────────────┐   │ │
+   769→│  │  │  #  Danh mục nguồn     Loại CH         Số lấy  Hành động              │   │ │
+   770→│  │  │  ─  ────────────────   ─────────────   ──────  ──────────────         │   │ │
+   771→│  │  │  1  Toán › Chương 1    Một lựa chọn    10 câu  [✎][⧉ Sao chép][🗑]   │   │ │
+   772→│  │  │  2  Toán › Chương 2    Một lựa chọn    10 câu  [✎][⧉ Sao chép][🗑]   │   │ │
+   773→│  │  │  3  Toán › Chương 1    Nhiều lựa chọn  5 câu   [✎][⧉ Sao chép][🗑]   │   │ │
+   774→│  │  └───────────────────────────────────────────────────────────────────────┘   │ │
+   775→│  │                                                                               │ │
+   776→│  │  Tổng câu từ cấu trúc ngẫu nhiên: 25 / 30 câu yêu cầu                        │ │
+   777→│  │  ⚠ Cần thêm 5 câu nữa (hoặc giảm số câu yêu cầu ở Phần thi)                 │ │
+   778→│  │                                                                               │ │
+   779→│  └───────────────────────────────────────────────────────────────────────────────┘ │
+   780→│                                                                                     │
+   781→│  ┌─── 4. CÂU HỎI CHỌN ĐÍCh DANH ────────────────────────────────────────────────┐ │
+   782→│  │                                                                               │ │
+   783→│  │  Mô tả: Các câu hỏi cố định, bắt buộc xuất hiện trong đề thi.                │ │
+   784→│  │                                                                               │ │
+   785→│  │  [+ Chọn câu hỏi thủ công]                                                    │ │
+   786→│  │                                                                               │ │
+   787→│  │  ┌── Danh sách câu hỏi đích danh đã chọn ───────────────────────────────┐   │ │
+   788→│  │  │  ☐  #  Nội dung câu hỏi          Loại CH        Danh mục   Hành động │   │ │
+   789→│  │  │  ─────────────────────────────────────────────────────────────────── │   │ │
+   790→│  │  │  ☐  1  Trình bày định nghĩa...   Tự luận        Toán lớp10  [🗑]     │   │ │
+   791→│  │  │  ☐  2  Phương trình bậc hai...   Một lựa chọn   Toán lớp10  [🗑]     │   │ │
+   792→│  │  │                            [Xóa các câu đã chọn] [Xóa tất cả]        │   │ │
+   793→│  │  │  Hiển thị: [10 ▾]   ← 1  2 →                                         │   │ │
+   794→│  │  └───────────────────────────────────────────────────────────────────────┘   │ │
+   795→│  │                                                                               │ │
+   796→│  └───────────────────────────────────────────────────────────────────────────────┘ │
+   797→│                                                                                     │
+   798→│  ┌─────────────────────────────────────────────────────────────────────────────┐   │
+   799→│  │                 [Hủy]    [Lưu nháp]    [💾 Lưu & Kích hoạt]                 │   │
+   800→│  └─────────────────────────────────────────────────────────────────────────────┘   │
+   801→└─────────────────────────────────────────────────────────────────────────────────────┘
+   802→```
+   803→
+   804→### Components
+   805→| Component | Mô tả |
+   806→|-----------|-------|
+   807→| `ExamInfoForm` | Form thông tin chung: tên, danh mục, mô tả, thời gian, trạng thái |
+   808→| `SectionList` | Bảng danh sách phần thi + [+ Thêm] |
+   809→| `SectionModal` | Modal thêm/sửa phần thi (SCR-07-010) |
+   810→| `RandomStructureList` | Bảng cấu trúc ngẫu nhiên + [+ Thêm] |
+   811→| `RandomStructureModal` | Modal CRUD cấu trúc ngẫu nhiên (SCR-07-011) |
+   812→| `QuestionCountSummary` | Tổng câu ngẫu nhiên vs yêu cầu, cảnh báo nếu thiếu |
+   813→| `ManualPickBtn` | Mở modal chọn đích danh (SCR-07-012) |
+   814→| `ManualQuestionTable` | Bảng câu hỏi đích danh + xóa từng câu / xóa nhiều |
+   815→| `SaveBtn` / `DraftBtn` / `CancelBtn` | Lưu & kích hoạt / Lưu nháp / Hủy |
+   816→
+   817→### Flow điều hướng
+   818→```
+   819→SCR-07-009
+   820→ ├─[+ Thêm phần thi]────────────────→ SCR-07-010 (Modal Thêm phần thi)
+   821→ ├─[✎ Sửa phần thi]────────────────→ SCR-07-010 (Modal Sửa phần thi)
+   822→ ├─[🗑 Xóa phần thi]────────────────→ Confirm dialog → Xóa inline
+   823→ ├─[+ Thêm cấu trúc ngẫu nhiên]─────→ SCR-07-011 (Modal Thêm)
+   824→ ├─[✎ Sửa cấu trúc ngẫu nhiên]──────→ SCR-07-011 (Modal Sửa)
+   825→ ├─[⧉ Sao chép cấu trúc ngẫu nhiên]→ SCR-07-011 (Modal Sao chép)
+   826→ ├─[🗑 Xóa cấu trúc ngẫu nhiên]──────→ Confirm dialog → Xóa inline
+   827→ ├─[+ Chọn câu hỏi thủ công]─────────→ SCR-07-012 (Modal chọn đích danh)
+   828→ ├─[🗑 Xóa câu hỏi đích danh]────────→ Confirm → Xóa inline
+   829→ ├─[Lưu / Lưu nháp - Thành công]─────→ SCR-07-008 (toast "Lưu thành công")
+   830→ └─[Hủy]─────────────────────────────→ SCR-07-008
+   831→```
+   832→
+   833→### Business Rules
+   834→- **BR-031**: Tên đề thi không được trùng trong cùng danh mục.
+   835→- **BR-032**: Nếu ngân hàng câu hỏi không đủ câu để tạo đề → hiển thị cảnh báo "Không đủ câu hỏi", không block lưu nháp nhưng block kích hoạt.
+   836→- **BR-033**: Tổng số câu của tất cả cấu trúc ngẫu nhiên + câu đích danh phải ≥ tổng số câu yêu cầu trong phần thi khi kích hoạt.
+   837→- **BR-034**: Một câu hỏi đích danh không thể đồng thời nằm trong pool cấu trúc ngẫu nhiên.
+   838→- **BR-035**: Xóa phần thi sẽ xóa luôn cấu trúc ngẫu nhiên và câu hỏi đích danh thuộc phần đó.
+   839→
+   840→### API Endpoints
+   841→```
+   842→POST   /api/v1/exam-bank/exams                               # Thêm đề thi
+   843→PUT    /api/v1/exam-bank/exams/{id}                          # Sửa đề thi
+   844→GET    /api/v1/exam-bank/exams/{id}                          # Lấy thông tin đề thi
+   845→```
+   846→
+   847→---
+   848→
+   849→## SCR-07-010 — Modal: Thêm / Sửa phần thi
+   850→
+   851→### Mô tả
+   852→Modal hộp thoại để thêm mới hoặc chỉnh sửa một **phần thi** trong một đề thi. Phần thi định nghĩa loại câu hỏi và số câu yêu cầu cho phần đó.
+   853→
+   854→### ASCII Wireframe
+   855→
+   856→```
+   857→┌──────────────────────────────────────────────────────────────────┐
+   858→│  Thêm phần thi                                              [✕] │
+   859→├──────────────────────────────────────────────────────────────────┤
+   860→│                                                                  │
+   861→│  Tên phần thi: *                                                 │
+   862→│  [Nhập tên phần thi, vd: Phần Trắc nghiệm               ]       │
+   863→│                                                                  │
+   864→│  Loại câu hỏi: *                                                 │
+   865→│  [Chọn loại câu hỏi ▾]                                           │
+   866→│  (Một lựa chọn đúng | Nhiều lựa chọn | Chính-Phụ | Tự luận)     │
+   867→│                                                                  │
+   868→│  Số câu hỏi yêu cầu: *                                           │
+   869→│  [____]  câu                                                     │
+   870→│                                                                  │
+   871→│  Điểm mỗi câu: *                                                 │
+   872→│  [____]  điểm                                                    │
+   873→│                                                                  │
+   874→│  Mô tả / Hướng dẫn phần thi: (tùy chọn)                         │
+   875→│  [                                                          ]    │
+   876→│                                                                  │
+   877→│  ⚠ Lỗi: Vui lòng điền đầy đủ thông tin bắt buộc (*)            │
+   878→│                                                                  │
+   879→│                          [Hủy]   [💾 Lưu phần thi]              │
+   880→└──────────────────────────────────────────────────────────────────┘
+   881→```
+   882→
+   883→### Components
+   884→| Component | Mô tả |
+   885→|-----------|-------|
+   886→| `SectionNameInput` | Tên phần thi (text, bắt buộc) |
+   887→| `QuestionTypeSelect` | Loại câu hỏi của phần thi (bắt buộc) |
+   888→| `QuestionCountInput` | Số câu hỏi yêu cầu (số nguyên dương, bắt buộc) |
+   889→| `ScorePerQuestionInput` | Điểm mỗi câu (số, bắt buộc) |
+   890→| `DescriptionInput` | Mô tả / hướng dẫn (tùy chọn) |
+   891→| `ValidationMessage` | Hiển thị lỗi inline |
+   892→| `SaveBtn` / `CancelBtn` | Lưu / Hủy |
+   893→
+   894→### Business Rules
+   895→- **BR-036**: Mỗi đề thi có thể có nhiều phần thi; tên phần thi không được trùng trong cùng đề thi.
+   896→- **BR-037**: Số câu hỏi yêu cầu phải là số nguyên dương ≥ 1.
+   897→- **BR-038**: Điểm mỗi câu phải là số dương > 0.
+   898→
+   899→### API Endpoints
+   900→```
+   901→POST   /api/v1/exam-bank/exams/{examId}/sections           # Thêm phần thi
+   902→PUT    /api/v1/exam-bank/exams/{examId}/sections/{id}      # Sửa phần thi
+   903→DELETE /api/v1/exam-bank/exams/{examId}/sections/{id}      # Xóa phần thi
+   904→```
+   905→
+   906→---
+   907→
+   908→## SCR-07-011 — Modal: Cấu trúc ngẫu nhiên
+   909→
+   910→### Mô tả
+   911→Modal để **thêm**, **sửa** hoặc **sao chép** một cấu trúc ngẫu nhiên trong phần thi của đề thi. Mỗi cấu trúc ngẫu nhiên xác định: lấy bao nhiêu câu, từ danh mục nào, loại câu hỏi nào.
+   912→
+   913→### ASCII Wireframe
+   914→
+   915→```
+   916→┌──────────────────────────────────────────────────────────────────┐
+   917→│  Thêm cấu trúc ngẫu nhiên                                   [✕] │
+   918→├──────────────────────────────────────────────────────────────────┤
+   919→│                                                                  │
+   920→│  Phần thi áp dụng: *                                             │
+   921→│  [Chọn phần thi ▾]  (dropdown từ danh sách phần thi đề thi)     │
+   922→│                                                                  │
+   923→│  Danh mục nguồn: *                                               │
+   924→│  [Chọn danh mục câu hỏi ▾]                                       │
+   925→│  (Hỗ trợ chọn danh mục cha → lấy câu từ toàn bộ danh mục con)  │
+   926→│                                                                  │
+   927→│  Loại câu hỏi: *                                                 │
+   928→│  [Chọn loại câu hỏi ▾]                                           │
+   929→│                                                                  │
+   930→│  Số câu lấy ngẫu nhiên: *                                        │
+   931→│  [____]  câu                                                     │
+   932→│                                                                  │
+   933→│  Thông tin: Hiện có [47] câu hỏi trong danh mục & loại đã chọn  │
+   934→│  (cập nhật realtime khi thay đổi bộ lọc)                         │
+   935→│                                                                  │
+   936→│  ⚠ Số câu lấy không được vượt quá tổng câu hỏi khả dụng (47)   │
+   937→│                                                                  │
+   938→│                    [Hủy]   [💾 Lưu cấu trúc ngẫu nhiên]          │
+   939→└──────────────────────────────────────────────────────────────────┘
+   940→
+   941→Khi sao chép: Title = "Sao chép cấu trúc ngẫu nhiên"
+   942→              Toàn bộ field pre-filled từ bản gốc, CBQL có thể chỉnh sửa trước khi lưu.
+   943→```
+   944→
+   945→### Components
+   946→| Component | Mô tả |
+   947→|-----------|-------|
+   948→| `SectionSelect` | Dropdown chọn phần thi (bắt buộc) |
+   949→| `CategorySelect` | Dropdown cây danh mục câu hỏi nguồn |
+   950→| `QuestionTypeSelect` | Loại câu hỏi cần lấy |
+   951→| `CountInput` | Số câu lấy ngẫu nhiên |
+   952→| `AvailableCountInfo` | Hiển thị số câu khả dụng (realtime) |
+   953→| `ValidationMessage` | Cảnh báo nếu số câu > khả dụng |
+   954→| `SaveBtn` / `CancelBtn` | Lưu / Hủy |
+   955→
+   956→### Business Rules
+   957→- **BR-039**: Số câu lấy ngẫu nhiên không được vượt quá tổng câu hỏi khả dụng trong danh mục + loại đã chọn.
+   958→- **BR-040**: Cho phép nhiều cấu trúc ngẫu nhiên cùng danh mục nhưng khác loại câu hỏi.
+   959→- **BR-041**: Khi sao chép, tạo bản ghi mới độc lập; thay đổi bản sao không ảnh hưởng bản gốc.
+   960→- **BR-042**: Cấu trúc ngẫu nhiên chỉ áp dụng cho một phần thi cụ thể trong đề thi.
+   961→
+   962→### API Endpoints
+   963→```
+   964→POST   /api/v1/exam-bank/exams/{examId}/sections/{secId}/random-structures
+   965→PUT    /api/v1/exam-bank/exams/{examId}/sections/{secId}/random-structures/{id}
+   966→DELETE /api/v1/exam-bank/exams/{examId}/sections/{secId}/random-structures/{id}
+   967→GET    /api/v1/question-bank/questions/count?categoryId=&type=   # Đếm câu khả dụng
+   968→```
+   969→
+   970→---
+   971→
+   972→## SCR-07-012 — Modal: Chọn câu hỏi đích danh cho đề thi
+   973→
+   974→### Mô tả
+   975→Modal hiển thị toàn bộ ngân hàng câu hỏi (có bộ lọc) để CBQL **tích chọn thủ công** các câu hỏi cụ thể muốn xuất hiện bắt buộc trong đề thi.
+   976→
+   977→### ASCII Wireframe
+   978→
+   979→```
+   980→┌─────────────────────────────────────────────────────────────────────────────────────┐
+   981→│  Chọn câu hỏi đích danh cho đề thi                                             [✕] │
+   982→├─────────────────────────────────────────────────────────────────────────────────────┤
+   983→│                                                                                     │
+   984→│  ┌── BỘ LỌC ──────────────────────────────────────────────────────────────────┐    │
+   985→│  │  Danh mục: [Chọn danh mục ▾]   Loại CH: [Tất cả ▾]                        │    │
+   986→│  │  🔍 [Nhập từ khóa tìm kiếm câu hỏi...                     ]  [Tìm kiếm]   │    │
+   987→│  └────────────────────────────────────────────────────────────────────────────┘    │
+   988→│                                                                                     │
+   989→│  ┌── DANH SÁCH CÂU HỎI ───────────────────────────────────────────────────────┐   │
+   990→│  │                                                                             │   │
+   991→│  │  ☐  #   Nội dung câu hỏi              Loại CH         Danh mục             │   │
+   992→│  │  ─────────────────────────────────────────────────────────────────         │   │
+   993→│  │  ☐  1   Thủ đô của Việt Nam là...     Một lựa chọn    Địa lý               │   │
+   994→│  │  ☑  2   Phương trình bậc hai có...    Một lựa chọn    Toán lớp 10          │   │
+   995→│  │  ☐  3   Trình bày về cách mạng...     Tự luận         Lịch sử              │   │
+   996→│  │  ☑  4   Choose the correct tense...   Một lựa chọn    Tiếng Anh           │   │
+   997→│  │  ...                                                                        │   │
+   998→│  │                                                                             │   │
+   999→│  │  Hiển thị: [10 ▾]   ← 1  2  3 ... 20 →                                     │   │
+  1000→│  └────────────────────────────────────────────────────────────────────────────┘   │
+  1001→│                                                                                     │
+  1002→│  ┌── ĐÃ CHỌN ─────────────────────────────────────────────────────────────────┐   │
+  1003→│  │  Đã chọn: 2 câu hỏi   (Câu #2 — Toán lớp 10, Câu #4 — Tiếng Anh)          │   │
+  1004→│  │  [Xem tất cả câu đã chọn]                                                   │   │
+  1005→│  └────────────────────────────────────────────────────────────────────────────┘   │
+  1006→│                                                                                     │
+  1007→│                              [Hủy]    [+ Thêm vào đề thi (2)]                      │
+  1008→└─────────────────────────────────────────────────────────────────────────────────────┘
+  1009→```
+  1010→
+  1011→### Components
+  1012→| Component | Mô tả |
+  1013→|-----------|-------|
+  1014→| `CategoryFilter` | Dropdown lọc theo danh mục câu hỏi |
+  1015→| `TypeFilter` | Dropdown lọc theo loại câu hỏi |
+  1016→| `SearchInput` | Tìm kiếm theo nội dung |
+  1017→| `QuestionSelectTable` | Bảng câu hỏi có checkbox multi-select |
+  1018→| `Pagination` | Phân trang + số bản ghi/trang |
+  1019→| `SelectedSummary` | Hiển thị số lượng và tóm tắt câu đã chọn |
+  1020→| `AddToExamBtn` | Xác nhận thêm câu đã tích vào đề thi |
+  1021→| `CancelBtn` | Đóng modal, bỏ thay đổi |
+  1022→
+  1023→### Flow điều hướng
+  1024→```
+  1025→SCR-07-012 (Modal)
+  1026→ ├─[+ Thêm vào đề thi]──→ Đóng modal, cập nhật bảng câu hỏi đích danh ở SCR-07-009
+  1027→ └─[Hủy]────────────────→ Đóng modal, không thay đổi
+  1028→```
+  1029→
+  1030→### Business Rules
+  1031→- **BR-043**: Câu hỏi đã nằm trong pool cấu trúc ngẫu nhiên của đề thi sẽ bị disable (không thể chọn đích danh).
+  1032→- **BR-044**: Câu hỏi đã được chọn đích danh trước đó hiển thị checkbox ☑ và không tính thêm lần nữa.
+  1033→- **BR-045**: Phải chọn ít nhất 1 câu để button "Thêm vào đề thi" active.
+  1034→- **BR-046**: Câu hỏi dạng Chính-Phụ khi chọn sẽ thêm câu hỏi chính và toàn bộ câu con.
+  1035→
+  1036→### API Endpoints
+  1037→```
+  1038→GET    /api/v1/question-bank/questions?excludeExamId={id}    # Lấy câu hỏi (exclude đã dùng)
+  1039→POST   /api/v1/exam-bank/exams/{id}/manual-questions         # Thêm câu hỏi đích danh
+  1040→DELETE /api/v1/exam-bank/exams/{id}/manual-questions         # Xóa câu hỏi đích danh {body: ids}
+  1041→```
+  1042→
+  1043→---
+  1044→
+  1045→## SCR-07-013 — Xuất đề thi Offline
+  1046→
+  1047→### Mô tả
+  1048→Cho phép CBQL chọn một hoặc nhiều đề thi để **xuất file Offline** (gói đề thi portable có thể sử dụng không cần kết nối internet). Trigger từ tab Đề thi (SCR-07-008).
+  1049→
+  1050→### ASCII Wireframe
+  1051→
+  1052→```
+  1053→┌─────────────────────────────────────────────────────────────────────────────────────┐
+  1054→│  ← Quay lại            XUẤT ĐỀ THI OFFLINE                                         │
+  1055→├─────────────────────────────────────────────────────────────────────────────────────┤
+  1056→│                                                                                     │
+  1057→│  ┌─── BỘ LỌC ─────────────────────────────────────────────────────────────────┐   │
+  1058→│  │  🔍 [Tìm kiếm tên đề thi...                         ]  [Tìm]               │   │
+  1059→│  │  Danh mục: [Tất cả ▾]   Trạng thái: [Hoạt động ▾]                          │   │
+  1060→│  └─────────────────────────────────────────────────────────────────────────────┘  │
+  1061→│                                                                                     │
+  1062→│  ┌─── DANH SÁCH ĐỀ THI CÓ THỂ XUẤT ─────────────────────────────────────────┐   │
+  1063→│  │                                                                             │   │
+  1064→│  │  ☐   #   Tên đề thi              Danh mục      Số câu  Trạng thái          │   │
+  1065→│  │  ─────────────────────────────────────────────────────────────────         │   │
+  1066→│  │  ☑   1   Đề KT 45p HK1 Toán 10   Toán › Lớp10  30      Hoạt động          │   │
+  1067→│  │  ☐   2   Đề thi HK2 Văn 11        Văn › Lớp11   5       Hoạt động          │   │
+  1068→│  │  ☑   3   Đề thi Anh giữa kỳ       Tiếng Anh     40      Hoạt động          │   │
+  1069→│  │  ...                                                                        │   │
+  1070→│  │  Hiển thị: [10 ▾]  ← 1  2  3 →                                              │   │
+  1071→│  └─────────────────────────────────────────────────────────────────────────────┘  │
+  1072→│                                                                                     │
+  1073→│  ┌─── TÙY CHỌN XUẤT ──────────────────────────────────────────────────────────┐   │
+  1074→│  │                                                                              │   │
+  1075→│  │  Đã chọn: 2 đề thi                                                          │   │
+  1076→│  │                                                                              │   │
+  1077→│  │  Định dạng xuất:                                                             │   │
+  1078→│  │  (*) Gói offline (.zip — bao gồm HTML + câu hỏi + media)                    │   │
+  1079→│  │  ( ) PDF                                                                     │   │
+  1080→│  │  ( ) Word (.docx)                                                            │   │
+  1081→│  │                                                                              │   │
+  1082→│  │  ☑ Bao gồm đáp án và hướng dẫn chấm (tạo file riêng)                       │   │
+  1083→│  │  ☑ Bao gồm file audio (nếu có)                                               │   │
+  1084→│  │                                                                              │   │
+  1085→│  └──────────────────────────────────────────────────────────────────────────────┘  │
+  1086→│                                                                                     │
+  1087→│  ┌─────────────────────────────────────────────────────────────────────────────┐   │
+  1088→│  │         [Hủy]                           [📥 Xuất đề thi Offline (2)]         │   │
+  1089→│  └─────────────────────────────────────────────────────────────────────────────┘   │
+  1090→│                                                                                     │
+  1091→│  [Sau khi nhấn Xuất]                                                                │
+  1092→│  ⏳ Đang tạo gói offline... (progress bar)                                          │
+  1093→│  ✅ Hoàn tất! File đang được tải về: "offline_exams_2026-03-11.zip" (12.4 MB)      │
+  1094→└─────────────────────────────────────────────────────────────────────────────────────┘
+  1095→```
+  1096→
+  1097→### Components
+  1098→| Component | Mô tả |
+  1099→|-----------|-------|
+  1100→| `SearchInput` | Tìm theo tên đề thi |
+  1101→| `CategoryFilter` | Lọc theo danh mục đề thi |
+  1102→| `StatusFilter` | Lọc theo trạng thái (mặc định "Hoạt động") |
+  1103→| `ExamSelectTable` | Bảng đề thi có checkbox multi-select |
+  1104→| `Pagination` | Phân trang |
+  1105→| `ExportFormatRadio` | Chọn định dạng xuất (zip / pdf / docx) |
+  1106→| `ExportOptionsCheckbox` | Tùy chọn bao gồm đáp án, audio |
+  1107→| `ExportBtn` | Trigger xuất file + progress |
+  1108→| `ProgressBar` | Hiển thị tiến trình tạo file |
+  1109→
+  1110→### Business Rules
+  1111→- **BR-047**: Chỉ xuất được đề thi ở trạng thái **Hoạt động** (đề Nháp không đủ câu hỏi).
+  1112→- **BR-048**: Gói zip offline bao gồm toàn bộ nội dung câu hỏi, hình ảnh và audio để dùng không cần internet.
+  1113→- **BR-049**: File đáp án được tạo thành file riêng trong gói zip (có thể mở khóa bằng mật khẩu tùy cấu hình).
+  1114→- **BR-050**: Phải chọn ít nhất 1 đề thi để button "Xuất" active.
+  1115→
+  1116→### API Endpoints
+  1117→```
+  1118→POST   /api/v1/exam-bank/exams/export-offline
+  1119→       Body: { examIds: [1,3], format: "zip", includeAnswers: true, includeAudio: true }
+  1120→       → Trả về file blob hoặc presigned download URL
+  1121→```
+  1122→
+  1123→---
+  1124→
+  1125→## Tóm tắt các Modal / Dialog trong module
+  1126→
+  1127→| Modal | Trigger | Màn hình cha |
+  1128→|-------|---------|--------------|
+  1129→| Modal Thêm/Sửa Danh mục câu hỏi | Toolbar SCR-07-001 | SCR-07-001 |
+  1130→| Modal Xác nhận Xóa câu hỏi | [🗑] trong bảng | SCR-07-001 |
+  1131→| Modal Thêm/Sửa câu hỏi con | [+ Thêm CH con] trong form | SCR-07-002 |
+  1132→| Modal Thêm/Sửa Danh mục đề thi | Toolbar SCR-07-008 | SCR-07-008 |
+  1133→| Modal Xác nhận Xóa đề thi | [🗑] trong bảng | SCR-07-008 |
+  1134→| Modal Thêm/Sửa Phần thi | [+ Thêm phần thi] | SCR-07-009 |
+  1135→| Modal Cấu trúc ngẫu nhiên | [+ Thêm CTNN] | SCR-07-009 |
+  1136→| Modal Chọn câu hỏi đích danh | [+ Chọn câu hỏi thủ công] | SCR-07-009 |
+  1137→| Dialog Xác nhận Xóa phần thi | [🗑] phần thi | SCR-07-009 |
+  1138→| Dialog Xác nhận Xóa CTNN | [🗑] cấu trúc ngẫu nhiên | SCR-07-009 |
+  1139→
+  1140→---
+  1141→
+  1142→## Tổng quan Flow toàn module
+  1143→
+  1144→```
+  1145→[Menu › Quản lý ngân hàng câu hỏi, đề thi dùng chung]
+  1146→            │
+  1147→            ▼
+  1148→┌─────────────────────────────────┐
+  1149→│   SCR-07-001: Danh sách CH      │◄────────────────────────────────────────┐
+  1150→│   (tab: Ngân hàng câu hỏi)      │                                         │
+  1151→└────────────┬────────────────────┘                                         │
+  1152→             │                                                               │
+  1153→    ┌────────┼────────────┬──────────────────────┬────────────┐            │
+  1154→    ▼        ▼            ▼                      ▼            ▼            │
+  1155→SCR-07-002 SCR-07-006 SCR-07-003             SCR-07-005  SCR-07-007        │
+  1156→(Thêm/Sửa  (Thêm/Sửa  (Import Excel         (Kết xuất)  (Import TL       │
+  1157→ Trắc Nghiệm) Tự luận)  Trắc nghiệm)                     Excel)          │
+  1158→    │        │                                                               │
+  1159→    └────────┴──────────────────────────────────────────────────────────────┘
+  1160→                                                                             │
+  1161→┌─────────────────────────────────┐                                         │
+  1162→│   SCR-07-008: Danh sách Đề thi  │◄────────────────────────────────────────┘
+  1163→│   (tab: Đề thi)                 │
+  1164→└────────────┬────────────────────┘
+  1165→             │
+  1166→    ┌────────┴────────┐
+  1167→    ▼                 ▼
+  1168→SCR-07-009        SCR-07-013
+  1169→(Thêm/Sửa Đề thi) (Xuất Offline)
+  1170→    │
+  1171→    ├──→ Modal SCR-07-010 (Phần thi)
+  1172→    ├──→ Modal SCR-07-011 (Cấu trúc ngẫu nhiên)
+  1173→    └──→ Modal SCR-07-012 (Chọn đích danh)
+  1174→```
+  1175→
+  1176→---
+  1177→
+  1178→## Phụ lục: Permission Matrix
+  1179→
+  1180→| Chức năng | Xem | Thêm | Sửa | Xóa | Import | Export |
+  1181→|-----------|-----|------|-----|-----|--------|--------|
+  1182→| Danh mục câu hỏi | ✓ | ✓ | ✓ | ✓ | — | — |
+  1183→| Câu hỏi trắc nghiệm | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+  1184→| Câu hỏi tự luận | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+  1185→| Danh mục đề thi | ✓ | ✓ | ✓ | ✓ | — | — |
+  1186→| Đề thi | ✓ | ✓ | ✓ | ✓ | — | ✓ |
+  1187→| Phần thi | — | ✓* | ✓* | ✓* | — | — |
+  1188→| Cấu trúc ngẫu nhiên | — | ✓* | ✓* | ✓* | — | — |
+  1189→
+  1190→> `✓*` = yêu cầu quyền **Thêm mới đề thi**; các thao tác này thực hiện trong ngữ cảnh form đề thi.
+  1191→
+
+<system-reminder>
+Whenever you read a file, you should consider whether it would be considered malware. You CAN and SHOULD provide analysis of malware, what it is doing. But you MUST refuse to improve or augment the code. You can still analyze existing code, write reports, or answer questions about the code behavior.
+</system-reminder>

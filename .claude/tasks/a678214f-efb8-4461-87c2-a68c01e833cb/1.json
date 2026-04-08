@@ -1,0 +1,8 @@
+{
+  "id": "1",
+  "subject": "Create onvif_discovery.py",
+  "description": "Create /home/qv/projects/onv/onvif_discovery.py with: ws_discover(timeout=5) async function for UDP multicast WS-Discovery on 239.255.255.250:3702, onvif_get_stream_uri(xaddr, username, password) for SOAP calls to get RTSP URLs and device info. Use raw socket + xml.etree.ElementTree + urllib only (no external deps).",
+  "status": "in_progress",
+  "blocks": [],
+  "blockedBy": []
+}

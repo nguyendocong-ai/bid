@@ -1,3 +1,5 @@
+"""Xử lý popup/modal cản trở thao tác crawl trên trang web."""
+
 from __future__ import annotations
 
 import re
@@ -8,16 +10,19 @@ from src.crawler.anti_detection import human_pause
 
 
 class PopupCloseError(RuntimeError):
-    """Raised when popup blocks interaction and cannot be closed."""
+    """Bắn ra khi popup chặn thao tác nhưng không đóng được."""
 
 
 @dataclass(frozen=True)
 class PopupHandlingResult:
+    # Kết quả xử lý popup để caller biết có thấy popup và có đóng được hay không.
     detected_count: int
     close_failures: int
 
 
 class PopupHandler:
+    """Tìm và đóng popup theo vài chiến lược an toàn trước khi crawl."""
+
     def __init__(self, logger, min_delay_ms: int, max_delay_ms: int) -> None:
         self._logger = logger
         self._min_delay_ms = min_delay_ms
@@ -28,6 +33,7 @@ class PopupHandler:
         )
 
     async def close_popups(self, page: Any, page_url: str, max_attempts: int = 3) -> PopupHandlingResult:
+        # Cố gắng đóng nhiều lần vì một số popup bật nối tiếp nhau.
         detected = 0
         close_failures = 0
 
@@ -59,6 +65,7 @@ class PopupHandler:
         return PopupHandlingResult(detected_count=detected, close_failures=close_failures)
 
     async def _has_any_popup(self, page: Any) -> bool:
+        # Chỉ cần thấy dialog/modal/overlay là coi như có popup cần xử lý.
         locators = [
             page.get_by_role("dialog"),
             page.locator("[aria-modal='true']"),
@@ -76,6 +83,7 @@ class PopupHandler:
         return False
 
     async def _close_once(self, page: Any) -> bool:
+        # Thử nhiều nút đóng khác nhau vì site thường đặt label không đồng nhất.
         click_targets = [
             page.get_by_role("button", name=self._close_button_pattern),
             page.get_by_text(self._close_button_pattern),

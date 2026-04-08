@@ -1,0 +1,5 @@
+import { OverdueManagementPage } from '@/features/library/components/admin/OverdueManagementPage'
+
+export default function OverduePage() {
+  return <OverdueManagementPage />
+}

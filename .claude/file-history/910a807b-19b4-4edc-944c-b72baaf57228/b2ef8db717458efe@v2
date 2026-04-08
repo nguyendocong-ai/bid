@@ -1,0 +1,567 @@
+'use client'
+
+import { useState } from 'react'
+import type { ColumnDef } from '@tanstack/react-table'
+import {
+  Search, FileDown, Upload, CheckCircle2,
+  AlertTriangle, X, BookOpen, Filter, ChevronDown,
+} from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Badge } from '@/components/ui/badge'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import {
+  Dialog, DialogContent, DialogFooter,
+  DialogHeader, DialogTitle,
+} from '@/components/ui/dialog'
+import { Label } from '@/components/ui/label'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { Textarea } from '@/components/ui/textarea'
+import { Progress } from '@/components/ui/progress'
+import { Separator } from '@/components/ui/separator'
+import { DataTable } from '@/components/patterns/data-table'
+import { ConfirmDialog } from '@/components/composite/confirm-dialog'
+import { PageHeader } from '@/components/composite/page-header'
+import { toast } from 'sonner'
+
+// ======================== Types ========================
+
+interface ConductConfig {
+  id: string
+  name: string
+  category: string
+  maxScore: number
+}
+
+type ConductGrade = 'xuat-sac' | 'tot' | 'kha' | 'trung-binh'
+
+interface ConductScore {
+  id: string
+  studentId: string
+  studentName: string
+  classId: string
+  className: string
+  semester: '1' | '2'
+  schoolYear: string
+  scores: { configId: string; configName: string; score: number }[]
+  totalScore: number
+  grade: ConductGrade
+  note: string
+  updatedAt: string
+}
+
+// ======================== Mock Data ========================
+
+const mockConfigs: ConductConfig[] = [
+  { id: 'cfg-1', name: 'Tham gia hoạt động tập thể', category: 'Hoạt động', maxScore: 20 },
+  { id: 'cfg-2', name: 'Chấp hành nội quy', category: 'Đạo đức', maxScore: 25 },
+  { id: 'cfg-3', name: 'Kết quả học tập', category: 'Học tập', maxScore: 30 },
+  { id: 'cfg-4', name: 'Hoạt động xã hội', category: 'Hoạt động', maxScore: 15 },
+  { id: 'cfg-5', name: 'Thi đua khen thưởng', category: 'Học tập', maxScore: 10 },
+]
+
+const maxTotal = mockConfigs.reduce((s, c) => s + c.maxScore, 0)
+
+function calcGrade(total: number): ConductGrade {
+  const pct = (total / maxTotal) * 100
+  if (pct >= 90) return 'xuat-sac'
+  if (pct >= 75) return 'tot'
+  if (pct >= 60) return 'kha'
+  return 'trung-binh'
+}
+
+const mockClasses = ['10A1', '10A2', '11A1', '11B1', '12A1', '12A2']
+
+function genScores(studentIdx: number): ConductScore['scores'] {
+  return mockConfigs.map(c => ({
+    configId: c.id,
+    configName: c.name,
+    score: Math.min(c.maxScore, Math.max(0, c.maxScore - (studentIdx % 4) * 2)),
+  }))
+}
+
+const initialScores: ConductScore[] = Array.from({ length: 20 }, (_, i) => {
+  const scores = genScores(i)
+  const total = scores.reduce((s, x) => s + x.score, 0)
+  return {
+    id: `cs-${i + 1}`,
+    studentId: `stu-${i + 1}`,
+    studentName: ['Nguyễn Văn An', 'Trần Thị Bình', 'Lê Minh Cường', 'Phạm Thu Dung', 'Hoàng Văn Em',
+      'Vũ Thị Phương', 'Đặng Văn Giang', 'Bùi Thị Hà', 'Đỗ Văn Ích', 'Ngô Thị Khánh',
+      'Lý Văn Long', 'Trịnh Thị Mai', 'Đinh Văn Nam', 'Phan Thị Oanh', 'Cao Văn Phong',
+      'Lưu Thị Quỳnh', 'Tô Văn Sơn', 'Hà Thị Tuyết', 'Mai Văn Uy', 'Dương Thị Vân'][i],
+    classId: `cls-${i % 6}`,
+    className: mockClasses[i % 6],
+    semester: i % 2 === 0 ? '1' : '2',
+    schoolYear: '2024-2025',
+    scores,
+    totalScore: total,
+    grade: calcGrade(total),
+    note: '',
+    updatedAt: new Date(Date.now() - i * 86400000).toISOString(),
+  }
+})
+
+// ======================== Helpers ========================
+
+const GRADE_META: Record<ConductGrade, { label: string; color: string }> = {
+  'xuat-sac': { label: 'Xuất sắc', color: 'bg-blue-100 text-blue-700' },
+  'tot':      { label: 'Tốt',       color: 'bg-green-100 text-green-700' },
+  'kha':      { label: 'Khá',       color: 'bg-yellow-100 text-yellow-700' },
+  'trung-binh': { label: 'Trung bình', color: 'bg-red-100 text-red-700' },
+}
+
+function GradeBadge({ grade }: { grade: ConductGrade }) {
+  const m = GRADE_META[grade]
+  return <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${m.color}`}>{m.label}</span>
+}
+
+// ======================== Score Input Dialog ========================
+
+interface ScoreDialogProps {
+  open: boolean
+  record: ConductScore | null
+  onClose: () => void
+  onSave: (updated: ConductScore) => void
+}
+
+function ScoreInputDialog({ open, record, onClose, onSave }: ScoreDialogProps) {
+  const [scores, setScores] = useState<{ configId: string; score: number }[]>([])
+  const [note, setNote] = useState('')
+
+  // sync when record changes
+  useState(() => {
+    if (record) {
+      setScores(record.scores.map(s => ({ configId: s.configId, score: s.score })))
+      setNote(record.note)
+    }
+  })
+
+  if (!record) return null
+
+  const getScore = (id: string) => scores.find(s => s.configId === id)?.score ?? 0
+
+  const setScore = (configId: string, val: number) => {
+    setScores(prev => {
+      const next = [...prev]
+      const idx = next.findIndex(s => s.configId === configId)
+      const cfg = mockConfigs.find(c => c.id === configId)!
+      const clamped = Math.max(0, Math.min(cfg.maxScore, isNaN(val) ? 0 : val))
+      if (idx >= 0) next[idx] = { configId, score: clamped }
+      else next.push({ configId, score: clamped })
+      return next
+    })
+  }
+
+  const totalScore = mockConfigs.reduce((s, c) => s + getScore(c.id), 0)
+  const grade = calcGrade(totalScore)
+
+  const handleSave = () => {
+    const updatedScores = mockConfigs.map(c => ({
+      configId: c.id,
+      configName: c.name,
+      score: getScore(c.id),
+    }))
+    onSave({
+      ...record,
+      scores: updatedScores,
+      totalScore,
+      grade,
+      note,
+      updatedAt: new Date().toISOString(),
+    })
+    toast.success(`Đã lưu điểm rèn luyện cho ${record.studentName}`)
+    onClose()
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={onClose}>
+      <DialogContent className="max-w-lg">
+        <DialogHeader>
+          <DialogTitle>Nhập điểm rèn luyện</DialogTitle>
+        </DialogHeader>
+
+        {/* Student info */}
+        <div className="flex items-center gap-3 p-3 bg-muted/40 rounded-lg">
+          <div className="w-9 h-9 rounded-full bg-primary/10 flex items-center justify-center text-sm font-semibold text-primary">
+            {record.studentName.split(' ').pop()?.charAt(0)}
+          </div>
+          <div>
+            <p className="font-medium text-sm">{record.studentName}</p>
+            <p className="text-xs text-muted-foreground">{record.className} · HK{record.semester} {record.schoolYear}</p>
+          </div>
+        </div>
+
+        {/* Score inputs */}
+        <div className="space-y-3">
+          {mockConfigs.map(cfg => {
+            const val = getScore(cfg.id)
+            const pct = (val / cfg.maxScore) * 100
+            return (
+              <div key={cfg.id}>
+                <div className="flex items-center justify-between mb-1">
+                  <span className="text-sm text-muted-foreground">{cfg.name}</span>
+                  <div className="flex items-center gap-1">
+                    <Input
+                      type="number"
+                      min={0}
+                      max={cfg.maxScore}
+                      value={val}
+                      onChange={e => setScore(cfg.id, parseFloat(e.target.value))}
+                      className="w-16 h-7 text-center text-sm px-1"
+                    />
+                    <span className="text-xs text-muted-foreground w-12">/ {cfg.maxScore}</span>
+                  </div>
+                </div>
+                <Progress value={pct} className="h-1.5" />
+              </div>
+            )
+          })}
+        </div>
+
+        <Separator />
+
+        {/* Total */}
+        <div className="flex items-center justify-between">
+          <span className="font-medium text-sm">Tổng điểm</span>
+          <div className="flex items-center gap-2">
+            <span className="font-bold">{totalScore} / {maxTotal}</span>
+            <GradeBadge grade={grade} />
+          </div>
+        </div>
+
+        {/* Note */}
+        <div>
+          <Label className="text-sm mb-1 block">Ghi chú</Label>
+          <Textarea
+            placeholder="Ghi chú thêm (không bắt buộc)"
+            value={note}
+            onChange={e => setNote(e.target.value)}
+            rows={2}
+            className="resize-none"
+          />
+        </div>
+
+        <DialogFooter>
+          <Button variant="outline" onClick={onClose}>Hủy</Button>
+          <Button onClick={handleSave}>Lưu điểm</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+// ======================== Import Dialog ========================
+
+function ImportDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const [step, setStep] = useState<'upload' | 'preview' | 'done'>('upload')
+  const [file, setFile] = useState<File | null>(null)
+
+  const handleConfirm = () => {
+    setStep('done')
+    setTimeout(() => {
+      toast.success('Đã nhập 18 bản ghi thành công (2 lỗi)')
+      onClose()
+      setStep('upload')
+      setFile(null)
+    }, 1200)
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={() => { onClose(); setStep('upload'); setFile(null) }}>
+      <DialogContent className="max-w-md">
+        <DialogHeader>
+          <DialogTitle>Nhập điểm rèn luyện từ Excel</DialogTitle>
+        </DialogHeader>
+
+        {step === 'upload' && (
+          <div className="space-y-4">
+            <div className="border-2 border-dashed rounded-lg p-8 text-center cursor-pointer hover:border-primary transition-colors"
+              onClick={() => document.getElementById('drl-file-input')?.click()}>
+              <Upload className="w-8 h-8 text-muted-foreground mx-auto mb-2" />
+              <p className="text-sm font-medium">{file ? file.name : 'Kéo thả hoặc click để chọn file'}</p>
+              <p className="text-xs text-muted-foreground mt-1">Chấp nhận .xlsx, .xls</p>
+              <input id="drl-file-input" type="file" className="hidden" accept=".xlsx,.xls"
+                onChange={e => setFile(e.target.files?.[0] ?? null)} />
+            </div>
+            <Button variant="outline" size="sm" className="w-full gap-2">
+              <FileDown className="w-4 h-4" /> Tải file mẫu import-drl.xlsx
+            </Button>
+          </div>
+        )}
+
+        {step === 'preview' && (
+          <div className="space-y-3">
+            <div className="flex items-center gap-2 p-3 bg-green-50 rounded-lg text-green-700 text-sm">
+              <CheckCircle2 className="w-4 h-4 shrink-0" />
+              Tìm thấy <strong>20 bản ghi</strong> — 18 hợp lệ, 2 lỗi
+            </div>
+            <div className="flex items-center gap-2 p-3 bg-yellow-50 rounded-lg text-yellow-700 text-sm">
+              <AlertTriangle className="w-4 h-4 shrink-0" />
+              Dòng 5, 12: Điểm vượt quá tối đa cho phép
+            </div>
+          </div>
+        )}
+
+        {step === 'done' && (
+          <div className="flex flex-col items-center gap-3 py-4">
+            <Progress value={80} className="w-full" />
+            <p className="text-sm text-muted-foreground">Đang nhập dữ liệu…</p>
+          </div>
+        )}
+
+        <DialogFooter>
+          <Button variant="outline" onClick={() => { onClose(); setStep('upload'); setFile(null) }}>
+            <X className="w-4 h-4 mr-1" />Hủy
+          </Button>
+          {step === 'upload' && (
+            <Button onClick={() => setStep('preview')} disabled={!file}>Xem trước</Button>
+          )}
+          {step === 'preview' && (
+            <Button onClick={handleConfirm}>Xác nhận nhập</Button>
+          )}
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+// ======================== Main Page ========================
+
+export default function NhapDiemRenLuyenPage() {
+  const [scores, setScores] = useState<ConductScore[]>(initialScores)
+  const [search, setSearch] = useState('')
+  const [filterClass, setFilterClass] = useState('all')
+  const [filterSemester, setFilterSemester] = useState('all')
+  const [filterGrade, setFilterGrade] = useState('all')
+  const [editTarget, setEditTarget] = useState<ConductScore | null>(null)
+  const [deleteTarget, setDeleteTarget] = useState<ConductScore | null>(null)
+  const [importOpen, setImportOpen] = useState(false)
+
+  const filtered = scores.filter(s => {
+    const matchSearch = s.studentName.toLowerCase().includes(search.toLowerCase())
+      || s.className.toLowerCase().includes(search.toLowerCase())
+    const matchClass = filterClass === 'all' || s.className === filterClass
+    const matchSemester = filterSemester === 'all' || s.semester === filterSemester
+    const matchGrade = filterGrade === 'all' || s.grade === filterGrade
+    return matchSearch && matchClass && matchSemester && matchGrade
+  })
+
+  const handleSave = (updated: ConductScore) => {
+    setScores(prev => prev.map(s => s.id === updated.id ? updated : s))
+  }
+
+  const handleDelete = (record: ConductScore) => {
+    setScores(prev => prev.filter(s => s.id !== record.id))
+    toast.success(`Đã xóa điểm rèn luyện của ${record.studentName}`)
+    setDeleteTarget(null)
+  }
+
+  const handleExport = () => {
+    toast.success('Đã xuất file Excel danh sách điểm rèn luyện')
+  }
+
+  // Stats
+  const totalStudents = scores.length
+  const gradeCount = (g: ConductGrade) => scores.filter(s => s.grade === g).length
+  const avgScore = scores.length ? Math.round(scores.reduce((s, r) => s + r.totalScore, 0) / scores.length) : 0
+
+  const columns: ColumnDef<ConductScore>[] = [
+    {
+      accessorKey: 'studentName',
+      header: 'Học sinh',
+      cell: ({ row }) => (
+        <div>
+          <p className="font-medium text-sm">{row.original.studentName}</p>
+          <p className="text-xs text-muted-foreground">{row.original.className}</p>
+        </div>
+      ),
+    },
+    {
+      accessorKey: 'semester',
+      header: 'Học kỳ',
+      cell: ({ row }) => (
+        <span className="text-sm">HK{row.original.semester} · {row.original.schoolYear}</span>
+      ),
+    },
+    {
+      accessorKey: 'totalScore',
+      header: 'Tổng điểm',
+      cell: ({ row }) => (
+        <div className="flex items-center gap-2">
+          <div className="w-16">
+            <Progress value={(row.original.totalScore / maxTotal) * 100} className="h-1.5" />
+          </div>
+          <span className="text-sm font-medium">{row.original.totalScore}/{maxTotal}</span>
+        </div>
+      ),
+    },
+    {
+      accessorKey: 'grade',
+      header: 'Xếp loại',
+      cell: ({ row }) => <GradeBadge grade={row.original.grade} />,
+    },
+    {
+      accessorKey: 'updatedAt',
+      header: 'Cập nhật',
+      cell: ({ row }) => (
+        <span className="text-xs text-muted-foreground">
+          {new Date(row.original.updatedAt).toLocaleDateString('vi-VN')}
+        </span>
+      ),
+    },
+    {
+      id: 'actions',
+      header: '',
+      cell: ({ row }) => (
+        <div className="flex items-center gap-1 justify-end">
+          <Button size="sm" variant="outline" onClick={() => setEditTarget(row.original)}>
+            Nhập điểm
+          </Button>
+          <Button size="sm" variant="ghost" className="text-destructive hover:text-destructive"
+            onClick={() => setDeleteTarget(row.original)}>
+            Xóa
+          </Button>
+        </div>
+      ),
+    },
+  ]
+
+  return (
+    <div className="space-y-6 p-6">
+      <PageHeader
+        title="Nhập điểm rèn luyện"
+        subtitle="Nhập và quản lý điểm rèn luyện học sinh theo học kỳ"
+        breadcrumbs={[
+          { label: 'Trường học', href: '/admin/truong' },
+          { label: 'Điểm rèn luyện', href: '/admin/truong/diem-ren-luyen' },
+          { label: 'Nhập điểm' },
+        ]}
+      />
+
+      {/* KPI Stats */}
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+        <Card>
+          <CardHeader className="pb-1 pt-3 px-4">
+            <CardTitle className="text-xs font-medium text-muted-foreground">Tổng học sinh</CardTitle>
+          </CardHeader>
+          <CardContent className="px-4 pb-3">
+            <p className="text-2xl font-bold">{totalStudents}</p>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader className="pb-1 pt-3 px-4">
+            <CardTitle className="text-xs font-medium text-muted-foreground">Điểm TB</CardTitle>
+          </CardHeader>
+          <CardContent className="px-4 pb-3">
+            <p className="text-2xl font-bold">{avgScore}<span className="text-sm text-muted-foreground font-normal">/{maxTotal}</span></p>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader className="pb-1 pt-3 px-4">
+            <CardTitle className="text-xs font-medium text-muted-foreground">Xuất sắc + Tốt</CardTitle>
+          </CardHeader>
+          <CardContent className="px-4 pb-3">
+            <p className="text-2xl font-bold text-green-600">{gradeCount('xuat-sac') + gradeCount('tot')}</p>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader className="pb-1 pt-3 px-4">
+            <CardTitle className="text-xs font-medium text-muted-foreground">Trung bình</CardTitle>
+          </CardHeader>
+          <CardContent className="px-4 pb-3">
+            <p className="text-2xl font-bold text-red-500">{gradeCount('trung-binh')}</p>
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Toolbar */}
+      <div className="flex flex-wrap items-center gap-3">
+        <div className="relative flex-1 min-w-48">
+          <Search className="absolute left-2.5 top-2.5 w-4 h-4 text-muted-foreground" />
+          <Input placeholder="Tìm học sinh, lớp..." className="pl-8" value={search} onChange={e => setSearch(e.target.value)} />
+        </div>
+
+        <Select value={filterClass} onValueChange={setFilterClass}>
+          <SelectTrigger className="w-32">
+            <Filter className="w-3.5 h-3.5 mr-1" />
+            <SelectValue placeholder="Lớp" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">Tất cả lớp</SelectItem>
+            {mockClasses.map(c => <SelectItem key={c} value={c}>{c}</SelectItem>)}
+          </SelectContent>
+        </Select>
+
+        <Select value={filterSemester} onValueChange={setFilterSemester}>
+          <SelectTrigger className="w-32">
+            <SelectValue placeholder="Học kỳ" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">Tất cả HK</SelectItem>
+            <SelectItem value="1">Học kỳ 1</SelectItem>
+            <SelectItem value="2">Học kỳ 2</SelectItem>
+          </SelectContent>
+        </Select>
+
+        <Select value={filterGrade} onValueChange={setFilterGrade}>
+          <SelectTrigger className="w-36">
+            <SelectValue placeholder="Xếp loại" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">Tất cả xếp loại</SelectItem>
+            <SelectItem value="xuat-sac">Xuất sắc</SelectItem>
+            <SelectItem value="tot">Tốt</SelectItem>
+            <SelectItem value="kha">Khá</SelectItem>
+            <SelectItem value="trung-binh">Trung bình</SelectItem>
+          </SelectContent>
+        </Select>
+
+        <div className="flex items-center gap-2 ml-auto">
+          <Button variant="outline" size="sm" className="gap-1.5" onClick={() => setImportOpen(true)}>
+            <Upload className="w-4 h-4" /> Nhập Excel
+          </Button>
+          <Button variant="outline" size="sm" className="gap-1.5" onClick={handleExport}>
+            <FileDown className="w-4 h-4" /> Xuất Excel
+          </Button>
+        </div>
+      </div>
+
+      {/* Summary row */}
+      <div className="flex items-center gap-4 text-sm text-muted-foreground">
+        <BookOpen className="w-4 h-4" />
+        <span>Hiển thị <strong>{filtered.length}</strong> / {scores.length} học sinh</span>
+        <div className="flex items-center gap-3 ml-auto">
+          {(['xuat-sac', 'tot', 'kha', 'trung-binh'] as ConductGrade[]).map(g => (
+            <span key={g} className="flex items-center gap-1">
+              <GradeBadge grade={g} />
+              <span>{gradeCount(g)}</span>
+            </span>
+          ))}
+        </div>
+      </div>
+
+      {/* Table */}
+      <DataTable columns={columns} data={filtered} />
+
+      {/* Dialogs */}
+      <ScoreInputDialog
+        open={!!editTarget}
+        record={editTarget}
+        onClose={() => setEditTarget(null)}
+        onSave={handleSave}
+      />
+
+      <ImportDialog open={importOpen} onClose={() => setImportOpen(false)} />
+
+      <ConfirmDialog
+        open={!!deleteTarget}
+        title="Xóa điểm rèn luyện"
+        description={`Bạn có chắc muốn xóa điểm rèn luyện của ${deleteTarget?.studentName}? Hành động này không thể hoàn tác.`}
+        onConfirm={() => deleteTarget && handleDelete(deleteTarget)}
+        onCancel={() => setDeleteTarget(null)}
+        variant="destructive"
+      />
+    </div>
+  )
+}

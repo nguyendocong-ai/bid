@@ -1,0 +1,312 @@
+# 6. INFRASTRUCTURE & HARDWARE PLANNING
+
+---
+
+## 6.1. Cấu hình Server AI đề xuất
+
+### 6.1.1. Bảng cấu hình chi tiết
+
+| Thành phần | Đề xuất | Thông số | Justification |
+|---|---|---|---|
+| **CPU** | Intel Core i7-13700K | 16 cores (8P+8E), 24 threads, 5.4 GHz boost | CPU **không** xử lý AI inference — chỉ điều phối pipeline DeepStream, quản lý network I/O, chạy API server. DeepStream zero-copy: CPU load chỉ 5–10%. i7 thừa sức cho vai trò orchestrator |
+| **GPU** | NVIDIA Tesla T4 16GB | 2560 CUDA cores, 320 Tensor cores, 16GB GDDR6, 320 GB/s bandwidth, 130 TOPS INT8, NVDEC (2 engines) | **Server-grade**: thiết kế chạy 24/7 liên tục, không throttle. **TDP 70W**: tiết kiệm điện, không cần PSU đặc biệt. **NVDEC hardware decoder**: giải mã 20+ luồng H.265 đồng thời. **TensorRT optimized**: inference INT8 cực nhanh. So với RTX: RTX là consumer-grade, TDP 300W+, không đảm bảo 24/7, warranty khác |
+| **RAM** | 32GB DDR4-3200 | Dual-channel, ECC optional | DeepStream pipeline: ~4GB. OS + Docker containers: ~4GB. PostgreSQL + Redis: ~2GB. Buffer & overhead: ~6GB. **Tổng ước tính: ~16GB sử dụng, 32GB cho headroom 2×** |
+| **Storage (OS)** | SSD NVMe 512GB | Samsung 980 PRO hoặc tương đương | OS Ubuntu 22.04 + Docker images + logs. SSD cho tốc độ boot và I/O nhanh |
+| **Storage (Video)** | HDD 8TB × 2 (RAID 1) hoặc NAS | WD Ultrastar / Seagate Exos (Enterprise) | Lưu trữ video 90 ngày (xem tính toán mục 6.3). RAID 1 đảm bảo dữ liệu không mất khi 1 ổ hỏng |
+| **Network** | Intel I225-V 2.5GbE (onboard) | 2.5 Gbps, hỗ trợ VLAN | Đủ bandwidth cho 20 camera + web clients. **Lưu ý**: cần nâng switch lên 1GbE (hiện tại switch chỉ negotiate 100Mbps) |
+| **PSU** | 650W 80+ Gold | Seasonic / Corsair | Server tiêu thụ ước tính: CPU ~125W + GPU 70W + RAM/SSD/HDD ~50W + fans ~30W ≈ **275W peak**. PSU 650W cho hiệu suất tối ưu ở 40–50% tải |
+| **Case** | Tower workstation hoặc 4U rackmount | Thông gió tốt, lọc bụi | Đặt trong phòng server có điều hòa |
+
+### 6.1.2. Tại sao Tesla T4 thay vì RTX 4090/3090?
+
+| Tiêu chí | Tesla T4 | RTX 4090 |
+|---|---|---|
+| Thiết kế mục đích | **Data center / 24/7 inference** | Gaming / Desktop |
+| TDP (công suất tiêu thụ) | **70W** | 450W |
+| Chạy liên tục 24/7 | ✅ Thiết kế cho 24/7 | ⚠️ Không được NVIDIA khuyến nghị 24/7 |
+| Thermal throttling | Không (passive cooling, thiết kế cho airflow server) | Có thể xảy ra khi chạy liên tục |
+| NVDEC engines | 2 engines (decode 20+ streams) | 2 engines |
+| INT8 inference (TOPS) | **130 TOPS** | 660 TOPS (thừa cho 20 cam) |
+| VRAM | 16GB GDDR6 | 24GB GDDR6X |
+| Giá thành | ~$2,000–2,500 | ~$1,600–1,800 |
+| Warranty (server use) | ✅ Bảo hành enterprise | ❌ Void nếu dùng trong server |
+| Driver support | NVIDIA Data Center Driver (ổn định, LTS) | GeForce Driver (cập nhật thường xuyên) |
+
+**Kết luận**: Tesla T4 là lựa chọn đúng cho môi trường production 24/7 — ổn định, tiết kiệm điện, bảo hành enterprise, và đủ hiệu năng cho 20 camera FHD.
+
+---
+
+## 6.2. Network Bandwidth Calculation
+
+### 6.2.1. Bảng tính bandwidth theo chất lượng video
+
+| Chất lượng | Codec | Bitrate/camera | Max cameras @ 100 Mbps | Max cameras @ 1 Gbps |
+|---|---|---|---|---|
+| SD 480p | H.264 | 0.5 Mbps | **185 cam** | **1,850 cam** |
+| HD 720p | H.264 | 1 Mbps | **92 cam** | **925 cam** |
+| FHD 1080p | H.264 | 2 Mbps | **46 cam** | **463 cam** |
+| **FHD 1080p** | **H.265 (HEVC)** | **1 Mbps** | **92 cam** | **925 cam** |
+| FHD 1080p | H.265 | 2 Mbps | 46 cam | 463 cam |
+| 4K 2160p | H.265 | 4 Mbps | 23 cam | 231 cam |
+
+> **Công thức**: Max cameras = (Link speed × 0.925 overhead) ÷ Bitrate per camera
+> Hệ số 0.925 tính cho Ethernet frame overhead, TCP/IP headers, và RTSP protocol overhead.
+
+### 6.2.2. Phase 1 — 20 Camera H.265 1Mbps
+
+```
+Bandwidth cần thiết:
+  20 cameras × 1 Mbps = 20 Mbps (inbound RTSP)
+
+Bandwidth khả dụng hiện tại:
+  Switch negotiate 100 Mbps → usable ~92.5 Mbps
+
+Tỉ lệ sử dụng:
+  20 Mbps ÷ 92.5 Mbps = 21.6%  ✅ Thoải mái
+
+Bandwidth bổ sung (outbound):
+  + WebRTC/HLS re-stream: ~20 Mbps (cho 5 viewer đồng thời)
+  + API traffic: ~2 Mbps
+  + Monitoring: ~1 Mbps
+  ─────────────────────
+  Tổng: ~43 Mbps / 92.5 Mbps = 46.5%  ✅ Vẫn đủ
+```
+
+**Kết luận Phase 1**: Link 100 Mbps **đủ** cho 20 camera H.265 + web dashboard + monitoring.
+
+### 6.2.3. Khuyến nghị nâng cấp
+
+| Kịch bản | Bandwidth cần | 100 Mbps | 1 Gbps |
+|---|---|---|---|
+| Phase 1: 20 cam outdoor | ~43 Mbps | ✅ Đủ | ✅ Thừa |
+| Phase 2: +30 cam indoor | ~93 Mbps | ⚠️ Sát giới hạn | ✅ Đủ |
+| Phase 3: 100 cam tổng | ~200 Mbps | ❌ Không đủ | ✅ Đủ |
+| Full: 360 cam (toàn nhà máy) | ~720 Mbps | ❌ | ⚠️ Cần 10GbE |
+
+> **Khuyến nghị**: Nâng switch từ 100Mbps lên **Gigabit (1GbE)** ngay từ đầu để future-proof cho Phase 2/3. Chi phí switch Gigabit managed 24-port: ~$200–500 — rất thấp so với tổng dự án.
+
+---
+
+## 6.3. Storage Calculation
+
+### 6.3.1. Tính toán dung lượng lưu trữ 90 ngày
+
+```
+Thông số đầu vào:
+  - Số camera:           20
+  - Bitrate/camera:      1 Mbps (H.265 FHD)
+  - Thời gian lưu trữ:  90 ngày
+  - Ghi hình:            24/7 liên tục
+
+Tính toán:
+  Data rate   = 20 cam × 1 Mbps = 20 Mbps = 2.5 MB/s
+  Per day     = 2.5 MB/s × 86,400 s/day = 216,000 MB/day = 216 GB/day
+  Per 90 days = 216 GB × 90 = 19,440 GB ≈ 19.44 TB
+
+Thêm overhead:
+  + Filesystem overhead:    × 1.05
+  + Event snapshots/clips:  × 1.05
+  + Database + logs:        × 1.05
+  ──────────────────────────
+  Tổng hệ số:              × 1.15
+
+  19.44 TB × 1.15 ≈ 22.36 TB → Làm tròn: ~23 TB
+```
+
+### 6.3.2. Đề xuất storage
+
+| Phương án | Cấu hình | Dung lượng khả dụng | Ưu điểm | Nhược điểm |
+|---|---|---|---|---|
+| **A: HDD RAID 1** (khuyến nghị) | 2 × HDD 14TB Enterprise (WD Ultrastar HC530) | ~14 TB usable | Đơn giản, bảo vệ dữ liệu, chi phí thấp | Chưa đủ 23TB → cần NAS bổ sung hoặc dùng RAID 5 |
+| **B: HDD RAID 5** | 4 × HDD 8TB Enterprise | ~24 TB usable | Đủ dung lượng, chịu lỗi 1 ổ | Cần RAID controller, tốn slot |
+| **C: NAS chuyên dụng** (khuyến nghị cho mở rộng) | Synology DS1621+ hoặc QNAP, 4–6 bay | 24–48 TB+ | Mở rộng dễ, quản lý web, snapshot, replication | Chi phí cao hơn, cần network bandwidth |
+
+> **Khuyến nghị**: Phase 1 sử dụng **Phương án A** (2 × 14TB RAID 1) trước, khi mở rộng thêm camera thì bổ sung **NAS** (Phương án C).
+>
+> **Lưu ý**: Nếu áp dụng ghi hình theo sự kiện (event-based recording) thay vì 24/7, dung lượng thực tế giảm đáng kể — ước tính chỉ còn 30–50% so với tính toán trên.
+
+---
+
+## 6.4. GPU Performance Breakdown
+
+### 6.4.1. Tesla T4 — Thông số kỹ thuật
+
+| Thông số | Giá trị |
+|---|---|
+| Kiến trúc | Turing (TU104) |
+| CUDA Cores | 2,560 |
+| Tensor Cores | 320 |
+| VRAM | 16 GB GDDR6 |
+| Memory Bandwidth | 320 GB/s |
+| INT8 Performance | 130 TOPS |
+| FP16 Performance | 65 TFLOPS |
+| FP32 Performance | 8.1 TFLOPS |
+| NVDEC Engines | 2 (hỗ trợ H.264, H.265, VP9) |
+| Max decode streams (H.265 1080p) | ~32 streams (per NVDEC engine: ~16) |
+| TDP | 70W |
+| Form factor | Single-slot, passive cooling |
+| PCIe | Gen 3.0 x16 |
+
+### 6.4.2. VRAM Usage Estimate
+
+| Model / Component | VRAM ước tính | Ghi chú |
+|---|---|---|
+| YOLOv8-L (Person/Vehicle detection) | ~2.0 GB | TensorRT INT8, batch size 4 |
+| Fire/Smoke detection (custom CNN) | ~1.5 GB | TensorRT FP16 |
+| Crowd counting (CSRNet) | ~1.0 GB | TensorRT FP16 |
+| Object tracker (ByteTrack) | ~0.5 GB | Chủ yếu CPU-based, buffer trên GPU |
+| DeepStream pipeline buffers | ~3.0 GB | 20 streams × NVDEC decode buffers + mux |
+| Secondary classifiers (open trunk, etc.) | ~1.5 GB | TensorRT INT8 |
+| **Tổng sử dụng** | **~9.5 GB** | |
+| **Headroom** | **~6.5 GB** | 40.6% free — đủ cho thêm model hoặc tăng batch |
+
+### 6.4.3. Benchmark thực tế
+
+| Metric | Kết quả test | Ghi chú |
+|---|---|---|
+| Số camera đã test thành công | **25+ streams** | FHD H.265, DeepStream pipeline |
+| Mục tiêu Phase 1 | **20 streams** | = 80% tải đã test → margin an toàn |
+| FPS per stream | 25–30 FPS | Real-time inference |
+| Inference latency (end-to-end) | 30–50 ms | Từ frame decode → detection result |
+| GPU utilization @ 20 cam | ~70–80% | Còn headroom cho burst |
+| CPU utilization @ 20 cam | ~8–12% | DeepStream zero-copy, CPU rảnh |
+| VRAM peak usage @ 20 cam | ~10 GB / 16 GB | 62.5% sử dụng |
+
+> **Kết luận**: Tesla T4 xử lý thoải mái 20 camera FHD với 6 model AI đồng thời. Headroom ~20–30% đủ cho việc thêm model mới hoặc tối ưu thêm.
+
+---
+
+## 6.5. OS & Software Prerequisites
+
+### 6.5.1. Hệ điều hành
+
+| Thành phần | Phiên bản | Ghi chú |
+|---|---|---|
+| **OS** | Ubuntu 22.04 LTS (Jammy Jellyfish) | LTS support đến tháng 4/2027, ESM đến 2032 |
+| **Kernel** | 5.15+ (default) hoặc HWE 6.x | HWE kernel cho driver mới hơn |
+
+### 6.5.2. NVIDIA Stack
+
+| Thành phần | Phiên bản | Mục đích |
+|---|---|---|
+| **NVIDIA Driver** | 560+ (Data Center Driver) | GPU driver, NVDEC/NVENC support |
+| **CUDA Toolkit** | 12.6 | CUDA runtime cho DeepStream và TensorRT |
+| **TensorRT** | 10.x | Model optimization & inference engine (INT8/FP16) |
+| **cuDNN** | 9.x | Deep learning primitives |
+| **DeepStream SDK** | 7.1 | Video analytics pipeline framework |
+| **NVIDIA Container Toolkit** | latest | GPU passthrough cho Docker containers |
+
+### 6.5.3. Application Stack
+
+| Thành phần | Phiên bản | Mục đích |
+|---|---|---|
+| **Docker Engine** | 24.x+ | Container runtime |
+| **Docker Compose** | v2.x | Multi-container orchestration |
+| **MediaMTX** | latest | RTSP server, WebRTC/HLS re-stream |
+| **PostgreSQL** | 16 | Event database, user management, audit log |
+| **Redis** | 7.x | Cache, session store, pub/sub |
+| **Prometheus** | latest | Metrics collection |
+| **Grafana** | latest | Metrics visualization & alerting |
+| **Nginx** | latest | Reverse proxy, TLS termination |
+| **Node.js** | 20 LTS (nếu dùng) | BFF runtime (alternative: Python FastAPI) |
+| **Python** | 3.10+ (nếu dùng FastAPI) | BFF runtime |
+
+### 6.5.4. Cài đặt cơ bản
+
+```bash
+# 1. Update OS
+sudo apt update && sudo apt upgrade -y
+
+# 2. Install NVIDIA Driver + CUDA (via runfile hoặc package manager)
+# Theo hướng dẫn: https://developer.nvidia.com/cuda-downloads
+
+# 3. Install Docker + Docker Compose
+curl -fsSL https://get.docker.com | sh
+sudo usermod -aG docker $USER
+
+# 4. Install NVIDIA Container Toolkit
+distribution=$(. /etc/os-release;echo $ID$VERSION_ID)
+curl -fsSL https://nvidia.github.io/libnvidia-container/gpgkey | sudo gpg --dearmor -o /usr/share/keyrings/nvidia-container-toolkit-keyring.gpg
+# ... follow official docs
+
+# 5. Verify
+nvidia-smi
+docker run --rm --gpus all nvidia/cuda:12.6.0-base-ubuntu22.04 nvidia-smi
+```
+
+---
+
+## 6.6. Network Topology & Security
+
+### 6.6.1. VLAN Design
+
+```
+┌─────────────────────────────────────────────────────────┐
+│                    CORE SWITCH (L3)                      │
+│                    Managed Gigabit                       │
+├─────────────┬──────────────┬───────────────┬────────────┤
+│             │              │               │            │
+▼             ▼              ▼               ▼            ▼
+VLAN 10       VLAN 20        VLAN 30         VLAN 40      VLAN 50
+Camera Net    AI Server      Management      User LAN     DMZ
+10.10.10.0/24 10.10.20.0/24  10.10.30.0/24   10.10.40.0/24 (optional)
+│             │              │               │
+│ 20x Hanwha  │ AI Server    │ Admin access   │ Dashboard
+│ cameras     │ (all services)│ SSH, IPMI     │ viewers
+│ (RTSP only) │              │               │
+└─────────────┴──────────────┴───────────────┴────────────┘
+```
+
+| VLAN | ID | Subnet | Mục đích | Thiết bị |
+|---|---|---|---|---|
+| **Camera** | 10 | 10.10.10.0/24 | Cô lập camera network | 20 camera Hanwha |
+| **AI Server** | 20 | 10.10.20.0/24 | Server AI + services | AI Server |
+| **Management** | 30 | 10.10.30.0/24 | Quản trị hệ thống | Admin workstation |
+| **User** | 40 | 10.10.40.0/24 | Dashboard viewers | Operator workstations |
+
+### 6.6.2. Firewall Rules
+
+| # | Source | Destination | Port | Protocol | Action | Ghi chú |
+|---|---|---|---|---|---|---|
+| 1 | VLAN 10 (Camera) | VLAN 20 (AI Server) | 554 (RTSP) | TCP/UDP | **ALLOW** | Camera streams → AI Server |
+| 2 | VLAN 20 (AI Server) | VLAN 10 (Camera) | 80, 443 (ONVIF) | TCP | **ALLOW** | Server quản lý camera |
+| 3 | VLAN 40 (User) | VLAN 20 (AI Server) | 443 (HTTPS) | TCP | **ALLOW** | Dashboard access qua Nginx |
+| 4 | VLAN 30 (Mgmt) | VLAN 20 (AI Server) | 22 (SSH) | TCP | **ALLOW** | Admin SSH access |
+| 5 | VLAN 30 (Mgmt) | VLAN 20 (AI Server) | 3001 (Grafana) | TCP | **ALLOW** | Monitoring access |
+| 6 | VLAN 10 (Camera) | ANY (except VLAN 20) | * | * | **DENY** | Camera không truy cập Internet |
+| 7 | VLAN 40 (User) | VLAN 10 (Camera) | * | * | **DENY** | User không truy cập trực tiếp camera |
+| 8 | ANY | VLAN 20 (AI Server) | * (unlisted) | * | **DENY** | Deny tất cả port không liệt kê |
+
+### 6.6.3. Port Mapping — AI Server
+
+| Port | Service | Protocol | Accessible from |
+|---|---|---|---|
+| 22 | SSH | TCP | VLAN 30 (Mgmt) only |
+| 80, 443 | Nginx (Dashboard + API) | TCP | VLAN 40 (User), VLAN 30 (Mgmt) |
+| 3000 | Frontend (internal) | TCP | Nginx only (localhost) |
+| 3001 | Grafana | TCP | VLAN 30 (Mgmt) only |
+| 5432 | PostgreSQL | TCP | Localhost only (Docker internal) |
+| 6379 | Redis | TCP | Localhost only (Docker internal) |
+| 8080 | Backend API (internal) | TCP | Nginx only (localhost) |
+| 8083 | VMS Core API (internal) | TCP | Backend API only (Docker internal) |
+| 8554 | MediaMTX RTSP (internal) | TCP | Docker internal |
+| 8889 | MediaMTX WebRTC | TCP/UDP | Nginx proxy |
+| 9090 | Prometheus | TCP | Grafana only (Docker internal) |
+
+### 6.6.4. Security Best Practices
+
+| Hạng mục | Biện pháp |
+|---|---|
+| **Camera isolation** | Camera VLAN 10 hoàn toàn cô lập, không có Internet access |
+| **TLS everywhere** | HTTPS cho dashboard, WSS cho WebSocket, RTSP over TLS (optional) |
+| **SSH hardening** | Key-based auth only, disable password login, fail2ban |
+| **Docker security** | Non-root containers, read-only filesystem where possible, resource limits |
+| **Database** | PostgreSQL chỉ listen localhost, strong password, encrypted connections |
+| **Firmware update** | Camera firmware cập nhật định kỳ (ONVIF quản lý từ server) |
+| **Backup** | Database backup daily (pg_dump), config backup weekly |
+| **Log retention** | System logs 90 ngày, audit logs 12 tháng |
+
+---
+
+*Tài liệu kỹ thuật — VMS + AI Video Analytics — KEFICO-HYUNDAI*
+*Phiên bản 1.0 | Ngày lập: 20-03-2026*

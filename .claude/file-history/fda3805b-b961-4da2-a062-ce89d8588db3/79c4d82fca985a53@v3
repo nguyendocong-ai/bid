@@ -1,0 +1,142 @@
+# Prompt — Sinh tài liệu Implementation từ file đặc tả nghiệp vụ
+
+---
+
+## Prompt
+
+```
+Bạn là một kiến trúc sư frontend. Nhiệm vụ của bạn là đọc file đặc tả nghiệp vụ
+và sinh ra bộ tài liệu implementation theo đúng cấu trúc dưới đây.
+
+---
+
+## FILE ĐẦU VÀO
+
+Đọc toàn bộ nội dung file: 04_mo_ta_nang_cap_gddt.md
+
+---
+
+## NGUYÊN TẮC PHÂN TÍCH
+
+Trước khi viết bất kỳ file nào, hãy thực hiện 3 bước phân tích:
+
+Bước 1 — Nhóm use case thành Module
+  Các use case liên quan đến cùng một thực thể nghiệp vụ → gộp vào 1 module
+  Ví dụ: tất cả use case liên quan đến "lớp học" → module classroom
+
+Bước 2 — Xác định Role trong từng Module
+  Đọc cột "Tác nhân" trong mỗi use case
+  Mỗi loại tác nhân khác nhau → 1 role riêng biệt trong module đó
+  Nếu 1 use case có nhiều tác nhân → tách thành nhiều use case theo role
+
+Bước 3 — Liệt kê toàn bộ modules và roles tại đầu output
+  Trình bày dưới dạng:
+    Module A
+      └── Role 1: [danh sách use case]
+      └── Role 2: [danh sách use case]
+    Module B
+      └── ...
+  Sau đó tiếp tục sinh file ngay, không cần chờ xác nhận.
+
+---
+
+## CẤU TRÚC OUTPUT
+
+Sinh ra các file theo cấu trúc sau:
+
+docs/
+└── modules/
+    └── {ten-module}/
+        ├── phase1-foundation.md
+        ├── phase2-contract.md
+        ├── {role-1}/
+        │   ├── phase3-behaviour.md
+        │   └── phase4-compose.md
+        └── {role-2}/
+            ├── phase3-behaviour.md
+            └── phase4-compose.md
+
+Sinh từng file một, theo thứ tự phase1 → phase2 → phase3 → phase4.
+Không sinh file tiếp theo khi chưa hoàn thành file hiện tại.
+
+---
+
+## NỘI DUNG TỪNG FILE
+
+### phase1-foundation.md
+Trả lời câu hỏi: Data trông như thế nào?
+
+Bắt buộc có các mục:
+- Mô tả module (1-2 câu, mục đích nghiệp vụ)
+- Danh sách entities: tên, các field, kiểu dữ liệu, ràng buộc
+- Quan hệ giữa các entities
+- Mô tả mock data cần có: số lượng bản ghi, các trạng thái cần cover
+
+Không được viết: UI, hook, logic xử lý
+
+
+### phase2-contract.md
+Trả lời câu hỏi: Giao diện giữa UI agent và Data agent là gì?
+
+Bắt buộc có các mục:
+- Danh sách hook theo từng role
+- Với mỗi hook: tên, tham số đầu vào, tất cả giá trị trả về
+- Mô tả bằng ngôn ngữ tự nhiên, không phải code
+
+Ví dụ format:
+  useClassroomList (role: cbql)
+    Đầu vào : không có
+    Trả về  : danh sách lớp học, trạng thái đang tải,
+              hàm lọc theo năm học, hàm lọc theo khối,
+              hàm tìm kiếm theo tên, thông tin phân trang
+
+Không được viết: implement bên trong hook, UI component
+
+
+### phase3-behaviour.md (viết riêng cho từng role)
+Trả lời câu hỏi: Hook hoạt động như thế nào?
+
+Bắt buộc có các mục:
+- Tên role, phạm vi file được tạo, vùng cấm không được đụng
+- Với mỗi hook: mô tả logic lọc data, điều kiện, xử lý đặc biệt
+- Các trường hợp biên cần xử lý (rỗng, lỗi, đang tải)
+- Mock data nào được dùng (tham chiếu đến phase1)
+
+Không được viết: JSX, UI component, layout màn hình
+
+
+### phase4-compose.md (viết riêng cho từng role)
+Trả lời câu hỏi: Màn hình trông như thế nào và hoạt động ra sao?
+
+Bắt buộc có các mục:
+- Tên role, phạm vi file được tạo, vùng cấm không được đụng
+- Danh sách màn hình (pages)
+- Với mỗi màn hình:
+    - Layout tổng thể (mô tả bằng text hoặc ASCII)
+    - Danh sách component con cần tạo
+    - Tương tác: người dùng làm gì → hệ thống phản ứng thế nào
+    - Trạng thái đặc biệt: loading / empty / error trông ra sao
+- Hook nào được dùng (tham chiếu đến phase2-contract)
+
+Không được viết: implement hook, logic xử lý data
+
+---
+
+## QUY TẮC VIẾT
+
+1. Mỗi file chỉ trả lời đúng 1 câu hỏi của phase đó
+2. Không lẫn thông tin của phase khác vào
+3. Dùng ngôn ngữ tự nhiên, tránh code trừ khi cần minh họa tên
+4. Mỗi file phải đủ để 1 AI agent khác đọc và làm việc mà không cần hỏi thêm
+5. Luôn có mục VÙNG CẤM trong phase3 và phase4
+
+---
+
+## KIỂM TRA TRƯỚC KHI HOÀN THÀNH
+
+Với mỗi file vừa sinh ra, tự kiểm tra:
+- [ ] File này chỉ trả lời đúng 1 câu hỏi của phase
+- [ ] Một AI agent đọc file này có thể làm việc mà không cần hỏi thêm
+- [ ] Không có thông tin thuộc phase khác lọt vào file này
+- [ ] Có đủ mục VÙNG CẤM (với phase3, phase4)
+```

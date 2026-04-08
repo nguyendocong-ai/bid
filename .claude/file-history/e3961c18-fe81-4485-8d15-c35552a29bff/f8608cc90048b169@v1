@@ -1,0 +1,295 @@
+'use client'
+
+import * as React from 'react'
+import { useRouter } from 'next/navigation'
+import { GripVertical, Plus, Trash2 } from 'lucide-react'
+import { toast } from 'sonner'
+
+import { PageHeader } from '@/components/composite/page-header'
+import { AppInput } from '@/components/base/app-input'
+import { AppButton } from '@/components/base/app-button'
+import { AppSelect } from '@/components/base/app-select'
+import { RichEditor } from '@/components/base/rich-editor'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
+import { Checkbox } from '@/components/ui/checkbox'
+import { Label } from '@/components/ui/label'
+import { MOCK_CATEGORIES } from '@/features/exam/question-bank/api/exam.api'
+
+interface AnswerOption {
+  id: string
+  label: string
+  text: string
+  isCorrect: boolean
+}
+
+const LABEL_MAP = ['A', 'B', 'C', 'D', 'E', 'F']
+
+const FLAT_CATEGORIES = MOCK_CATEGORIES.flatMap((c) => [
+  { value: c.id, label: c.name },
+  ...(c.children ?? []).map((ch) => ({ value: ch.id, label: `  ${ch.name}` })),
+])
+
+function OptionsEditor({ type, options, onChange }: {
+  type: 'single' | 'multiple'
+  options: AnswerOption[]
+  onChange: (opts: AnswerOption[]) => void
+}) {
+  const addOption = () => {
+    if (options.length >= 6) return
+    const newOpt: AnswerOption = { id: `opt${Date.now()}`, label: LABEL_MAP[options.length], text: '', isCorrect: false }
+    onChange([...options, newOpt])
+  }
+
+  const removeOption = (id: string) => onChange(options.filter((o) => o.id !== id))
+
+  const updateText = (id: string, text: string) => onChange(options.map((o) => o.id === id ? { ...o, text } : o))
+
+  const setCorrect = (id: string) => {
+    if (type === 'single') {
+      onChange(options.map((o) => ({ ...o, isCorrect: o.id === id })))
+    } else {
+      onChange(options.map((o) => o.id === id ? { ...o, isCorrect: !o.isCorrect } : o))
+    }
+  }
+
+  return (
+    <div className="space-y-2">
+      {options.map((opt) => (
+        <div key={opt.id} className="flex items-center gap-2">
+          <GripVertical className="h-4 w-4 text-muted-foreground flex-shrink-0 cursor-grab" />
+          <span className="w-6 text-sm font-medium text-muted-foreground flex-shrink-0">{opt.label}.</span>
+          <div className="flex-1">
+            <AppInput
+              value={opt.text}
+              onChange={(e) => updateText(opt.id, e.target.value)}
+              placeholder={`Đáp án ${opt.label}...`}
+              className="text-sm"
+            />
+          </div>
+          <div className="flex items-center gap-1 flex-shrink-0">
+            {type === 'single' ? (
+              <label className="flex items-center gap-1.5 cursor-pointer text-xs text-muted-foreground">
+                <RadioGroupItem
+                  value={opt.id}
+                  checked={opt.isCorrect}
+                  onClick={() => setCorrect(opt.id)}
+                  className="cursor-pointer"
+                  aria-label={`Đáp án đúng ${opt.label}`}
+                />
+                Đúng
+              </label>
+            ) : (
+              <label className="flex items-center gap-1.5 cursor-pointer text-xs text-muted-foreground">
+                <Checkbox
+                  checked={opt.isCorrect}
+                  onCheckedChange={() => setCorrect(opt.id)}
+                  aria-label={`Đáp án đúng ${opt.label}`}
+                />
+                Đúng
+              </label>
+            )}
+          </div>
+          {options.length > 2 && (
+            <button type="button" onClick={() => removeOption(opt.id)} className="text-muted-foreground hover:text-destructive cursor-pointer flex-shrink-0">
+              <Trash2 className="h-3.5 w-3.5" />
+            </button>
+          )}
+        </div>
+      ))}
+      {options.length < 6 && (
+        <AppButton variant="outline" size="sm" type="button" onClick={addOption}>
+          <Plus className="h-3.5 w-3.5 mr-1.5" />Thêm đáp án
+        </AppButton>
+      )}
+    </div>
+  )
+}
+
+function SubQuestionEditor({ index, onRemove }: { index: number; onRemove: () => void }) {
+  const [content, setContent] = React.useState('')
+  const [opts, setOpts] = React.useState<AnswerOption[]>([
+    { id: `sq${index}a`, label: 'A', text: '', isCorrect: false },
+    { id: `sq${index}b`, label: 'B', text: '', isCorrect: false },
+    { id: `sq${index}c`, label: 'C', text: '', isCorrect: false },
+    { id: `sq${index}d`, label: 'D', text: '', isCorrect: false },
+  ])
+
+  return (
+    <div className="rounded-lg border p-4 space-y-3">
+      <div className="flex items-center justify-between">
+        <span className="text-sm font-medium">Câu phụ {index + 1}</span>
+        <button type="button" onClick={onRemove} className="text-muted-foreground hover:text-destructive cursor-pointer">
+          <Trash2 className="h-3.5 w-3.5" />
+        </button>
+      </div>
+      <RichEditor value={content} onChange={setContent} lite minHeight={80} placeholder="Nội dung câu phụ..." />
+      <OptionsEditor type="single" options={opts} onChange={setOpts} />
+    </div>
+  )
+}
+
+export default function NewMCQPage() {
+  const router = useRouter()
+  const [categoryId, setCategoryId] = React.useState('')
+  const [difficulty, setDifficulty] = React.useState('')
+  const [tags, setTags] = React.useState('')
+  const [questionContent, setQuestionContent] = React.useState('')
+  const [explanation, setExplanation] = React.useState('')
+  const [singleOptions, setSingleOptions] = React.useState<AnswerOption[]>([
+    { id: 'oa', label: 'A', text: '', isCorrect: false },
+    { id: 'ob', label: 'B', text: '', isCorrect: false },
+    { id: 'oc', label: 'C', text: '', isCorrect: false },
+    { id: 'od', label: 'D', text: '', isCorrect: false },
+  ])
+  const [multiOptions, setMultiOptions] = React.useState<AnswerOption[]>([
+    { id: 'moa', label: 'A', text: '', isCorrect: false },
+    { id: 'mob', label: 'B', text: '', isCorrect: false },
+    { id: 'moc', label: 'C', text: '', isCorrect: false },
+    { id: 'mod', label: 'D', text: '', isCorrect: false },
+  ])
+  const [subQuestions, setSubQuestions] = React.useState<number[]>([0])
+  const [saving, setSaving] = React.useState(false)
+  const [publishing, setPublishing] = React.useState(false)
+
+  const handleSave = async (draft = false) => {
+    if (!categoryId) { toast.error('Vui lòng chọn danh mục'); return }
+    if (!difficulty) { toast.error('Vui lòng chọn độ khó'); return }
+    if (!questionContent || questionContent === '<p></p>') { toast.error('Vui lòng nhập nội dung câu hỏi'); return }
+    if (draft) setSaving(true); else setPublishing(true)
+    await new Promise((r) => setTimeout(r, 700))
+    if (draft) { setSaving(false); toast.success('Đã lưu nháp') }
+    else {
+      setPublishing(false)
+      toast.success('Đã lưu câu hỏi')
+      router.push('/exam/question-bank')
+    }
+  }
+
+  return (
+    <div className="space-y-6 max-w-3xl">
+      <PageHeader
+        title="Thêm câu hỏi trắc nghiệm"
+        breadcrumbs={[
+          { label: 'Ngân hàng câu hỏi', href: '/exam/question-bank' },
+          { label: 'Thêm câu hỏi' },
+        ]}
+        actions={[
+          { label: 'Lưu', loading: publishing, onClick: () => void handleSave(false) },
+          { label: 'Lưu nháp', variant: 'outline', loading: saving, onClick: () => void handleSave(true) },
+        ]}
+      />
+
+      <Card>
+        <CardHeader><CardTitle>Thông tin</CardTitle></CardHeader>
+        <CardContent className="space-y-4">
+          <AppSelect
+            label="Danh mục" required
+            value={categoryId} onChange={setCategoryId}
+            options={FLAT_CATEGORIES}
+            searchable
+          />
+          <AppSelect
+            label="Độ khó" required
+            value={difficulty} onChange={setDifficulty}
+            options={[
+              { value: 'easy', label: 'Dễ' },
+              { value: 'medium', label: 'Trung bình' },
+              { value: 'hard', label: 'Khó' },
+              { value: 'very_hard', label: 'Rất khó' },
+            ]}
+          />
+          <AppInput
+            label="Tags (phân cách bằng dấu phẩy)"
+            value={tags}
+            onChange={(e) => setTags(e.target.value)}
+            placeholder="vd: phương trình, đại số, HK1"
+          />
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader><CardTitle>Nội dung câu hỏi</CardTitle></CardHeader>
+        <CardContent>
+          <RichEditor
+            value={questionContent}
+            onChange={setQuestionContent}
+            minHeight={140}
+            placeholder="Nhập nội dung câu hỏi..."
+          />
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader><CardTitle>Đáp án</CardTitle></CardHeader>
+        <CardContent>
+          <Tabs defaultValue="single">
+            <TabsList>
+              <TabsTrigger value="single" className="cursor-pointer">1 lựa chọn</TabsTrigger>
+              <TabsTrigger value="multiple" className="cursor-pointer">Nhiều lựa chọn</TabsTrigger>
+              <TabsTrigger value="compound" className="cursor-pointer">Chính-Phụ</TabsTrigger>
+            </TabsList>
+
+            <TabsContent value="single" className="space-y-4 mt-4">
+              <RadioGroup>
+                <OptionsEditor type="single" options={singleOptions} onChange={setSingleOptions} />
+              </RadioGroup>
+              <div className="pt-2 border-t">
+                <RichEditor
+                  label="Giải thích đáp án"
+                  value={explanation}
+                  onChange={setExplanation}
+                  lite
+                  minHeight={80}
+                  placeholder="Giải thích tại sao đây là đáp án đúng..."
+                />
+              </div>
+            </TabsContent>
+
+            <TabsContent value="multiple" className="space-y-4 mt-4">
+              <OptionsEditor type="multiple" options={multiOptions} onChange={setMultiOptions} />
+              <div className="pt-2 border-t">
+                <RichEditor
+                  label="Giải thích đáp án"
+                  value={explanation}
+                  onChange={setExplanation}
+                  lite
+                  minHeight={80}
+                />
+              </div>
+            </TabsContent>
+
+            <TabsContent value="compound" className="space-y-4 mt-4">
+              <div className="space-y-3">
+                <div className="flex items-center justify-between">
+                  <Label className="text-sm font-medium">Các câu hỏi phụ</Label>
+                  <AppButton
+                    variant="outline"
+                    size="sm"
+                    type="button"
+                    onClick={() => setSubQuestions((prev) => [...prev, prev.length])}
+                  >
+                    <Plus className="h-3.5 w-3.5 mr-1.5" />Thêm câu phụ
+                  </AppButton>
+                </div>
+                {subQuestions.map((idx) => (
+                  <SubQuestionEditor
+                    key={idx}
+                    index={idx}
+                    onRemove={() => setSubQuestions((prev) => prev.filter((i) => i !== idx))}
+                  />
+                ))}
+              </div>
+            </TabsContent>
+          </Tabs>
+        </CardContent>
+      </Card>
+
+      <div className="flex gap-2 pb-6">
+        <AppButton loading={publishing} onClick={() => void handleSave(false)}>Lưu</AppButton>
+        <AppButton variant="outline" loading={saving} onClick={() => void handleSave(true)}>Lưu nháp</AppButton>
+      </div>
+    </div>
+  )
+}

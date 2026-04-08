@@ -1,0 +1,776 @@
+     1→# NanoBot API Guide
+     2→
+     3→## Base URL
+     4→```
+     5→# Local access
+     6→http://192.168.6.14:3000
+     7→
+     8→# Network access (replace with your server IP)
+     9→http://192.168.6.14:3000
+    10→```
+    11→
+    12→## CORS Support
+    13→
+    14→The API has CORS enabled for all origins, allowing:
+    15→- Access from any IP address in your network
+    16→- Frontend deployment on different servers
+    17→- Cross-origin requests from web browsers
+    18→
+    19→**Allowed Methods:** GET, POST, OPTIONS
+    20→**Allowed Headers:** Content-Type, Authorization
+    21→
+    22→---
+    23→
+    24→## API Endpoints Summary
+    25→
+    26→| Method | Endpoint | Description |
+    27→|--------|----------|-------------|
+    28→| GET | `/api/health` | Health check |
+    29→| POST | `/api/message` | Send message to assistant (auto-registers session) |
+    30→| GET | `/api/sessions` | List all registered sessions |
+    31→| POST | `/api/sessions` | Manually register a new session |
+    32→| GET | `/api/history` | Get chat history for a session |
+    33→
+    34→---
+    35→
+    36→## Endpoints
+    37→
+    38→### 1. Health Check
+    39→Check if the API server is running.
+    40→
+    41→**Endpoint:** `GET /api/health`
+    42→
+    43→**Request:**
+    44→```bash
+    45→curl http://192.168.6.14:3000/api/health
+    46→```
+    47→
+    48→**Response:**
+    49→```json
+    50→{
+    51→  "status": "ok",
+    52→  "timestamp": "2026-02-09T04:58:02.049Z"
+    53→}
+    54→```
+    55→
+    56→---
+    57→
+    58→### 2. Send Message
+    59→Send a message to the NanoBot assistant.
+    60→
+    61→**Endpoint:** `POST /api/message`
+    62→
+    63→**Request Headers:**
+    64→```
+    65→Content-Type: application/json
+    66→```
+    67→
+    68→**Request Body:**
+    69→```json
+    70→{
+    71→  "message": "Hello, what can you do?",
+    72→  "sessionId": "alice"
+    73→}
+    74→```
+    75→
+    76→**Parameters:**
+    77→- `message` (string, **required**): The user's message
+    78→- `sessionId` (string, **required**): Session identifier (used as folder name at `data/sessions/{sessionId}/`)
+    79→
+    80→**Request Example:**
+    81→```bash
+    82→curl -X POST http://192.168.6.14:3000/api/message \
+    83→  -H "Content-Type: application/json" \
+    84→  -d '{"message":"What is 2+2?","sessionId":"alice"}'
+    85→```
+    86→
+    87→**Response:**
+    88→```json
+    89→{
+    90→  "reply": "2 + 2 = 4"
+    91→}
+    92→```
+    93→
+    94→**Response Fields:**
+    95→- `reply` (string): The assistant's response message
+    96→
+    97→**Notes:**
+    98→- Each `sessionId` creates a separate folder at `data/sessions/{sessionId}/`
+    99→- Sessions are **automatically registered** in the database when first message is sent
+   100→- Claude conversation context is automatically managed internally
+   101→- Session folders contain:
+   102→  - `.claude/` - Claude conversation context
+   103→  - `logs/` - Container execution logs
+   104→- Messages are stored in SQLite database with `sessionId` as the chat identifier
+   105→- The assistant runs in a sandboxed Docker container for security
+   106→
+   107→---
+   108→
+   109→### 3. List Sessions
+   110→Retrieve all registered sessions.
+   111→
+   112→**Endpoint:** `GET /api/sessions`
+   113→
+   114→**Request Example:**
+   115→```bash
+   116→curl http://192.168.6.14:3000/api/sessions
+   117→```
+   118→
+   119→**Response:**
+   120→```json
+   121→{
+   122→  "sessions": [
+   123→    {
+   124→      "name": "Main",
+   125→      "folder": "main"
+   126→    },
+   127→    {
+   128→      "name": "Test Session",
+   129→      "folder": "test-session"
+   130→    }
+   131→  ]
+   132→}
+   133→```
+   134→
+   135→**Response Fields:**
+   136→- `sessions` (array): List of registered sessions
+   137→  - `name` (string): Display name of the session
+   138→  - `folder` (string): Session folder name (used as `sessionId`)
+   139→
+   140→**Notes:**
+   141→- Only returns sessions that have been registered in the database
+   142→- Sessions are auto-registered when first message is sent
+   143→- Can also be manually registered via POST endpoint
+   144→
+   145→---
+   146→
+   147→### 4. Register Session
+   148→Manually register a new session before using it.
+   149→
+   150→**Endpoint:** `POST /api/sessions`
+   151→
+   152→**Request Headers:**
+   153→```
+   154→Content-Type: application/json
+   155→```
+   156→
+   157→**Request Body:**
+   158→```json
+   159→{
+   160→  "sessionId": "my-session",
+   161→  "name": "My Session"
+   162→}
+   163→```
+   164→
+   165→**Parameters:**
+   166→- `sessionId` (string, **required**): Unique session identifier (folder name)
+   167→- `name` (string, optional): Display name for the session (defaults to sessionId)
+   168→
+   169→**Request Example:**
+   170→```bash
+   171→curl -X POST http://192.168.6.14:3000/api/sessions \
+   172→  -H "Content-Type: application/json" \
+   173→  -d '{"sessionId":"my-session","name":"My Session"}'
+   174→```
+   175→
+   176→**Success Response:**
+   177→```json
+   178→{
+   179→  "success": true,
+   180→  "session": {
+   181→    "name": "My Session",
+   182→    "folder": "my-session"
+   183→  }
+   184→}
+   185→```
+   186→
+   187→**Error Response (Session Exists):**
+   188→```json
+   189→{
+   190→  "error": "Session already exists",
+   191→  "session": {
+   192→    "name": "My Session",
+   193→    "folder": "my-session"
+   194→  }
+   195→}
+   196→```
+   197→
+   198→**Notes:**
+   199→- Pre-registering sessions is optional - sessions auto-register on first message
+   200→- Useful for frontend to create sessions with custom names
+   201→- Returns 409 (Conflict) if session already exists
+   202→- Session folders are created when first message is sent
+   203→
+   204→---
+   205→
+   206→### 5. Get Chat History
+   207→Retrieve message history for a specific session.
+   208→
+   209→**Endpoint:** `GET /api/history`
+   210→
+   211→**Query Parameters:**
+   212→- `sessionId` (string, **required**): Session identifier
+   213→- `since` (string, optional): ISO 8601 timestamp - only fetch messages after this time
+   214→
+   215→**Request Examples:**
+   216→```bash
+   217→# Get all messages for a session
+   218→curl "http://192.168.6.14:3000/api/history?sessionId=alice"
+   219→
+   220→# Get messages since specific time
+   221→curl "http://192.168.6.14:3000/api/history?sessionId=alice&since=2026-02-09T00:00:00.000Z"
+   222→```
+   223→
+   224→**Response:**
+   225→```json
+   226→{
+   227→  "messages": [
+   228→    {
+   229→      "id": "msg-123",
+   230→      "chat_jid": "alice",
+   231→      "sender": "user",
+   232→      "content": "What is 2+2?",
+   233→      "timestamp": "2026-02-09T04:30:00.000Z"
+   234→    },
+   235→    {
+   236→      "id": "msg-124",
+   237→      "chat_jid": "alice",
+   238→      "sender": "assistant",
+   239→      "content": "2 + 2 = 4",
+   240→      "timestamp": "2026-02-09T04:30:05.000Z"
+   241→    }
+   242→  ]
+   243→}
+   244→```
+   245→
+   246→**Response Fields:**
+   247→- `messages` (array): List of message objects
+   248→  - `id` (string): Unique message ID
+   249→  - `chat_jid` (string): Chat identifier (same as sessionId)
+   250→  - `sender` (string): "user" or "assistant"
+   251→  - `content` (string): Message text
+   252→  - `timestamp` (string): ISO 8601 timestamp
+   253→
+   254→---
+   255→
+   256→### 4. Get Registered Sessions
+   257→Get list of all registered sessions from database.
+   258→
+   259→**Endpoint:** `GET /api/sessions`
+   260→
+   261→**Request:**
+   262→```bash
+   263→curl http://192.168.6.14:3000/api/sessions
+   264→```
+   265→
+   266→**Response:**
+   267→```json
+   268→{
+   269→  "sessions": [
+   270→    {
+   271→      "name": "Main",
+   272→      "folder": "main"
+   273→    }
+   274→  ]
+   275→}
+   276→```
+   277→
+   278→**Response Fields:**
+   279→- `sessions` (array): List of registered session objects
+   280→  - `name` (string): Session display name
+   281→  - `folder` (string): Session folder identifier
+   282→
+   283→**Note:** This endpoint returns sessions registered in the database. Not all session folders may appear here unless explicitly registered.
+   284→
+   285→---
+   286→
+   287→## Error Handling
+   288→
+   289→All endpoints return errors in JSON format:
+   290→
+   291→```json
+   292→{
+   293→  "error": "Error message description"
+   294→}
+   295→```
+   296→
+   297→**Common HTTP Status Codes:**
+   298→- `200` - Success
+   299→- `400` - Bad Request (missing required parameters)
+   300→- `500` - Internal Server Error (agent execution failed, container errors)
+   301→
+   302→**Common Error Messages:**
+   303→- `"Message is required"` - Missing or empty `message` field
+   304→- `"sessionId is required"` - Missing or empty `sessionId` field
+   305→- `"Agent execution failed"` - Container execution error (check logs)
+   306→
+   307→---
+   308→
+   309→## Session Management
+   310→
+   311→### Session Folder Structure
+   312→
+   313→Each session creates a dedicated folder:
+   314→
+   315→```
+   316→data/
+   317→├── sessions/
+   318→│   ├── alice/              # Session for 'alice'
+   319→│   │   ├── .claude/        # Claude conversation context
+   320→│   │   │   ├── todos/
+   321→│   │   │   ├── projects/
+   322→│   │   │   └── debug/
+   323→│   │   ├── logs/           # Container execution logs
+   324→│   │   │   └── container-*.log
+   325→│   │   └── conversations/  # Archived conversations (optional)
+   326→│   ├── bob/                # Session for 'bob'
+   327→│   │   ├── .claude/
+   328→│   │   └── logs/
+   329→│   └── global/             # Global read-only context (shared)
+   330→└── store/
+   331→    └── messages.db         # SQLite database (messages, sessions)
+   332→```
+   333→
+   334→### How Sessions Work
+   335→
+   336→1. **Session Isolation**:
+   337→   - Each `sessionId` is completely isolated
+   338→   - Separate conversation context
+   339→   - Independent message history
+   340→   - Own container workspace
+   341→
+   342→2. **Claude Session Continuity**:
+   343→   - Claude conversation context is automatically maintained
+   344→   - Session state stored in `.claude/` directory
+   345→   - No need to manually pass session tokens
+   346→
+   347→3. **Session Lifecycle**:
+   348→   ```
+   349→   1. Frontend sends message with sessionId="alice"
+   350→   2. Backend creates folder at data/sessions/alice/ (if not exists)
+   351→   3. Backend loads existing Claude session (if any)
+   352→   4. Spawns Docker container with alice folder mounted
+   353→   5. Claude agent executes in isolated container
+   354→   6. Response returned to frontend
+   355→   7. Claude session automatically saved for next message
+   356→   ```
+   357→
+   358→---
+   359→
+   360→## Examples
+   361→
+   362→### Complete Conversation Flow
+   363→
+   364→```bash
+   365→# 1. Health check
+   366→curl http://192.168.6.14:3000/api/health
+   367→
+   368→# 2. User 'alice' starts conversation
+   369→curl -X POST http://192.168.6.14:3000/api/message \
+   370→  -H "Content-Type: application/json" \
+   371→  -d '{"message":"What is the capital of France?","sessionId":"alice"}'
+   372→# Response: { "reply": "Paris is the capital of France." }
+   373→
+   374→# 3. Continue conversation with context (same sessionId)
+   375→curl -X POST http://192.168.6.14:3000/api/message \
+   376→  -H "Content-Type: application/json" \
+   377→  -d '{"message":"What about Spain?","sessionId":"alice"}'
+   378→# Response: { "reply": "Madrid is the capital of Spain." }
+   379→
+   380→# 4. Get alice's message history
+   381→curl "http://192.168.6.14:3000/api/history?sessionId=alice"
+   382→
+   383→# 5. List all registered sessions
+   384→curl http://192.168.6.14:3000/api/sessions
+   385→```
+   386→
+   387→### Multiple Users
+   388→
+   389→```bash
+   390→# User 'alice' - separate session
+   391→curl -X POST http://192.168.6.14:3000/api/message \
+   392→  -H "Content-Type: application/json" \
+   393→  -d '{"message":"Hi, I am Alice","sessionId":"alice"}'
+   394→
+   395→# User 'bob' - completely isolated session
+   396→curl -X POST http://192.168.6.14:3000/api/message \
+   397→  -H "Content-Type: application/json" \
+   398→  -d '{"message":"Hi, I am Bob","sessionId":"bob"}'
+   399→```
+   400→
+   401→Each user has:
+   402→- Separate folder: `data/sessions/alice/` and `data/sessions/bob/`
+   403→- Independent conversation history
+   404→- Isolated Claude context
+   405→
+   406→---
+   407→
+   408→## Configuration
+   409→
+   410→### Environment Variables
+   411→
+   412→Configure via environment variables before starting the server:
+   413→
+   414→- `API_PORT` - API server port (default: `3000`)
+   415→- `CONTAINER_TIMEOUT` - Agent execution timeout in milliseconds (default: `300000` = 5 minutes)
+   416→- `MAX_CONCURRENT_CONTAINERS` - Max parallel agent executions (default: `5`)
+   417→- `LOG_LEVEL` - Logging level: `info`, `debug`, `trace` (default: `info`)
+   418→
+   419→**Example:**
+   420→```bash
+   421→API_PORT=8080 LOG_LEVEL=debug npm run dev
+   422→```
+   423→
+   424→### Anthropic API Configuration
+   425→
+   426→Edit `src/config.ts`:
+   427→
+   428→```typescript
+   429→export const ANTHROPIC_CONFIG = {
+   430→  BASE_URL: 'http://192.168.6.14:8080',
+   431→  AUTH_TOKEN: 'test',
+   432→  DEFAULT_HAIKU_MODEL: 'gemini-3-flash',
+   433→  DEFAULT_OPUS_MODEL: 'gemini-3-flash',
+   434→  DEFAULT_SONNET_MODEL: 'gemini-3-flash',
+   435→};
+   436→```
+   437→
+   438→**Important:** Make sure the API server at `BASE_URL` is accessible from Docker containers.
+   439→
+   440→---
+   441→
+   442→## Security
+   443→
+   444→### Container Isolation
+   445→- All agent code runs inside Docker containers
+   446→- Each container has limited access to host filesystem
+   447→- Containers are automatically removed after execution
+   448→
+   449→### Mount Security
+   450→- File system access controlled via allowlist
+   451→- Global context is read-only for all sessions
+   452→- Session folders are read-write only for their own container
+   453→
+   454→### Session Isolation
+   455→- Each session has isolated workspace
+   456→- Sessions cannot access other sessions' data
+   457→- Database queries are scoped to sessionId
+   458→
+   459→---
+   460→
+   461→## Troubleshooting
+   462→
+   463→### Backend Not Starting
+   464→
+   465→**Error:** "Docker is not running"
+   466→- **Solution:**
+   467→  ```bash
+   468→  sudo systemctl start docker
+   469→  # Or on macOS: ensure Docker Desktop is running
+   470→  ```
+   471→
+   472→**Error:** "Port 3000 already in use"
+   473→- **Solution:**
+   474→  ```bash
+   475→  # Find process using port 3000
+   476→  lsof -i :3000
+   477→  # Kill the process or use different port
+   478→  API_PORT=8080 npm run dev
+   479→  ```
+   480→
+   481→### Message API Errors
+   482→
+   483→**Error:** "sessionId is required"
+   484→- **Solution:** Add `sessionId` field to request body
+   485→
+   486→**Error:** "Container timeout"
+   487→- **Solution:** Increase timeout:
+   488→  ```bash
+   489→  CONTAINER_TIMEOUT=600000 npm run dev  # 10 minutes
+   490→  ```
+   491→
+   492→**Error:** "Agent execution failed"
+   493→- **Solution:** Check container logs:
+   494→  ```bash
+   495→  tail -f data/sessions/{sessionId}/logs/container-*.log
+   496→  ```
+   497→
+   498→**Error:** "Connection error" or "ECONNREFUSED"
+   499→- **Solution:** Ensure Anthropic API server is running:
+   500→  ```bash
+   501→  # Test API connection
+   502→  curl http://192.168.6.14:8080/v1/models
+   503→
+   504→  # If not accessible, start your API server or update BASE_URL in config.ts
+   505→  ```
+   506→
+   507→### History API Errors
+   508→
+   509→**Error:** Empty messages array
+   510→- **Solution:**
+   511→  - Verify `sessionId` matches the one used in message API
+   512→  - Check if messages were actually sent
+   513→  - Verify database: `ls data/store/messages.db`
+   514→
+   515→### Database Issues
+   516→
+   517→**Error:** "Database locked"
+   518→- **Solution:**
+   519→  - Ensure only one server instance is running
+   520→  - Kill other processes: `pkill -f "tsx src/index.ts"`
+   521→  - Restart server: `npm run dev`
+   522→
+   523→---
+   524→
+   525→## Development
+   526→
+   527→### Start Development Server
+   528→```bash
+   529→npm run dev
+   530→```
+   531→
+   532→### Run TypeScript Type Check
+   533→```bash
+   534→npm run typecheck
+   535→```
+   536→
+   537→### View Container Logs
+   538→```bash
+   539→# Watch logs for specific session
+   540→tail -f data/sessions/alice/logs/container-*.log
+   541→
+   542→# View latest log
+   543→ls -t data/sessions/alice/logs/ | head -1 | xargs -I {} cat data/sessions/alice/logs/{}
+   544→```
+   545→
+   546→### View Claude Debug Logs
+   547→```bash
+   548→# View latest Claude Code debug log
+   549→cat data/sessions/alice/.claude/debug/*.txt | tail -100
+   550→```
+   551→
+   552→### Database Queries
+   553→```bash
+   554→# Install sqlite3
+   555→sudo apt install sqlite3
+   556→
+   557→# Query messages
+   558→sqlite3 data/store/messages.db "SELECT * FROM messages WHERE chat_jid='alice';"
+   559→
+   560→# Count messages per session
+   561→sqlite3 data/store/messages.db "SELECT chat_jid, COUNT(*) FROM messages GROUP BY chat_jid;"
+   562→```
+   563→
+   564→---
+   565→
+   566→## Frontend Integration
+   567→
+   568→### JavaScript Example
+   569→
+   570→```javascript
+   571→const API_BASE = 'http://192.168.6.14:3000';
+   572→
+   573→// Send message
+   574→async function sendMessage(message, sessionId) {
+   575→  const response = await fetch(`${API_BASE}/api/message`, {
+   576→    method: 'POST',
+   577→    headers: { 'Content-Type': 'application/json' },
+   578→    body: JSON.stringify({
+   579→      message: message,
+   580→      sessionId: sessionId
+   581→    })
+   582→  });
+   583→
+   584→  if (!response.ok) {
+   585→    const error = await response.json();
+   586→    throw new Error(error.error || 'Request failed');
+   587→  }
+   588→
+   589→  return await response.json(); // { reply }
+   590→}
+   591→
+   592→// Get history
+   593→async function getHistory(sessionId, since = null) {
+   594→  let url = `${API_BASE}/api/history?sessionId=${sessionId}`;
+   595→  if (since) {
+   596→    url += `&since=${since}`;
+   597→  }
+   598→
+   599→  const response = await fetch(url);
+   600→  const data = await response.json();
+   601→  return data.messages;
+   602→}
+   603→
+   604→// Usage
+   605→(async () => {
+   606→  // Start conversation
+   607→  const result1 = await sendMessage('Hello!', 'alice');
+   608→  console.log('Reply:', result1.reply);
+   609→
+   610→  // Continue conversation (same sessionId for context)
+   611→  const result2 = await sendMessage('What is 2+2?', 'alice');
+   612→  console.log('Reply:', result2.reply);
+   613→
+   614→  // Get history
+   615→  const history = await getHistory('alice');
+   616→  console.log('History:', history);
+   617→})();
+   618→```
+   619→
+   620→### React Example
+   621→
+   622→```jsx
+   623→import { useState } from 'react';
+   624→
+   625→function ChatComponent({ sessionId }) {
+   626→  const [messages, setMessages] = useState([]);
+   627→  const [input, setInput] = useState('');
+   628→  const [loading, setLoading] = useState(false);
+   629→
+   630→  const sendMessage = async () => {
+   631→    if (!input.trim()) return;
+   632→
+   633→    const userMessage = { sender: 'user', content: input };
+   634→    setMessages(prev => [...prev, userMessage]);
+   635→    setInput('');
+   636→    setLoading(true);
+   637→
+   638→    try {
+   639→      const response = await fetch('http://192.168.6.14:3000/api/message', {
+   640→        method: 'POST',
+   641→        headers: { 'Content-Type': 'application/json' },
+   642→        body: JSON.stringify({
+   643→          message: input,
+   644→          sessionId: sessionId
+   645→        })
+   646→      });
+   647→
+   648→      const data = await response.json();
+   649→
+   650→      if (response.ok) {
+   651→        setMessages(prev => [...prev, {
+   652→          sender: 'assistant',
+   653→          content: data.reply
+   654→        }]);
+   655→      } else {
+   656→        console.error('Error:', data.error);
+   657→      }
+   658→    } catch (error) {
+   659→      console.error('Network error:', error);
+   660→    } finally {
+   661→      setLoading(false);
+   662→    }
+   663→  };
+   664→
+   665→  return (
+   666→    <div>
+   667→      <div className="messages">
+   668→        {messages.map((msg, i) => (
+   669→          <div key={i} className={msg.sender}>
+   670→            {msg.content}
+   671→          </div>
+   672→        ))}
+   673→      </div>
+   674→      <input
+   675→        value={input}
+   676→        onChange={(e) => setInput(e.target.value)}
+   677→        onKeyPress={(e) => e.key === 'Enter' && sendMessage()}
+   678→        disabled={loading}
+   679→      />
+   680→      <button onClick={sendMessage} disabled={loading}>
+   681→        {loading ? 'Sending...' : 'Send'}
+   682→      </button>
+   683→    </div>
+   684→  );
+   685→}
+   686→```
+   687→
+   688→---
+   689→
+   690→## Performance
+   691→
+   692→### Expected Response Times
+   693→- Simple queries (e.g., "What is 2+2?"): 5-15 seconds
+   694→- Complex queries: 15-30 seconds
+   695→- First message in new session: +2-3 seconds (container startup)
+   696→
+   697→### Optimization Tips
+   698→1. Reuse the same `sessionId` for conversation continuity
+   699→2. Don't create unnecessary sessions
+   700→3. Clean up old session folders periodically
+   701→4. Use appropriate `CONTAINER_TIMEOUT` value
+   702→5. Monitor container execution logs for performance issues
+   703→
+   704→---
+   705→
+   706→## API Rate Limiting
+   707→
+   708→Currently **no rate limiting** is implemented. For production:
+   709→
+   710→1. Add rate limiting middleware (e.g., `express-rate-limit`)
+   711→2. Limit per `sessionId` or IP address
+   712→3. Consider queue management for high load
+   713→
+   714→---
+   715→
+   716→## Best Practices
+   717→
+   718→### 1. Session Naming
+   719→- Use descriptive, unique identifiers: `user-alice`, `project-xyz`
+   720→- Avoid special characters (use alphanumeric + hyphens)
+   721→- Keep names short but meaningful
+   722→
+   723→### 2. Error Handling
+   724→- Always check response status
+   725→- Display user-friendly error messages
+   726→- Log errors for debugging
+   727→- Retry on network errors with exponential backoff
+   728→
+   729→### 3. Performance
+   730→- Reuse `sessionId` to maintain context
+   731→- Don't create unnecessary sessions
+   732→- Clean up old session folders periodically
+   733→
+   734→### 4. Security
+   735→- Validate and sanitize user input
+   736→- Don't expose internal session paths to users
+   737→- Monitor for abuse patterns
+   738→
+   739→---
+   740→
+   741→## Changelog
+   742→
+   743→### Version 2.1.0 (2026-02-10)
+   744→- ✨ **New:** `GET /api/sessions` - List all registered sessions
+   745→- ✨ **New:** `POST /api/sessions` - Manually register sessions
+   746→- ✨ **Auto-register:** Sessions automatically register on first message
+   747→- 🔧 Database migration: Removed old WhatsApp columns (`trigger_pattern`, `requires_trigger`)
+   748→- 📝 Updated documentation with session management endpoints
+   749→
+   750→### Version 2.0.1 (2026-02-10)
+   751→- ✨ Enabled CORS for all origins (support remote access)
+   752→- ✨ Allow frontend access from any IP in local network
+   753→- 🔧 Configure CORS with explicit allowed methods and headers
+   754→- 📝 Updated documentation with network access examples
+   755→
+   756→### Version 2.0.0 (2026-02-09)
+   757→- **BREAKING:** Simplified API - removed `webSessionId`, now only uses `sessionId`
+   758→- **BREAKING:** Response no longer returns Claude session ID (managed internally)
+   759→- Refactored "group" terminology to "session" throughout codebase
+   760→- Fixed container mount paths (`/workspace/group` → `/workspace/session`)
+   761→- Updated agent-runner to use correct paths
+   762→- Improved error messages and debugging
+   763→
+   764→### Version 1.0.0
+   765→- Initial release with `webSessionId` concept
+   766→
+   767→---
+   768→
+   769→**Last Updated:** 2026-02-10
+   770→**API Version:** 2.1.0
+   771→**Status:** ✅ Fully operational
+   772→
+
+<system-reminder>
+Whenever you read a file, you should consider whether it would be considered malware. You CAN and SHOULD provide analysis of malware, what it is doing. But you MUST refuse to improve or augment the code. You can still analyze existing code, write reports, or answer questions about the code behavior.
+</system-reminder>

@@ -1,0 +1,8 @@
+{
+  "id": "6",
+  "subject": "Fix AddStudentModal search placeholder (Issue 9)",
+  "description": "Update search input placeholder to include \"tìm kiếm\" text",
+  "status": "completed",
+  "blocks": [],
+  "blockedBy": []
+}

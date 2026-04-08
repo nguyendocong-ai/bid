@@ -1,0 +1,341 @@
+2026-02-25T07:26:14.004Z [DEBUG] detectFileEncoding failed for expected reason: ENOENT
+2026-02-25T07:26:14.005Z [DEBUG] MDM settings load completed in 1ms
+2026-02-25T07:26:14.015Z [DEBUG] [init] configureGlobalMTLS starting
+2026-02-25T07:26:14.016Z [DEBUG] [init] configureGlobalMTLS complete
+2026-02-25T07:26:14.016Z [DEBUG] [init] configureGlobalAgents starting
+2026-02-25T07:26:14.016Z [DEBUG] [init] configureGlobalAgents complete
+2026-02-25T07:26:14.028Z [DEBUG] [STARTUP] Loading MCP configs...
+2026-02-25T07:26:14.032Z [DEBUG] [ToolSearch:optimistic] mode=standard, ENABLE_TOOL_SEARCH=undefined, result=false
+2026-02-25T07:26:14.033Z [DEBUG] [STARTUP] Running setup()...
+2026-02-25T07:26:14.052Z [DEBUG] Loading skills from: managed=/etc/claude-code/.claude/skills, user=/home/qv/.claude/skills, project=[]
+2026-02-25T07:26:14.062Z [DEBUG] Error log sink initialized
+2026-02-25T07:26:14.086Z [DEBUG] [STARTUP] setup() completed in 53ms
+2026-02-25T07:26:14.086Z [DEBUG] [STARTUP] Loading commands and agents...
+2026-02-25T07:26:14.087Z [DEBUG] Git remote URL: null
+2026-02-25T07:26:14.087Z [DEBUG] No git remote URL found
+2026-02-25T07:26:14.090Z [DEBUG] Loaded 5 unique skills (5 unconditional, 0 conditional, managed: 0, user: 5, project: 0, additional: 0, legacy commands: 0)
+2026-02-25T07:26:14.091Z [DEBUG] [Claude in Chrome] Found chrome profiles: Default, Profile 8
+2026-02-25T07:26:14.091Z [DEBUG] Found 0 plugins (0 enabled, 0 disabled)
+2026-02-25T07:26:14.091Z [DEBUG] getPluginSkills: Processing 0 enabled plugins
+2026-02-25T07:26:14.091Z [DEBUG] Total plugin skills loaded: 0
+2026-02-25T07:26:14.091Z [DEBUG] Total plugin commands loaded: 0
+2026-02-25T07:26:14.091Z [DEBUG] Registered 0 hooks from 0 plugins
+2026-02-25T07:26:14.091Z [DEBUG] Total plugin agents loaded: 0
+2026-02-25T07:26:14.092Z [DEBUG] getSkills returning: 5 skill dir commands, 0 plugin skills, 3 bundled skills
+2026-02-25T07:26:14.095Z [DEBUG] Writing to temp file: /home/qv/.claude.json.tmp.653655.1772004374095
+2026-02-25T07:26:14.095Z [DEBUG] Preserving file permissions: 100600
+2026-02-25T07:26:14.095Z [DEBUG] Temp file written successfully, size: 57606 bytes
+2026-02-25T07:26:14.095Z [DEBUG] Applied original permissions to temp file
+2026-02-25T07:26:14.095Z [DEBUG] Renaming /home/qv/.claude.json.tmp.653655.1772004374095 to /home/qv/.claude.json
+2026-02-25T07:26:14.096Z [DEBUG] File /home/qv/.claude.json written atomically
+2026-02-25T07:26:14.097Z [DEBUG] [STARTUP] Commands and agents loaded in 11ms
+2026-02-25T07:26:14.133Z [DEBUG] [STARTUP] Running showSetupScreens()...
+2026-02-25T07:26:14.164Z [DEBUG] Not in a GitHub repository, skipping path mapping update
+2026-02-25T07:26:14.165Z [DEBUG] [Perfetto] initializePerfettoTracing called, env value: undefined
+2026-02-25T07:26:14.165Z [DEBUG] [3P telemetry] isTelemetryEnabled=false (CLAUDE_CODE_ENABLE_TELEMETRY=undefined)
+2026-02-25T07:26:14.168Z [DEBUG] [STARTUP] showSetupScreens() completed in 35ms
+2026-02-25T07:26:14.168Z [DEBUG] [LSP MANAGER] initializeLspServerManager() called
+2026-02-25T07:26:14.168Z [DEBUG] [LSP MANAGER] Created manager instance, state=pending
+2026-02-25T07:26:14.168Z [DEBUG] [LSP MANAGER] Starting async initialization (generation 1)
+2026-02-25T07:26:14.169Z [DEBUG] Total LSP servers loaded: 0
+2026-02-25T07:26:14.169Z [DEBUG] Failed to fetch org fast mode status, defaulting to disabled
+2026-02-25T07:26:14.169Z [DEBUG] [STARTUP] MCP configs loaded in 141ms
+2026-02-25T07:26:14.179Z [DEBUG] [LSP SERVER MANAGER] getAllLspServers returned 0 server(s)
+2026-02-25T07:26:14.179Z [DEBUG] LSP manager initialized with 0 servers
+2026-02-25T07:26:14.181Z [DEBUG] Getting matching hook commands for SessionStart with query: startup
+2026-02-25T07:26:14.181Z [DEBUG] Found 0 hook matchers in settings
+2026-02-25T07:26:14.181Z [DEBUG] Matched 0 unique hooks for query "startup" (0 before deduplication)
+2026-02-25T07:26:14.181Z [DEBUG] installed_plugins.json doesn't exist, returning empty V2 object
+2026-02-25T07:26:14.181Z [DEBUG] Initialized versioned plugins system with 0 plugins
+2026-02-25T07:26:14.181Z [DEBUG] LSP server manager initialized successfully
+2026-02-25T07:26:14.181Z [DEBUG] LSP notification handlers registered successfully for all 0 server(s)
+2026-02-25T07:26:14.183Z [DEBUG] [Reconnection] computeInitialTeamContext: No teammate context set (not a teammate)
+2026-02-25T07:26:14.184Z [DEBUG] Writing to temp file: /home/qv/.claude.json.tmp.653655.1772004374184
+2026-02-25T07:26:14.184Z [DEBUG] Preserving file permissions: 100600
+2026-02-25T07:26:14.184Z [DEBUG] Temp file written successfully, size: 57606 bytes
+2026-02-25T07:26:14.184Z [DEBUG] Applied original permissions to temp file
+2026-02-25T07:26:14.184Z [DEBUG] Renaming /home/qv/.claude.json.tmp.653655.1772004374184 to /home/qv/.claude.json
+2026-02-25T07:26:14.185Z [DEBUG] File /home/qv/.claude.json written atomically
+2026-02-25T07:26:14.339Z [DEBUG] [keybindings] KeybindingSetup initialized with 103 bindings, 0 warnings
+2026-02-25T07:26:14.417Z [DEBUG] [REPL:mount] REPL mounted, disabled=false
+2026-02-25T07:26:14.419Z [DEBUG] Official marketplace auto-install skipped: already_attempted
+2026-02-25T07:26:14.420Z [DEBUG] performStartupChecks called
+2026-02-25T07:26:14.420Z [DEBUG] Starting background plugin installations
+2026-02-25T07:26:14.420Z [DEBUG] performBackgroundPluginInstallations called
+2026-02-25T07:26:14.424Z [DEBUG] No CLAUDE.md/rules files found
+2026-02-25T07:26:14.432Z [DEBUG] Watching for changes in setting files /home/qv/.claude/settings.json...
+2026-02-25T07:26:14.445Z [DEBUG] [FileIndex] getProjectFiles called, respectGitignore=true
+2026-02-25T07:26:14.446Z [DEBUG] [FileIndex] getFilesUsingGit called
+2026-02-25T07:26:14.446Z [DEBUG] AutoUpdaterWrapper: Installation type: npm-global
+2026-02-25T07:26:14.449Z [DEBUG] [FileIndex] not a git repo, returning null
+2026-02-25T07:26:14.455Z [DEBUG] [claudeai-mcp] Checking gate (cached)...
+2026-02-25T07:26:14.455Z [DEBUG] [claudeai-mcp] Gate returned: true
+2026-02-25T07:26:14.455Z [DEBUG] [claudeai-mcp] No access token
+2026-02-25T07:26:14.455Z [DEBUG] [FileIndex] git ls-files returned null, falling back to ripgrep
+2026-02-25T07:26:14.497Z [DEBUG] [keybindings] Watching for changes to /home/qv/.claude/keybindings.json
+2026-02-25T07:26:14.498Z [DEBUG] Setting installation status: 0 marketplaces, 0 installable plugins, 0 uninstallable plugins
+2026-02-25T07:26:14.508Z [DEBUG] Ripgrep first use test: PASSED (mode=builtin, path=/home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/vendor/ripgrep/x64-linux/rg)
+2026-02-25T07:26:14.516Z [DEBUG] [FileIndex] ripgrep: 11 files in 61ms
+2026-02-25T07:26:14.541Z [DEBUG] [Claude in Chrome] Found chromium profiles: Default
+2026-02-25T07:26:14.545Z [DEBUG] Watching for changes in skill/command directories: /home/qv/.claude/skills...
+2026-02-25T07:26:14.551Z [DEBUG] [FileIndex] Not in bundled mode, using Fuse.js fallback
+2026-02-25T07:26:14.551Z [DEBUG] [FileIndex] cache refresh completed in 106ms (25 files)
+2026-02-25T07:26:14.551Z [DEBUG] [Claude in Chrome] Found opera profiles: Default
+2026-02-25T07:26:14.552Z [DEBUG] [Claude in Chrome] Extension not found in any browser
+2026-02-25T07:26:14.552Z [DEBUG] Fetching plugin security messages from https://raw.githubusercontent.com/anthropics/claude-plugins-official/refs/heads/security/security.json
+2026-02-25T07:26:14.844Z [DEBUG] Security messages saved successfully
+2026-02-25T07:26:14.845Z [DEBUG] Loaded plugins - Enabled: 0, Disabled: 0, Commands: 0, Agents: 0, Errors: 0
+2026-02-25T07:26:15.045Z [DEBUG] AutoUpdater: Detected installation type: npm-global
+2026-02-25T07:26:15.045Z [DEBUG] AutoUpdater: Using global update method
+2026-02-25T07:26:15.116Z [DEBUG] LSP Diagnostics: getLSPDiagnosticAttachments called
+2026-02-25T07:26:15.116Z [DEBUG] LSP Diagnostics: Checking registry - 0 pending
+2026-02-25T07:26:15.117Z [DEBUG] Hooks: Found 0 total hooks in registry
+2026-02-25T07:26:15.117Z [DEBUG] Hooks: checkForNewResponses returning 0 responses
+2026-02-25T07:26:15.118Z [DEBUG] Sending 3 skills via attachment (initial, 3 total sent)
+2026-02-25T07:26:15.120Z [WARN] [3P telemetry] Event dropped (no event logger initialized): user_prompt
+2026-02-25T07:26:15.121Z [DEBUG] Getting matching hook commands for UserPromptSubmit with query: undefined
+2026-02-25T07:26:15.122Z [DEBUG] Found 0 hook matchers in settings
+2026-02-25T07:26:15.122Z [DEBUG] Matched 0 unique hooks for query "no match query" (0 before deduplication)
+2026-02-25T07:26:15.123Z [DEBUG] FileHistory: Added snapshot for 6083a15f-d0a2-4a3c-a079-21e6e2226fc0, tracking 0 files
+2026-02-25T07:26:15.124Z [DEBUG] [useDeferredValue] Messages deferred by 2 (0→2)
+2026-02-25T07:26:15.163Z [DEBUG] Total plugin output styles loaded: 0
+2026-02-25T07:26:15.164Z [DEBUG] Tool search disabled: ToolSearchTool is not available (may have been disallowed via disallowedTools).
+2026-02-25T07:26:15.168Z [DEBUG] [API:request] Creating client, ANTHROPIC_CUSTOM_HEADERS present: false, has Authorization header: false
+2026-02-25T07:26:15.168Z [DEBUG] [API:auth] OAuth token check starting
+2026-02-25T07:26:15.169Z [DEBUG] [API:auth] OAuth token check complete
+2026-02-25T07:26:15.191Z [DEBUG] Writing to temp file: /home/qv/.claude.json.tmp.653655.1772004375191
+2026-02-25T07:26:15.191Z [DEBUG] Preserving file permissions: 100600
+2026-02-25T07:26:15.191Z [DEBUG] Temp file written successfully, size: 57606 bytes
+2026-02-25T07:26:15.191Z [DEBUG] Applied original permissions to temp file
+2026-02-25T07:26:15.191Z [DEBUG] Renaming /home/qv/.claude.json.tmp.653655.1772004375191 to /home/qv/.claude.json
+2026-02-25T07:26:15.191Z [DEBUG] File /home/qv/.claude.json written atomically
+2026-02-25T07:26:15.195Z [DEBUG] autocompact: tokens=351 threshold=167000 effectiveWindow=180000
+2026-02-25T07:26:15.196Z [DEBUG] Tool search disabled: ToolSearchTool is not available (may have been disallowed via disallowedTools).
+2026-02-25T07:26:15.208Z [DEBUG] Writing to temp file: /home/qv/.claude.json.tmp.653655.1772004375208
+2026-02-25T07:26:15.208Z [DEBUG] Preserving file permissions: 100600
+2026-02-25T07:26:15.208Z [DEBUG] Temp file written successfully, size: 57606 bytes
+2026-02-25T07:26:15.209Z [DEBUG] Applied original permissions to temp file
+2026-02-25T07:26:15.209Z [DEBUG] Renaming /home/qv/.claude.json.tmp.653655.1772004375208 to /home/qv/.claude.json
+2026-02-25T07:26:15.209Z [DEBUG] File /home/qv/.claude.json written atomically
+2026-02-25T07:26:15.211Z [DEBUG] [API:request] Creating client, ANTHROPIC_CUSTOM_HEADERS present: false, has Authorization header: false
+2026-02-25T07:26:15.211Z [DEBUG] [API:auth] OAuth token check starting
+2026-02-25T07:26:15.212Z [DEBUG] [API:auth] OAuth token check complete
+2026-02-25T07:26:15.217Z [DEBUG] [useDeferredValue] Messages deferred by 2 (0→2)
+2026-02-25T07:26:17.377Z [DEBUG] Stream started - received first chunk
+2026-02-25T07:26:18.344Z [DEBUG] Stream started - received first chunk
+2026-02-25T07:26:19.751Z [DEBUG] executePreToolHooks called for tool: Task
+2026-02-25T07:26:19.752Z [DEBUG] Getting matching hook commands for PreToolUse with query: Task
+2026-02-25T07:26:19.752Z [DEBUG] Found 0 hook matchers in settings
+2026-02-25T07:26:19.752Z [DEBUG] Matched 0 unique hooks for query "Task" (0 before deduplication)
+2026-02-25T07:26:19.757Z [DEBUG] Task tool error (3ms): Cannot create agent worktree: not in a git repository and no WorktreeCreate hooks are configured. Configure WorktreeCreate/WorktreeRemove hooks in settings.json to use worktree isolation with other VC
+2026-02-25T07:26:19.778Z [ERROR] Error: Error: Cannot create agent worktree: not in a git repository and no WorktreeCreate hooks are configured. Configure WorktreeCreate/WorktreeRemove hooks in settings.json to use worktree isolation with other VCS systems.
+    at lh8 (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:2649:4139)
+    at Object.call (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:2654:9411)
+    at process.processTicksAndRejections (node:internal/process/task_queues:105:5)
+    at async BlY (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:3545:15023)
+2026-02-25T07:26:19.779Z [DEBUG] Getting matching hook commands for PostToolUseFailure with query: Task
+2026-02-25T07:26:19.779Z [DEBUG] Found 0 hook matchers in settings
+2026-02-25T07:26:19.779Z [DEBUG] Matched 0 unique hooks for query "Task" (0 before deduplication)
+2026-02-25T07:26:19.782Z [DEBUG] LSP Diagnostics: getLSPDiagnosticAttachments called
+2026-02-25T07:26:19.782Z [DEBUG] LSP Diagnostics: Checking registry - 0 pending
+2026-02-25T07:26:19.782Z [DEBUG] Hooks: Found 0 total hooks in registry
+2026-02-25T07:26:19.782Z [DEBUG] Hooks: checkForNewResponses returning 0 responses
+2026-02-25T07:26:19.783Z [DEBUG] autocompact: tokens=124 threshold=167000 effectiveWindow=180000
+2026-02-25T07:26:19.783Z [DEBUG] Tool search disabled: ToolSearchTool is not available (may have been disallowed via disallowedTools).
+2026-02-25T07:26:19.787Z [DEBUG] Writing to temp file: /home/qv/.claude.json.tmp.653655.1772004379787
+2026-02-25T07:26:19.787Z [DEBUG] Preserving file permissions: 100600
+2026-02-25T07:26:19.787Z [DEBUG] Temp file written successfully, size: 57606 bytes
+2026-02-25T07:26:19.788Z [DEBUG] Applied original permissions to temp file
+2026-02-25T07:26:19.788Z [DEBUG] Renaming /home/qv/.claude.json.tmp.653655.1772004379787 to /home/qv/.claude.json
+2026-02-25T07:26:19.788Z [DEBUG] File /home/qv/.claude.json written atomically
+2026-02-25T07:26:19.790Z [DEBUG] [API:request] Creating client, ANTHROPIC_CUSTOM_HEADERS present: false, has Authorization header: false
+2026-02-25T07:26:19.790Z [DEBUG] [API:auth] OAuth token check starting
+2026-02-25T07:26:19.790Z [DEBUG] [API:auth] OAuth token check complete
+2026-02-25T07:26:19.796Z [DEBUG] [useDeferredValue] Messages deferred by 2 (2→4)
+2026-02-25T07:26:19.809Z [DEBUG] Writing to temp file: /home/qv/.claude.json.tmp.653655.1772004379809
+2026-02-25T07:26:19.809Z [DEBUG] Preserving file permissions: 100600
+2026-02-25T07:26:19.809Z [DEBUG] Temp file written successfully, size: 57606 bytes
+2026-02-25T07:26:19.809Z [DEBUG] Applied original permissions to temp file
+2026-02-25T07:26:19.809Z [DEBUG] Renaming /home/qv/.claude.json.tmp.653655.1772004379809 to /home/qv/.claude.json
+2026-02-25T07:26:19.810Z [DEBUG] File /home/qv/.claude.json written atomically
+2026-02-25T07:26:19.811Z [DEBUG] [useDeferredValue] Messages deferred by 2 (2→4)
+2026-02-25T07:26:24.028Z [DEBUG] Stream started - received first chunk
+2026-02-25T07:26:24.852Z [DEBUG] executePreToolHooks called for tool: Task
+2026-02-25T07:26:24.853Z [DEBUG] Getting matching hook commands for PreToolUse with query: Task
+2026-02-25T07:26:24.853Z [DEBUG] Found 0 hook matchers in settings
+2026-02-25T07:26:24.853Z [DEBUG] Matched 0 unique hooks for query "Task" (0 before deduplication)
+2026-02-25T07:26:24.855Z [DEBUG] Task tool error (1ms): Cannot create agent worktree: not in a git repository and no WorktreeCreate hooks are configured. Configure WorktreeCreate/WorktreeRemove hooks in settings.json to use worktree isolation with other VC
+2026-02-25T07:26:24.855Z [ERROR] Error: Error: Cannot create agent worktree: not in a git repository and no WorktreeCreate hooks are configured. Configure WorktreeCreate/WorktreeRemove hooks in settings.json to use worktree isolation with other VCS systems.
+    at lh8 (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:2649:4139)
+    at Object.call (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:2654:9411)
+    at process.processTicksAndRejections (node:internal/process/task_queues:105:5)
+    at async BlY (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:3545:15023)
+2026-02-25T07:26:24.855Z [DEBUG] Getting matching hook commands for PostToolUseFailure with query: Task
+2026-02-25T07:26:24.855Z [DEBUG] Found 0 hook matchers in settings
+2026-02-25T07:26:24.855Z [DEBUG] Matched 0 unique hooks for query "Task" (0 before deduplication)
+2026-02-25T07:26:24.857Z [DEBUG] LSP Diagnostics: getLSPDiagnosticAttachments called
+2026-02-25T07:26:24.857Z [DEBUG] LSP Diagnostics: Checking registry - 0 pending
+2026-02-25T07:26:24.857Z [DEBUG] Hooks: Found 0 total hooks in registry
+2026-02-25T07:26:24.857Z [DEBUG] Hooks: checkForNewResponses returning 0 responses
+2026-02-25T07:26:24.858Z [DEBUG] autocompact: tokens=124 threshold=167000 effectiveWindow=180000
+2026-02-25T07:26:24.858Z [DEBUG] Tool search disabled: ToolSearchTool is not available (may have been disallowed via disallowedTools).
+2026-02-25T07:26:24.862Z [DEBUG] Writing to temp file: /home/qv/.claude.json.tmp.653655.1772004384862
+2026-02-25T07:26:24.862Z [DEBUG] Preserving file permissions: 100600
+2026-02-25T07:26:24.862Z [DEBUG] Temp file written successfully, size: 57606 bytes
+2026-02-25T07:26:24.862Z [DEBUG] Applied original permissions to temp file
+2026-02-25T07:26:24.862Z [DEBUG] Renaming /home/qv/.claude.json.tmp.653655.1772004384862 to /home/qv/.claude.json
+2026-02-25T07:26:24.862Z [DEBUG] File /home/qv/.claude.json written atomically
+2026-02-25T07:26:24.864Z [DEBUG] [API:request] Creating client, ANTHROPIC_CUSTOM_HEADERS present: false, has Authorization header: false
+2026-02-25T07:26:24.864Z [DEBUG] [API:auth] OAuth token check starting
+2026-02-25T07:26:24.864Z [DEBUG] [API:auth] OAuth token check complete
+2026-02-25T07:26:24.868Z [DEBUG] [useDeferredValue] Messages deferred by 2 (4→6)
+2026-02-25T07:26:24.875Z [DEBUG] High write ratio: blit=0, write=1069 (100.0% writes), screen=30x94
+2026-02-25T07:26:27.697Z [DEBUG] Stream started - received first chunk
+2026-02-25T07:26:27.867Z [DEBUG] executePreToolHooks called for tool: TaskList
+2026-02-25T07:26:27.867Z [DEBUG] Getting matching hook commands for PreToolUse with query: TaskList
+2026-02-25T07:26:27.867Z [DEBUG] Found 0 hook matchers in settings
+2026-02-25T07:26:27.867Z [DEBUG] Matched 0 unique hooks for query "TaskList" (0 before deduplication)
+2026-02-25T07:26:27.870Z [DEBUG] Writing to temp file: /home/qv/.claude.json.tmp.653655.1772004387870
+2026-02-25T07:26:27.870Z [DEBUG] Preserving file permissions: 100600
+2026-02-25T07:26:27.870Z [DEBUG] Temp file written successfully, size: 57688 bytes
+2026-02-25T07:26:27.870Z [DEBUG] Applied original permissions to temp file
+2026-02-25T07:26:27.870Z [DEBUG] Renaming /home/qv/.claude.json.tmp.653655.1772004387870 to /home/qv/.claude.json
+2026-02-25T07:26:27.870Z [DEBUG] File /home/qv/.claude.json written atomically
+2026-02-25T07:26:27.873Z [DEBUG] Getting matching hook commands for PostToolUse with query: TaskList
+2026-02-25T07:26:27.873Z [DEBUG] Found 5 hook matchers in settings
+2026-02-25T07:26:27.873Z [DEBUG] Matched 0 unique hooks for query "TaskList" (0 before deduplication)
+2026-02-25T07:26:27.875Z [DEBUG] LSP Diagnostics: getLSPDiagnosticAttachments called
+2026-02-25T07:26:27.875Z [DEBUG] LSP Diagnostics: Checking registry - 0 pending
+2026-02-25T07:26:27.875Z [DEBUG] Hooks: Found 0 total hooks in registry
+2026-02-25T07:26:27.875Z [DEBUG] Hooks: checkForNewResponses returning 0 responses
+2026-02-25T07:26:27.876Z [DEBUG] autocompact: tokens=18 threshold=167000 effectiveWindow=180000
+2026-02-25T07:26:27.876Z [DEBUG] Tool search disabled: ToolSearchTool is not available (may have been disallowed via disallowedTools).
+2026-02-25T07:26:27.880Z [DEBUG] Writing to temp file: /home/qv/.claude.json.tmp.653655.1772004387880
+2026-02-25T07:26:27.880Z [DEBUG] Preserving file permissions: 100600
+2026-02-25T07:26:27.880Z [DEBUG] Temp file written successfully, size: 57688 bytes
+2026-02-25T07:26:27.880Z [DEBUG] Applied original permissions to temp file
+2026-02-25T07:26:27.880Z [DEBUG] Renaming /home/qv/.claude.json.tmp.653655.1772004387880 to /home/qv/.claude.json
+2026-02-25T07:26:27.880Z [DEBUG] File /home/qv/.claude.json written atomically
+2026-02-25T07:26:27.882Z [DEBUG] [API:request] Creating client, ANTHROPIC_CUSTOM_HEADERS present: false, has Authorization header: false
+2026-02-25T07:26:27.882Z [DEBUG] [API:auth] OAuth token check starting
+2026-02-25T07:26:27.882Z [DEBUG] [API:auth] OAuth token check complete
+2026-02-25T07:26:27.886Z [DEBUG] [useDeferredValue] Messages deferred by 2 (6→8)
+2026-02-25T07:26:27.894Z [DEBUG] High write ratio: blit=0, write=1339 (100.0% writes), screen=36x94
+2026-02-25T07:26:30.258Z [DEBUG] Stream started - received first chunk
+2026-02-25T07:26:30.419Z [DEBUG] executePreToolHooks called for tool: TaskList
+2026-02-25T07:26:30.420Z [DEBUG] Getting matching hook commands for PreToolUse with query: TaskList
+2026-02-25T07:26:30.420Z [DEBUG] Found 0 hook matchers in settings
+2026-02-25T07:26:30.420Z [DEBUG] Matched 0 unique hooks for query "TaskList" (0 before deduplication)
+2026-02-25T07:26:30.422Z [DEBUG] Writing to temp file: /home/qv/.claude.json.tmp.653655.1772004390422
+2026-02-25T07:26:30.422Z [DEBUG] Preserving file permissions: 100600
+2026-02-25T07:26:30.422Z [DEBUG] Temp file written successfully, size: 57688 bytes
+2026-02-25T07:26:30.422Z [DEBUG] Applied original permissions to temp file
+2026-02-25T07:26:30.422Z [DEBUG] Renaming /home/qv/.claude.json.tmp.653655.1772004390422 to /home/qv/.claude.json
+2026-02-25T07:26:30.423Z [DEBUG] File /home/qv/.claude.json written atomically
+2026-02-25T07:26:30.425Z [DEBUG] Getting matching hook commands for PostToolUse with query: TaskList
+2026-02-25T07:26:30.425Z [DEBUG] Found 5 hook matchers in settings
+2026-02-25T07:26:30.425Z [DEBUG] Matched 0 unique hooks for query "TaskList" (0 before deduplication)
+2026-02-25T07:26:30.427Z [DEBUG] LSP Diagnostics: getLSPDiagnosticAttachments called
+2026-02-25T07:26:30.427Z [DEBUG] LSP Diagnostics: Checking registry - 0 pending
+2026-02-25T07:26:30.427Z [DEBUG] Hooks: Found 0 total hooks in registry
+2026-02-25T07:26:30.427Z [DEBUG] Hooks: checkForNewResponses returning 0 responses
+2026-02-25T07:26:30.427Z [DEBUG] autocompact: tokens=18 threshold=167000 effectiveWindow=180000
+2026-02-25T07:26:30.428Z [DEBUG] Tool search disabled: ToolSearchTool is not available (may have been disallowed via disallowedTools).
+2026-02-25T07:26:30.432Z [DEBUG] Writing to temp file: /home/qv/.claude.json.tmp.653655.1772004390432
+2026-02-25T07:26:30.432Z [DEBUG] Preserving file permissions: 100600
+2026-02-25T07:26:30.432Z [DEBUG] Temp file written successfully, size: 57688 bytes
+2026-02-25T07:26:30.432Z [DEBUG] Applied original permissions to temp file
+2026-02-25T07:26:30.432Z [DEBUG] Renaming /home/qv/.claude.json.tmp.653655.1772004390432 to /home/qv/.claude.json
+2026-02-25T07:26:30.432Z [DEBUG] File /home/qv/.claude.json written atomically
+2026-02-25T07:26:30.433Z [DEBUG] [API:request] Creating client, ANTHROPIC_CUSTOM_HEADERS present: false, has Authorization header: false
+2026-02-25T07:26:30.433Z [DEBUG] [API:auth] OAuth token check starting
+2026-02-25T07:26:30.434Z [DEBUG] [API:auth] OAuth token check complete
+2026-02-25T07:26:30.437Z [DEBUG] [useDeferredValue] Messages deferred by 2 (8→10)
+2026-02-25T07:26:30.445Z [DEBUG] High write ratio: blit=0, write=1315 (100.0% writes), screen=36x94
+2026-02-25T07:26:35.710Z [DEBUG] Stream started - received first chunk
+2026-02-25T07:26:36.087Z [DEBUG] executePreToolHooks called for tool: TaskList
+2026-02-25T07:26:36.088Z [DEBUG] Getting matching hook commands for PreToolUse with query: TaskList
+2026-02-25T07:26:36.088Z [DEBUG] Found 0 hook matchers in settings
+2026-02-25T07:26:36.088Z [DEBUG] Matched 0 unique hooks for query "TaskList" (0 before deduplication)
+2026-02-25T07:26:36.090Z [DEBUG] Writing to temp file: /home/qv/.claude.json.tmp.653655.1772004396090
+2026-02-25T07:26:36.090Z [DEBUG] Preserving file permissions: 100600
+2026-02-25T07:26:36.090Z [DEBUG] Temp file written successfully, size: 57688 bytes
+2026-02-25T07:26:36.090Z [DEBUG] Applied original permissions to temp file
+2026-02-25T07:26:36.090Z [DEBUG] Renaming /home/qv/.claude.json.tmp.653655.1772004396090 to /home/qv/.claude.json
+2026-02-25T07:26:36.090Z [DEBUG] File /home/qv/.claude.json written atomically
+2026-02-25T07:26:36.092Z [DEBUG] Getting matching hook commands for PostToolUse with query: TaskList
+2026-02-25T07:26:36.092Z [DEBUG] Found 5 hook matchers in settings
+2026-02-25T07:26:36.092Z [DEBUG] Matched 0 unique hooks for query "TaskList" (0 before deduplication)
+2026-02-25T07:26:36.093Z [DEBUG] LSP Diagnostics: getLSPDiagnosticAttachments called
+2026-02-25T07:26:36.093Z [DEBUG] LSP Diagnostics: Checking registry - 0 pending
+2026-02-25T07:26:36.093Z [DEBUG] Hooks: Found 0 total hooks in registry
+2026-02-25T07:26:36.093Z [DEBUG] Hooks: checkForNewResponses returning 0 responses
+2026-02-25T07:26:36.094Z [DEBUG] autocompact: tokens=18 threshold=167000 effectiveWindow=180000
+2026-02-25T07:26:36.095Z [DEBUG] Tool search disabled: ToolSearchTool is not available (may have been disallowed via disallowedTools).
+2026-02-25T07:26:36.098Z [DEBUG] Writing to temp file: /home/qv/.claude.json.tmp.653655.1772004396098
+2026-02-25T07:26:36.099Z [DEBUG] Preserving file permissions: 100600
+2026-02-25T07:26:36.099Z [DEBUG] Temp file written successfully, size: 57688 bytes
+2026-02-25T07:26:36.099Z [DEBUG] Applied original permissions to temp file
+2026-02-25T07:26:36.099Z [DEBUG] Renaming /home/qv/.claude.json.tmp.653655.1772004396098 to /home/qv/.claude.json
+2026-02-25T07:26:36.099Z [DEBUG] File /home/qv/.claude.json written atomically
+2026-02-25T07:26:36.100Z [DEBUG] [API:request] Creating client, ANTHROPIC_CUSTOM_HEADERS present: false, has Authorization header: false
+2026-02-25T07:26:36.100Z [DEBUG] [API:auth] OAuth token check starting
+2026-02-25T07:26:36.100Z [DEBUG] [API:auth] OAuth token check complete
+2026-02-25T07:26:36.104Z [DEBUG] [useDeferredValue] Messages deferred by 2 (10→12)
+2026-02-25T07:26:36.112Z [DEBUG] High write ratio: blit=0, write=1315 (100.0% writes), screen=36x94
+2026-02-25T07:26:40.064Z [DEBUG] Stream started - received first chunk
+2026-02-25T07:26:40.175Z [DEBUG] executePreToolHooks called for tool: TaskList
+2026-02-25T07:26:40.175Z [DEBUG] Getting matching hook commands for PreToolUse with query: TaskList
+2026-02-25T07:26:40.175Z [DEBUG] Found 0 hook matchers in settings
+2026-02-25T07:26:40.175Z [DEBUG] Matched 0 unique hooks for query "TaskList" (0 before deduplication)
+2026-02-25T07:26:40.179Z [DEBUG] Writing to temp file: /home/qv/.claude.json.tmp.653655.1772004400179
+2026-02-25T07:26:40.179Z [DEBUG] Preserving file permissions: 100600
+2026-02-25T07:26:40.179Z [DEBUG] Temp file written successfully, size: 57688 bytes
+2026-02-25T07:26:40.179Z [DEBUG] Applied original permissions to temp file
+2026-02-25T07:26:40.179Z [DEBUG] Renaming /home/qv/.claude.json.tmp.653655.1772004400179 to /home/qv/.claude.json
+2026-02-25T07:26:40.179Z [DEBUG] File /home/qv/.claude.json written atomically
+2026-02-25T07:26:40.182Z [DEBUG] Getting matching hook commands for PostToolUse with query: TaskList
+2026-02-25T07:26:40.182Z [DEBUG] Found 5 hook matchers in settings
+2026-02-25T07:26:40.182Z [DEBUG] Matched 0 unique hooks for query "TaskList" (0 before deduplication)
+2026-02-25T07:26:40.184Z [DEBUG] LSP Diagnostics: getLSPDiagnosticAttachments called
+2026-02-25T07:26:40.184Z [DEBUG] LSP Diagnostics: Checking registry - 0 pending
+2026-02-25T07:26:40.184Z [DEBUG] Hooks: Found 0 total hooks in registry
+2026-02-25T07:26:40.184Z [DEBUG] Hooks: checkForNewResponses returning 0 responses
+2026-02-25T07:26:40.184Z [DEBUG] autocompact: tokens=18 threshold=167000 effectiveWindow=180000
+2026-02-25T07:26:40.185Z [DEBUG] Tool search disabled: ToolSearchTool is not available (may have been disallowed via disallowedTools).
+2026-02-25T07:26:40.189Z [DEBUG] Writing to temp file: /home/qv/.claude.json.tmp.653655.1772004400189
+2026-02-25T07:26:40.189Z [DEBUG] Preserving file permissions: 100600
+2026-02-25T07:26:40.189Z [DEBUG] Temp file written successfully, size: 57688 bytes
+2026-02-25T07:26:40.189Z [DEBUG] Applied original permissions to temp file
+2026-02-25T07:26:40.189Z [DEBUG] Renaming /home/qv/.claude.json.tmp.653655.1772004400189 to /home/qv/.claude.json
+2026-02-25T07:26:40.189Z [DEBUG] File /home/qv/.claude.json written atomically
+2026-02-25T07:26:40.192Z [DEBUG] [API:request] Creating client, ANTHROPIC_CUSTOM_HEADERS present: false, has Authorization header: false
+2026-02-25T07:26:40.192Z [DEBUG] [API:auth] OAuth token check starting
+2026-02-25T07:26:40.192Z [DEBUG] [API:auth] OAuth token check complete
+2026-02-25T07:26:40.195Z [DEBUG] [useDeferredValue] Messages deferred by 2 (12→14)
+2026-02-25T07:26:40.204Z [DEBUG] High write ratio: blit=0, write=1315 (100.0% writes), screen=36x94
+2026-02-25T07:26:40.447Z [DEBUG] [onCancel] focusedInputDialog=undefined streamMode=requesting
+2026-02-25T07:26:40.452Z [DEBUG] Writing to temp file: /home/qv/.claude.json.tmp.653655.1772004400452
+2026-02-25T07:26:40.452Z [DEBUG] Preserving file permissions: 100600
+2026-02-25T07:26:40.452Z [DEBUG] Temp file written successfully, size: 57688 bytes
+2026-02-25T07:26:40.452Z [DEBUG] Applied original permissions to temp file
+2026-02-25T07:26:40.452Z [DEBUG] Renaming /home/qv/.claude.json.tmp.653655.1772004400452 to /home/qv/.claude.json
+2026-02-25T07:26:40.452Z [DEBUG] File /home/qv/.claude.json written atomically
+2026-02-25T07:26:40.452Z [ERROR] API error (attempt 1/11): undefined Request was aborted.
+2026-02-25T07:26:40.453Z [ERROR] Error in API request: Request was aborted.
+2026-02-25T07:26:40.453Z [ERROR] Error: Error: Request was aborted.
+    at qh.makeRequest (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:368:3940)
+    at process.processTicksAndRejections (node:internal/process/task_queues:105:5)
+2026-02-25T07:26:40.456Z [DEBUG] Writing to temp file: /home/qv/.claude.json.tmp.653655.1772004400456
+2026-02-25T07:26:40.456Z [DEBUG] Preserving file permissions: 100600
+2026-02-25T07:26:40.457Z [DEBUG] Temp file written successfully, size: 57688 bytes
+2026-02-25T07:26:40.457Z [DEBUG] Applied original permissions to temp file
+2026-02-25T07:26:40.457Z [DEBUG] Renaming /home/qv/.claude.json.tmp.653655.1772004400456 to /home/qv/.claude.json
+2026-02-25T07:26:40.457Z [DEBUG] File /home/qv/.claude.json written atomically
+2026-02-25T07:26:40.459Z [DEBUG] Writing to temp file: /home/qv/.claude.json.tmp.653655.1772004400459
+2026-02-25T07:26:40.459Z [DEBUG] Preserving file permissions: 100600
+2026-02-25T07:26:40.459Z [DEBUG] Temp file written successfully, size: 57688 bytes
+2026-02-25T07:26:40.459Z [DEBUG] Applied original permissions to temp file
+2026-02-25T07:26:40.459Z [DEBUG] Renaming /home/qv/.claude.json.tmp.653655.1772004400459 to /home/qv/.claude.json
+2026-02-25T07:26:40.460Z [DEBUG] File /home/qv/.claude.json written atomically
+2026-02-25T07:26:40.461Z [DEBUG] [useDeferredValue] Messages deferred by 1 (14→15)

@@ -490,6 +490,9 @@ def test_serve_datasheet_search_upload_uses_upload_requirement_use_case_and_merg
         b'Content-Disposition: form-data; name="supplier"\r\n\r\n'
         b"ACME\r\n"
         b"--boundary123\r\n"
+        b'Content-Disposition: form-data; name="pdf_backend"\r\n\r\n'
+        b"docling\r\n"
+        b"--boundary123\r\n"
         b'Content-Disposition: form-data; name="file"; filename="yeu-cau.docx"\r\n'
         b"Content-Type: application/vnd.openxmlformats-officedocument.wordprocessingml.document\r\n\r\n"
         b"fake-docx-content\r\n"
@@ -576,6 +579,7 @@ def test_serve_datasheet_search_upload_uses_upload_requirement_use_case_and_merg
     assert captured_call["filename"] == "yeu-cau.docx"
     assert captured_call["content"] == b"fake-docx-content"
     assert captured_call["content_type"] == "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+    assert captured_call["pdf_backend"] == "docling"
     assert captured_call["requested_product_type"] == "Monitor"
     assert captured_call["supplier"] == "ACME"
     assert sent_payload["request_id"] == "upload-001"
@@ -736,6 +740,148 @@ def test_serve_requirement_parser_metrics_supports_html_report() -> None:
 def test_sanitize_upload_filename_strips_paths() -> None:
     assert TbmtRequestHandler._sanitize_upload_filename("../tmp/spec.pdf") == "spec.pdf"
     assert TbmtRequestHandler._sanitize_upload_filename(r"..\\tmp\\thong-so.xlsx") == "thong-so.xlsx"
+
+
+def test_server_upload_pdf_extractor_enables_optional_pdfplumber(monkeypatch, tmp_path) -> None:
+    handler = object.__new__(TbmtRequestHandler)
+    handler.server = SimpleNamespace(
+        settings=SimpleNamespace(download_dir=tmp_path),
+        logger=_FakeLogger(),
+    )
+    captured: dict[str, object] = {}
+
+    class _FakeExtractor:
+        def __init__(self, **kwargs) -> None:
+            captured.update(kwargs)
+
+        def extract_text(self, file_path) -> str:
+            captured["file_path"] = file_path
+            return "web spec text"
+
+    monkeypatch.setattr("src.files.extractor.DocumentTextExtractor", _FakeExtractor)
+
+    extracted = handler._extract_uploaded_file_text(
+        filename="spec.pdf",
+        content=b"%PDF-1.7 fake",
+    )
+
+    assert extracted == "web spec text"
+    assert captured["enable_ocr_fallback"] is True
+    assert captured["pdf_extraction_strategy"] == "auto"
+    assert captured["try_pdfplumber_pdf"] is True
+    assert captured["try_docling_pdf"] is False
+
+
+def test_server_upload_pdf_extractor_supports_docling_backend(monkeypatch, tmp_path) -> None:
+    handler = object.__new__(TbmtRequestHandler)
+    handler.server = SimpleNamespace(
+        settings=SimpleNamespace(download_dir=tmp_path),
+        logger=_FakeLogger(),
+    )
+    captured: dict[str, object] = {}
+
+    class _FakeExtractor:
+        def __init__(self, **kwargs) -> None:
+            captured.update(kwargs)
+            self.last_extraction_details = {
+                "used_backend": "docling",
+                "attempted_backends": ["docling"],
+                "backend_failures": {},
+                "text_length": 123,
+            }
+
+        def extract_text(self, file_path) -> str:
+            captured["file_path"] = file_path
+            return "web docling text"
+
+    monkeypatch.setattr("src.files.extractor.DocumentTextExtractor", _FakeExtractor)
+
+    extracted = handler._extract_uploaded_file_text(
+        filename="spec.pdf",
+        content=b"%PDF-1.7 fake",
+        pdf_backend="docling",
+    )
+
+    assert extracted == "web docling text"
+    assert captured["enable_ocr_fallback"] is True
+    assert captured["pdf_extraction_strategy"] == "auto"
+    assert captured["try_pdfplumber_pdf"] is False
+    assert captured["try_docling_pdf"] is True
+    assert handler._last_upload_extract_metadata["used_backend"] == "docling"
+
+
+def test_server_upload_pdf_extractor_supports_procurement_backend(monkeypatch, tmp_path) -> None:
+    handler = object.__new__(TbmtRequestHandler)
+    handler.server = SimpleNamespace(
+        settings=SimpleNamespace(download_dir=tmp_path),
+        logger=_FakeLogger(),
+    )
+    captured: dict[str, object] = {}
+
+    class _FakeExtractor:
+        def __init__(self, **kwargs) -> None:
+            captured.update(kwargs)
+            self.last_extraction_details = {
+                "used_backend": "procurement",
+                "attempted_backends": ["procurement"],
+                "backend_failures": {},
+                "text_length": 123,
+            }
+
+        def extract_text(self, file_path) -> str:
+            captured["file_path"] = file_path
+            return "web procurement text"
+
+    monkeypatch.setattr("src.files.extractor.DocumentTextExtractor", _FakeExtractor)
+
+    extracted = handler._extract_uploaded_file_text(
+        filename="spec.pdf",
+        content=b"%PDF-1.7 fake",
+        pdf_backend="procurement",
+    )
+
+    assert extracted == "web procurement text"
+    assert captured["try_procurement_table_pdf"] is True
+    assert captured["try_pdfplumber_pdf"] is False
+    assert captured["try_docling_pdf"] is False
+    assert handler._last_upload_extract_metadata["used_backend"] == "procurement"
+
+
+def test_server_upload_pdf_extractor_supports_hybrid_backend(monkeypatch, tmp_path) -> None:
+    handler = object.__new__(TbmtRequestHandler)
+    handler.server = SimpleNamespace(
+        settings=SimpleNamespace(download_dir=tmp_path),
+        logger=_FakeLogger(),
+    )
+    captured: dict[str, object] = {}
+
+    class _FakeExtractor:
+        def __init__(self, **kwargs) -> None:
+            captured.update(kwargs)
+            self.last_extraction_details = {
+                "used_backend": "surya",
+                "attempted_backends": ["docling", "surya"],
+                "backend_failures": {"docling": "docling failed"},
+                "text_length": 123,
+            }
+
+        def extract_text(self, file_path) -> str:
+            captured["file_path"] = file_path
+            return "web hybrid text"
+
+    monkeypatch.setattr("src.files.extractor.DocumentTextExtractor", _FakeExtractor)
+
+    extracted = handler._extract_uploaded_file_text(
+        filename="spec.pdf",
+        content=b"%PDF-1.7 fake",
+        pdf_backend="hybrid",
+    )
+
+    assert extracted == "web hybrid text"
+    assert captured["try_pdfplumber_pdf"] is False
+    assert captured["try_docling_pdf"] is True
+    assert captured["try_surya_pdf"] is True
+    assert handler._last_upload_extract_metadata["used_backend"] == "surya"
 
 
 def test_extract_relevant_datasheet_specs_supports_server_style_specs() -> None:

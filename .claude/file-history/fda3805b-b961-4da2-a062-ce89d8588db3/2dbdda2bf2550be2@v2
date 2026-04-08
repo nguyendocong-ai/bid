@@ -1,0 +1,100 @@
+# Bước 5 — BA Kiểm tra Code
+
+BA chạy thử ứng dụng và xác nhận code đúng với nghiệp vụ đã duyệt.
+
+---
+
+## Người thực hiện
+
+BA — chạy thử trực tiếp trên giao diện, không cần đọc code.
+
+---
+
+## Cách BA kiểm tra
+
+### Chuẩn bị
+```
+1. Chạy ứng dụng trên local
+2. Mở mocks/auth.mock.ts
+3. Kiểm tra lần lượt từng role bằng cách đổi giá trị role trong file đó
+```
+
+### Checklist kiểm tra theo từng role
+
+Với mỗi role, BA đi qua từng màn hình trong phase4-compose.md và kiểm tra:
+
+```
+Hiển thị dữ liệu
+- [ ] Dữ liệu hiển thị đúng, không bị thiếu field
+- [ ] Dữ liệu được lọc đúng theo role (Teacher không thấy data của Student)
+- [ ] Phân trang, sắp xếp, tìm kiếm hoạt động đúng (nếu có)
+
+Tương tác
+- [ ] Các button, action hoạt động đúng chức năng
+- [ ] Sau khi thêm/sửa/xóa: dữ liệu cập nhật ngay trên màn hình
+- [ ] Luồng điều hướng giữa màn hình đúng với mô tả
+
+Giao diện
+- [ ] Loading state xuất hiện khi đang tải
+- [ ] Empty state xuất hiện khi không có dữ liệu
+- [ ] Form validation hiện lỗi đúng vị trí
+- [ ] Thông báo toast xuất hiện sau khi thực hiện action
+
+Phân quyền
+- [ ] Role không có quyền không thấy màn hình / button đó
+- [ ] Truy cập thẳng URL không có quyền → bị chặn
+```
+
+---
+
+## Ghi nhận kết quả
+
+### Nếu tất cả đều pass
+
+```
+Ghi vào cuối phase4-compose.md của role đó:
+  ---
+  BA Check: [Tên BA] — [Ngày] — PASS
+```
+
+Chuyển sang bước 2 cho module tiếp theo.
+
+### Nếu có vấn đề
+
+Tạo file change request theo mẫu trong bước 6.
+Không sửa trực tiếp vào code — ghi rõ yêu cầu để AI xử lý.
+
+---
+
+## Phân loại vấn đề khi check
+
+```
+Loại 1 — Sai so với phase file đã duyệt
+  AI code không đúng spec
+  → Tạo change request, AI sửa lại
+  → Không cần BA review lại phase file
+
+Loại 2 — Phase file đúng nhưng nghiệp vụ cần thay đổi
+  BA phát hiện spec cần điều chỉnh
+  → Sửa phase file trước
+  → Sau đó tạo change request
+  → AI code lại theo phase file mới
+
+Loại 3 — Lỗi kỹ thuật (crash, hiển thị sai, ...)
+  → Tạo change request mô tả lỗi
+  → AI fix
+```
+
+---
+
+## Kết quả bước này
+
+```
+Nếu pass:
+  ✓ Module hoàn thành
+  ✓ Chuyển sang module tiếp theo (quay lại bước 2)
+
+Nếu có change request:
+  ✓ Danh sách vấn đề đã được ghi rõ
+  ✓ Chuyển sang bước 6
+```

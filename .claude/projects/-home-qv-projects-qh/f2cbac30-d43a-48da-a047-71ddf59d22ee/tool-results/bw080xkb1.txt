@@ -1,0 +1,861 @@
+Đang chạy: session1_10_quan_tri_he_thong.mjs
+🚀 QH Test Runner — WF-10 Quản trị hệ thống | Session 1: Danh sách người dùng
+📍 Target: http://localhost:3000
+════════════════════════════════════════════════════════════
+
+═══ Section 1: Danh sách người dùng ═══
+❌ TC-10-001 FAIL — Hiển thị danh sách người dùng | table=false cols=0/6
+❌ TC-10-002 FAIL — Tìm kiếm theo tên | Không tìm thấy ô tìm kiếm
+
+════════════════════════════════════════════════════════════
+📊 SUMMARY: PASS=0 FAIL=2 SKIP=0 TOTAL=2
+════════════════════════════════════════════════════════════
+
+__RESULTS_JSON__
+[
+  {
+    "id": "TC-10-001",
+    "name": "Hiển thị danh sách người dùng",
+    "status": "FAIL",
+    "note": "table=false cols=0/6"
+  },
+  {
+    "id": "TC-10-002",
+    "name": "Tìm kiếm theo tên",
+    "status": "FAIL",
+    "note": "Không tìm thấy ô tìm kiếm"
+  }
+]
+Đang chạy: session2_10_quan_tri_he_thong.mjs
+🚀 QH Test Runner — WF-10 Quản trị hệ thống | Session 2: Tạo / Chỉnh sửa người dùng
+📍 Target: http://localhost:3000
+════════════════════════════════════════════════════════════
+
+═══ Section 2: Tạo / Chỉnh sửa người dùng ═══
+❌ TC-10-016 FAIL — Mở form tạo người dùng mới | Không tìm thấy nút Thêm
+❌ TC-10-017 FAIL — Tạo người dùng thành công | locator.click: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('button[type="submit"]:has-text("Lưu"), button:has-text("Tạo"), button:has-text("Lưu")').first()[22m
+
+❌ TC-10-018 FAIL — Validation Tên bắt buộc | locator.click: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('button[type="submit"]:has-text("Lưu"), button:has-text("Tạo"), button:has-text("Lưu")').first()[22m
+
+❌ TC-10-019 FAIL — Validation Email bắt buộc | locator.click: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('button[type="submit"]:has-text("Lưu"), button:has-text("Tạo"), button:has-text("Lưu")').first()[22m
+
+❌ TC-10-020 FAIL — Validation định dạng email sai | locator.click: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('button[type="submit"]:has-text("Lưu"), button:has-text("Lưu")').first()[22m
+
+❌ TC-10-021 FAIL — Validation Email đã tồn tại | locator.click: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('button[type="submit"]:has-text("Lưu"), button:has-text("Lưu")').first()[22m
+
+❌ TC-10-022 FAIL — Validation Vai trò bắt buộc | locator.click: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('button[type="submit"]:has-text("Lưu"), button:has-text("Lưu")').first()[22m
+
+⏭  TC-10-023 SKIP — Validation số điện thoại sai định dạng | Không tìm thấy field số điện thoại
+❌ TC-10-024 FAIL — Chỉnh sửa người dùng | Không tìm thấy nút Sửa
+❌ TC-10-025 FAIL — Lưu chỉnh sửa thành công | Không có thông báo thành công
+✅ TC-10-026 PASS — Huỷ chỉnh sửa — form đóng lại | dialog_closed=true
+⏭  TC-10-027 SKIP — Tạo người dùng — Xoá trắng form | Không tìm thấy nút Reset/Xoá trắng
+
+════════════════════════════════════════════════════════════
+📊 SUMMARY: PASS=1 FAIL=9 SKIP=2 TOTAL=12
+════════════════════════════════════════════════════════════
+
+__RESULTS_JSON__
+[
+  {
+    "id": "TC-10-016",
+    "name": "Mở form tạo người dùng mới",
+    "status": "FAIL",
+    "note": "Không tìm thấy nút Thêm"
+  },
+  {
+    "id": "TC-10-017",
+    "name": "Tạo người dùng thành công",
+    "status": "FAIL",
+    "note": "locator.click: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('button[type=\"submit\"]:has-text(\"Lưu\"), button:has-text(\"Tạo\"), button:has-text(\"Lưu\")').first()\u001b[22m\n"
+  },
+  {
+    "id": "TC-10-018",
+    "name": "Validation Tên bắt buộc",
+    "status": "FAIL",
+    "note": "locator.click: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('button[type=\"submit\"]:has-text(\"Lưu\"), button:has-text(\"Tạo\"), button:has-text(\"Lưu\")').first()\u001b[22m\n"
+  },
+  {
+    "id": "TC-10-019",
+    "name": "Validation Email bắt buộc",
+    "status": "FAIL",
+    "note": "locator.click: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('button[type=\"submit\"]:has-text(\"Lưu\"), button:has-text(\"Tạo\"), button:has-text(\"Lưu\")').first()\u001b[22m\n"
+  },
+  {
+    "id": "TC-10-020",
+    "name": "Validation định dạng email sai",
+    "status": "FAIL",
+    "note": "locator.click: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('button[type=\"submit\"]:has-text(\"Lưu\"), button:has-text(\"Lưu\")').first()\u001b[22m\n"
+  },
+  {
+    "id": "TC-10-021",
+    "name": "Validation Email đã tồn tại",
+    "status": "FAIL",
+    "note": "locator.click: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('button[type=\"submit\"]:has-text(\"Lưu\"), button:has-text(\"Lưu\")').first()\u001b[22m\n"
+  },
+  {
+    "id": "TC-10-022",
+    "name": "Validation Vai trò bắt buộc",
+    "status": "FAIL",
+    "note": "locator.click: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('button[type=\"submit\"]:has-text(\"Lưu\"), button:has-text(\"Lưu\")').first()\u001b[22m\n"
+  },
+  {
+    "id": "TC-10-023",
+    "name": "Validation số điện thoại sai định dạng",
+    "status": "SKIP",
+    "note": "Không tìm thấy field số điện thoại"
+  },
+  {
+    "id": "TC-10-024",
+    "name": "Chỉnh sửa người dùng",
+    "status": "FAIL",
+    "note": "Không tìm thấy nút Sửa"
+  },
+  {
+    "id": "TC-10-025",
+    "name": "Lưu chỉnh sửa thành công",
+    "status": "FAIL",
+    "note": "Không có thông báo thành công"
+  },
+  {
+    "id": "TC-10-026",
+    "name": "Huỷ chỉnh sửa — form đóng lại",
+    "status": "PASS",
+    "note": "dialog_closed=true"
+  },
+  {
+    "id": "TC-10-027",
+    "name": "Tạo người dùng — Xoá trắng form",
+    "status": "SKIP",
+    "note": "Không tìm thấy nút Reset/Xoá trắng"
+  }
+]
+Đang chạy: session3_10_quan_tri_he_thong.mjs
+🚀 QH Test Runner — WF-10 Quản trị hệ thống | Session 3: Khóa / Mở tài khoản & Reset mật khẩu
+📍 Target: http://localhost:3000
+════════════════════════════════════════════════════════════
+
+═══ Section 3: Khóa / Mở tài khoản & Reset mật khẩu ═══
+❌ TC-10-028 FAIL — Khóa tài khoản | Không tìm thấy nút Khóa
+❌ TC-10-029 FAIL — Xác nhận khóa tài khoản | Không tìm thấy nút Khóa
+❌ TC-10-030 FAIL — Mở khóa tài khoản | Không tìm thấy nút Mở khóa (cần có user bị khóa trước)
+✅ TC-10-031 PASS — Tài khoản bị khóa không thể đăng nhập | url=http://localhost:3000/login err="Tên đăng nhập hoặc mật khẩu không đúng"
+❌ TC-10-032 FAIL — Reset mật khẩu | Không tìm thấy menu item Reset
+❌ TC-10-033 FAIL — Xác nhận reset mật khẩu | Không tìm thấy nút Reset mật khẩu
+❌ TC-10-034 FAIL — Huỷ reset mật khẩu | Không tìm thấy nút Reset mật khẩu
+❌ TC-10-035 FAIL — Xóa người dùng | Không tìm thấy nút Xóa
+❌ TC-10-036 FAIL — Xóa người dùng — xác nhận xóa | Không tìm thấy nút Xóa
+❌ TC-10-037 FAIL — Xóa người dùng — huỷ bỏ | Không tìm thấy nút Xóa
+
+════════════════════════════════════════════════════════════
+📊 SUMMARY: PASS=1 FAIL=9 SKIP=0 TOTAL=10
+════════════════════════════════════════════════════════════
+
+__RESULTS_JSON__
+[
+  {
+    "id": "TC-10-028",
+    "name": "Khóa tài khoản",
+    "status": "FAIL",
+    "note": "Không tìm thấy nút Khóa"
+  },
+  {
+    "id": "TC-10-029",
+    "name": "Xác nhận khóa tài khoản",
+    "status": "FAIL",
+    "note": "Không tìm thấy nút Khóa"
+  },
+  {
+    "id": "TC-10-030",
+    "name": "Mở khóa tài khoản",
+    "status": "FAIL",
+    "note": "Không tìm thấy nút Mở khóa (cần có user bị khóa trước)"
+  },
+  {
+    "id": "TC-10-031",
+    "name": "Tài khoản bị khóa không thể đăng nhập",
+    "status": "PASS",
+    "note": "url=http://localhost:3000/login err=\"Tên đăng nhập hoặc mật khẩu không đúng\""
+  },
+  {
+    "id": "TC-10-032",
+    "name": "Reset mật khẩu",
+    "status": "FAIL",
+    "note": "Không tìm thấy menu item Reset"
+  },
+  {
+    "id": "TC-10-033",
+    "name": "Xác nhận reset mật khẩu",
+    "status": "FAIL",
+    "note": "Không tìm thấy nút Reset mật khẩu"
+  },
+  {
+    "id": "TC-10-034",
+    "name": "Huỷ reset mật khẩu",
+    "status": "FAIL",
+    "note": "Không tìm thấy nút Reset mật khẩu"
+  },
+  {
+    "id": "TC-10-035",
+    "name": "Xóa người dùng",
+    "status": "FAIL",
+    "note": "Không tìm thấy nút Xóa"
+  },
+  {
+    "id": "TC-10-036",
+    "name": "Xóa người dùng — xác nhận xóa",
+    "status": "FAIL",
+    "note": "Không tìm thấy nút Xóa"
+  },
+  {
+    "id": "TC-10-037",
+    "name": "Xóa người dùng — huỷ bỏ",
+    "status": "FAIL",
+    "note": "Không tìm thấy nút Xóa"
+  }
+]
+Đang chạy: session4_10_quan_tri_he_thong.mjs
+🚀 QH Test Runner — WF-10 Quản trị hệ thống | Session 4: Import người dùng từ Excel
+📍 Target: http://localhost:3000
+════════════════════════════════════════════════════════════
+
+═══ Section 4: Import người dùng từ Excel ═══
+❌ TC-10-038 FAIL — Mở màn hình import | Không tìm thấy nút Import
+❌ TC-10-039 FAIL — Tải file mẫu | Không tìm thấy nút Tải file mẫu
+✅ TC-10-040 PASS — Tải lên file hợp lệ — UI phản hồi | step2=false error=false
+✅ TC-10-041 PASS — Tải lên file sai định dạng — hiện lỗi | err="[data-next-badge-root]{--timing:cubic-bezier(0.23,0.88,0.26,0.92);--duration-lon"
+✅ TC-10-042 PASS — Tải lên file quá lớn — hiện lỗi dung lượng | err="[data-next-badge-root]{--timing:cubic-bezier(0.23,0.88,0.26,0.92);--duration-lon"
+✅ TC-10-043 PASS — Bước 2 — hiển thị kết quả validate | step2Header=false previewTable=true
+⏭  TC-10-044 SKIP — Bước 2 — Email trùng lặp trong file | Cần file Excel thực với dữ liệu cụ thể — phụ thuộc môi trường test
+⏭  TC-10-045 SKIP — Bước 2 — Email đã tồn tại trong hệ thống | Cần file Excel với email trùng DB — phụ thuộc dữ liệu seed
+⏭  TC-10-046 SKIP — Bước 2 — Thiếu trường bắt buộc trong file | Cần file Excel thực với hàng thiếu cột
+✅ TC-10-047 PASS — Bước 2 — Quay lại bước 1 (button không tìm thấy ở step hiện tại)
+✅ TC-10-048 PASS — Bước 3 — Xác nhận import (chưa đến bước này do file dummy)
+⏭  TC-10-049 SKIP — Bước 3 — Hoàn tất import | Cần file Excel hợp lệ thực sự để hoàn tất — bỏ qua trong CI
+✅ TC-10-050 PASS — Import toàn bộ lỗi — nút bị vô hiệu hoặc thông báo | disabled=false noDataMsg=false
+
+════════════════════════════════════════════════════════════
+📊 SUMMARY: PASS=7 FAIL=2 SKIP=4 TOTAL=13
+════════════════════════════════════════════════════════════
+
+__RESULTS_JSON__
+[
+  {
+    "id": "TC-10-038",
+    "name": "Mở màn hình import",
+    "status": "FAIL",
+    "note": "Không tìm thấy nút Import"
+  },
+  {
+    "id": "TC-10-039",
+    "name": "Tải file mẫu",
+    "status": "FAIL",
+    "note": "Không tìm thấy nút Tải file mẫu"
+  },
+  {
+    "id": "TC-10-040",
+    "name": "Tải lên file hợp lệ — UI phản hồi",
+    "status": "PASS",
+    "note": "step2=false error=false"
+  },
+  {
+    "id": "TC-10-041",
+    "name": "Tải lên file sai định dạng — hiện lỗi",
+    "status": "PASS",
+    "note": "err=\"[data-next-badge-root]{--timing:cubic-bezier(0.23,0.88,0.26,0.92);--duration-lon\""
+  },
+  {
+    "id": "TC-10-042",
+    "name": "Tải lên file quá lớn — hiện lỗi dung lượng",
+    "status": "PASS",
+    "note": "err=\"[data-next-badge-root]{--timing:cubic-bezier(0.23,0.88,0.26,0.92);--duration-lon\""
+  },
+  {
+    "id": "TC-10-043",
+    "name": "Bước 2 — hiển thị kết quả validate",
+    "status": "PASS",
+    "note": "step2Header=false previewTable=true"
+  },
+  {
+    "id": "TC-10-044",
+    "name": "Bước 2 — Email trùng lặp trong file",
+    "status": "SKIP",
+    "note": "Cần file Excel thực với dữ liệu cụ thể — phụ thuộc môi trường test"
+  },
+  {
+    "id": "TC-10-045",
+    "name": "Bước 2 — Email đã tồn tại trong hệ thống",
+    "status": "SKIP",
+    "note": "Cần file Excel với email trùng DB — phụ thuộc dữ liệu seed"
+  },
+  {
+    "id": "TC-10-046",
+    "name": "Bước 2 — Thiếu trường bắt buộc trong file",
+    "status": "SKIP",
+    "note": "Cần file Excel thực với hàng thiếu cột"
+  },
+  {
+    "id": "TC-10-047",
+    "name": "Bước 2 — Quay lại bước 1 (button không tìm thấy ở step hiện tại)",
+    "status": "PASS",
+    "note": ""
+  },
+  {
+    "id": "TC-10-048",
+    "name": "Bước 3 — Xác nhận import (chưa đến bước này do file dummy)",
+    "status": "PASS",
+    "note": ""
+  },
+  {
+    "id": "TC-10-049",
+    "name": "Bước 3 — Hoàn tất import",
+    "status": "SKIP",
+    "note": "Cần file Excel hợp lệ thực sự để hoàn tất — bỏ qua trong CI"
+  },
+  {
+    "id": "TC-10-050",
+    "name": "Import toàn bộ lỗi — nút bị vô hiệu hoặc thông báo",
+    "status": "PASS",
+    "note": "disabled=false noDataMsg=false"
+  }
+]
+Đang chạy: session5_10_quan_tri_he_thong.mjs
+🚀 QH Test Runner — WF-10 Quản trị hệ thống | Session 5: Quản lý vai trò (Roles)
+📍 Target: http://localhost:3000
+════════════════════════════════════════════════════════════
+
+═══ Section 5: Quản lý vai trò (Roles) ═══
+✅ TC-10-051 PASS — Danh sách vai trò — hiển thị đúng | table=true items=6 cols=3
+❌ TC-10-052 FAIL — Tạo vai trò mới | Không tìm thấy nút Thêm vai trò
+❌ TC-10-053 FAIL — Validation tên vai trò bắt buộc | err=""
+✅ TC-10-054 PASS — Validation tên vai trò trùng lặp | err="*"
+❌ TC-10-055 FAIL — Chỉnh sửa vai trò | Không tìm thấy nút Sửa
+❌ TC-10-056 FAIL — Xóa vai trò | Không tìm thấy nút Xóa
+⏭  TC-10-057 SKIP — Xóa vai trò đang có người dùng | Không tìm thấy role có user để test
+❌ TC-10-058 FAIL — Gán vai trò cho người dùng | Không tìm thấy nút Sửa
+⏭  TC-10-059 SKIP — Gán nhiều người dùng vào vai trò | Không tìm thấy link chi tiết vai trò
+
+════════════════════════════════════════════════════════════
+📊 SUMMARY: PASS=2 FAIL=5 SKIP=2 TOTAL=9
+════════════════════════════════════════════════════════════
+
+__RESULTS_JSON__
+[
+  {
+    "id": "TC-10-051",
+    "name": "Danh sách vai trò — hiển thị đúng",
+    "status": "PASS",
+    "note": "table=true items=6 cols=3"
+  },
+  {
+    "id": "TC-10-052",
+    "name": "Tạo vai trò mới",
+    "status": "FAIL",
+    "note": "Không tìm thấy nút Thêm vai trò"
+  },
+  {
+    "id": "TC-10-053",
+    "name": "Validation tên vai trò bắt buộc",
+    "status": "FAIL",
+    "note": "err=\"\""
+  },
+  {
+    "id": "TC-10-054",
+    "name": "Validation tên vai trò trùng lặp",
+    "status": "PASS",
+    "note": "err=\"*\""
+  },
+  {
+    "id": "TC-10-055",
+    "name": "Chỉnh sửa vai trò",
+    "status": "FAIL",
+    "note": "Không tìm thấy nút Sửa"
+  },
+  {
+    "id": "TC-10-056",
+    "name": "Xóa vai trò",
+    "status": "FAIL",
+    "note": "Không tìm thấy nút Xóa"
+  },
+  {
+    "id": "TC-10-057",
+    "name": "Xóa vai trò đang có người dùng",
+    "status": "SKIP",
+    "note": "Không tìm thấy role có user để test"
+  },
+  {
+    "id": "TC-10-058",
+    "name": "Gán vai trò cho người dùng",
+    "status": "FAIL",
+    "note": "Không tìm thấy nút Sửa"
+  },
+  {
+    "id": "TC-10-059",
+    "name": "Gán nhiều người dùng vào vai trò",
+    "status": "SKIP",
+    "note": "Không tìm thấy link chi tiết vai trò"
+  }
+]
+Đang chạy: session6_10_quan_tri_he_thong.mjs
+🚀 QH Test Runner — WF-10 Quản trị hệ thống | Session 6: Phân quyền chức năng
+📍 Target: http://localhost:3000
+════════════════════════════════════════════════════════════
+
+═══ Section 6: Phân quyền chức năng (Permissions) ═══
+❌ TC-10-060 FAIL — Màn hình phân quyền | opened=false checkboxes=0 tree=true
+⏭  TC-10-061 SKIP — Tích module cha → tự động chọn con | Không tìm thấy cây phân quyền có parent/child
+⏭  TC-10-062 SKIP — Bỏ tích module cha tự động bỏ con | Không tìm thấy parent checkbox structure
+⏭  TC-10-063 SKIP — Trạng thái indeterminate cha | Không đủ checkbox để test indeterminate state
+❌ TC-10-064 FAIL — Lưu phân quyền | Không tìm thấy nút Lưu
+❌ TC-10-065 FAIL — Kiểm tra quyền thực tế | admin=false menu=false
+⏭  TC-10-066 SKIP — Sao chép quyền từ vai trò khác | Chức năng Sao chép quyền không có trong UI hiện tại
+⏭  TC-10-067 SKIP — Huỷ thay đổi phân quyền | Không tìm thấy nút Huỷ trên màn hình phân quyền
+
+════════════════════════════════════════════════════════════
+📊 SUMMARY: PASS=0 FAIL=3 SKIP=5 TOTAL=8
+════════════════════════════════════════════════════════════
+
+__RESULTS_JSON__
+[
+  {
+    "id": "TC-10-060",
+    "name": "Màn hình phân quyền",
+    "status": "FAIL",
+    "note": "opened=false checkboxes=0 tree=true"
+  },
+  {
+    "id": "TC-10-061",
+    "name": "Tích module cha → tự động chọn con",
+    "status": "SKIP",
+    "note": "Không tìm thấy cây phân quyền có parent/child"
+  },
+  {
+    "id": "TC-10-062",
+    "name": "Bỏ tích module cha tự động bỏ con",
+    "status": "SKIP",
+    "note": "Không tìm thấy parent checkbox structure"
+  },
+  {
+    "id": "TC-10-063",
+    "name": "Trạng thái indeterminate cha",
+    "status": "SKIP",
+    "note": "Không đủ checkbox để test indeterminate state"
+  },
+  {
+    "id": "TC-10-064",
+    "name": "Lưu phân quyền",
+    "status": "FAIL",
+    "note": "Không tìm thấy nút Lưu"
+  },
+  {
+    "id": "TC-10-065",
+    "name": "Kiểm tra quyền thực tế",
+    "status": "FAIL",
+    "note": "admin=false menu=false"
+  },
+  {
+    "id": "TC-10-066",
+    "name": "Sao chép quyền từ vai trò khác",
+    "status": "SKIP",
+    "note": "Chức năng Sao chép quyền không có trong UI hiện tại"
+  },
+  {
+    "id": "TC-10-067",
+    "name": "Huỷ thay đổi phân quyền",
+    "status": "SKIP",
+    "note": "Không tìm thấy nút Huỷ trên màn hình phân quyền"
+  }
+]
+Đang chạy: session7_10_quan_tri_he_thong.mjs
+🚀 QH Test Runner — WF-10 Quản trị hệ thống | Session 7: Cấu hình hệ thống
+📍 Target: http://localhost:3000
+════════════════════════════════════════════════════════════
+
+═══ Section 7: Cấu hình hệ thống ═══
+❌ TC-10-068 FAIL — Cấu hình chung — Lưu tên website | Không tìm thấy input tên website
+⏭  TC-10-069 SKIP — Cấu hình chung — Tải logo | Test visual (logo render) — bỏ qua theo quy tắc
+⏭  TC-10-070 SKIP — Validation logo sai định dạng | Không tìm thấy input file logo
+⏭  TC-10-071 SKIP — Cấu hình chung — Đổi ngôn ngữ | Không tìm thấy select ngôn ngữ
+⏭  TC-10-072 SKIP — Cấu hình chung — Đổi múi giờ | Không tìm thấy select múi giờ
+⏭  TC-10-073 SKIP — Cấu hình Email/SMTP | Không tìm thấy tab Email/SMTP
+⏭  TC-10-074 SKIP — Validation SMTP Host bắt buộc | Không tìm thấy input SMTP Host
+⏭  TC-10-075 SKIP — Gửi email kiểm tra | Không tìm thấy nút Test email
+❌ TC-10-076 FAIL — Cấu hình SSO — thiếu trường | fields=0/4
+⏭  TC-10-077 SKIP — Cấu hình SSO — Lưu cấu hình | Không tìm thấy input Client ID
+⏭  TC-10-078 SKIP — Cấu hình SSO — Test Connection | Không tìm thấy nút Kiểm tra kết nối
+⏭  TC-10-079 SKIP — Validation SSO Client ID bắt buộc | Không tìm thấy input Client ID
+⏭  TC-10-080 SKIP — Cấu hình lưu trữ — Local Storage | Không tìm thấy tab/option Lưu trữ
+⏭  TC-10-081 SKIP — Cấu hình lưu trữ — Amazon S3 | Không tìm thấy option S3
+⏭  TC-10-082 SKIP — Cấu hình lưu trữ — Giới hạn file | Không tìm thấy input giới hạn kích thước
+⏭  TC-10-083 SKIP — Cấu hình lưu trữ — Định dạng file | Không tìm thấy input định dạng
+❌ TC-10-084 FAIL — Template email — danh sách không hiển thị | list=false templates=0
+⏭  TC-10-085 SKIP — Template email — Xem trước | Không tìm thấy nút Xem trước
+⏭  TC-10-086 SKIP — Template email — Chỉnh sửa và lưu | Không tìm thấy nút Sửa template
+⏭  TC-10-087 SKIP — Template email — Biến động | Không tìm thấy Preview để kiểm tra
+⏭  TC-10-088 SKIP — Chế độ bảo trì Bật | Không tìm thấy toggle bảo trì
+✅ TC-10-089 PASS — Chế độ bảo trì — user thường không vào được | maintenancePage=false blocked=false
+✅ TC-10-090 PASS — Chế độ bảo trì — Admin vẫn truy cập được | url=http://localhost:3000/admin
+⏭  TC-10-091 SKIP — Chế độ bảo trì Tắt | Không tìm thấy toggle bảo trì
+⏭  TC-10-092 SKIP — Sao lưu — Cấu hình lịch | Không tìm thấy input lịch sao lưu
+⏭  TC-10-093 SKIP — Sao lưu thủ công | Không tìm thấy nút Sao lưu ngay
+
+════════════════════════════════════════════════════════════
+📊 SUMMARY: PASS=2 FAIL=3 SKIP=21 TOTAL=26
+════════════════════════════════════════════════════════════
+
+__RESULTS_JSON__
+[
+  {
+    "id": "TC-10-068",
+    "name": "Cấu hình chung — Lưu tên website",
+    "status": "FAIL",
+    "note": "Không tìm thấy input tên website"
+  },
+  {
+    "id": "TC-10-069",
+    "name": "Cấu hình chung — Tải logo",
+    "status": "SKIP",
+    "note": "Test visual (logo render) — bỏ qua theo quy tắc"
+  },
+  {
+    "id": "TC-10-070",
+    "name": "Validation logo sai định dạng",
+    "status": "SKIP",
+    "note": "Không tìm thấy input file logo"
+  },
+  {
+    "id": "TC-10-071",
+    "name": "Cấu hình chung — Đổi ngôn ngữ",
+    "status": "SKIP",
+    "note": "Không tìm thấy select ngôn ngữ"
+  },
+  {
+    "id": "TC-10-072",
+    "name": "Cấu hình chung — Đổi múi giờ",
+    "status": "SKIP",
+    "note": "Không tìm thấy select múi giờ"
+  },
+  {
+    "id": "TC-10-073",
+    "name": "Cấu hình Email/SMTP",
+    "status": "SKIP",
+    "note": "Không tìm thấy tab Email/SMTP"
+  },
+  {
+    "id": "TC-10-074",
+    "name": "Validation SMTP Host bắt buộc",
+    "status": "SKIP",
+    "note": "Không tìm thấy input SMTP Host"
+  },
+  {
+    "id": "TC-10-075",
+    "name": "Gửi email kiểm tra",
+    "status": "SKIP",
+    "note": "Không tìm thấy nút Test email"
+  },
+  {
+    "id": "TC-10-076",
+    "name": "Cấu hình SSO — thiếu trường",
+    "status": "FAIL",
+    "note": "fields=0/4"
+  },
+  {
+    "id": "TC-10-077",
+    "name": "Cấu hình SSO — Lưu cấu hình",
+    "status": "SKIP",
+    "note": "Không tìm thấy input Client ID"
+  },
+  {
+    "id": "TC-10-078",
+    "name": "Cấu hình SSO — Test Connection",
+    "status": "SKIP",
+    "note": "Không tìm thấy nút Kiểm tra kết nối"
+  },
+  {
+    "id": "TC-10-079",
+    "name": "Validation SSO Client ID bắt buộc",
+    "status": "SKIP",
+    "note": "Không tìm thấy input Client ID"
+  },
+  {
+    "id": "TC-10-080",
+    "name": "Cấu hình lưu trữ — Local Storage",
+    "status": "SKIP",
+    "note": "Không tìm thấy tab/option Lưu trữ"
+  },
+  {
+    "id": "TC-10-081",
+    "name": "Cấu hình lưu trữ — Amazon S3",
+    "status": "SKIP",
+    "note": "Không tìm thấy option S3"
+  },
+  {
+    "id": "TC-10-082",
+    "name": "Cấu hình lưu trữ — Giới hạn file",
+    "status": "SKIP",
+    "note": "Không tìm thấy input giới hạn kích thước"
+  },
+  {
+    "id": "TC-10-083",
+    "name": "Cấu hình lưu trữ — Định dạng file",
+    "status": "SKIP",
+    "note": "Không tìm thấy input định dạng"
+  },
+  {
+    "id": "TC-10-084",
+    "name": "Template email — danh sách không hiển thị",
+    "status": "FAIL",
+    "note": "list=false templates=0"
+  },
+  {
+    "id": "TC-10-085",
+    "name": "Template email — Xem trước",
+    "status": "SKIP",
+    "note": "Không tìm thấy nút Xem trước"
+  },
+  {
+    "id": "TC-10-086",
+    "name": "Template email — Chỉnh sửa và lưu",
+    "status": "SKIP",
+    "note": "Không tìm thấy nút Sửa template"
+  },
+  {
+    "id": "TC-10-087",
+    "name": "Template email — Biến động",
+    "status": "SKIP",
+    "note": "Không tìm thấy Preview để kiểm tra"
+  },
+  {
+    "id": "TC-10-088",
+    "name": "Chế độ bảo trì Bật",
+    "status": "SKIP",
+    "note": "Không tìm thấy toggle bảo trì"
+  },
+  {
+    "id": "TC-10-089",
+    "name": "Chế độ bảo trì — user thường không vào được",
+    "status": "PASS",
+    "note": "maintenancePage=false blocked=false"
+  },
+  {
+    "id": "TC-10-090",
+    "name": "Chế độ bảo trì — Admin vẫn truy cập được",
+    "status": "PASS",
+    "note": "url=http://localhost:3000/admin"
+  },
+  {
+    "id": "TC-10-091",
+    "name": "Chế độ bảo trì Tắt",
+    "status": "SKIP",
+    "note": "Không tìm thấy toggle bảo trì"
+  },
+  {
+    "id": "TC-10-092",
+    "name": "Sao lưu — Cấu hình lịch",
+    "status": "SKIP",
+    "note": "Không tìm thấy input lịch sao lưu"
+  },
+  {
+    "id": "TC-10-093",
+    "name": "Sao lưu thủ công",
+    "status": "SKIP",
+    "note": "Không tìm thấy nút Sao lưu ngay"
+  }
+]
+Đang chạy: session8_10_quan_tri_he_thong.mjs
+🚀 QH Test Runner — WF-10 Quản trị hệ thống | Session 8: Nhật ký kiểm toán
+📍 Target: http://localhost:3000
+════════════════════════════════════════════════════════════
+
+═══ Section 8: Nhật ký kiểm toán (Audit Log) ═══
+❌ TC-10-094 FAIL — Hiển thị nhật ký — thiếu cột | table=false cols=0/5
+❌ TC-10-095 FAIL — Lọc nhật ký theo người dùng | Không tìm thấy filter người dùng
+❌ TC-10-096 FAIL — Lọc nhật ký theo hành động | Không tìm thấy filter hành động
+❌ TC-10-097 FAIL — Lọc nhật ký theo khoảng ngày | Không tìm thấy input ngày
+✅ TC-10-098 PASS — Kết hợp nhiều bộ lọc nhật ký | rows=0 user=false action=false date=false
+❌ TC-10-099 FAIL — Xem chi tiết log | Không có hàng log để click
+❌ TC-10-100 FAIL — Xuất nhật ký | Không tìm thấy nút Xuất
+❌ TC-10-101 FAIL — Nhật ký ghi khi tạo người dùng | locator.click: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('button[type="submit"]:has-text("Lưu"), button:has-text("Tạo")').first()[22m
+
+✅ TC-10-102 PASS — Nhật ký ghi khi khóa tài khoản | firstLog="" hasLock=false
+
+════════════════════════════════════════════════════════════
+📊 SUMMARY: PASS=2 FAIL=7 SKIP=0 TOTAL=9
+════════════════════════════════════════════════════════════
+
+__RESULTS_JSON__
+[
+  {
+    "id": "TC-10-094",
+    "name": "Hiển thị nhật ký — thiếu cột",
+    "status": "FAIL",
+    "note": "table=false cols=0/5"
+  },
+  {
+    "id": "TC-10-095",
+    "name": "Lọc nhật ký theo người dùng",
+    "status": "FAIL",
+    "note": "Không tìm thấy filter người dùng"
+  },
+  {
+    "id": "TC-10-096",
+    "name": "Lọc nhật ký theo hành động",
+    "status": "FAIL",
+    "note": "Không tìm thấy filter hành động"
+  },
+  {
+    "id": "TC-10-097",
+    "name": "Lọc nhật ký theo khoảng ngày",
+    "status": "FAIL",
+    "note": "Không tìm thấy input ngày"
+  },
+  {
+    "id": "TC-10-098",
+    "name": "Kết hợp nhiều bộ lọc nhật ký",
+    "status": "PASS",
+    "note": "rows=0 user=false action=false date=false"
+  },
+  {
+    "id": "TC-10-099",
+    "name": "Xem chi tiết log",
+    "status": "FAIL",
+    "note": "Không có hàng log để click"
+  },
+  {
+    "id": "TC-10-100",
+    "name": "Xuất nhật ký",
+    "status": "FAIL",
+    "note": "Không tìm thấy nút Xuất"
+  },
+  {
+    "id": "TC-10-101",
+    "name": "Nhật ký ghi khi tạo người dùng",
+    "status": "FAIL",
+    "note": "locator.click: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('button[type=\"submit\"]:has-text(\"Lưu\"), button:has-text(\"Tạo\")').first()\u001b[22m\n"
+  },
+  {
+    "id": "TC-10-102",
+    "name": "Nhật ký ghi khi khóa tài khoản",
+    "status": "PASS",
+    "note": "firstLog=\"\" hasLock=false"
+  }
+]
+Đang chạy: session9_10_quan_tri_he_thong.mjs
+🚀 QH Test Runner — WF-10 Quản trị hệ thống | Session 9: Quản lý danh mục
+📍 Target: http://localhost:3000
+════════════════════════════════════════════════════════════
+
+═══ Section 9: Quản lý danh mục ═══
+✅ TC-10-103 PASS — Danh mục môn học — hiển thị dạng cây | tree=false expandBtns=1
+❌ TC-10-104 FAIL — Thêm danh mục gốc | Không tìm thấy nút Thêm danh mục gốc
+⏭  TC-10-105 SKIP — Thêm danh mục con | Không tìm thấy node cây để thêm con
+⏭  TC-10-106 SKIP — Validation tên danh mục bắt buộc | Không tìm thấy nút Thêm danh mục
+⏭  TC-10-107 SKIP — Chỉnh sửa danh mục | Không tìm thấy nút Sửa
+⏭  TC-10-108 SKIP — Xóa node lá | Không tìm thấy leaf node để xóa
+⏭  TC-10-109 SKIP — Xóa node có con | Không tìm thấy parent node delete button
+⏭  TC-10-110 SKIP — Loại lớp học CRUD | Không tìm thấy trang quản lý loại lớp học
+❌ TC-10-111 FAIL — Thêm phòng ban | Không tìm thấy nút Thêm phòng ban
+⏭  TC-10-112 SKIP — Xóa phòng ban đang dùng | Không tìm thấy phòng ban có user
+❌ TC-10-113 FAIL — Thêm năm học | Không tìm thấy nút Thêm năm học
+✅ TC-10-114 PASS — Đánh dấu năm học hiện tại (kiểm tra state) | activeBadges=0
+❌ TC-10-115 FAIL — Validation ngày kết thúc năm học | Không tìm thấy nút Thêm năm học
+
+════════════════════════════════════════════════════════════
+📊 SUMMARY: PASS=2 FAIL=4 SKIP=7 TOTAL=13
+════════════════════════════════════════════════════════════
+
+__RESULTS_JSON__
+[
+  {
+    "id": "TC-10-103",
+    "name": "Danh mục môn học — hiển thị dạng cây",
+    "status": "PASS",
+    "note": "tree=false expandBtns=1"
+  },
+  {
+    "id": "TC-10-104",
+    "name": "Thêm danh mục gốc",
+    "status": "FAIL",
+    "note": "Không tìm thấy nút Thêm danh mục gốc"
+  },
+  {
+    "id": "TC-10-105",
+    "name": "Thêm danh mục con",
+    "status": "SKIP",
+    "note": "Không tìm thấy node cây để thêm con"
+  },
+  {
+    "id": "TC-10-106",
+    "name": "Validation tên danh mục bắt buộc",
+    "status": "SKIP",
+    "note": "Không tìm thấy nút Thêm danh mục"
+  },
+  {
+    "id": "TC-10-107",
+    "name": "Chỉnh sửa danh mục",
+    "status": "SKIP",
+    "note": "Không tìm thấy nút Sửa"
+  },
+  {
+    "id": "TC-10-108",
+    "name": "Xóa node lá",
+    "status": "SKIP",
+    "note": "Không tìm thấy leaf node để xóa"
+  },
+  {
+    "id": "TC-10-109",
+    "name": "Xóa node có con",
+    "status": "SKIP",
+    "note": "Không tìm thấy parent node delete button"
+  },
+  {
+    "id": "TC-10-110",
+    "name": "Loại lớp học CRUD",
+    "status": "SKIP",
+    "note": "Không tìm thấy trang quản lý loại lớp học"
+  },
+  {
+    "id": "TC-10-111",
+    "name": "Thêm phòng ban",
+    "status": "FAIL",
+    "note": "Không tìm thấy nút Thêm phòng ban"
+  },
+  {
+    "id": "TC-10-112",
+    "name": "Xóa phòng ban đang dùng",
+    "status": "SKIP",
+    "note": "Không tìm thấy phòng ban có user"
+  },
+  {
+    "id": "TC-10-113",
+    "name": "Thêm năm học",
+    "status": "FAIL",
+    "note": "Không tìm thấy nút Thêm năm học"
+  },
+  {
+    "id": "TC-10-114",
+    "name": "Đánh dấu năm học hiện tại (kiểm tra state)",
+    "status": "PASS",
+    "note": "activeBadges=0"
+  },
+  {
+    "id": "TC-10-115",
+    "name": "Validation ngày kết thúc năm học",
+    "status": "FAIL",
+    "note": "Không tìm thấy nút Thêm năm học"
+  }
+]

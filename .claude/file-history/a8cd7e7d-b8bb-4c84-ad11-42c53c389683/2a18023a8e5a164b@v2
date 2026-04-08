@@ -1,0 +1,91 @@
+"""
+RTSP Scanner — FastAPI backend
+Endpoints:
+  POST /api/scan          → start scan, return scan_id
+  GET  /api/scan/{id}     → SSE stream of real-time events
+  GET  /api/export/{id}   → download full JSON result
+  GET  /                  → serve UI
+"""
+
+import asyncio
+import json
+import uuid
+from pathlib import Path
+
+from fastapi import FastAPI, HTTPException
+from fastapi.responses import HTMLResponse, StreamingResponse, JSONResponse
+from fastapi.middleware.cors import CORSMiddleware
+from pydantic import BaseModel
+
+from scanner import RTSPScanner, DEFAULT_PORTS
+
+app = FastAPI(title="RTSP Scanner")
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"], allow_methods=["*"], allow_headers=["*"],
+)
+
+# ── in-memory store ──────────────────────────────────────────────────
+scans: dict[str, RTSPScanner] = {}
+
+
+# ── Models ───────────────────────────────────────────────────────────
+class ScanRequest(BaseModel):
+    subnet: str = "192.168.1.0/24"
+    ports: list[int] = DEFAULT_PORTS
+
+
+# ── Routes ───────────────────────────────────────────────────────────
+@app.get("/", response_class=HTMLResponse)
+async def serve_ui():
+    html = Path("static/index.html").read_text()
+    return HTMLResponse(html)
+
+
+@app.post("/api/scan")
+async def start_scan(req: ScanRequest):
+    scan_id = str(uuid.uuid4())[:8]
+    scanner = RTSPScanner(subnet=req.subnet, ports=req.ports)
+    scans[scan_id] = scanner
+    # fire-and-forget
+    asyncio.create_task(scanner.run())
+    return {"scan_id": scan_id}
+
+
+@app.get("/api/scan/{scan_id}")
+async def stream_scan(scan_id: str):
+    if scan_id not in scans:
+        raise HTTPException(404, "Scan not found")
+
+    scanner = scans[scan_id]
+
+    async def generator():
+        async for event in scanner.events():
+            yield f"data: {json.dumps(event)}\n\n"
+        yield "data: {\"type\":\"stream_end\"}\n\n"
+
+    return StreamingResponse(
+        generator(),
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache",
+            "X-Accel-Buffering": "no",
+        },
+    )
+
+
+@app.get("/api/export/{scan_id}")
+async def export_json(scan_id: str):
+    if scan_id not in scans:
+        raise HTTPException(404, "Scan not found")
+    return JSONResponse(
+        content=scans[scan_id].to_json(),
+        headers={"Content-Disposition": f'attachment; filename="rtsp-scan-{scan_id}.json"'},
+    )
+
+
+# ── Dev entry-point ──────────────────────────────────────────────────
+if __name__ == "__main__":
+    import uvicorn
+    uvicorn.run("main:app", host="0.0.0.0", port=8000, reload=True)

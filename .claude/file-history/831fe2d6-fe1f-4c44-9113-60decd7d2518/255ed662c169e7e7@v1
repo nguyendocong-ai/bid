@@ -1,0 +1,232 @@
+\documentclass[a4paper,12pt]{article}
+\input{package}
+
+\begin{document}
+\headerfontiii
+
+% Header
+\begin{center}
+    {\Huge\textbf{Quang Nguyen Van}}
+\end{center}
+
+
+% --- Curriculum Vitae
+\section{\textbf{Curriculum Vitae}}
+\vspace{1mm}
+\small{
+\begin{tabular}{@{} l @{\hspace{10pt}} c @{\hspace{10pt}} l @{}}
+\textbf{Address}      & : & Viet Nam \\
+\textbf{ORCID} & : & \href{https://orcid.org/0009-0006-3392-3233}{0009-0006-3392-3233} \\
+\textbf{Email}          & : & \href{mailto:vanquang.tpa@gmail.com}{vanquang.tpa@gmail.com} \\
+\textbf{Linkedin}          & : & \href{https://www.linkedin.com/in/quangvan99/}{linkedin.com/in/quangvan99} \\
+\textbf{Github}          & : & \href{https://github.com/quangvan99}{github.com/quangvan99} \\
+\end{tabular}
+}
+
+
+% --- Research Interest
+\section{\textbf{Research Interest}}
+\vspace{1mm}
+\small{
+\begin{tabular}{@{} l @{\hspace{10pt}} c @{\hspace{10pt}} l @{}}
+\textbf{Computer Science}    & : & Computer Vision $\cdot$ Machine Learning $\cdot$ Deep Learning \\
+\textbf{Operations Research} & : & Optimization $\cdot$ Linear Programming $\cdot$ Stochastic Processes \\
+\textbf{Edge Computing}      & : & AI Deployment $\cdot$ Edge AI $\cdot$ Embedded Systems \\
+\end{tabular}
+}
+
+
+
+% --- Publications
+\section{\textbf{Publications} \hspace{150pt} \textcolor{darkblue}{\scriptsize (C=Conference, J=Journal, P=Patent, S=In Submission, T=Thesis)}}
+\vspace{1mm}
+\small{
+\begin{enumerate}[leftmargin=*, labelsep=0.5em, align=left, widest={[\textbf{S.1}]}, itemindent=0em, label={\textbf{[\arabic*]}]}]
+
+\item[\textbf{[C.1]}] Quang Nguyen Van, et al. (2021). \href{https://doi.org/10.1145/3508072.3508081}{\textbf{Efficient Complex Valued Neural Network with Fourier Transform on Image Denoising}}. In \textit{Proceedings of the 2021 International Conference on Frontiers of Nanomaterials and Device Structures (ICFNDS)}, pp. 1-6. ACM. December 2021, Da Nang, Vietnam. DOI: 10.1145/3508072.3508081
+
+\item[\textbf{[J.1]}] Quang Nguyen Van, et al. (2022). \href{http://dx.doi.org/10.21553/rev-jec.293}{\textbf{Multitasking Correlation Network for Depth Information Reconstruction}}. \textit{REV Journal on Electronics and Communications}. DOI: 10.21553/rev-jec.293
+\end{enumerate}
+}
+
+
+% --- Education
+\section{\textbf{Education \& Training}}
+\vspace{1mm}
+\resumeSubHeadingListStart
+\resumeSubheading
+{Da Nang University of Technology – DUT}{Da Nang, Vietnam}
+{Bachelor of Engineering in Information Technology}{Oct 2017 - May 2022}
+\resumeItemListStart
+\item \textbf{Major}: Information Technology
+\item \textbf{GPA}: 2.8/4.0
+\item \textbf{Graduated Seminar}: Efficient Complex Valued Neural Network with Fourier Transform on Image Denoising
+\resumeItemListEnd
+\resumeSubHeadingListEnd
+
+
+% --------- Honors and Awards
+\section{\textbf{Honors and Awards}}
+\vspace{1mm}
+\resumeSubHeadingListStart
+
+\resumeProject
+  {2nd Place in Science and Engineering Competition}
+  {Da Nang University of Technology (DUT)}
+  {2022}
+  {}
+\resumeItemListStart
+  \item Awarded 2nd place for outstanding performance in the Science and Engineering Competition
+  \item Demonstrated skills in engineering problem-solving and innovation
+\resumeItemListEnd
+
+\resumeProject
+  {Encouragement Award in OCR for Scene Text Recognition}
+  {Artificial Intelligence Competition (AIC)}
+  {2021}
+  {}
+\resumeItemListStart
+  \item Recognized for contributions in OCR and Scene Text Recognition
+  \item Showcased knowledge in computer vision and text recognition algorithms
+\resumeItemListEnd
+
+\resumeProject
+  {2nd Place in Nghe An Province Informatics Competition}
+  {Nghe An Province}
+  {2016}
+  {}
+\resumeItemListStart
+  \item Secured 2nd place in a competitive regional informatics competition
+  \item Highlighted proficiency in informatics and programming skills
+\resumeItemListEnd
+\resumeSubHeadingListEnd
+
+
+% --- Experience
+\section{\textbf{Experience}}
+\vspace{1mm}
+  \resumeSubHeadingListStart
+
+
+  \resumeSubheading
+      {MQ ICT SOLUTIONS [\href{https://mqsolutions.vn/}{\faIcon{globe}}]}{Vietnam}
+      {AI Engineer \& MLOps Specialist}{Sep 2023 - Present}
+      \resumeItemListStart
+        \item Designed and implemented scalable data pipelines, enhancing data throughput by 40\% and enabling real-time processing for key applications
+        \item Developed and optimized MLOps pipelines, automating model deployment and monitoring, which reduced deployment time by 50\% and improved model reliability
+      \resumeItemListEnd
+
+  \resumeSubheading
+      {HTSC [\href{https://htsc.vn/}{\faIcon{globe}}]}{Vietnam}
+      {AI Engineer}{Dec 2021 - Jul 2023}
+      \resumeItemListStart
+        \item Led the CUSTOMER INSIGHT PROJECT with advanced features including multi-tracking, streaming, people counting, heatmaps, face recognition, and conversion rate analysis to increase revenue
+        \item Implemented analysis, design, and coding for complex color-related problems and developed strategic training models for the VIDEO INSIGHT PROJECT
+        \item Researched and deployed a variety of embedded devices, including Jetson Nano and Coral Board, for edge AI applications
+      \resumeItemListEnd 
+
+  \resumeSubheading
+      {Research Quh-lab [\href{https://www.quh-lab.de/}{\faIcon{globe}}]}{Germany (Freelance)}
+      {AI Researcher \& Project Leader}{Nov 2021 - Jun 2022}
+      \resumeItemListStart
+        \item Improved the industrial chain for pig meat processing by utilizing detection and segmentation tasks, enhancing quality and health standards
+        \item Managed data transmission, synchronization, and control using TCP/IP protocols for project coordination
+        \item Tackled medical AI challenges, contributing to healthcare advancements
+      \resumeItemListEnd 
+
+  \resumeSubheading
+      {AI VIETNAM [\href{https://aivietnam.edu.vn/}{\faIcon{globe}}]}{Vietnam (Freelance)}
+      {AI Researcher \& Teaching Assistant}{Jul 2020 - Mar 2022}
+      \resumeItemListStart
+        \item Conducted literature reviews on computer vision to deepen understanding of the field
+        \item Implemented various mini-projects in AI, including emotional recognition and paper topic regression
+        \item Served as a teaching assistant, enhancing skills in communicating complex concepts effectively to others
+      \resumeItemListEnd
+
+  \resumeSubheading
+      {IVS Joint Stock Company (IVS JSC) [\href{https://indivisys.vn/}{\faIcon{globe}}]}{Da Nang City, Vietnam (Intern)}
+      {AI Intern}{Apr 2019 - Jun 2019}
+      \resumeItemListStart
+        \item Utilized Raspberry Pi for obstacle avoidance solutions, developing basic robotics skills
+      \resumeItemListEnd
+
+  \resumeSubHeadingListEnd
+
+
+% --- Skills
+\section{\textbf{Skills}}
+\vspace{1mm}
+\resumeHeadingSkillStart
+  \resumeSubItem{Programming Languages:}
+    {Python, C/C++, CUDA}
+  \resumeSubItem{Web Technologies:}
+    {HTML, CSS, JavaScript, Flask, RESTful APIs, GRPC}
+  \resumeSubItem{Database Systems:}
+    {MySQL, PostgreSQL, MongoDB}
+  \resumeSubItem{Data Science \& Machine Learning:}
+    {TensorFlow, PyTorch, Scikit-Learn, OpenCV, Keras, Pandas}
+  \resumeSubItem{Cloud Technologies:}
+    {AWS, Microsoft Azure, Google Cloud Platform}
+  \resumeSubItem{DevOps \& Version Control:}
+    {Git, Docker, Jenkins, Kubernetes, CI/CD}
+  \resumeSubItem{Specialized Area:}
+    {Computer Vision, MLOps, Embedded Systems}
+  \resumeSubItem{Research Skills:}
+    {Literature Review, Experimental Design, Data Analysis, Technical Writing, Presentation, Project Management}
+\resumeHeadingSkillEnd
+
+
+% --------- Selective Interests
+\section{\textbf{Selective Interests}}
+\vspace{1mm}
+\small{
+\textbf{Languages:} Vietnamese (Native), English (Proficient)
+
+\textbf{Interests:} Reading books, Football, FIFA Online, Billiards
+}
+
+\newpage
+\section{\textbf{References}}
+\vspace{1mm}
+\small{
+\begin{multicols}{2} % Bắt đầu hai cột
+\begin{enumerate}[leftmargin=*,labelsep=2mm]
+\item \textbf{Son Hy Truong}\\
+   Job Title, Department\\
+   Organization/Institution Name\\
+   Email: email1@example.com\\
+   Phone: +X-XXX-XXX-XXXX\\
+   \textit{Relationship: [e.g., Thesis Advisor, Manager, etc.]}
+
+\item \textbf{Huong Dang Thu}\\
+   Job Title, Department\\
+   Organization/Institution Name\\
+   Email: email2@example.com\\
+   Phone: +X-XXX-XXX-XXXX\\
+   \textit{Relationship: [e.g., Project Supervisor, Colleague, etc.]}
+
+\item \textbf{Quang Dinh Vinh}\\
+   Job Title, Department\\
+   Organization/Institution Name\\
+   Email: email3@example.com\\
+   Phone: +X-XXX-XXX-XXXX\\
+   \textit{Relationship: [e.g., Mentor, Collaborator, etc.]}
+
+\item \textbf{Phuc Nguyen Hong}\\
+   Job Title, Department\\
+   Organization/Institution Name\\
+   Email: email4@example.com\\
+   Phone: +X-XXX-XXX-XXXX\\
+   \textit{Relationship: [e.g., Mentor, Collaborator, etc.]}
+
+\item \textbf{Tuan Pham Minh}\\
+   Job Title, Department\\
+   Organization/Institution Name\\
+   Email: email5@example.com\\
+   Phone: +X-XXX-XXX-XXXX\\
+   \textit{Relationship: [e.g., Mentor, Collaborator, etc.]}
+\end{enumerate}
+\end{multicols} % Kết thúc hai cột
+}
+
+\end{document}

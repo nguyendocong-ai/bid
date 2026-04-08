@@ -1,0 +1,335 @@
+# Quản Lý Thiết Bị, Camera & Dữ Liệu Khuôn Mặt — Role: Admin (QTHT)
+
+## Mục tiêu
+Cung cấp cho QTHT công cụ quản lý toàn diện hạ tầng phần cứng phục vụ điểm danh AI: quản lý camera IP và máy điểm danh (ZKTeco, Hikvision...), quản lý dữ liệu sinh trắc khuôn mặt của học sinh và giáo viên, giám sát trạng thái thiết bị thời gian thực, và điều khiển từ xa — đảm bảo hệ thống điểm danh AI hoạt động ổn định 24/7.
+
+## Người dùng & Quyền hạn
+- **QTHT**: Toàn quyền CRUD thiết bị; xem live camera; quản lý dữ liệu khuôn mặt; trigger re-train AI; điều khiển thiết bị từ xa.
+- **CBQL**: Xem danh sách và trạng thái thiết bị; không thể thêm/sửa/xóa thiết bị; không xem live camera (trừ khi QTHT cấp quyền riêng); không chỉnh sửa dữ liệu khuôn mặt.
+
+---
+
+## User Flow Chính
+
+### Flow 1: Xem tổng quan trạng thái thiết bị
+**Mô tả**: QTHT nắm bắt nhanh tình trạng toàn bộ hệ thống camera và máy điểm danh trong trường.
+**Trigger**: Menu "Điểm danh AI" → Tab **"Quản lý thiết bị"** hoặc widget Dashboard.
+**Steps**:
+1. Màn hình hiển thị **Bản đồ trường** (SVG tương tác, dựa trên ảnh sơ đồ mặt bằng đã upload):
+   - Mỗi thiết bị = icon trên bản đồ với màu trạng thái: 🟢 Online | 🟡 Cảnh báo | 🔴 Offline.
+   - Hover vào icon → tooltip: Tên, IP, loại thiết bị, last seen, số lượt điểm danh hôm nay.
+2. **Summary bar** phía trên:
+   - `🟢 12 Online` | `🟡 1 Cảnh báo` | `🔴 2 Offline` | `📷 8 Camera` | `⌚ 7 Máy điểm danh`.
+3. **Danh sách dạng bảng** (Tab "Danh sách"):
+   - Tên | Loại | IP | Vị trí | Trạng thái | Last ping | Firmware | Actions.
+   - Sort theo trạng thái (offline lên đầu mặc định).
+4. **Panel cảnh báo** (bên phải): Liệt kê thiết bị đang có vấn đề kèm mô tả lỗi và thời gian.
+5. Click vào thiết bị bất kỳ → Popup chi tiết (Flow 2 xem, Flow 3 quản lý camera, Flow 7 quản lý máy điểm danh).
+**Expected Result**: QTHT biết ngay có bao nhiêu thiết bị đang online/offline; đến điểm xử lý nhanh.
+
+---
+
+### Flow 2: Thêm camera mới
+**Mô tả**: QTHT kết nối camera IP mới vào hệ thống (sau khi lắp đặt phần cứng xong).
+**Trigger**: Tab "Camera" → Nút **"+ Thêm camera"**.
+**Steps**:
+1. Drawer **"Thêm camera"**:
+2. **Thông tin cơ bản**:
+   - Tên camera (VD: "Cổng chính - Camera 1").
+   - Vị trí: chọn từ danh sách khu vực đã định nghĩa (Cổng chính | Cổng phụ | Tầng 1 - Tòa A | Sân trường...) hoặc nhập tự do.
+   - Loại: Camera nhận diện khuôn mặt AI | Camera giám sát thường.
+   - Chiều ghi nhận: Vào trường | Ra trường | Cả hai | Giám sát chỉ ghi hình.
+3. **Thông tin kết nối**:
+   - Giao thức: RTSP (phổ biến nhất) | HTTP | ONVIF.
+   - IP Address (hoặc hostname).
+   - Port: Mặc định 554 (RTSP).
+   - Username & Password.
+   - Stream URL (auto-fill dựa trên brand camera — dropdown chọn: Hikvision | Dahua | Axis | Generic):
+     - Hikvision: `rtsp://[ip]:554/Streaming/Channels/101`
+     - Dahua: `rtsp://[ip]:554/cam/realmonitor?channel=1&subtype=0`
+4. **Nút "Kiểm tra kết nối"**:
+   - Ping IP → kiểm tra port mở → thử kết nối RTSP → chụp frame đầu tiên.
+   - Hiển thị: ✅ "Kết nối thành công" kèm thumbnail frame đầu tiên, hoặc ❌ lỗi chi tiết.
+5. **Cài đặt AI** (chỉ hiển thị khi chọn "Camera nhận diện khuôn mặt AI"):
+   - Confidence threshold: Mặc định 85% (slider 70% - 99%).
+   - Chế độ ánh sáng: Ban ngày | Hồng ngoại đêm | Tự động.
+   - Min face size (pixel): Bỏ qua khuôn mặt quá nhỏ (quá xa camera).
+   - Max concurrent detections: Số khuôn mặt nhận diện cùng lúc.
+6. **Vị trí trên bản đồ**: Kéo thả icon lên bản đồ mặt bằng để đánh dấu vị trí.
+7. Nhấn **"Lưu & Kích hoạt"** → Camera xuất hiện trên bản đồ + bắt đầu nhận dữ liệu.
+**Expected Result**: Camera mới online và sẵn sàng nhận diện trong < 5 phút.
+
+---
+
+### Flow 3: Sửa thông tin camera
+**Mô tả**: QTHT cập nhật thông tin camera khi đổi vị trí, đổi IP sau khi cấu hình lại mạng, hoặc điều chỉnh thông số AI.
+**Trigger**: Click vào camera → Nút **"Sửa"** hoặc Menu ⋮ → Sửa.
+**Steps**:
+1. Drawer sửa mở ra với thông tin hiện tại điền sẵn.
+2. Tất cả trường đều có thể sửa (như Flow 2).
+3. Nếu sửa IP hoặc URL stream → nút "Kiểm tra kết nối lại" xuất hiện tự động.
+4. Lưu → áp dụng ngay; camera tự reconnect với cấu hình mới.
+**Expected Result**: Cập nhật cấu hình camera không cần restart hệ thống.
+
+---
+
+### Flow 4: Kiểm tra kết nối và xem live preview
+**Mô tả**: QTHT kiểm tra camera có hoạt động tốt không, xem hình ảnh thực tế để điều chỉnh góc quay.
+**Trigger**: Click vào camera trên bản đồ → **"Xem live"** hoặc Tab "Live Preview".
+**Steps**:
+1. **Test kết nối nhanh** (1 click):
+   - Ping IP (< 1s).
+   - Test RTSP handshake (< 3s).
+   - Chụp snapshot → hiển thị.
+   - Kết quả: ✅ Độ trễ: 45ms | Độ phân giải: 1080p | FPS: 25.
+2. **Xem live stream**:
+   - Player HLS/WebRTC trong trình duyệt (không cần plugin).
+   - Độ trễ < 3 giây (HLS) hoặc < 500ms (WebRTC).
+   - Nút Snapshot: Chụp ảnh tức thì → lưu vào log hoặc download.
+   - Nút Fullscreen.
+3. **Test nhận diện AI** (chỉ camera AI):
+   - Bật overlay: Vẽ bounding box xanh quanh khuôn mặt nhận diện được + tên + confidence %.
+   - Giúp QTHT kiểm tra góc camera và ngưỡng confidence trước khi chính thức dùng.
+4. Panel bên cạnh: Log nhận diện realtime (tên, giờ, confidence).
+**Expected Result**: QTHT kiểm tra và tinh chỉnh camera mà không cần xuống tận nơi lắp đặt.
+
+---
+
+### Flow 5: Xóa camera
+**Mô tả**: QTHT gỡ camera khỏi hệ thống khi tháo dỡ hoặc thay thế.
+**Trigger**: Menu ⋮ trên camera → **"Xóa"**.
+**Steps**:
+1. Kiểm tra: Camera này có log điểm danh không? Có bao nhiêu bản ghi liên quan?
+2. **Nếu không có log**: Xóa ngay với confirm đơn giản.
+3. **Nếu có log điểm danh lịch sử**:
+   - Cảnh báo: "Camera này có **1,234 bản ghi điểm danh**. Xóa camera sẽ giữ nguyên log nhưng thiết bị sẽ không còn active."
+   - Dữ liệu điểm danh cũ không bị xóa (historical data preserved).
+4. Xác nhận → camera bị deactivated, gỡ khỏi bản đồ, không nhận dữ liệu mới.
+**Expected Result**: Gỡ camera an toàn; dữ liệu lịch sử không mất.
+
+---
+
+### Flow 6: Quản lý máy điểm danh phần cứng
+**Mô tả**: QTHT quản lý các máy chấm công vật lý (ZKTeco, Suprema...) bổ sung cho hệ thống camera AI.
+**Trigger**: Tab **"Máy điểm danh"** trong module Thiết bị.
+**Steps**:
+1. **Danh sách máy**: Tên | Serial Number | IP | Vị trí | Model | Firmware | Trạng thái | Số user đăng ký.
+
+2. **Thêm máy mới**:
+   - Form: Tên | Serial | IP | Port | Mật khẩu admin máy | Vị trí | Chiều.
+   - **Test kết nối**: SDK kết nối đến máy → đọc device info → hiển thị model, firmware, số user đã lưu trong máy.
+   - Lưu → máy xuất hiện trong danh sách.
+
+3. **Đồng bộ dữ liệu khuôn mặt**:
+   - Nút "Đồng bộ ngay" → server push toàn bộ face template + thông tin người dùng xuống máy.
+   - Progress: "Đang đồng bộ 1,250/1,389 người dùng...".
+   - Lịch đồng bộ tự động: 3:00 AM hàng ngày (sau khi có người dùng mới được đăng ký khuôn mặt).
+
+4. **Restart từ xa**: Menu ⋮ → Restart → Confirm → Gửi lệnh restart qua SDK.
+
+5. **Xem log máy**: Lấy raw attendance log từ thiết bị → đối chiếu với log hệ thống.
+
+6. **Update firmware**: Upload file firmware → push xuống máy (với confirm nghiêm trọng).
+**Expected Result**: Tất cả máy điểm danh đồng bộ và hoạt động; QTHT không cần đến tận nơi để cấu hình.
+
+---
+
+### Flow 7: Đăng ký dữ liệu khuôn mặt
+**Mô tả**: QTHT đăng ký dữ liệu sinh trắc khuôn mặt cho học sinh và giáo viên để camera AI có thể nhận diện.
+**Trigger**: Tab **"Dữ liệu khuôn mặt"** → Nút "Đăng ký".
+**Steps**:
+1. Màn hình "Quản lý khuôn mặt" — thống kê đầu trang:
+   - `👩‍🎓 1,102 / 1,247 HS đã đăng ký (88.4%)` | `👨‍🏫 68 / 72 GV đã đăng ký (94.4%)`
+   - Progress bars với màu cảnh báo nếu < 90%.
+2. **Đăng ký từng người**:
+   - Chọn người từ dropdown (search theo tên/mã).
+   - Camera tab (webcam admin): Preview webcam → nút "Chụp" → phân tích chất lượng ngay.
+   - **Chỉ số chất lượng ảnh** (0-100): Độ sáng + Góc mặt (< 30°) + Độ nét + Không có kính tối.
+   - Màu: 🟢 ≥ 80 (tốt) | 🟡 60-79 (chấp nhận) | 🔴 < 60 (cần chụp lại).
+   - Cho phép upload nhiều ảnh (3-5 ảnh từ các góc khác nhau → tăng độ chính xác nhận diện).
+   - Lưu → hệ thống extract face embedding → đồng bộ xuống tất cả thiết bị (< 30s).
+3. **Upload ảnh cho người đã có**: Thêm ảnh mới để tăng độ chính xác (VD: HS đổi kiểu tóc, đeo kính mới).
+**Expected Result**: Người dùng được đăng ký khuôn mặt đúng chất lượng; camera nhận diện chính xác > 95%.
+
+---
+
+### Flow 8: Import ảnh khuôn mặt hàng loạt
+**Mô tả**: QTHT đăng ký hàng loạt khuôn mặt từ thư mục ảnh kỳ đầu năm (thường 1,000+ ảnh).
+**Trigger**: Tab "Dữ liệu khuôn mặt" → Nút **"Import hàng loạt"**.
+**Steps**:
+1. **Bước 1 — Hướng dẫn đặt tên file**:
+   - Quy tắc bắt buộc: `[MaHS/MaGV].[jpg/png]` — VD: `HS001.jpg`, `GV012.png`.
+   - Hoặc ZIP với cấu trúc thư mục: `/HS/HS001.jpg`, `/GV/GV012.jpg`.
+   - Nút "Tải hướng dẫn PDF".
+2. **Bước 2 — Upload**: Drag & drop file ZIP (tối đa 500MB) hoặc nhiều file ảnh cùng lúc.
+3. **Bước 3 — Phân tích tự động**:
+   - Hệ thống quét tất cả ảnh: đối chiếu tên file với database mã HS/GV + phân tích chất lượng từng ảnh.
+   - Progress: "Đang phân tích 1,250 ảnh... 450/1250".
+4. **Bước 4 — Báo cáo kết quả phân tích**:
+   - ✅ 1,105 ảnh hợp lệ, chất lượng tốt.
+   - ⚠️ 87 ảnh chất lượng thấp (danh sách kèm điểm chất lượng + thumbnail).
+   - ❌ 35 ảnh không khớp mã (không tìm thấy mã trong database).
+   - ❓ 23 ảnh không phát hiện được khuôn mặt.
+5. **Bước 5 — Chọn hành động**:
+   - Import tất cả hợp lệ + bỏ qua lỗi.
+   - Import hợp lệ + ảnh chất lượng thấp (chấp nhận ngưỡng 60).
+   - Dừng lại, sửa ảnh lỗi trước.
+6. **Bước 6 — Import & Đồng bộ**:
+   - Progress import + đồng bộ xuống thiết bị.
+   - Báo cáo cuối: "Đã import 1,105 người dùng | 145 bỏ qua | Đồng bộ xuống 15 thiết bị: ✅".
+7. Nút "Xuất báo cáo lỗi" → Excel danh sách ảnh cần chụp lại.
+**Expected Result**: Import khuôn mặt cả trường (1,000+ người) trong < 30 phút; danh sách cần chụp lại rõ ràng.
+
+---
+
+### Flow 9: Xóa dữ liệu khuôn mặt
+**Mô tả**: QTHT xóa dữ liệu sinh trắc khi học sinh thôi học, giáo viên chuyển trường, hoặc người dùng yêu cầu xóa dữ liệu cá nhân (GDPR/pháp lý).
+**Trigger**: Tab "Dữ liệu khuôn mặt" → Click người dùng → Nút **"Xóa dữ liệu khuôn mặt"**.
+**Steps**:
+1. Cảnh báo: "Xóa dữ liệu khuôn mặt của [Tên]. Người này sẽ không thể điểm danh qua AI nữa."
+2. Chọn lý do: Thôi học/Nghỉ việc | Yêu cầu xóa của đương sự | Dữ liệu kém chất lượng cần chụp lại | Khác.
+3. Xác nhận → Xóa face embedding khỏi database + gửi lệnh xóa đến tất cả thiết bị.
+4. Đồng bộ xóa hoàn thành trong < 60 giây.
+5. Ghi vào audit log: Ai xóa, lý do, thời gian.
+
+**Xóa hàng loạt** (khi tốt nghiệp cuối năm):
+- Nút "Xóa hàng loạt học sinh tốt nghiệp".
+- Hệ thống liệt kê HS đang ở trạng thái "Đã tốt nghiệp" có dữ liệu khuôn mặt.
+- Confirm một lần → xóa tất cả → đồng bộ thiết bị.
+**Expected Result**: Dữ liệu sinh trắc được xóa đúng quy định; thiết bị không còn nhận diện người đã xóa.
+
+---
+
+### Flow 10: Trigger re-train model AI
+**Mô tả**: QTHT kích hoạt train lại model nhận diện khuôn mặt sau khi thêm nhiều dữ liệu mới để tăng độ chính xác.
+**Trigger**: Tab "Dữ liệu khuôn mặt" → Nút **"Re-train Model"**.
+**Steps**:
+1. Hệ thống hiển thị thông tin:
+   - Model hiện tại: phiên bản, ngày train, số người dùng lúc train, accuracy hiện tại.
+   - Dữ liệu mới chưa được train: X người dùng mới / X ảnh mới kể từ lần train cuối.
+2. Cảnh báo thời gian: "Re-training ước tính mất 15-45 phút. Hệ thống nhận diện vẫn hoạt động trong thời gian này với model cũ."
+3. Nhấn **"Bắt đầu re-train"**:
+   - Progress bar trong background (không block UI).
+   - Notification khi hoàn thành.
+4. Sau khi train xong → so sánh accuracy: Model mới vs Model cũ.
+   - Nếu accuracy cải thiện: "✅ Model mới: 97.3% (+1.2%). Áp dụng?"
+   - Nếu accuracy giảm: "⚠️ Model mới: 94.1% (-2%). Có thể do ảnh kém chất lượng. Vẫn áp dụng?"
+5. QTHT xác nhận → Deploy model mới xuống tất cả camera AI.
+**Expected Result**: Model AI cập nhật nhận diện chính xác hơn sau khi có thêm dữ liệu mới.
+
+---
+
+### Flow 11: Xem thống kê độ chính xác nhận diện
+**Mô tả**: QTHT theo dõi hiệu quả hệ thống AI để phát hiện người dùng thường xuyên bị nhận diện sai.
+**Trigger**: Tab **"Thống kê AI"** trong module Thiết bị.
+**Steps**:
+1. Dashboard thống kê tổng quan:
+   - Tỷ lệ nhận diện thành công hôm nay: 97.3%.
+   - Số lần không nhận diện được (Unknown face).
+   - Số lần nhận diện nhầm người (được phát hiện qua điều chỉnh thủ công).
+   - Top 10 người thường xuyên bị fail nhận diện.
+2. **Drill-down theo người**: Click vào tên → xem lịch sử nhận diện (success/fail, confidence score theo thời gian).
+3. **Gợi ý hành động**:
+   - Người có confidence trung bình < 80%: "Cần chụp thêm ảnh" → Link đến Flow 7.
+   - Camera có tỷ lệ fail > 20%: "Cần kiểm tra vị trí/góc camera" → Link đến Flow 4.
+4. Xuất báo cáo thống kê theo tuần/tháng.
+**Expected Result**: QTHT chủ động cải thiện chất lượng nhận diện thay vì đợi người dùng báo lỗi.
+
+---
+
+## Tính năng & Màn hình
+
+### Màn hình Tổng quan Thiết bị — Layout
+```
+┌─────────────────────────────────────────────────────────────────────┐
+│ HEADER: Quản lý Thiết bị | 🟢 12 Online | 🔴 2 Offline | [+ Thêm] │
+├─────────────────────────────────────────────────────────────────────┤
+│ TABS: [Bản đồ thiết bị] [Camera] [Máy điểm danh] [Khuôn mặt] [AI]  │
+├─────────────────────────────────────────────────────────────────────┤
+│ Tab "Bản đồ thiết bị":                                              │
+│ ┌──────────────────────────────────────────┐  ┌──────────────────┐  │
+│ │         SƠ ĐỒ MẶT BẰNG TRƯỜNG           │  │ CẢNH BÁO         │  │
+│ │                                          │  │ ─────────────── │  │
+│ │  📷🟢 Cổng chính    📷🔴 Lab CNTT        │  │ 🔴 Lab CNTT cam  │  │
+│ │                                          │  │ Offline 2h trước │  │
+│ │  ⌚🟢 Bảo vệ        📷🟢 Sân trường     │  │                  │  │
+│ │                                          │  │ 🟡 Camera B203   │  │
+│ │  📷🟢 Tòa A tầng 1  📷🟢 Tòa B tầng 1   │  │ Confidence thấp  │  │
+│ └──────────────────────────────────────────┘  └──────────────────┘  │
+└─────────────────────────────────────────────────────────────────────┘
+```
+
+### Màn hình Quản lý Khuôn mặt — Layout
+```
+┌─────────────────────────────────────────────────────────────────────┐
+│ HEADER: Dữ liệu Khuôn mặt | [Import hàng loạt] [Re-train Model]    │
+├─────────────────────────────────────────────────────────────────────┤
+│ STATS:                                                              │
+│  👩‍🎓 HS: [████████████░░] 1,102/1,247 (88.4%)                     │
+│  👨‍🏫 GV: [███████████████] 68/72 (94.4%)                          │
+│  [Xem danh sách chưa đăng ký]                                       │
+├──────┬────────────────┬──────────────────┬──────────┬───────────────┤
+│ Ảnh  │ Tên            │ Loại             │ Số ảnh   │ Ngày đăng ký  │
+├──────┼────────────────┼──────────────────┼──────────┼───────────────┤
+│ [🖼] │ Nguyễn Văn A   │ 👩‍🎓 Học sinh    │ 3 ảnh    │ 01/09/2024   │
+│      │                │ Lớp 12A1        │ ⭐ 96/100 │ [+Ảnh][Xóa] │
+├──────┼────────────────┼──────────────────┼──────────┼───────────────┤
+│ [🖼] │ Trần Thị B     │ 👨‍🏫 GV Toán     │ 5 ảnh    │ 01/09/2024   │
+│      │                │                  │ ⭐ 98/100 │ [+Ảnh][Xóa] │
+└──────┴────────────────┴──────────────────┴──────────┴───────────────┘
+```
+
+### Actions (CRUD)
+| Action | Shortcut/Trigger | Kết quả |
+|--------|-----------------|---------|
+| Thêm camera | Tab Camera → "+ Thêm" | Drawer form + test kết nối |
+| Xem live camera | Click camera → "Xem live" | Player HLS/WebRTC trong browser |
+| Test kết nối | Nút "Ping" trên camera | Kết quả ping + snapshot |
+| Sửa camera | Icon ✏ trên row | Drawer sửa + re-test |
+| Xóa camera | Menu ⋮ → Xóa | Confirm + preserve history |
+| Đăng ký khuôn mặt | Tab Khuôn mặt → Đăng ký | Webcam capture + quality check |
+| Import hàng loạt | Nút "Import hàng loạt" | Wizard 6 bước |
+| Xóa khuôn mặt | Click người → "Xóa KM" | Confirm + sync thiết bị |
+| Re-train AI | Nút "Re-train" | Background job + compare accuracy |
+| Đồng bộ thiết bị | Nút "Đồng bộ" trên máy ĐD | Push dữ liệu xuống máy |
+| Restart thiết bị | Menu ⋮ → Restart | Confirm + gửi lệnh từ xa |
+
+---
+
+## Gom nhóm tính năng thông minh
+Module Thiết bị gom **hardware management + biometric data + AI tuning** vào một nơi vì chúng liên quan chặt chẽ: thêm camera mới phải đồng thời cấu hình AI; đăng ký khuôn mặt mới phải đồng bộ xuống tất cả thiết bị ngay; khi thống kê AI kém phải biết camera nào hay người nào cần cải thiện. Tách biệt 3 nhóm này sẽ khiến QTHT phải làm 3 tác vụ riêng lẻ cho 1 quy trình duy nhất.
+
+---
+
+## Edge Cases & Validation
+- **IP camera trùng**: Cảnh báo "IP này đã được sử dụng bởi camera [Tên khác]". Không block nhưng yêu cầu xác nhận.
+- **Camera offline đột ngột**: Alert ngay qua in-app notification + email QTHT; highlight đỏ trên bản đồ; tự động thử reconnect mỗi 30 giây trong 5 phút đầu.
+- **RTSP stream mất kết nối (flapping)**: Sau 5 lần reconnect thất bại → mark Offline; không spam alert.
+- **Ảnh khuôn mặt kém chất lượng (< 60 điểm)**: Block enroll; hiển thị gợi ý cụ thể: "Hướng mặt thẳng camera", "Cần thêm ánh sáng", "Ảnh bị mờ".
+- **Khuôn mặt của 2 người giống nhau**: AI có thể nhầm; QTHT có thể đánh dấu "cần review thủ công" cho trường hợp sinh đôi.
+- **Đăng ký khuôn mặt trùng người** (upload ảnh khác cho người đã có): Hỏi "Cập nhật ảnh mới cho [Tên]?" — thêm vào bộ ảnh hiện tại thay vì thay thế.
+- **Đồng bộ thất bại một số thiết bị**: Retry tự động; ghi nhận thiết bị chưa đồng bộ; hiển thị badge "⚠ chưa đồng bộ" trên icon thiết bị.
+- **Re-train trong giờ học**: Cảnh báo "Re-train lúc này có thể ảnh hưởng nhẹ đến tốc độ nhận diện. Tiếp tục?" — khuyến nghị chạy sau 10PM.
+- **Xóa khuôn mặt người vừa điểm danh xong**: Cho phép; điểm danh cũ vẫn còn; chỉ ảnh hưởng điểm danh tương lai.
+- **Camera ghi hình nơi không được phép** (phòng thay đồ...): Hệ thống không có cơ chế block — đây là trách nhiệm hành chính/pháp lý; nhưng cần ghi chú rõ trong audit log khi thêm camera nhạy cảm.
+- **Firmware update thất bại**: Thiết bị không brick (có fallback firmware); rollback về firmware cũ tự động.
+- **Bộ nhớ máy điểm danh đầy**: Cảnh báo khi > 80% dung lượng; gợi ý xóa log cũ hoặc tăng dung lượng.
+
+---
+
+## Tích hợp
+- **QL Học sinh**: Mã HS → liên kết dữ liệu khuôn mặt; khi HS thôi học → tự động xóa khuôn mặt theo workflow.
+- **QL Giáo viên**: Mã GV → liên kết khuôn mặt; khi GV nghỉ việc → xóa dữ liệu.
+- **Module Điểm danh**: Camera AI nhận diện → gửi event lên server → ghi vào bảng điểm danh.
+- **Báo cáo tổng hợp**: Thống kê thiết bị offline/accuracy → widget Dashboard admin.
+- **Hardware API (SDK)**:
+  - ZKTeco: ZKLib SDK (Node/Java)
+  - Hikvision: ISAPI / HCNetSDK
+  - Dahua: DSS SDK
+  - Generic: ONVIF protocol
+- **Video streaming**: RTSP → FFmpeg → HLS segments → CDN/Nginx → Browser player.
+- **AI Face Recognition**: Face++ API / InsightFace (self-hosted) / DeepFace — pluggable architecture.
+- **Redis**: Queue đồng bộ dữ liệu khuôn mặt xuống thiết bị; prevent duplicate sync jobs.
+- **WebSocket**: Real-time status update cho bản đồ thiết bị; live recognition feed.
+- **Email/SMS**: Alert khi thiết bị offline hoặc accuracy giảm dưới ngưỡng.
+- **Audit Log**: Mọi thao tác trên dữ liệu sinh trắc đều ghi log với lý do — tuân thủ quy định bảo vệ dữ liệu cá nhân.

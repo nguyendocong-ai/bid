@@ -1,3 +1,5 @@
+"""Crawler tìm TBMT từ trang danh sách trước khi đi sang trang chi tiết."""
+
 from __future__ import annotations
 import re
 from dataclasses import dataclass
@@ -15,6 +17,7 @@ from src.crawler.popup import PopupHandler
 from src.crawler.selectors import SelectorResolver
 
 
+# Các pattern phổ biến để bóc mã TBMT từ text hoặc URL.
 MA_TBMT_PATTERNS = [
     re.compile(r"\bTBMT[-\s:]*([A-Za-z0-9/_\-]+)\b", re.IGNORECASE),
     re.compile(r"\b(IB\d{8,})\b", re.IGNORECASE),
@@ -23,6 +26,7 @@ MA_TBMT_PATTERNS = [
 
 
 def extract_ma_tbmt(text: str) -> str | None:
+    # Dùng chung ở nhiều chỗ: từ text tiêu đề, parent text hoặc URL.
     for pattern in MA_TBMT_PATTERNS:
         match = pattern.search(text)
         if match:
@@ -40,6 +44,8 @@ class SearchResult:
 
 
 class TbmtSearchCrawler:
+    """Chạy search keyword, gom danh sách TBMT rồi trả về detail URL."""
+
     def __init__(
         self,
         base_url: str,
@@ -72,6 +78,7 @@ class TbmtSearchCrawler:
         self.last_reported_total_found: int | None = None
 
     async def search(self, keyword: str) -> list[SearchResult]:
+        # Đây là luồng chính: mở trang search, nhập keyword, rồi gom kết quả.
         from playwright.async_api import async_playwright
 
         self.last_popup_detected_events = 0
@@ -137,6 +144,7 @@ class TbmtSearchCrawler:
                 await browser.close()
 
     async def _resolve_search_input(self, page: Any):
+        # Thử nhiều selector strategy vì mỗi site render ô search khác nhau.
         strategies = [
             ("get_by_role_searchbox", lambda p: p.get_by_role("searchbox")),
             (
@@ -169,6 +177,7 @@ class TbmtSearchCrawler:
 
     @staticmethod
     async def _is_fillable_locator(locator: Any) -> bool:
+        # Chỉ chọn locator thật sự nhập được, tránh dính vào nhãn/placeholder.
         try:
             if not await locator.is_visible():
                 return False
@@ -198,6 +207,7 @@ class TbmtSearchCrawler:
             return False
 
     async def _collect_results(self, page: Any) -> list[SearchResult]:
+        # Từ DOM search result, lọc link detail hợp lệ và dedupe theo TBMT + URL.
         anchors = page.locator("a[href]")
         count = await anchors.count()
         items: list[SearchResult] = []
@@ -246,6 +256,7 @@ class TbmtSearchCrawler:
         return items
 
     async def _collect_results_from_page_content(self, page: Any, seen_keys: set[str]) -> list[SearchResult]:
+        # Fallback khi DOM không đủ rõ thì quét page HTML thô để tìm URL detail.
         try:
             content = await page.content()
         except Exception:
@@ -285,6 +296,7 @@ class TbmtSearchCrawler:
         return items
 
     async def _safe_parent_text(self, anchor: Any) -> str:
+        # Lấy text của container gần nhất để recover mã TBMT khi anchor text quá ngắn.
         try:
             parent = anchor.locator("xpath=ancestor-or-self::*[self::tr or self::li or self::div][1]")
             return (await parent.inner_text() or "").strip()
@@ -292,6 +304,7 @@ class TbmtSearchCrawler:
             return ""
 
     async def _extract_reported_total(self, page: Any) -> int | None:
+        # Một số trang có text "tìm thấy N kết quả" để đối chiếu total.
         try:
             body_text = await page.inner_text("body")
         except Exception:
@@ -300,6 +313,7 @@ class TbmtSearchCrawler:
 
     @staticmethod
     def _parse_reported_total_from_text(text: str) -> int | None:
+        # Hỗ trợ cả text có dấu và không dấu.
         if not text:
             return None
         patterns = (
@@ -323,6 +337,7 @@ class TbmtSearchCrawler:
 
     @staticmethod
     def _normalize_link_value(value: str | None) -> str | None:
+        # Bỏ link giả và chuẩn hóa ký tự entity cơ bản.
         if not value:
             return None
         normalized = (value or "").strip()
@@ -335,6 +350,7 @@ class TbmtSearchCrawler:
 
     @staticmethod
     def _extract_url_from_onclick(onclick: str | None) -> str | None:
+        # Nhiều site nhét URL vào window.open/location.href thay vì href.
         if not onclick:
             return None
         patterns = (
@@ -354,6 +370,7 @@ class TbmtSearchCrawler:
 
     @staticmethod
     def _derive_ma_tbmt_from_url(url: str) -> str | None:
+        # Nếu text không có mã TBMT thì suy từ query string hoặc đường dẫn.
         parsed = urlparse(url)
         query = parse_qs(parsed.query)
         key_priority = ("notifyNo", "pno", "ma_tbmt", "maTbmt", "tbmt", "bidNo", "noticeNo", "id")
@@ -383,6 +400,7 @@ class TbmtSearchCrawler:
 
     @staticmethod
     def _is_likely_detail_url(url: str) -> bool:
+        # Chỉ giữ URL trông giống trang chi tiết thật, không giữ link điều hướng khác.
         parsed = urlparse(url)
         path = (parsed.path or "").lower()
         if "web/guest/contractor-selection" not in path:

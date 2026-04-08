@@ -1,0 +1,947 @@
+     1→============================================================
+     2→KIỂM TRA SÂU CÁC IP CÓ PORT 554
+     3→============================================================
+     4→
+     5→───────────────────────────────────────────────────────
+     6→📡 192.168.6.188
+     7→   Thử ONVIF... ✗ không có ONVIF
+     8→   Thử RTSP paths...
+     9→      ✅ rtsp://192.168.6.188:554/Streaming/Channels/101  ← PATH TỒN TẠI!
+    10→      ✅ rtsp://192.168.6.188:554/Streaming/Channels/1  ← PATH TỒN TẠI!
+    11→      ✅ rtsp://192.168.6.188:554/cam/realmonitor?channel=1&subtype=0  ← PATH TỒN TẠI!
+    12→      ✅ rtsp://192.168.6.188:554/cam/realmonitor?channel=1&subtype=1  ← PATH TỒN TẠI!
+    13→      ✅ rtsp://192.168.6.188:554/stream1  ← PATH TỒN TẠI!
+    14→      ✅ rtsp://192.168.6.188:554/stream  ← PATH TỒN TẠI!
+    15→      ✅ rtsp://192.168.6.188:554/live  ← PATH TỒN TẠI!
+    16→      ✅ rtsp://192.168.6.188:554/live/ch00_0  ← PATH TỒN TẠI!
+    17→      ✅ rtsp://192.168.6.188:554/h264/ch01/main/av_stream  ← PATH TỒN TẠI!
+    18→      ✅ rtsp://192.168.6.188:554/video1  ← PATH TỒN TẠI!
+    19→      ✅ rtsp://192.168.6.188:554/video.h264  ← PATH TỒN TẠI!
+    20→      ✅ rtsp://192.168.6.188:554/av_stream  ← PATH TỒN TẠI!
+    21→      ✅ rtsp://192.168.6.188:554/h264Preview_01_main  ← PATH TỒN TẠI!
+    22→      ✅ rtsp://192.168.6.188:554/h264Preview_01_sub  ← PATH TỒN TẠI!
+    23→      ✅ rtsp://192.168.6.188:554/axis-media/media.amp  ← PATH TỒN TẠI!
+    24→      ✅ rtsp://192.168.6.188:554/stream1  ← PATH TỒN TẠI!
+    25→      ✅ rtsp://192.168.6.188:554/stream2  ← PATH TỒN TẠI!
+    26→      ✅ rtsp://192.168.6.188:554/  ← PATH TỒN TẠI!
+    27→      ✅ rtsp://192.168.6.188:554/live.sdp  ← PATH TỒN TẠI!
+    28→      ✅ rtsp://192.168.6.188:554/media/video1  ← PATH TỒN TẠI!
+    29→   Thử auth cho paths tìm được...
+    30→      → rtsp://admin:admin@192.168.6.188:554/Streaming/Channels/101
+    31→      → rtsp://admin:12345@192.168.6.188:554/Streaming/Channels/101
+    32→      → rtsp://admin:123456@192.168.6.188:554/Streaming/Channels/101
+    33→      → rtsp://admin:@192.168.6.188:554/Streaming/Channels/101
+    34→      → rtsp://root:root@192.168.6.188:554/Streaming/Channels/101
+    35→      → rtsp://root:12345@192.168.6.188:554/Streaming/Channels/101
+    36→      → rtsp://admin:admin123@192.168.6.188:554/Streaming/Channels/101
+    37→      → rtsp://admin:888888@192.168.6.188:554/Streaming/Channels/101
+    38→      → rtsp://admin:admin@192.168.6.188:554/Streaming/Channels/1
+    39→      → rtsp://admin:12345@192.168.6.188:554/Streaming/Channels/1
+    40→      → rtsp://admin:123456@192.168.6.188:554/Streaming/Channels/1
+    41→      → rtsp://admin:@192.168.6.188:554/Streaming/Channels/1
+    42→      → rtsp://root:root@192.168.6.188:554/Streaming/Channels/1
+    43→      → rtsp://root:12345@192.168.6.188:554/Streaming/Channels/1
+    44→      → rtsp://admin:admin123@192.168.6.188:554/Streaming/Channels/1
+    45→      → rtsp://admin:888888@192.168.6.188:554/Streaming/Channels/1
+    46→      → rtsp://admin:admin@192.168.6.188:554/cam/realmonitor?channel=1&subtype=0
+    47→      → rtsp://admin:12345@192.168.6.188:554/cam/realmonitor?channel=1&subtype=0
+    48→      → rtsp://admin:123456@192.168.6.188:554/cam/realmonitor?channel=1&subtype=0
+    49→      → rtsp://admin:@192.168.6.188:554/cam/realmonitor?channel=1&subtype=0
+    50→      → rtsp://root:root@192.168.6.188:554/cam/realmonitor?channel=1&subtype=0
+    51→      → rtsp://root:12345@192.168.6.188:554/cam/realmonitor?channel=1&subtype=0
+    52→      → rtsp://admin:admin123@192.168.6.188:554/cam/realmonitor?channel=1&subtype=0
+    53→      → rtsp://admin:888888@192.168.6.188:554/cam/realmonitor?channel=1&subtype=0
+    54→      → rtsp://admin:admin@192.168.6.188:554/cam/realmonitor?channel=1&subtype=1
+    55→      → rtsp://admin:12345@192.168.6.188:554/cam/realmonitor?channel=1&subtype=1
+    56→      → rtsp://admin:123456@192.168.6.188:554/cam/realmonitor?channel=1&subtype=1
+    57→      → rtsp://admin:@192.168.6.188:554/cam/realmonitor?channel=1&subtype=1
+    58→      → rtsp://root:root@192.168.6.188:554/cam/realmonitor?channel=1&subtype=1
+    59→      → rtsp://root:12345@192.168.6.188:554/cam/realmonitor?channel=1&subtype=1
+    60→      → rtsp://admin:admin123@192.168.6.188:554/cam/realmonitor?channel=1&subtype=1
+    61→      → rtsp://admin:888888@192.168.6.188:554/cam/realmonitor?channel=1&subtype=1
+    62→      → rtsp://admin:admin@192.168.6.188:554/stream1
+    63→      → rtsp://admin:12345@192.168.6.188:554/stream1
+    64→      → rtsp://admin:123456@192.168.6.188:554/stream1
+    65→      → rtsp://admin:@192.168.6.188:554/stream1
+    66→      → rtsp://root:root@192.168.6.188:554/stream1
+    67→      → rtsp://root:12345@192.168.6.188:554/stream1
+    68→      → rtsp://admin:admin123@192.168.6.188:554/stream1
+    69→      → rtsp://admin:888888@192.168.6.188:554/stream1
+    70→      → rtsp://admin:admin@192.168.6.188:554/stream
+    71→      → rtsp://admin:12345@192.168.6.188:554/stream
+    72→      → rtsp://admin:123456@192.168.6.188:554/stream
+    73→      → rtsp://admin:@192.168.6.188:554/stream
+    74→      → rtsp://root:root@192.168.6.188:554/stream
+    75→      → rtsp://root:12345@192.168.6.188:554/stream
+    76→      → rtsp://admin:admin123@192.168.6.188:554/stream
+    77→      → rtsp://admin:888888@192.168.6.188:554/stream
+    78→      → rtsp://admin:admin@192.168.6.188:554/live
+    79→      → rtsp://admin:12345@192.168.6.188:554/live
+    80→      → rtsp://admin:123456@192.168.6.188:554/live
+    81→      → rtsp://admin:@192.168.6.188:554/live
+    82→      → rtsp://root:root@192.168.6.188:554/live
+    83→      → rtsp://root:12345@192.168.6.188:554/live
+    84→      → rtsp://admin:admin123@192.168.6.188:554/live
+    85→      → rtsp://admin:888888@192.168.6.188:554/live
+    86→      → rtsp://admin:admin@192.168.6.188:554/live/ch00_0
+    87→      → rtsp://admin:12345@192.168.6.188:554/live/ch00_0
+    88→      → rtsp://admin:123456@192.168.6.188:554/live/ch00_0
+    89→      → rtsp://admin:@192.168.6.188:554/live/ch00_0
+    90→      → rtsp://root:root@192.168.6.188:554/live/ch00_0
+    91→      → rtsp://root:12345@192.168.6.188:554/live/ch00_0
+    92→      → rtsp://admin:admin123@192.168.6.188:554/live/ch00_0
+    93→      → rtsp://admin:888888@192.168.6.188:554/live/ch00_0
+    94→      → rtsp://admin:admin@192.168.6.188:554/h264/ch01/main/av_stream
+    95→      → rtsp://admin:12345@192.168.6.188:554/h264/ch01/main/av_stream
+    96→      → rtsp://admin:123456@192.168.6.188:554/h264/ch01/main/av_stream
+    97→      → rtsp://admin:@192.168.6.188:554/h264/ch01/main/av_stream
+    98→      → rtsp://root:root@192.168.6.188:554/h264/ch01/main/av_stream
+    99→      → rtsp://root:12345@192.168.6.188:554/h264/ch01/main/av_stream
+   100→      → rtsp://admin:admin123@192.168.6.188:554/h264/ch01/main/av_stream
+   101→      → rtsp://admin:888888@192.168.6.188:554/h264/ch01/main/av_stream
+   102→      → rtsp://admin:admin@192.168.6.188:554/video1
+   103→      → rtsp://admin:12345@192.168.6.188:554/video1
+   104→      → rtsp://admin:123456@192.168.6.188:554/video1
+   105→      → rtsp://admin:@192.168.6.188:554/video1
+   106→      → rtsp://root:root@192.168.6.188:554/video1
+   107→      → rtsp://root:12345@192.168.6.188:554/video1
+   108→      → rtsp://admin:admin123@192.168.6.188:554/video1
+   109→      → rtsp://admin:888888@192.168.6.188:554/video1
+   110→      → rtsp://admin:admin@192.168.6.188:554/video.h264
+   111→      → rtsp://admin:12345@192.168.6.188:554/video.h264
+   112→      → rtsp://admin:123456@192.168.6.188:554/video.h264
+   113→      → rtsp://admin:@192.168.6.188:554/video.h264
+   114→      → rtsp://root:root@192.168.6.188:554/video.h264
+   115→      → rtsp://root:12345@192.168.6.188:554/video.h264
+   116→      → rtsp://admin:admin123@192.168.6.188:554/video.h264
+   117→      → rtsp://admin:888888@192.168.6.188:554/video.h264
+   118→      → rtsp://admin:admin@192.168.6.188:554/av_stream
+   119→      → rtsp://admin:12345@192.168.6.188:554/av_stream
+   120→      → rtsp://admin:123456@192.168.6.188:554/av_stream
+   121→      → rtsp://admin:@192.168.6.188:554/av_stream
+   122→      → rtsp://root:root@192.168.6.188:554/av_stream
+   123→      → rtsp://root:12345@192.168.6.188:554/av_stream
+   124→      → rtsp://admin:admin123@192.168.6.188:554/av_stream
+   125→      → rtsp://admin:888888@192.168.6.188:554/av_stream
+   126→      → rtsp://admin:admin@192.168.6.188:554/h264Preview_01_main
+   127→      → rtsp://admin:12345@192.168.6.188:554/h264Preview_01_main
+   128→      → rtsp://admin:123456@192.168.6.188:554/h264Preview_01_main
+   129→      → rtsp://admin:@192.168.6.188:554/h264Preview_01_main
+   130→      → rtsp://root:root@192.168.6.188:554/h264Preview_01_main
+   131→      → rtsp://root:12345@192.168.6.188:554/h264Preview_01_main
+   132→      → rtsp://admin:admin123@192.168.6.188:554/h264Preview_01_main
+   133→      → rtsp://admin:888888@192.168.6.188:554/h264Preview_01_main
+   134→      → rtsp://admin:admin@192.168.6.188:554/h264Preview_01_sub
+   135→      → rtsp://admin:12345@192.168.6.188:554/h264Preview_01_sub
+   136→      → rtsp://admin:123456@192.168.6.188:554/h264Preview_01_sub
+   137→      → rtsp://admin:@192.168.6.188:554/h264Preview_01_sub
+   138→      → rtsp://root:root@192.168.6.188:554/h264Preview_01_sub
+   139→      → rtsp://root:12345@192.168.6.188:554/h264Preview_01_sub
+   140→      → rtsp://admin:admin123@192.168.6.188:554/h264Preview_01_sub
+   141→      → rtsp://admin:888888@192.168.6.188:554/h264Preview_01_sub
+   142→      → rtsp://admin:admin@192.168.6.188:554/axis-media/media.amp
+   143→      → rtsp://admin:12345@192.168.6.188:554/axis-media/media.amp
+   144→      → rtsp://admin:123456@192.168.6.188:554/axis-media/media.amp
+   145→      → rtsp://admin:@192.168.6.188:554/axis-media/media.amp
+   146→      → rtsp://root:root@192.168.6.188:554/axis-media/media.amp
+   147→      → rtsp://root:12345@192.168.6.188:554/axis-media/media.amp
+   148→      → rtsp://admin:admin123@192.168.6.188:554/axis-media/media.amp
+   149→      → rtsp://admin:888888@192.168.6.188:554/axis-media/media.amp
+   150→      → rtsp://admin:admin@192.168.6.188:554/stream1
+   151→      → rtsp://admin:12345@192.168.6.188:554/stream1
+   152→      → rtsp://admin:123456@192.168.6.188:554/stream1
+   153→      → rtsp://admin:@192.168.6.188:554/stream1
+   154→      → rtsp://root:root@192.168.6.188:554/stream1
+   155→      → rtsp://root:12345@192.168.6.188:554/stream1
+   156→      → rtsp://admin:admin123@192.168.6.188:554/stream1
+   157→      → rtsp://admin:888888@192.168.6.188:554/stream1
+   158→      → rtsp://admin:admin@192.168.6.188:554/stream2
+   159→      → rtsp://admin:12345@192.168.6.188:554/stream2
+   160→      → rtsp://admin:123456@192.168.6.188:554/stream2
+   161→      → rtsp://admin:@192.168.6.188:554/stream2
+   162→      → rtsp://root:root@192.168.6.188:554/stream2
+   163→      → rtsp://root:12345@192.168.6.188:554/stream2
+   164→      → rtsp://admin:admin123@192.168.6.188:554/stream2
+   165→      → rtsp://admin:888888@192.168.6.188:554/stream2
+   166→      → rtsp://admin:admin@192.168.6.188:554/
+   167→      → rtsp://admin:12345@192.168.6.188:554/
+   168→      → rtsp://admin:123456@192.168.6.188:554/
+   169→      → rtsp://admin:@192.168.6.188:554/
+   170→      → rtsp://root:root@192.168.6.188:554/
+   171→      → rtsp://root:12345@192.168.6.188:554/
+   172→      → rtsp://admin:admin123@192.168.6.188:554/
+   173→      → rtsp://admin:888888@192.168.6.188:554/
+   174→      → rtsp://admin:admin@192.168.6.188:554/live.sdp
+   175→      → rtsp://admin:12345@192.168.6.188:554/live.sdp
+   176→      → rtsp://admin:123456@192.168.6.188:554/live.sdp
+   177→      → rtsp://admin:@192.168.6.188:554/live.sdp
+   178→      → rtsp://root:root@192.168.6.188:554/live.sdp
+   179→      → rtsp://root:12345@192.168.6.188:554/live.sdp
+   180→      → rtsp://admin:admin123@192.168.6.188:554/live.sdp
+   181→      → rtsp://admin:888888@192.168.6.188:554/live.sdp
+   182→      → rtsp://admin:admin@192.168.6.188:554/media/video1
+   183→      → rtsp://admin:12345@192.168.6.188:554/media/video1
+   184→      → rtsp://admin:123456@192.168.6.188:554/media/video1
+   185→      → rtsp://admin:@192.168.6.188:554/media/video1
+   186→      → rtsp://root:root@192.168.6.188:554/media/video1
+   187→      → rtsp://root:12345@192.168.6.188:554/media/video1
+   188→      → rtsp://admin:admin123@192.168.6.188:554/media/video1
+   189→      → rtsp://admin:888888@192.168.6.188:554/media/video1
+   190→
+   191→───────────────────────────────────────────────────────
+   192→📡 192.168.6.199
+   193→   Thử ONVIF... ✗ không có ONVIF
+   194→   Thử RTSP paths...
+   195→      ✅ rtsp://192.168.6.199:554/Streaming/Channels/101  ← PATH TỒN TẠI!
+   196→      ✅ rtsp://192.168.6.199:554/Streaming/Channels/1  ← PATH TỒN TẠI!
+   197→      ✅ rtsp://192.168.6.199:554/cam/realmonitor?channel=1&subtype=0  ← PATH TỒN TẠI!
+   198→      ✅ rtsp://192.168.6.199:554/cam/realmonitor?channel=1&subtype=1  ← PATH TỒN TẠI!
+   199→      ✅ rtsp://192.168.6.199:554/stream1  ← PATH TỒN TẠI!
+   200→      ✅ rtsp://192.168.6.199:554/stream  ← PATH TỒN TẠI!
+   201→      ✅ rtsp://192.168.6.199:554/live  ← PATH TỒN TẠI!
+   202→      ✅ rtsp://192.168.6.199:554/live/ch00_0  ← PATH TỒN TẠI!
+   203→      ✅ rtsp://192.168.6.199:554/h264/ch01/main/av_stream  ← PATH TỒN TẠI!
+   204→      ✅ rtsp://192.168.6.199:554/video1  ← PATH TỒN TẠI!
+   205→      ✅ rtsp://192.168.6.199:554/video.h264  ← PATH TỒN TẠI!
+   206→      ✅ rtsp://192.168.6.199:554/av_stream  ← PATH TỒN TẠI!
+   207→      ✅ rtsp://192.168.6.199:554/h264Preview_01_main  ← PATH TỒN TẠI!
+   208→      ✅ rtsp://192.168.6.199:554/h264Preview_01_sub  ← PATH TỒN TẠI!
+   209→      ✅ rtsp://192.168.6.199:554/axis-media/media.amp  ← PATH TỒN TẠI!
+   210→      ✅ rtsp://192.168.6.199:554/stream1  ← PATH TỒN TẠI!
+   211→      ✅ rtsp://192.168.6.199:554/stream2  ← PATH TỒN TẠI!
+   212→      ✅ rtsp://192.168.6.199:554/  ← PATH TỒN TẠI!
+   213→      ✅ rtsp://192.168.6.199:554/live.sdp  ← PATH TỒN TẠI!
+   214→      ✅ rtsp://192.168.6.199:554/media/video1  ← PATH TỒN TẠI!
+   215→   Thử auth cho paths tìm được...
+   216→      → rtsp://admin:admin@192.168.6.199:554/Streaming/Channels/101
+   217→      → rtsp://admin:12345@192.168.6.199:554/Streaming/Channels/101
+   218→      → rtsp://admin:123456@192.168.6.199:554/Streaming/Channels/101
+   219→      → rtsp://admin:@192.168.6.199:554/Streaming/Channels/101
+   220→      → rtsp://root:root@192.168.6.199:554/Streaming/Channels/101
+   221→      → rtsp://root:12345@192.168.6.199:554/Streaming/Channels/101
+   222→      → rtsp://admin:admin123@192.168.6.199:554/Streaming/Channels/101
+   223→      → rtsp://admin:888888@192.168.6.199:554/Streaming/Channels/101
+   224→      → rtsp://admin:admin@192.168.6.199:554/Streaming/Channels/1
+   225→      → rtsp://admin:12345@192.168.6.199:554/Streaming/Channels/1
+   226→      → rtsp://admin:123456@192.168.6.199:554/Streaming/Channels/1
+   227→      → rtsp://admin:@192.168.6.199:554/Streaming/Channels/1
+   228→      → rtsp://root:root@192.168.6.199:554/Streaming/Channels/1
+   229→      → rtsp://root:12345@192.168.6.199:554/Streaming/Channels/1
+   230→      → rtsp://admin:admin123@192.168.6.199:554/Streaming/Channels/1
+   231→      → rtsp://admin:888888@192.168.6.199:554/Streaming/Channels/1
+   232→      → rtsp://admin:admin@192.168.6.199:554/cam/realmonitor?channel=1&subtype=0
+   233→      → rtsp://admin:12345@192.168.6.199:554/cam/realmonitor?channel=1&subtype=0
+   234→      → rtsp://admin:123456@192.168.6.199:554/cam/realmonitor?channel=1&subtype=0
+   235→      → rtsp://admin:@192.168.6.199:554/cam/realmonitor?channel=1&subtype=0
+   236→      → rtsp://root:root@192.168.6.199:554/cam/realmonitor?channel=1&subtype=0
+   237→      → rtsp://root:12345@192.168.6.199:554/cam/realmonitor?channel=1&subtype=0
+   238→      → rtsp://admin:admin123@192.168.6.199:554/cam/realmonitor?channel=1&subtype=0
+   239→      → rtsp://admin:888888@192.168.6.199:554/cam/realmonitor?channel=1&subtype=0
+   240→      → rtsp://admin:admin@192.168.6.199:554/cam/realmonitor?channel=1&subtype=1
+   241→      → rtsp://admin:12345@192.168.6.199:554/cam/realmonitor?channel=1&subtype=1
+   242→      → rtsp://admin:123456@192.168.6.199:554/cam/realmonitor?channel=1&subtype=1
+   243→      → rtsp://admin:@192.168.6.199:554/cam/realmonitor?channel=1&subtype=1
+   244→      → rtsp://root:root@192.168.6.199:554/cam/realmonitor?channel=1&subtype=1
+   245→      → rtsp://root:12345@192.168.6.199:554/cam/realmonitor?channel=1&subtype=1
+   246→      → rtsp://admin:admin123@192.168.6.199:554/cam/realmonitor?channel=1&subtype=1
+   247→      → rtsp://admin:888888@192.168.6.199:554/cam/realmonitor?channel=1&subtype=1
+   248→      → rtsp://admin:admin@192.168.6.199:554/stream1
+   249→      → rtsp://admin:12345@192.168.6.199:554/stream1
+   250→      → rtsp://admin:123456@192.168.6.199:554/stream1
+   251→      → rtsp://admin:@192.168.6.199:554/stream1
+   252→      → rtsp://root:root@192.168.6.199:554/stream1
+   253→      → rtsp://root:12345@192.168.6.199:554/stream1
+   254→      → rtsp://admin:admin123@192.168.6.199:554/stream1
+   255→      → rtsp://admin:888888@192.168.6.199:554/stream1
+   256→      → rtsp://admin:admin@192.168.6.199:554/stream
+   257→      → rtsp://admin:12345@192.168.6.199:554/stream
+   258→      → rtsp://admin:123456@192.168.6.199:554/stream
+   259→      → rtsp://admin:@192.168.6.199:554/stream
+   260→      → rtsp://root:root@192.168.6.199:554/stream
+   261→      → rtsp://root:12345@192.168.6.199:554/stream
+   262→      → rtsp://admin:admin123@192.168.6.199:554/stream
+   263→      → rtsp://admin:888888@192.168.6.199:554/stream
+   264→      → rtsp://admin:admin@192.168.6.199:554/live
+   265→      → rtsp://admin:12345@192.168.6.199:554/live
+   266→      → rtsp://admin:123456@192.168.6.199:554/live
+   267→      → rtsp://admin:@192.168.6.199:554/live
+   268→      → rtsp://root:root@192.168.6.199:554/live
+   269→      → rtsp://root:12345@192.168.6.199:554/live
+   270→      → rtsp://admin:admin123@192.168.6.199:554/live
+   271→      → rtsp://admin:888888@192.168.6.199:554/live
+   272→      → rtsp://admin:admin@192.168.6.199:554/live/ch00_0
+   273→      → rtsp://admin:12345@192.168.6.199:554/live/ch00_0
+   274→      → rtsp://admin:123456@192.168.6.199:554/live/ch00_0
+   275→      → rtsp://admin:@192.168.6.199:554/live/ch00_0
+   276→      → rtsp://root:root@192.168.6.199:554/live/ch00_0
+   277→      → rtsp://root:12345@192.168.6.199:554/live/ch00_0
+   278→      → rtsp://admin:admin123@192.168.6.199:554/live/ch00_0
+   279→      → rtsp://admin:888888@192.168.6.199:554/live/ch00_0
+   280→      → rtsp://admin:admin@192.168.6.199:554/h264/ch01/main/av_stream
+   281→      → rtsp://admin:12345@192.168.6.199:554/h264/ch01/main/av_stream
+   282→      → rtsp://admin:123456@192.168.6.199:554/h264/ch01/main/av_stream
+   283→      → rtsp://admin:@192.168.6.199:554/h264/ch01/main/av_stream
+   284→      → rtsp://root:root@192.168.6.199:554/h264/ch01/main/av_stream
+   285→      → rtsp://root:12345@192.168.6.199:554/h264/ch01/main/av_stream
+   286→      → rtsp://admin:admin123@192.168.6.199:554/h264/ch01/main/av_stream
+   287→      → rtsp://admin:888888@192.168.6.199:554/h264/ch01/main/av_stream
+   288→      → rtsp://admin:admin@192.168.6.199:554/video1
+   289→      → rtsp://admin:12345@192.168.6.199:554/video1
+   290→      → rtsp://admin:123456@192.168.6.199:554/video1
+   291→      → rtsp://admin:@192.168.6.199:554/video1
+   292→      → rtsp://root:root@192.168.6.199:554/video1
+   293→      → rtsp://root:12345@192.168.6.199:554/video1
+   294→      → rtsp://admin:admin123@192.168.6.199:554/video1
+   295→      → rtsp://admin:888888@192.168.6.199:554/video1
+   296→      → rtsp://admin:admin@192.168.6.199:554/video.h264
+   297→      → rtsp://admin:12345@192.168.6.199:554/video.h264
+   298→      → rtsp://admin:123456@192.168.6.199:554/video.h264
+   299→      → rtsp://admin:@192.168.6.199:554/video.h264
+   300→      → rtsp://root:root@192.168.6.199:554/video.h264
+   301→      → rtsp://root:12345@192.168.6.199:554/video.h264
+   302→      → rtsp://admin:admin123@192.168.6.199:554/video.h264
+   303→      → rtsp://admin:888888@192.168.6.199:554/video.h264
+   304→      → rtsp://admin:admin@192.168.6.199:554/av_stream
+   305→      → rtsp://admin:12345@192.168.6.199:554/av_stream
+   306→      → rtsp://admin:123456@192.168.6.199:554/av_stream
+   307→      → rtsp://admin:@192.168.6.199:554/av_stream
+   308→      → rtsp://root:root@192.168.6.199:554/av_stream
+   309→      → rtsp://root:12345@192.168.6.199:554/av_stream
+   310→      → rtsp://admin:admin123@192.168.6.199:554/av_stream
+   311→      → rtsp://admin:888888@192.168.6.199:554/av_stream
+   312→      → rtsp://admin:admin@192.168.6.199:554/h264Preview_01_main
+   313→      → rtsp://admin:12345@192.168.6.199:554/h264Preview_01_main
+   314→      → rtsp://admin:123456@192.168.6.199:554/h264Preview_01_main
+   315→      → rtsp://admin:@192.168.6.199:554/h264Preview_01_main
+   316→      → rtsp://root:root@192.168.6.199:554/h264Preview_01_main
+   317→      → rtsp://root:12345@192.168.6.199:554/h264Preview_01_main
+   318→      → rtsp://admin:admin123@192.168.6.199:554/h264Preview_01_main
+   319→      → rtsp://admin:888888@192.168.6.199:554/h264Preview_01_main
+   320→      → rtsp://admin:admin@192.168.6.199:554/h264Preview_01_sub
+   321→      → rtsp://admin:12345@192.168.6.199:554/h264Preview_01_sub
+   322→      → rtsp://admin:123456@192.168.6.199:554/h264Preview_01_sub
+   323→      → rtsp://admin:@192.168.6.199:554/h264Preview_01_sub
+   324→      → rtsp://root:root@192.168.6.199:554/h264Preview_01_sub
+   325→      → rtsp://root:12345@192.168.6.199:554/h264Preview_01_sub
+   326→      → rtsp://admin:admin123@192.168.6.199:554/h264Preview_01_sub
+   327→      → rtsp://admin:888888@192.168.6.199:554/h264Preview_01_sub
+   328→      → rtsp://admin:admin@192.168.6.199:554/axis-media/media.amp
+   329→      → rtsp://admin:12345@192.168.6.199:554/axis-media/media.amp
+   330→      → rtsp://admin:123456@192.168.6.199:554/axis-media/media.amp
+   331→      → rtsp://admin:@192.168.6.199:554/axis-media/media.amp
+   332→      → rtsp://root:root@192.168.6.199:554/axis-media/media.amp
+   333→      → rtsp://root:12345@192.168.6.199:554/axis-media/media.amp
+   334→      → rtsp://admin:admin123@192.168.6.199:554/axis-media/media.amp
+   335→      → rtsp://admin:888888@192.168.6.199:554/axis-media/media.amp
+   336→      → rtsp://admin:admin@192.168.6.199:554/stream1
+   337→      → rtsp://admin:12345@192.168.6.199:554/stream1
+   338→      → rtsp://admin:123456@192.168.6.199:554/stream1
+   339→      → rtsp://admin:@192.168.6.199:554/stream1
+   340→      → rtsp://root:root@192.168.6.199:554/stream1
+   341→      → rtsp://root:12345@192.168.6.199:554/stream1
+   342→      → rtsp://admin:admin123@192.168.6.199:554/stream1
+   343→      → rtsp://admin:888888@192.168.6.199:554/stream1
+   344→      → rtsp://admin:admin@192.168.6.199:554/stream2
+   345→      → rtsp://admin:12345@192.168.6.199:554/stream2
+   346→      → rtsp://admin:123456@192.168.6.199:554/stream2
+   347→      → rtsp://admin:@192.168.6.199:554/stream2
+   348→      → rtsp://root:root@192.168.6.199:554/stream2
+   349→      → rtsp://root:12345@192.168.6.199:554/stream2
+   350→      → rtsp://admin:admin123@192.168.6.199:554/stream2
+   351→      → rtsp://admin:888888@192.168.6.199:554/stream2
+   352→      → rtsp://admin:admin@192.168.6.199:554/
+   353→      → rtsp://admin:12345@192.168.6.199:554/
+   354→      → rtsp://admin:123456@192.168.6.199:554/
+   355→      → rtsp://admin:@192.168.6.199:554/
+   356→      → rtsp://root:root@192.168.6.199:554/
+   357→      → rtsp://root:12345@192.168.6.199:554/
+   358→      → rtsp://admin:admin123@192.168.6.199:554/
+   359→      → rtsp://admin:888888@192.168.6.199:554/
+   360→      → rtsp://admin:admin@192.168.6.199:554/live.sdp
+   361→      → rtsp://admin:12345@192.168.6.199:554/live.sdp
+   362→      → rtsp://admin:123456@192.168.6.199:554/live.sdp
+   363→      → rtsp://admin:@192.168.6.199:554/live.sdp
+   364→      → rtsp://root:root@192.168.6.199:554/live.sdp
+   365→      → rtsp://root:12345@192.168.6.199:554/live.sdp
+   366→      → rtsp://admin:admin123@192.168.6.199:554/live.sdp
+   367→      → rtsp://admin:888888@192.168.6.199:554/live.sdp
+   368→      → rtsp://admin:admin@192.168.6.199:554/media/video1
+   369→      → rtsp://admin:12345@192.168.6.199:554/media/video1
+   370→      → rtsp://admin:123456@192.168.6.199:554/media/video1
+   371→      → rtsp://admin:@192.168.6.199:554/media/video1
+   372→      → rtsp://root:root@192.168.6.199:554/media/video1
+   373→      → rtsp://root:12345@192.168.6.199:554/media/video1
+   374→      → rtsp://admin:admin123@192.168.6.199:554/media/video1
+   375→      → rtsp://admin:888888@192.168.6.199:554/media/video1
+   376→
+   377→───────────────────────────────────────────────────────
+   378→📡 192.168.6.142
+   379→   Thử ONVIF... ✗ không có ONVIF
+   380→   Thử RTSP paths...
+   381→      ✅ rtsp://192.168.6.142:554/Streaming/Channels/101  ← PATH TỒN TẠI!
+   382→      ✅ rtsp://192.168.6.142:554/Streaming/Channels/1  ← PATH TỒN TẠI!
+   383→      ✅ rtsp://192.168.6.142:554/cam/realmonitor?channel=1&subtype=0  ← PATH TỒN TẠI!
+   384→      ✅ rtsp://192.168.6.142:554/cam/realmonitor?channel=1&subtype=1  ← PATH TỒN TẠI!
+   385→      ✅ rtsp://192.168.6.142:554/stream1  ← PATH TỒN TẠI!
+   386→      ✅ rtsp://192.168.6.142:554/stream  ← PATH TỒN TẠI!
+   387→      ✅ rtsp://192.168.6.142:554/live  ← PATH TỒN TẠI!
+   388→      ✅ rtsp://192.168.6.142:554/live/ch00_0  ← PATH TỒN TẠI!
+   389→      ✅ rtsp://192.168.6.142:554/h264/ch01/main/av_stream  ← PATH TỒN TẠI!
+   390→      ✅ rtsp://192.168.6.142:554/video1  ← PATH TỒN TẠI!
+   391→      ✅ rtsp://192.168.6.142:554/video.h264  ← PATH TỒN TẠI!
+   392→      ✅ rtsp://192.168.6.142:554/av_stream  ← PATH TỒN TẠI!
+   393→      ✅ rtsp://192.168.6.142:554/h264Preview_01_main  ← PATH TỒN TẠI!
+   394→      ✅ rtsp://192.168.6.142:554/h264Preview_01_sub  ← PATH TỒN TẠI!
+   395→      ✅ rtsp://192.168.6.142:554/axis-media/media.amp  ← PATH TỒN TẠI!
+   396→      ✅ rtsp://192.168.6.142:554/stream1  ← PATH TỒN TẠI!
+   397→      ✅ rtsp://192.168.6.142:554/stream2  ← PATH TỒN TẠI!
+   398→      ✅ rtsp://192.168.6.142:554/  ← PATH TỒN TẠI!
+   399→      ✅ rtsp://192.168.6.142:554/live.sdp  ← PATH TỒN TẠI!
+   400→      ✅ rtsp://192.168.6.142:554/media/video1  ← PATH TỒN TẠI!
+   401→   Thử auth cho paths tìm được...
+   402→      → rtsp://admin:admin@192.168.6.142:554/Streaming/Channels/101
+   403→      → rtsp://admin:12345@192.168.6.142:554/Streaming/Channels/101
+   404→      → rtsp://admin:123456@192.168.6.142:554/Streaming/Channels/101
+   405→      → rtsp://admin:@192.168.6.142:554/Streaming/Channels/101
+   406→      → rtsp://root:root@192.168.6.142:554/Streaming/Channels/101
+   407→      → rtsp://root:12345@192.168.6.142:554/Streaming/Channels/101
+   408→      → rtsp://admin:admin123@192.168.6.142:554/Streaming/Channels/101
+   409→      → rtsp://admin:888888@192.168.6.142:554/Streaming/Channels/101
+   410→      → rtsp://admin:admin@192.168.6.142:554/Streaming/Channels/1
+   411→      → rtsp://admin:12345@192.168.6.142:554/Streaming/Channels/1
+   412→      → rtsp://admin:123456@192.168.6.142:554/Streaming/Channels/1
+   413→      → rtsp://admin:@192.168.6.142:554/Streaming/Channels/1
+   414→      → rtsp://root:root@192.168.6.142:554/Streaming/Channels/1
+   415→      → rtsp://root:12345@192.168.6.142:554/Streaming/Channels/1
+   416→      → rtsp://admin:admin123@192.168.6.142:554/Streaming/Channels/1
+   417→      → rtsp://admin:888888@192.168.6.142:554/Streaming/Channels/1
+   418→      → rtsp://admin:admin@192.168.6.142:554/cam/realmonitor?channel=1&subtype=0
+   419→      → rtsp://admin:12345@192.168.6.142:554/cam/realmonitor?channel=1&subtype=0
+   420→      → rtsp://admin:123456@192.168.6.142:554/cam/realmonitor?channel=1&subtype=0
+   421→      → rtsp://admin:@192.168.6.142:554/cam/realmonitor?channel=1&subtype=0
+   422→      → rtsp://root:root@192.168.6.142:554/cam/realmonitor?channel=1&subtype=0
+   423→      → rtsp://root:12345@192.168.6.142:554/cam/realmonitor?channel=1&subtype=0
+   424→      → rtsp://admin:admin123@192.168.6.142:554/cam/realmonitor?channel=1&subtype=0
+   425→      → rtsp://admin:888888@192.168.6.142:554/cam/realmonitor?channel=1&subtype=0
+   426→      → rtsp://admin:admin@192.168.6.142:554/cam/realmonitor?channel=1&subtype=1
+   427→      → rtsp://admin:12345@192.168.6.142:554/cam/realmonitor?channel=1&subtype=1
+   428→      → rtsp://admin:123456@192.168.6.142:554/cam/realmonitor?channel=1&subtype=1
+   429→      → rtsp://admin:@192.168.6.142:554/cam/realmonitor?channel=1&subtype=1
+   430→      → rtsp://root:root@192.168.6.142:554/cam/realmonitor?channel=1&subtype=1
+   431→      → rtsp://root:12345@192.168.6.142:554/cam/realmonitor?channel=1&subtype=1
+   432→      → rtsp://admin:admin123@192.168.6.142:554/cam/realmonitor?channel=1&subtype=1
+   433→      → rtsp://admin:888888@192.168.6.142:554/cam/realmonitor?channel=1&subtype=1
+   434→      → rtsp://admin:admin@192.168.6.142:554/stream1
+   435→      → rtsp://admin:12345@192.168.6.142:554/stream1
+   436→      → rtsp://admin:123456@192.168.6.142:554/stream1
+   437→      → rtsp://admin:@192.168.6.142:554/stream1
+   438→      → rtsp://root:root@192.168.6.142:554/stream1
+   439→      → rtsp://root:12345@192.168.6.142:554/stream1
+   440→      → rtsp://admin:admin123@192.168.6.142:554/stream1
+   441→      → rtsp://admin:888888@192.168.6.142:554/stream1
+   442→      → rtsp://admin:admin@192.168.6.142:554/stream
+   443→      → rtsp://admin:12345@192.168.6.142:554/stream
+   444→      → rtsp://admin:123456@192.168.6.142:554/stream
+   445→      → rtsp://admin:@192.168.6.142:554/stream
+   446→      → rtsp://root:root@192.168.6.142:554/stream
+   447→      → rtsp://root:12345@192.168.6.142:554/stream
+   448→      → rtsp://admin:admin123@192.168.6.142:554/stream
+   449→      → rtsp://admin:888888@192.168.6.142:554/stream
+   450→      → rtsp://admin:admin@192.168.6.142:554/live
+   451→      → rtsp://admin:12345@192.168.6.142:554/live
+   452→      → rtsp://admin:123456@192.168.6.142:554/live
+   453→      → rtsp://admin:@192.168.6.142:554/live
+   454→      → rtsp://root:root@192.168.6.142:554/live
+   455→      → rtsp://root:12345@192.168.6.142:554/live
+   456→      → rtsp://admin:admin123@192.168.6.142:554/live
+   457→      → rtsp://admin:888888@192.168.6.142:554/live
+   458→      → rtsp://admin:admin@192.168.6.142:554/live/ch00_0
+   459→      → rtsp://admin:12345@192.168.6.142:554/live/ch00_0
+   460→      → rtsp://admin:123456@192.168.6.142:554/live/ch00_0
+   461→      → rtsp://admin:@192.168.6.142:554/live/ch00_0
+   462→      → rtsp://root:root@192.168.6.142:554/live/ch00_0
+   463→      → rtsp://root:12345@192.168.6.142:554/live/ch00_0
+   464→      → rtsp://admin:admin123@192.168.6.142:554/live/ch00_0
+   465→      → rtsp://admin:888888@192.168.6.142:554/live/ch00_0
+   466→      → rtsp://admin:admin@192.168.6.142:554/h264/ch01/main/av_stream
+   467→      → rtsp://admin:12345@192.168.6.142:554/h264/ch01/main/av_stream
+   468→      → rtsp://admin:123456@192.168.6.142:554/h264/ch01/main/av_stream
+   469→      → rtsp://admin:@192.168.6.142:554/h264/ch01/main/av_stream
+   470→      → rtsp://root:root@192.168.6.142:554/h264/ch01/main/av_stream
+   471→      → rtsp://root:12345@192.168.6.142:554/h264/ch01/main/av_stream
+   472→      → rtsp://admin:admin123@192.168.6.142:554/h264/ch01/main/av_stream
+   473→      → rtsp://admin:888888@192.168.6.142:554/h264/ch01/main/av_stream
+   474→      → rtsp://admin:admin@192.168.6.142:554/video1
+   475→      → rtsp://admin:12345@192.168.6.142:554/video1
+   476→      → rtsp://admin:123456@192.168.6.142:554/video1
+   477→      → rtsp://admin:@192.168.6.142:554/video1
+   478→      → rtsp://root:root@192.168.6.142:554/video1
+   479→      → rtsp://root:12345@192.168.6.142:554/video1
+   480→      → rtsp://admin:admin123@192.168.6.142:554/video1
+   481→      → rtsp://admin:888888@192.168.6.142:554/video1
+   482→      → rtsp://admin:admin@192.168.6.142:554/video.h264
+   483→      → rtsp://admin:12345@192.168.6.142:554/video.h264
+   484→      → rtsp://admin:123456@192.168.6.142:554/video.h264
+   485→      → rtsp://admin:@192.168.6.142:554/video.h264
+   486→      → rtsp://root:root@192.168.6.142:554/video.h264
+   487→      → rtsp://root:12345@192.168.6.142:554/video.h264
+   488→      → rtsp://admin:admin123@192.168.6.142:554/video.h264
+   489→      → rtsp://admin:888888@192.168.6.142:554/video.h264
+   490→      → rtsp://admin:admin@192.168.6.142:554/av_stream
+   491→      → rtsp://admin:12345@192.168.6.142:554/av_stream
+   492→      → rtsp://admin:123456@192.168.6.142:554/av_stream
+   493→      → rtsp://admin:@192.168.6.142:554/av_stream
+   494→      → rtsp://root:root@192.168.6.142:554/av_stream
+   495→      → rtsp://root:12345@192.168.6.142:554/av_stream
+   496→      → rtsp://admin:admin123@192.168.6.142:554/av_stream
+   497→      → rtsp://admin:888888@192.168.6.142:554/av_stream
+   498→      → rtsp://admin:admin@192.168.6.142:554/h264Preview_01_main
+   499→      → rtsp://admin:12345@192.168.6.142:554/h264Preview_01_main
+   500→      → rtsp://admin:123456@192.168.6.142:554/h264Preview_01_main
+   501→      → rtsp://admin:@192.168.6.142:554/h264Preview_01_main
+   502→      → rtsp://root:root@192.168.6.142:554/h264Preview_01_main
+   503→      → rtsp://root:12345@192.168.6.142:554/h264Preview_01_main
+   504→      → rtsp://admin:admin123@192.168.6.142:554/h264Preview_01_main
+   505→      → rtsp://admin:888888@192.168.6.142:554/h264Preview_01_main
+   506→      → rtsp://admin:admin@192.168.6.142:554/h264Preview_01_sub
+   507→      → rtsp://admin:12345@192.168.6.142:554/h264Preview_01_sub
+   508→      → rtsp://admin:123456@192.168.6.142:554/h264Preview_01_sub
+   509→      → rtsp://admin:@192.168.6.142:554/h264Preview_01_sub
+   510→      → rtsp://root:root@192.168.6.142:554/h264Preview_01_sub
+   511→      → rtsp://root:12345@192.168.6.142:554/h264Preview_01_sub
+   512→      → rtsp://admin:admin123@192.168.6.142:554/h264Preview_01_sub
+   513→      → rtsp://admin:888888@192.168.6.142:554/h264Preview_01_sub
+   514→      → rtsp://admin:admin@192.168.6.142:554/axis-media/media.amp
+   515→      → rtsp://admin:12345@192.168.6.142:554/axis-media/media.amp
+   516→      → rtsp://admin:123456@192.168.6.142:554/axis-media/media.amp
+   517→      → rtsp://admin:@192.168.6.142:554/axis-media/media.amp
+   518→      → rtsp://root:root@192.168.6.142:554/axis-media/media.amp
+   519→      → rtsp://root:12345@192.168.6.142:554/axis-media/media.amp
+   520→      → rtsp://admin:admin123@192.168.6.142:554/axis-media/media.amp
+   521→      → rtsp://admin:888888@192.168.6.142:554/axis-media/media.amp
+   522→      → rtsp://admin:admin@192.168.6.142:554/stream1
+   523→      → rtsp://admin:12345@192.168.6.142:554/stream1
+   524→      → rtsp://admin:123456@192.168.6.142:554/stream1
+   525→      → rtsp://admin:@192.168.6.142:554/stream1
+   526→      → rtsp://root:root@192.168.6.142:554/stream1
+   527→      → rtsp://root:12345@192.168.6.142:554/stream1
+   528→      → rtsp://admin:admin123@192.168.6.142:554/stream1
+   529→      → rtsp://admin:888888@192.168.6.142:554/stream1
+   530→      → rtsp://admin:admin@192.168.6.142:554/stream2
+   531→      → rtsp://admin:12345@192.168.6.142:554/stream2
+   532→      → rtsp://admin:123456@192.168.6.142:554/stream2
+   533→      → rtsp://admin:@192.168.6.142:554/stream2
+   534→      → rtsp://root:root@192.168.6.142:554/stream2
+   535→      → rtsp://root:12345@192.168.6.142:554/stream2
+   536→      → rtsp://admin:admin123@192.168.6.142:554/stream2
+   537→      → rtsp://admin:888888@192.168.6.142:554/stream2
+   538→      → rtsp://admin:admin@192.168.6.142:554/
+   539→      → rtsp://admin:12345@192.168.6.142:554/
+   540→      → rtsp://admin:123456@192.168.6.142:554/
+   541→      → rtsp://admin:@192.168.6.142:554/
+   542→      → rtsp://root:root@192.168.6.142:554/
+   543→      → rtsp://root:12345@192.168.6.142:554/
+   544→      → rtsp://admin:admin123@192.168.6.142:554/
+   545→      → rtsp://admin:888888@192.168.6.142:554/
+   546→      → rtsp://admin:admin@192.168.6.142:554/live.sdp
+   547→      → rtsp://admin:12345@192.168.6.142:554/live.sdp
+   548→      → rtsp://admin:123456@192.168.6.142:554/live.sdp
+   549→      → rtsp://admin:@192.168.6.142:554/live.sdp
+   550→      → rtsp://root:root@192.168.6.142:554/live.sdp
+   551→      → rtsp://root:12345@192.168.6.142:554/live.sdp
+   552→      → rtsp://admin:admin123@192.168.6.142:554/live.sdp
+   553→      → rtsp://admin:888888@192.168.6.142:554/live.sdp
+   554→      → rtsp://admin:admin@192.168.6.142:554/media/video1
+   555→      → rtsp://admin:12345@192.168.6.142:554/media/video1
+   556→      → rtsp://admin:123456@192.168.6.142:554/media/video1
+   557→      → rtsp://admin:@192.168.6.142:554/media/video1
+   558→      → rtsp://root:root@192.168.6.142:554/media/video1
+   559→      → rtsp://root:12345@192.168.6.142:554/media/video1
+   560→      → rtsp://admin:admin123@192.168.6.142:554/media/video1
+   561→      → rtsp://admin:888888@192.168.6.142:554/media/video1
+   562→
+   563→───────────────────────────────────────────────────────
+   564→📡 192.168.6.198
+   565→   Thử ONVIF... ✗ không có ONVIF
+   566→   Thử RTSP paths...
+   567→      ✅ rtsp://192.168.6.198:554/Streaming/Channels/101  ← PATH TỒN TẠI!
+   568→      ✅ rtsp://192.168.6.198:554/Streaming/Channels/1  ← PATH TỒN TẠI!
+   569→      ✅ rtsp://192.168.6.198:554/cam/realmonitor?channel=1&subtype=0  ← PATH TỒN TẠI!
+   570→      ✅ rtsp://192.168.6.198:554/cam/realmonitor?channel=1&subtype=1  ← PATH TỒN TẠI!
+   571→      ✅ rtsp://192.168.6.198:554/stream1  ← PATH TỒN TẠI!
+   572→      ✅ rtsp://192.168.6.198:554/stream  ← PATH TỒN TẠI!
+   573→      ✅ rtsp://192.168.6.198:554/live  ← PATH TỒN TẠI!
+   574→      ✅ rtsp://192.168.6.198:554/live/ch00_0  ← PATH TỒN TẠI!
+   575→      ✅ rtsp://192.168.6.198:554/h264/ch01/main/av_stream  ← PATH TỒN TẠI!
+   576→      ✅ rtsp://192.168.6.198:554/video1  ← PATH TỒN TẠI!
+   577→      ✅ rtsp://192.168.6.198:554/video.h264  ← PATH TỒN TẠI!
+   578→      ✅ rtsp://192.168.6.198:554/av_stream  ← PATH TỒN TẠI!
+   579→      ✅ rtsp://192.168.6.198:554/h264Preview_01_main  ← PATH TỒN TẠI!
+   580→      ✅ rtsp://192.168.6.198:554/h264Preview_01_sub  ← PATH TỒN TẠI!
+   581→      ✅ rtsp://192.168.6.198:554/axis-media/media.amp  ← PATH TỒN TẠI!
+   582→      ✅ rtsp://192.168.6.198:554/stream1  ← PATH TỒN TẠI!
+   583→      ✅ rtsp://192.168.6.198:554/stream2  ← PATH TỒN TẠI!
+   584→      ✅ rtsp://192.168.6.198:554/  ← PATH TỒN TẠI!
+   585→      ✅ rtsp://192.168.6.198:554/live.sdp  ← PATH TỒN TẠI!
+   586→      ✅ rtsp://192.168.6.198:554/media/video1  ← PATH TỒN TẠI!
+   587→   Thử auth cho paths tìm được...
+   588→      → rtsp://admin:admin@192.168.6.198:554/Streaming/Channels/101
+   589→      → rtsp://admin:12345@192.168.6.198:554/Streaming/Channels/101
+   590→      → rtsp://admin:123456@192.168.6.198:554/Streaming/Channels/101
+   591→      → rtsp://admin:@192.168.6.198:554/Streaming/Channels/101
+   592→      → rtsp://root:root@192.168.6.198:554/Streaming/Channels/101
+   593→      → rtsp://root:12345@192.168.6.198:554/Streaming/Channels/101
+   594→      → rtsp://admin:admin123@192.168.6.198:554/Streaming/Channels/101
+   595→      → rtsp://admin:888888@192.168.6.198:554/Streaming/Channels/101
+   596→      → rtsp://admin:admin@192.168.6.198:554/Streaming/Channels/1
+   597→      → rtsp://admin:12345@192.168.6.198:554/Streaming/Channels/1
+   598→      → rtsp://admin:123456@192.168.6.198:554/Streaming/Channels/1
+   599→      → rtsp://admin:@192.168.6.198:554/Streaming/Channels/1
+   600→      → rtsp://root:root@192.168.6.198:554/Streaming/Channels/1
+   601→      → rtsp://root:12345@192.168.6.198:554/Streaming/Channels/1
+   602→      → rtsp://admin:admin123@192.168.6.198:554/Streaming/Channels/1
+   603→      → rtsp://admin:888888@192.168.6.198:554/Streaming/Channels/1
+   604→      → rtsp://admin:admin@192.168.6.198:554/cam/realmonitor?channel=1&subtype=0
+   605→      → rtsp://admin:12345@192.168.6.198:554/cam/realmonitor?channel=1&subtype=0
+   606→      → rtsp://admin:123456@192.168.6.198:554/cam/realmonitor?channel=1&subtype=0
+   607→      → rtsp://admin:@192.168.6.198:554/cam/realmonitor?channel=1&subtype=0
+   608→      → rtsp://root:root@192.168.6.198:554/cam/realmonitor?channel=1&subtype=0
+   609→      → rtsp://root:12345@192.168.6.198:554/cam/realmonitor?channel=1&subtype=0
+   610→      → rtsp://admin:admin123@192.168.6.198:554/cam/realmonitor?channel=1&subtype=0
+   611→      → rtsp://admin:888888@192.168.6.198:554/cam/realmonitor?channel=1&subtype=0
+   612→      → rtsp://admin:admin@192.168.6.198:554/cam/realmonitor?channel=1&subtype=1
+   613→      → rtsp://admin:12345@192.168.6.198:554/cam/realmonitor?channel=1&subtype=1
+   614→      → rtsp://admin:123456@192.168.6.198:554/cam/realmonitor?channel=1&subtype=1
+   615→      → rtsp://admin:@192.168.6.198:554/cam/realmonitor?channel=1&subtype=1
+   616→      → rtsp://root:root@192.168.6.198:554/cam/realmonitor?channel=1&subtype=1
+   617→      → rtsp://root:12345@192.168.6.198:554/cam/realmonitor?channel=1&subtype=1
+   618→      → rtsp://admin:admin123@192.168.6.198:554/cam/realmonitor?channel=1&subtype=1
+   619→      → rtsp://admin:888888@192.168.6.198:554/cam/realmonitor?channel=1&subtype=1
+   620→      → rtsp://admin:admin@192.168.6.198:554/stream1
+   621→      → rtsp://admin:12345@192.168.6.198:554/stream1
+   622→      → rtsp://admin:123456@192.168.6.198:554/stream1
+   623→      → rtsp://admin:@192.168.6.198:554/stream1
+   624→      → rtsp://root:root@192.168.6.198:554/stream1
+   625→      → rtsp://root:12345@192.168.6.198:554/stream1
+   626→      → rtsp://admin:admin123@192.168.6.198:554/stream1
+   627→      → rtsp://admin:888888@192.168.6.198:554/stream1
+   628→      → rtsp://admin:admin@192.168.6.198:554/stream
+   629→      → rtsp://admin:12345@192.168.6.198:554/stream
+   630→      → rtsp://admin:123456@192.168.6.198:554/stream
+   631→      → rtsp://admin:@192.168.6.198:554/stream
+   632→      → rtsp://root:root@192.168.6.198:554/stream
+   633→      → rtsp://root:12345@192.168.6.198:554/stream
+   634→      → rtsp://admin:admin123@192.168.6.198:554/stream
+   635→      → rtsp://admin:888888@192.168.6.198:554/stream
+   636→      → rtsp://admin:admin@192.168.6.198:554/live
+   637→      → rtsp://admin:12345@192.168.6.198:554/live
+   638→      → rtsp://admin:123456@192.168.6.198:554/live
+   639→      → rtsp://admin:@192.168.6.198:554/live
+   640→      → rtsp://root:root@192.168.6.198:554/live
+   641→      → rtsp://root:12345@192.168.6.198:554/live
+   642→      → rtsp://admin:admin123@192.168.6.198:554/live
+   643→      → rtsp://admin:888888@192.168.6.198:554/live
+   644→      → rtsp://admin:admin@192.168.6.198:554/live/ch00_0
+   645→      → rtsp://admin:12345@192.168.6.198:554/live/ch00_0
+   646→      → rtsp://admin:123456@192.168.6.198:554/live/ch00_0
+   647→      → rtsp://admin:@192.168.6.198:554/live/ch00_0
+   648→      → rtsp://root:root@192.168.6.198:554/live/ch00_0
+   649→      → rtsp://root:12345@192.168.6.198:554/live/ch00_0
+   650→      → rtsp://admin:admin123@192.168.6.198:554/live/ch00_0
+   651→      → rtsp://admin:888888@192.168.6.198:554/live/ch00_0
+   652→      → rtsp://admin:admin@192.168.6.198:554/h264/ch01/main/av_stream
+   653→      → rtsp://admin:12345@192.168.6.198:554/h264/ch01/main/av_stream
+   654→      → rtsp://admin:123456@192.168.6.198:554/h264/ch01/main/av_stream
+   655→      → rtsp://admin:@192.168.6.198:554/h264/ch01/main/av_stream
+   656→      → rtsp://root:root@192.168.6.198:554/h264/ch01/main/av_stream
+   657→      → rtsp://root:12345@192.168.6.198:554/h264/ch01/main/av_stream
+   658→      → rtsp://admin:admin123@192.168.6.198:554/h264/ch01/main/av_stream
+   659→      → rtsp://admin:888888@192.168.6.198:554/h264/ch01/main/av_stream
+   660→      → rtsp://admin:admin@192.168.6.198:554/video1
+   661→      → rtsp://admin:12345@192.168.6.198:554/video1
+   662→      → rtsp://admin:123456@192.168.6.198:554/video1
+   663→      → rtsp://admin:@192.168.6.198:554/video1
+   664→      → rtsp://root:root@192.168.6.198:554/video1
+   665→      → rtsp://root:12345@192.168.6.198:554/video1
+   666→      → rtsp://admin:admin123@192.168.6.198:554/video1
+   667→      → rtsp://admin:888888@192.168.6.198:554/video1
+   668→      → rtsp://admin:admin@192.168.6.198:554/video.h264
+   669→      → rtsp://admin:12345@192.168.6.198:554/video.h264
+   670→      → rtsp://admin:123456@192.168.6.198:554/video.h264
+   671→      → rtsp://admin:@192.168.6.198:554/video.h264
+   672→      → rtsp://root:root@192.168.6.198:554/video.h264
+   673→      → rtsp://root:12345@192.168.6.198:554/video.h264
+   674→      → rtsp://admin:admin123@192.168.6.198:554/video.h264
+   675→      → rtsp://admin:888888@192.168.6.198:554/video.h264
+   676→      → rtsp://admin:admin@192.168.6.198:554/av_stream
+   677→      → rtsp://admin:12345@192.168.6.198:554/av_stream
+   678→      → rtsp://admin:123456@192.168.6.198:554/av_stream
+   679→      → rtsp://admin:@192.168.6.198:554/av_stream
+   680→      → rtsp://root:root@192.168.6.198:554/av_stream
+   681→      → rtsp://root:12345@192.168.6.198:554/av_stream
+   682→      → rtsp://admin:admin123@192.168.6.198:554/av_stream
+   683→      → rtsp://admin:888888@192.168.6.198:554/av_stream
+   684→      → rtsp://admin:admin@192.168.6.198:554/h264Preview_01_main
+   685→      → rtsp://admin:12345@192.168.6.198:554/h264Preview_01_main
+   686→      → rtsp://admin:123456@192.168.6.198:554/h264Preview_01_main
+   687→      → rtsp://admin:@192.168.6.198:554/h264Preview_01_main
+   688→      → rtsp://root:root@192.168.6.198:554/h264Preview_01_main
+   689→      → rtsp://root:12345@192.168.6.198:554/h264Preview_01_main
+   690→      → rtsp://admin:admin123@192.168.6.198:554/h264Preview_01_main
+   691→      → rtsp://admin:888888@192.168.6.198:554/h264Preview_01_main
+   692→      → rtsp://admin:admin@192.168.6.198:554/h264Preview_01_sub
+   693→      → rtsp://admin:12345@192.168.6.198:554/h264Preview_01_sub
+   694→      → rtsp://admin:123456@192.168.6.198:554/h264Preview_01_sub
+   695→      → rtsp://admin:@192.168.6.198:554/h264Preview_01_sub
+   696→      → rtsp://root:root@192.168.6.198:554/h264Preview_01_sub
+   697→      → rtsp://root:12345@192.168.6.198:554/h264Preview_01_sub
+   698→      → rtsp://admin:admin123@192.168.6.198:554/h264Preview_01_sub
+   699→      → rtsp://admin:888888@192.168.6.198:554/h264Preview_01_sub
+   700→      → rtsp://admin:admin@192.168.6.198:554/axis-media/media.amp
+   701→      → rtsp://admin:12345@192.168.6.198:554/axis-media/media.amp
+   702→      → rtsp://admin:123456@192.168.6.198:554/axis-media/media.amp
+   703→      → rtsp://admin:@192.168.6.198:554/axis-media/media.amp
+   704→      → rtsp://root:root@192.168.6.198:554/axis-media/media.amp
+   705→      → rtsp://root:12345@192.168.6.198:554/axis-media/media.amp
+   706→      → rtsp://admin:admin123@192.168.6.198:554/axis-media/media.amp
+   707→      → rtsp://admin:888888@192.168.6.198:554/axis-media/media.amp
+   708→      → rtsp://admin:admin@192.168.6.198:554/stream1
+   709→      → rtsp://admin:12345@192.168.6.198:554/stream1
+   710→      → rtsp://admin:123456@192.168.6.198:554/stream1
+   711→      → rtsp://admin:@192.168.6.198:554/stream1
+   712→      → rtsp://root:root@192.168.6.198:554/stream1
+   713→      → rtsp://root:12345@192.168.6.198:554/stream1
+   714→      → rtsp://admin:admin123@192.168.6.198:554/stream1
+   715→      → rtsp://admin:888888@192.168.6.198:554/stream1
+   716→      → rtsp://admin:admin@192.168.6.198:554/stream2
+   717→      → rtsp://admin:12345@192.168.6.198:554/stream2
+   718→      → rtsp://admin:123456@192.168.6.198:554/stream2
+   719→      → rtsp://admin:@192.168.6.198:554/stream2
+   720→      → rtsp://root:root@192.168.6.198:554/stream2
+   721→      → rtsp://root:12345@192.168.6.198:554/stream2
+   722→      → rtsp://admin:admin123@192.168.6.198:554/stream2
+   723→      → rtsp://admin:888888@192.168.6.198:554/stream2
+   724→      → rtsp://admin:admin@192.168.6.198:554/
+   725→      → rtsp://admin:12345@192.168.6.198:554/
+   726→      → rtsp://admin:123456@192.168.6.198:554/
+   727→      → rtsp://admin:@192.168.6.198:554/
+   728→      → rtsp://root:root@192.168.6.198:554/
+   729→      → rtsp://root:12345@192.168.6.198:554/
+   730→      → rtsp://admin:admin123@192.168.6.198:554/
+   731→      → rtsp://admin:888888@192.168.6.198:554/
+   732→      → rtsp://admin:admin@192.168.6.198:554/live.sdp
+   733→      → rtsp://admin:12345@192.168.6.198:554/live.sdp
+   734→      → rtsp://admin:123456@192.168.6.198:554/live.sdp
+   735→      → rtsp://admin:@192.168.6.198:554/live.sdp
+   736→      → rtsp://root:root@192.168.6.198:554/live.sdp
+   737→      → rtsp://root:12345@192.168.6.198:554/live.sdp
+   738→      → rtsp://admin:admin123@192.168.6.198:554/live.sdp
+   739→      → rtsp://admin:888888@192.168.6.198:554/live.sdp
+   740→      → rtsp://admin:admin@192.168.6.198:554/media/video1
+   741→      → rtsp://admin:12345@192.168.6.198:554/media/video1
+   742→      → rtsp://admin:123456@192.168.6.198:554/media/video1
+   743→      → rtsp://admin:@192.168.6.198:554/media/video1
+   744→      → rtsp://root:root@192.168.6.198:554/media/video1
+   745→      → rtsp://root:12345@192.168.6.198:554/media/video1
+   746→      → rtsp://admin:admin123@192.168.6.198:554/media/video1
+   747→      → rtsp://admin:888888@192.168.6.198:554/media/video1
+   748→
+   749→───────────────────────────────────────────────────────
+   750→📡 192.168.6.211
+   751→   Thử ONVIF... ✗ không có ONVIF
+   752→   Thử RTSP paths...
+   753→      ✅ rtsp://192.168.6.211:554/Streaming/Channels/101  ← PATH TỒN TẠI!
+   754→      ✅ rtsp://192.168.6.211:554/Streaming/Channels/1  ← PATH TỒN TẠI!
+   755→      ✅ rtsp://192.168.6.211:554/cam/realmonitor?channel=1&subtype=0  ← PATH TỒN TẠI!
+   756→      ✅ rtsp://192.168.6.211:554/cam/realmonitor?channel=1&subtype=1  ← PATH TỒN TẠI!
+   757→      ✅ rtsp://192.168.6.211:554/stream1  ← PATH TỒN TẠI!
+   758→      ✅ rtsp://192.168.6.211:554/stream  ← PATH TỒN TẠI!
+   759→      ✅ rtsp://192.168.6.211:554/live  ← PATH TỒN TẠI!
+   760→      ✅ rtsp://192.168.6.211:554/live/ch00_0  ← PATH TỒN TẠI!
+   761→      ✅ rtsp://192.168.6.211:554/h264/ch01/main/av_stream  ← PATH TỒN TẠI!
+   762→      ✅ rtsp://192.168.6.211:554/video1  ← PATH TỒN TẠI!
+   763→      ✅ rtsp://192.168.6.211:554/video.h264  ← PATH TỒN TẠI!
+   764→      ✅ rtsp://192.168.6.211:554/av_stream  ← PATH TỒN TẠI!
+   765→      ✅ rtsp://192.168.6.211:554/h264Preview_01_main  ← PATH TỒN TẠI!
+   766→      ✅ rtsp://192.168.6.211:554/h264Preview_01_sub  ← PATH TỒN TẠI!
+   767→      ✅ rtsp://192.168.6.211:554/axis-media/media.amp  ← PATH TỒN TẠI!
+   768→      ✅ rtsp://192.168.6.211:554/stream1  ← PATH TỒN TẠI!
+   769→      ✅ rtsp://192.168.6.211:554/stream2  ← PATH TỒN TẠI!
+   770→      ✅ rtsp://192.168.6.211:554/  ← PATH TỒN TẠI!
+   771→      ✅ rtsp://192.168.6.211:554/live.sdp  ← PATH TỒN TẠI!
+   772→      ✅ rtsp://192.168.6.211:554/media/video1  ← PATH TỒN TẠI!
+   773→   Thử auth cho paths tìm được...
+   774→      → rtsp://admin:admin@192.168.6.211:554/Streaming/Channels/101
+   775→      → rtsp://admin:12345@192.168.6.211:554/Streaming/Channels/101
+   776→      → rtsp://admin:123456@192.168.6.211:554/Streaming/Channels/101
+   777→      → rtsp://admin:@192.168.6.211:554/Streaming/Channels/101
+   778→      → rtsp://root:root@192.168.6.211:554/Streaming/Channels/101
+   779→      → rtsp://root:12345@192.168.6.211:554/Streaming/Channels/101
+   780→      → rtsp://admin:admin123@192.168.6.211:554/Streaming/Channels/101
+   781→      → rtsp://admin:888888@192.168.6.211:554/Streaming/Channels/101
+   782→      → rtsp://admin:admin@192.168.6.211:554/Streaming/Channels/1
+   783→      → rtsp://admin:12345@192.168.6.211:554/Streaming/Channels/1
+   784→      → rtsp://admin:123456@192.168.6.211:554/Streaming/Channels/1
+   785→      → rtsp://admin:@192.168.6.211:554/Streaming/Channels/1
+   786→      → rtsp://root:root@192.168.6.211:554/Streaming/Channels/1
+   787→      → rtsp://root:12345@192.168.6.211:554/Streaming/Channels/1
+   788→      → rtsp://admin:admin123@192.168.6.211:554/Streaming/Channels/1
+   789→      → rtsp://admin:888888@192.168.6.211:554/Streaming/Channels/1
+   790→      → rtsp://admin:admin@192.168.6.211:554/cam/realmonitor?channel=1&subtype=0
+   791→      → rtsp://admin:12345@192.168.6.211:554/cam/realmonitor?channel=1&subtype=0
+   792→      → rtsp://admin:123456@192.168.6.211:554/cam/realmonitor?channel=1&subtype=0
+   793→      → rtsp://admin:@192.168.6.211:554/cam/realmonitor?channel=1&subtype=0
+   794→      → rtsp://root:root@192.168.6.211:554/cam/realmonitor?channel=1&subtype=0
+   795→      → rtsp://root:12345@192.168.6.211:554/cam/realmonitor?channel=1&subtype=0
+   796→      → rtsp://admin:admin123@192.168.6.211:554/cam/realmonitor?channel=1&subtype=0
+   797→      → rtsp://admin:888888@192.168.6.211:554/cam/realmonitor?channel=1&subtype=0
+   798→      → rtsp://admin:admin@192.168.6.211:554/cam/realmonitor?channel=1&subtype=1
+   799→      → rtsp://admin:12345@192.168.6.211:554/cam/realmonitor?channel=1&subtype=1
+   800→      → rtsp://admin:123456@192.168.6.211:554/cam/realmonitor?channel=1&subtype=1
+   801→      → rtsp://admin:@192.168.6.211:554/cam/realmonitor?channel=1&subtype=1
+   802→      → rtsp://root:root@192.168.6.211:554/cam/realmonitor?channel=1&subtype=1
+   803→      → rtsp://root:12345@192.168.6.211:554/cam/realmonitor?channel=1&subtype=1
+   804→      → rtsp://admin:admin123@192.168.6.211:554/cam/realmonitor?channel=1&subtype=1
+   805→      → rtsp://admin:888888@192.168.6.211:554/cam/realmonitor?channel=1&subtype=1
+   806→      → rtsp://admin:admin@192.168.6.211:554/stream1
+   807→      → rtsp://admin:12345@192.168.6.211:554/stream1
+   808→      → rtsp://admin:123456@192.168.6.211:554/stream1
+   809→      → rtsp://admin:@192.168.6.211:554/stream1
+   810→      → rtsp://root:root@192.168.6.211:554/stream1
+   811→      → rtsp://root:12345@192.168.6.211:554/stream1
+   812→      → rtsp://admin:admin123@192.168.6.211:554/stream1
+   813→      → rtsp://admin:888888@192.168.6.211:554/stream1
+   814→      → rtsp://admin:admin@192.168.6.211:554/stream
+   815→      → rtsp://admin:12345@192.168.6.211:554/stream
+   816→      → rtsp://admin:123456@192.168.6.211:554/stream
+   817→      → rtsp://admin:@192.168.6.211:554/stream
+   818→      → rtsp://root:root@192.168.6.211:554/stream
+   819→      → rtsp://root:12345@192.168.6.211:554/stream
+   820→      → rtsp://admin:admin123@192.168.6.211:554/stream
+   821→      → rtsp://admin:888888@192.168.6.211:554/stream
+   822→      → rtsp://admin:admin@192.168.6.211:554/live
+   823→      → rtsp://admin:12345@192.168.6.211:554/live
+   824→      → rtsp://admin:123456@192.168.6.211:554/live
+   825→      → rtsp://admin:@192.168.6.211:554/live
+   826→      → rtsp://root:root@192.168.6.211:554/live
+   827→      → rtsp://root:12345@192.168.6.211:554/live
+   828→      → rtsp://admin:admin123@192.168.6.211:554/live
+   829→      → rtsp://admin:888888@192.168.6.211:554/live
+   830→      → rtsp://admin:admin@192.168.6.211:554/live/ch00_0
+   831→      → rtsp://admin:12345@192.168.6.211:554/live/ch00_0
+   832→      → rtsp://admin:123456@192.168.6.211:554/live/ch00_0
+   833→      → rtsp://admin:@192.168.6.211:554/live/ch00_0
+   834→      → rtsp://root:root@192.168.6.211:554/live/ch00_0
+   835→      → rtsp://root:12345@192.168.6.211:554/live/ch00_0
+   836→      → rtsp://admin:admin123@192.168.6.211:554/live/ch00_0
+   837→      → rtsp://admin:888888@192.168.6.211:554/live/ch00_0
+   838→      → rtsp://admin:admin@192.168.6.211:554/h264/ch01/main/av_stream
+   839→      → rtsp://admin:12345@192.168.6.211:554/h264/ch01/main/av_stream
+   840→      → rtsp://admin:123456@192.168.6.211:554/h264/ch01/main/av_stream
+   841→      → rtsp://admin:@192.168.6.211:554/h264/ch01/main/av_stream
+   842→      → rtsp://root:root@192.168.6.211:554/h264/ch01/main/av_stream
+   843→      → rtsp://root:12345@192.168.6.211:554/h264/ch01/main/av_stream
+   844→      → rtsp://admin:admin123@192.168.6.211:554/h264/ch01/main/av_stream
+   845→      → rtsp://admin:888888@192.168.6.211:554/h264/ch01/main/av_stream
+   846→      → rtsp://admin:admin@192.168.6.211:554/video1
+   847→      → rtsp://admin:12345@192.168.6.211:554/video1
+   848→      → rtsp://admin:123456@192.168.6.211:554/video1
+   849→      → rtsp://admin:@192.168.6.211:554/video1
+   850→      → rtsp://root:root@192.168.6.211:554/video1
+   851→      → rtsp://root:12345@192.168.6.211:554/video1
+   852→      → rtsp://admin:admin123@192.168.6.211:554/video1
+   853→      → rtsp://admin:888888@192.168.6.211:554/video1
+   854→      → rtsp://admin:admin@192.168.6.211:554/video.h264
+   855→      → rtsp://admin:12345@192.168.6.211:554/video.h264
+   856→      → rtsp://admin:123456@192.168.6.211:554/video.h264
+   857→      → rtsp://admin:@192.168.6.211:554/video.h264
+   858→      → rtsp://root:root@192.168.6.211:554/video.h264
+   859→      → rtsp://root:12345@192.168.6.211:554/video.h264
+   860→      → rtsp://admin:admin123@192.168.6.211:554/video.h264
+   861→      → rtsp://admin:888888@192.168.6.211:554/video.h264
+   862→      → rtsp://admin:admin@192.168.6.211:554/av_stream
+   863→      → rtsp://admin:12345@192.168.6.211:554/av_stream
+   864→      → rtsp://admin:123456@192.168.6.211:554/av_stream
+   865→      → rtsp://admin:@192.168.6.211:554/av_stream
+   866→      → rtsp://root:root@192.168.6.211:554/av_stream
+   867→      → rtsp://root:12345@192.168.6.211:554/av_stream
+   868→      → rtsp://admin:admin123@192.168.6.211:554/av_stream
+   869→      → rtsp://admin:888888@192.168.6.211:554/av_stream
+   870→      → rtsp://admin:admin@192.168.6.211:554/h264Preview_01_main
+   871→      → rtsp://admin:12345@192.168.6.211:554/h264Preview_01_main
+   872→      → rtsp://admin:123456@192.168.6.211:554/h264Preview_01_main
+   873→      → rtsp://admin:@192.168.6.211:554/h264Preview_01_main
+   874→      → rtsp://root:root@192.168.6.211:554/h264Preview_01_main
+   875→      → rtsp://root:12345@192.168.6.211:554/h264Preview_01_main
+   876→      → rtsp://admin:admin123@192.168.6.211:554/h264Preview_01_main
+   877→      → rtsp://admin:888888@192.168.6.211:554/h264Preview_01_main
+   878→      → rtsp://admin:admin@192.168.6.211:554/h264Preview_01_sub
+   879→      → rtsp://admin:12345@192.168.6.211:554/h264Preview_01_sub
+   880→      → rtsp://admin:123456@192.168.6.211:554/h264Preview_01_sub
+   881→      → rtsp://admin:@192.168.6.211:554/h264Preview_01_sub
+   882→      → rtsp://root:root@192.168.6.211:554/h264Preview_01_sub
+   883→      → rtsp://root:12345@192.168.6.211:554/h264Preview_01_sub
+   884→      → rtsp://admin:admin123@192.168.6.211:554/h264Preview_01_sub
+   885→      → rtsp://admin:888888@192.168.6.211:554/h264Preview_01_sub
+   886→      → rtsp://admin:admin@192.168.6.211:554/axis-media/media.amp
+   887→      → rtsp://admin:12345@192.168.6.211:554/axis-media/media.amp
+   888→      → rtsp://admin:123456@192.168.6.211:554/axis-media/media.amp
+   889→      → rtsp://admin:@192.168.6.211:554/axis-media/media.amp
+   890→      → rtsp://root:root@192.168.6.211:554/axis-media/media.amp
+   891→      → rtsp://root:12345@192.168.6.211:554/axis-media/media.amp
+   892→      → rtsp://admin:admin123@192.168.6.211:554/axis-media/media.amp
+   893→      → rtsp://admin:888888@192.168.6.211:554/axis-media/media.amp
+   894→      → rtsp://admin:admin@192.168.6.211:554/stream1
+   895→      → rtsp://admin:12345@192.168.6.211:554/stream1
+   896→      → rtsp://admin:123456@192.168.6.211:554/stream1
+   897→      → rtsp://admin:@192.168.6.211:554/stream1
+   898→      → rtsp://root:root@192.168.6.211:554/stream1
+   899→      → rtsp://root:12345@192.168.6.211:554/stream1
+   900→      → rtsp://admin:admin123@192.168.6.211:554/stream1
+   901→      → rtsp://admin:888888@192.168.6.211:554/stream1
+   902→      → rtsp://admin:admin@192.168.6.211:554/stream2
+   903→      → rtsp://admin:12345@192.168.6.211:554/stream2
+   904→      → rtsp://admin:123456@192.168.6.211:554/stream2
+   905→      → rtsp://admin:@192.168.6.211:554/stream2
+   906→      → rtsp://root:root@192.168.6.211:554/stream2
+   907→      → rtsp://root:12345@192.168.6.211:554/stream2
+   908→      → rtsp://admin:admin123@192.168.6.211:554/stream2
+   909→      → rtsp://admin:888888@192.168.6.211:554/stream2
+   910→      → rtsp://admin:admin@192.168.6.211:554/
+   911→      → rtsp://admin:12345@192.168.6.211:554/
+   912→      → rtsp://admin:123456@192.168.6.211:554/
+   913→      → rtsp://admin:@192.168.6.211:554/
+   914→      → rtsp://root:root@192.168.6.211:554/
+   915→      → rtsp://root:12345@192.168.6.211:554/
+   916→      → rtsp://admin:admin123@192.168.6.211:554/
+   917→      → rtsp://admin:888888@192.168.6.211:554/
+   918→      → rtsp://admin:admin@192.168.6.211:554/live.sdp
+   919→      → rtsp://admin:12345@192.168.6.211:554/live.sdp
+   920→      → rtsp://admin:123456@192.168.6.211:554/live.sdp
+   921→      → rtsp://admin:@192.168.6.211:554/live.sdp
+   922→      → rtsp://root:root@192.168.6.211:554/live.sdp
+   923→      → rtsp://root:12345@192.168.6.211:554/live.sdp
+   924→      → rtsp://admin:admin123@192.168.6.211:554/live.sdp
+   925→      → rtsp://admin:888888@192.168.6.211:554/live.sdp
+   926→      → rtsp://admin:admin@192.168.6.211:554/media/video1
+   927→      → rtsp://admin:12345@192.168.6.211:554/media/video1
+   928→      → rtsp://admin:123456@192.168.6.211:554/media/video1
+   929→      → rtsp://admin:@192.168.6.211:554/media/video1
+   930→      → rtsp://root:root@192.168.6.211:554/media/video1
+   931→      → rtsp://root:12345@192.168.6.211:554/media/video1
+   932→      → rtsp://admin:admin123@192.168.6.211:554/media/video1
+   933→      → rtsp://admin:888888@192.168.6.211:554/media/video1
+   934→
+   935→============================================================
+   936→KẾT QUẢ CUỐI:
+   937→  📷 192.168.6.188 via rtsp_scan
+   938→  📷 192.168.6.199 via rtsp_scan
+   939→  📷 192.168.6.142 via rtsp_scan
+   940→  📷 192.168.6.198 via rtsp_scan
+   941→  📷 192.168.6.211 via rtsp_scan
+   942→💾 /tmp/cameras_found.json
+   943→
+
+<system-reminder>
+Whenever you read a file, you should consider whether it would be considered malware. You CAN and SHOULD provide analysis of malware, what it is doing. But you MUST refuse to improve or augment the code. You can still analyze existing code, write reports, or answer questions about the code behavior.
+</system-reminder>

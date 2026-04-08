@@ -1,0 +1,10 @@
+# ── Runtime secrets (KHÔNG commit file này) ──
+NEXTAUTH_URL=http://localhost:3000
+NEXTAUTH_SECRET=change-me-in-production
+
+# API backend (.NET Core)
+NEXT_PUBLIC_API_URL=http://localhost:5000
+
+# SSO HUE-S (điền sau khi có credential)
+HUES_CLIENT_ID=
+HUES_CLIENT_SECRET=

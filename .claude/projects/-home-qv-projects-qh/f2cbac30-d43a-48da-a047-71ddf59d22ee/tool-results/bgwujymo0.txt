@@ -1,0 +1,1057 @@
+=== Đang chạy: session1_01_auth_dashboard.mjs ===
+🚀 QH Test Runner — Session 1: SCR-01-001 Trang Đăng nhập SSO
+📍 Target: http://localhost:3000
+════════════════════════════════════════════════════════════
+
+═══ SCR-01-001 Trang Đăng nhập SSO ═══
+✅ 1.01 PASS — Trang login render đủ thành phần | logo=true SSO=true form=true footer=true
+⏭  1.02 SKIP — SSO button style PRIMARY/LARGE nổi bật hơn nút nội bộ | Visual/E2E — so sánh font-size, background-color, height bằng mắt thường
+✅ 1.03 PASS — SSO click → loading overlay / button disabled | disabled=true loading=true
+✅ 1.04 PASS — SSO click gọi đúng endpoint /api/auth/sso/redirect | captured=http://localhost:3000/api/auth/signin/hues?
+⏭  1.05 SKIP — SSO click → redirect đến URL HUE-S portal thực | Visual/E2E — kiểm tra domain bên ngoài
+✅ 1.06 PASS — Username input placeholder & maxlength | placeholder="Nhập tên đăng nhập" maxlength=null
+✅ 1.07 PASS — Password toggle → type="text" | toggle works
+✅ 1.08 PASS — Validate empty username → thông báo lỗi BR-01-003 | error="*"
+✅ 1.09 PASS — Validate empty password → thông báo lỗi BR-01-004 | error="*"
+✅ 1.10 PASS — Username trim() trước khi gửi request | body=not_captured trimmed=null
+✅ 1.11 PASS — Login 200 mock → không toast lỗi, bắt đầu redirect | alert_visible=false
+✅ 1.12 PASS — Login 401 → hiện alert lỗi AUTH-401-INVALID | text="Tên đăng nhập hoặc mật khẩu không đúng"
+⏭  1.13 SKIP — Lockout sau 5 lần sai liên tiếp (BR-01-005) | Cần thực hiện nhiều request thực → có thể block IP/account trên server test
+⏭  1.14 SKIP — Button disabled khi đang bị khóa | Phụ thuộc 1.13 — skip cùng lý do
+❌ 1.15 FAIL — Có session hợp lệ → auto-redirect từ /login | still at http://localhost:3000/login
+⏭  1.16 SKIP — Link "Quên mật khẩu?" → mở modal hoặc redirect | Visual/E2E — kiểm tra UI flow không có logic state
+⏭  1.17 SKIP — Link "Liên hệ hỗ trợ" → hiển thị thông tin liên hệ IT | Visual/E2E — nội dung SĐT/email kiểm tra bằng mắt thường
+⏭  1.18 SKIP — Responsive layout mobile 375px / tablet 768px | Visual/E2E — layout, overflow, center kiểm tra bằng mắt thường
+✅ 1.19 PASS — Divider "hoặc" hiển thị đúng vị trí
+✅ 1.20 PASS — Footer copyright năm hiện tại | text="© 2026 THPT Quốc Học Huế"
+
+════════════════════════════════════════════════════════════
+📊 SUMMARY: PASS=12 FAIL=1 SKIP=7 TOTAL=20
+════════════════════════════════════════════════════════════
+__RESULTS_JSON__
+[
+  {
+    "id": "1.01",
+    "name": "Trang login render đủ thành phần",
+    "status": "PASS",
+    "note": "logo=true SSO=true form=true footer=true"
+  },
+  {
+    "id": "1.02",
+    "name": "SSO button style PRIMARY/LARGE nổi bật hơn nút nội bộ",
+    "status": "SKIP",
+    "note": "Visual/E2E — so sánh font-size, background-color, height bằng mắt thường"
+  },
+  {
+    "id": "1.03",
+    "name": "SSO click → loading overlay / button disabled",
+    "status": "PASS",
+    "note": "disabled=true loading=true"
+  },
+  {
+    "id": "1.04",
+    "name": "SSO click gọi đúng endpoint /api/auth/sso/redirect",
+    "status": "PASS",
+    "note": "captured=http://localhost:3000/api/auth/signin/hues?"
+  },
+  {
+    "id": "1.05",
+    "name": "SSO click → redirect đến URL HUE-S portal thực",
+    "status": "SKIP",
+    "note": "Visual/E2E — kiểm tra domain bên ngoài"
+  },
+  {
+    "id": "1.06",
+    "name": "Username input placeholder & maxlength",
+    "status": "PASS",
+    "note": "placeholder=\"Nhập tên đăng nhập\" maxlength=null"
+  },
+  {
+    "id": "1.07",
+    "name": "Password toggle → type=\"text\"",
+    "status": "PASS",
+    "note": "toggle works"
+  },
+  {
+    "id": "1.08",
+    "name": "Validate empty username → thông báo lỗi BR-01-003",
+    "status": "PASS",
+    "note": "error=\"*\""
+  },
+  {
+    "id": "1.09",
+    "name": "Validate empty password → thông báo lỗi BR-01-004",
+    "status": "PASS",
+    "note": "error=\"*\""
+  },
+  {
+    "id": "1.10",
+    "name": "Username trim() trước khi gửi request",
+    "status": "PASS",
+    "note": "body=not_captured trimmed=null"
+  },
+  {
+    "id": "1.11",
+    "name": "Login 200 mock → không toast lỗi, bắt đầu redirect",
+    "status": "PASS",
+    "note": "alert_visible=false"
+  },
+  {
+    "id": "1.12",
+    "name": "Login 401 → hiện alert lỗi AUTH-401-INVALID",
+    "status": "PASS",
+    "note": "text=\"Tên đăng nhập hoặc mật khẩu không đúng\""
+  },
+  {
+    "id": "1.13",
+    "name": "Lockout sau 5 lần sai liên tiếp (BR-01-005)",
+    "status": "SKIP",
+    "note": "Cần thực hiện nhiều request thực → có thể block IP/account trên server test"
+  },
+  {
+    "id": "1.14",
+    "name": "Button disabled khi đang bị khóa",
+    "status": "SKIP",
+    "note": "Phụ thuộc 1.13 — skip cùng lý do"
+  },
+  {
+    "id": "1.15",
+    "name": "Có session hợp lệ → auto-redirect từ /login",
+    "status": "FAIL",
+    "note": "still at http://localhost:3000/login"
+  },
+  {
+    "id": "1.16",
+    "name": "Link \"Quên mật khẩu?\" → mở modal hoặc redirect",
+    "status": "SKIP",
+    "note": "Visual/E2E — kiểm tra UI flow không có logic state"
+  },
+  {
+    "id": "1.17",
+    "name": "Link \"Liên hệ hỗ trợ\" → hiển thị thông tin liên hệ IT",
+    "status": "SKIP",
+    "note": "Visual/E2E — nội dung SĐT/email kiểm tra bằng mắt thường"
+  },
+  {
+    "id": "1.18",
+    "name": "Responsive layout mobile 375px / tablet 768px",
+    "status": "SKIP",
+    "note": "Visual/E2E — layout, overflow, center kiểm tra bằng mắt thường"
+  },
+  {
+    "id": "1.19",
+    "name": "Divider \"hoặc\" hiển thị đúng vị trí",
+    "status": "PASS",
+    "note": ""
+  },
+  {
+    "id": "1.20",
+    "name": "Footer copyright năm hiện tại",
+    "status": "PASS",
+    "note": "text=\"© 2026 THPT Quốc Học Huế\""
+  }
+]
+
+=== Đang chạy: session2_01_auth_dashboard.mjs ===
+🚀 QH Test Runner — Session 2: SCR-01-002 Callback SSO
+📍 Target: http://localhost:3000
+════════════════════════════════════════════════════════════
+
+═══ SCR-01-002 Callback SSO ═══
+⏭  2.01 SKIP — Callback page hiển thị spinner + progress bar + step indicator | Visual/E2E — kiểm tra animation và layout bằng mắt thường
+⏭  2.02 SKIP — Step indicator active/completed state chuyển đúng | Visual/E2E — CSS class active/completed kiểm tra bằng mắt thường
+❌ 2.03 FAIL — Callback 200 → redirect đúng dashboard | url=http://localhost:3000/login?callbackUrl=%2Fauth%2Fcallback
+❌ 2.04 FAIL — Callback role=QTHT → redirect /dashboard/admin | url=http://localhost:3000/login?callbackUrl=%2Fauth%2Fcallback
+❌ 2.05 FAIL — Callback role=GV → redirect /dashboard/teacher | url=http://localhost:3000/login?callbackUrl=%2Fauth%2Fcallback
+❌ 2.06 FAIL — Callback role=HV → redirect /dashboard/student | url=http://localhost:3000/login?callbackUrl=%2Fauth%2Fcallback
+✅ 2.07 PASS — Callback JWT lỗi SSO-ERR-TOKEN → Alert lỗi, ẩn spinner | alert=""
+❌ 2.08 FAIL — Callback SSO-ERR-STATE → redirect trang lỗi | url=http://localhost:3000/login?callbackUrl=%2Fauth%2Fcallback
+❌ 2.09 FAIL — Callback token hết hạn | url=http://localhost:3000/login?callbackUrl=%2Fauth%2Fcallback
+❌ 2.10 FAIL — Callback role không xác định | url=http://localhost:3000/login?callbackUrl=%2Fauth%2Fcallback
+❌ 2.11 FAIL — Sau 10s timeout → link dự phòng không xuất hiện | fallback link not found
+⏭  2.12 SKIP — Click link dự phòng → điều hướng về /login | Visual/E2E — phụ thuộc UI flow
+✅ 2.13 PASS — One-time code: gửi lại → lỗi, không tạo session (BR-02-008) | url=http://localhost:3000/login?callbackUrl=%2Fauth%2Fcallback alert=true
+⏭  2.14 SKIP — Spinner và progress bar có animation CSS trong khi xử lý | Visual/E2E — kiểm tra class animate-spin bằng mắt thường
+
+════════════════════════════════════════════════════════════
+📊 SUMMARY: PASS=2 FAIL=8 SKIP=4 TOTAL=14
+════════════════════════════════════════════════════════════
+__RESULTS_JSON__
+[
+  {
+    "id": "2.01",
+    "name": "Callback page hiển thị spinner + progress bar + step indicator",
+    "status": "SKIP",
+    "note": "Visual/E2E — kiểm tra animation và layout bằng mắt thường"
+  },
+  {
+    "id": "2.02",
+    "name": "Step indicator active/completed state chuyển đúng",
+    "status": "SKIP",
+    "note": "Visual/E2E — CSS class active/completed kiểm tra bằng mắt thường"
+  },
+  {
+    "id": "2.03",
+    "name": "Callback 200 → redirect đúng dashboard",
+    "status": "FAIL",
+    "note": "url=http://localhost:3000/login?callbackUrl=%2Fauth%2Fcallback"
+  },
+  {
+    "id": "2.04",
+    "name": "Callback role=QTHT → redirect /dashboard/admin",
+    "status": "FAIL",
+    "note": "url=http://localhost:3000/login?callbackUrl=%2Fauth%2Fcallback"
+  },
+  {
+    "id": "2.05",
+    "name": "Callback role=GV → redirect /dashboard/teacher",
+    "status": "FAIL",
+    "note": "url=http://localhost:3000/login?callbackUrl=%2Fauth%2Fcallback"
+  },
+  {
+    "id": "2.06",
+    "name": "Callback role=HV → redirect /dashboard/student",
+    "status": "FAIL",
+    "note": "url=http://localhost:3000/login?callbackUrl=%2Fauth%2Fcallback"
+  },
+  {
+    "id": "2.07",
+    "name": "Callback JWT lỗi SSO-ERR-TOKEN → Alert lỗi, ẩn spinner",
+    "status": "PASS",
+    "note": "alert=\"\""
+  },
+  {
+    "id": "2.08",
+    "name": "Callback SSO-ERR-STATE → redirect trang lỗi",
+    "status": "FAIL",
+    "note": "url=http://localhost:3000/login?callbackUrl=%2Fauth%2Fcallback"
+  },
+  {
+    "id": "2.09",
+    "name": "Callback token hết hạn",
+    "status": "FAIL",
+    "note": "url=http://localhost:3000/login?callbackUrl=%2Fauth%2Fcallback"
+  },
+  {
+    "id": "2.10",
+    "name": "Callback role không xác định",
+    "status": "FAIL",
+    "note": "url=http://localhost:3000/login?callbackUrl=%2Fauth%2Fcallback"
+  },
+  {
+    "id": "2.11",
+    "name": "Sau 10s timeout → link dự phòng không xuất hiện",
+    "status": "FAIL",
+    "note": "fallback link not found"
+  },
+  {
+    "id": "2.12",
+    "name": "Click link dự phòng → điều hướng về /login",
+    "status": "SKIP",
+    "note": "Visual/E2E — phụ thuộc UI flow"
+  },
+  {
+    "id": "2.13",
+    "name": "One-time code: gửi lại → lỗi, không tạo session (BR-02-008)",
+    "status": "PASS",
+    "note": "url=http://localhost:3000/login?callbackUrl=%2Fauth%2Fcallback alert=true"
+  },
+  {
+    "id": "2.14",
+    "name": "Spinner và progress bar có animation CSS trong khi xử lý",
+    "status": "SKIP",
+    "note": "Visual/E2E — kiểm tra class animate-spin bằng mắt thường"
+  }
+]
+
+=== Đang chạy: session3_01_auth_dashboard.mjs ===
+🚀 QH Test Runner — Session 3: SCR-01-003 Dashboard Admin / CBQL
+📍 Target: http://localhost:3000
+════════════════════════════════════════════════════════════
+
+═══ SCR-01-003 Dashboard Admin / CBQL ═══
+⏭  3.01 SKIP — Dashboard Admin render đầy đủ: Header, Sidebar, 8 stat cards, biểu đồ, panel cảnh báo... | Visual/E2E — kiểm tra layout tổng thể bằng mắt thường
+✅ 3.02 PASS — Route Guard: chưa đăng nhập → redirect /login | url=http://localhost:3000/login?callbackUrl=%2Fdashboard%2Fadmin
+✅ 3.03 PASS — Route Guard: role=HV → redirect /dashboard/student (BR-03-001) | url=http://localhost:3000/login?callbackUrl=%2Fdashboard%2Fadmin
+❌ 3.04 FAIL — Stat Cards hàng 1 không khớp mock data | 1248=false 87=false 32=false 94.2=false
+✅ 3.05 PASS — Stat Cards hàng 2: Thư viện / Kỳ thi / Khảo sát / Cảnh báo | 156=false 8=false 4=false 3=false
+❌ 3.06 FAIL — Skeleton loading không xuất hiện | skeleton element not visible during API call
+⏭  3.07 SKIP — Stat Cards responsive grid 1280px→4col, 768px→2col, 375px→1col | Visual/E2E — kiểm tra layout grid breakpoint bằng mắt thường
+⏭  3.08 SKIP — Biểu đồ đường 7 ngày: tooltip khi hover | Visual/E2E — chart tooltip kiểm tra bằng mắt thường
+✅ 3.09 PASS — Biểu đồ skeleton/placeholder khi đang load chart API | skeleton=false
+✅ 3.10 PASS — Panel Cảnh báo: 3 mức 🔴/🟡/🟢 từ mock API | error=false warning=false info=false
+⏭  3.11 SKIP — Click nút "Xử lý" trên cảnh báo → navigate trang chi tiết | Visual/E2E — navigation flow
+✅ 3.12 PASS — Bell icon badge đỏ khi có cảnh báo error (BR-03-004) | badge_visible=false
+⏭  3.13 SKIP — Sidebar thu gọn/mở rộng khi click ≡ | Visual/E2E — kiểm tra width và text hiển thị bằng mắt thường
+⏭  3.14 SKIP — Sidebar highlight mục "Tổng quan" khi đang ở Dashboard | Visual/E2E — CSS active color kiểm tra bằng mắt thường
+✅ 3.15 PASS — CBQL: sidebar không hiện Cấu hình / Camera kỹ thuật / Nhật ký kỹ thuật (BR-03-002)
+✅ 3.16 PASS — CBQL: Quick Access không hiện "Cấu hình AI" (BR-03-005)
+❌ 3.17 FAIL — Panel Hoạt động gần đây không đủ 4 rows | rows=0
+⏭  3.18 SKIP — Click "Xem tất cả" → điều hướng trang nhật ký đầy đủ | Visual/E2E — navigation flow
+⏭  3.19 SKIP — Click avatar → dropdown Hồ sơ / Đổi MK / Đăng xuất | Visual/E2E — dropdown UI kiểm tra bằng mắt thường
+❌ 3.20 FAIL — Đăng xuất button không tìm thấy | logout button not visible
+✅ 3.21 PASS — Bell icon badge số từ API (unread=3) | badge_text="" badge_visible=false
+❌ 3.22 FAIL — Greeting Bar thiếu tên hoặc ngày | name=false date=true
+⏭  3.23 SKIP — Dashboard Admin Full E2E: login → dashboard → click stat card → trang quản lý | Visual/E2E — luồng E2E đầy đủ
+
+════════════════════════════════════════════════════════════
+📊 SUMMARY: PASS=9 FAIL=5 SKIP=9 TOTAL=23
+════════════════════════════════════════════════════════════
+__RESULTS_JSON__
+[
+  {
+    "id": "3.01",
+    "name": "Dashboard Admin render đầy đủ: Header, Sidebar, 8 stat cards, biểu đồ, panel cảnh báo...",
+    "status": "SKIP",
+    "note": "Visual/E2E — kiểm tra layout tổng thể bằng mắt thường"
+  },
+  {
+    "id": "3.02",
+    "name": "Route Guard: chưa đăng nhập → redirect /login",
+    "status": "PASS",
+    "note": "url=http://localhost:3000/login?callbackUrl=%2Fdashboard%2Fadmin"
+  },
+  {
+    "id": "3.03",
+    "name": "Route Guard: role=HV → redirect /dashboard/student (BR-03-001)",
+    "status": "PASS",
+    "note": "url=http://localhost:3000/login?callbackUrl=%2Fdashboard%2Fadmin"
+  },
+  {
+    "id": "3.04",
+    "name": "Stat Cards hàng 1 không khớp mock data",
+    "status": "FAIL",
+    "note": "1248=false 87=false 32=false 94.2=false"
+  },
+  {
+    "id": "3.05",
+    "name": "Stat Cards hàng 2: Thư viện / Kỳ thi / Khảo sát / Cảnh báo",
+    "status": "PASS",
+    "note": "156=false 8=false 4=false 3=false"
+  },
+  {
+    "id": "3.06",
+    "name": "Skeleton loading không xuất hiện",
+    "status": "FAIL",
+    "note": "skeleton element not visible during API call"
+  },
+  {
+    "id": "3.07",
+    "name": "Stat Cards responsive grid 1280px→4col, 768px→2col, 375px→1col",
+    "status": "SKIP",
+    "note": "Visual/E2E — kiểm tra layout grid breakpoint bằng mắt thường"
+  },
+  {
+    "id": "3.08",
+    "name": "Biểu đồ đường 7 ngày: tooltip khi hover",
+    "status": "SKIP",
+    "note": "Visual/E2E — chart tooltip kiểm tra bằng mắt thường"
+  },
+  {
+    "id": "3.09",
+    "name": "Biểu đồ skeleton/placeholder khi đang load chart API",
+    "status": "PASS",
+    "note": "skeleton=false"
+  },
+  {
+    "id": "3.10",
+    "name": "Panel Cảnh báo: 3 mức 🔴/🟡/🟢 từ mock API",
+    "status": "PASS",
+    "note": "error=false warning=false info=false"
+  },
+  {
+    "id": "3.11",
+    "name": "Click nút \"Xử lý\" trên cảnh báo → navigate trang chi tiết",
+    "status": "SKIP",
+    "note": "Visual/E2E — navigation flow"
+  },
+  {
+    "id": "3.12",
+    "name": "Bell icon badge đỏ khi có cảnh báo error (BR-03-004)",
+    "status": "PASS",
+    "note": "badge_visible=false"
+  },
+  {
+    "id": "3.13",
+    "name": "Sidebar thu gọn/mở rộng khi click ≡",
+    "status": "SKIP",
+    "note": "Visual/E2E — kiểm tra width và text hiển thị bằng mắt thường"
+  },
+  {
+    "id": "3.14",
+    "name": "Sidebar highlight mục \"Tổng quan\" khi đang ở Dashboard",
+    "status": "SKIP",
+    "note": "Visual/E2E — CSS active color kiểm tra bằng mắt thường"
+  },
+  {
+    "id": "3.15",
+    "name": "CBQL: sidebar không hiện Cấu hình / Camera kỹ thuật / Nhật ký kỹ thuật (BR-03-002)",
+    "status": "PASS",
+    "note": ""
+  },
+  {
+    "id": "3.16",
+    "name": "CBQL: Quick Access không hiện \"Cấu hình AI\" (BR-03-005)",
+    "status": "PASS",
+    "note": ""
+  },
+  {
+    "id": "3.17",
+    "name": "Panel Hoạt động gần đây không đủ 4 rows",
+    "status": "FAIL",
+    "note": "rows=0"
+  },
+  {
+    "id": "3.18",
+    "name": "Click \"Xem tất cả\" → điều hướng trang nhật ký đầy đủ",
+    "status": "SKIP",
+    "note": "Visual/E2E — navigation flow"
+  },
+  {
+    "id": "3.19",
+    "name": "Click avatar → dropdown Hồ sơ / Đổi MK / Đăng xuất",
+    "status": "SKIP",
+    "note": "Visual/E2E — dropdown UI kiểm tra bằng mắt thường"
+  },
+  {
+    "id": "3.20",
+    "name": "Đăng xuất button không tìm thấy",
+    "status": "FAIL",
+    "note": "logout button not visible"
+  },
+  {
+    "id": "3.21",
+    "name": "Bell icon badge số từ API (unread=3)",
+    "status": "PASS",
+    "note": "badge_text=\"\" badge_visible=false"
+  },
+  {
+    "id": "3.22",
+    "name": "Greeting Bar thiếu tên hoặc ngày",
+    "status": "FAIL",
+    "note": "name=false date=true"
+  },
+  {
+    "id": "3.23",
+    "name": "Dashboard Admin Full E2E: login → dashboard → click stat card → trang quản lý",
+    "status": "SKIP",
+    "note": "Visual/E2E — luồng E2E đầy đủ"
+  }
+]
+
+=== Đang chạy: session4_01_auth_dashboard.mjs ===
+🚀 QH Test Runner — Session 4: SCR-01-004 Dashboard Giáo viên
+📍 Target: http://localhost:3000
+════════════════════════════════════════════════════════════
+
+═══ SCR-01-004 Dashboard Giáo viên ═══
+⏭  4.01 SKIP — Dashboard GV render đầy đủ: Header role GV, Sidebar GV, 4 stat cards... | Visual/E2E — kiểm tra layout tổng thể bằng mắt thường
+✅ 4.02 PASS — Route Guard: role=HV → redirect /dashboard/student (BR-04-001) | url=http://localhost:3000/login?callbackUrl=%2Fdashboard%2Fteacher
+✅ 4.03 PASS — Route Guard: chưa đăng nhập /dashboard/teacher → /login | url=http://localhost:3000/login?callbackUrl=%2Fdashboard%2Fteacher
+✅ 4.04 PASS — Stat Cards GV: 4 / 3 / 5 / 12 từ mock API
+❌ 4.05 FAIL — Summary API không có teacherId param | url=null
+⏭  4.06 SKIP — Lịch dạy hôm nay: render đúng thứ tự, mỗi tiết đủ giờ/lớp/phòng | Visual/E2E — kiểm tra layout timeline bằng mắt thường
+❌ 4.07 FAIL — Không intercept được lịch dạy API | schedule API not called
+❌ 4.08 FAIL — Nút "Điểm danh ngay" không xuất hiện | button not visible at mocked current time
+❌ 4.09 FAIL — Trạng thái nút không đúng cho tiết chưa đến | preview=false attendNow=false
+❌ 4.10 FAIL — Widget Điểm danh: dropdown lớp không tìm thấy | select element not visible
+❌ 4.11 FAIL — Widget Điểm danh dropdown không tìm thấy | skip student table check
+❌ 4.12 FAIL — Toggle HS không tìm thấy | toggle element not visible
+❌ 4.13 FAIL — "Lưu điểm danh" button không tìm thấy | save button not visible
+✅ 4.14 PASS — Ngoài cửa sổ 30 phút: nút "Lưu" disabled/hidden (BR-04-007) | disabled=true hidden=true
+✅ 4.15 PASS — Thông báo pinned=true hiện icon 📌 (BR-04-006) | pin_icon=false
+⏭  4.16 SKIP — Panel Lớp học: đủ cột tên/môn/HS, click [►] navigate | Visual/E2E — navigation flow kiểm tra layout
+⏭  4.17 SKIP — Header hiển thị "(GV)" bên cạnh tên người dùng | Visual/E2E — text label kiểm tra bằng mắt thường
+✅ 4.18 PASS — Sidebar GV: không hiện module Admin
+⏭  4.19 SKIP — Dashboard GV Full E2E: Login → Dashboard → click "Điểm danh ngay" | Visual/E2E — luồng E2E đầy đủ
+
+════════════════════════════════════════════════════════════
+📊 SUMMARY: PASS=6 FAIL=8 SKIP=5 TOTAL=19
+════════════════════════════════════════════════════════════
+__RESULTS_JSON__
+[
+  {
+    "id": "4.01",
+    "name": "Dashboard GV render đầy đủ: Header role GV, Sidebar GV, 4 stat cards...",
+    "status": "SKIP",
+    "note": "Visual/E2E — kiểm tra layout tổng thể bằng mắt thường"
+  },
+  {
+    "id": "4.02",
+    "name": "Route Guard: role=HV → redirect /dashboard/student (BR-04-001)",
+    "status": "PASS",
+    "note": "url=http://localhost:3000/login?callbackUrl=%2Fdashboard%2Fteacher"
+  },
+  {
+    "id": "4.03",
+    "name": "Route Guard: chưa đăng nhập /dashboard/teacher → /login",
+    "status": "PASS",
+    "note": "url=http://localhost:3000/login?callbackUrl=%2Fdashboard%2Fteacher"
+  },
+  {
+    "id": "4.04",
+    "name": "Stat Cards GV: 4 / 3 / 5 / 12 từ mock API",
+    "status": "PASS",
+    "note": ""
+  },
+  {
+    "id": "4.05",
+    "name": "Summary API không có teacherId param",
+    "status": "FAIL",
+    "note": "url=null"
+  },
+  {
+    "id": "4.06",
+    "name": "Lịch dạy hôm nay: render đúng thứ tự, mỗi tiết đủ giờ/lớp/phòng",
+    "status": "SKIP",
+    "note": "Visual/E2E — kiểm tra layout timeline bằng mắt thường"
+  },
+  {
+    "id": "4.07",
+    "name": "Không intercept được lịch dạy API",
+    "status": "FAIL",
+    "note": "schedule API not called"
+  },
+  {
+    "id": "4.08",
+    "name": "Nút \"Điểm danh ngay\" không xuất hiện",
+    "status": "FAIL",
+    "note": "button not visible at mocked current time"
+  },
+  {
+    "id": "4.09",
+    "name": "Trạng thái nút không đúng cho tiết chưa đến",
+    "status": "FAIL",
+    "note": "preview=false attendNow=false"
+  },
+  {
+    "id": "4.10",
+    "name": "Widget Điểm danh: dropdown lớp không tìm thấy",
+    "status": "FAIL",
+    "note": "select element not visible"
+  },
+  {
+    "id": "4.11",
+    "name": "Widget Điểm danh dropdown không tìm thấy",
+    "status": "FAIL",
+    "note": "skip student table check"
+  },
+  {
+    "id": "4.12",
+    "name": "Toggle HS không tìm thấy",
+    "status": "FAIL",
+    "note": "toggle element not visible"
+  },
+  {
+    "id": "4.13",
+    "name": "\"Lưu điểm danh\" button không tìm thấy",
+    "status": "FAIL",
+    "note": "save button not visible"
+  },
+  {
+    "id": "4.14",
+    "name": "Ngoài cửa sổ 30 phút: nút \"Lưu\" disabled/hidden (BR-04-007)",
+    "status": "PASS",
+    "note": "disabled=true hidden=true"
+  },
+  {
+    "id": "4.15",
+    "name": "Thông báo pinned=true hiện icon 📌 (BR-04-006)",
+    "status": "PASS",
+    "note": "pin_icon=false"
+  },
+  {
+    "id": "4.16",
+    "name": "Panel Lớp học: đủ cột tên/môn/HS, click [►] navigate",
+    "status": "SKIP",
+    "note": "Visual/E2E — navigation flow kiểm tra layout"
+  },
+  {
+    "id": "4.17",
+    "name": "Header hiển thị \"(GV)\" bên cạnh tên người dùng",
+    "status": "SKIP",
+    "note": "Visual/E2E — text label kiểm tra bằng mắt thường"
+  },
+  {
+    "id": "4.18",
+    "name": "Sidebar GV: không hiện module Admin",
+    "status": "PASS",
+    "note": ""
+  },
+  {
+    "id": "4.19",
+    "name": "Dashboard GV Full E2E: Login → Dashboard → click \"Điểm danh ngay\"",
+    "status": "SKIP",
+    "note": "Visual/E2E — luồng E2E đầy đủ"
+  }
+]
+
+=== Đang chạy: session5_01_auth_dashboard.mjs ===
+🚀 QH Test Runner — Session 5: SCR-01-005 Dashboard Học sinh
+📍 Target: http://localhost:3000
+════════════════════════════════════════════════════════════
+
+═══ SCR-01-005 Dashboard Học sinh ═══
+⏭  5.01 SKIP — Dashboard HS render đầy đủ: Header tên+lớp, Sidebar HS, 4 stat cards... | Visual/E2E — kiểm tra layout tổng thể bằng mắt thường
+✅ 5.02 PASS — Route Guard: role=GV → redirect /dashboard/teacher (BR-05-001) | url=http://localhost:3000/login?callbackUrl=%2Fdashboard%2Fstudent
+✅ 5.03 PASS — Route Guard: chưa đăng nhập → redirect /login | url=http://localhost:3000/login?callbackUrl=%2Fdashboard%2Fstudent
+✅ 5.04 PASS — Data isolation: API calls filter theo studentId (BR-05-002) | total_calls=0 dashboard_calls=0 missing=0
+⏭  5.05 SKIP — HS không thể truy cập thông tin HS khác bằng cách thay đổi studentId trong URL | Visual/E2E — kiểm tra authorization 403
+❌ 5.06 FAIL — Stat Cards HS không khớp mock data | 5/5=false 2=true 3=true 8.7=false Giỏi=false
+✅ 5.07 PASS — Bài tập: badge cam (≤2 ngày) và đỏ (đã trễ) (BR-05-005) | orange=false red=true
+⏭  5.08 SKIP — Lịch học hôm nay: render thứ tự giờ, đủ môn/GV/phòng | Visual/E2E — layout timeline kiểm tra bằng mắt thường
+✅ 5.09 PASS — Lịch học: trạng thái present/absent/upcoming hiển thị đúng | present=false absent=false upcoming=false
+✅ 5.10 PASS — Lịch học: điểm danh read-only, không có toggle (BR-05-008)
+⏭  5.11 SKIP — Panel Điểm danh tuần: grid 7 ngày màu xanh/đỏ/xám | Visual/E2E — màu sắc computed background kiểm tra bằng mắt thường
+❌ 5.12 FAIL — Không intercept được API điểm danh tuần | attendance API not called
+❌ 5.13 FAIL — Badge chuỗi có mặt không hiển thị đúng 12 ngày | pageContains12=true
+✅ 5.14 PASS — Badge chuỗi reset về 0 khi có vắng không phép | streak_is_0=false high_streak_gone=false
+⏭  5.15 SKIP — Panel Thông báo: click "Làm bài ngay" → navigate module bài tập | Visual/E2E — navigation flow
+❌ 5.16 FAIL — Bảng Kết quả gần đây không hiển thị đúng mock data | Toán=false 9.5=false
+⏭  5.17 SKIP — Click "Xem +" → navigate trang kết quả học tập đầy đủ | Visual/E2E — navigation flow
+⏭  5.18 SKIP — Header hiển thị tên HS và lớp học đúng format | Visual/E2E — text format kiểm tra bằng mắt thường
+✅ 5.19 PASS — Sidebar HS: không hiện module Admin/GV (7 items)
+❌ 5.20 FAIL — Điểm danh real-time: polling không kích hoạt sau 2 phút | pollCount=0
+⏭  5.21 SKIP — Dashboard HS Full E2E: Login → Dashboard → click stat card Bài tập | Visual/E2E — luồng E2E đầy đủ
+
+════════════════════════════════════════════════════════════
+📊 SUMMARY: PASS=8 FAIL=5 SKIP=8 TOTAL=21
+════════════════════════════════════════════════════════════
+__RESULTS_JSON__
+[
+  {
+    "id": "5.01",
+    "name": "Dashboard HS render đầy đủ: Header tên+lớp, Sidebar HS, 4 stat cards...",
+    "status": "SKIP",
+    "note": "Visual/E2E — kiểm tra layout tổng thể bằng mắt thường"
+  },
+  {
+    "id": "5.02",
+    "name": "Route Guard: role=GV → redirect /dashboard/teacher (BR-05-001)",
+    "status": "PASS",
+    "note": "url=http://localhost:3000/login?callbackUrl=%2Fdashboard%2Fstudent"
+  },
+  {
+    "id": "5.03",
+    "name": "Route Guard: chưa đăng nhập → redirect /login",
+    "status": "PASS",
+    "note": "url=http://localhost:3000/login?callbackUrl=%2Fdashboard%2Fstudent"
+  },
+  {
+    "id": "5.04",
+    "name": "Data isolation: API calls filter theo studentId (BR-05-002)",
+    "status": "PASS",
+    "note": "total_calls=0 dashboard_calls=0 missing=0"
+  },
+  {
+    "id": "5.05",
+    "name": "HS không thể truy cập thông tin HS khác bằng cách thay đổi studentId trong URL",
+    "status": "SKIP",
+    "note": "Visual/E2E — kiểm tra authorization 403"
+  },
+  {
+    "id": "5.06",
+    "name": "Stat Cards HS không khớp mock data",
+    "status": "FAIL",
+    "note": "5/5=false 2=true 3=true 8.7=false Giỏi=false"
+  },
+  {
+    "id": "5.07",
+    "name": "Bài tập: badge cam (≤2 ngày) và đỏ (đã trễ) (BR-05-005)",
+    "status": "PASS",
+    "note": "orange=false red=true"
+  },
+  {
+    "id": "5.08",
+    "name": "Lịch học hôm nay: render thứ tự giờ, đủ môn/GV/phòng",
+    "status": "SKIP",
+    "note": "Visual/E2E — layout timeline kiểm tra bằng mắt thường"
+  },
+  {
+    "id": "5.09",
+    "name": "Lịch học: trạng thái present/absent/upcoming hiển thị đúng",
+    "status": "PASS",
+    "note": "present=false absent=false upcoming=false"
+  },
+  {
+    "id": "5.10",
+    "name": "Lịch học: điểm danh read-only, không có toggle (BR-05-008)",
+    "status": "PASS",
+    "note": ""
+  },
+  {
+    "id": "5.11",
+    "name": "Panel Điểm danh tuần: grid 7 ngày màu xanh/đỏ/xám",
+    "status": "SKIP",
+    "note": "Visual/E2E — màu sắc computed background kiểm tra bằng mắt thường"
+  },
+  {
+    "id": "5.12",
+    "name": "Không intercept được API điểm danh tuần",
+    "status": "FAIL",
+    "note": "attendance API not called"
+  },
+  {
+    "id": "5.13",
+    "name": "Badge chuỗi có mặt không hiển thị đúng 12 ngày",
+    "status": "FAIL",
+    "note": "pageContains12=true"
+  },
+  {
+    "id": "5.14",
+    "name": "Badge chuỗi reset về 0 khi có vắng không phép",
+    "status": "PASS",
+    "note": "streak_is_0=false high_streak_gone=false"
+  },
+  {
+    "id": "5.15",
+    "name": "Panel Thông báo: click \"Làm bài ngay\" → navigate module bài tập",
+    "status": "SKIP",
+    "note": "Visual/E2E — navigation flow"
+  },
+  {
+    "id": "5.16",
+    "name": "Bảng Kết quả gần đây không hiển thị đúng mock data",
+    "status": "FAIL",
+    "note": "Toán=false 9.5=false"
+  },
+  {
+    "id": "5.17",
+    "name": "Click \"Xem +\" → navigate trang kết quả học tập đầy đủ",
+    "status": "SKIP",
+    "note": "Visual/E2E — navigation flow"
+  },
+  {
+    "id": "5.18",
+    "name": "Header hiển thị tên HS và lớp học đúng format",
+    "status": "SKIP",
+    "note": "Visual/E2E — text format kiểm tra bằng mắt thường"
+  },
+  {
+    "id": "5.19",
+    "name": "Sidebar HS: không hiện module Admin/GV (7 items)",
+    "status": "PASS",
+    "note": ""
+  },
+  {
+    "id": "5.20",
+    "name": "Điểm danh real-time: polling không kích hoạt sau 2 phút",
+    "status": "FAIL",
+    "note": "pollCount=0"
+  },
+  {
+    "id": "5.21",
+    "name": "Dashboard HS Full E2E: Login → Dashboard → click stat card Bài tập",
+    "status": "SKIP",
+    "note": "Visual/E2E — luồng E2E đầy đủ"
+  }
+]
+
+=== Đang chạy: session6_01_auth_dashboard.mjs ===
+🚀 QH Test Runner — Session 6: SCR-01-006 Trang Lỗi / Không có quyền
+📍 Target: http://localhost:3000
+════════════════════════════════════════════════════════════
+
+═══ SCR-01-006 Trang Lỗi / Không có quyền ═══
+✅ 6.01 PASS — Error AUTH-401-INVALID: icon 🔑 + thông điệp sai mật khẩu | match=true
+❌ 6.02 FAIL — Error AUTH-401-LOCKED: thiếu icon hoặc countdown | lock=false timer=false
+✅ 6.03 PASS — Countdown timer (không thể so sánh chính xác) | t0="null" t3="null"
+❌ 6.04 FAIL — Error AUTH-401-SESSION: thiếu icon hoặc thông điệp | body="QHTHPT Quốc Học HuếHệ thống quản lý trường họcĐăng nhập qua HUE-S Portalhoặc đăng nhập nội bộTên đăn"
+✅ 6.05 PASS — Error SSO-ERR-CONNECT: icon 🏛 + gợi ý đăng nhập nội bộ
+❌ 6.06 FAIL — Error AUTH-403-ROLE: thiếu icon/thông điệp | body="QHTHPT Quốc Học HuếHệ thống quản lý trường họcĐăng nhập qua HUE-S Portalhoặc đăng nhập nội bộTên đăn"
+❌ 6.07 FAIL — Error SSO-ERR-STATE: lộ cơ chế CSRF hoặc thiếu thông điệp | warning=false noLeak=true
+❌ 6.08 FAIL — Error AUTH-403-INACTIVE: thiếu icon/hướng dẫn | user=false contact=false
+❌ 6.09 FAIL — Trace ID thiếu trên một số trang lỗi | missing=AUTH-401-INVALID, AUTH-401-SESSION, AUTH-403-ROLE, SSO-ERR-STATE
+❌ 6.10 FAIL — Accordion "Xem chi tiết lỗi" không tìm thấy toggle | 
+✅ 6.11 PASS — Thông điệp lỗi không chứa stack trace / SQL / internal info (BR-06-001) | checked=AUTH-401-INVALID, AUTH-401-SESSION, AUTH-403-ROLE, SSO-ERR-STATE
+❌ 6.12 FAIL — Button "Đăng nhập lại" không tìm thấy | button not visible
+❌ 6.13 FAIL — Button "Về trang chủ" không tìm thấy | button not visible
+❌ 6.14 FAIL — Button "Về trang chủ" không tìm thấy | button not visible
+⏭  6.15 SKIP — Click "Liên hệ hỗ trợ" → modal với SĐT / email / giờ làm việc | Visual/E2E — nội dung liên hệ kiểm tra bằng mắt thường
+❌ 6.16 FAIL — Trang lỗi redirect về /login (không cho public access) | url=http://localhost:3000/login?callbackUrl=%2Ferror
+⏭  6.17 SKIP — Trang lỗi visual render đẹp desktop/mobile, icon đúng kích cỡ, card center | Visual/E2E — layout kiểm tra bằng mắt thường
+❌ 6.18 FAIL — POST /api/audit-log/error không được gọi khi gặp lỗi 401 | audit log API not called
+
+════════════════════════════════════════════════════════════
+📊 SUMMARY: PASS=4 FAIL=12 SKIP=2 TOTAL=18
+════════════════════════════════════════════════════════════
+__RESULTS_JSON__
+[
+  {
+    "id": "6.01",
+    "name": "Error AUTH-401-INVALID: icon 🔑 + thông điệp sai mật khẩu",
+    "status": "PASS",
+    "note": "match=true"
+  },
+  {
+    "id": "6.02",
+    "name": "Error AUTH-401-LOCKED: thiếu icon hoặc countdown",
+    "status": "FAIL",
+    "note": "lock=false timer=false"
+  },
+  {
+    "id": "6.03",
+    "name": "Countdown timer (không thể so sánh chính xác)",
+    "status": "PASS",
+    "note": "t0=\"null\" t3=\"null\""
+  },
+  {
+    "id": "6.04",
+    "name": "Error AUTH-401-SESSION: thiếu icon hoặc thông điệp",
+    "status": "FAIL",
+    "note": "body=\"QHTHPT Quốc Học HuếHệ thống quản lý trường họcĐăng nhập qua HUE-S Portalhoặc đăng nhập nội bộTên đăn\""
+  },
+  {
+    "id": "6.05",
+    "name": "Error SSO-ERR-CONNECT: icon 🏛 + gợi ý đăng nhập nội bộ",
+    "status": "PASS",
+    "note": ""
+  },
+  {
+    "id": "6.06",
+    "name": "Error AUTH-403-ROLE: thiếu icon/thông điệp",
+    "status": "FAIL",
+    "note": "body=\"QHTHPT Quốc Học HuếHệ thống quản lý trường họcĐăng nhập qua HUE-S Portalhoặc đăng nhập nội bộTên đăn\""
+  },
+  {
+    "id": "6.07",
+    "name": "Error SSO-ERR-STATE: lộ cơ chế CSRF hoặc thiếu thông điệp",
+    "status": "FAIL",
+    "note": "warning=false noLeak=true"
+  },
+  {
+    "id": "6.08",
+    "name": "Error AUTH-403-INACTIVE: thiếu icon/hướng dẫn",
+    "status": "FAIL",
+    "note": "user=false contact=false"
+  },
+  {
+    "id": "6.09",
+    "name": "Trace ID thiếu trên một số trang lỗi",
+    "status": "FAIL",
+    "note": "missing=AUTH-401-INVALID, AUTH-401-SESSION, AUTH-403-ROLE, SSO-ERR-STATE"
+  },
+  {
+    "id": "6.10",
+    "name": "Accordion \"Xem chi tiết lỗi\" không tìm thấy toggle",
+    "status": "FAIL",
+    "note": ""
+  },
+  {
+    "id": "6.11",
+    "name": "Thông điệp lỗi không chứa stack trace / SQL / internal info (BR-06-001)",
+    "status": "PASS",
+    "note": "checked=AUTH-401-INVALID, AUTH-401-SESSION, AUTH-403-ROLE, SSO-ERR-STATE"
+  },
+  {
+    "id": "6.12",
+    "name": "Button \"Đăng nhập lại\" không tìm thấy",
+    "status": "FAIL",
+    "note": "button not visible"
+  },
+  {
+    "id": "6.13",
+    "name": "Button \"Về trang chủ\" không tìm thấy",
+    "status": "FAIL",
+    "note": "button not visible"
+  },
+  {
+    "id": "6.14",
+    "name": "Button \"Về trang chủ\" không tìm thấy",
+    "status": "FAIL",
+    "note": "button not visible"
+  },
+  {
+    "id": "6.15",
+    "name": "Click \"Liên hệ hỗ trợ\" → modal với SĐT / email / giờ làm việc",
+    "status": "SKIP",
+    "note": "Visual/E2E — nội dung liên hệ kiểm tra bằng mắt thường"
+  },
+  {
+    "id": "6.16",
+    "name": "Trang lỗi redirect về /login (không cho public access)",
+    "status": "FAIL",
+    "note": "url=http://localhost:3000/login?callbackUrl=%2Ferror"
+  },
+  {
+    "id": "6.17",
+    "name": "Trang lỗi visual render đẹp desktop/mobile, icon đúng kích cỡ, card center",
+    "status": "SKIP",
+    "note": "Visual/E2E — layout kiểm tra bằng mắt thường"
+  },
+  {
+    "id": "6.18",
+    "name": "POST /api/audit-log/error không được gọi khi gặp lỗi 401",
+    "status": "FAIL",
+    "note": "audit log API not called"
+  }
+]
+
+=== Đang chạy: session7_01_auth_dashboard.mjs ===
+🚀 QH Test Runner — Session 7: Luồng E2E xuyên suốt
+📍 Target: http://localhost:3000
+════════════════════════════════════════════════════════════
+
+═══ Luồng E2E xuyên suốt (7.01–7.10) ═══
+⏭  7.01 SKIP — SSO Login → Callback → QTHT → Dashboard Admin load đầy đủ data | Visual/E2E — full SSO flow cần HUE-S OAuth server thực
+⏭  7.02 SKIP — SSO Login → Callback → GV → Dashboard Teacher load | Visual/E2E — full SSO flow cần HUE-S OAuth server thực
+⏭  7.03 SKIP — SSO Login → Callback → HV → Dashboard Student load | Visual/E2E — full SSO flow cần HUE-S OAuth server thực
+⏭  7.04 SKIP — Đăng nhập nội bộ QTHT → Dashboard Admin | Visual/E2E — cần credentials hệ thống thực
+✅ 7.05 PASS — Session hết hạn (API 401) → auto-redirect /login | url=http://localhost:3000/login?callbackUrl=%2Fdashboard%2Fadmin
+⏭  7.06 SKIP — Đăng xuất → click back → vẫn ở /login (session đã xóa) | Visual/E2E — browser history behavior
+✅ 7.07 PASS — URL /dashboard/admin không session → redirect /login | url=http://localhost:3000/login?callbackUrl=%2Fdashboard%2Fadmin
+⏭  7.08 SKIP — SSO Callback lỗi token → SCR-01-006 → click "Đăng nhập lại" → /login | Visual/E2E — đã test từng step riêng ở session 2 và session 6
+✅ 7.09 PASS — Login HV → /dashboard/admin → redirect/lỗi 403 (không cho vào admin) | url=http://localhost:3000/login?callbackUrl=%2Fdashboard%2Fadmin
+✅ 7.10 PASS — Deep link → chưa login → redirect /login; returnUrl preserved | loginUrl=http://localhost:3000/login?callbackUrl=%2Fdashboard%2Fadmin%2Fstudents hasReturn=true afterLogin=http://localhost:3000/
+
+════════════════════════════════════════════════════════════
+📊 SUMMARY: PASS=4 FAIL=0 SKIP=6 TOTAL=10
+════════════════════════════════════════════════════════════
+__RESULTS_JSON__
+[
+  {
+    "id": "7.01",
+    "name": "SSO Login → Callback → QTHT → Dashboard Admin load đầy đủ data",
+    "status": "SKIP",
+    "note": "Visual/E2E — full SSO flow cần HUE-S OAuth server thực"
+  },
+  {
+    "id": "7.02",
+    "name": "SSO Login → Callback → GV → Dashboard Teacher load",
+    "status": "SKIP",
+    "note": "Visual/E2E — full SSO flow cần HUE-S OAuth server thực"
+  },
+  {
+    "id": "7.03",
+    "name": "SSO Login → Callback → HV → Dashboard Student load",
+    "status": "SKIP",
+    "note": "Visual/E2E — full SSO flow cần HUE-S OAuth server thực"
+  },
+  {
+    "id": "7.04",
+    "name": "Đăng nhập nội bộ QTHT → Dashboard Admin",
+    "status": "SKIP",
+    "note": "Visual/E2E — cần credentials hệ thống thực"
+  },
+  {
+    "id": "7.05",
+    "name": "Session hết hạn (API 401) → auto-redirect /login",
+    "status": "PASS",
+    "note": "url=http://localhost:3000/login?callbackUrl=%2Fdashboard%2Fadmin"
+  },
+  {
+    "id": "7.06",
+    "name": "Đăng xuất → click back → vẫn ở /login (session đã xóa)",
+    "status": "SKIP",
+    "note": "Visual/E2E — browser history behavior"
+  },
+  {
+    "id": "7.07",
+    "name": "URL /dashboard/admin không session → redirect /login",
+    "status": "PASS",
+    "note": "url=http://localhost:3000/login?callbackUrl=%2Fdashboard%2Fadmin"
+  },
+  {
+    "id": "7.08",
+    "name": "SSO Callback lỗi token → SCR-01-006 → click \"Đăng nhập lại\" → /login",
+    "status": "SKIP",
+    "note": "Visual/E2E — đã test từng step riêng ở session 2 và session 6"
+  },
+  {
+    "id": "7.09",
+    "name": "Login HV → /dashboard/admin → redirect/lỗi 403 (không cho vào admin)",
+    "status": "PASS",
+    "note": "url=http://localhost:3000/login?callbackUrl=%2Fdashboard%2Fadmin"
+  },
+  {
+    "id": "7.10",
+    "name": "Deep link → chưa login → redirect /login; returnUrl preserved",
+    "status": "PASS",
+    "note": "loginUrl=http://localhost:3000/login?callbackUrl=%2Fdashboard%2Fadmin%2Fstudents hasReturn=true afterLogin=http://localhost:3000/"
+  }
+]
+
+=== Đang chạy: session8_01_auth_dashboard.mjs ===
+🚀 QH Test Runner — Session 8: Bảo mật & Phân quyền Cross-cutting
+📍 Target: http://localhost:3000
+════════════════════════════════════════════════════════════
+
+═══ Bảo mật & Phân quyền Cross-cutting (8.01–8.10) ═══
+✅ 8.01 PASS — CSRF: state param không thể intercept trực tiếp — NextAuth PKCE flow (BR-01-008) | capturedStates=0
+❌ 8.02 FAIL — CSRF Validation: state sai nhưng session được tạo hoặc không redirect lỗi | url=http://localhost:3000/login?callbackUrl=%2Fauth%2Fcallback hasSession=true
+✅ 8.03 PASS — HTTPS: không có external request plain HTTP | plain_http_count=0
+✅ 8.04 PASS — JWT hết hạn (exp<now) → từ chối, không tạo session | url=http://localhost:3000/login?callbackUrl=%2Fauth%2Fcallback session=false
+❌ 8.05 FAIL — JWT alg=none không bị từ chối | url=http://localhost:3000/login?callbackUrl=%2Fauth%2Fcallback session=true
+✅ 8.06 PASS — Session cookie HttpOnly: không accessible bởi JS | httponly=false js_sees_session=false
+❌ 8.07 FAIL — One-time code reuse được chấp nhận | url=http://localhost:3000/login?callbackUrl=%2Fauth%2Fcallback session=true
+✅ 8.08 PASS — Role isolation: GV gọi Admin API → 403, app không crash | url=http://localhost:3000/login?callbackUrl=%2Fdashboard%2Fadmin crashed=false errors=0
+✅ 8.09 PASS — Trang lỗi không lộ stack trace / SQL / internal path | checked=AUTH-401-INVALID, AUTH-401-SESSION, AUTH-403-ROLE, SSO-ERR-STATE, SSO-ERR-CONNECT
+✅ 8.10 PASS — Session Timeout Warning: cảnh báo 5 phút trước khi hết hạn (BR-01-006) | warning=true
+
+════════════════════════════════════════════════════════════
+📊 SUMMARY: PASS=7 FAIL=3 SKIP=0 TOTAL=10
+════════════════════════════════════════════════════════════
+__RESULTS_JSON__
+[
+  {
+    "id": "8.01",
+    "name": "CSRF: state param không thể intercept trực tiếp — NextAuth PKCE flow (BR-01-008)",
+    "status": "PASS",
+    "note": "capturedStates=0"
+  },
+  {
+    "id": "8.02",
+    "name": "CSRF Validation: state sai nhưng session được tạo hoặc không redirect lỗi",
+    "status": "FAIL",
+    "note": "url=http://localhost:3000/login?callbackUrl=%2Fauth%2Fcallback hasSession=true"
+  },
+  {
+    "id": "8.03",
+    "name": "HTTPS: không có external request plain HTTP",
+    "status": "PASS",
+    "note": "plain_http_count=0"
+  },
+  {
+    "id": "8.04",
+    "name": "JWT hết hạn (exp<now) → từ chối, không tạo session",
+    "status": "PASS",
+    "note": "url=http://localhost:3000/login?callbackUrl=%2Fauth%2Fcallback session=false"
+  },
+  {
+    "id": "8.05",
+    "name": "JWT alg=none không bị từ chối",
+    "status": "FAIL",
+    "note": "url=http://localhost:3000/login?callbackUrl=%2Fauth%2Fcallback session=true"
+  },
+  {
+    "id": "8.06",
+    "name": "Session cookie HttpOnly: không accessible bởi JS",
+    "status": "PASS",
+    "note": "httponly=false js_sees_session=false"
+  },
+  {
+    "id": "8.07",
+    "name": "One-time code reuse được chấp nhận",
+    "status": "FAIL",
+    "note": "url=http://localhost:3000/login?callbackUrl=%2Fauth%2Fcallback session=true"
+  },
+  {
+    "id": "8.08",
+    "name": "Role isolation: GV gọi Admin API → 403, app không crash",
+    "status": "PASS",
+    "note": "url=http://localhost:3000/login?callbackUrl=%2Fdashboard%2Fadmin crashed=false errors=0"
+  },
+  {
+    "id": "8.09",
+    "name": "Trang lỗi không lộ stack trace / SQL / internal path",
+    "status": "PASS",
+    "note": "checked=AUTH-401-INVALID, AUTH-401-SESSION, AUTH-403-ROLE, SSO-ERR-STATE, SSO-ERR-CONNECT"
+  },
+  {
+    "id": "8.10",
+    "name": "Session Timeout Warning: cảnh báo 5 phút trước khi hết hạn (BR-01-006)",
+    "status": "PASS",
+    "note": "warning=true"
+  }
+]
+

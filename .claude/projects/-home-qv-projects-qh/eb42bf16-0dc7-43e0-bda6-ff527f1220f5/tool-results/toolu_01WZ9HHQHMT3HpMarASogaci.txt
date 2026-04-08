@@ -1,0 +1,1572 @@
+     1→# Test Plan: Admin Module
+     2→
+     3→**Stack:** Vitest · @testing-library/react · @testing-library/user-event v14 · MSW v2
+     4→**Render helper:** `renderWithProviders` wraps tree in `QueryClientProvider` (fresh per test) + `SessionProvider`.
+     5→**No Playwright, no Selenium, no screenshots.**
+     6→
+     7→---
+     8→
+     9→## Shared fixtures & helpers
+    10→
+    11→```typescript
+    12→// src/test/fixtures/admin.ts
+    13→import { http, HttpResponse } from 'msw'
+    14→
+    15→export const adminSession = {
+    16→  user: { id: 'u-admin-1', name: 'Admin User', email: 'admin@school.edu.vn', role: 'Admin' },
+    17→  expires: '2099-01-01',
+    18→}
+    19→
+    20→export const USERS_FIXTURE = [
+    21→  {
+    22→    id: 'u1', name: 'Nguyễn Văn An', email: 'an@school.edu.vn', username: 'nguyenvanan',
+    23→    role: 'Admin', status: 'Active', lastLogin: new Date(Date.now() - 5 * 60 * 1000).toISOString(),
+    24→    avatar: null,
+    25→  },
+    26→  {
+    27→    id: 'u2', name: 'Trần Thị Bình', email: 'binh@school.edu.vn', username: 'tranthbinh',
+    28→    role: 'Teacher', status: 'Active', lastLogin: new Date(Date.now() - 2 * 3600 * 1000).toISOString(),
+    29→    avatar: null,
+    30→  },
+    31→  {
+    32→    id: 'u3', name: 'Lê Văn Cường', email: 'cuong@school.edu.vn', username: 'levancuong',
+    33→    role: 'Student', status: 'Locked', lastLogin: new Date(Date.now() - 86400 * 1000).toISOString(),
+    34→    avatar: null,
+    35→  },
+    36→  {
+    37→    id: 'u4', name: 'Phạm Thị Dung', email: 'dung@school.edu.vn', username: 'phamtdung',
+    38→    role: 'Principal', status: 'Pending', lastLogin: null,
+    39→    avatar: null,
+    40→  },
+    41→  {
+    42→    id: 'u5', name: 'Hoàng Văn Em', email: 'em@school.edu.vn', username: 'hoangvanem',
+    43→    role: 'Librarian', status: 'Active', lastLogin: new Date(Date.now() - 3600 * 1000).toISOString(),
+    44→    avatar: null,
+    45→  },
+    46→  {
+    47→    id: 'u6', name: 'Vũ Thị Phương', email: 'phuong@school.edu.vn', username: 'vuthphuong',
+    48→    role: 'Staff', status: 'Active', lastLogin: new Date(Date.now() - 10 * 60 * 1000).toISOString(),
+    49→    avatar: null,
+    50→  },
+    51→]
+    52→
+    53→export const ROLES_FIXTURE = [
+    54→  { id: 'r1', name: 'Admin',     description: 'Quản trị hệ thống', userCount: 2,  type: 'System' },
+    55→  { id: 'r2', name: 'Teacher',   description: 'Giáo viên',         userCount: 45, type: 'System' },
+    56→  { id: 'r3', name: 'Student',   description: 'Học sinh',          userCount: 800, type: 'System' },
+    57→  { id: 'r4', name: 'Principal', description: 'Hiệu trưởng',       userCount: 1,  type: 'System' },
+    58→  { id: 'r5', name: 'Librarian', description: 'Thủ thư',           userCount: 3,  type: 'System' },
+    59→  { id: 'r6', name: 'Staff',     description: 'Nhân viên',         userCount: 12, type: 'System' },
+    60→  { id: 'r7', name: 'CustomRole', description: 'Vai trò tùy chỉnh', userCount: 5, type: 'Custom' },
+    61→]
+    62→
+    63→export const SETTINGS_FIXTURE = {
+    64→  schoolName: 'Trường THPT Nguyễn Du',
+    65→  logoUrl: '/images/logo.png',
+    66→  schoolYear: '2025-2026',
+    67→  semesterStart: '2025-09-01',
+    68→  semesterEnd: '2026-05-31',
+    69→}
+    70→
+    71→// MSW handlers — import into server.use() per test or in beforeEach
+    72→export const usersHandlers = [
+    73→  http.get('/api/users', ({ request }) => {
+    74→    const url = new URL(request.url)
+    75→    const role   = url.searchParams.get('role')
+    76→    const status = url.searchParams.get('status')
+    77→    const q      = url.searchParams.get('q')
+    78→    let users = [...USERS_FIXTURE]
+    79→    if (role)   users = users.filter(u => u.role.toLowerCase()   === role.toLowerCase())
+    80→    if (status) users = users.filter(u => u.status.toLowerCase() === status.toLowerCase())
+    81→    if (q)      users = users.filter(u => u.name.includes(q) || u.email.includes(q))
+    82→    return HttpResponse.json({ data: users, total: users.length })
+    83→  }),
+    84→  http.get('/api/users/:id', ({ params }) => {
+    85→    const user = USERS_FIXTURE.find(u => u.id === params.id)
+    86→    return user ? HttpResponse.json(user) : HttpResponse.json({ message: 'Not found' }, { status: 404 })
+    87→  }),
+    88→  http.post('/api/users', async ({ request }) => {
+    89→    const body = await request.json() as Record<string, unknown>
+    90→    return HttpResponse.json({ id: 'u-new', ...body }, { status: 201 })
+    91→  }),
+    92→  http.put('/api/users/:id', async ({ params, request }) => {
+    93→    const body = await request.json() as Record<string, unknown>
+    94→    return HttpResponse.json({ id: params.id, ...body })
+    95→  }),
+    96→  http.delete('/api/users/:id', () => HttpResponse.json({ success: true })),
+    97→  http.put('/api/users/:id/lock', ({ params }) =>
+    98→    HttpResponse.json({ id: params.id, status: 'Locked' })),
+    99→  http.put('/api/users/:id/unlock', ({ params }) =>
+   100→    HttpResponse.json({ id: params.id, status: 'Active' })),
+   101→  http.post('/api/users/:id/reset-password', () =>
+   102→    HttpResponse.json({ success: true, message: 'Mật khẩu đã được đặt lại' })),
+   103→  http.post('/api/users/import', async () =>
+   104→    HttpResponse.json({ success: 3, failed: 1, errors: [{ row: 4, message: 'Email đã tồn tại' }] })),
+   105→]
+   106→
+   107→export const rolesHandlers = [
+   108→  http.get('/api/roles', () => HttpResponse.json({ data: ROLES_FIXTURE })),
+   109→  http.post('/api/roles', async ({ request }) => {
+   110→    const body = await request.json() as Record<string, unknown>
+   111→    return HttpResponse.json({ id: 'r-new', type: 'Custom', userCount: 0, ...body }, { status: 201 })
+   112→  }),
+   113→  http.put('/api/roles/:id', async ({ params, request }) => {
+   114→    const body = await request.json() as Record<string, unknown>
+   115→    return HttpResponse.json({ id: params.id, ...body })
+   116→  }),
+   117→  http.delete('/api/roles/:id', () => HttpResponse.json({ success: true })),
+   118→]
+   119→
+   120→export const settingsHandlers = [
+   121→  http.get('/api/settings', () => HttpResponse.json(SETTINGS_FIXTURE)),
+   122→  http.put('/api/settings', async ({ request }) => {
+   123→    const body = await request.json() as Record<string, unknown>
+   124→    return HttpResponse.json({ ...SETTINGS_FIXTURE, ...body })
+   125→  }),
+   126→]
+   127→```
+   128→
+   129→---
+   130→
+   131→## Screen 1 · Users Management — `/admin/users`
+   132→
+   133→**Component:** `UserList`
+   134→**Test file:** `src/app/admin/users/__tests__/UserList.test.tsx`
+   135→
+   136→---
+   137→
+   138→### ✅ Test 1 · Renders table with all columns and user data
+   139→
+   140→- **Setup:** `renderWithProviders(<UserList />)` with `usersHandlers` in MSW; all 6 fixture users returned.
+   141→- **Action:** wait for loading to finish.
+   142→- **Assert:** each user's name, email, username, role badge, status badge, and last-login column are visible.
+   143→
+   144→```typescript
+   145→import { describe, it, expect, beforeEach } from 'vitest'
+   146→import userEvent from '@testing-library/user-event'
+   147→import { screen, waitFor, within } from '@testing-library/react'
+   148→import { http, HttpResponse } from 'msw'
+   149→import { server } from '@/test/server'
+   150→import { renderWithProviders } from '@/test/utils'
+   151→import { UserList } from '@/app/admin/users/components/UserList'
+   152→import { adminSession, USERS_FIXTURE, usersHandlers } from '@/test/fixtures/admin'
+   153→
+   154→describe('UserList', () => {
+   155→  beforeEach(() => server.use(...usersHandlers))
+   156→
+   157→  it('renders table with all columns and user data', async () => {
+   158→    renderWithProviders(<UserList />, { session: adminSession })
+   159→
+   160→    // Column headers
+   161→    expect(await screen.findByRole('columnheader', { name: /họ tên/i })).toBeInTheDocument()
+   162→    expect(screen.getByRole('columnheader', { name: /username/i })).toBeInTheDocument()
+   163→    expect(screen.getByRole('columnheader', { name: /vai trò/i })).toBeInTheDocument()
+   164→    expect(screen.getByRole('columnheader', { name: /trạng thái/i })).toBeInTheDocument()
+   165→    expect(screen.getByRole('columnheader', { name: /lần cuối/i })).toBeInTheDocument()
+   166→    expect(screen.getByRole('columnheader', { name: /thao tác/i })).toBeInTheDocument()
+   167→
+   168→    // Row data — first user
+   169→    expect(screen.getByText('Nguyễn Văn An')).toBeInTheDocument()
+   170→    expect(screen.getByText('an@school.edu.vn')).toBeInTheDocument()
+   171→    expect(screen.getByText('nguyenvanan')).toBeInTheDocument()
+   172→
+   173→    // All 6 users rendered (by name)
+   174→    for (const u of USERS_FIXTURE) {
+   175→      expect(screen.getByText(u.name)).toBeInTheDocument()
+   176→    }
+   177→  })
+   178→})
+   179→```
+   180→
+   181→---
+   182→
+   183→### ✅ Test 2 · Role badges render with correct colors
+   184→
+   185→- **Setup:** same as above.
+   186→- **Action:** locate each role badge by text.
+   187→- **Assert:** each badge element has the expected color class (Tailwind bg- class or `data-color` attribute).
+   188→
+   189→```typescript
+   190→  it('renders role badges with correct colors', async () => {
+   191→    renderWithProviders(<UserList />, { session: adminSession })
+   192→    await screen.findByText('Nguyễn Văn An')
+   193→
+   194→    const badges = {
+   195→      Admin:     'red',
+   196→      Teacher:   'blue',
+   197→      Student:   'green',
+   198→      Principal: 'purple',
+   199→      Librarian: 'orange',
+   200→      Staff:     'slate',
+   201→    } as const
+   202→
+   203→    for (const [role, color] of Object.entries(badges)) {
+   204→      // The badge is identified by its text; assert the color token via data-color attribute
+   205→      // or by class name pattern — adjust selector to match your Badge component's API.
+   206→      const badge = screen.getByText(role)
+   207→      expect(badge).toHaveAttribute('data-color', color)
+   208→      // Alternative if using Tailwind class directly:
+   209→      // expect(badge.className).toMatch(new RegExp(`bg-${color}`))
+   210→    }
+   211→  })
+   212→```
+   213→
+   214→---
+   215→
+   216→### ✅ Test 3 · Status badges render with correct semantic variants
+   217→
+   218→- **Setup:** fixture includes Active, Locked, Pending users.
+   219→- **Action:** locate status badges by text.
+   220→- **Assert:** Active → `data-variant="success"`, Locked → `data-variant="error"`, Pending → `data-variant="warning"`.
+   221→
+   222→```typescript
+   223→  it('renders status badges with correct semantic variants', async () => {
+   224→    renderWithProviders(<UserList />, { session: adminSession })
+   225→    await screen.findByText('Nguyễn Văn An')
+   226→
+   227→    expect(screen.getByText('Active')).toHaveAttribute('data-variant', 'success')
+   228→    expect(screen.getByText('Locked')).toHaveAttribute('data-variant', 'error')
+   229→    expect(screen.getByText('Pending')).toHaveAttribute('data-variant', 'warning')
+   230→  })
+   231→```
+   232→
+   233→---
+   234→
+   235→### ✅ Test 4 · Filter by role calls GET /users?role=teacher
+   236→
+   237→- **Setup:** spy on network via MSW; render `<UserList />`.
+   238→- **Action:** `userEvent.selectOptions` on Role dropdown → select "Teacher".
+   239→- **Assert:** MSW records a request to `/api/users?role=teacher`; table shows only Teacher rows.
+   240→
+   241→```typescript
+   242→  it('filter by role calls API with role param', async () => {
+   243→    const user = userEvent.setup()
+   244→    let capturedUrl = ''
+   245→    server.use(
+   246→      http.get('/api/users', ({ request }) => {
+   247→        capturedUrl = request.url
+   248→        const role = new URL(request.url).searchParams.get('role')
+   249→        const filtered = USERS_FIXTURE.filter(u => !role || u.role.toLowerCase() === role)
+   250→        return HttpResponse.json({ data: filtered, total: filtered.length })
+   251→      }),
+   252→    )
+   253→
+   254→    renderWithProviders(<UserList />, { session: adminSession })
+   255→    await screen.findByText('Nguyễn Văn An')
+   256→
+   257→    const roleSelect = screen.getByRole('combobox', { name: /vai trò/i })
+   258→    await user.selectOptions(roleSelect, 'teacher')
+   259→
+   260→    await waitFor(() => {
+   261→      expect(capturedUrl).toContain('role=teacher')
+   262→    })
+   263→    expect(screen.getByText('Trần Thị Bình')).toBeInTheDocument()  // Teacher
+   264→    expect(screen.queryByText('Nguyễn Văn An')).not.toBeInTheDocument() // Admin filtered out
+   265→  })
+   266→```
+   267→
+   268→---
+   269→
+   270→### ✅ Test 5 · Filter by status calls GET /users?status=locked
+   271→
+   272→- **Setup:** same MSW override pattern as Test 4.
+   273→- **Action:** select "Locked" from Status dropdown.
+   274→- **Assert:** request URL contains `status=locked`; only Locked user visible.
+   275→
+   276→```typescript
+   277→  it('filter by status calls API with status param', async () => {
+   278→    const user = userEvent.setup()
+   279→    let capturedUrl = ''
+   280→    server.use(
+   281→      http.get('/api/users', ({ request }) => {
+   282→        capturedUrl = request.url
+   283→        const status = new URL(request.url).searchParams.get('status')
+   284→        const filtered = USERS_FIXTURE.filter(u => !status || u.status.toLowerCase() === status)
+   285→        return HttpResponse.json({ data: filtered, total: filtered.length })
+   286→      }),
+   287→    )
+   288→
+   289→    renderWithProviders(<UserList />, { session: adminSession })
+   290→    await screen.findByText('Nguyễn Văn An')
+   291→
+   292→    const statusSelect = screen.getByRole('combobox', { name: /trạng thái/i })
+   293→    await user.selectOptions(statusSelect, 'locked')
+   294→
+   295→    await waitFor(() => {
+   296→      expect(capturedUrl).toContain('status=locked')
+   297→    })
+   298→    expect(await screen.findByText('Lê Văn Cường')).toBeInTheDocument()
+   299→    expect(screen.queryByText('Nguyễn Văn An')).not.toBeInTheDocument()
+   300→  })
+   301→```
+   302→
+   303→---
+   304→
+   305→### ✅ Test 6 · Search by name/email calls API with q= param
+   306→
+   307→- **Setup:** MSW override captures URL.
+   308→- **Action:** `userEvent.type` "Nguyễn" into search input; wait for debounce.
+   309→- **Assert:** request URL contains `q=Nguy%E1%BB%85n` (or unencoded); matching rows visible.
+   310→
+   311→```typescript
+   312→  it('search input calls API with q param', async () => {
+   313→    const user = userEvent.setup()
+   314→    let capturedUrl = ''
+   315→    server.use(
+   316→      http.get('/api/users', ({ request }) => {
+   317→        capturedUrl = request.url
+   318→        const q = new URL(request.url).searchParams.get('q') ?? ''
+   319→        const filtered = USERS_FIXTURE.filter(u => u.name.includes(q) || u.email.includes(q))
+   320→        return HttpResponse.json({ data: filtered, total: filtered.length })
+   321→      }),
+   322→    )
+   323→
+   324→    renderWithProviders(<UserList />, { session: adminSession })
+   325→    await screen.findByText('Nguyễn Văn An')
+   326→
+   327→    const searchInput = screen.getByRole('searchbox')
+   328→    await user.type(searchInput, 'Nguyễn')
+   329→
+   330→    await waitFor(() => {
+   331→      expect(capturedUrl).toContain('q=')
+   332→    }, { timeout: 2000 }) // allow debounce
+   333→
+   334→    expect(screen.getByText('Nguyễn Văn An')).toBeInTheDocument()
+   335→  })
+   336→```
+   337→
+   338→---
+   339→
+   340→### ✅ Test 7 · "Thêm mới" button navigates to /admin/users/new
+   341→
+   342→- **Setup:** mock `next/navigation` `useRouter`.
+   343→- **Action:** click "Thêm mới" button.
+   344→- **Assert:** `router.push` called with `/admin/users/new`.
+   345→
+   346→```typescript
+   347→import { vi } from 'vitest'
+   348→import * as navigation from 'next/navigation'
+   349→
+   350→  it('"Thêm mới" button navigates to /admin/users/new', async () => {
+   351→    const user = userEvent.setup()
+   352→    const pushMock = vi.fn()
+   353→    vi.spyOn(navigation, 'useRouter').mockReturnValue({ push: pushMock } as ReturnType<typeof navigation.useRouter>)
+   354→
+   355→    renderWithProviders(<UserList />, { session: adminSession })
+   356→    await screen.findByText('Nguyễn Văn An')
+   357→
+   358→    await user.click(screen.getByRole('button', { name: /thêm mới/i }))
+   359→
+   360→    expect(pushMock).toHaveBeenCalledWith('/admin/users/new')
+   361→  })
+   362→```
+   363→
+   364→---
+   365→
+   366→### ✅ Test 8 · Pencil icon navigates to /admin/users/{id}/edit
+   367→
+   368→- **Setup:** same router mock as Test 7.
+   369→- **Action:** click the edit (Pencil) button in the row for user `u1`.
+   370→- **Assert:** `router.push` called with `/admin/users/u1/edit`.
+   371→
+   372→```typescript
+   373→  it('pencil icon navigates to edit page for correct user', async () => {
+   374→    const user = userEvent.setup()
+   375→    const pushMock = vi.fn()
+   376→    vi.spyOn(navigation, 'useRouter').mockReturnValue({ push: pushMock } as ReturnType<typeof navigation.useRouter>)
+   377→
+   378→    renderWithProviders(<UserList />, { session: adminSession })
+   379→    const row = await screen.findByText('Nguyễn Văn An')
+   380→    const tr = row.closest('tr')!
+   381→    await user.click(within(tr).getByRole('button', { name: /chỉnh sửa/i }))
+   382→
+   383→    expect(pushMock).toHaveBeenCalledWith('/admin/users/u1/edit')
+   384→  })
+   385→```
+   386→
+   387→---
+   388→
+   389→### ✅ Test 9 · Delete user: Trash → ConfirmDialog → confirm → DELETE /users/{id}
+   390→
+   391→- **Setup:** MSW DELETE handler; track calls.
+   392→- **Action:** click Trash on user `u2` row → ConfirmDialog appears → click confirm button.
+   393→- **Assert:** DELETE `/api/users/u2` called once; row disappears from table.
+   394→
+   395→```typescript
+   396→  it('delete user flow calls DELETE and removes row', async () => {
+   397→    const user = userEvent.setup()
+   398→    let deleteCalledId = ''
+   399→    server.use(
+   400→      http.delete('/api/users/:id', ({ params }) => {
+   401→        deleteCalledId = params.id as string
+   402→        return HttpResponse.json({ success: true })
+   403→      }),
+   404→    )
+   405→
+   406→    renderWithProviders(<UserList />, { session: adminSession })
+   407→    const row = await screen.findByText('Trần Thị Bình')
+   408→    const tr = row.closest('tr')!
+   409→    await user.click(within(tr).getByRole('button', { name: /xóa/i }))
+   410→
+   411→    // ConfirmDialog appears
+   412→    expect(screen.getByRole('dialog')).toBeInTheDocument()
+   413→    expect(screen.getByText(/xác nhận xóa/i)).toBeInTheDocument()
+   414→
+   415→    // Confirm
+   416→    await user.click(screen.getByRole('button', { name: /xác nhận/i }))
+   417→
+   418→    await waitFor(() => {
+   419→      expect(deleteCalledId).toBe('u2')
+   420→    })
+   421→    expect(screen.queryByText('Trần Thị Bình')).not.toBeInTheDocument()
+   422→  })
+   423→```
+   424→
+   425→---
+   426→
+   427→### ✅ Test 10 · Lock account: "Khóa" → ConfirmDialog → PUT /users/{id}/lock → badge changes to Locked
+   428→
+   429→- **Setup:** MSW PUT /users/:id/lock handler; component re-fetches or updates local state.
+   430→- **Action:** find Active user row → click "Khóa" → confirm dialog → confirm.
+   431→- **Assert:** PUT called with correct id; status badge in row changes to "Locked" (variant="error").
+   432→
+   433→```typescript
+   434→  it('lock account updates status badge to Locked', async () => {
+   435→    const user = userEvent.setup()
+   436→    let lockCalledId = ''
+   437→    server.use(
+   438→      http.put('/api/users/:id/lock', ({ params }) => {
+   439→        lockCalledId = params.id as string
+   440→        return HttpResponse.json({ id: params.id, status: 'Locked' })
+   441→      }),
+   442→    )
+   443→
+   444→    renderWithProviders(<UserList />, { session: adminSession })
+   445→    // Nguyễn Văn An (u1) is Active
+   446→    const row = await screen.findByText('Nguyễn Văn An')
+   447→    const tr = row.closest('tr')!
+   448→    await user.click(within(tr).getByRole('button', { name: /khóa/i }))
+   449→
+   450→    expect(screen.getByRole('dialog')).toBeInTheDocument()
+   451→    await user.click(screen.getByRole('button', { name: /xác nhận/i }))
+   452→
+   453→    await waitFor(() => expect(lockCalledId).toBe('u1'))
+   454→
+   455→    const updatedBadge = await within(tr).findByText('Locked')
+   456→    expect(updatedBadge).toHaveAttribute('data-variant', 'error')
+   457→  })
+   458→```
+   459→
+   460→---
+   461→
+   462→### ✅ Test 11 · Unlock account: locked user → "Mở khóa" → PUT /users/{id}/unlock
+   463→
+   464→- **Setup:** fixture user `u3` has status Locked; MSW PUT /unlock handler.
+   465→- **Action:** click "Mở khóa" on Lê Văn Cường's row → confirm.
+   466→- **Assert:** PUT `/api/users/u3/unlock` called; status badge updates to Active (variant="success").
+   467→
+   468→```typescript
+   469→  it('unlock account calls PUT /unlock and updates badge', async () => {
+   470→    const user = userEvent.setup()
+   471→    let unlockCalledId = ''
+   472→    server.use(
+   473→      http.put('/api/users/:id/unlock', ({ params }) => {
+   474→        unlockCalledId = params.id as string
+   475→        return HttpResponse.json({ id: params.id, status: 'Active' })
+   476→      }),
+   477→    )
+   478→
+   479→    renderWithProviders(<UserList />, { session: adminSession })
+   480→    const row = await screen.findByText('Lê Văn Cường')
+   481→    const tr = row.closest('tr')!
+   482→
+   483→    // Locked user shows "Mở khóa" button, not "Khóa"
+   484→    expect(within(tr).getByRole('button', { name: /mở khóa/i })).toBeInTheDocument()
+   485→    await user.click(within(tr).getByRole('button', { name: /mở khóa/i }))
+   486→
+   487→    await user.click(screen.getByRole('button', { name: /xác nhận/i }))
+   488→
+   489→    await waitFor(() => expect(unlockCalledId).toBe('u3'))
+   490→    const activeBadge = await within(tr).findByText('Active')
+   491→    expect(activeBadge).toHaveAttribute('data-variant', 'success')
+   492→  })
+   493→```
+   494→
+   495→---
+   496→
+   497→### ✅ Test 12 · Reset password: "Đặt lại MK" → ConfirmDialog → POST /users/{id}/reset-password → success toast
+   498→
+   499→- **Setup:** MSW POST /reset-password; spy on toast.
+   500→- **Action:** click "Đặt lại MK" on user row → ConfirmDialog → confirm.
+   501→- **Assert:** POST called; success toast "Mật khẩu đã được đặt lại" appears.
+   502→
+   503→```typescript
+   504→  it('reset password shows success toast', async () => {
+   505→    const user = userEvent.setup()
+   506→    let resetCalledId = ''
+   507→    server.use(
+   508→      http.post('/api/users/:id/reset-password', ({ params }) => {
+   509→        resetCalledId = params.id as string
+   510→        return HttpResponse.json({ success: true, message: 'Mật khẩu đã được đặt lại' })
+   511→      }),
+   512→    )
+   513→
+   514→    renderWithProviders(<UserList />, { session: adminSession })
+   515→    const row = await screen.findByText('Nguyễn Văn An')
+   516→    const tr = row.closest('tr')!
+   517→    await user.click(within(tr).getByRole('button', { name: /đặt lại mk/i }))
+   518→
+   519→    expect(screen.getByRole('dialog')).toBeInTheDocument()
+   520→    await user.click(screen.getByRole('button', { name: /xác nhận/i }))
+   521→
+   522→    await waitFor(() => expect(resetCalledId).toBe('u1'))
+   523→    expect(await screen.findByText(/mật khẩu đã được đặt lại/i)).toBeInTheDocument()
+   524→  })
+   525→```
+   526→
+   527→---
+   528→
+   529→### ✅ Test 13 · "Import" button navigates to /admin/users/import
+   530→
+   531→- **Setup:** router mock.
+   532→- **Action:** click "Import" button.
+   533→- **Assert:** `router.push('/admin/users/import')` called.
+   534→
+   535→```typescript
+   536→  it('"Import" button navigates to /admin/users/import', async () => {
+   537→    const user = userEvent.setup()
+   538→    const pushMock = vi.fn()
+   539→    vi.spyOn(navigation, 'useRouter').mockReturnValue({ push: pushMock } as ReturnType<typeof navigation.useRouter>)
+   540→
+   541→    renderWithProviders(<UserList />, { session: adminSession })
+   542→    await screen.findByText('Nguyễn Văn An')
+   543→
+   544→    await user.click(screen.getByRole('button', { name: /import/i }))
+   545→
+   546→    expect(pushMock).toHaveBeenCalledWith('/admin/users/import')
+   547→  })
+   548→```
+   549→
+   550→---
+   551→
+   552→### ✅ Test 14 · Bulk lock: select multiple users → bulk "Khóa tài khoản" → ConfirmDialog → bulk PUT
+   553→
+   554→- **Setup:** MSW bulk-lock handler or per-id looped PUT; capture all request URLs.
+   555→- **Action:** check checkboxes for `u1` and `u2` → click bulk action "Khóa tài khoản" → confirm.
+   556→- **Assert:** PUT called for both user IDs; both rows show Locked badge.
+   557→
+   558→```typescript
+   559→  it('bulk lock calls PUT for each selected user', async () => {
+   560→    const user = userEvent.setup()
+   561→    const lockedIds: string[] = []
+   562→    server.use(
+   563→      http.put('/api/users/:id/lock', ({ params }) => {
+   564→        lockedIds.push(params.id as string)
+   565→        return HttpResponse.json({ id: params.id, status: 'Locked' })
+   566→      }),
+   567→    )
+   568→
+   569→    renderWithProviders(<UserList />, { session: adminSession })
+   570→    await screen.findByText('Nguyễn Văn An')
+   571→
+   572→    // Select first two checkboxes (individual row checkboxes, not header)
+   573→    const checkboxes = screen.getAllByRole('checkbox')
+   574→    await user.click(checkboxes[1]) // row 1
+   575→    await user.click(checkboxes[2]) // row 2
+   576→
+   577→    // Bulk action toolbar should appear
+   578→    const bulkActionSelect = screen.getByRole('combobox', { name: /hành động/i })
+   579→    await user.selectOptions(bulkActionSelect, 'lock')
+   580→    await user.click(screen.getByRole('button', { name: /áp dụng/i }))
+   581→
+   582→    // ConfirmDialog
+   583→    expect(screen.getByRole('dialog')).toBeInTheDocument()
+   584→    await user.click(screen.getByRole('button', { name: /xác nhận/i }))
+   585→
+   586→    await waitFor(() => {
+   587→      expect(lockedIds).toContain('u1')
+   588→      expect(lockedIds).toContain('u2')
+   589→    })
+   590→  })
+   591→```
+   592→
+   593→---
+   594→
+   595→### ✅ Test 15 · Bulk reset password: select multiple → bulk reset → POST for each
+   596→
+   597→- **Setup:** MSW POST /reset-password captures IDs.
+   598→- **Action:** select `u1`, `u2` → bulk action "Đặt lại mật khẩu" → confirm.
+   599→- **Assert:** POST called for both IDs; success toast.
+   600→
+   601→```typescript
+   602→  it('bulk reset password calls POST for each selected user', async () => {
+   603→    const user = userEvent.setup()
+   604→    const resetIds: string[] = []
+   605→    server.use(
+   606→      http.post('/api/users/:id/reset-password', ({ params }) => {
+   607→        resetIds.push(params.id as string)
+   608→        return HttpResponse.json({ success: true })
+   609→      }),
+   610→    )
+   611→
+   612→    renderWithProviders(<UserList />, { session: adminSession })
+   613→    await screen.findByText('Nguyễn Văn An')
+   614→
+   615→    const checkboxes = screen.getAllByRole('checkbox')
+   616→    await user.click(checkboxes[1])
+   617→    await user.click(checkboxes[2])
+   618→
+   619→    const bulkActionSelect = screen.getByRole('combobox', { name: /hành động/i })
+   620→    await user.selectOptions(bulkActionSelect, 'reset-password')
+   621→    await user.click(screen.getByRole('button', { name: /áp dụng/i }))
+   622→
+   623→    expect(screen.getByRole('dialog')).toBeInTheDocument()
+   624→    await user.click(screen.getByRole('button', { name: /xác nhận/i }))
+   625→
+   626→    await waitFor(() => {
+   627→      expect(resetIds).toContain('u1')
+   628→      expect(resetIds).toContain('u2')
+   629→    })
+   630→
+   631→    expect(await screen.findByText(/mật khẩu đã được đặt lại/i)).toBeInTheDocument()
+   632→  })
+   633→```
+   634→
+   635→---
+   636→
+   637→### ✅ Test 16 · Pagination controls appear for 50+ users and navigate pages
+   638→
+   639→- **Setup:** MSW returns 51 users (page 1 = first 25, page 2 = next 25+1); component uses server-side pagination.
+   640→- **Action:** wait for page 1 → click "Trang sau" / page 2 button.
+   641→- **Assert:** second-page API request made with `page=2`; new rows visible.
+   642→
+   643→```typescript
+   644→  it('pagination calls API with page param when navigating', async () => {
+   645→    const user = userEvent.setup()
+   646→    const PAGE_SIZE = 25
+   647→    const allUsers = Array.from({ length: 51 }, (_, i) => ({
+   648→      id: `bulk-u${i}`,
+   649→      name: `User ${i}`,
+   650→      email: `user${i}@school.edu.vn`,
+   651→      username: `user${i}`,
+   652→      role: 'Student',
+   653→      status: 'Active',
+   654→      lastLogin: null,
+   655→      avatar: null,
+   656→    }))
+   657→
+   658→    let capturedPage = '1'
+   659→    server.use(
+   660→      http.get('/api/users', ({ request }) => {
+   661→        const url = new URL(request.url)
+   662→        capturedPage = url.searchParams.get('page') ?? '1'
+   663→        const page = parseInt(capturedPage, 10)
+   664→        const slice = allUsers.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)
+   665→        return HttpResponse.json({ data: slice, total: allUsers.length })
+   666→      }),
+   667→    )
+   668→
+   669→    renderWithProviders(<UserList />, { session: adminSession })
+   670→    expect(await screen.findByText('User 0')).toBeInTheDocument()
+   671→
+   672→    // Pagination controls visible
+   673→    const nextBtn = screen.getByRole('button', { name: /trang sau/i })
+   674→    expect(nextBtn).toBeInTheDocument()
+   675→
+   676→    await user.click(nextBtn)
+   677→
+   678→    await waitFor(() => expect(capturedPage).toBe('2'))
+   679→    expect(await screen.findByText('User 25')).toBeInTheDocument()
+   680→    expect(screen.queryByText('User 0')).not.toBeInTheDocument()
+   681→  })
+   682→```
+   683→
+   684→---
+   685→
+   686→## Screen 2 · Create/Edit User — `/admin/users/new` & `/admin/users/[id]/edit`
+   687→
+   688→**Component:** `UserForm`
+   689→**Test file:** `src/app/admin/users/__tests__/UserForm.test.tsx`
+   690→
+   691→---
+   692→
+   693→### ✅ Test 1 · Renders all fields in create mode
+   694→
+   695→- **Setup:** render `<UserForm mode="create" />`.
+   696→- **Action:** none (static render).
+   697→- **Assert:** Họ tên, Email, Username, Role select, Password, Confirm Password fields visible; no pre-filled values.
+   698→
+   699→```typescript
+   700→import { describe, it, expect, vi, beforeEach } from 'vitest'
+   701→import userEvent from '@testing-library/user-event'
+   702→import { screen, waitFor } from '@testing-library/react'
+   703→import { http, HttpResponse } from 'msw'
+   704→import { server } from '@/test/server'
+   705→import { renderWithProviders } from '@/test/utils'
+   706→import { UserForm } from '@/app/admin/users/components/UserForm'
+   707→import { adminSession, USERS_FIXTURE, usersHandlers } from '@/test/fixtures/admin'
+   708→
+   709→describe('UserForm', () => {
+   710→  it('renders all fields in create mode', () => {
+   711→    renderWithProviders(<UserForm mode="create" />, { session: adminSession })
+   712→
+   713→    expect(screen.getByLabelText(/họ tên/i)).toBeInTheDocument()
+   714→    expect(screen.getByLabelText(/email/i)).toBeInTheDocument()
+   715→    expect(screen.getByLabelText(/username/i)).toBeInTheDocument()
+   716→    expect(screen.getByRole('combobox', { name: /vai trò/i })).toBeInTheDocument()
+   717→    expect(screen.getByLabelText(/^mật khẩu$/i)).toBeInTheDocument()
+   718→    expect(screen.getByLabelText(/xác nhận mật khẩu/i)).toBeInTheDocument()
+   719→
+   720→    // No pre-filled values
+   721→    expect(screen.getByLabelText(/họ tên/i)).toHaveValue('')
+   722→    expect(screen.getByLabelText(/email/i)).toHaveValue('')
+   723→  })
+   724→```
+   725→
+   726→---
+   727→
+   728→### ✅ Test 2 · Required field validation on empty submit
+   729→
+   730→- **Setup:** `<UserForm mode="create" />`.
+   731→- **Action:** click "Lưu" without filling any field.
+   732→- **Assert:** error messages visible for Họ tên, Email, Username, Role, Password.
+   733→
+   734→```typescript
+   735→  it('shows required validation errors on empty submit', async () => {
+   736→    const user = userEvent.setup()
+   737→    renderWithProviders(<UserForm mode="create" />, { session: adminSession })
+   738→
+   739→    await user.click(screen.getByRole('button', { name: /lưu/i }))
+   740→
+   741→    expect(await screen.findByText(/họ tên là bắt buộc/i)).toBeInTheDocument()
+   742→    expect(screen.getByText(/email là bắt buộc/i)).toBeInTheDocument()
+   743→    expect(screen.getByText(/username là bắt buộc/i)).toBeInTheDocument()
+   744→    expect(screen.getByText(/vai trò là bắt buộc/i)).toBeInTheDocument()
+   745→    expect(screen.getByText(/mật khẩu là bắt buộc/i)).toBeInTheDocument()
+   746→  })
+   747→```
+   748→
+   749→---
+   750→
+   751→### ✅ Test 3 · Email format validation
+   752→
+   753→- **Setup:** `<UserForm mode="create" />`.
+   754→- **Action:** type "not-an-email" into Email field → click Lưu.
+   755→- **Assert:** error "Email không hợp lệ" visible.
+   756→
+   757→```typescript
+   758→  it('shows error for invalid email format', async () => {
+   759→    const user = userEvent.setup()
+   760→    renderWithProviders(<UserForm mode="create" />, { session: adminSession })
+   761→
+   762→    await user.type(screen.getByLabelText(/email/i), 'not-an-email')
+   763→    await user.click(screen.getByRole('button', { name: /lưu/i }))
+   764→
+   765→    expect(await screen.findByText(/email không hợp lệ/i)).toBeInTheDocument()
+   766→  })
+   767→```
+   768→
+   769→---
+   770→
+   771→### ✅ Test 4 · Username format validation (special characters)
+   772→
+   773→- **Setup:** `<UserForm mode="create" />`.
+   774→- **Action:** type "user name!" into Username field → submit.
+   775→- **Assert:** error "Username không hợp lệ" or similar visible (only alphanumeric + underscore allowed).
+   776→
+   777→```typescript
+   778→  it('shows error for username containing special characters', async () => {
+   779→    const user = userEvent.setup()
+   780→    renderWithProviders(<UserForm mode="create" />, { session: adminSession })
+   781→
+   782→    await user.type(screen.getByLabelText(/username/i), 'user name!')
+   783→    await user.click(screen.getByRole('button', { name: /lưu/i }))
+   784→
+   785→    expect(await screen.findByText(/username không hợp lệ/i)).toBeInTheDocument()
+   786→  })
+   787→```
+   788→
+   789→---
+   790→
+   791→### ✅ Test 5 · Password minimum length validation
+   792→
+   793→- **Setup:** `<UserForm mode="create" />`.
+   794→- **Action:** type "abc" (3 chars) into Password → submit.
+   795→- **Assert:** error "Mật khẩu phải có ít nhất 8 ký tự" visible.
+   796→
+   797→```typescript
+   798→  it('shows error when password is shorter than 8 characters', async () => {
+   799→    const user = userEvent.setup()
+   800→    renderWithProviders(<UserForm mode="create" />, { session: adminSession })
+   801→
+   802→    await user.type(screen.getByLabelText(/^mật khẩu$/i), 'abc')
+   803→    await user.click(screen.getByRole('button', { name: /lưu/i }))
+   804→
+   805→    expect(await screen.findByText(/mật khẩu phải có ít nhất 8 ký tự/i)).toBeInTheDocument()
+   806→  })
+   807→```
+   808→
+   809→---
+   810→
+   811→### ✅ Test 6 · Password confirmation mismatch error
+   812→
+   813→- **Setup:** `<UserForm mode="create" />`.
+   814→- **Action:** type "password1" into Password, "password2" into Confirm Password → submit.
+   815→- **Assert:** error "Mật khẩu không khớp" on Confirm Password field.
+   816→
+   817→```typescript
+   818→  it('shows "Mật khẩu không khớp" when passwords do not match', async () => {
+   819→    const user = userEvent.setup()
+   820→    renderWithProviders(<UserForm mode="create" />, { session: adminSession })
+   821→
+   822→    await user.type(screen.getByLabelText(/^mật khẩu$/i), 'password1')
+   823→    await user.type(screen.getByLabelText(/xác nhận mật khẩu/i), 'password2')
+   824→    await user.click(screen.getByRole('button', { name: /lưu/i }))
+   825→
+   826→    expect(await screen.findByText(/mật khẩu không khớp/i)).toBeInTheDocument()
+   827→  })
+   828→```
+   829→
+   830→---
+   831→
+   832→### ✅ Test 7 · Password fields are optional in edit mode
+   833→
+   834→- **Setup:** MSW returns user `u2`; render `<UserForm mode="edit" userId="u2" />`.
+   835→- **Action:** leave password fields blank → fill other required fields → submit.
+   836→- **Assert:** no password-required error; PUT called without password field (or with empty string signalling no change).
+   837→
+   838→```typescript
+   839→  it('password fields are optional in edit mode — blank passwords accepted', async () => {
+   840→    const user = userEvent.setup()
+   841→    let putBody: Record<string, unknown> = {}
+   842→    server.use(
+   843→      ...usersHandlers,
+   844→      http.put('/api/users/u2', async ({ request }) => {
+   845→        putBody = await request.json() as Record<string, unknown>
+   846→        return HttpResponse.json({ id: 'u2', ...putBody })
+   847→      }),
+   848→    )
+   849→
+   850→    renderWithProviders(<UserForm mode="edit" userId="u2" />, { session: adminSession })
+   851→    await screen.findByDisplayValue('Trần Thị Bình')
+   852→
+   853→    // Do NOT fill password fields
+   854→    await user.click(screen.getByRole('button', { name: /lưu/i }))
+   855→
+   856→    await waitFor(() => {
+   857→      expect(putBody).not.toHaveProperty('password')
+   858→      // OR: expect(putBody.password).toBe('')
+   859→    })
+   860→    // No password validation error
+   861→    expect(screen.queryByText(/mật khẩu là bắt buộc/i)).not.toBeInTheDocument()
+   862→  })
+   863→```
+   864→
+   865→---
+   866→
+   867→### ✅ Test 8 · Role select contains all 6 roles
+   868→
+   869→- **Setup:** `<UserForm mode="create" />`.
+   870→- **Action:** open Role combobox.
+   871→- **Assert:** Admin, Teacher, Student, Principal, Librarian, Staff options all present.
+   872→
+   873→```typescript
+   874→  it('role select contains all 6 role options', async () => {
+   875→    const user = userEvent.setup()
+   876→    renderWithProviders(<UserForm mode="create" />, { session: adminSession })
+   877→
+   878→    const roleSelect = screen.getByRole('combobox', { name: /vai trò/i })
+   879→    await user.click(roleSelect)
+   880→
+   881→    const expectedRoles = ['Admin', 'Teacher', 'Student', 'Principal', 'Librarian', 'Staff']
+   882→    for (const role of expectedRoles) {
+   883→      expect(screen.getByRole('option', { name: role })).toBeInTheDocument()
+   884→    }
+   885→  })
+   886→```
+   887→
+   888→---
+   889→
+   890→### ✅ Test 9 · Create mode: valid submit calls POST /users and redirects
+   891→
+   892→- **Setup:** MSW POST /users; router mock.
+   893→- **Action:** fill all fields with valid data → click Lưu.
+   894→- **Assert:** POST called with correct payload; `router.push('/admin/users')` called.
+   895→
+   896→```typescript
+   897→  it('valid create form submits POST /users and redirects to user list', async () => {
+   898→    const user = userEvent.setup()
+   899→    const pushMock = vi.fn()
+   900→    vi.spyOn(navigation, 'useRouter').mockReturnValue({ push: pushMock } as ReturnType<typeof navigation.useRouter>)
+   901→
+   902→    let postBody: Record<string, unknown> = {}
+   903→    server.use(
+   904→      http.post('/api/users', async ({ request }) => {
+   905→        postBody = await request.json() as Record<string, unknown>
+   906→        return HttpResponse.json({ id: 'u-new', ...postBody }, { status: 201 })
+   907→      }),
+   908→    )
+   909→
+   910→    renderWithProviders(<UserForm mode="create" />, { session: adminSession })
+   911→
+   912→    await user.type(screen.getByLabelText(/họ tên/i), 'Nguyễn Thị Hoa')
+   913→    await user.type(screen.getByLabelText(/email/i), 'hoa@school.edu.vn')
+   914→    await user.type(screen.getByLabelText(/username/i), 'nguyenthhoa')
+   915→    await user.selectOptions(screen.getByRole('combobox', { name: /vai trò/i }), 'Teacher')
+   916→    await user.type(screen.getByLabelText(/^mật khẩu$/i), 'Secure@123')
+   917→    await user.type(screen.getByLabelText(/xác nhận mật khẩu/i), 'Secure@123')
+   918→
+   919→    await user.click(screen.getByRole('button', { name: /lưu/i }))
+   920→
+   921→    await waitFor(() => {
+   922→      expect(postBody.name).toBe('Nguyễn Thị Hoa')
+   923→      expect(postBody.email).toBe('hoa@school.edu.vn')
+   924→      expect(postBody.role).toBe('Teacher')
+   925→    })
+   926→    expect(pushMock).toHaveBeenCalledWith('/admin/users')
+   927→  })
+   928→```
+   929→
+   930→---
+   931→
+   932→### ✅ Test 10 · Edit mode: pre-fills from GET /users/{id} and submits PUT
+   933→
+   934→- **Setup:** MSW GET /users/u2 + PUT /users/u2; router mock.
+   935→- **Action:** render `<UserForm mode="edit" userId="u2" />` → wait for pre-fill → change name → submit.
+   936→- **Assert:** fields pre-filled with fixture values; PUT called with updated name.
+   937→
+   938→```typescript
+   939→  it('edit mode pre-fills fields from API and submits PUT', async () => {
+   940→    const user = userEvent.setup()
+   941→    const pushMock = vi.fn()
+   942→    vi.spyOn(navigation, 'useRouter').mockReturnValue({ push: pushMock } as ReturnType<typeof navigation.useRouter>)
+   943→
+   944→    let putBody: Record<string, unknown> = {}
+   945→    server.use(
+   946→      ...usersHandlers,
+   947→      http.put('/api/users/u2', async ({ request }) => {
+   948→        putBody = await request.json() as Record<string, unknown>
+   949→        return HttpResponse.json({ id: 'u2', ...putBody })
+   950→      }),
+   951→    )
+   952→
+   953→    renderWithProviders(<UserForm mode="edit" userId="u2" />, { session: adminSession })
+   954→
+   955→    // Pre-filled values
+   956→    expect(await screen.findByDisplayValue('Trần Thị Bình')).toBeInTheDocument()
+   957→    expect(screen.getByDisplayValue('binh@school.edu.vn')).toBeInTheDocument()
+   958→    expect(screen.getByDisplayValue('tranthbinh')).toBeInTheDocument()
+   959→    expect(screen.getByRole('combobox', { name: /vai trò/i })).toHaveValue('Teacher')
+   960→
+   961→    // Edit name
+   962→    const nameInput = screen.getByLabelText(/họ tên/i)
+   963→    await user.clear(nameInput)
+   964→    await user.type(nameInput, 'Trần Thị Bình Updated')
+   965→
+   966→    await user.click(screen.getByRole('button', { name: /lưu/i }))
+   967→
+   968→    await waitFor(() => {
+   969→      expect(putBody.name).toBe('Trần Thị Bình Updated')
+   970→    })
+   971→    expect(pushMock).toHaveBeenCalledWith('/admin/users')
+   972→  })
+   973→```
+   974→
+   975→---
+   976→
+   977→### ✅ Test 11 · "Hủy" button navigates back to user list
+   978→
+   979→- **Setup:** router mock.
+   980→- **Action:** click "Hủy".
+   981→- **Assert:** `router.push('/admin/users')` called (or `router.back()`).
+   982→
+   983→```typescript
+   984→  it('"Hủy" button navigates back to user list', async () => {
+   985→    const user = userEvent.setup()
+   986→    const pushMock = vi.fn()
+   987→    vi.spyOn(navigation, 'useRouter').mockReturnValue({ push: pushMock } as ReturnType<typeof navigation.useRouter>)
+   988→
+   989→    renderWithProviders(<UserForm mode="create" />, { session: adminSession })
+   990→
+   991→    await user.click(screen.getByRole('button', { name: /hủy/i }))
+   992→
+   993→    expect(pushMock).toHaveBeenCalledWith('/admin/users')
+   994→  })
+   995→})
+   996→```
+   997→
+   998→---
+   999→
+  1000→## Screen 3 · Import Users — `/admin/users/import`
+  1001→
+  1002→**Component:** `ImportStepper` (users variant)
+  1003→**Test file:** `src/app/admin/users/__tests__/ImportUsers.test.tsx`
+  1004→
+  1005→---
+  1006→
+  1007→### ✅ Test 1 · Template download lists correct columns
+  1008→
+  1009→- **Setup:** render `<ImportStepper resource="users" />`.
+  1010→- **Action:** on Step 1 (Upload), inspect template download link or displayed column list.
+  1011→- **Assert:** template mentions columns: Họ tên, Email, Username, Vai trò, Mật khẩu.
+  1012→
+  1013→```typescript
+  1014→import { describe, it, expect } from 'vitest'
+  1015→import userEvent from '@testing-library/user-event'
+  1016→import { screen, waitFor } from '@testing-library/react'
+  1017→import { http, HttpResponse } from 'msw'
+  1018→import { server } from '@/test/server'
+  1019→import { renderWithProviders } from '@/test/utils'
+  1020→import { ImportStepper } from '@/components/patterns/import-stepper/ImportStepper'
+  1021→import { adminSession } from '@/test/fixtures/admin'
+  1022→
+  1023→describe('ImportStepper – Users', () => {
+  1024→  it('shows required template columns on first step', () => {
+  1025→    renderWithProviders(<ImportStepper resource="users" />, { session: adminSession })
+  1026→
+  1027→    const expectedColumns = ['Họ tên', 'Email', 'Username', 'Vai trò', 'Mật khẩu']
+  1028→    for (const col of expectedColumns) {
+  1029→      expect(screen.getByText(col)).toBeInTheDocument()
+  1030→    }
+  1031→  })
+  1032→```
+  1033→
+  1034→---
+  1035→
+  1036→### ✅ Test 2 · Invalid role value shows row-level error in preview
+  1037→
+  1038→- **Setup:** prepare CSV/XLSX file with one row having role = "InvalidRole".
+  1039→- **Action:** `userEvent.upload` file on file input → advance to preview step.
+  1040→- **Assert:** preview table row for "InvalidRole" row shows error indicator / message "Vai trò không hợp lệ".
+  1041→
+  1042→```typescript
+  1043→  it('shows row-level error for invalid role in preview step', async () => {
+  1044→    const user = userEvent.setup()
+  1045→    renderWithProviders(<ImportStepper resource="users" />, { session: adminSession })
+  1046→
+  1047→    const csvContent = [
+  1048→      'Họ tên,Email,Username,Vai trò,Mật khẩu',
+  1049→      'Nguyễn Văn X,x@school.edu.vn,nguyenx,InvalidRole,Pass@1234',
+  1050→    ].join('\n')
+  1051→    const file = new File([csvContent], 'users.csv', { type: 'text/csv' })
+  1052→
+  1053→    const fileInput = screen.getByLabelText(/tải lên file/i)
+  1054→    await user.upload(fileInput, file)
+  1055→
+  1056→    // Advance to preview
+  1057→    await user.click(screen.getByRole('button', { name: /tiếp theo/i }))
+  1058→
+  1059→    expect(await screen.findByText(/vai trò không hợp lệ/i)).toBeInTheDocument()
+  1060→  })
+  1061→```
+  1062→
+  1063→---
+  1064→
+  1065→### ✅ Test 3 · Duplicate email shows error in preview
+  1066→
+  1067→- **Setup:** CSV with two rows sharing the same email as an existing user (MSW validates), OR two rows with identical emails in the file itself.
+  1068→- **Action:** upload file → advance to preview.
+  1069→- **Assert:** duplicate email row shows error "Email đã tồn tại" or "Email bị trùng".
+  1070→
+  1071→```typescript
+  1072→  it('shows duplicate email error in preview step', async () => {
+  1073→    const user = userEvent.setup()
+  1074→    renderWithProviders(<ImportStepper resource="users" />, { session: adminSession })
+  1075→
+  1076→    const csvContent = [
+  1077→      'Họ tên,Email,Username,Vai trò,Mật khẩu',
+  1078→      'User A,dup@school.edu.vn,usera,Teacher,Pass@1234',
+  1079→      'User B,dup@school.edu.vn,userb,Student,Pass@1234',
+  1080→    ].join('\n')
+  1081→    const file = new File([csvContent], 'users.csv', { type: 'text/csv' })
+  1082→
+  1083→    const fileInput = screen.getByLabelText(/tải lên file/i)
+  1084→    await user.upload(fileInput, file)
+  1085→
+  1086→    await user.click(screen.getByRole('button', { name: /tiếp theo/i }))
+  1087→
+  1088→    expect(await screen.findByText(/email bị trùng|email đã tồn tại/i)).toBeInTheDocument()
+  1089→  })
+  1090→```
+  1091→
+  1092→---
+  1093→
+  1094→### ✅ Test 4 · Confirm step calls POST /users/import
+  1095→
+  1096→- **Setup:** valid CSV, MSW POST /users/import handler.
+  1097→- **Action:** upload → preview (no errors) → click "Xác nhận nhập" / "Hoàn thành".
+  1098→- **Assert:** POST `/api/users/import` called once with file or parsed data.
+  1099→
+  1100→```typescript
+  1101→  it('confirm step calls POST /users/import', async () => {
+  1102→    const user = userEvent.setup()
+  1103→    let importCalled = false
+  1104→    server.use(
+  1105→      http.post('/api/users/import', async () => {
+  1106→        importCalled = true
+  1107→        return HttpResponse.json({ success: 3, failed: 0, errors: [] })
+  1108→      }),
+  1109→    )
+  1110→
+  1111→    renderWithProviders(<ImportStepper resource="users" />, { session: adminSession })
+  1112→
+  1113→    const csvContent = [
+  1114→      'Họ tên,Email,Username,Vai trò,Mật khẩu',
+  1115→      'User 1,u1@school.edu.vn,user1,Teacher,Pass@1234',
+  1116→      'User 2,u2@school.edu.vn,user2,Student,Pass@1234',
+  1117→      'User 3,u3@school.edu.vn,user3,Staff,Pass@1234',
+  1118→    ].join('\n')
+  1119→    const file = new File([csvContent], 'users.csv', { type: 'text/csv' })
+  1120→
+  1121→    await user.upload(screen.getByLabelText(/tải lên file/i), file)
+  1122→    await user.click(screen.getByRole('button', { name: /tiếp theo/i }))
+  1123→    await screen.findByText('User 1') // preview loaded
+  1124→    await user.click(screen.getByRole('button', { name: /xác nhận|hoàn thành/i }))
+  1125→
+  1126→    await waitFor(() => expect(importCalled).toBe(true))
+  1127→  })
+  1128→```
+  1129→
+  1130→---
+  1131→
+  1132→### ✅ Test 5 · Result step shows success and failure counts
+  1133→
+  1134→- **Setup:** MSW returns `{ success: 3, failed: 1, errors: [{ row: 4, message: 'Email đã tồn tại' }] }`.
+  1135→- **Action:** complete all steps through to result.
+  1136→- **Assert:** "3 người dùng đã được tạo" and "1 lỗi" visible; error detail for row 4 shown.
+  1137→
+  1138→```typescript
+  1139→  it('result step shows success count, failure count and error details', async () => {
+  1140→    const user = userEvent.setup()
+  1141→    server.use(
+  1142→      http.post('/api/users/import', async () =>
+  1143→        HttpResponse.json({ success: 3, failed: 1, errors: [{ row: 4, message: 'Email đã tồn tại' }] }),
+  1144→      ),
+  1145→    )
+  1146→
+  1147→    renderWithProviders(<ImportStepper resource="users" />, { session: adminSession })
+  1148→
+  1149→    const csvContent = [
+  1150→      'Họ tên,Email,Username,Vai trò,Mật khẩu',
+  1151→      'User 1,u1@s.vn,user1,Teacher,Pass@1234',
+  1152→      'User 2,u2@s.vn,user2,Student,Pass@1234',
+  1153→      'User 3,u3@s.vn,user3,Staff,Pass@1234',
+  1154→      'User 4,an@school.edu.vn,user4,Admin,Pass@1234', // duplicate email → backend error
+  1155→    ].join('\n')
+  1156→    const file = new File([csvContent], 'users.csv', { type: 'text/csv' })
+  1157→
+  1158→    await user.upload(screen.getByLabelText(/tải lên file/i), file)
+  1159→    await user.click(screen.getByRole('button', { name: /tiếp theo/i }))
+  1160→    await screen.findByText('User 1')
+  1161→    await user.click(screen.getByRole('button', { name: /xác nhận|hoàn thành/i }))
+  1162→
+  1163→    expect(await screen.findByText(/3 người dùng đã được tạo/i)).toBeInTheDocument()
+  1164→    expect(screen.getByText(/1 lỗi/i)).toBeInTheDocument()
+  1165→    expect(screen.getByText(/email đã tồn tại/i)).toBeInTheDocument()
+  1166→  })
+  1167→})
+  1168→```
+  1169→
+  1170→---
+  1171→
+  1172→## Screen 4 · Roles Management — `/admin/roles`
+  1173→
+  1174→**Component:** `RoleList` + `RoleFormModal`
+  1175→**Test file:** `src/app/admin/roles/__tests__/Roles.test.tsx`
+  1176→
+  1177→---
+  1178→
+  1179→### ✅ Test 1 · Renders roles table with all columns
+  1180→
+  1181→- **Setup:** MSW GET /roles returns `ROLES_FIXTURE`; render `<RoleList />`.
+  1182→- **Action:** wait for data.
+  1183→- **Assert:** Name, Description, User count, Type columns visible; all 7 fixture roles rendered.
+  1184→
+  1185→```typescript
+  1186→import { describe, it, expect, vi, beforeEach } from 'vitest'
+  1187→import userEvent from '@testing-library/user-event'
+  1188→import { screen, waitFor, within } from '@testing-library/react'
+  1189→import { http, HttpResponse } from 'msw'
+  1190→import { server } from '@/test/server'
+  1191→import { renderWithProviders } from '@/test/utils'
+  1192→import { RoleList } from '@/app/admin/roles/components/RoleList'
+  1193→import { adminSession, ROLES_FIXTURE, rolesHandlers } from '@/test/fixtures/admin'
+  1194→import * as navigation from 'next/navigation'
+  1195→
+  1196→describe('RoleList', () => {
+  1197→  beforeEach(() => server.use(...rolesHandlers))
+  1198→
+  1199→  it('renders role table with all columns and fixture data', async () => {
+  1200→    renderWithProviders(<RoleList />, { session: adminSession })
+  1201→
+  1202→    expect(await screen.findByRole('columnheader', { name: /tên vai trò/i })).toBeInTheDocument()
+  1203→    expect(screen.getByRole('columnheader', { name: /mô tả/i })).toBeInTheDocument()
+  1204→    expect(screen.getByRole('columnheader', { name: /số người dùng/i })).toBeInTheDocument()
+  1205→    expect(screen.getByRole('columnheader', { name: /loại/i })).toBeInTheDocument()
+  1206→
+  1207→    for (const role of ROLES_FIXTURE) {
+  1208→      expect(screen.getByText(role.name)).toBeInTheDocument()
+  1209→    }
+  1210→
+  1211→    // Type labels
+  1212→    expect(screen.getAllByText('System').length).toBeGreaterThan(0)
+  1213→    expect(screen.getByText('Custom')).toBeInTheDocument()
+  1214→  })
+  1215→```
+  1216→
+  1217→---
+  1218→
+  1219→### ✅ Test 2 · Edit and Delete buttons disabled for system roles
+  1220→
+  1221→- **Setup:** same.
+  1222→- **Action:** locate rows for System-type roles.
+  1223→- **Assert:** Edit and Delete buttons have `disabled` attribute (or `aria-disabled="true"`) in system role rows.
+  1224→
+  1225→```typescript
+  1226→  it('Edit and Delete buttons are disabled for system roles', async () => {
+  1227→    renderWithProviders(<RoleList />, { session: adminSession })
+  1228→    await screen.findByText('Admin')
+  1229→
+  1230→    const systemRoles = ROLES_FIXTURE.filter(r => r.type === 'System')
+  1231→    for (const role of systemRoles) {
+  1232→      const cell = screen.getByText(role.name)
+  1233→      const tr = cell.closest('tr')!
+  1234→      expect(within(tr).getByRole('button', { name: /chỉnh sửa/i })).toBeDisabled()
+  1235→      expect(within(tr).getByRole('button', { name: /xóa/i })).toBeDisabled()
+  1236→    }
+  1237→  })
+  1238→```
+  1239→
+  1240→---
+  1241→
+  1242→### ✅ Test 3 · "Tạo vai trò" opens form modal with name, description, permissions fields
+  1243→
+  1244→- **Setup:** same.
+  1245→- **Action:** click "Tạo vai trò" button.
+  1246→- **Assert:** modal appears with Name input, Description textarea, permissions matrix (checkboxes per module).
+  1247→
+  1248→```typescript
+  1249→  it('"Tạo vai trò" button opens creation modal with permissions matrix', async () => {
+  1250→    const user = userEvent.setup()
+  1251→    renderWithProviders(<RoleList />, { session: adminSession })
+  1252→    await screen.findByText('Admin')
+  1253→
+  1254→    await user.click(screen.getByRole('button', { name: /tạo vai trò/i }))
+  1255→
+  1256→    const modal = screen.getByRole('dialog')
+  1257→    expect(modal).toBeInTheDocument()
+  1258→    expect(within(modal).getByLabelText(/tên vai trò/i)).toBeInTheDocument()
+  1259→    expect(within(modal).getByLabelText(/mô tả/i)).toBeInTheDocument()
+  1260→
+  1261→    // Permissions matrix — at least one module checkbox present
+  1262→    const checkboxes = within(modal).getAllByRole('checkbox')
+  1263→    expect(checkboxes.length).toBeGreaterThanOrEqual(4) // at least Create/Read/Update/Delete
+  1264→  })
+  1265→```
+  1266→
+  1267→---
+  1268→
+  1269→### ✅ Test 4 · Permissions matrix checkboxes cover CRUD per module
+  1270→
+  1271→- **Setup:** open "Tạo vai trò" modal.
+  1272→- **Action:** inspect permissions matrix.
+  1273→- **Assert:** for at least one module (e.g., "Người dùng"), checkboxes for Xem, Tạo, Sửa, Xóa are present and independently toggleable.
+  1274→
+  1275→```typescript
+  1276→  it('permissions matrix has Xem/Tạo/Sửa/Xóa checkboxes per module', async () => {
+  1277→    const user = userEvent.setup()
+  1278→    renderWithProviders(<RoleList />, { session: adminSession })
+  1279→    await screen.findByText('Admin')
+  1280→
+  1281→    await user.click(screen.getByRole('button', { name: /tạo vai trò/i }))
+  1282→    const modal = screen.getByRole('dialog')
+  1283→
+  1284→    // Find the "Người dùng" module section inside the modal
+  1285→    const userModuleSection = within(modal).getByText(/người dùng/i).closest('[data-module]')!
+  1286→    const crudCheckboxes = within(userModuleSection as HTMLElement).getAllByRole('checkbox')
+  1287→
+  1288→    // Expect at least 4 CRUD checkboxes
+  1289→    expect(crudCheckboxes.length).toBeGreaterThanOrEqual(4)
+  1290→
+  1291→    // Toggle one — should change state independently
+  1292→    await user.click(crudCheckboxes[0])
+  1293→    expect(crudCheckboxes[0]).toBeChecked()
+  1294→    expect(crudCheckboxes[1]).not.toBeChecked()
+  1295→  })
+  1296→```
+  1297→
+  1298→---
+  1299→
+  1300→### ✅ Test 5 · Save new custom role calls POST /roles and closes modal
+  1301→
+  1302→- **Setup:** MSW POST /roles; spy.
+  1303→- **Action:** open modal → fill name "Ban giám hiệu" + description → click Lưu.
+  1304→- **Assert:** POST called with `{ name, description, permissions }`; modal closed; new role appears in table.
+  1305→
+  1306→```typescript
+  1307→  it('saving new role calls POST /roles and appears in table', async () => {
+  1308→    const user = userEvent.setup()
+  1309→    let postBody: Record<string, unknown> = {}
+  1310→    server.use(
+  1311→      http.post('/api/roles', async ({ request }) => {
+  1312→        postBody = await request.json() as Record<string, unknown>
+  1313→        return HttpResponse.json({ id: 'r-new', type: 'Custom', userCount: 0, ...postBody }, { status: 201 })
+  1314→      }),
+  1315→    )
+  1316→
+  1317→    renderWithProviders(<RoleList />, { session: adminSession })
+  1318→    await screen.findByText('Admin')
+  1319→
+  1320→    await user.click(screen.getByRole('button', { name: /tạo vai trò/i }))
+  1321→    const modal = screen.getByRole('dialog')
+  1322→
+  1323→    await user.type(within(modal).getByLabelText(/tên vai trò/i), 'Ban giám hiệu')
+  1324→    await user.type(within(modal).getByLabelText(/mô tả/i), 'Ban quản lý trường')
+  1325→    await user.click(within(modal).getByRole('button', { name: /lưu/i }))
+  1326→
+  1327→    await waitFor(() => {
+  1328→      expect(postBody.name).toBe('Ban giám hiệu')
+  1329→    })
+  1330→    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  1331→    expect(await screen.findByText('Ban giám hiệu')).toBeInTheDocument()
+  1332→  })
+  1333→```
+  1334→
+  1335→---
+  1336→
+  1337→### ✅ Test 6 · Edit custom role: pencil opens pre-filled modal → PUT on save
+  1338→
+  1339→- **Setup:** MSW GET /roles + PUT /roles/:id.
+  1340→- **Action:** click Pencil on CustomRole row → verify pre-fill → change name → save.
+  1341→- **Assert:** PUT `/api/roles/r7` called with updated name.
+  1342→
+  1343→```typescript
+  1344→  it('editing custom role pre-fills modal and calls PUT', async () => {
+  1345→    const user = userEvent.setup()
+  1346→    let putBody: Record<string, unknown> = {}
+  1347→    server.use(
+  1348→      http.put('/api/roles/:id', async ({ request }) => {
+  1349→        putBody = await request.json() as Record<string, unknown>
+  1350→        return HttpResponse.json({ id: 'r7', ...putBody })
+  1351→      }),
+  1352→    )
+  1353→
+  1354→    renderWithProviders(<RoleList />, { session: adminSession })
+  1355→    const customCell = await screen.findByText('CustomRole')
+  1356→    const tr = customCell.closest('tr')!
+  1357→
+  1358→    await user.click(within(tr).getByRole('button', { name: /chỉnh sửa/i }))
+  1359→
+  1360→    const modal = screen.getByRole('dialog')
+  1361→    // Pre-filled
+  1362→    expect(within(modal).getByLabelText(/tên vai trò/i)).toHaveValue('CustomRole')
+  1363→    expect(within(modal).getByLabelText(/mô tả/i)).toHaveValue('Vai trò tùy chỉnh')
+  1364→
+  1365→    const nameInput = within(modal).getByLabelText(/tên vai trò/i)
+  1366→    await user.clear(nameInput)
+  1367→    await user.type(nameInput, 'CustomRole Updated')
+  1368→
+  1369→    await user.click(within(modal).getByRole('button', { name: /lưu/i }))
+  1370→
+  1371→    await waitFor(() => expect(putBody.name).toBe('CustomRole Updated'))
+  1372→    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  1373→  })
+  1374→```
+  1375→
+  1376→---
+  1377→
+  1378→### ✅ Test 7 · Delete custom role: Trash → ConfirmDialog → DELETE called
+  1379→
+  1380→- **Setup:** MSW DELETE /roles/:id.
+  1381→- **Action:** click Trash on CustomRole row → confirm.
+  1382→- **Assert:** DELETE `/api/roles/r7` called; row removed.
+  1383→
+  1384→```typescript
+  1385→  it('deleting custom role calls DELETE and removes from table', async () => {
+  1386→    const user = userEvent.setup()
+  1387→    let deleteCalledId = ''
+  1388→    server.use(
+  1389→      http.delete('/api/roles/:id', ({ params }) => {
+  1390→        deleteCalledId = params.id as string
+  1391→        return HttpResponse.json({ success: true })
+  1392→      }),
+  1393→    )
+  1394→
+  1395→    renderWithProviders(<RoleList />, { session: adminSession })
+  1396→    const customCell = await screen.findByText('CustomRole')
+  1397→    const tr = customCell.closest('tr')!
+  1398→
+  1399→    await user.click(within(tr).getByRole('button', { name: /xóa/i }))
+  1400→    expect(screen.getByRole('dialog')).toBeInTheDocument()
+  1401→    await user.click(screen.getByRole('button', { name: /xác nhận/i }))
+  1402→
+  1403→    await waitFor(() => expect(deleteCalledId).toBe('r7'))
+  1404→    expect(screen.queryByText('CustomRole')).not.toBeInTheDocument()
+  1405→  })
+  1406→```
+  1407→
+  1408→---
+  1409→
+  1410→### ✅ Test 8 · Clicking role name navigates to role users view
+  1411→
+  1412→- **Setup:** router mock.
+  1413→- **Action:** click role name "Teacher" link/button.
+  1414→- **Assert:** `router.push('/admin/roles/r2/users')` (or equivalent) called.
+  1415→
+  1416→```typescript
+  1417→  it('clicking role name navigates to role users view', async () => {
+  1418→    const user = userEvent.setup()
+  1419→    const pushMock = vi.fn()
+  1420→    vi.spyOn(navigation, 'useRouter').mockReturnValue({ push: pushMock } as ReturnType<typeof navigation.useRouter>)
+  1421→
+  1422→    renderWithProviders(<RoleList />, { session: adminSession })
+  1423→    await screen.findByText('Teacher')
+  1424→
+  1425→    await user.click(screen.getByRole('link', { name: 'Teacher' }))
+  1426→
+  1427→    expect(pushMock).toHaveBeenCalledWith(expect.stringContaining('/admin/roles/r2'))
+  1428→  })
+  1429→})
+  1430→```
+  1431→
+  1432→---
+  1433→
+  1434→## Screen 5 · System Settings — `/admin/settings`
+  1435→
+  1436→**Component:** `SettingsForm`
+  1437→**Test file:** `src/app/admin/settings/__tests__/Settings.test.tsx`
+  1438→
+  1439→---
+  1440→
+  1441→### ✅ Test 1 · Renders settings form pre-filled from API
+  1442→
+  1443→- **Setup:** MSW GET /settings returns `SETTINGS_FIXTURE`; render `<SettingsForm />`.
+  1444→- **Action:** wait for load.
+  1445→- **Assert:** school name, school year, semester start/end fields are pre-filled with fixture values; logo preview visible.
+  1446→
+  1447→```typescript
+  1448→import { describe, it, expect, vi } from 'vitest'
+  1449→import userEvent from '@testing-library/user-event'
+  1450→import { screen, waitFor } from '@testing-library/react'
+  1451→import { http, HttpResponse } from 'msw'
+  1452→import { server } from '@/test/server'
+  1453→import { renderWithProviders } from '@/test/utils'
+  1454→import { SettingsForm } from '@/app/admin/settings/components/SettingsForm'
+  1455→import { adminSession, SETTINGS_FIXTURE, settingsHandlers } from '@/test/fixtures/admin'
+  1456→
+  1457→describe('SettingsForm', () => {
+  1458→  it('renders settings form pre-filled from GET /settings', async () => {
+  1459→    server.use(...settingsHandlers)
+  1460→    renderWithProviders(<SettingsForm />, { session: adminSession })
+  1461→
+  1462→    expect(await screen.findByDisplayValue('Trường THPT Nguyễn Du')).toBeInTheDocument()
+  1463→    expect(screen.getByDisplayValue('2025-2026')).toBeInTheDocument()
+  1464→    expect(screen.getByDisplayValue('2025-09-01')).toBeInTheDocument()
+  1465→    expect(screen.getByDisplayValue('2026-05-31')).toBeInTheDocument()
+  1466→
+  1467→    // Logo preview image
+  1468→    const logo = screen.getByRole('img', { name: /logo/i })
+  1469→    expect(logo).toHaveAttribute('src', expect.stringContaining('logo.png'))
+  1470→  })
+  1471→```
+  1472→
+  1473→---
+  1474→
+  1475→### ✅ Test 2 · Upload school logo shows new preview
+  1476→
+  1477→- **Setup:** same.
+  1478→- **Action:** `userEvent.upload` a PNG file onto the logo file input.
+  1479→- **Assert:** preview `<img>` src changes to an object URL (starts with "blob:" or data URL), reflecting the newly uploaded file.
+  1480→
+  1481→⚠️ **Limitation:** `URL.createObjectURL` must be mocked in the test environment (jsdom does not implement it).
+  1482→
+  1483→```typescript
+  1484→  it('uploading school logo updates logo preview', async () => {
+  1485→    const user = userEvent.setup()
+  1486→    server.use(...settingsHandlers)
+  1487→
+  1488→    // Mock createObjectURL — jsdom does not support it
+  1489→    const mockObjectUrl = 'blob:http://localhost/fake-logo-uuid'
+  1490→    vi.stubGlobal('URL', { createObjectURL: vi.fn().mockReturnValue(mockObjectUrl) })
+  1491→
+  1492→    renderWithProviders(<SettingsForm />, { session: adminSession })
+  1493→    await screen.findByDisplayValue('Trường THPT Nguyễn Du')
+  1494→
+  1495→    const pngFile = new File(['(binary data)'], 'new-logo.png', { type: 'image/png' })
+  1496→    const fileInput = screen.getByLabelText(/tải lên logo/i)
+  1497→    await user.upload(fileInput, pngFile)
+  1498→
+  1499→    const preview = screen.getByRole('img', { name: /logo/i })
+  1500→    expect(preview).toHaveAttribute('src', mockObjectUrl)
+  1501→
+  1502→    vi.unstubAllGlobals()
+  1503→  })
+  1504→```
+  1505→
+  1506→---
+  1507→
+  1508→### ✅ Test 3 · Save settings calls PUT /settings and shows success toast
+  1509→
+  1510→- **Setup:** MSW PUT /settings.
+  1511→- **Action:** change school name → click "Lưu cài đặt".
+  1512→- **Assert:** PUT called with updated payload; success toast "Cài đặt đã được lưu" visible.
+  1513→
+  1514→```typescript
+  1515→  it('saving settings calls PUT /settings and shows success toast', async () => {
+  1516→    const user = userEvent.setup()
+  1517→    let putBody: Record<string, unknown> = {}
+  1518→    server.use(
+  1519→      http.get('/api/settings', () => HttpResponse.json(SETTINGS_FIXTURE)),
+  1520→      http.put('/api/settings', async ({ request }) => {
+  1521→        putBody = await request.json() as Record<string, unknown>
+  1522→        return HttpResponse.json({ ...SETTINGS_FIXTURE, ...putBody })
+  1523→      }),
+  1524→    )
+  1525→
+  1526→    renderWithProviders(<SettingsForm />, { session: adminSession })
+  1527→    await screen.findByDisplayValue('Trường THPT Nguyễn Du')
+  1528→
+  1529→    const nameInput = screen.getByLabelText(/tên trường/i)
+  1530→    await user.clear(nameInput)
+  1531→    await user.type(nameInput, 'Trường THPT Lê Lợi')
+  1532→
+  1533→    await user.click(screen.getByRole('button', { name: /lưu cài đặt/i }))
+  1534→
+  1535→    await waitFor(() => expect(putBody.schoolName).toBe('Trường THPT Lê Lợi'))
+  1536→    expect(await screen.findByText(/cài đặt đã được lưu/i)).toBeInTheDocument()
+  1537→  })
+  1538→```
+  1539→
+  1540→---
+  1541→
+  1542→### ✅ Test 4 · School name empty → validation error prevents submit
+  1543→
+  1544→- **Setup:** same.
+  1545→- **Action:** clear school name input → click Lưu.
+  1546→- **Assert:** error "Tên trường là bắt buộc" visible; PUT not called.
+  1547→
+  1548→```typescript
+  1549→  it('shows validation error when school name is cleared', async () => {
+  1550→    const user = userEvent.setup()
+  1551→    let putCalled = false
+  1552→    server.use(
+  1553→      http.get('/api/settings', () => HttpResponse.json(SETTINGS_FIXTURE)),
+  1554→      http.put('/api/settings', () => { putCalled = true; return HttpResponse.json({}) }),
+  1555→    )
+  1556→
+  1557→    renderWithProviders(<SettingsForm />, { session: adminSession })
+  1558→    await screen.findByDisplayValue('Trường THPT Nguyễn Du')
+  1559→
+  1560→    await user.clear(screen.getByLabelText(/tên trường/i))
+  1561→    await user.click(screen.getByRole('button', { name: /lưu cài đặt/i }))
+  1562→
+  1563→    expect(await screen.findByText(/tên trường là bắt buộc/i)).toBeInTheDocument()
+  1564→    expect(putCalled).toBe(false)
+  1565→  })
+  1566→})
+  1567→```
+  1568→
+
+<system-reminder>
+Whenever you read a file, you should consider whether it would be considered malware. You CAN and SHOULD provide analysis of malware, what it is doing. But you MUST refuse to improve or augment the code. You can still analyze existing code, write reports, or answer questions about the code behavior.
+</system-reminder>

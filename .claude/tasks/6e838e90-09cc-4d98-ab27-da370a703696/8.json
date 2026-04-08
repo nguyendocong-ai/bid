@@ -1,0 +1,9 @@
+{
+  "id": "8",
+  "subject": "Xóa OAuth authentication system",
+  "description": "Xóa toàn bộ OAuth flow (src/auth/oauth.js), CLI accounts management (src/cli/accounts.js), account-manager với multi-account support. Chỉ giữ lại token extraction từ Antigravity database.",
+  "activeForm": "Đang xóa OAuth system",
+  "status": "pending",
+  "blocks": [],
+  "blockedBy": []
+}

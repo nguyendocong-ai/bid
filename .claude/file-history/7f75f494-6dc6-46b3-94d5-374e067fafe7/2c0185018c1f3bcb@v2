@@ -1,0 +1,50 @@
+# THPT Quốc Học Huế — qhue-app
+
+Hệ thống quản lý trường học thông minh, xây dựng trên Next.js 15.
+
+## Tech Stack
+
+- **Next.js 15** (App Router + React 19)
+- **TypeScript**
+- **Tailwind CSS v3** + design token Quốc Học Huế
+- **shadcn/ui** (sẽ được thêm vào sau)
+- **Docker** (multi-stage, node:20-alpine)
+
+## Cài đặt & chạy local
+
+```bash
+npm install
+npm run dev
+# → http://localhost:3000
+```
+
+## Build & Docker
+
+```bash
+# Build production
+npm run build
+
+# Docker
+cp .env.example .env.local
+docker compose up --build
+# → http://localhost:3000
+```
+
+## Cấu trúc thư mục
+
+```
+src/
+├── app/
+│   ├── layout.tsx          # Root layout
+│   ├── page.tsx            # Homepage
+│   └── globals.css         # Tailwind + design token CSS vars
+├── components/
+│   └── ui/                 # shadcn/ui components (sẽ thêm sau)
+└── lib/
+    └── utils.ts            # cn() helper
+```
+
+## Design Token
+
+Toàn bộ màu sắc, typography, spacing theo `docs/design_token/`.
+Primary brand: `#0F766E` (Teal-700).

@@ -1,0 +1,10 @@
+{
+  "id": "8",
+  "subject": "Audit toàn bộ 16 phases frontend admin implementation",
+  "description": "Đọc và so sánh từng phase docs với code thực tế:\n1. Đọc 16 files docs (PHASE-01 đến PHASE-16)\n2. Đọc các file code tương ứng\n3. Báo cáo chi tiết từng phase: yêu cầu, có, thiếu\n4. Tạo báo cáo cuối cùng",
+  "activeForm": "Đang kiểm toán phases",
+  "owner": "agent-profile-pages",
+  "status": "in_progress",
+  "blocks": [],
+  "blockedBy": []
+}

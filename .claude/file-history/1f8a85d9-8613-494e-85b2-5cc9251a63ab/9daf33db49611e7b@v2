@@ -1,0 +1,119 @@
+---
+name: extract_md
+description: >
+  Convert docx or pdf files to markdown. Use when the user wants to extract,
+  convert, or transform a .docx or .pdf file into a .md file.
+  Triggers: "extract to md", "convert to markdown", "extract md", "/extract_md".
+---
+
+# Extract to Markdown
+
+Convert a `.docx` or `.pdf` file to a Markdown (`.md`) file.
+
+## Workflow
+
+### 1. Identify the input file
+
+- Check the user's message for a file path or `@filename` reference.
+- If no file is specified, ask the user which file to convert.
+- Determine the output path:
+  - Default: same directory as input, same base name with `.md` extension.
+  - If the user specifies an output name/path, use that.
+
+### 2. Choose the conversion method based on file type
+
+#### DOCX → Markdown
+
+Use `pypandoc`:
+
+```python
+import pypandoc
+pypandoc.convert_file('input.docx', 'markdown', outputfile='output.md')
+```
+
+pypandoc preserves bold, italic, underline, tables, and LaTeX math formulas.
+
+#### PDF → Markdown
+
+Use `pymupdf` (fitz) with two-column layout detection:
+
+```python
+import fitz, re
+
+def pdf_to_md(pdf_path, output_path):
+    doc = fitz.open(pdf_path)
+    mid_x = doc[0].rect.width / 2
+    md = []
+
+    for page_num, page in enumerate(doc, 1):
+        blocks = page.get_text("blocks")
+        text_blocks = [b for b in blocks if b[6] == 0]
+
+        full_width = [b for b in text_blocks if b[0] < 60 and b[2] > mid_x + 50]
+        left_only  = [b for b in text_blocks if b[0] < mid_x - 20 and b[2] < mid_x + 20]
+        right_only = [b for b in text_blocks if b[0] >= mid_x - 20]
+
+        for col in [full_width, left_only, right_only]:
+            col.sort(key=lambda b: b[1])
+
+        md.append(f"\n---\n*Page {page_num}*\n")
+        for b in full_width + left_only + right_only:
+            text = b[4].strip()
+            if not text:
+                continue
+            for line in text.split('\n'):
+                line = line.strip()
+                if not line:
+                    continue
+                if re.match(r'^\d+(\.\d+)*\.\s+[A-Z]', line):
+                    md.append(f"\n### {line}\n")
+                else:
+                    md.append(line)
+            md.append('')
+
+    doc.close()
+    content = re.sub(r'\n{4,}', '\n\n', '\n'.join(md))
+    with open(output_path, 'w', encoding='utf-8') as f:
+        f.write(content)
+
+pdf_to_md('input.pdf', 'output.md')
+```
+
+Notes for PDF:
+- Automatically handles single-column and two-column layouts.
+- Detects numbered section headings (e.g. `1.2. TITLE`) and formats them as `###`.
+- Math formulas in PDF are rendered as plain text approximations (not LaTeX).
+
+### 3. Verify the output
+
+After conversion, confirm success by checking:
+- The output file exists.
+- Show the user the first ~30 lines of the output.
+- Report the file size (number of characters or KB).
+
+### 4. Report to the user
+
+Tell the user:
+- Output file path.
+- File size.
+- Any known limitations (e.g. math formulas not preserved for PDF).
+
+## Dependencies
+
+| Library    | Install command                                     | Used for     |
+|------------|-----------------------------------------------------|--------------|
+| pypandoc   | `pip install pypandoc --break-system-packages`      | DOCX → MD    |
+| pymupdf    | `pip install pymupdf --break-system-packages`       | PDF → MD     |
+
+Check if already installed before installing:
+```bash
+python3 -c "import pypandoc" 2>/dev/null || pip install pypandoc --break-system-packages
+python3 -c "import fitz" 2>/dev/null || pip install pymupdf --break-system-packages
+```
+
+## Limitations
+
+- **PDF math**: Formulas are extracted as plain text, not LaTeX. For academic PDFs with heavy math, consider notifying the user.
+- **PDF images**: Images are skipped (text only).
+- **PDF scanned**: Scanned PDFs (image-based) will produce no text. Notify the user if output is empty.
+- **DOCX images**: Embedded images are not included in the markdown output.

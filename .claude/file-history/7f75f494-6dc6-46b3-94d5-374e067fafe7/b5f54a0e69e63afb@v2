@@ -1,0 +1,231 @@
+/* ================================================================
+   globals.css — THPT Quốc Học Huế
+   Tailwind base + CSS Custom Properties (design token)
+   ================================================================ */
+
+/* Google Fonts */
+@import url('https://fonts.googleapis.com/css2?family=Lexend:wght@300;400;500;600;700;800&family=Source+Sans+3:ital,opsz,wght@0,9..46,300;0,9..46,400;0,9..46,600;0,9..46,700;1,9..46,400&family=Fira+Code:wght@400;500&display=swap');
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    /* ── shadcn/ui compatible vars ── */
+    --background:         166 100% 97%;   /* brand-50   #F0FDFA */
+    --foreground:         222  47%  11%;  /* gray-900   #0F172A */
+
+    --card:               0 0% 100%;
+    --card-foreground:    222  47%  11%;
+
+    --popover:            0 0% 100%;
+    --popover-foreground: 222  47%  11%;
+
+    --primary:            168  85%  25%;  /* brand-700  #0F766E */
+    --primary-foreground: 0    0%  100%;
+
+    --secondary:          173  80%  40%;  /* brand-500  #14B8A6 */
+    --secondary-foreground: 174 61% 19%;  /* brand-900  #134E4A */
+
+    --muted:              166  30%  92%;
+    --muted-foreground:   174  20%  45%;
+
+    --accent:             166  30%  92%;
+    --accent-foreground:  174  61%  19%;
+
+    --destructive:        0    72%  51%;  /* error      #DC2626 */
+    --destructive-foreground: 0 0% 100%;
+
+    --border:             168  20%  85%;
+    --input:              168  20%  85%;
+    --ring:               168  85%  25%;  /* brand-700 */
+    --radius:             0.5rem;
+
+    /* ── Brand Palette ── */
+    --color-brand-50:   #F0FDFA;
+    --color-brand-100:  #CCFBF1;
+    --color-brand-200:  #99F6E4;
+    --color-brand-300:  #5EEAD4;
+    --color-brand-400:  #2DD4BF;
+    --color-brand-500:  #14B8A6;
+    --color-brand-600:  #0D9488;
+    --color-brand-700:  #0F766E;
+    --color-brand-800:  #115E59;
+    --color-brand-900:  #134E4A;
+    --color-brand-950:  #0D2F2C;
+
+    /* ── Semantic Colors ── */
+    --color-success-surface: #F0FDF4;
+    --color-success-light:   #DCFCE7;
+    --color-success-border:  #86EFAC;
+    --color-success:         #16A34A;
+    --color-success-dark:    #14532D;
+
+    --color-warning-surface: #FFFBEB;
+    --color-warning-light:   #FEF3C7;
+    --color-warning-border:  #FCD34D;
+    --color-warning:         #D97706;
+    --color-warning-dark:    #78350F;
+
+    --color-error-surface:   #FEF2F2;
+    --color-error-light:     #FEE2E2;
+    --color-error-border:    #FCA5A5;
+    --color-error:           #DC2626;
+    --color-error-dark:      #7F1D1D;
+
+    --color-info-surface:    #F0F9FF;
+    --color-info-light:      #E0F2FE;
+    --color-info-border:     #7DD3FC;
+    --color-info:            #0369A1;
+    --color-info-dark:       #0C4A6E;
+
+    /* ── Neutral Gray (Slate) ── */
+    --color-gray-0:    #FFFFFF;
+    --color-gray-50:   #F8FAFC;
+    --color-gray-100:  #F1F5F9;
+    --color-gray-200:  #E2E8F0;
+    --color-gray-300:  #CBD5E1;
+    --color-gray-400:  #94A3B8;
+    --color-gray-500:  #64748B;
+    --color-gray-600:  #475569;
+    --color-gray-700:  #334155;
+    --color-gray-800:  #1E293B;
+    --color-gray-900:  #0F172A;
+    --color-gray-950:  #020617;
+
+    /* ── Module Accent Colors ── */
+    --color-accent-lms:       #2563EB;
+    --color-accent-exam:      #4F46E5;
+    --color-accent-ai:        #0891B2;
+    --color-accent-library:   #B45309;
+    --color-accent-dashboard: #0F766E;
+    --color-accent-dept:      #475569;
+
+    --color-surface-lms:       #EFF6FF;
+    --color-surface-exam:      #EEF2FF;
+    --color-surface-ai:        #ECFEFF;
+    --color-surface-library:   #FFFBEB;
+    --color-surface-dashboard: #F0FDFA;
+    --color-surface-dept:      #F8FAFC;
+
+    /* ── Role Badge Colors ── */
+    --color-role-student-bg:       #E0F2FE;
+    --color-role-student-text:     #0C4A6E;
+    --color-role-student-border:   #0EA5E9;
+    --color-role-teacher-bg:       #D1FAE5;
+    --color-role-teacher-text:     #064E3B;
+    --color-role-teacher-border:   #10B981;
+    --color-role-principal-bg:     #CCFBF1;
+    --color-role-principal-text:   #134E4A;
+    --color-role-principal-border: #0F766E;
+    --color-role-admin-bg:         #EDE9FE;
+    --color-role-admin-text:       #3B0764;
+    --color-role-admin-border:     #7C3AED;
+    --color-role-dept-bg:          #F1F5F9;
+    --color-role-dept-text:        #0F172A;
+    --color-role-dept-border:      #475569;
+
+    /* ── Semantic UI Aliases ── */
+    --color-bg-page:        var(--color-brand-50);
+    --color-bg-surface:     var(--color-gray-0);
+    --color-bg-elevated:    var(--color-gray-50);
+    --color-bg-subtle:      var(--color-gray-100);
+    --color-text-primary:   var(--color-gray-900);
+    --color-text-secondary: var(--color-gray-600);
+    --color-text-muted:     var(--color-gray-500);
+    --color-text-disabled:  var(--color-gray-400);
+    --color-text-inverse:   var(--color-gray-0);
+    --color-text-brand:     var(--color-brand-700);
+    --color-text-link:      var(--color-info);
+
+    /* ── Typography ── */
+    --font-heading: 'Lexend', system-ui, -apple-system, sans-serif;
+    --font-body:    'Source Sans 3', system-ui, -apple-system, sans-serif;
+    --font-mono:    'Fira Code', 'Courier New', Courier, monospace;
+
+    /* ── Shadows ── */
+    --shadow-focus:         0 0 0 3px rgba(15,118,110,0.40);
+    --shadow-focus-visible: 0 0 0 3px rgba(15,118,110,0.50), 0 0 0 1px #0F766E;
+    --shadow-focus-error:   0 0 0 3px rgba(220,38,38,0.40);
+    --shadow-focus-success: 0 0 0 3px rgba(22,163,74,0.40);
+    --shadow-focus-info:    0 0 0 3px rgba(3,105,161,0.40);
+
+    /* ── Motion ── */
+    --duration-fast:     100ms;
+    --duration-normal:   200ms;
+    --duration-moderate: 300ms;
+    --ease-out:    cubic-bezier(0, 0, 0.2, 1);
+    --ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
+    --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+
+    /* ── Layout ── */
+    --sidebar-width:           256px;
+    --sidebar-collapsed-width: 64px;
+    --navbar-height:           64px;
+    --navbar-height-mobile:    56px;
+    --space-page-x: 1.5rem;
+    --space-page-y: 1.5rem;
+  }
+
+  /* ── Base element styles ── */
+  html {
+    font-size: 16px;
+    scroll-behavior: smooth;
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    font-family: var(--font-body);
+    font-size: 1rem;
+    line-height: 1.6;
+    color: var(--color-text-primary);
+    background-color: var(--color-bg-page);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  h1, h2, h3, h4, h5, h6 {
+    font-family: var(--font-heading);
+    color: var(--color-gray-800);
+    font-weight: 700;
+  }
+
+  a {
+    color: var(--color-text-link);
+    text-underline-offset: 2px;
+  }
+
+  :focus-visible {
+    outline: none;
+    box-shadow: var(--shadow-focus-visible);
+  }
+
+  code, pre {
+    font-family: var(--font-mono);
+  }
+}
+
+/* ── Responsive page spacing ── */
+@media (min-width: 1024px) {
+  :root {
+    --space-page-x: 2rem;
+    --space-page-y: 2rem;
+  }
+}
+
+@media (min-width: 1280px) {
+  :root {
+    --space-page-x: 3rem;
+  }
+}
+
+/* ── Reduced motion ── */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration:        0.01ms !important;
+    animation-iteration-count: 1      !important;
+    transition-duration:       0.01ms !important;
+    scroll-behavior:           auto   !important;
+  }
+}

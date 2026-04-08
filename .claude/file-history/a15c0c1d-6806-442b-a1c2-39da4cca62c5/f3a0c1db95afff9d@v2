@@ -1,0 +1,363 @@
+"""
+Generate 3-column SVG diagrams for the 3 architecture scenarios.
+Layout: SYSRAM (left) | PCIe (middle) | GPUVRAM (right)
+Nodes stack vertically inside each column.
+"""
+
+COL_W   = 320   # column width
+COL_GAP = 60    # gap between columns
+NODE_H  = 72    # node height
+NODE_PAD = 12   # padding inside column
+ROW_GAP = 14    # gap between nodes
+HDR_H   = 34    # column header height
+MARGIN  = 24    # outer margin
+ARROW_COLOR = "#444"
+FONT = "monospace"
+
+def wrap(text, width=34):
+    """Wrap text at word boundaries."""
+    words = text.split()
+    lines, line = [], []
+    for w in words:
+        if sum(len(x) + 1 for x in line) + len(w) > width:
+            lines.append(" ".join(line))
+            line = [w]
+        else:
+            line.append(w)
+    if line:
+        lines.append(" ".join(line))
+    return lines
+
+def col_x(col_index):
+    return MARGIN + col_index * (COL_W + COL_GAP)
+
+def node_y(row_index, start_y):
+    return start_y + HDR_H + NODE_PAD + row_index * (NODE_H + ROW_GAP)
+
+def col_height(n_nodes):
+    return HDR_H + NODE_PAD + n_nodes * NODE_H + (n_nodes - 1) * ROW_GAP + NODE_PAD
+
+def svg_rect(x, y, w, h, fill, stroke="#555", rx=6):
+    return (f'<rect x="{x}" y="{y}" width="{w}" height="{h}" '
+            f'rx="{rx}" fill="{fill}" stroke="{stroke}" stroke-width="1.5"/>')
+
+def svg_text_block(x, y, w, h, lines, font_size=12):
+    """Centered multi-line text block inside a node."""
+    total_h = len(lines) * (font_size + 4)
+    ty = y + h / 2 - total_h / 2 + font_size
+    out = []
+    for i, line in enumerate(lines):
+        out.append(
+            f'<text x="{x + w/2}" y="{ty + i*(font_size+4)}" '
+            f'text-anchor="middle" font-family="{FONT}" font-size="{font_size}" fill="#222">'
+            f'{line}</text>'
+        )
+    return "\n".join(out)
+
+def svg_header(x, y, w, h, label, fill, stroke="#555"):
+    parts = [svg_rect(x, y, w, h, fill, stroke)]
+    parts.append(
+        f'<text x="{x + w/2}" y="{y + h/2 + 5}" '
+        f'text-anchor="middle" font-family="{FONT}" font-size="13" '
+        f'font-weight="bold" fill="#333">{label}</text>'
+    )
+    return "\n".join(parts)
+
+def arrow(x1, y1, x2, y2, label="", dashed=False):
+    """Horizontal arrow with optional label. Uses a path with arrowhead."""
+    dash = 'stroke-dasharray="6,4"' if dashed else ""
+    mid_x = (x1 + x2) / 2
+    path = (f'<path d="M{x1},{y1} C{mid_x},{y1} {mid_x},{y2} {x2},{y2}" '
+            f'fill="none" stroke="{ARROW_COLOR}" stroke-width="1.8" {dash} '
+            f'marker-end="url(#arrowhead)"/>')
+    parts = [path]
+    if label:
+        lx = (x1 + x2) / 2
+        ly = (y1 + y2) / 2 - 6
+        parts.append(
+            f'<text x="{lx}" y="{ly}" text-anchor="middle" '
+            f'font-family="{FONT}" font-size="10" fill="#555">{label}</text>'
+        )
+    return "\n".join(parts)
+
+def build_svg(title, cam_label, columns, arrows_spec):
+    """
+    columns = [
+        {"label": "SYSTEM RAM", "fill": "#dce8f5", "nodes": ["text1", "text2", ...]},
+        ...
+    ]
+    arrows_spec = [
+        {"from": (col, row), "to": (col, row), "label": "", "dashed": False},
+        ...
+    ]
+    """
+    n_cols = len(columns)
+    max_nodes = max(len(c["nodes"]) for c in columns)
+
+    # Compute per-column node counts
+    col_heights = [col_height(len(c["nodes"])) for c in columns]
+    content_h = max(col_heights)
+
+    cam_h = 44
+    cam_y = MARGIN
+    content_y = cam_y + cam_h + 20
+
+    total_w = MARGIN + n_cols * COL_W + (n_cols - 1) * COL_GAP + MARGIN
+    total_h = content_y + content_h + MARGIN
+
+    parts = []
+    # SVG header
+    parts.append(f'<svg xmlns="http://www.w3.org/2000/svg" '
+                 f'width="{total_w}" height="{total_h}" '
+                 f'style="background:white;font-family:{FONT};">')
+
+    # Defs: arrowhead marker
+    parts.append("""
+<defs>
+  <marker id="arrowhead" markerWidth="8" markerHeight="6"
+          refX="7" refY="3" orient="auto">
+    <polygon points="0 0, 8 3, 0 6" fill="#444"/>
+  </marker>
+</defs>""")
+
+    # Title
+    parts.append(f'<text x="{total_w//2}" y="{MARGIN - 4}" '
+                 f'text-anchor="middle" font-family="{FONT}" font-size="15" '
+                 f'font-weight="bold" fill="#111">{title}</text>')
+
+    # CAM node (spans across top)
+    cam_w = COL_W
+    cam_x = col_x(0)
+    parts.append(svg_rect(cam_x, cam_y, cam_w, cam_h, "#e8e8e8"))
+    lines = wrap(cam_label, 42)
+    parts.append(svg_text_block(cam_x, cam_y, cam_w, cam_h, lines, 11))
+
+    # Draw columns
+    node_centers = {}   # (col_i, row_i) -> (cx, cy)
+
+    for ci, col in enumerate(columns):
+        cx = col_x(ci)
+        cy = content_y
+        ch = col_height(len(col["nodes"]))
+
+        # Column background box
+        parts.append(svg_rect(cx, cy, COL_W, ch, col["fill"], "#555", rx=8))
+
+        # Column header
+        parts.append(
+            f'<text x="{cx + COL_W/2}" y="{cy + HDR_H/2 + 5}" '
+            f'text-anchor="middle" font-family="{FONT}" font-size="13" '
+            f'font-weight="bold" fill="#333">{col["label"]}</text>'
+        )
+
+        # Separator line under header
+        parts.append(
+            f'<line x1="{cx+8}" y1="{cy+HDR_H}" x2="{cx+COL_W-8}" y2="{cy+HDR_H}" '
+            f'stroke="#555" stroke-width="1" opacity="0.5"/>'
+        )
+
+        # Nodes
+        for ri, node_text in enumerate(col["nodes"]):
+            nx = cx + NODE_PAD
+            ny = node_y(ri, cy)
+            nw = COL_W - 2 * NODE_PAD
+            parts.append(svg_rect(nx, ny, nw, NODE_H, "white", "#888", rx=5))
+            lines = wrap(node_text, 36)
+            parts.append(svg_text_block(nx, ny, nw, NODE_H, lines, 11))
+
+            # Center of this node (for arrows)
+            node_centers[(ci, ri)] = (cx + COL_W / 2, ny + NODE_H / 2)
+
+            # Down arrow between nodes in same column (except after last)
+            if ri < len(col["nodes"]) - 1:
+                ax = cx + COL_W / 2
+                ay1 = ny + NODE_H
+                ay2 = node_y(ri + 1, cy)
+                parts.append(
+                    f'<line x1="{ax}" y1="{ay1}" x2="{ax}" y2="{ay2 - 2}" '
+                    f'stroke="{ARROW_COLOR}" stroke-width="1.5" '
+                    f'marker-end="url(#arrowhead)"/>'
+                )
+
+    # CAM -> first column top arrow
+    cam_cx = cam_x + cam_w / 2
+    cam_bottom = cam_y + cam_h
+    first_node_top = node_y(0, content_y)
+    parts.append(
+        f'<line x1="{cam_cx}" y1="{cam_bottom}" x2="{cam_cx}" y2="{first_node_top - 2}" '
+        f'stroke="{ARROW_COLOR}" stroke-width="1.5" marker-end="url(#arrowhead)"/>'
+    )
+
+    # Cross-column arrows
+    for spec in arrows_spec:
+        fc, fr = spec["from"]
+        tc, tr = spec["to"]
+        x1, y1 = node_centers[(fc, fr)]
+        x2, y2 = node_centers[(tc, tr)]
+
+        # Determine exit/entry sides based on direction
+        if fc < tc:   # going right
+            x1 = col_x(fc) + COL_W       # right edge of from-col
+            x2 = col_x(tc)                # left edge of to-col
+        elif fc > tc: # going left (boomerang)
+            x1 = col_x(fc)               # left edge of from-col
+            x2 = col_x(tc) + COL_W       # right edge of to-col
+
+        dashed = spec.get("dashed", False)
+        lbl = spec.get("label", "")
+        parts.append(arrow(x1, y1, x2, y2, lbl, dashed))
+
+    parts.append("</svg>")
+    return "\n".join(parts)
+
+# ─────────────────────────────────────────────
+# KB1: CPU Decode
+# ─────────────────────────────────────────────
+kb1 = build_svg(
+    title="Kich ban 1: CPU Decode → PCIe → GPU chay AI",
+    cam_label="[ CAMERA IP / O CUNG ]  Video nen H.264 ~5 MB/s",
+    columns=[
+        {
+            "label": "SYSTEM RAM",
+            "fill": "#dce8f5",
+            "nodes": [
+                "[ Bo dem Video Nen ]\nH.264 bitstream — ~5 MB/s",
+                "[ CPU Software Decode ]\nCPU Load: 80-100%",
+                "[ KHUNG HINH THO ]\n1920x1080x3 byte = 6.22 MB",
+            ],
+        },
+        {
+            "label": "BUS PCIe",
+            "fill": "#fbe8e8",
+            "nodes": [
+                "[ Upload frame tho ]\n10 cam x 6.22 MB x 30 fps\n= ~1.86 GB/s\n--- BI NGHEN ---",
+            ],
+        },
+        {
+            "label": "GPU VRAM",
+            "fill": "#dff0e0",
+            "nodes": [
+                "[ KHUNG HINH THO ]\nCUDA Tensor — 6.22 MB",
+                "[ GPU Cores chay AI ]\nTensorRT / YOLO",
+                "[ Ket qua AI ]\nToa do, BBox — vai chuc KB",
+            ],
+        },
+    ],
+    arrows_spec=[
+        {"from": (0, 2), "to": (1, 0), "label": "upload 6.22 MB/frame"},
+        {"from": (1, 0), "to": (2, 0), "label": "frame tho → VRAM"},
+    ],
+)
+
+# ─────────────────────────────────────────────
+# KB2: Boomerang
+# ─────────────────────────────────────────────
+kb2 = build_svg(
+    title="Kich ban 2: Boomerang (GPU decode → RAM → GPU AI)",
+    cam_label="[ CAMERA IP / O CUNG ]  Video nen H.264 ~5 MB/s",
+    columns=[
+        {
+            "label": "SYSTEM RAM",
+            "fill": "#dce8f5",
+            "nodes": [
+                "[ Bo dem Video Nen ]\nH.264 bitstream — ~5 MB/s",
+                "[ KHUNG HINH THO cv::Mat ]\n6.22 MB — keo ve tu GPU",
+                "[ TENSOR cho AI ]\n6.22 MB — copy tu cv::Mat",
+            ],
+        },
+        {
+            "label": "BUS PCIe  —  SUP DO!",
+            "fill": "#fbe8e8",
+            "nodes": [
+                "[ (1) Upload bitstream ]\n~5 MB/s",
+                "[ (2) Download frame tho ]\n~1.86 GB/s  ← LANG PHI",
+                "[ (3) Upload tensor ]\n~1.86 GB/s  ← LANG PHI",
+            ],
+        },
+        {
+            "label": "GPU VRAM",
+            "fill": "#dff0e0",
+            "nodes": [
+                "[ NVDEC Hardware Decode ]\nGPU tu giai ma",
+                "[ KHUNG HINH THO ]\n6.22 MB — bi keo ve RAM",
+                "[ TENSOR nhan lai tu CPU ]\n6.22 MB — y het node tren",
+                "[ GPU Cores chay AI ]\nTensorRT / PyTorch",
+                "[ Ket qua AI ]\nToa do, BBox — vai chuc KB",
+            ],
+        },
+    ],
+    arrows_spec=[
+        # (1) bitstream up: SYSRAM[0] → PCIE[0]
+        {"from": (0, 0), "to": (1, 0), "label": "(1) bitstream"},
+        # PCIE[0] → GPUVRAM[0]
+        {"from": (1, 0), "to": (2, 0), "label": "giai ma"},
+        # (2) frame down: GPUVRAM[1] → PCIE[1]  (boomerang!)
+        {"from": (2, 1), "to": (1, 1), "label": "(2) keo ve RAM"},
+        # PCIE[1] → SYSRAM[1]
+        {"from": (1, 1), "to": (0, 1), "label": "cv::Mat"},
+        # (3) tensor up: SYSRAM[2] → PCIE[2]
+        {"from": (0, 2), "to": (1, 2), "label": "(3) tensor len GPU"},
+        # PCIE[2] → GPUVRAM[2]
+        {"from": (1, 2), "to": (2, 2), "label": "tensor"},
+    ],
+)
+
+# ─────────────────────────────────────────────
+# KB3: Zero-Copy
+# ─────────────────────────────────────────────
+kb3 = build_svg(
+    title="Kich ban 3: Zero-Copy (DeepStream / DL Streamer)",
+    cam_label="[ CAMERA IP / O CUNG ]  Video nen H.264 ~5 MB/s",
+    columns=[
+        {
+            "label": "SYSTEM RAM",
+            "fill": "#dce8f5",
+            "nodes": [
+                "[ Bo dem Video Nen ]\nH.264 bitstream — ~5 MB/s",
+                "[ Con tro DMA-BUF / NVMM ]\nDia chi VRAM — vai byte",
+                "[ Ket qua AI (Metadata) ]\nBBox, Class — vai KB",
+            ],
+        },
+        {
+            "label": "BUS PCIe  —  GAN NHU RANH",
+            "fill": "#f0faf0",
+            "nodes": [
+                "[ Upload bitstream ]\n~50 MB/s tong 10 cam",
+                "[ Download metadata ]\nvai KB ket qua AI",
+            ],
+        },
+        {
+            "label": "GPU VRAM",
+            "fill": "#dff0e0",
+            "nodes": [
+                "[ NVDEC Hardware Decode ]\nGiai ma — giu trong VRAM",
+                "[ KHUNG HINH THO ]\n6.22 MB — ZERO-COPY",
+                "[ TensorRT doc truc tiep ]\nNhan con tro NVMM",
+                "[ GPU Cores chay AI ]\nGPU internal bus ~900 GB/s",
+                "[ Ket qua AI ]\nToa do, BBox — vai chuc KB",
+            ],
+        },
+    ],
+    arrows_spec=[
+        # bitstream up
+        {"from": (0, 0), "to": (1, 0), "label": "upload bitstream"},
+        {"from": (1, 0), "to": (2, 0), "label": "giai ma"},
+        # NVMM pointer (dashed)
+        {"from": (2, 0), "to": (0, 1), "label": "NVMM ptr", "dashed": True},
+        # metadata download
+        {"from": (2, 4), "to": (1, 1), "label": "metadata"},
+        {"from": (1, 1), "to": (0, 2), "label": "ket qua"},
+    ],
+)
+
+# Write output files
+import os
+base = "/home/qv/projects/vms_proposal"
+with open(os.path.join(base, "kb1_cpu_decode.svg"), "w") as f:
+    f.write(kb1)
+with open(os.path.join(base, "kb2_boomerang.svg"), "w") as f:
+    f.write(kb2)
+with open(os.path.join(base, "kb3_zerocopy.svg"), "w") as f:
+    f.write(kb3)
+
+print("Done: kb1_cpu_decode.svg, kb2_boomerang.svg, kb3_zerocopy.svg")

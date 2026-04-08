@@ -1,9 +1,13 @@
+"""Hàm trích và chuẩn hóa metadata hiển thị cho datasheet."""
+
 from __future__ import annotations
 
 import re
 import unicodedata
 
 
+# Các giá trị kiểu "best fit applications" không phải tên model thật nên cần
+# bị coi là tên chung chung để tránh hiển thị sai.
 GENERIC_DATASHEET_PRODUCT_NAME_VALUES = {
     "best-fit applications",
     "best fit applications",
@@ -13,6 +17,8 @@ GENERIC_DATASHEET_PRODUCT_NAME_VALUES = {
     "contents page",
 }
 
+# Một số datasheet nhét luôn mảnh thông số vào trường tên sản phẩm.
+# Những prefix này giúp nhận ra đó là fragment, không phải model thật.
 SPEC_FRAGMENT_PREFIXES: tuple[str, ...] = (
     "kg ",
     "g ",
@@ -32,6 +38,7 @@ SPEC_FRAGMENT_PREFIXES: tuple[str, ...] = (
     "gia treo",
 )
 
+# Token phụ để nhận diện tên dạng mảnh thông số hoặc nhãn catalog.
 SPEC_FRAGMENT_TOKENS: tuple[str, ...] = (
     "mid board",
     "mid-board",
@@ -48,6 +55,7 @@ SPEC_FRAGMENT_TOKENS: tuple[str, ...] = (
 
 
 def normalize_datasheet_title_for_match(value: str | None) -> str:
+    # Chuẩn hóa về chữ thường không dấu để so khớp tên ổn định hơn.
     decomposed = unicodedata.normalize("NFD", str(value or ""))
     ascii_like = "".join(char for char in decomposed if unicodedata.category(char) != "Mn")
     ascii_like = ascii_like.replace("\u0111", "d").replace("\u0110", "D")
@@ -55,6 +63,8 @@ def normalize_datasheet_title_for_match(value: str | None) -> str:
 
 
 def is_generic_datasheet_product_name(value: str | None) -> bool:
+    # Tên quá ngắn, quá chung, hoặc chứa fragment thông số thì không nên
+    # xem là tên sản phẩm thật.
     original = re.sub(r"\s+", " ", str(value or "").strip())
     normalized = normalize_datasheet_title_for_match(original)
     if not normalized:
@@ -73,6 +83,7 @@ def is_generic_datasheet_product_name(value: str | None) -> bool:
 
 
 def extract_datasheet_content_field(datasheet_content: str | None, *labels: str) -> str:
+    # Quét text thô theo dạng "label: value" để lấy metadata trực tiếp từ body.
     content = datasheet_content or ""
     for label in labels:
         match = re.search(
@@ -88,6 +99,7 @@ def extract_datasheet_content_field(datasheet_content: str | None, *labels: str)
 
 
 def extract_datasheet_product_name(datasheet_content: str | None) -> str:
+    # Ưu tiên lấy tên model thật từ các field đã được extract sẵn.
     content = datasheet_content or ""
     generic_candidate = ""
     for label in ("product_name", "icecat product", "summary"):
@@ -107,6 +119,8 @@ def resolve_datasheet_display_product_name(
     supplier: str | None = None,
     datasheet_content: str | None = None,
 ) -> str:
+    # Nếu tên hiện tại quá chung chung thì thử thay bằng tên trích từ nội dung
+    # hoặc ghép supplier + model hint để UI đỡ hiển thị mơ hồ.
     cleaned_product_name = re.sub(r"\s+", " ", str(product_name or "").strip())
     cleaned_supplier = re.sub(r"\s+", " ", str(supplier or "").strip())
     model_hint = extract_datasheet_content_field(datasheet_content, "model_hint")

@@ -1,0 +1,9 @@
+{
+  "id": "15",
+  "subject": "Phase 8 - Admin System (14 screens)",
+  "description": "Implement Phase 8: Quản lý người dùng (DataTable + bulk ops + password modal), vai trò + PermissionMatrix (checkbox grid per module), cơ cấu tổ chức (tree CRUD), cài đặt hệ thống, audit log, integrations. Routes: src/app/(dashboard)/admin/. Docker dev: frontend-dev at :3000",
+  "activeForm": "Implementing Phase 8 Admin System",
+  "status": "in_progress",
+  "blocks": [],
+  "blockedBy": []
+}

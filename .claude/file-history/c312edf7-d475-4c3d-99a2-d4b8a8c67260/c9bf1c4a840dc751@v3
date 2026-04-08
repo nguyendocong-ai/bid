@@ -1,0 +1,4 @@
+NEXTAUTH_SECRET=dev-secret-qhue-2026
+# NEXTAUTH_URL không cần set trong dev — next-auth v5 tự detect từ request headers.
+# Chỉ set khi deploy production (ví dụ: NEXTAUTH_URL=https://qhue.edu.vn)
+NEXT_PUBLIC_API_URL=http://localhost:5000

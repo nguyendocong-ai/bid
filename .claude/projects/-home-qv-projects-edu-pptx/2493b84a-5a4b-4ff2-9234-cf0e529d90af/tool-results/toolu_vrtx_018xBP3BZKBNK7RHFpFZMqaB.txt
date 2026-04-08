@@ -1,0 +1,3 @@
+{
+  "detail": "Layout 'ai-info' not found"
+}

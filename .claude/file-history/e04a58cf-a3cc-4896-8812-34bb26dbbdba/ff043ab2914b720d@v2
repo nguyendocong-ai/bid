@@ -1,0 +1,260 @@
+#!/usr/bin/env python3
+"""
+Auto ONVIF Camera Discovery
+- Tự tìm camera trong mạng LAN (WS-Discovery)
+- Tự thử credentials phổ biến
+- Trả ra RTSP URL chính xác
+"""
+
+import socket
+import ipaddress
+from urllib.parse import urlparse
+from concurrent.futures import ThreadPoolExecutor, as_completed
+
+# ============================================================
+# CÀI ĐẶT
+# ============================================================
+TIMEOUT       = 3        # giây timeout mỗi kết nối
+MAX_WORKERS   = 30       # số luồng song song
+SCAN_SUBNET   = True     # True = quét cả subnet nếu WS-Discovery trống
+
+# Credentials thử theo thứ tự (phủ ~90% camera trên thị trường)
+COMMON_CREDENTIALS = [
+    ("admin",  "admin"),
+    ("admin",  "12345"),
+    ("admin",  "123456"),
+    ("admin",  ""),
+    ("admin",  "Admin123"),
+    ("root",   "root"),
+    ("root",   "12345"),
+    ("root",   "pass"),
+    ("user",   "user"),
+    ("admin",  "admin123"),
+]
+
+# Ports ONVIF hay gặp
+ONVIF_PORTS = [80, 8080, 8000, 8888, 8899]
+
+
+# ============================================================
+# BƯỚC 1: WS-Discovery — tìm camera trong LAN
+# ============================================================
+def discover_via_ws():
+    """Dùng WS-Discovery tìm camera ONVIF (nhanh nhất, ~3 giây)"""
+    print("\n[1/3] WS-Discovery đang quét mạng LAN...")
+    found = []
+    try:
+        from wsdiscovery.discovery import ThreadedWSDiscovery as WSDiscovery
+        wsd = WSDiscovery()
+        wsd.start()
+        services = wsd.searchServices(timeout=5)
+        for svc in services:
+            for xaddr in svc.getXAddrs():
+                if "onvif" in xaddr.lower() or "device" in xaddr.lower():
+                    parsed = urlparse(xaddr)
+                    found.append({
+                        "host": parsed.hostname,
+                        "port": parsed.port or 80,
+                        "xaddr": xaddr
+                    })
+        wsd.stop()
+    except Exception as e:
+        print(f"  ⚠ WS-Discovery lỗi: {e}")
+
+    print(f"  → Tìm thấy {len(found)} thiết bị qua WS-Discovery")
+    return found
+
+
+# ============================================================
+# BƯỚC 2 (fallback): Quét subnet nếu WS-Discovery không thấy gì
+# ============================================================
+def get_local_subnet():
+    """Tự phát hiện subnet của máy đang chạy"""
+    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    s.connect(("8.8.8.8", 80))
+    local_ip = s.getsockname()[0]
+    s.close()
+    parts = local_ip.rsplit(".", 1)
+    return f"{parts[0]}.0/24", local_ip
+
+
+def check_onvif_port(host, port):
+    """Kiểm tra xem host:port có mở không"""
+    try:
+        sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        sock.settimeout(TIMEOUT)
+        result = sock.connect_ex((host, port))
+        sock.close()
+        return result == 0
+    except:
+        return False
+
+
+def scan_subnet():
+    """Quét cả subnet tìm thiết bị có mở port ONVIF"""
+    subnet, my_ip = get_local_subnet()
+    print(f"\n  [Fallback] Quét subnet {subnet} (bỏ qua {my_ip})...")
+
+    network = ipaddress.IPv4Network(subnet, strict=False)
+    found = []
+
+    def scan_host(ip_str):
+        if ip_str == my_ip:
+            return None
+        for port in ONVIF_PORTS:
+            if check_onvif_port(ip_str, port):
+                return {"host": ip_str, "port": port, "xaddr": f"http://{ip_str}:{port}/onvif/device_service"}
+        return None
+
+    hosts = [str(ip) for ip in network.hosts()]
+    with ThreadPoolExecutor(max_workers=MAX_WORKERS) as ex:
+        futures = {ex.submit(scan_host, h): h for h in hosts}
+        for fut in as_completed(futures):
+            result = fut.result()
+            if result:
+                print(f"  → Tìm thấy thiết bị tại {result['host']}:{result['port']}")
+                found.append(result)
+
+    return found
+
+
+# ============================================================
+# BƯỚC 3: Kết nối ONVIF & lấy RTSP URL
+# ============================================================
+def try_get_rtsp(host, port, username, password):
+    """Thử kết nối với một cặp credentials và lấy RTSP URLs"""
+    try:
+        from onvif import ONVIFCamera
+
+        cam = ONVIFCamera(host, port, username, password,
+                          no_cache=True)
+        media = cam.create_media_service()
+        profiles = media.GetProfiles()
+
+        urls = []
+        for profile in profiles:
+            try:
+                stream_setup = {
+                    "Stream": "RTP-Unicast",
+                    "Transport": {"Protocol": "RTSP"}
+                }
+                uri_resp = media.GetStreamUri({
+                    "StreamSetup": stream_setup,
+                    "ProfileToken": profile.token
+                })
+                rtsp = uri_resp.Uri
+
+                # Chèn credentials vào URL
+                if username:
+                    import urllib.parse
+                    u = urllib.parse.quote(username, safe="")
+                    p = urllib.parse.quote(password, safe="")
+                    rtsp = rtsp.replace("rtsp://", f"rtsp://{u}:{p}@")
+
+                urls.append({
+                    "profile_name": profile.Name,
+                    "token": profile.token,
+                    "rtsp_url": rtsp
+                })
+            except:
+                continue
+
+        return urls if urls else None
+
+    except Exception:
+        return None
+
+
+def connect_camera(device):
+    """Thử tất cả credentials cho một camera"""
+    host = device["host"]
+    port = device["port"]
+
+    print(f"\n[Kết nối] {host}:{port} — đang thử credentials...")
+
+    for user, pwd in COMMON_CREDENTIALS:
+        result = try_get_rtsp(host, port, user, pwd)
+        if result:
+            print(f"  ✅ Thành công với: {user}:{pwd if pwd else '(trống)'}")
+            return {
+                "host": host,
+                "port": port,
+                "username": user,
+                "password": pwd,
+                "streams": result
+            }
+        else:
+            print(f"  ✗ Sai: {user}:{pwd if pwd else '(trống)'}")
+
+    print(f"  ❌ Không thử được credentials nào cho {host}")
+    return None
+
+
+# ============================================================
+# MAIN
+# ============================================================
+def main():
+    print("=" * 60)
+    print("  ONVIF Auto Camera Discovery")
+    print("=" * 60)
+
+    # Bước 1: WS-Discovery
+    devices = discover_via_ws()
+
+    # Bước 2: Fallback quét subnet nếu không tìm thấy
+    if not devices and SCAN_SUBNET:
+        devices = scan_subnet()
+
+    if not devices:
+        print("\n❌ Không tìm thấy camera nào trong mạng.")
+        print("   Kiểm tra: camera có cùng mạng LAN? ONVIF đã bật trong camera?")
+        return
+
+    # Loại bỏ trùng lặp
+    seen = set()
+    unique_devices = []
+    for d in devices:
+        key = (d["host"], d["port"])
+        if key not in seen:
+            seen.add(key)
+            unique_devices.append(d)
+
+    print(f"\n[2/3] Tổng {len(unique_devices)} camera cần kết nối...")
+
+    # Bước 3: Kết nối và lấy RTSP
+    results = []
+    for device in unique_devices:
+        cam_result = connect_camera(device)
+        if cam_result:
+            results.append(cam_result)
+
+    # In kết quả
+    print("\n" + "=" * 60)
+    print(f"  KẾT QUẢ: Tìm được {len(results)}/{len(unique_devices)} camera")
+    print("=" * 60)
+
+    for i, cam in enumerate(results, 1):
+        print(f"\n📷 Camera {i}: {cam['host']}:{cam['port']}")
+        print(f"   Credentials: {cam['username']}:{cam['password'] or '(trống)'}")
+        print(f"   Streams:")
+        for stream in cam["streams"]:
+            print(f"     [{stream['profile_name']}]")
+            print(f"      → {stream['rtsp_url']}")
+
+    # Lưu file JSON
+    import json
+    output_file = "/tmp/cameras_found.json"
+    with open(output_file, "w", encoding="utf-8") as f:
+        json.dump(results, f, indent=2, ensure_ascii=False)
+    print(f"\n💾 Đã lưu kết quả → {output_file}")
+
+    # Gợi ý test stream
+    if results:
+        first_url = results[0]["streams"][0]["rtsp_url"]
+        print(f"\n▶ Test stream đầu tiên:")
+        print(f"  ffplay \"{first_url}\"")
+        print(f"  hoặc: vlc \"{first_url}\"")
+
+
+if __name__ == "__main__":
+    main()

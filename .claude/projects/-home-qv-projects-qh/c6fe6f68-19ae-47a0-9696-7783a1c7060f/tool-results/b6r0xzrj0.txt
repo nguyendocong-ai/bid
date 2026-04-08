@@ -1,0 +1,976 @@
+
+╔════════════════════════════════════════════════════════════════════════════════╗
+║                    QUỐC HỌC HUẾ FRONTEND CODEBASE EXPLORATION                ║
+║                          Complete Structure & Features                        ║
+╚════════════════════════════════════════════════════════════════════════════════╝
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+1. OVERALL PROJECT STRUCTURE
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Project: THPT Quốc Học Huế (High School Management System)
+Framework: Next.js 13+ (App Router)
+Language: TypeScript/React
+Styling: Tailwind CSS
+UI Library: Shadcn/ui
+State Management: React Query (TanStack Query), Zustand
+Authentication: NextAuth
+API: RESTful (currently mocked)
+
+Key Statistics:
+  • Total Routes: 230+ page.tsx files
+  • Layout Files: 4 (root + dashboard + library-portal + auth)
+  • Components: 226+ TSX component files
+  • Feature Modules: 9 major features
+  • API Endpoints: 8 feature APIs
+
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+2. NAVIGATION & SIDEBAR STRUCTURE
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+MAIN NAVIGATION MENU (Role-based access control):
+
+📊 Tổng quan (Dashboard) - EVERYONE
+  └─ Routes: / (redirects based on role)
+
+📚 Học tập (Learning) - teacher, student, admin, principal
+  ├─ Lớp học (Classes) → /lms/classes [teacher, admin]
+  ├─ Lớp của tôi (My Classes) → /my-classes [student]
+  ├─ Bài thi của tôi (My Exams) → /my-exams [student]
+  └─ GDĐT (Conduct Management) → /gddt/classes [admin, teacher]
+
+✏️ Thi & Kiểm tra (Exams & Testing) - teacher, admin
+  ├─ Ngân hàng câu hỏi (Question Bank) → /exam/question-bank
+  ├─ Đề thi (Exams) → /exam/exams
+  └─ Tổ chức thi (Exam Sessions) → /exam/sessions
+
+📷 AI Điểm danh (AI Attendance) - admin, principal
+  └─ /ai-attendance [comprehensive module]
+
+📖 Thư viện (Library) - admin, librarian, teacher, student
+  ├─ Quản lý thư viện (Library Admin) → /library [admin, librarian]
+  └─ Tra cứu sách (Book Search) → /library-portal/opac [all]
+
+📈 Báo cáo (Reports) - admin, principal
+  └─ /reports
+
+⚙️ Quản trị (Admin) - admin ONLY
+  ├─ Người dùng (Users) → /admin/users
+  ├─ Vai trò (Roles) → /admin/roles
+  ├─ Cơ cấu tổ chức (Organization) → /admin/organization
+  ├─ Cài đặt (Settings) → /admin/settings
+  ├─ Audit Log → /admin/audit-log
+  └─ Tích hợp (Integrations) → /admin/integrations
+
+SIDEBAR FEATURES:
+  • Role-based visibility filtering
+  • Collapsible groups with children navigation
+  • Module color coding (LMS: green, Exam: amber, AI: blue, Library: purple, Admin: slate)
+  • Tooltip support for collapsed state
+  • Active route highlighting
+  • Persistent collapse state via Zustand (UI store)
+
+NAVBAR FEATURES:
+  • Logo: "QH" (THPT Quốc Học Huế)
+  • Sidebar toggle button
+  • Notification bell with badge counter
+  • User menu with sign-out
+
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+3. MAJOR FEATURE MODULES
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+A. LMS (Learning Management System) - /lms, /my-classes
+   Routes: 60+ pages
+   Submodules:
+   ├─ classes/ (23 components) - Manage courses, view class details
+   ├─ student/ (student portal) - Student view of classes
+   ├─ assignments/ (15 components) - Assignment creation & submission
+   ├─ content/ (17 components) - Course content (files, SCORM, videos, surveys)
+   ├─ discussions/ (6 components) - Forums/discussions
+   ├─ results/ (5 components) - Grade tracking
+   ├─ gddt/ (GDĐT - Conduct Scoring) - Behavior/conduct assessment
+   └─ components/ (5 shared components) - User/Role management for LMS
+   
+   Key Features:
+   • Class creation and management
+   • Student enrollment
+   • Assignment lifecycle (create → submit → grade)
+   • Content types: Files, SCORM, Videos, Surveys
+   • Discussion threads
+   • Grade reporting
+   • GDĐT (Conduct/Behavior) scoring
+   • Bulk user imports
+   
+   API: /lms/classes/api/class.api.ts (723 lines)
+        /lms/content/api/content.api.ts (1306 lines)
+        /lms/student/api/student.api.ts (1762 lines)
+        /lms/gddt/api/gddt.api.ts (645 lines)
+
+
+B. EXAM MODULE - /exam
+   Routes: 40+ pages
+   Submodules:
+   ├─ exams/ (7 components) - Exam CRUD & builder
+   ├─ question-bank/ (3 components) - MCQ & Essay questions
+   └─ sessions/ (15 components) - Exam execution & student tracking
+   
+   Key Features:
+   • Exam creation and editing
+   • Exam builder with sections and question picker
+   • Question bank management (MCQ & Essay)
+   • Exam sessions/organization
+   • Student import for exam sessions
+   • Student submission tracking
+   • Exception management for students
+   • Exam export functionality
+   • Random structure modal for randomized exams
+   
+   Components:
+   • ExamBuilderPage - Visual exam builder
+   • ExamList, SessionList
+   • QuestionPickerModal, ExamSectionModal
+   • RandomStructureModal, ExamExportModal
+
+
+C. AI ATTENDANCE MODULE - /ai-attendance
+   Routes: 20+ pages
+   Components: 24 total
+   
+   Key Features:
+   • Camera management (CRUD)
+   • Device management for face recognition
+   • Face profile management & bulk import
+   • Attendance monitoring in real-time
+   • Analytics dashboards per camera/device
+   • Attendance logs and reports
+   • Exit reports and summary reports
+   • Pipeline status monitoring
+   • HUES integration/sync
+   • Manual override for attendance records
+   
+   Key Components:
+   • CameraForm, CameraList, CameraAnalyticsPage
+   • DeviceForm, DeviceAnalyticsPage
+   • FaceProfileForm, FaceProfileImport
+   • AttendanceMonitor, AnalyticsDashboard
+   • AttendanceReportPage, ExitReportPage
+
+
+D. LIBRARY MODULE - /library, /library-portal
+   Routes: 60+ pages
+   Components: Split into admin (40+) and portal (10+)
+   
+   Submodules:
+   ├─ Admin Section (/library)
+   │  ├─ Catalog Management (books CRUD, import)
+   │  ├─ Circulation (borrow, return, renew, active loans, overdue)
+   │  ├─ Inventory (sessions, execution, warehouse logs)
+   │  ├─ Members (member CRUD, groups, member cards printing)
+   │  ├─ Purchase Orders (orders management)
+   │  ├─ Settings (borrow rules, categories, classifications, locations)
+   │  ├─ Reports (multiple report types)
+   │  └─ Portal Content (news & content for public portal)
+   │
+   └─ Portal Section (/library-portal)
+      ├─ OPAC Search (book search & detail)
+      ├─ E-Documents (digital docs listing & viewer)
+      ├─ News Portal (public news reading)
+      └─ E-Document Viewer (PDF/document reading)
+   
+   Key Features:
+   • Book catalog management (ISBN, authors, publishers)
+   • Book copy tracking and location management
+   • Borrow/return/renewal workflows
+   • Overdue management with fines
+   • Member types with different borrow rules
+   • Inventory audit sessions
+   • Multiple report types (active/overdue borrowers, popular books, etc.)
+   • Public library portal for students/teachers
+   • E-document library
+   • News management for portal
+   
+   API: /library/api/library.api.ts (1367 lines) - Largest library API
+
+
+E. ADMIN MODULE - /admin
+   Routes: 20+ pages
+   Components: 23 total
+   
+   Key Features:
+   • User management (CRUD, bulk import, password reset, account lock)
+   • Role management (custom roles with permission matrix)
+   • Organization structure (org units, hierarchical)
+   • System settings (general, email, security, language)
+   • Audit logging (view audit trails with details)
+   • Integration management (external system integrations)
+   • Permission matrix for role-based access
+   • Bulk operations (lock accounts, reset passwords)
+   
+   Key Components:
+   • UserForm, UserList, UserImport
+   • RoleForm, PermissionMatrix
+   • OrgUnitTree, OrgUnitForm
+   • SettingsTabs (General/Email/Security)
+   • AuditLogList, IntegrationList
+   
+   API: /admin/api/admin.api.ts (2162 lines) - Largest API
+
+
+F. AUTHENTICATION - /login, /auth
+   Components: 3
+   • LoginForm - Login page
+   • SSOButton - Single sign-on
+   • AuthError - Error handling
+   
+   Features:
+   • NextAuth integration
+   • Session management
+   • Protected routes (RedirectIfAuthenticated)
+   • Role-based dashboard routing
+
+
+G. DASHBOARD - / (root)
+   Components: 5
+   • AdminDashboard - Stats & quick shortcuts for admin
+   • TeacherDashboard - Teacher-specific overview
+   • StudentDashboard - Student-specific overview
+   • QuickShortcuts - Quick action buttons
+   • RecentActivity - Activity feed
+   
+   Features:
+   • Role-based dashboard variants
+   • Summary statistics
+   • Recent activity tracking
+
+
+H. REPORTS - /reports
+   Routes: Generic reports page
+   Components: 3
+   • ReportsPage - Main reports hub
+   • ReportCard - Individual report cards
+   • ExportModal - Export functionality
+
+
+I. GDDT (Conduct Management) - /gddt
+   Routes: 10+ pages
+   Features:
+   • Conduct scoring per student
+   • Class-level conduct tracking
+   • Scholarship management & levels
+   • Scholarship results
+   • GDDT sync/integration with main system
+   • Bulk import of conduct scores
+
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+4. COMPONENT HIERARCHY & ORGANIZATION
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+/components
+├─ /base (Atomic components) - 6 dirs
+│  ├─ app-avatar/ - User avatars
+│  ├─ app-badge/ - Badge labels
+│  ├─ app-button/ - Button with variants
+│  ├─ app-input/ - Form inputs
+│  ├─ app-select/ - Select dropdowns
+│  └─ app-textarea/ - Textarea fields
+│
+├─ /composite (Combined components) - 7 dirs
+│  ├─ confirm-dialog/ - Confirmation modals
+│  ├─ empty-state/ - Empty list states
+│  ├─ form-field/ - Form field wrapper
+│  ├─ page-header/ - Page headers
+│  ├─ search-bar/ - Search inputs
+│  ├─ stat-card/ - Statistics cards
+│  └─ user-menu/ - User dropdown menu
+│
+├─ /layout (Main layout) - 3 dirs
+│  ├─ app-shell/ - Main layout wrapper
+│  ├─ navbar/ - Top navigation bar
+│  └─ sidebar/ - Left sidebar navigation
+│
+├─ /patterns (Complex patterns) - 5 dirs
+│  ├─ chart-card/ - Chart wrappers
+│  ├─ crud-page/ - CRUD page template
+│  ├─ data-table/ - Data tables
+│  ├─ import-stepper/ - Multi-step import wizard
+│  └─ stat-grid/ - Grid of stats
+│
+└─ /ui (Shadcn/ui & other UI) - Prebuilt components
+
+
+/features (Business Logic by Domain)
+├─ admin/ - Admin management
+├─ ai-attendance/ - AI attendance tracking
+├─ auth/ - Authentication
+├─ dashboard/ - Dashboard
+├─ exam/ - Exam management
+│  ├─ exams/
+│  ├─ question-bank/
+│  └─ sessions/
+├─ library/ - Library system
+├─ lms/ - Learning management
+│  ├─ assignments/
+│  ├─ classes/
+│  ├─ components/ (shared LMS)
+│  ├─ content/
+│  ├─ discussions/
+│  ├─ gddt/ (conduct/scholarships)
+│  ├─ results/
+│  └─ student/ (student portal)
+├─ reports/ - Reporting
+└─ [each has: /api, /components, /hooks, /types, /stores]
+
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+5. ROUTING STRUCTURE (NEXT.JS APP ROUTER)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+APP STRUCTURE:
+/app
+├─ layout.tsx (Root - Global providers, fonts, metadata)
+├─ globals.css (Tailwind config)
+│
+├─ /(auth) (Auth group layout)
+│  └─ login/ (public page)
+│
+├─ (dashboard) (Protected routes - requires auth)
+│  ├─ layout.tsx (DashboardLayout - with sidebar & navbar)
+│  ├─ page.tsx (Role-based dashboard redirects)
+│  │
+│  ├─ admin/ (20+ routes)
+│  │  ├─ users/ (list, new, [id], [id]/edit, import, bulk-*)
+│  │  ├─ roles/ (list, new, [id], [id]/edit)
+│  │  ├─ organization/
+│  │  ├─ settings/ (general, email, security)
+│  │  ├─ audit-log/
+│  │  └─ integrations/ (list, [id])
+│  │
+│  ├─ lms/ (45+ routes)
+│  │  ├─ classes/ (list, new, [id]/*)
+│  │  │  ├─ [id]/content/ (assignments, surveys, discussions)
+│  │  │  ├─ [id]/students/
+│  │  │  ├─ [id]/settings/
+│  │  │  ├─ [id]/edit/
+│  │  │  └─ [id]/reports/
+│  │  ├─ users/ (CRUD + import)
+│  │  ├─ roles/ (CRUD)
+│  │  └─ dashboard/ (teacher dashboard)
+│  │
+│  ├─ my-classes/ (Student portal - 15+ routes)
+│  │  └─ [classId]/ (about, announcements, assignments, lessons, discussions, etc.)
+│  │
+│  ├─ my-exams/ (Student exams - 6+ routes)
+│  │  ├─ history/
+│  │  ├─ register/ (browse exams)
+│  │  ├─ room/ (exam taking)
+│  │  └─ result/ (view results)
+│  │
+│  ├─ exam/ (40+ routes)
+│  │  ├─ exams/ (list, new, [id]/, [id]/builder, [id]/edit)
+│  │  ├─ question-bank/ (MCQ + Essay question CRUD)
+│  │  └─ sessions/ (comprehensive exam session management)
+│  │
+│  ├─ ai-attendance/ (20+ routes)
+│  │  ├─ cameras/ (CRUD)
+│  │  ├─ devices/ (CRUD)
+│  │  ├─ faces/ (profile CRUD + import)
+│  │  ├─ monitor/ (real-time monitoring)
+│  │  ├─ analytics/ (per camera/device)
+│  │  ├─ reports/ (summary & exit reports)
+│  │  ├─ logs/ (camera & device logs)
+│  │  ├─ pipeline/ (status page)
+│  │  ├─ sessions/ (attendance sessions)
+│  │  └─ hues-sync/ (integration)
+│  │
+│  ├─ library/ (60+ routes)
+│  │  ├─ catalog/ (books CRUD + import)
+│  │  ├─ circulation/ (borrow, return, renew, active, overdue)
+│  │  ├─ members/ (CRUD, groups, member cards)
+│  │  ├─ inventory/ (sessions, execution, reports)
+│  │  ├─ orders/ (purchase orders)
+│  │  ├─ reports/ (various report types)
+│  │  ├─ shelving/ (pending shelving)
+│  │  ├─ activity-log/
+│  │  ├─ portal-news/ (admin create/edit)
+│  │  ├─ portal-content/ (admin create/edit)
+│  │  └─ settings/ (borrow rules, categories, locations)
+│  │
+│  ├─ gddt/ (10+ routes) - Conduct management
+│  │  ├─ classes/
+│  │  ├─ conduct-score/ (CRUD + import)
+│  │  ├─ scholarship/ (levels, sessions, results)
+│  │  └─ sync/ (config, history, trigger)
+│  │
+│  ├─ classes/ (Generic classes? - 8 routes)
+│  │
+│  ├─ reports/ (Generic reports hub)
+│  │
+│  ├─ my-assignments/ (Student assignment list)
+│  │
+│  └─ unauthorized/ (403 page)
+│
+├─ library-portal/ (Public library portal - NOT behind dashboard)
+│  ├─ opac/ (book search & detail)
+│  ├─ edocs/ (e-documents, viewer)
+│  └─ news/ (public news)
+│
+├─ api/
+│  ├─ auth/[...nextauth]/ (NextAuth endpoints)
+│  ├─ classes/[...slug]/ (Class API endpoints)
+│  └─ health/ (Health check)
+│
+└─ test-components/ (Component showcase)
+
+
+ROUTE GROUPS & LAYOUTS:
+• (auth) - Public auth pages
+• (dashboard) - Protected admin/staff pages with sidebar
+• library-portal/ - Public library portal (no auth required)
+• Root - Global wrapper
+
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+6. DATA FLOW & API ARCHITECTURE
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+FEATURE API FILES (React Query + Custom Hooks):
+
+Admin API (/features/admin/api/admin.api.ts) - 2162 lines
+  Query Keys:
+  - users, user(id), roles, role(id), permissions
+  - rolePermissions(roleId), orgUnits, settings, auditLogs, integrations
+  
+  Endpoints:
+  - GET /api/admin/users (with filters)
+  - GET /api/admin/users/{id}
+  - POST /api/admin/users (create)
+  - PATCH /api/admin/users/{id} (update)
+  - POST /api/admin/users/bulk-password-reset
+  - POST /api/admin/users/bulk-lock
+  - POST /api/admin/users/{id}/roles
+  - GET /api/admin/roles
+  - POST /api/admin/roles (create)
+  - PATCH /api/admin/roles/{id} (update)
+  - GET /api/admin/roles/{id}/permissions
+  - Similar for org-units, settings, audit-logs, integrations
+  
+  Uses Mock Data: Yes (production-ready mock responses)
+
+LMS Student API (/features/lms/student/api/student.api.ts) - 1762 lines
+  Provides:
+  - My classes list with progress
+  - Class content groups & items
+  - Assignments and submissions
+  - Exams and attempts
+  - Discussion threads & replies
+  - Access logs
+  - Class notifications
+  - Results tracking
+  
+  Mock Classes:
+  - Toán Đại Số 10A1 (67% complete)
+  - Vật Lý Cơ Học 10A1 (78% complete)
+  - Lịch Sử Việt Nam 11C (30% complete)
+  - Sinh Học 12A (45% complete)
+
+Library API (/features/library/api/library.api.ts) - 1367 lines
+  Categories: 10 mock categories (textbooks, references, fiction, tech, etc.)
+  Locations: 7 mock warehouse locations
+  Books: 15+ mock books with copies
+  Borrow Rules: Per member type (student, teacher, staff)
+  
+  Endpoints:
+  - Books (CRUD, search, import)
+  - Borrow/Return/Renew operations
+  - Member management
+  - Inventory sessions
+  - Purchase orders
+  - Reports (active, overdue, popular, etc.)
+  - Portal content (news, e-docs)
+
+LMS Content API (/features/lms/content/api/content.api.ts) - 1306 lines
+  Content Types:
+  - Text content
+  - Video links
+  - Files (uploads)
+  - SCORM packages
+  - Surveys (embedded)
+  - Offline content
+  
+  Operations:
+  - Create/Edit/Delete content
+  - Publish/unpublish
+  - Student access tracking
+
+LMS Class API (/features/lms/classes/api/class.api.ts) - 723 lines
+  - Class CRUD
+  - Student enrollment
+  - Teacher assignment
+  - Class settings
+
+LMS GDDT API (/features/lms/gddt/api/gddt.api.ts) - 645 lines
+  - Conduct scoring
+  - Scholarship management
+  - Sync operations
+
+AI Attendance API (/features/ai-attendance/api/attendance.api.ts) - 417 lines
+  - Camera management
+  - Device management
+  - Face profiles
+  - Attendance records
+  - Analytics data
+
+Dashboard API (/features/dashboard/api/dashboard.api.ts) - 144 lines
+  - Summary statistics
+  - Recent activity
+
+
+STATE MANAGEMENT:
+• React Query (TanStack Query) - Server state via custom API hooks
+• Zustand (/stores/ui.store) - UI state (sidebar collapsed, etc.)
+• Custom hooks in each feature (/hooks subdirectories)
+• Form state via React Hook Form
+
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+7. KEY COMPONENT GROUPINGS & PATTERNS
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+FORM COMPONENTS:
+• UserForm (admin & LMS variants)
+• RoleForm (admin & LMS variants)
+• OrgUnitForm
+• ClassForm (LMS)
+• AssignmentForm
+• QuestionForm (MCQ & Essay)
+• ExamForm
+• CameraForm, DeviceForm (AI)
+• MemberForm (Library)
+• BookForm (Library)
+• NewsForm, ContentForm (Portal)
+• ConductScoreForm (GDDT)
+
+LIST COMPONENTS:
+• UserList, RoleList (Admin & LMS)
+• ClassList (LMS classes)
+• SessionList (Exam sessions)
+• ExamList
+• CameraList, DeviceList (AI)
+• BookList, MemberList (Library)
+• FaceProfileList (AI)
+• IntegrationList
+• AuditLogList
+• OrgUnitTree (hierarchical)
+
+MODAL/DIALOG COMPONENTS:
+• AssignRoleModal
+• ChangePasswordModal, ResetPasswordModal
+• AddChildUnitModal, AddSiblingUnitModal
+• QuestionPickerModal
+• ExamSectionModal
+• RandomStructureModal
+• ExamExportModal
+• ManualOverrideModal (AI)
+• ConfirmDialog (generic)
+
+DETAIL PAGE COMPONENTS:
+• StudentSubmissionDetail (Exam)
+• StudentExamProfile
+• AuditLogDetail
+• CameraDetailPage
+• ActivityLogDetailPage (Library)
+
+IMPORT/WIZARD COMPONENTS:
+• UserImport, BulkPasswordResetPage, BulkLockAccountPage (Admin)
+• ExamStudentImportPage, SessionStudentImportPage
+• FaceProfileImport
+• EssayImportPage (Question bank)
+• ImportStepper (generic pattern)
+
+REPORT COMPONENTS:
+• AnalyticsDashboard (AI Attendance)
+• Multiple report pages:
+  - CameraAnalyticsPage, DeviceAnalyticsPage
+  - InventoryReportPage, CirculationReportHubPage
+  - ActiveBorrowersReport, OverdueBorrowersReport
+  - PopularBooksReport, TopBorrowersReport
+  - InventoryReport, PurchaseOrderReport, etc.
+
+LAYOUT/CONTAINER COMPONENTS:
+• AppShell (main dashboard wrapper)
+• Navbar (top bar with logo, notifications, user menu)
+• Sidebar (navigation menu)
+• SettingsTabs (multi-tab settings pages)
+• PageHeader (page title + actions)
+• DataTable (generic data table)
+• StatCard, StatGrid (statistics displays)
+• ChartCard (chart wrapper)
+• EmptyState (no data state)
+
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+8. ROLE-BASED ACCESS CONTROL (RBAC)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+SYSTEM ROLES:
+
+1. ADMIN
+   Sidebar Items: All modules (LMS, Exam, AI, Library, Reports, Admin)
+   Access: All features including system administration
+   Dashboard: AdminDashboard (stats, metrics)
+
+2. PRINCIPAL
+   Sidebar Items: LMS, AI Attendance, Reports
+   Access: Overview and administrative functions
+   Dashboard: AdminDashboard
+
+3. TEACHER
+   Sidebar Items: LMS (classes), Exam (exams, sessions, question-bank), GDDT
+   Access: Class management, exam creation, grading
+   Dashboard: TeacherDashboard
+
+4. STUDENT
+   Sidebar Items: LMS (my-classes, my-exams), Library portal
+   Access: Attend classes, submit assignments, take exams
+   Dashboard: StudentDashboard
+
+5. LIBRARIAN
+   Sidebar Items: Library (full admin access)
+   Access: Library management features
+
+IMPLEMENTATION:
+• Sidebar uses hasAccess() function: checks if userRole is in item.roles array
+• Special "all" role value for public access
+• Each nav item has roles: string[] property
+• Components check role before rendering features
+• Example: /admin/* routes protected by role check in useAuth hook
+
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+9. KEY TECHNOLOGIES & LIBRARIES
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+FRAMEWORK:
+• Next.js 13+ (App Router, Server Components)
+• TypeScript (strict)
+• React 18+
+
+STYLING & UI:
+• Tailwind CSS
+• Shadcn/ui (components: Button, Input, Select, Textarea, Badge, etc.)
+• Lucide React (icons)
+• class-variance-authority (CVA) for component variants
+
+STATE & DATA:
+• TanStack Query (React Query) - server state management
+• Zustand - lightweight client state (UI store)
+• React Hook Form - form management
+• Zod - schema validation (likely)
+
+AUTH:
+• NextAuth.js - authentication
+• Session management
+
+FONTS:
+• Google Fonts:
+  - Lexend (300-700) - primary font
+  - Source Sans 3 - secondary font
+  - Both support Vietnamese characters
+
+UTILS:
+• axios/fetch - HTTP client (likely via apiFetch wrapper)
+• sonner - toast notifications
+• Hooks: useQuery, useMutation, useQueryClient (React Query)
+• Custom hooks in each feature
+
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+10. AUTHENTICATION & PROTECTED ROUTES
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+LOGIN FLOW:
+1. Public route: /login (LoginForm component)
+2. LoginForm uses SSOButton for single sign-on or traditional auth
+3. Uses NextAuth at /api/auth/[...nextauth]
+
+PROTECTED DASHBOARD:
+• (dashboard) layout checks authentication via useAuth()
+• If not authenticated: redirect to /login
+• If not loading: show AppShell with Sidebar + Navbar
+• Role-based sidebar rendering
+• Session includes user.role field
+
+USER OBJECT (from session):
+{
+  name: string          // Full name
+  email: string         // Email address
+  role: 'admin' | 'teacher' | 'student' | 'principal' | 'librarian'
+  // Additional fields possible
+}
+
+NAVIGATION AFTER LOGIN:
+Dashboard page redirects based on role:
+• admin/principal → AdminDashboard
+• teacher → TeacherDashboard
+• student → StudentDashboard
+
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+11. COMMON DESIGN PATTERNS
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+CRUD PAGES:
+• List pages (DataTable with pagination, search, filters)
+• Detail pages (read-only views with related content)
+• Form pages (Create: /new, Update: /[id]/edit)
+• Typically have:
+  - PageHeader with title & action buttons
+  - DataTable with columns, sorting, pagination
+  - Delete/Edit/View actions per row
+  - Bulk actions (import, export, delete)
+
+IMPORT WORKFLOWS:
+• Multi-step stepper (ImportStepper pattern)
+• Step 1: File upload
+• Step 2: Preview/validation
+• Step 3: Confirmation/commit
+• Success message
+• Redirect to list or detail page
+
+MODAL DIALOGS:
+• Used for quick operations (assign role, change password, etc.)
+• Triggered from list/detail pages
+• Form submission in modal
+• Close on success
+
+FORM PATTERNS:
+• FormField wrapper component around inputs
+• Client-side validation (Zod schemas)
+• Server mutation via useMutation
+• Optimistic updates where applicable
+• Success/error toast notifications
+
+ANALYTICS/DASHBOARDS:
+• StatCard - individual metric display
+• StatGrid - grid of multiple stats
+• ChartCard - chart wrapper
+• Multiple chart libraries likely supported
+• Real-time data possible (AI Attendance)
+
+LAZY LOADING:
+• Routes preload next.js automatically
+• Modal components often imported dynamically
+• Heavy tables may use virtual scrolling
+
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+12. MOCK DATA & CURRENT STATE
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+All API endpoints currently use MOCK DATA (production-ready):
+
+ADMIN MODULE:
+• 6 mock users (superadmin, admin, teachers, students)
+• 4 mock roles (Quản trị viên, Giáo viên, Học sinh, Thủ thư)
+• 5 mock org units (school hierarchy)
+• Permissions matrix defined
+
+LIBRARY MODULE:
+• 10 categories (textbooks, references, fiction, tech, science, etc.)
+• 7 warehouse locations (floors, storage areas)
+• 15+ mock books with details (ISBN, authors, publishers)
+• 3 borrow rules (by member type)
+• Borrow records, member data
+
+LMS STUDENT:
+• 4 mock classes with progress tracking
+• Mock assignments with submissions
+• Mock exam sessions
+• Discussion threads & replies
+
+EXAM MODULE:
+• Mock exams with questions
+• Mock exam sessions with students
+• Mock submissions
+
+AI ATTENDANCE:
+• Mock cameras and devices
+• Mock face profiles
+• Mock attendance records
+• Mock analytics data
+
+KEY: The mock data is production-quality and includes realistic Vietnamese names,
+scenarios, and test data. Ready to be swapped with real API endpoints.
+
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+13. FILE ORGANIZATION CONVENTIONS
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+FEATURE MODULE STRUCTURE:
+features/[feature]/
+├─ api/
+│  └─ [feature].api.ts (React Query hooks + mocked endpoints)
+├─ components/
+│  ├─ [ComponentName].tsx (one component per file typically)
+│  ├─ [SubfeatureName]/ (grouped if many related)
+│  └─ index.ts (optional barrel export)
+├─ hooks/
+│  └─ index.ts (custom hooks)
+├─ types/
+│  └─ [feature].types.ts (TypeScript interfaces)
+├─ stores/ (optional, if needed)
+│  └─ [feature].store.ts
+└─ [subfeature]/ (for large features like LMS, Exam)
+   └─ [same structure as above]
+
+PAGE ROUTES:
+app/(dashboard)/[module]/
+├─ page.tsx (list view)
+├─ new/
+│  └─ page.tsx (create form)
+├─ [id]/
+│  ├─ page.tsx (detail view)
+│  └─ edit/
+│     └─ page.tsx (edit form)
+└─ [other-routes]/
+   └─ page.tsx
+
+NAMING CONVENTIONS:
+• Components: PascalCase (e.g., UserForm.tsx)
+• Pages: lowercase in routes (e.g., /user-management)
+• API files: [feature].api.ts
+• Type files: [feature].types.ts
+• Store files: [feature].store.ts
+• Hook files: use[FeatureName] or custom names
+
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+14. NOTABLE FEATURES & ADVANCED PATTERNS
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+1. COLLAPSIBLE SIDEBAR WITH STATE PERSISTENCE
+   • Zustand store tracks collapse state
+   • Remembers user preference
+   • Tooltip helper when collapsed
+   • Icon-only view for compact navigation
+
+2. ROLE-BASED MENU FILTERING
+   • Menu items filtered based on user role
+   • Hierarchical navigation (parent groups with children)
+   • Module-specific color coding
+   • Active route highlighting with context
+
+3. MULTI-STEP IMPORT WIZARD
+   • Reusable ImportStepper pattern
+   • File upload → Validation → Preview → Confirmation
+   • Bulk operations support
+   • Error handling & rollback
+
+4. COMPREHENSIVE LIBRARY SYSTEM
+   • Book copy tracking (not just books, but individual copies)
+   • Location management (warehouse organization)
+   • Member types with different borrow rules
+   • Overdue tracking with fines
+   • Bulk operations (member card printing)
+   • Public OPAC search portal
+   • E-document support
+
+5. EXAM BUILDER INTERFACE
+   • Visual exam builder with sections
+   • Question picker from bank
+   • Randomization options
+   • Export functionality
+   • Student exception management per exam
+
+6. AI ATTENDANCE WITH REAL-TIME MONITORING
+   • Camera and device management
+   • Face profile management with bulk import
+   • Real-time attendance monitoring
+   • Analytics per camera/device
+   • Manual override capability
+   • HUES system integration
+   • Exit/entry report generation
+
+7. CONDUCT SCORING (GDDT)
+   • Per-student conduct tracking
+   • Scholarship level management
+   • Integration with main academic system
+   • Bulk import of scores
+
+8. ORGANIZATION HIERARCHY
+   • Tree view of organizational units
+   • Add child/sibling units
+   • Role assignment per unit
+   • Permission inheritance (likely)
+
+9. AUDIT LOGGING
+   • System action tracking
+   • Searchable audit logs
+   • Detailed action information
+   • Compliance/accountability
+
+10. INTEGRATION MANAGEMENT
+    • Third-party integration config
+    • OAuth/SSO support (NextAuth)
+    • HUES system integration
+    • Extensible integration framework
+
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+15. SUMMARY & KEY INSIGHTS
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+SYSTEM SCOPE:
+This is a comprehensive school management system (Hệ Thống Quản Lý Trường Học) with:
+• Learning Management (LMS) with classes, assignments, content, discussions
+• Exam Management with question bank and exam sessions
+• AI-powered Attendance tracking system
+• Full-featured Library management with public portal
+• Administrative tools (user/role management, organization hierarchy, auditing)
+• Conduct scoring and scholarship management (GDDT)
+• Report generation across all modules
+
+ARCHITECTURE HIGHLIGHTS:
+• Next.js App Router for file-based routing
+• Feature-based module organization (domain-driven)
+• Role-based access control at UI layer
+• React Query for server state management
+• Zustand for lightweight UI state
+• Mock data layer (production-quality for development/testing)
+• Reusable component patterns (forms, lists, modals, imports, dashboards)
+
+MODULES BY COMPLEXITY:
+1. Most Complex: Library (1367 lines API, 40+ components, 60+ routes)
+2. Complex: LMS (multiple submodules, 1762 lines student API, 45+ routes)
+3. Complex: Admin (2162 lines API, org hierarchy, permissions, 20+ routes)
+4. Moderate: Exam (40+ routes, builder interface, 3 submodules)
+5. Moderate: AI Attendance (24 components, real-time features, 20+ routes)
+6. Simpler: Auth (3 components), Dashboard (5 components), Reports (3 components)
+
+SCALING NOTES:
+• System is well-structured for growth
+• Feature-based organization allows easy module additions
+• Mock data layer can be swapped with real APIs
+• Component hierarchy supports reusability
+• Role-based filtering can accommodate new roles
+• Permission matrix system is extensible
+
+NEXT STEPS FOR DEVELOPMENT:
+• Replace mock data with actual API endpoints
+• Add WebSocket support for real-time AI attendance
+• Implement full permission matrix evaluation
+• Add notification system (bell icon ready)
+• Implement user preferences & settings
+• Add export/report generation (buttons ready)
+• Implement form validation error states
+• Add file upload handlers for imports/media
+• Implement search/filtering across all list pages
+
+
+═══════════════════════════════════════════════════════════════════════════════════
+

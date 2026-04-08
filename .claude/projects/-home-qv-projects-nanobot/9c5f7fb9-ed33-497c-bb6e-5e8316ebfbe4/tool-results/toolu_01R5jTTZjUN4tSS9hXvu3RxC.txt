@@ -1,0 +1,50 @@
+    [35mtimings[39m: {
+      "setup": 0,
+      "spawn": 9
+    }
+    [35mcontainerName[39m: "nanobot-persistent-agent-3-1770797230021"
+[15:07:10.030] [32mINFO[39m (316004): [36mAgent pool spawned, starting pre-warming...[39m
+    [35mcount[39m: 3
+[15:07:10.030] [32mINFO[39m (316004): [36mPre-warming agent...[39m
+    [35magentId[39m: "agent-1"
+[15:07:10.031] [32mINFO[39m (316004): [36mPre-warming agent...[39m
+    [35magentId[39m: "agent-2"
+[15:07:10.031] [32mINFO[39m (316004): [36mPre-warming agent...[39m
+    [35magentId[39m: "agent-3"
+
+🌐 Web interface: http://localhost:3000
+
+⚡ Persistent agent pool enabled (3 agents)
+
+[15:07:10.412] [32mINFO[39m (316004): [36mAgent execution completed[39m
+    [35magentId[39m: "agent-1"
+    [35msessionId[39m: "warmup"
+    [35mduration[39m: 382
+    [35mrequestCount[39m: 1
+[15:07:10.412] [32mINFO[39m (316004): [36mAgent pre-warmed successfully[39m
+    [35magentId[39m: "agent-1"
+    [35mduration[39m: 382
+[15:07:10.415] [32mINFO[39m (316004): [36mAgent execution completed[39m
+    [35magentId[39m: "agent-2"
+    [35msessionId[39m: "warmup"
+    [35mduration[39m: 384
+    [35mrequestCount[39m: 1
+[15:07:10.415] [32mINFO[39m (316004): [36mAgent pre-warmed successfully[39m
+    [35magentId[39m: "agent-2"
+    [35mduration[39m: 384
+[15:07:10.462] [32mINFO[39m (316004): [36mAgent execution completed[39m
+    [35magentId[39m: "agent-3"
+    [35msessionId[39m: "warmup"
+    [35mduration[39m: 431
+    [35mrequestCount[39m: 1
+[15:07:10.462] [32mINFO[39m (316004): [36mAgent pre-warmed successfully[39m
+    [35magentId[39m: "agent-3"
+    [35mduration[39m: 431
+[15:07:10.462] [32mINFO[39m (316004): [36mAll agents pre-warmed[39m
+    [35magentCount[39m: 3
+    [35mduration[39m: 432
+[15:07:10.462] [32mINFO[39m (316004): [36mAgent pool initialized and pre-warmed[39m
+    [35mcount[39m: 3
+[15:07:10.462] [32mINFO[39m (316004): [36mPersistent agent pool ready[39m
+[15:07:10.467] [32mINFO[39m (316004): [36mAPI server started[39m
+    [35mport[39m: 3000

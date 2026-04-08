@@ -1,0 +1,1026 @@
+# 📋 NEXT.JS EDUCATION MANAGEMENT SYSTEM - PROJECT STRUCTURE OVERVIEW
+
+**Project Date:** 2026-03-12
+**Framework:** Next.js 16.1.6 (App Router)
+**Auth:** NextAuth v5 beta
+**State Management:** TanStack React Query v5 + Zustand
+**Styling:** Tailwind CSS v4
+
+---
+
+## 🎯 MAIN MODULES & FEATURES
+
+### 1. **ADMIN MODULE** (`/admin`)
+**Path:** `/app/(dashboard)/admin`
+**Feature Prefix:** `src/features/admin`
+**API File:** `admin.api.ts` (315 lines)
+
+#### Sub-modules:
+- **Users Management** (`/users`)
+  - List, Create, Edit, Delete users
+  - Bulk lock/unlock accounts
+  - Bulk password reset
+  - User import (CSV/Excel)
+  - Role assignment
+  
+- **Roles & Permissions** (`/roles`)
+  - CRUD role management
+  - Permission matrix for roles
+  - Edit permissions per role
+  
+- **Organization Units** (`/organization`)
+  - Tree structure of org units
+  - Add/Edit/Delete units
+  - Reorder units
+  
+- **Settings** (`/settings`)
+  - General settings (school name, timezone, language)
+  - Email configuration (SMTP)
+  - Security settings (password policy, session timeout)
+  
+- **Audit Logs** (`/audit-log`)
+  - View all system activities
+  - Filter by user, action, module, date range
+  
+- **Integrations** (`/integrations`)
+  - Configure external integrations
+  - Test connections
+  - View integration status
+
+#### API Hooks (from `admin.api.ts`):
+```
+useGetUsers, useGetUser, useCreateUser, useUpdateUser, useDeleteUser
+useResetUserPassword, useBulkActivateUsers, useBulkDeactivateUsers
+useImportUsers
+useGetRoles, useGetRole, useCreateRole, useUpdateRole, useDeleteRole
+useGetPermissions, useGetRolePermissions, useUpdateRolePermissions
+useGetOrgUnits, useCreateOrgUnit, useUpdateOrgUnit, useDeleteOrgUnit
+useReorderOrgUnits
+useGetSettings, useUpdateSettings
+useGetAuditLogs
+useGetIntegrations, useGetIntegration, useUpdateIntegration, useTestIntegration
+```
+
+**Types:** `admin.types.ts`
+- SystemUser, Role, Permission, OrgUnit, SystemSettings, AuditLog, Integration
+
+---
+
+### 2. **LMS MODULE** (`/lms`)
+**Path:** `/app/(dashboard)/lms`
+**Feature Prefix:** `src/features/lms`
+
+#### A. **CLASSES** (Teacher)
+**API File:** `lms/classes/api/class.api.ts` (132 lines)
+
+- List classes
+- Create/Edit/Delete class
+- Copy class
+- Import classes (CSV)
+- Manage students (add, remove, approve enrollment)
+- Class dashboard stats
+
+**API Hooks:**
+```
+useGetClasses, useGetClass, useCreateClass, useUpdateClass, useDeleteClass
+useCopyClass, useImportClasses
+useClassDashboard
+useGetClassStudents, useAddStudents, useRemoveStudent
+useApproveEnrollment, useBulkApproveEnrollment
+useSearchStudents
+```
+
+**Types:** `class.types.ts`
+- LMSClass, ClassStudent, ClassDashboardStats, PaginatedResponse
+
+---
+
+#### B. **CONTENT MANAGEMENT**
+**API File:** `lms/content/api/content.api.ts` (304 lines)
+
+**Content Types:**
+1. **SCORM** - Interactive learning packages
+2. **Video** - Video content
+3. **Text** - Rich text content
+4. **Files** - Document uploads
+5. **Surveys** - Questionnaires
+6. **Offline Sessions** - Classroom sessions
+
+**API Hooks for each type:**
+```
+# Content Groups
+useGetContentGroups, useCreateGroup, useUpdateGroup, useDeleteGroup
+useReorderGroups, useCopyContentFromClass
+
+# SCORM
+useGetScormItems, useCreateScorm, useUpdateScorm, useDeleteScorm
+useGetScormLibrary
+
+# Video
+useGetVideoItems, useCreateVideo, useUpdateVideo, useDeleteVideo
+
+# Text
+useGetTextItems, useCreateText, useUpdateText, useDeleteText
+
+# Files
+useGetFileItems, useCreateFile, useUpdateFile, useDeleteFile
+
+# Surveys
+useGetSurveyItems, useCreateSurvey, useUpdateSurvey, useDeleteSurvey
+useGetSurveyReport
+
+# Offline Sessions
+useGetOfflineItems, useCreateOffline, useUpdateOffline, useDeleteOffline
+```
+
+**Types:** `content.types.ts`
+- ContentGroup, ScormItem, VideoItem, TextItem, FileItem, SurveyItem, OfflineSessionItem
+
+---
+
+#### C. **ASSIGNMENTS**
+**API File:** `lms/assignments/hooks/index.ts` (96 lines)
+
+**Features:**
+- Create/Edit/Delete assignments
+- Manage submissions
+- Grade submissions with feedback
+- Score settings per assignment
+
+**API Hooks:**
+```
+useGetAssignments, useGetAssignment, useCreateAssignment
+useUpdateAssignment, useDeleteAssignment
+useGetSubmissions, useGetSubmission, useGradeSubmission
+useUpdateScoreSettings
+```
+
+**Types:** `assignments/types/index.ts`
+- Assignment, Submission, ScoreSettings
+
+---
+
+#### D. **DISCUSSIONS**
+**API File:** `lms/discussions/hooks/index.ts` (82 lines)
+
+**Features:**
+- Create discussion threads
+- Reply to discussions
+- Pin/Unpin threads
+- Delete posts
+
+**API Hooks:**
+```
+useGetDiscussions, useGetDiscussionThread, useCreateDiscussion
+useUpdateDiscussion, useDeleteDiscussion
+useCreatePost, useDeletePost
+useTogglePin
+```
+
+**Types:** `discussions/types/index.ts`
+- DiscussionThread, DiscussionPost
+
+---
+
+#### E. **RESULTS & PROGRESS**
+**API File:** `lms/results/hooks/index.ts` (99 lines)
+
+**Features:**
+- View class results
+- Track student progress
+- Content completion tracking
+- Assignment results
+- Exam results
+- Activity log
+- Complete results
+- Update transcripts
+- Send notifications
+
+**API Hooks:**
+```
+useGetClassResults, useGetStudentResult
+useGetContentProgress
+useGetStudentAssignmentResults, useGetStudentExamResults
+useGetActivityLog
+useCompleteResult, useUpdateTranscript
+useSendNotification, useAddExamAttempt
+```
+
+---
+
+#### F. **GDĐT MODULE** (Behavior & Scholarship)
+**API File:** `lms/gddt/api/gddt.api.ts` (350 lines)
+
+**Features:**
+- Class management (GDĐT)
+- Student list (GDĐT)
+- Conduct criteria management
+- Student conduct scoring
+- Import conduct scores
+- Scholarship configuration
+- Scholarship levels & sessions
+- Scholarship results
+- GDĐT sync with external systems
+- Sync history tracking
+
+**API Hooks:**
+```
+# Classes & Students
+useGetGDDTClasses, useGetGDDTStudents, useSyncGDDTClasses
+
+# Conduct Criteria
+useGetConductCriteria, useGetConductCriteriaById
+useCreateConductCriteria, useUpdateConductCriteria, useDeleteConductCriteria
+
+# Conduct Scores
+useGetConductScores, useCreateConductScore, useUpdateConductScore
+useDeleteConductScore, useImportConductScores
+
+# Scholarship
+useGetScholarshipLevels, useCreateScholarshipLevel, useUpdateScholarshipLevel
+useDeleteScholarshipLevel
+useGetScholarshipSessions, useCreateScholarshipSession, useUpdateScholarshipSession
+useDeleteScholarshipSession
+useGetScholarshipResults
+
+# Sync
+useGetSyncConfig, useUpdateSyncConfig, useTriggerSync, useGetSyncHistory
+```
+
+**Types:** `gddt/types/gddt.types.ts`
+- GDDTClass, GDDTStudent, ConductCriteria, StudentConductData
+- ScholarshipLevel, ScholarshipSession, ScholarshipResult
+
+---
+
+#### G. **STUDENT PORTAL** (`/my-classes`, `/my-assignments`, `/my-exams`)
+**API File:** `lms/student/api/student.api.ts` (353 lines)
+
+**Features:**
+- View enrolled classes
+- View class content
+- Download/view content items
+- Mark content as viewed
+- Track SCORM progress
+- Submit assignments
+- View assignment results
+- Browse exams
+- Register for exams
+- Take exam (exam room)
+- View exam results
+
+**API Hooks:**
+```
+# Classes
+useGetMyClasses, useGetMyClass, useSearchPublicClasses, useEnrollClass
+
+# Content
+useGetMyContentGroups, useGetContentItem, useMarkContentViewed
+useUpdateScormProgress
+
+# Assignments
+useGetMyAssignments, useGetMyAssignment, useSubmitAssignment
+useGetMySubmission, useDownloadSubmissionFile
+
+# Exams
+useGetMyExams, useRegisterExam, useGetExamSession
+useUpdateExamProgress, useSubmitExam, useGetExamResult
+```
+
+**Types:** `student/types/student.types.ts`
+- StudentClass, StudentContentGroup, StudentAssignment, StudentExamSession
+
+---
+
+### 3. **EXAM MODULE** (`/exam`)
+**Path:** `/app/(dashboard)/exam`
+**API Files:**
+- `exam/exams/hooks/index.ts` - Exam papers
+- `exam/question-bank/hooks/index.ts` - Questions
+- `exam/sessions/hooks/index.ts` - Exam sessions
+
+#### A. **EXAM PAPERS** (`/exams`)
+**Hooks File:** `exam/exams/hooks/index.ts` (66 lines)
+
+**Features:**
+- Create/Edit exam papers
+- Add questions to exam
+- Random structure (auto-generate exam)
+- Export exam
+- Copy exam
+- Manage exam sections
+
+**API Hooks:**
+```
+useGetExams, useGetExam, useCreateExam, useUpdateExam, useDeleteExam
+useCopyExam
+```
+
+**Types:** `exam/exams/types/index.ts`
+- ExamPaper, ExamSection, QuestionReference
+
+---
+
+#### B. **QUESTION BANK** (`/question-bank`)
+**Hooks File:** `exam/question-bank/hooks/index.ts` (99 lines)
+
+**Question Types:**
+- MCQ (Multiple Choice Questions)
+- Essay (Free text answers)
+
+**Features:**
+- Create/Edit questions by type
+- Delete questions
+- Bulk delete questions
+- Copy questions
+- Import questions (CSV/Excel)
+- Export questions
+- Categorize questions
+- Filter by difficulty, type, category
+
+**API Hooks:**
+```
+useGetQuestions, useGetQuestion
+useGetCategories
+useCreateQuestion, useUpdateQuestion, useDeleteQuestion
+useBulkDeleteQuestions
+useCopyQuestion
+useImportQuestions, useExportQuestions
+```
+
+**Types:** `exam/question-bank/types/index.ts`
+- Question, QuestionCategory, MCQOption, EssayGuideline
+
+---
+
+#### C. **EXAM SESSIONS** (`/sessions`)
+**Hooks File:** `exam/sessions/hooks/index.ts` (151 lines)
+
+**Features:**
+- Create/Manage exam sessions (kỳ thi)
+- Add exams to sessions
+- Manage students in exam sessions
+- Handle student exceptions (extra time, attempts)
+- Import students to session
+- Import session exams
+- Grade essay questions
+- View exam attempts & results
+
+**API Hooks:**
+```
+# Sessions
+useGetSessionCategories, useGetSessions, useGetSession
+useCreateSession, useUpdateSession, useDeleteSession
+
+# Session Exams
+useGetSessionExams, useCreateSessionExam, useDeleteSessionExam
+
+# Students
+useGetSessionStudents, useAddSessionStudent, useUpdateStudentException
+
+# Attempts
+useGetAttempts, useGetAttempt, useGradeEssay
+```
+
+**Types:** `exam/sessions/types/index.ts`
+- ExamSession, SessionExam, SessionStudent, ExamAttempt, StudentException
+
+---
+
+### 4. **AI ATTENDANCE MODULE** (`/ai-attendance`)
+**Path:** `/app/(dashboard)/ai-attendance`
+**Feature Prefix:** `src/features/ai-attendance`
+**API File:** `attendance.api.ts` (417 lines)
+
+**Features:**
+- **Cameras** - Register & manage cameras (Hikvision, Dahua, etc.)
+- **Devices** - Manage face recognition devices (ZKTeco, etc.)
+- **Face Profiles** - Enroll student faces, manage face data
+- **Attendance Sessions** - Track attendance sessions
+- **Attendance Records** - Individual student attendance
+- **HuES Integration** - Sync with HuES system
+- **Monitor** - Live attendance monitoring
+- **Analytics** - Attendance analytics & reports
+- **Logs** - Camera & device activity logs
+- **Pipeline Status** - View AI pipeline status
+- **Reports** - Exit reports, summary reports
+
+**Mock Data Included:**
+```
+MOCK_CAMERAS (4 cameras with status)
+MOCK_DEVICES (3 devices)
+MOCK_FACE_PROFILES (5 student profiles)
+MOCK_SESSIONS (4 attendance sessions)
+MOCK_RECORDS (4 attendance records)
+MOCK_REPORTS (4 daily reports)
+MOCK_ANALYTICS (analytics data with 30-day trend)
+```
+
+**API Hooks:**
+```
+# Cameras
+useGetCameras, useCreateCamera, useUpdateCamera, useDeleteCamera
+useTestCameraConnection
+
+# Devices
+useGetDevices, useCreateDevice, useUpdateDevice, useDeleteDevice
+
+# Face Profiles
+useGetFaceProfiles, useCreateFaceProfile, useUpdateFaceProfile
+useDeleteFaceProfile, useImportFaceProfiles
+
+# Sessions
+useGetSessions, useGetSessionDetail, useStartSession
+useEndSession, useManualOverride
+
+# Records
+useGetAttendanceRecords, useUpdateAttendanceRecord
+
+# Reports
+useGetAttendanceReport, useGetAnalytics
+
+# HuES
+useGetHuESSync, useConfigureHuES, useSyncHuES
+
+# Pipeline
+useGetPipelineStatus
+```
+
+**Types:** `ai-attendance/types/attendance.types.ts`
+- Camera, AttendanceDevice, FaceProfile, AttendanceRecord
+- AttendanceSession, AttendanceReport, AttendanceAnalytics
+
+---
+
+### 5. **LIBRARY MODULE** (`/library`)
+**Path:** `/app/(dashboard)/library`
+**Feature Prefix:** `src/features/library`
+**API File:** `library.api.ts` (611 lines - LARGEST API FILE)
+
+**Admin Features:**
+- **Catalog Management** - Add/Edit/Import books
+- **Circulation** - Borrow, return, renew books
+- **Members** - Manage library members & groups
+- **Categories** - Book categories
+- **Locations** - Library locations/shelves
+- **Borrow Rules** - Configure borrow policies
+- **Accession** - Track new book acquisitions
+- **Inventory** - Track book copies & locations
+- **Orders** - Purchase orders from suppliers
+- **Shelving** - Manage book shelving
+- **Portal Content** - News & content for library portal
+- **Reports** - Multiple reports
+
+**Report Types:**
+- Active borrowers
+- Borrow history
+- Circulation reports
+- Entry/Exit reports
+- Inventory reports
+- Locker usage
+- Member by group
+- Expiring memberships
+- Member statistics
+- Overdue borrowers
+- Top borrowers
+
+**API Hooks (50+ hooks):**
+```
+# Categories
+useGetCategories, useCreateCategory, useUpdateCategory, useDeleteCategory
+
+# Locations
+useGetLocations, useCreateLocation, useUpdateLocation, useDeleteLocation
+
+# Books/Catalog
+useGetBooks, useGetBook, useCreateBook, useUpdateBook, useDeleteBook
+useImportBooks, useGetBookCopies, useCreateBookCopy
+
+# Members
+useGetMembers, useGetMember, useCreateMember, useUpdateMember, useDeleteMember
+useGetMemberGroups, useCreateMemberGroup, useUpdateMemberGroup, useDeleteMemberGroup
+
+# Borrow Rules
+useGetBorrowRules, useUpdateBorrowRules
+
+# Circulation
+useGetBorrowRecords, useCreateBorrowRecord, useReturnBook, useRenewBook
+
+# Inventory
+useGetInventorySessions, useCreateInventorySession, useCompleteInventory
+
+# Orders
+useGetPurchaseOrders, useCreatePurchaseOrder, useUpdatePurchaseOrder
+useReviewPurchaseOrder
+
+# Reports
+useGetActiveBorrowersReport, useGetBorrowHistoryReport
+useGetCirculationReport, useGetInventoryReport, useGetLockerUsageReport
+useGetMemberReports, useGetOverdueBorrowersReport, useGetTopBorrowersReport
+
+# Portal
+useGetPortalNews, useCreatePortalNews, useUpdatePortalNews, useDeletePortalNews
+useGetPortalContent, useCreatePortalContent, useUpdatePortalContent
+useDeletePortalContent
+useGetEDocuments, useGetEDocument
+```
+
+**Types:** `library/types/library.types.ts`
+- LibraryBook, BookCopy, LibraryMember, BorrowRecord
+- LibraryCategory, LibraryLocation, BorrowRule, NewsArticle
+
+**Portal Features:**
+- Public OPAC (Online Public Access Catalog) search
+- Browse e-documents
+- News portal
+- Portal content
+
+---
+
+### 6. **DASHBOARD MODULE** (`/`)
+**Path:** `/app/(dashboard)/page.tsx`
+**Feature Prefix:** `src/features/dashboard`
+**API File:** `dashboard.api.ts` (144 lines)
+
+**Role-based Dashboards:**
+- **Admin Dashboard** - Overall stats, quick shortcuts
+- **Teacher Dashboard** - Classes, pending assignments, student issues
+- **Student Dashboard** - Enrolled classes, upcoming deadlines
+
+**Mock Data Included:**
+```
+MOCK_ADMIN_SUMMARY - students, classes, attendance, books
+MOCK_TEACHER_SUMMARY - teaching classes, students needing help, pending assignments
+MOCK_STUDENT_SUMMARY - enrolled classes, deadlines, avg score, SCORM completion
+MOCK_CHARTS - class students, attendance 7-day trend
+MOCK_ACTIVITIES - recent system activities (attendance, submission, borrow, etc.)
+```
+
+**API Hooks:**
+```
+useAdminSummary, useTeacherSummary, useStudentSummary
+useDashboardCharts, useRecentActivity
+```
+
+**Types:** `dashboard/types/dashboard.types.ts`
+- AdminSummary, TeacherSummary, StudentSummary, DashboardCharts, ActivityItem
+
+---
+
+## 📁 DIRECTORY STRUCTURE
+
+```
+src/
+├── app/
+│   ├── (auth)/
+│   │   ├── login/
+│   │   └── layout.tsx
+│   ├── (dashboard)/
+│   │   ├── admin/
+│   │   │   ├── users/
+│   │   │   │   ├── page.tsx
+│   │   │   │   ├── new/
+│   │   │   │   ├── [id]/edit/
+│   │   │   │   ├── bulk-lock/
+│   │   │   │   ├── bulk-password/
+│   │   │   │   └── import/
+│   │   │   ├── roles/
+│   │   │   ├── organization/
+│   │   │   ├── settings/
+│   │   │   │   ├── general/
+│   │   │   │   ├── email/
+│   │   │   │   └── security/
+│   │   │   ├── audit-log/
+│   │   │   └── integrations/
+│   │   ├── lms/
+│   │   │   ├── classes/
+│   │   │   ├── roles/
+│   │   │   └── users/
+│   │   ├── exam/
+│   │   │   ├── exams/
+│   │   │   │   ├── [id]/builder/
+│   │   │   │   ├── [id]/edit/
+│   │   │   │   └── new/
+│   │   │   ├── question-bank/
+│   │   │   │   ├── mcq/
+│   │   │   │   ├── essay/
+│   │   │   │   └── import/
+│   │   │   └── sessions/
+│   │   ├── ai-attendance/
+│   │   │   ├── cameras/
+│   │   │   ├── devices/
+│   │   │   ├── faces/
+│   │   │   ├── monitor/
+│   │   │   ├── analytics/
+│   │   │   ├── logs/
+│   │   │   ├── pipeline/
+│   │   │   ├── reports/
+│   │   │   ├── sessions/
+│   │   │   └── hues-sync/
+│   │   ├── library/
+│   │   │   ├── catalog/
+│   │   │   ├── circulation/
+│   │   │   ├── members/
+│   │   │   ├── inventory/
+│   │   │   ├── orders/
+│   │   │   ├── shelving/
+│   │   │   ├── settings/
+│   │   │   ├── reports/
+│   │   │   ├── portal-news/
+│   │   │   ├── portal-content/
+│   │   │   └── activity-log/
+│   │   ├── my-classes/
+│   │   ├── my-assignments/
+│   │   ├── my-exams/
+│   │   ├── gddt/
+│   │   │   ├── classes/
+│   │   │   ├── conduct-score/
+│   │   │   ├── scholarship/
+│   │   │   └── sync/
+│   │   ├── page.tsx (dashboard)
+│   │   └── layout.tsx
+│   ├── library-portal/
+│   │   ├── opac/
+│   │   ├── edocs/
+│   │   └── news/
+│   ├── api/
+│   │   ├── auth/[...nextauth]/
+│   │   └── health/
+│   ├── layout.tsx
+│   └── error.tsx
+├── components/
+│   ├── base/
+│   │   ├── app-avatar/
+│   │   ├── app-badge/
+│   │   ├── app-button/
+│   │   ├── app-input/
+│   │   ├── app-select/
+│   │   └── app-textarea/
+│   ├── composite/
+│   │   ├── confirm-dialog/
+│   │   ├── empty-state/
+│   │   ├── form-field/
+│   │   ├── page-header/
+│   │   ├── search-bar/
+│   │   ├── stat-card/
+│   │   └── user-menu/
+│   ├── layout/
+│   │   ├── app-shell/
+│   │   ├── navbar/
+│   │   └── sidebar/
+│   ├── patterns/
+│   │   ├── chart-card/
+│   │   ├── crud-page/
+│   │   ├── data-table/
+│   │   ├── import-stepper/
+│   │   └── stat-grid/
+│   ├── ui/
+│   │   ├── button.tsx
+│   │   ├── card.tsx
+│   │   ├── dialog.tsx
+│   │   ├── table.tsx
+│   │   ├── tabs.tsx
+│   │   └── [other shadcn components]
+│   └── providers.tsx
+├── features/
+│   ├── admin/
+│   │   ├── api/
+│   │   │   └── admin.api.ts (315 lines)
+│   │   ├── types/
+│   │   │   └── admin.types.ts
+│   │   └── components/
+│   │       ├── UserList.tsx
+│   │       ├── UserForm.tsx
+│   │       ├── RoleList.tsx
+│   │       ├── PermissionMatrix.tsx
+│   │       └── [other components]
+│   ├── ai-attendance/
+│   │   ├── api/
+│   │   │   └── attendance.api.ts (417 lines)
+│   │   ├── types/
+│   │   │   └── attendance.types.ts
+│   │   └── components/
+│   ├── dashboard/
+│   │   ├── api/
+│   │   │   └── dashboard.api.ts (144 lines - HAS MOCK DATA)
+│   │   ├── types/
+│   │   │   └── dashboard.types.ts
+│   │   ├── components/
+│   │   │   ├── AdminDashboard.tsx
+│   │   │   ├── TeacherDashboard.tsx
+│   │   │   ├── StudentDashboard.tsx
+│   │   │   ├── QuickShortcuts.tsx
+│   │   │   └── RecentActivity.tsx
+│   │   └── hooks/
+│   │       ├── useDashboardCharts.ts
+│   │       └── useDashboardSummary.ts
+│   ├── exam/
+│   │   ├── exams/
+│   │   │   ├── hooks/
+│   │   │   │   └── index.ts (66 lines)
+│   │   │   ├── types/
+│   │   │   │   └── index.ts
+│   │   │   └── components/
+│   │   ├── question-bank/
+│   │   │   ├── hooks/
+│   │   │   │   └── index.ts (99 lines)
+│   │   │   ├── types/
+│   │   │   │   └── index.ts
+│   │   │   └── components/
+│   │   └── sessions/
+│   │       ├── hooks/
+│   │       │   └── index.ts (151 lines)
+│   │       ├── types/
+│   │       │   └── index.ts
+│   │       └── components/
+│   ├── library/
+│   │   ├── api/
+│   │   │   └── library.api.ts (611 lines - LARGEST)
+│   │   ├── types/
+│   │   │   └── library.types.ts
+│   │   ├── components/
+│   │   │   ├── admin/
+│   │   │   └── portal/
+│   │   └── hooks/
+│   ├── lms/
+│   │   ├── classes/
+│   │   │   ├── api/
+│   │   │   │   └── class.api.ts (132 lines)
+│   │   │   ├── types/
+│   │   │   │   └── class.types.ts
+│   │   │   ├── components/
+│   │   │   └── hooks/
+│   │   ├── content/
+│   │   │   ├── api/
+│   │   │   │   └── content.api.ts (304 lines)
+│   │   │   ├── types/
+│   │   │   │   └── content.types.ts
+│   │   │   ├── components/
+│   │   │   └── hooks/
+│   │   ├── assignments/
+│   │   │   ├── hooks/
+│   │   │   │   └── index.ts (96 lines)
+│   │   │   ├── types/
+│   │   │   │   └── index.ts
+│   │   │   └── components/
+│   │   ├── discussions/
+│   │   │   ├── hooks/
+│   │   │   │   └── index.ts (82 lines)
+│   │   │   ├── types/
+│   │   │   │   └── index.ts
+│   │   │   └── components/
+│   │   ├── gddt/
+│   │   │   ├── api/
+│   │   │   │   └── gddt.api.ts (350 lines)
+│   │   │   ├── types/
+│   │   │   │   └── gddt.types.ts
+│   │   │   ├── components/
+│   │   │   └── hooks/
+│   │   ├── results/
+│   │   │   ├── hooks/
+│   │   │   │   └── index.ts (99 lines)
+│   │   │   ├── types/
+│   │   │   │   └── index.ts
+│   │   │   └── components/
+│   │   └── student/
+│   │       ├── api/
+│   │       │   └── student.api.ts (353 lines)
+│   │       ├── types/
+│   │       │   └── student.types.ts
+│   │       ├── components/
+│   │       │   └── ExamRoom.tsx, ExamTimer.tsx, etc.
+│   │       ├── hooks/
+│   │       └── stores/
+│   │           └── exam.store.ts (Zustand store)
+│   ├── auth/
+│   │   ├── components/
+│   │   │   ├── LoginForm.tsx
+│   │   │   ├── SSOButton.tsx
+│   │   │   └── AuthError.tsx
+│   │   ├── hooks/
+│   │   │   └── useAuth.ts
+│   │   └── types/
+│   │       └── auth.types.ts
+├── hooks/
+│   ├── use-debounce.ts
+│   ├── use-local-storage.ts
+│   └── use-media-query.ts
+├── lib/
+│   ├── api.ts (apiFetch function)
+│   ├── auth.ts
+│   ├── query-client.ts
+│   └── utils.ts
+├── stores/
+│   ├── auth.store.ts (Zustand - user, loading, authenticated)
+│   └── ui.store.ts (Zustand - sidebar, theme)
+└── types/
+    └── index.ts (global types)
+```
+
+---
+
+## 🔌 API ROUTES
+
+**Backend API Base:** `process.env.NEXT_PUBLIC_API_URL` (default: `http://localhost:8080`)
+
+### API Endpoint Patterns:
+```
+# Admin
+/api/v1/admin/users
+/api/v1/admin/roles
+/api/v1/admin/permissions
+/api/v1/admin/org-units
+/api/v1/admin/settings
+/api/v1/admin/audit-logs
+/api/v1/admin/integrations
+
+# LMS
+/api/lms/classes
+/api/lms/classes/{id}/content-groups
+/api/lms/classes/{id}/assignments
+/api/lms/classes/{id}/discussions
+/api/lms/classes/{id}/results
+/api/gddt/classes
+/api/gddt/conduct-criteria
+
+# Exam
+/api/exam/exams
+/api/exam/questions
+/api/exam/sessions
+/api/exam/session-categories
+
+# AI Attendance
+/api/v1/ai-attendance/cameras
+/api/v1/ai-attendance/devices
+/api/v1/ai-attendance/faces
+
+# Library
+/api/library/categories
+/api/library/locations
+/api/library/books
+/api/library/members
+/api/library/circulation
+
+# Dashboard
+/api/dashboard/admin/summary
+/api/dashboard/teacher/summary
+/api/dashboard/student/summary
+/api/dashboard/charts
+/api/dashboard/activity
+
+# Student Portal
+/api/v1/student/classes
+/api/v1/lms/classes/public
+```
+
+---
+
+## 🗃️ MOCK DATA LOCATIONS
+
+Files with embedded MOCK DATA (for development/fallback):
+1. `src/features/dashboard/api/dashboard.api.ts` - Mock admin/teacher/student summaries, charts, activities
+2. `src/features/ai-attendance/api/attendance.api.ts` - Mock cameras, devices, face profiles, sessions, records, reports
+
+These use try/catch to fallback to mock data when API is unavailable.
+
+---
+
+## 🎨 COMPONENT PATTERNS
+
+### Base Components:
+- `AppButton` - Styled button
+- `AppInput` - Form input
+- `AppSelect` - Select dropdown
+- `AppAvatar` - User avatar
+- `AppBadge` - Status badge
+- `AppTextarea` - Text area input
+
+### Composite Components:
+- `FormField` - Wrapper for form fields with label & error
+- `PageHeader` - Page title, breadcrumb, action buttons
+- `SearchBar` - Search input with filters
+- `StatCard` - Display metric with trend
+- `UserMenu` - User dropdown menu
+- `ConfirmDialog` - Confirmation dialog
+- `EmptyState` - Empty state display
+
+### Pattern Components:
+- `CrudPage` - Generic CRUD page template
+- `DataTable` - Data table with pagination, sorting
+- `ImportStepper` - Multi-step import wizard
+- `ChartCard` - Chart wrapper
+- `StatGrid` - Grid of stat cards
+
+### Layout Components:
+- `AppShell` - Main app shell (navbar, sidebar)
+- `Navbar` - Top navigation bar
+- `Sidebar` - Left navigation sidebar
+
+---
+
+## 🔐 AUTHENTICATION & AUTHORIZATION
+
+**Auth Provider:** NextAuth.js v5 beta
+**Auth Hook:** `useAuth()` from `features/auth/hooks/useAuth.ts`
+
+**Roles:**
+- `admin` - System administrator
+- `principal` - School principal
+- `teacher` - Teacher/Instructor
+- `student` - Student
+- `librarian` - Library staff
+- `staff` - Other staff
+
+**Protected Routes:**
+- `(dashboard)/*` - All dashboard routes require authentication
+- `library-portal/*` - Library portal (public/semi-public)
+- `login` - Login page (public)
+
+---
+
+## 📊 STATE MANAGEMENT
+
+### TanStack React Query (Server State):
+- Query keys organized by feature
+- Automatic cache invalidation on mutations
+- Stale time configured per hook (5-10 min typically)
+
+### Zustand Stores (Client State):
+1. **auth.store.ts** - User session, loading state
+2. **ui.store.ts** - UI state (sidebar collapse, theme)
+3. **exam.store.ts** - Exam attempt state (student portal)
+
+---
+
+## 🛠️ DEVELOPMENT SETUP
+
+```bash
+npm install
+npm run dev    # Start dev server
+npm run build  # Build for production
+npm run lint   # Run linter
+npm run type-check  # Check TypeScript
+```
+
+**Environment Variables:**
+```
+NEXT_PUBLIC_API_URL=http://localhost:8080
+NEXTAUTH_URL=http://localhost:3000
+NEXTAUTH_SECRET=<generated-secret>
+```
+
+---
+
+## 📦 KEY DEPENDENCIES
+
+- **next**: 16.1.6
+- **react**: 19.2.3
+- **@tanstack/react-query**: 5.90.21
+- **@tanstack/react-table**: 8.21.3
+- **zustand**: 5.0.11
+- **next-auth**: 5.0.0-beta.30
+- **tailwindcss**: 4
+- **react-hook-form**: 7.71.2
+- **zod**: 4.3.6 (validation)
+- **echarts**: 6.0.0 (charts)
+- **recharts**: 3.8.0 (charts)
+- **@tiptap**: 3.20.1 (rich text editor)
+- **react-pdf**: 10.4.1 (PDF viewer)
+- **react-player**: 3.4.0 (video player)
+- **xlsx**: 0.18.5 (Excel import/export)
+- **lucide-react**: 0.577.0 (icons)
+
+---
+
+## 📋 SUMMARY TABLE: MODULES NEEDING MOCKUP DATA
+
+| Module | Pages | API Hooks | Types | Mock Data Status | Priority |
+|--------|-------|-----------|-------|------------------|----------|
+| Admin | 17 | 30+ | admin.types | ⏳ Needs mock | HIGH |
+| LMS Classes | 15 | 20+ | class.types | ⏳ Needs mock | HIGH |
+| LMS Content | 20+ | 40+ | content.types | ⏳ Needs mock | HIGH |
+| LMS Assignments | 8 | 10 | assignment.types | ⏳ Needs mock | HIGH |
+| LMS Discussions | 4 | 8 | discussion.types | ⏳ Needs mock | MEDIUM |
+| LMS Results | 8 | 10 | results.types | ⏳ Needs mock | MEDIUM |
+| GDĐT | 12 | 30+ | gddt.types | ⏳ Needs mock | MEDIUM |
+| Student Portal | 15 | 20+ | student.types | ⏳ Needs mock | HIGH |
+| Exam Papers | 6 | 5 | exam.types | ⏳ Needs mock | HIGH |
+| Exam Questions | 8 | 10 | question.types | ⏳ Needs mock | HIGH |
+| Exam Sessions | 12 | 15 | session.types | ⏳ Needs mock | HIGH |
+| AI Attendance | 18 | 20+ | attendance.types | ✅ HAS MOCK | COMPLETE |
+| Library | 30+ | 50+ | library.types | ⏳ Needs mock | HIGH |
+| Dashboard | 1 | 5 | dashboard.types | ✅ HAS MOCK | COMPLETE |
+
+---
+
+## 🎯 NEXT STEPS FOR MOCKUP DATA
+
+1. **Priority 1 (HIGH):** Admin, LMS Classes, Content, Student Portal, Exams
+2. **Priority 2 (MEDIUM):** GDĐT, Discussions, Results, Library
+3. **Existing Mock Data:** AI Attendance, Dashboard
+4. **Strategy:**
+   - Create realistic mock data matching types
+   - Add fallback mock data to API functions
+   - Update hooks to return mock data on error
+   - Add toggle to use mock data in development
+

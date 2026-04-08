@@ -1,3 +1,5 @@
+"""Bộ quy tắc chuẩn hóa thông số datasheet theo từng loại sản phẩm."""
+
 from __future__ import annotations
 
 import json
@@ -7,9 +9,12 @@ from typing import Any
 
 from src.services.datasheet_relevance import normalize_for_spec_match
 
+# Version của schema chuẩn hóa để hash và dữ liệu lưu DB có thể đổi theo từng lần
+# nâng cấp bộ quy tắc.
 NORMALIZED_SPECS_VERSION = 1
 
 
+# Mỗi datasheet được chuẩn hóa theo một schema riêng cho từng nhóm sản phẩm.
 @dataclass(frozen=True)
 class NormalizedSpecFieldDefinition:
     field_name: str
@@ -39,6 +44,8 @@ class NormalizedDatasheetSpecEntry:
         return {key: value for key, value in payload.items() if value not in (None, "", False)}
 
 
+# Schema chuẩn hóa theo từng nhóm sản phẩm. Mỗi nhóm chỉ giữ các field thật sự
+# hữu ích cho việc match/relevance sau này.
 MONITOR_NORMALIZED_SPEC_FIELDS: tuple[NormalizedSpecFieldDefinition, ...] = (
     NormalizedSpecFieldDefinition(
         field_name="screen_size_inch",
@@ -316,6 +323,8 @@ NORMALIZED_SPEC_SCHEMA_BY_PRODUCT_TYPE: dict[str, tuple[NormalizedSpecFieldDefin
     "Server": SERVER_NORMALIZED_SPEC_FIELDS,
 }
 
+
+# Các pattern dùng chung để bóc tách số đo, đơn vị và các giá trị chuẩn hóa.
 _NUMBER_PATTERN = re.compile(r"\d+(?:[.,]\d+)?")
 _RESOLUTION_PATTERN = re.compile(r"(?P<width>\d{3,5})\s*[x×]\s*(?P<height>\d{3,5})", re.IGNORECASE)
 _RATIO_PATTERN = re.compile(r"\b\d{1,3}\s*:\s*\d{1,3}\b")
@@ -353,6 +362,8 @@ _TRUE_TOKENS = ("yes", "supported", "true", "touch", "touchscreen", "pcap", "mul
 _FALSE_TOKENS = ("no", "unsupported", "false", "non-touch", "non touch")
 
 
+# Các helper public này là lớp API mỏng để những service khác lấy schema,
+# kiểm tra khả năng hỗ trợ và serialize/deserialize dữ liệu chuẩn hóa.
 def get_normalized_spec_fields(product_type: str | None) -> tuple[NormalizedSpecFieldDefinition, ...]:
     normalized_type = str(product_type or "").strip()
     if not normalized_type:
@@ -419,6 +430,8 @@ def build_normalized_specs_content_hash(
     product_type: str | None,
     structured_specs: list[dict[str, str]] | None,
 ) -> str:
+    # Hash này giúp phát hiện khi nội dung chuẩn hóa đổi mà không cần so sánh
+    # từng field thủ công.
     payload = {
         "version": NORMALIZED_SPECS_VERSION,
         "product_type": str(product_type or "").strip(),
@@ -443,6 +456,7 @@ def extract_normalized_structured_specs(
     product_type: str | None,
     structured_specs: list[dict[str, str]] | None,
 ) -> list[NormalizedDatasheetSpecEntry]:
+    # Từ structured specs, chọn bộ extractor phù hợp với product_type.
     normalized_type = str(product_type or "").strip()
     entries = [item for item in (structured_specs or []) if isinstance(item, dict)]
     if not normalized_type or not entries or not supports_normalized_specs(normalized_type):
@@ -461,14 +475,17 @@ def extract_normalized_datasheet_specs(
     product_type: str | None,
     structured_specs: list[dict[str, str]] | None,
 ) -> list[NormalizedDatasheetSpecEntry]:
-    # Datasheets already arrive as structured label/value pairs, so they can
-    # use the shared structured->normalized stage directly.
+    # Datasheet đã ở dạng label/value có cấu trúc nên đi thẳng vào tầng
+    # structured -> normalized dùng chung.
     return extract_normalized_structured_specs(
         product_type=product_type,
         structured_specs=structured_specs,
     )
 
 
+# Ba hàm dưới đây là extractor chính cho từng nhóm thiết bị.
+# Mỗi hàm duyệt structured specs, chấm điểm candidate và giữ kết quả tốt nhất
+# cho từng field.
 def _extract_monitor_normalized_specs(structured_specs: list[dict[str, str]]) -> list[NormalizedDatasheetSpecEntry]:
     field_defs = {item.field_name: item for item in MONITOR_NORMALIZED_SPEC_FIELDS}
     best: dict[str, tuple[int, NormalizedDatasheetSpecEntry]] = {}
@@ -738,6 +755,7 @@ def _extract_server_normalized_specs(structured_specs: list[dict[str, str]]) -> 
 
 
 def _parse_screen_size_inch(value: str) -> str:
+    # Ưu tiên inch; nếu datasheet cho cm thì đổi sang inch để chuẩn hóa.
     compact = re.sub(r"\s+", " ", value or "").strip()
     if not compact:
         return ""
@@ -753,6 +771,7 @@ def _parse_screen_size_inch(value: str) -> str:
 
 
 def _parse_resolution(value: str) -> str:
+    # Chấp nhận cả dạng 1920 x 1080 và tên thương mại như FHD/UHD.
     compact = re.sub(r"\s+", " ", value or "").strip()
     if not compact:
         return ""
@@ -778,6 +797,7 @@ def _parse_camera_resolution(value: str) -> str:
 
 
 def _parse_numeric_value(value: str, *, unit_tokens: tuple[str, ...]) -> str:
+    # Helper chung cho các field số có đơn vị đi kèm.
     compact = normalize_for_spec_match(value)
     if not compact:
         return ""
@@ -805,6 +825,7 @@ def _parse_sensor_format(value: str) -> str:
 
 
 def _parse_lux_value(value: str) -> str:
+    # Lấy mức lux nhỏ nhất hợp lệ để ưu tiên độ nhạy sáng tốt hơn.
     numeric_values: list[float] = []
     for match in _LUX_PATTERN.finditer(value or ""):
         try:
@@ -826,6 +847,7 @@ def _parse_millimeter_value(value: str) -> str:
 
 
 def _parse_meter_value(value: str) -> str:
+    # Với khoảng IR, chọn giá trị lớn nhất vì đó là tầm hỗ trợ tối đa.
     numeric_values: list[float] = []
     for match in _METER_PATTERN.finditer(value or ""):
         try:
@@ -915,6 +937,7 @@ def _parse_cpu_model(value: str) -> str:
 
 
 def _parse_capacity_gb(value: str) -> str:
+    # Hỗ trợ cả cụm kiểu "2 x 1 TB" lẫn giá trị đơn lẻ.
     compact = re.sub(r"\s+", " ", value or "").strip()
     if not compact:
         return ""

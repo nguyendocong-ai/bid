@@ -1,0 +1,8 @@
+{
+  "id": "8",
+  "subject": "Run E2E tests: 09_thu_vien_so",
+  "description": "Write and run Playwright test script for Digital Library module, write results to 09_thu_vien_so_report.md",
+  "status": "completed",
+  "blocks": [],
+  "blockedBy": []
+}

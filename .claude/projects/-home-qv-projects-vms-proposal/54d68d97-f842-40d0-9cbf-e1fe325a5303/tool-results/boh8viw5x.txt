@@ -1,0 +1,1078 @@
+# 🔴 Approach 1: Pub/Sub Pattern — Redis Pub/Sub + Redis Streams
+
+> **Dự án:** VMS AI-Powered Surveillance System — KEFICO-HYUNDAI Factory
+> **Phạm vi:** Thiết kế kiến trúc downstream event processing sử dụng Redis Pub/Sub + Redis Streams
+> **Ngày:** 2026-03-22
+> **Môi trường:** On-premise, Ubuntu 22.04, Intel i7-13700K + RTX A4000
+
+---
+
+## 1. 🏗️ Kiến trúc tổng quan
+
+### 1.1 Sơ đồ kiến trúc
+
+```
+┌──────────────────────────────────────────────────────────────────────────────────────────┐
+│                              AI SERVER (On-Premise)                                      │
+│                                                                                          │
+│  ┌──────────────┐     ┌──────────────────────────────────────────────────────────────┐   │
+│  │  VMS Core    │     │                    REDIS 7.x                                 │   │
+│  │  (DeepStream │     │                                                              │   │
+│  │   Pipeline)  │     │  ┌─────────────┐    ┌──────────────────────────────────────┐ │   │
+│  │              │     │  │  Pub/Sub     │    │  Streams (Persistent)               │ │   │
+│  │  ┌────────┐  │     │  │  Channels   │    │                                     │ │   │
+│  │  │ Event  │──┼────▶│  │             │    │  events:persist    ──▶ DB Writer    │ │   │
+│  │  │Emitter │  │     │  │ events:live │    │  events:notify     ──▶ Notifier    │ │   │
+│  │  └────────┘  │     │  │ (fire&forget│    │  events:clip       ──▶ Clip Svc    │ │   │
+│  │              │     │  │  for WS)    │    │  events:analytics  ──▶ Analytics   │ │   │
+│  └──────────────┘     │  └──────┬──────┘    │  events:dlq        ──▶ DLQ        │ │   │
+│                       │         │           └──────────────────────────────────────┘ │   │
+│                       └─────────┼───────────────────────────────────────────────────┘   │
+│                                 │                                                        │
+│         ┌───────────────────────┼──────────────────────────────────────────┐             │
+│         │                       │                                          │             │
+│  ┌──────▼──────┐  ┌─────────────▼────────┐  ┌──────────────┐  ┌──────────▼───────────┐ │
+│  │  Dashboard  │  │  PostgreSQL Writer   │  │ Notification │  │  Video Clip         │ │
+│  │  WebSocket  │  │  Service             │  │ Service      │  │  Storage Service    │ │
+│  │  Gateway    │  │                      │  │              │  │                     │ │
+│  │             │  │  ┌────────────────┐  │  │ ┌──────────┐ │  │  ┌───────────────┐  │ │
+│  │  Pub/Sub    │  │  │ Consumer Group │  │  │ │ Consumer │ │  │  │ Consumer      │  │ │
+│  │  Subscriber │  │  │ "db_writers"   │  │  │ │ Group    │ │  │  │ Group         │  │ │
+│  │  (fire&     │  │  └───────┬────────┘  │  │ │"notifier"│ │  │  │ "clip_workers"│  │ │
+│  │   forget)   │  │          │           │  │ └────┬─────┘ │  │  └───────┬───────┘  │ │
+│  │             │  │    ┌─────▼──────┐    │  │      │       │  │          │          │ │
+│  └──────┬──────┘  │    │PostgreSQL/ │    │  │ ┌────▼─────┐ │  │   ┌──────▼──────┐   │ │
+│         │         │    │TimescaleDB │    │  │ │Dedup     │ │  │   │ ffmpeg      │   │ │
+│         │         │    │+ MinIO     │    │  │ │Filter    │ │  │   │ Clip Cut    │   │ │
+│  ┌──────▼──────┐  │    └────────────┘    │  │ └────┬─────┘ │  │   └──────┬──────┘   │ │
+│  │  Browser    │  └──────────────────────┘  │      │       │  │          │          │ │
+│  │  Clients    │                            │ ┌────▼─────┐ │  │   ┌──────▼──────┐   │ │
+│  └─────────────┘                            │ │Push/     │ │  │   │ NAS/MinIO   │   │ │
+│                                             │ │Webhook/  │ │  │   │ Storage     │   │ │
+│                                             │ │Email/    │ │  │   └─────────────┘   │ │
+│                                             │ │Alarm     │ │  └─────────────────────┘ │
+│                                             │ └──────────┘ │                          │
+│                                             └──────────────┘                          │
+└──────────────────────────────────────────────────────────────────────────────────────────┘
+```
+
+### 1.2 Chiến lược Dual-Mode: Pub/Sub + Streams
+
+Thiết kế sử dụng **hai cơ chế Redis song song**, mỗi cơ chế phục vụ một mục đích khác nhau:
+
+| Cơ chế | Mục đích | Consumer | Đặc điểm |
+|---|---|---|---|
+| **Redis Pub/Sub** (channel `events:live`) | Real-time broadcast cho Dashboard | WebSocket Gateway | Fire-and-forget, không persistence, ultra-low latency |
+| **Redis Streams** (multiple streams) | Reliable delivery cho tất cả consumer khác | DB Writer, Notifier, Clip Worker, Analytics | Persistent, consumer groups, acknowledgment, replay |
+
+> **Lý do dual-mode:** Dashboard WebSocket cần latency tối thiểu và chấp nhận mất event khi disconnect — Pub/Sub hoàn hảo cho use case này. Các consumer khác cần **at-least-once delivery** với acknowledgment — Redis Streams cung cấp đúng semantic này.
+
+### 1.3 Channel & Stream Design
+
+```
+📡 PUB/SUB CHANNELS (fire-and-forget, real-time):
+├── events:live                    → Tất cả event (Dashboard WS broadcast)
+├── events:live:fire_detected      → Chỉ fire events (cho alarm GPIO trigger)
+└── events:live:critical           → Severity >= High (cho priority notification popup)
+
+📦 STREAMS (persistent, consumer groups):
+├── events:persist                 → DB Writer consumer group
+│     └── maxlen: ~100000 (trim khi đầy, giữ ~24h event)
+├── events:notify                  → Notification consumer group
+│     └── maxlen: ~50000
+├── events:clip                    → Video clip extraction consumer group
+│     └── maxlen: ~10000
+├── events:analytics               → Analytics/reporting consumer group
+│     └── maxlen: ~200000
+└── events:dlq                     → Dead Letter Queue (failed messages)
+      └── maxlen: ~50000 (giữ 7 ngày cho manual review)
+```
+
+### 1.4 Fan-out Mechanism
+
+Event Emitter trong VMS Core thực hiện **dual-write** khi có event mới:
+
+```
+Event xảy ra trong DeepStream Pipeline
+    │
+    ├──▶ PUBLISH events:live {event_json}              ← Pub/Sub (Dashboard)
+    ├──▶ PUBLISH events:live:{event_type} {event_json} ← Pub/Sub (type-specific)
+    │
+    ├──▶ XADD events:persist * event {event_json}     ← Stream (DB)
+    ├──▶ XADD events:notify * event {event_json}      ← Stream (Notification)
+    ├──▶ XADD events:clip * event {event_json}        ← Stream (Clip)
+    └──▶ XADD events:analytics * event {event_json}   ← Stream (Analytics)
+```
+
+> **Tại sao fan-out ở publisher thay vì single stream?** Mỗi consumer có tốc độ xử lý khác nhau. Nếu dùng 1 stream duy nhất, consumer chậm nhất (Clip Worker) sẽ giữ lại tất cả message cho đến khi acknowledge — tốn bộ nhớ. Tách stream cho phép mỗi consumer trim độc lập và không ảnh hưởng lẫn nhau.
+
+> **Alternative: Single-stream + multiple consumer groups.** Có thể dùng 1 stream `events:all` với nhiều consumer groups (`db_writers`, `notifiers`, `clip_workers`...). Ưu điểm: ít data duplication. Nhược điểm: trim phải chờ consumer chậm nhất, stream length phình to. **Phù hợp khi event rate thấp (Phase 1)**; cần tách stream khi scale lên Phase 2+.
+
+---
+
+## 2. 🔧 Chi tiết thiết kế kỹ thuật
+
+### 2.1 Redis Pub/Sub vs Redis Streams — Khi nào dùng gì?
+
+| Đặc điểm | Redis Pub/Sub | Redis Streams |
+|---|---|---|
+| **Persistence** | ❌ Không — message mất khi không có subscriber | ✅ Có — lưu trên disk (AOF/RDB) |
+| **Consumer Groups** | ❌ Không | ✅ Có — `XREADGROUP`, `XACK` |
+| **Acknowledgment** | ❌ Fire-and-forget | ✅ `XACK` — biết consumer đã xử lý |
+| **Replay** | ❌ Không thể | ✅ `XRANGE` / `XREAD` từ bất kỳ ID |
+| **Backpressure** | ❌ Subscriber chậm → mất message | ✅ `XREADGROUP BLOCK` — consumer tự pull |
+| **Ordering** | ✅ Per-channel FIFO | ✅ Per-stream FIFO, ID = timestamp |
+| **Latency** | ⚡ ~0.1ms | ⚡ ~0.2-0.5ms |
+| **Use case trong VMS** | Dashboard real-time display | DB write, notification, clip, analytics |
+
+**Kết luận:** Dùng **Pub/Sub** cho luồng Dashboard (fire-and-forget, latency ưu tiên), dùng **Streams** cho mọi thứ khác (reliability ưu tiên). Hai cơ chế bổ sung cho nhau hoàn hảo.
+
+### 2.2 Event Schema Versioning
+
+Để đảm bảo backward compatibility khi thay đổi schema, mỗi event bao gồm trường `schema_version`:
+
+```json
+{
+  "schema_version": "1.0",
+  "event_id": "evt_20260320_143210_cam01_a7f3",
+  "event_type": "zone_intrusion",
+  "camera_id": "cam_01",
+  "timestamp": "2026-03-20T14:32:10.456Z",
+  "confidence": 0.94,
+  "bbox": [120, 80, 400, 600],
+  "zone_id": "restricted_area_01",
+  "object_class": "person",
+  "tracking_id": "trk_0042",
+  "snapshot_url": "/storage/events/20260320/cam01_143210.jpg",
+  "metadata": {
+    "model_version": "yolov8x-vms-1.2",
+    "inference_time_ms": 12.3,
+    "frame_number": 4521890
+  }
+}
+```
+
+**Quy tắc versioning:**
+- `1.x` — backward compatible: thêm field mới (consumers cũ bỏ qua field lạ)
+- `2.0` — breaking change: đổi structure (cần consumer migration)
+- Consumer **PHẢI** kiểm tra `schema_version` và xử lý gracefully nếu gặp version không hỗ trợ (log warning, không crash)
+
+### 2.3 Publisher Implementation (Python asyncio)
+
+```python
+import asyncio
+import json
+import uuid
+from datetime import datetime, timezone
+from typing import Any
+
+import redis.asyncio as aioredis
+
+
+class VMSEventPublisher:
+    """
+    Publisher component: nhận event từ DeepStream callback,
+    fan-out tới Redis Pub/Sub (live) + Redis Streams (persistent).
+    """
+
+    STREAM_TARGETS = [
+        "events:persist",
+        "events:notify",
+        "events:clip",
+        "events:analytics",
+    ]
+
+    STREAM_MAXLEN = {
+        "events:persist": 100_000,
+        "events:notify": 50_000,
+        "events:clip": 10_000,
+        "events:analytics": 200_000,
+    }
+
+    # Event types được coi là critical — publish thêm vào channel riêng
+    CRITICAL_TYPES = {"fire_detected", "zone_intrusion", "face_unknown"}
+
+    def __init__(self, redis_url: str = "redis://localhost:6379"):
+        self.redis: aioredis.Redis = aioredis.from_url(
+            redis_url, decode_responses=True
+        )
+        self._publish_count = 0
+
+    async def publish_event(self, event_data: dict[str, Any]) -> str:
+        """
+        Fan-out event tới tất cả channels và streams.
+        Sử dụng Redis pipeline để gửi tất cả commands trong 1 round-trip.
+        Returns: event_id
+        """
+        # 1. Enrich event
+        event_id = (
+            f"evt_{datetime.now(tz=timezone.utc).strftime('%Y%m%d_%H%M%S')}"
+            f"_{event_data['camera_id']}_{uuid.uuid4().hex[:4]}"
+        )
+        event_data["event_id"] = event_id
+        event_data["schema_version"] = "1.0"
+        event_json = json.dumps(event_data, ensure_ascii=False)
+        event_type = event_data.get("event_type", "unknown")
+
+        # 2. Pipeline — tất cả commands trong 1 network round-trip
+        async with self.redis.pipeline(transaction=False) as pipe:
+            # --- Pub/Sub channels (Dashboard real-time) ---
+            pipe.publish("events:live", event_json)
+            pipe.publish(f"events:live:{event_type}", event_json)
+            if event_type in self.CRITICAL_TYPES:
+                pipe.publish("events:live:critical", event_json)
+
+            # --- Streams (reliable delivery) ---
+            for stream in self.STREAM_TARGETS:
+                pipe.xadd(
+                    stream,
+                    {"event": event_json},
+                    maxlen=self.STREAM_MAXLEN[stream],
+                    approximate=True,
+                )
+
+            await pipe.execute()
+
+        self._publish_count += 1
+        return event_id
+
+    @property
+    def stats(self) -> dict:
+        return {"total_published": self._publish_count}
+
+    async def close(self):
+        await self.redis.aclose()
+
+
+# ─── Sử dụng trong DeepStream callback ───
+publisher = VMSEventPublisher("redis://localhost:6379")
+
+async def on_deepstream_event(raw_event: dict):
+    """Callback được gọi bởi DeepStream khi phát hiện sự kiện."""
+    event_id = await publisher.publish_event(raw_event)
+    # Metric logging (có thể push vào Prometheus)
+    print(f"[PUB] {event_id} | {raw_event['event_type']} | {raw_event['camera_id']}")
+```
+
+### 2.4 Consumer Group Design — Base Framework
+
+```python
+import asyncio
+import json
+import logging
+from abc import ABC, abstractmethod
+
+import redis.asyncio as aioredis
+
+logger = logging.getLogger(__name__)
+
+
+class BaseStreamConsumer(ABC):
+    """
+    Base class cho tất cả stream consumers.
+    Cung cấp: consumer group setup, read loop, ACK, PEL retry, DLQ routing.
+    Subclass chỉ cần implement process_event().
+    """
+
+    def __init__(
+        self,
+        redis_url: str,
+        stream: str,
+        group: str,
+        consumer_name: str,
+        max_retries: int = 5,
+        batch_size: int = 10,
+        block_ms: int = 2000,
+    ):
+        self.redis = aioredis.from_url(redis_url, decode_responses=True)
+        self.stream = stream
+        self.group = group
+        self.consumer_name = consumer_name
+        self.max_retries = max_retries
+        self.batch_size = batch_size
+        self.block_ms = block_ms
+        self._processed_count = 0
+        self._failed_count = 0
+
+    async def setup(self):
+        """Tạo consumer group nếu chưa tồn tại (idempotent)."""
+        try:
+            await self.redis.xgroup_create(
+                self.stream, self.group, id="0", mkstream=True
+            )
+            logger.info(f"Created consumer group '{self.group}' on '{self.stream}'")
+        except aioredis.ResponseError as e:
+            if "BUSYGROUP" not in str(e):
+                raise
+
+    @abstractmethod
+    async def process_event(self, event_id: str, event_data: dict) -> bool:
+        """
+        Xử lý 1 event. Return True nếu thành công, False nếu thất bại.
+        Subclass PHẢI implement method này.
+        """
+        ...
+
+    async def run(self):
+        """Main consumer loop — chạy 24/7, đọc message mới từ stream."""
+        await self.setup()
+        logger.info(f"[{self.consumer_name}] Started on {self.stream}/{self.group}")
+
+        while True:
+            try:
+                messages = await self.redis.xreadgroup(
+                    groupname=self.group,
+                    consumername=self.consumer_name,
+                    streams={self.stream: ">"},
+                    count=self.batch_size,
+                    block=self.block_ms,
+                )
+
+                if not messages:
+                    continue
+
+                for _stream_name, entries in messages:
+                    for msg_id, fields in entries:
+                        await self._handle_message(msg_id, fields)
+
+            except aioredis.ConnectionError:
+                logger.error("Redis connection lost, reconnecting in 5s...")
+                await asyncio.sleep(5)
+            except Exception:
+                logger.exception("Unexpected error in consumer loop")
+                await asyncio.sleep(1)
+
+    async def _handle_message(self, msg_id: str, fields: dict):
+        """Xử lý 1 message, ACK nếu thành công."""
+        try:
+            event_data = json.loads(fields.get("event", "{}"))
+            success = await self.process_event(msg_id, event_data)
+        except Exception:
+            logger.exception(f"Error processing message {msg_id}")
+            success = False
+
+        if success:
+            await self.redis.xack(self.stream, self.group, msg_id)
+            self._processed_count += 1
+        else:
+            self._failed_count += 1
+            # Message nằm lại trong PEL → claim_pending sẽ retry
+
+    async def claim_pending(self, idle_threshold_ms: int = 30_000):
+        """
+        Background task: claim các message đã idle quá lâu trong PEL.
+        Nếu vượt max_retries → chuyển vào DLQ.
+        """
+        while True:
+            try:
+                pending = await self.redis.xpending_range(
+                    self.stream, self.group,
+                    min="-", max="+", count=20,
+                )
+
+                for entry in pending:
+                    msg_id = entry["message_id"]
+                    delivery_count = entry["times_delivered"]
+                    idle_ms = entry["time_since_delivered"]
+
+                    if idle_ms < idle_threshold_ms:
+                        continue
+
+                    # Quá số lần retry → DLQ
+                    if delivery_count > self.max_retries:
+                        await self._send_to_dlq(msg_id, delivery_count)
+                        await self.redis.xack(self.stream, self.group, msg_id)
+                        logger.error(
+                            f"[DLQ] {msg_id} after {delivery_count} attempts "
+                            f"(stream={self.stream}, group={self.group})"
+                        )
+                        continue
+
+                    # Claim và retry
+                    claimed = await self.redis.xclaim(
+                        self.stream, self.group, self.consumer_name,
+                        min_idle_time=idle_threshold_ms,
+                        message_ids=[msg_id],
+                    )
+                    for claimed_id, fields in claimed:
+                        await self._handle_message(claimed_id, fields)
+
+            except Exception:
+                logger.exception("Error in claim_pending loop")
+
+            await asyncio.sleep(10)  # Scan PEL mỗi 10 giây
+
+    async def _send_to_dlq(self, msg_id: str, delivery_count: int):
+        """Chuyển message thất bại vào DLQ stream."""
+        messages = await self.redis.xrange(self.stream, min=msg_id, max=msg_id)
+        if messages:
+            _, fields = messages[0]
+            await self.redis.xadd(
+                "events:dlq",
+                {
+                    "original_stream": self.stream,
+                    "original_id": msg_id,
+                    "consumer_group": self.group,
+                    "consumer_name": self.consumer_name,
+                    "delivery_count": str(delivery_count),
+                    "event": fields.get("event", "{}"),
+                    "failed_at": datetime.now(tz=timezone.utc).isoformat(),
+                },
+                maxlen=50_000,
+            )
+
+    async def start(self):
+        """Khởi chạy cả consumer loop + PEL claim loop song song."""
+        await asyncio.gather(
+            self.run(),
+            self.claim_pending(),
+        )
+```
+
+### 2.5 Concrete Consumer: PostgreSQL Writer (Idempotent)
+
+```python
+from datetime import datetime, timezone
+
+
+class PostgresWriterConsumer(BaseStreamConsumer):
+    """
+    Ghi event vào PostgreSQL/TimescaleDB + lưu snapshot vào MinIO.
+    Sử dụng ON CONFLICT để đảm bảo idempotency (at-least-once safe).
+    """
+
+    def __init__(self, redis_url: str, db_pool, storage_client):
+        super().__init__(
+            redis_url=redis_url,
+            stream="events:persist",
+            group="db_writers",
+            consumer_name="db_writer_01",
+            max_retries=10,  # DB write quan trọng → retry nhiều hơn
+            batch_size=20,   # Batch lớn hơn cho throughput
+        )
+        self.db_pool = db_pool
+        self.storage = storage_client
+
+    async def process_event(self, event_id: str, event_data: dict) -> bool:
+        evt_id = event_data.get("event_id", event_id)
+
+        async with self.db_pool.acquire() as conn:
+            # Idempotent upsert — safe cho at-least-once delivery
+            await conn.execute(
+                """
+                INSERT INTO events (
+                    event_id, event_type, camera_id, detected_at,
+                    confidence, bbox, snapshot_url, raw_json,
+                    created_at
+                ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, NOW())
+                ON CONFLICT (event_id) DO NOTHING
+                """,
+                evt_id,
+                event_data["event_type"],
+                event_data["camera_id"],
+                event_data["timestamp"],
+                event_data.get("confidence"),
+                json.dumps(event_data.get("bbox")),
+                event_data.get("snapshot_url"),
+                json.dumps(event_data),
+            )
+
+        return True
+```
+
+### 2.6 Concrete Consumer: Notification Service (Dedup + Rate Limit)
+
+```python
+class NotificationConsumer(BaseStreamConsumer):
+    """
+    Xử lý notification với deduplication theo (event_type, camera_id).
+    Sử dụng Redis SET NX với TTL làm dedup window — simple & effective.
+    """
+
+    DEDUP_WINDOWS = {
+        "fire_detected": 30,       # 30s — critical, nhưng vẫn suppress burst
+        "zone_intrusion": 60,      # 60s
+        "face_unknown": 120,       # 2 phút
+        "crowd_threshold": 300,    # 5 phút
+        "line_crossing": 60,
+        "vehicle_speed": 60,
+        "loitering": 300,          # 5 phút
+        "face_recognized": 600,    # 10 phút
+    }
+
+    def __init__(self, redis_url: str, notification_router):
+        super().__init__(
+            redis_url=redis_url,
+            stream="events:notify",
+            group="notifiers",
+            consumer_name="notifier_01",
+            max_retries=5,
+        )
+        self.router = notification_router
+
+    async def process_event(self, event_id: str, event_data: dict) -> bool:
+        event_type = event_data["event_type"]
+        camera_id = event_data["camera_id"]
+        dedup_window = self.DEDUP_WINDOWS.get(event_type, 60)
+
+        # Dedup check: SET NX (chỉ set nếu key chưa tồn tại)
+        dedup_key = f"notify:dedup:{event_type}:{camera_id}"
+        is_first = await self.redis.set(dedup_key, "1", nx=True, ex=dedup_window)
+
+        if not is_first:
+            # Event bị suppress — nằm trong dedup window
+            logger.debug(f"[DEDUP] Suppressed {event_type}@{camera_id}")
+            return True  # ACK — đây là behavior đúng, không phải lỗi
+
+        # Gửi notification qua router (push, webhook, email, alarm)
+        try:
+            await self.router.dispatch(event_data)
+            logger.info(
+                f"[NOTIFY] Sent {event_type}@{camera_id} "
+                f"(confidence={event_data.get('confidence', 'N/A')})"
+            )
+            return True
+        except Exception as e:
+            # Xoá dedup key để lần retry tiếp theo sẽ gửi lại
+            await self.redis.delete(dedup_key)
+            logger.error(f"[NOTIFY] Failed to dispatch: {e}")
+            return False
+```
+
+### 2.7 Dead Letter Queue — Monitor & Replay
+
+```python
+class DLQManager:
+    """
+    Quản lý Dead Letter Queue: inspect, replay, và alerting.
+    Chạy như standalone service hoặc tích hợp vào admin dashboard.
+    """
+
+    def __init__(self, redis_url: str):
+        self.redis = aioredis.from_url(redis_url, decode_responses=True)
+
+    async def inspect(self, count: int = 20) -> list[dict]:
+        """Lấy N message gần nhất từ DLQ."""
+        entries = await self.redis.xrevrange("events:dlq", count=count)
+        return [
+            {
+                "dlq_id": entry_id,
+                "original_stream": fields["original_stream"],
+                "original_id": fields["original_id"],
+                "consumer_group": fields["consumer_group"],
+                "delivery_count": fields["delivery_count"],
+                "failed_at": fields["failed_at"],
+                "event": json.loads(fields.get("event", "{}")),
+            }
+            for entry_id, fields in entries
+        ]
+
+    async def replay_one(self, dlq_id: str, target_stream: str | None = None):
+        """
+        Replay 1 message từ DLQ về stream gốc (hoặc stream chỉ định).
+        """
+        entries = await self.redis.xrange("events:dlq", min=dlq_id, max=dlq_id)
+        if not entries:
+            raise ValueError(f"DLQ entry {dlq_id} not found")
+
+        _, fields = entries[0]
+        dest = target_stream or fields["original_stream"]
+
+        await self.redis.xadd(dest, {"event": fields["event"]})
+        logger.info(f"[DLQ-REPLAY] {dlq_id} → {dest}")
+
+    async def replay_all(self, stream_filter: str | None = None):
+        """Replay tất cả message trong DLQ (optionally lọc theo stream)."""
+        entries = await self.redis.xrange("events:dlq")
+        replayed = 0
+        for entry_id, fields in entries:
+            if stream_filter and fields["original_stream"] != stream_filter:
+                continue
+            await self.redis.xadd(
+                fields["original_stream"], {"event": fields["event"]}
+            )
+            replayed += 1
+        logger.info(f"[DLQ-REPLAY] Replayed {replayed} messages")
+        return replayed
+
+    async def get_stats(self) -> dict:
+        """Thống kê DLQ cho monitoring dashboard."""
+        length = await self.redis.xlen("events:dlq")
+        return {
+            "dlq_length": length,
+            "alert": length > 100,  # Alert nếu DLQ > 100 entries
+        }
+```
+
+### 2.8 Retry Policy — Exponential Backoff qua PEL
+
+Cơ chế retry dựa trên **Pending Entries List (PEL)** của Redis Streams:
+
+```
+┌─────────────────────────────────────────────────────────────────┐
+│                    RETRY FLOW                                    │
+│                                                                  │
+│  Message đến Consumer                                           │
+│       │                                                          │
+│       ├── process_event() → True  ──▶ XACK ──▶ ✅ Done          │
+│       │                                                          │
+│       └── process_event() → False ──▶ Nằm trong PEL             │
+│                                           │                      │
+│                              claim_pending() scan mỗi 10s       │
+│                                           │                      │
+│                              ┌────────────▼─────────────┐       │
+│                              │ idle > 30s?              │       │
+│                              │ delivery_count ≤ max?    │       │
+│                              └────────────┬─────────────┘       │
+│                                    │             │               │
+│                                   YES           NO               │
+│                                    │             │               │
+│                              XCLAIM + retry    XADD → DLQ       │
+│                                    │           + XACK            │
+│                                    ▼                             │
+│                              Lặp lại...                         │
+└─────────────────────────────────────────────────────────────────┘
+
+Retry timeline (ước tính):
+  Attempt 1:  T + 0s     (lần deliver đầu tiên)
+  Attempt 2:  T + 30s    (PEL idle threshold)
+  Attempt 3:  T + 70s    (claim cycle + processing)
+  Attempt 4:  T + 120s
+  Attempt 5:  T + 180s   → nếu vẫn fail → DLQ
+```
+
+---
+
+## 3. 📊 NFRs Analysis (Non-Functional Requirements)
+
+### 3.1 ⚡ Scalability — Từ 20 → 300+ cameras
+
+| Giai đoạn | Cameras | Event rate (avg) | Event rate (burst) | Redis RAM | Đánh giá |
+|---|---|---|---|---|---|
+| Phase 1 | 20 | ~2 evt/s | ~10 evt/s | ~200 MB | ✅ Dư sức |
+| Phase 2 | 100 | ~10 evt/s | ~50 evt/s | ~500 MB | ✅ Ổn |
+| Phase 3 | 300 | ~25 evt/s | ~125 evt/s | ~1.5 GB | ⚠️ Cần monitor |
+| Phase 4+ | 500+ | ~50 evt/s | ~250 evt/s | ~3 GB | 🔴 Xem xét Kafka |
+
+**Chiến lược scale theo từng giai đoạn:**
+
+1. **Phase 1 (20 cam):** Single Redis instance, single consumer mỗi loại. Redis xử lý ~100K ops/s dễ dàng — headroom **rất lớn** so với ~10 evt/s.
+
+2. **Phase 2 (100 cam):** Thêm workers vào consumer groups. Ví dụ: 2-3 `db_writer` instances chia nhau workload tự động nhờ consumer group. Không cần thay đổi kiến trúc.
+
+3. **Phase 3 (300 cam):** Cân nhắc stream sharding theo camera range:
+   ```
+   events:persist:shard_0  (cam_001 → cam_100)
+   events:persist:shard_1  (cam_101 → cam_200)
+   events:persist:shard_2  (cam_201 → cam_300)
+   ```
+   Mỗi shard có consumer group riêng → parallel processing.
+
+4. **Phase 4+ (500+ cam):** Evaluate migration sang **Redpanda** (Kafka-compatible, C++ implementation, thấp latency hơn Kafka). Interface abstraction (`BaseStreamConsumer`) giúp migration ít thay đổi code.
+
+### 3.2 🛡️ High Availability — Redis Sentinel
+
+```
+┌─────────────────────────────────────────────────────────┐
+│              Redis Sentinel Topology (Phase 1)           │
+│                                                          │
+│  ┌───────────┐    ┌───────────┐    ┌───────────┐        │
+│  │ Sentinel  │    │ Sentinel  │    │ Sentinel  │        │
+│  │    #1     │    │    #2     │    │    #3     │        │
+│  │ (port     │    │ (port     │    │ (port     │        │
+│  │  26379)   │    │  26380)   │    │  26381)   │        │
+│  └─────┬─────┘    └─────┬─────┘    └─────┬─────┘        │
+│        │                │                │               │
+│        └────────────────┼────────────────┘               │
+│                         │                                │
+│  ┌──────────────────────▼──────────────────────┐        │
+│  │                                              │        │
+│  │  ┌──────────────┐      ┌──────────────┐     │        │
+│  │  │ Redis Master │ ───▶ │ Redis Replica│     │        │
+│  │  │ :6379        │ sync │ :6380        │     │        │
+│  │  │ (read/write) │      │ (read-only)  │     │        │
+│  │  └──────────────┘      └──────────────┘     │        │
+│  │                                              │        │
+│  └──────────────────────────────────────────────┘        │
+└─────────────────────────────────────────────────────────┘
+```
+
+**Failover scenario chi tiết:**
+
+| Thời điểm | Sự kiện | Hành động |
+|---|---|---|
+| T+0s | Redis Master process crash | Sentinel bắt đầu detect |
+| T+5s | Sentinel quorum (2/3) xác nhận Master down | Bắt đầu failover |
+| T+6s | Sentinel promote Replica → Master mới | Write endpoint đổi |
+| T+8s | Publisher/Consumer nhận connection error | Retry loop kích hoạt |
+| T+10s | Reconnect thành công đến Master mới | Hoạt động bình thường |
+
+**Cấu hình Sentinel cho on-premise (3 processes trên cùng server):**
+
+```conf
+# /etc/redis/sentinel-1.conf
+port 26379
+sentinel monitor vms-redis 127.0.0.1 6379 2
+sentinel down-after-milliseconds vms-redis 5000
+sentinel failover-timeout vms-redis 10000
+sentinel parallel-syncs vms-redis 1
+```
+
+> **⚠️ Lưu ý Phase 1:** Chạy Master + Replica + 3 Sentinels trên **cùng 1 server** chỉ bảo vệ khi **Redis process crash**, KHÔNG bảo vệ khi **hardware failure**. Phase 2+ nên tách sang server thứ 2.
+
+### 3.3 🔄 Fault Tolerance — Consumer Recovery Matrix
+
+| Failure Scenario | Dữ liệu bị ảnh hưởng | Cơ chế recovery | Thời gian recovery |
+|---|---|---|---|
+| **Consumer crash** | Message chưa ACK | PEL → worker khác `XCLAIM` sau idle threshold | 30-60 giây |
+| **Redis Master crash** | Event trong write buffer (~1s AOF) | Sentinel failover → Replica promote | 5-15 giây |
+| **Publisher crash** | Event đang trong DeepStream buffer | VMS Core auto-restart → event mới từ frame tiếp | ~10 giây |
+| **PostgreSQL down** | Event buffered trong Stream | DB Writer retry qua PEL → DLQ nếu DB down kéo dài | Buffered trong Stream (maxlen) |
+| **Network partition** | Event tạm không gửi được | Publisher retry loop → buffer tại application level | Phụ thuộc mạng |
+| **Full server reboot** | Stream data trên disk (AOF) | Redis khởi động → restore AOF → Consumers resume | 1-3 phút |
+| **Notification API down** | Notification chưa gửi | Retry PEL → DLQ → Manual replay khi API phục hồi | Tự động + manual |
+
+**Chuỗi bảo vệ dữ liệu (Defense in Depth):**
+
+```
+Event sinh ra ──▶ Redis Stream (AOF persistent) ──▶ Consumer ACK ──▶ Database
+                         │ (nếu consumer fail)
+                  PEL (auto-retry, max N lần)
+                         │ (nếu vẫn fail)
+                  DLQ Stream (manual review)
+                         │ (nếu critical)
+                  Alert ops team qua Telegram/Slack
+```
+
+### 3.4 ⚡ Low Latency — Benchmark Numbers
+
+| Thao tác | Latency trung bình | P99 Latency | Ghi chú |
+|---|---|---|---|
+| `PUBLISH` (Pub/Sub) | **~0.05 ms** | ~0.2 ms | In-memory, no disk I/O |
+| `XADD` (Stream, AOF everysec) | **~0.15 ms** | ~0.5 ms | In-memory + async flush |
+| `XREADGROUP BLOCK` (có data) | **~0.1 ms** | ~0.3 ms | Zero-copy response |
+| Pipeline (1 PUBLISH + 4 XADD) | **~0.3 ms** | ~0.8 ms | Single round-trip |
+| End-to-end: Event → WS client | **< 3 ms** | < 10 ms | Pub/Sub → WS gateway → browser |
+| End-to-end: Event → DB commit | **< 30 ms** | < 100 ms | Stream → consumer → PostgreSQL INSERT |
+| End-to-end: Event → Push notification | **< 300 ms** | < 1000 ms | Stream → dedup → Firebase/APNs |
+
+> **So với yêu cầu (< 3 giây end-to-end):** Redis contribution < 1ms. Tổng end-to-end latency chủ yếu từ DeepStream inference (~50-200ms) và external API calls (notification). **Margin rất lớn** — ~10x headroom.
+
+### 3.5 🔒 Data Consistency — At-Least-Once + Idempotency
+
+**Delivery Guarantee:** Redis Streams với consumer groups cung cấp **at-least-once delivery**:
+- Message chỉ bị xóa khỏi PEL khi `XACK`
+- Nếu consumer crash trước `XACK` → message re-deliver cho worker khác
+- **Consequence:** consumer có thể nhận cùng message 2+ lần
+
+**Idempotency Strategy cho từng consumer:**
+
+| Consumer | Strategy | Implementation |
+|---|---|---|
+| 🗄️ DB Writer | `ON CONFLICT (event_id) DO NOTHING` | PostgreSQL UPSERT — duplicate write = no-op |
+| 🔔 Notifier | Redis `SET NX` dedup key | Chỉ notification đầu tiên trong window được gửi |
+| 📹 Clip Worker | Check file exists trước khi cắt | `os.path.exists(clip_path)` → skip nếu đã tồn tại |
+| 📊 Analytics | Idempotent counter update | `INSERT ... ON CONFLICT DO UPDATE SET count = GREATEST(count, excluded.count)` |
+
+---
+
+## 4. 🗺️ Implementation Blueprint
+
+### 4.1 Deployment Architecture (Docker Compose)
+
+```yaml
+# docker-compose.vms-downstream.yml
+version: "3.9"
+
+services:
+  # ─── Message Broker ───
+  redis:
+    image: redis:7.2-alpine
+    command: >
+      redis-server
+        --appendonly yes
+        --appendfsync everysec
+        --maxmemory 2gb
+        --maxmemory-policy noeviction
+        --save 900 1
+        --save 300 10
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    restart: always
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+  # ─── Dashboard Real-time ───
+  ws-gateway:
+    build: ./services/ws-gateway
+    depends_on:
+      redis: { condition: service_healthy }
+    ports:
+      - "8080:8080"
+    environment:
+      REDIS_URL: redis://redis:6379
+    restart: always
+
+  # ─── Database Writer (2 replicas cho load balancing) ───
+  db-writer:
+    build: ./services/db-writer
+    depends_on:
+      redis: { condition: service_healthy }
+    environment:
+      REDIS_URL: redis://redis:6379
+      DATABASE_URL: postgresql://vms:${DB_PASSWORD}@postgres:5432/vms
+    deploy:
+      replicas: 2
+    restart: always
+
+  # ─── Notification Service ───
+  notifier:
+    build: ./services/notifier
+    depends_on:
+      redis: { condition: service_healthy }
+    environment:
+      REDIS_URL: redis://redis:6379
+      FIREBASE_CREDENTIALS: /secrets/firebase.json
+      SMTP_HOST: ${SMTP_HOST}
+    volumes:
+      - ./secrets:/secrets:ro
+    restart: always
+
+  # ─── Video Clip Worker ───
+  clip-worker:
+    build: ./services/clip-worker
+    depends_on:
+      redis: { condition: service_healthy }
+    environment:
+      REDIS_URL: redis://redis:6379
+      RTSP_RELAY_URL: rtsp://mediamtx:8554
+      STORAGE_PATH: /storage/clips
+    volumes:
+      - clip_storage:/storage/clips
+    restart: always
+
+  # ─── Analytics Aggregator ───
+  analytics:
+    build: ./services/analytics
+    depends_on:
+      redis: { condition: service_healthy }
+    environment:
+      REDIS_URL: redis://redis:6379
+      TIMESCALE_URL: postgresql://vms:${DB_PASSWORD}@timescaledb:5432/vms_analytics
+    restart: always
+
+volumes:
+  redis_data:
+    driver: local
+  clip_storage:
+    driver: local
+    driver_opts:
+      type: nfs
+      o: addr=${NAS_IP},rw
+      device: ":/volume1/vms-clips"
+```
+
+### 4.2 WebSocket Gateway (Pub/Sub → Browser)
+
+```python
+import asyncio
+import json
+import logging
+from contextlib import asynccontextmanager
+
+import redis.asyncio as aioredis
+from fastapi import FastAPI, WebSocket, WebSocketDisconnect
+
+logger = logging.getLogger(__name__)
+
+
+class EventBroadcaster:
+    """Quản lý WebSocket connections và broadcast events từ Redis Pub/Sub."""
+
+    def __init__(self):
+        self.connections: dict[str, WebSocket] = {}  # client_id → ws
+
+    async def connect(self, client_id: str, ws: WebSocket):
+        await ws.accept()
+        self.connections[client_id] = ws
+        logger.info(f"[WS] Client {client_id} connected ({len(self.connections)} total)")
+
+    async def disconnect(self, client_id: str):
+        self.connections.pop(client_id, None)
+        logger.info(f"[WS] Client {client_id} disconnected ({len(self.connections)} total)")
+
+    async def broadcast(self, message: str):
+        dead = []
+        for client_id, ws in self.connections.items():
+            try:
+                await ws.send_text(message)
+            except Exception:
+                dead.append(client_id)
+        for cid in dead:
+            self.connections.pop(cid, None)
+
+
+broadcaster = EventBroadcaster()
+
+
+async def subscribe_redis_events():
+    """Background task: subscribe Redis Pub/Sub → broadcast to WS clients."""
+    r = aioredis.from_url("redis://redis:6379", decode_responses=True)
+    pubsub = r.pubsub()
+    await pubsub.subscribe("events:live")
+
+    async for msg in pubsub.listen():
+        if msg["type"] == "message":
+            await broadcaster.broadcast(msg["data"])
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    task = asyncio.create_task(subscribe_redis_events())
+    yield
+    task.cancel()
+
+
+app = FastAPI(lifespan=lifespan)
+
+
+@app.websocket("/ws/events")
+async def ws_events(ws: WebSocket, client_id: str = "anonymous"):
+    await broadcaster.connect(client_id, ws)
+    try:
+        while True:
+            _ = await ws.receive_text()  # Keepalive / client commands
+    except WebSocketDisconnect:
+        await broadcaster.disconnect(client_id)
+```
+
+### 4.3 Monitoring & Health Check Endpoints
+
+```python
+from fastapi import FastAPI
+import redis.asyncio as aioredis
+
+monitor_app = FastAPI(title="VMS Event Pipeline Monitor")
+
+
+@monitor_app.get("/health/streams")
+async def stream_health():
+    """Endpoint cho Prometheus / Grafana monitoring."""
+    r = aioredis.from_url("redis://redis:6379", decode_responses=True)
+    streams = ["events:persist", "events:notify", "events:clip",
+               "events:analytics", "events:dlq"]
+
+    report = {}
+    for stream in streams:
+        try:
+            info = await r.xinfo_stream(stream)
+            groups = await r.xinfo_groups(stream)
+            report[stream] = {
+                "length": info["length"],
+                "groups": [
+                    {
+                        "name": g["name"],
+                        "consumers": g["consumers"],
+                        "pending": g["pending"],
+                        "lag": g.get("lag", "N/A"),
+                    }
+                    for g in groups
+                ],
+            }
+        except Exception as e:
+            report[stream] = {"error": str(e)}
+
+    # Alert conditions
+    alerts = []
+    dlq_len = report.get("events:dlq", {}).get("length", 0)
+    if isinstance(dlq_len, int) and dlq_len > 50:
+        alerts.append(f"⚠️ DLQ has {dlq_len} entries — manual review needed")
+
+    for s, info in report.items():
+        if "groups" in info:
+            for g in info["groups"]:
+                if isinstance(g.get("pending"), int) and g["pending"] > 500:
+                    alerts.append(
+                        f"⚠️ {s}/{g['name']} has {g['pending']} pending messages"
+                    )
+
+    await r.aclose()
+    return {"streams": report, "alerts": alerts}
+```
+
+---
+
+## 5. ⚖️ Pros & Cons Summary
+
+### Bảng đánh giá chi tiết
+
+| Tiêu chí | Đánh giá | Chi tiết |
+|---|---|---|
+| | **✅ ƯU ĐIỂM** | |
+| 🟢 Lightweight & đơn giản | ⭐⭐⭐⭐⭐ | Single Redis instance ~50MB idle, cài đặt trong 5 phút, không cần JVM/Erlang |
+| 🟢 Ultra-low latency | ⭐⭐⭐⭐⭐ | Sub-ms Pub/Sub, < 0.5ms Streams — vượt xa yêu cầu 3s, headroom 10x |
+| 🟢 Dual-mode flexibility | ⭐⭐⭐⭐ | Pub/Sub (fire-forget cho WS) + Streams (reliable cho DB/notify) trong cùng 1 Redis |
+| 🟢 Consumer groups built-in | ⭐⭐⭐⭐ | `XREADGROUP` + `XACK` + PEL — load balancing & failure recovery miễn phí |
+| 🟢 Phù hợp on-premise | ⭐⭐⭐⭐⭐ | Không cloud dependency, chạy trên single server, thấp resource |
+| 🟢 Event replay | ⭐⭐⭐ | `XRANGE` cho phép replay — giới hạn bởi maxlen/RAM |
+| 🟢 Ops overhead cực thấp | ⭐⭐⭐⭐⭐ | `redis-server` process + Sentinel — team nào cũng vận hành được |
+| 🟢 Python ecosystem mature | ⭐⭐⭐⭐ | `redis-py` async native, battle-tested, documentation tốt |
+| 🟢 Multipurpose | ⭐⭐⭐⭐ | Redis đã dùng cho cache/session → tận dụng infra sẵn có |
+| | **❌ NHƯỢC ĐIỂM** | |
+| 🔴 RAM-bound persistence | ⭐⭐ | Stream data nằm hoàn toàn trong RAM — 300 cameras cần ~1.5-3 GB cho buffer |
+| 🔴 Không có DLQ built-in | ⭐⭐ | Phải tự implement (code ở Section 2.7) — tăng maintenance burden |
+| 🔴 Replay giới hạn | ⭐⭐ | Bị ràng buộc bởi `MAXLEN` — không replay event từ 1 tháng trước như Kafka |
+| 🟠 HA window mất data | ⭐⭐⭐ | Sentinel failover ~5-10s — event trong window đó có thể mất (chưa replicate) |
+| 🟠 Không schema registry | ⭐⭐⭐ | Schema versioning tự quản lý (Kafka có Confluent Schema Registry built-in) |
+| 🟠 Scale ceiling | ⭐⭐⭐ | Tốt cho ≤ 300 cameras; 1000+ cameras → nên dùng Kafka/Redpanda |
+| 🟠 Single-threaded core | ⭐⭐⭐ | Redis 7 vẫn single-threaded cho commands — bottleneck lý thuyết ở ~200K ops/s |
+| 🟠 Monitoring DIY | ⭐⭐⭐ | Cần tự build health check (có redis-exporter cho Prometheus nhưng basic) |
+
+### So sánh nhanh với alternatives
+
+| Tiêu chí | Redis Streams (Approach này) | RabbitMQ | Kafka / Redpanda |
+|---|---|---|---|
+| **Đề xuất cho Phase** | 1-2 (≤ 100 cam) ✅ | 1-3 (≤ 300 cam) | 3+ (300+ cam) |
+| **Setup time** | 30 phút | 2-4 giờ | 1-2 ngày |
+| **RAM tối thiểu** | 256 MB | 1 GB | 4 GB |
+| **Learning curve** | Thấp | Trung bình | Cao |
+| **DLQ** | Tự implement | Built-in ✅ | Tự implement |
+| **Message routing** | Cơ bản | Linh hoạt (exchanges) ✅ | Partition-based |
+| **Event replay** | Giới hạn (RAM) | Không | Không giới hạn ✅ |
+| **Ordering** | Per-stream FIFO | Per-queue FIFO | Per-partition |
+| **Throughput ceiling** | ~100K msg/s | ~50K msg/s | ~1M msg/s ✅ |
+| **Migration effort** | — | Trung bình | Cao |
+
+---
+
+## 📋 Checklist triển khai Phase 1
+
+- [ ] Cài đặt Redis 7.2 trên AI Server (`apt install redis-server` hoặc Docker)
+- [ ] Cấu hình persistence: `appendonly yes`, `appendfsync everysec`
+- [ ] Cấu hình memory: `maxmemory 2gb`, `maxmemory-policy noeviction`
+- [ ] Tạo streams + consumer groups (initialization script)
+- [ ] Implement `VMSEventPublisher` tích hợp vào VMS Core DeepStream callback
+- [ ] Implement `BaseStreamConsumer` framework
+- [ ] Deploy PostgreSQL Writer consumer (2 replicas trong consumer group)
+- [ ] Deploy Notification consumer + dedup logic
+- [ ] Deploy WebSocket Gateway + Pub/Sub subscriber
+- [ ] Deploy Video Clip Worker consumer
+- [ ] Cấu hình Redis Sentinel (3 sentinel processes + 1 replica)
+- [ ] Setup monitoring endpoint (`/health/streams`)
+- [ ] Tích hợp với Grafana dashboard (redis-exporter → Prometheus → Grafana)
+- [ ] **Load test**: simulate 20 cameras × 5 events/phút = 100 events/phút sustained
+- [ ] **Burst test**: simulate 500 events/phút trong 5 phút
+- [ ] **Failover test**: kill Redis Master, verify Sentinel promote + consumer recovery
+- [ ] **DLQ test**: force notification failure, verify DLQ capture + replay
+- [ ] Document runbook cho ops team (startup, shutdown, troubleshooting)
+
+---
+
+*Document version: 1.0 — 2026-03-22*
+*Previous: [00-overview-brainstorming.md](./00-overview-brainstorming.md) — Overview & Problem Analysis*
+*Next: `02-approach-mq.md` — Approach 2: Message Queue Pattern với RabbitMQ (TBD)*

@@ -1,0 +1,14 @@
+🛑 Stopping NanoBot...
+
+📡 Stopping API server...
+   ✓ Dev server stopped
+🐳 Stopping containers...
+   Removing: nanobot-persistent-agent-2-1770796512609
+nanobot-persistent-agent-2-1770796512609
+   Removing: nanobot-persistent-agent-3-1770796512616
+   Removing: nanobot-persistent-agent-1-1770796512603
+
+✅ NanoBot stopped!
+
+To start again:
+  ./start.sh

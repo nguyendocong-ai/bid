@@ -1,0 +1,8 @@
+{
+  "id": "9",
+  "subject": "Run E2E tests: 10_quan_tri_he_thong",
+  "description": "Write and run Playwright test script for System Admin module, write results to 10_quan_tri_he_thong_report.md",
+  "status": "pending",
+  "blocks": [],
+  "blockedBy": []
+}

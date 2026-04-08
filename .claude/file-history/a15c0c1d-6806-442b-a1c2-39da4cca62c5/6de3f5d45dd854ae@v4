@@ -1,0 +1,62 @@
+flowchart TB
+    CAM(["CAMERA IP / O CUNG"])
+
+    subgraph SYSRAM ["SYSTEM RAM"]
+        direction TB
+        BUF["[ Bo dem Video Nen ]
+        H.264 bitstream — ~5 MB/s"]
+
+        CVMAT["[ KHUNG HINH THO (cv::Mat) ]
+        <- keo ve tu GPU qua PCIe
+        6.22 MB — nam trong RAM vo nghia"]
+
+        TEN_CPU["[ TENSOR cho AI ]
+        copy tu cv::Mat — 6.22 MB
+        <- roi lai day len GPU"]
+    end
+
+    subgraph PCIE_ZONE ["BUS PCIe — SUP DO! Ganh ~3.72 GB/s"]
+        direction LR
+        P1["[ (1) Upload bitstream ]
+        ~5 MB/s"]
+        P2["[ (2) Download frame tho ]
+        ~1.86 GB/s"]
+        P3["[ (3) Upload tensor ]
+        ~1.86 GB/s"]
+    end
+
+    subgraph GPUVRAM ["GPU VRAM"]
+        direction TB
+        NVDEC["[ NVDEC Hardware Decode ]
+        GPU tu giai ma, CPU ranh
+        nhung frame bi keo ve RAM ngay sau"]
+
+        RAWGPU["[ KHUNG HINH THO sau decode ]
+        6.22 MB — vua giai ma xong
+        sap bi keo nguoc len RAM"]
+
+        TEN_GPU["[ TENSOR nhan lai tu CPU ]
+        6.22 MB — y het RAWGPU
+        di mot vong hoan toan vo ich"]
+
+        AI["[ GPU Cores chay AI ]
+        TensorRT / PyTorch"]
+
+        RES["[ Ket qua (Toa do, BBox) ]"]
+    end
+
+    CAM     --> |"~5 MB/s / camera"| BUF
+    BUF     --> |"gui bitstream qua PCIe"| P1
+    P1      --> NVDEC
+    NVDEC   --> RAWGPU
+    RAWGPU  --> |"keo nguoc ve RAM"| P2
+    P2      --> CVMAT
+    CVMAT   --> TEN_CPU
+    TEN_CPU --> |"day len GPU lan 2"| P3
+    P3      --> TEN_GPU
+    TEN_GPU --> AI
+    AI      --> RES
+
+    style SYSRAM    fill:#dce8f5,stroke:#555
+    style GPUVRAM   fill:#dff0e0,stroke:#555
+    style PCIE_ZONE fill:#f5dcdc,stroke:#555

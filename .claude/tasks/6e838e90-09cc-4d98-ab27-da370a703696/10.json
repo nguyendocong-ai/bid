@@ -1,0 +1,9 @@
+{
+  "id": "10",
+  "subject": "Đơn giản hóa server.js",
+  "description": "Loại bỏ AccountManager, chỉ sử dụng token từ Antigravity DB trực tiếp, xóa /health và account-related endpoints",
+  "activeForm": "Đang đơn giản hóa server",
+  "status": "pending",
+  "blocks": [],
+  "blockedBy": []
+}

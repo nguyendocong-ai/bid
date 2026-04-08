@@ -1,0 +1,112 @@
+import { auth } from '@/lib/auth'
+import { getRoleLabel, getRoleBadgeClass, ROLE_CONFIG } from '@/lib/permissions'
+import type { RoleKey } from '@/types/auth'
+
+interface ModuleCard {
+  title: string
+  subtitle: string
+  icon: string
+  bgColor: string
+  roles: RoleKey[] | 'all'
+}
+
+const MODULE_CARDS: ModuleCard[] = [
+  {
+    title: 'Bảng điều khiển',
+    subtitle: 'Đang phát triển...',
+    icon: '📊',
+    bgColor: 'bg-teal-50',
+    roles: 'all',
+  },
+  {
+    title: 'Học tập',
+    subtitle: 'Đang phát triển...',
+    icon: '📚',
+    bgColor: 'bg-blue-50',
+    roles: ['GV', 'CBQL', 'QTHT'],
+  },
+  {
+    title: 'Thi & Kiểm tra',
+    subtitle: 'Đang phát triển...',
+    icon: '📝',
+    bgColor: 'bg-indigo-50',
+    roles: ['GV', 'CBQL', 'QTHT'],
+  },
+  {
+    title: 'AI Điểm danh',
+    subtitle: 'Đang phát triển...',
+    icon: '🎥',
+    bgColor: 'bg-cyan-50',
+    roles: 'all',
+  },
+  {
+    title: 'Thư viện số',
+    subtitle: 'Đang phát triển...',
+    icon: '📖',
+    bgColor: 'bg-amber-50',
+    roles: 'all',
+  },
+  {
+    title: 'Quản trị hệ thống',
+    subtitle: 'Đang phát triển...',
+    icon: '⚙️',
+    bgColor: 'bg-slate-50',
+    roles: ['QTHT'],
+  },
+]
+
+function getVisibleCards(role: RoleKey): ModuleCard[] {
+  return MODULE_CARDS.filter((card) => {
+    if (card.roles === 'all') return true
+    return (card.roles as RoleKey[]).includes(role)
+  })
+}
+
+export default async function DashboardPage() {
+  const session = await auth()
+  // session is guaranteed by the layout guard
+  const user = session!.user
+  const role = user.role
+  const cfg = ROLE_CONFIG[role]
+  const cards = getVisibleCards(role)
+
+  return (
+    <div className="max-w-5xl mx-auto">
+      {/* Greeting */}
+      <div className="mb-8">
+        <h1 className="text-2xl font-bold text-gray-900">
+          Xin chào, {user.name}! 👋
+        </h1>
+        <div className="flex items-center gap-2 mt-2">
+          <span
+            className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium border ${getRoleBadgeClass(role)}`}
+          >
+            {getRoleLabel(role)}
+          </span>
+        </div>
+        <p className="text-gray-500 mt-2">Hệ thống quản lý trường học thông minh</p>
+      </div>
+
+      {/* Module Cards */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 mb-8">
+        {cards.map((card) => (
+          <div
+            key={card.title}
+            className={`${card.bgColor} rounded-xl border border-gray-200 p-5 hover:shadow-md transition-shadow cursor-default`}
+          >
+            <div className="flex items-center gap-3 mb-2">
+              <span className="text-2xl">{card.icon}</span>
+              <h2 className="font-semibold text-gray-800">{card.title}</h2>
+            </div>
+            <p className="text-sm text-gray-500">{card.subtitle}</p>
+          </div>
+        ))}
+      </div>
+
+      {/* Footer note */}
+      <p className="text-xs text-gray-400 text-center">
+        Phiên bản 1.0.0-beta · Năm học 2025-2026
+      </p>
+    </div>
+  )
+}

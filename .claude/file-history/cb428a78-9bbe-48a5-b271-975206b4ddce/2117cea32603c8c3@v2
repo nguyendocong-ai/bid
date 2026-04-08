@@ -1,0 +1,198 @@
+# 8. Ước tính Chi phí (Cost Estimate)
+
+> **VMS AI-Powered Surveillance System — Phase 1**
+> KEFICO-HYUNDAI Manufacturing Plant
+
+---
+
+## 8.1 Tổng quan chi phí
+
+Chi phí triển khai hệ thống VMS AI được phân thành hai nhóm chính:
+
+| Loại chi phí | Mô tả |
+|---|---|
+| **CAPEX** (Chi phí đầu tư ban đầu) | Phần cứng server mới, thiết bị mạng, phụ kiện, chi phí phát triển & triển khai |
+| **OPEX** (Chi phí vận hành hàng năm) | Điện năng, bảo trì phần mềm/phần cứng, hỗ trợ kỹ thuật |
+
+**Tỷ giá tham chiếu:** 1 USD ≈ 25.500 VND (tháng 3/2026)
+
+> 💡 **Lưu ý về chiến lược đầu tư:** Proposal này đề xuất **đầu tư server mới hoàn toàn** thay vì tận dụng phần cứng thử nghiệm hiện có. Lý do: server production cần bảo hành đầy đủ, đảm bảo SLA uptime 99.5%, và tránh rủi ro từ thiết bị không được kiểm soát vòng đời.
+
+---
+
+## 8.2 Phần cứng Server AI (Đầu tư mới hoàn toàn)
+
+### Bảng chi tiết phần cứng
+
+| # | Hạng mục | Model cụ thể | Đơn giá (VND) | SL | Thành tiền (VND) | Nguồn tham khảo |
+|---|---|---|---|---|---|---|
+| 1 | CPU | Intel Core i7-13700K (16C/24T, 5.4GHz, LGA1700) | 11.492.000 | 1 | 11.492.000 | [Newegg $450.66](https://www.newegg.com/intel-core-i7-13700k-core-i7-13th-gen/p/N82E16819118414) |
+| 2 | Mainboard | ASUS PRIME B660-PLUS D4 (LGA1700, DDR4, PCIe 4.0) | 3.825.000 | 1 | 3.825.000 | [Newegg ~$150](https://www.newegg.com/p/pl?d=asus+prime+b660-plus+d4) |
+| 3 | GPU | NVIDIA Tesla T4 16GB GDDR6 (Refurbished — data center) | 15.300.000 | 1 | 15.300.000 | [eBay $599.95 refurb](https://www.ebay.com/itm/NVIDIA-Tesla-T4-16GB-GDDR6-GPU-Accelerator-DP-N-0HCKJM-07PH29) |
+| 4 | RAM | Kingston Fury Beast 32GB DDR4 3200MHz (2×16GB) | 1.785.000 | 1 | 1.785.000 | [Amazon ~$69.97](https://www.amazon.com/s?k=Kingston+Fury+Beast+32GB+DDR4+3200MHz+2x16GB) |
+| 5 | SSD OS | Samsung 980 500GB NVMe M.2 PCIe 3.0 | 1.785.000 | 1 | 1.785.000 | [Amazon ~$69.97](https://www.amazon.com/s?k=Samsung+980+500GB+NVMe) |
+| 6 | HDD NAS | WD Red Plus 4TB 3.5" NAS (WD40EFPX, CMR, 5400RPM) | 3.570.000 | 2 | 7.140.000 | [Amazon ~$139.99/chiếc](https://www.amazon.com/s?k=WD+Red+Plus+4TB+NAS) |
+| 7 | PSU | Corsair RM750 750W 80+ Gold Full Modular | 3.315.000 | 1 | 3.315.000 | [Amazon ~$129.99](https://www.amazon.com/s?k=Corsair+RM750+80+Gold) |
+| 8 | Chassis | Supermicro CSE-825TQ 2U Rackmount (used/refurb) | 3.028.000 | 1 | 3.028.000 | [eBay ~$118.74 used](https://www.ebay.com/sch/i.html?_nkw=2U+rackmount+server+chassis+supermicro&LH_BIN=1) |
+| 9 | CPU Cooler | Noctua NH-U12S (air cooler, rack-compatible) | 1.785.000 | 1 | 1.785.000 | [Newegg ~$70](https://www.newegg.com/noctua-nh-u12s/p/N82E16835608041) |
+| 10 | Network Card | Intel I225-V 2.5GbE (nếu mainboard chưa tích hợp) | 765.000 | 1 | 765.000 | [Newegg ~$30](https://www.newegg.com/intel-i225-v/p/N82E16833106093) |
+| 11 | Network Switch | TP-Link TL-SG1024DE 24-port Gigabit Easy Smart | 3.315.000 | 1 | 3.315.000 | [Amazon ~$130](https://www.amazon.com/s?k=TP-Link+TL-SG1024DE) |
+| 12 | UPS | PROLiNK PRO1501SFCU 1500VA (hoặc APC BVX1200) | 2.929.000 | 1 | 2.929.000 | [tiki.vn — 2.929.000₫](https://tiki.vn/search?q=UPS+1500VA+prolink) |
+| 13 | Cáp mạng Cat6 | Cuộn 100m UTP Cat6 + đầu RJ45 + patch panel | 1.500.000 | 2 | 3.000.000 | Giá tham khảo thị trường VN |
+| 14 | Phụ kiện lắp đặt | Ốc vít rack, cable management, nhãn dán cổng | 800.000 | 1 | 800.000 | Trọn gói |
+| | **Tổng phần cứng** | | | | **60.264.000** | |
+
+> ⚠️ **Ghi chú về Tesla T4:** GPU này là dòng data center, không có đầu ra video, thường được mua dạng refurbished từ các trung tâm dữ liệu. Giá dao động $500–$900 USD tùy nguồn và thời điểm. Khuyến nghị đặt hàng qua reseller uy tín tại Việt Nam hoặc nhập khẩu có hóa đơn.
+
+---
+
+## 8.3 Chi phí phần mềm
+
+### License & SDK — Toàn bộ miễn phí
+
+| # | Phần mềm | License | Chi phí | Ghi chú |
+|---|---|---|---|---|
+| 1 | VMS Core (vmsx — tự phát triển) | Proprietary | 0 ₫ | Sở hữu hoàn toàn, production-ready |
+| 2 | NVIDIA DeepStream SDK 7.1 | Free (với GPU NVIDIA) | 0 ₫ | Yêu cầu GPU NVIDIA |
+| 3 | TensorRT 10.x | Free (với CUDA) | 0 ₫ | |
+| 4 | MediaMTX (RTSP server) | MIT Open Source | 0 ₫ | |
+| 5 | Ubuntu Server 22.04 LTS | Open Source | 0 ₫ | LTS support đến 2027 |
+| 6 | PostgreSQL / TimescaleDB | Open Source | 0 ₫ | |
+| 7 | Docker + Docker Compose | Apache 2.0 | 0 ₫ | |
+| 8 | Prometheus + Grafana | Apache 2.0 | 0 ₫ | |
+| | **Tổng license phần mềm** | | **0 ₫** | |
+
+### Chi phí phát triển phần mềm
+
+| # | Module | Nhân sự | Thời gian | Chi phí (VND) |
+|---|---|---|---|---|
+| 1 | AI Pipeline (DeepStream + AI models fine-tune) | 1 AI Engineer | 6 tuần | 37.500.000 |
+| 2 | VMS Business Logic (event rules, notification) | 1 Backend Dev | 6 tuần | 37.500.000 |
+| 3 | Web UI + Dashboard (Next.js, WebRTC, zone config) | 1 Frontend Dev | 4 tuần | 25.000.000 |
+| 4 | BFF API + WebSocket + Auth/RBAC | 1 Backend Dev | 3 tuần | 18.750.000 |
+| 5 | Testing, QA, tài liệu kỹ thuật | 1 QA Engineer | 2 tuần | 10.000.000 |
+| | **Tổng phát triển** | **3–4 người** | **~8 tuần** | **128.750.000** |
+
+### Bảo trì phần mềm năm 1
+
+| Hạng mục | Chi phí/năm (VND) |
+|---|---|
+| Bug fix & patch updates | 15.000.000 |
+| Nâng cấp tính năng nhỏ | 10.000.000 |
+| **Tổng bảo trì PM năm 1** | **25.000.000** |
+
+---
+
+## 8.4 Chi phí triển khai
+
+| # | Hạng mục | Đơn vị | Đơn giá (VND) | Thành tiền (VND) |
+|---|---|---|---|---|
+| 1 | Lắp đặt server & cấu hình mạng tại Kefico | 2 KTV × 3 ngày | 1.500.000/người/ngày | 9.000.000 |
+| 2 | Đi lại & công tác phí (Hà Nội ↔ nhà máy) | 2 người × 3 ngày | 500.000/người/ngày | 3.000.000 |
+| 3 | Đào tạo vận hành cho nhân viên Kefico | 1 trainer × 2 ngày | 2.000.000/ngày | 4.000.000 |
+| 4 | Tài liệu hướng dẫn sử dụng (bản in + PDF) | 1 bộ | 2.500.000 | 2.500.000 |
+| | **Tổng chi phí triển khai** | | | **18.500.000** |
+
+---
+
+## 8.5 Tổng CAPEX
+
+| Hạng mục | Chi phí (VND) |
+|---|---|
+| Phần cứng server mới | 60.264.000 |
+| Phát triển phần mềm | 128.750.000 |
+| Triển khai & đào tạo | 18.500.000 |
+| **Tổng CAPEX** | **207.514.000** |
+
+---
+
+## 8.6 Chi phí vận hành hàng năm (OPEX)
+
+### Điện năng tiêu thụ
+
+| Thiết bị | Công suất (TDP) | Thời gian | Đơn giá điện | Thành tiền/năm (VND) |
+|---|---|---|---|---|
+| GPU NVIDIA Tesla T4 | 70W | 24h × 365 ngày | 3.000 ₫/kWh | 1.839.600 |
+| CPU i7-13700K (trung bình load) | 100W | 24h × 365 ngày | 3.000 ₫/kWh | 2.628.000 |
+| RAM + SSD + HDD + quạt | ~50W | 24h × 365 ngày | 3.000 ₫/kWh | 1.314.000 |
+| Network Switch 24-port | 15W | 24h × 365 ngày | 3.000 ₫/kWh | 394.200 |
+| **Tổng điện năng/năm** | **~235W** | | | **6.175.800** |
+
+> (*) Giá điện sản xuất tham khảo: ~3.000 ₫/kWh (bậc doanh nghiệp, ước tính 2026). Thực tế tùy hợp đồng điện của nhà máy Kefico.
+
+### Tổng OPEX hàng năm
+
+| # | Hạng mục | Chi phí/năm (VND) |
+|---|---|---|
+| 1 | Điện năng | 6.175.800 |
+| 2 | Bảo trì phần mềm | 25.000.000 |
+| 3 | Bảo trì phần cứng (linh kiện dự phòng) | 5.000.000 |
+| 4 | Support contract (remote 8x5) | 12.000.000 |
+| | **Tổng OPEX/năm** | **48.175.800** |
+
+---
+
+## 8.7 Tổng hợp & Phân tích ROI
+
+### Tổng chi phí sở hữu (TCO) — 3 năm
+
+| Hạng mục | Năm 1 (VND) | Năm 2 (VND) | Năm 3 (VND) | Tổng 3 năm (VND) |
+|---|---|---|---|---|
+| CAPEX (đầu tư ban đầu) | 207.514.000 | — | — | 207.514.000 |
+| OPEX | 48.175.800 | 48.175.800 | 48.175.800 | 144.527.400 |
+| **TCO** | | | | **352.041.400** |
+
+### So sánh với chi phí nhân sự bảo vệ
+
+Nếu không triển khai AI, nhà máy cần duy trì **ít nhất 2 nhân viên bảo vệ bổ sung** để giám sát camera 24/7 hiệu quả:
+
+| Hạng mục | Chi phí (VND) |
+|---|---|
+| Lương 1 bảo vệ (gồm BHXH, phụ cấp ca đêm, khu CN) | 8.000.000 ₫/tháng |
+| Chi phí 2 bảo vệ × 12 tháng/năm | **192.000.000 ₫/năm** |
+| Chi phí 2 bảo vệ × 3 năm | **576.000.000 ₫** |
+
+### Phân tích tiết kiệm
+
+| Chỉ số | Hệ thống VMS AI | Chi phí bảo vệ thủ công |
+|---|---|---|
+| Năm 1 | 207.514.000 + 48.175.800 = **255.689.800 ₫** | 192.000.000 ₫ |
+| Năm 2 | 48.175.800 ₫ | 192.000.000 ₫ → tiết kiệm **143.824.200 ₫** |
+| Năm 3 | 48.175.800 ₫ | 192.000.000 ₫ → tiết kiệm **143.824.200 ₫** |
+| **Tổng 3 năm** | **352.041.400 ₫** | **576.000.000 ₫** |
+| **Tiết kiệm ròng 3 năm** | **223.958.600 ₫ (~39%)** | |
+
+### Payback Period (Thời gian hoàn vốn)
+
+| Chỉ số | Giá trị |
+|---|---|
+| CAPEX ban đầu | 207.514.000 ₫ |
+| Tiết kiệm ròng mỗi năm (*) | 143.824.200 ₫/năm |
+| **Payback Period** | **~17 tháng** |
+
+> (*) Tiết kiệm/năm = Chi phí 2 bảo vệ/năm (192.000.000) − OPEX VMS/năm (48.175.800) = **143.824.200 ₫**
+
+> 💡 **Kết luận:** Hệ thống VMS AI hoàn vốn trong khoảng **17 tháng**. Từ năm thứ 2 trở đi, nhà máy tiết kiệm ròng ~**144 triệu đồng/năm**. Sau 3 năm, tổng tiết kiệm đạt **~224 triệu đồng** so với phương án thuê thêm bảo vệ — đồng thời nâng cao đáng kể chất lượng giám sát và thời gian phản ứng sự cố.
+
+---
+
+## 8.8 Disclaimer & Ghi chú giá
+
+> ⚠️ **Lưu ý quan trọng về giá tham khảo:**
+>
+> | Hạng mục | Ghi chú |
+> |---|---|
+> | **Ngày kiểm tra giá** | 20/03/2026 |
+> | **Tỷ giá USD/VND** | 1 USD ≈ 25.500 VND (tham khảo) |
+> | **GPU Tesla T4** | Giá refurbished thị trường $500–$900 USD — dao động theo nguồn cung datacenter. Khuyến nghị đặt hàng trước 2–3 tuần. |
+> | **CPU i7-13700K** | Tham khảo [Newegg](https://www.newegg.com/p/N82E16819118412) ~$461. Tại VN có thể cao hơn ~10–15% do thuế nhập khẩu. |
+> | **HDD, RAM, SSD** | Giá phổ thông thị trường VN, ít biến động. |
+> | **Chi phí nhân công dev** | Ước tính theo mặt bằng lương IT Việt Nam Q1/2026 (25M VND/dev/tháng senior). |
+> | **Lương bảo vệ** | Tham khảo khu công nghiệp miền Bắc, bao gồm BHXH + phụ cấp ca đêm. |
+> | **Giá điện** | ~3.000 ₫/kWh (bậc sản xuất). Thực tế theo hợp đồng điện nhà máy Kefico. |
+>
+> **Báo giá chính thức** sẽ được cung cấp sau khi khảo sát hiện trường và xác nhận yêu cầu cụ thể. Liên hệ team kỹ thuật để được tư vấn chi tiết.
+
+---
+
+[← Quay về Mục lục](index.md) | [← Kế hoạch triển khai](06-deployment-plan.md) | [Tiếp theo → Rủi ro & Giới hạn](08-risk-limitations.md)

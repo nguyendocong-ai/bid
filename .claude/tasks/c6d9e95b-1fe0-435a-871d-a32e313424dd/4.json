@@ -1,0 +1,8 @@
+{
+  "id": "4",
+  "subject": "Fix CrudPage aria-label case sensitivity (Issue 6)",
+  "description": "Change aria-label=\"Xóa\" to aria-label=\"xóa\" and edit button to aria-label=\"chỉnh sửa\" in CrudPage index.tsx",
+  "status": "completed",
+  "blocks": [],
+  "blockedBy": []
+}

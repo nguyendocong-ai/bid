@@ -1,0 +1,14 @@
+{
+  "enabledPlugins": {
+    "dev-browser@dev-browser-marketplace": true
+  },
+  "extraKnownMarketplaces": {
+    "dev-browser-marketplace": {
+      "source": {
+        "source": "github",
+        "repo": "sawyerhood/dev-browser"
+      }
+    }
+  },
+  "skipDangerousModePermissionPrompt": true
+}

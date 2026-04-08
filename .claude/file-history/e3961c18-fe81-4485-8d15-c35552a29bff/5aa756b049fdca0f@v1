@@ -1,0 +1,527 @@
+'use client'
+
+import * as React from 'react'
+import { useRouter } from 'next/navigation'
+import { useForm, Controller } from 'react-hook-form'
+import { zodResolver } from '@hookform/resolvers/zod'
+import { z } from 'zod'
+import { Camera, CheckCircle2, XCircle, Loader2 } from 'lucide-react'
+import { toast } from 'sonner'
+
+import { PageHeader } from '@/components/composite'
+import { AppButton, AppInput, AppSelect, AppTextarea } from '@/components/base'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Slider } from '@/components/ui/slider'
+import { Label } from '@/components/ui/label'
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
+import { useCreateCamera, useTestCameraConnection } from '@/features/ai-attendance/api/ai-attendance.api'
+import type { ConnectionType, AttendanceDirection } from '@/features/ai-attendance/types/ai-attendance.types'
+
+// ─── Zod Schema ─────────────────────────────────────────────────────────────────
+
+const schema = z.discriminatedUnion('connectionType', [
+  z.object({
+    connectionType: z.literal('rtsp'),
+    name: z.string().min(1, 'Vui lòng nhập tên camera'),
+    code: z.string().min(1, 'Vui lòng nhập mã thiết bị'),
+    building: z.string().min(1, 'Vui lòng chọn tòa nhà'),
+    floor: z.string().min(1, 'Vui lòng chọn tầng'),
+    room: z.string().min(1, 'Vui lòng chọn phòng'),
+    description: z.string().optional(),
+    rtspUrl: z.string().min(1, 'Vui lòng nhập RTSP URL'),
+    username: z.string().optional(),
+    password: z.string().optional(),
+    confidenceThreshold: z.number().min(50).max(100),
+    fps: z.string(),
+    direction: z.enum(['in', 'out', 'both']),
+  }),
+  z.object({
+    connectionType: z.literal('http'),
+    name: z.string().min(1, 'Vui lòng nhập tên camera'),
+    code: z.string().min(1, 'Vui lòng nhập mã thiết bị'),
+    building: z.string().min(1, 'Vui lòng chọn tòa nhà'),
+    floor: z.string().min(1, 'Vui lòng chọn tầng'),
+    room: z.string().min(1, 'Vui lòng chọn phòng'),
+    description: z.string().optional(),
+    httpUrl: z.string().min(1, 'Vui lòng nhập HTTP URL'),
+    apiKey: z.string().optional(),
+    confidenceThreshold: z.number().min(50).max(100),
+    fps: z.string(),
+    direction: z.enum(['in', 'out', 'both']),
+  }),
+  z.object({
+    connectionType: z.literal('sdk'),
+    name: z.string().min(1, 'Vui lòng nhập tên camera'),
+    code: z.string().min(1, 'Vui lòng nhập mã thiết bị'),
+    building: z.string().min(1, 'Vui lòng chọn tòa nhà'),
+    floor: z.string().min(1, 'Vui lòng chọn tầng'),
+    room: z.string().min(1, 'Vui lòng chọn phòng'),
+    description: z.string().optional(),
+    sdkType: z.string().min(1, 'Vui lòng chọn loại SDK'),
+    host: z.string().min(1, 'Vui lòng nhập host'),
+    port: z.string(),
+    sdkUsername: z.string().min(1, 'Vui lòng nhập tên đăng nhập'),
+    sdkPassword: z.string().min(1, 'Vui lòng nhập mật khẩu'),
+    confidenceThreshold: z.number().min(50).max(100),
+    fps: z.string(),
+    direction: z.enum(['in', 'out', 'both']),
+  }),
+])
+
+type FormValues = z.infer<typeof schema>
+
+// ─── Buildings/Floors cascading mock ────────────────────────────────────────────
+
+const BUILDINGS = [
+  { value: 'toa-a', label: 'Tòa A' },
+  { value: 'toa-b', label: 'Tòa B' },
+  { value: 'toa-c', label: 'Tòa C' },
+  { value: 'toa-d', label: 'Tòa D' },
+]
+
+const FLOORS: Record<string, { value: string; label: string }[]> = {
+  'toa-a': [{ value: 'tang-1', label: 'Tầng 1' }, { value: 'tang-2', label: 'Tầng 2' }, { value: 'tang-3', label: 'Tầng 3' }],
+  'toa-b': [{ value: 'tang-1', label: 'Tầng 1' }, { value: 'tang-2', label: 'Tầng 2' }],
+  'toa-c': [{ value: 'tang-1', label: 'Tầng 1' }],
+  'toa-d': [{ value: 'tang-1', label: 'Tầng 1' }, { value: 'tang-2', label: 'Tầng 2' }],
+}
+
+const ROOMS: Record<string, { value: string; label: string }[]> = {
+  'tang-1': [{ value: 'cong-chinh', label: 'Cổng chính' }, { value: 'hanh-lang-1', label: 'Hành lang' }, { value: 'phong-101', label: 'Phòng 101' }],
+  'tang-2': [{ value: 'phong-201', label: 'Phòng 201' }, { value: 'phong-202', label: 'Phòng 202' }, { value: 'hanh-lang-2', label: 'Hành lang' }],
+  'tang-3': [{ value: 'phong-301', label: 'Phòng 301' }, { value: 'phong-302', label: 'Phòng 302' }],
+}
+
+// ─── Component ──────────────────────────────────────────────────────────────────
+
+interface CameraFormProps {
+  defaultValues?: Partial<FormValues>
+  cameraId?: string
+}
+
+export function CameraForm({ defaultValues, cameraId }: CameraFormProps) {
+  const router = useRouter()
+  const createCamera = useCreateCamera()
+  const testConnection = useTestCameraConnection()
+
+  const [testResult, setTestResult] = React.useState<{ success: boolean; message: string } | null>(null)
+
+  const form = useForm<FormValues>({
+    resolver: zodResolver(schema),
+    defaultValues: {
+      connectionType: 'rtsp',
+      name: '',
+      code: '',
+      building: '',
+      floor: '',
+      room: '',
+      description: '',
+      rtspUrl: '',
+      username: '',
+      password: '',
+      confidenceThreshold: 80,
+      fps: '10',
+      direction: 'both',
+      ...defaultValues,
+    } as FormValues,
+  })
+
+  const connectionType = form.watch('connectionType') as ConnectionType
+  const building = form.watch('building')
+  const floor = form.watch('floor')
+  const confidenceThreshold = form.watch('confidenceThreshold')
+
+  const floorOptions = building ? (FLOORS[building] ?? []) : []
+  const roomOptions = floor ? (ROOMS[floor] ?? []) : []
+
+  const handleTest = async () => {
+    setTestResult(null)
+    const values = form.getValues()
+    const result = await testConnection.mutateAsync(values as Parameters<typeof testConnection.mutateAsync>[0])
+    setTestResult(result)
+  }
+
+  const onSubmit = async (values: FormValues) => {
+    await createCamera.mutateAsync(values as Parameters<typeof createCamera.mutateAsync>[0])
+    toast.success(cameraId ? 'Đã cập nhật camera' : 'Đã thêm camera mới')
+    router.push('/ai-attendance/cameras')
+  }
+
+  return (
+    <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+      <PageHeader
+        title={cameraId ? 'Sửa camera' : 'Thêm camera mới'}
+        breadcrumbs={[
+          { label: 'AI Điểm danh', href: '/ai-attendance' },
+          { label: 'Camera', href: '/ai-attendance/cameras' },
+          { label: cameraId ? 'Sửa' : 'Thêm mới' },
+        ]}
+        actions={[
+          { label: 'Hủy', variant: 'outline', onClick: () => router.push('/ai-attendance/cameras') },
+          { label: 'Lưu', loading: createCamera.isPending },
+        ]}
+      />
+
+      {/* Basic Info */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Thông tin cơ bản</CardTitle>
+        </CardHeader>
+        <CardContent className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <Controller
+            name="name"
+            control={form.control}
+            render={({ field, fieldState }) => (
+              <AppInput label="Tên camera" required placeholder="VD: Camera Cổng chính" error={fieldState.error?.message} {...field} />
+            )}
+          />
+          <Controller
+            name="code"
+            control={form.control}
+            render={({ field, fieldState }) => (
+              <AppInput label="Mã thiết bị" required placeholder="VD: CAM-001" error={fieldState.error?.message} {...field} />
+            )}
+          />
+
+          {/* Cascading Location */}
+          <div className="md:col-span-2 grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <Controller
+              name="building"
+              control={form.control}
+              render={({ field, fieldState }) => (
+                <AppSelect
+                  label="Tòa nhà"
+                  required
+                  options={BUILDINGS}
+                  value={field.value}
+                  onChange={(val) => {
+                    field.onChange(val)
+                    form.setValue('floor', '')
+                    form.setValue('room', '')
+                  }}
+                  error={fieldState.error?.message}
+                />
+              )}
+            />
+            <Controller
+              name="floor"
+              control={form.control}
+              render={({ field, fieldState }) => (
+                <AppSelect
+                  label="Tầng"
+                  required
+                  options={floorOptions}
+                  value={field.value}
+                  onChange={(val) => {
+                    field.onChange(val)
+                    form.setValue('room', '')
+                  }}
+                  disabled={!building}
+                  placeholder={building ? 'Chọn tầng...' : 'Chọn tòa nhà trước'}
+                  error={fieldState.error?.message}
+                />
+              )}
+            />
+            <Controller
+              name="room"
+              control={form.control}
+              render={({ field, fieldState }) => (
+                <AppSelect
+                  label="Phòng / Khu vực"
+                  required
+                  options={roomOptions}
+                  value={field.value}
+                  onChange={field.onChange}
+                  disabled={!floor}
+                  placeholder={floor ? 'Chọn phòng...' : 'Chọn tầng trước'}
+                  error={fieldState.error?.message}
+                />
+              )}
+            />
+          </div>
+
+          <div className="md:col-span-2">
+            <Controller
+              name="description"
+              control={form.control}
+              render={({ field }) => (
+                <AppTextarea label="Mô tả" placeholder="Mô tả thêm về vị trí hoặc cài đặt camera..." rows={3} {...field} value={field.value ?? ''} />
+              )}
+            />
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Connection Settings */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Cài đặt kết nối</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          {/* Connection Type Tabs */}
+          <div>
+            <Label className="text-sm font-medium mb-2 block">Loại kết nối <span className="text-destructive">*</span></Label>
+            <Controller
+              name="connectionType"
+              control={form.control}
+              render={({ field }) => (
+                <div className="flex gap-1 rounded-lg bg-gray-100 p-1 w-fit">
+                  {(['rtsp', 'http', 'sdk'] as ConnectionType[]).map((type) => (
+                    <button
+                      key={type}
+                      type="button"
+                      onClick={() => {
+                        field.onChange(type)
+                        setTestResult(null)
+                      }}
+                      className={`px-4 py-2 rounded-md text-sm font-medium transition-colors cursor-pointer ${
+                        field.value === type
+                          ? 'bg-white text-gray-900 shadow-sm'
+                          : 'text-gray-500 hover:text-gray-700'
+                      }`}
+                    >
+                      {type.toUpperCase()}
+                    </button>
+                  ))}
+                </div>
+              )}
+            />
+          </div>
+
+          {/* RTSP Fields */}
+          {connectionType === 'rtsp' && (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="md:col-span-2">
+                <Controller
+                  name="rtspUrl"
+                  control={form.control}
+                  render={({ field, fieldState }) => (
+                    <AppInput label="RTSP URL" required placeholder="rtsp://192.168.1.100:554/stream" error={fieldState.error?.message} {...field} value={field.value ?? ''} />
+                  )}
+                />
+              </div>
+              <Controller
+                name="username"
+                control={form.control}
+                render={({ field }) => (
+                  <AppInput label="Tên đăng nhập" placeholder="admin" {...field} value={field.value ?? ''} />
+                )}
+              />
+              <Controller
+                name="password"
+                control={form.control}
+                render={({ field }) => (
+                  <AppInput label="Mật khẩu" type="password" placeholder="••••••••" {...field} value={field.value ?? ''} />
+                )}
+              />
+            </div>
+          )}
+
+          {/* HTTP Fields */}
+          {connectionType === 'http' && (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="md:col-span-2">
+                <Controller
+                  name="httpUrl"
+                  control={form.control}
+                  render={({ field, fieldState }) => (
+                    <AppInput label="HTTP URL" required placeholder="http://192.168.1.100:8080/video" error={fieldState.error?.message} {...field} value={field.value ?? ''} />
+                  )}
+                />
+              </div>
+              <Controller
+                name="apiKey"
+                control={form.control}
+                render={({ field }) => (
+                  <AppInput label="API Key" placeholder="Nhập API key..." {...field} value={field.value ?? ''} />
+                )}
+              />
+            </div>
+          )}
+
+          {/* SDK Fields */}
+          {connectionType === 'sdk' && (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <Controller
+                name="sdkType"
+                control={form.control}
+                render={({ field, fieldState }) => (
+                  <AppSelect
+                    label="Loại SDK"
+                    required
+                    options={[
+                      { value: 'hikvision', label: 'Hikvision' },
+                      { value: 'dahua', label: 'Dahua' },
+                      { value: 'axis', label: 'Axis' },
+                      { value: 'bosch', label: 'Bosch' },
+                    ]}
+                    value={field.value ?? ''}
+                    onChange={field.onChange}
+                    error={fieldState.error?.message}
+                  />
+                )}
+              />
+              <Controller
+                name="host"
+                control={form.control}
+                render={({ field, fieldState }) => (
+                  <AppInput label="Host / IP" required placeholder="192.168.1.100" error={fieldState.error?.message} {...field} value={field.value ?? ''} />
+                )}
+              />
+              <Controller
+                name="port"
+                control={form.control}
+                render={({ field }) => (
+                  <AppInput label="Port" type="number" placeholder="8000" {...field} value={field.value ?? '8000'} />
+                )}
+              />
+              <Controller
+                name="sdkUsername"
+                control={form.control}
+                render={({ field, fieldState }) => (
+                  <AppInput label="Tên đăng nhập" required placeholder="admin" error={fieldState.error?.message} {...field} value={field.value ?? ''} />
+                )}
+              />
+              <Controller
+                name="sdkPassword"
+                control={form.control}
+                render={({ field, fieldState }) => (
+                  <AppInput label="Mật khẩu" required type="password" placeholder="••••••••" error={fieldState.error?.message} {...field} value={field.value ?? ''} />
+                )}
+              />
+            </div>
+          )}
+
+          {/* Test Connection */}
+          <div className="pt-2">
+            <AppButton
+              type="button"
+              variant="outline"
+              className="w-full"
+              onClick={handleTest}
+              disabled={testConnection.isPending}
+              loading={testConnection.isPending}
+            >
+              {!testConnection.isPending && 'Kiểm tra kết nối'}
+            </AppButton>
+            {testResult && (
+              <div className={`flex items-center gap-2 mt-2 text-sm ${testResult.success ? 'text-green-600' : 'text-red-600'}`}>
+                {testResult.success ? (
+                  <>
+                    <CheckCircle2 className="h-4 w-4 flex-shrink-0" />
+                    <span>Kết nối thành công — đang hiển thị thumbnail...</span>
+                    {/* Mock thumbnail */}
+                    <div className="ml-2 flex h-10 w-16 flex-shrink-0 items-center justify-center rounded border bg-gray-100">
+                      <Camera className="h-4 w-4 text-gray-400" />
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <XCircle className="h-4 w-4 flex-shrink-0" />
+                    <span>Lỗi: {testResult.message}</span>
+                  </>
+                )}
+              </div>
+            )}
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Recognition Settings */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Cài đặt nhận diện</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-6">
+          {/* Confidence Threshold */}
+          <div className="space-y-2">
+            <div className="flex items-center justify-between">
+              <Label className="text-sm font-medium">Ngưỡng tin cậy (%)</Label>
+              <span className="text-sm font-mono font-semibold text-cyan-600">{confidenceThreshold}%</span>
+            </div>
+            <Controller
+              name="confidenceThreshold"
+              control={form.control}
+              render={({ field }) => (
+                <Slider
+                  min={50}
+                  max={100}
+                  step={1}
+                  value={[field.value]}
+                  onValueChange={([val]) => field.onChange(val)}
+                  className="w-full"
+                />
+              )}
+            />
+            <div className="flex justify-between text-xs text-muted-foreground">
+              <span>50%</span>
+              <span>100%</span>
+            </div>
+          </div>
+
+          {/* FPS */}
+          <Controller
+            name="fps"
+            control={form.control}
+            render={({ field }) => (
+              <AppSelect
+                label="FPS xử lý"
+                options={[
+                  { value: '1', label: '1 FPS' },
+                  { value: '5', label: '5 FPS' },
+                  { value: '10', label: '10 FPS (khuyến nghị)' },
+                  { value: '15', label: '15 FPS' },
+                  { value: '30', label: '30 FPS' },
+                ]}
+                value={field.value}
+                onChange={field.onChange}
+                className="max-w-xs"
+              />
+            )}
+          />
+
+          {/* Direction */}
+          <div className="space-y-2">
+            <Label className="text-sm font-medium">Hướng điểm danh <span className="text-destructive">*</span></Label>
+            <Controller
+              name="direction"
+              control={form.control}
+              render={({ field }) => (
+                <RadioGroup
+                  value={field.value}
+                  onValueChange={field.onChange as (val: string) => void}
+                  className="flex gap-6"
+                >
+                  {[
+                    { value: 'in', label: 'Vào' },
+                    { value: 'out', label: 'Ra' },
+                    { value: 'both', label: 'Cả hai' },
+                  ].map((opt) => (
+                    <div key={opt.value} className="flex items-center gap-2">
+                      <RadioGroupItem value={opt.value} id={`dir-${opt.value}`} className="cursor-pointer" />
+                      <Label htmlFor={`dir-${opt.value}`} className="cursor-pointer font-normal">{opt.label}</Label>
+                    </div>
+                  ))}
+                </RadioGroup>
+              )}
+            />
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Footer */}
+      <div className="flex justify-end gap-3 pb-6">
+        <AppButton type="button" variant="outline" onClick={() => router.push('/ai-attendance/cameras')}>
+          Hủy
+        </AppButton>
+        <AppButton type="submit" module="ai" loading={createCamera.isPending}>
+          {cameraId ? 'Cập nhật camera' : 'Lưu camera'}
+        </AppButton>
+      </div>
+    </form>
+  )
+}
+
+export default function NewCameraPage() {
+  return <CameraForm />
+}

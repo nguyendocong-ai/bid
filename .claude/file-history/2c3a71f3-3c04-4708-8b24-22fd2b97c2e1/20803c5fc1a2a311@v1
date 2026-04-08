@@ -1,0 +1,366 @@
+\documentclass[a4paper,fleqn]{cas-dc}
+
+\usepackage[numbers]{natbib}
+\usepackage{amsmath}
+\usepackage{graphicx}
+
+\begin{document}
+\let\WriteBookmarks\relax
+\def\floatpagepagefraction{1}
+\def\textpagefraction{.001}
+
+% Short title
+\shorttitle{Energy-Efficient Longitudinal Control for EVs}
+
+% Short author
+\shortauthors{D.H. Phuc et~al.}
+
+% Main title
+\title[mode=title]{Energy-Efficient Longitudinal Control for Electric Vehicles
+  Considering Human--Vehicle System Dynamics}
+
+% Authors
+\author[1]{Dam Hoang Phuc}
+\ead{damhoangphuc@example.com}
+
+\author[1]{Tran Trong Dat}
+\cormark[1]
+\ead{trantrongdat@example.com}
+
+\author[1]{Le Van Nghia}
+
+\author[2]{Dau Van Duc}
+
+\author[3]{Le Thanh Nhan}
+
+\cortext[cor1]{Corresponding author}
+
+\affiliation[1]{organization={Faculty of Mechanical Engineering},
+    addressline={},
+    city={},
+    country={Vietnam}}
+
+\affiliation[2]{organization={},
+    city={},
+    country={Vietnam}}
+
+\affiliation[3]{organization={},
+    city={},
+    country={Vietnam}}
+
+\begin{abstract}
+Driver behavior---particularly during acceleration---can substantially affect the
+energy consumption of battery electric vehicles (BEVs). This paper presents an
+LQR-based longitudinal pedal control strategy designed on a coupled human--vehicle
+model that explicitly includes accelerator pedal actuation dynamics and
+driver-to-actuator delay, thereby retaining driver-induced variability in a
+control-oriented formulation. A simulation model (based on the VinFast VF e34)
+combines a physics-based vehicle model with a parameterized driver model that
+captures throttle response patterns. The resulting dynamics are linearized over
+speed bands for LQR design, and the velocity-tracking weight $q_4$ is tuned by
+speed range to balance tracking performance and energy-related outcomes. Without
+explicitly adapting to individual driver profiles, the controller targets energy
+inefficiencies associated with aggressive or inconsistent throttle usage. In
+EUDC-based simulations across 121 driver-parameter cases ($K_v$/$K_l$ sweep), the
+controller reduces the dispersion of specific energy consumption from 15.9\% to
+1.3\% and achieves a maximum individual improvement of 16.7\% under a low
+velocity-perception driver setting.
+\end{abstract}
+
+\begin{keywords}
+Electric Vehicles (EVs) \sep Energy Efficiency \sep Longitudinal Control \sep
+Human--Vehicle System Dynamics \sep Driver Behavior Modeling \sep LQR Controller
+\sep Throttle Control Strategy
+\end{keywords}
+
+\maketitle
+
+%%--------------------------------------------------------------------
+\section{Introduction}
+%%--------------------------------------------------------------------
+
+The rapid expansion of BEVs has intensified the need for energy-efficiency
+improvements scalable at the vehicle level. Driver behavior is a major source of
+uncertainty, directly governing the timing and intensity of longitudinal demand.
+Aggressive driving can increase BEV energy consumption by roughly 30\% relative to
+moderate driving, and the difference in net energy between drivers on the same route
+can reach 32\% \cite{Rodriguez2020,Yan2016}. Longitudinal aggressiveness manifests
+in measurable indicators such as acceleration/braking transients
+\cite{Ekstrom2022,Huang2018}.
+
+To improve energy efficiency, a broad set of eco-driving and longitudinal control
+methodologies has been developed: MPC (up to 9.29\% consumption reduction for a
+dual-motor EV) \cite{He2022}, learning-based approaches for eco-driving
+\cite{Jayson2024}, rule-based/heuristic optimization \cite{Pan2025}, and
+lightweight LQR-based designs \cite{Han2018}. Surveys summarize savings on the
+order of 5--20\% depending on scenario and method \cite{Lot2025}.
+
+From an ADAS perspective, driver heterogeneity can be represented through
+preference-aware/parameterized driver models and data-driven identification
+\cite{Ekstrom2022,Lot2025,Phuc2018}.
+
+A key limitation remains: much of the eco-driving literature formulates control at
+higher decision layers rather than embedding human--vehicle interaction dynamics into
+the control-oriented design of the longitudinal pedal/actuation loop
+\cite{He2022,Lot2025,Luo2025}. Driver/actuation delay and response dynamics are
+material to closed-loop behavior \cite{Phuc2018,Yang2024}.
+
+The contributions of this paper are:
+\begin{itemize}
+  \item A low-complexity longitudinal pedal-control framework embedding driver
+        behavior into the control-oriented vehicle modeling process.
+  \item A coupled human--vehicle longitudinal model that explicitly represents pedal
+        actuation dynamics together with driver-to-actuator delay.
+  \item An LQR-based pedal controller with velocity-tracking weight tuned by speed
+        bands.
+  \item In EUDC simulations across 121 driver-parameter cases, dispersion in
+        specific energy consumption is reduced from 15.9\% to 1.3\%, with a maximum
+        individual improvement of 16.7\%.
+\end{itemize}
+
+%%--------------------------------------------------------------------
+\section{Human--Vehicle System Modeling}
+%%--------------------------------------------------------------------
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{figs/Fig1.pdf}
+  \caption{Architecture of the Longitudinal Dynamics Model of Electric Vehicle.}
+  \label{fig:arch}
+\end{figure}
+
+\subsection{Vehicle Longitudinal Dynamics Model}
+
+The vehicle model is based on the VinFast VF e34 BEV and covers mechanical and
+electrical subsystems: vehicle body, tire--road interaction, drivetrain, electric
+motor, and battery system. Longitudinal motion is governed by Newton's second law
+
+\begin{equation}
+  (m + m_e)\dot{v} = F_{xf} + F_{xr} - F_{hc} - F_{rf} - F_{rr} - F_{air},
+  \label{eq:newton}
+\end{equation}
+
+where $m$ is the vehicle mass, $m_e$ is the equivalent rotating mass,
+$F_{xf}/F_{xr}$ are the traction forces, $F_{hc}$ is the gradient resistance,
+$F_{rf}/F_{rr}$ are rolling resistances, and $F_{air}$ is the aerodynamic drag
+\cite{Miri2021}. Power flow is bidirectional (regenerative braking), computing
+state-of-charge (SOC) and energy usage in Wh/km \cite{Nhan2024}.
+
+\subsection{Open-Loop Model Response Analysis}
+
+Two pedal input strategies are compared: \emph{step input} (instantaneous change)
+and \emph{ramp input} (linear increase over time), as shown in Fig.~\ref{fig:pedal}.
+The vehicle is simulated accelerating from standstill to 60~km/h on dry concrete
+($\varphi = 0.8$).
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{figs/Fig2.pdf}
+  \caption{Acceleration pedal input methods: step vs.\ ramp.}
+  \label{fig:pedal}
+\end{figure}
+
+Ramp input produces smoother torque and reduces current spikes compared to step
+input, but can increase total energy consumption due to prolonged low-efficiency
+operation. For the same average acceleration, ramp10 consumes approximately 1.85
+times more energy than step70.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{figs/Fig3.pdf}
+  \caption{Relationship between average acceleration and energy consumption rate.}
+  \label{fig:accel_energy}
+\end{figure}
+
+\subsection{Integrated Human--Vehicle System Model}
+
+\subsubsection{Driver Model}
+
+The driver is modeled as a longitudinal control element with a proportional control
+law:
+
+\begin{equation}
+  P_h = K_v \cdot e_v + K_l \cdot e_l,
+  \label{eq:driver}
+\end{equation}
+
+where $K_v$ is the sensitivity to velocity error $e_v$ and $K_l$ is the sensitivity
+to distance error $e_l$ \cite{Phuc2018,Adavikottu2023}. Driver behavior profiles are
+defined by $K_v$/$K_l$ tuning:
+\begin{itemize}
+  \item \textbf{Aggressive:} High $K_v$, low $K_l$.
+  \item \textbf{Hurried:} Moderate-to-high $K_v$, low-to-moderate $K_l$.
+  \item \textbf{Steady:} Balanced $K_v$ and $K_l$.
+  \item \textbf{Cautious/Defensive:} Low $K_v$, high $K_l$.
+  \item \textbf{Eco-driving:} Low-to-moderate $K_v$, moderate $K_l$.
+\end{itemize}
+
+\subsubsection{Coupled Human--Vehicle Dynamics}
+
+The closed-loop system is formed as follows: the driver model produces throttle
+commands $P_h$ from instantaneous velocity and distance errors; the vehicle alters
+the perceived velocity and distance errors in return \cite{Nhan2024}. The
+architecture is illustrated in Fig.~\ref{fig:arch}.
+
+%%--------------------------------------------------------------------
+\section{LQR-Based Longitudinal Controller Design}
+%%--------------------------------------------------------------------
+
+\subsection{Model Linearization and State-Space Formulation}
+
+Total longitudinal resistance force is approximated by a piecewise-linear function
+over discrete velocity ranges. Motor torque dynamics are modeled as a first-order
+response to the actuator-level pedal command. The accelerator pedal channel is
+modeled as a first-order lag. The state vector is selected as:
+$\mathbf{x} = [a,\; V,\; P_h,\; \xi]^{\top}$,
+where $a$ is acceleration, $V$ is vehicle speed, $P_h$ is the actuator-level pedal
+command, and $\xi$ is the integral of velocity tracking error.
+
+The state-space form separates driver pedal intent (exogenous input $u_d$) from
+the controller-generated correction $u_c$, preserving driver-to-actuator lag and
+integral tracking structure:
+
+\begin{equation}
+  \dot{\mathbf{x}} = A\mathbf{x} + B_d u_d + B_c u_c, \quad
+  y = C\mathbf{x}.
+  \label{eq:ss}
+\end{equation}
+
+\subsection{LQR Problem Formulation}
+
+The quadratic cost function is minimized:
+
+\begin{equation}
+  J = \int_0^\infty \!\left(\mathbf{x}^{\top} Q\, \mathbf{x} + u_c^{\top} R\, u_c\right)dt,
+  \label{eq:lqr}
+\end{equation}
+
+where the weighting terms are:
+\begin{itemize}
+  \item $q_1$: penalizes acceleration to suppress aggressive transients;
+  \item $q_2$: limits excessive speed deviations;
+  \item $q_3$: moderates rapid pedal command variations;
+  \item $q_4$: penalizes the integral of velocity tracking error (offset-free
+        tracking).
+\end{itemize}
+
+The algebraic Riccati equation yields the state-feedback law
+$u_c = -K\mathbf{x}$. The controller adds a corrective action $u_c$ to the driver
+pedal intent---it does \emph{not} override the driver.
+
+\subsection{Speed-Band $q_4$ Tuning}
+
+Six LQR controllers (LQR1--LQR6) are designed with $q_4$ varying over 0.01--0.06.
+The speed-band tuning schedule is:
+\begin{itemize}
+  \item \textbf{60--80 km/h:} Higher $q_4$---prioritizes rapid acceleration and
+        tracking.
+  \item \textbf{100 km/h:} Medium $q_4$---balances acceleration with speed
+        stability.
+  \item \textbf{120 km/h:} Lower $q_4$---suppresses overshoot and excessive
+        transients.
+\end{itemize}
+
+The trade-off between the tracking metric (IAE) and energy consumption (Wh/km)
+versus $q_4$ is shown in Fig.~\ref{fig:tradeoff}.
+
+\begin{figure}[t]
+  \centering
+  % Replace with the actual figure when available
+  \includegraphics[width=\linewidth]{figs/Fig3.pdf}
+  \caption{Trade-off between tracking metric (IAE) and energy consumption
+           (Wh/km) vs.\ $q_4$ for different speed bands.}
+  \label{fig:tradeoff}
+\end{figure}
+
+%%--------------------------------------------------------------------
+\section{Simulation Scenarios and Results}
+%%--------------------------------------------------------------------
+
+\subsection{Simulation Setup}
+
+The LQR6 controller is applied to the nonlinear vehicle--driver model. The
+simulation covers an EUDC driving cycle over 0--90~km/h for 1600~s. Driver
+sensitivity parameters $K_v$ and $K_l$ are each swept from 0.005 to 0.055 in
+11 steps, yielding 121 cases ($11 \times 11$ grid). Road conditions: dry concrete
+($\varphi = 0.8$), normal driving mode.
+
+\subsection{Performance Analysis}
+
+\subsubsection{Throttle Control and Motor Performance}
+
+Fig.~\ref{fig:timehist} shows the time-history comparison of velocity, throttle,
+motor torque, motor speed, and motor efficiency for the driver setting
+$K_v = K_l = 0.005$.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{figs/Fig1.pdf}
+  \caption{Time-history comparison (velocity, throttle, motor torque, motor speed,
+           motor efficiency) for driver setting $K_v = K_l = 0.005$.}
+  \label{fig:timehist}
+\end{figure}
+
+With LQR control, the low-efficiency phase is shortened from approximately 10~s to
+5~s; throttle oscillations (peaks $>$50\%) are suppressed; speed overshoot is
+reduced; and the motor is maintained in higher-efficiency regions.
+
+\subsubsection{Velocity Tracking Performance}
+
+Without control, speed overshoot reaches up to 17~km/h (55--65~s braking
+correction). With LQR, overshoot is suppressed below 1.5~km/h.
+
+Over the 121-case grid, the LQR controller improves the tracking index by up to
+7.1$\times$ for the most unfavorable driver setting; inter-driver dispersion is
+compressed from a spread of $\approx$5.5 to a relative variation of $\approx$2\%.
+
+\subsubsection{Energy Consumption (Full 1600-Second Cycle)}
+
+Fig.~\ref{fig:energy} shows the specific energy consumption across the
+121-case ($K_v$/$K_l$) grid.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{figs/Fig2.pdf}
+  \caption{Specific energy consumption across the 121-case ($K_v$/$K_l$) grid:
+           uncontrolled (left) vs.\ LQR-controlled (right).}
+  \label{fig:energy}
+\end{figure}
+
+Key results:
+\begin{itemize}
+  \item Uncontrolled dispersion of specific energy consumption: \textbf{15.9\%}.
+  \item Controlled dispersion: \textbf{1.3\%}.
+  \item Maximum individual improvement: \textbf{16.7\%} (at $K_v = 0.005$,
+        $K_l = 0.045$).
+\end{itemize}
+
+%%--------------------------------------------------------------------
+\section{Conclusions}
+%%--------------------------------------------------------------------
+
+An LQR-based longitudinal pedal controller has been developed on a coupled
+human--vehicle model that explicitly includes accelerator pedal actuation dynamics
+and driver-to-actuator delay. The LQR6 configuration (optimized for the 60--80~km/h
+band that dominates the EUDC cycle) was evaluated over 121 driver-parameter
+combinations.
+
+Key results:
+\begin{itemize}
+  \item Specific energy consumption dispersion reduced from 15.9\% to 1.3\%.
+  \item Maximum individual improvement: 16.7\%.
+  \item Velocity-tracking disparity substantially compressed.
+  \item Cumulative resistive losses reduced by up to 32\% during transient phases.
+  \item Overshoot-induced braking events avoided.
+\end{itemize}
+
+The approach is well suited for real-time embedded implementation due to its simple
+structure and low computational demand.
+
+%%--------------------------------------------------------------------
+% Bibliography
+%%--------------------------------------------------------------------
+\bibliographystyle{model1-num-names}
+\bibliography{refs}
+
+\end{document}

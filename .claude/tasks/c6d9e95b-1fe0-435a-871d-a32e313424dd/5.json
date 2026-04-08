@@ -1,0 +1,8 @@
+{
+  "id": "5",
+  "subject": "Fix StudentList selectable and aria-label (Issues 7, 8)",
+  "description": "Change selectable from conditional to always true, and add aria-label=\"xóa học sinh\" to remove button",
+  "status": "completed",
+  "blocks": [],
+  "blockedBy": []
+}

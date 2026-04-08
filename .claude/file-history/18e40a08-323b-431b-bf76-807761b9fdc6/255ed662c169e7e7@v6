@@ -1,0 +1,291 @@
+\documentclass[a4paper,12pt]{article}
+\input{package}
+\usepackage{graphicx}
+\usepackage{tikz}
+
+\begin{document}
+\headerfontiii
+
+% Header
+\noindent
+\begin{minipage}[c]{0.78\textwidth}
+\begin{center}
+    {\Huge\textbf{Quang Nguyen Van}}\\[4pt]
+    {\small\textcolor{gray}{Senior AI Engineer / AI Solution Architect}}
+\end{center}
+\end{minipage}
+\hfill
+\begin{minipage}[c]{0.18\textwidth}
+\begin{flushright}
+\begin{tikzpicture}
+  \clip (0,0) circle (1.3cm);
+  \node at (0,0) {\includegraphics[width=2.6cm]{im.jpg}};
+\end{tikzpicture}
+\end{flushright}
+\end{minipage}
+
+
+% --- Curriculum Vitae
+\section{\textbf{Curriculum Vitae}}
+\vspace{1mm}
+\small{
+\begin{tabular}{@{} l @{\hspace{10pt}} c @{\hspace{10pt}} l @{}}
+\textbf{Address}      & : & Viet Nam \\
+\textbf{ORCID} & : & \href{https://orcid.org/0009-0006-3392-3233}{0009-0006-3392-3233} \\
+\textbf{Email}          & : & \href{mailto:vanquang.tpa@gmail.com}{vanquang.tpa@gmail.com} \\
+\textbf{Github}          & : & \href{https://github.com/quangvan99}{github.com/quangvan99} \\
+\end{tabular}
+}
+
+
+% --- Experience
+\section{\textbf{Experience}}
+\vspace{1mm}
+  \resumeSubHeadingListStart
+
+  \resumeSubheading
+      {MQ ICT SOLUTIONS [\href{https://mqsolutions.vn/}{\faIcon{globe}}]}{Vietnam}
+      {Solution Architect \& Senior AI Engineer}{Sep 2023 - Present}
+      \resumeItemListStart
+        \item Led architecture and delivery of three production systems — VMS (CV inference), AI Slide (LLM-based presentation generation), and AutoBA (BA workflow automation)
+        \item Applied Continual Learning (EWC, ERD), Active Learning, and Semi-supervised Learning to production pipelines; eliminated full retraining cycles and cut annotation cost on incremental model updates
+        \item Applied model compression techniques — Quantization-Aware Training (QAT), Post-Training Quantization (PTQ), and structured/unstructured pruning — to production CV models; reduced model size and inference latency while preserving accuracy on edge deployments
+      \resumeItemListEnd
+
+  \resumeSubheading
+      {HTSC [\href{https://htsc.vn/}{\faIcon{globe}}]}{Vietnam}
+      {Mid-level AI Engineer}{Dec 2021 - Jul 2023}
+      \resumeItemListStart
+        \item Built real-time AI systems across video surveillance (VMS), retail customer analytics (Customer Insight), and law enforcement (Video Insight) domains
+        \item Deployed and optimized AI models on edge hardware (Jetson Nano, Coral Board) via TensorRT, NCNN, and OpenVINO quantization, significantly reducing inference latency
+      \resumeItemListEnd
+
+  \resumeSubheading
+      {Research Quh-lab [\href{https://www.quh-lab.de/}{\faIcon{globe}}]}{Germany (Freelance)}
+      {Project Manager \& AI Engineer}{Nov 2021 - Jun 2022}
+      \resumeItemListStart
+        \item Sole AI engineer and project manager on an agricultural automation system for a German research lab; handled model development, hardware integration, and remote coordination with the client team
+      \resumeItemListEnd
+
+  \resumeSubheading
+      {AI VIETNAM [\href{https://aivietnam.edu.vn/}{\faIcon{globe}}]}{Vietnam (Freelance)}
+      {AI Researcher \& Teaching Assistant}{Jul 2020 - Mar 2022}
+      \resumeItemListStart
+        \item Supported AI courses (Deep Learning, Computer Vision, Python) for 50+ students per cohort; handled material preparation, tutoring, grading, and lab sessions
+      \resumeItemListEnd
+
+  \resumeSubHeadingListEnd
+
+
+% --- Project Portfolio
+\section{\textbf{Project Portfolio}}
+\vspace{1mm}
+\resumeSubHeadingListStart
+
+%% ---- MQ ICT ----
+\resumeSubheading
+    {VMS – Video Management System}{MQ ICT SOLUTIONS}
+    {Solution Architect \& Lead AI Engineer}{Sep 2023 - Present}
+    \resumeItemListStart
+      \item \textbf{Description:} VMS supporting H.264/H.265 multi-stream ingestion with concurrent AI inference; handles non-standard cameras beyond ONVIF, deployable on edge devices and both Ubuntu/Windows
+      \item \textbf{Team:} 4 AI engineers, 6 software engineers, 1 project manager, 1 AI solution architect
+      \item \textbf{My Role:} Designed overall system architecture; owned the AI inference layer and stream management subsystem
+      \item \textbf{Tech Stack:} Python, C++, CUDA, TensorRT, DeepStream, \href{https://github.com/quangvan99/qwasm}{qwasm player} (self-developed), Docker, NVIDIA Jetson
+      \item \textbf{Key Contributions:} Achieved zero-downtime config and AI model hot-swap in production; developed \href{https://github.com/quangvan99/qwasm}{qwasm player} — a WebAssembly-based player capable of decoding H.264/H.265 on legacy and low-end devices that lack native H.265 hardware support; applied PTQ (INT8/FP16), QAT, and structured pruning to compress CV models for Jetson edge deployment, reducing FLOPs and memory footprint with minimal accuracy loss; achieved \textbf{29 FPS} end-to-end throughput (detection + tracking with YOLOv8s) on NVIDIA T4 (16 GB) under concurrent multi-stream inference
+    \resumeItemListEnd
+
+\resumeSubheading
+    {AI Slide – AI-Powered Presentation Platform}{MQ ICT SOLUTIONS}
+    {Solution Architect}{Sep 2023 - Present}
+    \resumeItemListStart
+      \item \textbf{Description:} Slide creation platform driven by LLM pipelines; generates, edits, and animates presentations from natural language input
+      \item \textbf{Team:} 1 project manager (also AI engineer), 3 AI engineers, 1 product owner
+      \item \textbf{My Role:} Owned full-stack architecture from frontend to AI layer; set technical direction and integration standards across all subsystems
+      \item \textbf{Tech Stack:} Vue.js, Python, LLM APIs, custom animation engine, REST
+      \item \textbf{Key Contributions:} Delivered a slide editor with animation capability exceeding Google Slides; benchmarked generation speed and output quality on par with Gamma and PopAI
+    \resumeItemListEnd
+
+\resumeSubheading
+    {AutoBA – Automated Business Analyst Ecosystem}{MQ ICT SOLUTIONS}
+    {Solution Architect \& AI Engineer}{Sep 2023 - Present}
+    \resumeItemListStart
+      \item \textbf{Description:} Platform that automates the SRS generation workflow for Business Analysts — transforming client requirement specification documents into structured and finalized system specifications, while supporting AI-powered tools across multiple stages (diagram generation, UI design, and equipment search)
+      \item \textbf{Team:} $\sim$4 engineers (1 Architect, 1 AI Engineer, 1 Backend, 1 Frontend)
+      \item \textbf{My Role:} Designed system architecture and implemented the AI-assisted requirement analysis and documentation pipeline; researched and integrated AI-driven systems for search, diagram generation, and UI design
+      \item \textbf{Tech Stack:} Python, LLM APIs, ReactDrawio, OpenPencil, REST, PostgreSQL
+      \item \textbf{Key Contributions:} Automated requirement analysis from client specification documents; integrated tools and platforms that allow users to directly edit generated results within the system (canvas interface supporting Figma import/export and Draw.io integration for diagram editing)
+      \item \textbf{Outcome:} Shortened the client-requirement-to-SRS cycle; significantly reduced manual documentation effort through templated LLM-generated sections; improved consistency across specification documents; enabled direct in-platform editing for a more convenient and flexible user experience
+    \resumeItemListEnd
+
+%% ---- HTSC ----
+\resumeSubheading
+    {Customer Insight – Retail Analytics System}{HTSC}
+    {AI Engineer}{Dec 2021 - Jul 2023}
+    \resumeItemListStart
+      \item \textbf{Description:} Multi-camera AI analytics platform for retail; tracks customer behavior in real time, outputs demographic statistics and zone-level traffic data
+      \item \textbf{Team:} $\sim$6 engineers (2 AI, 2 Backend, 1 Frontend, 1 DevOps)
+      \item \textbf{My Role:} Developed and optimized the computer vision pipeline end-to-end, from camera ingestion to insight generation
+      \item \textbf{Tech Stack:} Python, PyTorch, OpenCV, TensorRT, ReID models, RTSP, PostgreSQL, Grafana
+      \item \textbf{Key Contributions:} Engineered multi-camera people tracking with ReID, heatmap generation, zone-based people counting, face recognition, and conversion rate analytics
+      \item \textbf{Outcome:} Data outputs (heatmaps, zone counts, conversion rates, demographics) used directly by clients for floor layout and campaign planning
+    \resumeItemListEnd
+
+\resumeSubheading
+    {Video Insight – Law Enforcement AI System}{HTSC}
+    {AI Engineer}{Dec 2021 - Jul 2023}
+    \resumeItemListStart
+      \item \textbf{Description:} Surveillance platform for law enforcement; indexes person/vehicle features from large camera networks for rapid suspect search and identification
+      \item \textbf{Team:} $\sim$5 engineers (2 AI, 2 Backend, 1 Frontend)
+      \item \textbf{My Role:} Designed and implemented person/vehicle re-identification and attribute-based search modules
+      \item \textbf{Tech Stack:} Python, PyTorch, TensorRT, OpenCV, Elasticsearch, RTSP
+      \item \textbf{Key Contributions:} Built high-speed person/vehicle ReID across large-scale camera networks; implemented rapid target search by attribute (clothing, age, gender); developed precise object identification to accelerate forensic workflows
+      \item \textbf{Outcome:} Attribute-based queries (clothing, age, gender, vehicle type) across distributed camera nodes replaced manual footage review, cutting search time from hours to minutes
+    \resumeItemListEnd
+
+%% ---- Quh-lab ----
+\resumeSubheading
+    {Automated Pig Care System}{Research Quh-lab, Germany}
+    {Project Manager \& AI Engineer}{Nov 2021 - Jun 2022}
+    \resumeItemListStart
+      \item \textbf{Description:} End-to-end AI system for automated pig health monitoring and meat quality assessment on distributed farm hardware, developed for a German agricultural research lab
+      \item \textbf{Team:} 4 members (1 project manager (also AI engineer), 1 AI engineer, 1 Hardware Engineer, 1 Domain Expert)
+      \item \textbf{My Role:} Sole AI engineer and project manager; handled model development, system integration, and remote coordination with the German team
+      \item \textbf{Tech Stack:} Python, YOLOv5, PyTorch, WebSocket, P2P networking, Raspberry Pi / edge cameras
+      \item \textbf{Key Contributions:} Trained YOLOv5-based detection and segmentation models for health/posture/feeding monitoring; architected WebSocket + P2P communication for real-time multi-device synchronization; designed segmentation pipeline for meat quality and body condition scoring
+      \item \textbf{Outcome:} Reduced manual inspection time by an estimated 60\% while improving health classification consistency; delivered full system within project timeline across Vietnamese–German collaboration
+    \resumeItemListEnd
+
+\resumeSubHeadingListEnd
+
+
+% --- Research Interest
+\section{\textbf{Research Interest}}
+\vspace{1mm}
+\small{
+\begin{tabular}{@{} l @{\hspace{10pt}} c @{\hspace{10pt}} l @{}}
+\textbf{Computer Science}    & : & Computer Vision $\cdot$ Machine Learning $\cdot$ Deep Learning \\
+\textbf{Operations Research} & : & Optimization $\cdot$ Linear Programming $\cdot$ Stochastic Processes \\
+\textbf{Edge Computing}      & : & AI Deployment $\cdot$ Edge AI $\cdot$ Embedded Systems \\
+\textbf{Streaming}           & : & Real-Time Video Streaming $\cdot$ WebRTC $\cdot$ Http-FLV \\
+\end{tabular}
+}
+
+
+
+% --- Publications
+\section{\textbf{Publications} \hspace{150pt} \textcolor{darkblue}{\scriptsize (C=Conference, J=Journal, P=Patent, S=In Submission, T=Thesis)}}
+\vspace{1mm}
+\small{
+\begin{enumerate}[leftmargin=*, labelsep=0.5em, align=left, widest={[\textbf{S.1}]}, itemindent=0em, label={\textbf{[\arabic*]}]}]
+
+\item[\textbf{[C.1]}] Quang Nguyen Van, et al. (2021). \href{https://doi.org/10.1145/3508072.3508081}{\textbf{Efficient Complex Valued Neural Network with Fourier Transform on Image Denoising}}. In \textit{Proceedings of the 2021 International Conference on Frontiers of Nanomaterials and Device Structures (ICFNDS)}, pp. 1-6. ACM. December 2021, Da Nang, Vietnam. DOI: 10.1145/3508072.3508081
+
+\item[\textbf{[C.2]}] Quang Nguyen Van$^\dagger$, et al. (2021). \textbf{Building an Image Search System on Large Data Sets}. In \textit{Proceedings of the 2021 International Conference on Information and Communications Technology (ICT 2021)}. \textsuperscript{$\dagger$}\textit{Co-first author.}
+
+\item[\textbf{[J.1]}] Quang Nguyen Van, et al. (2022). \href{http://dx.doi.org/10.21553/rev-jec.293}{\textbf{Multitasking Correlation Network for Depth Information Reconstruction}}. \textit{REV Journal on Electronics and Communications}. DOI: 10.21553/rev-jec.293
+
+\item[\textbf{[S.1]}] Van Quang Nguyen, Quoc Chuong Nguyen, Thu Huong Dang, Truong-Son Hy. (2025). \href{https://doi.org/10.48550/arXiv.2501.00852}{\textbf{Hybridising Reinforcement Learning and Heuristics for Hierarchical Directed Arc Routing Problems}}. \textit{arXiv preprint arXiv:2501.00852}. DOI: 10.48550/arXiv.2501.00852
+\end{enumerate}
+}
+
+
+% --- Education
+\section{\textbf{Education \& Training}}
+\vspace{1mm}
+\resumeSubHeadingListStart
+\resumeSubheading
+{Da Nang University of Technology – DUT}{Da Nang, Vietnam}
+{Bachelor of Engineering in Information Technology}{Oct 2017 - May 2022}
+\resumeItemListStart
+\item \textbf{Major}: Information Technology
+\item \textbf{GPA}: 2.8/4.0
+\item \textbf{Graduated Seminar}: Efficient Complex Valued Neural Network with Fourier Transform on Image Denoising
+\resumeItemListEnd
+\resumeSubHeadingListEnd
+
+
+% --------- Honors and Awards
+\section{\textbf{Honors and Awards}}
+\vspace{1mm}
+\resumeSubHeadingListStart
+
+\resumeProject
+  {2nd Place in Science and Engineering Competition}
+  {Da Nang University of Technology (DUT)}
+  {2022}
+  {}
+
+\resumeProject
+  {Encouragement Award in OCR for Scene Text Recognition}
+  {Artificial Intelligence Competition (AIC)}
+  {2021}
+  {}
+
+\resumeProject
+  {2nd Place in Nghe An Province Informatics Competition}
+  {Nghe An Province}
+  {2016}
+  {}
+\resumeSubHeadingListEnd
+
+
+% --- Skills
+\section{\textbf{Skills}}
+\vspace{1mm}
+\resumeHeadingSkillStart
+  \resumeSubItem{Programming Languages:}
+    {Python, C/C++, CUDA}
+  \resumeSubItem{AI/ML Frameworks:}
+    {PyTorch, TensorFlow, OpenCV, Scikit-Learn, Keras, Pandas, NumPy}
+  \resumeSubItem{Computer Vision \& Streaming:}
+    {GStreamer, NVIDIA DeepStream, MediaMTX, Simple Realtime Server (SRS), FFmpeg}
+  \resumeSubItem{NLP \& Agentic AI:}
+    {LangChain, CrewAI, LLM APIs (OpenAI, Gemini, Claude), Prompt Engineering, RAG}
+  \resumeSubItem{AI Inference \& Optimization:}
+    {TensorRT, NCNN, OpenVINO, Triton Inference Server, model quantization, pruning, INT8/FP16 conversion}
+  \resumeSubItem{Web \& Assembly:}
+    {Emscripten (WebAssembly), WebCodecs, WebGL, WebGPU, Flask, FastAPI, RESTful APIs, gRPC, WebSocket}
+  \resumeSubItem{Database Systems:}
+    {MySQL, PostgreSQL, MongoDB, Redis, Qdrant}
+  \resumeSubItem{DevOps:}
+    {Docker, CI/CD, Git}
+  \resumeSubItem{Edge Devices:}
+    {NVIDIA Jetson (Nano/Orin), Google Coral Board, Raspberry Pi}
+\resumeHeadingSkillEnd
+
+
+% --------- Selective Interests
+\section{\textbf{Selective Interests}}
+\vspace{1mm}
+\small{
+\textbf{Languages:} Vietnamese (Native) $\cdot$ English: IELTS 6.0 $\cdot$ PTE 43 $\cdot$ VSTEP B2
+
+\textbf{Interests:} Reading books, Football, FIFA Online, Billiards
+}
+
+\newpage
+\section{\textbf{References}}
+\vspace{1mm}
+\small{
+\begin{multicols}{2} % Bắt đầu hai cột
+\begin{enumerate}[leftmargin=*,labelsep=2mm]
+\item \textbf{Truong-Son Hy}\\
+   Tenure-Track Assistant Professor\\
+   Department of Computer Science, University of Alabama at Birmingham, USA\\
+   Email: \href{mailto:hytruongson@uchicago.edu}{hytruongson@uchicago.edu}\\
+   \textit{Relationship: Research Collaborator \& Co-author}
+
+\item \textbf{Thu Huong Dang}\\
+   Researcher\\
+   Lancaster University, UK\\
+   Email: \href{mailto:t.h.dang@lancaster.ac.uk}{t.h.dang@lancaster.ac.uk}\\
+   \textit{Relationship: Research Supervisor \& Co-author}
+
+\item \textbf{Dinh Quang Vinh}\\
+   LinkedIn: \href{https://www.linkedin.com/in/dinhquangvinh1986/}{linkedin.com/in/dinhquangvinh1986}\\
+   \textit{Relationship: Professional Reference}
+\end{enumerate}
+\end{multicols} % Kết thúc hai cột
+}
+
+\end{document}

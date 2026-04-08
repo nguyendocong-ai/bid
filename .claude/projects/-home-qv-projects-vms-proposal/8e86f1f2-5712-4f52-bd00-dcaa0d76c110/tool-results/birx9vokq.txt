@@ -1,0 +1,790 @@
+╔════════════════════════════════════════════════════════════════════════════╗
+║                   COMPREHENSIVE DIAGRAM ANALYSIS                          ║
+║            VMS_PROPOSAL PROJECT — Draw.io Naming & References              ║
+║                                                                            ║
+║  Analysis Date: 2026-03-21                                               ║
+║  Project Root: /home/qv/projects/vms_proposal                            ║
+╚════════════════════════════════════════════════════════════════════════════╝
+
+
+═══════════════════════════════════════════════════════════════════════════════
+SECTION 1: COMPLETE DRAW.IO XML DIAGRAM INVENTORY
+═══════════════════════════════════════════════════════════════════════════════
+
+7 diagrams total, all in docs/diagrams/ directory:
+
+┌──────────────────────────────────────────────────────────────────────────┐
+│ 1. arch_overview.drawio.xml                                              │
+│ ────────────────────────────────────                ────────────────────  │
+│ Diagram name (XML):     "Page-1"                                         │
+│ Diagram ID:             "dRVzhEDpNyy7nhr9bW1O"                           │
+│ English Title:          System Architecture Overview                     │
+│ Title Text (element):   "📷 Camera IP"                                   │
+│ SVG Output File:        kientruc-arch.drawio.svg                        │
+│ Referenced in:          docs/02-system-architecture.md:7                 │
+│ Purpose:                Shows overall VMS system architecture with       │
+│                         camera inputs and signal flow                    │
+└──────────────────────────────────────────────────────────────────────────┘
+
+┌──────────────────────────────────────────────────────────────────────────┐
+│ 2. kb1.drawio.xml                                                        │
+│ ───────────────────────────────────────────────────────────────────────  │
+│ Diagram name (XML):     "Page-1"                                         │
+│ Diagram ID:             "4XPYPHi5bzc0IExbHypI"                           │
+│ Vietnamese Title:       "Kịch bản 1: Xử lý Truyền Thống — CPU Decode"   │
+│ English Equivalent:     "Scenario 1: Traditional Processing — CPU Decode"│
+│ SVG Output File:        kientruc-kb1.drawio.svg                         │
+│ Referenced in:          docs/02-system-architecture.md:61               │
+│                         flow.md:64                                       │
+│ Purpose:                Illustrates processing with traditional CPU      │
+│                         decoding approach                                │
+└──────────────────────────────────────────────────────────────────────────┘
+
+┌──────────────────────────────────────────────────────────────────────────┐
+│ 3. kb2.drawio.xml                                                        │
+│ ───────────────────────────────────────────────────────────────────────  │
+│ Diagram name (XML):     "Page-1"                                         │
+│ Diagram ID:             "XTwMQllUdvMoUCtIhpOO"                           │
+│ Vietnamese Title:       "Kịch bản 2: Hiệu Ứng Boomerang — Anti-pattern" │
+│ English Equivalent:     "Scenario 2: Boomerang Effect — Anti-pattern"    │
+│ SVG Output File:        kientruc-kb2.drawio.svg                         │
+│ Referenced in:          docs/02-system-architecture.md:75               │
+│                         flow.md:82                                       │
+│ Purpose:                Shows problematic boomerang anti-pattern in      │
+│                         system design                                    │
+└──────────────────────────────────────────────────────────────────────────┘
+
+┌──────────────────────────────────────────────────────────────────────────┐
+│ 4. kb3.drawio.xml                                                        │
+│ ───────────────────────────────────────────────────────────────────────  │
+│ Diagram name (XML):     "Page-1"                                         │
+│ Diagram ID:             "jAQDKBCqChO_9PEuo0jp"                           │
+│ Vietnamese Title:   "Kịch bản 3: Zero-Copy Tối Ưu — DeepStream / DL"   │
+│                     "Streamer (Production)"                              │
+│ English Equivalent: "Scenario 3: Zero-Copy Optimization — DeepStream /  │
+│                     DL Streamer (Production)"                            │
+│ SVG Output File:        kientruc-kb3.drawio.svg                         │
+│ Referenced in:          docs/02-system-architecture.md:97               │
+│                         flow.md:112                                      │
+│ Purpose:                Demonstrates optimized production-ready          │
+│                         zero-copy processing pipeline                    │
+└──────────────────────────────────────────────────────────────────────────┘
+
+┌──────────────────────────────────────────────────────────────────────────┐
+│ 5. pipe.drawio.xml                                                       │
+│ ──────────────────────────────────────────────────────────────────────   │
+│ Diagram name (XML):     "Page-1"                                         │
+│ Diagram ID:             "mU4snHRCE2ChsphpqIuR"                           │
+│ Title:                  "VMS AI Engine — Multi-Branch Pipeline"          │
+│ SVG Output File:        kientruc-pipe.drawio.svg                        │
+│ Referenced in:          docs/03-backend-core.md:63                       │
+│ Purpose:                Details the multi-branch processing pipeline     │
+│                         for the VMS AI Engine with parallel streams      │
+└──────────────────────────────────────────────────────────────────────────┘
+
+┌──────────────────────────────────────────────────────────────────────────┐
+│ 6. plan.drawio.xml                                                       │
+│ ──────────────────────────────────────────────────────────────────────   │
+│ Diagram name (XML):     "Page-1"                                         │
+│ Diagram ID:             "obMtwm-LMdKuWLK3EFRM"                           │
+│ Vietnamese Title:   "LỘ TRÌNH TRIỂN KHAI — VMS AI SYSTEM (10 TUẦN)"    │
+│ English Equivalent: "Deployment Roadmap — VMS AI System (10 Weeks)"     │
+│ SVG Output File:        kientruc-plan.drawio.svg                        │
+│ Referenced in:          docs/06-deployment-plan.md:9                    │
+│ Purpose:                Shows 10-week deployment timeline and milestones │
+│                         for system implementation                        │
+└──────────────────────────────────────────────────────────────────────────┘
+
+┌──────────────────────────────────────────────────────────────────────────┐
+│ 7. problem.drawio.xml                                                    │
+│ ──────────────────────────────────────────────────────────────────────   │
+│ Diagram name (XML):     "Page-1"                                         │
+│ Diagram ID:             "vLfaH0oSj4gOZhH3sXvA"                           │
+│ Vietnamese Title:   "SƠ ĐỒ LUỒNG HIỆN TẠI — HỆ THỐNG GIÁM SÁT"        │
+│                     "KEFICO-HYUNDAI"                                     │
+│ English Equivalent: "Current System Flow Diagram — Kefico-Hyundai        │
+│                     Surveillance System"                                 │
+│ SVG Output File:        kientruc-problem.drawio.svg                     │
+│ Referenced in:          docs/01-problem-analysis.md:25                  │
+│ Purpose:                Illustrates current state of existing            │
+│                         Kefico-Hyundai surveillance infrastructure       │
+└──────────────────────────────────────────────────────────────────────────┘
+
+
+═══════════════════════════════════════════════════════════════════════════════
+SECTION 2: SVG EXPORT MAPPING TABLE
+═══════════════════════════════════════════════════════════════════════════════
+
+From DIAGRAM_MAP in export_diagrams.sh (lines 24-32):
+
+┌──────────────────────────────────────┬──────────────────────────────────┐
+│ SOURCE .drawio.xml FILE              │ OUTPUT .drawio.svg FILE          │
+├──────────────────────────────────────┼──────────────────────────────────┤
+│ arch_overview.drawio.xml             │ kientruc-arch.drawio.svg         │
+│ kb1.drawio.xml                       │ kientruc-kb1.drawio.svg          │
+│ kb2.drawio.xml                       │ kientruc-kb2.drawio.svg          │
+│ kb3.drawio.xml                       │ kientruc-kb3.drawio.svg          │
+│ pipe.drawio.xml                      │ kientruc-pipe.drawio.svg         │
+│ plan.drawio.xml                      │ kientruc-plan.drawio.svg         │
+│ problem.drawio.xml                   │ kientruc-problem.drawio.svg      │
+└──────────────────────────────────────┴──────────────────────────────────┘
+
+KEY INSIGHT: "kientruc-" prefix means "kiến trúc" in Vietnamese (architecture)
+
+
+═══════════════════════════════════════════════════════════════════════════════
+SECTION 3: MARKDOWN FILE REFERENCES
+═══════════════════════════════════════════════════════════════════════════════
+
+DOCUMENTATION MARKDOWN FILES:
+
+Location: /home/qv/projects/vms_proposal/docs/
+
+File: 00-executive-summary.md
+  ✗ No diagram references
+
+File: 01-problem-analysis.md
+  Line 25: ![Sơ đồ luồng hiện tại](kientruc-problem.drawio.svg)
+  → References: problem.drawio.xml (Current system flow)
+
+File: 02-system-architecture.md
+  Line 7:  ![Kiến trúc tổng thể — VMS AI-Powered Surveillance System](kientruc-arch.drawio.svg)
+  → References: arch_overview.drawio.xml (Overall architecture)
+  
+  Line 61: ![Kiến trúc Kịch bản 1 — CPU Decode](kientruc-kb1.drawio.svg)
+  → References: kb1.drawio.xml (Scenario 1)
+  
+  Line 75: ![Kiến trúc Kịch bản 2 — Boomerang Anti-pattern](kientruc-kb2.drawio.svg)
+  → References: kb2.drawio.xml (Scenario 2)
+  
+  Line 97: ![Kiến trúc Kịch bản 3 — Zero-Copy](kientruc-kb3.drawio.svg)
+  → References: kb3.drawio.xml (Scenario 3)
+
+File: 03-backend-core.md
+  Line 63: ![Kiến trúc Pipeline DeepStream](kientruc-pipe.drawio.svg)
+  → References: pipe.drawio.xml (Pipeline diagram)
+
+File: 04-web-integration.md
+  ✗ No diagram references
+
+File: 05-infrastructure.md
+  ✗ No diagram references
+
+File: 06-deployment-plan.md
+  Line 9: ![Lộ trình triển khai — 10 tuần](kientruc-plan.drawio.svg)
+  → References: plan.drawio.xml (Deployment roadmap)
+
+File: 07-cost-estimate.md
+  ✗ No diagram references
+
+File: 08-risk-limitations.md
+  ✗ No diagram references
+
+File: index.md
+  ✗ No diagram references
+
+───────────────────────────────────────────────────────────────────────────────
+
+PROJECT ROOT MARKDOWN FILES:
+
+File: /home/qv/projects/vms_proposal/AI_TechProposal_v1.md
+  ✗ No diagram references
+
+File: /home/qv/projects/vms_proposal/basic.md
+  ✗ No diagram references
+
+File: /home/qv/projects/vms_proposal/flow.md
+  Line 64:  ![Kiến trúc Kịch bản 1 — CPU Decode](kientruc-kb1.drawio.svg)
+  → References: kb1.drawio.xml
+  
+  Line 82:  ![Kiến trúc Kịch bản 2 — Boomerang Anti-pattern](kientruc-kb2.drawio.svg)
+  → References: kb2.drawio.xml
+  
+  Line 112: ![Kiến trúc Kịch bản 3 — Zero-Copy](kientruc-kb3.drawio.svg)
+  → References: kb3.drawio.xml
+
+───────────────────────────────────────────────────────────────────────────────
+
+SUMMARY:
+  ✓ 6 markdown files contain diagram references
+  ✓ All diagrams are referenced by their kientruc-*.drawio.svg names
+  ✓ No broken references (all SVG files exist or are generated)
+  ✓ Diagram references are relative paths (markdown in docs/ can find them)
+
+
+═══════════════════════════════════════════════════════════════════════════════
+SECTION 4: BUILD_PROPOSAL.SH — SVG PROCESSING MECHANISM
+═══════════════════════════════════════════════════════════════════════════════
+
+Purpose: Merge markdown chapters + diagrams → Word document (proposal.docx)
+
+PROCESSING PIPELINE:
+────────────────────
+
+Phase 1: SVG CONVERTER DETECTION (lines 53-65)
+────────────────────────────────────────────────
+function svg_to_png() {
+  # Tries converters in priority order:
+  1. rsvg-convert  ← preferred (fastest, best quality)
+  2. inkscape      ← alternative
+  3. convert       ← ImageMagick fallback
+}
+
+Why convert SVG→PNG?
+  • Word (docx) format prefers raster images
+  • PNG embedding is more reliable for pagination
+  • Avoids rendering issues with complex SVG in Word
+
+Phase 2: PRE-CONVERSION SETUP (lines 67-88)
+────────────────────────────────────────────
+Variables:
+  PNG_TMP_DIR = /tmp/proposal_png_XXXXXX/  (temporary directory)
+  HAS_SVG_TOOL = true/false               (converter availability)
+
+Process:
+  • find "$DOCS_DIR" -name '*.svg' -print0
+  • For each .svg file:
+    - Call svg_to_png <input.svg> <output.png>
+    - Store PNG in PNG_TMP_DIR
+    - Report success/failure
+
+Example conversion:
+  Input:   docs/kientruc-arch.drawio.svg    (in DOCS_DIR)
+  Output:  /tmp/proposal_png_XXXXXX/kientruc-arch.drawio.png
+
+Phase 3: IMAGE PATH REWRITING (lines 90-113)
+─────────────────────────────────────────────
+function rewrite_images() {
+  Processes markdown markdown file line-by-line:
+  
+  Regex: s{!\[([^\]]*)\]\(([^)]+)\)}{...}ge
+  
+  For each ![alt](path) in markdown:
+    
+    IF path starts with http:// or https://
+      → Keep URL unchanged
+    
+    ELSE IF path ends with .svg
+      → Check if PNG version exists in PNG_TMP_DIR
+      → IF PNG exists: use PNG path
+      → ELSE: use original SVG path
+    
+    ELSE IF path is .png or .jpg
+      → Convert to absolute path: $DOCS_DIR/$path
+    
+    RETURN modified image reference
+}
+
+Example transformations:
+  FROM: ![title](kientruc-arch.drawio.svg)
+  TO:   ![title](/tmp/proposal_png_XXXXXX/kientruc-arch.drawio.png)
+  
+  FROM: ![title](some-image.png)
+  TO:   ![title](/home/qv/projects/vms_proposal/docs/some-image.png)
+  
+  FROM: ![title](https://example.com/image.png)
+  TO:   ![title](https://example.com/image.png)  ← unchanged
+
+Phase 4: MARKDOWN MERGE (lines 115-142)
+────────────────────────────────────────
+CHAPTER_ORDER = (
+  index.md
+  00-executive-summary.md
+  01-problem-analysis.md
+  02-system-architecture.md
+  03-backend-core.md
+  04-web-integration.md
+  05-infrastructure.md
+  06-deployment-plan.md
+  07-cost-estimate.md
+  08-risk-limitations.md
+)
+
+For each file:
+  1. Apply rewrite_images() to convert all image paths
+  2. Insert page break before file (except first):
+     ```{=openxml}
+     <w:p><w:r><w:br w:type="page"/></w:r></w:p>
+     ```
+  3. For index.md: add {.unnumbered} to all headings
+  4. Append to MERGED_MD temporary file
+
+Result: Single markdown file with:
+  ✓ All chapters concatenated
+  ✓ All image paths absolute
+  ✓ Page breaks between chapters
+  ✓ PNG files referenced instead of SVG
+
+Phase 5: PANDOC CONVERSION (lines 144-162)
+───────────────────────────────────────────
+PANDOC_OPTS=(
+  --from markdown
+  --to docx
+  --toc-depth=3              # Table of contents (3 levels)
+  --number-sections          # Auto-number sections
+  --syntax-highlighting=tango
+  --resource-path="$DOCS_DIR"
+  --output "$OUTPUT"
+  --reference-doc="$REFERENCE_DOCX"  # Optional style template
+)
+
+Command: pandoc "${PANDOC_OPTS[@]}" "$MERGED_MD"
+
+Input:   Merged markdown file (with rewritten PNG paths)
+Output:  proposal.docx (Microsoft Word document)
+
+Phase 6: POST-PROCESSING PATCH (lines 164-363)
+───────────────────────────────────────────────
+Python3 script that modifies word/document.xml inside DOCX (ZIP archive):
+
+Patches applied:
+
+(a) patch_page_dims()
+    Sets page geometry for A4 paper:
+    • Page width:     11906 twips (210mm)
+    • Page height:    16838 twips (297mm)
+    • All margins:    1440 twips (1 inch)
+    • Content width:  9026 twips (calculated)
+    • Injects <w:pgSz> and <w:pgMar> elements
+
+(b) patch_table_widths()
+    Scales tables to fit content width:
+    • Pandoc hardcodes 7920 twips (US Letter width)
+    • Document uses A4 9026 twips
+    • Scale factor: 9026 / 7920 = 1.140
+    
+    For each table:
+      - Scale <w:tblW> (table width)
+      - Scale <w:gridCol> entries (column widths)
+      - Scale <w:tcW> entries (cell widths)
+      - Compensate last column for rounding errors
+
+(c) patch_table_borders()
+    Adds visual borders to all tables:
+    • Injects <w:tblBorders> in <w:tblPr>
+    • Injects <w:tcBorders> in each <w:tcPr>
+    • Disables Word's "firstRow" conditional formatting
+    • Ensures consistent table appearance
+
+(d) patch_image_widths()
+    Resizes all images to match document width:
+    • TARGET_W_EMU = 5,731,510 EMU
+      (9026 twips × 635 EMU/twip)
+    
+    For each image:
+      - Get current dimensions: cur_cx, cur_cy (in EMU)
+      - New width: new_cx = TARGET_W_EMU
+      - New height: new_cy = cur_cy × new_cx / cur_cx (maintains ratio)
+      - Patches <wp:extent> and <a:ext> elements
+    
+    Result: All images scale to full content width
+
+(e) patch_bookmarks()
+    Removes internal bookmark markers:
+    • Deletes <w:bookmarkStart/> elements
+    • Deletes <w:bookmarkEnd/> elements
+    • Prevents conflicts with TOC hyperlinks
+
+Final Processing:
+    1. Open DOCX as ZIP archive
+    2. Read word/document.xml
+    3. Apply all patches in sequence
+    4. Write patched XML back to DOCX
+    5. Close ZIP (compresses updated DOCX)
+
+
+═══════════════════════════════════════════════════════════════════════════════
+SECTION 5: EXPORT_DIAGRAMS.SH — HEADLESS SVG EXPORT
+═══════════════════════════════════════════════════════════════════════════════
+
+Purpose: Convert draw.io XML files to SVG using headless Chromium
+
+ARCHITECTURE:
+──────────────
+
+1. Bash wrapper script (export_diagrams.sh)
+2. Node.js headless exporter (export.mjs, auto-generated)
+3. System Chromium browser (headless mode)
+4. draw.io's export3.html online page
+
+WORKFLOW:
+─────────
+
+Step 1: TOOL SETUP (lines 34-112)
+──────────────────────────────────
+IF export.mjs doesn't exist:
+  1. Create .drawio-export-tool/ directory
+  2. npm init -y (initialize Node.js project)
+  3. npm install puppeteer-core (install headless Chromium controller)
+  4. Generate export.mjs from inline HEREDOC
+
+Step 2: DIAGRAM MAPPING (lines 23-32)
+──────────────────────────────────────
+DIAGRAM_MAP["arch_overview.drawio.xml"] = "kientruc-arch.drawio.svg"
+DIAGRAM_MAP["kb1.drawio.xml"]           = "kientruc-kb1.drawio.svg"
+... (7 total mappings)
+
+Step 3: MAIN LOOP (lines 133-154)
+──────────────────────────────────
+FOR EACH entry in DIAGRAM_MAP:
+  1. Extract source name (from XML file) and dest name (SVG output)
+  2. Apply optional filter (e.g., "./export_diagrams.sh arch")
+  3. Verify source file exists
+  4. Call: node export.mjs <src_path> <dst_path>
+  5. Count successes/errors
+  6. Print formatted output
+
+EXPORT.MJS IMPLEMENTATION (generated at lines 50-109):
+──────────────────────────────────────────────────────
+
+Imports:
+  • puppeteer-core (headless Chromium)
+  • fs (file I/O)
+  • path (path utilities)
+
+Chromium Detection (lines 62-66):
+  Searches for installed Chromium at:
+    1. /snap/bin/chromium             (snap package)
+    2. /usr/bin/chromium              (system package)
+    3. /usr/bin/chromium-browser      (Debian/Ubuntu)
+    4. /usr/bin/google-chrome-stable  (Google Chrome)
+    5. /usr/bin/google-chrome         (Google Chrome)
+    6. "chromium" command             (fallback, if in PATH)
+
+Headless Export Process (lines 76-108):
+  1. Launch Chromium headless:
+     puppeteer.launch({
+       executablePath: CHROMIUM_PATH,
+       headless: true,
+       args: [
+         "--no-sandbox",                      # container compatibility
+         "--disable-setuid-sandbox",
+         "--disable-dev-shm-usage",          # low memory systems
+         "--disable-gpu"                      # headless mode
+       ]
+     })
+
+  2. Create new page:
+     const page = await browser.newPage()
+     Set page error handler for diagnostics
+
+  3. Load draw.io export page:
+     await page.goto("https://app.diagrams.net/export3.html", {
+       waitUntil: "networkidle2",
+       timeout: 30000
+     })
+     
+     This loads draw.io's special export rendering page
+     (Requires internet connection)
+
+  4. Render diagram from XML:
+     await page.evaluate(xmlContent => render({ xml: xmlContent }), xml)
+     
+     Executes draw.io's render() function in browser context
+     This populates the page DOM with SVG element
+
+  5. Wait for SVG to appear:
+     await page.waitForSelector("svg", { timeout: 15000 })
+     
+     Ensures rendering completed before extraction
+
+  6. Extract SVG from DOM:
+     const svg = await page.evaluate(() => {
+       const el = document.querySelector("svg")
+       
+       // Add xmlns if missing
+       if (!el.getAttribute("xmlns"))
+         el.setAttribute("xmlns", "http://www.w3.org/2000/svg")
+       
+       // Set width/height from bounding box
+       const b = el.getBoundingClientRect()
+       if (b.width > 0)
+         el.setAttribute("width", `${Math.ceil(b.width)}px`)
+       if (b.height > 0)
+         el.setAttribute("height", `${Math.ceil(b.height)}px`)
+       
+       // Serialize to string
+       return el.outerHTML
+     })
+     
+     Result: Complete SVG as text
+
+  7. Write to file:
+     writeFileSync(resolve(outputFile), svg, "utf8")
+     
+     Writes SVG text to disk
+
+  8. Report success:
+     console.log(`✓ ${filename.padEnd(30)} → ${output}  (${size} KB)`)
+
+  9. Clean up:
+     browser.close()
+
+OUTPUT FORMAT:
+──────────────
+  ✓  arch_overview.drawio.xml        → kientruc-arch.drawio.svg  (152 KB)
+  ✓  kb1.drawio.xml                  → kientruc-kb1.drawio.svg   (98 KB)
+  ...
+  Done: 7 exported, 0 errors.
+
+USAGE EXAMPLES:
+────────────────
+  ./export_diagrams.sh              # Export all 7 diagrams
+  ./export_diagrams.sh arch         # Export only matching "arch_overview"
+  ./export_diagrams.sh kb           # Export kb1, kb2, kb3
+  ./export_diagrams.sh problem      # Export only "problem.drawio.xml"
+
+
+═══════════════════════════════════════════════════════════════════════════════
+SECTION 6: COMPLETE WORKFLOW SUMMARY
+═══════════════════════════════════════════════════════════════════════════════
+
+STEP-BY-STEP PROCESS:
+
+┌─ STEP 1: Create Diagram in draw.io ─────────────────────────────────────┐
+│                                                                          │
+│ 1. Open draw.io (app.diagrams.net or desktop app)                       │
+│ 2. Create new diagram                                                    │
+│ 3. Add shapes, flows, text, styling                                     │
+│ 4. File → Export As → .drawio.xml                                       │
+│ 5. Save to: docs/diagrams/<shortname>.drawio.xml                        │
+│                                                                          │
+│ Example filenames:                                                       │
+│   • arch_overview.drawio.xml  (architecture overview)                   │
+│   • kb1.drawio.xml             (kịch bản = scenario)                    │
+│   • plan.drawio.xml            (deployment plan)                        │
+└──────────────────────────────────────────────────────────────────────────┘
+
+┌─ STEP 2: Export to SVG (Optional but Recommended) ─────────────────────┐
+│                                                                          │
+│ Run: ./export_diagrams.sh                                               │
+│                                                                          │
+│ Process:                                                                 │
+│   • Detects or installs puppeteer-core + Chromium                       │
+│   • For each .drawio.xml in DIAGRAM_MAP:                                │
+│     - Loads draw.io's export3.html in headless Chromium                 │
+│     - Calls render({xml}) to convert to SVG                             │
+│     - Writes SVG to docs/kientruc-<name>.drawio.svg                     │
+│                                                                          │
+│ Output files (in docs/ directory):                                       │
+│   • kientruc-arch.drawio.svg     (from arch_overview.drawio.xml)       │
+│   • kientruc-kb1.drawio.svg      (from kb1.drawio.xml)                 │
+│   • kientruc-kb2.drawio.svg      (from kb2.drawio.xml)                 │
+│   • kientruc-kb3.drawio.svg      (from kb3.drawio.xml)                 │
+│   • kientruc-pipe.drawio.svg     (from pipe.drawio.xml)                │
+│   • kientruc-plan.drawio.svg     (from plan.drawio.xml)                │
+│   • kientruc-problem.drawio.svg  (from problem.drawio.xml)             │
+└──────────────────────────────────────────────────────────────────────────┘
+
+┌─ STEP 3: Reference in Markdown Documentation ──────────────────────────┐
+│                                                                          │
+│ In any .md file (docs/ or project root):                                │
+│                                                                          │
+│   ![description](kientruc-<name>.drawio.svg)                            │
+│                                                                          │
+│ Examples:                                                                │
+│   ![System Architecture](kientruc-arch.drawio.svg)                      │
+│   ![Scenario 1 - CPU Decode](kientruc-kb1.drawio.svg)                   │
+│   ![Deployment Timeline](kientruc-plan.drawio.svg)                      │
+│                                                                          │
+│ File locations:                                                          │
+│   • docs/00-executive-summary.md                                         │
+│   • docs/01-problem-analysis.md          ← problem diagram              │
+│   • docs/02-system-architecture.md       ← arch + scenario diagrams    │
+│   • docs/03-backend-core.md              ← pipeline diagram             │
+│   • docs/06-deployment-plan.md           ← plan diagram                 │
+│   • flow.md (project root)               ← scenario diagrams            │
+└──────────────────────────────────────────────────────────────────────────┘
+
+┌─ STEP 4: Build Proposal Document ──────────────────────────────────────┐
+│                                                                          │
+│ Run: ./build_proposal.sh                                                │
+│                                                                          │
+│ Process:                                                                 │
+│   1. Detect SVG converter (rsvg-convert, inkscape, or convert)          │
+│   2. Pre-convert all .svg → .png in temporary directory                 │
+│   3. Rewrite all markdown image paths:                                   │
+│      ![alt](kientruc-arch.drawio.svg) → ![alt](/tmp/.../arch.png)      │
+│   4. Merge chapters in CHAPTER_ORDER:                                    │
+│      index.md → 00-exec... → 01-problem... → ... → 08-risk...         │
+│   5. Run pandoc to convert merged markdown → Word document              │
+│   6. Post-process Word document.xml:                                     │
+│      • Set A4 page dimensions                                            │
+│      • Scale tables to fit content width                                 │
+│      • Add table borders                                                 │
+│      • Resize all images to full width                                   │
+│      • Remove internal bookmarks                                         │
+│                                                                          │
+│ Output: proposal.docx (in project root)                                 │
+│                                                                          │
+│ Optional: ./build_proposal.sh /custom/path.docx                         │
+└──────────────────────────────────────────────────────────────────────────┘
+
+DIAGRAM DATA FLOW:
+
+  draw.io (web)          User draws diagrams
+        ↓
+  arch_overview.drawio.xml  (XML serialization)
+        ↓ (export_diagrams.sh)
+  kientruc-arch.drawio.svg  (SVG rasterization)
+        ↓ (referenced in markdown)
+  docs/02-system-architecture.md  (image link)
+        ↓ (build_proposal.sh)
+  kientruc-arch.drawio.png  (SVG→PNG conversion)
+        ↓ (pandoc merges chapters)
+  proposal.docx  (Word document with PNG images)
+
+
+═══════════════════════════════════════════════════════════════════════════════
+SECTION 7: KEY NAMING CONVENTIONS
+═══════════════════════════════════════════════════════════════════════════════
+
+PREFIX MEANINGS:
+  • kientruc- : Vietnamese "kiến trúc" = architecture
+  • Applies to all SVG output files
+
+NAMING PATTERNS:
+
+┌─ Original File → SVG Output ──────────────────────────────────────────┐
+│                                                                        │
+│  arch_overview.drawio.xml  →  kientruc-arch.drawio.svg               │
+│  Shortening: arch_overview → arch                                     │
+│                                                                        │
+│  kb1.drawio.xml            →  kientruc-kb1.drawio.svg                │
+│  Direct: kb1 → kb1 (no shortening needed)                             │
+│                                                                        │
+│  kb2.drawio.xml            →  kientruc-kb2.drawio.svg                │
+│  kb3.drawio.xml            →  kientruc-kb3.drawio.svg                │
+│  pipe.drawio.xml           →  kientruc-pipe.drawio.svg               │
+│  plan.drawio.xml           →  kientruc-plan.drawio.svg               │
+│  problem.drawio.xml        →  kientruc-problem.drawio.svg            │
+└────────────────────────────────────────────────────────────────────────┘
+
+DIAGRAM TYPE IDENTIFIERS:
+
+  • arch       = architecture (overview, comprehensive system view)
+  • kb1, kb2, kb3 = kịch bản (scenario/use case)
+  • pipe       = pipeline (processing flow)
+  • plan       = deployment plan/roadmap
+  • problem    = current problem state
+
+MARKDOWN REFERENCE FORMAT:
+
+  ![Vietnamese Description](kientruc-identifier.drawio.svg)
+
+  Examples:
+    ![Kiến trúc tổng thể](kientruc-arch.drawio.svg)
+    ![Kịch bản 1: CPU Decode](kientruc-kb1.drawio.svg)
+    ![Lộ trình triển khai](kientruc-plan.drawio.svg)
+
+
+═══════════════════════════════════════════════════════════════════════════════
+SECTION 8: FILE LOCATIONS & STRUCTURE
+═══════════════════════════════════════════════════════════════════════════════
+
+PROJECT STRUCTURE:
+
+/home/qv/projects/vms_proposal/
+├── .drawio-export-tool/          ← Auto-generated export tool
+│   ├── node_modules/             ← puppeteer-core dependencies
+│   ├── export.mjs                ← Generated headless exporter
+│   └── package.json              ← Node.js project manifest
+│
+├── docs/
+│   ├── diagrams/                 ← SOURCE XML FILES
+│   │   ├── arch_overview.drawio.xml
+│   │   ├── kb1.drawio.xml
+│   │   ├── kb2.drawio.xml
+│   │   ├── kb3.drawio.xml
+│   │   ├── pipe.drawio.xml
+│   │   ├── plan.drawio.xml
+│   │   └── problem.drawio.xml
+│   │
+│   ├── kientruc-arch.drawio.svg        ← GENERATED SVG FILES
+│   ├── kientruc-kb1.drawio.svg
+│   ├── kientruc-kb2.drawio.svg
+│   ├── kientruc-kb3.drawio.svg
+│   ├── kientruc-pipe.drawio.svg
+│   ├── kientruc-plan.drawio.svg
+│   ├── kientruc-problem.drawio.svg
+│   │
+│   ├── index.md
+│   ├── 00-executive-summary.md
+│   ├── 01-problem-analysis.md         ← References kientruc-problem.drawio.svg
+│   ├── 02-system-architecture.md      ← References arch + kb1,2,3 SVGs
+│   ├── 03-backend-core.md             ← References kientruc-pipe.drawio.svg
+│   ├── 04-web-integration.md
+│   ├── 05-infrastructure.md
+│   ├── 06-deployment-plan.md          ← References kientruc-plan.drawio.svg
+│   ├── 07-cost-estimate.md
+│   └── 08-risk-limitations.md
+│
+├── flow.md                            ← References kb1, kb2, kb3 SVGs
+├── build_proposal.sh                  ← Generates proposal.docx
+├── export_diagrams.sh                 ← Generates SVG files
+├── convert_to_pdf.sh
+├── reference.docx                     ← Word style template
+├── proposal.docx                      ← FINAL OUTPUT
+└── ...other files
+
+
+═══════════════════════════════════════════════════════════════════════════════
+SECTION 9: QUICK REFERENCE
+═══════════════════════════════════════════════════════════════════════════════
+
+COMMON OPERATIONS:
+
+Export all diagrams to SVG:
+  $ ./export_diagrams.sh
+
+Export only architecture diagram:
+  $ ./export_diagrams.sh arch
+
+Export all scenario diagrams:
+  $ ./export_diagrams.sh kb
+
+Build proposal document:
+  $ ./build_proposal.sh
+
+Build to custom location:
+  $ ./build_proposal.sh ~/Documents/vms_proposal.docx
+
+Verify all diagram references:
+  $ grep -r "kientruc-.*\.drawio\.svg" docs/*.md
+
+Check which markdown files reference which diagrams:
+  $ grep -n "!\[.*\](kientruc" docs/*.md
+
+
+═══════════════════════════════════════════════════════════════════════════════
+SECTION 10: TROUBLESHOOTING
+═══════════════════════════════════════════════════════════════════════════════
+
+ISSUE: SVG files not converting in build_proposal.sh
+  CAUSE: No SVG converter installed
+  FIX:   sudo apt install librsvg2-bin    # or inkscape or imagemagick
+
+ISSUE: export_diagrams.sh fails to find Chromium
+  CAUSE: Chromium not installed
+  FIX:   sudo apt install chromium        # or google-chrome
+
+ISSUE: Diagram not appearing in proposal.docx
+  CAUSE: Image path not updated, or SVG→PNG conversion failed
+  SOLUTION:
+    1. Verify SVG file exists: ls docs/kientruc-*.drawio.svg
+    2. Run export_diagrams.sh again
+    3. Run build_proposal.sh with verbose output
+
+ISSUE: Margins/spacing wrong in Word document
+  CAUSE: Post-processing patch scripts may need adjustment
+  FIX: Check build_proposal.sh lines 174-176 for page dimensions
+
+═══════════════════════════════════════════════════════════════════════════════
+
+END OF ANALYSIS
+
+For more details, consult:
+  • export_diagrams.sh: Complete SVG export mechanism
+  • build_proposal.sh:  Complete document building process
+  • docs/diagrams/: All source diagram files
+  • docs/*.md: All markdown documentation

@@ -1,0 +1,35 @@
+flowchart TB
+
+    CAM["[ CAMERA IP / O CUNG ]\nVideo nen H.264 — ~5 MB/s / camera"]
+
+    subgraph SYSRAM ["SYSTEM RAM"]
+        direction TB
+        S1["[ Bo dem Video Nen ]\nH.264 bitstream — ~5 MB/s"]
+        S2["[ Con tro DMA-BUF / NVMM ]\nDia chi vung VRAM — vai byte, khong co pixel"]
+        S3["[ Ket qua AI (Metadata) ]\nBBox, Class, Confidence — vai KB"]
+    end
+
+    PCIE["[ BUS PCIe ]\n--- GAN NHU RANH ---\nUpload: ~50 MB/s (chi bitstream) / Download: vai KB metadata"]
+
+    subgraph GPUVRAM ["GPU VRAM"]
+        direction TB
+        G1["[ NVDEC Hardware Decode ]\nGiai ma H.264 — giu ket qua trong VRAM"]
+        G2["[ KHUNG HINH THO ]\n6.22 MB — ZERO-COPY, khong ra khoi VRAM"]
+        G3["[ TensorRT doc truc tiep ]\nNhan con tro NVMM — khong copy du lieu"]
+        G4["[ GPU Cores chay AI ]\nGPU internal bus ~900 GB/s"]
+        G5["[ Ket qua AI ]\nToa do, BBox — vai chuc KB"]
+    end
+
+    CAM  --> |"~5 MB/s"| S1
+    S1   --> |"upload bitstream"| PCIE
+    PCIE --> |"bitstream vao NVDEC"| G1
+    G1   -.-> |"tra con tro NVMM"| S2
+    G1   --> |"decode xong, giu trong VRAM"| G2
+    G2   --> |"chia se con tro noi bo (ZERO-COPY)"| G3
+    G3   --> G4
+    G4   --> G5
+    G5   --> |"download metadata"| PCIE
+    PCIE --> |"metadata ve CPU"| S3
+
+    style SYSRAM  fill:#dce8f5,stroke:#555
+    style GPUVRAM fill:#dff0e0,stroke:#555

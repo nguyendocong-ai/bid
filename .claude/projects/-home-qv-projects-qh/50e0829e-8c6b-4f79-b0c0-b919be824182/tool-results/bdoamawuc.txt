@@ -1,0 +1,300 @@
+4419:######## Upload file đính kèm khác lên hệ thống
+4422:| Tên use case   | Upload file đính kèm khác lên hệ thống                                                                          |
+4449:######## Thiết lập cho phép tải hoặc không cho tải file đính kèm
+4452:| Tên use case   | Thiết lập cho phép tải hoặc không cho phép tải file đính kèm                                                    |
+4479:######## Thiết lập cho phép xem hoặc không cho xem tệp đính kèm
+4482:| Tên use case   | Thiết lập cho phép tải hoặc không cho phép tải file đính kèm                                                                |
+4509:######## Lưu thông tin chỉnh sửa vào hệ thống
+4512:| Tên use case   | Lưu thông tin chỉnh sửa vào hệ thống                                                                                 |
+4543:####### Xóa nội dung Văn bản (text, hình ảnh, tệp đính kèm) được thêm cho Lớp học
+4546:| Tên use case   | Xóa nội dung Văn bản                                                                                                              |
+4587:####### Xem trước nội dung Văn bản (text, hình ảnh, tệp đính kèm) được thêm cho Lớp học
+4590:| Tên use case   | Xem trước nội dung văn bản                                                                                                           |
+4623:####### Thiết lập ràng buộc đối với Văn bản (text, hình ảnh, tệp đính kèm) được thêm cho Lớp học
+4626:| Tên use case   | Thiết lập ràng buộc đối với nội dung văn bản                                                                                             |
+4669:####### Thiết lập hiển thị lên lịch đối với nội dung Văn bản (text, hình ảnh, tệp đính kèm) được thêm cho lớp học
+4672:| Tên use case   | Thiết lập hiển thị lên lịch nội dung văn bản                                                                                |
+4715:####### Thêm mới nội dung Văn bản (text, hình ảnh, tệp đính kèm) từ thư viện cá nhân cho lớp học
+4717:######## Tìm kiếm nội dung Văn bản trong thư viện cá nhân theo từ khóa
+4720:| Tên use case   | Tìm kiếm nội dung văn bản trong thư viện cá nhân theo từ khóa                                     |
+4753:######## Tìm kiếm nội dung Văn bản trong thư viện cá nhân theo danh mục
+4756:| Tên use case   | Tìm kiếm nội dung Văn bản trong thư viện cá nhân theo danh mục                                  |
+4789:######## Xem nội dung Văn bản được tìm kiếm theo phân trang
+4792:| Tên use case   | Xem nội dung Văn bản theo phân trang                                                                   |
+4825:######## Xem nội dung văn bản được tìm kiếm theo số lượng bản ghi hiển thị
+4828:| Tên use case   | Xem nội dung Văn bản theo số lượng bản ghi hiển thị                                              |
+4861:######## Lựa chọn nội dung Văn bản đã tìm kiếm
+4864:| Tên use case   | Lựa chọn nội dung Văn bản đã tìm kiếm                                                                                                                      |
+4893:######## Lưu thông tin thêm mới vào hệ thống
+4896:| Tên use case   | Lưu thông tin thêm mới nội dung Văn bản vào hệ thống                                                                                                                 |
+4931:####### Chỉnh sửa nội dung Văn bản (text, hình ảnh, tệp đính kèm) từ thư viện cá nhân cho lớp học
+4933:######## Tìm kiếm nội dung Văn bản trong thư viện cá nhân theo từ khóa
+4936:| Tên use case   | Tìm kiếm nội dung Văn bản trong thư viện cá nhân theo từ khóa                                     |
+4969:######## Tìm kiếm nội dung Văn bản trong thư viện cá nhân theo danh mục
+4972:| Tên use case   | Tìm kiếm nội dung Văn bản trong thư viện cá nhân theo danh mục                                  |
+5005:######## Xem nội dung Văn bản được tìm kiếm theo phân trang
+5008:| Tên use case   | Xem nội dung Văn bản theo phân trang                                                                   |
+5041:######## Xem nội dung Văn bản được tìm kiếm theo số lượng bản ghi hiển thị
+5044:| Tên use case   | Xem nội dung Văn bản theo số lượng bản ghi hiển thị                                              |
+5077:######## Lựa chọn nội dung Văn bản khác đã tìm kiếm
+5080:| Tên use case   | Lựa chọn nội dung Văn bản khác khi chỉnh sửa                                                                                            |
+5109:######## Lưu thông tin đã chỉnh sửa vào hệ thống
+5112:| Tên use case   | Lưu thay đổi nội dung Văn bản gắn với lớp học                                                                                                                        |
+5147:####### Thêm mới nội dung Văn bản (text, hình ảnh, tệp đính kèm) từ thư viện của đơn vị cho lớp học
+5149:######## Tìm kiếm nội dung Văn bản từ thư viện của đơn vị theo từ khóa
+5152:| Tên use case   | Tìm kiếm nội dung Văn bản từ thư viện của đơn vị theo từ khóa                                     |
+5185:######## Tìm kiếm nội dung Văn bản trong thư viện đơn vị theo danh mục
+5188:| Tên use case   | Tìm kiếm nội dung Văn bản trong thư viện đơn vị theo danh mục                                   |
+5221:######## Xem nội dung Văn bản được tìm kiếm theo phân trang
+5224:| Tên use case   | Xem nội dung Văn bản theo phân trang                                                                   |
+5257:######## Xem nội dung Văn bản được tìm kiếm theo số lượng bản ghi hiển thị
+5260:| Tên use case   | Xem nội dung VĂN BẢN theo số lượng bản ghi hiển thị                                              |
+5293:######## Lựa chọn nội dung Văn bản đã tìm kiếm
+5296:| Tên use case   | Lựa chọn nội dung Văn bản đã tìm kiếm                                                                                                                       |
+5325:######## Lưu thông tin thêm mới vào hệ thống
+5328:| Tên use case   | Lưu thông tin thêm mới nội dung Văn bản vào hệ thống                                                                                                                 |
+5363:####### Chỉnh sửa nội dung Văn bản (text, hình ảnh, tệp đính kèm) từ thư viện của đơn vị cho lớp học
+5365:######## Tìm kiếm nội dung Văn bản trong thư viện của đơn vị theo từ khóa
+5368:| Tên use case   | Tìm kiếm nội dung Văn bản trong thư viện đơn vị theo từ khóa                                      |
+5401:######## Tìm kiếm nội dung Văn bản trong thư viện của đơn vị theo danh mục
+5404:| Tên use case   | Tìm kiếm nội dung Văn bản trong thư viện của đơn vị theo danh mục                               |
+5437:######## Xem nội dung Văn bản được tìm kiếm theo phân trang
+5440:| Tên use case   | Xem nội dung Văn bản theo phân trang                                                                   |
+5473:######## Xem nội dung Văn bản được tìm kiếm theo số lượng bản ghi hiển thị
+5476:| Tên use case   | Xem nội dung VĂN BẢN theo số lượng bản ghi hiển thị                                              |
+5509:######## Lựa chọn nội dung Văn bản khác đã tìm kiếm
+5512:| Tên use case   | Lựa chọn nội dung Văn bản khác khi chỉnh sửa                                                                                            |
+5541:######## Lưu thông tin đã chỉnh sửa vào hệ thống
+5544:| Tên use case   | Lưu thay đổi nội dung Văn bản gắn với lớp học                                                                                                                        |
+5579:####### Thêm mới nội dung Văn bản (text, hình ảnh, tệp đính kèm) từ nguồn được chia sẻ cho lớp học
+5581:######## Tìm kiếm nội dung Văn bản từ nguồn được chia sẻ theo người chia sẻ
+5584:| Tên use case   | Tìm kiếm nội dung Văn bản từ nguồn được chia sẻ theo người chia sẻ                                                            |
+5617:######## Tìm kiếm nội dung Văn bản từ nguồn được chia sẻ theo từ khóa
+5620:| Tên use case   | Tìm kiếm nội dung Văn bản từ nguồn được chia sẻ theo từ khóa                                                       |
+5653:######## Xem nội dung Văn bản được tìm kiếm theo phân trang
+5656:| Tên use case   | Xem nội dung Văn bản được tìm kiếm theo phân trang                                                                                             |
+5689:######## Xem nội dung Văn bản được tìm kiếm theo số lượng bản ghi hiển thị
+5692:| Tên use case   | Xem nội dung Văn bản được tìm kiếm theo số lượng bản ghi hiển thị                                                                                              |
+5725:######## Lựa chọn nội dung Văn bản đã tìm kiếm
+5728:| Tên use case   | Lựa chọn nội dung Văn bản đã tìm kiếm                                                                                                                       |
+5757:######## Lưu thông tin thêm mới vào hệ thống
+5760:| Tên use case   | Lưu thông tin thêm mới nội dung Văn bản vào hệ thống                                                                                                                  |
+5795:####### Chỉnh sửa nội dung Văn bản (text, hình ảnh, tệp đính kèm) từ nguồn được chia sẻ cho lớp học
+5797:######## Tìm kiếm nội dung Văn bản từ nguồn được chia sẻ theo người chia sẻ
+5800:| Tên use case   | Tìm kiếm nội dung Văn bản từ nguồn được chia sẻ theo người chia sẻ                                                            |
+5833:######## Tìm kiếm nội dung Văn bản từ nguồn được chia sẻ theo từ khóa
+5836:| Tên use case   | Tìm kiếm nội dung Văn bản từ nguồn được chia sẻ theo từ khóa                                                       |
+5869:######## Xem nội dung Văn bản được tìm kiếm theo phân trang
+5872:| Tên use case   | Xem nội dung Văn bản được tìm kiếm theo phân trang                                                                                             |
+5905:######## Xem nội dung Văn bản được tìm kiếm theo số lượng bản ghi hiển thị
+5908:| Tên use case   | Xem nội dung Văn bản được tìm kiếm theo số lượng bản ghi hiển thị                                                                                              |
+5941:######## Lựa chọn nội dung Văn bản khác đã tìm kiếm
+5944:| Tên use case   | Lựa chọn nội dung Văn bản đã tìm kiếm                                                                                                                       |
+5973:######## Lưu thông tin thêm mới vào hệ thống
+5976:| Tên use case   | Lưu thông tin chỉnh sửa nội dung Văn bản vào hệ thống                                                                                                                 |
+6011:###### Quản lý nội dung dạng file (FDF, Word, Excel) cho lớp học
+6013:####### Thêm mới nội dung dạng file (FDF, Word, Excel) cho lớp học
+6015:######## Xem màn hình chứa các thông tin cần nhập
+6018:| Tên use case   | Xem màn hình chứa các thông tin cần nhập                                                                                         |
+6049:######## Tải nội dung dạng file lên hệ thống
+6052:| Tên use case   | Tải nội dung dạng file lên hệ thống                                                   |
+6089:######## Xóa và Thay thế nội dung dạng File khác lên hệ thống
+6092:| Tên use case   | Xóa và thay thế nội dung dạng file khác lên hệ thống                                                        |
+6141:######## Lưu thông tin thêm mới vào hệ thống
+6144:| Tên use case   | Lưu thông tin thêm mới vào hệ thống                                                                                  |
+6175:####### Chỉnh sửa nội dung dạng file (FDF, Word, Excel) được thêm cho lớp học
+6177:######## Xem màn hình chỉnh sửa nội dung dạng file cho lớp học
+6180:| Tên use case   | Xem màn hình chứa các thông tin cần nhập                                                                                                    |
+6211:######## Xóa và Thay thế file Nội dung dạng file khác lên hệ thống
+6214:| Tên use case   | Xóa và thay thế file Nội dung dạng file                                                                          |
+6263:######## Tải nội dung dạng file lên hệ thống
+6266:| Tên use case   | Tải nội dung dạng file lên hệ thống                                                   |
+6303:######## Lưu thông tin chỉnh sửa vào hệ thống
+6306:| Tên use case   | Lưu thông tin chỉnh sửa vào hệ thống                                                                                 |
+6337:####### Xóa nội dung dạng file (FDF, Word, Excel) được thêm cho lớp học
+6340:| Tên use case   | Xóa nội dung dạng file                                                                                                             |
+6381:####### Xem trước nội dung dạng file (FDF, Word, Excel) được thêm cho lớp học
+6384:| Tên use case   | Xem trước nội dung dạng file                                                                                                           |
+6417:####### Thiết lập ràng buộc đối với nội dung dạng file (FDF, Word, Excel) được thêm cho lớp học
+6420:| Tên use case   | Thiết lập ràng buộc đối với nội dung dạng file                                                                                             |
+6463:####### Thiết lập hiển thị lên lịch đối với nội dung dạng file (FDF, Word, Excel) được thêm cho lớp học
+6465:####### Thiết lập hiển thị lên lịch đối với nội dung dạng file (text, hình ảnh, tệp đính kèm) được thêm cho lớp học
+6468:| Tên use case   | Thiết lập hiển thị lên lịch nội dung dạng file                                                                                |
+6511:####### Thêm mới nội dung dạng file (FDF, Word, Excel) từ thư viện cá nhân cho lớp học
+6513:######## Tìm kiếm nội dung dạng file trong thư viện cá nhân theo danh mục
+6516:| Tên use case   | Tìm kiếm nội dung dạng file trong thư viện cá nhân theo danh mục                                    |
+6549:######## Xem nội dung dạng file được tìm kiếm theo phân trang
+6552:| Tên use case   | Xem nội dung dạng file theo phân trang                                                                 |
+6585:######## Xem nội dung dạng file được tìm kiếm theo số lượng bản ghi hiển thị
+6588:| Tên use case   | Xem nội dung dạng file theo số lượng bản ghi hiển thị                                              |
+6621:######## Lựa chọn nội dung dạng file đã tìm kiếm
+6624:| Tên use case   | Lựa chọn nội dung dạng file đã tìm kiếm                                                                                                                    |
+6653:######## Lưu thông tin thêm mới vào hệ thống
+6656:| Tên use case   | Lưu thông tin thêm mới nội dung dạng file vào hệ thống                                                                                                                 |
+6691:####### Chỉnh sửa nội dung dạng file (FDF, Word, Excel) từ thư viện cá nhân cho lớp học
+6693:######## Tìm kiếm nội dung dạng file trong thư viện cá nhân theo từ khóa
+6696:| Tên use case   | Tìm kiếm nội dung dạng file trong thư viện cá nhân theo từ khóa                                       |
+6729:######## Tìm kiếm nội dung dạng file trong thư viện cá nhân theo danh mục
+6732:| Tên use case   | Tìm kiếm nội dung dạng file trong thư viện cá nhân theo danh mục                                    |
+6765:######## Xem nội dung dạng file được tìm kiếm theo phân trang
+6768:| Tên use case   | Xem nội dung dạng file theo phân trang                                                                 |
+6801:######## Xem nội dung dạng file được tìm kiếm theo số lượng bản ghi hiển thị
+6804:| Tên use case   | Xem nội dung dạng file theo số lượng bản ghi hiển thị                                              |
+6837:######## Lựa chọn nội dung dạng file khác đã tìm kiếm
+6840:| Tên use case   | Lựa chọn nội dung dạng file khác khi chỉnh sửa                                                                                              |
+6869:######## Lưu thông tin đã chỉnh sửa vào hệ thống
+6872:| Tên use case   | Lưu thay đổi nội dung dạng file gắn với lớp học                                                                                                                        |
+6907:####### Thêm mới nội dung dạng file (FDF, Word, Excel) từ thư viện của đơn vị cho lớp học
+6909:######## Tìm kiếm nội dung dạng file từ thư viện của đơn vị theo từ khóa
+6912:| Tên use case   | Tìm kiếm nội dung dạng file từ thư viện của đơn vị theo từ khóa                                       |
+6945:######## Tìm kiếm nội dung dạng file trong thư viện đơn vị theo danh mục
+6948:| Tên use case   | Tìm kiếm nội dung dạng file trong thư viện đơn vị theo danh mục                                     |
+6981:######## Xem nội dung dạng file được tìm kiếm theo phân trang
+6984:| Tên use case   | Xem nội dung dạng file theo phân trang                                                                 |
+7017:######## Xem nội dung dạng file được tìm kiếm theo số lượng bản ghi hiển thị
+7020:| Tên use case   | Xem nội dung DẠNG FILE theo số lượng bản ghi hiển thị                                              |
+7053:######## Lựa chọn nội dung dạng file đã tìm kiếm
+7056:| Tên use case   | Lựa chọn nội dung dạng file đã tìm kiếm                                                                                                                       |
+7085:######## Lưu thông tin thêm mới vào hệ thống
+7088:| Tên use case   | Lưu thông tin thêm mới nội dung dạng file vào hệ thống                                                                                                                 |
+7123:####### Chỉnh sửa nội dung dạng file (FDF, Word, Excel) từ thư viện của đơn vị cho lớp học
+7125:######## Tìm kiếm nội dung dạng file trong thư viện của đơn vị theo từ khóa
+7128:| Tên use case   | Tìm kiếm nội dung dạng file trong thư viện đơn vị theo từ khóa                                        |
+7161:######## Tìm kiếm nội dung dạng file trong thư viện của đơn vị theo danh mục
+7164:| Tên use case   | Tìm kiếm nội dung dạng file trong thư viện của đơn vị theo danh mục                                 |
+7197:######## Xem nội dung dạng file được tìm kiếm theo phân trang
+7200:| Tên use case   | Xem nội dung dạng file theo phân trang                                                                 |
+7233:######## Xem nội dung dạng file được tìm kiếm theo số lượng bản ghi hiển thị
+7236:| Tên use case   | Xem nội dung DẠNG FILE theo số lượng bản ghi hiển thị                                              |
+7269:######## Lựa chọn nội dung dạng file khác đã tìm kiếm
+7272:| Tên use case   | Lựa chọn nội dung dạng file khác khi chỉnh sửa                                                                                              |
+7301:######## Lưu thông tin đã chỉnh sửa vào hệ thống
+7304:| Tên use case   | Lưu thay đổi nội dung dạng file gắn với lớp học                                                                                                                        |
+7339:####### Thêm mới nội dung dạng file (FDF, Word, Excel) từ nguồn được chia sẻ cho lớp học
+7341:######## Tìm kiếm nội dung dạng file từ nguồn được chia sẻ theo người chia sẻ
+7344:| Tên use case   | Tìm kiếm nội dung dạng file từ nguồn được chia sẻ theo người chia sẻ                                                            |
+7377:######## Tìm kiếm nội dung dạng file từ nguồn được chia sẻ theo từ khóa
+7380:| Tên use case   | Tìm kiếm nội dung dạng file từ nguồn được chia sẻ theo từ khóa                                                       |
+7413:######## Xem nội dung dạng file được tìm kiếm theo phân trang
+7416:| Tên use case   | Xem nội dung dạng file được tìm kiếm theo phân trang                                                                                             |
+7449:######## Xem nội dung dạng file được tìm kiếm theo số lượng bản ghi hiển thị
+7452:| Tên use case   | Xem nội dung dạng file được tìm kiếm theo số lượng bản ghi hiển thị                                                                                              |
+7485:######## Lựa chọn nội dung dạng file đã tìm kiếm
+7488:| Tên use case   | Lựa chọn nội dung dạng file đã tìm kiếm                                                                                                                       |
+7517:######## Lưu thông tin thêm mới vào hệ thống
+7520:| Tên use case   | Lưu thông tin thêm mới nội dung dạng file vào hệ thống                                                                                                                  |
+7555:####### Chỉnh sửa nội dung dạng file (FDF, Word, Excel) từ nguồn được chia sẻ cho lớp học
+7557:######## Tìm kiếm nội dung dạng file từ nguồn được chia sẻ theo người chia sẻ
+7560:| Tên use case   | Tìm kiếm nội dung dạng file từ nguồn được chia sẻ theo người chia sẻ                                                            |
+7593:######## Tìm kiếm nội dung dạng file từ nguồn được chia sẻ theo từ khóa
+7596:| Tên use case   | Tìm kiếm nội dung dạng file từ nguồn được chia sẻ theo từ khóa                                                       |
+7629:######## Xem nội dung dạng file được tìm kiếm theo phân trang
+7632:| Tên use case   | Xem nội dung dạng file được tìm kiếm theo phân trang                                                                                             |
+7665:######## Xem nội dung dạng file được tìm kiếm theo số lượng bản ghi hiển thị
+7668:| Tên use case   | Xem nội dung dạng file được tìm kiếm theo số lượng bản ghi hiển thị                                                                                              |
+7701:######## Lựa chọn nội dung dạng file khác đã tìm kiếm
+7704:| Tên use case   | Lựa chọn nội dung dạng file đã tìm kiếm                                                                                                                       |
+7733:######## Lưu thông tin chỉnh sửa vào hệ thống
+7736:| Tên use case   | Lưu thông tin chỉnh sửa nội dung dạng file vào hệ thống                                                                                                                 |
+7771:###### Quản lý khảo sát trong lớp học
+7773:####### Xem danh sách khảo sát trong lớp học
+7775:######## Tìm kiếm khảo sát trong Lớp học theo từ khóa
+7778:| Tên use case   | Tìm kiếm khảo sát trong Lớp học theo từ khóa                                                                                  |
+7809:######## Xem danh sách khảo sát trong Lớp học theo phân trang
+7812:| Tên use case   | Tìm kiếm danh sách khảo sát trong Lớp học theo phân trang                                               |
+7839:######## Lựa chọn số lượng khảo sát trong Lớp học hiển thị trên danh sách
+7842:| Tên use case   | Lựa chọn số lượng khảo sát trong Lớp học hiển thị trên danh sách                                        |
+7869:####### Thêm mới khảo sát vào lớp học
+7871:######## Xem màn hình thêm mới khảo sát vào lớp học
+7874:| Tên use case   | Xem màn hình thêm mới khảo sát vào lớp học                                                                                                  |
+7901:######## Nhập các thông tin của khảo sát và thực hiện lưu dữ liệu
+7904:| Tên use case   | Nhập các thông tin của khảo sát và thực hiện lưu dữ liệu                                                                                                                  |
+7943:####### Thêm mới nhóm câu hỏi cho Khảo sát trong Lớp học
+7945:######## Xem màn hình thêm mới nhóm câu hỏi cho khảo sát trong lớp học
+7948:| Tên use case   | Xem màn hình thêm mới nhóm câu hỏi cho khảo sát trong lớp học                                                                                                  |
+7975:######## Nhập các thông tin nhóm câu hỏi của khảo sát và thực hiện lưu dữ liệu
+7978:| Tên use case   | Nhập các thông tin nhóm câu hỏi của khảo sát và thực hiện lưu dữ liệu                                                                                                                    |
+8017:####### Chỉnh sửa nhóm câu hỏi cho Khảo sát trong Lớp học
+8019:######## Xem màn hình chỉnh sửa nhóm câu hỏi cho khảo sát trong lớp học
+8022:| Tên use case   | Xem màn hình chỉnh sửa nhóm câu hỏi cho khảo sát trong lớp học                                                                                                  |
+8049:######## Nhập các thông tin nhóm câu hỏi của khảo sát và thực hiện lưu dữ liệu
+8052:| Tên use case   | Nhập các thông tin nhóm câu hỏi của khảo sát và thực hiện lưu dữ liệu                                                                                                                     |
+8091:####### Xóa nhóm câu hỏi cho Khảo sát trong Lớp học
+8093:######## Hiển thị xác nhận xóa
+8096:| Tên use case   | Hiển thị xác nhận xóa                                                                                                               |
+8123:######## Xác nhận xóa nhóm câu hỏi cho khảo sát trong lớp học
+8126:| Tên use case   | Xác nhận xóa nhóm câu hỏi cho khảo sát trong lớp học                                                                                                                        |
+8161:####### Thêm mới câu hỏi ma trận chọn một cho Khảo sát trong Lớp học
+8163:######## Xem màn hình thêm mới câu hỏi ma trận chọn một cho Khảo sát trong Lớp học
+8166:| Tên use case   | Xem màn hình thêm mới câu hỏi ma trận chọn một cho Khảo sát trong Lớp học                         |
+8197:######## Nhập các thông tin câu hỏi ma trận chọn một cho khảo sát và thực hiện lưu dữ liệu
+8200:| Tên use case   | Nhập các thông tin câu hỏi ma trận chọn một cho khảo sát và thực hiện lưu dữ liệu                                      |
+8241:####### Thêm mới câu hỏi ma trận chọn nhiều cho Khảo sát trong Lớp học
+8243:######## Xem màn hình thêm mới câu hỏi ma trận chọn nhiều cho Khảo sát trong Lớp học
+8246:| Tên use case   | Xem màn hình thêm mới câu hỏi ma trận chọn nhiều cho Khảo sát trong Lớp học                         |
+8277:######## Nhập các thông tin câu hỏi ma trận chọn một cho khảo sát và thực hiện lưu dữ liệu
+8280:| Tên use case   | Nhập các thông tin câu hỏi ma trận chọn nhiều cho khảo sát và thực hiện lưu dữ liệu                                    |
+8321:####### Chỉnh sửa câu hỏi ma trận chọn một cho Khảo sát trong Lớp học
+8323:######## Xem màn hình chỉnh sửa câu hỏi ma trận chọn một cho Khảo sát trong Lớp học
+8326:| Tên use case   | Xem màn hình chỉnh sửa câu hỏi ma trận chọn một cho Khảo sát trong Lớp học                         |
+8357:######## Nhập các thông tin câu hỏi ma trận chọn một cho khảo sát và thực hiện cập nhật dữ liệu
+8360:| Tên use case   | Nhập các thông tin câu hỏi ma trận chọn một cho khảo sát và thực hiện cập nhật dữ liệu                                 |
+8401:####### Chỉnh sửa câu hỏi ma trận chọn nhiều cho Khảo sát trong Lớp học
+8403:######## Xem màn hình chỉnh sửa câu hỏi ma trận chọn nhiều cho Khảo sát trong Lớp học
+8406:| Tên use case   | Xem màn hình chỉnh sửa câu hỏi ma trận chọn nhiều cho Khảo sát trong Lớp học                         |
+8437:######## Nhập các thông tin câu hỏi ma trận chọn nhiều cho khảo sát và thực hiện cập nhật dữ liệu
+8440:| Tên use case   | Nhập các thông tin câu hỏi ma trận chọn nhiều cho khảo sát và thực hiện cập nhật dữ liệu                               |
+8481:####### Xoá câu hỏi ma trận chọn một cho Khảo sát trong Lớp học
+8483:######## Chọn xóa câu hỏi ma trận chọn một cho khảo sát trong lớp học
+8486:| Tên use case   | Chọn xóa câu hỏi ma trận chọn một cho khảo sát trong lớp học                                                                           |
+8509:######## Xác nhận xóa câu hỏi ma trận chọn một cho khảo sát trong lớp học
+8512:| Tên use case   | Xác nhận xóa câu hỏi ma trận chọn một cho khảo sát trong lớp học                                                                                                            |
+8543:####### Xoá câu hỏi ma trận chọn nhiều cho Khảo sát trong Lớp học
+8545:######## Chọn xóa câu hỏi ma trận chọn một cho khảo sát trong lớp học
+8548:| Tên use case   | Chọn xóa câu hỏi ma trận chọn một cho khảo sát trong lớp học                                                                           |
+8571:######## Xác nhận xóa câu hỏi ma trận chọn một cho khảo sát trong lớp học
+8574:| Tên use case   | Xác nhận xóa câu hỏi ma trận chọn nhiều cho khảo sát trong lớp học                                                                                                            |
+8605:####### Sắp xếp thứ tự câu hỏi cho Khảo sát trong Lớp học
+8608:| Tên use case   | Sắp xếp thứ tự câu hỏi cho Khảo sát trong Lớp học                                                                                                                 |
+8635:####### Sao chép khảo sát trong Lớp học
+8637:######## Lựa chọn sao chép khảo sát 
+8640:| Tên use case   | Lựa chọn sao chép khảo sát trong lớp học                                                      |
+8669:######## Nhập các thông tin và thực hiện sao chép khảo sát lớp học
+8672:| Tên use case   | Thực hiện sao chép khảo sát lớp học                                                                                    |
+8709:####### Xem trước khảo sát trong Lớp học
+8711:######## Xem trước khảo sát trong lớp học
+8714:| Tên use case   | Xem trước khảo sát trong lớp học                                                                                                      |
+8739:######## Thoát khỏi màn hình xem trước khảo sát trong lớp học
+8742:| Tên use case   | Thoát khỏi màn hình xem trước khảo sát trong lớp học                                    |
+8771:####### Duyệt/Bỏ duyệt khảo sát trong Lớp học
+8773:######## Duyệt cho khảo sát trong lớp học
+8776:| Tên use case   | Duyệt cho khảo sát trong lớp học                                                                                                               |
+8801:######## Bỏ duyệt cho khảo sát trong lớp học
+8804:| Tên use case   | Bỏ duyệt cho khảo sát trong lớp học                                                                                                               |
+8829:####### Chỉnh sửa khảo sát trong Lớp học
+8831:######## Xem màn hình chỉnh sửa Khảo sát trong Lớp học
+8834:| Tên use case   | Xem màn hỉnh chỉnh sửa Khảo sát trong Lớp học                                              |
+8861:######## Nhập các thông tin của khảo sát và thực hiện cập nhật dữ liệu
+8864:| Tên use case   | Nhập các thông tin của khảo sát và thực hiện cập nhật dữ liệu                                                          |
+8901:####### Xóa khảo sát trong Lớp học
+8903:######## Chọn xóa khảo sát trong lớp học
+8906:| Tên use case   | Chọn xóa khảo sát trong lớp học                                                                                        |
+8931:######## Xác nhận xóa khảo sát trong lớp học
+8934:| Tên use case   | Xác nhận xóa khảo sát trong lớp học                                                                                                                    |
+8967:####### Báo cáo danh sách tham gia khảo sát Lớp học dạng danh sách
+8969:######## Xem báo cáo danh sách tham gia khảo sát lớp học dạng danh sách
+8972:| Tên use case   | Xem báo cáo danh sách tham gia khảo sát Lớp học dạng danh sách                                                   |
+8997:######## Kết xuất Báo cáo danh sách tham gia khảo sát Lớp học
+9000:| Tên use case   | Kết xuất báo cáo danh sách tham gia khảo sát Lớp học                                                                                                              |
+9029:####### Báo cáo danh sách tham gia khảo sát Lớp học dạng đồ thị
+9031:######## Xem báo cáo danh sách tham gia khảo sát Lớp học dạng biểu đồ tròn
+9034:| Tên use case   | Xem báo cáo danh sách tham gia khảo sát Lớp học dạng biểu đồ tròn                                                                         |
+9063:######## Xem báo cáo danh sách tham gia khảo sát Lớp học dạng biểu đồ đường
+9066:| Tên use case   | Xem báo cáo danh sách tham gia khảo sát Lớp học dạng biểu đồ đường                                                             |
+9095:######## Xem báo cáo danh sách tham gia khảo sát Lớp học dạng biểu đồ cột
+9098:| Tên use case   | Xem báo cáo danh sách tham gia khảo sát Lớp học dạng biểu đồ cột                                                                        |
+9127:####### Báo cáo danh sách tham gia khảo sát Lớp học dạng thống kê
+9129:######## Xem báo cáo danh sách tham gia khảo sát Lớp học dạng thống kê
+9132:| Tên use case   | Xem Báo cáo danh sách tham gia khảo sát Lớp học dạng thống kê                                                                  |
+9161:######## Xuất báo cáo biểu đồ khảo sát Lớp học dạng xlsx
+9164:| Tên use case   | Xuất báo cáo khảo sát Lớp học dạng XLSX                                                                                                                                                                                |

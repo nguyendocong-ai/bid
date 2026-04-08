@@ -1,0 +1,753 @@
+2026-03-04T08:49:08.798Z [DEBUG] detectFileEncoding failed for expected reason: ENOENT
+2026-03-04T08:49:08.799Z [DEBUG] MDM settings load completed in 1ms
+2026-03-04T08:49:08.821Z [DEBUG] [init] configureGlobalMTLS starting
+2026-03-04T08:49:08.821Z [DEBUG] [init] configureGlobalMTLS complete
+2026-03-04T08:49:08.821Z [DEBUG] [init] configureGlobalAgents starting
+2026-03-04T08:49:08.822Z [DEBUG] [init] configureGlobalAgents complete
+2026-03-04T08:49:08.834Z [DEBUG] [STARTUP] Loading MCP configs...
+2026-03-04T08:49:08.839Z [DEBUG] [ToolSearch:optimistic] mode=standard, ENABLE_TOOL_SEARCH=undefined, result=false
+2026-03-04T08:49:08.840Z [DEBUG] [STARTUP] Running setup()...
+2026-03-04T08:49:08.852Z [DEBUG] Loading skills from: managed=/etc/claude-code/.claude/skills, user=/home/qv/.claude/skills, project=[]
+2026-03-04T08:49:08.853Z [DEBUG] Error log sink initialized
+2026-03-04T08:49:08.875Z [DEBUG] [Claude in Chrome] Found chrome profiles: Default, Profile 8
+2026-03-04T08:49:08.875Z [DEBUG] installed_plugins.json doesn't exist, returning empty V2 object
+2026-03-04T08:49:08.875Z [DEBUG] Found 0 plugins (0 enabled, 0 disabled)
+2026-03-04T08:49:08.875Z [DEBUG] getPluginSkills: Processing 0 enabled plugins
+2026-03-04T08:49:08.875Z [DEBUG] Total plugin skills loaded: 0
+2026-03-04T08:49:08.875Z [DEBUG] Total plugin commands loaded: 0
+2026-03-04T08:49:08.876Z [DEBUG] Registered 0 hooks from 0 plugins
+2026-03-04T08:49:08.933Z [DEBUG] [STARTUP] setup() completed in 93ms
+2026-03-04T08:49:08.933Z [DEBUG] [STARTUP] Loading commands and agents...
+2026-03-04T08:49:08.935Z [DEBUG] Total plugin agents loaded: 0
+2026-03-04T08:49:08.946Z [DEBUG] [Claude in Chrome] Found chromium profiles: Default
+2026-03-04T08:49:08.947Z [DEBUG] Git remote URL: https://github.com/quangvan99/ai_proxy.git
+2026-03-04T08:49:08.947Z [DEBUG] Parsed repository: github.com/quangvan99/ai_proxy from URL: https://github.com/quangvan99/ai_proxy.git
+2026-03-04T08:49:08.947Z [DEBUG] [Claude in Chrome] Found opera profiles: Default
+2026-03-04T08:49:08.948Z [DEBUG] [Claude in Chrome] Extension not found in any browser
+2026-03-04T08:49:08.956Z [DEBUG] Loaded 6 unique skills (6 unconditional, 0 conditional, managed: 0, user: 6, project: 0, additional: 0, legacy commands: 0)
+2026-03-04T08:49:08.956Z [DEBUG] getSkills returning: 6 skill dir commands, 0 plugin skills, 5 bundled skills
+2026-03-04T08:49:08.957Z [DEBUG] [STARTUP] Commands and agents loaded in 24ms
+2026-03-04T08:49:08.964Z [DEBUG] [STARTUP] Running showSetupScreens()...
+2026-03-04T08:49:09.030Z [DEBUG] Path /home/qv/projects/ai_proxy already tracked for repo quangvan99/ai_proxy
+2026-03-04T08:49:09.031Z [DEBUG] [Perfetto] initializePerfettoTracing called, env value: undefined
+2026-03-04T08:49:09.031Z [DEBUG] [3P telemetry] isTelemetryEnabled=false (CLAUDE_CODE_ENABLE_TELEMETRY=undefined)
+2026-03-04T08:49:09.034Z [DEBUG] [STARTUP] showSetupScreens() completed in 70ms
+2026-03-04T08:49:09.034Z [DEBUG] [LSP MANAGER] initializeLspServerManager() called
+2026-03-04T08:49:09.034Z [DEBUG] [LSP MANAGER] Created manager instance, state=pending
+2026-03-04T08:49:09.034Z [DEBUG] [LSP MANAGER] Starting async initialization (generation 1)
+2026-03-04T08:49:09.035Z [DEBUG] Total LSP servers loaded: 0
+2026-03-04T08:49:09.035Z [ERROR] Failed to fetch org fast mode status, defaulting to disabled: Error: No auth available
+2026-03-04T08:49:09.035Z [DEBUG] [STARTUP] MCP configs loaded in 201ms
+2026-03-04T08:49:09.039Z [DEBUG] [LSP SERVER MANAGER] getAllLspServers returned 0 server(s)
+2026-03-04T08:49:09.039Z [DEBUG] LSP manager initialized with 0 servers
+2026-03-04T08:49:09.040Z [DEBUG] Getting matching hook commands for SessionStart with query: startup
+2026-03-04T08:49:09.040Z [DEBUG] Found 0 hook matchers in settings
+2026-03-04T08:49:09.040Z [DEBUG] Matched 0 unique hooks for query "startup" (0 before deduplication)
+2026-03-04T08:49:09.040Z [DEBUG] Initialized versioned plugins system with 0 plugins
+2026-03-04T08:49:09.041Z [DEBUG] LSP server manager initialized successfully
+2026-03-04T08:49:09.041Z [DEBUG] LSP notification handlers registered successfully for all 0 server(s)
+2026-03-04T08:49:09.042Z [DEBUG] [Reconnection] computeInitialTeamContext: No teammate context set (not a teammate)
+2026-03-04T08:49:09.044Z [DEBUG] Writing to temp file: /home/qv/.claude.json.tmp.56155.1772614149044
+2026-03-04T08:49:09.044Z [DEBUG] Preserving file permissions: 100600
+2026-03-04T08:49:09.045Z [DEBUG] Temp file written successfully, size: 64758 bytes
+2026-03-04T08:49:09.045Z [DEBUG] Applied original permissions to temp file
+2026-03-04T08:49:09.045Z [DEBUG] Renaming /home/qv/.claude.json.tmp.56155.1772614149044 to /home/qv/.claude.json
+2026-03-04T08:49:09.045Z [DEBUG] File /home/qv/.claude.json written atomically
+2026-03-04T08:49:09.205Z [DEBUG] [keybindings] KeybindingSetup initialized with 104 bindings, 0 warnings
+2026-03-04T08:49:09.274Z [DEBUG] [REPL:mount] REPL mounted, disabled=false
+2026-03-04T08:49:09.276Z [DEBUG] Official marketplace auto-install skipped: already_attempted
+2026-03-04T08:49:09.276Z [DEBUG] performStartupChecks called
+2026-03-04T08:49:09.277Z [DEBUG] Starting background plugin installations
+2026-03-04T08:49:09.281Z [DEBUG] Loaded 1 CLAUDE.md/rules files:
+  [Project] /home/qv/projects/ai_proxy/CLAUDE.md (7263 chars)
+2026-03-04T08:49:09.284Z [DEBUG] AutoUpdaterWrapper: Installation type: npm-global
+2026-03-04T08:49:09.286Z [DEBUG] performBackgroundPluginInstallations called
+2026-03-04T08:49:09.300Z [DEBUG] [claudeai-mcp] Checking gate (cached)...
+2026-03-04T08:49:09.300Z [DEBUG] [claudeai-mcp] Gate returned: true
+2026-03-04T08:49:09.300Z [DEBUG] [claudeai-mcp] No access token
+2026-03-04T08:49:09.330Z [DEBUG] [keybindings] Watching for changes to /home/qv/.claude/keybindings.json
+2026-03-04T08:49:09.331Z [DEBUG] Setting installation status: 0 marketplaces, 0 installable plugins, 0 uninstallable plugins
+2026-03-04T08:49:09.337Z [DEBUG] Ripgrep first use test: PASSED (mode=builtin, path=/home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/vendor/ripgrep/x64-linux/rg)
+2026-03-04T08:49:09.371Z [DEBUG] Watching for changes in setting files /home/qv/.claude/settings.json...
+2026-03-04T08:49:09.371Z [DEBUG] Watching for changes in skill/command directories: /home/qv/.claude/skills...
+2026-03-04T08:49:09.381Z [DEBUG] Fetching plugin security messages from https://raw.githubusercontent.com/anthropics/claude-plugins-official/refs/heads/security/security.json
+2026-03-04T08:49:09.764Z [DEBUG] Security messages saved successfully
+2026-03-04T08:49:09.765Z [DEBUG] Loaded plugins - Enabled: 0, Disabled: 0, Commands: 0, Agents: 0, Errors: 0
+2026-03-04T08:49:09.879Z [DEBUG] AutoUpdater: Detected installation type: npm-global
+2026-03-04T08:49:09.879Z [DEBUG] AutoUpdater: Using global update method
+2026-03-04T08:49:10.436Z [DEBUG] High write ratio: blit=376, write=709 (65.3% writes), screen=27x94
+2026-03-04T08:49:12.584Z [DEBUG] [useDeferredValue] Messages deferred by 2 (0→2)
+2026-03-04T08:49:12.618Z [DEBUG] AutoUpdaterWrapper: Installation type: npm-global
+2026-03-04T08:49:12.628Z [DEBUG] [useDeferredValue] Messages deferred by 2 (0→2)
+2026-03-04T08:49:13.364Z [DEBUG] AutoUpdater: Detected installation type: npm-global
+2026-03-04T08:49:13.364Z [DEBUG] AutoUpdater: Using global update method
+2026-03-04T08:49:13.385Z [ERROR] LT1: LT1: Another process is currently installing an update
+    at id6 (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:2500:3295)
+    at file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:12614:4014
+    at process.processTicksAndRejections (node:internal/process/task_queues:105:5)
+2026-03-04T08:49:14.145Z [DEBUG] Writing to temp file: /home/qv/.claude.json.tmp.56155.1772614154145
+2026-03-04T08:49:14.145Z [DEBUG] Preserving file permissions: 100600
+2026-03-04T08:49:14.145Z [DEBUG] Temp file written successfully, size: 64758 bytes
+2026-03-04T08:49:14.145Z [DEBUG] Applied original permissions to temp file
+2026-03-04T08:49:14.145Z [DEBUG] Renaming /home/qv/.claude.json.tmp.56155.1772614154145 to /home/qv/.claude.json
+2026-03-04T08:49:14.145Z [DEBUG] File /home/qv/.claude.json written atomically
+2026-03-04T08:49:14.293Z [ERROR] Error: Error: 1P event logging: 26 events failed to export (status=429, code=ERR_BAD_REQUEST, Request failed with status code 429)
+    at ac8.queueFailedEvents (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:6340:2379)
+    at async ac8.doExport (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:6340:1261)
+2026-03-04T08:49:14.293Z [ERROR] Error: Error: {"stack":"Error: Failed to export 26 events (status=429, code=ERR_BAD_REQUEST, Request failed with status code 429)\n    at ac8.doExport (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:6340:1436)","message":"Failed to export 26 events (status=429, code=ERR_BAD_REQUEST, Request failed with status code 429)","name":"Error"}
+    at gh8.error (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:2478:34864)
+    at nl1.error (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:118:64369)
+    at file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:118:95394
+    at PCK (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:118:95940)
+    at file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:119:20250
+2026-03-04T08:49:14.293Z [ERROR] [3P telemetry] OTEL diag error: {"stack":"Error: Failed to export 26 events (status=429, code=ERR_BAD_REQUEST, Request failed with status code 429)\n    at ac8.doExport (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:6340:1436)","message":"Failed to export 26 events (status=429, code=ERR_BAD_REQUEST, Request failed with status code 429)","name":"Error"}
+2026-03-04T08:49:19.325Z [ERROR] Error: Error: 1P event logging: 2 events failed to export (status=429, code=ERR_BAD_REQUEST, Request failed with status code 429)
+    at ac8.queueFailedEvents (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:6340:2379)
+    at async ac8.doExport (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:6340:1261)
+2026-03-04T08:49:19.325Z [ERROR] Error: Error: {"stack":"Error: Failed to export 2 events (status=429, code=ERR_BAD_REQUEST, Request failed with status code 429)\n    at ac8.doExport (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:6340:1436)","message":"Failed to export 2 events (status=429, code=ERR_BAD_REQUEST, Request failed with status code 429)","name":"Error"}
+    at gh8.error (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:2478:34864)
+    at nl1.error (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:118:64369)
+    at file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:118:95394
+    at PCK (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:118:95940)
+    at file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:119:20250
+2026-03-04T08:49:19.325Z [ERROR] [3P telemetry] OTEL diag error: {"stack":"Error: Failed to export 2 events (status=429, code=ERR_BAD_REQUEST, Request failed with status code 429)\n    at ac8.doExport (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:6340:1436)","message":"Failed to export 2 events (status=429, code=ERR_BAD_REQUEST, Request failed with status code 429)","name":"Error"}
+2026-03-04T08:49:26.825Z [DEBUG] [useDeferredValue] Messages deferred by 2 (2→4)
+2026-03-04T08:49:26.846Z [DEBUG] AutoUpdaterWrapper: Installation type: npm-global
+2026-03-04T08:49:26.848Z [DEBUG] [useDeferredValue] Messages deferred by 2 (2→4)
+2026-03-04T08:49:27.386Z [DEBUG] AutoUpdater: Detected installation type: npm-global
+2026-03-04T08:49:27.386Z [DEBUG] AutoUpdater: Using global update method
+2026-03-04T08:49:28.514Z [DEBUG] Writing to temp file: /home/qv/.claude.json.tmp.56155.1772614168514
+2026-03-04T08:49:28.514Z [DEBUG] Preserving file permissions: 100600
+2026-03-04T08:49:28.514Z [DEBUG] Temp file written successfully, size: 64758 bytes
+2026-03-04T08:49:28.514Z [DEBUG] Applied original permissions to temp file
+2026-03-04T08:49:28.514Z [DEBUG] Renaming /home/qv/.claude.json.tmp.56155.1772614168514 to /home/qv/.claude.json
+2026-03-04T08:49:28.514Z [DEBUG] File /home/qv/.claude.json written atomically
+2026-03-04T08:49:30.429Z [DEBUG] Total plugin output styles loaded: 0
+2026-03-04T08:49:30.440Z [DEBUG] AutoUpdaterWrapper: Installation type: npm-global
+2026-03-04T08:49:30.446Z [DEBUG] [API:request] Creating client, ANTHROPIC_CUSTOM_HEADERS present: false, has Authorization header: false
+2026-03-04T08:49:30.446Z [DEBUG] [API:auth] OAuth token check starting
+2026-03-04T08:49:30.447Z [DEBUG] [API:request] Creating client, ANTHROPIC_CUSTOM_HEADERS present: false, has Authorization header: false
+2026-03-04T08:49:30.447Z [DEBUG] [API:auth] OAuth token check starting
+2026-03-04T08:49:30.447Z [DEBUG] [API:request] Creating client, ANTHROPIC_CUSTOM_HEADERS present: false, has Authorization header: false
+2026-03-04T08:49:30.447Z [DEBUG] [API:auth] OAuth token check starting
+2026-03-04T08:49:30.447Z [DEBUG] [API:request] Creating client, ANTHROPIC_CUSTOM_HEADERS present: false, has Authorization header: false
+2026-03-04T08:49:30.447Z [DEBUG] [API:auth] OAuth token check starting
+2026-03-04T08:49:30.447Z [DEBUG] [API:request] Creating client, ANTHROPIC_CUSTOM_HEADERS present: false, has Authorization header: false
+2026-03-04T08:49:30.447Z [DEBUG] [API:auth] OAuth token check starting
+2026-03-04T08:49:30.447Z [DEBUG] [API:request] Creating client, ANTHROPIC_CUSTOM_HEADERS present: false, has Authorization header: false
+2026-03-04T08:49:30.447Z [DEBUG] [API:auth] OAuth token check starting
+2026-03-04T08:49:30.447Z [DEBUG] [API:request] Creating client, ANTHROPIC_CUSTOM_HEADERS present: false, has Authorization header: false
+2026-03-04T08:49:30.447Z [DEBUG] [API:auth] OAuth token check starting
+2026-03-04T08:49:30.447Z [DEBUG] [API:request] Creating client, ANTHROPIC_CUSTOM_HEADERS present: false, has Authorization header: false
+2026-03-04T08:49:30.447Z [DEBUG] [API:auth] OAuth token check starting
+2026-03-04T08:49:30.447Z [DEBUG] [API:request] Creating client, ANTHROPIC_CUSTOM_HEADERS present: false, has Authorization header: false
+2026-03-04T08:49:30.447Z [DEBUG] [API:auth] OAuth token check starting
+2026-03-04T08:49:30.447Z [DEBUG] [API:request] Creating client, ANTHROPIC_CUSTOM_HEADERS present: false, has Authorization header: false
+2026-03-04T08:49:30.447Z [DEBUG] [API:auth] OAuth token check starting
+2026-03-04T08:49:30.447Z [DEBUG] [API:request] Creating client, ANTHROPIC_CUSTOM_HEADERS present: false, has Authorization header: false
+2026-03-04T08:49:30.447Z [DEBUG] [API:auth] OAuth token check starting
+2026-03-04T08:49:30.449Z [DEBUG] [API:request] Creating client, ANTHROPIC_CUSTOM_HEADERS present: false, has Authorization header: false
+2026-03-04T08:49:30.449Z [DEBUG] [API:auth] OAuth token check starting
+2026-03-04T08:49:30.450Z [DEBUG] [API:auth] OAuth token check complete
+2026-03-04T08:49:30.450Z [DEBUG] [API:auth] OAuth token check complete
+2026-03-04T08:49:30.450Z [DEBUG] [API:auth] OAuth token check complete
+2026-03-04T08:49:30.450Z [DEBUG] [API:auth] OAuth token check complete
+2026-03-04T08:49:30.450Z [DEBUG] [API:auth] OAuth token check complete
+2026-03-04T08:49:30.450Z [DEBUG] [API:auth] OAuth token check complete
+2026-03-04T08:49:30.451Z [DEBUG] [API:auth] OAuth token check complete
+2026-03-04T08:49:30.451Z [DEBUG] [API:auth] OAuth token check complete
+2026-03-04T08:49:30.451Z [DEBUG] [API:auth] OAuth token check complete
+2026-03-04T08:49:30.451Z [DEBUG] [API:auth] OAuth token check complete
+2026-03-04T08:49:30.451Z [DEBUG] Tool search disabled: ToolSearchTool is not available (may have been disallowed via disallowedTools).
+2026-03-04T08:49:30.461Z [DEBUG] [API:auth] OAuth token check complete
+2026-03-04T08:49:30.462Z [DEBUG] [API:auth] OAuth token check complete
+2026-03-04T08:49:30.462Z [DEBUG] [API:request] Creating client, ANTHROPIC_CUSTOM_HEADERS present: false, has Authorization header: false
+2026-03-04T08:49:30.462Z [DEBUG] [API:auth] OAuth token check starting
+2026-03-04T08:49:30.465Z [DEBUG] [API:request] Creating client, ANTHROPIC_CUSTOM_HEADERS present: false, has Authorization header: false
+2026-03-04T08:49:30.465Z [DEBUG] [API:auth] OAuth token check starting
+2026-03-04T08:49:30.467Z [DEBUG] [API:auth] OAuth token check complete
+2026-03-04T08:49:30.468Z [DEBUG] [API:auth] OAuth token check complete
+2026-03-04T08:49:30.468Z [ERROR] Error: Error: Could not resolve authentication method. Expected either apiKey or authToken to be set. Or for one of the "X-Api-Key" or "Authorization" headers to be explicitly omitted
+    at mh.validateHeaders (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:370:1008)
+    at mh.buildHeaders (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:370:8565)
+    at process.processTicksAndRejections (node:internal/process/task_queues:105:5)
+    at async mh.buildRequest (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:370:7623)
+    at async mh.makeRequest (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:370:3388)
+    at async file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:2018:14229
+    at async file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:890:2604
+    at async Pg9 (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:889:102654)
+    at async gA4 (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:890:2537)
+    at async KQ6 (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:2017:1328)
+2026-03-04T08:49:30.468Z [ERROR] Error: Error: Could not resolve authentication method. Expected either apiKey or authToken to be set. Or for one of the "X-Api-Key" or "Authorization" headers to be explicitly omitted
+    at mh.validateHeaders (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:370:1008)
+    at mh.buildHeaders (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:370:8565)
+    at process.processTicksAndRejections (node:internal/process/task_queues:105:5)
+    at async mh.buildRequest (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:370:7623)
+    at async mh.makeRequest (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:370:3388)
+    at async file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:2018:14229
+    at async file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:890:2604
+    at async Pg9 (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:889:102654)
+    at async gA4 (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:890:2537)
+    at async KQ6 (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:2017:1328)
+2026-03-04T08:49:30.468Z [ERROR] Error: Error: Could not resolve authentication method. Expected either apiKey or authToken to be set. Or for one of the "X-Api-Key" or "Authorization" headers to be explicitly omitted
+    at mh.validateHeaders (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:370:1008)
+    at mh.buildHeaders (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:370:8565)
+    at process.processTicksAndRejections (node:internal/process/task_queues:105:5)
+    at async mh.buildRequest (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:370:7623)
+    at async mh.makeRequest (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:370:3388)
+    at async file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:2018:14229
+    at async file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:890:2604
+    at async Pg9 (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:889:102654)
+    at async gA4 (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:890:2537)
+    at async KQ6 (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:2017:1328)
+2026-03-04T08:49:30.468Z [ERROR] Error: Error: Could not resolve authentication method. Expected either apiKey or authToken to be set. Or for one of the "X-Api-Key" or "Authorization" headers to be explicitly omitted
+    at mh.validateHeaders (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:370:1008)
+    at mh.buildHeaders (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:370:8565)
+    at process.processTicksAndRejections (node:internal/process/task_queues:105:5)
+    at async mh.buildRequest (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:370:7623)
+    at async mh.makeRequest (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:370:3388)
+    at async file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:2018:14229
+    at async file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:890:2604
+    at async Pg9 (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:889:102654)
+    at async gA4 (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:890:2537)
+    at async KQ6 (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:2017:1328)
+2026-03-04T08:49:30.468Z [ERROR] Error: Error: Could not resolve authentication method. Expected either apiKey or authToken to be set. Or for one of the "X-Api-Key" or "Authorization" headers to be explicitly omitted
+    at mh.validateHeaders (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:370:1008)
+    at mh.buildHeaders (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:370:8565)
+    at process.processTicksAndRejections (node:internal/process/task_queues:105:5)
+    at async mh.buildRequest (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:370:7623)
+    at async mh.makeRequest (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:370:3388)
+    at async file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:2018:14229
+    at async file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:890:2604
+    at async Pg9 (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:889:102654)
+    at async gA4 (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:890:2537)
+    at async KQ6 (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:2017:1328)
+2026-03-04T08:49:30.468Z [ERROR] Error: Error: Could not resolve authentication method. Expected either apiKey or authToken to be set. Or for one of the "X-Api-Key" or "Authorization" headers to be explicitly omitted
+    at mh.validateHeaders (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:370:1008)
+    at mh.buildHeaders (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:370:8565)
+    at process.processTicksAndRejections (node:internal/process/task_queues:105:5)
+    at async mh.buildRequest (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:370:7623)
+    at async mh.makeRequest (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:370:3388)
+    at async file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:2018:14229
+    at async file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:890:2604
+    at async Pg9 (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:889:102654)
+    at async gA4 (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:890:2537)
+    at async KQ6 (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:2017:1328)
+2026-03-04T08:49:30.468Z [ERROR] Error: Error: Could not resolve authentication method. Expected either apiKey or authToken to be set. Or for one of the "X-Api-Key" or "Authorization" headers to be explicitly omitted
+    at mh.validateHeaders (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:370:1008)
+    at mh.buildHeaders (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:370:8565)
+    at process.processTicksAndRejections (node:internal/process/task_queues:105:5)
+    at async mh.buildRequest (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:370:7623)
+    at async mh.makeRequest (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:370:3388)
+    at async file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:2018:14229
+    at async file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:890:2604
+    at async Pg9 (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:889:102654)
+    at async gA4 (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:890:2537)
+    at async KQ6 (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:2017:1328)
+2026-03-04T08:49:30.468Z [ERROR] Error: Error: Could not resolve authentication method. Expected either apiKey or authToken to be set. Or for one of the "X-Api-Key" or "Authorization" headers to be explicitly omitted
+    at mh.validateHeaders (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:370:1008)
+    at mh.buildHeaders (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:370:8565)
+    at process.processTicksAndRejections (node:internal/process/task_queues:105:5)
+    at async mh.buildRequest (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:370:7623)
+    at async mh.makeRequest (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:370:3388)
+    at async file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:2018:14229
+    at async file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:890:2604
+    at async Pg9 (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:889:102654)
+    at async gA4 (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:890:2537)
+    at async KQ6 (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:2017:1328)
+2026-03-04T08:49:30.468Z [ERROR] Error: Error: Could not resolve authentication method. Expected either apiKey or authToken to be set. Or for one of the "X-Api-Key" or "Authorization" headers to be explicitly omitted
+    at mh.validateHeaders (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:370:1008)
+    at mh.buildHeaders (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:370:8565)
+    at process.processTicksAndRejections (node:internal/process/task_queues:105:5)
+    at async mh.buildRequest (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:370:7623)
+    at async mh.makeRequest (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:370:3388)
+    at async file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:2018:14229
+    at async file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:890:2604
+    at async Pg9 (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:889:102654)
+    at async gA4 (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:890:2537)
+    at async KQ6 (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:2017:1328)
+2026-03-04T08:49:30.468Z [ERROR] Error: Error: Could not resolve authentication method. Expected either apiKey or authToken to be set. Or for one of the "X-Api-Key" or "Authorization" headers to be explicitly omitted
+    at mh.validateHeaders (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:370:1008)
+    at mh.buildHeaders (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:370:8565)
+    at process.processTicksAndRejections (node:internal/process/task_queues:105:5)
+    at async mh.buildRequest (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:370:7623)
+    at async mh.makeRequest (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:370:3388)
+    at async file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:2018:14229
+    at async file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:890:2604
+    at async Pg9 (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:889:102654)
+    at async gA4 (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:890:2537)
+    at async KQ6 (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:2017:1328)
+2026-03-04T08:49:30.468Z [ERROR] Error: Error: Could not resolve authentication method. Expected either apiKey or authToken to be set. Or for one of the "X-Api-Key" or "Authorization" headers to be explicitly omitted
+    at mh.validateHeaders (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:370:1008)
+    at mh.buildHeaders (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:370:8565)
+    at process.processTicksAndRejections (node:internal/process/task_queues:105:5)
+    at async mh.buildRequest (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:370:7623)
+    at async mh.makeRequest (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:370:3388)
+    at async file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:2018:14229
+    at async file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:890:2604
+    at async Pg9 (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:889:102654)
+    at async gA4 (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:890:2537)
+    at async KQ6 (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:2017:1328)
+2026-03-04T08:49:30.468Z [ERROR] Error: Error: Could not resolve authentication method. Expected either apiKey or authToken to be set. Or for one of the "X-Api-Key" or "Authorization" headers to be explicitly omitted
+    at mh.validateHeaders (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:370:1008)
+    at mh.buildHeaders (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:370:8565)
+    at process.processTicksAndRejections (node:internal/process/task_queues:105:5)
+    at async mh.buildRequest (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:370:7623)
+    at async mh.makeRequest (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:370:3388)
+    at async file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:2018:14229
+    at async file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:890:2604
+    at async Pg9 (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:889:102654)
+    at async gA4 (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:890:2537)
+    at async KQ6 (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:2017:1328)
+2026-03-04T08:49:30.469Z [DEBUG] countTokensWithFallback: API returned null, trying haiku fallback (0 tools)
+2026-03-04T08:49:30.469Z [DEBUG] [API:request] Creating client, ANTHROPIC_CUSTOM_HEADERS present: false, has Authorization header: false
+2026-03-04T08:49:30.469Z [DEBUG] [API:auth] OAuth token check starting
+2026-03-04T08:49:30.469Z [DEBUG] countTokensWithFallback: API returned null, trying haiku fallback (0 tools)
+2026-03-04T08:49:30.469Z [DEBUG] [API:request] Creating client, ANTHROPIC_CUSTOM_HEADERS present: false, has Authorization header: false
+2026-03-04T08:49:30.469Z [DEBUG] [API:auth] OAuth token check starting
+2026-03-04T08:49:30.469Z [DEBUG] countTokensWithFallback: API returned null, trying haiku fallback (0 tools)
+2026-03-04T08:49:30.469Z [DEBUG] [API:request] Creating client, ANTHROPIC_CUSTOM_HEADERS present: false, has Authorization header: false
+2026-03-04T08:49:30.469Z [DEBUG] [API:auth] OAuth token check starting
+2026-03-04T08:49:30.469Z [DEBUG] countTokensWithFallback: API returned null, trying haiku fallback (0 tools)
+2026-03-04T08:49:30.469Z [DEBUG] [API:request] Creating client, ANTHROPIC_CUSTOM_HEADERS present: false, has Authorization header: false
+2026-03-04T08:49:30.469Z [DEBUG] [API:auth] OAuth token check starting
+2026-03-04T08:49:30.469Z [DEBUG] countTokensWithFallback: API returned null, trying haiku fallback (0 tools)
+2026-03-04T08:49:30.469Z [DEBUG] [API:request] Creating client, ANTHROPIC_CUSTOM_HEADERS present: false, has Authorization header: false
+2026-03-04T08:49:30.469Z [DEBUG] [API:auth] OAuth token check starting
+2026-03-04T08:49:30.469Z [DEBUG] countTokensWithFallback: API returned null, trying haiku fallback (0 tools)
+2026-03-04T08:49:30.469Z [DEBUG] [API:request] Creating client, ANTHROPIC_CUSTOM_HEADERS present: false, has Authorization header: false
+2026-03-04T08:49:30.469Z [DEBUG] [API:auth] OAuth token check starting
+2026-03-04T08:49:30.469Z [DEBUG] countTokensWithFallback: API returned null, trying haiku fallback (0 tools)
+2026-03-04T08:49:30.469Z [DEBUG] [API:request] Creating client, ANTHROPIC_CUSTOM_HEADERS present: false, has Authorization header: false
+2026-03-04T08:49:30.469Z [DEBUG] [API:auth] OAuth token check starting
+2026-03-04T08:49:30.469Z [DEBUG] countTokensWithFallback: API returned null, trying haiku fallback (0 tools)
+2026-03-04T08:49:30.469Z [DEBUG] [API:request] Creating client, ANTHROPIC_CUSTOM_HEADERS present: false, has Authorization header: false
+2026-03-04T08:49:30.469Z [DEBUG] [API:auth] OAuth token check starting
+2026-03-04T08:49:30.469Z [DEBUG] countTokensWithFallback: API returned null, trying haiku fallback (0 tools)
+2026-03-04T08:49:30.469Z [DEBUG] [API:request] Creating client, ANTHROPIC_CUSTOM_HEADERS present: false, has Authorization header: false
+2026-03-04T08:49:30.469Z [DEBUG] [API:auth] OAuth token check starting
+2026-03-04T08:49:30.469Z [DEBUG] countTokensWithFallback: API returned null, trying haiku fallback (0 tools)
+2026-03-04T08:49:30.469Z [DEBUG] [API:request] Creating client, ANTHROPIC_CUSTOM_HEADERS present: false, has Authorization header: false
+2026-03-04T08:49:30.469Z [DEBUG] [API:auth] OAuth token check starting
+2026-03-04T08:49:30.469Z [DEBUG] countTokensWithFallback: API returned null, trying haiku fallback (0 tools)
+2026-03-04T08:49:30.469Z [DEBUG] [API:request] Creating client, ANTHROPIC_CUSTOM_HEADERS present: false, has Authorization header: false
+2026-03-04T08:49:30.469Z [DEBUG] [API:auth] OAuth token check starting
+2026-03-04T08:49:30.469Z [DEBUG] countTokensWithFallback: API returned null, trying haiku fallback (0 tools)
+2026-03-04T08:49:30.469Z [DEBUG] [API:request] Creating client, ANTHROPIC_CUSTOM_HEADERS present: false, has Authorization header: false
+2026-03-04T08:49:30.469Z [DEBUG] [API:auth] OAuth token check starting
+2026-03-04T08:49:30.470Z [ERROR] Error: Error: Could not resolve authentication method. Expected either apiKey or authToken to be set. Or for one of the "X-Api-Key" or "Authorization" headers to be explicitly omitted
+    at mh.validateHeaders (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:370:1008)
+    at mh.buildHeaders (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:370:8565)
+    at process.processTicksAndRejections (node:internal/process/task_queues:105:5)
+    at async mh.buildRequest (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:370:7623)
+    at async mh.makeRequest (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:370:3388)
+    at async file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:2018:14229
+    at async file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:890:2604
+    at async Pg9 (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:889:102654)
+    at async gA4 (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:890:2537)
+    at async KQ6 (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:2017:1328)
+2026-03-04T08:49:30.470Z [DEBUG] [API:auth] OAuth token check complete
+2026-03-04T08:49:30.470Z [DEBUG] [API:auth] OAuth token check complete
+2026-03-04T08:49:30.470Z [DEBUG] [API:auth] OAuth token check complete
+2026-03-04T08:49:30.470Z [DEBUG] [API:auth] OAuth token check complete
+2026-03-04T08:49:30.470Z [DEBUG] [API:auth] OAuth token check complete
+2026-03-04T08:49:30.470Z [DEBUG] [API:auth] OAuth token check complete
+2026-03-04T08:49:30.470Z [DEBUG] [API:auth] OAuth token check complete
+2026-03-04T08:49:30.470Z [DEBUG] [API:auth] OAuth token check complete
+2026-03-04T08:49:30.470Z [DEBUG] [API:auth] OAuth token check complete
+2026-03-04T08:49:30.470Z [DEBUG] [API:auth] OAuth token check complete
+2026-03-04T08:49:30.471Z [ERROR] Error: Error: Could not resolve authentication method. Expected either apiKey or authToken to be set. Or for one of the "X-Api-Key" or "Authorization" headers to be explicitly omitted
+    at mh.validateHeaders (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:370:1008)
+    at mh.buildHeaders (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:370:8565)
+    at process.processTicksAndRejections (node:internal/process/task_queues:105:5)
+    at async mh.buildRequest (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:370:7623)
+    at async mh.makeRequest (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:370:3388)
+    at async file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:2018:14229
+    at async file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:890:2604
+    at async Pg9 (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:889:102654)
+    at async gA4 (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:890:2537)
+    at async KQ6 (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:2017:1328)
+2026-03-04T08:49:30.471Z [DEBUG] [API:auth] OAuth token check complete
+2026-03-04T08:49:30.471Z [DEBUG] [API:auth] OAuth token check complete
+2026-03-04T08:49:30.471Z [DEBUG] countTokensWithFallback: API returned null, trying haiku fallback (1 tools)
+2026-03-04T08:49:30.471Z [DEBUG] [API:request] Creating client, ANTHROPIC_CUSTOM_HEADERS present: false, has Authorization header: false
+2026-03-04T08:49:30.471Z [DEBUG] [API:auth] OAuth token check starting
+2026-03-04T08:49:30.472Z [DEBUG] countTokensWithFallback: API returned null, trying haiku fallback (21 tools)
+2026-03-04T08:49:30.472Z [DEBUG] [API:request] Creating client, ANTHROPIC_CUSTOM_HEADERS present: false, has Authorization header: false
+2026-03-04T08:49:30.472Z [DEBUG] [API:auth] OAuth token check starting
+2026-03-04T08:49:30.473Z [DEBUG] [API:auth] OAuth token check complete
+2026-03-04T08:49:30.473Z [DEBUG] [API:auth] OAuth token check complete
+2026-03-04T08:49:30.473Z [DEBUG] countTokensWithFallback: haiku fallback failed: Could not resolve authentication method. Expected either apiKey or authToken to be set. Or for one of the "X-Api-Key" or "Authorization" headers to be explicitly omitted
+2026-03-04T08:49:30.473Z [ERROR] Error: Error: Could not resolve authentication method. Expected either apiKey or authToken to be set. Or for one of the "X-Api-Key" or "Authorization" headers to be explicitly omitted
+    at mh.validateHeaders (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:370:1008)
+    at mh.buildHeaders (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:370:8565)
+    at process.processTicksAndRejections (node:internal/process/task_queues:105:5)
+    at async mh.buildRequest (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:370:7623)
+    at async mh.makeRequest (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:370:3388)
+    at async BJ4 (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:2018:15051)
+    at async KQ6 (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:2017:1600)
+    at async file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:2018:781
+    at async Promise.all (index 0)
+    at async E3Y (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:2018:740)
+2026-03-04T08:49:30.473Z [DEBUG] countTokensWithFallback: haiku fallback failed: Could not resolve authentication method. Expected either apiKey or authToken to be set. Or for one of the "X-Api-Key" or "Authorization" headers to be explicitly omitted
+2026-03-04T08:49:30.474Z [ERROR] Error: Error: Could not resolve authentication method. Expected either apiKey or authToken to be set. Or for one of the "X-Api-Key" or "Authorization" headers to be explicitly omitted
+    at mh.validateHeaders (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:370:1008)
+    at mh.buildHeaders (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:370:8565)
+    at process.processTicksAndRejections (node:internal/process/task_queues:105:5)
+    at async mh.buildRequest (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:370:7623)
+    at async mh.makeRequest (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:370:3388)
+    at async BJ4 (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:2018:15051)
+    at async KQ6 (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:2017:1600)
+    at async Promise.all (index 0)
+    at async k3Y (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:2018:349)
+    at async Promise.all (index 0)
+2026-03-04T08:49:30.474Z [DEBUG] countTokensWithFallback: haiku fallback failed: Could not resolve authentication method. Expected either apiKey or authToken to be set. Or for one of the "X-Api-Key" or "Authorization" headers to be explicitly omitted
+2026-03-04T08:49:30.474Z [ERROR] Error: Error: Could not resolve authentication method. Expected either apiKey or authToken to be set. Or for one of the "X-Api-Key" or "Authorization" headers to be explicitly omitted
+    at mh.validateHeaders (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:370:1008)
+    at mh.buildHeaders (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:370:8565)
+    at process.processTicksAndRejections (node:internal/process/task_queues:105:5)
+    at async mh.buildRequest (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:370:7623)
+    at async mh.makeRequest (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:370:3388)
+    at async BJ4 (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:2018:15051)
+    at async KQ6 (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:2017:1600)
+    at async Promise.all (index 1)
+    at async k3Y (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:2018:349)
+    at async Promise.all (index 0)
+2026-03-04T08:49:30.474Z [DEBUG] countTokensWithFallback: haiku fallback failed: Could not resolve authentication method. Expected either apiKey or authToken to be set. Or for one of the "X-Api-Key" or "Authorization" headers to be explicitly omitted
+2026-03-04T08:49:30.474Z [ERROR] Error: Error: Could not resolve authentication method. Expected either apiKey or authToken to be set. Or for one of the "X-Api-Key" or "Authorization" headers to be explicitly omitted
+    at mh.validateHeaders (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:370:1008)
+    at mh.buildHeaders (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:370:8565)
+    at process.processTicksAndRejections (node:internal/process/task_queues:105:5)
+    at async mh.buildRequest (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:370:7623)
+    at async mh.makeRequest (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:370:3388)
+    at async BJ4 (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:2018:15051)
+    at async KQ6 (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:2017:1600)
+    at async Promise.all (index 2)
+    at async k3Y (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:2018:349)
+    at async Promise.all (index 0)
+2026-03-04T08:49:30.474Z [DEBUG] countTokensWithFallback: haiku fallback failed: Could not resolve authentication method. Expected either apiKey or authToken to be set. Or for one of the "X-Api-Key" or "Authorization" headers to be explicitly omitted
+2026-03-04T08:49:30.474Z [ERROR] Error: Error: Could not resolve authentication method. Expected either apiKey or authToken to be set. Or for one of the "X-Api-Key" or "Authorization" headers to be explicitly omitted
+    at mh.validateHeaders (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:370:1008)
+    at mh.buildHeaders (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:370:8565)
+    at process.processTicksAndRejections (node:internal/process/task_queues:105:5)
+    at async mh.buildRequest (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:370:7623)
+    at async mh.makeRequest (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:370:3388)
+    at async BJ4 (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:2018:15051)
+    at async KQ6 (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:2017:1600)
+    at async Promise.all (index 3)
+    at async k3Y (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:2018:349)
+    at async Promise.all (index 0)
+2026-03-04T08:49:30.474Z [DEBUG] countTokensWithFallback: haiku fallback failed: Could not resolve authentication method. Expected either apiKey or authToken to be set. Or for one of the "X-Api-Key" or "Authorization" headers to be explicitly omitted
+2026-03-04T08:49:30.474Z [ERROR] Error: Error: Could not resolve authentication method. Expected either apiKey or authToken to be set. Or for one of the "X-Api-Key" or "Authorization" headers to be explicitly omitted
+    at mh.validateHeaders (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:370:1008)
+    at mh.buildHeaders (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:370:8565)
+    at process.processTicksAndRejections (node:internal/process/task_queues:105:5)
+    at async mh.buildRequest (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:370:7623)
+    at async mh.makeRequest (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:370:3388)
+    at async BJ4 (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:2018:15051)
+    at async KQ6 (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:2017:1600)
+    at async Promise.all (index 4)
+    at async k3Y (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:2018:349)
+    at async Promise.all (index 0)
+2026-03-04T08:49:30.474Z [DEBUG] countTokensWithFallback: haiku fallback failed: Could not resolve authentication method. Expected either apiKey or authToken to be set. Or for one of the "X-Api-Key" or "Authorization" headers to be explicitly omitted
+2026-03-04T08:49:30.474Z [ERROR] Error: Error: Could not resolve authentication method. Expected either apiKey or authToken to be set. Or for one of the "X-Api-Key" or "Authorization" headers to be explicitly omitted
+    at mh.validateHeaders (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:370:1008)
+    at mh.buildHeaders (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:370:8565)
+    at process.processTicksAndRejections (node:internal/process/task_queues:105:5)
+    at async mh.buildRequest (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:370:7623)
+    at async mh.makeRequest (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:370:3388)
+    at async BJ4 (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:2018:15051)
+    at async KQ6 (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:2017:1600)
+    at async Promise.all (index 5)
+    at async k3Y (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:2018:349)
+    at async Promise.all (index 0)
+2026-03-04T08:49:30.474Z [DEBUG] countTokensWithFallback: haiku fallback failed: Could not resolve authentication method. Expected either apiKey or authToken to be set. Or for one of the "X-Api-Key" or "Authorization" headers to be explicitly omitted
+2026-03-04T08:49:30.474Z [ERROR] Error: Error: Could not resolve authentication method. Expected either apiKey or authToken to be set. Or for one of the "X-Api-Key" or "Authorization" headers to be explicitly omitted
+    at mh.validateHeaders (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:370:1008)
+    at mh.buildHeaders (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:370:8565)
+    at process.processTicksAndRejections (node:internal/process/task_queues:105:5)
+    at async mh.buildRequest (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:370:7623)
+    at async mh.makeRequest (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:370:3388)
+    at async BJ4 (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:2018:15051)
+    at async KQ6 (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:2017:1600)
+    at async Promise.all (index 6)
+    at async k3Y (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:2018:349)
+    at async Promise.all (index 0)
+2026-03-04T08:49:30.474Z [DEBUG] countTokensWithFallback: haiku fallback failed: Could not resolve authentication method. Expected either apiKey or authToken to be set. Or for one of the "X-Api-Key" or "Authorization" headers to be explicitly omitted
+2026-03-04T08:49:30.474Z [ERROR] Error: Error: Could not resolve authentication method. Expected either apiKey or authToken to be set. Or for one of the "X-Api-Key" or "Authorization" headers to be explicitly omitted
+    at mh.validateHeaders (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:370:1008)
+    at mh.buildHeaders (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:370:8565)
+    at process.processTicksAndRejections (node:internal/process/task_queues:105:5)
+    at async mh.buildRequest (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:370:7623)
+    at async mh.makeRequest (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:370:3388)
+    at async BJ4 (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:2018:15051)
+    at async KQ6 (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:2017:1600)
+    at async Promise.all (index 7)
+    at async k3Y (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:2018:349)
+    at async Promise.all (index 0)
+2026-03-04T08:49:30.474Z [DEBUG] countTokensWithFallback: haiku fallback failed: Could not resolve authentication method. Expected either apiKey or authToken to be set. Or for one of the "X-Api-Key" or "Authorization" headers to be explicitly omitted
+2026-03-04T08:49:30.474Z [ERROR] Error: Error: Could not resolve authentication method. Expected either apiKey or authToken to be set. Or for one of the "X-Api-Key" or "Authorization" headers to be explicitly omitted
+    at mh.validateHeaders (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:370:1008)
+    at mh.buildHeaders (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:370:8565)
+    at process.processTicksAndRejections (node:internal/process/task_queues:105:5)
+    at async mh.buildRequest (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:370:7623)
+    at async mh.makeRequest (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:370:3388)
+    at async BJ4 (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:2018:15051)
+    at async KQ6 (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:2017:1600)
+    at async Promise.all (index 8)
+    at async k3Y (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:2018:349)
+    at async Promise.all (index 0)
+2026-03-04T08:49:30.474Z [DEBUG] countTokensWithFallback: haiku fallback failed: Could not resolve authentication method. Expected either apiKey or authToken to be set. Or for one of the "X-Api-Key" or "Authorization" headers to be explicitly omitted
+2026-03-04T08:49:30.474Z [ERROR] Error: Error: Could not resolve authentication method. Expected either apiKey or authToken to be set. Or for one of the "X-Api-Key" or "Authorization" headers to be explicitly omitted
+    at mh.validateHeaders (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:370:1008)
+    at mh.buildHeaders (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:370:8565)
+    at process.processTicksAndRejections (node:internal/process/task_queues:105:5)
+    at async mh.buildRequest (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:370:7623)
+    at async mh.makeRequest (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:370:3388)
+    at async BJ4 (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:2018:15051)
+    at async KQ6 (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:2017:1600)
+    at async le (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:2017:2024)
+    at async rv8 (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:2018:3020)
+    at async Promise.all (index 3)
+2026-03-04T08:49:30.474Z [DEBUG] countTokensWithFallback: haiku fallback failed: Could not resolve authentication method. Expected either apiKey or authToken to be set. Or for one of the "X-Api-Key" or "Authorization" headers to be explicitly omitted
+2026-03-04T08:49:30.474Z [ERROR] Error: Error: Could not resolve authentication method. Expected either apiKey or authToken to be set. Or for one of the "X-Api-Key" or "Authorization" headers to be explicitly omitted
+    at mh.validateHeaders (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:370:1008)
+    at mh.buildHeaders (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:370:8565)
+    at process.processTicksAndRejections (node:internal/process/task_queues:105:5)
+    at async mh.buildRequest (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:370:7623)
+    at async mh.makeRequest (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:370:3388)
+    at async BJ4 (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:2018:15051)
+    at async KQ6 (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:2017:1600)
+    at async S3Y (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:2018:4372)
+    at async Promise.all (index 6)
+    at async MP1 (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:2018:5151)
+2026-03-04T08:49:30.474Z [DEBUG] countToolDefinitionTokens returned null for 0 tools:
+2026-03-04T08:49:30.475Z [DEBUG] Tool search disabled: ToolSearchTool is not available (may have been disallowed via disallowedTools).
+2026-03-04T08:49:30.475Z [DEBUG] countTokensWithFallback: haiku fallback failed: Could not resolve authentication method. Expected either apiKey or authToken to be set. Or for one of the "X-Api-Key" or "Authorization" headers to be explicitly omitted
+2026-03-04T08:49:30.475Z [ERROR] Error: Error: Could not resolve authentication method. Expected either apiKey or authToken to be set. Or for one of the "X-Api-Key" or "Authorization" headers to be explicitly omitted
+    at mh.validateHeaders (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:370:1008)
+    at mh.buildHeaders (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:370:8565)
+    at process.processTicksAndRejections (node:internal/process/task_queues:105:5)
+    at async mh.buildRequest (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:370:7623)
+    at async mh.makeRequest (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:370:3388)
+    at async BJ4 (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:2018:15051)
+    at async KQ6 (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:2017:1600)
+    at async le (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:2017:2024)
+    at async y3Y (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:2018:2323)
+    at async Promise.all (index 5)
+2026-03-04T08:49:30.475Z [DEBUG] countToolDefinitionTokens returned null for 1 tools: Skill
+2026-03-04T08:49:30.475Z [DEBUG] countTokensWithFallback: haiku fallback failed: Could not resolve authentication method. Expected either apiKey or authToken to be set. Or for one of the "X-Api-Key" or "Authorization" headers to be explicitly omitted
+2026-03-04T08:49:30.475Z [ERROR] Error: Error: Could not resolve authentication method. Expected either apiKey or authToken to be set. Or for one of the "X-Api-Key" or "Authorization" headers to be explicitly omitted
+    at mh.validateHeaders (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:370:1008)
+    at mh.buildHeaders (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:370:8565)
+    at process.processTicksAndRejections (node:internal/process/task_queues:105:5)
+    at async mh.buildRequest (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:370:7623)
+    at async mh.makeRequest (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:370:3388)
+    at async BJ4 (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:2018:15051)
+    at async KQ6 (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:2017:1600)
+    at async le (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:2017:2024)
+    at async L3Y (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:2018:1410)
+    at async Promise.all (index 2)
+2026-03-04T08:49:30.475Z [DEBUG] countToolDefinitionTokens returned null for 21 tools: Agent, TaskOutput, Bash, Glob, Grep, ExitPlanMode, Read, Edit, Write, NotebookEdit, WebFetch, WebSea...
+2026-03-04T08:49:30.475Z [DEBUG] [API:request] Creating client, ANTHROPIC_CUSTOM_HEADERS present: false, has Authorization header: false
+2026-03-04T08:49:30.475Z [DEBUG] [API:auth] OAuth token check starting
+2026-03-04T08:49:30.475Z [DEBUG] [API:auth] OAuth token check complete
+2026-03-04T08:49:30.476Z [ERROR] Error: Error: Could not resolve authentication method. Expected either apiKey or authToken to be set. Or for one of the "X-Api-Key" or "Authorization" headers to be explicitly omitted
+    at mh.validateHeaders (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:370:1008)
+    at mh.buildHeaders (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:370:8565)
+    at process.processTicksAndRejections (node:internal/process/task_queues:105:5)
+    at async mh.buildRequest (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:370:7623)
+    at async mh.makeRequest (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:370:3388)
+    at async file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:2018:14229
+    at async file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:890:2604
+    at async Pg9 (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:889:102654)
+    at async gA4 (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:890:2537)
+    at async KQ6 (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:2017:1328)
+2026-03-04T08:49:30.476Z [DEBUG] countTokensWithFallback: API returned null, trying haiku fallback (1 tools)
+2026-03-04T08:49:30.476Z [DEBUG] [API:request] Creating client, ANTHROPIC_CUSTOM_HEADERS present: false, has Authorization header: false
+2026-03-04T08:49:30.476Z [DEBUG] [API:auth] OAuth token check starting
+2026-03-04T08:49:30.476Z [DEBUG] [API:auth] OAuth token check complete
+2026-03-04T08:49:30.476Z [DEBUG] countTokensWithFallback: haiku fallback failed: Could not resolve authentication method. Expected either apiKey or authToken to be set. Or for one of the "X-Api-Key" or "Authorization" headers to be explicitly omitted
+2026-03-04T08:49:30.476Z [ERROR] Error: Error: Could not resolve authentication method. Expected either apiKey or authToken to be set. Or for one of the "X-Api-Key" or "Authorization" headers to be explicitly omitted
+    at mh.validateHeaders (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:370:1008)
+    at mh.buildHeaders (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:370:8565)
+    at process.processTicksAndRejections (node:internal/process/task_queues:105:5)
+    at async mh.buildRequest (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:370:7623)
+    at async mh.makeRequest (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:370:3388)
+    at async BJ4 (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:2018:15051)
+    at async KQ6 (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:2017:1600)
+    at async le (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:2017:2024)
+    at async R3Y (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:2018:2580)
+    at async MP1 (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:2018:5243)
+2026-03-04T08:49:30.476Z [DEBUG] countToolDefinitionTokens returned null for 1 tools: Skill
+2026-03-04T08:49:30.477Z [DEBUG] [render] initLayout starting
+2026-03-04T08:49:30.477Z [DEBUG] [render] initLayout complete
+2026-03-04T08:49:30.492Z [DEBUG] [render] first ink render: 22524ms since process start
+2026-03-04T08:49:30.505Z [DEBUG] FileHistory: Added snapshot for 338e867e-d59e-49df-a9c6-bab32e3254f3, tracking 0 files
+2026-03-04T08:49:30.507Z [DEBUG] [useDeferredValue] Messages deferred by 3 (4→7)
+2026-03-04T08:49:30.514Z [DEBUG] [useDeferredValue] Messages deferred by 3 (4→7)
+2026-03-04T08:49:30.995Z [DEBUG] AutoUpdater: Detected installation type: npm-global
+2026-03-04T08:49:30.995Z [DEBUG] AutoUpdater: Using global update method
+2026-03-04T08:49:31.858Z [ERROR] Error: Error: 1P event logging: 8 events failed to export (status=429, code=ERR_BAD_REQUEST, Request failed with status code 429)
+    at ac8.queueFailedEvents (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:6340:2379)
+    at async ac8.doExport (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:6340:1261)
+2026-03-04T08:49:31.858Z [ERROR] Error: Error: {"stack":"Error: Failed to export 8 events (status=429, code=ERR_BAD_REQUEST, Request failed with status code 429)\n    at ac8.doExport (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:6340:1436)","message":"Failed to export 8 events (status=429, code=ERR_BAD_REQUEST, Request failed with status code 429)","name":"Error"}
+    at gh8.error (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:2478:34864)
+    at nl1.error (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:118:64369)
+    at file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:118:95394
+    at PCK (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:118:95940)
+    at file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:119:20250
+2026-03-04T08:49:31.858Z [ERROR] [3P telemetry] OTEL diag error: {"stack":"Error: Failed to export 8 events (status=429, code=ERR_BAD_REQUEST, Request failed with status code 429)\n    at ac8.doExport (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:6340:1436)","message":"Failed to export 8 events (status=429, code=ERR_BAD_REQUEST, Request failed with status code 429)","name":"Error"}
+2026-03-04T08:49:32.127Z [DEBUG] Writing to temp file: /home/qv/.claude.json.tmp.56155.1772614172127
+2026-03-04T08:49:32.127Z [DEBUG] Preserving file permissions: 100600
+2026-03-04T08:49:32.127Z [DEBUG] Temp file written successfully, size: 64758 bytes
+2026-03-04T08:49:32.127Z [DEBUG] Applied original permissions to temp file
+2026-03-04T08:49:32.127Z [DEBUG] Renaming /home/qv/.claude.json.tmp.56155.1772614172127 to /home/qv/.claude.json
+2026-03-04T08:49:32.127Z [DEBUG] File /home/qv/.claude.json written atomically
+2026-03-04T08:49:37.292Z [ERROR] Error: Error: 1P event logging: 1 events failed to export (status=429, code=ERR_BAD_REQUEST, Request failed with status code 429)
+    at ac8.queueFailedEvents (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:6340:2379)
+    at async ac8.doExport (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:6340:1261)
+2026-03-04T08:49:37.292Z [ERROR] Error: Error: {"stack":"Error: Failed to export 1 events (status=429, code=ERR_BAD_REQUEST, Request failed with status code 429)\n    at ac8.doExport (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:6340:1436)","message":"Failed to export 1 events (status=429, code=ERR_BAD_REQUEST, Request failed with status code 429)","name":"Error"}
+    at gh8.error (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:2478:34864)
+    at nl1.error (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:118:64369)
+    at file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:118:95394
+    at PCK (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:118:95940)
+    at file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:119:20250
+2026-03-04T08:49:37.292Z [ERROR] [3P telemetry] OTEL diag error: {"stack":"Error: Failed to export 1 events (status=429, code=ERR_BAD_REQUEST, Request failed with status code 429)\n    at ac8.doExport (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:6340:1436)","message":"Failed to export 1 events (status=429, code=ERR_BAD_REQUEST, Request failed with status code 429)","name":"Error"}
+2026-03-04T08:49:38.285Z [DEBUG] Full reset (shrink->below): prevHeight=46, nextHeight=38, viewport=43
+2026-03-04T08:49:38.287Z [DEBUG] AutoUpdaterWrapper: Installation type: npm-global
+2026-03-04T08:49:38.799Z [DEBUG] AutoUpdater: Detected installation type: npm-global
+2026-03-04T08:49:38.799Z [DEBUG] AutoUpdater: Using global update method
+2026-03-04T08:49:39.930Z [DEBUG] Writing to temp file: /home/qv/.claude.json.tmp.56155.1772614179930
+2026-03-04T08:49:39.930Z [DEBUG] Preserving file permissions: 100600
+2026-03-04T08:49:39.930Z [DEBUG] Temp file written successfully, size: 64758 bytes
+2026-03-04T08:49:39.930Z [DEBUG] Applied original permissions to temp file
+2026-03-04T08:49:39.930Z [DEBUG] Renaming /home/qv/.claude.json.tmp.56155.1772614179930 to /home/qv/.claude.json
+2026-03-04T08:49:39.930Z [DEBUG] File /home/qv/.claude.json written atomically
+2026-03-04T08:49:42.570Z [ERROR] Error: Error: 1P event logging: 4 events failed to export (status=429, code=ERR_BAD_REQUEST, Request failed with status code 429)
+    at ac8.queueFailedEvents (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:6340:2379)
+    at async ac8.doExport (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:6340:1261)
+2026-03-04T08:49:42.570Z [ERROR] Error: Error: {"stack":"Error: Failed to export 4 events (status=429, code=ERR_BAD_REQUEST, Request failed with status code 429)\n    at ac8.doExport (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:6340:1436)","message":"Failed to export 4 events (status=429, code=ERR_BAD_REQUEST, Request failed with status code 429)","name":"Error"}
+    at gh8.error (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:2478:34864)
+    at nl1.error (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:118:64369)
+    at file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:118:95394
+    at PCK (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:118:95940)
+    at file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:119:20250
+2026-03-04T08:49:42.570Z [ERROR] [3P telemetry] OTEL diag error: {"stack":"Error: Failed to export 4 events (status=429, code=ERR_BAD_REQUEST, Request failed with status code 429)\n    at ac8.doExport (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:6340:1436)","message":"Failed to export 4 events (status=429, code=ERR_BAD_REQUEST, Request failed with status code 429)","name":"Error"}
+2026-03-04T08:49:43.363Z [DEBUG] Full reset (shrink->below): prevHeight=56, nextHeight=43, viewport=43
+2026-03-04T08:54:09.035Z [DEBUG] Failed to check metrics opt-out status: Auth error: No API key available
+2026-03-04T08:54:09.035Z [ERROR] Error: Error: Auth error: No API key available
+    at ll4 (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:2478:35155)
+    at jmY (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:2478:35433)
+    at Y (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:108:27511)
+    at ZT1 (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:2478:36128)
+    at Qh8.doExport (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:2478:36943)
+    at Qh8.export (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:2478:36646)
+    at file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:118:169640
+    at EfA.with (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:118:70401)
+    at Hi1.with (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:118:70977)
+    at file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:118:169580
+2026-03-04T08:54:09.035Z [DEBUG] Metrics export disabled by organization setting
+2026-03-04T08:59:15.661Z [ERROR] Error: Error: 1P event logging: 1 events failed to export (status=429, code=ERR_BAD_REQUEST, Request failed with status code 429)
+    at ac8.queueFailedEvents (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:6340:2379)
+    at async ac8.doExport (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:6340:1261)
+2026-03-04T08:59:15.661Z [ERROR] Error: Error: {"stack":"Error: Failed to export 1 events (status=429, code=ERR_BAD_REQUEST, Request failed with status code 429)\n    at ac8.doExport (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:6340:1436)","message":"Failed to export 1 events (status=429, code=ERR_BAD_REQUEST, Request failed with status code 429)","name":"Error"}
+    at gh8.error (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:2478:34864)
+    at nl1.error (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:118:64369)
+    at file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:118:95394
+    at PCK (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:118:95940)
+    at file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:119:20250
+2026-03-04T08:59:15.661Z [ERROR] [3P telemetry] OTEL diag error: {"stack":"Error: Failed to export 1 events (status=429, code=ERR_BAD_REQUEST, Request failed with status code 429)\n    at ac8.doExport (file:///home/qv/.nvm/versions/node/v22.21.1/lib/node_modules/@anthropic-ai/claude-code/cli.js:6340:1436)","message":"Failed to export 1 events (status=429, code=ERR_BAD_REQUEST, Request failed with status code 429)","name":"Error"}
+2026-03-04T09:19:09.283Z [DEBUG] detectFileEncoding failed for expected reason: ENOENT
+2026-03-04T09:49:09.283Z [DEBUG] detectFileEncoding failed for expected reason: ENOENT
+2026-03-04T10:19:09.284Z [DEBUG] detectFileEncoding failed for expected reason: ENOENT
+2026-03-04T10:49:09.284Z [DEBUG] detectFileEncoding failed for expected reason: ENOENT
+2026-03-04T11:19:09.284Z [DEBUG] detectFileEncoding failed for expected reason: ENOENT
+2026-03-04T11:49:09.285Z [DEBUG] detectFileEncoding failed for expected reason: ENOENT
+2026-03-04T12:19:09.285Z [DEBUG] detectFileEncoding failed for expected reason: ENOENT
+2026-03-04T12:49:09.287Z [DEBUG] detectFileEncoding failed for expected reason: ENOENT
+2026-03-04T13:19:09.287Z [DEBUG] detectFileEncoding failed for expected reason: ENOENT
+2026-03-04T13:49:09.288Z [DEBUG] detectFileEncoding failed for expected reason: ENOENT
+2026-03-04T14:19:09.288Z [DEBUG] detectFileEncoding failed for expected reason: ENOENT
+2026-03-04T14:49:09.288Z [DEBUG] detectFileEncoding failed for expected reason: ENOENT
+2026-03-04T14:49:09.375Z [DEBUG] Writing to temp file: /home/qv/.claude.json.tmp.56155.1772635749375
+2026-03-04T14:49:09.375Z [DEBUG] Preserving file permissions: 100600
+2026-03-04T14:49:09.375Z [DEBUG] Temp file written successfully, size: 64798 bytes
+2026-03-04T14:49:09.375Z [DEBUG] Applied original permissions to temp file
+2026-03-04T14:49:09.375Z [DEBUG] Renaming /home/qv/.claude.json.tmp.56155.1772635749375 to /home/qv/.claude.json
+2026-03-04T14:49:09.375Z [DEBUG] File /home/qv/.claude.json written atomically
+2026-03-04T15:19:09.288Z [DEBUG] detectFileEncoding failed for expected reason: ENOENT
+2026-03-04T15:49:09.289Z [DEBUG] detectFileEncoding failed for expected reason: ENOENT
+2026-03-04T16:19:09.290Z [DEBUG] detectFileEncoding failed for expected reason: ENOENT
+2026-03-04T16:49:09.290Z [DEBUG] detectFileEncoding failed for expected reason: ENOENT
+2026-03-04T17:19:09.291Z [DEBUG] detectFileEncoding failed for expected reason: ENOENT
+2026-03-04T17:49:09.291Z [DEBUG] detectFileEncoding failed for expected reason: ENOENT
+2026-03-04T18:19:09.291Z [DEBUG] detectFileEncoding failed for expected reason: ENOENT
+2026-03-04T18:49:09.293Z [DEBUG] detectFileEncoding failed for expected reason: ENOENT
+2026-03-04T19:19:09.293Z [DEBUG] detectFileEncoding failed for expected reason: ENOENT
+2026-03-04T19:49:09.294Z [DEBUG] detectFileEncoding failed for expected reason: ENOENT
+2026-03-04T20:19:09.296Z [DEBUG] detectFileEncoding failed for expected reason: ENOENT
+2026-03-04T20:49:09.297Z [DEBUG] detectFileEncoding failed for expected reason: ENOENT
+2026-03-04T21:19:09.297Z [DEBUG] detectFileEncoding failed for expected reason: ENOENT
+2026-03-04T21:49:09.298Z [DEBUG] detectFileEncoding failed for expected reason: ENOENT
+2026-03-04T22:19:09.299Z [DEBUG] detectFileEncoding failed for expected reason: ENOENT
+2026-03-04T22:49:09.300Z [DEBUG] detectFileEncoding failed for expected reason: ENOENT
+2026-03-04T23:19:09.301Z [DEBUG] detectFileEncoding failed for expected reason: ENOENT
+2026-03-04T23:49:09.301Z [DEBUG] detectFileEncoding failed for expected reason: ENOENT
+2026-03-05T00:19:09.301Z [DEBUG] detectFileEncoding failed for expected reason: ENOENT
+2026-03-05T00:49:09.301Z [DEBUG] detectFileEncoding failed for expected reason: ENOENT
+2026-03-05T01:19:09.302Z [DEBUG] detectFileEncoding failed for expected reason: ENOENT
+2026-03-05T01:49:09.303Z [DEBUG] detectFileEncoding failed for expected reason: ENOENT
+2026-03-05T02:19:09.303Z [DEBUG] detectFileEncoding failed for expected reason: ENOENT
+2026-03-05T02:49:09.304Z [DEBUG] detectFileEncoding failed for expected reason: ENOENT
+2026-03-05T02:49:09.461Z [DEBUG] Writing to temp file: /home/qv/.claude.json.tmp.56155.1772678949461
+2026-03-05T02:49:09.461Z [DEBUG] Preserving file permissions: 100600
+2026-03-05T02:49:09.461Z [DEBUG] Temp file written successfully, size: 64750 bytes
+2026-03-05T02:49:09.461Z [DEBUG] Applied original permissions to temp file
+2026-03-05T02:49:09.461Z [DEBUG] Renaming /home/qv/.claude.json.tmp.56155.1772678949461 to /home/qv/.claude.json
+2026-03-05T02:49:09.461Z [DEBUG] File /home/qv/.claude.json written atomically
+2026-03-05T04:19:43.052Z [DEBUG] detectFileEncoding failed for expected reason: ENOENT
+2026-03-05T04:49:43.052Z [DEBUG] detectFileEncoding failed for expected reason: ENOENT
+2026-03-05T05:19:43.051Z [DEBUG] detectFileEncoding failed for expected reason: ENOENT
+2026-03-05T05:49:43.052Z [DEBUG] detectFileEncoding failed for expected reason: ENOENT
+2026-03-05T06:19:43.053Z [DEBUG] detectFileEncoding failed for expected reason: ENOENT
+2026-03-05T06:49:43.053Z [DEBUG] detectFileEncoding failed for expected reason: ENOENT
+2026-03-05T07:19:43.054Z [DEBUG] detectFileEncoding failed for expected reason: ENOENT
+2026-03-05T07:49:43.055Z [DEBUG] detectFileEncoding failed for expected reason: ENOENT
+2026-03-05T08:19:43.056Z [DEBUG] detectFileEncoding failed for expected reason: ENOENT
+2026-03-05T08:49:43.057Z [DEBUG] detectFileEncoding failed for expected reason: ENOENT
+2026-03-05T09:19:43.057Z [DEBUG] detectFileEncoding failed for expected reason: ENOENT
+2026-03-05T09:49:43.058Z [DEBUG] detectFileEncoding failed for expected reason: ENOENT
+2026-03-05T10:19:43.059Z [DEBUG] detectFileEncoding failed for expected reason: ENOENT
+2026-03-05T10:49:43.059Z [DEBUG] detectFileEncoding failed for expected reason: ENOENT
+2026-03-05T11:19:43.060Z [DEBUG] detectFileEncoding failed for expected reason: ENOENT
+2026-03-05T11:49:43.061Z [DEBUG] detectFileEncoding failed for expected reason: ENOENT
+2026-03-05T12:19:43.061Z [DEBUG] detectFileEncoding failed for expected reason: ENOENT
+2026-03-05T12:49:43.062Z [DEBUG] detectFileEncoding failed for expected reason: ENOENT
+2026-03-05T13:19:43.062Z [DEBUG] detectFileEncoding failed for expected reason: ENOENT
+2026-03-05T13:49:43.063Z [DEBUG] detectFileEncoding failed for expected reason: ENOENT
+2026-03-05T14:19:43.062Z [DEBUG] detectFileEncoding failed for expected reason: ENOENT
+2026-03-05T14:49:43.063Z [DEBUG] detectFileEncoding failed for expected reason: ENOENT
+2026-03-05T15:19:43.063Z [DEBUG] detectFileEncoding failed for expected reason: ENOENT
+2026-03-05T15:49:43.064Z [DEBUG] detectFileEncoding failed for expected reason: ENOENT
+2026-03-05T16:19:43.065Z [DEBUG] detectFileEncoding failed for expected reason: ENOENT
+2026-03-05T16:49:43.066Z [DEBUG] detectFileEncoding failed for expected reason: ENOENT
+2026-03-05T17:19:43.067Z [DEBUG] detectFileEncoding failed for expected reason: ENOENT
+2026-03-05T17:49:43.069Z [DEBUG] detectFileEncoding failed for expected reason: ENOENT
+2026-03-05T18:19:43.070Z [DEBUG] detectFileEncoding failed for expected reason: ENOENT
+2026-03-05T18:49:43.071Z [DEBUG] detectFileEncoding failed for expected reason: ENOENT
+2026-03-05T19:19:43.072Z [DEBUG] detectFileEncoding failed for expected reason: ENOENT
+2026-03-05T19:49:43.073Z [DEBUG] detectFileEncoding failed for expected reason: ENOENT
+2026-03-05T20:19:43.074Z [DEBUG] detectFileEncoding failed for expected reason: ENOENT
+2026-03-05T20:49:43.075Z [DEBUG] detectFileEncoding failed for expected reason: ENOENT
+2026-03-05T21:19:43.076Z [DEBUG] detectFileEncoding failed for expected reason: ENOENT
+2026-03-05T21:49:43.077Z [DEBUG] detectFileEncoding failed for expected reason: ENOENT
+2026-03-05T22:19:43.079Z [DEBUG] detectFileEncoding failed for expected reason: ENOENT
+2026-03-05T22:49:43.080Z [DEBUG] detectFileEncoding failed for expected reason: ENOENT
+2026-03-05T23:19:43.081Z [DEBUG] detectFileEncoding failed for expected reason: ENOENT
+2026-03-05T23:49:43.083Z [DEBUG] detectFileEncoding failed for expected reason: ENOENT
+2026-03-06T00:19:43.083Z [DEBUG] detectFileEncoding failed for expected reason: ENOENT
+2026-03-06T00:49:43.084Z [DEBUG] detectFileEncoding failed for expected reason: ENOENT
+2026-03-06T01:19:43.085Z [DEBUG] detectFileEncoding failed for expected reason: ENOENT
+2026-03-06T01:49:43.086Z [DEBUG] detectFileEncoding failed for expected reason: ENOENT
+2026-03-06T01:58:08.689Z [DEBUG] [REPL:unmount] REPL unmounting
