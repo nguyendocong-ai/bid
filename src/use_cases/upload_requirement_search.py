@@ -10,8 +10,11 @@ import tempfile
 from pathlib import Path
 from typing import Any, Callable
 
+from src.files.structured_document import StructuredDocument
 from src.services.datasheet_evidence import build_preferred_datasheet_spec_text
 from src.services.datasheet_metadata import resolve_datasheet_display_product_name
+from src.services.ollama_client import build_ollama_requirement_llm_parser
+from src.services.openrouter_client import build_openrouter_requirement_llm_parser
 from src.services.requirement_matcher import RequirementMatcher
 from src.services.requirement_parser import ParsedRequirementBlock, RequirementParseResult, TechnicalRequirementParser
 from src.services.requirement_schema import RequirementSourceFile
@@ -20,7 +23,7 @@ from src.services.retrieval_service import DatasheetRetrievalResult
 SUPPORTED_UPLOAD_SUFFIXES = {".pdf", ".doc", ".docx", ".xls", ".xlsx", ".zip"}
 UPLOAD_REQUIREMENT_BLOCK_MAX_WORKERS = 4
 XNK_SPEC_URL_PREFIX = "https://xnk.local/spec/"
-SUPPORTED_UPLOAD_PDF_BACKENDS = {"pypdf", "pdfplumber", "docling", "surya", "hybrid", "procurement"}
+SUPPORTED_UPLOAD_PDF_BACKENDS = {"pypdf", "pdfplumber", "docling", "opendataloader", "surya", "hybrid", "procurement"}
 
 
 @dataclass(frozen=True)
@@ -88,12 +91,41 @@ class UploadRequirementSearchUseCase:
         self._settings = settings
         self._session_factory = session_factory
         self._logger = logger
-        self._parser = parser or TechnicalRequirementParser()
+        self._parser = parser or self._build_default_parser(settings=settings, logger=logger)
         self._matcher = matcher or RequirementMatcher()
         self._persist_audit = bool(persist_audit)
         self._extract_text_fn = extract_text_fn
         self._search_fn = search_fn
         self._prefetch_datasheet_contents_fn = prefetch_datasheet_contents_fn
+        self._last_extracted_structured_document: StructuredDocument | None = None
+
+    @staticmethod
+    def _build_default_parser(*, settings: Any, logger: Any | None) -> TechnicalRequirementParser:
+        # Upload flow can optionally run a hybrid parser:
+        # - local Ollama safe-mode first for cheap/fast grounded fills
+        # - OpenRouter second only on blocks that still have missing_info
+        local_llm_parser = build_ollama_requirement_llm_parser(
+            settings=settings,
+            logger=logger,
+        )
+        openrouter_llm_parser = build_openrouter_requirement_llm_parser(
+            settings=settings,
+            logger=logger,
+        )
+        primary_llm_parser = local_llm_parser or openrouter_llm_parser
+        secondary_llm_parser = (
+            openrouter_llm_parser
+            if local_llm_parser is not None and openrouter_llm_parser is not None
+            else None
+        )
+        return TechnicalRequirementParser(
+            llm_parser=primary_llm_parser,
+            llm_secondary_parser=secondary_llm_parser,
+            llm_fallback_min_confidence=float(getattr(settings, "llm_fallback_min_confidence", 0.6) or 0.6),
+            llm_enrichment_missing_info_only=local_llm_parser is not None,
+            secondary_llm_enrichment_missing_info_only=secondary_llm_parser is not None,
+            logger=logger,
+        )
 
     def execute(
         self,
@@ -141,6 +173,7 @@ class UploadRequirementSearchUseCase:
             raw_text=extracted_text,
             source_file=source_file,
             requested_product_type=requested_product_type,
+            structured_document=self._last_extracted_structured_document,
         )
 
         effective_min_score = float(
@@ -195,6 +228,7 @@ class UploadRequirementSearchUseCase:
         content: bytes,
         pdf_backend: str | None = None,
     ) -> str:
+        self._last_extracted_structured_document = None
         if self._extract_text_fn is not None:
             return str(
                 self._call_extract_text_fn(
@@ -229,12 +263,15 @@ class UploadRequirementSearchUseCase:
                 logger=self._logger,
                 enable_ocr_fallback=True,
                 pdf_extraction_strategy="auto",
-                try_procurement_table_pdf=resolved_pdf_backend == "procurement",
-                try_pdfplumber_pdf=resolved_pdf_backend == "pdfplumber",
+                try_procurement_table_pdf=resolved_pdf_backend in {"procurement", "pdfplumber"},
+                try_pdfplumber_pdf=resolved_pdf_backend in {"procurement", "pdfplumber"},
                 try_docling_pdf=resolved_pdf_backend in {"docling", "hybrid"},
+                try_opendataloader_pdf=resolved_pdf_backend == "opendataloader",
                 try_surya_pdf=resolved_pdf_backend in {"surya", "hybrid"},
             )
-            return extractor.extract_text(temp_path)
+            text = extractor.extract_text(temp_path)
+            self._last_extracted_structured_document = getattr(extractor, "last_structured_document", None)
+            return text
         except (UnsupportedFormatError, RuntimeError) as exc:
             raise ValueError(f"Could not extract text from uploaded file: {exc}") from exc
         finally:
@@ -245,11 +282,13 @@ class UploadRequirementSearchUseCase:
     def _resolve_pdf_backend(value: str | None) -> str:
         normalized = str(value or "").strip().lower()
         if not normalized:
-            return "pdfplumber"
+            return "opendataloader"
         if normalized == "classic":
             return "pypdf"
         if normalized not in SUPPORTED_UPLOAD_PDF_BACKENDS:
-            raise ValueError("pdf_backend must be one of: pypdf, pdfplumber, docling, surya, hybrid, procurement")
+            raise ValueError(
+                "pdf_backend must be one of: pypdf, pdfplumber, docling, opendataloader, surya, hybrid, procurement"
+            )
         return normalized
 
     def _call_extract_text_fn(
@@ -272,15 +311,28 @@ class UploadRequirementSearchUseCase:
                 for parameter in signature.parameters.values()
             )
         if supports_pdf_backend:
-            return str(
-                self._extract_text_fn(
+            result = self._extract_text_fn(
                     filename=filename,
                     content=content,
                     pdf_backend=pdf_backend,
                 )
-                or ""
-            )
-        return str(self._extract_text_fn(filename=filename, content=content) or "")
+        else:
+            result = self._extract_text_fn(filename=filename, content=content)
+
+        self._capture_structured_document_from_extract_result(result=result)
+        return str(result or "")
+
+    def _capture_structured_document_from_extract_result(self, *, result: Any) -> None:
+        if isinstance(result, dict):
+            candidate = result.get("structured_document")
+            if isinstance(candidate, StructuredDocument):
+                self._last_extracted_structured_document = candidate
+            return
+
+        callback_owner = getattr(self._extract_text_fn, "__self__", None)
+        candidate = getattr(callback_owner, "_last_upload_structured_document", None)
+        if isinstance(candidate, StructuredDocument):
+            self._last_extracted_structured_document = candidate
 
     def _search_requirement_blocks(
         self,

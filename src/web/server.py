@@ -4,6 +4,7 @@ import html as html_module
 import json
 import re
 import tempfile
+import time
 import unicodedata
 import urllib.request
 import requests
@@ -321,6 +322,7 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
 
         # Endpoint danh sách TBMT:
         # parse filter từ query string, query DB theo page, rồi gắn thêm device rows cho UI.
+        request_started_at = time.perf_counter()
         params = parse_qs(query)
         page = parse_positive_int(
             params.get("page", [None])[0],
@@ -347,16 +349,23 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
 
         with self.server.session_factory() as session:
             repository = TbmtHardwareRepository(session)
+            query_started_at = time.perf_counter()
             items, total_items = repository.list_records(
                 filters=filters,
                 page=page,
                 page_size=page_size,
                 sort_direction=sort_direction,
             )
+            query_elapsed = round(time.perf_counter() - query_started_at, 4)
+            serialize_started_at = time.perf_counter()
+            serialized_items = [self._serialize_tbmt_record(item) for item in items]
+            serialize_elapsed = round(time.perf_counter() - serialize_started_at, 4)
+            attach_started_at = time.perf_counter()
             payload_items = self._attach_device_rows(
-                [self._serialize_tbmt_record(item) for item in items],
+                serialized_items,
                 repository=repository,
             )
+            attach_elapsed = round(time.perf_counter() - attach_started_at, 4)
 
         total_pages = ceil(total_items / page_size) if total_items else 0
         payload = {
@@ -367,6 +376,20 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
             "total_pages": total_pages,
             "sort_dir": sort_direction,
         }
+        self.server.logger.info(
+            "tbmt_list_profile",
+            extra={
+                "event": "tbmt_list_profile",
+                "page": page,
+                "page_size": page_size,
+                "returned_item_count": len(payload_items),
+                "total_items": total_items,
+                "query_seconds": query_elapsed,
+                "serialize_seconds": serialize_elapsed,
+                "attach_device_rows_seconds": attach_elapsed,
+                "total_elapsed_seconds": round(time.perf_counter() - request_started_at, 4),
+            },
+        )
         self._send_json(HTTPStatus.OK, payload)
 
     def _serialize_tbmt_record(self, record) -> dict[str, Any]:
@@ -412,8 +435,10 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
 
         # Sau khi có record TBMT, server gắn thêm các block thiết bị và datasheet tương ứng
         # để UI có thể render dạng "1 TBMT -> nhiều thiết bị -> nhiều datasheet".
+        attach_started_at = time.perf_counter()
         parsed_datasheet_groups: list[list[dict[str, Any]]] = []
         all_urls_by_key: dict[str, str] = {}
+        parse_groups_started_at = time.perf_counter()
         for item in items:
             groups = self._parse_datasheet_groups(item.get("datasheet_url"))
             parsed_datasheet_groups.append(groups)
@@ -422,12 +447,16 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
                     normalized = self._normalize_datasheet_url(url)
                     if normalized:
                         all_urls_by_key.setdefault(normalized, url)
+        parse_groups_elapsed = round(time.perf_counter() - parse_groups_started_at, 4)
 
+        load_maps_started_at = time.perf_counter()
         datasheet_metadata_map = repository.get_datasheet_metadata_map(list(all_urls_by_key))
         datasheet_content_map = repository.get_datasheet_content_map(list(all_urls_by_key), max_chars=12000)
         datasheet_raw_text_map = repository.get_datasheet_raw_text_map(list(all_urls_by_key), max_chars=0)
         datasheet_structured_spec_map = repository.get_datasheet_structured_spec_map(list(all_urls_by_key))
         datasheet_normalized_spec_map = repository.get_datasheet_normalized_spec_map(list(all_urls_by_key))
+        load_maps_elapsed = round(time.perf_counter() - load_maps_started_at, 4)
+        prefetch_started_at = time.perf_counter()
         datasheet_content_map = self._prefetch_live_datasheet_contents(
             urls=list(all_urls_by_key.values()),
             datasheet_content_map=datasheet_content_map,
@@ -435,8 +464,10 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
             datasheet_structured_spec_map=datasheet_structured_spec_map,
             datasheet_normalized_spec_map=datasheet_normalized_spec_map,
         )
+        prefetch_elapsed = round(time.perf_counter() - prefetch_started_at, 4)
 
         output: list[dict[str, Any]] = []
+        build_rows_started_at = time.perf_counter()
         for item, groups in zip(items, parsed_datasheet_groups):
             device_rows = self._build_device_rows(
                 technical_spec_text=str(item.get("technical_spec_text") or ""),
@@ -453,6 +484,27 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
             enriched = dict(item)
             enriched["device_rows"] = device_rows
             output.append(enriched)
+        build_rows_elapsed = round(time.perf_counter() - build_rows_started_at, 4)
+        if hasattr(self, "server") and getattr(self.server, "logger", None):
+            self.server.logger.info(
+                "tbmt_attach_device_rows_profile",
+                extra={
+                    "event": "tbmt_attach_device_rows_profile",
+                    "item_count": len(items),
+                    "parsed_group_count": sum(len(groups) for groups in parsed_datasheet_groups),
+                    "unique_datasheet_url_count": len(all_urls_by_key),
+                    "metadata_hit_count": len(datasheet_metadata_map),
+                    "content_hit_count": len(datasheet_content_map),
+                    "raw_text_hit_count": len(datasheet_raw_text_map),
+                    "structured_spec_hit_count": len(datasheet_structured_spec_map),
+                    "normalized_spec_hit_count": len(datasheet_normalized_spec_map),
+                    "parse_groups_seconds": parse_groups_elapsed,
+                    "load_maps_seconds": load_maps_elapsed,
+                    "prefetch_seconds": prefetch_elapsed,
+                    "build_rows_seconds": build_rows_elapsed,
+                    "total_elapsed_seconds": round(time.perf_counter() - attach_started_at, 4),
+                },
+            )
         return output
 
     def _build_device_rows(
@@ -2051,6 +2103,7 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
         pdf_backend: str | None = None,
     ) -> str:
         from src.files.extractor import DocumentTextExtractor, UnsupportedFormatError
+        from src.files.structured_document import StructuredDocument
 
         # Upload cần đi qua extractor như pipeline thật,
         # nhưng dùng thư mục tạm riêng để không làm bẩn dữ liệu chạy nền.
@@ -2063,6 +2116,7 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
         upload_dir = self.server.settings.download_dir / "ui_uploads"
         upload_dir.mkdir(parents=True, exist_ok=True)
         temp_path: Path | None = None
+        self._last_upload_structured_document = None
         resolved_pdf_backend = self._resolve_upload_pdf_backend(pdf_backend)
         try:
             with tempfile.NamedTemporaryFile(
@@ -2081,16 +2135,23 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
                 try_procurement_table_pdf=resolved_pdf_backend == "procurement",
                 try_pdfplumber_pdf=resolved_pdf_backend == "pdfplumber",
                 try_docling_pdf=resolved_pdf_backend in {"docling", "hybrid"},
+                try_opendataloader_pdf=resolved_pdf_backend == "opendataloader",
                 try_surya_pdf=resolved_pdf_backend in {"surya", "hybrid"},
             )
             extracted_text = extractor.extract_text(temp_path)
             extraction_details = dict(getattr(extractor, "last_extraction_details", {}) or {})
+            structured_document = getattr(extractor, "last_structured_document", None)
+            self._last_upload_structured_document = (
+                structured_document if isinstance(structured_document, StructuredDocument) else None
+            )
             self._last_upload_extract_metadata = {
                 "file_type": suffix.lstrip("."),
                 "used_backend": extraction_details.get("used_backend"),
                 "attempted_backends": list(extraction_details.get("attempted_backends") or []),
                 "backend_failures": dict(extraction_details.get("backend_failures") or {}),
                 "text_length": int(extraction_details.get("text_length") or len(extracted_text)),
+                "structured_archetype": getattr(self._last_upload_structured_document, "archetype", None),
+                "structured_row_count": len(getattr(self._last_upload_structured_document, "rows", ()) or ()),
             }
             return extracted_text
         except (UnsupportedFormatError, RuntimeError) as exc:
@@ -2102,7 +2163,8 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
     @staticmethod
     def _sanitize_upload_filename(value: str | None) -> str:
         # Rút tên file về dạng an toàn để tạo file tạm trên disk.
-        name = Path((value or "").strip()).name
+        raw_name = (value or "").strip().replace("\\", "/")
+        name = Path(raw_name).name
         normalized = re.sub(r"[^A-Za-z0-9._ -]+", "_", name).strip(" .")
         return normalized or "upload"
 
@@ -2111,11 +2173,13 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
         # Chuẩn hóa backend PDF upload về một trong ba lựa chọn hợp lệ.
         normalized = str(value or "").strip().lower()
         if not normalized:
-            return "pdfplumber"
+            return "opendataloader"
         if normalized == "classic":
             return "pypdf"
-        if normalized not in {"pypdf", "pdfplumber", "docling", "surya", "hybrid", "procurement"}:
-            raise ValueError("pdf_backend must be one of: pypdf, pdfplumber, docling, surya, hybrid, procurement")
+        if normalized not in {"pypdf", "pdfplumber", "docling", "opendataloader", "surya", "hybrid", "procurement"}:
+            raise ValueError(
+                "pdf_backend must be one of: pypdf, pdfplumber, docling, opendataloader, surya, hybrid, procurement"
+            )
         return normalized
 
     @staticmethod
@@ -2323,15 +2387,50 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
 
 def run_web_server(settings: Settings, logger, host: str | None = None, port: int | None = None) -> None:
     # Bootstrap web server: tạo DB, dựng session factory, rồi chạy HTTP server cho UI/API.
-    from src.db.session import build_engine, build_session_factory, init_db
+    from src.db.session import build_engine, build_session_factory, init_db_for_web_server
 
+    startup_started_at = time.perf_counter()
+
+    engine_started_at = time.perf_counter()
     engine = build_engine(settings.database_url)
-    init_db(engine)
+    logger.info(
+        "web_server_boot_phase",
+        extra={
+            "event": "web_server_boot_phase",
+            "phase": "build_engine",
+            "elapsed_seconds": round(time.perf_counter() - engine_started_at, 4),
+            "startup_elapsed_seconds": round(time.perf_counter() - startup_started_at, 4),
+            "database_url_scheme": str(settings.database_url).split(":", 1)[0],
+        },
+    )
+
+    db_init_metrics = init_db_for_web_server(engine)
+    logger.info(
+        "web_server_boot_phase",
+        extra={
+            "event": "web_server_boot_phase",
+            "phase": "init_db",
+            "startup_elapsed_seconds": round(time.perf_counter() - startup_started_at, 4),
+            **db_init_metrics,
+        },
+    )
+
+    session_factory_started_at = time.perf_counter()
     session_factory = build_session_factory(engine)
+    logger.info(
+        "web_server_boot_phase",
+        extra={
+            "event": "web_server_boot_phase",
+            "phase": "build_session_factory",
+            "elapsed_seconds": round(time.perf_counter() - session_factory_started_at, 4),
+            "startup_elapsed_seconds": round(time.perf_counter() - startup_started_at, 4),
+        },
+    )
 
     bind_host = host or settings.api_host
     bind_port = port or settings.api_port
     ui_path = Path(__file__).resolve().parent / "static" / "index.html"
+    http_server_started_at = time.perf_counter()
     server = TbmtHttpServer(
         (bind_host, bind_port),
         TbmtRequestHandler,
@@ -2341,8 +2440,22 @@ def run_web_server(settings: Settings, logger, host: str | None = None, port: in
         ui_path=ui_path,
     )
     logger.info(
+        "web_server_boot_phase",
+        extra={
+            "event": "web_server_boot_phase",
+            "phase": "create_http_server",
+            "elapsed_seconds": round(time.perf_counter() - http_server_started_at, 4),
+            "startup_elapsed_seconds": round(time.perf_counter() - startup_started_at, 4),
+        },
+    )
+    logger.info(
         "web_server_started",
-        extra={"event": "web_server_started", "host": bind_host, "port": bind_port},
+        extra={
+            "event": "web_server_started",
+            "host": bind_host,
+            "port": bind_port,
+            "startup_elapsed_seconds": round(time.perf_counter() - startup_started_at, 4),
+        },
     )
     try:
         server.serve_forever()

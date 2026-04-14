@@ -260,6 +260,26 @@ def test_device_matcher_merges_wrapped_numbered_item_labels_and_drops_page_numbe
     assert all("146" not in block.text for block in blocks)
 
 
+def test_device_matcher_does_not_split_inline_measurement_value_as_hierarchical_item() -> None:
+    matcher = TbmtDeviceMatcher(spec_extractor=_AlwaysGenericSpecExtractor(), product_matcher=_FakeProductMatcher())
+    text = """
+    5 Bo may tinh theo doi he thong
+    - Monitor 23.8 inches: 1920 x 1080 100Hz, Anti-glare
+    6 Thiet bi chuyen mach
+    - So cong: 24
+    """.strip()
+
+    blocks = matcher.extract_device_blocks(
+        technical_spec_text=text,
+        fallback_product_type="Hardware equipment",
+    )
+
+    assert [block.index for block in blocks] == [5, 6]
+    assert blocks[0].label == "Bo may tinh theo doi he thong"
+    assert "23.8 inches" in blocks[0].text
+    assert blocks[1].label == "Thiet bi chuyen mach"
+
+
 def test_device_matcher_merges_wrapped_uppercase_hierarchical_item_labels() -> None:
     matcher = TbmtDeviceMatcher(spec_extractor=_AlwaysGenericSpecExtractor(), product_matcher=_FakeProductMatcher())
     text = """
@@ -705,6 +725,84 @@ def test_device_matcher_compacts_unicode_hierarchical_label_and_splits_following
     assert "1.7 Converter" not in blocks[0].text
     assert blocks[1].label.startswith("Converter B\u1ed9 chuy\u1ec3n \u0111\u1ed5i quang \u0111i\u1ec7n")
     assert blocks[1].product_type == "Media converter"
+
+
+def test_device_matcher_does_not_split_hierarchical_continuation_spec_line() -> None:
+    matcher = TbmtDeviceMatcher(spec_extractor=_AlwaysGenericSpecExtractor(), product_matcher=_FakeProductMatcher())
+    text = """
+    1 Dau ghi hinh
+    2.4 Ho tro 16 o cung moi o 20TB
+    2 Camera giam sat
+    Do phan giai 4MP
+    """.strip()
+
+    blocks = matcher.extract_device_blocks(
+        technical_spec_text=text,
+        fallback_product_type="Camera",
+    )
+
+    assert [block.index for block in blocks] == [1, 2]
+    assert blocks[0].label == "Dau ghi hinh"
+    assert "Ho tro 16 o cung moi o 20TB" in blocks[0].text
+    assert blocks[1].label == "Camera giam sat"
+
+
+def test_device_matcher_does_not_treat_three_level_hierarchical_section_as_item() -> None:
+    matcher = TbmtDeviceMatcher(spec_extractor=_AlwaysGenericSpecExtractor(), product_matcher=_FakeProductMatcher())
+    text = """
+    5 Man hinh quan sat
+    9.1.2 Up-mix WOW Orchestra
+    6 Switch 16 port
+    16 cong toc do 10/100/1000 Mbps
+    """.strip()
+
+    blocks = matcher.extract_device_blocks(
+        technical_spec_text=text,
+        fallback_product_type="Camera",
+    )
+
+    assert [block.index for block in blocks] == [5, 6]
+    assert "9.1.2 Up-mix WOW Orchestra" in blocks[0].text
+    assert blocks[1].label == "Switch 16 port"
+
+
+def test_device_matcher_does_not_treat_gen1_ports_continuation_as_item() -> None:
+    matcher = TbmtDeviceMatcher(spec_extractor=_AlwaysGenericSpecExtractor(), product_matcher=_FakeProductMatcher())
+    text = """
+    25 Bo may tinh de ban
+    26 Gen1 ports (2 ports at mid-board, 2 at back panel)
+    Bo nho: 8GB DDR4
+    """.strip()
+
+    blocks = matcher.extract_device_blocks(
+        technical_spec_text=text,
+        fallback_product_type="Computer",
+    )
+
+    assert len(blocks) == 1
+    assert blocks[0].product_type == "Computer"
+    assert blocks[0].label == "Bo may tinh de ban"
+    assert "Gen1 ports" in blocks[0].text
+
+
+def test_device_matcher_compacts_label_before_non_technical_suffix() -> None:
+    matcher = TbmtDeviceMatcher(spec_extractor=_AlwaysGenericSpecExtractor(), product_matcher=_FakeProductMatcher())
+    text = """
+    15 Thanh gia bat camera Bang sat, thiet ke phu hop lap camera ngoai troi
+    Bao hanh: 12 thang
+    """.strip()
+
+    blocks = matcher.extract_device_blocks(
+        technical_spec_text=text,
+        fallback_product_type="Camera",
+    )
+
+    assert len(blocks) == 1
+    assert blocks[0].label == "Thanh gia bat camera"
+
+
+def test_device_matcher_does_not_parse_weight_value_as_hierarchical_item() -> None:
+    assert TbmtDeviceMatcher._parse_item_row("23.5 kg Gia treo", next_implicit_index=6) is None
 
 
 def test_summarize_product_types_returns_unique_ordered_summary() -> None:

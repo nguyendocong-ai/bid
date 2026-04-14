@@ -768,8 +768,9 @@ def test_server_upload_pdf_extractor_enables_optional_pdfplumber(monkeypatch, tm
     assert extracted == "web spec text"
     assert captured["enable_ocr_fallback"] is True
     assert captured["pdf_extraction_strategy"] == "auto"
-    assert captured["try_pdfplumber_pdf"] is True
+    assert captured["try_pdfplumber_pdf"] is False
     assert captured["try_docling_pdf"] is False
+    assert captured["try_opendataloader_pdf"] is True
 
 
 def test_server_upload_pdf_extractor_supports_docling_backend(monkeypatch, tmp_path) -> None:
@@ -808,6 +809,43 @@ def test_server_upload_pdf_extractor_supports_docling_backend(monkeypatch, tmp_p
     assert captured["try_pdfplumber_pdf"] is False
     assert captured["try_docling_pdf"] is True
     assert handler._last_upload_extract_metadata["used_backend"] == "docling"
+
+
+def test_server_upload_pdf_extractor_supports_opendataloader_backend(monkeypatch, tmp_path) -> None:
+    handler = object.__new__(TbmtRequestHandler)
+    handler.server = SimpleNamespace(
+        settings=SimpleNamespace(download_dir=tmp_path),
+        logger=_FakeLogger(),
+    )
+    captured: dict[str, object] = {}
+
+    class _FakeExtractor:
+        def __init__(self, **kwargs) -> None:
+            captured.update(kwargs)
+            self.last_extraction_details = {
+                "used_backend": "opendataloader",
+                "attempted_backends": ["opendataloader"],
+                "backend_failures": {},
+                "text_length": 123,
+            }
+
+        def extract_text(self, file_path) -> str:
+            captured["file_path"] = file_path
+            return "web opendataloader text"
+
+    monkeypatch.setattr("src.files.extractor.DocumentTextExtractor", _FakeExtractor)
+
+    extracted = handler._extract_uploaded_file_text(
+        filename="spec.pdf",
+        content=b"%PDF-1.7 fake",
+        pdf_backend="opendataloader",
+    )
+
+    assert extracted == "web opendataloader text"
+    assert captured["try_pdfplumber_pdf"] is False
+    assert captured["try_docling_pdf"] is False
+    assert captured["try_opendataloader_pdf"] is True
+    assert handler._last_upload_extract_metadata["used_backend"] == "opendataloader"
 
 
 def test_server_upload_pdf_extractor_supports_procurement_backend(monkeypatch, tmp_path) -> None:
@@ -882,6 +920,47 @@ def test_server_upload_pdf_extractor_supports_hybrid_backend(monkeypatch, tmp_pa
     assert captured["try_docling_pdf"] is True
     assert captured["try_surya_pdf"] is True
     assert handler._last_upload_extract_metadata["used_backend"] == "surya"
+
+
+def test_server_upload_docx_extractor_stores_structured_document_metadata(monkeypatch, tmp_path) -> None:
+    from src.files.structured_document import StructuredDocument, StructuredRow
+
+    handler = object.__new__(TbmtRequestHandler)
+    handler.server = SimpleNamespace(
+        settings=SimpleNamespace(download_dir=tmp_path),
+        logger=_FakeLogger(),
+    )
+
+    structured_document = StructuredDocument(
+        source_format="docx",
+        archetype="technical_spec_table",
+        rows=(StructuredRow(row_type="device_item", index="1", label="Camera IP"),),
+    )
+
+    class _FakeExtractor:
+        def __init__(self, **kwargs) -> None:
+            self.last_extraction_details = {
+                "used_backend": "docx",
+                "attempted_backends": [],
+                "backend_failures": {},
+                "text_length": 42,
+            }
+            self.last_structured_document = structured_document
+
+        def extract_text(self, file_path) -> str:
+            return "1 Camera IP"
+
+    monkeypatch.setattr("src.files.extractor.DocumentTextExtractor", _FakeExtractor)
+
+    extracted = handler._extract_uploaded_file_text(
+        filename="spec.docx",
+        content=b"fake-docx",
+    )
+
+    assert extracted == "1 Camera IP"
+    assert handler._last_upload_structured_document is structured_document
+    assert handler._last_upload_extract_metadata["structured_archetype"] == "technical_spec_table"
+    assert handler._last_upload_extract_metadata["structured_row_count"] == 1
 
 
 def test_extract_relevant_datasheet_specs_supports_server_style_specs() -> None:

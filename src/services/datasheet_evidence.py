@@ -7,6 +7,7 @@ from typing import Any
 
 from src.services.datasheet_relevance import (
     extract_relevant_datasheet_specs,
+    split_technical_spec_entries,
     summarize_datasheet_content,
 )
 
@@ -139,25 +140,45 @@ def build_preferred_datasheet_spec_text(
 
     normalized_technical_spec = (technical_spec_text or "").strip()
     if normalized_technical_spec:
-        extracted_lines: list[str] = []
-        seen_extracted_lines: set[str] = set()
-        combined_evidence = build_datasheet_relevance_corpus(
-            datasheet_content=datasheet_content,
-            datasheet_raw_text=datasheet_raw_text,
+        primary_sources = _collect_primary_evidence_sources(
             structured_specs=structured_specs,
             normalized_specs=normalized_specs,
-            max_total_chars=16000,
-            max_raw_chars=12000,
-            max_content_chars=6000,
         )
-        if combined_evidence:
-            extracted = extract_relevant_datasheet_specs(normalized_technical_spec, combined_evidence)
-            _extend_unique_extracted_lines(extracted_lines, seen_extracted_lines, extracted)
-        for source in evidence_sources:
-            extracted = extract_relevant_datasheet_specs(normalized_technical_spec, source)
-            _extend_unique_extracted_lines(extracted_lines, seen_extracted_lines, extracted)
-        if extracted_lines:
-            return dedupe_datasheet_spec_labels("\n".join(extracted_lines))
+        primary_extracted = _extract_datasheet_spec_lines(
+            technical_spec_text=normalized_technical_spec,
+            evidence_sources=primary_sources,
+            combined_evidence=build_datasheet_relevance_corpus(
+                datasheet_content="",
+                datasheet_raw_text="",
+                structured_specs=structured_specs,
+                normalized_specs=normalized_specs,
+                max_total_chars=16000,
+                max_raw_chars=12000,
+                max_content_chars=6000,
+            ),
+        )
+        if _has_sufficient_extracted_evidence(
+            technical_spec_text=normalized_technical_spec,
+            extracted_lines=primary_extracted,
+        ):
+            return dedupe_datasheet_spec_labels("\n".join(primary_extracted))
+
+        fallback_extracted = _extract_datasheet_spec_lines(
+            technical_spec_text=normalized_technical_spec,
+            evidence_sources=evidence_sources,
+            combined_evidence=build_datasheet_relevance_corpus(
+                datasheet_content=datasheet_content,
+                datasheet_raw_text=datasheet_raw_text,
+                structured_specs=structured_specs,
+                normalized_specs=normalized_specs,
+                max_total_chars=16000,
+                max_raw_chars=12000,
+                max_content_chars=6000,
+            ),
+            initial_lines=primary_extracted,
+        )
+        if fallback_extracted:
+            return dedupe_datasheet_spec_labels("\n".join(fallback_extracted))
 
     for source in evidence_sources:
         summary = summarize_datasheet_content(source)
@@ -288,6 +309,19 @@ def _collect_evidence_sources(
     return output
 
 
+def _collect_primary_evidence_sources(
+    *,
+    structured_specs: list[dict[str, str]] | None,
+    normalized_specs: Any,
+) -> list[str]:
+    return _collect_evidence_sources(
+        datasheet_content="",
+        datasheet_raw_text="",
+        structured_specs=structured_specs,
+        normalized_specs=normalized_specs,
+    )
+
+
 def _clean_spec_label(value: str) -> str:
     # Dọn label về dạng ngắn gọn, bỏ khoảng trắng và ký tự trang trí ở mép.
     cleaned = re.sub(r"\s+", " ", str(value or "").strip())
@@ -326,6 +360,40 @@ def _extend_unique_extracted_lines(output: list[str], seen: set[str], extracted:
             continue
         seen.add(signature)
         output.append(line)
+
+
+def _extract_datasheet_spec_lines(
+    *,
+    technical_spec_text: str,
+    evidence_sources: list[str],
+    combined_evidence: str = "",
+    initial_lines: list[str] | None = None,
+) -> list[str]:
+    extracted_lines: list[str] = list(initial_lines or [])
+    seen_extracted_lines: set[str] = {
+        re.sub(r"\s+", " ", line).strip().lower()
+        for line in extracted_lines
+        if line and line.strip()
+    }
+    if combined_evidence:
+        extracted = extract_relevant_datasheet_specs(technical_spec_text, combined_evidence)
+        _extend_unique_extracted_lines(extracted_lines, seen_extracted_lines, extracted)
+    for source in evidence_sources:
+        extracted = extract_relevant_datasheet_specs(technical_spec_text, source)
+        _extend_unique_extracted_lines(extracted_lines, seen_extracted_lines, extracted)
+    return extracted_lines
+
+
+def _has_sufficient_extracted_evidence(*, technical_spec_text: str, extracted_lines: list[str]) -> bool:
+    if not extracted_lines:
+        return False
+    expected_entries = split_technical_spec_entries(technical_spec_text)
+    expected_count = len(expected_entries)
+    if expected_count <= 1:
+        return True
+    extracted_count = len(extracted_lines)
+    required_count = min(expected_count, max(2, (expected_count + 1) // 2))
+    return extracted_count >= required_count
 
 
 def _normalize_label_key(value: str) -> str:

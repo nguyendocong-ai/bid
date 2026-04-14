@@ -20,6 +20,7 @@ trích xuất thông số kỹ thuật phần cứng, và lưu kết quả hợp
 - Ghi log có cấu trúc và thống kê tổng kết mỗi lần chạy
 - Có cơ chế giảm bị phát hiện bot (ngẫu nhiên profile, pacing, block detection)
 - Web UI + REST API để xem và lọc dữ liệu TBMT đã lưu
+- Hybrid LLM requirement parser tùy chọn: giữ rule-based parser làm mặc định, chỉ fallback sang LLM khi parse fail hoặc confidence thấp
 
 ## Ghi log
 
@@ -100,7 +101,92 @@ python -m src.main
 python -m src.main --serve
 ```
 
-Mở trình duyệt tại: `http://127.0.0.1:8080`.
+Server bind mặc định tại `0.0.0.0:8080`.
+Truy cập local từ trình duyệt tại: `http://0.0.0.0:8080`.
+
+## Hybrid LLM Parser
+
+Project đã có sẵn lớp `src/services/llm_requirement_parser.py` để gắn thêm một semantic parser dùng LLM theo kiểu hybrid.
+
+- `TechnicalRequirementParser` vẫn ưu tiên flow rule-based hiện tại.
+- Nếu truyền thêm `llm_parser=...`, parser sẽ fallback sang LLM khi parse fail hoặc `confidence` thấp.
+- Repo chưa khóa cứng vào một provider; chỉ cần cung cấp object có method `generate_json(...)`.
+- Repo đã có sẵn client OpenRouter tại `src/services/openrouter_client.py`.
+- Auto-wiring OpenRouter hiện chỉ áp dụng cho luồng upload file người dùng qua `UploadRequirementSearchUseCase`.
+
+Ví dụ tích hợp:
+
+```python
+from src.services.llm_requirement_parser import LlmRequirementParser
+from src.services.requirement_parser import TechnicalRequirementParser
+
+
+class MyRequirementLLMClient:
+    def generate_json(self, *, system_prompt: str, user_prompt: str, schema_hint=None):
+        # Goi provider thuc te o day va tra ve JSON dict
+        ...
+
+
+llm_parser = LlmRequirementParser(llm_client=MyRequirementLLMClient())
+parser = TechnicalRequirementParser(
+    llm_parser=llm_parser,
+    llm_fallback_min_confidence=0.75,
+)
+```
+
+Nếu muốn bật OpenRouter trực tiếp trong upload flow của UI/API, chỉ cần cấu hình env:
+
+```env
+TBMT_LLM_OPENROUTER_ENABLED=true
+TBMT_OPENROUTER_API_KEY=sk-or-v1-...
+TBMT_OPENROUTER_MODEL=openrouter/free
+TBMT_OPENROUTER_BASE_URL=https://openrouter.ai/api/v1
+TBMT_OPENROUTER_SITE_URL=http://127.0.0.1:8080
+TBMT_OPENROUTER_APP_NAME=TBMT Hardware Crawler
+TBMT_OPENROUTER_TIMEOUT_SECONDS=90
+TBMT_OPENROUTER_MAX_TOKENS=2048
+TBMT_OPENROUTER_ENABLE_RESPONSE_HEALING=true
+TBMT_LLM_FALLBACK_MIN_CONFIDENCE=0.75
+```
+
+Khi có `TBMT_OPENROUTER_API_KEY`, `UploadRequirementSearchUseCase` sẽ tự dựng parser hybrid và gọi OpenRouter khi cần fallback.
+
+Nếu muốn so sánh nhiều model trên cùng một input trước khi đổi `TBMT_OPENROUTER_MODEL`, dùng benchmark:
+
+```bash
+python3 scripts/benchmark_openrouter_models.py ./tmp/sample_spec.txt \
+  --requested-product-type Monitor \
+  --force-llm \
+  --timeout-seconds 45 \
+  --max-tokens 2048 \
+  --max-existing-blocks-per-call 3 \
+  --models openrouter/free,openai/gpt-4o-mini,anthropic/claude-3.5-haiku \
+  --output ./tmp/openrouter-benchmark.json
+```
+
+Script này giữ nguyên input/extractor/parser rule-based, chỉ thay backend/model LLM để so:
+- block count
+- must-have / should-have / exclusions
+- missing_info
+- parser backend
+- thời gian parse của từng model
+
+Model local Ollama có thể truyền bằng prefix `ollama/`, ví dụ:
+
+```bash
+python3 scripts/benchmark_openrouter_models.py ./tmp/sample_spec.txt \
+  --force-llm \
+  --timeout-seconds 20 \
+  --max-tokens 128 \
+  --ollama-num-ctx 8192 \
+  --max-existing-blocks-per-call 1 \
+  --models ollama/qwen3:4b,openai/gpt-oss-120b:free \
+  --output ./tmp/llm-benchmark.json
+```
+
+Nếu bỏ `--force-llm`, parser sẽ giữ hành vi thật của hệ thống: chỉ gọi LLM khi rule parser chưa đủ tự tin hoặc còn thiếu thông tin.
+
+`--timeout-seconds` hữu ích khi benchmark các model free/chậm để fail sớm thay vì treo quá lâu trong một request. `--max-tokens` giúp tránh các lỗi credit/max_tokens trên một số model OpenRouter, hoặc giới hạn `num_predict` cho Ollama. `--ollama-num-ctx` hữu ích cho các model local cần context lớn hơn default của Ollama. `--max-existing-blocks-per-call` giúp giảm kích thước mỗi lần enrich block nếu muốn ưu tiên latency hơn throughput. Nếu benchmark bị `Ctrl+C`, script sẽ ghi partial report ra `--output` trước khi thoát.
 
 5. Backfill dữ liệu đã có (tính lại `product_type` và `suppliers`):
 
@@ -360,7 +446,7 @@ Môi trường production nên dùng file migration:
 Ví dụ:
 
 ```bash
-curl "http://127.0.0.1:8080/datasheet/search?technical_spec=4mp%20poe%20camera&product_type=Camera&top_k=5"
+curl "http://0.0.0.0:8080/datasheet/search?technical_spec=4mp%20poe%20camera&product_type=Camera&top_k=5"
 ```
 
 ## Lập lịch (Cron)

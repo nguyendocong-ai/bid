@@ -316,11 +316,311 @@ SERVER_NORMALIZED_SPEC_FIELDS: tuple[NormalizedSpecFieldDefinition, ...] = (
     ),
 )
 
+COMPUTER_NORMALIZED_SPEC_FIELDS: tuple[NormalizedSpecFieldDefinition, ...] = (
+    NormalizedSpecFieldDefinition(
+        field_name="cpu_model",
+        display_label="CPU",
+        value_kind="text",
+        comparator="contains",
+        aliases=("cpu", "processor", "processor family", "processor model", "intel core", "ryzen"),
+        required=True,
+        description="Primary processor family or model for desktop, workstation, mini PC, or all-in-one devices.",
+    ),
+    NormalizedSpecFieldDefinition(
+        field_name="memory_ram_gb",
+        display_label="Memory",
+        value_kind="number",
+        canonical_unit="GB",
+        comparator="numeric_min",
+        aliases=("memory", "internal memory", "ram", "ddr4", "ddr5"),
+        required=True,
+        description="Installed system memory normalized to gigabytes.",
+    ),
+    NormalizedSpecFieldDefinition(
+        field_name="storage_capacity_gb",
+        display_label="Storage Capacity",
+        value_kind="number",
+        canonical_unit="GB",
+        comparator="numeric_min",
+        aliases=("total storage capacity", "storage capacity", "ssd capacity", "hdd capacity", "storage"),
+        description="Primary or total storage capacity normalized to gigabytes.",
+    ),
+    NormalizedSpecFieldDefinition(
+        field_name="storage_type",
+        display_label="Storage Type",
+        value_kind="enum",
+        comparator="token_overlap",
+        aliases=("storage media", "ssd", "hdd", "nvme", "sas", "sata"),
+        description="Primary storage technology such as SSD, HDD, SATA, or NVMe.",
+    ),
+    NormalizedSpecFieldDefinition(
+        field_name="graphics_model",
+        display_label="Graphics",
+        value_kind="text",
+        comparator="contains",
+        aliases=("graphics", "graphics card", "graphics card model", "on-board graphics card model", "discrete graphics card model", "gpu"),
+        description="Integrated or discrete graphics model when present in the datasheet.",
+    ),
+    NormalizedSpecFieldDefinition(
+        field_name="operating_system",
+        display_label="Operating System",
+        value_kind="text",
+        comparator="contains",
+        aliases=("operating system", "operating system installed", "os", "windows", "ubuntu", "linux"),
+        description="Installed operating system or platform family.",
+    ),
+    NormalizedSpecFieldDefinition(
+        field_name="form_factor",
+        display_label="Form Factor",
+        value_kind="text",
+        comparator="contains",
+        aliases=("form factor", "chassis type", "product type", "desktop", "mini pc", "all-in-one", "all in one", "tower", "sff", "cff"),
+        description="Desktop chassis or physical class such as SFF, mini PC, tower, or all-in-one.",
+    ),
+    NormalizedSpecFieldDefinition(
+        field_name="power_supply_w",
+        display_label="Power Supply",
+        value_kind="number",
+        canonical_unit="W",
+        comparator="numeric_min",
+        aliases=("power supply", "power", "watt"),
+        description="Nominal power supply capacity in watts when stated clearly.",
+    ),
+)
+
+VIDEO_CONVERTER_NORMALIZED_SPEC_FIELDS: tuple[NormalizedSpecFieldDefinition, ...] = (
+    NormalizedSpecFieldDefinition(
+        field_name="wavelength_nm",
+        display_label="Wavelength",
+        value_kind="number",
+        canonical_unit="nm",
+        comparator="numeric_exactish",
+        aliases=("ethernet wavelength", "wavelength", "nm"),
+        description="Optical wavelength normalized to nanometers.",
+    ),
+    NormalizedSpecFieldDefinition(
+        field_name="data_rate_mbps",
+        display_label="Data Rate",
+        value_kind="number",
+        canonical_unit="Mbit/s",
+        comparator="numeric_min",
+        aliases=("maximum data transfer rate", "data transfer rate", "rate", "mbit/s", "gbps"),
+        description="Maximum transfer rate normalized to Mbit/s.",
+    ),
+    NormalizedSpecFieldDefinition(
+        field_name="interface_type",
+        display_label="Interface",
+        value_kind="text",
+        comparator="contains",
+        aliases=("interface type", "interface", "form factor", "sfp", "sfp+"),
+        description="Physical interface such as SFP, SFP+, or RJ-45.",
+    ),
+    NormalizedSpecFieldDefinition(
+        field_name="connector_type",
+        display_label="Connector",
+        value_kind="text",
+        comparator="contains",
+        aliases=("fiber optic connector", "connector", "rj-45", "lc", "sc"),
+        description="Connector type for optical or copper termination.",
+    ),
+    NormalizedSpecFieldDefinition(
+        field_name="max_distance_m",
+        display_label="Max Distance",
+        value_kind="number",
+        canonical_unit="m",
+        comparator="numeric_min",
+        aliases=("maximum transfer distance", "transfer distance", "distance"),
+        description="Maximum transfer distance normalized to meters.",
+    ),
+    NormalizedSpecFieldDefinition(
+        field_name="ethernet_interface",
+        display_label="Ethernet Interface",
+        value_kind="text",
+        comparator="contains",
+        aliases=("ethernet interface type", "ethernet lan", "gigabit ethernet", "10 gigabit ethernet"),
+        description="Ethernet-side interface class such as Gigabit Ethernet.",
+    ),
+    NormalizedSpecFieldDefinition(
+        field_name="transceiver_type",
+        display_label="Transceiver Type",
+        value_kind="text",
+        comparator="contains",
+        aliases=("sfp transceiver type", "transceiver type", "copper", "fiber"),
+        description="Media/transceiver family like Copper or Fiber.",
+    ),
+)
+
+STORAGE_DEVICE_NORMALIZED_SPEC_FIELDS: tuple[NormalizedSpecFieldDefinition, ...] = (
+    NormalizedSpecFieldDefinition(
+        field_name="storage_capacity_gb",
+        display_label="Storage Capacity",
+        value_kind="number",
+        canonical_unit="GB",
+        comparator="numeric_min",
+        aliases=("storage capacity", "total installed storage capacity", "hdd capacity", "maximum storage capacity"),
+        description="Total or primary storage capacity normalized to gigabytes.",
+    ),
+    NormalizedSpecFieldDefinition(
+        field_name="interface_type",
+        display_label="Interface",
+        value_kind="text",
+        comparator="contains",
+        aliases=("interface", "supported storage drive interfaces", "serial ata", "sas", "m.2", "usb", "thunderbolt", "pcie"),
+        description="Primary host or drive interface.",
+    ),
+    NormalizedSpecFieldDefinition(
+        field_name="drive_form_factor",
+        display_label="Drive Form Factor",
+        value_kind="text",
+        comparator="contains",
+        aliases=("hdd size", "storage drive size", "storage drive sizes", "2.5", "3.5"),
+        description="Physical drive size such as 2.5 inch or 3.5 inch.",
+    ),
+    NormalizedSpecFieldDefinition(
+        field_name="spindle_speed_rpm",
+        display_label="Spindle Speed",
+        value_kind="number",
+        canonical_unit="RPM",
+        comparator="numeric_min",
+        aliases=("hdd speed", "rpm", "rotation speed"),
+        description="Rotational speed normalized to RPM for HDD devices.",
+    ),
+    NormalizedSpecFieldDefinition(
+        field_name="data_rate_mbps",
+        display_label="Data Rate",
+        value_kind="number",
+        canonical_unit="Mbit/s",
+        comparator="numeric_min",
+        aliases=("data transfer rate", "transfer rate", "gbit/s", "gbps", "mbit/s"),
+        description="Advertised transfer rate normalized to Mbit/s.",
+    ),
+)
+
+CABLE_NORMALIZED_SPEC_FIELDS: tuple[NormalizedSpecFieldDefinition, ...] = (
+    NormalizedSpecFieldDefinition(
+        field_name="connector_1",
+        display_label="Connector 1",
+        value_kind="text",
+        comparator="contains",
+        aliases=("connector 1", "source connector", "input connector"),
+        description="Connector type on side 1 of the cable assembly.",
+    ),
+    NormalizedSpecFieldDefinition(
+        field_name="connector_2",
+        display_label="Connector 2",
+        value_kind="text",
+        comparator="contains",
+        aliases=("connector 2", "destination connector", "output connector"),
+        description="Connector type on side 2 of the cable assembly.",
+    ),
+    NormalizedSpecFieldDefinition(
+        field_name="cable_length_m",
+        display_label="Cable Length",
+        value_kind="number",
+        canonical_unit="m",
+        comparator="numeric_exactish",
+        aliases=("cable length", "length"),
+        description="Cable length normalized to meters.",
+    ),
+    NormalizedSpecFieldDefinition(
+        field_name="data_rate_mbps",
+        display_label="Data Rate",
+        value_kind="number",
+        canonical_unit="Mbit/s",
+        comparator="numeric_min",
+        aliases=("data transfer rate", "maximum data transfer rate", "gbit/s", "mbit/s"),
+        description="Advertised throughput normalized to Mbit/s.",
+    ),
+    NormalizedSpecFieldDefinition(
+        field_name="cable_type",
+        display_label="Cable Type",
+        value_kind="text",
+        comparator="contains",
+        aliases=("cable type", "aoc", "dac", "round cable", "copper cable"),
+        description="Cable family such as AOC, DAC, or copper patch cable.",
+    ),
+    NormalizedSpecFieldDefinition(
+        field_name="ethernet_interface",
+        display_label="Ethernet Interface",
+        value_kind="text",
+        comparator="contains",
+        aliases=("ethernet interface type", "gigabit ethernet", "10 gigabit ethernet", "40 gigabit ethernet", "100 gigabit ethernet"),
+        description="Ethernet signaling class when explicitly stated.",
+    ),
+    NormalizedSpecFieldDefinition(
+        field_name="awg_wire_size",
+        display_label="AWG",
+        value_kind="text",
+        comparator="contains",
+        aliases=("awg wire size", "awg"),
+        description="Conductor gauge specification.",
+    ),
+    NormalizedSpecFieldDefinition(
+        field_name="cable_standard",
+        display_label="Cable Standard",
+        value_kind="text",
+        comparator="contains",
+        aliases=("cable standard", "cat5e", "cat6", "cat6a", "cat7"),
+        description="Structured cabling standard where provided.",
+    ),
+    NormalizedSpecFieldDefinition(
+        field_name="cable_shielding",
+        display_label="Shielding",
+        value_kind="text",
+        comparator="contains",
+        aliases=("cable shielding", "utp", "ftp", "s/ftp", "u/utp"),
+        description="Shielding construction of the cable.",
+    ),
+)
+
+NETWORK_SWITCH_NORMALIZED_SPEC_FIELDS: tuple[NormalizedSpecFieldDefinition, ...] = (
+    NormalizedSpecFieldDefinition(
+        field_name="port_count",
+        display_label="Port Count",
+        value_kind="number",
+        canonical_unit="ports",
+        comparator="numeric_min",
+        aliases=("ethernet ports quantity", "basic switching rj-45 ethernet ports quantity", "ports"),
+        description="Primary Ethernet port count.",
+    ),
+    NormalizedSpecFieldDefinition(
+        field_name="switching_capacity_mbps",
+        display_label="Switching Capacity",
+        value_kind="number",
+        canonical_unit="Mbit/s",
+        comparator="numeric_min",
+        aliases=("switching capacity", "switch capacity", "backplane bandwidth"),
+        description="Switching fabric capacity normalized to Mbit/s.",
+    ),
+    NormalizedSpecFieldDefinition(
+        field_name="mac_table_entries",
+        display_label="MAC Table",
+        value_kind="number",
+        canonical_unit="entries",
+        comparator="numeric_min",
+        aliases=("mac address table", "mac addresses per system", "mac table"),
+        description="MAC address table size in entries.",
+    ),
+    NormalizedSpecFieldDefinition(
+        field_name="switch_layer",
+        display_label="Switch Layer",
+        value_kind="text",
+        comparator="contains",
+        aliases=("switch layer", "l2", "l3", "l2/l3"),
+        description="Layer capability such as L2, L3, or L2/L3.",
+    ),
+)
+
 
 NORMALIZED_SPEC_SCHEMA_BY_PRODUCT_TYPE: dict[str, tuple[NormalizedSpecFieldDefinition, ...]] = {
     "Monitor": MONITOR_NORMALIZED_SPEC_FIELDS,
     "Camera": CAMERA_NORMALIZED_SPEC_FIELDS,
     "Server": SERVER_NORMALIZED_SPEC_FIELDS,
+    "Computer": COMPUTER_NORMALIZED_SPEC_FIELDS,
+    "Video converter": VIDEO_CONVERTER_NORMALIZED_SPEC_FIELDS,
+    "Storage device": STORAGE_DEVICE_NORMALIZED_SPEC_FIELDS,
+    "Cable": CABLE_NORMALIZED_SPEC_FIELDS,
+    "Network switch": NETWORK_SWITCH_NORMALIZED_SPEC_FIELDS,
 }
 
 
@@ -332,7 +632,7 @@ _VESA_PATTERN = re.compile(r"\b\d{2,4}\s*[x×]\s*\d{2,4}\s*mm\b", re.IGNORECASE)
 _PANEL_TYPE_TOKENS = ("ips", "va", "tn", "oled", "qled")
 _SENSOR_PATTERN = re.compile(r"\b\d+\s*/\s*\d+(?:[.,]\d+)?\s*(?:inch|in\b|\"|”)?", re.IGNORECASE)
 _MEGAPIXEL_PATTERN = re.compile(r"\b\d+(?:[.,]\d+)?\s*mp\b", re.IGNORECASE)
-_LUX_PATTERN = re.compile(r"(\d+(?:[.,]\d+)?)\s*lux\b", re.IGNORECASE)
+_LUX_PATTERN = re.compile(r"(\d+(?:[.,]\d+)?)\s*(?:lux|lx)\b", re.IGNORECASE)
 _MM_PATTERN = re.compile(r"(\d+(?:[.,]\d+)?)\s*mm\b", re.IGNORECASE)
 _METER_PATTERN = re.compile(r"(\d+(?:[.,]\d+)?)\s*(?:m|meter|met)\b", re.IGNORECASE)
 _FPS_PATTERN = re.compile(r"(\d+(?:[.,]\d+)?)\s*fps\b", re.IGNORECASE)
@@ -343,6 +643,13 @@ _MULTIPLIED_CAPACITY_PATTERN = re.compile(r"(\d+)\s*x\s*(\d+(?:[.,]\d+)?)\s*(tb|
 _POWER_PATTERN = re.compile(r"(\d+(?:[.,]\d+)?)\s*w\b", re.IGNORECASE)
 _YEAR_PATTERN = re.compile(r"(\d+(?:[.,]\d+)?)\s*(?:years?|year\(s\)|nam|năm)\b", re.IGNORECASE)
 _MONTH_PATTERN = re.compile(r"(\d+(?:[.,]\d+)?)\s*(?:months?|month\(s\)|thang|tháng)\b", re.IGNORECASE)
+_NM_PATTERN = re.compile(r"(\d+(?:[.,]\d+)?)\s*nm\b", re.IGNORECASE)
+_MBPS_PATTERN = re.compile(r"(\d+(?:[.,]\d+)?)\s*(?:mbit/s|mbps)\b", re.IGNORECASE)
+_GBPS_PATTERN = re.compile(r"(\d+(?:[.,]\d+)?)\s*(?:gbit/s|gbps)\b", re.IGNORECASE)
+_TBPS_PATTERN = re.compile(r"(\d+(?:[.,]\d+)?)\s*(?:tbit/s|tbps)\b", re.IGNORECASE)
+_MB_PER_SEC_PATTERN = re.compile(r"(\d+(?:[.,]\d+)?)\s*mb/s\b", re.IGNORECASE)
+_GB_PER_SEC_PATTERN = re.compile(r"(\d+(?:[.,]\d+)?)\s*gb/s\b", re.IGNORECASE)
+_KM_PATTERN = re.compile(r"(\d+(?:[.,]\d+)?)\s*km\b", re.IGNORECASE)
 _RESOLUTION_NAME_MAP = {
     "full hd": "1920 x 1080",
     "fhd": "1920 x 1080",
@@ -467,6 +774,16 @@ def extract_normalized_structured_specs(
         return _extract_camera_normalized_specs(entries)
     if normalized_type == "Server":
         return _extract_server_normalized_specs(entries)
+    if normalized_type == "Computer":
+        return _extract_computer_normalized_specs(entries)
+    if normalized_type == "Video converter":
+        return _extract_video_converter_normalized_specs(entries)
+    if normalized_type == "Storage device":
+        return _extract_storage_device_normalized_specs(entries)
+    if normalized_type == "Cable":
+        return _extract_cable_normalized_specs(entries)
+    if normalized_type == "Network switch":
+        return _extract_network_switch_normalized_specs(entries)
     return []
 
 
@@ -552,7 +869,11 @@ def _extract_monitor_normalized_specs(structured_specs: list[dict[str, str]]) ->
             if parsed:
                 add("contrast_ratio", value, parsed, source_label=label, priority=100)
 
-        if "aspect ratio" in normalized_label_text:
+        if normalized_label in {"aspect_ratio_16", "native_aspect_ratio_16"}:
+            parsed = _parse_split_aspect_ratio(label=label, value=value)
+            if parsed:
+                add("aspect_ratio", f"{label}: {value}", parsed, source_label=label, priority=80)
+        elif "aspect ratio" in normalized_label_text:
             parsed = _parse_ratio(value)
             if parsed:
                 add("aspect_ratio", value, parsed, source_label=label, priority=100)
@@ -621,30 +942,33 @@ def _extract_camera_normalized_specs(structured_specs: list[dict[str, str]]) -> 
         normalized_value = normalize_for_spec_match(value)
         normalized_label_text = normalize_for_spec_match(label).replace("_", " ")
 
-        if normalized_label in {"image_sensor", "sensor"} or "image sensor" in normalized_label_text or normalized_label_text == "cam bien":
+        if normalized_label in {"image_sensor", "sensor", "optical_sensor_size", "sensor_size", "sensor_type"} or "image sensor" in normalized_label_text or normalized_label_text == "cam bien":
             parsed = _parse_sensor_format(value)
             if parsed:
-                add("sensor_format", value, parsed, source_label=label, priority=100)
+                priority = 100 if normalized_label in {"image_sensor", "sensor"} else 80
+                add("sensor_format", value, parsed, source_label=label, priority=priority)
 
         if normalized_label in {"resolution", "max_resolution"} or "resolution" in normalized_label_text or "do phan giai" in normalized_label_text:
             parsed = _parse_camera_resolution(value)
             if parsed:
                 add("resolution", value, parsed, source_label=label, priority=100)
 
-        if normalized_label in {"min_illumination"} or "illumination" in normalized_label_text or "do nhay sang" in normalized_label_text:
+        if normalized_label in {"min_illumination", "minimum_illumination", "min_illumination_color", "color", "b_w"} or "illumination" in normalized_label_text or "do nhay sang" in normalized_label_text:
             parsed = _parse_lux_value(value)
             if parsed:
-                add("min_illumination_lux", value, parsed, unit="lux", source_label=label, priority=100)
+                priority = 100 if normalized_label in {"min_illumination", "minimum_illumination"} else 80
+                add("min_illumination_lux", value, parsed, unit="lux", source_label=label, priority=priority)
 
         if normalized_label in {"lens_fov", "focal_length"} or "focal" in normalized_label_text or "tieu cu" in normalized_label_text or "lens" in normalized_label_text:
             parsed = _parse_millimeter_value(value)
             if parsed:
                 add("focal_length_mm", value, parsed, unit="mm", source_label=label, priority=90)
 
-        if normalized_label in {"ir_range"} or normalized_label_text.startswith("ir") or "hong ngoai" in normalized_label_text:
+        if normalized_label in {"ir_range", "detect_distance", "night_vision_distance"} or normalized_label_text.startswith("ir") or "hong ngoai" in normalized_label_text or "detect distance" in normalized_label_text or "night vision distance" in normalized_label_text:
             parsed = _parse_meter_value(value)
             if parsed:
-                add("ir_range_m", value, parsed, unit="m", source_label=label, priority=100)
+                priority = 100 if normalized_label == "ir_range" else 75
+                add("ir_range_m", value, parsed, unit="m", source_label=label, priority=priority)
 
         if normalized_label in {"frame_rate"} or "frame rate" in normalized_label_text or "toc do khung hinh" in normalized_label_text:
             parsed = _parse_fps_value(value)
@@ -705,6 +1029,10 @@ def _extract_server_normalized_specs(structured_specs: list[dict[str, str]]) -> 
             if parsed:
                 priority = 100 if "model" in normalized_label_text or normalized_label == "cpu" else 70
                 add("cpu_model", value, parsed, source_label=label, priority=priority)
+        elif normalized_label == "supported":
+            parsed_cpu = _parse_server_cpu_from_blob(value)
+            if parsed_cpu:
+                add("cpu_model", value, parsed_cpu, source_label=label, priority=55)
 
         if normalized_label == "memory" or "memory" in normalized_label_text or normalized_label_text == "ram":
             if "maximum internal memory" in normalized_label_text or "supported memory" in normalized_label_text:
@@ -729,6 +1057,10 @@ def _extract_server_normalized_specs(structured_specs: list[dict[str, str]]) -> 
             if parsed_type:
                 type_priority = 100 if "storage media" in normalized_label_text else 80
                 add("storage_type", value, parsed_type, source_label=label, priority=type_priority)
+        elif normalized_label == "supported":
+            parsed_type = _parse_storage_type(value)
+            if parsed_type:
+                add("storage_type", value, parsed_type, source_label=label, priority=55)
 
         if normalized_label == "form_factor" or "form factor" in normalized_label_text or "chassis type" in normalized_label_text or "rack" in normalized_value or "tower" in normalized_value:
             parsed = _parse_form_factor(value)
@@ -749,6 +1081,376 @@ def _extract_server_normalized_specs(structured_specs: list[dict[str, str]]) -> 
             parsed = _parse_warranty_months(value)
             if parsed:
                 add("warranty_months", value, parsed, unit="months", source_label=label, priority=100)
+
+    ordered = [field_defs[field].field_name for field in field_defs]
+    return [best[field][1] for field in ordered if field in best]
+
+
+def _extract_computer_normalized_specs(structured_specs: list[dict[str, str]]) -> list[NormalizedDatasheetSpecEntry]:
+    field_defs = {item.field_name: item for item in COMPUTER_NORMALIZED_SPEC_FIELDS}
+    best: dict[str, tuple[int, NormalizedDatasheetSpecEntry]] = {}
+
+    def add(field_name: str, raw_value: str, normalized_value: str, *, unit: str | None = None, source_label: str | None = None, priority: int = 10) -> None:
+        definition = field_defs[field_name]
+        entry = NormalizedDatasheetSpecEntry(
+            field_name=definition.field_name,
+            display_label=definition.display_label,
+            value=str(raw_value).strip(),
+            normalized_value=str(normalized_value).strip(),
+            value_kind=definition.value_kind,
+            comparator=definition.comparator,
+            unit=unit or definition.canonical_unit,
+            source_label=source_label or None,
+            required=definition.required,
+        )
+        existing = best.get(field_name)
+        if existing is None or priority > existing[0]:
+            best[field_name] = (priority, entry)
+
+    for item in structured_specs:
+        label = str(item.get("label") or "").strip()
+        value = str(item.get("value") or "").strip()
+        normalized_label = str(item.get("normalized_label") or "").strip()
+        if not label or not value:
+            continue
+        normalized_label_text = normalize_for_spec_match(label).replace("_", " ")
+        normalized_value = normalize_for_spec_match(value)
+
+        if normalized_label in {"cpu", "processor_model", "processor_family"} or "processor" in normalized_label_text or normalized_label_text == "cpu":
+            parsed = _parse_cpu_model(value)
+            if parsed:
+                priority = 100 if normalized_label in {"processor_model", "cpu"} or "model" in normalized_label_text else 80
+                add("cpu_model", value, parsed, source_label=label, priority=priority)
+
+        if normalized_label in {"memory", "internal_memory"} or normalized_label_text == "ram" or "memory" in normalized_label_text:
+            if "maximum internal memory" in normalized_label_text or "memory slots" in normalized_label_text or "memory layout" in normalized_label_text:
+                pass
+            else:
+                parsed = _parse_capacity_gb(value)
+                if parsed:
+                    add("memory_ram_gb", value, parsed, unit="GB", source_label=label, priority=100)
+
+        if (
+            normalized_label in {"storage_capacity", "total_storage_capacity", "total_ssds_capacity", "ssd_capacity", "hdd_capacity", "capacity"}
+            or "storage capacity" in normalized_label_text
+            or normalized_label_text in {"storage media", "storage", "ssd", "hdd", "nvme"}
+        ):
+            parsed_capacity = _parse_capacity_gb(value)
+            if parsed_capacity:
+                priority = 100 if normalized_label in {"storage_capacity", "total_storage_capacity"} or "total storage" in normalized_label_text else 80
+                add("storage_capacity_gb", value, parsed_capacity, unit="GB", source_label=label, priority=priority)
+            parsed_type = _parse_storage_type(value)
+            if parsed_type:
+                type_priority = 100 if normalized_label_text == "storage media" else 80
+                add("storage_type", value, parsed_type, source_label=label, priority=type_priority)
+        elif normalized_label in {"internal", "drive_bays_external"}:
+            parsed_type = _parse_storage_type(value)
+            if parsed_type:
+                add("storage_type", value, parsed_type, source_label=label, priority=55)
+
+        if (
+            normalized_label in {"graphics", "on_board_graphics_card_model", "discrete_graphics_card_model", "integrated", "discrete"}
+            or "graphics" in normalized_label_text
+            or normalized_label_text == "gpu"
+        ):
+            parsed = _parse_graphics_model(value)
+            if parsed:
+                priority = 100 if "graphics card model" in normalized_label_text or normalized_label in {"on_board_graphics_card_model", "discrete_graphics_card_model"} else 70
+                add("graphics_model", value, parsed, source_label=label, priority=priority)
+
+        if normalized_label in {"window", "operating_system_installed", "operating_system"} or "operating system" in normalized_label_text or normalized_label_text == "os":
+            parsed = _parse_operating_system(value)
+            if parsed:
+                add("operating_system", value, parsed, source_label=label, priority=100)
+
+        if (
+            normalized_label in {"form_factor", "chassis_type", "product_type", "type"}
+            or "form factor" in normalized_label_text
+            or "chassis type" in normalized_label_text
+            or "product type" in normalized_label_text
+            or any(token in normalized_value for token in ("desktop", "tower", "mini pc", "mini computer", "all in one", "all-in-one", "sff", "cff", "nuc"))
+        ):
+            parsed = _parse_form_factor(value)
+            if parsed:
+                priority = 100 if normalized_label in {"form_factor", "chassis_type", "product_type"} else 70
+                add("form_factor", value, parsed, source_label=label, priority=priority)
+
+        if normalized_label == "power" or "power supply" in normalized_label_text or normalized_label_text == "power":
+            parsed = _parse_power_watts(value)
+            if parsed:
+                add("power_supply_w", value, parsed, unit="W", source_label=label, priority=100)
+
+    ordered = [field_defs[field].field_name for field in field_defs]
+    return [best[field][1] for field in ordered if field in best]
+
+
+def _extract_video_converter_normalized_specs(structured_specs: list[dict[str, str]]) -> list[NormalizedDatasheetSpecEntry]:
+    field_defs = {item.field_name: item for item in VIDEO_CONVERTER_NORMALIZED_SPEC_FIELDS}
+    best: dict[str, tuple[int, NormalizedDatasheetSpecEntry]] = {}
+
+    def add(field_name: str, raw_value: str, normalized_value: str, *, unit: str | None = None, source_label: str | None = None, priority: int = 10) -> None:
+        definition = field_defs[field_name]
+        entry = NormalizedDatasheetSpecEntry(
+            field_name=definition.field_name,
+            display_label=definition.display_label,
+            value=str(raw_value).strip(),
+            normalized_value=str(normalized_value).strip(),
+            value_kind=definition.value_kind,
+            comparator=definition.comparator,
+            unit=unit or definition.canonical_unit,
+            source_label=source_label or None,
+            required=definition.required,
+        )
+        existing = best.get(field_name)
+        if existing is None or priority > existing[0]:
+            best[field_name] = (priority, entry)
+
+    for item in structured_specs:
+        label = str(item.get("label") or "").strip()
+        value = str(item.get("value") or "").strip()
+        normalized_label = str(item.get("normalized_label") or "").strip()
+        if not label or not value:
+            continue
+        normalized_label_text = normalize_for_spec_match(label).replace("_", " ")
+
+        if normalized_label == "ethernet_wavelength" or "wavelength" in normalized_label_text:
+            parsed = _parse_wavelength_nm(value)
+            if parsed:
+                add("wavelength_nm", value, parsed, unit="nm", source_label=label, priority=100)
+
+        if normalized_label in {"maximum_data_transfer_rate", "rate"} or "data transfer rate" in normalized_label_text:
+            parsed = _parse_data_rate_mbps(value)
+            if parsed:
+                add("data_rate_mbps", value, parsed, unit="Mbit/s", source_label=label, priority=100)
+
+        if normalized_label in {"interface_type", "form_factor", "type"} or "interface type" in normalized_label_text or normalized_label_text == "interface":
+            parsed = _parse_compact_text(value)
+            if parsed:
+                priority = 100 if normalized_label in {"interface_type", "form_factor"} else 70
+                add("interface_type", value, parsed, source_label=label, priority=priority)
+
+        if normalized_label == "fiber_optic_connector" or "connector" in normalized_label_text:
+            parsed = _parse_compact_text(value)
+            if parsed:
+                add("connector_type", value, parsed, source_label=label, priority=100)
+
+        if normalized_label == "maximum_transfer_distance" or "transfer distance" in normalized_label_text:
+            parsed = _parse_distance_m(value)
+            if parsed:
+                add("max_distance_m", value, parsed, unit="m", source_label=label, priority=100)
+
+        if normalized_label in {"ethernet_interface_type", "ethernet_lan"} or "ethernet interface" in normalized_label_text or normalized_label_text == "ethernet lan":
+            parsed = _parse_compact_text(value)
+            if parsed:
+                add("ethernet_interface", value, parsed, source_label=label, priority=100)
+
+        if normalized_label == "sfp_transceiver_type" or "transceiver type" in normalized_label_text:
+            parsed = _parse_compact_text(value)
+            if parsed:
+                add("transceiver_type", value, parsed, source_label=label, priority=100)
+
+    ordered = [field_defs[field].field_name for field in field_defs]
+    return [best[field][1] for field in ordered if field in best]
+
+
+def _extract_storage_device_normalized_specs(structured_specs: list[dict[str, str]]) -> list[NormalizedDatasheetSpecEntry]:
+    field_defs = {item.field_name: item for item in STORAGE_DEVICE_NORMALIZED_SPEC_FIELDS}
+    best: dict[str, tuple[int, NormalizedDatasheetSpecEntry]] = {}
+
+    def add(field_name: str, raw_value: str, normalized_value: str, *, unit: str | None = None, source_label: str | None = None, priority: int = 10) -> None:
+        definition = field_defs[field_name]
+        entry = NormalizedDatasheetSpecEntry(
+            field_name=definition.field_name,
+            display_label=definition.display_label,
+            value=str(raw_value).strip(),
+            normalized_value=str(normalized_value).strip(),
+            value_kind=definition.value_kind,
+            comparator=definition.comparator,
+            unit=unit or definition.canonical_unit,
+            source_label=source_label or None,
+            required=definition.required,
+        )
+        existing = best.get(field_name)
+        if existing is None or priority > existing[0]:
+            best[field_name] = (priority, entry)
+
+    for item in structured_specs:
+        label = str(item.get("label") or "").strip()
+        value = str(item.get("value") or "").strip()
+        normalized_label = str(item.get("normalized_label") or "").strip()
+        if not label or not value:
+            continue
+        normalized_label_text = normalize_for_spec_match(label).replace("_", " ")
+
+        if normalized_label in {"storage_capacity", "total_installed_storage_capacity", "hdd_capacity", "maximum_storage_capacity", "capacity", "pb_capacity"} or "storage capacity" in normalized_label_text:
+            parsed = _parse_capacity_gb(value)
+            if parsed:
+                priority = 100 if normalized_label in {"storage_capacity", "total_installed_storage_capacity", "hdd_capacity", "maximum_storage_capacity"} else 75
+                add("storage_capacity_gb", value, parsed, unit="GB", source_label=label, priority=priority)
+
+        if normalized_label in {"interface", "supported_storage_drive_interfaces", "usb"} or "interface" in normalized_label_text:
+            parsed = _parse_storage_interface(value)
+            if parsed:
+                priority = 100 if normalized_label == "supported_storage_drive_interfaces" else 90 if normalized_label == "interface" else 70
+                add("interface_type", value, parsed, source_label=label, priority=priority)
+
+        if normalized_label in {"hdd_size", "storage_drive_size", "storage_drive_sizes"} or "drive size" in normalized_label_text:
+            parsed = _parse_drive_form_factor(value)
+            if parsed:
+                add("drive_form_factor", value, parsed, source_label=label, priority=100)
+
+        if normalized_label == "hdd_speed" or "rpm" in normalized_label_text or "speed" == normalized_label_text:
+            parsed = _parse_rpm_value(value)
+            if parsed:
+                add("spindle_speed_rpm", value, parsed, unit="RPM", source_label=label, priority=100)
+
+        if normalized_label in {"data_transfer_rate", "speed", "size"} or "data transfer rate" in normalized_label_text:
+            parsed = _parse_data_rate_mbps(value)
+            if parsed:
+                priority = 100 if normalized_label == "data_transfer_rate" else 65
+                add("data_rate_mbps", value, parsed, unit="Mbit/s", source_label=label, priority=priority)
+
+    ordered = [field_defs[field].field_name for field in field_defs]
+    return [best[field][1] for field in ordered if field in best]
+
+
+def _extract_cable_normalized_specs(structured_specs: list[dict[str, str]]) -> list[NormalizedDatasheetSpecEntry]:
+    field_defs = {item.field_name: item for item in CABLE_NORMALIZED_SPEC_FIELDS}
+    best: dict[str, tuple[int, NormalizedDatasheetSpecEntry]] = {}
+
+    def add(field_name: str, raw_value: str, normalized_value: str, *, unit: str | None = None, source_label: str | None = None, priority: int = 10) -> None:
+        definition = field_defs[field_name]
+        entry = NormalizedDatasheetSpecEntry(
+            field_name=definition.field_name,
+            display_label=definition.display_label,
+            value=str(raw_value).strip(),
+            normalized_value=str(normalized_value).strip(),
+            value_kind=definition.value_kind,
+            comparator=definition.comparator,
+            unit=unit or definition.canonical_unit,
+            source_label=source_label or None,
+            required=definition.required,
+        )
+        existing = best.get(field_name)
+        if existing is None or priority > existing[0]:
+            best[field_name] = (priority, entry)
+
+    for item in structured_specs:
+        label = str(item.get("label") or "").strip()
+        value = str(item.get("value") or "").strip()
+        normalized_label = str(item.get("normalized_label") or "").strip()
+        if not label or not value:
+            continue
+        normalized_label_text = normalize_for_spec_match(label).replace("_", " ")
+
+        if normalized_label == "connector_1" or normalized_label_text == "connector 1":
+            parsed = _parse_connector_name(value)
+            if parsed:
+                add("connector_1", value, parsed, source_label=label, priority=100)
+        elif normalized_label == "fiber_optic_connector" or "connector" in normalized_label_text:
+            parsed = _parse_connector_name(value)
+            if parsed:
+                add("connector_1", value, parsed, source_label=label, priority=70)
+
+        if normalized_label == "connector_2" or normalized_label_text == "connector 2":
+            parsed = _parse_connector_name(value)
+            if parsed:
+                add("connector_2", value, parsed, source_label=label, priority=100)
+
+        if normalized_label == "cable_length" or normalized_label_text == "cable length" or normalized_label == "length":
+            parsed = _parse_distance_m(value)
+            if parsed:
+                priority = 100 if normalized_label == "cable_length" else 70
+                add("cable_length_m", value, parsed, unit="m", source_label=label, priority=priority)
+
+        if normalized_label in {"data_transfer_rate", "maximum_data_transfer_rate", "rate", "transfer_rate"} or "data transfer rate" in normalized_label_text:
+            parsed = _parse_data_rate_mbps(value)
+            if parsed:
+                priority = 100 if normalized_label in {"data_transfer_rate", "maximum_data_transfer_rate"} else 70
+                add("data_rate_mbps", value, parsed, unit="Mbit/s", source_label=label, priority=priority)
+
+        if normalized_label == "cable_type" or normalized_label_text == "cable type":
+            parsed = _parse_cable_type(value)
+            if parsed:
+                add("cable_type", value, parsed, source_label=label, priority=100)
+        elif normalized_label in {"interface_type", "form_factor", "type"} or normalized_label_text in {"interface type", "form factor", "type"}:
+            parsed = _parse_cable_type(value)
+            if parsed:
+                add("cable_type", value, parsed, source_label=label, priority=65)
+
+        if normalized_label == "ethernet_interface_type" or "ethernet interface" in normalized_label_text:
+            parsed = _parse_compact_text(value)
+            if parsed:
+                add("ethernet_interface", value, parsed, source_label=label, priority=100)
+
+        if normalized_label == "awg_wire_size" or "awg" in normalized_label_text:
+            parsed = _parse_awg_wire_size(value)
+            if parsed:
+                add("awg_wire_size", value, parsed, source_label=label, priority=100)
+
+        if normalized_label == "cable_standard" or "cable standard" in normalized_label_text:
+            parsed = _parse_compact_text(value)
+            if parsed:
+                add("cable_standard", value, parsed, source_label=label, priority=100)
+
+        if normalized_label == "cable_shielding" or "shielding" in normalized_label_text:
+            parsed = _parse_compact_text(value)
+            if parsed:
+                add("cable_shielding", value, parsed, source_label=label, priority=100)
+
+    ordered = [field_defs[field].field_name for field in field_defs]
+    return [best[field][1] for field in ordered if field in best]
+
+
+def _extract_network_switch_normalized_specs(structured_specs: list[dict[str, str]]) -> list[NormalizedDatasheetSpecEntry]:
+    field_defs = {item.field_name: item for item in NETWORK_SWITCH_NORMALIZED_SPEC_FIELDS}
+    best: dict[str, tuple[int, NormalizedDatasheetSpecEntry]] = {}
+
+    def add(field_name: str, raw_value: str, normalized_value: str, *, unit: str | None = None, source_label: str | None = None, priority: int = 10) -> None:
+        definition = field_defs[field_name]
+        entry = NormalizedDatasheetSpecEntry(
+            field_name=definition.field_name,
+            display_label=definition.display_label,
+            value=str(raw_value).strip(),
+            normalized_value=str(normalized_value).strip(),
+            value_kind=definition.value_kind,
+            comparator=definition.comparator,
+            unit=unit or definition.canonical_unit,
+            source_label=source_label or None,
+            required=definition.required,
+        )
+        existing = best.get(field_name)
+        if existing is None or priority > existing[0]:
+            best[field_name] = (priority, entry)
+
+    for item in structured_specs:
+        label = str(item.get("label") or "").strip()
+        value = str(item.get("value") or "").strip()
+        normalized_label = str(item.get("normalized_label") or "").strip()
+        if not label or not value:
+            continue
+        normalized_label_text = normalize_for_spec_match(label).replace("_", " ")
+
+        if normalized_label in {"ethernet_ports_quantity", "basic_switching_rj_45_ethernet_ports_quantity"} or "ethernet ports quantity" in normalized_label_text:
+            parsed = _parse_port_count_value(value)
+            if parsed:
+                priority = 100 if normalized_label == "basic_switching_rj_45_ethernet_ports_quantity" else 90
+                add("port_count", value, parsed, unit="ports", source_label=label, priority=priority)
+
+        if normalized_label == "switching_capacity" or "switching capacity" in normalized_label_text:
+            parsed = _parse_data_rate_mbps(value)
+            if parsed:
+                add("switching_capacity_mbps", value, parsed, unit="Mbit/s", source_label=label, priority=100)
+
+        if normalized_label in {"mac_address_table", "mac_addresses_per_system"} or "mac address table" in normalized_label_text:
+            parsed = _parse_plain_integer(value)
+            if parsed:
+                add("mac_table_entries", value, parsed, unit="entries", source_label=label, priority=100)
+
+        if normalized_label == "switch_layer" or normalized_label_text == "switch layer":
+            parsed = _parse_switch_layer(value)
+            if parsed:
+                add("switch_layer", value, parsed, source_label=label, priority=100)
 
     ordered = [field_defs[field].field_name for field in field_defs]
     return [best[field][1] for field in ordered if field in best]
@@ -816,12 +1518,16 @@ def _parse_numeric_value(value: str, *, unit_tokens: tuple[str, ...]) -> str:
 def _parse_sensor_format(value: str) -> str:
     compact = re.sub(r"\s+", " ", value or "").strip()
     match = _SENSOR_PATTERN.search(compact)
-    if not match:
-        return ""
-    output = match.group(0).replace("”", '"')
-    if not any(token in output.lower() for token in ('"', "inch", "in")):
-        output = f'{output}"'
-    return output.replace(" ", "")
+    if match:
+        output = match.group(0).replace("”", '"')
+        if not any(token in output.lower() for token in ('"', "inch", "in")):
+            output = f'{output}"'
+        return output.replace(" ", "")
+    normalized = normalize_for_spec_match(compact)
+    for token in ("progressive scan cmos", "back illuminated cmos", "cmos", "ccd", "exmor", "mos"):
+        if token in normalized:
+            return token.upper() if token in {"cmos", "ccd", "mos"} else token.title()
+    return ""
 
 
 def _parse_lux_value(value: str) -> str:
@@ -836,6 +1542,8 @@ def _parse_lux_value(value: str) -> str:
         return ""
     positive_values = [item for item in numeric_values if item > 0]
     target = min(positive_values) if positive_values else min(numeric_values)
+    if 0 < target < 0.001:
+        return f"{target:.4f}".rstrip("0").rstrip(".")
     return _normalize_decimal(str(target))
 
 
@@ -870,6 +1578,15 @@ def _parse_ratio(value: str) -> str:
     compact = re.sub(r"\s+", " ", value or "").strip()
     match = _RATIO_PATTERN.search(compact)
     return match.group(0).replace(" ", "") if match else ""
+
+
+def _parse_split_aspect_ratio(*, label: str, value: str) -> str:
+    normalized_label = normalize_for_spec_match(label)
+    label_match = re.search(r"(\d{1,2})(?:\D*)$", normalized_label)
+    value_match = re.search(r"(\d{1,2})", value or "")
+    if not label_match or not value_match:
+        return ""
+    return f"{label_match.group(1)}:{value_match.group(1)}"
 
 
 def _parse_panel_type(value: str) -> str:
@@ -934,6 +1651,23 @@ def _parse_protection_rating(value: str) -> str:
 def _parse_cpu_model(value: str) -> str:
     compact = re.sub(r"\s+", " ", value or "").strip()
     return compact
+
+
+def _parse_server_cpu_from_blob(value: str) -> str:
+    compact = re.sub(r"\s+", " ", value or "").strip()
+    if not compact:
+        return ""
+    match = re.search(
+        r"((?:Intel(?:®)?|AMD)\s+(?:Xeon(?:\s+\w+)?|Core(?:™)?\s+i[3579]|Celeron(?:®)?|Pentium(?:®)?|Atom|EPYC|Ryzen(?:\s+\w+)?)[^\"]{0,120})",
+        compact,
+        re.IGNORECASE,
+    )
+    if not match:
+        return ""
+    output = match.group(1).strip(" ,\"")
+    output = re.split(r"\b(?:Intel\s+UHD\s+Graphics|AMD\s+Radeon|Ethernet\s+LAN|DHCP\s+server|Cooling)\b", output, maxsplit=1)[0]
+    output = re.sub(r"\s+", " ", output).strip(" ,\"")
+    return output
 
 
 def _parse_capacity_gb(value: str) -> str:
@@ -1014,6 +1748,164 @@ def _parse_power_watts(value: str) -> str:
 def _parse_operating_system(value: str) -> str:
     compact = re.sub(r"\s+", " ", value or "").strip()
     return compact
+
+
+def _parse_graphics_model(value: str) -> str:
+    compact = re.sub(r"\s+", " ", value or "").strip().strip(" .,:;")
+    if not compact:
+        return ""
+    return compact
+
+
+def _parse_compact_text(value: str) -> str:
+    compact = re.sub(r"\s+", " ", value or "").strip().strip(" .,:;\"'")
+    if not compact:
+        return ""
+    return compact
+
+
+def _parse_wavelength_nm(value: str) -> str:
+    match = _NM_PATTERN.search(value or "")
+    if not match:
+        return ""
+    return _normalize_decimal(match.group(1))
+
+
+def _parse_data_rate_mbps(value: str) -> str:
+    tbps_match = _TBPS_PATTERN.search(value or "")
+    if tbps_match:
+        try:
+            numeric = float(tbps_match.group(1).replace(",", ".")) * 1024.0 * 1024.0
+        except ValueError:
+            return ""
+        return _normalize_decimal(str(numeric))
+    gbps_match = _GBPS_PATTERN.search(value or "")
+    if gbps_match:
+        try:
+            numeric = float(gbps_match.group(1).replace(",", ".")) * 1024.0
+        except ValueError:
+            return ""
+        return _normalize_decimal(str(numeric))
+    mbps_match = _MBPS_PATTERN.search(value or "")
+    if mbps_match:
+        return _normalize_decimal(mbps_match.group(1))
+    gb_per_sec_match = _GB_PER_SEC_PATTERN.search(value or "")
+    if gb_per_sec_match:
+        try:
+            numeric = float(gb_per_sec_match.group(1).replace(",", ".")) * 8.0 * 1024.0
+        except ValueError:
+            return ""
+        return _normalize_decimal(str(numeric))
+    mb_per_sec_match = _MB_PER_SEC_PATTERN.search(value or "")
+    if mb_per_sec_match:
+        try:
+            numeric = float(mb_per_sec_match.group(1).replace(",", ".")) * 8.0
+        except ValueError:
+            return ""
+        return _normalize_decimal(str(numeric))
+    return ""
+
+
+def _parse_distance_m(value: str) -> str:
+    km_match = _KM_PATTERN.search(value or "")
+    if km_match:
+        try:
+            numeric = float(km_match.group(1).replace(",", ".")) * 1000.0
+        except ValueError:
+            return ""
+        return _normalize_decimal(str(numeric))
+    meter_match = _METER_PATTERN.search(value or "")
+    if meter_match:
+        return _normalize_decimal(meter_match.group(1))
+    return ""
+
+
+def _parse_storage_interface(value: str) -> str:
+    lowered = normalize_for_spec_match(value)
+    if "thunderbolt" in lowered:
+        return "Thunderbolt"
+    if "usb" in lowered:
+        return "USB"
+    if "pcie" in lowered or "pci express" in lowered:
+        return "PCIe"
+    if "m.2" in lowered or "m 2" in lowered:
+        return "M.2"
+    if "sas" in lowered:
+        return "SAS"
+    if "sata" in lowered or "serial ata" in lowered:
+        return "SATA"
+    return _parse_compact_text(value)
+
+
+def _parse_drive_form_factor(value: str) -> str:
+    compact = re.sub(r"\s+", " ", value or "").strip()
+    match = re.search(r'\b(\d(?:\.\d)?)\s*(?:inch|in\b|")', compact, re.IGNORECASE)
+    if match:
+        return f'{match.group(1)}"'
+    return ""
+
+
+def _parse_rpm_value(value: str) -> str:
+    match = re.search(r"(\d+(?:[.,]\d+)?)\s*rpm\b", value or "", re.IGNORECASE)
+    if not match:
+        return ""
+    return _normalize_decimal(match.group(1))
+
+
+def _parse_connector_name(value: str) -> str:
+    compact = _parse_compact_text(value)
+    if not compact:
+        return ""
+    parts = re.split(r",|\.", compact, maxsplit=1)
+    return parts[0].strip()
+
+
+def _parse_cable_type(value: str) -> str:
+    compact = _parse_compact_text(value)
+    if not compact:
+        return ""
+    lowered = normalize_for_spec_match(compact)
+    if "aoc" in lowered:
+        return "AOC"
+    if "dac" in lowered:
+        return "DAC"
+    if "round cable" in lowered:
+        return "Round cable"
+    if "copper" in lowered:
+        return "Copper"
+    return compact
+
+
+def _parse_awg_wire_size(value: str) -> str:
+    match = re.search(r"\b\d{1,2}(?:/\d{1,2})?\b", value or "")
+    if not match:
+        return ""
+    return match.group(0)
+
+
+def _parse_port_count_value(value: str) -> str:
+    match = re.search(r"\b(\d{1,3})\b", value or "")
+    if not match:
+        return ""
+    return _normalize_decimal(match.group(1))
+
+
+def _parse_plain_integer(value: str) -> str:
+    match = re.search(r"\b(\d{1,9})\b", str(value or "").replace(",", ""))
+    if not match:
+        return ""
+    return _normalize_decimal(match.group(1))
+
+
+def _parse_switch_layer(value: str) -> str:
+    lowered = normalize_for_spec_match(value)
+    if "l2/l3" in lowered:
+        return "L2/L3"
+    if "l3" in lowered:
+        return "L3"
+    if "l2" in lowered:
+        return "L2"
+    return ""
 
 
 def _parse_warranty_months(value: str) -> str:

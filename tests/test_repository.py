@@ -25,7 +25,7 @@ from src.db.repository import (
     TbmtInsertData,
     TbmtNormalizedSpecInsertData,
 )
-from src.db.session import build_engine, build_session_factory, init_db
+from src.db.session import build_engine, build_session_factory, init_db, init_db_for_web_server
 from src.ai.vector_index import SimpleVectorIndexer
 
 
@@ -126,6 +126,51 @@ def test_init_db_auto_adds_raw_source_and_spec_version_columns() -> None:
     assert "datasheet_structured_specs" in inspect(engine).get_table_names()
     assert "datasheet_normalized_specs" in inspect(engine).get_table_names()
     assert "tbmt_normalized_specs" in inspect(engine).get_table_names()
+
+
+def test_init_db_for_web_server_skips_create_all_when_schema_is_ready(monkeypatch) -> None:
+    engine = build_engine("sqlite+pysqlite:///:memory:")
+    init_db(engine)
+
+    def _unexpected_create_all(*args, **kwargs):
+        raise AssertionError("create_all should not run when schema is already ready")
+
+    monkeypatch.setattr(Base.metadata, "create_all", _unexpected_create_all)
+    result = init_db_for_web_server(engine)
+    assert result["fast_path"] is True
+    assert result["missing_table_count"] == 0
+    assert result["missing_legacy_column_count"] == 0
+
+
+def test_init_db_for_web_server_falls_back_to_full_bootstrap_when_schema_is_incomplete() -> None:
+    engine = build_engine("sqlite+pysqlite:///:memory:")
+    with engine.begin() as connection:
+        connection.execute(
+            text(
+                """
+                CREATE TABLE tbmt_hardware (
+                  id INTEGER PRIMARY KEY AUTOINCREMENT,
+                  ma_tbmt VARCHAR(128) UNIQUE NOT NULL,
+                  title TEXT NOT NULL,
+                  product_type VARCHAR(255) NOT NULL,
+                  technical_spec_text TEXT NOT NULL,
+                  matched_product_name VARCHAR(255) NULL,
+                  datasheet_url TEXT NULL,
+                  source_url TEXT NOT NULL,
+                  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+                )
+                """
+            )
+        )
+
+    result = init_db_for_web_server(engine)
+    assert result["fast_path"] is False
+    assert result["bootstrap_seconds"] >= 0
+    columns = {column["name"] for column in inspect(engine).get_columns("tbmt_hardware")}
+    assert "raw_extracted_text" in columns
+    assert "spec_extractor_version" in columns
+    assert "suppliers" in columns
+    assert "datasheet_normalized_specs" in inspect(engine).get_table_names()
 
 
 def test_repository_upserts_product_vectors() -> None:

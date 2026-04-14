@@ -128,6 +128,23 @@ class Settings:
     xnk_spec_enrichment_enabled: bool
     xnk_spec_hints_file: str
     xnk_spec_enrichment_min_chars: int
+    llm_openrouter_enabled: bool
+    llm_ollama_enabled: bool
+    llm_fallback_min_confidence: float
+    ollama_model: str | None
+    ollama_base_url: str
+    ollama_timeout_seconds: float
+    ollama_max_tokens: int | None
+    ollama_num_ctx: int | None
+    llm_ollama_allowed_fields: tuple[str, ...]
+    openrouter_api_key: str | None
+    openrouter_model: str | None
+    openrouter_base_url: str
+    openrouter_site_url: str | None
+    openrouter_app_name: str | None
+    openrouter_timeout_seconds: float
+    openrouter_max_tokens: int | None
+    openrouter_enable_response_healing: bool
     api_host: str
     api_port: int
     api_default_page_size: int
@@ -244,8 +261,41 @@ class Settings:
             or "./tmp/xnk_spec_hints.json",
             xnk_spec_enrichment_min_chars=_as_int(os.getenv("TBMT_XNK_SPEC_ENRICHMENT_MIN_CHARS"), 220),
 
+            # Optional LLM parser via OpenRouter
+            llm_openrouter_enabled=_as_bool(
+                os.getenv("TBMT_LLM_OPENROUTER_ENABLED"),
+                bool((os.getenv("TBMT_OPENROUTER_API_KEY") or "").strip()),
+            ),
+            llm_ollama_enabled=_as_bool(
+                os.getenv("TBMT_LLM_OLLAMA_ENABLED"),
+                bool((os.getenv("TBMT_OLLAMA_MODEL") or "").strip()),
+            ),
+            llm_fallback_min_confidence=_as_float(os.getenv("TBMT_LLM_FALLBACK_MIN_CONFIDENCE"), 0.6),
+            ollama_model=(os.getenv("TBMT_OLLAMA_MODEL") or "").strip() or None,
+            ollama_base_url=(os.getenv("TBMT_OLLAMA_BASE_URL") or "http://127.0.0.1:11434").strip()
+            or "http://127.0.0.1:11434",
+            ollama_timeout_seconds=_as_float(os.getenv("TBMT_OLLAMA_TIMEOUT_SECONDS"), 45.0),
+            ollama_max_tokens=max(1, _as_int(os.getenv("TBMT_OLLAMA_MAX_TOKENS"), 512)),
+            ollama_num_ctx=max(1, _as_int(os.getenv("TBMT_OLLAMA_NUM_CTX"), 4096)),
+            llm_ollama_allowed_fields=_as_csv_tuple(
+                os.getenv("TBMT_LLM_OLLAMA_ALLOWED_FIELDS"),
+                ("resolution", "screen_size_inch", "focal_length_mm", "port_count", "dimensions"),
+            ),
+            openrouter_api_key=(os.getenv("TBMT_OPENROUTER_API_KEY") or "").strip() or None,
+            openrouter_model=(os.getenv("TBMT_OPENROUTER_MODEL") or "").strip() or None,
+            openrouter_base_url=(os.getenv("TBMT_OPENROUTER_BASE_URL") or "https://openrouter.ai/api/v1").strip()
+            or "https://openrouter.ai/api/v1",
+            openrouter_site_url=(os.getenv("TBMT_OPENROUTER_SITE_URL") or "").strip() or None,
+            openrouter_app_name=(os.getenv("TBMT_OPENROUTER_APP_NAME") or "TBMT Hardware Crawler").strip() or None,
+            openrouter_timeout_seconds=_as_float(os.getenv("TBMT_OPENROUTER_TIMEOUT_SECONDS"), 90.0),
+            openrouter_max_tokens=max(1, _as_int(os.getenv("TBMT_OPENROUTER_MAX_TOKENS"), 2048)),
+            openrouter_enable_response_healing=_as_bool(
+                os.getenv("TBMT_OPENROUTER_ENABLE_RESPONSE_HEALING"),
+                True,
+            ),
+
             # Web API / UI
-            api_host=os.getenv("TBMT_API_HOST", "127.0.0.1"),
+            api_host=os.getenv("TBMT_API_HOST", "0.0.0.0"),
             api_port=_as_int(os.getenv("TBMT_API_PORT"), 8080),
             api_default_page_size=_as_int(os.getenv("TBMT_API_DEFAULT_PAGE_SIZE"), 20),
             api_max_page_size=_as_int(os.getenv("TBMT_API_MAX_PAGE_SIZE"), 100),

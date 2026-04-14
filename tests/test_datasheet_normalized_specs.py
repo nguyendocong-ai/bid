@@ -56,6 +56,18 @@ def test_extract_normalized_datasheet_specs_monitor_falls_back_to_named_resoluti
     assert payload["screen_size_inch"].normalized_value == "24"
 
 
+def test_extract_normalized_datasheet_specs_monitor_supports_split_aspect_ratio_labels() -> None:
+    entries = extract_normalized_datasheet_specs(
+        product_type="Monitor",
+        structured_specs=[
+            {"label": "Native aspect ratio 16", "value": "9", "normalized_label": "native_aspect_ratio_16"},
+        ],
+    )
+
+    payload = {entry.field_name: entry for entry in entries}
+    assert payload["aspect_ratio"].normalized_value == "16:9"
+
+
 def test_extract_normalized_datasheet_specs_camera_maps_core_fields() -> None:
     entries = extract_normalized_datasheet_specs(
         product_type="Camera",
@@ -84,6 +96,22 @@ def test_extract_normalized_datasheet_specs_camera_maps_core_fields() -> None:
     assert payload["protection_rating"].normalized_value == "IP67, IK10"
 
 
+def test_extract_normalized_datasheet_specs_camera_supports_icecat_style_fallbacks() -> None:
+    entries = extract_normalized_datasheet_specs(
+        product_type="Camera",
+        structured_specs=[
+            {"label": "Sensor type", "value": "CMOS.", "normalized_label": "sensor_type"},
+            {"label": "Minimum illumination", "value": "0.0003 lx", "normalized_label": "minimum_illumination"},
+            {"label": "Night vision distance", "value": "30 m", "normalized_label": "night_vision_distance"},
+        ],
+    )
+
+    payload = {entry.field_name: entry for entry in entries}
+    assert payload["sensor_format"].normalized_value == "CMOS"
+    assert payload["min_illumination_lux"].normalized_value == "0.0003"
+    assert payload["ir_range_m"].normalized_value == "30"
+
+
 def test_extract_normalized_datasheet_specs_server_maps_core_fields() -> None:
     entries = extract_normalized_datasheet_specs(
         product_type="Server",
@@ -108,6 +136,189 @@ def test_extract_normalized_datasheet_specs_server_maps_core_fields() -> None:
     assert payload["power_supply_w"].normalized_value == "600"
     assert payload["operating_system"].normalized_value == "Windows Server 2022"
     assert payload["warranty_months"].normalized_value == "36"
+
+
+def test_extract_normalized_datasheet_specs_server_supports_supported_blob_fallback() -> None:
+    entries = extract_normalized_datasheet_specs(
+        product_type="Server",
+        structured_specs=[
+            {
+                "label": "Supported",
+                "value": '8 HDD & SSD Serial ATA II, Serial ATA III","Intel® Core™ i7 Intel UHD Graphics 770","64',
+                "normalized_label": "supported",
+            },
+        ],
+    )
+
+    payload = {entry.field_name: entry for entry in entries}
+    assert payload["cpu_model"].normalized_value == "Intel® Core™ i7"
+    assert payload["storage_type"].normalized_value == "SSD"
+
+
+def test_extract_normalized_datasheet_specs_computer_maps_core_fields() -> None:
+    entries = extract_normalized_datasheet_specs(
+        product_type="Computer",
+        structured_specs=[
+            {"label": "Processor model", "value": "Intel Core i7-13700T", "normalized_label": "processor_model"},
+            {"label": "Internal memory", "value": "16 GB DDR5-SDRAM", "normalized_label": "internal_memory"},
+            {"label": "Total storage capacity", "value": "1 TB", "normalized_label": "total_storage_capacity"},
+            {"label": "Storage media", "value": "SSD", "normalized_label": "storage_media"},
+            {"label": "Discrete graphics card model", "value": "NVIDIA GeForce RTX 4060", "normalized_label": "discrete_graphics_card_model"},
+            {"label": "Operating system installed", "value": "Windows 11 Pro", "normalized_label": "operating_system_installed"},
+            {"label": "Chassis type", "value": "SFF", "normalized_label": "chassis_type"},
+            {"label": "Power supply", "value": "300 W", "normalized_label": "power_supply"},
+        ],
+    )
+
+    payload = {entry.field_name: entry for entry in entries}
+    assert payload["cpu_model"].normalized_value == "Intel Core i7-13700T"
+    assert payload["memory_ram_gb"].normalized_value == "16"
+    assert payload["storage_capacity_gb"].normalized_value == "1024"
+    assert payload["storage_type"].normalized_value == "SSD"
+    assert payload["graphics_model"].normalized_value == "NVIDIA GeForce RTX 4060"
+    assert payload["operating_system"].normalized_value == "Windows 11 Pro"
+    assert payload["form_factor"].normalized_value == "SFF"
+    assert payload["power_supply_w"].normalized_value == "300"
+    assert payload["cpu_model"].required is True
+    assert payload["memory_ram_gb"].required is True
+
+
+def test_extract_normalized_datasheet_specs_computer_supports_graphics_and_storage_fallbacks() -> None:
+    entries = extract_normalized_datasheet_specs(
+        product_type="Computer",
+        structured_specs=[
+            {"label": "Integrated", "value": "Intel® UHD Graphics 770", "normalized_label": "integrated"},
+            {"label": "Internal", "value": 'Two 2.5" M.2 or one 3.5" SATA', "normalized_label": "internal"},
+        ],
+    )
+
+    payload = {entry.field_name: entry for entry in entries}
+    assert payload["graphics_model"].normalized_value == "Intel® UHD Graphics 770"
+    assert payload["storage_type"].normalized_value == "SATA"
+
+
+def test_extract_normalized_datasheet_specs_video_converter_maps_core_fields() -> None:
+    entries = extract_normalized_datasheet_specs(
+        product_type="Video converter",
+        structured_specs=[
+            {"label": "Ethernet Wavelength", "value": '1310 nm","Hot-swap Hot-Plug support","', "normalized_label": "ethernet_wavelength"},
+            {"label": "Maximum data transfer rate", "value": "10000 Mbit/s", "normalized_label": "maximum_data_transfer_rate"},
+            {"label": "Interface type", "value": "SFP+", "normalized_label": "interface_type"},
+            {"label": "Fiber optic connector", "value": "RJ-45", "normalized_label": "fiber_optic_connector"},
+            {"label": "Maximum transfer distance", "value": "30 m", "normalized_label": "maximum_transfer_distance"},
+            {"label": "Ethernet interface type", "value": "10 Gigabit Ethernet", "normalized_label": "ethernet_interface_type"},
+            {"label": "SFP transceiver type", "value": "Copper", "normalized_label": "sfp_transceiver_type"},
+        ],
+    )
+
+    payload = {entry.field_name: entry for entry in entries}
+    assert payload["wavelength_nm"].normalized_value == "1310"
+    assert payload["data_rate_mbps"].normalized_value == "10000"
+    assert payload["interface_type"].normalized_value == "SFP+"
+    assert payload["connector_type"].normalized_value == "RJ-45"
+    assert payload["max_distance_m"].normalized_value == "30"
+    assert payload["ethernet_interface"].normalized_value == "10 Gigabit Ethernet"
+    assert payload["transceiver_type"].normalized_value == "Copper"
+
+
+def test_extract_normalized_datasheet_specs_storage_device_maps_core_fields() -> None:
+    entries = extract_normalized_datasheet_specs(
+        product_type="Storage device",
+        structured_specs=[
+            {"label": "storage capacity", "value": "24 TB Number of storage drives", "normalized_label": "storage_capacity"},
+            {"label": "Interface", "value": "Serial ATA III", "normalized_label": "interface"},
+            {"label": "HDD size", "value": '3.5"', "normalized_label": "hdd_size"},
+            {"label": "HDD speed", "value": "7200 RPM, Storage drive buffer", "normalized_label": "hdd_speed"},
+            {"label": "Data transfer rate", "value": "5 Gbit/s.", "normalized_label": "data_transfer_rate"},
+        ],
+    )
+
+    payload = {entry.field_name: entry for entry in entries}
+    assert payload["storage_capacity_gb"].normalized_value == "24576"
+    assert payload["interface_type"].normalized_value == "SATA"
+    assert payload["drive_form_factor"].normalized_value == '3.5"'
+    assert payload["spindle_speed_rpm"].normalized_value == "7200"
+    assert payload["data_rate_mbps"].normalized_value == "5120"
+
+
+def test_extract_normalized_datasheet_specs_storage_device_supports_capacity_and_usb_fallbacks() -> None:
+    entries = extract_normalized_datasheet_specs(
+        product_type="Storage device",
+        structured_specs=[
+            {"label": "Capacity", "value": "5 TB White", "normalized_label": "capacity"},
+            {"label": "USB", "value": "USB 3.0 interface", "normalized_label": "usb"},
+            {"label": "Speed", "value": "171 MB/s", "normalized_label": "speed"},
+        ],
+    )
+
+    payload = {entry.field_name: entry for entry in entries}
+    assert payload["storage_capacity_gb"].normalized_value == "5120"
+    assert payload["interface_type"].normalized_value == "USB"
+    assert payload["data_rate_mbps"].normalized_value == "1368"
+
+
+def test_extract_normalized_datasheet_specs_cable_maps_core_fields() -> None:
+    entries = extract_normalized_datasheet_specs(
+        product_type="Cable",
+        structured_specs=[
+            {"label": "Connector 1", "value": "HDMI Type A (Standard), Connector 1", "normalized_label": "connector_1"},
+            {"label": "Connector 2", "value": "HDMI Type D (Micro)", "normalized_label": "connector_2"},
+            {"label": "Cable length", "value": "3 m", "normalized_label": "cable_length"},
+            {"label": "Cable type", "value": "DAC", "normalized_label": "cable_type"},
+            {"label": "Ethernet interface type", "value": "40 Gigabit Ethernet", "normalized_label": "ethernet_interface_type"},
+            {"label": "Data transfer rate", "value": "40 Gbit/s", "normalized_label": "data_transfer_rate"},
+            {"label": "AWG wire size", "value": "28/30", "normalized_label": "awg_wire_size"},
+            {"label": "Cable standard", "value": "Cat6", "normalized_label": "cable_standard"},
+            {"label": "Cable shielding", "value": "U/UTP (UTP)", "normalized_label": "cable_shielding"},
+        ],
+    )
+
+    payload = {entry.field_name: entry for entry in entries}
+    assert payload["connector_1"].normalized_value == "HDMI Type A (Standard)"
+    assert payload["connector_2"].normalized_value == "HDMI Type D (Micro)"
+    assert payload["cable_length_m"].normalized_value == "3"
+    assert payload["cable_type"].normalized_value == "DAC"
+    assert payload["ethernet_interface"].normalized_value == "40 Gigabit Ethernet"
+    assert payload["data_rate_mbps"].normalized_value == "40960"
+    assert payload["awg_wire_size"].normalized_value == "28/30"
+    assert payload["cable_standard"].normalized_value == "Cat6"
+    assert payload["cable_shielding"].normalized_value == "U/UTP (UTP)"
+
+
+def test_extract_normalized_datasheet_specs_cable_falls_back_to_interface_and_rate_labels() -> None:
+    entries = extract_normalized_datasheet_specs(
+        product_type="Cable",
+        structured_specs=[
+            {"label": "Fiber optic connector", "value": "LC", "normalized_label": "fiber_optic_connector"},
+            {"label": "Interface type", "value": "SFP+", "normalized_label": "interface_type"},
+            {"label": "Rate", "value": "10000 Mbit/s", "normalized_label": "rate"},
+            {"label": "Length", "value": "3 m", "normalized_label": "length"},
+        ],
+    )
+
+    payload = {entry.field_name: entry for entry in entries}
+    assert payload["connector_1"].normalized_value == "LC"
+    assert payload["cable_type"].normalized_value == "SFP+"
+    assert payload["data_rate_mbps"].normalized_value == "10000"
+    assert payload["cable_length_m"].normalized_value == "3"
+
+
+def test_extract_normalized_datasheet_specs_network_switch_maps_core_fields() -> None:
+    entries = extract_normalized_datasheet_specs(
+        product_type="Network switch",
+        structured_specs=[
+            {"label": "Switch layer", "value": "L2/L3. Basic switching RJ-45 Ethernet", "normalized_label": "switch_layer"},
+            {"label": "Basic switching RJ-45 Ethernet ports quantity", "value": "48.", "normalized_label": "basic_switching_rj_45_ethernet_ports_quantity"},
+            {"label": "Switching capacity", "value": "96 Gbit/s.", "normalized_label": "switching_capacity"},
+            {"label": "MAC address table", "value": "8000 entries", "normalized_label": "mac_address_table"},
+        ],
+    )
+
+    payload = {entry.field_name: entry for entry in entries}
+    assert payload["switch_layer"].normalized_value == "L2/L3"
+    assert payload["port_count"].normalized_value == "48"
+    assert payload["switching_capacity_mbps"].normalized_value == "98304"
+    assert payload["mac_table_entries"].normalized_value == "8000"
 
 
 def test_extract_normalized_structured_specs_matches_datasheet_wrapper() -> None:
@@ -143,6 +354,11 @@ def test_supports_normalized_specs_is_monitor_first() -> None:
     assert supports_normalized_specs("Monitor") is True
     assert supports_normalized_specs("Camera") is True
     assert supports_normalized_specs("Server") is True
+    assert supports_normalized_specs("Computer") is True
+    assert supports_normalized_specs("Video converter") is True
+    assert supports_normalized_specs("Storage device") is True
+    assert supports_normalized_specs("Cable") is True
+    assert supports_normalized_specs("Network switch") is True
 
 
 def test_serialize_normalized_datasheet_specs_includes_required_only_when_true() -> None:

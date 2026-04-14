@@ -57,6 +57,12 @@ class ProcurementTablePdfExtractor:
         except ImportError as exc:  # pragma: no cover - optional dependency at runtime
             raise RuntimeError("pdfplumber is not installed") from exc
 
+        # Thử find_tables() trước — xử lý đúng merged cells.
+        table_result = self._extract_via_find_tables(file_path)
+        if table_result:
+            return table_result
+
+        # Fallback: word clustering cũ.
         items: list[ProcurementTableItem] = []
         current_item: dict[str, object] | None = None
         last_boundaries: tuple[float, float] | None = None
@@ -95,6 +101,161 @@ class ProcurementTablePdfExtractor:
                 },
             )
         return exported
+
+    def _extract_via_find_tables(self, file_path: Path) -> str:
+        """Trích xuất bảng procurement bằng pdfplumber find_tables() — đúng merged cells."""
+        import pdfplumber
+
+        items: list[ProcurementTableItem] = []
+        current_item: dict[str, object] | None = None
+
+        with pdfplumber.open(str(file_path)) as document:
+            for page in getattr(document, "pages", []):
+                if not hasattr(page, "find_tables"):
+                    return ""
+                tables = page.find_tables()
+                for table in tables:
+                    raw_rows = table.extract()
+                    if not raw_rows:
+                        continue
+                    col_map = self._detect_column_map(raw_rows)
+                    if col_map is None:
+                        continue
+                    for raw_row in raw_rows:
+                        parsed = self._parse_table_row(raw_row, col_map)
+                        if parsed is None:
+                            continue
+                        index, label, spec = parsed
+                        if self._is_item_index(index):
+                            if current_item is not None and str(current_item.get("label") or "").strip():
+                                items.append(self._build_item(current_item))
+                            current_item = {
+                                "index": index,
+                                "label": label or self._derive_label_from_spec(spec),
+                                "spec_lines": [],
+                            }
+                            if spec:
+                                for line in self._rejoin_wrapped_lines(spec):
+                                    self._append_spec_line(current_item, line)
+                        elif current_item is not None and spec:
+                            for line in self._rejoin_wrapped_lines(spec):
+                                self._append_spec_line(current_item, line)
+                            if label and not str(current_item.get("label") or "").strip():
+                                current_item["label"] = self._clean_text(label)
+
+        if current_item is not None and str(current_item.get("label") or "").strip():
+            items.append(self._build_item(current_item))
+
+        if len(items) < self._min_item_count:
+            return ""
+
+        exported = "\n\n".join(item.to_text_block() for item in items if item.label.strip()).strip()
+        if exported and hasattr(self._logger, "info"):
+            self._logger.info(
+                "procurement_table_pdf_extraction_finished",
+                extra={
+                    "event": "procurement_table_pdf_extraction_finished",
+                    "file_path": str(file_path),
+                    "item_count": len(items),
+                    "text_length": len(exported),
+                    "method": "find_tables",
+                },
+            )
+        return exported
+
+    @classmethod
+    def _detect_column_map(cls, rows: list[list[str | None]]) -> dict[str, int] | None:
+        """Tìm vị trí cột TT, label, spec từ header + data rows.
+
+        Header cells thường bị dịch vì merged columns, nên sau khi nhận diện
+        header ta dùng data rows thực tế để xác nhận vị trí cột chính xác.
+        """
+        has_header = False
+        for row in rows:
+            joined = " ".join(str(cell or "") for cell in row)
+            normalized = cls._normalize_for_match(joined)
+            if all(term in normalized for term in HEADER_REQUIRED_TERMS):
+                has_header = True
+                break
+        if not has_header:
+            return None
+
+        # Tìm cột TT và label từ data rows (rows có index number).
+        tt_col: int | None = None
+        label_col: int | None = None
+        spec_col: int | None = None
+        for row in rows:
+            for col_idx, cell in enumerate(row):
+                cell_text = str(cell or "").strip()
+                if not cell_text:
+                    continue
+                if INDEX_PATTERN.match(cell_text) and tt_col is None:
+                    tt_col = col_idx
+                    break
+            if tt_col is not None:
+                # Tìm label: cell đầu tiên sau TT có text không phải số.
+                for col_idx in range(tt_col + 1, len(row)):
+                    cell_text = str(row[col_idx] or "").strip()
+                    if cell_text and not INDEX_PATTERN.match(cell_text):
+                        label_col = col_idx
+                        break
+                break
+
+        if tt_col is None:
+            return None
+
+        # Spec luôn là cell cuối cùng có content.
+        ncols = max(len(row) for row in rows) if rows else 0
+        spec_col = ncols - 1 if ncols > 0 else None
+
+        if spec_col is None or spec_col <= (label_col or tt_col):
+            return None
+        if label_col is None:
+            label_col = tt_col + 1 if tt_col + 1 < spec_col else tt_col
+
+        return {"tt": tt_col, "label": label_col, "spec": spec_col}
+
+    @classmethod
+    def _parse_table_row(
+        cls,
+        raw_row: list[str | None],
+        col_map: dict[str, int],
+    ) -> tuple[str, str, str] | None:
+        """Trích TT, label, spec từ một row theo col_map. Trả None nếu là header."""
+        if not raw_row:
+            return None
+
+        def _cell(idx: int) -> str:
+            if idx < 0 or idx >= len(raw_row):
+                return ""
+            return str(raw_row[idx] or "").strip()
+
+        # Thu thập tt từ các cell trước label (có thể bị split do merged cols)
+        tt_idx = col_map["tt"]
+        label_idx = col_map["label"]
+        spec_idx = col_map["spec"]
+
+        tt_parts = [_cell(i) for i in range(tt_idx, label_idx)]
+        tt = " ".join(part for part in tt_parts if part).strip()
+
+        label = _cell(label_idx)
+        # Label có thể trải qua nhiều cell giữa label_idx+1 .. spec_idx-1
+        for i in range(label_idx + 1, spec_idx):
+            extra = _cell(i)
+            if extra and extra != label:
+                label = f"{label} {extra}".strip()
+
+        spec = _cell(spec_idx)
+
+        # Skip header rows
+        row_text = cls._normalize_for_match(f"{tt} {label} {spec}")
+        if all(term in row_text for term in HEADER_REQUIRED_TERMS):
+            return None
+
+        # Normalize label: replace \n with space
+        label = cls._clean_text(label.replace("\n", " "))
+
+        return tt, label, spec
 
     def _extract_page_rows(
         self,
@@ -310,6 +471,26 @@ class ProcurementTablePdfExtractor:
     @staticmethod
     def _is_item_index(value: str) -> bool:
         return bool(INDEX_PATTERN.match(str(value or "").strip()))
+
+    @staticmethod
+    def _rejoin_wrapped_lines(cell_text: str) -> list[str]:
+        """Nối các dòng tiếp nối (wrap do chiều rộng cột) vào dòng spec phía trước.
+
+        Dòng bắt đầu bằng ``- `` hoặc ``+ `` được coi là spec line mới.
+        Dòng khác được nối vào dòng trước đó bằng khoảng trắng.
+        """
+        raw_lines = cell_text.split("\n")
+        merged: list[str] = []
+        for raw in raw_lines:
+            stripped = raw.strip()
+            if not stripped:
+                continue
+            is_new_item = stripped.startswith("- ") or stripped.startswith("+ ") or re.match(r"^\d+[\.\)]\s", stripped)
+            if is_new_item or not merged:
+                merged.append(stripped)
+            else:
+                merged[-1] = merged[-1] + " " + stripped
+        return merged
 
     @classmethod
     def _append_spec_line(cls, current: dict[str, object], value: str) -> None:

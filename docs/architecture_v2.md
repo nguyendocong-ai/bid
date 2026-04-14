@@ -97,6 +97,19 @@ Phạm vi:
 - Đưa vector search chung, compatibility filter, rerank và assembly content map vào một service.
 - Cho cả `src/services/pipeline.py` và `src/web/server.py` cùng gọi service đó.
 - Trạng thái: đã được triển khai trong `src/services/retrieval_service.py`.
+- Trạng thái: các helper retrieval đã tiếp tục được tách khỏi `src/services/pipeline.py` sang các module chuyên biệt:
+  - `src/services/datasheet_url_utils.py`
+  - `src/services/vector_query_builder.py`
+  - `src/services/datasheet_match_policy.py`
+  - `src/services/datasheet_match_fallbacks.py`
+  - `src/services/retrieval_domain_context.py`
+  - `src/services/retrieval_runtime.py`
+  - `src/services/datasheet_compatibility_runtime.py`
+  - `src/services/vector_match_compatibility.py`
+  - `src/services/vector_match_gate.py`
+  - `src/services/datasheet_schema_alignment.py`
+  - `src/services/datasheet_compatibility.py`
+  - `src/services/datasheet_compatibility_rules.py`
 
 Lợi ích:
 
@@ -195,3 +208,7 @@ Lợi ích:
 ## 8. Bước Tiếp Theo Khuyến Nghị
 
 Bước refactor thực tế tiếp theo là tách các flow `build_*` còn lại và default pipeline flow thành những module riêng, rồi xóa các implementation inline cũ khỏi `main.py`.
+
+## 9. Tài Liệu Bổ Sung
+
+- Cấu trúc `pipeline.py` sau đợt refactor retrieval/policy/rules được mô tả tại [pipeline_refactor_overview.md](/home/mq/data_disk2T/cong/projects/bidding/docs/pipeline_refactor_overview.md).

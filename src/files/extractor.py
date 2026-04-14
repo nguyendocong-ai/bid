@@ -10,10 +10,14 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import Any
 
+from src.files.camelot_pdf_extractor import CamelotPdfExtractor
+from src.files.docx_structured_extractor import DocxStructuredExtractor
 from src.files.docling_pdf_extractor import DoclingPdfExtractor
+from src.files.opendataloader_pdf_extractor import OpenDataLoaderPdfExtractor
 from src.files.ocr import OcrExtractor, OcrUnavailableError
 from src.files.pdfplumber_pdf_extractor import PdfPlumberPdfExtractor
 from src.files.procurement_table_extractor import ProcurementTablePdfExtractor
+from src.files.structured_document import StructuredDocument
 from src.files.surya_pdf_extractor import SuryaPdfExtractor
 
 
@@ -49,7 +53,10 @@ class DocumentTextExtractor:
         try_procurement_table_pdf: bool = False,
         try_pdfplumber_pdf: bool = False,
         pdfplumber_prefer_layout: bool = True,
+        try_camelot_pdf: bool = True,
+        camelot_flavor: str = "auto",
         try_docling_pdf: bool = False,
+        try_opendataloader_pdf: bool = False,
         try_surya_pdf: bool = False,
         docling_do_ocr: bool = False,
         docling_do_table_structure: bool = True,
@@ -60,6 +67,7 @@ class DocumentTextExtractor:
         self._enable_ocr_fallback = enable_ocr_fallback
         self._ocr_extractor = OcrExtractor(logger=logger) if enable_ocr_fallback else None
         self.last_extraction_details: dict[str, Any] = {}
+        self.last_structured_document: StructuredDocument | None = None
         normalized_strategy = str(pdf_extraction_strategy or "plain").strip().lower()
         if normalized_strategy not in {"plain", "layout", "auto"}:
             raise ValueError("pdf_extraction_strategy must be one of: plain, layout, auto")
@@ -67,7 +75,10 @@ class DocumentTextExtractor:
         self._try_procurement_table_pdf = bool(try_procurement_table_pdf)
         self._try_pdfplumber_pdf = bool(try_pdfplumber_pdf)
         self._pdfplumber_prefer_layout = bool(pdfplumber_prefer_layout)
+        self._try_camelot_pdf = bool(try_camelot_pdf)
+        self._camelot_flavor = str(camelot_flavor or "auto").strip().lower()
         self._try_docling_pdf = bool(try_docling_pdf)
+        self._try_opendataloader_pdf = bool(try_opendataloader_pdf)
         self._try_surya_pdf = bool(try_surya_pdf)
         self._docling_do_ocr = bool(docling_do_ocr)
         self._docling_do_table_structure = bool(docling_do_table_structure)
@@ -84,6 +95,7 @@ class DocumentTextExtractor:
             "backend_failures": {},
             "used_backend": None,
         }
+        self.last_structured_document = None
         if suffix == ".pdf":
             if self._try_procurement_table_pdf:
                 self.last_extraction_details["attempted_backends"].append("procurement")
@@ -125,6 +137,31 @@ class DocumentTextExtractor:
                         self.last_extraction_details["used_backend"] = "pdfplumber"
                         self.last_extraction_details["text_length"] = len(pdfplumber_text)
                         return self._normalize_text(self._repair_pdf_text(pdfplumber_text))
+            if self._try_camelot_pdf:
+                self.last_extraction_details["attempted_backends"].append("camelot")
+                camelot_extractor = self._build_camelot_pdf_extractor()
+                try:
+                    camelot_text = camelot_extractor.extract_text(file_path)
+                except Exception as exc:
+                    self.last_extraction_details["backend_failures"]["camelot"] = str(exc)
+                    if hasattr(self._logger, "warning"):
+                        self._logger.warning(
+                            "camelot_pdf_extraction_failed",
+                            extra={
+                                "event": "camelot_pdf_extraction_failed",
+                                "file_path": str(file_path),
+                                "error": str(exc),
+                            },
+                        )
+                else:
+                    if camelot_text:
+                        self.last_structured_document = getattr(camelot_extractor, "last_structured_document", None)
+                        self.last_extraction_details["used_backend"] = "camelot"
+                        self.last_extraction_details["text_length"] = len(camelot_text)
+                        if self.last_structured_document is not None:
+                            self.last_extraction_details["structured_archetype"] = self.last_structured_document.archetype
+                            self.last_extraction_details["structured_row_count"] = len(self.last_structured_document.rows)
+                        return self._normalize_text(camelot_text)
             if self._try_docling_pdf:
                 self.last_extraction_details["attempted_backends"].append("docling")
                 try:
@@ -145,6 +182,31 @@ class DocumentTextExtractor:
                         self.last_extraction_details["used_backend"] = "docling"
                         self.last_extraction_details["text_length"] = len(docling_text)
                         return self._normalize_text(docling_text)
+            if self._try_opendataloader_pdf:
+                self.last_extraction_details["attempted_backends"].append("opendataloader")
+                opendataloader_extractor = self._build_opendataloader_pdf_extractor()
+                try:
+                    opendataloader_text = opendataloader_extractor.extract_text(file_path)
+                except Exception as exc:
+                    self.last_extraction_details["backend_failures"]["opendataloader"] = str(exc)
+                    if hasattr(self._logger, "warning"):
+                        self._logger.warning(
+                            "opendataloader_pdf_extraction_failed",
+                            extra={
+                                "event": "opendataloader_pdf_extraction_failed",
+                                "file_path": str(file_path),
+                                "error": str(exc),
+                            },
+                        )
+                else:
+                    if opendataloader_text:
+                        self.last_structured_document = getattr(opendataloader_extractor, "last_structured_document", None)
+                        self.last_extraction_details["used_backend"] = "opendataloader"
+                        self.last_extraction_details["text_length"] = len(opendataloader_text)
+                        if self.last_structured_document is not None:
+                            self.last_extraction_details["structured_archetype"] = self.last_structured_document.archetype
+                            self.last_extraction_details["structured_row_count"] = len(self.last_structured_document.rows)
+                        return self._normalize_text(opendataloader_text)
             if self._try_surya_pdf:
                 self.last_extraction_details["attempted_backends"].append("surya")
                 try:
@@ -189,6 +251,9 @@ class DocumentTextExtractor:
             text = self._normalize_text(self._extract_docx_text(file_path))
             self.last_extraction_details["used_backend"] = "docx"
             self.last_extraction_details["text_length"] = len(text)
+            if self.last_structured_document is not None:
+                self.last_extraction_details["structured_archetype"] = self.last_structured_document.archetype
+                self.last_extraction_details["structured_row_count"] = len(self.last_structured_document.rows)
             return text
         if suffix == ".doc":
             text = self._normalize_text(self._extract_doc_text(file_path))
@@ -243,6 +308,12 @@ class DocumentTextExtractor:
     def _build_procurement_table_pdf_extractor(self) -> ProcurementTablePdfExtractor:
         return ProcurementTablePdfExtractor(logger=self._logger)
 
+    def _build_camelot_pdf_extractor(self) -> CamelotPdfExtractor:
+        return CamelotPdfExtractor(
+            logger=self._logger,
+            flavor=self._camelot_flavor,
+        )
+
     def _build_docling_pdf_extractor(self) -> DoclingPdfExtractor:
         # Docling mạnh ở các file có bảng hoặc cấu trúc phức tạp.
         return DoclingPdfExtractor(
@@ -251,6 +322,9 @@ class DocumentTextExtractor:
             do_table_structure=self._docling_do_table_structure,
             document_timeout_seconds=self._docling_document_timeout_seconds,
         )
+
+    def _build_opendataloader_pdf_extractor(self) -> OpenDataLoaderPdfExtractor:
+        return OpenDataLoaderPdfExtractor(logger=self._logger)
 
     def _build_surya_pdf_extractor(self) -> SuryaPdfExtractor:
         # Surya là backend OCR/layout khác để cứu các PDF khó đọc.
@@ -434,26 +508,20 @@ class DocumentTextExtractor:
         return score, metrics
 
     def _extract_docx_text(self, file_path: Path) -> str:
-        # DOCX: ghép paragraph và table rows để không mất dữ liệu trong bảng.
-        try:
-            from docx import Document
-        except ImportError as exc:  # pragma: no cover - optional dependency at runtime
-            raise RuntimeError("python-docx is not installed") from exc
+        structured = self._build_docx_structured_extractor().extract_document(file_path)
+        self.last_structured_document = structured
+        return structured.to_text()
 
-        doc = Document(str(file_path))
-        parts = [paragraph.text.strip() for paragraph in doc.paragraphs if paragraph.text.strip()]
-        parts.extend(self._extract_docx_table_rows(doc.tables))
-        return "\n".join(parts)
+    def _build_docx_structured_extractor(self) -> DocxStructuredExtractor:
+        return DocxStructuredExtractor(logger=self._logger)
 
-    def _extract_docx_table_rows(self, tables) -> list[str]:
-        # Bảng trong DOCX được flatten thành dòng pipe-separated.
-        rows: list[str] = []
-        for table in tables:
-            for row in table.rows:
-                values = [cell.text.strip() for cell in row.cells if cell.text and cell.text.strip()]
-                if values:
-                    rows.append(" | ".join(values))
-        return rows
+    def extract_document(self, file_path: Path) -> StructuredDocument | None:
+        suffix = file_path.suffix.lower()
+        if suffix == ".docx":
+            self._extract_docx_text(file_path)
+            return self.last_structured_document
+        self.extract_text(file_path)
+        return self.last_structured_document
 
     def _extract_doc_text(self, file_path: Path) -> str:
         # DOC cũ đi qua antiword vì đây là backend đơn giản và ổn định.

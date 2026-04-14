@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from src.ai.device_matcher import DeviceSpecBlock
+from src.files.structured_document import StructuredDocument, StructuredRow
 from src.services.datasheet_normalized_specs import NormalizedDatasheetSpecEntry
 from src.services.requirement_parser import TechnicalRequirementParser
 from src.services.requirement_schema import RequirementSourceFile
@@ -239,3 +241,90 @@ def test_technical_requirement_parser_keeps_minimum_requirements_as_must_have() 
     assert must_have["brightness_nits"].value == 500
     assert not block.schema.should_have
     assert not block.schema.exclusions
+
+
+def test_requirement_parser_post_process_splits_nested_multi_item_block() -> None:
+    parser = TechnicalRequirementParser()
+
+    blocks = parser._post_process_device_blocks(
+        device_blocks=[
+            DeviceSpecBlock(
+                index=1,
+                label="Man hinh 27 inch",
+                text="""
+                1 Man hinh 27 inch
+                - Do phan giai: 1920 x 1080
+                2 Man hinh 32 inch
+                - Do phan giai: 3840 x 2160
+                """.strip(),
+                product_type="Monitor",
+            )
+        ],
+        fallback_product_type="Monitor",
+    )
+
+    assert [block.index for block in blocks] == [1, 2]
+    assert [block.label for block in blocks] == ["Man hinh 27 inch", "Man hinh 32 inch"]
+
+
+def test_requirement_parser_post_process_merges_low_quality_continuation_block() -> None:
+    parser = TechnicalRequirementParser()
+
+    blocks = parser._post_process_device_blocks(
+        device_blocks=[
+            DeviceSpecBlock(
+                index=1,
+                label="Switch Access PoE",
+                text="""
+                1 Switch Access PoE
+                - Cong uplink: 2xSFP
+                """.strip(),
+                product_type="Network switch",
+            ),
+            DeviceSpecBlock(
+                index=2,
+                label="cong PoE",
+                text="""
+                2 cong PoE
+                - Toc do chuyen mach: 52 Gbps
+                """.strip(),
+                product_type="Hardware equipment",
+            ),
+        ],
+        fallback_product_type="Network switch",
+    )
+
+    assert len(blocks) == 1
+    assert blocks[0].label == "Switch Access PoE"
+    assert "- Toc do chuyen mach: 52 Gbps" in blocks[0].text
+
+
+def test_requirement_parser_can_parse_structured_document_directly() -> None:
+    parser = TechnicalRequirementParser()
+    structured_document = StructuredDocument(
+        source_format="docx",
+        archetype="technical_spec_table",
+        rows=(
+            StructuredRow(
+                row_type="device_item",
+                index="1",
+                label="Man hinh 27 inch",
+                spec_lines=("Do phan giai: 3840 x 2160", "Do sang: 350 nits"),
+            ),
+            StructuredRow(
+                row_type="device_item",
+                index="2",
+                label="Switch 8 cong",
+                spec_lines=("So cong: 8xRJ45",),
+            ),
+        ),
+    )
+
+    result = parser.parse_structured_document(
+        request_id="req-structured",
+        structured_document=structured_document,
+    )
+
+    assert [block.label for block in result.blocks] == ["Man hinh 27 inch", "Switch 8 cong"]
+    assert result.blocks[0].product_type == "Monitor"
+    assert result.blocks[1].product_type == "Network switch"

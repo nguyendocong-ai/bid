@@ -7,4 +7,5 @@ files
 main
 scheduler
 services
+use_cases
 web

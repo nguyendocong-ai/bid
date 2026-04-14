@@ -6,8 +6,14 @@ from typing import Any, Mapping
 
 from src.ai.device_matcher import GENERIC_PRODUCT_TYPE, DeviceSpecBlock, TbmtDeviceMatcher
 from src.ai.spec_extractor import TechnicalSpecExtractor
+from src.files.structured_document import StructuredDocument, StructuredRow
 from src.services.datasheet_normalized_specs import NormalizedDatasheetSpecEntry
 from src.services.datasheet_relevance import format_technical_spec_text_for_display, normalize_for_spec_match
+from src.services.llm_requirement_parser import (
+    LlmRequirementBlockDraft,
+    LlmRequirementParseDraft,
+    LlmRequirementParser,
+)
 from src.services.requirement_schema import (
     RequirementConstraint,
     RequirementSchema,
@@ -96,6 +102,61 @@ _SOFT_PREFERENCE_FIELD_TERMS = (
     "nha san xuat",
 )
 
+_LLM_FIELD_GROUNDING_ALIASES: dict[str, tuple[str, ...]] = {
+    "accessories": ("phu kien",),
+    "brightness_nits": ("do sang",),
+    "color": ("mau sac", "mau"),
+    "color_options": ("lua chon mau sac", "mau sac"),
+    "dimensions": ("kich thuoc",),
+    "feature": ("tinh nang", "cong nghe"),
+    "fiber_count": ("so soi quang", "fo"),
+    "focal_length_mm": ("tieu cu", "do dai tieu cu"),
+    "form_factor": ("thiet ke", "dang rack", "rack"),
+    "installation_support": ("lap dat", "ho tro lap dat", "noi lap dat"),
+    "material": ("chat lieu", "vat lieu", "vo"),
+    "operating_system": ("he dieu hanh",),
+    "panel_type": ("loai man hinh", "tam nen", "den nen"),
+    "port_count": ("so cong", "cong"),
+    "port_speed": ("toc do", "gigabit", "mbps"),
+    "processor": ("bo xu ly", "chip", "processor"),
+    "refresh_rate_hz": ("tan so quet",),
+    "resolution": ("do phan giai",),
+    "screen_size_inch": ("kich co man hinh", "kich thuoc man hinh", "man hinh"),
+    "use_case": ("nhu cau su dung", "chuyen cho"),
+    "warranty": ("bao hanh",),
+    "warranty_period": ("bao hanh",),
+}
+
+_SPECULATIVE_LLM_METADATA_KEYS = (
+    "assumption",
+    "assumptions",
+    "comment",
+    "comments",
+    "explanation",
+    "guess",
+    "guesses",
+    "hypothesis",
+    "inference",
+    "inferred",
+    "note",
+    "notes",
+    "rationale",
+    "reasoning",
+)
+
+_NON_TECHNICAL_LLM_FIELD_NAMES = {
+    "accessories",
+    "color",
+    "color_options",
+    "delivery_time",
+    "guarantee",
+    "guarantee_period",
+    "installation_support",
+    "intended_use",
+    "maintenance_support",
+    "service_support",
+}
+
 
 @dataclass(frozen=True)
 class ParsedRequirementBlock:
@@ -148,12 +209,28 @@ class RequirementParseResult:
 
 
 class TechnicalRequirementParser:
-    def __init__(self, *, spec_extractor: TechnicalSpecExtractor | None = None) -> None:
+    def __init__(
+        self,
+        *,
+        spec_extractor: TechnicalSpecExtractor | None = None,
+        llm_parser: LlmRequirementParser | None = None,
+        llm_secondary_parser: LlmRequirementParser | None = None,
+        llm_fallback_min_confidence: float = 0.6,
+        llm_enrichment_missing_info_only: bool = False,
+        secondary_llm_enrichment_missing_info_only: bool = False,
+        logger: Any | None = None,
+    ) -> None:
         self._spec_extractor = spec_extractor or TechnicalSpecExtractor()
         self._device_matcher = TbmtDeviceMatcher(
             spec_extractor=self._spec_extractor,
             product_matcher=None,
         )
+        self._llm_parser = llm_parser
+        self._llm_secondary_parser = llm_secondary_parser
+        self._llm_fallback_min_confidence = min(max(float(llm_fallback_min_confidence or 0.6), 0.0), 1.0)
+        self._llm_enrichment_missing_info_only = bool(llm_enrichment_missing_info_only)
+        self._secondary_llm_enrichment_missing_info_only = bool(secondary_llm_enrichment_missing_info_only)
+        self._logger = logger
 
     def parse_text(
         self,
@@ -162,6 +239,62 @@ class TechnicalRequirementParser:
         raw_text: str,
         source_file: RequirementSourceFile | Mapping[str, Any] | None = None,
         requested_product_type: str | None = None,
+        structured_document: StructuredDocument | None = None,
+    ) -> RequirementParseResult:
+        try:
+            rule_result = self._parse_text_rule_based(
+                request_id=request_id,
+                raw_text=raw_text,
+                source_file=source_file,
+                requested_product_type=requested_product_type,
+                structured_document=structured_document,
+            )
+        except ValueError as exc:
+            llm_fallback_parser = self._llm_secondary_parser or self._llm_parser
+            if llm_fallback_parser is None or "Could not extract meaningful technical requirements from text" not in str(exc):
+                raise
+            return self._parse_text_with_llm(
+                request_id=request_id,
+                raw_text=raw_text,
+                source_file=source_file,
+                requested_product_type=requested_product_type,
+                structured_document=structured_document,
+                technical_spec_hint=None,
+                llm_parser=llm_fallback_parser,
+            )
+
+        current_result = self._apply_llm_enrichment_stage(
+            request_id=request_id,
+            raw_text=raw_text,
+            base_result=rule_result,
+            source_file=source_file,
+            requested_product_type=requested_product_type,
+            structured_document=structured_document,
+            llm_parser=self._llm_parser,
+            missing_info_only=self._llm_enrichment_missing_info_only,
+            stage_name="primary",
+        )
+        current_result = self._apply_llm_enrichment_stage(
+            request_id=request_id,
+            raw_text=raw_text,
+            base_result=current_result,
+            source_file=source_file,
+            requested_product_type=requested_product_type,
+            structured_document=structured_document,
+            llm_parser=self._llm_secondary_parser,
+            missing_info_only=self._secondary_llm_enrichment_missing_info_only,
+            stage_name="secondary",
+        )
+        return current_result
+
+    def _parse_text_rule_based(
+        self,
+        *,
+        request_id: str,
+        raw_text: str,
+        source_file: RequirementSourceFile | Mapping[str, Any] | None = None,
+        requested_product_type: str | None = None,
+        structured_document: StructuredDocument | None = None,
     ) -> RequirementParseResult:
         cleaned_request_id = str(request_id or "").strip()
         if not cleaned_request_id:
@@ -182,25 +315,39 @@ class TechnicalRequirementParser:
             extracted_product_type=extracted_spec.product_type,
         )
 
-        device_blocks = self._device_matcher.extract_device_blocks(
-            technical_spec_text=technical_spec_text,
-            fallback_product_type=fallback_product_type,
-        )
-        if source_text != technical_spec_text:
-            fallback_blocks = self._device_matcher.extract_device_blocks(
-                technical_spec_text=source_text,
+        device_blocks: list[DeviceSpecBlock] = []
+        if structured_document is not None:
+            device_blocks = self._build_device_blocks_from_structured_document(
+                structured_document=structured_document,
                 fallback_product_type=fallback_product_type,
             )
-            device_blocks = self._merge_device_blocks(
-                primary_blocks=device_blocks,
-                fallback_blocks=fallback_blocks,
-            )
-        if not device_blocks and source_text != technical_spec_text:
-            technical_spec_text = source_text
+            if device_blocks:
+                technical_spec_text = structured_document.to_text()
+
+        if not device_blocks:
             device_blocks = self._device_matcher.extract_device_blocks(
                 technical_spec_text=technical_spec_text,
                 fallback_product_type=fallback_product_type,
             )
+            if source_text != technical_spec_text:
+                fallback_blocks = self._device_matcher.extract_device_blocks(
+                    technical_spec_text=source_text,
+                    fallback_product_type=fallback_product_type,
+                )
+                device_blocks = self._merge_device_blocks(
+                    primary_blocks=device_blocks,
+                    fallback_blocks=fallback_blocks,
+                )
+            if not device_blocks and source_text != technical_spec_text:
+                technical_spec_text = source_text
+                device_blocks = self._device_matcher.extract_device_blocks(
+                    technical_spec_text=technical_spec_text,
+                    fallback_product_type=fallback_product_type,
+                )
+        device_blocks = self._post_process_device_blocks(
+            device_blocks=device_blocks,
+            fallback_product_type=fallback_product_type,
+        )
         if not device_blocks:
             raise ValueError("Could not extract meaningful technical requirements from text")
 
@@ -235,6 +382,363 @@ class TechnicalRequirementParser:
             source_file=normalized_source_file,
             confidence=confidence,
             blocks=parsed_blocks,
+        )
+
+    def _parse_text_with_llm(
+        self,
+        *,
+        request_id: str,
+        raw_text: str,
+        source_file: RequirementSourceFile | Mapping[str, Any] | None = None,
+        requested_product_type: str | None = None,
+        structured_document: StructuredDocument | None = None,
+        technical_spec_hint: str | None = None,
+        llm_parser: LlmRequirementParser | None = None,
+    ) -> RequirementParseResult:
+        active_llm_parser = llm_parser or self._llm_parser
+        if active_llm_parser is None:
+            raise ValueError("llm_parser is not configured")
+
+        normalized_source_file: RequirementSourceFile | None = None
+        if source_file is not None:
+            normalized_source_file = RequirementSourceFile.from_dict(source_file)
+
+        draft = active_llm_parser.parse_text(
+            request_id=request_id,
+            raw_text=raw_text,
+            source_file=normalized_source_file,
+            requested_product_type=requested_product_type,
+            structured_document=structured_document,
+            technical_spec_hint=technical_spec_hint,
+        )
+        return self._build_result_from_llm_draft(
+            request_id=request_id,
+            raw_text=raw_text,
+            source_file=normalized_source_file,
+            requested_product_type=requested_product_type,
+            draft=draft,
+        )
+
+    def _enrich_rule_result_with_llm(
+        self,
+        *,
+        request_id: str,
+        raw_text: str,
+        rule_result: RequirementParseResult,
+        source_file: RequirementSourceFile | Mapping[str, Any] | None = None,
+        requested_product_type: str | None = None,
+        structured_document: StructuredDocument | None = None,
+        llm_parser: LlmRequirementParser | None = None,
+        missing_info_only: bool | None = None,
+    ) -> RequirementParseResult:
+        active_llm_parser = llm_parser or self._llm_parser
+        if active_llm_parser is None:
+            raise ValueError("llm_parser is not configured")
+
+        normalized_source_file: RequirementSourceFile | None = None
+        if source_file is not None:
+            normalized_source_file = RequirementSourceFile.from_dict(source_file)
+
+        target_blocks = self._select_rule_blocks_for_llm_enrichment(
+            rule_result.blocks,
+            missing_info_only=missing_info_only,
+        )
+        if not target_blocks:
+            return rule_result
+
+        draft = active_llm_parser.enrich_existing_blocks(
+            request_id=request_id,
+            raw_text=raw_text,
+            existing_blocks=[
+                self._serialize_rule_block_for_llm_enrichment(block)
+                for block in target_blocks
+            ],
+            source_file=normalized_source_file,
+            requested_product_type=requested_product_type,
+            structured_document=structured_document,
+            technical_spec_hint=rule_result.technical_spec_text,
+        )
+        return self._build_result_from_rule_result_and_llm_draft(
+            rule_result=rule_result,
+            requested_product_type=requested_product_type,
+            draft=draft,
+        )
+
+    def _apply_llm_enrichment_stage(
+        self,
+        *,
+        request_id: str,
+        raw_text: str,
+        base_result: RequirementParseResult,
+        source_file: RequirementSourceFile | Mapping[str, Any] | None = None,
+        requested_product_type: str | None = None,
+        structured_document: StructuredDocument | None = None,
+        llm_parser: LlmRequirementParser | None,
+        missing_info_only: bool,
+        stage_name: str,
+    ) -> RequirementParseResult:
+        if llm_parser is None or not self._should_try_llm(
+            rule_result=base_result,
+            missing_info_only=missing_info_only,
+        ):
+            return base_result
+
+        try:
+            llm_result = self._enrich_rule_result_with_llm(
+                request_id=request_id,
+                raw_text=raw_text,
+                rule_result=base_result,
+                source_file=source_file,
+                requested_product_type=requested_product_type,
+                structured_document=structured_document,
+                llm_parser=llm_parser,
+                missing_info_only=missing_info_only,
+            )
+        except Exception as exc:
+            self._log_llm_fallback_failure(
+                request_id=request_id,
+                error=exc,
+                stage_name=stage_name,
+            )
+            return base_result
+
+        if self._should_prefer_llm_result(rule_result=base_result, llm_result=llm_result):
+            return llm_result
+        return base_result
+
+    def _build_result_from_llm_draft(
+        self,
+        *,
+        request_id: str,
+        raw_text: str,
+        source_file: RequirementSourceFile | None,
+        requested_product_type: str | None,
+        draft: LlmRequirementParseDraft,
+    ) -> RequirementParseResult:
+        cleaned_request_id = str(request_id or "").strip()
+        if not cleaned_request_id:
+            raise ValueError("request_id is required")
+
+        source_text = str(raw_text or "").strip()
+        if not source_text:
+            raise ValueError("raw_text is required")
+
+        if not draft.blocks:
+            raise ValueError("LLM parse did not produce any requirement blocks")
+
+        total_blocks = len(draft.blocks)
+        parsed_blocks: list[ParsedRequirementBlock] = []
+        for block in draft.blocks:
+            resolved_product_type = self._resolve_block_product_type(
+                block_product_type=block.product_type or draft.product_type,
+                requested_product_type=requested_product_type,
+            )
+            block_confidence = max(0.0, min(float(block.confidence or draft.confidence or 0.0), 1.0))
+            display_technical_spec_text = format_technical_spec_text_for_display(
+                block.technical_spec_text,
+                product_type=resolved_product_type,
+            )
+            schema = RequirementSchema(
+                request_id=self._build_block_request_id(
+                    base_request_id=cleaned_request_id,
+                    block_index=block.index,
+                    total_blocks=total_blocks,
+                ),
+                source_file=source_file,
+                device_type=resolved_product_type,
+                context=block.context,
+                quantity=block.quantity,
+                must_have=block.must_have,
+                should_have=block.should_have,
+                exclusions=block.exclusions,
+                missing_info=block.missing_info,
+                confidence=block_confidence,
+                metadata={
+                    "parser_version": TECHNICAL_REQUIREMENT_PARSER_VERSION,
+                    "parser_backend": "llm",
+                    "block_index": block.index,
+                    "block_label": block.label,
+                    "technical_spec_text": block.technical_spec_text,
+                    "display_technical_spec_text": display_technical_spec_text,
+                    "requested_product_type": (requested_product_type or "").strip() or None,
+                    "normalized_specs": [],
+                    "constraint_classification": self._serialize_llm_constraint_classification(block),
+                    "llm_parse_metadata": dict(block.metadata),
+                    "llm_response_metadata": dict(draft.metadata),
+                },
+            )
+            parsed_blocks.append(
+                ParsedRequirementBlock(
+                    index=block.index,
+                    label=block.label,
+                    product_type=resolved_product_type,
+                    technical_spec_text=block.technical_spec_text,
+                    display_technical_spec_text=display_technical_spec_text,
+                    normalized_specs=(),
+                    schema=schema,
+                )
+            )
+
+        fallback_product_type = self._resolve_fallback_product_type(
+            requested_product_type=requested_product_type,
+            extracted_product_type=draft.product_type,
+        )
+        summarized_product_type = TbmtDeviceMatcher.summarize_product_types(
+            [block.product_type for block in parsed_blocks],
+            fallback_product_type=fallback_product_type,
+        )
+        technical_spec_text = str(draft.technical_spec_text or "").strip()
+        if not technical_spec_text:
+            technical_spec_text = "\n\n".join(
+                block.technical_spec_text for block in parsed_blocks if str(block.technical_spec_text or "").strip()
+            ).strip()
+        display_technical_spec_text = format_technical_spec_text_for_display(
+            technical_spec_text,
+            product_type=summarized_product_type,
+        )
+        confidence = max(0.0, min(float(draft.confidence or self._estimate_parse_confidence(tuple(parsed_blocks))), 1.0))
+
+        return RequirementParseResult(
+            request_id=cleaned_request_id,
+            raw_text=source_text,
+            technical_spec_text=technical_spec_text,
+            display_technical_spec_text=display_technical_spec_text,
+            product_type=summarized_product_type,
+            source_file=source_file,
+            confidence=confidence,
+            blocks=tuple(parsed_blocks),
+        )
+
+    def _build_result_from_rule_result_and_llm_draft(
+        self,
+        *,
+        rule_result: RequirementParseResult,
+        requested_product_type: str | None,
+        draft: LlmRequirementParseDraft,
+    ) -> RequirementParseResult:
+        llm_blocks_by_index = {block.index: block for block in draft.blocks}
+        merged_blocks: list[ParsedRequirementBlock] = []
+
+        for rule_block in rule_result.blocks:
+            llm_block, llm_classification_details = self._sanitize_llm_enrichment_for_rule_block(
+                rule_block=rule_block,
+                llm_block=llm_blocks_by_index.get(rule_block.index),
+            )
+            if not self._should_apply_llm_enrichment_to_rule_block(
+                rule_block=rule_block,
+                llm_block=llm_block,
+            ):
+                merged_blocks.append(rule_block)
+                continue
+
+            resolved_product_type = rule_block.product_type
+            if (
+                resolved_product_type == GENERIC_PRODUCT_TYPE
+                and llm_block is not None
+                and str(llm_block.product_type or "").strip()
+            ):
+                resolved_product_type = self._resolve_block_product_type(
+                    block_product_type=llm_block.product_type,
+                    requested_product_type=requested_product_type,
+                )
+
+            must_have = self._merge_constraint_sequences(
+                primary=rule_block.schema.must_have,
+                secondary=llm_block.must_have if llm_block is not None else (),
+            )
+            should_have = self._merge_constraint_sequences(
+                primary=rule_block.schema.should_have,
+                secondary=llm_block.should_have if llm_block is not None else (),
+            )
+            exclusions = self._merge_constraint_sequences(
+                primary=rule_block.schema.exclusions,
+                secondary=llm_block.exclusions if llm_block is not None else (),
+            )
+            missing_info = self._merge_missing_info(
+                primary=llm_block.missing_info if llm_block is not None else (),
+                secondary=rule_block.schema.missing_info,
+                has_constraints=bool(must_have or should_have or exclusions),
+            )
+            metadata = dict(rule_block.schema.metadata)
+            metadata["rule_constraint_classification"] = list(metadata.get("constraint_classification") or [])
+            metadata["constraint_classification"] = (
+                llm_classification_details
+                if llm_block is not None
+                else list(metadata.get("constraint_classification") or [])
+            )
+            metadata["parser_backend"] = "rule+llm"
+            metadata["llm_enrichment_applied"] = True
+            metadata["llm_parse_metadata"] = self._sanitize_llm_metadata(getattr(llm_block, "metadata", {}) or {})
+            metadata["llm_response_metadata"] = self._sanitize_llm_metadata(draft.metadata)
+
+            schema = RequirementSchema(
+                request_id=rule_block.schema.request_id,
+                source_file=rule_block.schema.source_file,
+                device_type=resolved_product_type,
+                context=(llm_block.context if llm_block is not None else None) or rule_block.schema.context,
+                quantity=(llm_block.quantity if llm_block is not None else None) or rule_block.schema.quantity,
+                budget=rule_block.schema.budget,
+                must_have=must_have,
+                should_have=should_have,
+                exclusions=exclusions,
+                missing_info=missing_info,
+                confidence=max(
+                    float(rule_block.schema.confidence or 0.0),
+                    float(getattr(llm_block, "confidence", 0.0) or 0.0),
+                ),
+                metadata=metadata,
+            )
+            merged_blocks.append(
+                ParsedRequirementBlock(
+                    index=rule_block.index,
+                    label=rule_block.label,
+                    product_type=resolved_product_type,
+                    technical_spec_text=rule_block.technical_spec_text,
+                    display_technical_spec_text=rule_block.display_technical_spec_text,
+                    normalized_specs=rule_block.normalized_specs,
+                    schema=schema,
+                )
+            )
+
+        merged_blocks_tuple = tuple(merged_blocks)
+        fallback_product_type = self._resolve_fallback_product_type(
+            requested_product_type=requested_product_type,
+            extracted_product_type=draft.product_type or rule_result.product_type,
+        )
+        summarized_product_type = TbmtDeviceMatcher.summarize_product_types(
+            [block.product_type for block in merged_blocks_tuple],
+            fallback_product_type=fallback_product_type,
+        )
+        confidence = max(
+            rule_result.confidence,
+            self._estimate_parse_confidence(merged_blocks_tuple),
+        )
+
+        return RequirementParseResult(
+            request_id=rule_result.request_id,
+            raw_text=rule_result.raw_text,
+            technical_spec_text=rule_result.technical_spec_text,
+            display_technical_spec_text=rule_result.display_technical_spec_text,
+            product_type=summarized_product_type,
+            source_file=rule_result.source_file,
+            confidence=confidence,
+            blocks=merged_blocks_tuple,
+        )
+
+    def parse_structured_document(
+        self,
+        *,
+        request_id: str,
+        structured_document: StructuredDocument,
+        source_file: RequirementSourceFile | Mapping[str, Any] | None = None,
+        requested_product_type: str | None = None,
+    ) -> RequirementParseResult:
+        return self.parse_text(
+            request_id=request_id,
+            raw_text=structured_document.to_text(),
+            source_file=source_file,
+            requested_product_type=requested_product_type,
+            structured_document=structured_document,
         )
 
     def _build_parsed_block(
@@ -306,6 +810,95 @@ class TechnicalRequirementParser:
             display_technical_spec_text=display_technical_spec_text,
             normalized_specs=normalized_specs,
             schema=schema,
+        )
+
+    @staticmethod
+    def _serialize_rule_block_for_llm_enrichment(block: ParsedRequirementBlock) -> dict[str, Any]:
+        return {
+            "index": block.index,
+            "label": block.label,
+            "product_type": block.product_type,
+            "technical_spec_text": block.technical_spec_text,
+            "context": block.schema.context,
+            "quantity": block.schema.quantity,
+            "missing_info": list(block.schema.missing_info),
+            "existing_constraint_fields": [
+                item.field
+                for item in (
+                    *(block.schema.must_have or ()),
+                    *(block.schema.should_have or ()),
+                    *(block.schema.exclusions or ()),
+                )
+            ],
+        }
+
+    def _select_rule_blocks_for_llm_enrichment(
+        self,
+        blocks: tuple[ParsedRequirementBlock, ...],
+        *,
+        missing_info_only: bool | None = None,
+    ) -> tuple[ParsedRequirementBlock, ...]:
+        use_missing_info_only = (
+            self._llm_enrichment_missing_info_only
+            if missing_info_only is None
+            else bool(missing_info_only)
+        )
+        if not use_missing_info_only:
+            return blocks
+        return tuple(block for block in blocks if block.schema.missing_info)
+
+    def _build_device_blocks_from_structured_document(
+        self,
+        *,
+        structured_document: StructuredDocument,
+        fallback_product_type: str,
+    ) -> list[DeviceSpecBlock]:
+        device_rows = [
+            row
+            for row in structured_document.rows
+            if row.row_type in {"device_item", "boq_item"} and str(row.label or "").strip()
+        ]
+        if not device_rows:
+            return []
+
+        blocks: list[DeviceSpecBlock] = []
+        for order, row in enumerate(device_rows, start=1):
+            block = self._device_block_from_structured_row(
+                row=row,
+                fallback_index=order,
+                fallback_product_type=fallback_product_type,
+            )
+            if block is not None:
+                blocks.append(block)
+        return blocks
+
+    def _device_block_from_structured_row(
+        self,
+        *,
+        row: StructuredRow,
+        fallback_index: int,
+        fallback_product_type: str,
+    ) -> DeviceSpecBlock | None:
+        index = self._coerce_structured_row_index(row.index, fallback_index=fallback_index)
+        label = str(row.label or "").strip() or f"Item {index}"
+        block_text = row.to_text()
+        product_type = self._device_matcher._resolve_product_type(
+            block_text,
+            label,
+            fallback_product_type,
+            use_global_fallback=False,
+        )
+        if self._device_matcher.should_exclude_device_block(
+            label=label,
+            text=block_text,
+            product_type=product_type,
+        ):
+            return None
+        return DeviceSpecBlock(
+            index=index,
+            label=label,
+            text=block_text,
+            product_type=product_type,
         )
 
     def _classify_constraints(
@@ -411,6 +1004,280 @@ class TechnicalRequirementParser:
             description=constraint.description,
         )
 
+    def _sanitize_llm_enrichment_for_rule_block(
+        self,
+        *,
+        rule_block: ParsedRequirementBlock,
+        llm_block: LlmRequirementBlockDraft | None,
+    ) -> tuple[LlmRequirementBlockDraft | None, list[dict[str, Any]]]:
+        if llm_block is None:
+            return None, []
+
+        lines = [
+            str(line or "").strip()
+            for line in str(rule_block.technical_spec_text or "").splitlines()
+            if str(line or "").strip()
+        ]
+        must_have: list[RequirementConstraint] = []
+        should_have: list[RequirementConstraint] = []
+        exclusions: list[RequirementConstraint] = []
+        classification_details: list[dict[str, Any]] = []
+        accepted_keys: set[tuple[str, str, str | None, str]] = set()
+        accepted_fields: set[str] = set()
+        dropped_constraint_count = 0
+
+        for constraint in (
+            *(llm_block.must_have or ()),
+            *(llm_block.should_have or ()),
+            *(llm_block.exclusions or ()),
+        ):
+            if self._is_non_technical_llm_constraint(constraint):
+                dropped_constraint_count += 1
+                continue
+            context_lines = self._find_llm_constraint_context_lines(
+                constraint=constraint,
+                lines=lines,
+            )
+            if not context_lines:
+                dropped_constraint_count += 1
+                continue
+
+            normalized_context = " ".join(
+                normalize_for_spec_match(line) for line in context_lines if line
+            ).strip()
+            base_constraint = self._hard_constraint_copy(constraint)
+            if (
+                self._is_exclusion_context(normalized_context)
+                and self._can_classify_llm_constraint_as_exclusion(base_constraint)
+            ):
+                classification = "exclusions"
+                classified_constraint = base_constraint
+                target = exclusions
+            elif (
+                self._is_soft_context(normalized_context)
+                and self._can_classify_llm_constraint_as_soft_preference(base_constraint)
+            ):
+                classification = "should_have"
+                classified_constraint = self._build_soft_constraint(
+                    base_constraint,
+                    normalized_context=normalized_context,
+                )
+                target = should_have
+            else:
+                classification = "must_have"
+                classified_constraint = base_constraint
+                target = must_have
+
+            merge_key = self._constraint_merge_key(classified_constraint)
+            if merge_key in accepted_keys or classified_constraint.field in accepted_fields:
+                continue
+
+            target.append(classified_constraint)
+            accepted_keys.add(merge_key)
+            accepted_fields.add(classified_constraint.field)
+            classification_details.append(
+                {
+                    "field": classified_constraint.field,
+                    "classification": classification,
+                    "context_lines": context_lines,
+                    "grounded_by_llm_merge": True,
+                }
+            )
+
+        sanitized_metadata = self._sanitize_llm_metadata(getattr(llm_block, "metadata", {}) or {})
+        if dropped_constraint_count > 0:
+            sanitized_metadata["grounding_dropped_constraint_count"] = dropped_constraint_count
+
+        return (
+            LlmRequirementBlockDraft(
+                index=llm_block.index,
+                label=llm_block.label,
+                product_type=llm_block.product_type,
+                technical_spec_text=llm_block.technical_spec_text,
+                must_have=tuple(must_have),
+                should_have=tuple(should_have),
+                exclusions=tuple(exclusions),
+                missing_info=llm_block.missing_info,
+                context=llm_block.context,
+                quantity=llm_block.quantity,
+                confidence=llm_block.confidence,
+                metadata=sanitized_metadata,
+            ),
+            classification_details,
+        )
+
+    @staticmethod
+    def _hard_constraint_copy(constraint: RequirementConstraint) -> RequirementConstraint:
+        return RequirementConstraint(
+            field=constraint.field,
+            op=constraint.op,
+            value=constraint.value,
+            unit=constraint.unit,
+            weight=None,
+            source=constraint.source,
+            confidence=constraint.confidence,
+            description=constraint.description,
+        )
+
+    @staticmethod
+    def _is_non_technical_llm_constraint(constraint: RequirementConstraint) -> bool:
+        field = str(getattr(constraint, "field", "") or "").strip().lower()
+        if not field:
+            return False
+        if field.startswith(("warranty", "guarantee")):
+            return True
+        return field in _NON_TECHNICAL_LLM_FIELD_NAMES
+
+    def _find_llm_constraint_context_lines(
+        self,
+        *,
+        constraint: RequirementConstraint,
+        lines: list[str],
+    ) -> list[str]:
+        if not lines:
+            return []
+
+        field_tokens = self._build_llm_constraint_field_tokens(constraint)
+        value_tokens, numeric_tokens = self._build_llm_constraint_value_tokens(constraint)
+        strong_matches: list[str] = []
+        value_only_matches: list[str] = []
+
+        for line in lines:
+            normalized_line = normalize_for_spec_match(line)
+            has_field = any(token and token in normalized_line for token in field_tokens)
+            has_value = any(token and token in normalized_line for token in value_tokens)
+            has_numeric = any(token and token in normalized_line for token in numeric_tokens)
+
+            if has_field and (has_value or has_numeric):
+                strong_matches.append(line)
+                continue
+            if has_value:
+                value_only_matches.append(line)
+
+        if strong_matches:
+            return strong_matches
+        return value_only_matches
+
+    @staticmethod
+    def _build_llm_constraint_field_tokens(constraint: RequirementConstraint) -> list[str]:
+        candidates: list[str] = []
+        for candidate in (
+            constraint.description,
+            constraint.source,
+            constraint.field.replace("_", " "),
+            *_LLM_FIELD_GROUNDING_ALIASES.get(constraint.field, ()),
+        ):
+            normalized = normalize_for_spec_match(candidate or "")
+            if normalized and normalized not in candidates:
+                candidates.append(normalized)
+        return candidates
+
+    @staticmethod
+    def _build_llm_constraint_value_tokens(
+        constraint: RequirementConstraint,
+    ) -> tuple[list[str], list[str]]:
+        value_tokens: list[str] = []
+        numeric_tokens: list[str] = []
+
+        for raw_value in TechnicalRequirementParser._flatten_constraint_value_tokens(constraint.value):
+            normalized = normalize_for_spec_match(raw_value)
+            if TechnicalRequirementParser._can_use_value_token(normalized) and normalized not in value_tokens:
+                value_tokens.append(normalized)
+            for numeric_token in re.findall(r"[+-]?\d+(?:[.,/x]\d+)*", normalized):
+                if numeric_token not in numeric_tokens:
+                    numeric_tokens.append(numeric_token)
+
+        normalized_unit = normalize_for_spec_match(constraint.unit or "")
+        if normalized_unit:
+            unit_aliases = {
+                "month": ("thang", "month"),
+                "months": ("thang", "month"),
+            }.get(normalized_unit, (normalized_unit,))
+            for token in unit_aliases:
+                if token and token not in value_tokens:
+                    value_tokens.append(token)
+
+        return value_tokens, numeric_tokens
+
+    @staticmethod
+    def _flatten_constraint_value_tokens(value: Any) -> list[str]:
+        if value is None:
+            return []
+        if isinstance(value, Mapping):
+            flattened: list[str] = []
+            for item in value.values():
+                flattened.extend(TechnicalRequirementParser._flatten_constraint_value_tokens(item))
+            return flattened
+        if isinstance(value, (list, tuple, set)):
+            flattened = []
+            for item in value:
+                flattened.extend(TechnicalRequirementParser._flatten_constraint_value_tokens(item))
+            return flattened
+        cleaned = str(value).strip()
+        return [cleaned] if cleaned else []
+
+    @staticmethod
+    def _can_classify_llm_constraint_as_exclusion(constraint: RequirementConstraint) -> bool:
+        if constraint.op not in {"eq", "contains"}:
+            return False
+        if isinstance(constraint.value, bool):
+            return False
+        normalized_value = normalize_for_spec_match(constraint.value or "")
+        if normalized_value in {"true", "false", "yes", "no", "1", "0"}:
+            return False
+        return bool(normalized_value)
+
+    @staticmethod
+    def _can_classify_llm_constraint_as_soft_preference(constraint: RequirementConstraint) -> bool:
+        if constraint.op not in {"eq", "contains"}:
+            return False
+        normalized_signals = " ".join(
+            normalize_for_spec_match(candidate or "")
+            for candidate in (
+                constraint.field.replace("_", " "),
+                constraint.description,
+                constraint.source,
+            )
+            if candidate
+        )
+        return any(term in normalized_signals for term in _SOFT_PREFERENCE_FIELD_TERMS)
+
+    def _sanitize_llm_metadata(self, value: Any) -> dict[str, Any]:
+        if not isinstance(value, Mapping):
+            return {}
+        sanitized = self._sanitize_llm_metadata_value(value)
+        return sanitized if isinstance(sanitized, dict) else {}
+
+    def _sanitize_llm_metadata_value(self, value: Any) -> Any:
+        if value is None or isinstance(value, (bool, int, float)):
+            return value
+        if isinstance(value, str):
+            cleaned = value.strip()
+            return cleaned or None
+        if isinstance(value, Mapping):
+            sanitized_mapping: dict[str, Any] = {}
+            for raw_key, raw_value in value.items():
+                cleaned_key = str(raw_key or "").strip()
+                if not cleaned_key:
+                    continue
+                normalized_key = normalize_for_spec_match(cleaned_key)
+                if any(term in normalized_key for term in _SPECULATIVE_LLM_METADATA_KEYS):
+                    continue
+                sanitized_value = self._sanitize_llm_metadata_value(raw_value)
+                if sanitized_value in (None, {}, []):
+                    continue
+                sanitized_mapping[cleaned_key] = sanitized_value
+            return sanitized_mapping
+        if isinstance(value, (list, tuple)):
+            sanitized_items = []
+            for item in value:
+                sanitized_item = self._sanitize_llm_metadata_value(item)
+                if sanitized_item in (None, {}, []):
+                    continue
+                sanitized_items.append(sanitized_item)
+            return sanitized_items
+        return None
+
     @staticmethod
     def _find_constraint_context_lines(
         *,
@@ -450,6 +1317,13 @@ class TechnicalRequirementParser:
             if any(token and token in normalize_for_spec_match(line) for token in value_tokens)
         ]
         return matched_by_value
+
+    @staticmethod
+    def _coerce_structured_row_index(raw_index: str | None, *, fallback_index: int) -> int:
+        candidate = str(raw_index or "").strip()
+        if re.fullmatch(r"\d+", candidate):
+            return max(1, int(candidate))
+        return max(1, int(fallback_index))
 
     @staticmethod
     def _can_use_value_token(value: str) -> bool:
@@ -559,6 +1433,291 @@ class TechnicalRequirementParser:
         if len(normalized_specs) >= 3:
             confidence += 0.05
         return round(min(confidence, 1.0), 4)
+
+    @staticmethod
+    def _count_constraints(*, must_have: tuple[RequirementConstraint, ...], should_have: tuple[RequirementConstraint, ...], exclusions: tuple[RequirementConstraint, ...]) -> int:
+        return len(must_have) + len(should_have) + len(exclusions)
+
+    def _should_apply_llm_enrichment_to_rule_block(
+        self,
+        *,
+        rule_block: ParsedRequirementBlock,
+        llm_block: Any | None,
+    ) -> bool:
+        if llm_block is None:
+            return False
+
+        rule_constraint_count = self._count_constraints(
+            must_have=rule_block.schema.must_have,
+            should_have=rule_block.schema.should_have,
+            exclusions=rule_block.schema.exclusions,
+        )
+        llm_constraint_count = self._count_constraints(
+            must_have=llm_block.must_have,
+            should_have=llm_block.should_have,
+            exclusions=llm_block.exclusions,
+        )
+        has_llm_constraints = llm_constraint_count > 0
+        rule_missing = len(rule_block.schema.missing_info)
+        llm_missing = len(llm_block.missing_info)
+        rule_fields = {
+            item.field
+            for item in (
+                *(rule_block.schema.must_have or ()),
+                *(rule_block.schema.should_have or ()),
+                *(rule_block.schema.exclusions or ()),
+            )
+        }
+        llm_fields = {
+            item.field
+            for item in (
+                *(llm_block.must_have or ()),
+                *(llm_block.should_have or ()),
+                *(llm_block.exclusions or ()),
+            )
+        }
+
+        if llm_constraint_count > rule_constraint_count:
+            return True
+        if any(field not in rule_fields for field in llm_fields):
+            return True
+        if rule_constraint_count == 0 and has_llm_constraints:
+            return True
+        if llm_constraint_count == rule_constraint_count and has_llm_constraints and llm_missing < rule_missing:
+            return True
+        if (
+            rule_block.product_type == GENERIC_PRODUCT_TYPE
+            and str(llm_block.product_type or "").strip()
+            and llm_block.product_type != GENERIC_PRODUCT_TYPE
+        ):
+            return True
+        if has_llm_constraints and rule_block.schema.context is None and llm_block.context is not None:
+            return True
+        if has_llm_constraints and rule_block.schema.quantity is None and llm_block.quantity is not None:
+            return True
+        return False
+
+    @staticmethod
+    def _constraint_merge_key(constraint: RequirementConstraint) -> tuple[str, str, str | None, str]:
+        return (
+            constraint.field,
+            constraint.op,
+            constraint.unit,
+            repr(constraint.value),
+        )
+
+    def _merge_constraint_sequences(
+        self,
+        *,
+        primary: tuple[RequirementConstraint, ...],
+        secondary: tuple[RequirementConstraint, ...],
+    ) -> tuple[RequirementConstraint, ...]:
+        if not primary:
+            return secondary
+        merged = list(primary)
+        merged_keys = {self._constraint_merge_key(item) for item in merged}
+        merged_fields = {item.field for item in merged}
+        for item in secondary:
+            merge_key = self._constraint_merge_key(item)
+            if merge_key in merged_keys or item.field in merged_fields:
+                continue
+            merged.append(item)
+            merged_keys.add(merge_key)
+            merged_fields.add(item.field)
+        return tuple(merged)
+
+    @staticmethod
+    def _merge_missing_info(
+        *,
+        primary: tuple[str, ...],
+        secondary: tuple[str, ...],
+        has_constraints: bool,
+    ) -> tuple[str, ...]:
+        items: list[str] = []
+        for candidate in (*primary, *secondary):
+            cleaned = str(candidate or "").strip()
+            if not cleaned or cleaned in items:
+                continue
+            if has_constraints and cleaned == "Could not extract structured technical constraints":
+                continue
+            items.append(cleaned)
+        return tuple(items)
+
+    def _should_try_llm(
+        self,
+        *,
+        rule_result: RequirementParseResult,
+        missing_info_only: bool | None = None,
+    ) -> bool:
+        use_missing_info_only = (
+            self._llm_enrichment_missing_info_only
+            if missing_info_only is None
+            else bool(missing_info_only)
+        )
+        if use_missing_info_only:
+            return any(block.schema.missing_info for block in rule_result.blocks)
+        if rule_result.confidence < self._llm_fallback_min_confidence:
+            return True
+        if any(block.schema.missing_info for block in rule_result.blocks):
+            return True
+        if any(block.product_type == GENERIC_PRODUCT_TYPE for block in rule_result.blocks):
+            return True
+        return False
+
+    @staticmethod
+    def _should_prefer_llm_result(
+        *,
+        rule_result: RequirementParseResult,
+        llm_result: RequirementParseResult,
+    ) -> bool:
+        epsilon = 1e-6
+        rule_missing = sum(len(block.schema.missing_info) for block in rule_result.blocks)
+        llm_missing = sum(len(block.schema.missing_info) for block in llm_result.blocks)
+        if llm_result.confidence + epsilon >= rule_result.confidence + 0.05:
+            return True
+        if llm_missing < rule_missing and llm_result.confidence + epsilon >= max(0.0, rule_result.confidence - 0.05):
+            return True
+        rule_generic = sum(1 for block in rule_result.blocks if block.product_type == GENERIC_PRODUCT_TYPE)
+        llm_generic = sum(1 for block in llm_result.blocks if block.product_type == GENERIC_PRODUCT_TYPE)
+        if llm_generic < rule_generic and llm_result.confidence + epsilon >= max(0.0, rule_result.confidence - 0.05):
+            return True
+        return False
+
+    @staticmethod
+    def _serialize_llm_constraint_classification(block: Any) -> list[dict[str, Any]]:
+        details: list[dict[str, Any]] = []
+        for classification, constraints in (
+            ("must_have", getattr(block, "must_have", ()) or ()),
+            ("should_have", getattr(block, "should_have", ()) or ()),
+            ("exclusions", getattr(block, "exclusions", ()) or ()),
+        ):
+            for constraint in constraints:
+                details.append(
+                    {
+                        "field": constraint.field,
+                        "classification": classification,
+                        "context_lines": [],
+                    }
+                )
+        return details
+
+    def _log_llm_fallback_failure(
+        self,
+        *,
+        request_id: str,
+        error: Exception,
+        stage_name: str = "primary",
+    ) -> None:
+        if self._logger is None or not hasattr(self._logger, "warning"):
+            return
+        self._logger.warning(
+            "llm_requirement_parser_failed",
+            extra={
+                "event": "llm_requirement_parser_failed",
+                "request_id": str(request_id or "").strip() or None,
+                "stage_name": str(stage_name or "").strip() or "primary",
+                "error": str(error),
+            },
+        )
+
+    def _post_process_device_blocks(
+        self,
+        *,
+        device_blocks: list[DeviceSpecBlock],
+        fallback_product_type: str,
+    ) -> list[DeviceSpecBlock]:
+        if not device_blocks:
+            return []
+
+        split_blocks: list[DeviceSpecBlock] = []
+        for block in sorted(device_blocks, key=lambda item: int(getattr(item, "index", 0) or 0)):
+            split_blocks.extend(
+                self._split_device_block_if_needed(
+                    block=block,
+                    fallback_product_type=fallback_product_type,
+                )
+            )
+
+        merged: list[DeviceSpecBlock] = []
+        for block in split_blocks:
+            if merged and self._should_merge_block_with_previous(previous=merged[-1], candidate=block):
+                merged[-1] = self._merge_block_into_previous(previous=merged[-1], candidate=block)
+                continue
+            merged.append(block)
+
+        return merged
+
+    def _split_device_block_if_needed(
+        self,
+        *,
+        block: DeviceSpecBlock,
+        fallback_product_type: str,
+    ) -> list[DeviceSpecBlock]:
+        reparsed = self._device_matcher.extract_device_blocks(
+            technical_spec_text=block.text,
+            fallback_product_type=fallback_product_type,
+        )
+        if len(reparsed) <= 1:
+            return [block]
+
+        reparsed = sorted(reparsed, key=lambda item: int(getattr(item, "index", 0) or 0))
+        distinct_indexes = {int(getattr(item, "index", 0) or 0) for item in reparsed}
+        if len(distinct_indexes) <= 1:
+            return [block]
+
+        return reparsed
+
+    @staticmethod
+    def _should_merge_block_with_previous(*, previous: DeviceSpecBlock, candidate: DeviceSpecBlock) -> bool:
+        candidate_index = int(getattr(candidate, "index", 0) or 0)
+        previous_index = int(getattr(previous, "index", 0) or 0)
+        if candidate_index <= previous_index:
+            return False
+
+        candidate_label = str(getattr(candidate, "label", "") or "").strip()
+        candidate_text = str(getattr(candidate, "text", "") or "").strip()
+        candidate_lines = [line.strip() for line in candidate_text.splitlines() if line.strip()]
+        if not candidate_label or not candidate_lines:
+            return True
+
+        looks_like_continuation = TbmtDeviceMatcher._looks_like_spec_continuation_label(candidate_label)
+        if looks_like_continuation:
+            return True
+
+        if TechnicalRequirementParser._is_low_quality_block(candidate) and len(candidate_lines) <= 3:
+            return True
+
+        candidate_type = str(getattr(candidate, "product_type", "") or "").strip()
+        previous_type = str(getattr(previous, "product_type", "") or "").strip()
+        if (
+            candidate_type == GENERIC_PRODUCT_TYPE
+            and previous_type
+            and previous_type != GENERIC_PRODUCT_TYPE
+            and len(candidate_label.split()) <= 3
+            and TechnicalRequirementParser._is_noisy_label(candidate_label)
+        ):
+            return True
+
+        return False
+
+    @staticmethod
+    def _merge_block_into_previous(*, previous: DeviceSpecBlock, candidate: DeviceSpecBlock) -> DeviceSpecBlock:
+        candidate_lines = [line.strip() for line in str(getattr(candidate, "text", "") or "").splitlines() if line.strip()]
+        if candidate_lines and re.match(r"^\s*\d{1,2}(?:\.\d{1,2}){0,2}\s+", candidate_lines[0]):
+            candidate_lines = candidate_lines[1:] or candidate_lines
+
+        merged_text = str(getattr(previous, "text", "") or "").strip()
+        if candidate_lines:
+            merged_text = "\n".join(part for part in (merged_text, "\n".join(candidate_lines)) if part).strip()
+
+        return DeviceSpecBlock(
+            index=int(getattr(previous, "index", 0) or 0),
+            label=str(getattr(previous, "label", "") or "").strip() or str(getattr(candidate, "label", "") or "").strip(),
+            text=merged_text,
+            product_type=str(getattr(previous, "product_type", "") or "").strip()
+            or str(getattr(candidate, "product_type", "") or "").strip()
+            or GENERIC_PRODUCT_TYPE,
+        )
 
     @staticmethod
     def _merge_device_blocks(

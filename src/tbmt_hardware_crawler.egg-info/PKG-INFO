@@ -11,79 +11,392 @@ Requires-Dist: playwright>=1.44.0
 Requires-Dist: pypdf>=4.2.0
 Requires-Dist: python-docx>=1.1.0
 Requires-Dist: openpyxl>=3.1.0
+Requires-Dist: requests>=2.31.0
 Provides-Extra: dev
 Requires-Dist: pytest>=8.0.0; extra == "dev"
+Requires-Dist: pdfplumber; extra == "dev"
+Provides-Extra: docling
+Requires-Dist: docling; extra == "docling"
+Provides-Extra: opendataloader
+Requires-Dist: opendataloader-pdf; extra == "opendataloader"
+Provides-Extra: pdfplumber
+Requires-Dist: pdfplumber; extra == "pdfplumber"
+Provides-Extra: surya
+Requires-Dist: surya-ocr; extra == "surya"
 
 # TBMT Hardware Crawler
 
-This project builds a daily automation pipeline to crawl TBMT records,
-extract hardware technical specifications, and store valid results in a
-single database table: `tbmt_hardware`.
+Dự án này xây dựng pipeline tự động chạy hằng ngày để crawl các bản ghi TBMT,
+trích xuất thông số kỹ thuật phần cứng, và lưu kết quả hợp lệ vào một bảng duy nhất:
+`tbmt_hardware`.
 
-## Main Features
+## Tính năng chính
 
-- Playwright-based search crawler (keyword default: `camera`)
-- TBMT duplicate skip by `ma_tbmt` unique key
-- Attachment download and text extraction (PDF, DOC/DOCX, XLS/XLSX, ZIP)
-- Mandatory hardware-only filtering with skip reason codes
-- Product type inference, technical spec cleanup, product matching
-- Safe item-level error handling (single failure does not stop full run)
-- Structured logging and run summary metrics
-- Anti-detection controls (session profile randomization, pacing, block detection)
-- Web UI + REST API for browsing and filtering stored TBMT records
+- Crawl trang tìm kiếm bằng Playwright (từ khóa mặc định: `camera`)
+- Bỏ qua bản ghi TBMT trùng theo khóa duy nhất `ma_tbmt`
+- Tải tệp đính kèm và trích xuất văn bản (PDF, DOC/DOCX, XLS/XLSX, ZIP)
+- Lọc bắt buộc chỉ giữ gói thầu phần cứng, có mã lý do bỏ qua
+- Suy luận `product_type` và làm sạch `technical_spec`
+- Retrieval theo vector theo hướng catalog-first: lấy top-k datasheet phù hợp cho từng thiết bị từ `technical_spec`
+- Gợi ý nhà cung cấp theo loại thiết bị (tối đa 5 nhà cung cấp mỗi loại)
+- Truy vấn datasheet có bổ sung cả `product_type` và supplier hints
+- Trích xuất product profile và index vector vào bảng `product_vector_index`
+- Build catalog datasheet theo `product_type + supplier`, sau đó retrieval theo `technical_spec`
+- Xử lý lỗi theo từng item, lỗi 1 item không làm dừng toàn bộ run
+- Ghi log có cấu trúc và thống kê tổng kết mỗi lần chạy
+- Có cơ chế giảm bị phát hiện bot (ngẫu nhiên profile, pacing, block detection)
+- Web UI + REST API để xem và lọc dữ liệu TBMT đã lưu
 
-## Logging
+## Ghi log
 
-- `TBMT_LOG_FORMAT=auto` (default): pretty log on interactive terminal, JSON when redirected to file.
-- `TBMT_LOG_FORMAT=pretty`: force human-readable terminal format.
-- `TBMT_LOG_FORMAT=json`: force JSON format.
-- `TBMT_LOG_LEVEL=INFO|DEBUG|WARNING|ERROR` controls verbosity.
+- `TBMT_LOG_FORMAT=auto` (mặc định): hiển thị log dễ đọc trên terminal; nếu redirect ra file sẽ dùng JSON.
+- `TBMT_LOG_FORMAT=pretty`: bắt buộc định dạng dễ đọc cho người.
+- `TBMT_LOG_FORMAT=json`: bắt buộc định dạng JSON.
+- `TBMT_LOG_LEVEL=INFO|DEBUG|WARNING|ERROR`: điều chỉnh mức độ chi tiết log.
 
-## Quick Start
+## Tương thích tải tệp
 
-1. Install dependencies:
+- `TBMT_DOWNLOAD_PROXY_BASE_URL` (tùy chọn): cho phép downloader tải tệp thông qua proxy host nội bộ, giữ nguyên path/query.
+- Nếu URL tải tệp có `fileId`, downloader sẽ thử thêm endpoint fallback:
+  `/api/download/file/browser/public?fileId=...` trên cả proxy host và source host.
+- `TBMT_KEEP_DOWNLOADED_FILES=true`: giữ lại tệp đã tải trong `TBMT_DOWNLOAD_DIR` thay vì xóa sau khi trích xuất.
+
+## Tìm kiếm web
+
+- Tìm kiếm web cho product matching dùng DuckDuckGo HTML endpoint.
+- `TBMT_WEB_SEARCH_ENABLED`: công tắc tổng cho web search.
+- `TBMT_WEB_SEARCH_SUPPLIER_DISCOVERY_ENABLED`: bật/tắt web search khi tìm supplier theo `product_type` (mặc định kế thừa `TBMT_WEB_SEARCH_ENABLED`).
+- `TBMT_WEB_SEARCH_DATASHEET_ENABLED`: bật/tắt web search cho tìm datasheet URL (mặc định kế thừa `TBMT_WEB_SEARCH_ENABLED`).
+- `TBMT_WEB_SEARCH_PROVIDERS` giữ lại để tương thích ngược (mặc định: `duckduckgo`).
+- `TBMT_WEB_SEARCH_RESULT_LIMIT` giới hạn số link tối đa mỗi query (mặc định: `10`).
+- Khuyến nghị khi build catalog từ nguồn chính chủ: đặt `TBMT_WEB_SEARCH_SUPPLIER_DISCOVERY_ENABLED=false` để dùng curated supplier list theo `product_type`, giảm chậm và giảm nhiễu.
+
+## Nạp URL (Crawl4AI)
+
+- Catalog crawler ho tro URL seeding de lay danh sach URL tu sitemap/Common Crawl truoc khi crawl UI.
+- Seeding la optional; neu chua cai `crawl4ai` thi he thong se tu dong fallback ve crawl UI hien tai.
+- Cai dat them de bat seeding: `pip install crawl4ai`.
+- Bien cau hinh:
+  - `TBMT_SUPPLIER_SITE_URL_SEEDING_ENABLED` (mac dinh: `true`)
+  - `TBMT_SUPPLIER_SITE_URL_SEEDING_SOURCE` (mac dinh: `sitemap+cc`)
+  - `TBMT_SUPPLIER_SITE_URL_SEEDING_MAX_URLS` (mac dinh: `4000`)
+  - `TBMT_SUPPLIER_SITE_URL_SEEDING_LIVE_CHECK` (mac dinh: `false`)
+  - `TBMT_SUPPLIER_SITE_URL_SEEDING_PATTERN` (mac dinh: `*.pdf`)
+  - `TBMT_SUPPLIER_SITE_SEED_ONLY_MODE` (mac dinh: `true`; `false` de bat crawl Playwright + mo product page fallback)
+  - `TBMT_SUPPLIER_SITE_SEED_CACHE_ENABLED` (mac dinh: `true`)
+  - `TBMT_SUPPLIER_SITE_SEED_CACHE_FILE` (mac dinh: `./tmp/supplier_seed_url_cache.txt`)
+
+## Chỉ mục vector
+
+- `TBMT_VECTOR_INDEX_ENABLED=true|false`: bật/tắt vector index.
+- `TBMT_VECTOR_EMBEDDING_DIMENSIONS`: kích thước hash-embedding (mặc định: `192`).
+- `TBMT_VECTOR_CATALOG_ONLY_MATCHING=true|false`: bỏ qua crawl datasheet theo từng TBMT, chỉ retrieval từ catalog vectors.
+- `TBMT_VECTOR_STRICT_PRODUCT_TYPE_MATCHING=true|false`: khi `true`, retrieval chỉ lấy candidate cùng `product_type`; không fallback sang loại khác nếu scoped result rỗng.
+- `TBMT_VECTOR_RETRIEVAL_TOP_K`: số kết quả datasheet trả về mỗi thiết bị (mặc định: `5`).
+- `TBMT_VECTOR_RETRIEVAL_MIN_SCORE`: ngưỡng điểm retrieval (mặc định: `0.12`).
+- `TBMT_XNK_VECTOR_INDEX_ENABLED=true|false`: bật/tắt index XNK spec vào `product_vector_index`.
+- `TBMT_XNK_SPEC_HINTS_FILE`: đường dẫn file XNK spec JSON (mặc định: `./tmp/xnk_spec_hints.json`).
+- `TBMT_XNK_SPEC_ENRICHMENT_ENABLED=true|false`: bật/tắt append/fallback XNK vào `technical_spec_text` TBMT (mặc định: `false`).
+- Vector được lưu trong bảng `product_vector_index`.
+
+## Bắt đầu nhanh
+
+1. Cài dependencies:
 
 ```bash
 pip install -e ".[dev]"
 playwright install chromium
 ```
 
-2. Configure environment:
+2. Cấu hình môi trường:
 
 ```bash
 cp .env.example .env
 ```
 
-3. Run one pipeline execution:
+3. Chạy pipeline một lần:
 
 ```bash
 python -m src.main
 ```
 
-4. Run API + UI server:
+4. Chạy API + UI server:
 
 ```bash
 python -m src.main --serve
 ```
 
-Then open `http://127.0.0.1:8080`.
+Mở trình duyệt tại: `http://127.0.0.1:8080`.
 
-## Database
+5. Backfill dữ liệu đã có (tính lại `product_type` và `suppliers`):
 
-The app auto-creates the table through SQLAlchemy metadata on startup.
-For production, use the SQL migration in:
+```bash
+python -m src.main --backfill-product-types
+```
+
+6. Build catalog vector datasheet theo `product_type + supplier`:
+
+```bash
+python -m src.main --build-datasheet-catalog
+```
+
+6a. Backfill raw datasheet text cache cho UI spec extraction, tach biet voi retrieval content:
+
+```bash
+.\bidding-env\Scripts\python -m src.main --backfill-datasheet-text-cache
+```
+
+Neu muon chay mot lenh nhung van spawn nhieu batch con song song:
+
+```bash
+.\bidding-env\Scripts\python -m src.main --backfill-datasheet-text-cache-parallel --datasheet-text-cache-batch-count 4 --datasheet-text-cache-parallel-workers 4
+```
+
+- lenh nay se spawn 4 child processes
+- moi child process tu dong nhan `batch_index` rieng
+- moi batch duoc tach `TBMT_DOWNLOAD_DIR` rieng
+- man hinh chi stream cac dong progress/warning/error cua tung batch voi prefix `dtc X/Y`
+- parent process se in them dong tong hop tien do voi prefix `dtc summary`
+  - gom `processed_urls`, `progress_pct`, `urls_per_second`, `eta_minutes`, va `silent_batches`
+- neu khong co progress moi, parent process van in heartbeat tong hop dinh ky de biet job van dang chay
+- log tung batch duoc luu trong `tmp/datasheet_text_cache_parallel_logs`
+
+Neu muon chia nho thanh nhieu dot de tranh run qua dai, co the chay theo batch xac dinh:
+
+```bash
+.\bidding-env\Scripts\python -m src.main --backfill-datasheet-text-cache --datasheet-text-cache-batch-count 10 --datasheet-text-cache-batch-index 1
+.\bidding-env\Scripts\python -m src.main --backfill-datasheet-text-cache --datasheet-text-cache-batch-count 10 --datasheet-text-cache-batch-index 2
+```
+
+- `batch-count`: tong so phan muon chia
+- `batch-index`: phan dang chay, tinh tu `1`
+- log/output se them `selected_urls`, `batch_index`, `batch_count`
+
+6aa. Backfill datasheet metadata tu DB hien co, uu tien enrich tu raw text cache neu da co:
+
+```bash
+.\bidding-env\Scripts\python -m src.main --backfill-datasheet-metadata
+```
+
+6ab. Backfill datasheet structured specs tu raw text cache de UI co the dung spec da parse san:
+
+```bash
+.\bidding-env\Scripts\python -m src.main --backfill-datasheet-structured-specs
+```
+
+6ac. Backfill datasheet normalized specs tu structured specs da luu san:
+
+```bash
+.\bidding-env\Scripts\python -m src.main --backfill-datasheet-normalized-specs
+```
+
+6ad. Backfill TBMT normalized specs tu `technical_spec_text` de vector query va rerank dung field monitor da chuan hoa:
+
+```bash
+.\bidding-env\Scripts\python -m src.main --backfill-tbmt-normalized-specs
+```
+
+6b. Build catalog vector tu Open Icecat:
+
+```bash
+.\bidding-env\Scripts\python -m src.main --build-icecat-catalog \
+  --icecat-username your_icecat_user \
+  --icecat-password your_icecat_password \
+  --icecat-max-workers 8 \
+  --icecat-cache-enabled true \
+  --icecat-cache-dir ./tmp/icecat_cache \
+  --icecat-category-keyword monitor,server,switch
+```
+
+6c. Co the dua cau hinh Open Icecat vao `.env`:
+
+```env
+TBMT_ICECAT_USERNAME=your_icecat_user
+TBMT_ICECAT_PASSWORD=your_icecat_password
+TBMT_ICECAT_LANGUAGE=EN
+TBMT_ICECAT_MAX_PRODUCTS=300
+TBMT_ICECAT_MAX_INDEX_ENTRIES=200000
+TBMT_ICECAT_TIMEOUT_SECONDS=30
+TBMT_ICECAT_MAX_WORKERS=8
+TBMT_ICECAT_CACHE_ENABLED=true
+TBMT_ICECAT_CACHE_DIR=./tmp/icecat_cache
+TBMT_ICECAT_INDEX_CACHE_TTL_SECONDS=86400
+TBMT_ICECAT_CATEGORY_KEYWORD=monitor,server,switch
+TBMT_ICECAT_RAW_INPUT=./tmp/icecat_raw_items.json
+TBMT_ICECAT_RAW_OUTPUT=./tmp/icecat_raw_items.json
+TBMT_ICECAT_CLASSIFIED_INPUT=./tmp/icecat_catalog_items.json
+TBMT_ICECAT_CLASSIFIED_OUTPUT=./tmp/icecat_catalog_items.json
+TBMT_ICECAT_INCREMENTAL_MODE=false
+```
+
+Preset nhanh goi y cho lan build dau:
+
+```env
+TBMT_ICECAT_MAX_PRODUCTS=60
+TBMT_ICECAT_MAX_INDEX_ENTRIES=15000
+TBMT_ICECAT_MAX_WORKERS=12
+TBMT_ICECAT_CATEGORY_KEYWORD=monitor,display,server,switch,camera,nas
+```
+
+Preset coverage goi y de lay nhieu row hon:
+
+```env
+TBMT_ICECAT_MAX_PRODUCTS=150
+TBMT_ICECAT_MAX_INDEX_ENTRIES=60000
+TBMT_ICECAT_TIMEOUT_SECONDS=60
+TBMT_ICECAT_MAX_WORKERS=12
+TBMT_ICECAT_CATEGORY_KEYWORD=monitor,display,server,switch,ethernet,cable,storage,nas,camera,webcam,cctv,surveillance,dome,bullet,ptz
+```
+
+```bash
+.\bidding-env\Scripts\python -m src.main --build-icecat-catalog
+```
+- Khuyen nghi cho Icecat: dung luong tach rieng 3 buoc de de dung giua chung va de doc tien do:
+
+```bash
+.\bidding-env\Scripts\python -m src.main --crawl-icecat-raw
+.\bidding-env\Scripts\python -m src.main --classify-icecat
+.\bidding-env\Scripts\python -m src.main --index-icecat --icecat-incremental
+```
+
+- Luong nay huu ich khi ban muon doi classifier/rule va chi chay lai `classify + index` ma khong can crawl lai.
+- Hoac dung script PowerShell:
+
+```powershell
+.\scripts\run_icecat_stepwise.ps1
+```
+
+- Moi buoc deu co `elapsed_seconds` trong output:
+  - `--crawl-icecat-raw`: thoi gian crawl raw
+  - `--classify-icecat`: thoi gian classify
+  - `--index-icecat`: thoi gian index
+- Khi doc log/index:
+  - `new_items_appended > 0` -> preset dang mo rong that
+  - `new_items_appended = 0` -> dang chu yeu quet lai vung cu
+  - Neu da cham `max_products`, uu tien tang `TBMT_ICECAT_MAX_PRODUCTS` truoc
+- Nen dung `.\bidding-env\Scripts\python` thay vi `python` he thong, vi cac dependency cua project nam trong venv.
+
+Ghi chu:
+- `TBMT_ICECAT_INCREMENTAL_MODE=true` hoac `--icecat-incremental` se giu lai `ICECAT-CATALOG` cu va chi append/update them row.
+- `--icecat-full-rebuild` se xoa `ICECAT-CATALOG` cu roi build lai tu dau.
+
+7. Build catalog trước, sau đó chạy crawl TBMT trong 1 lệnh:
+
+```bash
+python -m src.main --build-catalog-first
+```
+
+8. Tự crawl dữ liệu XNK từ UN Comtrade (cần API key):
+
+```bash
+python -m src.main --crawl-xnk --xnk-year 2023 --xnk-cmd-code AG6 --xnk-api-key your_key_here
+```
+
+9. Crawl XNK và build `technical_spec` gợi ý trong 1 lệnh:
+
+```bash
+python -m src.main --crawl-xnk --build-xnk-spec --xnk-year 2022 --xnk-cmd-code AG6 
+  --xnk-output tmp/xnk_spec_hints.json --xnk-hs6-top-k 5000
+```
+
+9b. Có thể đưa phần lớn tham số XNK vào `.env`, sau đó chạy lệnh ngắn:
+
+```env
+TBMT_XNK_YEAR=2023
+TBMT_XNK_CMD_CODE=AG6
+TBMT_XNK_MAX_RECORDS=500
+TBMT_XNK_MAX_PAGES=1
+TBMT_XNK_OUTPUT=tmp/xnk_spec_hints_from_comtrade.json
+TBMT_XNK_TOP_K=20
+TBMT_XNK_HS6_TOP_K=5000
+TBMT_XNK_INCLUDE_DESC=true
+```
+
+```bash
+python -m src.main --crawl-xnk --build-xnk-spec
+```
+
+10. Trích xuất `technical_spec` từ file XNK có sẵn:
+
+```bash
+python -m src.main --build-xnk-spec \
+  --xnk-input raw/un_comtrade/vietnam_trade_2024.json \
+  --xnk-output tmp/xnk_spec_hints.json
+```
+
+
+Ghi chú:
+- Catalog builder crawl các URL nội bộ trên website nhà cung cấp, sau đó lọc URL datasheet.
+- Catalog builder cố gắng thu thập nhiều datasheet cho mỗi cặp `product_type + supplier`.
+- Trong quá trình lọc URL, các datasheet URL đã có trong DB sẽ được bỏ qua tự động.
+- Open Icecat feed thuong yeu cau Basic Auth; neu thieu `--icecat-username/--icecat-password` (hoac env tuong ung) se de bi HTTP 401.
+- Co the dung `--icecat-index-input`/`TBMT_ICECAT_INDEX_INPUT` neu ban da co san file `files.index.xml.gz` tren may local.
+- Nen bat cache local (`TBMT_ICECAT_CACHE_ENABLED=true`) de tai su dung index va product XML; neu run bi dung giua chung, lan chay sau se nhanh hon ro ret nhờ cache.
+- Build Icecat chay theo che do full-refresh cho `ICECAT-CATALOG` (xoa vectors Icecat cu roi index lai), de dam bao ket qua retrieval dung voi bo rule moi nhat.
+- API key Comtrade có thể truyền bằng `--xnk-api-key` hoặc biến môi trường `TBMT_XNK_COMTRADE_API_KEY`.
+- Mặc định crawler gọi Comtrade với `includeDesc=true` để lấy thêm mô tả HS (`cmdDesc`, `customsDesc`); có thể tắt bằng `--xnk-no-include-desc` hoặc `TBMT_XNK_INCLUDE_DESC=false`.
+- Các cờ XNK chính đều có env tương ứng: `TBMT_XNK_YEAR`, `TBMT_XNK_REPORTER_CODE`, `TBMT_XNK_FLOW_CODE`, `TBMT_XNK_PARTNER_CODE`, `TBMT_XNK_CMD_CODE`, `TBMT_XNK_MAX_RECORDS`, `TBMT_XNK_MAX_PAGES`, `TBMT_XNK_INPUT`, `TBMT_XNK_OUTPUT`, `TBMT_XNK_TOP_K`, `TBMT_XNK_HS6_TOP_K`, `TBMT_XNK_CRAWL_OUTPUT`, `TBMT_XNK_INCLUDE_DESC`.
+- Output `build-xnk-spec` gồm 2 lớp:
+  - `hints`: tổng hợp theo `product_type` (dùng trực tiếp cho pipeline hiện tại).
+  - `hs6_hints`: chi tiết theo mã HS6 để tăng độ phủ và truy vết; tự động bổ sung fallback cho HS6 chưa classify.
+- `--xnk-cmd-code` mặc định `AG6` để lấy dữ liệu HS-level phục vụ build spec (không nên dùng `TOTAL` nếu mục tiêu là tạo spec theo product type).
+- Nếu kết quả crawl trả `count=0`, thử năm sớm hơn (ví dụ `2023`) vì một số reporter chưa publish dữ liệu đầy đủ cho năm mới.
+- Pipeline chính (`python -m src.main`) tự đọc file XNK spec từ `TBMT_XNK_SPEC_HINTS_FILE` (mặc định `./tmp/xnk_spec_hints.json`).
+- Mặc định hệ thống index cả `hints` (theo `product_type`) và `hs6_hints` (theo HS6) vào `product_vector_index` (`TBMT_XNK_VECTOR_INDEX_ENABLED=true`) với URL nội bộ dạng `https://xnk.local/spec/<product-type>` và `https://xnk.local/spec/hs6/<hs6>/<product-type>`.
+- `TBMT_XNK_SPEC_ENRICHMENT_ENABLED` mặc định `false`; chỉ bật nếu bạn muốn append/fallback XNK vào `technical_spec_text` của TBMT.
+- Nguồn XNK dạng tổng hợp vĩ mô (ví dụ World Bank indicator XML) không đủ chi tiết để suy ra spec theo model; nên dùng dữ liệu có HS code/mô tả hàng (ví dụ Comtrade dataset).
+- Để tăng độ phủ, tăng các biến:
+  - `TBMT_SUPPLIER_SITE_MAX_CRAWL_PAGES`
+  - `TBMT_CATALOG_MAX_DATASHEETS_PER_PAIR`
+  - `TBMT_CATALOG_WEB_SEARCH_RESULT_LIMIT`
+  - `TBMT_CATALOG_SUPPLIER_SITE_MAX_RESULT_LINKS`
+
+Preset cấu hình gợi ý:
+- Debug nhanh (ưu tiên tốc độ):
+  - `TBMT_TIMEOUT_MS=3000`
+  - `TBMT_SUPPLIER_SITE_MAX_CRAWL_PAGES=10`
+  - `TBMT_CATALOG_MAX_DATASHEETS_PER_PAIR=5`
+  - `TBMT_CATALOG_SUPPLIER_SITE_MAX_RESULT_LINKS=10`
+- Crawl nhiều datasheet (ưu tiên độ phủ):
+  - `TBMT_TIMEOUT_MS=15000`
+  - `TBMT_SUPPLIER_SITE_MAX_CRAWL_PAGES=300`
+  - `TBMT_CATALOG_MAX_DATASHEETS_PER_PAIR=20`
+  - `TBMT_CATALOG_SUPPLIER_SITE_MAX_RESULT_LINKS=40`
+
+## Cơ sở dữ liệu
+
+Ứng dụng tự động tạo bảng bằng SQLAlchemy metadata khi khởi động.
+Môi trường production nên dùng file migration:
 
 - `src/db/migrations/001_create_tbmt_hardware.sql`
 
-## Scheduler (Cron)
+## API tìm datasheet
 
-See:
+- Endpoint: `GET /datasheet/search`
+- Query params:
+  - `technical_spec` (bắt buộc)
+  - `product_type` (tùy chọn)
+  - `supplier` (tùy chọn)
+  - `top_k` (tùy chọn, mặc định `5`, tối đa `20`)
+  - `min_score` (tùy chọn, mặc định lấy từ `TBMT_VECTOR_RETRIEVAL_MIN_SCORE`)
+- Mỗi item trả về có thêm:
+  - `source` (`datasheet` hoặc `xnk`)
+  - `retrieval_spec_text` (đoạn spec được retrieval từ vector content)
+
+Ví dụ:
+
+```bash
+curl "http://127.0.0.1:8080/datasheet/search?technical_spec=4mp%20poe%20camera&product_type=Camera&top_k=5"
+```
+
+## Lập lịch (Cron)
+
+Xem tại:
 
 - `src/scheduler/cron.md`
 
-## Project Report
+## Báo cáo dự án
 
-Development report is written to:
+Tài liệu báo cáo được lưu trong:
 
 - `docs/report`
-# bidding

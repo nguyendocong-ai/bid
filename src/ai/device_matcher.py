@@ -106,10 +106,12 @@ HIERARCHICAL_MEASUREMENT_PREFIXES = {
     "kv",
     "a",
     "ma",
+    "kg",
     "mm",
     "cm",
     "m",
     "inch",
+    "inches",
     "in",
     "lux",
     "fps",
@@ -125,6 +127,32 @@ HIERARCHICAL_MEASUREMENT_PREFIXES = {
     "seconds",
     "ms",
 }
+ITEM_LABEL_CONTINUATION_PREFIXES = (
+    "ho tro",
+    "bao hanh",
+    "bao dam chat luong",
+    "dong dinh muc",
+    "mau ",
+)
+ITEM_LABEL_SUSPICIOUS_FIRST_TOKENS = {
+    *HIERARCHICAL_MEASUREMENT_PREFIXES,
+    "usb",
+    "sata",
+    "nvme",
+    "pcie",
+    "pciex",
+    "ddr3",
+    "ddr4",
+    "ddr5",
+    "hdmi",
+    "vga",
+    "rj45",
+}
+NON_TECHNICAL_LABEL_BREAK_MARKERS: tuple[str, ...] = (
+    "dong dinh muc",
+    "bao dam chat luong",
+    "bang sat",
+)
 NON_DEVICE_SERVICE_TERMS = (
     "nhan cong",
     "thuc hien lap dat",
@@ -501,6 +529,18 @@ class DeviceMatch:
     datasheet_url: str | None
 
 
+@dataclass(frozen=True)
+class RowCandidate:
+    # Ứng viên dòng mở block mới trước khi qua bước scoring/quyết định.
+    index: int
+    label: str
+    raw_line: str
+    kind: str
+    explicit_index: bool
+    score: int = 0
+    reasons: tuple[str, ...] = ()
+
+
 class TbmtDeviceMatcher:
     """Tách từng block thiết bị từ technical spec rồi ghép sang datasheet/product phù hợp."""
 
@@ -592,31 +632,26 @@ class TbmtDeviceMatcher:
             current_label = ""
             current_lines = []
 
-        for line in lines:
+        for position, line in enumerate(lines):
+            next_line = lines[position + 1] if position + 1 < len(lines) else ""
             if self._is_section_heading_line(line):
                 flush_current()
                 continue
 
-            parsed = self._parse_item_row(
+            candidate = self._parse_item_row_candidate(
                 line,
                 next_implicit_index=1 if current_index is None else current_index + 1,
             )
-            if parsed is not None and current_index is None and parsed[0] > 20:
-                parsed = None
-            if parsed is not None and current_index is not None:
-                parsed_index = parsed[0]
-                # Bỏ các dòng spec số tình cờ giống header item nếu index nhảy quá xa.
-                if parsed_index <= current_index:
-                    parsed = None
-                elif parsed_index > current_index + 3 and not self._should_accept_large_index_gap(
-                    current_index=current_index,
-                    next_index=parsed_index,
-                    label=parsed[1],
-                ):
-                    parsed = None
-            if parsed is not None:
+            should_start = self._should_start_new_block(
+                candidate=candidate,
+                current_index=current_index,
+                current_lines=current_lines,
+                next_line=next_line,
+            )
+            if candidate is not None and should_start:
                 flush_current()
-                current_index, current_label = parsed
+                current_index = candidate.index
+                current_label = candidate.label
                 current_lines = [self._normalize_block_header_line(line=line, parsed_label=current_label)]
                 continue
             if current_lines:
@@ -658,6 +693,135 @@ class TbmtDeviceMatcher:
                 ),
             )
         ]
+
+    def _should_start_new_block(
+        self,
+        *,
+        candidate: RowCandidate | None,
+        current_index: int | None,
+        current_lines: list[str],
+        next_line: str,
+    ) -> bool:
+        if candidate is None:
+            return False
+        scored = self._score_row_candidate(
+            candidate=candidate,
+            current_index=current_index,
+            current_lines=current_lines,
+            next_line=next_line,
+        )
+        return scored.score > 0
+
+    def _score_row_candidate(
+        self,
+        *,
+        candidate: RowCandidate,
+        current_index: int | None,
+        current_lines: list[str],
+        next_line: str,
+    ) -> RowCandidate:
+        score = 0
+        reasons: list[str] = []
+        normalized_label = self._normalize_text(candidate.label)
+        normalized_next_line = self._normalize_text(next_line)
+
+        if candidate.explicit_index:
+            score += 2
+            reasons.append("explicit_index")
+        else:
+            score += 1
+            reasons.append("implicit_index")
+
+        if current_index is None:
+            if candidate.index <= 20:
+                score += 1
+                reasons.append("initial_index_in_range")
+            else:
+                score -= 3
+                reasons.append("initial_index_too_large")
+        else:
+            if candidate.index <= current_index:
+                score -= 6
+                reasons.append("non_increasing_index")
+            elif candidate.index == current_index + 1:
+                score += 2
+                reasons.append("sequential_index")
+            elif candidate.index <= current_index + 3:
+                score += 1
+                reasons.append("small_index_gap")
+            elif self._should_accept_large_index_gap(
+                current_index=current_index,
+                next_index=candidate.index,
+                label=candidate.label,
+            ):
+                score += 1
+                reasons.append("accepted_large_gap")
+            else:
+                score -= 3
+                reasons.append("rejected_large_gap")
+            if candidate.index > current_index + 3 and len(candidate.label.split()) <= 4:
+                score -= 2
+                reasons.append("short_large_gap_candidate")
+
+        if self._is_probable_item_label(max(1, candidate.index), candidate.label):
+            score += 2
+            reasons.append("probable_item_label")
+        else:
+            score -= 3
+            reasons.append("improbable_item_label")
+
+        if self._looks_like_spec_continuation_label(candidate.label):
+            score -= 4
+            reasons.append("spec_continuation_label")
+
+        if candidate.kind in {"hierarchical", "pipe_hierarchical"}:
+            score -= 1
+            reasons.append("hierarchical_penalty")
+
+        if normalized_label.startswith(ITEM_LABEL_CONTINUATION_PREFIXES):
+            score -= 4
+            reasons.append("continuation_prefix")
+
+        if normalized_next_line and self._is_device_block_resume_line(normalized_next_line):
+            score += 1
+            reasons.append("next_line_looks_like_spec")
+
+        if normalized_next_line and self._is_section_heading_line(next_line):
+            score -= 1
+            reasons.append("next_line_section_heading")
+
+        if current_lines and len(current_lines) == 1 and self._looks_like_duplicate_wrapped_item_label(
+            current_lines=current_lines,
+            continuation=candidate.raw_line,
+        ):
+            score -= 3
+            reasons.append("duplicate_wrapped_label")
+
+        return RowCandidate(
+            index=candidate.index,
+            label=candidate.label,
+            raw_line=candidate.raw_line,
+            kind=candidate.kind,
+            explicit_index=candidate.explicit_index,
+            score=score,
+            reasons=tuple(reasons),
+        )
+
+    @staticmethod
+    def _looks_like_spec_continuation_label(label: str) -> bool:
+        normalized = TbmtDeviceMatcher._normalize_text(label)
+        if not normalized:
+            return False
+        if normalized.startswith(ITEM_LABEL_CONTINUATION_PREFIXES):
+            return True
+        if normalized.startswith("cong "):
+            return any(
+                term in normalized
+                for term in ("poe", "rj45", "lan", "toc do", "gigabit", "10/100", "1000")
+            )
+        if normalized.startswith(("port ", "ports ", "usb ", "hdmi ", "vga ", "rj45 ", "sata ")):
+            return True
+        return False
 
     @staticmethod
     def format_matched_product_names(device_matches: list[DeviceMatch]) -> str | None:
@@ -859,6 +1023,8 @@ class TbmtDeviceMatcher:
             for match in INLINE_HIERARCHICAL_ITEM_MARKER_PATTERN.finditer(line):
                 marker = (match.group(1) or "").strip()
                 tail = line[match.end() :]
+                if TbmtDeviceMatcher._looks_like_inline_measurement_marker(marker, tail):
+                    continue
                 if not TbmtDeviceMatcher._is_probable_hierarchical_item_label(marker, tail):
                     continue
                 split_points.append(match.start(1))
@@ -874,6 +1040,23 @@ class TbmtDeviceMatcher:
                 if chunk:
                     output.append(chunk)
         return output
+
+    @staticmethod
+    def _looks_like_inline_measurement_marker(marker: str, tail: str) -> bool:
+        normalized_tail = TbmtDeviceMatcher._normalize_text(tail)
+        if not normalized_tail:
+            return False
+        first_token = normalized_tail.split()[0]
+        if first_token in HIERARCHICAL_MEASUREMENT_PREFIXES:
+            return True
+        marker_parts = [part for part in str(marker or "").split(".") if part]
+        if len(marker_parts) != 2:
+            return False
+        try:
+            leading_value = int(marker_parts[0])
+        except ValueError:
+            return False
+        return leading_value >= 20 and first_token in {"inch", "inches", "hz", "ghz", "mhz", "kg", "mm", "cm"}
 
     @staticmethod
     def _merge_standalone_hierarchical_item_markers(lines: list[str]) -> list[str]:
@@ -932,6 +1115,7 @@ class TbmtDeviceMatcher:
 
         original_words = cleaned.split()
         normalized_words = TbmtDeviceMatcher._normalize_text(cleaned).split()
+        normalized_tokens = [re.sub(r"[^a-z0-9]+", "", token) for token in normalized_words]
         quantity_start_index = TbmtDeviceMatcher._find_quantity_start_word_index(normalized_words)
         if (
             quantity_start_index is not None
@@ -942,14 +1126,27 @@ class TbmtDeviceMatcher:
             if candidate:
                 return candidate
 
-        if original_words and normalized_words and len(original_words) == len(normalized_words):
+        if original_words and normalized_tokens and len(original_words) == len(normalized_tokens):
+            for marker in NON_TECHNICAL_LABEL_BREAK_MARKERS:
+                marker_words = marker.split()
+                marker_len = len(marker_words)
+                if marker_len <= 0 or marker_len >= len(normalized_tokens):
+                    continue
+                for start_index in range(1, len(normalized_tokens) - marker_len + 1):
+                    if normalized_tokens[start_index : start_index + marker_len] != marker_words:
+                        continue
+                    candidate = " ".join(original_words[:start_index]).strip(" -,:;")
+                    if candidate:
+                        return candidate
+
+        if original_words and normalized_tokens and len(original_words) == len(normalized_tokens):
             for marker in LABEL_FIELD_START_MARKERS:
                 marker_words = marker.split()
                 marker_len = len(marker_words)
-                if marker_len <= 0 or marker_len >= len(normalized_words):
+                if marker_len <= 0 or marker_len >= len(normalized_tokens):
                     continue
-                for start_index in range(1, len(normalized_words) - marker_len + 1):
-                    if normalized_words[start_index : start_index + marker_len] != marker_words:
+                for start_index in range(1, len(normalized_tokens) - marker_len + 1):
+                    if normalized_tokens[start_index : start_index + marker_len] != marker_words:
                         continue
                     tail = " ".join(original_words[start_index:])
                     if not LABEL_TECHNICAL_SIGNAL_PATTERN.search(tail):
@@ -1003,8 +1200,8 @@ class TbmtDeviceMatcher:
         return candidate or cleaned
 
     @staticmethod
-    def _parse_item_row(line: str, *, next_implicit_index: int | None = None) -> tuple[int, str] | None:
-        # Parse cả dạng bảng, dạng text thường và dạng dấu cộng để nhận item label/index.
+    def _parse_item_row_candidate(line: str, *, next_implicit_index: int | None = None) -> RowCandidate | None:
+        # Parse thô một dòng có khả năng mở block item, chưa quyết định split ngay.
         pipe_match = ITEM_ROW_PIPE_PATTERN.match(line or "")
         if pipe_match is not None:
             marker = (pipe_match.group(1) or "").strip()
@@ -1016,27 +1213,75 @@ class TbmtDeviceMatcher:
                 if TbmtDeviceMatcher._is_probable_hierarchical_item_label(marker, label):
                     compact_label = TbmtDeviceMatcher._compact_item_label(label)
                     if next_implicit_index is not None:
-                        return next_implicit_index, compact_label
-                    return int(marker.split(".", 1)[0]), compact_label
+                        return RowCandidate(
+                            index=next_implicit_index,
+                            label=compact_label,
+                            raw_line=str(line or "").strip(),
+                            kind="pipe_hierarchical",
+                            explicit_index=False,
+                        )
+                    return RowCandidate(
+                        index=int(marker.split(".", 1)[0]),
+                        label=compact_label,
+                        raw_line=str(line or "").strip(),
+                        kind="pipe_hierarchical",
+                        explicit_index=True,
+                    )
                 combined_label = TbmtDeviceMatcher._combine_pipe_row_label(raw_label, spec_hint)
                 if combined_label and TbmtDeviceMatcher._is_probable_hierarchical_item_label(marker, combined_label):
                     compact_label = TbmtDeviceMatcher._compact_item_label(combined_label)
                     if next_implicit_index is not None:
-                        return next_implicit_index, compact_label
-                    return int(marker.split(".", 1)[0]), compact_label
+                        return RowCandidate(
+                            index=next_implicit_index,
+                            label=compact_label,
+                            raw_line=str(line or "").strip(),
+                            kind="pipe_hierarchical",
+                            explicit_index=False,
+                        )
+                    return RowCandidate(
+                        index=int(marker.split(".", 1)[0]),
+                        label=compact_label,
+                        raw_line=str(line or "").strip(),
+                        kind="pipe_hierarchical",
+                        explicit_index=True,
+                    )
                 return None
             index = int(marker)
             if TbmtDeviceMatcher._is_probable_item_label(index, label):
                 compacted = TbmtDeviceMatcher._compact_item_label(label)
                 if TbmtDeviceMatcher._should_compact_plain_item_label(label):
-                    return index, compacted
-                return index, label
+                    return RowCandidate(
+                        index=index,
+                        label=compacted,
+                        raw_line=str(line or "").strip(),
+                        kind="pipe",
+                        explicit_index=True,
+                    )
+                return RowCandidate(
+                    index=index,
+                    label=label,
+                    raw_line=str(line or "").strip(),
+                    kind="pipe",
+                    explicit_index=True,
+                )
             combined_label = TbmtDeviceMatcher._combine_pipe_row_label(raw_label, spec_hint)
             if combined_label and TbmtDeviceMatcher._is_probable_item_label(index, combined_label):
                 compacted = TbmtDeviceMatcher._compact_item_label(combined_label)
                 if TbmtDeviceMatcher._should_compact_plain_item_label(combined_label):
-                    return index, compacted
-                return index, combined_label
+                    return RowCandidate(
+                        index=index,
+                        label=compacted,
+                        raw_line=str(line or "").strip(),
+                        kind="pipe",
+                        explicit_index=True,
+                    )
+                return RowCandidate(
+                    index=index,
+                    label=combined_label,
+                    raw_line=str(line or "").strip(),
+                    kind="pipe",
+                    explicit_index=True,
+                )
             return None
 
         hierarchical_match = HIERARCHICAL_ITEM_ROW_PATTERN.match(line or "")
@@ -1046,8 +1291,20 @@ class TbmtDeviceMatcher:
             if TbmtDeviceMatcher._is_probable_hierarchical_item_label(marker, label):
                 compact_label = TbmtDeviceMatcher._compact_item_label(label)
                 if next_implicit_index is not None:
-                    return next_implicit_index, compact_label
-                return int(marker.split(".", 1)[0]), compact_label
+                    return RowCandidate(
+                        index=next_implicit_index,
+                        label=compact_label,
+                        raw_line=str(line or "").strip(),
+                        kind="hierarchical",
+                        explicit_index=False,
+                    )
+                return RowCandidate(
+                    index=int(marker.split(".", 1)[0]),
+                    label=compact_label,
+                    raw_line=str(line or "").strip(),
+                    kind="hierarchical",
+                    explicit_index=True,
+                )
 
         text_match = ITEM_ROW_TEXT_PATTERN.match(line or "")
         if text_match is not None:
@@ -1056,8 +1313,20 @@ class TbmtDeviceMatcher:
             if TbmtDeviceMatcher._is_probable_item_label(index, label):
                 compacted = TbmtDeviceMatcher._compact_item_label(label)
                 if TbmtDeviceMatcher._should_compact_plain_item_label(label):
-                    return index, compacted
-                return index, label
+                    return RowCandidate(
+                        index=index,
+                        label=compacted,
+                        raw_line=str(line or "").strip(),
+                        kind="text",
+                        explicit_index=True,
+                    )
+                return RowCandidate(
+                    index=index,
+                    label=label,
+                    raw_line=str(line or "").strip(),
+                    kind="text",
+                    explicit_index=True,
+                )
 
         if next_implicit_index is None:
             return None
@@ -1068,13 +1337,31 @@ class TbmtDeviceMatcher:
         label = re.sub(r"\s+", " ", plus_match.group(1)).strip()
         if not TbmtDeviceMatcher._is_probable_plus_item_label(label):
             return None
-        return next_implicit_index, label
+        return RowCandidate(
+            index=next_implicit_index,
+            label=label,
+            raw_line=str(line or "").strip(),
+            kind="plus",
+            explicit_index=False,
+        )
+
+    @staticmethod
+    def _parse_item_row(line: str, *, next_implicit_index: int | None = None) -> tuple[int, str] | None:
+        candidate = TbmtDeviceMatcher._parse_item_row_candidate(
+            line,
+            next_implicit_index=next_implicit_index,
+        )
+        if candidate is None:
+            return None
+        return candidate.index, candidate.label
 
     @staticmethod
     def _is_probable_hierarchical_item_label(marker: str, label: str) -> bool:
         # Chỉ nhận marker phân cấp khi label đủ giống một item thiết bị thực sự.
         marker_parts = [part for part in (marker or "").split(".") if part]
         if len(marker_parts) < 2:
+            return False
+        if len(marker_parts) > 2:
             return False
         try:
             numeric_parts = [int(part) for part in marker_parts]
@@ -1093,6 +1380,8 @@ class TbmtDeviceMatcher:
 
         normalized = TbmtDeviceMatcher._normalize_text(cleaned)
         if not normalized:
+            return False
+        if normalized.startswith(ITEM_LABEL_CONTINUATION_PREFIXES):
             return False
         first_token = re.sub(r"[^a-z0-9]+", "", normalized.split()[0])
         if not first_token:
@@ -1124,12 +1413,25 @@ class TbmtDeviceMatcher:
         cleaned = re.sub(r"\s+", " ", label or "").strip(" -:+*")
         if not cleaned or len(cleaned) < 3:
             return False
+        if cleaned[0] in ".,;/)]":
+            return False
         normalized = TbmtDeviceMatcher._normalize_text(cleaned)
+        if normalized.startswith(ITEM_LABEL_CONTINUATION_PREFIXES):
+            return False
         if NON_ITEM_LABEL_PATTERN.search(normalized):
             return False
         if normalized in GENERIC_ITEM_SECTION_LABELS:
             return False
         if not re.search(r"[A-Za-zÀ-ỹà-ỹ]", cleaned):
+            return False
+        first_token = re.sub(r"[^a-z0-9]+", "", normalized.split()[0]) if normalized.split() else ""
+        if not first_token:
+            return False
+        if first_token in ITEM_LABEL_SUSPICIOUS_FIRST_TOKENS:
+            return False
+        if re.fullmatch(r"gen\d+", first_token):
+            return False
+        if re.fullmatch(r"\d+(?:[.,]\d+)?", first_token):
             return False
         return True
 
@@ -1223,6 +1525,8 @@ class TbmtDeviceMatcher:
         if "stt" in normalized or "danh muc hang hoa thiet bi" in normalized:
             return True
         if LABEL_FIELD_START_PATTERN.search(normalized):
+            return True
+        if any(marker in normalized for marker in NON_TECHNICAL_LABEL_BREAK_MARKERS):
             return True
         return False
 

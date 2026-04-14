@@ -7,18 +7,43 @@ from typing import Any, Sequence
 
 from src.ai.device_matcher import DeviceMatch, TbmtDeviceMatcher
 from src.db.repository import ProductVectorMatch
+from src.services.datasheet_match_fallbacks import (
+    collect_compatible_vector_matches,
+)
+from src.services.datasheet_match_policy import (
+    dedupe_ranked_matches,
+    filter_disabled_sources,
+    rerank_matches_by_datasheet_relevance,
+    select_pre_rerank_candidates,
+)
+from src.services.datasheet_relevance import score_datasheet_relevance
+from src.services.datasheet_schema_alignment import score_normalized_schema_alignment
+from src.services.retrieval_domain_context import (
+    CABLE_FIBER_TERMS,
+    cable_block_prefers_electrical_cable,
+    cable_block_prefers_connector,
+    cable_block_prefers_networking_cable,
+    extract_cable_fiber_alias_groups,
+    extract_fiber_core_count,
+    extract_max_display_inches,
+    infer_target_type_from_block_context,
+)
+from src.services.retrieval_runtime import build_pipeline_retrieval_runtime
+from src.services.datasheet_url_utils import (
+    format_ranked_datasheet_urls,
+    normalize_datasheet_url,
+    normalize_match_text,
+    score_datasheet_url_quality,
+)
 from src.services.tbmt_normalized_specs import (
     build_normalized_tbmt_query_text,
     extract_normalized_tbmt_specs,
 )
-
-
-def _pipeline_cls():
-    # Tránh import vòng lặp bằng cách nạp pipeline theo kiểu lazy.
-    from src.services.pipeline import TbmtPipeline
-
-    return TbmtPipeline
-
+from src.services.vector_query_builder import (
+    build_vector_query_aliases,
+    build_vector_query_text,
+)
+from src.services.datasheet_evidence import build_datasheet_relevance_corpus
 
 @dataclass(frozen=True)
 class DatasheetRetrievalResult:
@@ -69,7 +94,7 @@ class DatasheetRetrievalService:
         matched = display_matches[0] if display_matches else None
         quality_min_score = float(getattr(self._settings, "vector_url_quality_min_score", 0.35))
         quality_weight = float(getattr(self._settings, "vector_url_quality_weight", 0.35))
-        ranked_urls = _pipeline_cls()._format_ranked_datasheet_urls(
+        ranked_urls = format_ranked_datasheet_urls(
             matches=display_matches,
             product_type=product_type,
             min_quality_score=quality_min_score,
@@ -129,11 +154,38 @@ class DatasheetRetrievalService:
             technical_spec_text=technical_spec,
             normalized_specs=normalized_spec_items,
         )
-        query_text = _pipeline_cls().build_vector_query_text(
+        query_text = build_vector_query_text(
             block_label=block_label or technical_spec,
             block_text=block_text or technical_spec,
             product_type=effective_product_type,
-            normalized_specs=normalized_spec_items,
+            normalized_query_text=build_normalized_tbmt_query_text(
+                technical_spec_text="",
+                normalized_specs=normalized_spec_items,
+            ),
+            aliases=build_vector_query_aliases(
+                product_type=effective_product_type,
+                block_label=block_label or technical_spec,
+                block_text=block_text or technical_spec,
+                normalize_text_fn=normalize_match_text,
+                extract_max_display_inches_fn=lambda text: extract_max_display_inches(
+                    text,
+                    normalize_text_fn=normalize_match_text,
+                ),
+                cable_block_prefers_connector_fn=cable_block_prefers_connector,
+                cable_block_prefers_electrical_cable_fn=cable_block_prefers_electrical_cable,
+                cable_block_prefers_networking_cable_fn=cable_block_prefers_networking_cable,
+                extract_cable_fiber_alias_groups_fn=lambda text: extract_cable_fiber_alias_groups(
+                    text,
+                    normalize_text_fn=normalize_match_text,
+                ),
+                extract_fiber_core_count_fn=lambda text: extract_fiber_core_count(
+                    text,
+                    normalize_text_fn=normalize_match_text,
+                ),
+                infer_target_type_from_block_context_fn=infer_target_type_from_block_context,
+                cable_fiber_terms=CABLE_FIBER_TERMS,
+            ),
+            normalize_text_fn=normalize_match_text,
         )
         query_embedding = self._vector_indexer.embed_text(query_text)
         matches = self._collect_ranked_matches(
@@ -174,7 +226,7 @@ class DatasheetRetrievalService:
     ) -> list[ProductVectorMatch]:
         # Có supplier thì search hẹp hơn, không có thì dùng luồng compatible
         # match rộng hơn của pipeline.
-        pipeline = _pipeline_cls()
+        runtime = build_pipeline_retrieval_runtime()
         xnk_retrieval_enabled = bool(getattr(self._settings, "xnk_retrieval_enabled", True))
         strict_product_type_matching = bool(getattr(self._settings, "vector_strict_product_type_matching", True))
         effective_top_k = max(1, int(top_k))
@@ -189,25 +241,34 @@ class DatasheetRetrievalService:
                     top_k=search_top_k,
                 )
             )
-            matches = pipeline._filter_incompatible_matches(
+            matches = runtime.filter_incompatible_matches_fn(
                 matches=matches,
                 block_label=block_label,
                 block_text=block_text,
                 product_type=effective_product_type,
             )
-            matches = pipeline._filter_disabled_sources(
+            matches = filter_disabled_sources(
                 matches=matches,
                 xnk_retrieval_enabled=xnk_retrieval_enabled,
+                is_xnk_spec_url_fn=runtime.is_xnk_spec_url_fn,
             )
-            matches = pipeline._dedupe_ranked_matches(matches)
-            matches = pipeline._select_pre_rerank_candidates(
+            matches = dedupe_ranked_matches(
+                matches,
+                normalize_match_text_fn=normalize_match_text,
+                normalize_datasheet_url_fn=normalize_datasheet_url,
+            )
+            matches = select_pre_rerank_candidates(
                 matches=matches,
                 technical_spec_text=effective_technical_spec,
                 product_type=effective_product_type,
                 limit=max(effective_top_k, 8),
+                normalize_match_text_fn=normalize_match_text,
+                within_type_score_fn=runtime.within_type_score_fn,
+                camera_subtype_score_fn=runtime.camera_subtype_score_fn,
+                url_quality_fn=score_datasheet_url_quality,
             )
         else:
-            matches = pipeline._collect_compatible_vector_matches(
+            matches = collect_compatible_vector_matches(
                 repository=self._repository,
                 query_embedding=query_embedding,
                 product_type=effective_product_type,
@@ -217,24 +278,49 @@ class DatasheetRetrievalService:
                 top_k=effective_top_k,
                 xnk_retrieval_enabled=xnk_retrieval_enabled,
                 strict_product_type_matching=strict_product_type_matching,
+                normalize_text_fn=normalize_match_text,
+                candidate_pool_sizes_fn=runtime.candidate_pool_sizes_fn,
+                estimate_rerank_candidate_target_fn=runtime.estimate_rerank_candidate_target_fn,
+                estimate_scoped_candidate_pool_limit_fn=runtime.estimate_scoped_candidate_pool_limit_fn,
+                should_keep_expanding_scoped_monitor_pool_fn=runtime.should_keep_expanding_scoped_monitor_pool_fn,
+                should_force_keyword_fallback_for_large_monitor_fn=runtime.should_force_keyword_fallback_for_large_monitor_fn,
+                collect_keyword_fallback_matches_fn=runtime.collect_keyword_fallback_matches_fn,
+                collect_server_workstation_fallback_matches_fn=runtime.collect_server_workstation_fallback_matches_fn,
+                filter_incompatible_matches_fn=runtime.filter_incompatible_matches_fn,
+                filter_disabled_sources_fn=runtime.filter_disabled_sources_fn,
+                dedupe_ranked_matches_fn=runtime.dedupe_ranked_matches_fn,
+                select_pre_rerank_candidates_fn=runtime.select_pre_rerank_candidates_fn,
             )
 
-        matches = pipeline._rerank_matches_by_datasheet_relevance(
+        matches = rerank_matches_by_datasheet_relevance(
             repository=self._repository,
             technical_spec_text=effective_technical_spec,
             product_type=effective_product_type,
             matches=matches,
             normalized_specs=list(normalized_specs),
+            normalize_datasheet_url_fn=normalize_datasheet_url,
+            build_relevance_corpus_fn=build_datasheet_relevance_corpus,
+            within_type_score_fn=runtime.within_type_score_fn,
+            camera_subtype_score_fn=runtime.camera_subtype_score_fn,
+            schema_alignment_fn=lambda **kwargs: score_normalized_schema_alignment(
+                normalize_text_fn=normalize_match_text,
+                **kwargs,
+            ),
+            relevance_score_fn=score_datasheet_relevance,
+            url_quality_fn=score_datasheet_url_quality,
         )
-        return pipeline._dedupe_ranked_matches(matches)[:effective_top_k]
+        return dedupe_ranked_matches(
+            matches,
+            normalize_match_text_fn=normalize_match_text,
+            normalize_datasheet_url_fn=normalize_datasheet_url,
+        )[:effective_top_k]
 
     def _load_supporting_maps(self, matches: Sequence[ProductVectorMatch]) -> dict[str, dict[str, Any]]:
         # Lấy thêm content/raw/spec maps cho các URL đã được match.
-        pipeline = _pipeline_cls()
         urls = []
         seen: set[str] = set()
         for match in matches:
-            normalized = pipeline._normalize_datasheet_url(match.datasheet_url)
+            normalized = normalize_datasheet_url(match.datasheet_url)
             if not normalized or normalized in seen:
                 continue
             seen.add(normalized)

@@ -1,9 +1,13 @@
 from __future__ import annotations
 
+import time
+
 from sqlalchemy import create_engine, event, inspect, text
 from sqlalchemy.orm import Session, sessionmaker
 
 from src.db.models import Base
+
+_TBMT_HARDWARE_REQUIRED_COLUMNS = frozenset({"suppliers", "raw_extracted_text", "spec_extractor_version"})
 
 
 def build_engine(database_url: str):
@@ -39,6 +43,62 @@ def build_session_factory(engine) -> sessionmaker[Session]:
 def init_db(engine) -> None:
     Base.metadata.create_all(bind=engine)
     _ensure_tbmt_hardware_columns(engine)
+
+
+def init_db_for_web_server(engine) -> dict[str, object]:
+    # Fast path cho web server: với SQLite đã có đủ schema thì tránh gọi create_all()
+    # ở mỗi lần boot để giảm startup latency.
+    started_at = time.perf_counter()
+    schema_metrics: dict[str, object] = {
+        "database_kind": engine.dialect.name,
+        "fast_path": False,
+        "schema_check_seconds": 0.0,
+        "bootstrap_seconds": 0.0,
+        "required_table_count": len(Base.metadata.tables),
+        "existing_table_count": 0,
+        "missing_table_count": 0,
+        "missing_legacy_column_count": 0,
+    }
+
+    if engine.dialect.name == "sqlite":
+        schema_started_at = time.perf_counter()
+        schema_state = _inspect_sqlite_web_schema(engine)
+        schema_metrics.update(schema_state)
+        schema_metrics["schema_check_seconds"] = round(time.perf_counter() - schema_started_at, 4)
+        if bool(schema_state.get("is_ready")):
+            schema_metrics["fast_path"] = True
+            schema_metrics["init_db_seconds"] = round(time.perf_counter() - started_at, 4)
+            schema_metrics.pop("is_ready", None)
+            return schema_metrics
+
+    bootstrap_started_at = time.perf_counter()
+    init_db(engine)
+    schema_metrics["bootstrap_seconds"] = round(time.perf_counter() - bootstrap_started_at, 4)
+    schema_metrics["init_db_seconds"] = round(time.perf_counter() - started_at, 4)
+    schema_metrics.pop("is_ready", None)
+    return schema_metrics
+
+
+def _inspect_sqlite_web_schema(engine) -> dict[str, object]:
+    inspector = inspect(engine)
+    existing_tables = set(inspector.get_table_names())
+    required_tables = set(Base.metadata.tables.keys())
+    missing_tables = sorted(required_tables - existing_tables)
+
+    existing_columns: set[str] = set()
+    missing_columns: list[str] = sorted(_TBMT_HARDWARE_REQUIRED_COLUMNS)
+    if "tbmt_hardware" in existing_tables:
+        existing_columns = {column["name"] for column in inspector.get_columns("tbmt_hardware")}
+        missing_columns = sorted(_TBMT_HARDWARE_REQUIRED_COLUMNS - existing_columns)
+
+    return {
+        "is_ready": not missing_tables and not missing_columns,
+        "existing_table_count": len(existing_tables),
+        "missing_table_count": len(missing_tables),
+        "missing_tables": missing_tables,
+        "missing_legacy_column_count": len(missing_columns),
+        "missing_legacy_columns": missing_columns,
+    }
 
 
 def _ensure_tbmt_hardware_columns(engine) -> None:

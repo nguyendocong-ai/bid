@@ -2,63 +2,59 @@ from __future__ import annotations
 
 import argparse
 import asyncio
-import hashlib
 import json
 import os
-import re
-import subprocess
 import sys
-import threading
-import time
-import urllib.request
-from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
-from pathlib import Path
-from urllib.parse import urlparse
 
-from src.use_cases.icecat_workflows import (
-    _classify_icecat_catalog_items,
-    _crawl_icecat_raw_items,
-    _index_icecat_catalog_items,
-    _load_icecat_items_for_index,
-)
-from src.use_cases.workflows import (
-    _append_url_cache_file,
-    _env_bool,
-    _env_int,
-    _env_optional_str,
-    _env_str,
-    _extract_icecat_next_data_payload,
-    _extract_json_result_from_output,
-    _format_missing_dependency_message,
-    _format_parallel_backfill_summary,
-    _is_icecat_html_page_url,
-    _is_icecat_media_asset_url,
-    _is_synthetic_xnk_datasheet_url,
-    _load_url_cache_file,
-    _normalize_url_host,
-    _parse_filter_values,
-    _parse_parallel_batch_progress_line,
-    _should_retry_failed_backfill_url,
-    _should_skip_datasheet_text_backfill_url,
-    _should_stream_parallel_batch_line,
-    _slice_backfill_batch,
-    _write_url_cache_file,
-    backfill_datasheet_metadata,
-    backfill_datasheet_normalized_specs,
-    backfill_datasheet_structured_specs,
-    backfill_datasheet_text_cache,
-    backfill_datasheet_text_cache_parallel,
-    backfill_derived_fields,
-    backfill_product_types,
-    backfill_tbmt_normalized_specs,
-)
-from src.use_cases.datasheet_catalog import build_datasheet_catalog
-from src.use_cases.icecat_catalog import build_icecat_catalog
-from src.use_cases.pipeline_run import run_once
-from src.use_cases.requirement_parser_audit import (
-    apply_requirement_parser_labels,
-    build_requirement_parser_metrics_report,
-)
+
+def _parse_filter_values(raw: str | None) -> tuple[str, ...] | None:
+    if raw is None:
+        return None
+    parts = tuple(part.strip() for part in raw.split(",") if part.strip())
+    return parts or None
+
+
+def _env_int(name: str, default: int) -> int:
+    raw = (os.getenv(name) or "").strip()
+    if not raw:
+        return default
+    try:
+        return int(raw)
+    except ValueError:
+        return default
+
+
+def _env_str(name: str, default: str) -> str:
+    raw = (os.getenv(name) or "").strip()
+    return raw or default
+
+
+def _env_optional_str(name: str) -> str | None:
+    raw = (os.getenv(name) or "").strip()
+    return raw or None
+
+
+def _env_bool(name: str, default: bool) -> bool:
+    raw = (os.getenv(name) or "").strip().lower()
+    if not raw:
+        return default
+    if raw in {"1", "true", "yes", "y", "on"}:
+        return True
+    if raw in {"0", "false", "no", "n", "off"}:
+        return False
+    return default
+
+
+def _format_missing_dependency_message(exc: ModuleNotFoundError) -> str | None:
+    missing_name = (getattr(exc, "name", "") or "").strip()
+    if not missing_name or missing_name.startswith("src"):
+        return None
+    interpreter = sys.executable or "python"
+    return (
+        f"Thieu dependency Python `{missing_name}` trong interpreter hien tai: `{interpreter}`. "
+        "Hay chay bang `./bidding-env/Scripts/python -m src.main ...` "
+        "hoac cai dependency vao interpreter nay truoc khi chay."
+    )
 
 
 def parse_args() -> argparse.Namespace:
@@ -439,6 +435,8 @@ def main() -> None:
 
     # Nhóm backfill cho dữ liệu TBMT đã có.
     if args.backfill_product_types or args.backfill_derived_fields:
+        from src.use_cases.workflows import backfill_derived_fields
+
         result = backfill_derived_fields(
             logger=logger,
             only_outdated=bool(args.backfill_derived_fields and not args.backfill_product_types),
@@ -448,6 +446,8 @@ def main() -> None:
 
     # Build catalog datasheet nội bộ theo product_type + supplier.
     if args.build_datasheet_catalog:
+        from src.use_cases.datasheet_catalog import build_datasheet_catalog
+
         result = build_datasheet_catalog(
             logger=logger,
             product_types_filter=catalog_product_types,
@@ -459,6 +459,8 @@ def main() -> None:
     # Nhóm backfill dữ liệu datasheet để UI/retrieval tái sử dụng:
     # raw text cache -> metadata -> structured specs.
     if args.backfill_datasheet_text_cache:
+        from src.use_cases.workflows import backfill_datasheet_text_cache
+
         result = backfill_datasheet_text_cache(
             logger=logger,
             batch_count=args.datasheet_text_cache_batch_count,
@@ -467,6 +469,8 @@ def main() -> None:
         print(json.dumps(result, ensure_ascii=True))
         return
     if args.backfill_datasheet_text_cache_parallel:
+        from src.use_cases.workflows import backfill_datasheet_text_cache_parallel
+
         result = backfill_datasheet_text_cache_parallel(
             logger=logger,
             batch_count=args.datasheet_text_cache_batch_count or 4,
@@ -475,24 +479,37 @@ def main() -> None:
         print(json.dumps(result, ensure_ascii=True))
         return
     if args.backfill_datasheet_metadata:
+        from src.use_cases.workflows import backfill_datasheet_metadata
+
         result = backfill_datasheet_metadata(logger=logger)
         print(json.dumps(result, ensure_ascii=True))
         return
     if args.backfill_datasheet_structured_specs:
+        from src.use_cases.workflows import backfill_datasheet_structured_specs
+
         result = backfill_datasheet_structured_specs(logger=logger)
         print(json.dumps(result, ensure_ascii=True))
         return
     if args.backfill_datasheet_normalized_specs:
+        from src.use_cases.workflows import backfill_datasheet_normalized_specs
+
         result = backfill_datasheet_normalized_specs(logger=logger)
         print(json.dumps(result, ensure_ascii=True))
         return
     if args.backfill_tbmt_normalized_specs:
+        from src.use_cases.workflows import backfill_tbmt_normalized_specs
+
         result = backfill_tbmt_normalized_specs(logger=logger)
         print(json.dumps(result, ensure_ascii=True))
         return
 
     # Nhóm Icecat có thể chạy tách bước hoặc chạy full flow.
     if args.apply_requirement_parser_labels or args.report_requirement_parser_metrics:
+        from src.use_cases.requirement_parser_audit import (
+            apply_requirement_parser_labels,
+            build_requirement_parser_metrics_report,
+        )
+
         apply_result: dict | None = None
         if args.apply_requirement_parser_labels:
             if not args.parser_labels_input:
@@ -516,6 +533,8 @@ def main() -> None:
         return
 
     if args.crawl_icecat_raw:
+        from src.use_cases.icecat_workflows import _crawl_icecat_raw_items
+
         result, _ = _crawl_icecat_raw_items(
             username=args.icecat_username,
             password=args.icecat_password,
@@ -536,6 +555,8 @@ def main() -> None:
         print(json.dumps(result, ensure_ascii=True))
         return
     if args.classify_icecat:
+        from src.use_cases.icecat_workflows import _classify_icecat_catalog_items
+
         try:
             result, _ = _classify_icecat_catalog_items(
                 raw_items=None,
@@ -548,6 +569,11 @@ def main() -> None:
         print(json.dumps(result, ensure_ascii=True))
         return
     if args.index_icecat:
+        from src.use_cases.icecat_workflows import (
+            _index_icecat_catalog_items,
+            _load_icecat_items_for_index,
+        )
+
         try:
             classify_result, items = _load_icecat_items_for_index(
                 classified_input_path=args.icecat_classified_input,
@@ -567,6 +593,8 @@ def main() -> None:
         print(json.dumps(result, ensure_ascii=True))
         return
     if args.build_icecat_catalog:
+        from src.use_cases.icecat_catalog import build_icecat_catalog
+
         result = build_icecat_catalog(
             logger=logger,
             username=args.icecat_username,
@@ -642,6 +670,8 @@ def main() -> None:
 
     # Đây là nhánh mặc định:
     # không có cờ đặc biệt nào ở trên thì chạy pipeline TBMT một lần.
+    from src.use_cases.pipeline_run import run_once
+
     metrics = asyncio.run(
         run_once(
             keyword=args.keyword,

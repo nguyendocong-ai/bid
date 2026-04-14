@@ -3,6 +3,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from src.files.extractor import DocumentTextExtractor, UnsupportedFormatError
+from src.files.structured_document import StructuredDocument, StructuredRow
 
 
 class _FakeLogger:
@@ -180,6 +181,63 @@ def test_extractor_pdf_uses_docling_when_enabled(monkeypatch) -> None:
     assert text == "docling text"
 
 
+def test_extractor_pdf_uses_opendataloader_when_enabled(monkeypatch) -> None:
+    logger = _FakeLogger()
+    extractor = DocumentTextExtractor(
+        logger=logger,
+        enable_ocr_fallback=False,
+        try_opendataloader_pdf=True,
+    )
+
+    class _FakeOpenDataLoaderExtractor:
+        def extract_text(self, _path: Path) -> str:
+            return "opendataloader text"
+
+    monkeypatch.setattr(extractor, "_build_opendataloader_pdf_extractor", lambda: _FakeOpenDataLoaderExtractor())
+    monkeypatch.setattr(
+        extractor,
+        "_extract_pdf_text",
+        lambda _path: (_ for _ in ()).throw(AssertionError("classic pdf extractor should not run")),
+    )
+
+    text = extractor.extract_text(Path("sample.pdf"))
+
+    assert text == "opendataloader text"
+
+
+def test_extractor_pdf_stores_structured_document_from_opendataloader(monkeypatch) -> None:
+    logger = _FakeLogger()
+    extractor = DocumentTextExtractor(
+        logger=logger,
+        enable_ocr_fallback=False,
+        try_opendataloader_pdf=True,
+    )
+
+    class _FakeOpenDataLoaderExtractor:
+        def __init__(self) -> None:
+            self.last_structured_document = StructuredDocument(
+                source_format="pdf",
+                archetype="technical_spec_table",
+                rows=(StructuredRow(row_type="device_item", index="1", label="Camera IP"),),
+            )
+
+        def extract_text(self, _path: Path) -> str:
+            return "1 Camera IP"
+
+    monkeypatch.setattr(extractor, "_build_opendataloader_pdf_extractor", lambda: _FakeOpenDataLoaderExtractor())
+    monkeypatch.setattr(
+        extractor,
+        "_extract_pdf_text",
+        lambda _path: (_ for _ in ()).throw(AssertionError("classic pdf extractor should not run")),
+    )
+
+    text = extractor.extract_text(Path("sample.pdf"))
+
+    assert text == "1 Camera IP"
+    assert extractor.last_structured_document is not None
+    assert extractor.last_structured_document.archetype == "technical_spec_table"
+
+
 def test_extractor_pdf_uses_pdfplumber_when_enabled(monkeypatch) -> None:
     logger = _FakeLogger()
     extractor = DocumentTextExtractor(
@@ -277,6 +335,7 @@ def test_extractor_pdf_falls_back_to_classic_when_docling_fails(monkeypatch) -> 
     extractor = DocumentTextExtractor(
         logger=logger,
         enable_ocr_fallback=False,
+        try_camelot_pdf=False,
         try_docling_pdf=True,
     )
 
@@ -292,6 +351,29 @@ def test_extractor_pdf_falls_back_to_classic_when_docling_fails(monkeypatch) -> 
     assert text == "classic text"
     assert logger.warning_calls
     assert logger.warning_calls[0][0][0] == "docling_pdf_extraction_failed"
+
+
+def test_extractor_pdf_falls_back_to_classic_when_opendataloader_fails(monkeypatch) -> None:
+    logger = _FakeLogger()
+    extractor = DocumentTextExtractor(
+        logger=logger,
+        enable_ocr_fallback=False,
+        try_camelot_pdf=False,
+        try_opendataloader_pdf=True,
+    )
+
+    class _FailingOpenDataLoaderExtractor:
+        def extract_text(self, _path: Path) -> str:
+            raise RuntimeError("opendataloader-pdf is not installed")
+
+    monkeypatch.setattr(extractor, "_build_opendataloader_pdf_extractor", lambda: _FailingOpenDataLoaderExtractor())
+    monkeypatch.setattr(extractor, "_extract_pdf_text", lambda _path: "classic text")
+
+    text = extractor.extract_text(Path("sample.pdf"))
+
+    assert text == "classic text"
+    assert logger.warning_calls
+    assert logger.warning_calls[0][0][0] == "opendataloader_pdf_extraction_failed"
 
 
 def test_extractor_pdf_uses_surya_when_enabled(monkeypatch) -> None:
@@ -323,6 +405,7 @@ def test_extractor_pdf_hybrid_falls_back_to_surya_after_docling_failure(monkeypa
     extractor = DocumentTextExtractor(
         logger=logger,
         enable_ocr_fallback=False,
+        try_camelot_pdf=False,
         try_docling_pdf=True,
         try_surya_pdf=True,
     )

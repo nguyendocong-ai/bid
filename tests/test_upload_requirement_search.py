@@ -5,6 +5,7 @@ from types import SimpleNamespace
 from pathlib import Path
 
 from src.db.repository import ProductVectorMatch
+from src.files.structured_document import StructuredDocument, StructuredRow
 from src.services.retrieval_service import DatasheetRetrievalResult
 from src.use_cases.upload_requirement_search import UploadRequirementSearchUseCase
 
@@ -30,6 +31,51 @@ def _normalized_entry(
     if unit is not None:
         payload["unit"] = unit
     return payload
+
+
+def test_upload_requirement_search_builds_hybrid_parser_when_local_and_openrouter_enabled() -> None:
+    settings = SimpleNamespace(
+        max_attachment_size_bytes=1024 * 1024,
+        max_attachment_size_mb=1,
+        vector_retrieval_min_score=0.12,
+        vector_retrieval_top_k=5,
+        llm_ollama_enabled=True,
+        ollama_model="qwen2.5:7b",
+        ollama_base_url="http://127.0.0.1:11435",
+        ollama_timeout_seconds=30,
+        ollama_max_tokens=256,
+        ollama_num_ctx=2048,
+        llm_ollama_allowed_fields=("resolution", "screen_size_inch", "focal_length_mm", "port_count", "dimensions"),
+        llm_openrouter_enabled=True,
+        openrouter_api_key="or-key",
+        openrouter_model="openai/gpt-oss-120b:free",
+        openrouter_base_url="https://openrouter.ai/api/v1",
+        openrouter_site_url=None,
+        openrouter_app_name="TBMT",
+        openrouter_timeout_seconds=45,
+        openrouter_max_tokens=1024,
+        openrouter_enable_response_healing=True,
+        llm_fallback_min_confidence=0.6,
+    )
+
+    use_case = UploadRequirementSearchUseCase(settings=settings, logger=None)
+
+    parser = use_case._parser
+    assert getattr(parser, "_llm_parser") is not None
+    assert getattr(parser, "_llm_secondary_parser") is not None
+    assert getattr(parser, "_llm_enrichment_missing_info_only") is True
+    assert getattr(parser, "_secondary_llm_enrichment_missing_info_only") is True
+    primary_parser = getattr(parser, "_llm_parser")
+    secondary_parser = getattr(parser, "_llm_secondary_parser")
+    assert getattr(getattr(primary_parser, "_llm_client"), "_model") == "qwen2.5:7b"
+    assert getattr(primary_parser, "_allowed_existing_block_fields") == (
+        "resolution",
+        "screen_size_inch",
+        "focal_length_mm",
+        "port_count",
+        "dimensions",
+    )
+    assert getattr(getattr(secondary_parser, "_llm_client"), "_model") == "openai/gpt-oss-120b:free"
 
 
 def test_upload_requirement_search_orchestrates_parse_retrieve_and_match() -> None:
@@ -262,8 +308,9 @@ def test_upload_requirement_search_pdf_extractor_enables_optional_pdfplumber(mon
     assert extracted == "spec text"
     assert captured["enable_ocr_fallback"] is True
     assert captured["pdf_extraction_strategy"] == "auto"
-    assert captured["try_pdfplumber_pdf"] is True
+    assert captured["try_pdfplumber_pdf"] is False
     assert captured["try_docling_pdf"] is False
+    assert captured["try_opendataloader_pdf"] is True
 
 
 def test_upload_requirement_search_pdf_extractor_supports_docling_backend(monkeypatch, tmp_path) -> None:
@@ -299,6 +346,38 @@ def test_upload_requirement_search_pdf_extractor_supports_docling_backend(monkey
     assert captured["try_docling_pdf"] is True
 
 
+def test_upload_requirement_search_pdf_extractor_supports_opendataloader_backend(monkeypatch, tmp_path) -> None:
+    settings = SimpleNamespace(
+        download_dir=tmp_path,
+        max_attachment_size_bytes=1024 * 1024,
+        max_attachment_size_mb=1,
+    )
+    captured: dict[str, object] = {}
+
+    class _FakeExtractor:
+        def __init__(self, **kwargs) -> None:
+            captured.update(kwargs)
+
+        def extract_text(self, file_path: Path) -> str:
+            captured["file_path"] = file_path
+            return "opendataloader spec text"
+
+    monkeypatch.setattr("src.files.extractor.DocumentTextExtractor", _FakeExtractor)
+
+    use_case = UploadRequirementSearchUseCase(settings=settings, logger=None)
+
+    extracted = use_case._extract_uploaded_file_text(
+        filename="spec.pdf",
+        content=b"%PDF-1.7 fake",
+        pdf_backend="opendataloader",
+    )
+
+    assert extracted == "opendataloader spec text"
+    assert captured["try_pdfplumber_pdf"] is False
+    assert captured["try_docling_pdf"] is False
+    assert captured["try_opendataloader_pdf"] is True
+
+
 def test_upload_requirement_search_pdf_extractor_supports_procurement_backend(monkeypatch, tmp_path) -> None:
     settings = SimpleNamespace(
         download_dir=tmp_path,
@@ -327,7 +406,7 @@ def test_upload_requirement_search_pdf_extractor_supports_procurement_backend(mo
 
     assert extracted == "procurement spec text"
     assert captured["try_procurement_table_pdf"] is True
-    assert captured["try_pdfplumber_pdf"] is False
+    assert captured["try_pdfplumber_pdf"] is True
     assert captured["try_docling_pdf"] is False
 
 
@@ -519,3 +598,69 @@ def test_upload_requirement_search_sanitizes_fragment_like_product_names() -> No
     datasheets = result.device_rows[0]["datasheets"]
     assert datasheets[0]["product_name"] == ""
     assert datasheets[1]["product_name"] == ""
+
+
+def test_upload_requirement_search_passes_structured_document_from_bound_extract_callback() -> None:
+    settings = SimpleNamespace(
+        max_attachment_size_bytes=1024 * 1024,
+        max_attachment_size_mb=1,
+        vector_retrieval_min_score=0.12,
+        vector_retrieval_top_k=5,
+    )
+    captured: dict[str, object] = {}
+    structured_document = StructuredDocument(
+        source_format="docx",
+        archetype="technical_spec_table",
+        rows=(
+            StructuredRow(row_type="device_item", index="1", label="Camera IP", spec_lines=("Do phan giai: 4MP",)),
+        ),
+    )
+
+    class _CallbackOwner:
+        def __init__(self) -> None:
+            self._last_upload_structured_document = structured_document
+
+        def extract_text(self, *, filename: str, content: bytes, pdf_backend: str | None = None) -> str:
+            return "1 Camera IP\n- Do phan giai: 4MP"
+
+    class _FakeParser:
+        def parse_text(self, **kwargs):
+            captured.update(kwargs)
+            return SimpleNamespace(
+                raw_text=kwargs["raw_text"],
+                technical_spec_text=kwargs["raw_text"],
+                display_technical_spec_text=kwargs["raw_text"],
+                product_type="Camera",
+                confidence=0.9,
+                blocks=(),
+            )
+
+    use_case = UploadRequirementSearchUseCase(
+        settings=settings,
+        logger=None,
+        parser=_FakeParser(),
+        matcher=None,
+        extract_text_fn=_CallbackOwner().extract_text,
+        search_fn=lambda **kwargs: DatasheetRetrievalResult(
+            technical_spec=kwargs["technical_spec"],
+            effective_technical_spec=kwargs["technical_spec"],
+            product_type=kwargs["product_type"],
+            requested_product_type=kwargs["product_type"],
+            supplier=kwargs["supplier"],
+            min_score=kwargs["min_score"],
+            top_k=kwargs["top_k"],
+            normalized_specs=[],
+            matches=[],
+            datasheet_content_map={},
+            datasheet_raw_text_map={},
+            datasheet_structured_spec_map={},
+            datasheet_normalized_spec_map={},
+        ),
+    )
+
+    use_case.execute(
+        filename="spec.docx",
+        content=b"fake-docx",
+    )
+
+    assert captured["structured_document"] is structured_document

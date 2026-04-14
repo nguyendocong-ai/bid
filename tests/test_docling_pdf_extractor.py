@@ -55,3 +55,26 @@ def test_technical_requirement_parser_extracts_multiple_blocks_from_docling_styl
     assert result.blocks[1].product_type == "Media converter"
     assert result.blocks[2].label == "Bo luu dien"
     assert result.blocks[2].product_type == "Electrical equipment"
+
+
+def test_docling_pdf_extractor_adapts_tt_header_and_repeated_table_headers() -> None:
+    raw_text = """
+    # 2.2 Yeu cau cu the
+
+    | TT | Ten hang hoa/dich vu | Yeu cau ky thuat |
+    |----|-----------------------|------------------|
+    | 1 | Dau ghi hinh | - Dau ghi hinh 64 kenh |
+
+    | TT | Ten hang hoa/dich vu | Yeu cau ky thuat |
+    |----|-----------------------|------------------|
+    |   |   | - Ho tro 16 o cung<br>- Ho tro Raid0/1/5 |
+    | 2 | Camera giam sat | - Do phan giai 4MP |
+    """.strip()
+
+    adapted = DoclingPdfExtractor._adapt_markdown_tables_to_procurement_text(raw_text)
+
+    assert "1 Dau ghi hinh" in adapted
+    assert "Ho tro 16 o cung" in adapted
+    assert "Ho tro Raid0/1/5" in adapted
+    assert "2 Camera giam sat" in adapted
+    assert "TT | Ten hang hoa/dich vu" not in adapted

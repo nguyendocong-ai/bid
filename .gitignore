@@ -1,8 +1,10 @@
 # Local environment
 .env
 bidding-env/
+bidding-env.windows-backup/
 .venv/
 venv/
+.codex
 
 # Python caches
 __pycache__/
@@ -12,5 +14,7 @@ __pycache__/
 
 # Local databases and generated data
 *.db
+*.db-shm
+*.db-wal
 raw/un_comtrade/
 tmp/
