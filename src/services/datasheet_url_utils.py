@@ -3,7 +3,7 @@ from __future__ import annotations
 import re
 import unicodedata
 from typing import Any, Sequence
-from urllib.parse import urlparse
+from urllib.parse import urlparse, urlunparse
 
 
 XNK_SPEC_URL_PREFIX = "https://xnk.local/spec/"
@@ -38,6 +38,7 @@ DATASHEET_NEGATIVE_HINTS = (
     "support",
 )
 MODEL_TOKEN_PATTERN = re.compile(r"\b[a-z]{1,6}[-_ ]?\d{2,}[a-z0-9-]{0,}\b", re.IGNORECASE)
+ICECAT_HTML_LOCALE_PATTERN = re.compile(r"^[a-z]{2}(?:-[a-z]{2})?$", re.IGNORECASE)
 
 
 def normalize_match_text(value: str | None) -> str:
@@ -54,6 +55,37 @@ def normalize_datasheet_url(value: str | None) -> str:
     if not candidate:
         return ""
     return candidate.rstrip("/").lower()
+
+
+def canonicalize_icecat_html_page_url(value: str | None, *, preferred_language: str = "en") -> str:
+    candidate = (value or "").strip()
+    if not candidate:
+        return ""
+
+    parsed = urlparse(candidate)
+    host = (parsed.netloc or "").strip().lower()
+    if host != "coc.icecat.biz":
+        return candidate
+
+    path_segments = [segment for segment in (parsed.path or "").split("/") if segment]
+    normalized_language = (preferred_language or "en").strip().lower() or "en"
+    if len(path_segments) < 2 or not ICECAT_HTML_LOCALE_PATTERN.fullmatch(path_segments[0]):
+        return candidate
+    if path_segments[0].lower() == normalized_language:
+        return candidate
+
+    path_segments[0] = normalized_language
+    updated_path = "/" + "/".join(path_segments)
+    return urlunparse(
+        (
+            parsed.scheme or "https",
+            parsed.netloc,
+            updated_path,
+            parsed.params,
+            parsed.query,
+            parsed.fragment,
+        )
+    )
 
 
 def is_xnk_spec_url(value: str | None) -> bool:

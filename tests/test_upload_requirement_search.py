@@ -378,6 +378,38 @@ def test_upload_requirement_search_pdf_extractor_supports_opendataloader_backend
     assert captured["try_opendataloader_pdf"] is True
 
 
+def test_upload_requirement_search_pdf_extractor_supports_camelot_backend(monkeypatch, tmp_path) -> None:
+    settings = SimpleNamespace(
+        download_dir=tmp_path,
+        max_attachment_size_bytes=1024 * 1024,
+        max_attachment_size_mb=1,
+    )
+    captured: dict[str, object] = {}
+
+    class _FakeExtractor:
+        def __init__(self, **kwargs) -> None:
+            captured.update(kwargs)
+
+        def extract_text(self, file_path: Path) -> str:
+            captured["file_path"] = file_path
+            return "camelot spec text"
+
+    monkeypatch.setattr("src.files.extractor.DocumentTextExtractor", _FakeExtractor)
+
+    use_case = UploadRequirementSearchUseCase(settings=settings, logger=None)
+
+    extracted = use_case._extract_uploaded_file_text(
+        filename="spec.pdf",
+        content=b"%PDF-1.7 fake",
+        pdf_backend="camelot",
+    )
+
+    assert extracted == "camelot spec text"
+    assert captured["try_pdfplumber_pdf"] is False
+    assert captured["try_camelot_pdf"] is True
+    assert captured["try_docling_pdf"] is False
+
+
 def test_upload_requirement_search_pdf_extractor_supports_procurement_backend(monkeypatch, tmp_path) -> None:
     settings = SimpleNamespace(
         download_dir=tmp_path,

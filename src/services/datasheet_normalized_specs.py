@@ -980,7 +980,15 @@ def _extract_camera_normalized_specs(structured_specs: list[dict[str, str]]) -> 
             if parsed is not None:
                 add("wdr_support", value, parsed, source_label=label, priority=100 if parsed == "true" else 70)
 
-        if normalized_label in {"poe_standard"} or "poe" in normalized_label_text or "power over ethernet" in normalized_value:
+        if (
+            normalized_label in {"poe_standard", "power_source_type", "networking_standards"}
+            or "poe" in normalized_label_text
+            or "power source" in normalized_label_text
+            or "power over ethernet" in normalized_value
+            or "802 3af" in normalized_value
+            or "802 3at" in normalized_value
+            or "802 3bt" in normalized_value
+        ):
             parsed = _parse_camera_boolean(value, truthy_tokens=("poe", "802.3af", "802.3at", "802.3bt", "true", "yes"))
             if parsed is not None:
                 add("poe_support", value, parsed, source_label=label, priority=100 if parsed == "true" else 70)
@@ -1517,6 +1525,12 @@ def _parse_numeric_value(value: str, *, unit_tokens: tuple[str, ...]) -> str:
 
 def _parse_sensor_format(value: str) -> str:
     compact = re.sub(r"\s+", " ", value or "").strip()
+    parenthesized_match = re.search(r"\((?P<ratio>\d+\s*/\s*\d+(?:[.,]\d+)?\s*(?:\"|”|inch|in)?)\)", compact, re.IGNORECASE)
+    if parenthesized_match:
+        output = parenthesized_match.group("ratio").replace("”", '"')
+        if not any(token in output.lower() for token in ('"', "inch", "in")):
+            output = f'{output}"'
+        return output.replace(" ", "")
     match = _SENSOR_PATTERN.search(compact)
     if match:
         output = match.group(0).replace("”", '"')

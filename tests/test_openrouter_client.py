@@ -236,11 +236,14 @@ def test_build_openrouter_requirement_llm_parser_uses_settings() -> None:
         openrouter_app_name="TBMT",
         openrouter_timeout_seconds=45,
         openrouter_max_tokens=1024,
+        openrouter_max_existing_blocks_per_call=2,
+        openrouter_max_failed_existing_block_chunks=3,
         openrouter_enable_response_healing=True,
     )
 
     parser = build_openrouter_requirement_llm_parser(settings=settings, logger=None)
 
     assert isinstance(parser, LlmRequirementParser)
-    assert getattr(parser, "_max_failed_existing_block_chunks") == 1
+    assert getattr(parser, "_max_existing_blocks_per_call") == 2
+    assert getattr(parser, "_max_failed_existing_block_chunks") == 3
     assert getattr(getattr(parser, "_llm_client"), "_max_tokens") == 1024

@@ -30,6 +30,16 @@ class _FakePdfPage:
         return self._plain_text
 
 
+class _FakeLegacyPdfPage:
+    def __init__(self, *, plain_text: str) -> None:
+        self._plain_text = plain_text
+
+    def extract_text(self, *args, **kwargs):
+        if kwargs:
+            raise TypeError("legacy pypdf extract_text does not accept keyword arguments")
+        return self._plain_text
+
+
 class _FakePdfReader:
     def __init__(self, pages) -> None:
         self.pages = list(pages)
@@ -155,6 +165,19 @@ def test_extractor_auto_strategy_selects_best_mode_per_page() -> None:
     assert "1.6 O cung HDD Dung luong: 8TB Cai 5\nToc do quay o cung (RPM) >= 7200 RPM\nDo tre trung binh (ms) <= 4.16" in selected
     assert "1.8 Bo luu dien Dien ap dau vao: 110VAC-288VAC\nBo 1 Pha: Mot pha vao, mot pha ra" in selected
     assert "STT Danh muc hang hoa thiet bi" not in selected
+
+
+def test_extractor_layout_mode_falls_back_to_plain_text_for_legacy_pypdf() -> None:
+    extractor = DocumentTextExtractor(
+        logger=_FakeLogger(),
+        enable_ocr_fallback=False,
+    )
+
+    page = _FakeLegacyPdfPage(plain_text="legacy plain text")
+
+    extracted = extractor._extract_pdf_page_text(page, extraction_mode="layout")
+
+    assert extracted == "legacy plain text"
 
 
 def test_extractor_pdf_uses_docling_when_enabled(monkeypatch) -> None:

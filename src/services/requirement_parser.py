@@ -322,7 +322,7 @@ class TechnicalRequirementParser:
                 fallback_product_type=fallback_product_type,
             )
             if device_blocks:
-                technical_spec_text = structured_document.to_text()
+                technical_spec_text = self._build_technical_spec_text_from_device_blocks(device_blocks)
 
         if not device_blocks:
             device_blocks = self._device_matcher.extract_device_blocks(
@@ -853,11 +853,17 @@ class TechnicalRequirementParser:
         structured_document: StructuredDocument,
         fallback_product_type: str,
     ) -> list[DeviceSpecBlock]:
-        device_rows = [
+        preferred_device_rows = [
             row
             for row in structured_document.rows
-            if row.row_type in {"device_item", "boq_item"} and str(row.label or "").strip()
+            if row.row_type == "device_item" and str(row.label or "").strip()
         ]
+        fallback_boq_rows = [
+            row
+            for row in structured_document.rows
+            if row.row_type == "boq_item" and str(row.label or "").strip()
+        ]
+        device_rows = preferred_device_rows or fallback_boq_rows
         if not device_rows:
             return []
 
@@ -871,6 +877,18 @@ class TechnicalRequirementParser:
             if block is not None:
                 blocks.append(block)
         return blocks
+
+    @staticmethod
+    def _build_technical_spec_text_from_device_blocks(blocks: list[DeviceSpecBlock]) -> str:
+        parts: list[str] = []
+        seen_parts: set[str] = set()
+        for block in blocks:
+            text = str(block.text or "").strip()
+            if not text or text in seen_parts:
+                continue
+            seen_parts.add(text)
+            parts.append(text)
+        return "\n\n".join(parts).strip()
 
     def _device_block_from_structured_row(
         self,

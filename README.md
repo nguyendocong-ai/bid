@@ -184,6 +184,17 @@ python3 scripts/benchmark_openrouter_models.py ./tmp/sample_spec.txt \
   --output ./tmp/llm-benchmark.json
 ```
 
+Lệnh chạy Ollama server local bằng bản `snap` đang dùng:
+
+```bash
+OLLAMA_HOST=127.0.0.1:11435 \
+OLLAMA_MODELS=/var/snap/ollama/common/models \
+OLLAMA_DEBUG=1 \
+OLLAMA_LLM_LIBRARY=cuda_v12 \
+LD_LIBRARY_PATH=/snap/ollama/112/lib/ollama:/snap/ollama/112/lib/ollama/cuda_v12:/usr/local/cuda/targets/x86_64-linux/lib:/lib/x86_64-linux-gnu \
+/snap/ollama/112/bin/ollama serve
+```
+
 Nếu bỏ `--force-llm`, parser sẽ giữ hành vi thật của hệ thống: chỉ gọi LLM khi rule parser chưa đủ tự tin hoặc còn thiếu thông tin.
 
 `--timeout-seconds` hữu ích khi benchmark các model free/chậm để fail sớm thay vì treo quá lâu trong một request. `--max-tokens` giúp tránh các lỗi credit/max_tokens trên một số model OpenRouter, hoặc giới hạn `num_predict` cho Ollama. `--ollama-num-ctx` hữu ích cho các model local cần context lớn hơn default của Ollama. `--max-existing-blocks-per-call` giúp giảm kích thước mỗi lần enrich block nếu muốn ưu tiên latency hơn throughput. Nếu benchmark bị `Ctrl+C`, script sẽ ghi partial report ra `--output` trước khi thoát.

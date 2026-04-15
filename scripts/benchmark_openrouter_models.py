@@ -74,7 +74,7 @@ def _parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--pdf-backend",
         default="opendataloader",
-        help="PDF backend for upload extraction: pypdf, pdfplumber, docling, opendataloader, surya, hybrid, procurement.",
+        help="PDF backend for upload extraction: pypdf, pdfplumber, camelot, docling, opendataloader, surya, hybrid, procurement.",
     )
     parser.add_argument(
         "--force-llm",

@@ -174,3 +174,58 @@ def test_docx_extractor_exposes_structured_document_for_docx(tmp_path) -> None:
     assert structured is extractor.last_structured_document
     assert structured.archetype == "technical_spec_table"
     assert [row.label for row in structured.rows if row.row_type == "device_item"] == ["Camera IP", "Switch"]
+
+
+def test_docx_extractor_detects_hang_muc_so_technical_spec_table(tmp_path) -> None:
+    document = Document()
+    table = document.add_table(rows=3, cols=3)
+    table.cell(0, 0).text = "Hạng mục số"
+    table.cell(0, 1).text = "Tên hàng hóa/dịch vụ liên quan"
+    table.cell(0, 2).text = "Thông số kỹ thuật và các tiêu chuẩn"
+    table.cell(1, 0).text = "1"
+    table.cell(1, 1).text = "Cáp mạng"
+    table.cell(1, 2).text = "Chuẩn cáp: Category 6A\nBăng thông: 500 MHz"
+    table.cell(2, 0).text = "2"
+    table.cell(2, 1).text = "Switch 8 cổng"
+    table.cell(2, 2).text = "Số cổng: 8xRJ45"
+
+    file_path = tmp_path / "hang-muc-so.docx"
+    document.save(str(file_path))
+
+    extractor = DocumentTextExtractor(logger=_FakeLogger(), enable_ocr_fallback=False)
+    structured = extractor.extract_document(file_path)
+    text = extractor.extract_text(file_path)
+
+    assert structured.archetype == "technical_spec_table"
+    assert [row.label for row in structured.rows if row.row_type == "device_item"] == ["Cáp mạng", "Switch 8 cổng"]
+    assert "- Chuẩn cáp: Category 6A" in text
+    assert "- Số cổng: 8xRJ45" in text
+
+
+def test_docx_extractor_skips_service_rows_in_hang_muc_so_technical_spec_table(tmp_path) -> None:
+    document = Document()
+    table = document.add_table(rows=4, cols=3)
+    table.cell(0, 0).text = "Hạng mục số"
+    table.cell(0, 1).text = "Tên hàng hóa/dịch vụ liên quan"
+    table.cell(0, 2).text = "Thông số kỹ thuật và các tiêu chuẩn"
+    table.cell(1, 0).text = "1"
+    table.cell(1, 1).text = "Công kiểm tra và cài đặt lại hệ thống camera"
+    table.cell(1, 2).text = "- Kiểm tra tín hiệu camera"
+    table.cell(2, 0).text = "2"
+    table.cell(2, 1).text = "Switch 8 cổng"
+    table.cell(2, 2).text = "Số cổng: 8xRJ45"
+    table.cell(3, 0).text = "3"
+    table.cell(3, 1).text = "Cáp mạng"
+    table.cell(3, 2).text = "Chuẩn cáp: Category 6A"
+
+    file_path = tmp_path / "hang-muc-so-service.docx"
+    document.save(str(file_path))
+
+    extractor = DocumentTextExtractor(logger=_FakeLogger(), enable_ocr_fallback=False)
+    structured = extractor.extract_document(file_path)
+    text = extractor.extract_text(file_path)
+
+    assert structured.archetype == "technical_spec_table"
+    assert [row.label for row in structured.rows if row.row_type == "device_item"] == ["Switch 8 cổng", "Cáp mạng"]
+    assert "Công kiểm tra và cài đặt lại hệ thống camera" not in text
+    assert "- Số cổng: 8xRJ45" in text

@@ -1046,6 +1046,8 @@ class TbmtDeviceMatcher:
         normalized_tail = TbmtDeviceMatcher._normalize_text(tail)
         if not normalized_tail:
             return False
+        if TbmtDeviceMatcher._looks_like_measurement_range_continuation(normalized_tail):
+            return True
         first_token = normalized_tail.split()[0]
         if first_token in HIERARCHICAL_MEASUREMENT_PREFIXES:
             return True
@@ -1057,6 +1059,28 @@ class TbmtDeviceMatcher:
         except ValueError:
             return False
         return leading_value >= 20 and first_token in {"inch", "inches", "hz", "ghz", "mhz", "kg", "mm", "cm"}
+
+    @staticmethod
+    def _looks_like_measurement_range_continuation(normalized_label: str) -> bool:
+        tokens = [re.sub(r"[^a-z0-9.,]+", "", token) for token in str(normalized_label or "").split()]
+        tokens = [token for token in tokens if token]
+        if len(tokens) < 3:
+            return False
+        if tokens[0] not in {"den", "to"}:
+            return False
+
+        numeric_seen = 0
+        for token in tokens[1:5]:
+            compact = re.sub(r"[^a-z0-9]+", "", token)
+            if not compact:
+                continue
+            if re.fullmatch(r"\d+(?:[.,]\d+)?", token):
+                numeric_seen += 1
+                continue
+            if compact in HIERARCHICAL_MEASUREMENT_PREFIXES:
+                return numeric_seen > 0
+            break
+        return False
 
     @staticmethod
     def _merge_standalone_hierarchical_item_markers(lines: list[str]) -> list[str]:
@@ -1380,6 +1404,8 @@ class TbmtDeviceMatcher:
 
         normalized = TbmtDeviceMatcher._normalize_text(cleaned)
         if not normalized:
+            return False
+        if TbmtDeviceMatcher._looks_like_measurement_range_continuation(normalized):
             return False
         if normalized.startswith(ITEM_LABEL_CONTINUATION_PREFIXES):
             return False

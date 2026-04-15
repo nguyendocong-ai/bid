@@ -72,6 +72,13 @@ class FileDownloader:
         self._download_proxy_base_url = (download_proxy_base_url or "").strip() or None
         self._target_dir.mkdir(parents=True, exist_ok=True)
 
+    def _log_info(self, event: str, *, extra: dict[str, object]) -> None:
+        if self._logger is None:
+            return
+        log_method = getattr(self._logger, "info", None)
+        if callable(log_method):
+            log_method(event, extra=extra)
+
     def download(self, url: str) -> DownloadedFile:
         parsed = urllib.parse.urlparse(url)
         if parsed.scheme not in {"http", "https"}:
@@ -110,7 +117,7 @@ class FileDownloader:
                 content_type = self._normalize_content_type(response.headers.get("Content-Type"))
                 pdf_expected = self._is_pdf_expected(download_url=download_url, filename=filename, content_type=content_type)
                 if pdf_expected and self._is_non_pdf_content_type(content_type):
-                    self._logger.info(
+                    self._log_info(
                         "file_download_rejected_non_pdf_content_type",
                         extra={
                             "event": "file_download_rejected_non_pdf_content_type",
@@ -136,7 +143,7 @@ class FileDownloader:
                 if pdf_expected:
                     if not self._has_pdf_signature(temporary_path):
                         signature_preview = self._read_signature_preview(temporary_path)
-                        self._logger.info(
+                        self._log_info(
                             "file_download_rejected_invalid_pdf_signature",
                             extra={
                                 "event": "file_download_rejected_invalid_pdf_signature",
@@ -162,7 +169,7 @@ class FileDownloader:
         if target_path is None:
             raise FileDownloadError(f"{download_url}: unable to resolve target path")
 
-        self._logger.info(
+        self._log_info(
             "file_downloaded",
             extra={
                 "event": "file_downloaded",

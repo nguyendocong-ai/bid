@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 import re
 import unicodedata
 
@@ -43,6 +44,10 @@ class MarkdownPdfStructuredExtractor:
                     index += 1
                 table_document = self._parse_markdown_table(table_lines)
                 if table_document is not None:
+                    rows = self._merge_leading_table_continuations(
+                        existing_rows=rows,
+                        table_document=table_document,
+                    )
                     rows.extend(table_document.rows)
                     detected_archetypes.add(table_document.archetype)
                     continue
@@ -72,13 +77,19 @@ class MarkdownPdfStructuredExtractor:
             return None
 
         if table_kind == "technical_spec":
-            items = self._extract_technical_spec_items(rows, col_map)
+            items, leading_continuation_lines = self._extract_technical_spec_items(rows, col_map)
             archetype = "technical_spec_table"
         else:
             items = self._extract_boq_items(rows, col_map)
+            leading_continuation_lines = []
             archetype = "boq_table"
 
-        if len(items) < 1:
+        metadata = {
+            "leading_continuation_lines": tuple(leading_continuation_lines),
+            "continuation_row_type": "device_item" if table_kind == "technical_spec" else "boq_item",
+        }
+
+        if len(items) < 1 and not leading_continuation_lines:
             return None
 
         structured_rows: list[StructuredRow] = []
@@ -100,8 +111,18 @@ class MarkdownPdfStructuredExtractor:
                 )
             )
         if len(structured_rows) < 1:
-            return None
-        return StructuredDocument(source_format="pdf", archetype=archetype, rows=tuple(structured_rows))
+            return StructuredDocument(
+                source_format="pdf",
+                archetype=archetype,
+                rows=(),
+                metadata=metadata,
+            )
+        return StructuredDocument(
+            source_format="pdf",
+            archetype=archetype,
+            rows=tuple(structured_rows),
+            metadata=metadata,
+        )
 
     @staticmethod
     def _looks_like_markdown_table_line(line: str) -> bool:
@@ -164,9 +185,14 @@ class MarkdownPdfStructuredExtractor:
             table_kind = "boq"
         return table_kind, {"tt": int(column_map["tt"]), "label": int(column_map["label"]), "spec": int(column_map["spec"])}
 
-    def _extract_technical_spec_items(self, rows: list[list[str]], col_map: dict[str, int]) -> list[dict[str, object]]:
+    def _extract_technical_spec_items(
+        self,
+        rows: list[list[str]],
+        col_map: dict[str, int],
+    ) -> tuple[list[dict[str, object]], list[str]]:
         items: list[dict[str, object]] = []
         current_item: dict[str, object] | None = None
+        leading_continuation_lines: list[str] = []
         for raw_row in rows[1:]:
             parsed = self._parse_table_row(raw_row, col_map, table_kind="technical_spec")
             if parsed is None:
@@ -184,6 +210,16 @@ class MarkdownPdfStructuredExtractor:
                     for line in self._split_spec_lines(spec):
                         self._append_spec_line(current_item, line)
                 continue
+            if current_item is None:
+                leading_value = ""
+                if label and spec:
+                    leading_value = f"{label} {spec}".strip()
+                else:
+                    leading_value = spec or label
+                for line in self._split_spec_lines(leading_value):
+                    if line and line not in leading_continuation_lines:
+                        leading_continuation_lines.append(line)
+                continue
             if current_item is not None:
                 if label and not str(current_item.get("label") or "").strip():
                     current_item["label"] = label
@@ -192,7 +228,43 @@ class MarkdownPdfStructuredExtractor:
                         self._append_spec_line(current_item, line)
         if current_item is not None and str(current_item.get("label") or "").strip():
             items.append(current_item)
-        return items
+        return items, leading_continuation_lines
+
+    @staticmethod
+    def _merge_leading_table_continuations(
+        *,
+        existing_rows: list[StructuredRow],
+        table_document: StructuredDocument,
+    ) -> list[StructuredRow]:
+        leading_lines = [
+            str(line or "").strip()
+            for line in table_document.metadata.get("leading_continuation_lines", ())
+            if str(line or "").strip()
+        ]
+        if not leading_lines or not existing_rows:
+            return existing_rows
+
+        expected_row_type = str(table_document.metadata.get("continuation_row_type") or "").strip()
+        if not expected_row_type and table_document.rows:
+            expected_row_type = table_document.rows[0].row_type
+        if not expected_row_type:
+            return existing_rows
+
+        for position in range(len(existing_rows) - 1, -1, -1):
+            previous_row = existing_rows[position]
+            if previous_row.row_type != expected_row_type:
+                continue
+            merged_spec_lines = list(previous_row.spec_lines)
+            seen = {MarkdownPdfStructuredExtractor._normalize_text(line).lower() for line in merged_spec_lines if line}
+            for line in leading_lines:
+                normalized = MarkdownPdfStructuredExtractor._normalize_text(line).lower()
+                if not normalized or normalized in seen:
+                    continue
+                seen.add(normalized)
+                merged_spec_lines.append(line)
+            existing_rows[position] = replace(previous_row, spec_lines=tuple(merged_spec_lines))
+            break
+        return existing_rows
 
     def _extract_boq_items(self, rows: list[list[str]], col_map: dict[str, int]) -> list[dict[str, object]]:
         items: list[dict[str, object]] = []

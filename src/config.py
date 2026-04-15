@@ -71,6 +71,17 @@ def _as_csv_tuple(value: str | None, default: tuple[str, ...]) -> tuple[str, ...
     return items or default
 
 
+def _as_optional_positive_int(value: str | None, default: int | None) -> int | None:
+    # Parse env int dương; giá trị <= 0 được hiểu là không giới hạn.
+    if value is None or not str(value).strip():
+        return default
+    try:
+        parsed = int(str(value).strip())
+    except (TypeError, ValueError):
+        return default
+    return parsed if parsed > 0 else None
+
+
 @dataclass(frozen=True)
 class Settings:
     # ��y l� object c?u h�nh trung t�m c?a project.
@@ -144,6 +155,8 @@ class Settings:
     openrouter_app_name: str | None
     openrouter_timeout_seconds: float
     openrouter_max_tokens: int | None
+    openrouter_max_existing_blocks_per_call: int
+    openrouter_max_failed_existing_block_chunks: int | None
     openrouter_enable_response_healing: bool
     api_host: str
     api_port: int
@@ -289,6 +302,14 @@ class Settings:
             openrouter_app_name=(os.getenv("TBMT_OPENROUTER_APP_NAME") or "TBMT Hardware Crawler").strip() or None,
             openrouter_timeout_seconds=_as_float(os.getenv("TBMT_OPENROUTER_TIMEOUT_SECONDS"), 90.0),
             openrouter_max_tokens=max(1, _as_int(os.getenv("TBMT_OPENROUTER_MAX_TOKENS"), 2048)),
+            openrouter_max_existing_blocks_per_call=max(
+                1,
+                _as_int(os.getenv("TBMT_OPENROUTER_MAX_EXISTING_BLOCKS_PER_CALL"), 6),
+            ),
+            openrouter_max_failed_existing_block_chunks=_as_optional_positive_int(
+                os.getenv("TBMT_OPENROUTER_MAX_FAILED_EXISTING_BLOCK_CHUNKS"),
+                1,
+            ),
             openrouter_enable_response_healing=_as_bool(
                 os.getenv("TBMT_OPENROUTER_ENABLE_RESPONSE_HEALING"),
                 True,

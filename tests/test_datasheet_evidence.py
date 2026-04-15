@@ -1,3 +1,4 @@
+from src.services import datasheet_evidence
 from src.services.datasheet_evidence import (
     build_datasheet_relevance_corpus,
     build_preferred_datasheet_spec_text,
@@ -34,6 +35,34 @@ def test_build_preferred_datasheet_spec_text_prefers_primary_structured_evidence
     assert "Resolution: 3840 x 2160" in datasheet_spec_text
     assert "Brightness: 450 nits" not in datasheet_spec_text
     assert "Resolution: 1920 x 1080" not in datasheet_spec_text
+
+
+def test_build_preferred_datasheet_spec_text_orders_lines_by_technical_spec(monkeypatch) -> None:
+    monkeypatch.setattr(
+        datasheet_evidence,
+        "_extract_datasheet_spec_lines",
+        lambda **kwargs: [
+            "- Resolution: 3840 x 2160",
+            "- Brightness: 500 nits",
+            "- Refresh rate: 60 Hz",
+        ],
+    )
+    monkeypatch.setattr(
+        datasheet_evidence,
+        "_has_sufficient_extracted_evidence",
+        lambda **kwargs: True,
+    )
+
+    datasheet_spec_text = build_preferred_datasheet_spec_text(
+        technical_spec_text="Monitor 27 inch\nBrightness: 500 nits\nResolution: 3840 x 2160\nRefresh rate: 60 Hz",
+        structured_specs=[{"label": "Resolution", "value": "3840 x 2160"}],
+    )
+
+    assert datasheet_spec_text.splitlines() == [
+        "- Brightness: 500 nits",
+        "- Resolution: 3840 x 2160",
+        "- Refresh rate: 60 Hz",
+    ]
 
 
 def test_build_datasheet_relevance_corpus_combines_sparse_layers_in_priority_order() -> None:

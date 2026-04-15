@@ -161,7 +161,10 @@ def build_preferred_datasheet_spec_text(
             technical_spec_text=normalized_technical_spec,
             extracted_lines=primary_extracted,
         ):
-            return dedupe_datasheet_spec_labels("\n".join(primary_extracted))
+            return _finalize_datasheet_spec_text(
+                technical_spec_text=normalized_technical_spec,
+                value="\n".join(primary_extracted),
+            )
 
         fallback_extracted = _extract_datasheet_spec_lines(
             technical_spec_text=normalized_technical_spec,
@@ -178,12 +181,18 @@ def build_preferred_datasheet_spec_text(
             initial_lines=primary_extracted,
         )
         if fallback_extracted:
-            return dedupe_datasheet_spec_labels("\n".join(fallback_extracted))
+            return _finalize_datasheet_spec_text(
+                technical_spec_text=normalized_technical_spec,
+                value="\n".join(fallback_extracted),
+            )
 
     for source in evidence_sources:
         summary = summarize_datasheet_content(source)
         if summary:
-            return dedupe_datasheet_spec_labels(summary)
+            return _finalize_datasheet_spec_text(
+                technical_spec_text=normalized_technical_spec,
+                value=summary,
+            )
     return ""
 
 
@@ -360,6 +369,95 @@ def _extend_unique_extracted_lines(output: list[str], seen: set[str], extracted:
             continue
         seen.add(signature)
         output.append(line)
+
+
+def _finalize_datasheet_spec_text(*, technical_spec_text: str, value: str) -> str:
+    deduped = dedupe_datasheet_spec_labels(value)
+    return _reorder_datasheet_spec_text_by_technical_order(
+        technical_spec_text=technical_spec_text,
+        value=deduped,
+    )
+
+
+def _reorder_datasheet_spec_text_by_technical_order(*, technical_spec_text: str, value: str) -> str:
+    text = str(value or "").strip()
+    if not text:
+        return ""
+
+    ordered_label_keys = _extract_technical_spec_label_order(technical_spec_text)
+    if len(ordered_label_keys) < 2:
+        return text
+
+    blocks = _split_datasheet_output_blocks(text)
+    if len(blocks) < 2:
+        return text
+
+    order_index = {label_key: index for index, label_key in enumerate(ordered_label_keys)}
+    matched_buckets: list[list[str]] = [[] for _ in ordered_label_keys]
+    unmatched_blocks: list[str] = []
+
+    for block in blocks:
+        block_label_key = _extract_datasheet_block_label_key(block)
+        if block_label_key is None or block_label_key not in order_index:
+            unmatched_blocks.append(block)
+            continue
+        matched_buckets[order_index[block_label_key]].append(block)
+
+    output: list[str] = []
+    for bucket in matched_buckets:
+        output.extend(bucket)
+    output.extend(unmatched_blocks)
+    return "\n".join(output).strip()
+
+
+def _extract_technical_spec_label_order(technical_spec_text: str) -> list[str]:
+    ordered: list[str] = []
+    seen: set[str] = set()
+    for entry in split_technical_spec_entries(technical_spec_text):
+        match = _LABELED_LINE_PATTERN.match(str(entry or "").strip())
+        if not match:
+            continue
+        label_key = _normalize_label_key(match.group("label") or "")
+        if not label_key or label_key in seen:
+            continue
+        seen.add(label_key)
+        ordered.append(label_key)
+    return ordered
+
+
+def _split_datasheet_output_blocks(value: str) -> list[str]:
+    blocks: list[str] = []
+    current_lines: list[str] = []
+    for raw_line in str(value or "").splitlines():
+        line = raw_line.rstrip()
+        if not line.strip():
+            if current_lines:
+                blocks.append("\n".join(current_lines).strip())
+                current_lines = []
+            continue
+
+        is_new_labeled_line = _LABELED_LINE_PATTERN.match(line.strip()) is not None
+        if current_lines and is_new_labeled_line:
+            blocks.append("\n".join(current_lines).strip())
+            current_lines = [line]
+            continue
+
+        current_lines.append(line)
+
+    if current_lines:
+        blocks.append("\n".join(current_lines).strip())
+    return [block for block in blocks if block]
+
+
+def _extract_datasheet_block_label_key(block: str) -> str | None:
+    first_line = next((line.strip() for line in str(block or "").splitlines() if line.strip()), "")
+    if not first_line:
+        return None
+    match = _LABELED_LINE_PATTERN.match(first_line)
+    if match is None:
+        return None
+    label_key = _normalize_label_key(match.group("label") or "")
+    return label_key or None
 
 
 def _extract_datasheet_spec_lines(

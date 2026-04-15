@@ -243,5 +243,13 @@ def build_openrouter_requirement_llm_parser(
     return LlmRequirementParser(
         llm_client=client,
         logger=logger,
-        max_failed_existing_block_chunks=1,
+        max_existing_blocks_per_call=max(
+            1,
+            int(getattr(settings, "openrouter_max_existing_blocks_per_call", 6) or 6),
+        ),
+        max_failed_existing_block_chunks=getattr(
+            settings,
+            "openrouter_max_failed_existing_block_chunks",
+            1,
+        ),
     )

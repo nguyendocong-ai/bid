@@ -805,6 +805,25 @@ def test_device_matcher_does_not_parse_weight_value_as_hierarchical_item() -> No
     assert TbmtDeviceMatcher._parse_item_row("23.5 kg Gia treo", next_implicit_index=6) is None
 
 
+def test_device_matcher_does_not_treat_frequency_range_line_as_hierarchical_item() -> None:
+    matcher = TbmtDeviceMatcher(spec_extractor=_AlwaysGenericSpecExtractor(), product_matcher=_FakeProductMatcher())
+    text = """
+    10 Thiet bi ban toc do (gom radar + den tro sang)
+    24.05 den 24.25 GHz, so luong doi tuong phat hien toi da 64)
+    11 Bo phan Radar do toc do dung cho Camera do toc do DAS-LPR393-RAD-IR8Z
+    """.strip()
+
+    blocks = matcher.extract_device_blocks(
+        technical_spec_text=text,
+        fallback_product_type="Measurement instrument",
+    )
+
+    assert [block.index for block in blocks] == [10, 11]
+    assert blocks[0].label == "Thiet bi ban toc do (gom radar + den tro sang)"
+    assert "24.05 den 24.25 GHz" in blocks[0].text
+    assert blocks[1].label == "Bo phan Radar do toc do dung cho Camera do toc do DAS-LPR393-RAD-IR8Z"
+
+
 def test_summarize_product_types_returns_unique_ordered_summary() -> None:
     summary = TbmtDeviceMatcher.summarize_product_types(
         [

@@ -130,6 +130,21 @@ def test_serialize_tbmt_record_rederives_display_technical_spec_text_from_existi
     assert payload["display_technical_spec_text"] == "CLEAN::25 Bo may tinh de ban"
 
 
+def test_assign_display_indexes_renumbers_rows_sequentially_without_overwriting_index() -> None:
+    handler = object.__new__(TbmtRequestHandler)
+
+    rows = handler._assign_display_indexes(
+        [
+            {"index": 5, "device_name": "Cáp mạng"},
+            {"index": 8, "device_name": "Camera"},
+            {"index": 11, "device_name": "Switch"},
+        ]
+    )
+
+    assert [row["index"] for row in rows] == [5, 8, 11]
+    assert [row["display_index"] for row in rows] == [1, 2, 3]
+
+
 def test_do_get_ignores_client_disconnect_without_logging_internal_error() -> None:
     logger = _FakeLogger()
     handler = object.__new__(TbmtRequestHandler)
@@ -589,6 +604,7 @@ def test_serve_datasheet_search_upload_uses_upload_requirement_use_case_and_merg
     assert len(sent_payload["device_rows"]) == 1
     assert sent_payload["device_rows"][0]["merged_count"] == 2
     assert sent_payload["device_rows"][0]["merged_indexes"] == [2, 1]
+    assert sent_payload["device_rows"][0]["display_index"] == 1
 
 
 def test_serve_requirement_parser_labels_uses_parser_audit_use_case_and_returns_report() -> None:
@@ -846,6 +862,43 @@ def test_server_upload_pdf_extractor_supports_opendataloader_backend(monkeypatch
     assert captured["try_docling_pdf"] is False
     assert captured["try_opendataloader_pdf"] is True
     assert handler._last_upload_extract_metadata["used_backend"] == "opendataloader"
+
+
+def test_server_upload_pdf_extractor_supports_camelot_backend(monkeypatch, tmp_path) -> None:
+    handler = object.__new__(TbmtRequestHandler)
+    handler.server = SimpleNamespace(
+        settings=SimpleNamespace(download_dir=tmp_path),
+        logger=_FakeLogger(),
+    )
+    captured: dict[str, object] = {}
+
+    class _FakeExtractor:
+        def __init__(self, **kwargs) -> None:
+            captured.update(kwargs)
+            self.last_extraction_details = {
+                "used_backend": "camelot",
+                "attempted_backends": ["camelot"],
+                "backend_failures": {},
+                "text_length": 123,
+            }
+
+        def extract_text(self, file_path) -> str:
+            captured["file_path"] = file_path
+            return "web camelot text"
+
+    monkeypatch.setattr("src.files.extractor.DocumentTextExtractor", _FakeExtractor)
+
+    extracted = handler._extract_uploaded_file_text(
+        filename="spec.pdf",
+        content=b"%PDF-1.7 fake",
+        pdf_backend="camelot",
+    )
+
+    assert extracted == "web camelot text"
+    assert captured["try_pdfplumber_pdf"] is False
+    assert captured["try_camelot_pdf"] is True
+    assert captured["try_docling_pdf"] is False
+    assert handler._last_upload_extract_metadata["used_backend"] == "camelot"
 
 
 def test_server_upload_pdf_extractor_supports_procurement_backend(monkeypatch, tmp_path) -> None:
@@ -4702,7 +4755,7 @@ def test_merge_duplicate_device_rows_merges_same_spec_even_when_datasheets_diffe
     ]
 
 
-def test_sort_device_rows_for_display_groups_by_product_type_then_index() -> None:
+def test_sort_device_rows_for_display_preserves_source_order() -> None:
     handler = object.__new__(TbmtRequestHandler)
 
     rows = handler._sort_device_rows_for_display(
@@ -4716,10 +4769,10 @@ def test_sort_device_rows_for_display_groups_by_product_type_then_index() -> Non
     )
 
     assert [(row["product_type"], row["index"], row["device_name"]) for row in rows] == [
+        ("Network switch", 5, "Switch B"),
+        ("Camera", 3, "Camera B"),
         ("Cable", 1, "Cable A"),
         ("Camera", 2, "Camera A"),
-        ("Camera", 3, "Camera B"),
-        ("Network switch", 5, "Switch B"),
         ("Hardware equipment", 9, "Unknown"),
     ]
 

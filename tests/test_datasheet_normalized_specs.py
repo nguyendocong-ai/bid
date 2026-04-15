@@ -112,6 +112,32 @@ def test_extract_normalized_datasheet_specs_camera_supports_icecat_style_fallbac
     assert payload["ir_range_m"].normalized_value == "30"
 
 
+def test_extract_normalized_datasheet_specs_camera_supports_icecat_pdf_pipe_entries() -> None:
+    entries = extract_normalized_datasheet_specs(
+        product_type="Camera",
+        structured_specs=[
+            {"label": "Optical sensor size", "value": '25.4 / 2.7 mm (1 / 2.7")', "normalized_label": "optical_sensor_size"},
+            {"label": "Maximum resolution", "value": "3840 x 2160 pixels", "normalized_label": "maximum_resolution"},
+            {"label": "Minimum illumination", "value": "0 lx", "normalized_label": "minimum_illumination"},
+            {"label": "Fixed focal length", "value": "4 mm", "normalized_label": "fixed_focal_length"},
+            {"label": "Detect distance", "value": "107 m", "normalized_label": "detect_distance"},
+            {"label": "Wide Dynamic Range (WDR)", "value": "Yes", "normalized_label": "wide_dynamic_range_wdr"},
+            {"label": "Power source type", "value": "DC, PoE", "normalized_label": "power_source_type"},
+            {"label": "International Protection (IP) code", "value": "IP67", "normalized_label": "international_protection_ip_code"},
+        ],
+    )
+
+    payload = {entry.field_name: entry for entry in entries}
+    assert payload["sensor_format"].normalized_value == '1/2.7"'
+    assert payload["resolution"].normalized_value == "3840 x 2160"
+    assert payload["min_illumination_lux"].normalized_value == "0"
+    assert payload["focal_length_mm"].normalized_value == "4"
+    assert payload["ir_range_m"].normalized_value == "107"
+    assert payload["wdr_support"].normalized_value == "true"
+    assert payload["poe_support"].normalized_value == "true"
+    assert payload["protection_rating"].normalized_value == "IP67"
+
+
 def test_extract_normalized_datasheet_specs_server_maps_core_fields() -> None:
     entries = extract_normalized_datasheet_specs(
         product_type="Server",

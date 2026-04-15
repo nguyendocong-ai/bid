@@ -186,8 +186,13 @@ class DocxStructuredExtractor:
                 "chi tieu ky thuat", "dac tinh ky thuat", "chat luong",
                 "tieu chuan", "so luong",
             )
+            has_index_header = (
+                "stt" in joined
+                or re.search(r"(^|\s)tt(\s|$)", joined) is not None
+                or "hang muc so" in joined
+            )
             if (
-                ("stt" in joined or re.search(r"(^|\s)tt(\s|$)", joined) is not None)
+                has_index_header
                 and any(kw in joined for kw in _label_keywords)
                 and any(kw in joined for kw in _spec_keywords)
             ):
@@ -242,7 +247,11 @@ class DocxStructuredExtractor:
                 continue
             index, label, spec = parsed
             if self._is_procurement_index(index):
-                if current_item is not None and str(current_item.get("label") or "").strip():
+                if (
+                    current_item is not None
+                    and str(current_item.get("label") or "").strip()
+                    and not self._should_skip_boq_label(str(current_item.get("label") or ""))
+                ):
                     items.append(current_item)
                 current_item = {
                     "index": index,
@@ -259,7 +268,11 @@ class DocxStructuredExtractor:
                     for line in self._split_spec_lines(spec):
                         self._append_spec_line(current_item, line)
 
-        if current_item is not None and str(current_item.get("label") or "").strip():
+        if (
+            current_item is not None
+            and str(current_item.get("label") or "").strip()
+            and not self._should_skip_boq_label(str(current_item.get("label") or ""))
+        ):
             items.append(current_item)
         return items
 

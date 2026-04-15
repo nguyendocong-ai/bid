@@ -363,6 +363,9 @@
         white-space: pre-wrap;
         overflow-wrap: anywhere;
       }
+      .spec-key {
+        font-weight: 700;
+      }
       .device-stack {
         display: flex;
         flex-direction: column;
@@ -386,6 +389,13 @@
         font-weight: 700;
         color: var(--device-name);
         margin-bottom: 6px;
+      }
+      .device-index {
+        font-size: 0.76rem;
+        color: var(--muted);
+        margin-bottom: 4px;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
       }
       .device-merge-note {
         font-size: 0.8rem;
@@ -587,6 +597,7 @@
             <option value="pdfplumber">PDF backend: pdfplumber</option>
             <option value="pypdf">PDF backend: pypdf</option>
             <option value="procurement">PDF backend: Procurement table</option>
+            <option value="camelot">PDF backend: Camelot</option>
             <option value="docling">PDF backend: Docling</option>
             <option value="opendataloader" selected>PDF backend: OpenDataLoader</option>
             <option value="surya">PDF backend: Surya</option>
@@ -748,6 +759,92 @@
           .replaceAll('"', "&quot;");
       }
 
+      function startsWithUppercaseLetter(value) {
+        return /^[A-ZÀ-ỸĐ]/u.test(String(value || ""));
+      }
+
+      function isUppercaseishSpecToken(value) {
+        const token = String(value || "").replace(/^[([{"']+|[)\]}",.]+$/gu, "");
+        if (!token) {
+          return false;
+        }
+        const letters = Array.from(token).filter((char) => /[A-Za-zÀ-ỹĐđ]/u.test(char));
+        if (!letters.length) {
+          return false;
+        }
+        const uppercaseCount = letters.filter((char) => char === char.toUpperCase() && char !== char.toLowerCase()).length;
+        const lowercaseCount = letters.filter((char) => char === char.toLowerCase() && char !== char.toUpperCase()).length;
+        return lowercaseCount === 0 || uppercaseCount >= 2 || /[-/]/.test(token) || /\d/.test(token);
+      }
+
+      function findSpecKeyRange(segment) {
+        const tokenPattern = /\S+/gu;
+        const tokens = [];
+        let match;
+        while ((match = tokenPattern.exec(String(segment || ""))) !== null) {
+          const token = String(match[0] || "").replace(/^[([{"']+|[)\]}",.]+$/gu, "");
+          if (!token) {
+            continue;
+          }
+          tokens.push({
+            start: match.index,
+            end: match.index + match[0].length,
+            value: token,
+          });
+        }
+        if (!tokens.length) {
+          return null;
+        }
+
+        const lastToken = tokens[tokens.length - 1];
+        if (isUppercaseishSpecToken(lastToken.value)) {
+          return { start: lastToken.start, end: lastToken.end };
+        }
+
+        const maxLength = Math.min(6, tokens.length);
+        for (let length = 2; length <= maxLength; length += 1) {
+          const firstToken = tokens[tokens.length - length];
+          if (!startsWithUppercaseLetter(firstToken.value)) {
+            continue;
+          }
+          return {
+            start: firstToken.start,
+            end: lastToken.end,
+          };
+        }
+        return null;
+      }
+
+      function formatSpecLine(line) {
+        const text = String(line || "");
+        if (!text) {
+          return "";
+        }
+
+        let output = "";
+        let cursor = 0;
+        for (let colonIndex = text.indexOf(":"); colonIndex >= 0; colonIndex = text.indexOf(":", colonIndex + 1)) {
+          const segment = text.slice(cursor, colonIndex);
+          const keyRange = findSpecKeyRange(segment);
+          if (!keyRange) {
+            continue;
+          }
+          output += escapeHtml(segment.slice(0, keyRange.start));
+          output += `<strong class="spec-key">${escapeHtml(segment.slice(keyRange.start, keyRange.end))}:</strong>`;
+          cursor = colonIndex + 1;
+        }
+
+        output += escapeHtml(text.slice(cursor));
+        return output;
+      }
+
+      function formatSpecHtml(spec) {
+        return String(spec || "")
+          .split(/\r?\n/)
+          .map((line) => formatSpecLine(line))
+          .join("\n");
+      }
+
       const SPEC_TOGGLE_MIN_LINES = 5;
       const SPEC_TOGGLE_MIN_LENGTH = 260;
 
@@ -786,7 +883,7 @@
       function specCell(spec, options = {}) {
         const text = spec || "";
         const { collapsible = false, summaryLabel = "Xem thông số kỹ thuật" } = options;
-        const specHtml = `<div class="spec">${escapeHtml(text)}</div>`;
+        const specHtml = `<div class="spec">${formatSpecHtml(text)}</div>`;
         if (!collapsible || !String(text).trim()) {
           return specHtml;
         }
@@ -1126,7 +1223,6 @@
         }
 
         if (output.length) {
-          output.sort((left, right) => Number(left.index || 0) - Number(right.index || 0));
           return output;
         }
         return [];
@@ -1169,16 +1265,26 @@
         return fallback ? [fallback] : [];
       }
 
+      function getRowDisplayIndex(row, fallbackIndex = 1) {
+        const parsed = Number(row && row.display_index !== undefined ? row.display_index : row && row.index);
+        if (Number.isFinite(parsed) && parsed > 0) {
+          return Math.trunc(parsed);
+        }
+        return Math.max(1, Number(fallbackIndex || 1));
+      }
+
       function renderDeviceHeader(row, { includeProductType = false } = {}) {
         const mergedNames = getMergedDeviceNames(row);
         const mergedCount = Math.max(Number(row.merged_count || 0), mergedNames.length || 1);
-        const primaryName = (mergedNames[0] || row.device_name || `Mục ${row.index || 1}`).trim();
+        const displayIndex = getRowDisplayIndex(row);
+        const primaryName = (mergedNames[0] || row.device_name || `Mục ${displayIndex}`).trim();
         const extraNames = mergedNames.slice(1);
         const summaryName =
           mergedCount > 1 && extraNames.length === 0 ? `${primaryName} x${mergedCount}` : primaryName;
         const productType = includeProductType ? String(row.product_type || "").trim() : "";
 
         return `
+          <div class="device-index">Mục ${escapeHtml(String(displayIndex))}</div>
           <div class="device-name">${escapeHtml(summaryName)}</div>
           ${productType ? `<div class="device-type">Loại suy luận: ${escapeHtml(productType)}</div>` : ""}
           ${
@@ -1362,7 +1468,7 @@
         }
         return `<div class="device-stack">${deviceRows
           .map((row, index) => {
-            const label = (row.device_name || `Mục ${row.index || index + 1}`).trim();
+            const label = (row.device_name || `Mục ${getRowDisplayIndex(row, index + 1)}`).trim();
             const datasheets = Array.isArray(row.datasheets) ? row.datasheets : [];
             if (!datasheets.length) {
               return `
@@ -1409,7 +1515,7 @@
         }
         return `<div class="device-stack">${deviceRows
           .map((row, index) => {
-            const label = (row.device_name || `Mục ${row.index || index + 1}`).trim();
+            const label = (row.device_name || `Mục ${getRowDisplayIndex(row, index + 1)}`).trim();
             const datasheets = Array.isArray(row.datasheets) ? row.datasheets : [];
             if (!datasheets.length) {
               return `
@@ -1536,7 +1642,7 @@
         const technicalSpecText = (data.display_technical_spec_text || data.technical_spec_text || "").trim();
         if (technicalSpecText) {
           uploadSpecDetails.hidden = false;
-          uploadSpecText.innerHTML = escapeHtml(technicalSpecText);
+          uploadSpecText.innerHTML = formatSpecHtml(technicalSpecText);
         } else {
           uploadSpecDetails.hidden = true;
           uploadSpecText.innerHTML = "";

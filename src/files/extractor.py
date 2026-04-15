@@ -350,7 +350,12 @@ class DocumentTextExtractor:
                     layout_mode_space_vertically=False,
                 ) or ""
             except TypeError:
-                return page.extract_text(extraction_mode="layout") or ""
+                try:
+                    return page.extract_text(extraction_mode="layout") or ""
+                except TypeError:
+                    # Older pypdf releases do not support layout extraction kwargs.
+                    # Fall back to plain text instead of crashing the upload flow.
+                    return page.extract_text() or ""
         return page.extract_text() or ""
 
     def _extract_pdf_text_with_mode(self, reader, *, extraction_mode: str) -> str:

@@ -89,6 +89,88 @@ def test_opendataloader_pdf_extractor_adapts_tt_style_markdown_tables(monkeypatc
     assert "Ho tro Raid0/1/5" in text
 
 
+def test_opendataloader_pdf_extractor_keeps_continuation_when_table_restarts_on_new_page(
+    monkeypatch,
+    tmp_path: Path,
+) -> None:
+    extractor = OpenDataLoaderPdfExtractor(logger=_FakeLogger())
+    source_pdf = tmp_path / "sample.pdf"
+    source_pdf.write_bytes(b"%PDF-1.7 fake")
+
+    def fake_convert(*, output_dir: str, **kwargs) -> None:
+        Path(output_dir, "sample.md").write_text(
+            """
+            | TT | Ten hang hoa/dich vu | Yeu cau ky thuat |
+            |----|-----------------------|------------------|
+            | 1 | Dau ghi hinh | - Dau ghi 64 kenh |
+
+            | TT | Ten hang hoa/dich vu | Yeu cau ky thuat |
+            |----|-----------------------|------------------|
+            |   |   | - Ho tro 16 o cung |
+            | 2 | Camera | - Do phan giai 4MP |
+            """.strip(),
+            encoding="utf-8",
+        )
+
+    monkeypatch.setitem(sys.modules, "opendataloader_pdf", SimpleNamespace(convert=fake_convert))
+
+    text = extractor.extract_text(source_pdf)
+    document = extractor.extract_document(source_pdf)
+
+    assert "1 Dau ghi hinh" in text
+    assert "- Ho tro 16 o cung" in text
+    device_rows = [row for row in document.rows if row.row_type == "device_item"]
+    assert [row.label for row in device_rows] == ["Dau ghi hinh", "Camera"]
+    assert device_rows[0].spec_lines == ("Dau ghi 64 kenh", "Ho tro 16 o cung")
+
+
+def test_opendataloader_pdf_extractor_keeps_middle_continuation_only_page(
+    monkeypatch,
+    tmp_path: Path,
+) -> None:
+    extractor = OpenDataLoaderPdfExtractor(logger=_FakeLogger())
+    source_pdf = tmp_path / "sample.pdf"
+    source_pdf.write_bytes(b"%PDF-1.7 fake")
+
+    def fake_convert(*, output_dir: str, **kwargs) -> None:
+        Path(output_dir, "sample.md").write_text(
+            """
+            | TT | Ten hang hoa/dich vu | Yeu cau ky thuat |
+            |----|-----------------------|------------------|
+            | 5 | Man hinh quan sat | - Loai Tivi: Smart Tivi |
+
+            | TT | Ten hang hoa/dich vu | Yeu cau ky thuat |
+            |----|-----------------------|------------------|
+            |   |   | - Cong nghe hinh anh: HDR10 |
+            |   |   | - Tan so quet thuc: 60 Hz |
+
+            | TT | Ten hang hoa/dich vu | Yeu cau ky thuat |
+            |----|-----------------------|------------------|
+            |   |   | - Bao hanh 24 thang |
+            | 6 | Switch 16 port | - 16 cong toc do 10/100/1000 Mbps |
+            """.strip(),
+            encoding="utf-8",
+        )
+
+    monkeypatch.setitem(sys.modules, "opendataloader_pdf", SimpleNamespace(convert=fake_convert))
+
+    text = extractor.extract_text(source_pdf)
+    document = extractor.extract_document(source_pdf)
+
+    assert "5 Man hinh quan sat" in text
+    assert "- Cong nghe hinh anh: HDR10" in text
+    assert "- Tan so quet thuc: 60 Hz" in text
+    assert "- Bao hanh 24 thang" in text
+    device_rows = [row for row in document.rows if row.row_type == "device_item"]
+    assert [row.label for row in device_rows] == ["Man hinh quan sat", "Switch 16 port"]
+    assert device_rows[0].spec_lines == (
+        "Loai Tivi: Smart Tivi",
+        "Cong nghe hinh anh: HDR10",
+        "Tan so quet thuc: 60 Hz",
+        "Bao hanh 24 thang",
+    )
+
+
 def test_opendataloader_pdf_extractor_exposes_structured_document(monkeypatch, tmp_path: Path) -> None:
     extractor = OpenDataLoaderPdfExtractor(logger=_FakeLogger())
     source_pdf = tmp_path / "sample.pdf"

@@ -23,7 +23,16 @@ from src.services.retrieval_service import DatasheetRetrievalResult
 SUPPORTED_UPLOAD_SUFFIXES = {".pdf", ".doc", ".docx", ".xls", ".xlsx", ".zip"}
 UPLOAD_REQUIREMENT_BLOCK_MAX_WORKERS = 4
 XNK_SPEC_URL_PREFIX = "https://xnk.local/spec/"
-SUPPORTED_UPLOAD_PDF_BACKENDS = {"pypdf", "pdfplumber", "docling", "opendataloader", "surya", "hybrid", "procurement"}
+SUPPORTED_UPLOAD_PDF_BACKENDS = {
+    "pypdf",
+    "pdfplumber",
+    "camelot",
+    "docling",
+    "opendataloader",
+    "surya",
+    "hybrid",
+    "procurement",
+}
 
 
 @dataclass(frozen=True)
@@ -265,6 +274,7 @@ class UploadRequirementSearchUseCase:
                 pdf_extraction_strategy="auto",
                 try_procurement_table_pdf=resolved_pdf_backend in {"procurement", "pdfplumber"},
                 try_pdfplumber_pdf=resolved_pdf_backend in {"procurement", "pdfplumber"},
+                try_camelot_pdf=resolved_pdf_backend == "camelot",
                 try_docling_pdf=resolved_pdf_backend in {"docling", "hybrid"},
                 try_opendataloader_pdf=resolved_pdf_backend == "opendataloader",
                 try_surya_pdf=resolved_pdf_backend in {"surya", "hybrid"},
@@ -287,7 +297,7 @@ class UploadRequirementSearchUseCase:
             return "pypdf"
         if normalized not in SUPPORTED_UPLOAD_PDF_BACKENDS:
             raise ValueError(
-                "pdf_backend must be one of: pypdf, pdfplumber, docling, opendataloader, surya, hybrid, procurement"
+                "pdf_backend must be one of: pypdf, pdfplumber, camelot, docling, opendataloader, surya, hybrid, procurement"
             )
         return normalized
 

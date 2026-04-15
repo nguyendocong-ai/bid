@@ -179,6 +179,33 @@ def test_download_rejects_pdf_url_with_invalid_signature(monkeypatch, tmp_path) 
     assert not list(tmp_path.glob("*.pdf"))
 
 
+def test_download_allows_missing_logger(monkeypatch, tmp_path) -> None:
+    source_url = "https://example.com/spec.pdf"
+
+    def fake_urlopen(request, timeout):  # noqa: ANN001
+        return _FakeResponse(
+            body=b"%PDF-1.4",
+            headers={
+                "Content-Length": "8",
+                "Content-Type": "application/pdf",
+                "Content-Disposition": 'attachment; filename="spec.pdf"',
+            },
+        )
+
+    monkeypatch.setattr("src.files.downloader.urllib.request.urlopen", fake_urlopen)
+    downloader = FileDownloader(
+        target_dir=tmp_path,
+        max_file_size_bytes=1024,
+        timeout_seconds=5,
+        logger=None,
+    )
+
+    downloaded = downloader.download(source_url)
+
+    assert downloaded.path.name == "spec.pdf"
+    assert downloaded.path.read_bytes() == b"%PDF-1.4"
+
+
 def test_download_scopes_generic_path_filenames_by_query_to_avoid_collisions(monkeypatch, tmp_path) -> None:
     calls: list[str] = []
 

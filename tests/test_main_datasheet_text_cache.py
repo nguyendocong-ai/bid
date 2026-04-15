@@ -359,6 +359,87 @@ def test_backfill_datasheet_text_cache_extracts_icecat_html_page_without_downloa
     assert "icecat example" in raw_map["https://coc.icecat.biz/test-page-id"].lower()
 
 
+def test_backfill_datasheet_text_cache_fetches_english_variant_for_localized_icecat_url(monkeypatch, tmp_path) -> None:
+    database_path = tmp_path / "catalog.db"
+    download_path = tmp_path / "downloads"
+    download_path.mkdir()
+
+    monkeypatch.setenv("TBMT_DATABASE_URL", f"sqlite+pysqlite:///{database_path.as_posix()}")
+    monkeypatch.setenv("TBMT_DOWNLOAD_DIR", str(download_path))
+    monkeypatch.setenv("TBMT_CATALOG_FAILED_DATASHEET_URL_CACHE_ENABLED", "false")
+
+    engine = build_engine(f"sqlite+pysqlite:///{database_path.as_posix()}")
+    from src.db.session import init_db
+
+    init_db(engine)
+    session_factory = build_session_factory(engine)
+    with session_factory() as session:
+        repo = TbmtHardwareRepository(session)
+        repo.upsert_product_vectors(
+            [
+                ProductVectorInsertData(
+                    vector_key="vec-icecat-html-vi",
+                    ma_tbmt="DATASHEET-CATALOG",
+                    device_index=1,
+                    product_type="Camera",
+                    supplier="Icecat",
+                    product_name="Icecat HTML VI",
+                    datasheet_url="https://coc.icecat.biz/vi/test-page-id",
+                    content="summary html vi",
+                    embedding="[0.1,0.2]",
+                )
+            ]
+        )
+
+    def _unexpected_download(*args, **kwargs):
+        raise AssertionError("FileDownloader.download should not run for coc.icecat.biz HTML pages")
+
+    monkeypatch.setattr(FileDownloader, "download", _unexpected_download)
+    monkeypatch.setattr(
+        DocumentTextExtractor,
+        "extract_text",
+        lambda self, path: (_ for _ in ()).throw(AssertionError("DocumentTextExtractor.extract_text should not run")),
+    )
+
+    class _FakeHeaders:
+        @staticmethod
+        def get_content_charset():
+            return "utf-8"
+
+    class _FakeResponse:
+        headers = _FakeHeaders()
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, exc_type, exc, tb):
+            return None
+
+        @staticmethod
+        def read():
+            return b'<html><script id="__NEXT_DATA__">{"props":{"pageProps":{"title":"Icecat Example EN"}}}</script></html>'
+
+    def _fake_urlopen(request, timeout=0):
+        assert isinstance(request, Request)
+        assert request.full_url == "https://coc.icecat.biz/en/test-page-id"
+        assert timeout >= 5
+        return _FakeResponse()
+
+    monkeypatch.setattr("urllib.request.urlopen", _fake_urlopen)
+
+    result = backfill_datasheet_text_cache()
+
+    assert result["processed_urls"] == 1
+    assert result["cached_written"] == 1
+    assert result["extract_failed"] == 0
+
+    with session_factory() as session:
+        repo = TbmtHardwareRepository(session)
+        raw_map = repo.get_datasheet_raw_text_map(["https://coc.icecat.biz/vi/test-page-id"], max_chars=0)
+
+    assert "icecat example en" in raw_map["https://coc.icecat.biz/vi/test-page-id"].lower()
+
+
 def test_backfill_datasheet_text_cache_skips_synthetic_and_media_sources(monkeypatch, tmp_path) -> None:
     database_path = tmp_path / "catalog.db"
     download_path = tmp_path / "downloads"

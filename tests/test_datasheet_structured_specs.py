@@ -88,6 +88,79 @@ def test_extract_structured_datasheet_specs_reads_icecat_next_data_payload() -> 
     ]
 
 
+def test_extract_structured_datasheet_specs_does_not_truncate_icecat_next_data_at_default_limit() -> None:
+    features = ",".join(
+        f'{{"id":"{index}","name":"Field {index}","value":"Value {index}"}}'
+        for index in range(1, 41)
+    )
+    entries = extract_structured_datasheet_specs(
+        f'{{"props":{{"pageProps":{{"data":{{"featureGroups":[{{"id":"5","name":"Display","features":[{features}]}}]}}}}}}}}'
+    )
+
+    assert len(entries) == 40
+    assert entries[0].normalized_label == "field_1"
+    assert entries[-1].normalized_label == "field_40"
+
+
+def test_extract_structured_datasheet_specs_reads_icecat_pdf_pipe_rows_without_default_truncation() -> None:
+    entries = extract_structured_datasheet_specs(
+        """
+        Publication date: 15-APR-2026. Prints or copies of Information are only valid on the printed Publication date
+        Brand : TP-Link Product code: INSIGHT S385(4MM)
+        Performance | Audio
+        Type * | IP security camera | Audio output channels | 1.0 channels
+        Placement supported * | Outdoor | Audio formats supported | G.711 A-law
+        Connectivity technology * | Wired | Sample rate | 8 kHz
+        Maximum operating distance | 107 m | Built-in microphone | ✔
+        Wide Dynamic Range (WDR) | ✔ | Number of microphones | 1
+        Day/night mode | ✔ | Bit rate range | 0 - 64 Kbit/s
+        Infrared (IR) cut-oﬀ ﬁlter | ✔ | Network
+        Remote viewing | ✔
+        Ethernet LAN * | ✔
+        Dynamic range | 120 dB
+        Networking standards | IEEE 802.3af, IEEE 802.3at
+        Form factor * | Bullet
+        Mounting type * | Wall
+        Product colour * | White
+        Housing material | Metal
+        Protection features | Waterproof
+        Live view | ✔
+        International Protection (IP) code | IP67
+        Weatherproof | ✔
+        Compatible memory cards | MicroSD (TransFlash)
+        Maximum memory card size | 512 GB
+        Minimum illumination | 0 lx
+        Lens viewing angle, horizontal | 91.5°
+        Ethernet LAN (RJ-45) ports | 1
+        Lens viewing angle, vertical | 46.1°
+        DC-in jack | ✔
+        Lens viewing angle, diagonal | 109.6°
+        Tilt angle range | 0 - 90°
+        Camera shutter speed | 1/3 to 1/10000
+        Optical sensor size | 25.4 / 2.7 mm (1 / 2.7")
+        Sensor type * | CMOS
+        Detect distance | 107 m | Motion sensor | ✔
+        Observe distance | 44 m
+        Recognize distance | 21 m
+        Fixed focal length | 4 mm | Web browser | ✔
+        Video | Power source type * | DC, PoE
+        Maximum resolution * | 3840 x 2160 pixels
+        Video compression formats | H.264, H.264+, H.265, H.265+
+        Disclaimer. The information published here (the "Information") is based on sources that can be considered reliable.
+        """
+    )
+
+    payload = {entry.normalized_label: entry.value for entry in entries}
+    assert len(entries) >= 35
+    assert payload["wide_dynamic_range_wdr"] == "Yes"
+    assert payload["minimum_illumination"] == "0 lx"
+    assert payload["optical_sensor_size"] == '25.4 / 2.7 mm (1 / 2.7")'
+    assert payload["fixed_focal_length"] == "4 mm"
+    assert payload["power_source_type"] == "DC, PoE"
+    assert payload["maximum_resolution"] == "3840 x 2160 pixels"
+    assert payload["international_protection_ip_code"] == "IP67"
+
+
 def test_extract_structured_datasheet_specs_reads_flattened_axis_style_fields() -> None:
     entries = extract_structured_datasheet_specs(
         """

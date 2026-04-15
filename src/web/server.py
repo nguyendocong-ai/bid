@@ -28,6 +28,7 @@ from src.services.datasheet_evidence import (
     render_normalized_datasheet_specs,
     render_structured_datasheet_specs,
 )
+from src.services.datasheet_url_utils import canonicalize_icecat_html_page_url
 from src.services.datasheet_relevance import (
     extract_relevant_datasheet_specs,
     format_technical_spec_text_for_display,
@@ -481,6 +482,7 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
             )
             device_rows = self._merge_duplicate_device_rows(device_rows)
             device_rows = self._sort_device_rows_for_display(device_rows)
+            device_rows = self._assign_display_indexes(device_rows)
             enriched = dict(item)
             enriched["device_rows"] = device_rows
             output.append(enriched)
@@ -735,31 +737,21 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
     def _sort_device_rows_for_display(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
         if not rows:
             return rows
+        # UI cần bám theo thứ tự block xuất hiện trong tài liệu gốc.
+        # Sau bước merge_duplicate_device_rows, vị trí của từng row đầu tiên đã phản ánh đúng thứ tự nguồn,
+        # nên ở đây chỉ trả lại theo input order thay vì re-sort theo product_type/index.
+        return list(rows)
 
-        def normalized_type(row: dict[str, Any]) -> str:
-            return re.sub(r"\s+", " ", str(row.get("product_type") or "").strip()).lower()
-
-        def normalized_name(row: dict[str, Any]) -> str:
-            return re.sub(r"\s+", " ", str(row.get("device_name") or "").strip()).lower()
-
-        def normalized_index(row: dict[str, Any]) -> int:
-            try:
-                return int(row.get("index") or 0)
-            except (TypeError, ValueError):
-                return 0
-
-        generic_types = {"", "device", GENERIC_PRODUCT_TYPE.lower()}
-        decorated = list(enumerate(rows))
-        decorated.sort(
-            key=lambda entry: (
-                normalized_type(entry[1]) in generic_types,
-                normalized_type(entry[1]),
-                normalized_index(entry[1]),
-                normalized_name(entry[1]),
-                entry[0],
-            )
-        )
-        return [row for _, row in decorated]
+    @staticmethod
+    def _assign_display_indexes(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        if not rows:
+            return rows
+        output: list[dict[str, Any]] = []
+        for position, row in enumerate(rows, start=1):
+            enriched_row = dict(row)
+            enriched_row["display_index"] = position
+            output.append(enriched_row)
+        return output
 
     def _find_matching_datasheet_group_position(
         self,
@@ -1424,8 +1416,9 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
         )
         try:
             if self._is_icecat_html_page_url(url):
+                request_url = canonicalize_icecat_html_page_url(url) or url
                 request = urllib.request.Request(
-                    url,
+                    request_url,
                     headers={"User-Agent": user_agent},
                 )
                 with urllib.request.urlopen(request, timeout=timeout_seconds) as response:
@@ -1749,6 +1742,7 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
             [dict(row) for row in payload.get("device_rows", [])]
         )
         device_rows = self._sort_device_rows_for_display(device_rows)
+        device_rows = self._assign_display_indexes(device_rows)
         payload["device_rows"] = device_rows
         payload["total_devices"] = len(device_rows)
         payload["total_items"] = len(payload.get("items", []))
@@ -2134,6 +2128,7 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
                 pdf_extraction_strategy="auto",
                 try_procurement_table_pdf=resolved_pdf_backend == "procurement",
                 try_pdfplumber_pdf=resolved_pdf_backend == "pdfplumber",
+                try_camelot_pdf=resolved_pdf_backend == "camelot",
                 try_docling_pdf=resolved_pdf_backend in {"docling", "hybrid"},
                 try_opendataloader_pdf=resolved_pdf_backend == "opendataloader",
                 try_surya_pdf=resolved_pdf_backend in {"surya", "hybrid"},
@@ -2176,9 +2171,9 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
             return "opendataloader"
         if normalized == "classic":
             return "pypdf"
-        if normalized not in {"pypdf", "pdfplumber", "docling", "opendataloader", "surya", "hybrid", "procurement"}:
+        if normalized not in {"pypdf", "pdfplumber", "camelot", "docling", "opendataloader", "surya", "hybrid", "procurement"}:
             raise ValueError(
-                "pdf_backend must be one of: pypdf, pdfplumber, docling, opendataloader, surya, hybrid, procurement"
+                "pdf_backend must be one of: pypdf, pdfplumber, camelot, docling, opendataloader, surya, hybrid, procurement"
             )
         return normalized
 

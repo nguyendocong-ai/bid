@@ -15,6 +15,8 @@ from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from pathlib import Path
 from urllib.parse import urlparse
 
+from src.services.datasheet_url_utils import canonicalize_icecat_html_page_url
+
 
 def _parse_filter_values(raw: str | None) -> tuple[str, ...] | None:
     if raw is None:
@@ -651,9 +653,10 @@ def backfill_datasheet_text_cache(
                 "AppleWebKit/537.36 (KHTML, like Gecko) "
                 "Chrome/123.0 Safari/537.36"
             )
+            request_url = canonicalize_icecat_html_page_url(datasheet_url) or datasheet_url
             try:
                 request = urllib.request.Request(
-                    datasheet_url,
+                    request_url,
                     headers={"User-Agent": user_agent},
                 )
                 with urllib.request.urlopen(request, timeout=timeout_seconds) as response:
@@ -1702,5 +1705,4 @@ def backfill_tbmt_normalized_specs(logger=None) -> dict:
         )
     engine.dispose()
     return result
-
 

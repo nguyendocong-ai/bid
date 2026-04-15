@@ -237,6 +237,35 @@ STRUCTURED_SPEC_SKIP_LABELS = {
     "category",
     "source",
 }
+ICECAT_NEXT_DATA_MIN_ITEMS = 128
+ICECAT_PDF_MIN_ITEMS = 128
+ICECAT_PDF_SECTION_LABELS = {
+    "performance",
+    "design",
+    "camera",
+    "image_sensor",
+    "audio",
+    "network",
+    "storage",
+    "ports_interfaces",
+    "security",
+    "lens_system",
+    "night_vision",
+    "video",
+    "management_features",
+    "power",
+    "operational_conditions",
+    "weight_dimensions",
+    "packaging_data",
+    "packaging_content",
+}
+STRUCTURED_SPEC_BOOLEAN_VALUE_MAP = {
+    "✔": "Yes",
+    "✓": "Yes",
+    "×": "No",
+    "✗": "No",
+    "✘": "No",
+}
 
 
 @dataclass(frozen=True)
@@ -259,12 +288,16 @@ def extract_structured_datasheet_specs(
     text = _normalize_datasheet_content(datasheet_content)
     if not text:
         return []
+    effective_max_items = _resolve_structured_spec_max_items(text, max_items=max_items)
 
     output: list[StructuredDatasheetSpecEntry] = []
     seen: set[tuple[str, str]] = set()
-    icecat_entries = _extract_icecat_next_data_entries(text, max_items=max_items)
+    icecat_entries = _extract_icecat_next_data_entries(text, max_items=effective_max_items)
     if icecat_entries:
         return icecat_entries
+    icecat_pdf_entries = _extract_icecat_pdf_pipe_table_entries(text, max_items=effective_max_items)
+    if icecat_pdf_entries:
+        return icecat_pdf_entries
 
     for raw_line in text.splitlines():
         cleaned_line = _strip_content_prefixes(raw_line)
@@ -282,19 +315,19 @@ def extract_structured_datasheet_specs(
                 continue
             seen.add(key)
             output.append(entry)
-            if len(output) >= max(1, int(max_items)):
+            if len(output) >= effective_max_items:
                 return output
-    flattened_entries = _extract_known_flattened_entries(text, max_items=max_items)
+    flattened_entries = _extract_known_flattened_entries(text, max_items=effective_max_items)
     for entry in flattened_entries:
         key = (entry.normalized_label, entry.value.lower())
         if key in seen:
             continue
         seen.add(key)
         output.append(entry)
-        if len(output) >= max(1, int(max_items)):
+        if len(output) >= effective_max_items:
             return output
     if not output:
-        return _extract_energy_label_monitor_entries(text, max_items=max_items)
+        return _extract_energy_label_monitor_entries(text, max_items=effective_max_items)
     return output
 
 
@@ -413,6 +446,8 @@ def _parse_structured_spec_entry(chunk: str) -> StructuredDatasheetSpecEntry | N
     if not cleaned or ":" not in cleaned:
         return None
     label, value = (part.strip() for part in cleaned.split(":", 1))
+    label = _clean_structured_spec_label(label)
+    value = _normalize_structured_spec_value(value)
     if not label or not value:
         return None
     if len(label) > 80 or len(value) > 400:
@@ -430,6 +465,67 @@ def _parse_structured_spec_entry(chunk: str) -> StructuredDatasheetSpecEntry | N
         value=value,
         normalized_label=normalized_label,
     )
+
+
+def _resolve_structured_spec_max_items(datasheet_content: str, *, max_items: int) -> int:
+    resolved = max(1, int(max_items))
+    if _looks_like_icecat_pdf_text(datasheet_content):
+        return max(resolved, ICECAT_PDF_MIN_ITEMS)
+    return resolved
+
+
+def _looks_like_icecat_pdf_text(datasheet_content: str) -> bool:
+    lowered = (datasheet_content or "").lower()
+    if "publication date:" not in lowered or "product code:" not in lowered:
+        return False
+    if "catalog object cloud" in lowered or "disclaimer. the information published here" in lowered:
+        return True
+    return " | " in datasheet_content
+
+
+def _extract_icecat_pdf_pipe_table_entries(
+    datasheet_content: str,
+    *,
+    max_items: int,
+) -> list[StructuredDatasheetSpecEntry]:
+    if not _looks_like_icecat_pdf_text(datasheet_content) or "|" not in datasheet_content:
+        return []
+
+    output: list[StructuredDatasheetSpecEntry] = []
+    seen: set[tuple[str, str]] = set()
+    for raw_line in datasheet_content.splitlines():
+        cleaned_line = _strip_content_prefixes(raw_line)
+        if "|" not in cleaned_line:
+            continue
+        cells = [
+            re.sub(r"\s+", " ", cell).strip(" \t-")
+            for cell in cleaned_line.split("|")
+            if re.sub(r"\s+", " ", cell).strip(" \t-")
+        ]
+        if len(cells) < 2:
+            continue
+        while len(cells) >= 2 and len(cells) % 2 == 1 and _is_icecat_pdf_section_label(cells[0]):
+            cells = cells[1:]
+        while len(cells) >= 2 and len(cells) % 2 == 1 and _is_icecat_pdf_section_label(cells[-1]):
+            cells = cells[:-1]
+        if len(cells) < 2:
+            continue
+        for index in range(0, len(cells) - 1, 2):
+            label = cells[index]
+            value = cells[index + 1]
+            if _is_icecat_pdf_section_label(label) or _is_icecat_pdf_section_label(value):
+                continue
+            entry = _parse_structured_spec_entry(f"{label}: {value}")
+            if entry is None:
+                continue
+            key = (entry.normalized_label, entry.value.lower())
+            if key in seen:
+                continue
+            seen.add(key)
+            output.append(entry)
+            if len(output) >= max(1, int(max_items)):
+                return output
+    return output
 
 
 def _extract_icecat_next_data_entries(
@@ -458,6 +554,7 @@ def _extract_icecat_next_data_entries(
         feature_groups = []
 
     output: list[StructuredDatasheetSpecEntry] = []
+    effective_max_items = max(max(1, int(max_items)), ICECAT_NEXT_DATA_MIN_ITEMS)
     seen: set[tuple[str, str]] = set()
     for group in feature_groups:
         if not isinstance(group, dict):
@@ -480,7 +577,7 @@ def _extract_icecat_next_data_entries(
                 continue
             seen.add(key)
             output.append(entry)
-            if len(output) >= max(1, int(max_items)):
+            if len(output) >= effective_max_items:
                 return output
     if output:
         return output
@@ -505,7 +602,7 @@ def _extract_icecat_next_data_entries(
                 continue
             seen.add(key_tuple)
             output.append(entry)
-            if len(output) >= max(1, int(max_items)):
+            if len(output) >= effective_max_items:
                 return output
     return output
 
@@ -530,6 +627,11 @@ def _normalize_icecat_scalar(value) -> str:
             if normalized:
                 return normalized
     return ""
+
+
+def _is_icecat_pdf_section_label(value: str) -> bool:
+    normalized = _normalize_label(value)
+    return normalized in ICECAT_PDF_SECTION_LABELS
 
 
 def _extract_known_flattened_entries(
@@ -611,6 +713,17 @@ def _extract_energy_label_monitor_entries(
         if len(output) >= max(1, int(max_items)):
             return output
     return output
+
+
+def _clean_structured_spec_label(label: str) -> str:
+    cleaned = re.sub(r"\s+", " ", (label or "").strip()).strip(" -:|")
+    cleaned = re.sub(r"\s*\*\s*$", "", cleaned).strip()
+    return cleaned
+
+
+def _normalize_structured_spec_value(value: str) -> str:
+    cleaned = re.sub(r"\s+", " ", (value or "").strip()).strip(" -:|")
+    return STRUCTURED_SPEC_BOOLEAN_VALUE_MAP.get(cleaned, cleaned)
 
 
 def _normalize_label(label: str) -> str:

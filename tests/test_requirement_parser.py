@@ -299,6 +299,31 @@ def test_requirement_parser_post_process_merges_low_quality_continuation_block()
     assert "- Toc do chuyen mach: 52 Gbps" in blocks[0].text
 
 
+def test_requirement_parser_post_process_keeps_frequency_range_with_previous_block() -> None:
+    parser = TechnicalRequirementParser()
+
+    blocks = parser._post_process_device_blocks(
+        device_blocks=[
+            DeviceSpecBlock(
+                index=10,
+                label="Thiet bi ban toc do (gom radar + den tro sang)",
+                text="""
+                10 Thiet bi ban toc do (gom radar + den tro sang)
+                24.05 den 24.25 GHz, so luong doi tuong phat hien toi da 64)
+                11 Bo phan Radar do toc do dung cho Camera do toc do DAS-LPR393-RAD-IR8Z
+                """.strip(),
+                product_type="Measurement instrument",
+            )
+        ],
+        fallback_product_type="Measurement instrument",
+    )
+
+    assert [block.index for block in blocks] == [10, 11]
+    assert blocks[0].label == "Thiet bi ban toc do (gom radar + den tro sang)"
+    assert "24.05 den 24.25 GHz" in blocks[0].text
+    assert blocks[1].label == "Bo phan Radar do toc do dung cho Camera do toc do DAS-LPR393-RAD-IR8Z"
+
+
 def test_requirement_parser_can_parse_structured_document_directly() -> None:
     parser = TechnicalRequirementParser()
     structured_document = StructuredDocument(
@@ -328,3 +353,42 @@ def test_requirement_parser_can_parse_structured_document_directly() -> None:
     assert [block.label for block in result.blocks] == ["Man hinh 27 inch", "Switch 8 cong"]
     assert result.blocks[0].product_type == "Monitor"
     assert result.blocks[1].product_type == "Network switch"
+
+
+def test_requirement_parser_prefers_device_items_over_boq_items_in_mixed_structured_document() -> None:
+    parser = TechnicalRequirementParser()
+    structured_document = StructuredDocument(
+        source_format="docx",
+        archetype="mixed_docx_tables",
+        rows=(
+            StructuredRow(
+                row_type="boq_item",
+                index="1",
+                label="Camera IP",
+                section="1- Nut giao A",
+                unit="Cai",
+                quantity="1",
+            ),
+            StructuredRow(
+                row_type="device_item",
+                index="5",
+                label="Cap mang",
+                spec_lines=("Chuan cap: Category 6A", "Bang thong: 500 MHz"),
+            ),
+            StructuredRow(
+                row_type="device_item",
+                index="6",
+                label="Switch 8 cong",
+                spec_lines=("So cong: 8xRJ45",),
+            ),
+        ),
+    )
+
+    result = parser.parse_structured_document(
+        request_id="req-mixed-structured",
+        structured_document=structured_document,
+    )
+
+    assert [block.label for block in result.blocks] == ["Cap mang", "Switch 8 cong"]
+    assert "Vi tri lap dat" not in result.technical_spec_text
+    assert "Chuan cap: Category 6A" in result.technical_spec_text
