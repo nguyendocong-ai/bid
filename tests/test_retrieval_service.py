@@ -15,6 +15,7 @@ from src.db.repository import (
     TbmtHardwareRepository,
 )
 from src.db.session import build_engine, build_session_factory, init_db
+from src.services.datasheet_match_policy import select_pre_rerank_candidates
 from src.services.retrieval_service import DatasheetRetrievalService
 
 
@@ -116,3 +117,28 @@ def test_retrieval_service_searches_and_loads_datasheet_maps() -> None:
     assert device_match.product_type == "Camera"
     assert device_match.matched_product_name == "AXIS P3265-LVE"
     assert datasheet_url in (device_match.datasheet_url or "")
+
+
+def test_select_pre_rerank_candidates_keeps_wider_pool_for_video_recorders() -> None:
+    matches = [
+        SimpleNamespace(
+            product_name=f"Recorder {index}",
+            supplier="ACME",
+            datasheet_url=f"https://example.com/{index}.pdf",
+            score=1.0 - index * 0.01,
+        )
+        for index in range(20)
+    ]
+
+    selected = select_pre_rerank_candidates(
+        matches=matches,
+        technical_spec_text="Dau ghi hinh 64 kenh camera IP",
+        product_type="Video recorder",
+        limit=5,
+        normalize_match_text_fn=lambda value: str(value or "").strip().lower(),
+        within_type_score_fn=lambda **kwargs: 0,
+        camera_subtype_score_fn=lambda **kwargs: 0,
+        url_quality_fn=lambda **kwargs: 0.0,
+    )
+
+    assert len(selected) == 16

@@ -159,7 +159,16 @@ def build_vector_query_aliases(
     elif normalized_type == "conduit":
         aliases.extend(("hdpe conduit", "corrugated conduit", "electrical conduit", "cable trunking"))
     elif normalized_type == "storage device":
-        aliases.extend(("storage system", "nas nvr dvr raid"))
+        if any(token in block_context for token in ("ssd", "nvme", "m.2", "pcie")):
+            aliases.extend(("solid state drive ssd", "nvme ssd", "m.2 storage drive"))
+        else:
+            aliases.extend(("hard drive hdd", "internal hard disk drive"))
+            if any(token in block_context for token in ("camera", "allframe", "surveillance", "dvr", "nvr")):
+                aliases.extend(("surveillance hard drive", "allframe surveillance drive"))
+            if any(token in block_context for token in ("3.5inch", '3.5"', "3.5 inch")):
+                aliases.append("3.5 inch hard drive")
+            if "sata" in block_context:
+                aliases.append("serial ata hard drive")
     elif normalized_type == "media converter":
         aliases.extend(("media converter", "fiber ethernet media converter", "gigabit ethernet media converter"))
     elif normalized_type == "video converter":

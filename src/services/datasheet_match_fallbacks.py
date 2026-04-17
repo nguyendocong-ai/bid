@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 from typing import Any, Callable, Sequence
 
 
@@ -179,9 +180,6 @@ def augment_monitor_keyword_terms(
     normalize_text_fn: Callable[[str | None], str],
     extract_max_display_inches_fn: Callable[[str], float | None],
 ) -> list[str]:
-    if normalize_text_fn(product_type) != "monitor":
-        return keywords[:8]
-
     output: list[str] = []
     seen: set[str] = set()
 
@@ -197,6 +195,30 @@ def augment_monitor_keyword_terms(
         add(value)
 
     block_context = " ".join(value for value in (block_label, block_text) if value)
+    normalized_type = normalize_text_fn(product_type)
+    if normalized_type == "storage device":
+        normalized_context = normalize_text_fn(block_context)
+        for match in re.finditer(r"\b\d+(?:[.,]\d+)?\s*(?:tb|gb|pb)\b", block_context, re.IGNORECASE):
+            add(match.group(0))
+        for match in re.finditer(r"\b\d{4,5}\s*rpm\b", block_context, re.IGNORECASE):
+            add(match.group(0))
+        for match in re.finditer(r'\b(?:2\.5|3\.5)\s*(?:inch|in|["”″])\b', block_context, re.IGNORECASE):
+            add(match.group(0).replace("”", '"').replace("″", '"'))
+        if "sata" in normalized_context:
+            add("SATA")
+        if "sas" in normalized_context:
+            add("SAS")
+        if "allframe" in normalized_context:
+            add("AllFrame")
+        if any(token in normalized_context for token in ("camera", "surveillance", "dvr", "nvr", "cho camera", "chuyen cho camera")):
+            add("surveillance hard drive")
+            add("camera")
+        add("hard drive")
+        return output[:10]
+
+    if normalized_type != "monitor":
+        return output[:8]
+
     requested_size = extract_max_display_inches_fn(block_context)
     if requested_size is not None:
         rounded = int(round(requested_size))
@@ -417,6 +439,30 @@ def collect_compatible_vector_matches(
         product_type=product_type,
         limit=rerank_candidate_target,
     )
+    if _is_storage_drive_request(
+        product_type=product_type,
+        block_label=block_label,
+        block_text=block_text,
+        normalize_text_fn=normalize_text_fn,
+    ):
+        keyword_fallback = collect_keyword_fallback_matches_fn(
+            repository=repository,
+            product_type=product_type,
+            block_label=block_label,
+            block_text=block_text,
+            top_k=top_k,
+            xnk_retrieval_enabled=xnk_retrieval_enabled,
+            limit=rerank_candidate_target,
+            force=True,
+        )
+        if keyword_fallback:
+            merged = dedupe_ranked_matches_fn([*filtered, *keyword_fallback])
+            filtered = select_pre_rerank_candidates_fn(
+                matches=merged,
+                technical_spec_text=" ".join(value for value in (block_label, block_text) if value),
+                product_type=product_type,
+                limit=rerank_candidate_target,
+            )
     if should_force_keyword_fallback_for_large_monitor_fn(
         product_type=product_type,
         block_label=block_label,
@@ -515,4 +561,32 @@ def collect_compatible_vector_matches(
         technical_spec_text=" ".join(value for value in (block_label, block_text) if value),
         product_type=product_type,
         limit=rerank_candidate_target,
+    )
+
+
+def _is_storage_drive_request(
+    *,
+    product_type: str | None,
+    block_label: str,
+    block_text: str,
+    normalize_text_fn: Callable[[str | None], str],
+) -> bool:
+    if normalize_text_fn(product_type) != "storage device":
+        return False
+    block_context = normalize_text_fn(" ".join(value for value in (block_label, block_text) if value))
+    return any(
+        token in block_context
+        for token in (
+            "o cung",
+            "hard drive",
+            "hdd",
+            "ssd",
+            "3.5inch",
+            "2.5inch",
+            "rpm",
+            "cache",
+            "allframe",
+            "sata",
+            "sas",
+        )
     )

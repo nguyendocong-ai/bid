@@ -35,6 +35,7 @@ def build_datasheet_catalog(
         supports_normalized_specs,
     )
     from src.services.datasheet_structured_specs import (
+        build_structured_specs_content_hash,
         extract_structured_datasheet_specs,
         serialize_structured_datasheet_specs,
     )
@@ -328,7 +329,7 @@ def build_datasheet_catalog(
                                 entry_count=len(structured_specs),
                                 specs_json=serialize_structured_datasheet_specs(structured_specs),
                                 source_kind="vendor_catalog",
-                                content_hash=hashlib.sha256(datasheet_text.encode("utf-8")).hexdigest(),
+                                content_hash=build_structured_specs_content_hash(datasheet_text),
                             )
                         )
                         if supports_normalized_specs(profile.product_type):
@@ -442,5 +443,3 @@ def build_datasheet_catalog(
             extra={"event": "catalog_build_completed", **result},
         )
     return result
-
-

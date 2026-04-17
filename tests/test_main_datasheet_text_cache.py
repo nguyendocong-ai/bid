@@ -739,7 +739,9 @@ def test_backfill_datasheet_structured_specs_uses_raw_text_cache_and_skips_uncha
     monkeypatch.setenv("TBMT_DATABASE_URL", f"sqlite+pysqlite:///{database_path.as_posix()}")
 
     raw_text = "Brightness: 500 nits\nResolution: 3840 x 2160"
-    raw_hash = hashlib.sha256(raw_text.encode("utf-8")).hexdigest()
+    from src.services.datasheet_structured_specs import build_structured_specs_content_hash
+
+    raw_hash = build_structured_specs_content_hash(raw_text)
 
     engine = build_engine(f"sqlite+pysqlite:///{database_path.as_posix()}")
     from src.db.session import init_db

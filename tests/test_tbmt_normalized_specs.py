@@ -54,6 +54,67 @@ def test_build_normalized_tbmt_query_text_appends_rendered_normalized_specs() ->
     assert "Brightness: 500 nits" in query_text
 
 
+def test_extract_normalized_tbmt_specs_video_recorder_infers_ip_camera_input_channels_from_title() -> None:
+    entries = extract_normalized_tbmt_specs(
+        technical_spec_text=(
+            "Đầu ghi hình 64 kênh camera IP 3U 16HDD\n"
+            "- Chuẩn nén: H.265+\n"
+            "- RAID: 0/1/5/6/10\n"
+        ),
+        product_type="Video recorder",
+        device_label="Đầu ghi hình",
+    )
+
+    fields = {entry.field_name: entry for entry in entries}
+    assert fields["ip_camera_input_channels"].normalized_value == "64"
+    assert fields["raid_support"].normalized_value == "0/1/5/6/10"
+
+
+def test_extract_normalized_tbmt_specs_storage_device_maps_vietnamese_drive_specs() -> None:
+    entries = extract_normalized_tbmt_specs(
+        technical_spec_text=(
+            "Ổ cứng lưu trữ dữ liệu\n"
+            "- Dung lượng ổ cứng: 10TB\n"
+            "- Kích thước: 3.5Inch\n"
+            "- Tốc độ quay: 7200rpm\n"
+            "- Bộ nhớ Cache: 256MB Chuẩn giao tiếp: SATA3\n"
+            "- Nhu cầu sử dụng: Chuyên cho Camera\n"
+            "- Tính năng khác: Sử dụng công nghệ AllFrame hỗ trợ lên đến 32 camera HD/kênh, hoạt động 24/7.\n"
+        ),
+        product_type="Storage device",
+        device_label="Ổ cứng lưu trữ dữ liệu",
+    )
+
+    fields = {entry.field_name: entry for entry in entries}
+    assert fields["storage_capacity_gb"].normalized_value == "10240"
+    assert fields["drive_form_factor"].normalized_value == '3.5"'
+    assert fields["spindle_speed_rpm"].normalized_value == "7200"
+    assert fields["interface_type"].normalized_value == "SATA"
+
+
+def test_extract_normalized_tbmt_specs_camera_maps_unlabeled_core_lines() -> None:
+    entries = extract_normalized_tbmt_specs(
+        technical_spec_text=(
+            "Camera giám sát\n"
+            '- Độ phân giải 4MP @1/2.9" CMOS cảm biến hình ảnh\n'
+            "- Tiêu cự: 3.6mm\n"
+            "- Tầm nhìn ban đêm : 50m hồng ngoại, 50m đèn trợ sáng\n"
+            "- 12VDC, PoE\n"
+            "- Kim loại, IP67\n"
+        ),
+        product_type="Camera",
+        device_label="Camera giám sát",
+    )
+
+    fields = {entry.field_name: entry for entry in entries}
+    assert fields["resolution"].normalized_value == "4 MP"
+    assert fields["sensor_format"].normalized_value == '1/2.9"'
+    assert fields["focal_length_mm"].normalized_value == "3.6"
+    assert fields["ir_range_m"].normalized_value == "50"
+    assert fields["poe_support"].normalized_value == "true"
+    assert fields["protection_rating"].normalized_value == "IP67"
+
+
 def test_build_tbmt_structured_specs_strips_trailing_table_header_noise() -> None:
     structured_specs = build_tbmt_structured_specs(
         technical_spec_text=(

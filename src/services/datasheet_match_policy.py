@@ -2,6 +2,8 @@ from __future__ import annotations
 
 from typing import Any, Callable, Sequence
 
+from src.services.datasheet_normalized_specs import extract_normalized_datasheet_specs
+
 
 def filter_disabled_sources(
     *,
@@ -58,6 +60,8 @@ def select_pre_rerank_candidates(
         return []
     bounded_limit = max(1, int(limit))
     normalized_type = normalize_match_text_fn(product_type)
+    if normalized_type == "video recorder":
+        bounded_limit = max(bounded_limit, 16)
     if len(candidates) <= bounded_limit and normalized_type not in {
         "server",
         "computer",
@@ -158,7 +162,12 @@ def rerank_matches_by_datasheet_relevance(
     for index, item in enumerate(matches):
         url = (getattr(item, "datasheet_url", "") or "").strip()
         normalized = normalize_datasheet_url_fn(url)
-        candidate_normalized_specs = normalized_spec_map.get(normalized, [])
+        candidate_product_type = (getattr(item, "product_type", None) or product_type or "").strip() or None
+        candidate_normalized_specs = _resolve_runtime_candidate_normalized_specs(
+            product_type=candidate_product_type,
+            structured_specs=structured_spec_map.get(normalized, []),
+            stored_specs=normalized_spec_map.get(normalized, []),
+        )
         datasheet_content = build_relevance_corpus_fn(
             datasheet_content=content_map.get(normalized, ""),
             datasheet_raw_text=raw_text_map.get(normalized, ""),
@@ -219,3 +228,45 @@ def rerank_matches_by_datasheet_relevance(
         reverse=True,
     )
     return [item[-1] for item in scored_items]
+
+
+def _resolve_runtime_candidate_normalized_specs(
+    *,
+    product_type: str | None,
+    structured_specs: Sequence[dict[str, str]] | None,
+    stored_specs: Sequence[dict[str, Any]] | None,
+) -> list[dict[str, Any]]:
+    live_entries = extract_normalized_datasheet_specs(
+        product_type=product_type,
+        structured_specs=list(structured_specs or []),
+    )
+    live_specs = [_normalized_entry_to_runtime_payload(item) for item in live_entries]
+    if not live_specs:
+        return [dict(item) for item in (stored_specs or []) if isinstance(item, dict)]
+    if not stored_specs:
+        return live_specs
+
+    merged: list[dict[str, Any]] = []
+    seen_fields: set[str] = set()
+    for item in live_specs:
+        field_name = str(item.get("field_name") or "").strip()
+        if not field_name or field_name in seen_fields:
+            continue
+        seen_fields.add(field_name)
+        merged.append(item)
+    for item in stored_specs or []:
+        if not isinstance(item, dict):
+            continue
+        field_name = str(item.get("field_name") or "").strip()
+        if not field_name or field_name in seen_fields:
+            continue
+        seen_fields.add(field_name)
+        merged.append(dict(item))
+    return merged
+
+
+def _normalized_entry_to_runtime_payload(item: Any) -> dict[str, Any]:
+    payload = item.to_dict() if hasattr(item, "to_dict") else dict(item)
+    if payload.get("value") and not payload.get("display_value"):
+        payload["display_value"] = payload["value"]
+    return payload

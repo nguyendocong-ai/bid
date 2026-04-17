@@ -78,6 +78,49 @@ def test_technical_requirement_parser_splits_multiple_device_blocks() -> None:
     assert second_constraints["resolution"] == "3840 x 2160"
 
 
+def test_technical_requirement_parser_builds_multiple_camera_constraints_from_unlabeled_lines() -> None:
+    parser = TechnicalRequirementParser()
+
+    result = parser.parse_text(
+        request_id="req-camera",
+        raw_text="""
+        2 Camera giám sát
+        - Độ phân giải 4MP @1/2.9" CMOS cảm biến hình ảnh
+        - Tiêu cự: 3.6mm
+        - Tầm nhìn ban đêm : 50m hồng ngoại, 50m đèn trợ sáng
+        - 12VDC, PoE
+        - Kim loại, IP67
+        """,
+        requested_product_type="Camera",
+        source_file=RequirementSourceFile(name="camera.pdf", type="application/pdf"),
+    )
+
+    assert len(result.blocks) == 1
+    block = result.blocks[0]
+    must_have = {item.field: item for item in block.schema.must_have}
+    should_have = {item.field: item for item in block.schema.should_have}
+
+    assert block.product_type == "Camera"
+    assert {item.field for item in block.schema.must_have} == {
+        "resolution",
+        "sensor_format",
+        "focal_length_mm",
+        "ir_range_m",
+    }
+    assert must_have["resolution"].value == "4 MP"
+    assert must_have["sensor_format"].value == '1/2.9"'
+    assert must_have["focal_length_mm"].value == 3.6
+    assert must_have["ir_range_m"].value == 50
+    assert {item.field for item in block.schema.should_have} == {
+        "poe_support",
+        "protection_rating",
+    }
+    assert should_have["poe_support"].value is True
+    assert should_have["poe_support"].weight == 0.45
+    assert should_have["protection_rating"].value == "IP67"
+    assert should_have["protection_rating"].weight == 0.45
+
+
 def test_technical_requirement_parser_uses_requested_product_type_for_generic_blocks() -> None:
     parser = TechnicalRequirementParser()
 

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import html
 import functools
 import json
 import re
@@ -21,6 +22,49 @@ SPEC_BULLET_PATTERN = re.compile(r"^\s*[-+•●◦▪‣?]\s*")
 NUMBERED_ITEM_HEADER_PATTERN = re.compile(r"^\s*(\d{1,2})\s+(.+?)\s*$")
 NUMBERED_OR_HIERARCHICAL_ITEM_PREFIX_PATTERN = re.compile(r"^\s*\d{1,2}(?:\.\d{1,2}){0,2}\s+")
 PAGE_NUMBER_LINE_PATTERN = re.compile(r"^\s*\d{2,4}\s*$")
+HTML_BREAK_PATTERN = re.compile(r"(?:\\u003c|<)\s*/?\s*br\s*/?(?:\\u003e|>)", re.IGNORECASE)
+INLINE_JSON_VALUE_SPLIT_PATTERN = re.compile(
+    r'"\s*,\s*"(?:description|value|rawValue|groupId|type|required|id|name)"\s*:\s*"',
+    re.IGNORECASE,
+)
+ICECAT_JSON_SHELL_MARKERS = (
+    '","rtb":',
+    '"rtb":',
+    '","story":',
+    '"story":',
+    '","videos":',
+    '"videos":',
+    '","tour3d":',
+    '"tour3d":',
+    '","3dtour":',
+    '"3dtour":',
+    '","related":',
+    '"related":',
+    '","coclink":',
+    '"coclink":',
+    '","multimedia":',
+    '"multimedia":',
+    '","reviews":',
+    '"reviews":',
+    '","previewurl":',
+    '"previewurl":',
+    '","previewsize":',
+    '"previewsize":',
+    '","previewheight":',
+    '"previewheight":',
+    '","previewwidth":',
+    '"previewwidth":',
+    '","buildid":',
+    '"buildid":',
+    '","__n_ssp":',
+    '"__n_ssp":',
+    '","scriptloader":',
+    '"scriptloader":',
+    '","page":"/[lang]/digital-product-passport"',
+    '"page":"/[lang]/digital-product-passport"',
+    '","query":{"uuid"',
+    '"query":{"uuid"',
+)
 JSON_NAMED_VALUE_PATTERN = re.compile(
     r'"name":"(?P<label>(?:\\.|[^"\\]){1,160})"(?:(?!"name":).){0,1600}?"value":"(?P<value>(?:\\.|[^"\\]){1,600})"',
     re.IGNORECASE | re.DOTALL,
@@ -64,7 +108,26 @@ SPEC_CATEGORY_TERMS: dict[str, tuple[str, ...]] = {
     "human_detection": ("nhan dien nguoi", "human detection", "person detection", "people detection"),
     "audio": ("micro", "microphone", "audio", "thu am"),
     "power": ("poe", "802.3af", "802.3at", "12vdc", "dc12v", "power supply", "100 - 240 v", "100-240v"),
-    "event_alarm": ("tampering", "illegal access", "ip conflict", "network disconnection", "mat mang", "xung dot ip", "truy cap trai phep", "alarm"),
+    "event_alarm": (
+        "camera offline",
+        "storage error",
+        "disk full",
+        "disk error",
+        "ip conflict",
+        "ip address conflict",
+        "mac conflict",
+        "mac address conflict",
+        "network disconnection",
+        "login lock",
+        "illegal login",
+        "tampering",
+        "illegal access",
+        "abnormal behaviour of fan",
+        "abnormal behavior of fan",
+        "fan abnormal",
+        "exception",
+        "alarm",
+    ),
     "ip_rating": ("ip67", "ip66", "ik10", "ik08", "protection level", "weatherproof", "weather proof"),
     "ir_warm_light": ("warm light", "ir distance", "night vision", "illumination distance", "ir range"),
     "server_cpu": ("cpu", "processor", "xeon", "epyc", "core", "cores", "thread", "threads", "cache", "turbo"),
@@ -262,6 +325,12 @@ TECHNICAL_SPEC_FIELD_HINTS: dict[str, tuple[str, ...]] = {
         "hd cameras",
         "workloads",
     ),
+    "raid_support": (
+        "raid levels",
+        "raid support",
+        "raid controller",
+        "raid",
+    ),
     "mtbf": (
         "mean time to failure",
         "mean time between failures",
@@ -327,17 +396,18 @@ TECHNICAL_SPEC_FIELD_HINTS: dict[str, tuple[str, ...]] = {
     ),
     "warranty": ("warranty period", "warranty", "support period"),
     "resolution": (
+        "maximum resolution",
         "hd type",
         "max. resolution",
         "display resolution",
-        "supported graphics resolutions",
         "uhd",
         "4k",
         "resolution",
     ),
     "image_sensor": (
-        "image sensor",
         "optical sensor size",
+        "sensor format",
+        "image sensor",
         'progressive scan cmos',
         "sensor",
         "cmos",
@@ -357,6 +427,8 @@ TECHNICAL_SPEC_FIELD_HINTS: dict[str, tuple[str, ...]] = {
         "focal",
     ),
     "ir_range": (
+        "night vision distance",
+        "supplement light range",
         "ir range",
         "illumination distance",
         "ir distance",
@@ -371,6 +443,14 @@ TECHNICAL_SPEC_FIELD_HINTS: dict[str, tuple[str, ...]] = {
         "frame rate",
         "50hz",
         "60hz",
+    ),
+    "ip_camera_input_channels": (
+        "ip video input",
+        "video input",
+        "video inputs",
+        "max number of ip cameras",
+        "max number of cameras",
+        "camera input",
     ),
     "video_compression": (
         "video compression formats",
@@ -391,12 +471,12 @@ TECHNICAL_SPEC_FIELD_HINTS: dict[str, tuple[str, ...]] = {
         "3d dnr",
     ),
     "audio_function": (
-        "audio",
-        "microphone",
         "built-in microphone",
         "two-way audio",
+        "microphone",
         "audio input",
         "audio output",
+        "audio",
     ),
     "protocols": (
         "protocols",
@@ -428,6 +508,25 @@ TECHNICAL_SPEC_FIELD_HINTS: dict[str, tuple[str, ...]] = {
         "smd",
         "illegal login",
     ),
+    "event_alarm": (
+        "camera offline",
+        "storage error",
+        "disk full",
+        "disk error",
+        "ip conflict",
+        "ip address conflict",
+        "mac conflict",
+        "mac address conflict",
+        "network disconnection",
+        "login lock",
+        "illegal login",
+        "tampering",
+        "illegal access",
+        "abnormal behaviour of fan",
+        "abnormal behavior of fan",
+        "fan abnormal",
+        "exception",
+    ),
     "sdk_api": (
         "sdk",
         "api",
@@ -451,10 +550,6 @@ TECHNICAL_SPEC_FIELD_HINTS: dict[str, tuple[str, ...]] = {
         "ip66",
         "ik10",
         "ik08",
-        "12 vdc",
-        "poe",
-        "802.3af",
-        "802.3at",
     ),
     "display_size": (
         "display diagonal",
@@ -554,11 +649,13 @@ TECHNICAL_SPEC_LABEL_VARIANTS: dict[str, tuple[str, str, str]] = {
     "ir_range": ("Hồng ngoại (IR):", "Hong ngoai (IR):", "IR:"),
     "frame_rate": ("Tốc độ khung hình:", "Toc do khung hinh:", "Frame Rate:"),
     "video_compression": ("Chuẩn nén:", "Chuan nen:", "Video Compression:"),
+    "ip_camera_input_channels": ("Đầu vào video IP:", "Dau vao video IP:", "IP Video Input:"),
     "wdr": ("Chống ngược sáng:", "Chong nguoc sang:", "WDR:"),
     "audio_function": ("Chức năng thu âm:", "Chuc nang thu am:", "Audio:"),
     "protocols": ("Giao thức:", "Giao thuc:", "Protocols:"),
     "security": ("Tiêu chuẩn bảo mật:", "Tieu chuan bao mat:", "Security:"),
     "analytics": ("Tính năng phân tích:", "Tinh nang phan tich:", "Analytics:"),
+    "event_alarm": ("Cảnh báo bất thường:", "Canh bao bat thuong:", "Abnormal Alarm:"),
     "display_size": ("Kích thước:", "Kich thuoc:", "Display Size:"),
     "display_resolution": ("Độ phân giải:", "Do phan giai:", "Display Resolution:"),
     "display_ports": ("Multiple inputs:", "Multiple inputs:", "Multiple inputs:"),
@@ -599,6 +696,7 @@ TECHNICAL_SPEC_ENGLISH_HINTS: dict[str, tuple[str, ...]] = {
     "interface": ("interface", "hdd interface", "storage drive interface"),
     "usage": ("usage", "surveillance", "camera"),
     "storage_features": ("allframe", "24/7", "dvr", "nvr", "stb", "features"),
+    "raid_support": ("raid", "raid support", "raid levels", "raid controller"),
     "resolution": ("resolution", "max resolution"),
     "image_sensor": ("image sensor", "sensor"),
     "min_illumination": ("illumination", "lux"),
@@ -606,14 +704,33 @@ TECHNICAL_SPEC_ENGLISH_HINTS: dict[str, tuple[str, ...]] = {
     "ir_range": ("ir", "infrared"),
     "frame_rate": ("frame rate", "fps"),
     "video_compression": ("video compression", "compression"),
+    "ip_camera_input_channels": (
+        "ip video input",
+        "video input",
+        "camera input",
+        "max number of ip cameras",
+        "max number of cameras",
+    ),
     "wdr": ("wdr",),
     "audio_function": ("audio", "microphone"),
     "protocols": ("protocol", "api"),
     "security": ("security", "authentication"),
     "analytics": ("analytics", "smart event"),
+    "event_alarm": (
+        "abnormal alarm",
+        "exception",
+        "camera offline",
+        "storage error",
+        "disk full",
+        "ip conflict",
+        "mac conflict",
+        "login lock",
+        "illegal login",
+        "fan abnormal",
+    ),
     "sdk_api": ("sdk", "api", "isapi", "onvif"),
     "browser_support": ("browser", "chrome", "firefox", "internet explorer"),
-    "protection_rating": ("protection", "ip67", "ik10", "poe"),
+    "protection_rating": ("protection", "ip67", "ik10"),
     "display_size": ("display size", "screen size", "display diagonal"),
     "display_resolution": ("display resolution", "resolution"),
     "display_ports": ("multiple inputs", "hdmi", "displayport", "vga"),
@@ -634,12 +751,22 @@ TECHNICAL_SPEC_LABEL_VARIANTS = {
     "lens_fov": ("\u0110\u1ed9 d\u00e0i ti\u00eau c\u1ef1:", "Do dai tieu cu:", "Lens/FOV:"),
     "ir_range": ("H\u1ed3ng ngo\u1ea1i (IR):", "Hong ngoai (IR):", "IR:"),
     "frame_rate": ("T\u1ed1c \u0111\u1ed9 khung h\u00ecnh:", "Toc do khung hinh:", "Frame Rate:"),
+    "ip_camera_input_channels": (
+        "\u0110\u1ea7u v\u00e0o video IP:",
+        "Dau vao video IP:",
+        "IP Video Input:",
+    ),
     "video_compression": ("Chu\u1ea9n n\u00e9n:", "Chuan nen:", "Video Compression:"),
     "wdr": ("Ch\u1ed1ng ng\u01b0\u1ee3c s\u00e1ng:", "Chong nguoc sang:", "WDR:"),
     "audio_function": ("Ch\u1ee9c n\u0103ng thu \u00e2m:", "Chuc nang thu am:", "Audio:"),
     "protocols": ("Giao th\u1ee9c:", "Giao thuc:", "Protocols:"),
     "security": ("Ti\u00eau chu\u1ea9n b\u1ea3o m\u1eadt:", "Tieu chuan bao mat:", "Security:"),
     "analytics": ("T\u00ednh n\u0103ng ph\u00e2n t\u00edch:", "Tinh nang phan tich:", "Analytics:"),
+    "event_alarm": (
+        "C\u1ea3nh b\u00e1o b\u1ea5t th\u01b0\u1eddng:",
+        "Canh bao bat thuong:",
+        "Abnormal Alarm:",
+    ),
     "sdk_api": ("SDK/API:", "SDK/API:", "SDK/API:"),
     "browser_support": ("Tr\u00ecnh duy\u1ec7t h\u1ed7 tr\u1ee3:", "Trinh duyet ho tro:", "Browser Support:"),
     "protection_rating": ("Ti\u00eau chu\u1ea9n b\u1ea3o v\u1ec7:", "Tieu chuan bao ve:", "Protection:"),
@@ -670,6 +797,7 @@ TECHNICAL_SPEC_LABEL_VARIANTS = {
         "Dung luong o cung:",
         "Storage Capacity:",
     ),
+    "raid_support": ("RAID:", "RAID:", "RAID:"),
     "drive_size": (
         "K\u00edch th\u01b0\u1edbc:",
         "Kich thuoc:",
@@ -741,6 +869,7 @@ EMBEDDED_TECHNICAL_LABEL_SPLIT_PATTERN = re.compile(
     r"Chuan\s+nen|"
     r"Giao\s+thuc|"
     r"Alarm\s+event|"
+    r"Canh\s+bao\s+bat\s+thuong|"
     r"Dung\s+l(?:u[oô]ng)\s+o\s+cung|"
     r"Kich\s+thuoc|"
     r"Toc\s+do\s+quay(?:\s+o\s+cung)?(?:\s*\(RPM\))?|"
@@ -772,6 +901,78 @@ PROTECTED_EMBEDDED_TECHNICAL_LABEL_PATTERNS = (
     re.compile(re.escape("Giao tiep cong ket noi:"), re.IGNORECASE),
 )
 EXTRA_DATASHEET_FIELDS = ("graphic_card", "window")
+COMPUTE_EXTRA_FIELD_ANCHORS = {
+    "cpu",
+    "memory",
+    "hard_disks",
+    "storage_capacity",
+}
+GRAPHICS_CARD_FALSE_POSITIVE_LABELS = {
+    "supported graphics resolutions",
+    "display resolution",
+    "max resolution",
+    "max. resolution",
+    "maximum resolution",
+    "hd type",
+    "resolution",
+}
+GRAPHICS_CARD_REQUIRED_MARKERS = (
+    "graphics card",
+    "graphics card model",
+    "intel graphics",
+    "intel uhd",
+    "intel iris",
+    "iris xe",
+    "nvidia",
+    "geforce",
+    "quadro",
+    "radeon",
+    "rtx",
+    "gtx",
+    "arc graphics",
+    "gpu",
+)
+IMAGE_SENSOR_FALSE_POSITIVE_LABELS = {
+    "image sensor number",
+}
+AUDIO_FUNCTION_FALSE_POSITIVE_LABELS = {
+    "audio input channels",
+    "audio output channels",
+    "audio formats supported",
+    "built-in speaker(s)",
+    "built in speaker(s)",
+    "number of microphones",
+    "sample rate",
+}
+IR_RANGE_FALSE_POSITIVE_LABELS = {
+    "day/night mode",
+    "day night mode",
+    "detect distance",
+    "led type",
+    "night vision",
+    "observe distance",
+    "recognize distance",
+    "supplement light type",
+}
+EVENT_ALARM_FALSE_POSITIVE_LABELS = {
+    "alarm input channels",
+    "alarm output channels",
+    "alarm input",
+    "alarm output",
+}
+EVENT_ALARM_CANONICAL_PATTERNS: tuple[tuple[str, str], ...] = (
+    (r"\bcamera offline\b|\bvideo loss\b", "Camera offline"),
+    (r"\bstorage error\b|\bdisk error\b|\bhdd error\b", "Storage error"),
+    (r"\bdisk full\b|\bstorage full\b|\bhdd full\b", "Disk full"),
+    (r"\bip(?: address)? conflict\b", "IP conflict"),
+    (r"\bmac(?: address)? conflict\b", "MAC conflict"),
+    (r"\blogin lock\b", "Login lock"),
+    (r"\billegal login\b", "Illegal login"),
+    (r"\bnetwork disconnection\b|\bnetwork offline\b", "Network disconnection"),
+    (r"\btampering\b|\bvideo tampering\b", "Tampering"),
+    (r"\billegal access\b", "Illegal access"),
+    (r"\babnormal behavio[u]?r of fan\b|\bfan abnormal\b|\babnormal fan\b", "Fan abnormal"),
+)
 DATASHEET_FIELD_LABELS = (
     "Processor family",
     "Processor model",
@@ -1056,7 +1257,9 @@ def _extract_json_named_value_chunks(content: str) -> list[str]:
             decoded_value = raw_value.replace(r"\"", '"')
 
         label = re.sub(r"\s+", " ", decoded_label or "").strip()
-        value = re.sub(r"\s+", " ", decoded_value or "").strip()
+        value = _normalize_datasheet_html_breaks(decoded_value or "")
+        value = re.sub(r"\s*\n\s*", "; ", value)
+        value = re.sub(r"\s+", " ", value).strip()
         if not label or not value:
             continue
         chunk = f"{label}: {value}"
@@ -1146,11 +1349,191 @@ def detect_spec_categories(normalized_spec: str) -> set[str]:
     return categories
 
 
+def _normalize_datasheet_html_breaks(content: str) -> str:
+    # Chuẩn hóa line break kiểu HTML/Icecat để tránh gộp nhiều bullet vào một chunk.
+    cleaned = re.sub(
+        r"\\u([0-9a-fA-F]{4})",
+        lambda match: chr(int(match.group(1), 16)),
+        str(content or ""),
+    )
+    cleaned = html.unescape(cleaned)
+    cleaned = HTML_BREAK_PATTERN.sub("\n", cleaned)
+    return cleaned
+
+
+def _strip_icecat_json_shell_tail(content: str) -> str:
+    # Bỏ phần shell JSON của Icecat Next.js như `tour3d/related/multimedia/__N_SSP` nếu bị dính vào cùng chunk.
+    cleaned = str(content or "")
+    lowered = cleaned.lower()
+    cut_positions = [position for marker in ICECAT_JSON_SHELL_MARKERS if (position := lowered.find(marker)) >= 0]
+    if cut_positions:
+        cleaned = cleaned[: min(cut_positions)]
+    return cleaned.strip().strip(",:;")
+
+
+def _looks_like_icecat_json_shell_line(line: str) -> bool:
+    # Nhận diện chunk shell/metadata của Icecat để không dùng làm spec hoặc summary.
+    cleaned = re.sub(r"\s+", " ", str(line or "")).strip()
+    if not cleaned:
+        return False
+
+    lowered = cleaned.lower()
+    if any(marker in lowered for marker in ICECAT_JSON_SHELL_MARKERS):
+        return True
+
+    return lowered.startswith(
+        (
+            '{"props":{"pageprops"',
+            '"props":{"pageprops"',
+            '{"page":"/[lang]/digital-product-passport"',
+            '"page":"/[lang]/digital-product-passport"',
+        )
+    )
+
+
+def _sanitize_inline_json_value_noise(content: str) -> str:
+    # Cắt các mảnh JSON nội tuyến bị rò vào text flatten từ Icecat như `","description":"","value":"`.
+    sanitized_segments: list[str] = []
+    for raw_segment in re.split(r"\s*;\s*", str(content or "").replace(r"\"", '"')):
+        segment = re.sub(r"\s+", " ", raw_segment or "").strip()
+        if not segment:
+            continue
+        segment = INLINE_JSON_VALUE_SPLIT_PATTERN.split(segment, maxsplit=1)[0].strip()
+        if not segment:
+            continue
+        sanitized_segments.append(segment)
+    return "; ".join(sanitized_segments)
+
+
+def _is_codec_bitrate_segment(text: str) -> bool:
+    normalized = normalize_for_spec_match(text)
+    if not normalized or "kbps" not in normalized:
+        return False
+    return re.fullmatch(r"(?:h\.?26[45][a-z0-9+.-]*|m-?jpeg)\s*:\s*.+\bkbps\b.*", normalized) is not None
+
+
+def _strip_video_compression_bitrate_noise(content: str) -> str:
+    # Loại các cặp `H.264/H.265: ... kbps` khi chúng chỉ là bitrate, không phải danh sách chuẩn nén.
+    kept_segments = [
+        segment.strip()
+        for segment in re.split(r"\s*;\s*", str(content or ""))
+        if segment and segment.strip() and not _is_codec_bitrate_segment(segment)
+    ]
+    return "; ".join(kept_segments)
+
+
+def _extract_protection_rating_tokens(content: str) -> list[str]:
+    # Với field bảo vệ, chỉ giữ các mã IP/IK thật sự có giá trị và bỏ marketing text xung quanh.
+    normalized = _normalize_datasheet_html_breaks(content)
+    normalized = re.sub(r"<[^>]+>", " ", normalized)
+    normalized = re.sub(r"\s+", " ", normalized).strip()
+    if not normalized:
+        return []
+
+    tokens: list[str] = []
+    seen: set[str] = set()
+    for match in re.finditer(r"\b(?:IP\s*\d{2}[A-Z]?|IK\s*\d{2})\b", normalized, re.IGNORECASE):
+        token = re.sub(r"\s+", "", match.group(0)).upper()
+        if token in seen:
+            continue
+        seen.add(token)
+        tokens.append(token)
+    return tokens
+
+
+def _extract_ip_camera_input_channel_count(content: str) -> str:
+    # Chuẩn hóa các biến thể `64-ch IP video input`, `64 kênh IP camera` về một giá trị ngắn gọn.
+    normalized = normalize_for_spec_match(content)
+    if not normalized:
+        return ""
+    if "audio" in normalized and "video input" not in normalized and "ip video input" not in normalized:
+        return ""
+
+    match = re.search(r"\b(\d{1,3})\s*(?:-\s*)?(?:ch|channels?|kenh)\b", normalized, re.IGNORECASE)
+    if match is None:
+        match = re.search(r"\b(?:max(?:imum)?\s+number\s+of\s+(?:ip\s+)?cameras?|video input|ip video input)\s*[:\-]?\s*(\d{1,3})\b", normalized, re.IGNORECASE)
+    if match is None:
+        match = re.search(r"\b(\d{1,3})\s*(?:ip\s*)?cameras?\b", normalized, re.IGNORECASE)
+    if match is None:
+        return ""
+    return f"{int(match.group(1))} kênh"
+
+
+def _extract_raid_support_value(content: str) -> str:
+    # Rút gọn các biến thể RAID về định dạng `RAID 0/1/5/6/10`.
+    normalized = normalize_for_spec_match(content)
+    if "raid" not in normalized:
+        return ""
+
+    match = re.search(
+        r"\braid(?:\s+levels?)?\s*[:\-]?\s*((?:\d{1,2})(?:\s*(?:/|,|;|and|or)\s*\d{1,2})*)\b",
+        normalized,
+        re.IGNORECASE,
+    )
+    if match is None:
+        match = re.search(r"\braid\s*(\d{1,2})\b", normalized, re.IGNORECASE)
+    if match is None:
+        if "supported" in normalized or "support" in normalized:
+            return "RAID supported"
+        return "RAID"
+
+    levels = re.findall(r"\d{1,2}", match.group(1))
+    if not levels:
+        return "RAID"
+    deduped_levels: list[str] = []
+    seen_levels: set[str] = set()
+    for level in levels:
+        if level in seen_levels:
+            continue
+        seen_levels.add(level)
+        deduped_levels.append(level)
+    return f"RAID {'/'.join(deduped_levels)}"
+
+
+def _extract_event_alarm_value(content: str) -> str:
+    # Giữ riêng các bất thường hệ thống/cảnh báo bất thường và bỏ các nhãn alarm channel.
+    cleaned = _normalize_datasheet_html_breaks(content)
+    cleaned = re.sub(r"\s+", " ", cleaned or "").strip()
+    if not cleaned:
+        return ""
+
+    chunk_label = _extract_output_chunk_label(cleaned)
+    if chunk_label in EVENT_ALARM_FALSE_POSITIVE_LABELS:
+        return ""
+
+    normalized = normalize_for_spec_match(cleaned)
+    content_label, content_body = _parse_content_label(cleaned)
+    normalized_label = normalize_for_spec_match(content_label or chunk_label)
+    normalized_body = normalize_for_spec_match(content_body or "")
+    if re.fullmatch(r"\d+(?:\.\d+)?\s*channels?", normalized_body):
+        return ""
+
+    selected_terms: list[str] = []
+    seen_terms: set[str] = set()
+    for pattern, display_value in EVENT_ALARM_CANONICAL_PATTERNS:
+        if re.search(pattern, normalized, re.IGNORECASE) is None:
+            continue
+        normalized_display = normalize_for_spec_match(display_value)
+        if normalized_display in seen_terms:
+            continue
+        seen_terms.add(normalized_display)
+        selected_terms.append(display_value)
+    if selected_terms:
+        return "; ".join(selected_terms)
+
+    if any(token in normalized_label for token in ("canh bao bat thuong", "abnormal", "exception")):
+        fallback_body = strip_trailing_table_header_noise(content_body or "").strip(" -,:;.")
+        if fallback_body:
+            return fallback_body
+    return ""
+
+
 def split_datasheet_chunks(content: str) -> list[str]:
     # Chuẩn hóa text thô thành các chunk nhỏ để scoring và summarize ổn định hơn.
-    prepared = (content or "").replace("\r", "\n").replace("•", "\n")
+    raw_content = str(content or "")
+    json_named_value_chunks = _extract_json_named_value_chunks(raw_content)
+    prepared = _normalize_datasheet_html_breaks(raw_content).replace("\r", "\n").replace("•", "\n")
     prepared = CONTENT_LABEL_SPLIT_PATTERN.sub("\n", prepared)
-    json_named_value_chunks = _extract_json_named_value_chunks(prepared)
     raw_lines = [
         _normalize_datasheet_pdf_table_line(line)
         for line in prepared.splitlines()
@@ -1161,7 +1544,11 @@ def split_datasheet_chunks(content: str) -> list[str]:
     if json_named_value_chunks:
         chunks.extend(json_named_value_chunks)
     for line in lines:
-        if json_named_value_chunks and _looks_like_html_shell_line(line):
+        if _looks_like_html_shell_line(line) or _looks_like_icecat_json_shell_line(line):
+            continue
+        line = _strip_icecat_json_shell_tail(line)
+        line = re.sub(r"\s+", " ", line).strip()
+        if not line or _looks_like_icecat_json_shell_line(line):
             continue
         stripped_line = (line or "").strip()
         if json_named_value_chunks and (
@@ -1225,6 +1612,10 @@ def _clean_datasheet_chunk(chunk: str) -> str:
     """
     if not chunk:
         return chunk
+
+    chunk = _strip_icecat_json_shell_tail(chunk)
+    if not chunk or _looks_like_icecat_json_shell_line(chunk):
+        return ""
 
     # Bỏ các đoạn marketing để giữ lại spec thật.
     for pattern in MARKETING_TEXT_PATTERNS:
@@ -1497,7 +1888,9 @@ def _looks_like_english_technical_label(normalized_label: str) -> bool:
         "fov",
         "ir range",
         "frame rate",
+        "ip video input",
         "video compression",
+        "abnormal alarm",
         "protocols",
         "security",
         "analytics",
@@ -1604,6 +1997,9 @@ TECHNICAL_SPEC_DISPLAY_VALUE_PREFIX_PATTERNS: dict[str, tuple[str, ...]] = {
     "interface": (r"^(?:chuan giao tiep|interface|hdd interface|storage drive interface)\s*[:,-]?\s*",),
     "usage": (r"^(?:nhu cau su dung|usage)\s*[:,-]?\s*",),
     "storage_features": (r"^(?:tinh nang khac|other features)\s*[:,-]?\s*",),
+    "raid_support": (
+        r"^(?:hỗ trợ(?:\s+tối thiểu)?\s+các?\s+|ho tro(?:\s+toi thieu)?\s+cac?\s+)?raid(?:\s+levels?)?\s*[:,-]?\s*",
+    ),
     "graphic_card": (r"^(?:video card|graphic card|graphics?)\s*[:,-]?\s*",),
     "window": (r"^(?:windows|window|operating system)\s*[:,-]?\s*",),
     "form_factor": (r"^(?:form factor)\s*[:,-]?\s*",),
@@ -1615,6 +2011,9 @@ TECHNICAL_SPEC_DISPLAY_VALUE_PREFIX_PATTERNS: dict[str, tuple[str, ...]] = {
     "lens_fov": (r"^(?:độ dài tiêu cự|do dai tieu cu|lens/?fov)\s*[:,-]?\s*",),
     "ir_range": (r"^(?:hồng ngoại\s*\(ir\)|hong ngoai\s*\(ir\)|ir(?: range)?)\s*[:,-]?\s*",),
     "frame_rate": (r"^(?:tốc độ khung hình|toc do khung hinh|frame rate)\s*[:,-]?\s*",),
+    "ip_camera_input_channels": (
+        r"^(?:hỗ trợ\s+)?(?:đầu vào video ip|dau vao video ip|ip video input|video input|camera input|max(?:imum)? number of (?:ip )?cameras?)\s*[:,-]?\s*",
+    ),
     "video_compression": (
         r"^(?:hỗ trợ chuẩn|ho tro chuan|chuẩn nén|chuan nen|video compression)\s*[:,-]?\s*",
     ),
@@ -1630,6 +2029,9 @@ TECHNICAL_SPEC_DISPLAY_VALUE_PREFIX_PATTERNS: dict[str, tuple[str, ...]] = {
     ),
     "analytics": (
         r"^(?:alarm event|cảnh báo|canh bao|tính năng phân tích|tinh nang phan tich|analytics)\s*[:,-]?\s*",
+    ),
+    "event_alarm": (
+        r"^(?:cảnh báo bất thường|canh bao bat thuong|abnormal(?: alarm)?|exception(?: alarm)?|alert)\s*[:,-]?\s*",
     ),
     "sdk_api": (
         r"^(?:hỗ trợ\s+|ho tro\s+)",
@@ -1900,9 +2302,39 @@ def _extract_display_technical_spec_value(entry: str, field_key: str) -> str:
             value = stripped
             break
 
+    if field_key == "ip_camera_input_channels":
+        parsed_channel_count = _extract_ip_camera_input_channel_count(value)
+        if not parsed_channel_count:
+            parsed_channel_count = _extract_ip_camera_input_channel_count(cleaned)
+        if parsed_channel_count:
+            value = parsed_channel_count
+    if field_key == "raid_support":
+        parsed_raid_support = _extract_raid_support_value(value)
+        if not parsed_raid_support:
+            parsed_raid_support = _extract_raid_support_value(cleaned)
+        if parsed_raid_support:
+            value = parsed_raid_support.removeprefix("RAID ").strip()
+    if field_key == "event_alarm":
+        parsed_event_alarm = _extract_event_alarm_value(value)
+        if not parsed_event_alarm:
+            parsed_event_alarm = _extract_event_alarm_value(cleaned)
+        if parsed_event_alarm:
+            value = parsed_event_alarm
     if field_key not in {"resolution", "display_resolution"}:
         value = strip_trailing_procurement_unit(value)
     value = strip_trailing_table_header_noise(value)
+    if field_key == "protection_rating":
+        ratings = re.findall(r"\b(?:IP\s*\d{2}[A-Z]?|IK\s*\d{2})\b", value, re.IGNORECASE)
+        if ratings:
+            deduped_ratings: list[str] = []
+            seen_ratings: set[str] = set()
+            for rating in ratings:
+                normalized_rating = normalize_for_spec_match(rating)
+                if normalized_rating in seen_ratings:
+                    continue
+                seen_ratings.add(normalized_rating)
+                deduped_ratings.append(re.sub(r"\s+", "", rating).upper())
+            value = "; ".join(deduped_ratings)
     return value.strip(" -,:;.")
 
 
@@ -1912,7 +2344,8 @@ def format_technical_spec_text_for_display(
     product_type: str | None = None,
 ) -> str:
     # Format lại technical_spec để hiển thị: gộp, lọc noise, giữ field quan trọng.
-    is_monitor = normalize_for_spec_match(product_type or "") == "monitor"
+    normalized_product_type = normalize_for_spec_match(product_type or "")
+    is_monitor = normalized_product_type == "monitor"
     if is_monitor:
         technical_spec_text = strip_monitor_tv_noise_from_display_text(technical_spec_text)
     entries = split_technical_spec_entries(technical_spec_text)
@@ -1948,6 +2381,16 @@ def format_technical_spec_text_for_display(
             continue
         seen_entries.add(normalized_entry)
         formatted_entries.append(display_entry)
+
+    if normalized_product_type == "video recorder" and "ip_camera_input_channels" not in seen_fields:
+        parsed_channel_count = _extract_ip_camera_input_channel_count((technical_spec_text or "").splitlines()[0])
+        if not parsed_channel_count:
+            parsed_channel_count = _extract_ip_camera_input_channel_count(technical_spec_text)
+        if parsed_channel_count:
+            synthetic_entry = f"- Đầu vào video IP: {parsed_channel_count}"
+            normalized_synthetic_entry = normalize_for_spec_match(synthetic_entry)
+            if normalized_synthetic_entry and normalized_synthetic_entry not in seen_entries:
+                formatted_entries.append(synthetic_entry)
 
     return "\n".join(formatted_entries) if formatted_entries else (technical_spec_text or "").strip()
 
@@ -2015,17 +2458,20 @@ def _field_match_chunk_limit(field_key: str) -> int:
         "interface": 2,
         "usage": 2,
         "storage_features": 3,
+        "raid_support": 1,
+        "event_alarm": 2,
         "graphic_card": 2,
         "window": 2,
         "power": 2,
         "form_factor": 2,
         "warranty": 2,
-        "resolution": 2,
+        "resolution": 1,
         "image_sensor": 1,
         "min_illumination": 1,
         "lens_fov": 2,
         "ir_range": 1,
         "frame_rate": 4,
+        "ip_camera_input_channels": 1,
         "video_compression": 3,
         "wdr": 1,
         "audio_function": 1,
@@ -2054,6 +2500,18 @@ def _compact_chunk_for_display(field_key: str, chunk: str) -> str:
     cleaned = LEADING_SYMBOL_BULLETS_PATTERN.sub("", cleaned).strip()
     if not cleaned:
         return ""
+    if field_key == "ip_camera_input_channels":
+        parsed_channel_count = _extract_ip_camera_input_channel_count(cleaned)
+        if parsed_channel_count:
+            return parsed_channel_count
+    if field_key == "raid_support":
+        parsed_raid_support = _extract_raid_support_value(cleaned)
+        if parsed_raid_support:
+            return parsed_raid_support
+    if field_key == "event_alarm":
+        parsed_event_alarm = _extract_event_alarm_value(cleaned)
+        if parsed_event_alarm:
+            return parsed_event_alarm
     if ":" not in cleaned:
         return cleaned
 
@@ -2064,6 +2522,7 @@ def _compact_chunk_for_display(field_key: str, chunk: str) -> str:
         return ""
 
     normalized_label = normalize_for_spec_match(label)
+    normalized_body = normalize_for_spec_match(body)
     custom_compactors = {
         normalize_for_spec_match("processor boost frequency"): lambda value: f"{value} boost",
         normalize_for_spec_match("processor cores"): lambda value: f"{value} cores",
@@ -2071,8 +2530,10 @@ def _compact_chunk_for_display(field_key: str, chunk: str) -> str:
         normalize_for_spec_match("processor cache"): lambda value: f"{value} cache",
         normalize_for_spec_match("number of hdds installed"): lambda value: f"{value} HDDs",
         normalize_for_spec_match("max. resolution"): lambda value: f"Max. Resolution {value}",
+        normalize_for_spec_match("maximum resolution"): lambda value: f"Max. Resolution {value}",
         normalize_for_spec_match("optical sensor size"): lambda value: f"Optical sensor size: {value}",
         normalize_for_spec_match("video compression formats"): lambda value: f"Video compression formats {value}",
+        normalize_for_spec_match("built-in microphone"): lambda value: f"Built-in microphone: {value}",
         normalize_for_spec_match("hdmi ports quantity"): lambda value: f"HDMI {value}",
         normalize_for_spec_match("displayports quantity"): lambda value: f"DisplayPort {value}",
         normalize_for_spec_match("vga (d-sub) ports quantity"): lambda value: f"VGA {value}",
@@ -2082,6 +2543,10 @@ def _compact_chunk_for_display(field_key: str, chunk: str) -> str:
     compact = custom_compactors.get(normalized_label)
     if compact is not None:
         return compact(body)
+    if field_key == "ir_range":
+        unit_prefixed_distance = re.fullmatch(r"m\s*:\s*(\d+(?:\.\d+)?)", normalized_body)
+        if unit_prefixed_distance:
+            return f"{unit_prefixed_distance.group(1)} m"
 
     if field_key == "poe_standard" and normalized_label == normalize_for_spec_match("networking standards"):
         standards = re.findall(r"IEEE\s*802\.3(?:af|at)\b", cleaned, re.IGNORECASE)
@@ -2126,6 +2591,7 @@ def _compact_chunk_for_display(field_key: str, chunk: str) -> str:
         "interface",
         "usage",
         "storage_features",
+        "raid_support",
         "graphic_card",
         "window",
         "form_factor",
@@ -2140,6 +2606,7 @@ def _compact_chunk_for_display(field_key: str, chunk: str) -> str:
         "protocols",
         "security",
         "analytics",
+        "event_alarm",
         "sdk_api",
         "browser_support",
         "protection_rating",
@@ -2206,6 +2673,8 @@ def _field_chunk_matches_terms(field_key: str, chunk: str) -> bool:
     preferred_terms = TECHNICAL_SPEC_FIELD_HINTS.get(field_key, ())
     if not preferred_terms:
         return False
+    if field_key == "graphic_card":
+        return _looks_like_graphics_card_chunk(chunk)
 
     normalized_chunk = normalize_for_spec_match(re.sub(r"\s+", " ", chunk or "").strip())
     if not normalized_chunk:
@@ -2223,20 +2692,74 @@ def _field_chunk_matches_terms(field_key: str, chunk: str) -> bool:
 
 def _clean_selected_chunk(field_key: str, chunk: str) -> str:
     # Dọn chunk được chọn cuối cùng: bỏ noise, cắt phần lạc field và giữ câu liên quan.
-    cleaned = re.sub(r"\s+", " ", chunk or "").strip().rstrip(" .")
+    cleaned = _strip_icecat_json_shell_tail(chunk)
+    cleaned = re.sub(r"\s+", " ", cleaned or "").strip()
+    cleaned = _sanitize_inline_json_value_noise(cleaned).strip().rstrip(" .")
+    if field_key == "video_compression":
+        cleaned = _strip_video_compression_bitrate_noise(cleaned).strip().rstrip(" .")
     if not cleaned:
         return ""
     normalized_cleaned = normalize_for_spec_match(cleaned)
-    if any(token in normalized_cleaned for token in ("googletagmanager", "ns html", "iframe src")):
+    chunk_label = _extract_output_chunk_label(cleaned)
+    normalized_body = normalize_for_spec_match(_extract_chunk_body(cleaned))
+    if any(token in normalized_cleaned for token in ("googletagmanager", "ns html", "iframe src")) or _looks_like_icecat_json_shell_line(cleaned):
+        return ""
+    if field_key == "ip_camera_input_channels":
+        if chunk_label in AUDIO_FUNCTION_FALSE_POSITIVE_LABELS:
+            return ""
+        parsed_channel_count = _extract_ip_camera_input_channel_count(cleaned)
+        if parsed_channel_count:
+            return f"IP video input: {parsed_channel_count}"
+        return ""
+    if field_key == "raid_support":
+        parsed_raid_support = _extract_raid_support_value(cleaned)
+        if parsed_raid_support:
+            return f"RAID: {parsed_raid_support.removeprefix('RAID ').strip()}"
+        return ""
+    if field_key == "event_alarm":
+        if chunk_label in EVENT_ALARM_FALSE_POSITIVE_LABELS:
+            return ""
+        parsed_event_alarm = _extract_event_alarm_value(cleaned)
+        if parsed_event_alarm:
+            return f"Abnormal alarm: {parsed_event_alarm}"
+        return ""
+    if field_key == "protection_rating":
+        protection_tokens = _extract_protection_rating_tokens(cleaned)
+        if protection_tokens:
+            return "; ".join(protection_tokens)
+    if field_key == "graphic_card" and not _looks_like_graphics_card_chunk(cleaned):
         return ""
     if field_key == "resolution" and (
-        "listed resolutions" in normalized_cleaned
+        "supported graphics resolutions" in normalized_cleaned
+        or "listed resolutions" in normalized_cleaned
         or "high quality imaging" in normalized_cleaned
     ):
         return ""
+    if field_key == "image_sensor" and (
+        "image sensor number" in normalized_cleaned
+        or chunk_label in IMAGE_SENSOR_FALSE_POSITIVE_LABELS
+        or normalized_body.startswith("number:")
+    ):
+        return ""
+    if field_key == "audio_function":
+        if chunk_label in AUDIO_FUNCTION_FALSE_POSITIVE_LABELS:
+            return ""
+        if re.fullmatch(r"\d+(?:\.\d+)?\s*channels?", normalized_body):
+            return ""
+    if field_key == "ir_range":
+        if chunk_label in IR_RANGE_FALSE_POSITIVE_LABELS:
+            return ""
+        if normalized_body in {"yes", "no", "true", "false"}:
+            return ""
+        if chunk_label == normalize_for_spec_match("ir range"):
+            unit_prefixed_distance = re.fullmatch(r"m\s*:\s*(\d+(?:\.\d+)?)", normalized_body)
+            if unit_prefixed_distance:
+                return f"IR Range: {unit_prefixed_distance.group(1)} m"
     if (
         field_key == "video_compression"
         and (
+            _is_codec_bitrate_segment(cleaned)
+            or
             ("fps" in normalized_cleaned and not re.search(r"\bh\.?265\+?|h\.?264\+?|mjpeg\b", normalized_cleaned))
             or "region of interest" in normalized_cleaned
             or "bit rate" in normalized_cleaned
@@ -2326,6 +2849,11 @@ def _identify_technical_spec_field(entry: str) -> str:
         label_core == "usage" and any(term in normalized_entry for term in ("camera", "surveillance"))
     ):
         return "usage"
+    if (
+        "raid" in label_core
+        and not any(term in label_core for term in ("hard disk", "storage", "hdd", "ssd", "o cung", "sata", "sas", "nvme"))
+    ):
+        return "raid_support"
     if "tinh nang khac" in label_core or (
         label_core in {"feature", "features", "other features"}
         and any(term in normalized_entry for term in ("allframe", "24/7", "camera", "dvr", "nvr", "stb"))
@@ -2338,30 +2866,50 @@ def _identify_technical_spec_field(entry: str) -> str:
     if "do nhay sang" in label_core or label_core == "min illumination":
         return "min_illumination"
     connector_terms = ("modular plug", "connector", "jack", "keystone", "8p8c", "8p/8c", "phich cam")
+    strong_connector_terms = ("modular plug", "keystone", "8p8c", "8p/8c", "phich cam")
+    pc_io_terms = (
+        "pcie",
+        "pci",
+        "ps/2",
+        "hdmi",
+        "display port",
+        "displayport",
+        "d-sub",
+        "dvi",
+        "com port",
+        "parallel connector",
+        "speaker connector",
+    )
+    looks_like_pc_io_line = (
+        ":" not in raw_label
+        and sum(1 for term in pc_io_terms if term in normalized_entry) >= 3
+    )
     if (
-        (("dau mang" in label_core or "dau noi mang" in label_core) and (raw_label.endswith(":") or any(term in normalized_entry for term in connector_terms)))
-        or "modular plug" in label_core
-        or "connector" in label_core
-        or "keystone" in label_core
-        or "8p8c" in label_core
-        or "8p/8c" in label_core
-        or "phich cam" in label_core
-        or "jack" in label_core
-        or (
-            "rj45" in label_core
-            and any(term in normalized_entry for term in connector_terms)
+        not looks_like_pc_io_line
+        and (
+            (("dau mang" in label_core or "dau noi mang" in label_core) and (raw_label.endswith(":") or any(term in normalized_entry for term in connector_terms)))
+            or any(_term_in_normalized_text(label_core, term) for term in strong_connector_terms)
+            or (
+                "rj45" in label_core
+                and any(term in normalized_entry for term in connector_terms)
+            )
+            or (
+                any(_term_in_normalized_text(label_core, term) for term in ("connector", "jack"))
+                and any(term in normalized_entry for term in ("rj45", *strong_connector_terms))
+            )
         )
     ):
         return "network_connector"
     if (
         "loai ong kinh" in label_core
-        or "ong kinh" in label_core
+        or re.search(r"\bong kinh\b", label_core) is not None
         or "do dai tieu cu" in label_core
         or label_core == "tieu cu"
+        or "focal length" in label_core
         or "diagonal fov" in label_core
         or label_core == "fov"
         or ("fixed lens" in label_core and "ir" not in label_core)
-        or re.search(r"\b\d+(?:\.\d+)?\s*mm\b", label_core)
+        or ("fov" in label_core and re.search(r"\b\d+(?:\.\d+)?\s*mm\b", label_core))
     ):
         return "lens_fov"
     if (
@@ -2374,6 +2922,32 @@ def _identify_technical_spec_field(entry: str) -> str:
     if "toc do khung hinh" in label_core or label_core == "frame rate" or "fps" in label_core:
         return "frame_rate"
     if (
+        "ip video input" in label_core
+        or "max number of ip cameras" in label_core
+        or (
+            (
+                "camera input" in label_core
+                or "video input" in label_core
+                or "ho tro dau vao" in label_core
+                or label_core.startswith("dau vao")
+            )
+            and re.search(r"\b\d{1,3}\s*(?:-\s*)?(?:ch|channels?|kenh)\b", normalized_entry)
+            and any(
+                term in normalized_entry
+                for term in (
+                    "ip camera",
+                    "ip cameras",
+                    "camera ip",
+                    "ip video",
+                    "nvr",
+                    "network video recorder",
+                )
+            )
+            and "audio" not in label_core
+        )
+    ):
+        return "ip_camera_input_channels"
+    if (
         "chuan nen" in label_core
         or label_core in {"nen video", "video compression"}
         or (("h.265" in label_core or "h.264" in label_core) and ("encoding" in label_core or "encode" in label_core))
@@ -2382,14 +2956,14 @@ def _identify_technical_spec_field(entry: str) -> str:
     if (
         "chong nguoc sang" in label_core
         or label_core == "wdr"
-        or "wdr" in label_core
+        or _term_in_normalized_text(label_core, "wdr")
         or "day night" in label_core
-        or "3d nr" in label_core
-        or "roi" in label_core
-        or "awb" in label_core
-        or "agc" in label_core
-        or "blc" in label_core
-        or "hlc" in label_core
+        or _term_in_normalized_text(label_core, "3d nr")
+        or _term_in_normalized_text(label_core, "roi")
+        or _term_in_normalized_text(label_core, "awb")
+        or _term_in_normalized_text(label_core, "agc")
+        or _term_in_normalized_text(label_core, "blc")
+        or _term_in_normalized_text(label_core, "hlc")
     ):
         return "wdr"
     if (
@@ -2402,6 +2976,53 @@ def _identify_technical_spec_field(entry: str) -> str:
         return "audio_function"
     if "giao thuc" in label_core or label_core in {"protocols", "protocol"}:
         return "protocols"
+    if (
+        "canh bao bat thuong" in label_core
+        or "canh bao su co" in label_core
+        or "abnormal" in label_core
+        or label_core.startswith("exception")
+        or (
+            "canh bao" in label_core
+            and any(
+                marker in normalized_entry
+                for marker in (
+                    "camera offline",
+                    "storage error",
+                    "disk full",
+                    "disk error",
+                    "ip conflict",
+                    "mac conflict",
+                    "login lock",
+                    "illegal login",
+                    "network disconnection",
+                    "tampering",
+                    "illegal access",
+                    "fan abnormal",
+                )
+            )
+        )
+        or (
+            label_core.startswith("alarm event")
+            and any(
+                marker in normalized_entry
+                for marker in (
+                    "camera offline",
+                    "storage error",
+                    "disk full",
+                    "disk error",
+                    "ip conflict",
+                    "mac conflict",
+                    "login lock",
+                    "illegal login",
+                    "network disconnection",
+                    "tampering",
+                    "illegal access",
+                    "fan abnormal",
+                )
+            )
+        )
+    ):
+        return "event_alarm"
     if "bao mat" in label_core or label_core == "security":
         return "security"
     if (
@@ -2459,7 +3080,25 @@ def _identify_technical_spec_field(entry: str) -> str:
         or re.search(r"\b\d+\s*x\s*\d+\s*gb\b", label_core)
     ):
         return "memory"
-    if "ssd" in label_core or "hdd" in label_core or "nvme" in label_core or "m.2" in label_core or "m2" in label_core:
+    explicit_storage_label = (
+        "hard disk" in label_core
+        or "storage" in label_core
+        or "o cung" in label_core
+    )
+    storage_media_token = (
+        "ssd" in label_core
+        or "hdd" in label_core
+        or "nvme" in label_core
+        or "m.2" in label_core
+        or "m2" in label_core
+    )
+    looks_like_recorder_heading = (
+        ":" not in raw_label
+        and storage_media_token
+        and any(token in normalized_entry for token in ("dau ghi", "recorder", "nvr", "dvr", "xvr"))
+        and not explicit_storage_label
+    )
+    if explicit_storage_label or (storage_media_token and not looks_like_recorder_heading):
         return "hard_disks"
     if "video card" in label_core or "radeon" in label_core or "geforce" in label_core:
         return "graphic_card"
@@ -2483,7 +3122,7 @@ def _identify_technical_spec_field(entry: str) -> str:
         return "warranty"
     if "power" in label or "nguon" in label or "dien ap" in label:
         return "power"
-    if "hard disk" in label or "storage" in label:
+    if "hard disk" in label or "storage" in label or "o cung" in label:
         return "hard_disks"
     if "graphic" in label or "gpu" in label:
         return "graphic_card"
@@ -2765,6 +3404,8 @@ def _extract_direct_field_chunks(
         cleaned_chunk = _clean_selected_chunk(field_key, re.sub(r"\s+", " ", candidate_chunk).strip())
         if not cleaned_chunk:
             continue
+        if field_key == "graphic_card" and not _looks_like_graphics_card_chunk(cleaned_chunk):
+            continue
         candidates.append((matching_indexes[0], rank, cleaned_chunk, chunk_label))
 
     candidates.sort(key=lambda value: (value[0], value[1]))
@@ -2825,12 +3466,14 @@ def _merge_field_match_with_direct_chunks(
         "lens_fov",
         "ir_range",
         "frame_rate",
+        "ip_camera_input_channels",
         "video_compression",
         "wdr",
         "audio_function",
         "protocols",
         "security",
         "analytics",
+        "event_alarm",
         "sdk_api",
         "browser_support",
         "protection_rating",
@@ -2943,7 +3586,29 @@ def _format_aligned_entry_block(entry: str, match: str) -> str:
 
 def _should_append_extra_datasheet_fields(existing_fields: set[str]) -> bool:
     # Chỉ thêm field phụ nếu technical_spec đã có đủ tín hiệu gốc từ nhóm chính.
-    return bool(existing_fields & {"cpu", "memory", "hard_disks", "form_factor", "power", "warranty"})
+    return bool(existing_fields & COMPUTE_EXTRA_FIELD_ANCHORS)
+
+
+def _looks_like_graphics_card_chunk(chunk: str) -> bool:
+    cleaned = re.sub(r"\s+", " ", chunk or "").strip()
+    if not cleaned:
+        return False
+
+    normalized_chunk = normalize_for_spec_match(cleaned)
+    chunk_label = _extract_output_chunk_label(cleaned)
+    normalized_body = normalize_for_spec_match(_extract_chunk_body(cleaned))
+
+    if chunk_label in GRAPHICS_CARD_FALSE_POSITIVE_LABELS:
+        return False
+    if "supported graphics resolutions" in normalized_chunk:
+        return False
+    if any(marker in normalized_body for marker in GRAPHICS_CARD_REQUIRED_MARKERS):
+        return True
+    if any(marker in normalized_chunk for marker in GRAPHICS_CARD_REQUIRED_MARKERS):
+        return True
+    if re.search(r"\b\d{3,5}\s*x\s*\d{3,5}\b", normalized_chunk):
+        return False
+    return False
 
 
 def _build_missing_datasheet_extra_blocks(
@@ -3054,6 +3719,15 @@ def extract_relevant_datasheet_specs(technical_spec_text: str, datasheet_content
             datasheet_content,
             max_lines=max(max(1, int(max_chunks)), len(entries)),
         )
+    elif len(entries) == 1:
+        field_key = _identify_technical_spec_field(entries[0])
+        single_match = extract_best_matching_datasheet_chunk(entries[0], datasheet_content)
+        if single_match:
+            cleaned_match = _clean_datasheet_chunk(single_match)
+            if cleaned_match:
+                return cleaned_match
+        if field_key:
+            return ""
 
     scored = _score_datasheet_chunks(technical_spec_text, datasheet_content)
     if not scored:

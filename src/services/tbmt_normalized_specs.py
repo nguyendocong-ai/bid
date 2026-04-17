@@ -24,10 +24,21 @@ _NUMBERED_PREFIX_PATTERN = re.compile(r"^\s*\d{1,2}(?:[.)]|\s+)")
 _INLINE_SEPARATOR_PATTERN = re.compile(r"\s*[;|]\s*")
 _LABELED_LINE_PATTERN = re.compile(r"^(?P<label>[^:\n]{2,80}):\s*(?P<value>.+)$")
 _RESOLUTION_PATTERN = re.compile(r"\b\d{3,5}\s*[x×]\s*\d{3,5}\b", re.IGNORECASE)
-_INCH_PATTERN = re.compile(r"\b\d{1,3}(?:[.,]\d+)?\s*(?:inch|in|\"|”)\b", re.IGNORECASE)
+_INCH_PATTERN = re.compile(r'\b\d{1,3}(?:[.,]\d+)?\s*(?:inch|in|["”″])\b', re.IGNORECASE)
 _BRIGHTNESS_PATTERN = re.compile(r"\b\d+(?:[.,]\d+)?\s*(?:nits?|cd/m2|cd/m\^2|cd/m²)\b", re.IGNORECASE)
 _REFRESH_PATTERN = re.compile(r"\b\d+(?:[.,]\d+)?\s*hz\b", re.IGNORECASE)
 _PORT_QUANTITY_PATTERN = re.compile(r"\b(?P<count>\d+)\s*(?:x\s*)?(?P<port>hdmi|displayport|display port|usb-c|usb c)\b", re.IGNORECASE)
+_STORAGE_DRIVE_SIZE_PATTERN = re.compile(r'\b(2\.5|3\.5)\s*(?:inch|in|["”″])\b', re.IGNORECASE)
+_STORAGE_RPM_PATTERN = re.compile(r"\b\d{4,5}\s*rpm\b", re.IGNORECASE)
+_STORAGE_CAPACITY_PATTERN = re.compile(r"\b\d+(?:[.,]\d+)?\s*(?:tb|gb|pb)\b", re.IGNORECASE)
+_STORAGE_INTERFACE_PATTERN = re.compile(
+    r"\b(?:sata(?:\s*(?:iii|ii|iv|3|6gb/s))?|sas|nvme|m\.2|pcie|usb(?:\s*3(?:\.\d+)?)?|thunderbolt)\b",
+    re.IGNORECASE,
+)
+_CAMERA_MP_PATTERN = re.compile(r"\b\d{1,2}\s*(?:mp|megapixel(?:s)?)\b", re.IGNORECASE)
+_CAMERA_SENSOR_PATTERN = re.compile(r'\b\d+\s*/\s*\d+(?:[.,]\d+)?\s*(?:inch|in|["”″])?\b', re.IGNORECASE)
+_CAMERA_DISTANCE_PATTERN = re.compile(r"\b\d+(?:[.,]\d+)?\s*m\b", re.IGNORECASE)
+_CAMERA_PROTECTION_PATTERN = re.compile(r"\b(?:IP\d{2,3}|IK\d{2})\b", re.IGNORECASE)
 _TRUE_TOUCH_TERMS = ("touch", "touchscreen", "cam ung", "cảm ứng", "multi-touch", "multi touch")
 _FALSE_TOUCH_TERMS = ("khong cam ung", "không cảm ứng", "non-touch", "non touch")
 _RESOLUTION_NAME_MAP = {
@@ -112,9 +123,9 @@ def build_tbmt_structured_specs(
 ) -> list[dict[str, str]]:
     # Bước này dựng lại danh sách label/value đơn giản để dùng chung với
     # extractor chuẩn hóa datasheet.
-    del product_type
     source_text = str(technical_spec_text or "").strip()
     source_label = str(device_label or "").strip()
+    normalized_product_type = str(product_type or "").strip()
     if not source_text and not source_label:
         return []
 
@@ -156,6 +167,41 @@ def build_tbmt_structured_specs(
 
     combined_context = "\n".join(value for value in (source_label, source_text) if value).strip()
     normalized_context = normalize_for_spec_match(combined_context)
+
+    if normalized_product_type == "Video recorder":
+        existing_normalized_labels = {item["normalized_label"] for item in entries}
+        if not any(
+            label in {
+                "video input channels",
+                "ip video input",
+                "maximum number of ip cameras",
+                "max number of cameras",
+            }
+            for label in existing_normalized_labels
+        ):
+            recorder_channel_value = _extract_tbmt_video_input_channels(source_label)
+            if not recorder_channel_value:
+                recorder_channel_value = _extract_tbmt_video_input_channels(source_text)
+            if recorder_channel_value:
+                add("Video input channels", recorder_channel_value)
+
+    if normalized_product_type == "Storage device":
+        _add_synthetic_storage_device_specs(
+            add=add,
+            entries=entries,
+            source_text=source_text,
+            source_label=source_label,
+            combined_context=combined_context,
+            normalized_context=normalized_context,
+        )
+    elif normalized_product_type == "Camera":
+        _add_synthetic_camera_specs(
+            add=add,
+            entries=entries,
+            source_text=source_text,
+            source_label=source_label,
+            combined_context=combined_context,
+        )
 
     # Nếu technical_spec không ghi rõ thì suy từ ngữ cảnh xung quanh.
     if not any(item["normalized_label"] in {"display_diagonal", "screen_size"} for item in entries):
@@ -265,3 +311,177 @@ def _extract_resolution_name(normalized_text: str) -> str:
         if normalize_for_spec_match(token) in compact:
             return canonical
     return ""
+
+
+def _add_synthetic_storage_device_specs(
+    *,
+    add: Any,
+    entries: list[dict[str, str]],
+    source_text: str,
+    source_label: str,
+    combined_context: str,
+    normalized_context: str,
+) -> None:
+    existing_normalized_labels = {item["normalized_label"] for item in entries}
+
+    for item in list(entries):
+        label = str(item.get("label") or "").strip()
+        value = str(item.get("value") or "").strip()
+        normalized_label = normalize_for_spec_match(label).replace("_", " ")
+        if not value:
+            continue
+        if normalized_label in {"dung luong", "dung luong o cung"}:
+            add("Storage capacity", value)
+        elif normalized_label in {"kich thuoc", "kich co"} and _STORAGE_DRIVE_SIZE_PATTERN.search(value):
+            add("Storage drive size", _extract_first_pattern(value, _STORAGE_DRIVE_SIZE_PATTERN) or value)
+        elif normalized_label in {"toc do quay", "toc do quay vong"} and _STORAGE_RPM_PATTERN.search(value):
+            add("RPM", _extract_first_pattern(value, _STORAGE_RPM_PATTERN) or value)
+        elif normalized_label in {"chuan giao tiep", "giao tiep", "giao dien", "ket noi"}:
+            add("Interface", value)
+
+    if not any(
+        label in {"storage_capacity", "total_installed_storage_capacity", "hdd_capacity", "maximum_storage_capacity"}
+        for label in existing_normalized_labels
+    ):
+        if capacity_value := _extract_storage_capacity_value(source_text or combined_context):
+            add("Storage capacity", capacity_value)
+
+    if not any(label in {"hdd_size", "storage_drive_size", "storage_drive_sizes"} for label in existing_normalized_labels):
+        if size_value := _extract_first_pattern(combined_context, _STORAGE_DRIVE_SIZE_PATTERN):
+            add("Storage drive size", size_value)
+
+    if not any(label == "hdd_speed" or "rpm" in label for label in existing_normalized_labels):
+        if rpm_value := _extract_first_pattern(combined_context, _STORAGE_RPM_PATTERN):
+            add("RPM", rpm_value)
+
+    if not any(label in {"interface", "supported_storage_drive_interfaces", "hdd_interface"} for label in existing_normalized_labels):
+        if interface_value := _extract_storage_interface_value(source_text or combined_context):
+            add("Interface", interface_value)
+
+    if "allframe" in normalized_context or "cho camera" in normalized_context or "chuyen cho camera" in normalized_context:
+        add("Use case", "Surveillance camera storage")
+    elif source_label and normalize_for_spec_match(source_label).startswith("o cung"):
+        add("Use case", "Internal hard drive")
+
+
+def _add_synthetic_camera_specs(
+    *,
+    add: Any,
+    entries: list[dict[str, str]],
+    source_text: str,
+    source_label: str,
+    combined_context: str,
+) -> None:
+    existing_normalized_labels = {item["normalized_label"] for item in entries}
+    has_resolution = any(label in {"resolution", "max_resolution"} for label in existing_normalized_labels)
+    has_sensor = any(label in {"image_sensor", "sensor", "optical_sensor_size", "sensor_size", "sensor_type"} for label in existing_normalized_labels)
+    has_ir_range = any(label in {"ir_range", "detect_distance", "night_vision_distance"} for label in existing_normalized_labels)
+    has_poe = any(label in {"poe_standard", "power_source_type", "networking_standards"} for label in existing_normalized_labels)
+    has_protection = any(label == "protection_rating" for label in existing_normalized_labels)
+
+    candidate_lines = []
+    for raw_line in combined_context.splitlines():
+        cleaned_line = _clean_tbmt_line(raw_line)
+        if cleaned_line:
+            candidate_lines.append(cleaned_line)
+
+    for line in candidate_lines:
+        normalized_line = normalize_for_spec_match(line)
+        if not has_resolution and (
+            "do phan giai" in normalized_line
+            or "resolution" in normalized_line
+        ) and (_CAMERA_MP_PATTERN.search(line) or _RESOLUTION_PATTERN.search(line)):
+            add("Resolution", line)
+            has_resolution = True
+
+        if not has_sensor and (
+            "cam bien" in normalized_line
+            or "image sensor" in normalized_line
+            or "sensor" in normalized_line
+            or "cmos" in normalized_line
+            or "ccd" in normalized_line
+        ) and (_CAMERA_SENSOR_PATTERN.search(line) or "cmos" in normalized_line or "ccd" in normalized_line):
+            add("Image sensor", line)
+            has_sensor = True
+
+        if not has_ir_range and (
+            "tam nhin ban dem" in normalized_line
+            or "hong ngoai" in normalized_line
+            or normalized_line.startswith("ir")
+        ) and _CAMERA_DISTANCE_PATTERN.search(line):
+            add("Night vision distance", line)
+            has_ir_range = True
+
+        if not has_poe and "poe" in normalized_line:
+            add("Power source type", line)
+            has_poe = True
+
+        if not has_protection and _CAMERA_PROTECTION_PATTERN.search(line):
+            add("Protection", line)
+            has_protection = True
+
+        if has_resolution and has_sensor and has_ir_range and has_poe and has_protection:
+            break
+
+    if not has_resolution:
+        if resolution_value := _extract_first_pattern(combined_context, _CAMERA_MP_PATTERN):
+            add("Resolution", resolution_value)
+
+    if not has_sensor and (
+        _CAMERA_SENSOR_PATTERN.search(combined_context)
+        or any(token in normalize_for_spec_match(combined_context) for token in ("cmos", "ccd"))
+    ):
+        add("Image sensor", combined_context)
+
+    if not has_ir_range:
+        lowered = normalize_for_spec_match(combined_context)
+        if any(token in lowered for token in ("tam nhin ban dem", "hong ngoai", "night vision", "infrared")) and _CAMERA_DISTANCE_PATTERN.search(combined_context):
+            add("Night vision distance", combined_context)
+
+    if not has_poe and "poe" in normalize_for_spec_match(combined_context):
+        add("Power source type", "PoE")
+
+    if not has_protection and _CAMERA_PROTECTION_PATTERN.search(combined_context):
+        add("Protection", " ".join(match.group(0) for match in _CAMERA_PROTECTION_PATTERN.finditer(combined_context)))
+
+
+def _extract_storage_capacity_value(source_text: str) -> str:
+    candidate = str(source_text or "")
+    labeled_match = re.search(
+        r"(?:dung\s+luong(?:\s+o\s+cung)?|capacity)\s*:\s*([^\n;]+)",
+        normalize_for_spec_match(candidate),
+        re.IGNORECASE,
+    )
+    if labeled_match:
+        extracted = _extract_first_pattern(labeled_match.group(1), _STORAGE_CAPACITY_PATTERN)
+        if extracted:
+            return extracted
+    return _extract_first_pattern(candidate, _STORAGE_CAPACITY_PATTERN)
+
+
+def _extract_storage_interface_value(source_text: str) -> str:
+    candidate = str(source_text or "")
+    explicit_match = re.search(
+        r"(?:chuẩn?\s+giao\s+tiếp|chuan\s+giao\s+tiep|giao\s+tiếp|giao\s+tiep|giao\s+diện|giao\s+dien|interface)\s*:\s*([^\n;]+)",
+        candidate,
+        re.IGNORECASE,
+    )
+    if explicit_match:
+        extracted = _extract_first_pattern(explicit_match.group(1), _STORAGE_INTERFACE_PATTERN)
+        if extracted:
+            return extracted
+    return _extract_first_pattern(candidate, _STORAGE_INTERFACE_PATTERN)
+
+
+def _extract_tbmt_video_input_channels(source_text: str) -> str:
+    compact = normalize_for_spec_match(source_text)
+    if not compact:
+        return ""
+    match = re.search(
+        r"\b(\d{1,3})\s*(?:-\s*)?(?:ch|channels?|kenh)\b(?:(?!\n).){0,32}\b(?:ip|camera|video)\b",
+        compact,
+        re.IGNORECASE,
+    )
+    if not match:
+        return ""
+    return f"{int(match.group(1))} channels"

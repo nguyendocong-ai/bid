@@ -9,10 +9,13 @@ import re
 import tempfile
 from pathlib import Path
 from typing import Any, Callable
+from urllib.parse import urlparse
 
 from src.files.structured_document import StructuredDocument
 from src.services.datasheet_evidence import build_preferred_datasheet_spec_text
 from src.services.datasheet_metadata import resolve_datasheet_display_product_name
+from src.services.datasheet_normalized_specs import extract_normalized_datasheet_specs
+from src.services.datasheet_structured_specs import extract_structured_datasheet_specs
 from src.services.ollama_client import build_ollama_requirement_llm_parser
 from src.services.openrouter_client import build_openrouter_requirement_llm_parser
 from src.services.requirement_matcher import RequirementMatcher
@@ -387,11 +390,16 @@ class UploadRequirementSearchUseCase:
         min_score: float,
         top_k: int,
     ) -> dict[str, Any]:
+        retrieval_top_k = max(1, int(top_k))
+        if str(block.product_type or "").strip() in {"Video recorder", "Storage device"}:
+            retrieval_top_k = max(retrieval_top_k, 20)
+        elif str(block.product_type or "").strip() == "Camera":
+            retrieval_top_k = max(retrieval_top_k, 10)
         retrieval_result = self._search_datasheets_by_requirement_block(
             block=block,
             supplier=supplier,
             min_score=min_score,
-            top_k=top_k,
+            top_k=retrieval_top_k,
         )
         datasheet_content_map = dict(retrieval_result.datasheet_content_map)
         datasheet_raw_text_map = dict(retrieval_result.datasheet_raw_text_map)
@@ -415,17 +423,33 @@ class UploadRequirementSearchUseCase:
         ranked_candidates: list[dict[str, Any]] = []
         for match in retrieval_result.matches:
             normalized_url = self._normalize_datasheet_url(match.datasheet_url)
-            candidate_normalized_specs = datasheet_normalized_spec_map.get(normalized_url, [])
+            candidate_structured_specs, candidate_normalized_specs = self._resolve_candidate_runtime_specs(
+                product_type=(match.product_type or block.product_type or "").strip() or None,
+                raw_text=datasheet_raw_text_map.get(normalized_url, ""),
+                structured_specs=datasheet_structured_spec_map.get(normalized_url, []),
+                stored_specs=datasheet_normalized_spec_map.get(normalized_url, []),
+            )
             evaluation = self._matcher.evaluate(
                 schema=block.schema,
                 candidate_normalized_specs=candidate_normalized_specs,
             )
+            evaluation_payload = evaluation.to_dict()
+            evaluation_payload["explicit_required_evidence_count"] = sum(
+                1
+                for detail in (evaluation_payload.get("details") or [])
+                if str(detail.get("status") or "").strip() in {"matched", "mismatched"}
+            )
             retrieval_spec_text = build_preferred_datasheet_spec_text(
-                technical_spec_text=block.technical_spec_text,
+                technical_spec_text=block.display_technical_spec_text or block.technical_spec_text,
                 datasheet_content=datasheet_content_map.get(normalized_url, ""),
                 datasheet_raw_text=datasheet_raw_text_map.get(normalized_url, ""),
-                structured_specs=datasheet_structured_spec_map.get(normalized_url, []),
+                structured_specs=candidate_structured_specs,
                 normalized_specs=candidate_normalized_specs,
+            )
+            retrieval_spec_text = self._append_missing_constraint_spec_lines(
+                spec_text=retrieval_spec_text,
+                schema=block.schema,
+                candidate_normalized_specs=candidate_normalized_specs,
             )
             display_product_name = resolve_datasheet_display_product_name(
                 product_name=match.product_name,
@@ -441,16 +465,17 @@ class UploadRequirementSearchUseCase:
                 "source": "xnk" if self._is_xnk_spec_url(match.datasheet_url) else "datasheet",
                 "retrieval_spec_text": retrieval_spec_text,
                 "score": round(float(match.score or 0.0), 6),
-                "match": evaluation.to_dict(),
+                "match": evaluation_payload,
             }
             ranked_candidates.append(candidate_payload)
 
         ranked_candidates.sort(
             key=lambda item: (
-                bool(item["match"]["passed"]),
                 bool(item["match"].get("fully_matched")),
-                not bool(item["match"].get("has_unknown_constraints")),
                 int(item["match"]["matched_constraints"]),
+                int(item["match"].get("explicit_required_evidence_count") or 0),
+                bool(item["match"]["passed"]),
+                not bool(item["match"].get("has_unknown_constraints")),
                 -int(item["match"]["missing_constraints"]),
                 -int(item["match"]["mismatched_constraints"]),
                 -int(item["match"]["exclusion_violations"]),
@@ -460,6 +485,27 @@ class UploadRequirementSearchUseCase:
             ),
             reverse=True,
         )
+        ranked_candidates = [
+            item
+            for item in ranked_candidates
+            if self._is_document_like_datasheet_url(item.get("datasheet_url"))
+        ]
+        has_positive_constraint_alignment = any(
+            max(0, int((item.get("match") or {}).get("matched_constraints") or 0)) > 0
+            for item in ranked_candidates
+        )
+        if has_positive_constraint_alignment:
+            positive_candidates = [
+                item
+                for item in ranked_candidates
+                if (
+                    max(0, int((item.get("match") or {}).get("matched_constraints") or 0)) > 0
+                    or max(0, int((item.get("match") or {}).get("total_constraints") or 0)) == 0
+                )
+            ]
+            if positive_candidates:
+                ranked_candidates = positive_candidates
+        ranked_candidates = ranked_candidates[: max(1, int(top_k))]
 
         datasheets = [
             {
@@ -672,6 +718,198 @@ class UploadRequirementSearchUseCase:
     @staticmethod
     def _is_xnk_spec_url(value: str | None) -> bool:
         return UploadRequirementSearchUseCase._normalize_datasheet_url(value).startswith(XNK_SPEC_URL_PREFIX)
+
+    @staticmethod
+    def _append_missing_constraint_spec_lines(
+        *,
+        spec_text: str,
+        schema: Any,
+        candidate_normalized_specs: list[dict[str, Any]] | None,
+    ) -> str:
+        lines = [line.rstrip() for line in str(spec_text or "").splitlines() if str(line or "").strip()]
+        normalized_existing = {UploadRequirementSearchUseCase._normalize_constraint_label_for_display(line) for line in lines}
+        by_field: dict[str, dict[str, Any]] = {}
+        for item in candidate_normalized_specs or []:
+            if not isinstance(item, dict):
+                continue
+            field_name = str(item.get("field_name") or "").strip()
+            if field_name and field_name not in by_field:
+                by_field[field_name] = item
+
+        for constraint in (
+            *(getattr(schema, "must_have", ()) or ()),
+            *(getattr(schema, "should_have", ()) or ()),
+        ):
+            field_name = str(getattr(constraint, "field", "") or "").strip()
+            if not field_name:
+                continue
+            candidate = by_field.get(field_name)
+            if candidate is None:
+                continue
+            display_label = str(candidate.get("display_label") or getattr(constraint, "description", "") or field_name).strip()
+            display_value = str(
+                candidate.get("display_value")
+                or candidate.get("value")
+                or candidate.get("normalized_value")
+                or ""
+            ).strip()
+            if not display_label or not display_value:
+                continue
+            normalized_label = UploadRequirementSearchUseCase._normalize_constraint_label_for_display(display_label)
+            if normalized_label in normalized_existing:
+                continue
+            lines.append(f"- {display_label}: {display_value}")
+            normalized_existing.add(normalized_label)
+        return "\n".join(lines).strip()
+
+    @staticmethod
+    def _normalize_constraint_label_for_display(value: str) -> str:
+        candidate = str(value or "").strip()
+        if not candidate:
+            return ""
+        candidate = re.sub(r"^\s*[-+•●◦▪‣*]+\s*", "", candidate)
+        candidate = candidate.split(":", 1)[0]
+        candidate = re.sub(r"\s+", " ", candidate).strip().lower()
+        return candidate
+
+    @staticmethod
+    def _resolve_candidate_normalized_specs(
+        *,
+        product_type: str | None,
+        structured_specs: list[dict[str, str]] | None,
+        stored_specs: list[dict[str, Any]] | None,
+    ) -> list[dict[str, Any]]:
+        live_specs = UploadRequirementSearchUseCase._extract_live_candidate_normalized_specs(
+            product_type=product_type,
+            structured_specs=structured_specs,
+        )
+        if not live_specs:
+            return [dict(item) for item in (stored_specs or []) if isinstance(item, dict)]
+        if not stored_specs:
+            return live_specs
+
+        return UploadRequirementSearchUseCase._merge_candidate_normalized_specs(
+            live_specs=live_specs,
+            stored_specs=stored_specs,
+        )
+
+    @staticmethod
+    def _extract_live_candidate_normalized_specs(
+        *,
+        product_type: str | None,
+        structured_specs: list[dict[str, str]] | None,
+    ) -> list[dict[str, Any]]:
+        live_entries = extract_normalized_datasheet_specs(
+            product_type=product_type,
+            structured_specs=list(structured_specs or []),
+        )
+        live_specs: list[dict[str, Any]] = []
+        for item in live_entries:
+            payload = item.to_dict()
+            if payload.get("value") and not payload.get("display_value"):
+                payload["display_value"] = payload["value"]
+            live_specs.append(payload)
+        return live_specs
+
+    @staticmethod
+    def _merge_candidate_normalized_specs(
+        *,
+        live_specs: list[dict[str, Any]] | None,
+        stored_specs: list[dict[str, Any]] | None,
+    ) -> list[dict[str, Any]]:
+        merged: list[dict[str, Any]] = []
+        seen_fields: set[str] = set()
+        for item in live_specs or []:
+            field_name = str(item.get("field_name") or "").strip()
+            if not field_name or field_name in seen_fields:
+                continue
+            seen_fields.add(field_name)
+            merged.append(item)
+        for item in stored_specs or []:
+            if not isinstance(item, dict):
+                continue
+            field_name = str(item.get("field_name") or "").strip()
+            if not field_name or field_name in seen_fields:
+                continue
+            seen_fields.add(field_name)
+            merged.append(dict(item))
+        return merged
+
+    @staticmethod
+    def _resolve_candidate_runtime_specs(
+        *,
+        product_type: str | None,
+        raw_text: str | None,
+        structured_specs: list[dict[str, str]] | None,
+        stored_specs: list[dict[str, Any]] | None,
+    ) -> tuple[list[dict[str, str]], list[dict[str, Any]]]:
+        stored_structured_specs = [dict(item) for item in (structured_specs or []) if isinstance(item, dict)]
+        stored_live_specs = UploadRequirementSearchUseCase._extract_live_candidate_normalized_specs(
+            product_type=product_type,
+            structured_specs=stored_structured_specs,
+        )
+        best_structured_specs = stored_structured_specs
+        best_live_specs = stored_live_specs
+
+        raw_payload = str(raw_text or "").strip()
+        if raw_payload:
+            recomputed_structured_specs = [
+                entry.to_dict() for entry in extract_structured_datasheet_specs(raw_payload)
+            ]
+            recomputed_live_specs = UploadRequirementSearchUseCase._extract_live_candidate_normalized_specs(
+                product_type=product_type,
+                structured_specs=recomputed_structured_specs,
+            )
+            if UploadRequirementSearchUseCase._should_prefer_recomputed_candidate_specs(
+                stored_structured_specs=stored_structured_specs,
+                stored_live_specs=stored_live_specs,
+                recomputed_structured_specs=recomputed_structured_specs,
+                recomputed_live_specs=recomputed_live_specs,
+            ):
+                best_structured_specs = recomputed_structured_specs
+                best_live_specs = recomputed_live_specs
+
+        merged_specs = UploadRequirementSearchUseCase._merge_candidate_normalized_specs(
+            live_specs=best_live_specs,
+            stored_specs=stored_specs,
+        )
+        return best_structured_specs, merged_specs
+
+    @staticmethod
+    def _should_prefer_recomputed_candidate_specs(
+        *,
+        stored_structured_specs: list[dict[str, str]] | None,
+        stored_live_specs: list[dict[str, Any]] | None,
+        recomputed_structured_specs: list[dict[str, str]] | None,
+        recomputed_live_specs: list[dict[str, Any]] | None,
+    ) -> bool:
+        stored_structured_count = len(stored_structured_specs or [])
+        stored_live_count = len(stored_live_specs or [])
+        recomputed_structured_count = len(recomputed_structured_specs or [])
+        recomputed_live_count = len(recomputed_live_specs or [])
+        if recomputed_live_count > stored_live_count:
+            return True
+        if recomputed_live_count <= 0:
+            return False
+        if stored_live_count <= 0 and recomputed_structured_count > stored_structured_count:
+            return True
+        if (
+            recomputed_live_count == stored_live_count
+            and recomputed_structured_count >= 24
+            and stored_structured_count <= 16
+        ):
+            return True
+        return False
+
+    @staticmethod
+    def _is_document_like_datasheet_url(value: str | None) -> bool:
+        candidate = str(value or "").strip()
+        if not candidate:
+            return False
+        suffix = Path(urlparse(candidate).path).suffix.lower()
+        if suffix in {".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg", ".bmp"}:
+            return False
+        return True
 
     @staticmethod
     def _sanitize_upload_filename(value: str | None) -> str:

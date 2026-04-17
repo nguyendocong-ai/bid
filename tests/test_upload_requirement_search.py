@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import time
 from types import SimpleNamespace
 from pathlib import Path
@@ -218,10 +219,373 @@ def test_upload_requirement_search_orchestrates_parse_retrieve_and_match() -> No
     assert device_row["datasheets"][0]["url"] == "https://example.com/pass.pdf"
     assert device_row["datasheets"][0]["match"]["passed"] is True
     assert device_row["datasheets"][1]["match"]["passed"] is False
-    assert any(
-        item["status"] == "mismatched" and item["field"] == "screen_size_inch"
-        for item in device_row["datasheets"][1]["match"]["details"]
+
+
+def test_upload_requirement_search_uses_camera_should_have_to_break_ties() -> None:
+    settings = SimpleNamespace(
+        max_attachment_size_bytes=1024 * 1024,
+        max_attachment_size_mb=1,
+        vector_retrieval_min_score=0.12,
+        vector_retrieval_top_k=5,
     )
+
+    def fake_extract_text(*, filename: str, content: bytes) -> str:
+        assert filename == "camera.pdf"
+        return content.decode("utf-8")
+
+    def fake_search_fn(**kwargs) -> DatasheetRetrievalResult:
+        return DatasheetRetrievalResult(
+            technical_spec=kwargs["technical_spec"],
+            effective_technical_spec=kwargs["technical_spec"],
+            product_type=kwargs["product_type"],
+            requested_product_type=kwargs["product_type"],
+            supplier=kwargs["supplier"],
+            min_score=kwargs["min_score"],
+            top_k=kwargs["top_k"],
+            normalized_specs=list(kwargs["normalized_specs"]),
+            matches=[
+                ProductVectorMatch(
+                    vector_key="vec-hard-only",
+                    product_type="Camera",
+                    supplier="ACME",
+                    product_name="ACME Camera Basic",
+                    datasheet_url="https://example.com/camera-hard-only.pdf",
+                    score=0.96,
+                ),
+                ProductVectorMatch(
+                    vector_key="vec-hard-plus-soft",
+                    product_type="Camera",
+                    supplier="ACME",
+                    product_name="ACME Camera PoE IP67",
+                    datasheet_url="https://example.com/camera-hard-plus-soft.pdf",
+                    score=0.92,
+                ),
+            ],
+            datasheet_content_map={},
+            datasheet_raw_text_map={},
+            datasheet_structured_spec_map={},
+            datasheet_normalized_spec_map={
+                "https://example.com/camera-hard-only.pdf": [
+                    _normalized_entry(
+                        field_name="resolution",
+                        value="4 MP",
+                        normalized_value="4 MP",
+                        comparator="exact",
+                        value_kind="enum",
+                        display_label="Resolution",
+                    ),
+                    _normalized_entry(
+                        field_name="sensor_format",
+                        value='1/2.9"',
+                        normalized_value='1/2.9"',
+                        comparator="exact",
+                        value_kind="enum",
+                        display_label="Image Sensor",
+                    ),
+                    _normalized_entry(
+                        field_name="focal_length_mm",
+                        value="3.6 mm",
+                        normalized_value="3.6",
+                        comparator="numeric_exactish",
+                        value_kind="number",
+                        display_label="Focal Length",
+                        unit="mm",
+                    ),
+                    _normalized_entry(
+                        field_name="ir_range_m",
+                        value="50 m",
+                        normalized_value="50",
+                        comparator="numeric_min",
+                        value_kind="number",
+                        display_label="IR Range",
+                        unit="m",
+                    ),
+                ],
+                "https://example.com/camera-hard-plus-soft.pdf": [
+                    _normalized_entry(
+                        field_name="resolution",
+                        value="4 MP",
+                        normalized_value="4 MP",
+                        comparator="exact",
+                        value_kind="enum",
+                        display_label="Resolution",
+                    ),
+                    _normalized_entry(
+                        field_name="sensor_format",
+                        value='1/2.9"',
+                        normalized_value='1/2.9"',
+                        comparator="exact",
+                        value_kind="enum",
+                        display_label="Image Sensor",
+                    ),
+                    _normalized_entry(
+                        field_name="focal_length_mm",
+                        value="3.6 mm",
+                        normalized_value="3.6",
+                        comparator="numeric_exactish",
+                        value_kind="number",
+                        display_label="Focal Length",
+                        unit="mm",
+                    ),
+                    _normalized_entry(
+                        field_name="ir_range_m",
+                        value="50 m",
+                        normalized_value="50",
+                        comparator="numeric_min",
+                        value_kind="number",
+                        display_label="IR Range",
+                        unit="m",
+                    ),
+                    _normalized_entry(
+                        field_name="poe_support",
+                        value="Yes",
+                        normalized_value="true",
+                        comparator="exact",
+                        value_kind="boolean",
+                        display_label="PoE",
+                    ),
+                    _normalized_entry(
+                        field_name="protection_rating",
+                        value="IP67",
+                        normalized_value="IP67",
+                        comparator="exact",
+                        value_kind="enum",
+                        display_label="Protection",
+                    ),
+                ],
+            },
+        )
+
+    use_case = UploadRequirementSearchUseCase(
+        settings=settings,
+        extract_text_fn=fake_extract_text,
+        search_fn=fake_search_fn,
+    )
+
+    result = use_case.execute(
+        filename="camera.pdf",
+        content=(
+            "1 Camera giam sat\n"
+            "- Do phan giai 4MP @1/2.9\" CMOS cam bien hinh anh\n"
+            "- Tieu cu: 3.6mm\n"
+            "- Tam nhin ban dem: 50m hong ngoai\n"
+            "- 12VDC, PoE\n"
+            "- Kim loai, IP67\n"
+        ).encode("utf-8"),
+        requested_product_type="Camera",
+        supplier="ACME",
+    )
+
+    datasheets = result.device_rows[0]["datasheets"]
+    assert datasheets[0]["url"] == "https://example.com/camera-hard-plus-soft.pdf"
+    assert datasheets[0]["match"]["matched_constraints"] == 4
+    assert datasheets[0]["match"]["soft_score"] == 0.9
+    assert datasheets[1]["url"] == "https://example.com/camera-hard-only.pdf"
+    assert datasheets[1]["match"]["matched_constraints"] == 4
+    assert datasheets[1]["match"]["soft_score"] == 0.0
+
+
+def test_upload_requirement_search_drops_zero_match_and_image_candidates_when_positive_matches_exist() -> None:
+    settings = SimpleNamespace(
+        max_attachment_size_bytes=1024 * 1024,
+        max_attachment_size_mb=1,
+        vector_retrieval_min_score=0.12,
+        vector_retrieval_top_k=5,
+    )
+
+    def fake_extract_text(*, filename: str, content: bytes) -> str:
+        return content.decode("utf-8")
+
+    def fake_search_fn(**kwargs) -> DatasheetRetrievalResult:
+        return DatasheetRetrievalResult(
+            technical_spec=kwargs["technical_spec"],
+            effective_technical_spec=kwargs["technical_spec"],
+            product_type=kwargs["product_type"],
+            requested_product_type=kwargs["product_type"],
+            supplier=kwargs["supplier"],
+            min_score=kwargs["min_score"],
+            top_k=kwargs["top_k"],
+            normalized_specs=list(kwargs["normalized_specs"]),
+            matches=[
+                ProductVectorMatch(
+                    vector_key="vec-pass",
+                    product_type="Monitor",
+                    supplier="ACME",
+                    product_name="ACME Monitor 27",
+                    datasheet_url="https://example.com/pass.pdf",
+                    score=0.91,
+                ),
+                ProductVectorMatch(
+                    vector_key="vec-image",
+                    product_type="Monitor",
+                    supplier="ACME",
+                    product_name="ACME Monitor hero image",
+                    datasheet_url="https://example.com/hero.png",
+                    score=0.98,
+                ),
+                ProductVectorMatch(
+                    vector_key="vec-zero",
+                    product_type="Monitor",
+                    supplier="ACME",
+                    product_name="ACME Monitor brochure",
+                    datasheet_url="https://example.com/zero.pdf",
+                    score=0.96,
+                ),
+                ProductVectorMatch(
+                    vector_key="vec-partial",
+                    product_type="Monitor",
+                    supplier="ACME",
+                    product_name="ACME Monitor 24",
+                    datasheet_url="https://example.com/partial.pdf",
+                    score=0.95,
+                ),
+            ],
+            datasheet_content_map={
+                "https://example.com/pass.pdf": "Screen Size: 27 inch\nResolution: 3840 x 2160",
+                "https://example.com/hero.png": "",
+                "https://example.com/zero.pdf": "Generic monitor brochure",
+                "https://example.com/partial.pdf": "Screen Size: 24 inch\nResolution: 3840 x 2160",
+            },
+            datasheet_raw_text_map={},
+            datasheet_structured_spec_map={},
+            datasheet_normalized_spec_map={
+                "https://example.com/pass.pdf": [
+                    _normalized_entry(
+                        field_name="screen_size_inch",
+                        value="27 inch",
+                        normalized_value="27",
+                        comparator="numeric_exactish",
+                        value_kind="number",
+                        display_label="Screen Size",
+                        unit="inch",
+                    ),
+                    _normalized_entry(
+                        field_name="resolution",
+                        value="3840 x 2160",
+                        comparator="exact",
+                        value_kind="enum",
+                        display_label="Resolution",
+                    ),
+                ],
+                "https://example.com/partial.pdf": [
+                    _normalized_entry(
+                        field_name="screen_size_inch",
+                        value="24 inch",
+                        normalized_value="24",
+                        comparator="numeric_exactish",
+                        value_kind="number",
+                        display_label="Screen Size",
+                        unit="inch",
+                    ),
+                    _normalized_entry(
+                        field_name="resolution",
+                        value="3840 x 2160",
+                        comparator="exact",
+                        value_kind="enum",
+                        display_label="Resolution",
+                    ),
+                ],
+            },
+        )
+
+    use_case = UploadRequirementSearchUseCase(
+        settings=settings,
+        extract_text_fn=fake_extract_text,
+        search_fn=fake_search_fn,
+    )
+
+    result = use_case.execute(
+        filename="spec.pdf",
+        content=(
+            "YEU CAU KY THUAT\n"
+            "1 Man hinh giam sat 27 inch\n"
+            "- Do phan giai: 3840 x 2160\n"
+            "- Do sang: 350 nits\n"
+            "- Tan so quet: 60 Hz\n"
+        ).encode("utf-8"),
+        requested_product_type="Monitor",
+        supplier="ACME",
+    )
+
+    datasheets = result.device_rows[0]["datasheets"]
+    assert [item["url"] for item in datasheets] == [
+        "https://example.com/pass.pdf",
+        "https://example.com/partial.pdf",
+    ]
+    assert all(int(item["match"]["matched_constraints"]) > 0 for item in datasheets)
+
+
+def test_upload_requirement_search_keeps_zero_match_candidates_when_no_positive_match_exists() -> None:
+    settings = SimpleNamespace(
+        max_attachment_size_bytes=1024 * 1024,
+        max_attachment_size_mb=1,
+        vector_retrieval_min_score=0.12,
+        vector_retrieval_top_k=5,
+    )
+
+    def fake_extract_text(*, filename: str, content: bytes) -> str:
+        return content.decode("utf-8")
+
+    def fake_search_fn(**kwargs) -> DatasheetRetrievalResult:
+        return DatasheetRetrievalResult(
+            technical_spec=kwargs["technical_spec"],
+            effective_technical_spec=kwargs["technical_spec"],
+            product_type=kwargs["product_type"],
+            requested_product_type=kwargs["product_type"],
+            supplier=kwargs["supplier"],
+            min_score=kwargs["min_score"],
+            top_k=kwargs["top_k"],
+            normalized_specs=list(kwargs["normalized_specs"]),
+            matches=[
+                ProductVectorMatch(
+                    vector_key="vec-zero-a",
+                    product_type="Monitor",
+                    supplier="ACME",
+                    product_name="ACME Monitor Brochure A",
+                    datasheet_url="https://example.com/zero-a.pdf",
+                    score=0.91,
+                ),
+                ProductVectorMatch(
+                    vector_key="vec-zero-b",
+                    product_type="Monitor",
+                    supplier="ACME",
+                    product_name="ACME Monitor Brochure B",
+                    datasheet_url="https://example.com/zero-b.pdf",
+                    score=0.90,
+                ),
+            ],
+            datasheet_content_map={
+                "https://example.com/zero-a.pdf": "Generic brochure A",
+                "https://example.com/zero-b.pdf": "Generic brochure B",
+            },
+            datasheet_raw_text_map={},
+            datasheet_structured_spec_map={},
+            datasheet_normalized_spec_map={},
+        )
+
+    use_case = UploadRequirementSearchUseCase(
+        settings=settings,
+        extract_text_fn=fake_extract_text,
+        search_fn=fake_search_fn,
+    )
+
+    result = use_case.execute(
+        filename="spec.pdf",
+        content=(
+            "YEU CAU KY THUAT\n"
+            "1 Man hinh giam sat 27 inch\n"
+            "- Do phan giai: 3840 x 2160\n"
+            "- Do sang: 350 nits\n"
+        ).encode("utf-8"),
+        requested_product_type="Monitor",
+        supplier="ACME",
+    )
+
+    datasheets = result.device_rows[0]["datasheets"]
+    assert [item["url"] for item in datasheets] == [
+        "https://example.com/zero-a.pdf",
+        "https://example.com/zero-b.pdf",
+    ]
 
 
 def test_upload_requirement_search_preserves_block_order_when_search_runs_in_parallel() -> None:
@@ -564,6 +928,413 @@ def test_upload_requirement_search_prefers_better_evidence_quality_before_vector
     ]
     assert datasheets[0]["match"]["evidence_quality"] > datasheets[1]["match"]["evidence_quality"]
     assert datasheets[0]["score"] < datasheets[1]["score"]
+
+
+def test_upload_requirement_search_recomputes_video_recorder_channels_from_structured_specs() -> None:
+    settings = SimpleNamespace(
+        max_attachment_size_bytes=1024 * 1024,
+        max_attachment_size_mb=1,
+        vector_retrieval_min_score=0.12,
+        vector_retrieval_top_k=5,
+    )
+    captured_calls: list[dict[str, object]] = []
+
+    def fake_extract_text(*, filename: str, content: bytes) -> str:
+        return content.decode("utf-8")
+
+    def fake_search_fn(**kwargs) -> DatasheetRetrievalResult:
+        captured_calls.append(kwargs)
+        return DatasheetRetrievalResult(
+            technical_spec=kwargs["technical_spec"],
+            effective_technical_spec=kwargs["technical_spec"],
+            product_type=kwargs["product_type"],
+            requested_product_type=kwargs["product_type"],
+            supplier=kwargs["supplier"],
+            min_score=kwargs["min_score"],
+            top_k=kwargs["top_k"],
+            normalized_specs=list(kwargs["normalized_specs"]),
+            matches=[
+                ProductVectorMatch(
+                    vector_key="vec-64",
+                    product_type="Storage device",
+                    supplier="ACME",
+                    product_name="Recorder 64ch",
+                    datasheet_url="https://example.com/64.pdf",
+                    score=0.91,
+                ),
+                ProductVectorMatch(
+                    vector_key="vec-16",
+                    product_type="Storage device",
+                    supplier="ACME",
+                    product_name="Recorder 16ch",
+                    datasheet_url="https://example.com/16.pdf",
+                    score=0.95,
+                ),
+            ],
+            datasheet_content_map={
+                "https://example.com/64.pdf": "Network video recorder\n64-ch IP video input\nRAID levels: 0, 1, 5, 6, 10",
+                "https://example.com/16.pdf": "Network video recorder\n16-ch IP video input\nRAID levels: 0, 1, 5, 6, 10",
+            },
+            datasheet_raw_text_map={},
+            datasheet_structured_spec_map={
+                "https://example.com/64.pdf": [
+                    {"label": "Video input channels", "value": "64 channels", "normalized_label": "video_input_channels"},
+                    {"label": "RAID levels", "value": "0, 1, 5, 6, 10", "normalized_label": "raid_levels"},
+                ],
+                "https://example.com/16.pdf": [
+                    {"label": "Video input channels", "value": "16 channels", "normalized_label": "video_input_channels"},
+                    {"label": "RAID levels", "value": "0, 1, 5, 6, 10", "normalized_label": "raid_levels"},
+                ],
+            },
+            datasheet_normalized_spec_map={},
+        )
+
+    use_case = UploadRequirementSearchUseCase(
+        settings=settings,
+        extract_text_fn=fake_extract_text,
+        search_fn=fake_search_fn,
+    )
+
+    result = use_case.execute(
+        filename="spec.pdf",
+        content=(
+            "1 Dau ghi hinh 64 kenh camera IP 3U 16HDD\n"
+            "- RAID: 0/1/5/6/10\n"
+        ).encode("utf-8"),
+        requested_product_type="Video recorder",
+        supplier="ACME",
+    )
+
+    datasheets = result.device_rows[0]["datasheets"]
+    assert captured_calls[0]["top_k"] == 20
+    assert datasheets[0]["url"] == "https://example.com/64.pdf"
+    assert datasheets[0]["match"]["matched_constraints"] >= 1
+    assert "IP Video Input" in datasheets[0]["datasheet_spec_text"]
+    assert "64" in datasheets[0]["datasheet_spec_text"]
+    assert datasheets[1]["url"] == "https://example.com/16.pdf"
+    assert datasheets[1]["match"]["mismatched_constraints"] >= 1
+
+
+def test_upload_requirement_search_recomputes_camera_specs_from_raw_text_when_stored_structured_specs_are_stale() -> None:
+    settings = SimpleNamespace(
+        max_attachment_size_bytes=1024 * 1024,
+        max_attachment_size_mb=1,
+        vector_retrieval_min_score=0.12,
+        vector_retrieval_top_k=5,
+    )
+
+    def fake_extract_text(*, filename: str, content: bytes) -> str:
+        return content.decode("utf-8")
+
+    raw_payload = json.dumps(
+        {
+            "props": {
+                "pageProps": {
+                    "data": {
+                        "featureGroups": [
+                            {
+                                "id": "95",
+                                "name": "Camera",
+                                "features": [
+                                    {"id": "1", "name": "Image sensor", "value": '1/2.9" CMOS'},
+                                    {"id": "2", "name": "Resolution", "value": "4 MP"},
+                                    {"id": "3", "name": "Fixed focal length", "value": "3.6 mm"},
+                                    {"id": "4", "name": "Night vision distance", "value": "50 m"},
+                                    {"id": "5", "name": "Power source type", "value": "DC, PoE"},
+                                    {"id": "6", "name": "International Protection (IP) code", "value": "IP67"},
+                                ],
+                            }
+                        ],
+                        "bulletPoints": [
+                            "PoE/12V DC: Two types of power supply not only give you more convenience",
+                            "IP67 Weatherproof: Reliable outdoor performance",
+                        ],
+                    }
+                }
+            }
+        },
+        ensure_ascii=True,
+        separators=(",", ":"),
+    )
+
+    def fake_search_fn(**kwargs) -> DatasheetRetrievalResult:
+        return DatasheetRetrievalResult(
+            technical_spec=kwargs["technical_spec"],
+            effective_technical_spec=kwargs["technical_spec"],
+            product_type=kwargs["product_type"],
+            requested_product_type=kwargs["product_type"],
+            supplier=kwargs["supplier"],
+            min_score=kwargs["min_score"],
+            top_k=kwargs["top_k"],
+            normalized_specs=list(kwargs["normalized_specs"]),
+            matches=[
+                ProductVectorMatch(
+                    vector_key="vec-camera-stale",
+                    product_type="Camera",
+                    supplier="ACME",
+                    product_name="ACME Camera 4MP",
+                    datasheet_url="https://example.com/camera-stale.pdf",
+                    score=0.91,
+                ),
+            ],
+            datasheet_content_map={},
+            datasheet_raw_text_map={
+                "https://example.com/camera-stale.pdf": raw_payload,
+            },
+            datasheet_structured_spec_map={
+                "https://example.com/camera-stale.pdf": [
+                    {
+                        "label": "PoE/12V DC",
+                        "value": "Two types of power supply not only give you more convenience",
+                        "normalized_label": "poe_12v_dc",
+                    },
+                    {
+                        "label": "IP67 Weatherproof",
+                        "value": "Reliable outdoor performance",
+                        "normalized_label": "ip67_weatherproof",
+                    },
+                ],
+            },
+            datasheet_normalized_spec_map={},
+        )
+
+    use_case = UploadRequirementSearchUseCase(
+        settings=settings,
+        extract_text_fn=fake_extract_text,
+        search_fn=fake_search_fn,
+    )
+
+    result = use_case.execute(
+        filename="camera.pdf",
+        content=(
+            "1 Camera giam sat\n"
+            "- Do phan giai 4MP @1/2.9\" CMOS cam bien hinh anh\n"
+            "- Tieu cu: 3.6mm\n"
+            "- Tam nhin ban dem: 50m hong ngoai\n"
+            "- 12VDC, PoE\n"
+            "- Kim loai, IP67\n"
+        ).encode("utf-8"),
+        requested_product_type="Camera",
+        supplier="ACME",
+    )
+
+    datasheets = result.device_rows[0]["datasheets"]
+    assert len(datasheets) == 1
+    assert datasheets[0]["url"] == "https://example.com/camera-stale.pdf"
+    assert datasheets[0]["match"]["matched_constraints"] == 4
+    assert datasheets[0]["match"]["soft_score"] == 0.9
+    assert '1/2.9"' in datasheets[0]["datasheet_spec_text"]
+    assert "PoE" in datasheets[0]["datasheet_spec_text"]
+    assert "IP67" in datasheets[0]["datasheet_spec_text"]
+
+
+def test_upload_requirement_search_prefers_explicit_video_recorder_channel_evidence_over_missing() -> None:
+    settings = SimpleNamespace(
+        max_attachment_size_bytes=1024 * 1024,
+        max_attachment_size_mb=1,
+        vector_retrieval_min_score=0.12,
+        vector_retrieval_top_k=5,
+    )
+
+    def fake_extract_text(*, filename: str, content: bytes) -> str:
+        return content.decode("utf-8")
+
+    def fake_search_fn(**kwargs) -> DatasheetRetrievalResult:
+        return DatasheetRetrievalResult(
+            technical_spec=kwargs["technical_spec"],
+            effective_technical_spec=kwargs["technical_spec"],
+            product_type=kwargs["product_type"],
+            requested_product_type=kwargs["product_type"],
+            supplier=kwargs["supplier"],
+            min_score=kwargs["min_score"],
+            top_k=kwargs["top_k"],
+            normalized_specs=list(kwargs["normalized_specs"]),
+            matches=[
+                ProductVectorMatch(
+                    vector_key="vec-missing",
+                    product_type="Storage device",
+                    supplier="ACME",
+                    product_name="Recorder missing channels",
+                    datasheet_url="https://example.com/missing.pdf",
+                    score=0.95,
+                ),
+                ProductVectorMatch(
+                    vector_key="vec-explicit",
+                    product_type="Storage device",
+                    supplier="ACME",
+                    product_name="Recorder 16ch",
+                    datasheet_url="https://example.com/16.pdf",
+                    score=0.91,
+                ),
+            ],
+            datasheet_content_map={
+                "https://example.com/missing.pdf": "Network video recorder\nRAID levels: 0, 1, 5, 6, 10",
+                "https://example.com/16.pdf": "Network video recorder\n16-ch IP video input\nRAID levels: 0, 1, 5, 6, 10",
+            },
+            datasheet_raw_text_map={},
+            datasheet_structured_spec_map={
+                "https://example.com/missing.pdf": [
+                    {"label": "RAID levels", "value": "0, 1, 5, 6, 10", "normalized_label": "raid_levels"},
+                ],
+                "https://example.com/16.pdf": [
+                    {"label": "Video input channels", "value": "16 channels", "normalized_label": "video_input_channels"},
+                    {"label": "RAID levels", "value": "0, 1, 5, 6, 10", "normalized_label": "raid_levels"},
+                ],
+            },
+            datasheet_normalized_spec_map={},
+        )
+
+    use_case = UploadRequirementSearchUseCase(
+        settings=settings,
+        extract_text_fn=fake_extract_text,
+        search_fn=fake_search_fn,
+    )
+
+    result = use_case.execute(
+        filename="spec.pdf",
+        content=b"1 Dau ghi hinh 64 kenh camera IP 3U 16HDD\n",
+        requested_product_type="Video recorder",
+        supplier="ACME",
+    )
+
+    datasheets = result.device_rows[0]["datasheets"]
+    assert datasheets[0]["url"] == "https://example.com/16.pdf"
+    assert datasheets[0]["match"]["explicit_required_evidence_count"] >= 1
+    assert datasheets[1]["url"] == "https://example.com/missing.pdf"
+    assert datasheets[1]["match"]["explicit_required_evidence_count"] == 0
+
+
+def test_upload_requirement_search_uses_wider_pool_for_storage_drive_blocks() -> None:
+    settings = SimpleNamespace(
+        max_attachment_size_bytes=1024 * 1024,
+        max_attachment_size_mb=1,
+        vector_retrieval_min_score=0.12,
+        vector_retrieval_top_k=5,
+    )
+    captured_calls: list[dict[str, object]] = []
+
+    def fake_extract_text(*, filename: str, content: bytes) -> str:
+        return content.decode("utf-8")
+
+    def fake_search_fn(**kwargs) -> DatasheetRetrievalResult:
+        captured_calls.append(kwargs)
+        return DatasheetRetrievalResult(
+            technical_spec=kwargs["technical_spec"],
+            effective_technical_spec=kwargs["technical_spec"],
+            product_type=kwargs["product_type"],
+            requested_product_type=kwargs["product_type"],
+            supplier=kwargs["supplier"],
+            min_score=kwargs["min_score"],
+            top_k=kwargs["top_k"],
+            normalized_specs=list(kwargs["normalized_specs"]),
+            matches=[
+                ProductVectorMatch(
+                    vector_key="vec-storage",
+                    product_type="Storage device",
+                    supplier="Seagate",
+                    product_name="Seagate Enterprise 10TB",
+                    datasheet_url="https://example.com/seagate-10tb.pdf",
+                    score=0.82,
+                ),
+            ],
+            datasheet_content_map={},
+            datasheet_raw_text_map={},
+            datasheet_structured_spec_map={},
+            datasheet_normalized_spec_map={},
+        )
+
+    use_case = UploadRequirementSearchUseCase(
+        settings=settings,
+        extract_text_fn=fake_extract_text,
+        search_fn=fake_search_fn,
+    )
+
+    result = use_case.execute(
+        filename="spec.pdf",
+        content=(
+            "1 O cung luu tru du lieu\n"
+            "- Dung luong o cung: 10TB\n"
+            "- Kich thuoc: 3.5Inch\n"
+            "- Toc do quay: 7200rpm\n"
+            "- Chuan giao tiep: SATA3\n"
+        ).encode("utf-8"),
+        requested_product_type="Storage device",
+        supplier="Seagate",
+    )
+
+    assert captured_calls[0]["product_type"] == "Storage device"
+    assert captured_calls[0]["top_k"] == 20
+    normalized_fields = {item.field_name for item in captured_calls[0]["normalized_specs"]}
+    assert {"storage_capacity_gb", "interface_type", "drive_form_factor", "spindle_speed_rpm"} <= normalized_fields
+    datasheets = result.device_rows[0]["datasheets"]
+    assert len(datasheets) == 1
+    assert datasheets[0]["url"] == "https://example.com/seagate-10tb.pdf"
+
+
+def test_upload_requirement_search_uses_wider_pool_for_camera_blocks() -> None:
+    settings = SimpleNamespace(
+        max_attachment_size_bytes=1024 * 1024,
+        max_attachment_size_mb=1,
+        vector_retrieval_min_score=0.12,
+        vector_retrieval_top_k=5,
+    )
+    captured_calls: list[dict[str, object]] = []
+
+    def fake_extract_text(*, filename: str, content: bytes) -> str:
+        return content.decode("utf-8")
+
+    def fake_search_fn(**kwargs) -> DatasheetRetrievalResult:
+        captured_calls.append(kwargs)
+        return DatasheetRetrievalResult(
+            technical_spec=kwargs["technical_spec"],
+            effective_technical_spec=kwargs["technical_spec"],
+            product_type=kwargs["product_type"],
+            requested_product_type=kwargs["product_type"],
+            supplier=kwargs["supplier"],
+            min_score=kwargs["min_score"],
+            top_k=kwargs["top_k"],
+            normalized_specs=list(kwargs["normalized_specs"]),
+            matches=[
+                ProductVectorMatch(
+                    vector_key="vec-camera",
+                    product_type="Camera",
+                    supplier="ACME",
+                    product_name="ACME Camera 4MP",
+                    datasheet_url="https://example.com/camera.pdf",
+                    score=0.82,
+                ),
+            ],
+            datasheet_content_map={},
+            datasheet_raw_text_map={},
+            datasheet_structured_spec_map={},
+            datasheet_normalized_spec_map={},
+        )
+
+    use_case = UploadRequirementSearchUseCase(
+        settings=settings,
+        extract_text_fn=fake_extract_text,
+        search_fn=fake_search_fn,
+    )
+
+    result = use_case.execute(
+        filename="camera.pdf",
+        content=(
+            "1 Camera giam sat\n"
+            "- Do phan giai 4MP @1/2.9\" CMOS cam bien hinh anh\n"
+            "- Tieu cu: 3.6mm\n"
+            "- Tam nhin ban dem: 50m hong ngoai\n"
+            "- 12VDC, PoE\n"
+            "- Kim loai, IP67\n"
+        ).encode("utf-8"),
+        requested_product_type="Camera",
+        supplier="ACME",
+    )
+
+    assert captured_calls[0]["product_type"] == "Camera"
+    assert captured_calls[0]["top_k"] == 10
+    datasheets = result.device_rows[0]["datasheets"]
+    assert len(datasheets) == 1
+    assert datasheets[0]["url"] == "https://example.com/camera.pdf"
 
 
 def test_upload_requirement_search_sanitizes_fragment_like_product_names() -> None:

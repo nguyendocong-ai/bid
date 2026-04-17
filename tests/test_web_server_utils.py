@@ -1041,6 +1041,65 @@ def test_extract_relevant_datasheet_specs_supports_server_style_specs() -> None:
     assert "1U rackmount chassis" in extracted
 
 
+def test_extract_relevant_datasheet_specs_hides_unmatched_raid_support_line_for_nvr_without_raid_evidence() -> None:
+    handler = object.__new__(TbmtRequestHandler)
+    technical_spec = """
+    - Hỗ trợ tối thiểu các RAID 0/1/5/6/10
+    """
+    datasheet_text = """
+    Dahua Technology Lite NVR4232-4KS3 network video recorder 1U
+    32CH 1U 2HDDs Network Video Recorder
+    HDD capacity: 0 GB
+    Number of HDDs supported: 2
+    Maximum storage capacity: 6 TB
+    Internal SATA ports quantity: 2
+    """
+
+    extracted = handler._extract_relevant_datasheet_specs(
+        technical_spec_text=technical_spec,
+        datasheet_content=datasheet_text,
+    )
+
+    assert extracted == ""
+
+
+def test_extract_relevant_datasheet_specs_maps_abnormal_alarm_field_separately() -> None:
+    handler = object.__new__(TbmtRequestHandler)
+    technical_spec = """
+    Đầu ghi hình
+    - Cảnh báo bất thường: Camera offline, storage error, disk full, IP conflict, MAC conflict, login lock, abnormal behaviour of fan
+    """
+    datasheet_text = """
+    Alarm event: Camera offline, storage error, disk full, IP conflict, MAC conflict, login lock, abnormal behaviour of fan
+    """
+
+    extracted = handler._extract_relevant_datasheet_specs(
+        technical_spec_text=technical_spec,
+        datasheet_content=datasheet_text,
+    )
+
+    assert "- Cảnh báo bất thường: Camera offline; Storage error; Disk full; IP conflict; MAC conflict; Login lock; Fan abnormal" in extracted
+
+
+def test_extract_relevant_datasheet_specs_keeps_only_abnormal_tokens_for_event_alarm_field() -> None:
+    handler = object.__new__(TbmtRequestHandler)
+    technical_spec = """
+    Đầu ghi hình
+    - Cảnh báo bất thường: IP conflict, illegal login
+    """
+    datasheet_text = """
+    Basic Event Motion detection, video tampering alarm, exception (IP address conflict, illegal login)
+    """
+
+    extracted = handler._extract_relevant_datasheet_specs(
+        technical_spec_text=technical_spec,
+        datasheet_content=datasheet_text,
+    )
+
+    assert "- Cảnh báo bất thường: IP conflict; Illegal login; Tampering" in extracted
+    assert "Motion detection" not in extracted
+
+
 def test_extract_relevant_datasheet_specs_aligns_each_spec_line_and_hides_unmatched_fields() -> None:
     handler = object.__new__(TbmtRequestHandler)
     technical_spec = """
@@ -1183,6 +1242,7 @@ def test_extract_relevant_datasheet_specs_keeps_camera_bullet_lines_and_skips_gr
     ?Ho tro nhan dien nguoi (Human Detection).
     ?Tich hop Micro thu am.
     ?Ho tro PoE hoac 12VDC.
+    ?Nguon cap 12VDC/PoE.
     ?Canh bao: Tampering, mat mang, xung dot IP, truy cap trai phep.
     ?Chuan bao ve: IP67.
     ?Tam nhin IR/Warm Light >= 50m.
@@ -1190,10 +1250,14 @@ def test_extract_relevant_datasheet_specs_keeps_camera_bullet_lines_and_skips_gr
     """
     datasheet_text = """
     + Camera Bullet (camere ong) TP-Link INSIGHT S385 Bullet IP security camera Outdoor 3840 x 2160 pixels Wall
+    Image sensor number: 1
     Optical sensor size: 25.4 / 2.7 mm (1 / 2.7")
     Video compression formats H.264, H.264+, H.265, H.265+
     VBR, BLC/3D DNR/HLC/SmartIR, 120 dB, 12V DC +- 5%, Max. 10.5 W, 5.5 mm Coaxial Power Plug, PoE: 802.3af/at, class 0, Max. 11.5 W, IP67, 184 x 74 x 74 mm, 0.525 kg, White
+    Audio output channels: 1.0 channels
     Built-in microphone yes
+    Night vision distance: 50 m
+    LED type: IR/Warm Light
     Power source type: DC, PoE
     Supported graphics resolutions
     """
@@ -1206,10 +1270,147 @@ def test_extract_relevant_datasheet_specs_keeps_camera_bullet_lines_and_skips_gr
     assert 'Optical sensor size: 25.4 / 2.7 mm (1 / 2.7")' in extracted
     assert "Video compression formats H.264, H.264+, H.265, H.265+" in extracted
     assert "Built-in microphone yes" in extracted
+    assert "50 m" in extracted
     assert "Power source type: DC, PoE" in extracted
     assert "?Canh bao:" not in extracted
     assert "Graphic Card" not in extracted
     assert "Supported graphics resolutions" not in extracted
+    assert "1.0 channels" not in extracted
+    assert "Image sensor number" not in extracted
+    assert "IR/Warm Light" not in extracted
+
+
+def test_extract_relevant_datasheet_specs_splits_icecat_html_breaks_before_matching_camera_fields() -> None:
+    handler = object.__new__(TbmtRequestHandler)
+    technical_spec = """
+    + Camera Bullet (camere ong)
+    ?Chuan nen H.265/H.264+ tiet kiem bang thong.
+    ?Ho tro: DWDR, 3DNR, HLC, BLC, Digital Watermarking.
+    ?Tam nhin IR/Warm Light >= 40m.
+    """
+    datasheet_text = r"""
+    max IR distance: 40 m\u003cbr\u003e- ROI, SMART H.264+/H.265+, flexible coding, applicable to various bandwidth and storage environments\u003cbr\u003e- Rotation mode, WDR, 3D NR, HLC, BLC, digital watermarking, applicable to various monitoring scenes\u003cbr\u003e- Intelligent
+    Video compression formats: H.264, H.264B, H.265, M-JPEG
+    Video formats supported: H.264+, H.265+
+    """
+
+    extracted = handler._extract_relevant_datasheet_specs(
+        technical_spec_text=technical_spec,
+        datasheet_content=datasheet_text,
+    )
+
+    assert r"\u003cbr\u003e" not in extracted
+    assert "?Hong ngoai (IR): 40 m" in extracted
+    assert "?Ho tro: Rotation mode, WDR, 3D NR, HLC, BLC, digital watermarking, applicable to various monitoring scenes" in extracted
+    assert "Video compression formats H.264, H.264B, H.265, M-JPEG" in extracted
+    assert "Video formats supported: H.264+, H.265+" in extracted
+    assert "?Chuan nen: 40 m" not in extracted
+    assert "?Ho tro: 40 m" not in extracted
+
+
+def test_extract_relevant_datasheet_specs_strips_icecat_json_noise_from_video_compression() -> None:
+    handler = object.__new__(TbmtRequestHandler)
+    technical_spec = """
+    + Camera Bullet (camere ong)
+    ?Chuan nen H.265/H.264+ tiet kiem bang thong.
+    """
+    datasheet_text = """
+    H.265: 32 kbps–8192 kbps","description":"","value":"; H.264: 32 kbps–8192 kbps; Video compression formats H.264, H.264B, H.264H, H.265, M-JPEG
+    """
+
+    extracted = handler._extract_relevant_datasheet_specs(
+        technical_spec_text=technical_spec,
+        datasheet_content=datasheet_text,
+    )
+
+    assert '?Chuan nen: Video compression formats H.264, H.264B, H.264H, H.265, M-JPEG' in extracted
+    assert 'description":"","value":"' not in extracted
+    assert "32 kbps" not in extracted
+
+
+def test_extract_relevant_datasheet_specs_strips_icecat_json_noise_from_video_compression_with_supported_formats() -> None:
+    handler = object.__new__(TbmtRequestHandler)
+    technical_spec = """
+    Camera giám sát
+    - Chuẩn nén:
+    """
+    datasheet_text = """
+    H.265: 3 kbps–20480 kbps","description":"","value":"H.264: 3 kbps–20480 kbps; Video compression formats H.264, H.265; Video formats supported: H.264, H.264B, H.265
+    """
+
+    extracted = handler._extract_relevant_datasheet_specs(
+        technical_spec_text=technical_spec,
+        datasheet_content=datasheet_text,
+    )
+
+    assert "- Chuẩn nén: Video compression formats H.264, H.265; Video formats supported: H.264, H.264B, H.265" in extracted
+    assert 'description":"","value":"' not in extracted
+    assert "20480 kbps" not in extracted
+
+
+def test_extract_relevant_datasheet_specs_maps_video_recorder_ip_camera_input_channels() -> None:
+    handler = object.__new__(TbmtRequestHandler)
+    technical_spec = """
+    Đầu ghi hình
+    - Hỗ trợ đầu vào 64 kênh IP camera
+    """
+    datasheet_text = """
+    Network video recorder
+    64-ch IP video input
+    Incoming bandwidth: 384 Mbps
+    """
+
+    extracted = handler._extract_relevant_datasheet_specs(
+        technical_spec_text=technical_spec,
+        datasheet_content=datasheet_text,
+    )
+
+    assert "- Đầu vào video IP: 64 kênh" in extracted
+    assert "64-ch IP video input" not in extracted
+
+
+def test_extract_relevant_datasheet_specs_strips_icecat_app_shell_tail() -> None:
+    handler = object.__new__(TbmtRequestHandler)
+    technical_spec = """
+    Màn hình quan sát
+    - Kích thước 27 inch
+    """
+    datasheet_text = """
+    Display diagonal: 68.6 cm (27")","rtb":[],"story":null,"videos":[],"tour3d":[{"ID":"x"}],"related":[{"id":0,"productName":"Monitor arm"}],"multimedia":[{"id":"m"}],"reviews":[]}}
+    """
+
+    extracted = handler._extract_relevant_datasheet_specs(
+        technical_spec_text=technical_spec,
+        datasheet_content=datasheet_text,
+    )
+
+    assert '68.6 cm (27")' in extracted
+    assert '"tour3d":' not in extracted
+    assert '"related":' not in extracted
+    assert '"multimedia":' not in extracted
+    assert '"rtb":' not in extracted
+
+
+def test_extract_relevant_datasheet_specs_keeps_only_ip_codes_from_icecat_protection_marketing() -> None:
+    handler = object.__new__(TbmtRequestHandler)
+    technical_spec = """
+    Camera giám sát
+    - Tiêu chuẩn bảo vệ:
+    """
+    datasheet_text = r"""
+    Reliable IP67 for stable outdoor performance","Flexible Management and; \u003cb\u003ePoE \u0026 IP67; \u003c/b\u003eOutdoor PoE connection makes your wiring remarkably easy. Reliable IP67 enables stable outdoor performance
+    """
+
+    extracted = handler._extract_relevant_datasheet_specs(
+        technical_spec_text=technical_spec,
+        datasheet_content=datasheet_text,
+    )
+
+    assert "- Tiêu chuẩn bảo vệ: IP67" in extracted
+    assert "Reliable IP67" not in extracted
+    assert "Outdoor PoE connection" not in extracted
+    assert "Flexible Management" not in extracted
+    assert r"\u003cb\u003e" not in extracted
 
 
 def test_extract_relevant_datasheet_specs_shortens_bullet_camera_labels_to_field_names() -> None:
@@ -1529,6 +1730,125 @@ def test_format_technical_spec_text_for_display_uses_network_connector_label_for
     assert "Độ dài tiêu cự" not in formatted
     assert "Dau mang:" in formatted
     assert "8P/8C" in formatted
+
+
+def test_format_technical_spec_text_for_display_keeps_recorder_heading_without_hard_disks_false_positive() -> None:
+    technical_spec = """
+    1 Đầu ghi hình
+    - Đầu ghi hình 64 kênh camera IP 3U 16HDD
+    - Chuẩn nén hình ảnh H.265+/H.265. Hỗ trợ camera 32MP. Băng thông đầu vào max 1280Mpbs
+    """
+
+    formatted = format_technical_spec_text_for_display(technical_spec, product_type="Video recorder")
+
+    assert "- Hard Disks:" not in formatted
+    assert "Đầu ghi hình 64 kênh camera IP 3U 16HDD" in formatted
+    assert "Chuẩn nén:" in formatted
+
+
+def test_format_technical_spec_text_for_display_maps_raid_support_line() -> None:
+    technical_spec = """
+    Đầu ghi hình
+    - Hỗ trợ tối thiểu các RAID 0/1/5/6/10
+    """
+
+    formatted = format_technical_spec_text_for_display(technical_spec, product_type="Video recorder")
+
+    assert "- RAID: 0/1/5/6/10" in formatted
+    assert "Hỗ trợ tối thiểu các RAID 0/1/5/6/10 0/1/5/6/10" not in formatted
+
+
+def test_format_technical_spec_text_for_display_maps_abnormal_alarm_line() -> None:
+    technical_spec = """
+    Đầu ghi hình
+    - Cảnh báo bất thường: Camera offline, storage error, disk full, IP conflict, MAC conflict, login lock, abnormal behaviour of fan
+    """
+
+    formatted = format_technical_spec_text_for_display(technical_spec, product_type="Video recorder")
+
+    assert "- Cảnh báo bất thường: Camera offline; Storage error; Disk full; IP conflict; MAC conflict; Login lock; Fan abnormal" in formatted
+
+
+def test_format_technical_spec_text_for_display_maps_video_recorder_ip_camera_input_channels() -> None:
+    technical_spec = """
+    Đầu ghi hình
+    - Hỗ trợ đầu vào 64 kênh IP camera
+    - Băng thông đầu vào: 384 Mbps
+    """
+
+    formatted = format_technical_spec_text_for_display(technical_spec, product_type="Video recorder")
+
+    assert "- Đầu vào video IP: 64 kênh" in formatted
+    assert "Hỗ trợ đầu vào 64 kênh IP camera" not in formatted
+
+
+def test_format_technical_spec_text_for_display_infers_video_recorder_ip_camera_input_channels_from_title() -> None:
+    technical_spec = """
+    Đầu ghi hình 64 kênh camera IP 3U 16HDD
+    - Chuẩn nén: H.265+
+    """
+
+    formatted = format_technical_spec_text_for_display(technical_spec, product_type="Video recorder")
+
+    assert "- Đầu vào video IP: 64 kênh" in formatted
+
+
+def test_format_technical_spec_text_for_display_does_not_map_general_length_or_mm_lines_to_lens_fov() -> None:
+    technical_spec = """
+    Day quang 2FO ong long co gia cuong
+    - Ban kinh cong dat nho nhat khi lap dat gap 20 lan duong kinh ngoai cua cap va cho phep luc nen lon nhat 2000N/100mm
+    - Toan bo tu duoc lam bang thep day 1.0mm - 1,5mm va duoc son tinh dien chong gi
+    """
+
+    formatted = format_technical_spec_text_for_display(technical_spec)
+
+    assert "Do dai tieu cu" not in formatted
+    assert "Độ dài tiêu cự" not in formatted
+    assert "Ban kinh cong" in formatted
+    assert "1.0mm - 1,5mm" in formatted
+
+
+def test_format_technical_spec_text_for_display_does_not_map_outdoor_hardware_lines_to_wdr() -> None:
+    technical_spec = """
+    Hop nhua ODF 8 ngoai troi
+    - Hop phoi quang VFV ODF 8FO ngoai troi Nhua ABS
+    - Bang sat, thiet ke phu hop lap camera ngoai troi
+    """
+
+    formatted = format_technical_spec_text_for_display(technical_spec)
+
+    assert "Chong nguoc sang" not in formatted
+    assert "Chống ngược sáng" not in formatted
+    assert "Hop phoi quang VFV ODF 8FO ngoai troi Nhua ABS" in formatted
+    assert "Bang sat, thiet ke phu hop lap camera ngoai troi" in formatted
+
+
+def test_format_technical_spec_text_for_display_does_not_map_pc_io_list_to_network_connector() -> None:
+    technical_spec = """
+    Bo may tinh de ban
+    - 2 x PCIe 4.0/3.0 x16; 1 x PCIe x1; 1 x PCI; 2 x PS/2; 1 x D-Sub port; 1 x DVI-D port; 1 x HDMI port; 1 x Display port; 1x LAN (RJ45) ports; 2 x COM (1 x COM port at back panel, 1 x COM connector); 1 x Parallel connector; 1 x Speaker connector; 1x Front panel audio connector
+    """
+
+    formatted = format_technical_spec_text_for_display(technical_spec, product_type="Computer")
+
+    assert "Dau mang:" not in formatted
+    assert "Đầu mạng:" not in formatted
+    assert "PCIe 4.0/3.0 x16" in formatted
+    assert "HDMI port" in formatted
+
+
+def test_format_technical_spec_text_for_display_keeps_only_ip_tokens_for_unlabeled_protection_lines() -> None:
+    technical_spec = """
+    Camera giam sat
+    - Kim loai, IP67
+    """
+
+    formatted = format_technical_spec_text_for_display(technical_spec, product_type="Camera")
+
+    assert "Kim loai" not in formatted
+    assert "Kim loại" not in formatted
+    assert "IP67" in formatted
+    assert "Tieu chuan bao ve:" in formatted or "Tiêu chuẩn bảo vệ:" in formatted
 
 
 def test_extract_icecat_next_data_payload_strips_html_shell() -> None:

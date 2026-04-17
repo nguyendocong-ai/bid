@@ -1275,6 +1275,7 @@ def backfill_datasheet_structured_specs(logger=None) -> dict:
     from src.db.repository import DatasheetStructuredSpecInsertData, TbmtHardwareRepository
     from src.db.session import build_engine, build_session_factory, init_db
     from src.services.datasheet_structured_specs import (
+        build_structured_specs_content_hash,
         extract_structured_datasheet_specs,
         serialize_structured_datasheet_specs,
     )
@@ -1328,7 +1329,7 @@ def backfill_datasheet_structured_specs(logger=None) -> dict:
                     skipped_missing_raw_text += 1
                     continue
 
-                content_hash = hashlib.sha256(raw_text.encode("utf-8")).hexdigest()
+                content_hash = build_structured_specs_content_hash(raw_text)
                 if existing_hashes.get(normalized_url) == content_hash:
                     skipped_unchanged += 1
                     processed_urls += 1
@@ -1705,4 +1706,3 @@ def backfill_tbmt_normalized_specs(logger=None) -> dict:
         )
     engine.dispose()
     return result
-

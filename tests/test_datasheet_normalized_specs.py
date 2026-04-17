@@ -283,6 +283,41 @@ def test_extract_normalized_datasheet_specs_storage_device_supports_capacity_and
     assert payload["data_rate_mbps"].normalized_value == "1368"
 
 
+def test_extract_normalized_datasheet_specs_storage_device_supports_ssd_specific_labels() -> None:
+    entries = extract_normalized_datasheet_specs(
+        product_type="Storage device",
+        structured_specs=[
+            {"label": "SSD form factor", "value": '2.5"', "normalized_label": "ssd_form_factor"},
+            {"label": "SSD capacity", "value": "8 TB", "normalized_label": "ssd_capacity"},
+            {"label": "USB connector", "value": "USB Type-A / USB Type-C", "normalized_label": "usb_connector"},
+            {"label": "Read speed", "value": "448 MB/s", "normalized_label": "read_speed"},
+            {"label": "Write speed", "value": "444 MB/s", "normalized_label": "write_speed"},
+        ],
+    )
+
+    payload = {entry.field_name: entry for entry in entries}
+    assert payload["storage_capacity_gb"].normalized_value == "8192"
+    assert payload["drive_form_factor"].normalized_value == '2.5"'
+    assert payload["interface_type"].normalized_value == "USB"
+    assert payload["data_rate_mbps"].normalized_value == "3584"
+
+
+def test_extract_normalized_datasheet_specs_video_recorder_maps_channels_and_raid() -> None:
+    entries = extract_normalized_datasheet_specs(
+        product_type="Video recorder",
+        structured_specs=[
+            {"label": "Video input channels", "value": "64 channels", "normalized_label": "video_input_channels"},
+            {"label": "RAID levels", "value": "0, 1, 5, 6, 10", "normalized_label": "raid_levels"},
+            {"label": "Maximum storage capacity", "value": "320 TB", "normalized_label": "maximum_storage_capacity"},
+        ],
+    )
+
+    payload = {entry.field_name: entry for entry in entries}
+    assert payload["ip_camera_input_channels"].normalized_value == "64"
+    assert payload["raid_support"].normalized_value == "0/1/5/6/10"
+    assert payload["storage_capacity_gb"].normalized_value == "327680"
+
+
 def test_extract_normalized_datasheet_specs_cable_maps_core_fields() -> None:
     entries = extract_normalized_datasheet_specs(
         product_type="Cable",
@@ -383,6 +418,7 @@ def test_supports_normalized_specs_is_monitor_first() -> None:
     assert supports_normalized_specs("Computer") is True
     assert supports_normalized_specs("Video converter") is True
     assert supports_normalized_specs("Storage device") is True
+    assert supports_normalized_specs("Video recorder") is True
     assert supports_normalized_specs("Cable") is True
     assert supports_normalized_specs("Network switch") is True
 

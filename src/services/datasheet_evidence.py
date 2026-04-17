@@ -7,6 +7,7 @@ from typing import Any
 
 from src.services.datasheet_relevance import (
     extract_relevant_datasheet_specs,
+    normalize_for_spec_match,
     split_technical_spec_entries,
     summarize_datasheet_content,
 )
@@ -82,8 +83,8 @@ def dedupe_datasheet_spec_labels(value: str) -> str:
 
         prefix = labeled_match.group("prefix") or ""
         label = labeled_match.group("label").strip()
-        label_key = _normalize_label_key(label)
         value_text = labeled_match.group("value").strip()
+        label_key = _semantic_label_key(label, value_text=value_text)
         if not label_key or not value_text:
             signature = re.sub(r"\s+", " ", line).strip().lower()
             if signature and signature not in seen_unlabeled:
@@ -93,7 +94,7 @@ def dedupe_datasheet_spec_labels(value: str) -> str:
 
         entry = labeled_entries.get(label_key)
         if entry is None:
-            entry = {"prefix": prefix, "label": label, "fragments": []}
+            entry = {"prefix": prefix, "label": label, "label_key": label_key, "fragments": []}
             labeled_entries[label_key] = entry
             ordered_items.append(("label", label_key))
         for fragment in _split_value_fragments(value_text):
@@ -111,7 +112,10 @@ def dedupe_datasheet_spec_labels(value: str) -> str:
         entry = labeled_entries.get(payload)
         if not entry:
             continue
-        fragments = entry.get("fragments") or []
+        fragments = _postprocess_fragments_for_label(
+            str(entry.get("label_key") or payload),
+            entry.get("fragments") or [],
+        )
         if not fragments:
             continue
         prefix = str(entry.get("prefix") or "")
@@ -500,6 +504,39 @@ def _normalize_label_key(value: str) -> str:
     return cleaned
 
 
+def _semantic_label_key(label: str, *, value_text: str = "") -> str:
+    # Một số label khác ngôn ngữ nhưng cùng nghĩa nên cần chung key để tránh lặp.
+    raw_key = _normalize_label_key(label)
+    normalized_label = normalize_for_spec_match(label)
+    normalized_value = normalize_for_spec_match(value_text)
+    if not normalized_label:
+        return raw_key
+
+    if "dung luong o cung" in normalized_label or normalized_label == "storage capacity":
+        return "storage_capacity"
+    if (
+        normalized_label in {"drive form factor", "drive size", "display size", "screen size"}
+        or (
+            normalized_label in {"kich thuoc", "kich co", "size"}
+            and (
+                '"' in value_text
+                or "inch" in normalized_value
+                or re.search(r"\b\d+(?:[.,]\d+)?\s*(?:in|inch)\b", normalized_value)
+            )
+        )
+    ):
+        return "size"
+    if "toc do quay" in normalized_label or normalized_label in {"spindle speed", "rotation speed"}:
+        return "spindle_speed"
+    if "bo nho cache" in normalized_label or normalized_label in {"cache", "buffer size", "buffer"}:
+        return "cache"
+    if "chuan giao tiep" in normalized_label or normalized_label in {"interface", "hdd interface", "storage drive interface"}:
+        return "interface"
+    if "tinh nang khac" in normalized_label or normalized_label in {"other features", "features"}:
+        return "storage_features"
+    return raw_key
+
+
 def _split_value_fragments(value: str) -> list[str]:
     # Tách value thành các mảnh nhỏ hơn để lọc nhiễu và ghép lại an toàn hơn.
     fragments = [part.strip() for part in re.split(r"\s*;\s*", str(value or "").strip()) if part.strip()]
@@ -539,3 +576,87 @@ def _append_unique_fragment(fragments: list[str], candidate: str) -> None:
             fragments[index] = candidate
             return
     fragments.append(candidate)
+
+
+def _postprocess_fragments_for_label(label_key: str, fragments: list[str]) -> list[str]:
+    processed = list(fragments or [])
+    if not processed:
+        return []
+
+    if label_key == "storage_capacity":
+        processed = _drop_unitless_numeric_fragments_when_unit_present(
+            processed,
+            unit_tokens=("tb", "gb", "mb", "pb", "byte"),
+        )
+    elif label_key == "spindle_speed":
+        processed = _drop_unitless_numeric_fragments_when_unit_present(
+            processed,
+            unit_tokens=("rpm",),
+        )
+    elif label_key == "interface":
+        processed = _dedupe_interface_fragments(processed)
+    elif label_key == "storage_features":
+        processed = _drop_boolean_only_fragments(processed)
+
+    return processed
+
+
+def _drop_unitless_numeric_fragments_when_unit_present(
+    fragments: list[str],
+    *,
+    unit_tokens: tuple[str, ...],
+) -> list[str]:
+    normalized_fragments = [normalize_for_spec_match(fragment) for fragment in fragments]
+    has_unitful_fragment = any(any(token in normalized for token in unit_tokens) for normalized in normalized_fragments)
+    if not has_unitful_fragment:
+        return fragments
+
+    output: list[str] = []
+    for fragment, normalized in zip(fragments, normalized_fragments):
+        if re.fullmatch(r"\d+(?:[.,]\d+)?", normalized):
+            continue
+        output.append(fragment)
+    return output or fragments
+
+
+def _drop_boolean_only_fragments(fragments: list[str]) -> list[str]:
+    output = [
+        fragment
+        for fragment in fragments
+        if normalize_for_spec_match(fragment) not in {"yes", "no", "true", "false"}
+    ]
+    return output
+
+
+def _dedupe_interface_fragments(fragments: list[str]) -> list[str]:
+    equivalent_groups: tuple[tuple[str, tuple[str, ...]], ...] = (
+        ("serial ata", ("serial ata", "sata")),
+        ("serial attached scsi", ("serial attached scsi", "sas")),
+        ("pcie", ("pci express", "pcie")),
+    )
+
+    output: list[str] = []
+    group_indexes: dict[str, int] = {}
+    for fragment in fragments:
+        normalized = normalize_for_spec_match(fragment)
+        group_key = next(
+            (
+                canonical
+                for canonical, variants in equivalent_groups
+                if any(variant in normalized for variant in variants)
+            ),
+            "",
+        )
+        if not group_key:
+            output.append(fragment)
+            continue
+        existing_index = group_indexes.get(group_key)
+        if existing_index is None:
+            group_indexes[group_key] = len(output)
+            output.append(fragment)
+            continue
+        existing_fragment = output[existing_index]
+        existing_normalized = normalize_for_spec_match(existing_fragment)
+        if len(normalized) > len(existing_normalized):
+            output[existing_index] = fragment
+    return output

@@ -2692,7 +2692,10 @@ class TbmtPipeline:
         if any(token in candidate_text for token in _STORAGE_DRIVE_FALSE_TERMS):
             return False
         return any(token in candidate_text for token in _STORAGE_DRIVE_TERMS) or bool(
-            re.search(r'\b(?:2\.5|3\.5)\s*(?:inch|in|")\b', candidate_text)
+            re.search(
+                r'\b(?:2\.5|3\.5)\s*(?:inch|in|["”″]|(?=\s*(?:hard\s+drives?|hdd|ssd|internal\s+drive)))',
+                candidate_text,
+            )
         )
 
     @staticmethod
@@ -2745,7 +2748,11 @@ class TbmtPipeline:
     @staticmethod
     def _extract_storage_drive_sizes(text: str) -> set[str]:
         sizes: set[str] = set()
-        for match in re.finditer(r'\b(2\.5|3\.5)\s*(?:inch|in|")\b', text or "", re.IGNORECASE):
+        for match in re.finditer(
+            r'\b(2\.5|3\.5)\s*(?:inch|in|["”″]|(?=\s*(?:hard\s+drives?|hdd|ssd|internal\s+drive)))',
+            text or "",
+            re.IGNORECASE,
+        ):
             size = re.sub(r"\s+", "", match.group(1) or "")
             if size:
                 sizes.add(size)

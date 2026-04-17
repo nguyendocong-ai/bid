@@ -275,6 +275,11 @@ def infer_target_type_from_block_context(block_context: str) -> str | None:
         token in block_context for token in ("cpu", "intel core", "ryzen", "mainboard", "ram")
     ):
         return "Computer"
+    if any(token in block_context for token in ("luu tru", "o cung")) and any(
+        token in block_context
+        for token in ("hard drive", "hdd", "ssd", "3.5inch", "2.5inch", "rpm", "cache", "allframe", "sata", "sas")
+    ):
+        return "Storage device"
     if any(token in block_context for token in ("dau ghi", "nvr", "dvr", "xvr", "recorder")):
         return "Video recorder"
     if any(token in block_context for token in ("luu tru", "o cung")):

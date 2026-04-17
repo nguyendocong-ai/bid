@@ -1243,6 +1243,25 @@ def test_build_vector_query_text_includes_tbmt_normalized_monitor_specs() -> Non
     assert "Brightness: 500 nits" in query_text
 
 
+def test_build_vector_query_text_uses_storage_drive_aliases_without_recorder_aliases() -> None:
+    query_text = TbmtPipeline.build_vector_query_text(
+        block_label="Ổ cứng lưu trữ dữ liệu",
+        block_text=(
+            "Dung lượng ổ cứng: 10TB\n"
+            "Kích thước: 3.5inch\n"
+            "Tốc độ quay: 7200rpm\n"
+            "Chuẩn giao tiếp: SATA3\n"
+            "Công nghệ AllFrame cho camera DVR/NVR"
+        ),
+        product_type="Storage device",
+    )
+
+    assert "hard drive hdd" in query_text
+    assert "surveillance hard drive" in query_text
+    assert "nas nvr dvr raid" not in query_text
+    assert "Video recorder" not in query_text
+
+
 def test_pipeline_retrieve_vector_matches_can_keyword_match_sparse_named_device() -> None:
     pipeline = object.__new__(TbmtPipeline)
     pipeline._settings = SimpleNamespace(
@@ -2658,6 +2677,29 @@ def test_pipeline_storage_compatibility_rejects_enclosure_for_hard_drive_request
         product_name="InLine Magnetic USB-C enclosure for SATA III & NVMe M.2 SSDs",
         datasheet_url="https://example.com/enclosure.pdf",
         score=0.78,
+    )
+
+    is_compatible = TbmtPipeline._is_vector_match_compatible(
+        match=match,
+        block_label="O cung luu tru du lieu",
+        block_text=(
+            "Dung luong o cung 10TB, kich thuoc 3.5inch, toc do quay 7200rpm, "
+            "bo nho cache 256MB, chuan giao tiep SATA3, cong nghe AllFrame, cho camera"
+        ),
+        product_type="Storage device",
+    )
+
+    assert is_compatible is False
+
+
+def test_pipeline_storage_compatibility_rejects_2_5_adapter_for_3_5_drive_request() -> None:
+    match = ProductVectorMatch(
+        vector_key="adapter1",
+        product_type="Storage device",
+        supplier="AISENS",
+        product_name="AISENS SATA to USB-A USB3.0 Adapter for 2.5″ Hard Drives",
+        datasheet_url="https://example.com/adapter.pdf",
+        score=0.73,
     )
 
     is_compatible = TbmtPipeline._is_vector_match_compatible(

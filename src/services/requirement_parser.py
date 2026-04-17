@@ -21,7 +21,7 @@ from src.services.requirement_schema import (
 )
 from src.services.tbmt_normalized_specs import extract_normalized_tbmt_specs
 
-TECHNICAL_REQUIREMENT_PARSER_VERSION = 4
+TECHNICAL_REQUIREMENT_PARSER_VERSION = 5
 
 _COMPARATOR_TO_OPERATOR = {
     "contains": "contains",
@@ -101,6 +101,35 @@ _SOFT_PREFERENCE_FIELD_TERMS = (
     "hang san xuat",
     "nha san xuat",
 )
+
+_DEFAULT_HARD_FIELDS_BY_PRODUCT_TYPE: dict[str, frozenset[str]] = {
+    "camera": frozenset(
+        {
+            "resolution",
+            "sensor_format",
+            "focal_length_mm",
+            "ir_range_m",
+        }
+    ),
+}
+
+_DEFAULT_SOFT_FIELD_WEIGHTS_BY_PRODUCT_TYPE: dict[str, dict[str, float]] = {
+    "camera": {
+        "poe_support": 0.45,
+        "protection_rating": 0.45,
+        "wdr_support": 0.35,
+        "frame_rate_fps": 0.3,
+        "min_illumination_lux": 0.3,
+        "video_compression": 0.3,
+        "built_in_microphone": 0.25,
+        "audio_function": 0.25,
+        "protocols": 0.25,
+        "analytics": 0.25,
+        "event_alarm": 0.2,
+        "sdk_api": 0.2,
+        "browser_support": 0.15,
+    },
+}
 
 _LLM_FIELD_GROUNDING_ALIASES: dict[str, tuple[str, ...]] = {
     "accessories": ("phu kien",),
@@ -768,6 +797,7 @@ class TechnicalRequirementParser:
         must_have, should_have, exclusions, classification_details = self._classify_constraints(
             normalized_specs=normalized_specs,
             technical_spec_text=block.text,
+            product_type=resolved_product_type,
         )
         missing_info = ()
         if not any((must_have, should_have, exclusions)):
@@ -924,6 +954,7 @@ class TechnicalRequirementParser:
         *,
         normalized_specs: tuple[NormalizedDatasheetSpecEntry, ...],
         technical_spec_text: str,
+        product_type: str | None = None,
     ) -> tuple[
         tuple[RequirementConstraint, ...],
         tuple[RequirementConstraint, ...],
@@ -948,6 +979,14 @@ class TechnicalRequirementParser:
             elif self._is_soft_context(normalized_context) and self._can_classify_as_soft_preference(entry):
                 classification = "should_have"
                 should_have.append(self._build_soft_constraint(base_constraint, normalized_context=normalized_context))
+            elif (
+                default_soft_weight := self._default_soft_constraint_weight_for_field(
+                    field_name=entry.field_name,
+                    product_type=product_type,
+                )
+            ) is not None:
+                classification = "should_have"
+                should_have.append(self._build_soft_constraint(base_constraint, weight=default_soft_weight))
             else:
                 must_have.append(base_constraint)
 
@@ -1008,15 +1047,18 @@ class TechnicalRequirementParser:
     def _build_soft_constraint(
         constraint: RequirementConstraint,
         *,
-        normalized_context: str,
+        normalized_context: str | None = None,
+        weight: float | None = None,
     ) -> RequirementConstraint:
-        weight = TechnicalRequirementParser._soft_constraint_weight(normalized_context)
+        resolved_weight = weight
+        if resolved_weight is None:
+            resolved_weight = TechnicalRequirementParser._soft_constraint_weight(normalized_context or "")
         return RequirementConstraint(
             field=constraint.field,
             op=constraint.op,
             value=constraint.value,
             unit=constraint.unit,
-            weight=weight,
+            weight=resolved_weight,
             source=constraint.source,
             confidence=constraint.confidence,
             description=constraint.description,
@@ -1079,6 +1121,18 @@ class TechnicalRequirementParser:
                 classified_constraint = self._build_soft_constraint(
                     base_constraint,
                     normalized_context=normalized_context,
+                )
+                target = should_have
+            elif (
+                default_soft_weight := self._default_soft_constraint_weight_for_field(
+                    field_name=base_constraint.field,
+                    product_type=rule_block.product_type,
+                )
+            ) is not None:
+                classification = "should_have"
+                classified_constraint = self._build_soft_constraint(
+                    base_constraint,
+                    weight=default_soft_weight,
                 )
                 target = should_have
             else:
@@ -1395,6 +1449,23 @@ class TechnicalRequirementParser:
             if candidate
         )
         return any(term in normalized_entry_signals for term in _SOFT_PREFERENCE_FIELD_TERMS)
+
+    @staticmethod
+    def _default_soft_constraint_weight_for_field(
+        *,
+        field_name: str | None,
+        product_type: str | None,
+    ) -> float | None:
+        normalized_product_type = normalize_for_spec_match(product_type or "")
+        normalized_field_name = str(field_name or "").strip().lower()
+        if not normalized_product_type or not normalized_field_name:
+            return None
+        hard_fields = _DEFAULT_HARD_FIELDS_BY_PRODUCT_TYPE.get(normalized_product_type, frozenset())
+        if normalized_field_name in hard_fields:
+            return None
+        return _DEFAULT_SOFT_FIELD_WEIGHTS_BY_PRODUCT_TYPE.get(normalized_product_type, {}).get(
+            normalized_field_name
+        )
 
     @staticmethod
     def _map_operator(comparator: str) -> str:

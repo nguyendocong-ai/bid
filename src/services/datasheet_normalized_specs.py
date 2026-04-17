@@ -11,7 +11,7 @@ from src.services.datasheet_relevance import normalize_for_spec_match
 
 # Version của schema chuẩn hóa để hash và dữ liệu lưu DB có thể đổi theo từng lần
 # nâng cấp bộ quy tắc.
-NORMALIZED_SPECS_VERSION = 1
+NORMALIZED_SPECS_VERSION = 2
 
 
 # Mỗi datasheet được chuẩn hóa theo một schema riêng cho từng nhóm sản phẩm.
@@ -452,6 +452,23 @@ VIDEO_CONVERTER_NORMALIZED_SPEC_FIELDS: tuple[NormalizedSpecFieldDefinition, ...
 
 STORAGE_DEVICE_NORMALIZED_SPEC_FIELDS: tuple[NormalizedSpecFieldDefinition, ...] = (
     NormalizedSpecFieldDefinition(
+        field_name="ip_camera_input_channels",
+        display_label="IP Video Input",
+        value_kind="number",
+        canonical_unit="channels",
+        comparator="numeric_exactish",
+        aliases=("video input channels", "ip video input", "max number of cameras", "number of cameras"),
+        description="Supported IP camera input channels for NVR/DVR devices.",
+    ),
+    NormalizedSpecFieldDefinition(
+        field_name="raid_support",
+        display_label="RAID",
+        value_kind="text",
+        comparator="contains",
+        aliases=("raid", "raid levels", "raid support"),
+        description="Supported RAID levels for recorder/storage devices.",
+    ),
+    NormalizedSpecFieldDefinition(
         field_name="storage_capacity_gb",
         display_label="Storage Capacity",
         value_kind="number",
@@ -619,6 +636,7 @@ NORMALIZED_SPEC_SCHEMA_BY_PRODUCT_TYPE: dict[str, tuple[NormalizedSpecFieldDefin
     "Computer": COMPUTER_NORMALIZED_SPEC_FIELDS,
     "Video converter": VIDEO_CONVERTER_NORMALIZED_SPEC_FIELDS,
     "Storage device": STORAGE_DEVICE_NORMALIZED_SPEC_FIELDS,
+    "Video recorder": STORAGE_DEVICE_NORMALIZED_SPEC_FIELDS,
     "Cable": CABLE_NORMALIZED_SPEC_FIELDS,
     "Network switch": NETWORK_SWITCH_NORMALIZED_SPEC_FIELDS,
 }
@@ -778,7 +796,7 @@ def extract_normalized_structured_specs(
         return _extract_computer_normalized_specs(entries)
     if normalized_type == "Video converter":
         return _extract_video_converter_normalized_specs(entries)
-    if normalized_type == "Storage device":
+    if normalized_type in {"Storage device", "Video recorder"}:
         return _extract_storage_device_normalized_specs(entries)
     if normalized_type == "Cable":
         return _extract_cable_normalized_specs(entries)
@@ -1290,32 +1308,79 @@ def _extract_storage_device_normalized_specs(structured_specs: list[dict[str, st
             continue
         normalized_label_text = normalize_for_spec_match(label).replace("_", " ")
 
-        if normalized_label in {"storage_capacity", "total_installed_storage_capacity", "hdd_capacity", "maximum_storage_capacity", "capacity", "pb_capacity"} or "storage capacity" in normalized_label_text:
+        if (
+            normalized_label in {
+                "video_input_channels",
+                "maximum_number_of_ip_cameras",
+                "max_number_of_cameras",
+            }
+            or "video input channels" in normalized_label_text
+            or "ip video input" in normalized_label_text
+            or "number of cameras" in normalized_label_text
+        ):
+            parsed = _parse_channel_count(value)
+            if parsed:
+                priority = 100 if "video input channels" in normalized_label_text or normalized_label == "video_input_channels" else 85
+                add("ip_camera_input_channels", value, parsed, unit="channels", source_label=label, priority=priority)
+
+        if normalized_label in {"raid", "raid_levels", "raid_support"} or "raid" in normalized_label_text:
+            parsed = _parse_raid_support(value)
+            if parsed:
+                add("raid_support", value, parsed, source_label=label, priority=100)
+
+        if normalized_label in {
+            "storage_capacity",
+            "total_installed_storage_capacity",
+            "hdd_capacity",
+            "maximum_storage_capacity",
+            "capacity",
+            "pb_capacity",
+            "ssd_capacity",
+        } or "storage capacity" in normalized_label_text:
             parsed = _parse_capacity_gb(value)
             if parsed:
-                priority = 100 if normalized_label in {"storage_capacity", "total_installed_storage_capacity", "hdd_capacity", "maximum_storage_capacity"} else 75
+                priority = (
+                    100
+                    if normalized_label in {"storage_capacity", "total_installed_storage_capacity", "hdd_capacity", "maximum_storage_capacity"}
+                    else 90
+                    if normalized_label == "ssd_capacity"
+                    else 75
+                )
                 add("storage_capacity_gb", value, parsed, unit="GB", source_label=label, priority=priority)
 
-        if normalized_label in {"interface", "supported_storage_drive_interfaces", "usb"} or "interface" in normalized_label_text:
-            parsed = _parse_storage_interface(value)
+        if (
+            normalized_label in {"interface", "supported_storage_drive_interfaces", "usb", "hdd_interface", "usb_connector", "usb_version"}
+            or "interface" in normalized_label_text
+            or normalized_label_text.startswith("usb")
+        ):
+            parsed = _parse_storage_interface(f"{label} {value}")
             if parsed:
-                priority = 100 if normalized_label == "supported_storage_drive_interfaces" else 90 if normalized_label == "interface" else 70
+                priority = (
+                    100
+                    if normalized_label == "supported_storage_drive_interfaces"
+                    else 90
+                    if normalized_label == "interface"
+                    else 80
+                    if normalized_label == "usb_connector"
+                    else 70
+                )
                 add("interface_type", value, parsed, source_label=label, priority=priority)
 
-        if normalized_label in {"hdd_size", "storage_drive_size", "storage_drive_sizes"} or "drive size" in normalized_label_text:
+        if normalized_label in {"hdd_size", "storage_drive_size", "storage_drive_sizes", "ssd_form_factor"} or "drive size" in normalized_label_text or "form factor" in normalized_label_text:
             parsed = _parse_drive_form_factor(value)
             if parsed:
-                add("drive_form_factor", value, parsed, source_label=label, priority=100)
+                priority = 100 if normalized_label in {"hdd_size", "storage_drive_size", "storage_drive_sizes"} else 95 if normalized_label == "ssd_form_factor" else 70
+                add("drive_form_factor", value, parsed, source_label=label, priority=priority)
 
         if normalized_label == "hdd_speed" or "rpm" in normalized_label_text or "speed" == normalized_label_text:
             parsed = _parse_rpm_value(value)
             if parsed:
                 add("spindle_speed_rpm", value, parsed, unit="RPM", source_label=label, priority=100)
 
-        if normalized_label in {"data_transfer_rate", "speed", "size"} or "data transfer rate" in normalized_label_text:
+        if normalized_label in {"data_transfer_rate", "speed", "size", "read_speed", "write_speed"} or "data transfer rate" in normalized_label_text:
             parsed = _parse_data_rate_mbps(value)
             if parsed:
-                priority = 100 if normalized_label == "data_transfer_rate" else 65
+                priority = 100 if normalized_label == "data_transfer_rate" else 80 if normalized_label == "read_speed" else 75 if normalized_label == "write_speed" else 65
                 add("data_rate_mbps", value, parsed, unit="Mbit/s", source_label=label, priority=priority)
 
     ordered = [field_defs[field].field_name for field in field_defs]
@@ -1740,6 +1805,35 @@ def _parse_storage_type(value: str) -> str:
     if "sata" in lowered:
         return "SATA"
     return ""
+
+
+def _parse_channel_count(value: str) -> str:
+    compact = normalize_for_spec_match(value)
+    if not compact:
+        return ""
+    match = re.search(r"\b(\d{1,3})\s*(?:-\s*)?(?:ch|channels?|kenh)\b", compact, re.IGNORECASE)
+    if not match:
+        match = re.search(r"\b(\d{1,3})\b", compact)
+    if not match:
+        return ""
+    return _normalize_decimal(match.group(1))
+
+
+def _parse_raid_support(value: str) -> str:
+    compact = normalize_for_spec_match(value)
+    if not compact:
+        return ""
+    tokens = re.findall(r"\b\d{1,2}\b", compact)
+    if not tokens:
+        return ""
+    ordered: list[str] = []
+    seen: set[str] = set()
+    for token in tokens:
+        if token in seen:
+            continue
+        seen.add(token)
+        ordered.append(token)
+    return "/".join(ordered)
 
 
 def _parse_form_factor(value: str) -> str:

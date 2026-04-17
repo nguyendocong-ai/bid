@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 from dataclasses import asdict, dataclass
 
 from src.services.datasheet_relevance import normalize_for_spec_match
+
+STRUCTURED_SPECS_VERSION = 2
 
 # Những dòng này thuộc metadata vận hành hoặc mô tả chung, không phải spec thật.
 STRUCTURED_SPEC_SKIP_PREFIXES = (
@@ -329,6 +332,15 @@ def extract_structured_datasheet_specs(
     if not output:
         return _extract_energy_label_monitor_entries(text, max_items=effective_max_items)
     return output
+
+
+def build_structured_specs_content_hash(datasheet_content: str | None) -> str:
+    payload = {
+        "version": STRUCTURED_SPECS_VERSION,
+        "datasheet_content": str(datasheet_content or "").strip(),
+    }
+    encoded = json.dumps(payload, ensure_ascii=True, separators=(",", ":"), sort_keys=True)
+    return hashlib.sha256(encoded.encode("utf-8")).hexdigest()
 
 
 def serialize_structured_datasheet_specs(entries: list[StructuredDatasheetSpecEntry]) -> str:

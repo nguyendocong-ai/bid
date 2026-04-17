@@ -1033,10 +1033,6 @@
         if ((entry.source || "").trim()) {
           parts.push(`Nguon: ${escapeHtml(entry.source)}`);
         }
-        const scoreText = formatScore(entry.score);
-        if (scoreText) {
-          parts.push(`Diem: ${escapeHtml(scoreText)}`);
-        }
         const match = getMatchObject(entry);
         if (match) {
           const statusLabel = getMatchStatusLabel(match);
@@ -1046,6 +1042,12 @@
           if (Number.isFinite(Number(match.matched_constraints)) && Number.isFinite(Number(match.total_constraints))) {
             parts.push(`Khop: ${escapeHtml(String(Number(match.matched_constraints || 0)))} / ${escapeHtml(String(Number(match.total_constraints || 0)))}`);
           }
+        }
+        const scoreText = formatScore(entry.score);
+        if (scoreText) {
+          parts.push(`Diem: ${escapeHtml(scoreText)}`);
+        }
+        if (match) {
           const evidenceQualityText = formatScore(match.evidence_quality);
           if (evidenceQualityText) {
             parts.push(`Evidence: ${escapeHtml(evidenceQualityText)}`);
