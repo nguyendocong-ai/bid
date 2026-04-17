@@ -366,6 +366,8 @@ def is_vector_match_compatible(
             return False
         if camera_block_prefers_accessory_fn(block_context):
             return camera_candidate_is_accessory_fn(candidate_text)
+        if camera_candidate_is_accessory_fn(candidate_text):
+            return False
         requested_camera_subtypes = extract_camera_subtypes_fn(block_context)
         candidate_camera_subtypes = extract_camera_subtypes_fn(candidate_text)
         if requested_camera_subtypes and candidate_camera_subtypes and not requested_camera_subtypes.intersection(candidate_camera_subtypes):

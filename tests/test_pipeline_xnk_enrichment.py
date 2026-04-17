@@ -3288,6 +3288,24 @@ def test_pipeline_camera_accessory_block_accepts_junction_box_candidate() -> Non
     ) is True
 
 
+def test_pipeline_camera_type_rejects_security_camera_accessory_candidate() -> None:
+    candidate = ProductVectorMatch(
+        vector_key="cam-accessory-bad",
+        product_type="Camera",
+        supplier="Axis",
+        product_name="AXIS security camera accessory wall mount",
+        datasheet_url="https://example.com/camera-mount.pdf",
+        score=0.58,
+    )
+
+    assert TbmtPipeline._is_vector_match_compatible(
+        match=candidate,
+        block_label="Camera giam sat",
+        block_text="- Do phan giai: 4MP\n- Tam nhin ban dem: 50m",
+        product_type="Camera",
+    ) is False
+
+
 def test_pipeline_camera_accessory_type_rejects_full_camera_candidate() -> None:
     candidate = ProductVectorMatch(
         vector_key="cam-mount-bad",

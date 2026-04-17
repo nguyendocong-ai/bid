@@ -85,6 +85,8 @@ def score_camera_within_type(
         if device_hits:
             return -3
         return -2
+    if candidate_accessory:
+        return -2
     score = 0
     if device_hits:
         score += 2

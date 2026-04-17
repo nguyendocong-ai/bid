@@ -3373,6 +3373,15 @@ class TbmtPipeline:
     def _camera_candidate_is_accessory(candidate_text: str) -> bool:
         if not candidate_text:
             return False
+        if any(
+            token in candidate_text
+            for token in (
+                "camera accessory",
+                "security camera accessory",
+                "surveillance camera accessory",
+            )
+        ):
+            return True
         accessory_hits = sum(1 for token in _CAMERA_ACCESSORY_TERMS if token in candidate_text)
         if accessory_hits <= 0:
             return False

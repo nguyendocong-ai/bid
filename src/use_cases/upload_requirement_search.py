@@ -16,6 +16,7 @@ from src.services.datasheet_evidence import build_preferred_datasheet_spec_text
 from src.services.datasheet_metadata import resolve_datasheet_display_product_name
 from src.services.datasheet_normalized_specs import extract_normalized_datasheet_specs
 from src.services.datasheet_structured_specs import extract_structured_datasheet_specs
+from src.services.datasheet_url_utils import normalize_match_text
 from src.services.ollama_client import build_ollama_requirement_llm_parser
 from src.services.openrouter_client import build_openrouter_requirement_llm_parser
 from src.services.requirement_matcher import RequirementMatcher
@@ -467,6 +468,19 @@ class UploadRequirementSearchUseCase:
                 "score": round(float(match.score or 0.0), 6),
                 "match": evaluation_payload,
             }
+            if normalize_match_text(block.product_type) == "camera":
+                candidate_payload.update(
+                    self._build_camera_candidate_quality_metadata(
+                        candidate_product_type=match.product_type,
+                        product_name=display_product_name,
+                        datasheet_url=match.datasheet_url,
+                        datasheet_content=datasheet_content_map.get(normalized_url, ""),
+                        raw_text=datasheet_raw_text_map.get(normalized_url, ""),
+                        retrieval_spec_text=retrieval_spec_text,
+                        structured_specs=candidate_structured_specs,
+                        normalized_specs=candidate_normalized_specs,
+                    )
+                )
             ranked_candidates.append(candidate_payload)
 
         ranked_candidates.sort(
@@ -490,6 +504,8 @@ class UploadRequirementSearchUseCase:
             for item in ranked_candidates
             if self._is_document_like_datasheet_url(item.get("datasheet_url"))
         ]
+        if normalize_match_text(block.product_type) == "camera":
+            ranked_candidates = self._filter_camera_ranked_candidates(ranked_candidates)
         has_positive_constraint_alignment = any(
             max(0, int((item.get("match") or {}).get("matched_constraints") or 0)) > 0
             for item in ranked_candidates
@@ -771,6 +787,226 @@ class UploadRequirementSearchUseCase:
         candidate = candidate.split(":", 1)[0]
         candidate = re.sub(r"\s+", " ", candidate).strip().lower()
         return candidate
+
+    @staticmethod
+    def _build_camera_candidate_quality_metadata(
+        *,
+        candidate_product_type: str | None,
+        product_name: str | None,
+        datasheet_url: str | None,
+        datasheet_content: str | None,
+        raw_text: str | None,
+        retrieval_spec_text: str | None,
+        structured_specs: list[dict[str, str]] | None,
+        normalized_specs: list[dict[str, Any]] | None,
+    ) -> dict[str, Any]:
+        normalized_fields = {
+            str(item.get("field_name") or "").strip()
+            for item in (normalized_specs or [])
+            if isinstance(item, dict) and str(item.get("field_name") or "").strip()
+        }
+        structured_count = len([item for item in (structured_specs or []) if isinstance(item, dict)])
+        signal_text = normalize_match_text(
+            " ".join(
+                value
+                for value in (
+                    product_name or "",
+                    datasheet_url or "",
+                    datasheet_content or "",
+                    raw_text or "",
+                    retrieval_spec_text or "",
+                    UploadRequirementSearchUseCase._render_candidate_structured_specs(structured_specs),
+                )
+                if value
+            )
+        )
+        title_text = normalize_match_text(
+            " ".join(value for value in (candidate_product_type or "", product_name or "", datasheet_url or "") if value)
+        )
+        candidate_class = UploadRequirementSearchUseCase._classify_camera_candidate(
+            candidate_product_type=candidate_product_type,
+            title_text=title_text,
+            signal_text=signal_text,
+            structured_count=structured_count,
+            normalized_fields=normalized_fields,
+        )
+        return {
+            "_camera_candidate_class": candidate_class,
+            "_camera_structured_count": structured_count,
+            "_camera_normalized_count": len(normalized_fields),
+        }
+
+    @staticmethod
+    def _filter_camera_ranked_candidates(ranked_candidates: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        filtered = [
+            item
+            for item in ranked_candidates
+            if str(item.get("_camera_candidate_class") or "").strip() not in {"accessory", "non_camera"}
+        ]
+        if not filtered:
+            return []
+        has_rich_camera_candidate = any(
+            str(item.get("_camera_candidate_class") or "").strip() == "camera"
+            and int(item.get("_camera_normalized_count") or 0) > 0
+            for item in filtered
+        )
+        if has_rich_camera_candidate:
+            rich_only = [
+                item
+                for item in filtered
+                if str(item.get("_camera_candidate_class") or "").strip() != "thin_camera"
+            ]
+            if rich_only:
+                return rich_only
+        return filtered
+
+    @staticmethod
+    def _render_candidate_structured_specs(structured_specs: list[dict[str, str]] | None) -> str:
+        parts: list[str] = []
+        for item in structured_specs or []:
+            if not isinstance(item, dict):
+                continue
+            label = str(item.get("label") or "").strip()
+            value = str(item.get("value") or "").strip()
+            if label and value:
+                parts.append(f"{label}: {value}")
+            elif label:
+                parts.append(label)
+            elif value:
+                parts.append(value)
+        return "\n".join(parts)
+
+    @staticmethod
+    def _classify_camera_candidate(
+        *,
+        candidate_product_type: str | None,
+        title_text: str,
+        signal_text: str,
+        structured_count: int,
+        normalized_fields: set[str],
+    ) -> str:
+        normalized_type = normalize_match_text(candidate_product_type)
+        if normalized_type == "camera accessory" or UploadRequirementSearchUseCase._camera_title_looks_like_accessory(title_text):
+            return "accessory"
+        has_device_signal = UploadRequirementSearchUseCase._camera_text_has_device_signal(
+            signal_text=signal_text,
+            normalized_fields=normalized_fields,
+        )
+        if (
+            UploadRequirementSearchUseCase._camera_text_has_false_signal(signal_text)
+            and not has_device_signal
+            and not normalized_fields
+        ):
+            return "non_camera"
+        if not normalized_fields and structured_count <= 8:
+            return "thin_camera"
+        return "camera"
+
+    @staticmethod
+    def _camera_title_looks_like_accessory(title_text: str) -> bool:
+        if not title_text:
+            return False
+        return any(
+            token in title_text
+            for token in (
+                "camera accessory",
+                "security camera accessory",
+                "surveillance camera accessory",
+                "camera bracket",
+                "junction box",
+                "mounting box",
+                "back box",
+                "adapter plate",
+                "wall mount",
+                "ceiling mount",
+                "pole mount",
+                "camera mount",
+                "housing",
+                "enclosure",
+                "bracket",
+            )
+        )
+
+    @staticmethod
+    def _camera_text_has_device_signal(*, signal_text: str, normalized_fields: set[str]) -> bool:
+        if normalized_fields.intersection(
+            {
+                "sensor_format",
+                "resolution",
+                "min_illumination_lux",
+                "focal_length_mm",
+                "ir_range_m",
+                "frame_rate_fps",
+                "wdr_support",
+                "poe_support",
+                "protection_rating",
+                "video_compression",
+                "protocols",
+                "analytics",
+                "event_alarm",
+            }
+        ):
+            return True
+        if not signal_text:
+            return False
+        if any(
+            token in signal_text
+            for token in (
+                "ip camera",
+                "network camera",
+                "security camera",
+                "surveillance camera",
+                "image sensor",
+                "optical sensor size",
+                "fixed focal length",
+                "night vision",
+                "video compression",
+                "international protection",
+                "wdr",
+                "poe",
+            )
+        ):
+            return True
+        if re.search(r"\b\d+(?:[.,]\d+)?\s*mp\b", signal_text):
+            return True
+        return bool(re.search(r"\b\d{3,4}\s*x\s*\d{3,4}\b", signal_text))
+
+    @staticmethod
+    def _camera_text_has_false_signal(signal_text: str) -> bool:
+        if not signal_text:
+            return False
+        return any(
+            token in signal_text
+            for token in (
+                "thin client",
+                "desktop pc",
+                "mini pc",
+                "tower pc",
+                "all in one pc",
+                "all-in-one pc",
+                "workstation",
+                "laptop",
+                "notebook",
+                "tablet",
+                "smartphone",
+                "mobile phone",
+                "computer monitor",
+                "commercial display",
+                "interactive display",
+                "display diagonal",
+                "video management software",
+                "management software",
+                "licence",
+                "license",
+                "windows 11",
+                "windows 10",
+                "intel core",
+                "ryzen",
+                "rack server",
+                "poweredge",
+                "thinksystem",
+            )
+        )
 
     @staticmethod
     def _resolve_candidate_normalized_specs(

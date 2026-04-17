@@ -1337,6 +1337,184 @@ def test_upload_requirement_search_uses_wider_pool_for_camera_blocks() -> None:
     assert datasheets[0]["url"] == "https://example.com/camera.pdf"
 
 
+def test_upload_requirement_search_filters_camera_accessory_and_non_camera_candidates() -> None:
+    settings = SimpleNamespace(
+        max_attachment_size_bytes=1024 * 1024,
+        max_attachment_size_mb=1,
+        vector_retrieval_min_score=0.12,
+        vector_retrieval_top_k=5,
+    )
+
+    def fake_extract_text(*, filename: str, content: bytes) -> str:
+        return content.decode("utf-8")
+
+    raw_payload = json.dumps(
+        {
+            "props": {
+                "pageProps": {
+                    "data": {
+                        "featureGroups": [
+                            {
+                                "id": "95",
+                                "name": "Camera",
+                                "features": [
+                                    {"id": "1", "name": "Image sensor", "value": '1/2.9" CMOS'},
+                                    {"id": "2", "name": "Resolution", "value": "4 MP"},
+                                    {"id": "3", "name": "Fixed focal length", "value": "3.6 mm"},
+                                    {"id": "4", "name": "Night vision distance", "value": "50 m"},
+                                ],
+                            }
+                        ]
+                    }
+                }
+            }
+        },
+        ensure_ascii=True,
+        separators=(",", ":"),
+    )
+
+    def fake_search_fn(**kwargs) -> DatasheetRetrievalResult:
+        return DatasheetRetrievalResult(
+            technical_spec=kwargs["technical_spec"],
+            effective_technical_spec=kwargs["technical_spec"],
+            product_type=kwargs["product_type"],
+            requested_product_type=kwargs["product_type"],
+            supplier=kwargs["supplier"],
+            min_score=kwargs["min_score"],
+            top_k=kwargs["top_k"],
+            normalized_specs=list(kwargs["normalized_specs"]),
+            matches=[
+                ProductVectorMatch(
+                    vector_key="vec-camera-good",
+                    product_type="Camera",
+                    supplier="ACME",
+                    product_name="ACME Camera 4MP",
+                    datasheet_url="https://example.com/camera-good.pdf",
+                    score=0.92,
+                ),
+                ProductVectorMatch(
+                    vector_key="vec-camera-accessory",
+                    product_type="Camera",
+                    supplier="Axis",
+                    product_name="AXIS security camera accessory wall mount",
+                    datasheet_url="https://example.com/camera-mount.pdf",
+                    score=0.99,
+                ),
+                ProductVectorMatch(
+                    vector_key="vec-camera-false",
+                    product_type="Camera",
+                    supplier="HP",
+                    product_name="HP Mobile Thin Client mt46",
+                    datasheet_url="https://example.com/thin-client.pdf",
+                    score=0.98,
+                ),
+            ],
+            datasheet_content_map={
+                "https://example.com/camera-mount.pdf": "Security camera accessory wall mount for outdoor use",
+                "https://example.com/thin-client.pdf": "Mobile thin client with Windows 11 and Intel Core processor",
+            },
+            datasheet_raw_text_map={
+                "https://example.com/camera-good.pdf": raw_payload,
+            },
+            datasheet_structured_spec_map={
+                "https://example.com/camera-mount.pdf": [
+                    {"label": "Type", "value": "Camera accessory", "normalized_label": "type"},
+                ],
+                "https://example.com/thin-client.pdf": [
+                    {"label": "Operating system", "value": "Windows 11 IoT", "normalized_label": "operating_system"},
+                    {"label": "Processor family", "value": "Intel Core i5", "normalized_label": "processor_family"},
+                ],
+            },
+            datasheet_normalized_spec_map={},
+        )
+
+    use_case = UploadRequirementSearchUseCase(
+        settings=settings,
+        extract_text_fn=fake_extract_text,
+        search_fn=fake_search_fn,
+    )
+
+    result = use_case.execute(
+        filename="camera.pdf",
+        content=(
+            "1 Camera giam sat\n"
+            "- Do phan giai 4MP @1/2.9\" CMOS cam bien hinh anh\n"
+            "- Tieu cu: 3.6mm\n"
+            "- Tam nhin ban dem: 50m hong ngoai\n"
+        ).encode("utf-8"),
+        requested_product_type="Camera",
+        supplier="ACME",
+    )
+
+    datasheets = result.device_rows[0]["datasheets"]
+    assert [item["url"] for item in datasheets] == ["https://example.com/camera-good.pdf"]
+
+
+def test_upload_requirement_search_keeps_thin_camera_candidate_when_no_richer_option_exists() -> None:
+    settings = SimpleNamespace(
+        max_attachment_size_bytes=1024 * 1024,
+        max_attachment_size_mb=1,
+        vector_retrieval_min_score=0.12,
+        vector_retrieval_top_k=5,
+    )
+
+    def fake_extract_text(*, filename: str, content: bytes) -> str:
+        return content.decode("utf-8")
+
+    def fake_search_fn(**kwargs) -> DatasheetRetrievalResult:
+        return DatasheetRetrievalResult(
+            technical_spec=kwargs["technical_spec"],
+            effective_technical_spec=kwargs["technical_spec"],
+            product_type=kwargs["product_type"],
+            requested_product_type=kwargs["product_type"],
+            supplier=kwargs["supplier"],
+            min_score=kwargs["min_score"],
+            top_k=kwargs["top_k"],
+            normalized_specs=list(kwargs["normalized_specs"]),
+            matches=[
+                ProductVectorMatch(
+                    vector_key="vec-camera-thin",
+                    product_type="Camera",
+                    supplier="Netatmo",
+                    product_name="Netatmo NOC-S-W-UK security camera",
+                    datasheet_url="https://example.com/netatmo.pdf",
+                    score=0.77,
+                ),
+            ],
+            datasheet_content_map={
+                "https://example.com/netatmo.pdf": "Netatmo NOC-S-W-UK security camera",
+            },
+            datasheet_raw_text_map={},
+            datasheet_structured_spec_map={
+                "https://example.com/netatmo.pdf": [
+                    {"label": "Model", "value": "NOC-S-W-UK", "normalized_label": "model"},
+                ],
+            },
+            datasheet_normalized_spec_map={},
+        )
+
+    use_case = UploadRequirementSearchUseCase(
+        settings=settings,
+        extract_text_fn=fake_extract_text,
+        search_fn=fake_search_fn,
+    )
+
+    result = use_case.execute(
+        filename="camera.pdf",
+        content=(
+            "1 Camera giam sat\n"
+            "- Do phan giai 4MP @1/2.9\" CMOS cam bien hinh anh\n"
+            "- Tieu cu: 3.6mm\n"
+        ).encode("utf-8"),
+        requested_product_type="Camera",
+        supplier="Netatmo",
+    )
+
+    datasheets = result.device_rows[0]["datasheets"]
+    assert len(datasheets) == 1
+    assert datasheets[0]["url"] == "https://example.com/netatmo.pdf"
+
+
 def test_upload_requirement_search_sanitizes_fragment_like_product_names() -> None:
     settings = SimpleNamespace(
         max_attachment_size_bytes=1024 * 1024,
