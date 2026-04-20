@@ -366,6 +366,23 @@
       .spec-key {
         font-weight: 700;
       }
+      .spec-line {
+        display: block;
+        padding: 1px 0;
+      }
+      .spec-line + .spec-line {
+        margin-top: 4px;
+      }
+      .spec-line-match {
+        padding: 6px 8px;
+        border-radius: 10px;
+        border: 1px solid var(--accent-soft-border);
+        background: var(--accent-soft);
+        color: var(--accent-soft-ink);
+      }
+      .spec-line-match .spec-key {
+        color: inherit;
+      }
       .device-stack {
         display: flex;
         flex-direction: column;
@@ -815,10 +832,13 @@
         return null;
       }
 
-      function formatSpecLine(line) {
+      function formatSpecLine(line, options = {}) {
         const text = String(line || "");
         if (!text) {
           return "";
+        }
+        if (options.emphasizeKey === false) {
+          return escapeHtml(text);
         }
 
         let output = "";
@@ -838,11 +858,153 @@
         return output;
       }
 
-      function formatSpecHtml(spec) {
+      const SPEC_LABELED_LINE_PATTERN = /^(?:[-+•?]\s*)?(?<label>[^:\n]+):\s*(?<value>.+)$/u;
+      const POSITIVE_MATCH_STATUSES = new Set(["matched", "soft_matched"]);
+
+      function normalizeSpecMatchText(value) {
+        return String(value || "")
+          .normalize("NFD")
+          .replace(/[\u0300-\u036f]/g, "")
+          .replaceAll("đ", "d")
+          .replaceAll("Đ", "D")
+          .replaceAll("×", "x")
+          .replaceAll("_", " ")
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, " ")
+          .replace(/\s+/g, " ")
+          .trim();
+      }
+
+      function parseLabeledSpecLine(line) {
+        const match = SPEC_LABELED_LINE_PATTERN.exec(String(line || "").trim());
+        if (!match || !match.groups) {
+          return null;
+        }
+        return {
+          label: String(match.groups.label || "").trim(),
+          value: String(match.groups.value || "").trim(),
+        };
+      }
+
+      function collectNormalizedCandidates(values, { minLength = 1 } = {}) {
+        const output = [];
+        const seen = new Set();
+        values.forEach((value) => {
+          const normalized = normalizeSpecMatchText(value);
+          if (!normalized || normalized.length < minLength || seen.has(normalized)) {
+            return;
+          }
+          seen.add(normalized);
+          output.push(normalized);
+        });
+        return output;
+      }
+
+      function getPositiveMatchDetails(match) {
+        if (!match || !Array.isArray(match.details)) {
+          return [];
+        }
+        return match.details.filter(
+          (detail) => detail && typeof detail === "object" && POSITIVE_MATCH_STATUSES.has(String(detail.status || ""))
+        );
+      }
+
+      function getMatchDetailLabelCandidates(detail) {
+        return collectNormalizedCandidates(
+          [
+            String(detail?.actual_display_label || "").replaceAll("_", " "),
+            String(detail?.field || "").replaceAll("_", " "),
+            String(detail?.description || "").replaceAll("_", " "),
+          ],
+          { minLength: 2 }
+        );
+      }
+
+      function getMatchDetailValueCandidates(detail) {
+        const formattedValue = formatEvidenceValue(detail);
+        const actualNormalizedValue = detail?.actual_normalized_value;
+        const rawCandidates = [formattedValue, detail?.actual_value];
+        if (actualNormalizedValue !== null && actualNormalizedValue !== undefined && typeof actualNormalizedValue !== "boolean") {
+          rawCandidates.push(String(actualNormalizedValue));
+        }
+        return collectNormalizedCandidates(rawCandidates, { minLength: 2 }).filter(
+          (candidate) => !["true", "false", "yes", "no", "co", "khong", "na", "n a"].includes(candidate)
+        );
+      }
+
+      function doesSpecLineMatchDetail(line, detail) {
+        const parsedLine = parseLabeledSpecLine(line);
+        if (!parsedLine) {
+          return false;
+        }
+
+        const lineLabelKey = normalizeSpecMatchText(parsedLine.label);
+        const lineValueKey = normalizeSpecMatchText(parsedLine.value);
+        const lineTextKey = normalizeSpecMatchText(line);
+        const labelCandidates = getMatchDetailLabelCandidates(detail);
+        const valueCandidates = getMatchDetailValueCandidates(detail);
+
+        const hasLabelMatch = labelCandidates.some(
+          (candidate) =>
+            candidate === lineLabelKey ||
+            candidate.includes(lineLabelKey) ||
+            lineLabelKey.includes(candidate)
+        );
+        if (hasLabelMatch) {
+          if (!valueCandidates.length) {
+            return true;
+          }
+          return valueCandidates.some((candidate) => lineValueKey.includes(candidate) || lineTextKey.includes(candidate));
+        }
+
+        if (!lineValueKey) {
+          return false;
+        }
+        return valueCandidates.some(
+          (candidate) => candidate.length >= 3 && /[a-z]/.test(candidate) && lineValueKey.includes(candidate)
+        );
+      }
+
+      function getHighlightedSpecLineIndexes(spec, match) {
+        const details = getPositiveMatchDetails(match);
+        if (!details.length) {
+          return new Set();
+        }
+        const highlighted = new Set();
+        String(spec || "")
+          .split(/\r?\n/)
+          .forEach((line, index) => {
+            if (!String(line || "").trim()) {
+              return;
+            }
+            if (details.some((detail) => doesSpecLineMatchDetail(line, detail))) {
+              highlighted.add(index);
+            }
+          });
+        return highlighted;
+      }
+
+      function formatSpecHtml(spec, options = {}) {
+        if (!String(spec || "").trim()) {
+          return "";
+        }
+        const highlightedLineIndexes = options.highlightedLineIndexes instanceof Set ? options.highlightedLineIndexes : null;
+        const hasExplicitHighlights = highlightedLineIndexes && highlightedLineIndexes.size > 0;
         return String(spec || "")
           .split(/\r?\n/)
-          .map((line) => formatSpecLine(line))
-          .join("\n");
+          .map((line, index) => {
+            const classes = ["spec-line"];
+            const isHighlighted = Boolean(highlightedLineIndexes && highlightedLineIndexes.has(index));
+            if (isHighlighted) {
+              classes.push("spec-line-match");
+            }
+            const content =
+              formatSpecLine(line, {
+                emphasizeKey: !hasExplicitHighlights || isHighlighted,
+              }) || "&nbsp;";
+            return `<div class="${classes.join(" ")}">${content}</div>`;
+          })
+          .join("");
       }
 
       const SPEC_TOGGLE_MIN_LINES = 5;
@@ -882,8 +1044,9 @@
 
       function specCell(spec, options = {}) {
         const text = spec || "";
-        const { collapsible = false, summaryLabel = "Xem thông số kỹ thuật" } = options;
-        const specHtml = `<div class="spec">${formatSpecHtml(text)}</div>`;
+        const { collapsible = false, summaryLabel = "Xem thông số kỹ thuật", match = null } = options;
+        const highlightedLineIndexes = getHighlightedSpecLineIndexes(text, match);
+        const specHtml = `<div class="spec">${formatSpecHtml(text, { highlightedLineIndexes })}</div>`;
         if (!collapsible || !String(text).trim()) {
           return specHtml;
         }
@@ -1337,7 +1500,7 @@
           ${renderEntryMeta(entry, displayTitle)}
           ${
             specText
-              ? specCell(specText)
+              ? specCell(specText, { match: getMatchObject(entry) })
               : '<div class="datasheet-empty">Không tìm thấy thông số tương ứng với yêu cầu kỹ thuật</div>'
           }
         `;
@@ -1490,7 +1653,7 @@
                 return `
                   <div class="datasheet-entry">
                     <div class="datasheet-empty">${escapeHtml(title)}</div>
-                    ${specCell(specText)}
+                    ${specCell(specText, { match: getMatchObject(entry) })}
                   </div>
                 `;
               })

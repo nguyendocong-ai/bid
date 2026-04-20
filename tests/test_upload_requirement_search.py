@@ -1128,6 +1128,136 @@ def test_upload_requirement_search_recomputes_camera_specs_from_raw_text_when_st
     assert "IP67" in datasheets[0]["datasheet_spec_text"]
 
 
+def test_upload_requirement_search_dedupes_storage_overlay_fields_from_candidate_specs() -> None:
+    settings = SimpleNamespace(
+        max_attachment_size_bytes=1024 * 1024,
+        max_attachment_size_mb=1,
+        vector_retrieval_min_score=0.12,
+        vector_retrieval_top_k=5,
+    )
+
+    def fake_extract_text(*, filename: str, content: bytes) -> str:
+        return content.decode("utf-8")
+
+    def fake_search_fn(**kwargs) -> DatasheetRetrievalResult:
+        return DatasheetRetrievalResult(
+            technical_spec=kwargs["technical_spec"],
+            effective_technical_spec=kwargs["technical_spec"],
+            product_type=kwargs["product_type"],
+            requested_product_type=kwargs["product_type"],
+            supplier=kwargs["supplier"],
+            min_score=kwargs["min_score"],
+            top_k=kwargs["top_k"],
+            normalized_specs=list(kwargs["normalized_specs"]),
+            matches=[
+                ProductVectorMatch(
+                    vector_key="vec-storage-10tb",
+                    product_type="Storage device",
+                    supplier="ACME",
+                    product_name="ACME HDD 10TB",
+                    datasheet_url="https://example.com/storage-10tb.pdf",
+                    score=0.93,
+                ),
+            ],
+            datasheet_content_map={
+                "https://example.com/storage-10tb.pdf": "summary: storage preview only",
+            },
+            datasheet_raw_text_map={},
+            datasheet_structured_spec_map={
+                "https://example.com/storage-10tb.pdf": [
+                    {
+                        "label": "HDD capacity",
+                        "value": "10 TB",
+                        "normalized_label": "hdd_capacity",
+                    },
+                    {
+                        "label": "HDD speed",
+                        "value": "7200 RPM",
+                        "normalized_label": "hdd_speed",
+                    },
+                    {
+                        "label": "Storage drive buffer size",
+                        "value": "256 MB",
+                        "normalized_label": "storage_drive_buffer_size",
+                    },
+                    {
+                        "label": "HDD size",
+                        "value": '3.5"',
+                        "normalized_label": "hdd_size",
+                    },
+                    {
+                        "label": "Interface",
+                        "value": "Serial ATA",
+                        "normalized_label": "interface",
+                    },
+                    {
+                        "label": "HDD interface transfer rate",
+                        "value": "6 Gbit/s",
+                        "normalized_label": "hdd_interface_transfer_rate",
+                    },
+                ],
+            },
+            datasheet_normalized_spec_map={
+                "https://example.com/storage-10tb.pdf": [
+                    {
+                        "field_name": "storage_capacity_gb",
+                        "display_label": "Storage Capacity",
+                        "value": "10 TB",
+                        "normalized_value": "10240",
+                    },
+                    {
+                        "field_name": "interface_type",
+                        "display_label": "Interface",
+                        "value": "Serial ATA",
+                        "normalized_value": "SATA",
+                    },
+                    {
+                        "field_name": "drive_form_factor",
+                        "display_label": "Drive Form Factor",
+                        "value": '3.5"',
+                        "normalized_value": '3.5"',
+                    },
+                    {
+                        "field_name": "spindle_speed_rpm",
+                        "display_label": "Spindle Speed",
+                        "value": "7200 RPM",
+                        "normalized_value": "7200",
+                    },
+                ],
+            },
+        )
+
+    use_case = UploadRequirementSearchUseCase(
+        settings=settings,
+        extract_text_fn=fake_extract_text,
+        search_fn=fake_search_fn,
+    )
+
+    result = use_case.execute(
+        filename="storage.pdf",
+        content=(
+            "1 O cung luu tru\n"
+            "- Dung luong o cung: 10 TB\n"
+            "- Kich thuoc: 3.5\"\n"
+            "- Toc do quay: 7200 RPM\n"
+            "- Bo nho Cache: 256 MB\n"
+            "- Chuan giao tiep: SATA\n"
+        ).encode("utf-8"),
+        requested_product_type="Storage device",
+        supplier="ACME",
+    )
+
+    datasheet_text = result.device_rows[0]["datasheets"][0]["datasheet_spec_text"]
+    assert "- Dung luong o cung: 10 TB" in datasheet_text
+    assert '- Kich thuoc: 3.5"' in datasheet_text
+    assert "- Toc do quay: 7200 RPM" in datasheet_text
+    assert "- Bo nho Cache: 256 MB" in datasheet_text
+    assert "- Chuan giao tiep: transfer rate: 6 Gbit/s; Serial ATA" in datasheet_text
+    assert "Storage Capacity:" not in datasheet_text
+    assert "Drive Form Factor:" not in datasheet_text
+    assert "Spindle Speed:" not in datasheet_text
+
+
 def test_upload_requirement_search_prefers_explicit_video_recorder_channel_evidence_over_missing() -> None:
     settings = SimpleNamespace(
         max_attachment_size_bytes=1024 * 1024,

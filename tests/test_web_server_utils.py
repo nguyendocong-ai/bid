@@ -4531,6 +4531,294 @@ def test_build_device_rows_uses_normalized_specs_without_live_fetch() -> None:
     assert "- Resolution: 3840 x 2160" in datasheet["datasheet_spec_text"]
 
 
+def test_build_device_rows_attaches_requirement_match_for_system_rows() -> None:
+    handler = object.__new__(TbmtRequestHandler)
+    handler.server = SimpleNamespace(
+        live_datasheet_text_cache={},
+        settings=SimpleNamespace(
+            download_dir=None,
+            max_attachment_size_bytes=10 * 1024 * 1024,
+            timeout_ms=5000,
+            keep_downloaded_files=False,
+        ),
+        logger=SimpleNamespace(warning=lambda *args, **kwargs: None),
+    )
+
+    def _raise_if_called(_url: str) -> str:
+        raise AssertionError("live fetch should not be called when normalized specs already exist")
+
+    handler._fetch_live_datasheet_text = _raise_if_called
+
+    rows = handler._build_device_rows(
+        technical_spec_text="""
+        1 Man hinh giam sat
+        - Brightness: 500 nits.
+        - Resolution: 3840 x 2160.
+        """,
+        fallback_label="Monitor",
+        datasheet_groups=[
+            {
+                "index": 1,
+                "device_name": "Man hinh giam sat",
+                "urls": ["https://example.com/spec-a.pdf"],
+            }
+        ],
+        datasheet_content_map={
+            "https://example.com/spec-a.pdf": "summary: monitor preview only",
+        },
+        datasheet_normalized_spec_map={
+            "https://example.com/spec-a.pdf": [
+                {
+                    "field_name": "brightness_nits",
+                    "display_label": "Brightness",
+                    "display_value": "500 nits",
+                    "normalized_value": "500",
+                    "unit": "nits",
+                    "comparator": "numeric_min",
+                    "value_kind": "number",
+                    "source_label": "Brightness",
+                },
+                {
+                    "field_name": "resolution",
+                    "display_label": "Resolution",
+                    "display_value": "3840 x 2160",
+                    "normalized_value": "3840 x 2160",
+                    "comparator": "exact",
+                    "value_kind": "enum",
+                    "source_label": "Resolution",
+                },
+            ]
+        },
+    )
+
+    assert len(rows) == 1
+    datasheet = rows[0]["datasheets"][0]
+    assert datasheet["match"]["matched_constraints"] == 2
+    assert datasheet["match"]["mismatched_constraints"] == 0
+    assert datasheet["match"]["explicit_required_evidence_count"] == 2
+    assert {
+        detail["field"]
+        for detail in datasheet["match"]["details"]
+        if detail["status"] == "matched"
+    } == {"brightness_nits", "resolution"}
+
+
+def test_build_device_rows_dedupes_storage_overlay_fields_from_candidate_specs() -> None:
+    handler = object.__new__(TbmtRequestHandler)
+    handler.server = SimpleNamespace(
+        live_datasheet_text_cache={},
+        settings=SimpleNamespace(
+            download_dir=None,
+            max_attachment_size_bytes=10 * 1024 * 1024,
+            timeout_ms=5000,
+            keep_downloaded_files=False,
+        ),
+        logger=SimpleNamespace(warning=lambda *args, **kwargs: None),
+    )
+
+    def _raise_if_called(_url: str) -> str:
+        raise AssertionError("live fetch should not be called when candidate specs already exist")
+
+    handler._fetch_live_datasheet_text = _raise_if_called
+
+    rows = handler._build_device_rows(
+        technical_spec_text="""
+        1 O cung luu tru
+        - Dung luong o cung: 10 TB
+        - Kich thuoc: 3.5"
+        - Toc do quay: 7200 RPM
+        - Bo nho Cache: 256 MB
+        - Chuan giao tiep: SATA
+        """,
+        fallback_label="Storage device",
+        datasheet_groups=[
+            {
+                "index": 1,
+                "device_name": "O cung luu tru",
+                "urls": ["https://example.com/storage-10tb.pdf"],
+            }
+        ],
+        datasheet_content_map={
+            "https://example.com/storage-10tb.pdf": "summary: storage preview only",
+        },
+        datasheet_structured_spec_map={
+            "https://example.com/storage-10tb.pdf": [
+                {
+                    "label": "HDD capacity",
+                    "value": "10 TB",
+                    "normalized_label": "hdd_capacity",
+                },
+                {
+                    "label": "HDD speed",
+                    "value": "7200 RPM",
+                    "normalized_label": "hdd_speed",
+                },
+                {
+                    "label": "Storage drive buffer size",
+                    "value": "256 MB",
+                    "normalized_label": "storage_drive_buffer_size",
+                },
+                {
+                    "label": "HDD size",
+                    "value": '3.5"',
+                    "normalized_label": "hdd_size",
+                },
+                {
+                    "label": "Interface",
+                    "value": "Serial ATA",
+                    "normalized_label": "interface",
+                },
+                {
+                    "label": "HDD interface transfer rate",
+                    "value": "6 Gbit/s",
+                    "normalized_label": "hdd_interface_transfer_rate",
+                },
+            ]
+        },
+        datasheet_normalized_spec_map={
+            "https://example.com/storage-10tb.pdf": [
+                {
+                    "field_name": "storage_capacity_gb",
+                    "display_label": "Storage Capacity",
+                    "value": "10 TB",
+                    "normalized_value": "10240",
+                },
+                {
+                    "field_name": "interface_type",
+                    "display_label": "Interface",
+                    "value": "Serial ATA",
+                    "normalized_value": "SATA",
+                },
+                {
+                    "field_name": "drive_form_factor",
+                    "display_label": "Drive Form Factor",
+                    "value": '3.5"',
+                    "normalized_value": '3.5"',
+                },
+                {
+                    "field_name": "spindle_speed_rpm",
+                    "display_label": "Spindle Speed",
+                    "value": "7200 RPM",
+                    "normalized_value": "7200",
+                },
+            ]
+        },
+    )
+
+    assert len(rows) == 1
+    datasheet_text = rows[0]["datasheets"][0]["datasheet_spec_text"]
+    assert "- Dung luong o cung: 10 TB" in datasheet_text
+    assert '- Kich thuoc: 3.5"' in datasheet_text
+    assert "- Toc do quay: 7200 RPM" in datasheet_text
+    assert "- Bo nho Cache: 256 MB" in datasheet_text
+    assert "- Chuan giao tiep: transfer rate: 6 Gbit/s; Serial ATA" in datasheet_text
+    assert "Storage Capacity:" not in datasheet_text
+    assert "Drive Form Factor:" not in datasheet_text
+    assert "Spindle Speed:" not in datasheet_text
+
+
+def test_build_device_rows_uses_runtime_candidate_specs_when_stored_specs_are_stale() -> None:
+    handler = object.__new__(TbmtRequestHandler)
+    captured_calls: list[dict[str, object]] = []
+
+    raw_payload = json.dumps(
+        {
+            "props": {
+                "pageProps": {
+                    "data": {
+                        "featureGroups": [
+                            {
+                                "id": "95",
+                                "name": "Camera",
+                                "features": [
+                                    {"id": "1", "name": "Image sensor", "value": '1/2.9" CMOS'},
+                                    {"id": "2", "name": "Resolution", "value": "4 MP"},
+                                    {"id": "3", "name": "Fixed focal length", "value": "3.6 mm"},
+                                    {"id": "4", "name": "Night vision distance", "value": "50 m"},
+                                    {"id": "5", "name": "Power source type", "value": "DC, PoE"},
+                                    {"id": "6", "name": "International Protection (IP) code", "value": "IP67"},
+                                ],
+                            }
+                        ],
+                        "bulletPoints": [
+                            "PoE/12V DC: Two types of power supply not only give you more convenience",
+                            "IP67 Weatherproof: Reliable outdoor performance",
+                        ],
+                    }
+                }
+            }
+        },
+        ensure_ascii=True,
+        separators=(",", ":"),
+    )
+
+    def _fake_build_datasheet_spec_text(**kwargs) -> str:
+        captured_calls.append(
+            {
+                "structured_specs": list(kwargs.get("structured_specs") or []),
+                "normalized_specs": list(kwargs.get("normalized_specs") or []),
+            }
+        )
+        return "- Resolution: 4 MP"
+
+    handler._build_datasheet_spec_text = _fake_build_datasheet_spec_text
+    handler._is_datasheet_compatible_for_spec_row = lambda **kwargs: True
+
+    rows = handler._build_device_rows(
+        technical_spec_text="""
+        1 Camera giam sat
+        - Do phan giai: 4MP @1/2.9" CMOS cam bien hinh anh
+        - Tieu cu: 3.6mm
+        - Tam nhin ban dem: 50m hong ngoai
+        - 12VDC, PoE
+        - Kim loai, IP67
+        """,
+        fallback_label="Camera",
+        datasheet_groups=[
+            {
+                "index": 1,
+                "device_name": "Camera giam sat",
+                "urls": ["https://example.com/camera-stale.pdf"],
+            }
+        ],
+        datasheet_content_map={},
+        datasheet_raw_text_map={
+            "https://example.com/camera-stale.pdf": raw_payload,
+        },
+        datasheet_structured_spec_map={
+            "https://example.com/camera-stale.pdf": [
+                {
+                    "label": "PoE/12V DC",
+                    "value": "Two types of power supply not only give you more convenience",
+                    "normalized_label": "poe_12v_dc",
+                },
+                {
+                    "label": "IP67 Weatherproof",
+                    "value": "Reliable outdoor performance",
+                    "normalized_label": "ip67_weatherproof",
+                },
+            ]
+        },
+        datasheet_normalized_spec_map={},
+    )
+
+    assert len(rows) == 1
+    assert rows[0]["datasheets"][0]["datasheet_spec_text"] == "- Resolution: 4 MP"
+    assert len(captured_calls) == 1
+    structured_labels = {
+        item.get("label")
+        for item in captured_calls[0]["structured_specs"]
+        if isinstance(item, dict)
+    }
+    normalized_fields = {
+        item.get("field_name")
+        for item in captured_calls[0]["normalized_specs"]
+        if isinstance(item, dict)
+    }
+    assert {"Image sensor", "Fixed focal length", "Night vision distance", "Power source type"} <= structured_labels
+    assert {"sensor_format", "focal_length_mm", "ir_range_m", "poe_support", "protection_rating"} <= normalized_fields
+
+
 def test_build_device_rows_prefers_live_coc_icecat_html_when_stored_content_is_stale() -> None:
     handler = object.__new__(TbmtRequestHandler)
     handler.server = SimpleNamespace(
@@ -5106,3 +5394,129 @@ def test_parse_device_spec_rows_returns_empty_for_heading_only_text() -> None:
     )
 
     assert rows == []
+
+
+def test_search_datasheets_by_technical_spec_uses_candidate_normalized_specs_for_retrieval_text(monkeypatch) -> None:
+    from src.services.retrieval_service import DatasheetRetrievalResult
+
+    class _DummySessionContext:
+        def __enter__(self) -> object:
+            return object()
+
+        def __exit__(self, exc_type, exc, tb) -> bool:
+            return False
+
+    class _DummyRepository:
+        def __init__(self, session: object) -> None:
+            self.session = session
+
+    class _DummyVectorIndexer:
+        def __init__(self, dimensions: int) -> None:
+            self.dimensions = dimensions
+
+    class _FakeRetrievalService:
+        def __init__(self, *, settings: object, repository: object, vector_indexer: object) -> None:
+            self.settings = settings
+            self.repository = repository
+            self.vector_indexer = vector_indexer
+
+        def search_datasheets_by_technical_spec(
+            self,
+            *,
+            technical_spec: str,
+            product_type: str | None,
+            supplier: str | None,
+            min_score: float,
+            top_k: int,
+        ) -> DatasheetRetrievalResult:
+            return DatasheetRetrievalResult(
+                technical_spec=technical_spec,
+                effective_technical_spec=technical_spec,
+                product_type=product_type,
+                requested_product_type=product_type,
+                supplier=supplier,
+                min_score=min_score,
+                top_k=top_k,
+                normalized_specs=[
+                    {
+                        "field_name": "query_storage_capacity_gb",
+                        "display_label": "Storage Capacity",
+                        "value": "12 TB",
+                    }
+                ],
+                matches=[
+                    SimpleNamespace(
+                        vector_key="vec-storage-10tb",
+                        product_type="Storage device",
+                        supplier="ACME",
+                        product_name="ACME HDD 10TB",
+                        datasheet_url="https://example.com/storage-10tb.pdf",
+                        score=0.93,
+                    )
+                ],
+                datasheet_content_map={},
+                datasheet_raw_text_map={},
+                datasheet_structured_spec_map={},
+                datasheet_normalized_spec_map={
+                    "https://example.com/storage-10tb.pdf": [
+                        {
+                            "field_name": "storage_capacity_gb",
+                            "display_label": "Storage Capacity",
+                            "value": "10 TB",
+                        },
+                        {
+                            "field_name": "interface_type",
+                            "display_label": "Interface",
+                            "value": "Serial ATA",
+                        },
+                    ]
+                },
+            )
+
+    import src.ai.vector_index as vector_index_module
+    import src.db.repository as repository_module
+    import src.services.retrieval_service as retrieval_service_module
+
+    monkeypatch.setattr(vector_index_module, "SimpleVectorIndexer", _DummyVectorIndexer)
+    monkeypatch.setattr(repository_module, "TbmtHardwareRepository", _DummyRepository)
+    monkeypatch.setattr(retrieval_service_module, "DatasheetRetrievalService", _FakeRetrievalService)
+
+    handler = object.__new__(TbmtRequestHandler)
+    handler.server = SimpleNamespace(
+        settings=SimpleNamespace(vector_embedding_dimensions=1536),
+        session_factory=lambda: _DummySessionContext(),
+    )
+    handler._prefetch_live_datasheet_contents = lambda **kwargs: dict(kwargs["datasheet_content_map"])
+    handler._resolve_datasheet_content = lambda **kwargs: ""
+
+    captured_normalized_specs: list[list[dict[str, str]]] = []
+
+    def _fake_build_datasheet_spec_text(**kwargs) -> str:
+        captured_normalized_specs.append(list(kwargs.get("normalized_specs") or []))
+        return "deduped storage specs"
+
+    handler._build_datasheet_spec_text = _fake_build_datasheet_spec_text
+
+    result = handler._search_datasheets_by_technical_spec(
+        technical_spec="- Dung luong o cung: 10 TB",
+        product_type="Storage device",
+        supplier="ACME",
+        min_score=0.1,
+        top_k=3,
+    )
+
+    assert result["items"][0]["retrieval_spec_text"] == "deduped storage specs"
+    assert captured_normalized_specs == [
+        [
+            {
+                "field_name": "storage_capacity_gb",
+                "display_label": "Storage Capacity",
+                "value": "10 TB",
+            },
+            {
+                "field_name": "interface_type",
+                "display_label": "Interface",
+                "value": "Serial ATA",
+            },
+        ]
+    ]

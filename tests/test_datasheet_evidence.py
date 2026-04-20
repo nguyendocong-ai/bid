@@ -183,6 +183,32 @@ def test_build_preferred_datasheet_spec_text_strips_icecat_json_noise_from_suppo
     assert "20480 kbps" not in datasheet_spec_text
 
 
+def test_build_preferred_datasheet_spec_text_recomputes_flattened_icecat_camera_specs_from_raw_text() -> None:
+    datasheet_spec_text = build_preferred_datasheet_spec_text(
+        technical_spec_text="""
+        Camera giám sát
+        - Chuẩn nén:
+        - Chống ngược sáng:
+        - Hồng ngoại (IR):
+        - Chức năng thu âm:
+        """,
+        datasheet_raw_text="""
+        Width: 60 mm Publication date: 27-MAR-2026. Prints or copies of Information are only valid on the printed Publication date Video Total megapixels * 4 MP Video formats supported H.264 Video compression formats H.264
+        IR Performance Type * IP security camera Placement supported * Indoor Connectivity technology * Wireless Wide Dynamic Range (WDR) ✔ Virtual assistant Amazon Alexa & Google Assistant Day/night mode ✔ Design; 3.6 mm
+        3.6 mm Night vision Night vision * ✔ Night vision distance 10 m LED type IR Video Digital Wide Dynamic Range (DWDR) ✔ Audio Built-in speaker(s) ✔ Built-in microphone ✔ Network Wi-Fi * ✔ Wi-Fi standards 802.11b, 802.11g, Wi-Fi 4 (802.11n)
+        """,
+    )
+
+    assert "- Chuẩn nén: Video compression formats H.264; Video formats supported: H.264" in datasheet_spec_text
+    assert "- Chống ngược sáng: Wide Dynamic Range (WDR)" in datasheet_spec_text
+    assert "- Hồng ngoại (IR): 10 m" in datasheet_spec_text
+    assert "- Chức năng thu âm: Built-in microphone: Yes" in datasheet_spec_text
+    assert "Publication date" not in datasheet_spec_text
+    assert "Prints or copies of Information" not in datasheet_spec_text
+    assert "Amazon Alexa" not in datasheet_spec_text
+    assert "Wi-Fi standards" not in datasheet_spec_text
+
+
 def test_dedupe_datasheet_spec_labels_dedupes_storage_device_overlay_fields() -> None:
     deduped = dedupe_datasheet_spec_labels(
         """

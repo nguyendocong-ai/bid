@@ -9,7 +9,7 @@ from dataclasses import asdict, dataclass
 
 from src.services.datasheet_relevance import normalize_for_spec_match
 
-STRUCTURED_SPECS_VERSION = 2
+STRUCTURED_SPECS_VERSION = 3
 
 # Những dòng này thuộc metadata vận hành hoặc mô tả chung, không phải spec thật.
 STRUCTURED_SPEC_SKIP_PREFIXES = (
@@ -187,6 +187,21 @@ KNOWN_FLATTENED_SPEC_LABELS = (
     "White Light Filter",
     "LED Indicator",
     "Alarm Output",
+    "Total megapixels",
+    "Video formats supported",
+    "Video compression formats",
+    "Wide Dynamic Range (WDR)",
+    "Digital Wide Dynamic Range (DWDR)",
+    "Virtual assistant",
+    "Day/night mode",
+    "Night vision distance",
+    "LED type",
+    "Built-in speaker(s)",
+    "Built-in microphone",
+    "Wi-Fi standards",
+    "Placement supported",
+    "Connectivity technology",
+    "Fixed focal length",
     "Image sensor",
     "Lens",
     "Minimum illumination",
@@ -216,10 +231,30 @@ KNOWN_FLATTENED_SPEC_LABELS = (
     "Model",
     "Available Model",
 )
+KNOWN_FLATTENED_SECTION_LABELS = (
+    "IR Performance",
+    "Night vision",
+    "Video",
+    "Audio",
+    "Network",
+    "Design",
+)
+KNOWN_FLATTENED_SECTION_LABEL_KEYS = {
+    normalize_for_spec_match(label).replace("/", " ").strip()
+    for label in KNOWN_FLATTENED_SECTION_LABELS
+    if normalize_for_spec_match(label)
+}
 KNOWN_FLATTENED_SPEC_LABEL_PATTERN = re.compile(
     r"(?<![A-Za-z0-9])(?P<label>"
-    + "|".join(re.escape(label) for label in sorted(KNOWN_FLATTENED_SPEC_LABELS, key=len, reverse=True))
-    + r")(?:\s*:)?\s+",
+    + "|".join(
+        re.escape(label)
+        for label in sorted(
+            (*KNOWN_FLATTENED_SPEC_LABELS, *KNOWN_FLATTENED_SECTION_LABELS),
+            key=len,
+            reverse=True,
+        )
+    )
+    + r")(?:\s*[:*]\s*|\s+)",
     re.IGNORECASE,
 )
 # Một số label chỉ là metadata của hệ thống nên cần loại bỏ khi parse.
@@ -320,15 +355,16 @@ def extract_structured_datasheet_specs(
             output.append(entry)
             if len(output) >= effective_max_items:
                 return output
-    flattened_entries = _extract_known_flattened_entries(text, max_items=effective_max_items)
-    for entry in flattened_entries:
-        key = (entry.normalized_label, entry.value.lower())
-        if key in seen:
-            continue
-        seen.add(key)
-        output.append(entry)
-        if len(output) >= effective_max_items:
-            return output
+    if len(output) <= 2:
+        flattened_entries = _extract_known_flattened_entries(text, max_items=effective_max_items)
+        for entry in flattened_entries:
+            key = (entry.normalized_label, entry.value.lower())
+            if key in seen:
+                continue
+            seen.add(key)
+            output.append(entry)
+            if len(output) >= effective_max_items:
+                return output
     if not output:
         return _extract_energy_label_monitor_entries(text, max_items=effective_max_items)
     return output
@@ -667,7 +703,10 @@ def _extract_known_flattened_entries(
             continue
         body_start = match.end()
         body_end = matches[index + 1].start() if index + 1 < len(matches) else len(compact)
-        value = compact[body_start:body_end].strip(" \t,;:-")
+        normalized_label = _normalize_label(label)
+        if normalized_label in KNOWN_FLATTENED_SECTION_LABEL_KEYS:
+            continue
+        value = _strip_flattened_section_label_noise(compact[body_start:body_end].strip(" \t,;:-"))
         if not value:
             continue
         entry = _parse_structured_spec_entry(f"{label}: {value}")
@@ -681,6 +720,30 @@ def _extract_known_flattened_entries(
         if len(output) >= max(1, int(max_items)):
             return output
     return output
+
+
+def _strip_flattened_section_label_noise(value: str) -> str:
+    cleaned = re.sub(r"\s+", " ", str(value or "").strip()).strip(" \t,;:-")
+    if not cleaned:
+        return ""
+
+    previous = None
+    while cleaned and cleaned != previous:
+        previous = cleaned
+        for section_label in KNOWN_FLATTENED_SECTION_LABELS:
+            cleaned = re.sub(
+                rf"^\s*{re.escape(section_label)}\s*[:;,-]?\s*",
+                "",
+                cleaned,
+                flags=re.IGNORECASE,
+            ).strip(" \t,;:-")
+            cleaned = re.sub(
+                rf"\s+{re.escape(section_label)}\s*$",
+                "",
+                cleaned,
+                flags=re.IGNORECASE,
+            ).strip(" \t,;:-")
+    return cleaned
 
 
 def _extract_energy_label_monitor_entries(

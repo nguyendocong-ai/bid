@@ -15,7 +15,7 @@ from src.services.datasheet_normalized_specs import (
 )
 from src.services.datasheet_relevance import normalize_for_spec_match, strip_trailing_table_header_noise
 
-TBMT_NORMALIZED_SPECS_VERSION = 1
+TBMT_NORMALIZED_SPECS_VERSION = 2
 
 # Các pattern bên dưới giúp bóc nhanh thông số quan trọng từ technical_spec_text.
 
@@ -38,6 +38,10 @@ _STORAGE_INTERFACE_PATTERN = re.compile(
 _CAMERA_MP_PATTERN = re.compile(r"\b\d{1,2}\s*(?:mp|megapixel(?:s)?)\b", re.IGNORECASE)
 _CAMERA_SENSOR_PATTERN = re.compile(r'\b\d+\s*/\s*\d+(?:[.,]\d+)?\s*(?:inch|in|["”″])?\b', re.IGNORECASE)
 _CAMERA_DISTANCE_PATTERN = re.compile(r"\b\d+(?:[.,]\d+)?\s*m\b", re.IGNORECASE)
+_CAMERA_FPS_PATTERN = re.compile(
+    r"(?:@\s*)?(?P<value>\d+(?:[.,]\d+)?(?:\s*/\s*\d+(?:[.,]\d+)?)?)\s*fps\b",
+    re.IGNORECASE,
+)
 _CAMERA_PROTECTION_PATTERN = re.compile(r"\b(?:IP\d{2,3}|IK\d{2})\b", re.IGNORECASE)
 _TRUE_TOUCH_TERMS = ("touch", "touchscreen", "cam ung", "cảm ứng", "multi-touch", "multi touch")
 _FALSE_TOUCH_TERMS = ("khong cam ung", "không cảm ứng", "non-touch", "non touch")
@@ -376,6 +380,7 @@ def _add_synthetic_camera_specs(
     has_resolution = any(label in {"resolution", "max_resolution"} for label in existing_normalized_labels)
     has_sensor = any(label in {"image_sensor", "sensor", "optical_sensor_size", "sensor_size", "sensor_type"} for label in existing_normalized_labels)
     has_ir_range = any(label in {"ir_range", "detect_distance", "night_vision_distance"} for label in existing_normalized_labels)
+    has_frame_rate = any(label in {"frame_rate"} or "fps" in label for label in existing_normalized_labels)
     has_poe = any(label in {"poe_standard", "power_source_type", "networking_standards"} for label in existing_normalized_labels)
     has_protection = any(label == "protection_rating" for label in existing_normalized_labels)
 
@@ -391,8 +396,10 @@ def _add_synthetic_camera_specs(
             "do phan giai" in normalized_line
             or "resolution" in normalized_line
         ) and (_CAMERA_MP_PATTERN.search(line) or _RESOLUTION_PATTERN.search(line)):
-            add("Resolution", line)
-            has_resolution = True
+            resolution_value = _extract_camera_resolution_value(line)
+            if resolution_value:
+                add("Resolution", resolution_value)
+                has_resolution = True
 
         if not has_sensor and (
             "cam bien" in normalized_line
@@ -401,8 +408,20 @@ def _add_synthetic_camera_specs(
             or "cmos" in normalized_line
             or "ccd" in normalized_line
         ) and (_CAMERA_SENSOR_PATTERN.search(line) or "cmos" in normalized_line or "ccd" in normalized_line):
-            add("Image sensor", line)
-            has_sensor = True
+            sensor_value = _extract_camera_sensor_value(line)
+            if sensor_value:
+                add("Image sensor", sensor_value)
+                has_sensor = True
+
+        if not has_frame_rate and (
+            "fps" in normalized_line
+            or "toc do khung hinh" in normalized_line
+            or "frame rate" in normalized_line
+        ):
+            frame_rate_value = _extract_camera_frame_rate_value(line)
+            if frame_rate_value:
+                add("Frame rate", frame_rate_value)
+                has_frame_rate = True
 
         if not has_ir_range and (
             "tam nhin ban dem" in normalized_line
@@ -420,18 +439,23 @@ def _add_synthetic_camera_specs(
             add("Protection", line)
             has_protection = True
 
-        if has_resolution and has_sensor and has_ir_range and has_poe and has_protection:
+        if has_resolution and has_sensor and has_ir_range and has_frame_rate and has_poe and has_protection:
             break
 
     if not has_resolution:
-        if resolution_value := _extract_first_pattern(combined_context, _CAMERA_MP_PATTERN):
+        if resolution_value := _extract_camera_resolution_value(combined_context):
             add("Resolution", resolution_value)
 
     if not has_sensor and (
         _CAMERA_SENSOR_PATTERN.search(combined_context)
         or any(token in normalize_for_spec_match(combined_context) for token in ("cmos", "ccd"))
     ):
-        add("Image sensor", combined_context)
+        if sensor_value := _extract_camera_sensor_value(combined_context):
+            add("Image sensor", sensor_value)
+
+    if not has_frame_rate:
+        if frame_rate_value := _extract_camera_frame_rate_value(combined_context):
+            add("Frame rate", frame_rate_value)
 
     if not has_ir_range:
         lowered = normalize_for_spec_match(combined_context)
@@ -443,6 +467,32 @@ def _add_synthetic_camera_specs(
 
     if not has_protection and _CAMERA_PROTECTION_PATTERN.search(combined_context):
         add("Protection", " ".join(match.group(0) for match in _CAMERA_PROTECTION_PATTERN.finditer(combined_context)))
+
+
+def _extract_camera_resolution_value(source_text: str) -> str:
+    megapixel_value = _extract_first_pattern(source_text, _CAMERA_MP_PATTERN)
+    if megapixel_value:
+        return megapixel_value
+    return _extract_first_pattern(source_text, _RESOLUTION_PATTERN)
+
+
+def _extract_camera_sensor_value(source_text: str) -> str:
+    sensor_ratio = _extract_first_pattern(source_text, _CAMERA_SENSOR_PATTERN)
+    if sensor_ratio:
+        return sensor_ratio.replace("”", '"').replace("″", '"')
+    normalized = normalize_for_spec_match(source_text)
+    for token in ("progressive scan cmos", "back illuminated cmos", "cmos", "ccd", "exmor", "mos"):
+        if token in normalized:
+            return token.upper() if token in {"cmos", "ccd", "mos"} else token.title()
+    return ""
+
+
+def _extract_camera_frame_rate_value(source_text: str) -> str:
+    match = _CAMERA_FPS_PATTERN.search(source_text or "")
+    if not match:
+        return ""
+    value = re.sub(r"\s+", " ", str(match.group("value") or "").strip())
+    return f"{value} fps" if value else ""
 
 
 def _extract_storage_capacity_value(source_text: str) -> str:

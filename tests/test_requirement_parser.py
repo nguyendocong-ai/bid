@@ -121,6 +121,30 @@ def test_technical_requirement_parser_builds_multiple_camera_constraints_from_un
     assert should_have["protection_rating"].weight == 0.45
 
 
+def test_technical_requirement_parser_extracts_frame_rate_from_compound_camera_sensor_line() -> None:
+    parser = TechnicalRequirementParser()
+
+    result = parser.parse_text(
+        request_id="req-camera-compound",
+        raw_text="""
+        1 Camera giám sát
+        - Cảm biến: 1/2.9" 4MP PS CMOS, 4 MP (2688 x 1520) @25/30 fps
+        """,
+        requested_product_type="Camera",
+        source_file=RequirementSourceFile(name="camera-compound.pdf", type="application/pdf"),
+    )
+
+    assert len(result.blocks) == 1
+    block = result.blocks[0]
+    must_have = {item.field: item for item in block.schema.must_have}
+    should_have = {item.field: item for item in block.schema.should_have}
+
+    assert must_have["resolution"].value == "4 MP"
+    assert must_have["sensor_format"].value == '1/2.9"'
+    assert should_have["frame_rate_fps"].value == 30
+    assert should_have["frame_rate_fps"].weight == 0.3
+
+
 def test_technical_requirement_parser_uses_requested_product_type_for_generic_blocks() -> None:
     parser = TechnicalRequirementParser()
 

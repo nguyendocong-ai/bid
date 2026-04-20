@@ -204,6 +204,26 @@ def test_extract_structured_datasheet_specs_reads_flattened_lg_ops_fields() -> N
         assert expected in normalized_labels
 
 
+def test_extract_structured_datasheet_specs_reads_flattened_icecat_camera_fields_without_pipe_table() -> None:
+    entries = extract_structured_datasheet_specs(
+        """
+        Width: 60 mm Publication date: 27-MAR-2026. Prints or copies of Information are only valid on the printed Publication date Video Total megapixels * 4 MP Video formats supported H.264 Video compression formats H.264
+        IR Performance Type * IP security camera Placement supported * Indoor Connectivity technology * Wireless Wide Dynamic Range (WDR) ✔ Virtual assistant Amazon Alexa & Google Assistant Day/night mode ✔ Design; 3.6 mm
+        3.6 mm Night vision Night vision * ✔ Night vision distance 10 m LED type IR Video Digital Wide Dynamic Range (DWDR) ✔ Audio Built-in speaker(s) ✔ Built-in microphone ✔ Network Wi-Fi * ✔ Wi-Fi standards 802.11b, 802.11g, Wi-Fi 4 (802.11n)
+        """
+    )
+
+    payload = {entry.normalized_label: entry.value for entry in entries}
+    assert payload["video_compression_formats"] == "H.264"
+    assert payload["video_formats_supported"] == "H.264"
+    assert payload["night_vision_distance"] == "10 m"
+    assert payload["built_in_microphone"] == "Yes"
+    assert (
+        payload.get("digital_wide_dynamic_range_dwdr") == "Yes"
+        or payload.get("wide_dynamic_range_wdr") == "Yes"
+    )
+
+
 def test_extract_structured_datasheet_specs_reads_monitor_energy_label_summary() -> None:
     entries = extract_structured_datasheet_specs(
         "33 kWh/1000h 45 kWh/1000h 3840 px 2160px 80 cm 32″ HP, Inc. HP 732pk (HSD-0124-A)"

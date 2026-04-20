@@ -115,6 +115,22 @@ def test_extract_normalized_tbmt_specs_camera_maps_unlabeled_core_lines() -> Non
     assert fields["protection_rating"].normalized_value == "IP67"
 
 
+def test_extract_normalized_tbmt_specs_camera_splits_compound_sensor_line() -> None:
+    entries = extract_normalized_tbmt_specs(
+        technical_spec_text=(
+            "Camera giám sát\n"
+            '- Cảm biến: 1/2.9" 4MP PS CMOS, 4 MP (2688 x 1520) @25/30 fps\n'
+        ),
+        product_type="Camera",
+        device_label="Camera giám sát",
+    )
+
+    fields = {entry.field_name: entry for entry in entries}
+    assert fields["sensor_format"].normalized_value == '1/2.9"'
+    assert fields["resolution"].normalized_value == "4 MP"
+    assert fields["frame_rate_fps"].normalized_value == "30"
+
+
 def test_build_tbmt_structured_specs_strips_trailing_table_header_noise() -> None:
     structured_specs = build_tbmt_structured_specs(
         technical_spec_text=(

@@ -960,6 +960,15 @@ EVENT_ALARM_FALSE_POSITIVE_LABELS = {
     "alarm input",
     "alarm output",
 }
+VIDEO_COMPRESSION_FALSE_POSITIVE_LABELS = {
+    "date",
+    "width",
+    "height",
+    "depth",
+    "package width",
+    "package height",
+    "package depth",
+}
 EVENT_ALARM_CANONICAL_PATTERNS: tuple[tuple[str, str], ...] = (
     (r"\bcamera offline\b|\bvideo loss\b", "Camera offline"),
     (r"\bstorage error\b|\bdisk error\b|\bhdd error\b", "Storage error"),
@@ -2560,6 +2569,8 @@ def _compact_chunk_for_display(field_key: str, chunk: str) -> str:
                 seen_standards.add(normalized_standard)
                 deduped.append(re.sub(r"\s+", " ", standard).strip())
             return "; ".join(deduped)
+    if field_key == "wdr" and normalize_for_spec_match(body) == "yes":
+        return label.strip()
     if field_key in {"poe_standard", "power"} and normalize_for_spec_match(body) == "yes":
         return ""
     if field_key == "switch_features" and normalize_for_spec_match(body) == "yes":
@@ -2696,7 +2707,12 @@ def _clean_selected_chunk(field_key: str, chunk: str) -> str:
     cleaned = re.sub(r"\s+", " ", cleaned or "").strip()
     cleaned = _sanitize_inline_json_value_noise(cleaned).strip().rstrip(" .")
     if field_key == "video_compression":
+        cleaned = re.sub(r"^Video Compression\s*;\s*", "", cleaned, flags=re.IGNORECASE)
         cleaned = _strip_video_compression_bitrate_noise(cleaned).strip().rstrip(" .")
+        if normalize_for_spec_match(cleaned) in {"video compression", "video compression formats"}:
+            return ""
+        if re.match(r"^Video Compression(?::)?\s+Main stream:", cleaned, re.IGNORECASE) and not cleaned.endswith(","):
+            cleaned = f"{cleaned},"
     if not cleaned:
         return ""
     normalized_cleaned = normalize_for_spec_match(cleaned)
@@ -2758,7 +2774,12 @@ def _clean_selected_chunk(field_key: str, chunk: str) -> str:
     if (
         field_key == "video_compression"
         and (
+            chunk_label in VIDEO_COMPRESSION_FALSE_POSITIVE_LABELS
+            or
             _is_codec_bitrate_segment(cleaned)
+            or
+            "publication date" in normalized_cleaned
+            or "prints or copies of information" in normalized_cleaned
             or
             ("fps" in normalized_cleaned and not re.search(r"\bh\.?265\+?|h\.?264\+?|mjpeg\b", normalized_cleaned))
             or "region of interest" in normalized_cleaned

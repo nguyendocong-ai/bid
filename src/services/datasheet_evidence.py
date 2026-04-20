@@ -133,10 +133,15 @@ def build_preferred_datasheet_spec_text(
     normalized_specs: Any = None,
 ) -> str:
     """Chọn phiên bản spec tốt nhất theo thứ tự: relevance extraction -> summary fallback."""
+    effective_structured_specs = _ensure_runtime_structured_specs(
+        structured_specs=structured_specs,
+        datasheet_raw_text=datasheet_raw_text,
+        datasheet_content=datasheet_content,
+    )
     evidence_sources = _collect_evidence_sources(
         datasheet_content=datasheet_content,
         datasheet_raw_text=datasheet_raw_text,
-        structured_specs=structured_specs,
+        structured_specs=effective_structured_specs,
         normalized_specs=normalized_specs,
     )
     if not evidence_sources:
@@ -145,7 +150,7 @@ def build_preferred_datasheet_spec_text(
     normalized_technical_spec = (technical_spec_text or "").strip()
     if normalized_technical_spec:
         primary_sources = _collect_primary_evidence_sources(
-            structured_specs=structured_specs,
+            structured_specs=effective_structured_specs,
             normalized_specs=normalized_specs,
         )
         primary_extracted = _extract_datasheet_spec_lines(
@@ -154,7 +159,7 @@ def build_preferred_datasheet_spec_text(
             combined_evidence=build_datasheet_relevance_corpus(
                 datasheet_content="",
                 datasheet_raw_text="",
-                structured_specs=structured_specs,
+                structured_specs=effective_structured_specs,
                 normalized_specs=normalized_specs,
                 max_total_chars=16000,
                 max_raw_chars=12000,
@@ -176,7 +181,7 @@ def build_preferred_datasheet_spec_text(
             combined_evidence=build_datasheet_relevance_corpus(
                 datasheet_content=datasheet_content,
                 datasheet_raw_text=datasheet_raw_text,
-                structured_specs=structured_specs,
+                structured_specs=effective_structured_specs,
                 normalized_specs=normalized_specs,
                 max_total_chars=16000,
                 max_raw_chars=12000,
@@ -198,6 +203,72 @@ def build_preferred_datasheet_spec_text(
                 value=summary,
             )
     return ""
+
+
+def build_candidate_datasheet_spec_text(
+    *,
+    technical_spec_text: str,
+    datasheet_content: str = "",
+    datasheet_raw_text: str = "",
+    structured_specs: list[dict[str, str]] | None = None,
+    normalized_specs: Any = None,
+    requirement_schema: Any = None,
+) -> str:
+    value = build_preferred_datasheet_spec_text(
+        technical_spec_text=technical_spec_text,
+        datasheet_content=datasheet_content,
+        datasheet_raw_text=datasheet_raw_text,
+        structured_specs=structured_specs,
+        normalized_specs=normalized_specs,
+    )
+    if requirement_schema is None:
+        return value
+    return _append_missing_constraint_spec_lines(
+        spec_text=value,
+        schema=requirement_schema,
+        candidate_normalized_specs=normalized_specs,
+    )
+
+
+def _ensure_runtime_structured_specs(
+    *,
+    structured_specs: list[dict[str, str]] | None,
+    datasheet_raw_text: str,
+    datasheet_content: str,
+) -> list[dict[str, str]] | None:
+    existing = [dict(item) for item in (structured_specs or []) if isinstance(item, dict)]
+    if existing:
+        return existing
+
+    source_text = str(datasheet_raw_text or "").strip()
+    if not source_text or _looks_like_catalog_preview_text(source_text):
+        return existing
+
+    from src.services.datasheet_structured_specs import extract_structured_datasheet_specs
+
+    recomputed = [entry.to_dict() for entry in extract_structured_datasheet_specs(source_text)]
+    return recomputed or existing
+
+
+def _looks_like_catalog_preview_text(value: str) -> bool:
+    normalized = str(value or "").strip().lower()
+    if not normalized:
+        return False
+    preview_prefixes = (
+        "ma_tbmt:",
+        "device_index:",
+        "device_label:",
+        "product_type:",
+        "supplier:",
+        "product_name:",
+        "datasheet_url:",
+        "summary:",
+        "icecat product:",
+        "brand:",
+        "category:",
+        "source:",
+    )
+    return any(prefix in normalized for prefix in preview_prefixes)
 
 
 def build_datasheet_relevance_corpus(
@@ -373,6 +444,59 @@ def _extend_unique_extracted_lines(output: list[str], seen: set[str], extracted:
             continue
         seen.add(signature)
         output.append(line)
+
+
+def _append_missing_constraint_spec_lines(
+    *,
+    spec_text: str,
+    schema: Any,
+    candidate_normalized_specs: Any,
+) -> str:
+    lines = [line.rstrip() for line in str(spec_text or "").splitlines() if str(line or "").strip()]
+    normalized_existing = {_normalize_constraint_label_for_display(line) for line in lines}
+    by_field: dict[str, dict[str, Any]] = {}
+    for item in candidate_normalized_specs or []:
+        if not isinstance(item, dict):
+            continue
+        field_name = str(item.get("field_name") or "").strip()
+        if field_name and field_name not in by_field:
+            by_field[field_name] = item
+
+    for constraint in (
+        *(getattr(schema, "must_have", ()) or ()),
+        *(getattr(schema, "should_have", ()) or ()),
+    ):
+        field_name = str(getattr(constraint, "field", "") or "").strip()
+        if not field_name:
+            continue
+        candidate = by_field.get(field_name)
+        if candidate is None:
+            continue
+        display_label = str(candidate.get("display_label") or getattr(constraint, "description", "") or field_name).strip()
+        display_value = str(
+            candidate.get("display_value")
+            or candidate.get("value")
+            or candidate.get("normalized_value")
+            or ""
+        ).strip()
+        if not display_label or not display_value:
+            continue
+        normalized_label = _normalize_constraint_label_for_display(display_label)
+        if normalized_label in normalized_existing:
+            continue
+        lines.append(f"- {display_label}: {display_value}")
+        normalized_existing.add(normalized_label)
+    return dedupe_datasheet_spec_labels("\n".join(lines).strip())
+
+
+def _normalize_constraint_label_for_display(value: str) -> str:
+    candidate = str(value or "").strip()
+    if not candidate:
+        return ""
+    candidate = re.sub(r"^\s*[-+•●◦▪‣*]+\s*", "", candidate)
+    candidate = candidate.split(":", 1)[0]
+    candidate = re.sub(r"\s+", " ", candidate).strip().lower()
+    return candidate
 
 
 def _finalize_datasheet_spec_text(*, technical_spec_text: str, value: str) -> str:
