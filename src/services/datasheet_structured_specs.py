@@ -9,7 +9,7 @@ from dataclasses import asdict, dataclass
 
 from src.services.datasheet_relevance import normalize_for_spec_match
 
-STRUCTURED_SPECS_VERSION = 3
+STRUCTURED_SPECS_VERSION = 7
 
 # Những dòng này thuộc metadata vận hành hoặc mô tả chung, không phải spec thật.
 STRUCTURED_SPEC_SKIP_PREFIXES = (
@@ -199,6 +199,17 @@ KNOWN_FLATTENED_SPEC_LABELS = (
     "Built-in speaker(s)",
     "Built-in microphone",
     "Wi-Fi standards",
+    "Switch type",
+    "Switch layer",
+    "Ethernet ports quantity",
+    "Basic switching RJ-45 Ethernet ports quantity",
+    "SFP module slots quantity",
+    "SFP+ module slots quantity",
+    "Installed SFP modules quantity",
+    "Installed SFP+ modules quantity",
+    "MAC address table",
+    "Switching capacity",
+    "Backplane bandwidth",
     "Placement supported",
     "Connectivity technology",
     "Fixed focal length",
@@ -277,6 +288,7 @@ STRUCTURED_SPEC_SKIP_LABELS = {
 }
 ICECAT_NEXT_DATA_MIN_ITEMS = 128
 ICECAT_PDF_MIN_ITEMS = 128
+NETWORK_SWITCH_MIN_ITEMS = 128
 ICECAT_PDF_SECTION_LABELS = {
     "performance",
     "design",
@@ -337,6 +349,8 @@ def extract_structured_datasheet_specs(
     if icecat_pdf_entries:
         return icecat_pdf_entries
 
+    switch_like_text = _looks_like_network_switch_text(text)
+
     for raw_line in text.splitlines():
         cleaned_line = _strip_content_prefixes(raw_line)
         if not cleaned_line:
@@ -354,10 +368,22 @@ def extract_structured_datasheet_specs(
             seen.add(key)
             output.append(entry)
             if len(output) >= effective_max_items:
+                if switch_like_text and not _has_network_switch_core_entries(output):
+                    break
                 return output
-    if len(output) <= 2:
+    if len(output) <= 8:
         flattened_entries = _extract_known_flattened_entries(text, max_items=effective_max_items)
         for entry in flattened_entries:
+            key = (entry.normalized_label, entry.value.lower())
+            if key in seen:
+                continue
+            seen.add(key)
+            output.append(entry)
+            if len(output) >= effective_max_items:
+                return output
+    if not _has_network_switch_core_entries(output):
+        sparse_network_switch_entries = _extract_sparse_network_switch_entries(text, max_items=effective_max_items)
+        for entry in sparse_network_switch_entries:
             key = (entry.normalized_label, entry.value.lower())
             if key in seen:
                 continue
@@ -370,9 +396,64 @@ def extract_structured_datasheet_specs(
     return output
 
 
-def build_structured_specs_content_hash(datasheet_content: str | None) -> str:
+def coerce_structured_datasheet_spec_entries(
+    items,
+    *,
+    max_items: int = 32,
+) -> list[StructuredDatasheetSpecEntry]:
+    effective_max_items = max(1, int(max_items or 32))
+    output: list[StructuredDatasheetSpecEntry] = []
+    seen: set[tuple[str, str]] = set()
+    for item in items or []:
+        if not isinstance(item, dict):
+            continue
+        label = str(item.get("label") or "").strip()
+        value = str(item.get("value") or "").strip()
+        if not label or not value:
+            continue
+        entry = _parse_structured_spec_entry(f"{label}: {value}")
+        if entry is None:
+            continue
+        key = (entry.normalized_label, entry.value.lower())
+        if key in seen:
+            continue
+        seen.add(key)
+        output.append(entry)
+        if len(output) >= effective_max_items:
+            break
+    return output
+
+
+def merge_structured_datasheet_spec_entries(
+    primary_entries,
+    secondary_entries,
+    *,
+    max_items: int = 32,
+) -> list[StructuredDatasheetSpecEntry]:
+    effective_max_items = max(1, int(max_items or 32))
+    output: list[StructuredDatasheetSpecEntry] = []
+    seen: set[tuple[str, str]] = set()
+    for entry in tuple(primary_entries or ()) + tuple(secondary_entries or ()):
+        if not isinstance(entry, StructuredDatasheetSpecEntry):
+            continue
+        key = (entry.normalized_label, entry.value.lower())
+        if key in seen:
+            continue
+        seen.add(key)
+        output.append(entry)
+        if len(output) >= effective_max_items:
+            break
+    return output
+
+
+def build_structured_specs_content_hash(
+    datasheet_content: str | None,
+    *,
+    extraction_profile: str = "rule",
+) -> str:
     payload = {
         "version": STRUCTURED_SPECS_VERSION,
+        "extraction_profile": str(extraction_profile or "rule").strip() or "rule",
         "datasheet_content": str(datasheet_content or "").strip(),
     }
     encoded = json.dumps(payload, ensure_ascii=True, separators=(",", ":"), sort_keys=True)
@@ -519,6 +600,8 @@ def _resolve_structured_spec_max_items(datasheet_content: str, *, max_items: int
     resolved = max(1, int(max_items))
     if _looks_like_icecat_pdf_text(datasheet_content):
         return max(resolved, ICECAT_PDF_MIN_ITEMS)
+    if _looks_like_network_switch_text(datasheet_content):
+        return max(resolved, NETWORK_SWITCH_MIN_ITEMS)
     return resolved
 
 
@@ -529,6 +612,11 @@ def _looks_like_icecat_pdf_text(datasheet_content: str) -> bool:
     if "catalog object cloud" in lowered or "disclaimer. the information published here" in lowered:
         return True
     return " | " in datasheet_content
+
+
+def _looks_like_network_switch_text(datasheet_content: str) -> bool:
+    lowered = (datasheet_content or "").lower()
+    return bool(re.search(r"\b(?:network|ethernet)\s+switch(?:es)?\b", lowered)) or "line of switches" in lowered
 
 
 def _extract_icecat_pdf_pipe_table_entries(
@@ -744,6 +832,124 @@ def _strip_flattened_section_label_noise(value: str) -> str:
                 flags=re.IGNORECASE,
             ).strip(" \t,;:-")
     return cleaned
+
+
+def _extract_sparse_network_switch_entries(
+    datasheet_content: str,
+    *,
+    max_items: int,
+) -> list[StructuredDatasheetSpecEntry]:
+    compact = re.sub(r"\s+", " ", (datasheet_content or "").strip())
+    if not compact:
+        return []
+    lowered = compact.lower()
+    if not re.search(r"\b(?:ethernet\s+)?switch(?:es)?\b", lowered) and "line of switches" not in lowered:
+        return []
+
+    output: list[StructuredDatasheetSpecEntry] = []
+    seen: set[tuple[str, str]] = set()
+
+    def append_entry(label: str, value: str) -> None:
+        entry = _parse_structured_spec_entry(f"{label}: {value}")
+        if entry is None:
+            return
+        key = (entry.normalized_label, entry.value.lower())
+        if key in seen:
+            return
+        seen.add(key)
+        output.append(entry)
+
+    switch_layer = _infer_sparse_switch_layer(compact)
+    if switch_layer:
+        append_entry("Switch layer", switch_layer)
+    port_count = _infer_sparse_switch_port_count(compact)
+    if port_count:
+        append_entry("Ethernet ports quantity", port_count)
+    switching_capacity = _infer_sparse_switching_capacity(compact)
+    if switching_capacity:
+        append_entry("Switching capacity", switching_capacity)
+    return output[: max(1, int(max_items))]
+
+
+def _infer_sparse_switch_layer(value: str) -> str:
+    compact = re.sub(r"\s+", " ", value or "").strip()
+    lowered = compact.lower()
+    if "l2/l3" in lowered or (re.search(r"\bl2\b", lowered) and re.search(r"\bl3\b", lowered)) or ("layer 2" in lowered and "layer 3" in lowered):
+        return "L2/L3"
+    if "l2+" in lowered or "layer 2+" in lowered:
+        return "L2+"
+    if "layer 3" in lowered or re.search(r"\bl3\b", lowered):
+        return "L3"
+    if "unmanaged" in lowered:
+        return "Unmanaged"
+    if "managed" in lowered:
+        return "Managed"
+    return ""
+
+
+def _infer_sparse_switch_port_count(value: str) -> str:
+    compact = re.sub(r"\s+", " ", value or "").strip()
+
+    quantity_match = re.search(
+        r"(?:basic switching rj-45 ethernet ports quantity|ethernet ports quantity|sfp\+? module slots quantity)[^0-9]{0,12}(\d{1,3})",
+        compact,
+        re.IGNORECASE,
+    )
+    if quantity_match:
+        return quantity_match.group(1)
+
+    port_title_match = re.search(r"\b(\d{1,3})\s*(?:-| )?port\b[^.]{0,80}\bswitch\b", compact, re.IGNORECASE)
+    if port_title_match:
+        return port_title_match.group(1)
+
+    copper_counts = [
+        int(match.group(1))
+        for match in re.finditer(
+            r"\b(\d{1,3})\s*[x×]\s*(?:10/100/1000(?:base-t|mbps)?|10/100(?:base-t|mbps)?|gigabit ethernet|gigabit|rj45|poe\+\+|poe\+|poe)\b",
+            compact,
+            re.IGNORECASE,
+        )
+    ]
+    if copper_counts:
+        total = sum(copper_counts)
+        if 1 <= total <= 256:
+            return str(total)
+
+    module_match = re.search(r"\b(?:xem\d?[- ])?(\d{1,3})xs\b", compact, re.IGNORECASE)
+    if module_match:
+        return module_match.group(1)
+    return ""
+
+
+def _infer_sparse_switching_capacity(value: str) -> str:
+    compact = re.sub(r"\s+", " ", value or "").strip()
+    match = re.search(
+        r"(?:switching capacity|switch capacity|backplane bandwidth)[^0-9]{0,12}(\d+(?:[.,]\d+)?)\s*(Tbit/s|Tbps|Gbit/s|Gbps|Mbit/s|Mbps)",
+        compact,
+        re.IGNORECASE,
+    )
+    if not match:
+        return ""
+    numeric = match.group(1).replace(",", ".")
+    unit = match.group(2)
+    return f"{numeric} {unit}"
+
+
+def _has_network_switch_core_entries(entries: list[StructuredDatasheetSpecEntry]) -> bool:
+    return any(
+        entry.normalized_label
+        in {
+            "switch_type",
+            "switch_layer",
+            "ethernet_ports_quantity",
+            "basic_switching_rj_45_ethernet_ports_quantity",
+            "sfp_module_slots_quantity",
+            "mac_address_table",
+            "switching_capacity",
+            "backplane_bandwidth",
+        }
+        for entry in entries
+    )
 
 
 def _extract_energy_label_monitor_entries(

@@ -944,6 +944,13 @@ class TbmtDeviceMatcher:
             spec_inferred=inferred,
         ):
             return "Computer"
+        if self._should_prefer_computer_over_storage(
+            label=label,
+            text=text,
+            label_inferred=label_inferred,
+            spec_inferred=inferred,
+        ):
+            return "Computer"
 
         if label_inferred:
             return label_inferred
@@ -1009,6 +1016,45 @@ class TbmtDeviceMatcher:
             token in normalized for token in COMPUTER_PROCESSING_LABEL_TERMS
         )
         return has_anchor
+
+    @staticmethod
+    def _should_prefer_computer_over_storage(
+        *,
+        label: str,
+        text: str,
+        label_inferred: str | None,
+        spec_inferred: str | None,
+    ) -> bool:
+        if label_inferred != "Storage device" and spec_inferred != "Storage device":
+            return False
+
+        normalized = TbmtDeviceMatcher._normalize_text(" ".join(value for value in (label, text) if value))
+        if not normalized:
+            return False
+
+        has_cpu_signal = any(token in normalized for token in COMPUTER_CPU_SIGNAL_TERMS)
+        has_os_signal = any(token in normalized for token in COMPUTER_OS_SIGNAL_TERMS)
+        has_gpu_signal = any(token in normalized for token in COMPUTER_GPU_SIGNAL_TERMS)
+        has_memory_signal = any(token in normalized for token in COMPUTER_MEMORY_SIGNAL_TERMS)
+        has_storage_signal = any(token in normalized for token in COMPUTER_STORAGE_SIGNAL_TERMS)
+        signal_groups = sum(
+            (
+                has_cpu_signal,
+                has_os_signal,
+                has_gpu_signal,
+                has_memory_signal,
+                has_storage_signal,
+            )
+        )
+        if signal_groups < 3:
+            return False
+
+        has_anchor = any(token in normalized for token in COMPUTER_STRONG_ANCHOR_TERMS) or any(
+            token in normalized for token in COMPUTER_PROCESSING_LABEL_TERMS
+        )
+        if has_anchor:
+            return True
+        return has_cpu_signal and has_os_signal and (has_gpu_signal or has_memory_signal)
 
     @staticmethod
     def _split_inline_hierarchical_item_rows(lines: list[str]) -> list[str]:

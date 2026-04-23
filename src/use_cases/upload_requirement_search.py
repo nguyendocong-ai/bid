@@ -15,12 +15,18 @@ from src.files.structured_document import StructuredDocument
 from src.services.datasheet_candidate_specs import resolve_candidate_datasheet_context
 from src.services.datasheet_evidence import build_candidate_datasheet_spec_text
 from src.services.datasheet_metadata import resolve_datasheet_display_product_name
-from src.services.datasheet_url_utils import normalize_match_text
+from src.services.datasheet_url_utils import normalize_datasheet_url, normalize_match_text
 from src.services.ollama_client import build_ollama_requirement_llm_parser
 from src.services.openrouter_client import build_openrouter_requirement_llm_parser
 from src.services.requirement_matcher import RequirementMatcher
 from src.services.requirement_parser import ParsedRequirementBlock, RequirementParseResult, TechnicalRequirementParser
 from src.services.requirement_schema import RequirementSourceFile
+from src.services.retrieval_domain_context import (
+    cable_block_prefers_connector,
+    cable_block_prefers_electrical_cable,
+    cable_block_prefers_fiber_cable,
+    cable_block_prefers_networking_cable,
+)
 from src.services.retrieval_service import DatasheetRetrievalResult
 
 SUPPORTED_UPLOAD_SUFFIXES = {".pdf", ".doc", ".docx", ".xls", ".xlsx", ".zip"}
@@ -405,6 +411,7 @@ class UploadRequirementSearchUseCase:
         datasheet_raw_text_map = dict(retrieval_result.datasheet_raw_text_map)
         datasheet_structured_spec_map = dict(retrieval_result.datasheet_structured_spec_map)
         datasheet_normalized_spec_map = dict(retrieval_result.datasheet_normalized_spec_map)
+        normalized_block_product_type = normalize_match_text(block.product_type)
 
         datasheet_urls = [
             item.datasheet_url
@@ -466,9 +473,22 @@ class UploadRequirementSearchUseCase:
                 "score": round(float(match.score or 0.0), 6),
                 "match": evaluation_payload,
             }
-            if normalize_match_text(block.product_type) == "camera":
+            if normalized_block_product_type == "camera":
                 candidate_payload.update(
                     self._build_camera_candidate_quality_metadata(
+                        candidate_product_type=match.product_type,
+                        product_name=display_product_name,
+                        datasheet_url=match.datasheet_url,
+                        datasheet_content=candidate_context.preview_text,
+                        raw_text=candidate_context.raw_text,
+                        retrieval_spec_text=retrieval_spec_text,
+                        structured_specs=candidate_context.structured_specs,
+                        normalized_specs=candidate_context.normalized_specs,
+                    )
+                )
+            elif normalized_block_product_type == "cable":
+                candidate_payload.update(
+                    self._build_cable_candidate_quality_metadata(
                         candidate_product_type=match.product_type,
                         product_name=display_product_name,
                         datasheet_url=match.datasheet_url,
@@ -502,8 +522,14 @@ class UploadRequirementSearchUseCase:
             for item in ranked_candidates
             if self._is_document_like_datasheet_url(item.get("datasheet_url"))
         ]
-        if normalize_match_text(block.product_type) == "camera":
+        if normalized_block_product_type == "camera":
             ranked_candidates = self._filter_camera_ranked_candidates(ranked_candidates)
+        elif normalized_block_product_type == "cable":
+            ranked_candidates = self._filter_cable_ranked_candidates(
+                ranked_candidates,
+                block_label=block.label,
+                block_text=block.display_technical_spec_text or block.technical_spec_text,
+            )
         has_positive_constraint_alignment = any(
             max(0, int((item.get("match") or {}).get("matched_constraints") or 0)) > 0
             for item in ranked_candidates
@@ -585,9 +611,7 @@ class UploadRequirementSearchUseCase:
         from src.db.repository import TbmtHardwareRepository
         from src.services.retrieval_service import DatasheetRetrievalService
 
-        vector_indexer = SimpleVectorIndexer(
-            dimensions=int(getattr(self._settings, "vector_embedding_dimensions", 1536))
-        )
+        vector_indexer = SimpleVectorIndexer.from_settings(self._settings)
         with self._session_factory() as session:
             repository = TbmtHardwareRepository(session)
             retrieval_service = DatasheetRetrievalService(
@@ -724,10 +748,7 @@ class UploadRequirementSearchUseCase:
 
     @staticmethod
     def _normalize_datasheet_url(value: str | None) -> str:
-        candidate = str(value or "").strip()
-        if not candidate:
-            return ""
-        return candidate.rstrip("/").lower()
+        return normalize_datasheet_url(value)
 
     @staticmethod
     def _is_xnk_spec_url(value: str | None) -> bool:
@@ -806,6 +827,149 @@ class UploadRequirementSearchUseCase:
         return filtered
 
     @staticmethod
+    def _build_cable_candidate_quality_metadata(
+        *,
+        candidate_product_type: str | None,
+        product_name: str | None,
+        datasheet_url: str | None,
+        datasheet_content: str | None,
+        raw_text: str | None,
+        retrieval_spec_text: str | None,
+        structured_specs: list[dict[str, str]] | None,
+        normalized_specs: list[dict[str, Any]] | None,
+    ) -> dict[str, Any]:
+        normalized_fields = {
+            str(item.get("field_name") or "").strip()
+            for item in (normalized_specs or [])
+            if isinstance(item, dict) and str(item.get("field_name") or "").strip()
+        }
+        structured_count = len([item for item in (structured_specs or []) if isinstance(item, dict)])
+        signal_text = UploadRequirementSearchUseCase._build_cable_candidate_signal_text(
+            product_name=product_name,
+            datasheet_url=datasheet_url,
+            datasheet_content=datasheet_content,
+            raw_text=raw_text,
+            retrieval_spec_text=retrieval_spec_text,
+            structured_specs=structured_specs,
+        )
+        title_text = normalize_match_text(
+            " ".join(value for value in (candidate_product_type or "", product_name or "", datasheet_url or "") if value)
+        )
+        candidate_class = UploadRequirementSearchUseCase._classify_cable_candidate(
+            candidate_product_type=candidate_product_type,
+            title_text=title_text,
+            signal_text=signal_text,
+            structured_count=structured_count,
+            normalized_fields=normalized_fields,
+        )
+        return {
+            "_cable_candidate_class": candidate_class,
+            "_cable_structured_count": structured_count,
+            "_cable_normalized_count": len(normalized_fields),
+        }
+
+    @staticmethod
+    def _build_cable_candidate_signal_text(
+        *,
+        product_name: str | None,
+        datasheet_url: str | None,
+        datasheet_content: str | None,
+        raw_text: str | None,
+        retrieval_spec_text: str | None,
+        structured_specs: list[dict[str, str]] | None,
+    ) -> str:
+        parts = (
+            product_name or "",
+            datasheet_url or "",
+            UploadRequirementSearchUseCase._sanitize_cable_signal_source(datasheet_content),
+            UploadRequirementSearchUseCase._sanitize_cable_signal_source(retrieval_spec_text),
+            UploadRequirementSearchUseCase._sanitize_cable_signal_source(raw_text),
+            UploadRequirementSearchUseCase._render_candidate_structured_specs(structured_specs),
+        )
+        return normalize_match_text(" ".join(value for value in parts if value))
+
+    @staticmethod
+    def _sanitize_cable_signal_source(value: str | None) -> str:
+        text = str(value or "").strip()
+        if not text:
+            return ""
+        machine_markers = (
+            '{"props":{"pageprops"',
+            '"initialdata"',
+            '"__next_data__"',
+            '"next_public_',
+            '"pageprops"',
+            '"dictionary"',
+        )
+        lowered = text.lower()
+        for marker in machine_markers:
+            position = lowered.find(marker)
+            if position > 0:
+                text = text[:position].strip()
+                lowered = text.lower()
+                break
+        if text.count("{") >= 4 or text.count("}") >= 4:
+            brace_cutoff = text.find("{")
+            if brace_cutoff > 0:
+                text = text[:brace_cutoff].strip()
+        if len(text) > 2400:
+            text = text[:2400].strip()
+        return text
+
+    @staticmethod
+    def _filter_cable_ranked_candidates(
+        ranked_candidates: list[dict[str, Any]],
+        *,
+        block_label: str | None,
+        block_text: str | None,
+    ) -> list[dict[str, Any]]:
+        filtered = [
+            item
+            for item in ranked_candidates
+            if str(item.get("_cable_candidate_class") or "").strip() != "non_cable"
+        ]
+        if not filtered:
+            return []
+        requested_kind = UploadRequirementSearchUseCase._classify_requested_cable_kind(
+            block_label=block_label,
+            block_text=block_text,
+        )
+        if requested_kind != "generic":
+            requested_only = [
+                item
+                for item in filtered
+                if str(item.get("_cable_candidate_class") or "").strip() == requested_kind
+            ]
+            if requested_only:
+                filtered = requested_only
+            else:
+                fallback_classes = UploadRequirementSearchUseCase._fallback_cable_candidate_classes(requested_kind)
+                compatible_only = [
+                    item
+                    for item in filtered
+                    if str(item.get("_cable_candidate_class") or "").strip() in fallback_classes
+                ]
+                filtered = compatible_only
+        has_rich_real_cable_candidate = any(
+            str(item.get("_cable_candidate_class") or "").strip()
+            in {"connector", "network_cable", "electrical_cable", "fiber_cable", "generic_cable"}
+            and (
+                int(item.get("_cable_normalized_count") or 0) > 0
+                or int(item.get("_cable_structured_count") or 0) >= 6
+            )
+            for item in filtered
+        )
+        if has_rich_real_cable_candidate:
+            rich_only = [
+                item
+                for item in filtered
+                if str(item.get("_cable_candidate_class") or "").strip() != "thin_cable"
+            ]
+            if rich_only:
+                return rich_only
+        return filtered
+
+    @staticmethod
     def _render_candidate_structured_specs(structured_specs: list[dict[str, str]] | None) -> str:
         parts: list[str] = []
         for item in structured_specs or []:
@@ -846,6 +1010,467 @@ class UploadRequirementSearchUseCase:
         if not normalized_fields and structured_count <= 8:
             return "thin_camera"
         return "camera"
+
+    @staticmethod
+    def _classify_requested_cable_kind(*, block_label: str | None, block_text: str | None) -> str:
+        block_context = normalize_match_text(" ".join(value for value in (block_label or "", block_text or "") if value))
+        if UploadRequirementSearchUseCase._electrical_request_prefers_power_cord(block_context):
+            return "power_cord"
+        if cable_block_prefers_connector(block_context):
+            return "connector"
+        if cable_block_prefers_fiber_cable(block_context):
+            return "fiber_cable"
+        if cable_block_prefers_electrical_cable(block_context):
+            if UploadRequirementSearchUseCase._electrical_request_prefers_installation_wire(block_context):
+                return "electrical_installation_cable"
+            return "electrical_cable"
+        if cable_block_prefers_networking_cable(block_context):
+            return "network_cable"
+        return "generic"
+
+    @staticmethod
+    def _fallback_cable_candidate_classes(requested_kind: str) -> tuple[str, ...]:
+        normalized_kind = str(requested_kind or "").strip()
+        if normalized_kind == "power_cord":
+            return ("power_cord", "electrical_cable", "generic_cable")
+        if normalized_kind == "electrical_installation_cable":
+            return ("electrical_installation_cable", "electrical_cable", "generic_cable")
+        if normalized_kind == "electrical_cable":
+            return ("electrical_cable", "generic_cable")
+        if normalized_kind == "fiber_cable":
+            return ("fiber_cable", "generic_cable")
+        if normalized_kind == "network_cable":
+            return ("network_cable", "generic_cable")
+        if normalized_kind == "connector":
+            return ("connector",)
+        return ()
+
+    @staticmethod
+    def _classify_cable_candidate(
+        *,
+        candidate_product_type: str | None,
+        title_text: str,
+        signal_text: str,
+        structured_count: int,
+        normalized_fields: set[str],
+    ) -> str:
+        normalized_type = normalize_match_text(candidate_product_type)
+        if UploadRequirementSearchUseCase._cable_title_looks_like_accessory(title_text):
+            return "non_cable"
+        if UploadRequirementSearchUseCase._cable_text_has_fiber_signal(signal_text):
+            return "fiber_cable"
+        if UploadRequirementSearchUseCase._cable_text_has_network_signal(
+            signal_text=signal_text,
+            normalized_fields=normalized_fields,
+        ):
+            return "network_cable"
+        if UploadRequirementSearchUseCase._cable_text_has_power_cord_signal(signal_text):
+            return "power_cord"
+        if UploadRequirementSearchUseCase._cable_text_has_installation_wire_signal(signal_text):
+            return "electrical_installation_cable"
+        if UploadRequirementSearchUseCase._cable_text_has_electrical_signal(signal_text):
+            return "electrical_cable"
+        if UploadRequirementSearchUseCase._cable_text_has_connector_signal(signal_text):
+            return "connector"
+        if UploadRequirementSearchUseCase._cable_text_has_false_signal(signal_text) or normalized_type in {
+            "computer accessory",
+            "network cabinet",
+            "monitor",
+            "camera",
+            "camera accessory",
+            "network switch",
+            "media converter",
+            "video converter",
+        }:
+            return "non_cable"
+        if UploadRequirementSearchUseCase._cable_signal_has_any(
+            signal_text,
+            ("coaxial cable", "coax cable", "coaxial", "rg59", "rg6", "75 ohm"),
+        ):
+            return "generic_cable"
+        if not normalized_fields and structured_count <= 6:
+            return "thin_cable"
+        return "generic_cable"
+
+    @staticmethod
+    def _electrical_request_prefers_power_cord(block_context: str) -> bool:
+        if not block_context:
+            return False
+        return UploadRequirementSearchUseCase._cable_signal_has_any(
+            block_context,
+            (
+                "day nguon",
+                "cap nguon",
+                "power cord",
+                "powercord",
+                "iec60320",
+                "c13",
+                "c14",
+                "c15",
+                "c19",
+                "c20",
+            ),
+        )
+
+    @staticmethod
+    def _electrical_request_prefers_installation_wire(block_context: str) -> bool:
+        if not block_context:
+            return False
+        return UploadRequirementSearchUseCase._cable_signal_has_any(
+            block_context,
+            (
+                "300/500v",
+                "450/750v",
+                "600/1000v",
+                "ruot dong",
+                "cach dien pvc",
+                "vo ngoai pvc",
+                "day dan",
+                "loi dan",
+                "tiet dien",
+                "mat cat",
+                "tcvn 6610",
+                "iec 60227",
+                "iec 60228",
+                "mm2",
+                "cv",
+                "cvv",
+                "cxv",
+            ),
+        )
+
+    @staticmethod
+    def _cable_title_looks_like_accessory(title_text: str) -> bool:
+        if not title_text:
+            return False
+        return UploadRequirementSearchUseCase._cable_signal_has_any(
+            title_text,
+            (
+                "cable tray",
+                "tray accessory",
+                "cable throughput",
+                "airtight cable throughput",
+                "cable management",
+                "cable management pole",
+                "cable lacing bar",
+                "lacing bar",
+                "rack accessory",
+                "adapter cable",
+                "travel charger",
+                "charger",
+                "docking station",
+                "dock",
+                "hub",
+            ),
+        )
+
+    @staticmethod
+    def _cable_signal_contains(signal_text: str, term: str) -> bool:
+        normalized_signal = str(signal_text or "").strip()
+        normalized_term = str(term or "").strip()
+        if not normalized_signal or not normalized_term:
+            return False
+        return bool(
+            re.search(
+                rf"(?<![a-z0-9]){re.escape(normalized_term)}(?![a-z0-9])",
+                normalized_signal,
+            )
+        )
+
+    @staticmethod
+    def _cable_signal_has_any(signal_text: str, terms: tuple[str, ...]) -> bool:
+        return any(UploadRequirementSearchUseCase._cable_signal_contains(signal_text, term) for term in terms)
+
+    @staticmethod
+    def _cable_signal_count_terms(signal_text: str, terms: tuple[str, ...]) -> int:
+        return sum(1 for term in terms if UploadRequirementSearchUseCase._cable_signal_contains(signal_text, term))
+
+    @staticmethod
+    def _cable_text_has_connector_signal(signal_text: str) -> bool:
+        if not signal_text:
+            return False
+        if UploadRequirementSearchUseCase._cable_signal_has_any(
+            signal_text,
+            (
+                "networking cable",
+                "network cable",
+                "ethernet cable",
+                "fiber optic cable",
+                "fibre optic cable",
+                "electrical cable",
+                "power cable",
+                "drop cable",
+                "patch cable",
+                "patch cord",
+            ),
+        ):
+            return False
+        return UploadRequirementSearchUseCase._cable_signal_has_any(
+            signal_text,
+            (
+                "keystone",
+                "modular plug",
+                "module plug",
+                "ethernet jack",
+                "network connector",
+                "rj45 connector",
+                "dau mang",
+                "hat mang",
+                "nhan mang",
+                "8p8c",
+                "8p/8c",
+            ),
+        )
+
+    @staticmethod
+    def _cable_text_has_network_signal(*, signal_text: str, normalized_fields: set[str]) -> bool:
+        if not signal_text:
+            return False
+        if UploadRequirementSearchUseCase._cable_signal_has_any(
+            signal_text,
+            ("usb-c", "usb c", "hdmi", "displayport", "power cord", "charger"),
+        ):
+            return False
+        if normalized_fields.intersection({"cable_standard", "cable_shielding", "awg_wire_size"}):
+            return True
+        strong_hits = UploadRequirementSearchUseCase._cable_signal_count_terms(
+            signal_text,
+            (
+                "networking cable",
+                "network cable",
+                "ethernet cable",
+                "lan cable",
+                "structured cabling",
+                "cat5",
+                "cat5e",
+                "cat6",
+                "cat6a",
+            ),
+        )
+        support_hits = UploadRequirementSearchUseCase._cable_signal_count_terms(
+            signal_text,
+            (
+                "utp",
+                "ftp",
+                "stp",
+                "s/ftp",
+                "f/utp",
+                "u/utp",
+                "awg",
+                "twisted pair",
+                "4 pair",
+                "4 doi",
+                "solid copper",
+            ),
+        )
+        if strong_hits > 0:
+            return True
+        return support_hits >= 2 and UploadRequirementSearchUseCase._cable_signal_contains(signal_text, "cable")
+
+    @staticmethod
+    def _cable_text_has_electrical_signal(signal_text: str) -> bool:
+        if not signal_text:
+            return False
+        if UploadRequirementSearchUseCase._cable_signal_has_any(
+            signal_text,
+            ("power cord", "power plug", "c7 coupler", "c13 coupler", "c14 coupler", "usb-c", "hdmi"),
+        ):
+            return False
+        strong_hits = UploadRequirementSearchUseCase._cable_signal_count_terms(
+            signal_text,
+            (
+                "electrical cable",
+                "electrical wire",
+                "building wire",
+                "copper conductor",
+                "pvc insulated",
+                "pvc sheathed",
+                "300/500v",
+                "450/750v",
+                "600/1000v",
+                "iec 60227",
+                "iec 60228",
+                "tcvn 6610",
+            ),
+        )
+        support_hits = UploadRequirementSearchUseCase._cable_signal_count_terms(
+            signal_text,
+            ("wire", "cable", "conductor", "pvc", "sheath", "insulated", "voltage", "mm2"),
+        )
+        if strong_hits > 0:
+            return True
+        return support_hits >= 4 and UploadRequirementSearchUseCase._cable_signal_has_any(signal_text, ("wire", "cable"))
+
+    @staticmethod
+    def _cable_text_has_installation_wire_signal(signal_text: str) -> bool:
+        if not signal_text:
+            return False
+        if UploadRequirementSearchUseCase._cable_text_has_power_cord_signal(signal_text):
+            return False
+        strong_hits = UploadRequirementSearchUseCase._cable_signal_count_terms(
+            signal_text,
+            (
+                "cv",
+                "cvv",
+                "cxv",
+                "building wire",
+                "electrical wire",
+                "pvc insulated cable",
+                "pvc sheathed cable",
+                "copper conductor",
+                "copper wire",
+                "300/500v",
+                "450/750v",
+                "600/1000v",
+                "iec 60227",
+                "iec 60228",
+                "tcvn 6610",
+            ),
+        )
+        support_hits = UploadRequirementSearchUseCase._cable_signal_count_terms(
+            signal_text,
+            (
+                "wire",
+                "cable",
+                "conductor",
+                "pvc",
+                "sheath",
+                "insulated",
+                "voltage",
+                "mm2",
+                "ruot dong",
+                "cach dien pvc",
+                "vo ngoai pvc",
+            ),
+        )
+        if strong_hits > 0:
+            return True
+        return support_hits >= 4 and UploadRequirementSearchUseCase._cable_signal_has_any(signal_text, ("wire", "cable"))
+
+    @staticmethod
+    def _cable_text_has_power_cord_signal(signal_text: str) -> bool:
+        if not signal_text:
+            return False
+        if UploadRequirementSearchUseCase._cable_signal_has_any(
+            signal_text,
+            (
+                "powercord",
+                "power cord",
+                "power plug",
+                "iec60320",
+                "c7 coupler",
+                "c13 coupler",
+                "c14 coupler",
+                "c15 coupler",
+                "c19 coupler",
+                "c20 coupler",
+            ),
+        ):
+            return True
+        has_power_signal = UploadRequirementSearchUseCase._cable_signal_has_any(
+            signal_text,
+            ("power cable", "power cord", "powercord", "power plug"),
+        )
+        has_connectorized_signal = any(token in signal_text for token in ("m12", "m8", "m23", "7/8")) or (
+            UploadRequirementSearchUseCase._cable_signal_has_any(
+                signal_text,
+                ("cordset", "cord set", "connectorized", "cable assembly"),
+            )
+        )
+        return has_power_signal and has_connectorized_signal
+
+    @staticmethod
+    def _cable_text_has_fiber_signal(signal_text: str) -> bool:
+        if not signal_text:
+            return False
+        if UploadRequirementSearchUseCase._cable_signal_has_any(
+            signal_text,
+            (
+                "media converter",
+                "ethernet to fiber",
+                "fiber to ethernet",
+                "fibre to ethernet",
+                "transceiver",
+                "sfp",
+                "qsfp",
+                "serial attached scsi",
+                "sas cable",
+            ),
+        ):
+            return False
+        strong_hits = UploadRequirementSearchUseCase._cable_signal_count_terms(
+            signal_text,
+            (
+                "fiber optic cable",
+                "fibre optic cable",
+                "drop cable",
+                "ftth",
+                "single mode",
+                "singlemode",
+                "multimode",
+                "multi mode",
+                "os2",
+                "om3",
+                "om4",
+                "g.652",
+                "g.657",
+                "gel-filled",
+            ),
+        )
+        support_hits = UploadRequirementSearchUseCase._cable_signal_count_terms(
+            signal_text,
+            ("fiber", "fibre", "optic", "optical", "core", "simplex", "duplex", "lc", "sc", "fo"),
+        )
+        if strong_hits > 0:
+            return True
+        return support_hits >= 3 and UploadRequirementSearchUseCase._cable_signal_contains(signal_text, "cable")
+
+    @staticmethod
+    def _cable_text_has_false_signal(signal_text: str) -> bool:
+        if not signal_text:
+            return False
+        return UploadRequirementSearchUseCase._cable_signal_has_any(
+            signal_text,
+            (
+                "cable tray",
+                "tray accessory",
+                "cable throughput",
+                "airtight cable throughput",
+                "cable management",
+                "cable management pole",
+                "cable lacing bar",
+                "lacing bar",
+                "rack accessory",
+                "goggles",
+                "soundbar",
+                "speaker",
+                "projector",
+                "door station",
+                "indoor monitor",
+                "monitor arm",
+                "monitor stand",
+                "travel charger",
+                "charger",
+                "charging cable",
+                "docking station",
+                "dock",
+                "hub",
+                "adapter",
+                "adaptor",
+                "power plug",
+                "power cord",
+                "c7 coupler",
+                "c13 coupler",
+                "c14 coupler",
+                "usb-c",
+                "usb c",
+                "type-c",
+                "hdmi",
+                "displayport",
+                "display port",
+                "vga",
+            ),
+        )
 
     @staticmethod
     def _camera_title_looks_like_accessory(title_text: str) -> bool:

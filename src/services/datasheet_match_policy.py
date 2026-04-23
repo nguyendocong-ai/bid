@@ -1,8 +1,25 @@
 from __future__ import annotations
 
+from dataclasses import dataclass
 from typing import Any, Callable, Sequence
 
 from src.services.datasheet_candidate_specs import resolve_candidate_datasheet_context
+from src.services.datasheet_reranker import DatasheetRerankCandidate
+
+
+@dataclass(frozen=True)
+class _RerankSignal:
+    item: Any
+    index: int
+    url: str
+    normalized_url: str
+    datasheet_content: str
+    within_type_score: int
+    camera_subtype_score: int
+    schema_score: int
+    relevance_score: int
+    quality_score: float
+    vector_score: float
 
 
 def filter_disabled_sources(
@@ -54,6 +71,7 @@ def select_pre_rerank_candidates(
     within_type_score_fn: Callable[..., int],
     camera_subtype_score_fn: Callable[..., int],
     url_quality_fn: Callable[..., float],
+    soft_scoring_enabled: bool = True,
 ) -> list[Any]:
     candidates = list(matches or [])
     if not candidates:
@@ -82,7 +100,7 @@ def select_pre_rerank_candidates(
             match=item,
             datasheet_content="",
         )
-        if within_type_score < 0:
+        if not soft_scoring_enabled and within_type_score < 0:
             continue
         camera_subtype_score = camera_subtype_score_fn(
             technical_spec_text=technical_spec_text,
@@ -90,7 +108,7 @@ def select_pre_rerank_candidates(
             match=item,
             datasheet_content="",
         )
-        if camera_subtype_score < 0:
+        if not soft_scoring_enabled and camera_subtype_score < 0:
             continue
         quality_score = url_quality_fn(
             url=(getattr(item, "datasheet_url", "") or "").strip(),
@@ -123,9 +141,18 @@ def rerank_matches_by_datasheet_relevance(
     schema_alignment_fn: Callable[..., tuple[int, int, int, bool]],
     relevance_score_fn: Callable[..., int],
     url_quality_fn: Callable[..., float],
+    datasheet_reranker: Any | None = None,
+    reranker_top_n: int = 0,
+    reranker_weight: float = 0.0,
+    schema_score_weight: float = 1.0,
+    relevance_score_weight: float = 1.0,
+    quality_score_weight: float = 2.0,
+    vector_score_weight: float = 3.0,
+    soft_scoring_enabled: bool = True,
 ) -> list[Any]:
     if not matches:
         return list(matches)
+    normalized_product_type = str(product_type or "").strip().lower()
 
     urls = [
         (getattr(item, "datasheet_url", "") or "").strip()
@@ -158,7 +185,7 @@ def rerank_matches_by_datasheet_relevance(
     if not any((content_map, raw_text_map, structured_spec_map, normalized_spec_map)):
         return list(matches)
 
-    scored_items: list[tuple[int, int, int, int, float, float, int, Any]] = []
+    scored_items: list[_RerankSignal] = []
     for index, item in enumerate(matches):
         url = (getattr(item, "datasheet_url", "") or "").strip()
         normalized = normalize_datasheet_url_fn(url)
@@ -183,7 +210,9 @@ def rerank_matches_by_datasheet_relevance(
             match=item,
             datasheet_content=datasheet_content,
         )
-        if within_type_score < 0:
+        if normalized_product_type == "storage device" and within_type_score < 0:
+            continue
+        if not soft_scoring_enabled and within_type_score < 0:
             continue
         camera_subtype_score = camera_subtype_score_fn(
             technical_spec_text=technical_spec_text,
@@ -191,14 +220,14 @@ def rerank_matches_by_datasheet_relevance(
             match=item,
             datasheet_content=datasheet_content,
         )
-        if camera_subtype_score < 0:
+        if not soft_scoring_enabled and camera_subtype_score < 0:
             continue
         schema_score, _, _, schema_reject = schema_alignment_fn(
             required_specs=normalized_specs,
             candidate_specs=candidate_context.normalized_specs,
             product_type=product_type,
         )
-        if schema_reject:
+        if not soft_scoring_enabled and schema_reject:
             continue
         relevance_score = relevance_score_fn(
             technical_spec_text=technical_spec_text,
@@ -211,23 +240,113 @@ def rerank_matches_by_datasheet_relevance(
         )
         vector_score = float(getattr(item, "score", 0.0) or 0.0)
         scored_items.append(
-            (
-                within_type_score,
-                camera_subtype_score,
-                schema_score,
-                relevance_score,
-                quality_score,
-                vector_score,
-                -index,
-                item,
+            _RerankSignal(
+                item=item,
+                index=index,
+                url=url,
+                normalized_url=normalized,
+                datasheet_content=datasheet_content,
+                within_type_score=within_type_score,
+                camera_subtype_score=camera_subtype_score,
+                schema_score=schema_score,
+                relevance_score=relevance_score,
+                quality_score=quality_score,
+                vector_score=vector_score,
             )
         )
 
     if not scored_items:
         return list(matches)
 
-    scored_items.sort(
-        key=lambda value: (value[0], value[1], value[2], value[3], value[4], value[5], value[6]),
+    base_ranked = sorted(
+        scored_items,
+        key=lambda value: _base_rerank_sort_key(value),
         reverse=True,
     )
-    return [item[-1] for item in scored_items]
+    reranker_scores: dict[str, float] = {}
+    normalized_top_n = max(0, int(reranker_top_n or 0))
+    if datasheet_reranker is not None and normalized_top_n > 0:
+        rerank_candidates = [
+            value
+            for value in base_ranked[:normalized_top_n]
+            if value.normalized_url or value.url
+        ]
+        if rerank_candidates:
+            raw_scores = datasheet_reranker.score_candidates(
+                technical_spec_text=technical_spec_text,
+                product_type=product_type,
+                normalized_specs=normalized_specs,
+                candidates=[
+                    DatasheetRerankCandidate(
+                        datasheet_url=value.url,
+                        product_type=getattr(value.item, "product_type", None) or product_type,
+                        supplier=getattr(value.item, "supplier", None),
+                        product_name=getattr(value.item, "product_name", None),
+                        datasheet_content=value.datasheet_content,
+                    )
+                    for value in rerank_candidates
+                ],
+            )
+            reranker_scores = {
+                str(url or "").strip().lower(): float(score or 0.0)
+                for url, score in dict(raw_scores or {}).items()
+                if str(url or "").strip()
+            }
+
+    ranked = sorted(
+        scored_items,
+        key=lambda value: _final_rerank_sort_key(
+            value,
+            reranker_scores=reranker_scores,
+            reranker_weight=reranker_weight,
+            schema_score_weight=schema_score_weight,
+            relevance_score_weight=relevance_score_weight,
+            quality_score_weight=quality_score_weight,
+            vector_score_weight=vector_score_weight,
+        ),
+        reverse=True,
+    )
+    return [value.item for value in ranked]
+
+
+def _base_rerank_sort_key(value: _RerankSignal) -> tuple[int, int, int, int, float, float, int]:
+    return (
+        value.within_type_score,
+        value.camera_subtype_score,
+        value.schema_score,
+        value.relevance_score,
+        value.quality_score,
+        value.vector_score,
+        -value.index,
+    )
+
+
+def _final_rerank_sort_key(
+    value: _RerankSignal,
+    *,
+    reranker_scores: dict[str, float],
+    reranker_weight: float,
+    schema_score_weight: float,
+    relevance_score_weight: float,
+    quality_score_weight: float,
+    vector_score_weight: float,
+) -> tuple[int, int, float, float, int, int, float, float, int]:
+    reranker_score = reranker_scores.get((value.normalized_url or value.url).strip().lower(), 0.0)
+    blended_score = (
+        value.schema_score * float(schema_score_weight)
+        + value.relevance_score * float(relevance_score_weight)
+        + value.quality_score * float(quality_score_weight)
+        + value.vector_score * float(vector_score_weight)
+        + reranker_score * float(reranker_weight)
+    )
+    return (
+        value.within_type_score,
+        value.camera_subtype_score,
+        blended_score,
+        reranker_score,
+        value.schema_score,
+        value.relevance_score,
+        value.quality_score,
+        value.vector_score,
+        -value.index,
+    )

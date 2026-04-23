@@ -904,6 +904,30 @@ def test_extract_device_blocks_prefers_computer_for_ai_face_processing_workstati
     assert blocks[0].product_type == "Computer"
 
 
+def test_extract_device_blocks_prefers_computer_over_storage_when_desktop_block_contains_hard_disk_line() -> None:
+    matcher = TbmtDeviceMatcher(
+        spec_extractor=TechnicalSpecExtractor(),
+        product_matcher=None,
+    )
+
+    blocks = matcher.extract_device_blocks(
+        technical_spec_text="""
+        1.2 May tinh khai thac
+        - CPU: Intel Core Ultra 7 265K (30 MB cache, 20 cores, 20 threads, 3.3 GHz to 5.5 GHz, 125W)
+        - Window: 11 Pro
+        16GB: 2 x 8 GB, DDR5, 5600 MT/s, non-ECC
+        NVIDIA A400, 4 GB GDDR6, 4 mDP to DP adapters
+        - Hard Disks: 2 TB, 7200 RPM, 3.5-inch, SATA, HDD
+        Dell Pro Max Tower T2 with 500W (80 Plus Platinum) PSU
+        """.strip(),
+        fallback_product_type="Hardware equipment",
+    )
+
+    assert len(blocks) == 1
+    assert blocks[0].label == "May tinh khai thac"
+    assert blocks[0].product_type == "Computer"
+
+
 def test_infer_product_type_from_label_treats_hat_mang_lan_as_cable_connector() -> None:
     assert TbmtDeviceMatcher._infer_product_type_from_label("Hat mang LAN") == "Cable"
 

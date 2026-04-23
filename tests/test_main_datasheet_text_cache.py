@@ -31,13 +31,16 @@ from src.db.repository import (
 from src.db.session import build_engine, build_session_factory
 from src.files.downloader import FileDownloader
 from src.files.extractor import DocumentTextExtractor
-from src.main import (
+from src.services.datasheet_structured_specs import StructuredDatasheetSpecEntry
+from src.services.datasheet_structured_specs_ollama import StructuredDatasheetSpecExtractionOutcome
+from src.use_cases.datasheet_catalog import build_datasheet_catalog
+from src.use_cases.workflows import (
     backfill_datasheet_metadata,
     backfill_datasheet_normalized_specs,
-    backfill_datasheet_text_cache_parallel,
     backfill_datasheet_structured_specs,
     backfill_datasheet_text_cache,
-    build_datasheet_catalog,
+    backfill_datasheet_text_cache_parallel,
+    reindex_product_vectors,
 )
 
 
@@ -437,10 +440,10 @@ def test_backfill_datasheet_text_cache_fetches_english_variant_for_localized_ice
         repo = TbmtHardwareRepository(session)
         raw_map = repo.get_datasheet_raw_text_map(["https://coc.icecat.biz/vi/test-page-id"], max_chars=0)
 
-    assert "icecat example en" in raw_map["https://coc.icecat.biz/vi/test-page-id"].lower()
+    assert "icecat example en" in raw_map["https://coc.icecat.biz/test-page-id"].lower()
 
 
-def test_backfill_datasheet_text_cache_skips_synthetic_and_media_sources(monkeypatch, tmp_path) -> None:
+def test_backfill_datasheet_text_cache_skips_synthetic_and_non_text_asset_sources(monkeypatch, tmp_path) -> None:
     database_path = tmp_path / "catalog.db"
     download_path = tmp_path / "downloads"
     download_path.mkdir()
@@ -483,9 +486,31 @@ def test_backfill_datasheet_text_cache_skips_synthetic_and_media_sources(monkeyp
                     embedding="[0.2,0.3]",
                 ),
                 ProductVectorInsertData(
-                    vector_key="vec-real",
+                    vector_key="vec-image",
                     ma_tbmt="DATASHEET-CATALOG",
                     device_index=3,
+                    product_type="Camera",
+                    supplier="Icecat",
+                    product_name="Image asset",
+                    datasheet_url="https://objects.icecat.biz/objects/demo-image.png",
+                    content="summary image",
+                    embedding="[0.25,0.35]",
+                ),
+                ProductVectorInsertData(
+                    vector_key="vec-zip",
+                    ma_tbmt="DATASHEET-CATALOG",
+                    device_index=4,
+                    product_type="Camera",
+                    supplier="Icecat",
+                    product_name="Zip asset",
+                    datasheet_url="https://objects.icecat.biz/objects/demo-bundle.zip",
+                    content="summary zip",
+                    embedding="[0.27,0.37]",
+                ),
+                ProductVectorInsertData(
+                    vector_key="vec-real",
+                    ma_tbmt="DATASHEET-CATALOG",
+                    device_index=5,
                     product_type="Monitor",
                     supplier="Sony",
                     product_name="Real PDF",
@@ -506,8 +531,8 @@ def test_backfill_datasheet_text_cache_skips_synthetic_and_media_sources(monkeyp
 
     result = backfill_datasheet_text_cache()
 
-    assert result["processed_urls"] == 3
-    assert result["skipped_unsupported_source"] == 2
+    assert result["processed_urls"] == 5
+    assert result["skipped_unsupported_source"] == 4
     assert result["cached_written"] == 1
     assert downloaded_urls == ["https://example.com/spec-real.pdf"]
 
@@ -594,6 +619,72 @@ def test_backfill_datasheet_text_cache_retries_failed_cached_coc_icecat_urls(mon
     assert "https://xnk.local/spec/hs6" not in cache_lines
 
 
+def test_backfill_datasheet_text_cache_purges_failed_cache_for_non_text_icecat_assets(monkeypatch, tmp_path) -> None:
+    database_path = tmp_path / "catalog.db"
+    download_path = tmp_path / "downloads"
+    download_path.mkdir()
+    failed_cache_file = tmp_path / "failed_urls.txt"
+    failed_cache_file.write_text(
+        "https://objects.icecat.biz/objects/demo-image.png\n"
+        "https://objects.icecat.biz/objects/demo-bundle.zip\n",
+        encoding="utf-8",
+    )
+
+    monkeypatch.setenv("TBMT_DATABASE_URL", f"sqlite+pysqlite:///{database_path.as_posix()}")
+    monkeypatch.setenv("TBMT_DOWNLOAD_DIR", str(download_path))
+    monkeypatch.setenv("TBMT_CATALOG_FAILED_DATASHEET_URL_CACHE_ENABLED", "true")
+    monkeypatch.setenv("TBMT_CATALOG_FAILED_DATASHEET_URL_CACHE_FILE", str(failed_cache_file))
+
+    engine = build_engine(f"sqlite+pysqlite:///{database_path.as_posix()}")
+    from src.db.session import init_db
+
+    init_db(engine)
+    session_factory = build_session_factory(engine)
+    with session_factory() as session:
+        repo = TbmtHardwareRepository(session)
+        repo.upsert_product_vectors(
+            [
+                ProductVectorInsertData(
+                    vector_key="vec-failed-image",
+                    ma_tbmt="DATASHEET-CATALOG",
+                    device_index=1,
+                    product_type="Camera",
+                    supplier="Icecat",
+                    product_name="Failed image asset",
+                    datasheet_url="https://objects.icecat.biz/objects/demo-image.png",
+                    content="summary image",
+                    embedding="[0.1,0.2]",
+                ),
+                ProductVectorInsertData(
+                    vector_key="vec-failed-zip",
+                    ma_tbmt="DATASHEET-CATALOG",
+                    device_index=2,
+                    product_type="Camera",
+                    supplier="Icecat",
+                    product_name="Failed zip asset",
+                    datasheet_url="https://objects.icecat.biz/objects/demo-bundle.zip",
+                    content="summary zip",
+                    embedding="[0.2,0.3]",
+                ),
+            ]
+        )
+
+    monkeypatch.setattr(
+        FileDownloader,
+        "download",
+        lambda self, url: (_ for _ in ()).throw(AssertionError("Unsupported source should never download")),
+    )
+
+    result = backfill_datasheet_text_cache()
+
+    assert result["processed_urls"] == 2
+    assert result["skipped_unsupported_source"] == 2
+    assert result["skipped_failed_cached"] == 0
+    assert result["purged_failed_cache_urls"] == 2
+    cache_lines = [line.strip() for line in failed_cache_file.read_text(encoding="utf-8").splitlines() if line.strip()]
+    assert cache_lines == []
+
+
 def test_backfill_datasheet_text_cache_rejects_invalid_batch_index(monkeypatch, tmp_path) -> None:
     database_path = tmp_path / "catalog.db"
 
@@ -676,6 +767,68 @@ def test_backfill_datasheet_text_cache_parallel_aggregates_child_batch_results(m
     assert "[dtc summary] completed_batches=2/2 running_batches=0 succeeded=2 failed=0" in captured.out
     assert "datasheet_text_cache_backfill_started" not in captured.out
     assert '"batch_index": 1' not in captured.out
+
+
+def test_reindex_product_vectors_recomputes_embeddings_from_existing_content(monkeypatch, tmp_path) -> None:
+    database_path = tmp_path / "vectors.db"
+
+    monkeypatch.setenv("TBMT_DATABASE_URL", f"sqlite+pysqlite:///{database_path.as_posix()}")
+    monkeypatch.setenv("TBMT_VECTOR_EMBEDDING_PROVIDER", "hash")
+    monkeypatch.setenv("TBMT_VECTOR_EMBEDDING_DIMENSIONS", "48")
+
+    engine = build_engine(f"sqlite+pysqlite:///{database_path.as_posix()}")
+    from src.db.session import init_db
+
+    init_db(engine)
+    session_factory = build_session_factory(engine)
+    with session_factory() as session:
+        repo = TbmtHardwareRepository(session)
+        repo.upsert_product_vectors(
+            [
+                ProductVectorInsertData(
+                    vector_key="vec-monitor",
+                    ma_tbmt="CATALOG",
+                    device_index=1,
+                    product_type="Monitor",
+                    supplier="Dell",
+                    product_name="Dell UltraSharp 27",
+                    datasheet_url="https://example.com/dell-monitor.pdf",
+                    content="monitor 27 inch 4k hdmi displayport",
+                    embedding="[0.1]",
+                ),
+                ProductVectorInsertData(
+                    vector_key="vec-camera",
+                    ma_tbmt="CATALOG",
+                    device_index=2,
+                    product_type="Camera",
+                    supplier="Axis",
+                    product_name="Axis P3265",
+                    datasheet_url="https://example.com/axis-camera.pdf",
+                    content="camera dome 4mp poe varifocal",
+                    embedding="[0.2]",
+                ),
+            ]
+        )
+
+    result = reindex_product_vectors(
+        product_types_filter=("Monitor",),
+        suppliers_filter=("Dell",),
+    )
+
+    assert result["total_rows"] == 2
+    assert result["selected_rows"] == 1
+    assert result["reindexed_rows"] == 1
+    assert result["failed_rows"] == 0
+    assert result["embedding_provider"] == "hash"
+
+    with session_factory() as session:
+        rows = session.execute(select(ProductVectorIndex).order_by(ProductVectorIndex.id.asc())).scalars().all()
+
+    assert rows[0].vector_key == "vec-monitor"
+    assert rows[0].embedding != "[0.1]"
+    assert len(json.loads(rows[0].embedding)) == 48
+    assert rows[1].vector_key == "vec-camera"
+    assert rows[1].embedding == "[0.2]"
 
 
 def test_backfill_datasheet_metadata_prefers_raw_text_enrichment(monkeypatch, tmp_path) -> None:
@@ -808,6 +961,109 @@ def test_backfill_datasheet_structured_specs_uses_raw_text_cache_and_skips_uncha
     assert len(rows) == 2
     assert rows[0].entry_count == 2
     assert rows[1].entry_count == 2
+
+
+def test_backfill_datasheet_structured_specs_uses_ollama_fallback_when_enabled(monkeypatch, tmp_path) -> None:
+    database_path = tmp_path / "catalog.db"
+
+    monkeypatch.setenv("TBMT_DATABASE_URL", f"sqlite+pysqlite:///{database_path.as_posix()}")
+    monkeypatch.setenv("TBMT_DATASHEET_STRUCTURED_SPECS_OLLAMA_ENABLED", "true")
+    monkeypatch.setenv("TBMT_OLLAMA_MODEL", "qwen3:4b")
+
+    raw_text = "Sony professional display brochure with flattened specs"
+    from src.services.datasheet_structured_specs import build_structured_specs_content_hash
+
+    legacy_hash = build_structured_specs_content_hash(raw_text)
+    ollama_hash = build_structured_specs_content_hash(
+        raw_text,
+        extraction_profile="rule+ollama",
+    )
+
+    class _FakeExtractor:
+        content_hash_profile = "rule+ollama"
+
+        def should_attempt(self, *, datasheet_content, rule_entries):  # noqa: ANN001
+            return True
+
+        def extract(self, *, datasheet_content, rule_entries=None, max_items=32):  # noqa: ANN001
+            return StructuredDatasheetSpecExtractionOutcome(
+                entries=(
+                    StructuredDatasheetSpecEntry(
+                        label="Brightness",
+                        value="500 nits",
+                        normalized_label="brightness",
+                    ),
+                    StructuredDatasheetSpecEntry(
+                        label="Resolution",
+                        value="3840 x 2160 pixels",
+                        normalized_label="resolution",
+                    ),
+                ),
+                source="ollama",
+                ollama_attempted=True,
+                ollama_applied=True,
+            )
+
+    monkeypatch.setattr(
+        "src.services.datasheet_structured_specs_ollama.build_ollama_datasheet_structured_specs_extractor",
+        lambda **kwargs: _FakeExtractor(),
+    )
+
+    engine = build_engine(f"sqlite+pysqlite:///{database_path.as_posix()}")
+    from src.db.session import init_db
+
+    init_db(engine)
+    session_factory = build_session_factory(engine)
+    with session_factory() as session:
+        repo = TbmtHardwareRepository(session)
+        repo.upsert_datasheet_metadata(
+            [
+                DatasheetMetadataInsertData(
+                    datasheet_url="https://example.com/spec-a.pdf",
+                    product_type="Monitor",
+                    supplier="Sony",
+                    product_name="Spec A",
+                    model_hint="A",
+                    source_kind="vendor_catalog",
+                ),
+            ]
+        )
+        repo.upsert_datasheet_text_cache(
+            [
+                DatasheetTextCacheInsertData(
+                    datasheet_url="https://example.com/spec-a.pdf",
+                    raw_text=raw_text,
+                ),
+            ]
+        )
+        repo.upsert_datasheet_structured_specs(
+            [
+                DatasheetStructuredSpecInsertData(
+                    datasheet_url="https://example.com/spec-a.pdf",
+                    product_type="Monitor",
+                    entry_count=1,
+                    specs_json='[{"label":"Brightness","value":"500 nits","normalized_label":"brightness"}]',
+                    source_kind="backfill_raw_text",
+                    content_hash=legacy_hash,
+                )
+            ]
+        )
+
+    result = backfill_datasheet_structured_specs()
+
+    assert result["processed_urls"] == 1
+    assert result["skipped_unchanged"] == 0
+    assert result["structured_written"] == 1
+    assert result["ollama_candidate_urls"] == 1
+    assert result["ollama_requests"] == 1
+    assert result["ollama_applied"] == 1
+    assert result["ollama_failures"] == 0
+
+    with session_factory() as session:
+        row = session.execute(select(DatasheetStructuredSpec)).scalar_one()
+
+    assert row.content_hash == ollama_hash
+    assert row.entry_count == 2
 
 
 def test_backfill_datasheet_normalized_specs_uses_structured_specs_and_skips_unchanged(monkeypatch, tmp_path) -> None:

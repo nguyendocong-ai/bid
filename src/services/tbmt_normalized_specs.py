@@ -15,7 +15,7 @@ from src.services.datasheet_normalized_specs import (
 )
 from src.services.datasheet_relevance import normalize_for_spec_match, strip_trailing_table_header_noise
 
-TBMT_NORMALIZED_SPECS_VERSION = 2
+TBMT_NORMALIZED_SPECS_VERSION = 4
 
 # Các pattern bên dưới giúp bóc nhanh thông số quan trọng từ technical_spec_text.
 
@@ -24,10 +24,25 @@ _NUMBERED_PREFIX_PATTERN = re.compile(r"^\s*\d{1,2}(?:[.)]|\s+)")
 _INLINE_SEPARATOR_PATTERN = re.compile(r"\s*[;|]\s*")
 _LABELED_LINE_PATTERN = re.compile(r"^(?P<label>[^:\n]{2,80}):\s*(?P<value>.+)$")
 _RESOLUTION_PATTERN = re.compile(r"\b\d{3,5}\s*[x×]\s*\d{3,5}\b", re.IGNORECASE)
-_INCH_PATTERN = re.compile(r'\b\d{1,3}(?:[.,]\d+)?\s*(?:inch|in|["”″])\b', re.IGNORECASE)
+_INCH_PATTERN = re.compile(r'\b\d{1,3}(?:[.,]\d+)?\s*(?:inches|inch|in|["”″])\b', re.IGNORECASE)
 _BRIGHTNESS_PATTERN = re.compile(r"\b\d+(?:[.,]\d+)?\s*(?:nits?|cd/m2|cd/m\^2|cd/m²)\b", re.IGNORECASE)
 _REFRESH_PATTERN = re.compile(r"\b\d+(?:[.,]\d+)?\s*hz\b", re.IGNORECASE)
 _PORT_QUANTITY_PATTERN = re.compile(r"\b(?P<count>\d+)\s*(?:x\s*)?(?P<port>hdmi|displayport|display port|usb-c|usb c)\b", re.IGNORECASE)
+_COMPUTER_INLINE_LABEL_SPLIT_PATTERN = re.compile(
+    r"\s+(?=(?:"
+    r"O\s*cung|"
+    r"Ổ\s*cứng|"
+    r"Kết\s*nối\s*mạng|"
+    r"Ket\s*noi\s*mang|"
+    r"Bàn\s*phím,\s*chuột|"
+    r"Ban\s*phim,\s*chuot|"
+    r"Hệ\s*điều\s*hành|"
+    r"He\s*dieu\s*hanh|"
+    r"Bảo\s*hành|"
+    r"Bao\s*hanh"
+    r")\s*:)",
+    re.IGNORECASE,
+)
 _STORAGE_DRIVE_SIZE_PATTERN = re.compile(r'\b(2\.5|3\.5)\s*(?:inch|in|["”″])\b', re.IGNORECASE)
 _STORAGE_RPM_PATTERN = re.compile(r"\b\d{4,5}\s*rpm\b", re.IGNORECASE)
 _STORAGE_CAPACITY_PATTERN = re.compile(r"\b\d+(?:[.,]\d+)?\s*(?:tb|gb|pb)\b", re.IGNORECASE)
@@ -43,6 +58,16 @@ _CAMERA_FPS_PATTERN = re.compile(
     re.IGNORECASE,
 )
 _CAMERA_PROTECTION_PATTERN = re.compile(r"\b(?:IP\d{2,3}|IK\d{2})\b", re.IGNORECASE)
+_CABLE_STANDARD_PATTERN = re.compile(r"\bcat(?:egory)?\s*(5e|6a?|7)\b", re.IGNORECASE)
+_CABLE_SHIELDING_PATTERN = re.compile(r"\b(?:u/utp|f/utp|s/ftp|sf/utp|u/ftp|ftp|utp|stp)\b", re.IGNORECASE)
+_CABLE_AWG_PATTERN = re.compile(r"\b\d{1,2}(?:/\d{1,2})?\s*awg\b", re.IGNORECASE)
+_CABLE_LENGTH_PATTERN = re.compile(r"\b\d+(?:[.,]\d+)?\s*(?:km|m)\b", re.IGNORECASE)
+_SWITCH_PORT_LINE_PATTERN = re.compile(r"\b(?P<count>\d{1,3})\s*(?:x\s*)?(?:cong|port(?:s)?)\b", re.IGNORECASE)
+_SWITCH_RATE_PATTERN = re.compile(
+    r"\b\d+(?:[.,]\d+)?\s*(?:tbps|tbit/s|gbps|gbit/s|mbps|mbit/s)\b",
+    re.IGNORECASE,
+)
+_SWITCH_MAC_TABLE_PATTERN = re.compile(r"\b\d+(?:[.,]\d+)?\s*(?:k|m|entries?)?\b", re.IGNORECASE)
 _TRUE_TOUCH_TERMS = ("touch", "touchscreen", "cam ung", "cảm ứng", "multi-touch", "multi touch")
 _FALSE_TOUCH_TERMS = ("khong cam ung", "không cảm ứng", "non-touch", "non touch")
 _RESOLUTION_NAME_MAP = {
@@ -160,7 +185,7 @@ def build_tbmt_structured_specs(
         line = _clean_tbmt_line(raw_line)
         if not line:
             continue
-        for chunk in _INLINE_SEPARATOR_PATTERN.split(line):
+        for chunk in _split_tbmt_line_chunks(line, product_type=normalized_product_type):
             compact_chunk = chunk.strip()
             if not compact_chunk:
                 continue
@@ -200,6 +225,30 @@ def build_tbmt_structured_specs(
         )
     elif normalized_product_type == "Camera":
         _add_synthetic_camera_specs(
+            add=add,
+            entries=entries,
+            source_text=source_text,
+            source_label=source_label,
+            combined_context=combined_context,
+        )
+    elif normalized_product_type == "Network switch":
+        _add_synthetic_network_switch_specs(
+            add=add,
+            entries=entries,
+            source_text=source_text,
+            source_label=source_label,
+            combined_context=combined_context,
+        )
+    elif normalized_product_type == "Cable":
+        _add_synthetic_cable_specs(
+            add=add,
+            entries=entries,
+            source_text=source_text,
+            source_label=source_label,
+            combined_context=combined_context,
+        )
+    elif normalized_product_type == "Computer":
+        _add_synthetic_computer_specs(
             add=add,
             entries=entries,
             source_text=source_text,
@@ -299,6 +348,18 @@ def _clean_tbmt_value(value: str) -> str:
     if not candidate:
         return ""
     return candidate
+
+
+def _split_tbmt_line_chunks(line: str, *, product_type: str | None) -> list[str]:
+    chunks = [chunk.strip() for chunk in _INLINE_SEPARATOR_PATTERN.split(line or "") if chunk and chunk.strip()]
+    if normalize_for_spec_match(product_type or "") != "computer":
+        return chunks
+
+    split_chunks: list[str] = []
+    for chunk in chunks:
+        parts = [part.strip() for part in _COMPUTER_INLINE_LABEL_SPLIT_PATTERN.split(chunk) if part and part.strip()]
+        split_chunks.extend(parts or [chunk])
+    return split_chunks
 
 
 def _extract_first_pattern(source_text: str, pattern: re.Pattern[str]) -> str:
@@ -469,10 +530,302 @@ def _add_synthetic_camera_specs(
         add("Protection", " ".join(match.group(0) for match in _CAMERA_PROTECTION_PATTERN.finditer(combined_context)))
 
 
+def _add_synthetic_computer_specs(
+    *,
+    add: Any,
+    entries: list[dict[str, str]],
+    source_text: str,
+    source_label: str,
+    combined_context: str,
+) -> None:
+    existing_normalized_labels = {item["normalized_label"] for item in entries}
+    has_cpu = any(label in {"cpu", "processor", "processor_model", "processor_family"} for label in existing_normalized_labels)
+    has_memory = any(label in {"memory", "internal_memory", "ram"} for label in existing_normalized_labels)
+    has_storage = any(label in {"storage_capacity", "total_storage_capacity", "capacity"} for label in existing_normalized_labels)
+    has_graphics = any("graphics" in label or label == "gpu" for label in existing_normalized_labels)
+    has_os = any(label in {"window", "operating_system", "operating_system_installed", "os"} for label in existing_normalized_labels)
+    has_form_factor = any(label in {"form_factor", "chassis_type", "product_type", "type"} for label in existing_normalized_labels)
+    has_power = any(label == "power" or "power supply" in label for label in existing_normalized_labels)
+
+    candidate_lines = []
+    for raw_line in combined_context.splitlines():
+        cleaned_line = _clean_tbmt_line(raw_line)
+        if cleaned_line:
+            candidate_lines.append(cleaned_line)
+
+    for item in list(entries):
+        label = str(item.get("label") or "").strip()
+        value = str(item.get("value") or "").strip()
+        normalized_label = normalize_for_spec_match(label).replace("_", " ")
+        if not value:
+            continue
+        if not has_cpu and normalized_label in {"bo vi xu ly", "bo xu ly", "cpu"}:
+            add("CPU", value)
+            has_cpu = True
+        elif not has_memory and normalized_label in {"bo nho", "memory", "ram"}:
+            add("Memory", value)
+            has_memory = True
+        elif not has_storage and normalized_label in {"o cung", "storage", "hard disk"}:
+            add("Storage capacity", value)
+            has_storage = True
+        elif not has_graphics and normalized_label in {"do hoa", "graphics", "graphic card"}:
+            graphics_value = re.split(
+                r"\s+(?=(?:Kết\s*nối\s*mạng|Ket\s*noi\s*mang|Bàn\s*phím,\s*chuột|Ban\s*phim,\s*chuot|Hệ\s*điều\s*hành|He\s*dieu\s*hanh)\s*:)",
+                value,
+                maxsplit=1,
+                flags=re.IGNORECASE,
+            )[0].strip(" ,;.")
+            if graphics_value:
+                add("Graphics", graphics_value)
+                has_graphics = True
+        elif not has_os and normalized_label in {"he dieu hanh", "window", "operating system", "os"}:
+            add("Operating system", value)
+            has_os = True
+        elif not has_form_factor and normalized_label in {"kieu dang", "form factor", "chassis type", "product type"}:
+            add("Form factor", value)
+            has_form_factor = True
+        elif not has_power and normalized_label in {"nguon", "power"}:
+            add("Power", value)
+            has_power = True
+
+    if not has_power:
+        for line in candidate_lines:
+            normalized_line = normalize_for_spec_match(line)
+            if normalized_line.startswith("nguon ") and "w" in normalized_line:
+                value = re.sub(r"^(?:nguồn|nguon)\s*", "", line, count=1, flags=re.IGNORECASE).strip(" -,:;.")
+                if value:
+                    add("Power", value)
+                    has_power = True
+                break
+
+    if not has_cpu:
+        for line in candidate_lines:
+            normalized_line = normalize_for_spec_match(line)
+            if normalized_line.startswith(("bo vi xu ly:", "bo xu ly:", "cpu:", "processor:")):
+                add("CPU", line.split(":", 1)[1].strip())
+                break
+
+    if not has_memory:
+        for line in candidate_lines:
+            normalized_line = normalize_for_spec_match(line)
+            if normalized_line.startswith(("bo nho:", "memory:", "ram:")):
+                add("Memory", line.split(":", 1)[1].strip())
+                break
+
+    if not has_storage:
+        for line in candidate_lines:
+            normalized_line = normalize_for_spec_match(line)
+            if normalized_line.startswith(
+                (
+                    "o cung:",
+                    "storage:",
+                    "hard disk:",
+                    "hard disks:",
+                    "hard drive:",
+                    "hard drives:",
+                )
+            ):
+                add("Storage capacity", line.split(":", 1)[1].strip())
+                break
+
+
+def _add_synthetic_network_switch_specs(
+    *,
+    add: Any,
+    entries: list[dict[str, str]],
+    source_text: str,
+    source_label: str,
+    combined_context: str,
+) -> None:
+    existing_normalized_labels = {item["normalized_label"] for item in entries}
+    has_port_count = any(
+        label in {
+            "basic switching rj 45 ethernet ports quantity",
+            "ethernet ports quantity",
+            "serial ports quantity",
+            "sfp module slots quantity",
+            "installed sfp modules quantity",
+            "installed sfp module quantity",
+        }
+        or label in {
+            "basic_switching_rj_45_ethernet_ports_quantity",
+            "ethernet_ports_quantity",
+            "serial_ports_quantity",
+            "sfp_module_slots_quantity",
+            "installed_sfp_modules_quantity",
+            "installed_sfp_module_quantity",
+        }
+        for label in existing_normalized_labels
+    )
+    has_switching_capacity = any(
+        label in {"switching capacity", "capacity", "switching_capacity"}
+        for label in existing_normalized_labels
+    )
+    has_mac_table = any(
+        label in {"mac address table", "mac addresses per system", "mac_address_table", "mac_addresses_per_system"}
+        for label in existing_normalized_labels
+    )
+    has_switch_layer = any(
+        label in {"switch layer", "switch type", "switch_layer", "switch_type"}
+        for label in existing_normalized_labels
+    )
+
+    candidate_lines = []
+    for raw_line in combined_context.splitlines():
+        cleaned_line = _clean_tbmt_line(raw_line)
+        if cleaned_line:
+            candidate_lines.append(cleaned_line)
+
+    for item in list(entries):
+        label = str(item.get("label") or "").strip()
+        value = str(item.get("value") or "").strip()
+        normalized_label = normalize_for_spec_match(label).replace("_", " ")
+        normalized_value = normalize_for_spec_match(value)
+        if not value:
+            continue
+        if not has_port_count and normalized_label in {
+            "so cong",
+            "so luong cong",
+            "cong",
+            "port",
+            "ports",
+            "so cong ket noi",
+            "cong dich vu",
+            "cong giao dien",
+            "service ports",
+        }:
+            if port_count := _extract_switch_port_count_value(value):
+                add("Basic switching RJ-45 Ethernet ports quantity", port_count)
+                has_port_count = True
+        elif not has_switching_capacity and normalized_label in {
+            "kha nang chuyen mach",
+            "cong suat chuyen mach",
+            "switching capacity",
+            "switch capacity",
+            "backplane bandwidth",
+        }:
+            if switching_capacity := _extract_switch_rate_value(value):
+                add("Switching capacity", switching_capacity)
+                has_switching_capacity = True
+        elif not has_mac_table and normalized_label in {
+            "bang dia chi mac",
+            "tong so dia chi mac",
+            "mac address table",
+            "mac table",
+        }:
+            if mac_table := _extract_switch_mac_table_value(f"{label} {value}"):
+                add("MAC address table", mac_table)
+                has_mac_table = True
+        elif not has_switch_layer and normalized_label in {
+            "switch layer",
+            "switch type",
+            "loai switch",
+            "che do quan ly",
+        }:
+            if switch_layer := _extract_switch_layer_value(f"{label} {value}"):
+                add("Switch layer", switch_layer)
+                has_switch_layer = True
+        elif not has_switch_layer and any(token in normalized_value for token in ("managed", "unmanaged", "l2", "l3")):
+            if switch_layer := _extract_switch_layer_value(value):
+                add("Switch layer", switch_layer)
+                has_switch_layer = True
+
+    if not has_port_count:
+        port_context = "\n".join(candidate_lines) or combined_context or source_label
+        if port_count := _extract_switch_port_count_value(port_context):
+            add("Basic switching RJ-45 Ethernet ports quantity", port_count)
+
+    if not has_switching_capacity:
+        capacity_context = _extract_switch_capacity_context(candidate_lines) or combined_context
+        if switching_capacity := _extract_switch_rate_value(capacity_context):
+            add("Switching capacity", switching_capacity)
+
+    if not has_mac_table:
+        mac_context = _extract_switch_mac_context(candidate_lines) or combined_context
+        if mac_table := _extract_switch_mac_table_value(mac_context):
+            add("MAC address table", mac_table)
+
+    if not has_switch_layer:
+        switch_layer_context = "\n".join(candidate_lines) or combined_context or source_label
+        if switch_layer := _extract_switch_layer_value(switch_layer_context):
+            add("Switch layer", switch_layer)
+
+
+def _add_synthetic_cable_specs(
+    *,
+    add: Any,
+    entries: list[dict[str, str]],
+    source_text: str,
+    source_label: str,
+    combined_context: str,
+) -> None:
+    existing_normalized_labels = {item["normalized_label"] for item in entries}
+    has_standard = any(label in {"cable standard", "cable_standard"} for label in existing_normalized_labels)
+    has_shielding = any(label in {"cable shielding", "cable_shielding"} for label in existing_normalized_labels)
+    has_awg = any(label in {"awg wire size", "awg_wire_size"} for label in existing_normalized_labels)
+    has_length = any(label in {"cable length", "length", "cable_length"} for label in existing_normalized_labels)
+    has_cable_type = any(label in {"cable type", "cable_type"} for label in existing_normalized_labels)
+
+    candidate_lines = []
+    for raw_line in combined_context.splitlines():
+        cleaned_line = _clean_tbmt_line(raw_line)
+        if cleaned_line:
+            candidate_lines.append(cleaned_line)
+
+    for item in list(entries):
+        label = str(item.get("label") or "").strip()
+        value = str(item.get("value") or "").strip()
+        normalized_label = normalize_for_spec_match(label).replace("_", " ")
+        if not value:
+            continue
+        if not has_standard and normalized_label in {"chuan cap", "tieu chuan", "cable standard"}:
+            if cable_standard := _extract_cable_standard_value(value):
+                add("Cable standard", cable_standard)
+                has_standard = True
+        elif not has_shielding and normalized_label in {
+            "cau truc",
+            "lop boc chong nhieu",
+            "shielding",
+            "cable shielding",
+        }:
+            if cable_shielding := _extract_cable_shielding_value(value):
+                add("Cable shielding", cable_shielding)
+                has_shielding = True
+        elif not has_awg and normalized_label in {"tiet dien loi", "awg", "duong kinh loi"}:
+            if awg_wire_size := _extract_cable_awg_value(value):
+                add("AWG wire size", awg_wire_size)
+                has_awg = True
+        elif not has_length and normalized_label in {"chieu dai", "cable length", "length"}:
+            if cable_length := _extract_cable_length_value(value):
+                add("Cable length", cable_length)
+                has_length = True
+        elif not has_cable_type and normalized_label in {"loai cap", "loai day", "cable type", "ung dung"}:
+            if cable_type := _extract_cable_type_value(value):
+                add("Cable type", cable_type)
+                has_cable_type = True
+
+    cable_context = "\n".join(candidate_lines) or combined_context
+    if not has_standard:
+        if cable_standard := _extract_cable_standard_value(cable_context):
+            add("Cable standard", cable_standard)
+    if not has_shielding:
+        if cable_shielding := _extract_cable_shielding_value(cable_context):
+            add("Cable shielding", cable_shielding)
+    if not has_awg:
+        if awg_wire_size := _extract_cable_awg_value(cable_context):
+            add("AWG wire size", awg_wire_size)
+    if not has_length:
+        if cable_length := _extract_cable_length_value(cable_context):
+            add("Cable length", cable_length)
+    if not has_cable_type:
+        if cable_type := _extract_cable_type_value("\n".join(value for value in (source_label, cable_context) if value)):
+            add("Cable type", cable_type)
+
+
 def _extract_camera_resolution_value(source_text: str) -> str:
     megapixel_value = _extract_first_pattern(source_text, _CAMERA_MP_PATTERN)
     if megapixel_value:
-        return megapixel_value
+        return re.sub(r"(?P<number>\d)(?P<unit>MP)\b", r"\g<number> \g<unit>", megapixel_value.upper())
     return _extract_first_pattern(source_text, _RESOLUTION_PATTERN)
 
 
@@ -535,3 +888,164 @@ def _extract_tbmt_video_input_channels(source_text: str) -> str:
     if not match:
         return ""
     return f"{int(match.group(1))} channels"
+
+
+def _normalize_decimal_token(value: str) -> str:
+    compact = str(value or "").strip()
+    if not compact:
+        return ""
+    try:
+        numeric = float(compact.replace(",", "."))
+    except ValueError:
+        return compact
+    if abs(numeric - round(numeric)) <= 1e-9:
+        return str(int(round(numeric)))
+    rendered = f"{numeric:.3f}".rstrip("0").rstrip(".")
+    return rendered
+
+
+def _extract_switch_rate_value(source_text: str) -> str:
+    match = _SWITCH_RATE_PATTERN.search(str(source_text or ""))
+    if not match:
+        return ""
+    return re.sub(r"\s+", " ", match.group(0)).strip()
+
+
+def _extract_switch_mac_table_value(source_text: str) -> str:
+    normalized = normalize_for_spec_match(source_text)
+    if "mac" not in normalized:
+        return ""
+    scoped_match = re.search(
+        r"(?:mac(?: address)? table|bang dia chi mac|tong so dia chi mac)[^0-9]{0,16}(\d+(?:[.,]\d+)?)\s*([km])?\b",
+        normalized,
+        re.IGNORECASE,
+    )
+    if not scoped_match:
+        return ""
+    numeric = float(scoped_match.group(1).replace(",", "."))
+    suffix = str(scoped_match.group(2) or "").strip().lower()
+    if suffix == "k":
+        numeric *= 1000.0
+    elif suffix == "m":
+        numeric *= 1_000_000.0
+    return _normalize_decimal_token(str(numeric))
+
+
+def _extract_switch_layer_value(source_text: str) -> str:
+    lowered = normalize_for_spec_match(source_text)
+    if "l2 l3" in lowered or ("layer 2" in lowered and "layer 3" in lowered):
+        return "L2/L3"
+    if "l2+" in lowered or "layer 2+" in lowered:
+        return "L2+"
+    if "l3" in lowered or "layer 3" in lowered:
+        return "L3"
+    if any(token in lowered for token in ("managed", "quan ly", "switch quan ly", "switch managed", "unmanaged", "khong quan ly")):
+        return "L2"
+    if "l2" in lowered or "layer 2" in lowered:
+        return "L2"
+    return ""
+
+
+def _extract_switch_port_count_value(source_text: str) -> str:
+    candidate_lines = [
+        line.strip()
+        for line in str(source_text or "").splitlines()
+        if str(line or "").strip()
+    ]
+    best_value = ""
+    best_score = -10**9
+    for line in candidate_lines:
+        normalized_line = normalize_for_spec_match(line)
+        candidate_counts: list[int] = []
+        for pattern, haystack in (
+            (
+                re.compile(
+                    r"\b(\d{1,3})\s*(?:x|×)\s*(?=10/100|10/100/1000|1000base|gbe|gigabit|poe)",
+                    re.IGNORECASE,
+                ),
+                line,
+            ),
+            (re.compile(r"\b(\d{1,3})\s*(?:cong|ports?)\b", re.IGNORECASE), normalized_line),
+            (re.compile(r"\b(\d{1,3})\s*(?:x|×)\s*(?=[0-9a-z])", re.IGNORECASE), line),
+        ):
+            for match in pattern.finditer(haystack):
+                try:
+                    candidate_counts.append(int(match.group(1)))
+                except (TypeError, ValueError):
+                    continue
+        for count in candidate_counts:
+            score = 0
+            if any(token in normalized_line for token in ("rj45", "poe", "ethernet", "gbit", "gigabit", "base")):
+                score += 4
+            if "sfp" in normalized_line and not any(
+                token in normalized_line for token in ("rj45", "poe", "ethernet", "base")
+            ):
+                score -= 4
+            if any(token in normalized_line for token in ("quan ly", "dieu khien", "console", "management")):
+                score -= 5
+            if normalized_line.startswith(("so cong", "so luong cong", "cong")):
+                score += 2
+            score += min(count, 128)
+            candidate = str(count)
+            if score > best_score:
+                best_score = score
+                best_value = candidate
+    return best_value
+
+
+def _extract_switch_capacity_context(candidate_lines: list[str]) -> str:
+    for line in candidate_lines:
+        normalized_line = normalize_for_spec_match(line)
+        if any(token in normalized_line for token in ("chuyen mach", "switching capacity", "switch capacity", "backplane")):
+            return line
+    return ""
+
+
+def _extract_switch_mac_context(candidate_lines: list[str]) -> str:
+    for line in candidate_lines:
+        if "mac" in normalize_for_spec_match(line):
+            return line
+    return ""
+
+
+def _extract_cable_standard_value(source_text: str) -> str:
+    match = _CABLE_STANDARD_PATTERN.search(str(source_text or ""))
+    if not match:
+        return ""
+    suffix = normalize_for_spec_match(match.group(1)).upper()
+    return f"Cat{suffix}"
+
+
+def _extract_cable_shielding_value(source_text: str) -> str:
+    match = _CABLE_SHIELDING_PATTERN.search(str(source_text or ""))
+    if not match:
+        return ""
+    return match.group(0).upper()
+
+
+def _extract_cable_awg_value(source_text: str) -> str:
+    match = _CABLE_AWG_PATTERN.search(str(source_text or ""))
+    if not match:
+        return ""
+    return re.sub(r"\s*awg\b", "", match.group(0), flags=re.IGNORECASE).strip()
+
+
+def _extract_cable_length_value(source_text: str) -> str:
+    match = _CABLE_LENGTH_PATTERN.search(str(source_text or ""))
+    if not match:
+        return ""
+    return re.sub(r"\s+", " ", match.group(0)).strip()
+
+
+def _extract_cable_type_value(source_text: str) -> str:
+    lowered = normalize_for_spec_match(source_text)
+    if (
+        any(token in lowered for token in ("cap quang", "day quang", "fiber", "single mode", "multimode"))
+        or re.search(r"\b\d+\s*fo\b", lowered)
+    ):
+        return "Fiber optic cable"
+    if any(token in lowered for token in ("cat5", "cat6", "cat7", "cap mang", "day mang", "ethernet", "lan", "utp", "ftp")):
+        return "Copper networking cable"
+    if any(token in lowered for token in ("day dien", "cap dien", "300 500v", "450 750v", "ruot dong", "power cable")):
+        return "Power cable"
+    return ""

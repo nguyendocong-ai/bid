@@ -100,5 +100,8 @@ def test_repository_can_stage_multiple_writes_inside_one_transaction() -> None:
             datasheet_url: {
                 "product_name": "AXIS P3265-LVE",
                 "supplier": "Axis",
+                "product_subtype": None,
+                "capabilities": [],
+                "secondary_product_types": [],
             }
         }

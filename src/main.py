@@ -87,6 +87,11 @@ def parse_args() -> argparse.Namespace:
         help="Crawl datasheet by product_type + supplier and index extracted specs into vector DB",
     )
     parser.add_argument(
+        "--reindex-product-vectors",
+        action="store_true",
+        help="Recompute embeddings for existing product_vector_index rows using current vector embedding settings",
+    )
+    parser.add_argument(
         "--backfill-datasheet-text-cache",
         action="store_true",
         help="Download/extract raw datasheet text for existing datasheet URLs and persist it for UI reuse",
@@ -118,6 +123,16 @@ def parse_args() -> argparse.Namespace:
         "--backfill-datasheet-metadata",
         action="store_true",
         help="Backfill datasheet metadata from existing vector rows and persisted raw text",
+    )
+    parser.add_argument(
+        "--backfill-datasheet-metadata-audit",
+        action="store_true",
+        help="Write datasheet metadata reclassification decisions to JSONL and CSV audit files",
+    )
+    parser.add_argument(
+        "--backfill-datasheet-metadata-audit-dir",
+        default=_env_str("TBMT_DATASHEET_METADATA_AUDIT_DIR", "./tmp/audit"),
+        help="Directory for datasheet metadata audit exports (env: TBMT_DATASHEET_METADATA_AUDIT_DIR)",
     )
     parser.add_argument(
         "--backfill-datasheet-structured-specs",
@@ -455,6 +470,16 @@ def main() -> None:
         )
         print(json.dumps(result, ensure_ascii=True))
         return
+    if args.reindex_product_vectors:
+        from src.use_cases.workflows import reindex_product_vectors
+
+        result = reindex_product_vectors(
+            logger=logger,
+            product_types_filter=catalog_product_types,
+            suppliers_filter=catalog_suppliers,
+        )
+        print(json.dumps(result, ensure_ascii=True))
+        return
 
     # Nhóm backfill dữ liệu datasheet để UI/retrieval tái sử dụng:
     # raw text cache -> metadata -> structured specs.
@@ -481,7 +506,14 @@ def main() -> None:
     if args.backfill_datasheet_metadata:
         from src.use_cases.workflows import backfill_datasheet_metadata
 
-        result = backfill_datasheet_metadata(logger=logger)
+        result = backfill_datasheet_metadata(
+            logger=logger,
+            audit_output_dir=(
+                args.backfill_datasheet_metadata_audit_dir
+                if args.backfill_datasheet_metadata_audit
+                else None
+            ),
+        )
         print(json.dumps(result, ensure_ascii=True))
         return
     if args.backfill_datasheet_structured_specs:

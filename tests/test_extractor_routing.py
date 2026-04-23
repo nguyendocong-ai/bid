@@ -98,6 +98,16 @@ def test_extractor_repairs_inline_pdf_table_header_noise_and_hierarchical_rows()
     assert "\n1.8 Bo luu dien Dien ap dau vao: 110VAC-288VAC" in repaired
 
 
+def test_extractor_normalize_text_repairs_broken_vietnamese_syllables() -> None:
+    repaired = DocumentTextExtractor._normalize_text(
+        "Phân biệt chuyển động của Người v à Phương tiện\n"
+        "đáp ứng đầy đủ các y êu cầu kỹ thuật"
+    )
+
+    assert "Người và Phương tiện" in repaired
+    assert "yêu cầu kỹ thuật" in repaired
+
+
 def test_extractor_auto_strategy_prefers_layout_candidate_when_blocks_are_cleaner() -> None:
     extractor = DocumentTextExtractor(
         logger=_FakeLogger(),

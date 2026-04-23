@@ -547,6 +547,25 @@ def test_extract_datasheet_url_ignores_mp4_media_candidates() -> None:
     assert url == "https://icecat.biz/rest/product-pdf?productId=9999&lang=en"
 
 
+def test_extract_datasheet_url_ignores_zip_media_candidates() -> None:
+    payload = """<?xml version="1.0" encoding="utf-8"?>
+<Product ID="9998">
+  <GeneralInfo ProductName="Sample display" />
+  <MultimediaObject URL="https://objects.icecat.biz/objects/demo-bundle.zip" />
+  <MultimediaObject URL="https://icecat.biz/rest/product-pdf?productid=9998&amp;lang=EN" />
+</Product>
+"""
+    root = icecat_catalog.ElementTree.fromstring(payload)
+
+    url = icecat_catalog._extract_datasheet_url(
+        root,
+        product_id="9998",
+        preferred_language="en",
+    )
+
+    assert url == "https://icecat.biz/rest/product-pdf?productId=9998&lang=en"
+
+
 def test_prioritize_recent_index_entries_prefers_larger_numeric_ids() -> None:
     entries = [
         icecat_catalog._IndexEntry(path="export/freexml/EN/1399.xml", product_id="1399"),
@@ -671,6 +690,23 @@ def test_infer_product_type_storage_server_prefers_server() -> None:
     assert product_type == "Server"
 
 
+def test_infer_product_type_usb_hub_with_server_category_is_not_server() -> None:
+    text = (
+        "Icecat product: Nanocable USB-C Hub to 3xUSB3.0/F + 1xUSB-C/F Aluminum 10 cm, Gray\n"
+        "Brand: Nanocable\n"
+        "Category: Servers\n"
+        "Summary: USB hub with three USB 3.0 ports and one USB-C port\n"
+    )
+
+    product_type = icecat_catalog._infer_product_type(
+        text,
+        product_name="Nanocable USB-C Hub to 3xUSB3.0/F + 1xUSB-C/F Aluminum 10 cm, Gray",
+        category="Servers",
+    )
+
+    assert product_type == "Computer accessory"
+
+
 def test_infer_product_type_laptop_with_ssd_is_not_storage_device() -> None:
     text = (
         "Icecat product: ASUS Vivobook laptop\n"
@@ -776,7 +812,7 @@ def test_infer_product_type_all_in_one_is_computer() -> None:
     assert product_type == "Computer"
 
 
-def test_infer_product_type_nvr_is_storage_device() -> None:
+def test_infer_product_type_nvr_is_video_recorder() -> None:
     text = (
         "Icecat product: WizSense NVR4108HS-EI\n"
         "Summary: NVR for security recording\n"
@@ -784,7 +820,29 @@ def test_infer_product_type_nvr_is_storage_device() -> None:
 
     product_type = icecat_catalog._infer_product_type(text)
 
-    assert product_type == "Storage device"
+    assert product_type == "Video recorder"
+
+
+def test_infer_product_type_security_camera_accessory_is_camera_accessory() -> None:
+    text = (
+        "Icecat product: D-Link DCS-F460JB security camera accessory Junction box\n"
+        "Summary: junction box for ceiling mounted network camera\n"
+    )
+
+    product_type = icecat_catalog._infer_product_type(text)
+
+    assert product_type == "Camera accessory"
+
+
+def test_infer_product_type_power_supply_unit_is_not_server() -> None:
+    text = (
+        "Icecat product: Chieftec Atmos power supply unit 750 W 20+4 pin ATX ATX Black\n"
+        "Summary: power supply unit 20+4 pin ATX\n"
+    )
+
+    product_type = icecat_catalog._infer_product_type(text)
+
+    assert product_type is None
 
 
 def test_infer_product_type_motherboard_is_not_storage_device() -> None:

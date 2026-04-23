@@ -16,6 +16,7 @@ from src.services.datasheet_match_policy import (
     rerank_matches_by_datasheet_relevance,
     select_pre_rerank_candidates,
 )
+from src.services.datasheet_reranker import build_datasheet_reranker
 from src.services.datasheet_relevance import score_datasheet_relevance
 from src.services.datasheet_schema_alignment import score_normalized_schema_alignment
 from src.services.retrieval_domain_context import (
@@ -69,6 +70,7 @@ class DatasheetRetrievalService:
         self._settings = settings
         self._repository = repository
         self._vector_indexer = vector_indexer
+        self._datasheet_reranker = build_datasheet_reranker(settings=settings)
 
     def build_device_match(
         self,
@@ -308,6 +310,13 @@ class DatasheetRetrievalService:
             ),
             relevance_score_fn=score_datasheet_relevance,
             url_quality_fn=score_datasheet_url_quality,
+            datasheet_reranker=self._datasheet_reranker,
+            reranker_top_n=int(getattr(self._settings, "vector_rerank_top_n", 0) or 0),
+            reranker_weight=float(getattr(self._settings, "vector_rerank_weight", 0.0) or 0.0),
+            schema_score_weight=float(getattr(self._settings, "vector_schema_score_weight", 1.0) or 1.0),
+            relevance_score_weight=float(getattr(self._settings, "vector_relevance_score_weight", 1.0) or 1.0),
+            quality_score_weight=float(getattr(self._settings, "vector_quality_score_weight", 2.0) or 2.0),
+            vector_score_weight=float(getattr(self._settings, "vector_similarity_score_weight", 3.0) or 3.0),
         )
         return dedupe_ranked_matches(
             matches,

@@ -5,7 +5,7 @@ import re
 import time
 from dataclasses import dataclass
 from datetime import datetime, timedelta
-from typing import Mapping, Sequence
+from typing import Any, Mapping, Sequence
 
 from sqlalchemy import asc, desc, func, or_, select
 from sqlalchemy.exc import IntegrityError, OperationalError
@@ -25,6 +25,7 @@ from src.db.models import (
     TbmtHardware,
     TbmtNormalizedSpec,
 )
+from src.services.datasheet_url_utils import normalize_datasheet_url
 
 URL_PATTERN = re.compile(r"https?://\S+", re.IGNORECASE)
 
@@ -68,9 +69,12 @@ class DatasheetTextCacheInsertData:
 class DatasheetMetadataInsertData:
     datasheet_url: str
     product_type: str | None = None
+    product_subtype: str | None = None
     supplier: str | None = None
     product_name: str | None = None
     model_hint: str | None = None
+    capabilities: tuple[str, ...] = ()
+    secondary_product_types: tuple[str, ...] = ()
     source_kind: str | None = None
     content_hash: str | None = None
 
@@ -296,6 +300,31 @@ class TbmtHardwareRepository:
             return json.loads(raw)
         except json.JSONDecodeError:
             return default
+
+    @staticmethod
+    def _normalize_string_sequence(values: Sequence[str] | None) -> tuple[str, ...]:
+        output: list[str] = []
+        for value in values or ():
+            cleaned = str(value or "").strip()
+            if cleaned and cleaned not in output:
+                output.append(cleaned)
+        return tuple(output)
+
+    @classmethod
+    def _decode_string_sequence_payload(cls, payload: str | None) -> tuple[str, ...]:
+        decoded = cls._decode_json_payload(payload, default=[])
+        if not isinstance(decoded, list):
+            return ()
+        return cls._normalize_string_sequence(
+            [value for value in decoded if isinstance(value, str)]
+        )
+
+    @classmethod
+    def _encode_string_sequence_payload(cls, values: Sequence[str] | None) -> str | None:
+        normalized = cls._normalize_string_sequence(values)
+        if not normalized:
+            return None
+        return json.dumps(list(normalized), ensure_ascii=True)
 
     @staticmethod
     def _normalize_requirement_constraint_classification(
@@ -1389,6 +1418,7 @@ class TbmtHardwareRepository:
             output[normalized] = DatasheetMetadataInsertData(
                 datasheet_url=existing.datasheet_url or candidate.datasheet_url,
                 product_type=existing.product_type or candidate.product_type,
+                product_subtype=existing.product_subtype or candidate.product_subtype,
                 supplier=existing.supplier or candidate.supplier,
                 product_name=(
                     candidate.product_name
@@ -1396,6 +1426,10 @@ class TbmtHardwareRepository:
                     else existing.product_name
                 ),
                 model_hint=existing.model_hint or candidate.model_hint,
+                capabilities=self._normalize_string_sequence(existing.capabilities + candidate.capabilities),
+                secondary_product_types=self._normalize_string_sequence(
+                    existing.secondary_product_types + candidate.secondary_product_types
+                ),
                 source_kind=existing.source_kind or candidate.source_kind,
                 content_hash=existing.content_hash or candidate.content_hash,
             )
@@ -1407,9 +1441,12 @@ class TbmtHardwareRepository:
             select(
                 DatasheetMetadata.datasheet_url,
                 DatasheetMetadata.product_type,
+                DatasheetMetadata.product_subtype,
                 DatasheetMetadata.supplier,
                 DatasheetMetadata.product_name,
                 DatasheetMetadata.model_hint,
+                DatasheetMetadata.capabilities_json,
+                DatasheetMetadata.secondary_product_types_json,
                 DatasheetMetadata.source_kind,
                 DatasheetMetadata.content_hash,
             )
@@ -1417,7 +1454,18 @@ class TbmtHardwareRepository:
         )
         rows = self._session.execute(stmt).all()
         output: list[DatasheetMetadataInsertData] = []
-        for datasheet_url, product_type, supplier, product_name, model_hint, source_kind, content_hash in rows:
+        for (
+            datasheet_url,
+            product_type,
+            product_subtype,
+            supplier,
+            product_name,
+            model_hint,
+            capabilities_json,
+            secondary_product_types_json,
+            source_kind,
+            content_hash,
+        ) in rows:
             raw_url = str(datasheet_url or "").strip()
             if not raw_url:
                 continue
@@ -1425,9 +1473,12 @@ class TbmtHardwareRepository:
                 DatasheetMetadataInsertData(
                     datasheet_url=raw_url,
                     product_type=str(product_type or "").strip() or None,
+                    product_subtype=str(product_subtype or "").strip() or None,
                     supplier=str(supplier or "").strip() or None,
                     product_name=str(product_name or "").strip() or None,
                     model_hint=str(model_hint or "").strip() or None,
+                    capabilities=self._decode_string_sequence_payload(capabilities_json),
+                    secondary_product_types=self._decode_string_sequence_payload(secondary_product_types_json),
                     source_kind=str(source_kind or "").strip() or None,
                     content_hash=str(content_hash or "").strip() or None,
                 )
@@ -1502,7 +1553,7 @@ class TbmtHardwareRepository:
                     output[normalized] = text
         return output
 
-    def get_datasheet_metadata_map(self, urls: list[str]) -> dict[str, dict[str, str]]:
+    def get_datasheet_metadata_map(self, urls: list[str]) -> dict[str, dict[str, Any]]:
         # Ưu tiên đọc metadata từ bảng chuyên dụng; nếu thiếu thì fallback sang vector index.
         normalized_targets = {
             normalized
@@ -1512,7 +1563,7 @@ class TbmtHardwareRepository:
         if not normalized_targets:
             return {}
 
-        output: dict[str, dict[str, str]] = {}
+        output: dict[str, dict[str, Any]] = {}
 
         for batch in self._iter_query_batches(normalized_targets):
             metadata_stmt = (
@@ -1520,17 +1571,32 @@ class TbmtHardwareRepository:
                     DatasheetMetadata.normalized_url,
                     DatasheetMetadata.product_name,
                     DatasheetMetadata.supplier,
+                    DatasheetMetadata.product_subtype,
+                    DatasheetMetadata.capabilities_json,
+                    DatasheetMetadata.secondary_product_types_json,
                 )
                 .where(DatasheetMetadata.normalized_url.in_(batch))
             )
             metadata_rows = self._execute_all_with_retry(metadata_stmt)
-            for normalized_url, product_name, supplier in metadata_rows:
+            for (
+                normalized_url,
+                product_name,
+                supplier,
+                product_subtype,
+                capabilities_json,
+                secondary_product_types_json,
+            ) in metadata_rows:
                 normalized = self._normalize_datasheet_url(normalized_url)
                 if normalized not in normalized_targets:
                     continue
                 output[normalized] = {
                     "product_name": str(product_name or "").strip(),
                     "supplier": str(supplier or "").strip(),
+                    "product_subtype": str(product_subtype or "").strip() or None,
+                    "capabilities": list(self._decode_string_sequence_payload(capabilities_json)),
+                    "secondary_product_types": list(
+                        self._decode_string_sequence_payload(secondary_product_types_json)
+                    ),
                 }
 
         remaining_targets = [value for value in normalized_targets if value not in output]
@@ -1651,9 +1717,12 @@ class TbmtHardwareRepository:
             if not raw_url:
                 continue
             product_type = str(item.product_type or "").strip() or None
+            product_subtype = str(item.product_subtype or "").strip() or None
             supplier = str(item.supplier or "").strip() or None
             product_name = str(item.product_name or "").strip() or None
             model_hint = str(item.model_hint or "").strip() or None
+            capabilities = self._normalize_string_sequence(item.capabilities)
+            secondary_product_types = self._normalize_string_sequence(item.secondary_product_types)
             source_kind = str(item.source_kind or "").strip() or None
             content_hash = str(item.content_hash or "").strip() or None
             existing = deduped.get(normalized_url)
@@ -1661,9 +1730,12 @@ class TbmtHardwareRepository:
                 deduped[normalized_url] = DatasheetMetadataInsertData(
                     datasheet_url=raw_url,
                     product_type=product_type,
+                    product_subtype=product_subtype,
                     supplier=supplier,
                     product_name=product_name,
                     model_hint=model_hint,
+                    capabilities=capabilities,
+                    secondary_product_types=secondary_product_types,
                     source_kind=source_kind,
                     content_hash=content_hash,
                 )
@@ -1671,6 +1743,7 @@ class TbmtHardwareRepository:
             deduped[normalized_url] = DatasheetMetadataInsertData(
                 datasheet_url=existing.datasheet_url or raw_url,
                 product_type=existing.product_type or product_type,
+                product_subtype=product_subtype or existing.product_subtype,
                 supplier=existing.supplier or supplier,
                 product_name=(
                     product_name
@@ -1678,6 +1751,10 @@ class TbmtHardwareRepository:
                     else existing.product_name
                 ),
                 model_hint=existing.model_hint or model_hint,
+                capabilities=self._normalize_string_sequence(existing.capabilities + capabilities),
+                secondary_product_types=self._normalize_string_sequence(
+                    existing.secondary_product_types + secondary_product_types
+                ),
                 source_kind=existing.source_kind or source_kind,
                 content_hash=existing.content_hash or content_hash,
             )
@@ -1694,20 +1771,28 @@ class TbmtHardwareRepository:
                     normalized_url=normalized_url,
                     datasheet_url=item.datasheet_url,
                     product_type=item.product_type,
+                    product_subtype=item.product_subtype,
                     supplier=item.supplier,
                     product_name=item.product_name,
                     model_hint=item.model_hint,
+                    capabilities_json=self._encode_string_sequence_payload(item.capabilities),
+                    secondary_product_types_json=self._encode_string_sequence_payload(item.secondary_product_types),
                     source_kind=item.source_kind,
                     content_hash=item.content_hash,
                 )
                 self._session.add(row)
             else:
                 row.datasheet_url = item.datasheet_url
-                row.product_type = item.product_type or row.product_type
-                row.supplier = item.supplier or row.supplier
+                row.product_type = item.product_type
+                row.product_subtype = item.product_subtype
+                row.supplier = item.supplier
                 if item.product_name and len(item.product_name) > len(row.product_name or ""):
                     row.product_name = item.product_name
+                elif not item.product_name:
+                    row.product_name = None
                 row.model_hint = item.model_hint or row.model_hint
+                row.capabilities_json = self._encode_string_sequence_payload(item.capabilities)
+                row.secondary_product_types_json = self._encode_string_sequence_payload(item.secondary_product_types)
                 row.source_kind = item.source_kind or row.source_kind
                 row.content_hash = item.content_hash or row.content_hash
 
@@ -2019,6 +2104,14 @@ class TbmtHardwareRepository:
         self._session.flush()
         return len(deduped)
 
+    def commit(self) -> bool:
+        try:
+            self._session.commit()
+            return True
+        except IntegrityError:
+            self._session.rollback()
+            return False
+
     def list_product_vector_rows(
         self,
         *,
@@ -2125,12 +2218,7 @@ class TbmtHardwareRepository:
 
     @staticmethod
     def _normalize_datasheet_url(value: str | None) -> str:
-        # Normalize tối giản: trim + bỏ slash cuối + lowercase.
-        # Đây là nền tảng cho gần như mọi thao tác dedupe trong repository.
-        candidate = (value or "").strip()
-        if not candidate:
-            return ""
-        return candidate.rstrip("/").lower()
+        return normalize_datasheet_url(value)
 
     @staticmethod
     def _iter_query_batches(

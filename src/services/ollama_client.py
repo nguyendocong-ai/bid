@@ -8,9 +8,18 @@ import requests
 from src.services.llm_requirement_parser import LlmRequirementParser
 
 DEFAULT_OLLAMA_REQUIREMENT_ALLOWED_FIELDS: tuple[str, ...] = (
+    "sensor_format",
     "resolution",
-    "screen_size_inch",
+    "frame_rate_fps",
     "focal_length_mm",
+    "ir_range_m",
+    "video_compression",
+    "wdr_support",
+    "audio_function",
+    "protocols",
+    "poe_support",
+    "protection_rating",
+    "screen_size_inch",
     "port_count",
     "dimensions",
 )

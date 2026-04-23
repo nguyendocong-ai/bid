@@ -86,7 +86,7 @@ def test_extract_normalized_datasheet_specs_camera_maps_core_fields() -> None:
 
     payload = {entry.field_name: entry for entry in entries}
     assert payload["sensor_format"].normalized_value == '1/2.8"'
-    assert payload["resolution"].normalized_value == "4MP"
+    assert payload["resolution"].normalized_value == "4 MP"
     assert payload["min_illumination_lux"].normalized_value == "0.01"
     assert payload["focal_length_mm"].normalized_value == "2.8"
     assert payload["ir_range_m"].normalized_value == "30"
@@ -94,6 +94,22 @@ def test_extract_normalized_datasheet_specs_camera_maps_core_fields() -> None:
     assert payload["wdr_support"].normalized_value == "true"
     assert payload["poe_support"].normalized_value == "true"
     assert payload["protection_rating"].normalized_value == "IP67, IK10"
+
+
+def test_extract_normalized_datasheet_specs_camera_maps_compression_audio_and_protocols() -> None:
+    entries = extract_normalized_datasheet_specs(
+        product_type="Camera",
+        structured_specs=[
+            {"label": "Video Compression", "value": "H.265+/H.265/H.264+/H.264", "normalized_label": "video_compression"},
+            {"label": "Built-in microphone", "value": "Yes", "normalized_label": "built_in_microphone"},
+            {"label": "Protocols", "value": "TCP/IP, HTTP, HTTPS, RTP, RTSP, ONVIF", "normalized_label": "protocols"},
+        ],
+    )
+
+    payload = {entry.field_name: entry for entry in entries}
+    assert payload["video_compression"].normalized_value == "H.265+, H.265, H.264+, H.264"
+    assert payload["audio_function"].normalized_value == "true"
+    assert payload["protocols"].normalized_value == "TCP/IP, HTTP, HTTPS, RTP, RTSP, ONVIF"
 
 
 def test_extract_normalized_datasheet_specs_camera_supports_icecat_style_fallbacks() -> None:
@@ -136,6 +152,80 @@ def test_extract_normalized_datasheet_specs_camera_supports_icecat_pdf_pipe_entr
     assert payload["wdr_support"].normalized_value == "true"
     assert payload["poe_support"].normalized_value == "true"
     assert payload["protection_rating"].normalized_value == "IP67"
+
+
+def test_extract_normalized_datasheet_specs_camera_supports_marketing_stream_and_night_vision_labels() -> None:
+    entries = extract_normalized_datasheet_specs(
+        product_type="Camera",
+        structured_specs=[
+            {"label": "Color Night Vision", "value": "0.0001 lux @F1.0, AGC ON", "normalized_label": "color_night_vision"},
+            {"label": "Mainstream 60Hz", "value": "4MP/2K/1080P (1~30fps)", "normalized_label": "mainstream_60hz"},
+        ],
+    )
+
+    payload = {entry.field_name: entry for entry in entries}
+    assert payload["min_illumination_lux"].normalized_value == "0.0001"
+    assert payload["resolution"].normalized_value == "4 MP"
+    assert payload["frame_rate_fps"].normalized_value == "30"
+
+
+def test_extract_normalized_datasheet_specs_camera_maps_fov_and_icecat_ir_distance() -> None:
+    entries = extract_normalized_datasheet_specs(
+        product_type="Camera",
+        structured_specs=[
+            {"label": "Horizontal FOV", "value": "85.5°", "normalized_label": "horizontal_fov"},
+            {"label": "Vertical FOV", "value": "63.7°", "normalized_label": "vertical_fov"},
+            {"label": "Diagonal FOV", "value": "110.7°", "normalized_label": "diagonal_fov"},
+            {
+                "label": "Built-in IR LED max IR distance",
+                "value": "30 m",
+                "normalized_label": "built_in_ir_led_max_ir_distance",
+            },
+        ],
+    )
+
+    payload = {entry.field_name: entry for entry in entries}
+    assert payload["horizontal_fov_deg"].normalized_value == "85.5"
+    assert payload["vertical_fov_deg"].normalized_value == "63.7"
+    assert payload["diagonal_fov_deg"].normalized_value == "110.7"
+    assert payload["ir_range_m"].normalized_value == "30"
+
+
+def test_extract_normalized_datasheet_specs_camera_extracts_resolution_from_embedded_value() -> None:
+    entries = extract_normalized_datasheet_specs(
+        product_type="Camera",
+        structured_specs=[
+            {
+                "label": "Display diagonal",
+                "value": '6.1 cm (2.4") Camera Built-in camera Front camera resolution (numeric) 5 MP',
+                "normalized_label": "display_diagonal",
+            },
+        ],
+    )
+
+    payload = {entry.field_name: entry for entry in entries}
+    assert payload["resolution"].normalized_value == "5 MP"
+
+
+def test_extract_normalized_datasheet_specs_camera_maps_storage_capacity_from_memory_labels() -> None:
+    entries = extract_normalized_datasheet_specs(
+        product_type="Camera",
+        structured_specs=[
+            {
+                "label": "memory",
+                "value": "up to 32 GB with Micro SD (card not included)",
+                "normalized_label": "memory",
+            },
+            {
+                "label": "memory card size",
+                "value": "32 GB",
+                "normalized_label": "memory_card_size",
+            },
+        ],
+    )
+
+    payload = {entry.field_name: entry for entry in entries}
+    assert payload["storage_capacity_gb"].normalized_value == "32"
 
 
 def test_extract_normalized_datasheet_specs_server_maps_core_fields() -> None:
@@ -302,6 +392,34 @@ def test_extract_normalized_datasheet_specs_storage_device_supports_ssd_specific
     assert payload["data_rate_mbps"].normalized_value == "3584"
 
 
+def test_extract_normalized_datasheet_specs_video_recorder_maps_bandwidth_frame_rate_and_output_resolution() -> None:
+    entries = extract_normalized_datasheet_specs(
+        product_type="Video recorder",
+        structured_specs=[
+            {"label": "Incoming", "value": "64Mbps", "normalized_label": "incoming"},
+            {"label": "Outgoing", "value": "64Mbps", "normalized_label": "outgoing"},
+            {"label": "Frame Rate NTSC", "value": "30fps", "normalized_label": "frame_rate_ntsc"},
+            {"label": "PAL", "value": "25fps", "normalized_label": "pal"},
+            {
+                "label": "HDMI × 1",
+                "value": "3840×2160@30fps/1920×1080/1280×1024/1024×768",
+                "normalized_label": "hdmi_1",
+            },
+            {
+                "label": "VGA",
+                "value": "1920×1080/1280×1024/1024×768",
+                "normalized_label": "vga",
+            },
+        ],
+    )
+
+    payload = {entry.field_name: entry for entry in entries}
+    assert payload["incoming_bandwidth_mbps"].normalized_value == "64"
+    assert payload["outgoing_bandwidth_mbps"].normalized_value == "64"
+    assert payload["frame_rate_fps"].normalized_value == "30"
+    assert payload["max_output_resolution"].normalized_value == "3840 x 2160"
+
+
 def test_extract_normalized_datasheet_specs_video_recorder_maps_channels_and_raid() -> None:
     entries = extract_normalized_datasheet_specs(
         product_type="Video recorder",
@@ -382,6 +500,73 @@ def test_extract_normalized_datasheet_specs_network_switch_maps_core_fields() ->
     assert payload["mac_table_entries"].normalized_value == "8000"
 
 
+def test_extract_normalized_datasheet_specs_network_switch_supports_mac_table_k_suffix() -> None:
+    entries = extract_normalized_datasheet_specs(
+        product_type="Network switch",
+        structured_specs=[
+            {"label": "MAC address table", "value": "16 K", "normalized_label": "mac_address_table"},
+        ],
+    )
+
+    payload = {entry.field_name: entry for entry in entries}
+    assert payload["mac_table_entries"].normalized_value == "16000"
+
+
+def test_extract_normalized_datasheet_specs_network_switch_supports_flattened_management_and_console_labels() -> None:
+    entries = extract_normalized_datasheet_specs(
+        product_type="Network switch",
+        structured_specs=[
+            {
+                "label": "Management",
+                "value": "features Switch type * Unmanaged Ports & interfaces Basic switching RJ-45 Ethernet ports quantity * 5 Basic switching RJ-45 Ethernet ports type * Gigabit Ethernet (10/100/1000)",
+                "normalized_label": "management",
+            },
+            {"label": "capacity", "value": "10 Gbit/s", "normalized_label": "capacity"},
+            {"label": "Serial ports quantity", "value": "16", "normalized_label": "serial_ports_quantity"},
+            {
+                "label": "IPv4 and IPv6 routing support",
+                "value": "IPv4 and IPv6 Layer 3 routing",
+                "normalized_label": "ipv4_and_ipv6_routing_support",
+            },
+        ],
+    )
+
+    payload = {entry.field_name: entry for entry in entries}
+    assert payload["port_count"].normalized_value == "5"
+    assert payload["switching_capacity_mbps"].normalized_value == "10240"
+    assert payload["switch_layer"].normalized_value == "L3"
+
+
+def test_extract_normalized_datasheet_specs_network_switch_supports_switch_type_and_sfp_slot_fallbacks() -> None:
+    entries = extract_normalized_datasheet_specs(
+        product_type="Network switch",
+        structured_specs=[
+            {"label": "Switch type", "value": "Unmanaged", "normalized_label": "switch_type"},
+            {"label": "SFP+ module slots quantity", "value": "12", "normalized_label": "sfp_module_slots_quantity"},
+        ],
+    )
+
+    payload = {entry.field_name: entry for entry in entries}
+    assert payload["switch_layer"].normalized_value == "L2"
+    assert payload["port_count"].normalized_value == "12"
+
+
+def test_extract_normalized_datasheet_specs_network_switch_prefers_leading_port_count_over_later_sfp_quantity() -> None:
+    entries = extract_normalized_datasheet_specs(
+        product_type="Network switch",
+        structured_specs=[
+            {
+                "label": "Basic switching RJ-45 Ethernet ports quantity",
+                "value": "24 Basic switching RJ-45 Ethernet ports type * Gigabit Ethernet (10/100/1000) Combo SFP ports quantity 4",
+                "normalized_label": "basic_switching_rj_45_ethernet_ports_quantity",
+            }
+        ],
+    )
+
+    payload = {entry.field_name: entry for entry in entries}
+    assert payload["port_count"].normalized_value == "24"
+
+
 def test_extract_normalized_structured_specs_matches_datasheet_wrapper() -> None:
     structured_specs = [
         {"label": "Display diagonal", "value": '68.6 cm (27")', "normalized_label": "display_diagonal"},
@@ -392,6 +577,24 @@ def test_extract_normalized_structured_specs_matches_datasheet_wrapper() -> None
     datasheet = extract_normalized_datasheet_specs(product_type="Monitor", structured_specs=structured_specs)
 
     assert [item.to_dict() for item in shared] == [item.to_dict() for item in datasheet]
+
+
+def test_extract_normalized_structured_specs_skips_generic_monitor_schema_for_composite_subtypes() -> None:
+    structured_specs = [
+        {"label": "Display diagonal", "value": '12.7 cm (5")', "normalized_label": "display_diagonal"},
+        {"label": "Display resolution", "value": "1280 x 720 pixels", "normalized_label": "display_resolution"},
+    ]
+
+    assert extract_normalized_structured_specs(
+        product_type="Monitor",
+        product_subtype="baby_monitor",
+        structured_specs=structured_specs,
+    ) == []
+    assert extract_normalized_datasheet_specs(
+        product_type="Monitor",
+        product_subtype="video_intercom",
+        structured_specs=structured_specs,
+    ) == []
 
 
 def test_normalized_datasheet_specs_roundtrip_and_hash_are_stable() -> None:
@@ -409,6 +612,24 @@ def test_normalized_datasheet_specs_roundtrip_and_hash_are_stable() -> None:
     assert len(decoded) == 2
     assert decoded[0]["field_name"]
     assert hash_a == hash_b
+
+
+def test_build_normalized_specs_content_hash_changes_with_product_subtype() -> None:
+    structured_specs = [
+        {"label": "Display diagonal", "value": '12.7 cm (5")', "normalized_label": "display_diagonal"},
+    ]
+
+    default_hash = build_normalized_specs_content_hash(
+        product_type="Monitor",
+        structured_specs=structured_specs,
+    )
+    composite_hash = build_normalized_specs_content_hash(
+        product_type="Monitor",
+        product_subtype="baby_monitor",
+        structured_specs=structured_specs,
+    )
+
+    assert default_hash != composite_hash
 
 
 def test_supports_normalized_specs_is_monitor_first() -> None:

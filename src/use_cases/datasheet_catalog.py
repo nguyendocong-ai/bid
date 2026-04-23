@@ -28,15 +28,19 @@ def build_datasheet_catalog(
     from src.db.session import build_engine, build_session_factory, init_db
     from src.files.downloader import FileDownloadError, FileDownloader
     from src.files.extractor import DocumentTextExtractor, UnsupportedFormatError
+    from src.services.datasheet_metadata import infer_datasheet_metadata_enrichment
     from src.services.datasheet_normalized_specs import (
         build_normalized_specs_content_hash,
         extract_normalized_structured_specs,
         serialize_normalized_datasheet_specs,
         supports_normalized_specs,
     )
+    from src.services.datasheet_structured_specs_ollama import (
+        build_ollama_datasheet_structured_specs_extractor,
+        extract_structured_datasheet_specs_with_fallback,
+    )
     from src.services.datasheet_structured_specs import (
         build_structured_specs_content_hash,
-        extract_structured_datasheet_specs,
         serialize_structured_datasheet_specs,
     )
 
@@ -80,7 +84,7 @@ def build_datasheet_catalog(
             settings.catalog_web_search_result_limit,
         ),
     )
-    vector_indexer = SimpleVectorIndexer(dimensions=settings.vector_embedding_dimensions)
+    vector_indexer = SimpleVectorIndexer.from_settings(settings)
     datasheet_downloader = FileDownloader(
         target_dir=settings.download_dir,
         max_file_size_bytes=settings.max_attachment_size_bytes,
@@ -88,6 +92,15 @@ def build_datasheet_catalog(
         logger=catalog_logger,
     )
     datasheet_extractor = DocumentTextExtractor(logger=catalog_logger, enable_ocr_fallback=True)
+    structured_specs_ollama_extractor = build_ollama_datasheet_structured_specs_extractor(
+        settings=settings,
+        logger=catalog_logger,
+    )
+    structured_specs_hash_profile = (
+        structured_specs_ollama_extractor.content_hash_profile
+        if structured_specs_ollama_extractor is not None
+        else "rule"
+    )
 
     def extract_datasheet_text(datasheet_url: str) -> str | None:
         downloaded_path: Path | None = None
@@ -308,18 +321,41 @@ def build_datasheet_catalog(
                             raw_text=datasheet_text,
                         )
                     )
+                    metadata_enrichment = infer_datasheet_metadata_enrichment(
+                        product_type=profile.product_type,
+                        product_name=profile.product_name,
+                        datasheet_content=datasheet_text,
+                    )
                     metadata_rows.append(
                         DatasheetMetadataInsertData(
                             datasheet_url=profile.datasheet_url or datasheet_url,
                             product_type=profile.product_type,
+                            product_subtype=metadata_enrichment.product_subtype,
                             supplier=profile.supplier or supplier,
                             product_name=profile.product_name,
                             model_hint=profile.model_hint,
+                            capabilities=metadata_enrichment.capabilities,
+                            secondary_product_types=metadata_enrichment.secondary_product_types,
                             source_kind="vendor_catalog",
                             content_hash=hashlib.sha256(datasheet_text.encode("utf-8")).hexdigest(),
                         )
                     )
-                    structured_specs = extract_structured_datasheet_specs(datasheet_text)
+                    structured_outcome = extract_structured_datasheet_specs_with_fallback(
+                        datasheet_text,
+                        ollama_extractor=structured_specs_ollama_extractor,
+                    )
+                    if structured_outcome.ollama_error and catalog_logger is not None:
+                        catalog_logger.warning(
+                            "datasheet_structured_specs_ollama_extraction_failed",
+                            extra={
+                                "event": "datasheet_structured_specs_ollama_extraction_failed",
+                                "datasheet_url": profile.datasheet_url or datasheet_url,
+                                "product_name": profile.product_name,
+                                "product_type": profile.product_type,
+                                "error": structured_outcome.ollama_error,
+                            },
+                        )
+                    structured_specs = list(structured_outcome.entries)
                     if structured_specs:
                         structured_spec_dicts = [entry.to_dict() for entry in structured_specs]
                         structured_spec_rows.append(
@@ -329,12 +365,16 @@ def build_datasheet_catalog(
                                 entry_count=len(structured_specs),
                                 specs_json=serialize_structured_datasheet_specs(structured_specs),
                                 source_kind="vendor_catalog",
-                                content_hash=build_structured_specs_content_hash(datasheet_text),
+                                content_hash=build_structured_specs_content_hash(
+                                    datasheet_text,
+                                    extraction_profile=structured_specs_hash_profile,
+                                ),
                             )
                         )
                         if supports_normalized_specs(profile.product_type):
                             normalized_specs = extract_normalized_structured_specs(
                                 product_type=profile.product_type,
+                                product_subtype=metadata_enrichment.product_subtype,
                                 structured_specs=structured_spec_dicts,
                             )
                             if normalized_specs:
@@ -347,6 +387,7 @@ def build_datasheet_catalog(
                                         source_kind="vendor_catalog",
                                         content_hash=build_normalized_specs_content_hash(
                                             product_type=profile.product_type,
+                                            product_subtype=metadata_enrichment.product_subtype,
                                             structured_specs=structured_spec_dicts,
                                         ),
                                     )

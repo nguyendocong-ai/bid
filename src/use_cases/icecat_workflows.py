@@ -155,7 +155,7 @@ def _index_icecat_catalog_items(*, items: list, incremental_mode: bool, logger=N
     engine = build_engine(settings.database_url)
     init_db(engine)
     session_factory = build_session_factory(engine)
-    vector_indexer = SimpleVectorIndexer(dimensions=settings.vector_embedding_dimensions)
+    vector_indexer = SimpleVectorIndexer.from_settings(settings)
 
     items = _dedupe_icecat_items(list(items))
     items.sort(key=lambda item: (item.product_type, item.product_id, item.datasheet_url))
@@ -384,5 +384,4 @@ def _assign_icecat_incremental_identity(*, item, identity_state: dict[str, objec
     if identity:
         new_index_by_identity[identity] = next_index
     return next_index, None, False
-
 

@@ -1703,6 +1703,8 @@ def _clean_datasheet_chunk(chunk: str) -> str:
 
 def split_technical_spec_entries(technical_spec_text: str) -> list[str]:
     # Chia technical_spec thành từng entry/spec line riêng để align từng field.
+    technical_spec_text = repair_broken_vietnamese_syllables(technical_spec_text or "")
+
     def _strip_table_row_prefix(line: str) -> str:
         # Bỏ prefix kiểu bảng nhiều cột để giữ lại phần spec thật ở cuối dòng.
         cleaned_line = re.sub(r"\s+", " ", line or "").strip()
@@ -1723,7 +1725,10 @@ def split_technical_spec_entries(technical_spec_text: str) -> list[str]:
     lines = [
         _strip_table_row_prefix(line)
         for line in (technical_spec_text or "").splitlines()
-        if line and line.strip() and not PAGE_NUMBER_LINE_PATTERN.match(line.strip())
+        if line
+        and line.strip()
+        and not PAGE_NUMBER_LINE_PATTERN.match(line.strip())
+        and not _is_inline_table_header_noise_line(line.strip())
     ]
     if not lines:
         return []
@@ -1741,6 +1746,9 @@ def split_technical_spec_entries(technical_spec_text: str) -> list[str]:
             if current:
                 entries.append(current.strip())
             current = cleaned
+            continue
+        if current and _looks_like_previous_spec_continuation(current, cleaned):
+            current = f"{current}\n{cleaned}"
             continue
         if current and _looks_like_standalone_spec_line(cleaned):
             entries.append(current.strip())
@@ -1808,6 +1816,24 @@ def _looks_like_standalone_spec_line(line: str) -> bool:
             normalized,
         )
     )
+
+
+def _looks_like_previous_spec_continuation(previous: str, line: str) -> bool:
+    # PDF bảng desktop hay xuống dòng giữa câu của một thông số; giữ chúng trong cùng entry.
+    normalized_previous = normalize_for_spec_match(previous)
+    normalized_line = normalize_for_spec_match(line)
+    if not normalized_previous or not normalized_line:
+        return False
+    if any(token in normalized_previous for token in ("bo mach chu", "motherboard", "mainboard")):
+        if (
+            normalized_line.startswith(("core i", "intel core", "amd ryzen", "4 x ddr", "2 x pcie"))
+            or "dimm" in normalized_line
+            or "toi da" in normalized_line
+            or "socket" in normalized_line
+            or "chipset" in normalized_line
+        ):
+            return True
+    return False
 
 
 def _split_technical_spec_bullet_prefix(entry: str) -> tuple[str, str]:
@@ -1974,10 +2000,18 @@ def _format_technical_spec_label(entry: str) -> str:
         label_text = raw_label
     else:
         label_text = raw_label
+    if field_key in _DISPLAY_FIELDS_WITHOUT_BULLET_PREFIX:
+        return label_text.strip()
     return f"{bullet_prefix}{label_text}".strip()
 
 
 TECHNICAL_SPEC_DISPLAY_VALUE_PREFIX_PATTERNS: dict[str, tuple[str, ...]] = {
+    "operating_frequency": (r"^(?:tần số làm việc|tan so lam viec|operating frequency)\s*[:,-]?\s*",),
+    "detection_range": (r"^(?:phạm vi phát hiện|pham vi phat hien|detection range)\s*[:,-]?\s*",),
+    "detection_angle": (
+        r"^(?:góc phát hiện(?: ngang, dọc)?|goc phat hien(?: ngang, doc)?|detection angle)\s*[:,-]?\s*",
+    ),
+    "touchscreen": (r"^(?:màn hình cảm ứng|man hinh cam ung|touchscreen)\s*[:,-]?\s*",),
     "cpu": (r"^(?:bộ xử lý|bo xu ly|cpu|processor)\s*[:,-]?\s*",),
     "memory": (r"^(?:memory|ram)\s*[:,-]?\s*",),
     "hard_disks": (r"^(?:hard disks?|storage|ssd|hdd|nvme|m\.?2)\s*[:,-]?\s*",),
@@ -2075,6 +2109,13 @@ TECHNICAL_SPEC_DISPLAY_VALUE_PREFIX_PATTERNS: dict[str, tuple[str, ...]] = {
     ),
 }
 
+_DISPLAY_FIELDS_WITHOUT_BULLET_PREFIX = {
+    "detection_angle",
+    "detection_range",
+    "operating_frequency",
+    "touchscreen",
+}
+
 TECHNICAL_SPEC_DISPLAY_VALUE_PREFIX_PATTERNS["display_ports"] = (
     r"^(?:ports?|multiple inputs?|inputs?|input)\s*[:,-]?\s*",
 )
@@ -2105,6 +2146,47 @@ GENERIC_TRAILING_TABLE_CUTOFF_PATTERN = re.compile(
     r"(?:^|[\s;,.|])(?:\d{1,4}\s+)?(?:stt|tt|hang\s*muc\s*so)\b.*$",
     re.IGNORECASE,
 )
+BROKEN_VIETNAMESE_SYLLABLE_PATTERN = re.compile(
+    r"\b(?P<head>[BCDGHKLMNPQRSTVXĐYbcdghklmnpqrstvxđy])\s+(?P<tail>[A-Za-zÀ-ỹ]{1,5})\b",
+    re.UNICODE,
+)
+INLINE_TABLE_HEADER_NOISE_LINE_PATTERNS = (
+    re.compile(
+        r"^(?:\d{1,4}\s+)?(?:stt|tt|hang\s*muc\s*so)\s+ten\s+hang\s+hoa(?:\s*/\s*dich\s*vu|\s+dich\s*vu|\s+lien\s+quan)?(?:\s+(?:yeu\s*cau|thong\s*so)\s+ky\s*thuat(?:\s+va\s+cac\s+tieu\s*chuan)?)?$",
+        re.IGNORECASE,
+    ),
+    re.compile(
+        r"^(?:\d{1,4}\s+)?(?:yeu\s*cau|thong\s*so)\s+ky\s*thuat(?:\s+va\s+cac\s+tieu\s*chuan)?$",
+        re.IGNORECASE,
+    ),
+)
+
+
+def _is_inline_table_header_noise_line(value: str) -> bool:
+    cleaned = re.sub(r"\s+", " ", value or "").strip()
+    if not cleaned:
+        return False
+    normalized = normalize_for_spec_match(cleaned)
+    return any(pattern.match(normalized) for pattern in INLINE_TABLE_HEADER_NOISE_LINE_PATTERNS)
+
+
+def repair_broken_vietnamese_syllables(value: str) -> str:
+    repaired = str(value or "")
+    if not repaired:
+        return ""
+
+    def _join_if_broken(match: re.Match[str]) -> str:
+        head = str(match.group("head") or "")
+        tail = str(match.group("tail") or "")
+        if not any(ord(char) > 127 for char in tail):
+            return match.group(0)
+        return f"{head}{tail}"
+
+    while True:
+        updated = BROKEN_VIETNAMESE_SYLLABLE_PATTERN.sub(_join_if_broken, repaired)
+        if updated == repaired:
+            return updated
+        repaired = updated
 
 
 def strip_trailing_table_header_noise(value: str) -> str:
@@ -2224,6 +2306,64 @@ MONITOR_DISPLAY_ALLOWED_TERMS = (
 MONITOR_DISPLAY_PORT_VALUE_CUTOFF_PATTERN = re.compile(
     r"\b(?:ho\s+tro|cong\s+nghe)\b.*$",
     re.IGNORECASE,
+)
+CAMERA_DISPLAY_SENSOR_RATIO_PATTERN = re.compile(
+    r'\b\d+\s*/\s*\d+(?:[.,]\d+)?\s*(?:inch|in|["”″])?\b',
+    re.IGNORECASE,
+)
+CAMERA_DISPLAY_MEGAPIXEL_PATTERN = re.compile(
+    r"\b\d{1,2}\s*(?:mp|megapixel(?:s)?)\b",
+    re.IGNORECASE,
+)
+CAMERA_DISPLAY_FPS_PATTERN = re.compile(
+    r"(?:@\s*)?(?P<value>\d+(?:[.,]\d+)?(?:\s*/\s*\d+(?:[.,]\d+)?)?)\s*fps\b",
+    re.IGNORECASE,
+)
+CAMERA_DISPLAY_LENS_PATTERN = re.compile(
+    r"(?P<value>\d+(?:[.,]\d+)?)\s*mm\b(?:[^,\n;]*?\b(?:fixed\s*lens|lens|fov)\b)?",
+    re.IGNORECASE,
+)
+CAMERA_DISPLAY_IR_DISTANCE_PATTERN = re.compile(
+    r"(?P<value>\d+(?:[.,]\d+)?)\s*(?:mtr|m)\b",
+    re.IGNORECASE,
+)
+CAMERA_DISPLAY_ALARM_IO_PATTERN = re.compile(
+    r"alarm\s*i\s*/\s*o\s*:\s*(?P<value>[^;\n]+)",
+    re.IGNORECASE,
+)
+CAMERA_DISPLAY_AUDIO_IO_PATTERN = re.compile(
+    r"audio\s*i\s*/\s*o\s*:\s*(?P<value>[^;\n]+)",
+    re.IGNORECASE,
+)
+COMPUTER_DISPLAY_INLINE_LABEL_SPLIT_PATTERN = re.compile(
+    r"\s+(?=(?:"
+    r"O\s*cung|"
+    r"Ổ\s*cứng|"
+    r"Kết\s*nối\s*mạng|"
+    r"Ket\s*noi\s*mang|"
+    r"Bàn\s*phím,\s*chuột|"
+    r"Ban\s*phim,\s*chuot|"
+    r"Hệ\s*điều\s*hành|"
+    r"He\s*dieu\s*hanh|"
+    r"Bảo\s*hành|"
+    r"Bao\s*hanh"
+    r")\s*:)",
+    re.IGNORECASE,
+)
+CAMERA_DISPLAY_PROTOCOL_HINTS = (
+    "onvif",
+    "smartddns",
+    "ddns",
+    "auto register",
+    "rtsp",
+    "rtp",
+    "http",
+    "https",
+    "tcp/ip",
+    "udp",
+    "dns",
+    "ftp",
+    "smtp",
 )
 
 
@@ -2347,6 +2487,371 @@ def _extract_display_technical_spec_value(entry: str, field_key: str) -> str:
     return value.strip(" -,:;.")
 
 
+def _build_synthetic_display_entry(*, field_key: str, value: str, source_text: str, bullet_prefix: str = "") -> str:
+    display_value = str(value or "").strip()
+    if not display_value:
+        return ""
+    variants = TECHNICAL_SPEC_LABEL_VARIANTS.get(field_key, ("", "", ""))
+    label = variants[0] if any(ord(char) > 127 for char in str(source_text or "")) else (variants[1] or variants[0])
+    if not label:
+        label = CANONICAL_TECHNICAL_SPEC_LABELS.get(field_key, "").strip()
+    prefix = bullet_prefix or ""
+    return f"{prefix}{label} {display_value}".strip()
+
+
+def _build_direct_display_entry(*, label: str, value: str, bullet_prefix: str = "") -> str:
+    display_label = str(label or "").strip()
+    display_value = str(value or "").strip()
+    if not display_label or not display_value:
+        return ""
+    prefix = bullet_prefix or ""
+    return f"{prefix}{display_label} {display_value}".strip()
+
+
+def _extract_camera_display_sensor_value(entry: str) -> str:
+    compact = re.sub(r"\s+", " ", entry or "").strip()
+    if not compact:
+        return ""
+    comparator = ""
+    if re.search(r"(?:>=|≥)\s*\d+\s*/\s*\d+(?:[.,]\d+)?", compact):
+        comparator = ">= "
+    ratio_match = CAMERA_DISPLAY_SENSOR_RATIO_PATTERN.search(compact)
+    ratio = ""
+    if ratio_match:
+        ratio = ratio_match.group(0).replace("”", '"').replace("″", '"').strip()
+        if not any(token in ratio.lower() for token in ('"', "inch", "in")):
+            ratio = f'{ratio}"'
+        ratio = ratio.replace(" ", "")
+    normalized = normalize_for_spec_match(compact)
+    sensor_type = ""
+    if "progressive scan cmos" in normalized or "ps cmos" in normalized:
+        sensor_type = "Progressive Scan CMOS"
+    elif "back illuminated cmos" in normalized:
+        sensor_type = "Back Illuminated CMOS"
+    elif "cmos" in normalized:
+        sensor_type = "CMOS"
+    elif "ccd" in normalized:
+        sensor_type = "CCD"
+    value = " ".join(part for part in (ratio, sensor_type) if part).strip()
+    if comparator and value:
+        return f"{comparator}{value}".strip()
+    return value
+
+
+def _extract_camera_display_resolution_value(entry: str) -> str:
+    compact = re.sub(r"\s+", " ", entry or "").strip()
+    if not compact:
+        return ""
+    megapixel_match = CAMERA_DISPLAY_MEGAPIXEL_PATTERN.search(compact)
+    pixel_match = SPEC_RESOLUTION_PATTERN.search(compact)
+    megapixel = ""
+    if megapixel_match:
+        megapixel = megapixel_match.group(0).upper().replace("MEGAPIXELS", "MP").replace("MEGAPIXEL", "MP")
+        megapixel = re.sub(r"\s+", " ", megapixel).strip()
+        megapixel = re.sub(r"(?P<number>\d)(?P<unit>MP)\b", r"\g<number> \g<unit>", megapixel)
+    pixels = pixel_match.group(0).strip() if pixel_match else ""
+    if megapixel and pixels:
+        return f"{megapixel} ({pixels})"
+    return megapixel or pixels
+
+
+def _extract_camera_display_frame_rate_value(entry: str) -> str:
+    match = CAMERA_DISPLAY_FPS_PATTERN.search(entry or "")
+    if not match:
+        return ""
+    value = re.sub(r"\s+", " ", str(match.group("value") or "").strip())
+    return f"{value} fps" if value else ""
+
+
+def _extract_camera_display_lens_value(entry: str) -> str:
+    compact = re.sub(r"\s+", " ", entry or "").strip()
+    if not compact:
+        return ""
+    match = CAMERA_DISPLAY_LENS_PATTERN.search(compact)
+    if not match:
+        return ""
+    value = re.sub(r"\s+", " ", match.group(0)).strip(" ,;.")
+    normalized = normalize_for_spec_match(value)
+    if "fixed lens" not in normalized and "fixed lens" in normalize_for_spec_match(compact):
+        value = f"{value} Fixed Lens".strip()
+    return value
+
+
+def _extract_camera_display_ir_value(entry: str) -> str:
+    compact = re.sub(r"\s+", " ", entry or "").strip()
+    normalized = normalize_for_spec_match(compact)
+    if not any(token in normalized for token in ("hong ngoai", "infrared", " ir ", "dai ir", "ir toi thieu")):
+        return ""
+    match = re.search(
+        r"(?:dải\s*ir|dai\s*ir|hồng\s+ngoại|hong\s+ngoai|infrared|ir)[^0-9]{0,24}(?P<value>\d+(?:[.,]\d+)?)\s*(?:mtr|m)\b",
+        compact,
+        re.IGNORECASE,
+    )
+    if not match:
+        match = CAMERA_DISPLAY_IR_DISTANCE_PATTERN.search(compact)
+    if not match:
+        return ""
+    raw_value = match.groupdict().get("value") if hasattr(match, "groupdict") else None
+    if not raw_value:
+        raw_value = match.group(1) if match.groups() else match.group(0)
+    return f"{re.sub(r',', '.', str(raw_value)).strip()} m"
+
+
+def _extract_camera_display_alarm_io_value(entry: str) -> str:
+    match = CAMERA_DISPLAY_ALARM_IO_PATTERN.search(entry or "")
+    if not match:
+        return ""
+    return re.sub(r"\s+", " ", str(match.group("value") or "").strip(" ,;.:"))
+
+
+def _extract_camera_display_audio_io_value(entry: str) -> str:
+    match = CAMERA_DISPLAY_AUDIO_IO_PATTERN.search(entry or "")
+    if not match:
+        return ""
+    return re.sub(r"\s+", " ", str(match.group("value") or "").strip(" ,;.:"))
+
+
+def _extract_camera_display_protocols_value(entry: str) -> str:
+    compact = strip_trailing_table_header_noise(re.sub(r"\s+", " ", entry or "").strip())
+    if not compact:
+        return ""
+    normalized = normalize_for_spec_match(compact)
+    if not any(term in normalized for term in CAMERA_DISPLAY_PROTOCOL_HINTS):
+        return ""
+    return compact.strip(" ,;.:")
+
+
+def _split_computer_display_entry(cleaned: str) -> list[str]:
+    compact = re.sub(r"\s+", " ", cleaned or "").strip()
+    if not compact:
+        return []
+    parts = [part.strip() for part in COMPUTER_DISPLAY_INLINE_LABEL_SPLIT_PATTERN.split(compact) if part and part.strip()]
+    return parts or [compact]
+
+
+def _extract_computer_security_and_features_values(entry: str) -> tuple[str, str]:
+    compact = strip_trailing_table_header_noise(re.sub(r"\s+", " ", entry or "").strip())
+    if not compact or ":" not in compact:
+        return "", ""
+    body = compact.split(":", 1)[1].strip(" ,;.")
+    if not body:
+        return "", ""
+    segments = [segment.strip(" ,;.") for segment in re.split(r"\s*,\s*", body) if segment and segment.strip()]
+    if not segments:
+        return "", ""
+
+    security_segments: list[str] = []
+    feature_segments: list[str] = []
+    security_markers = ("bao mat", "tpm", "chassis intrusion", "intrusion")
+    for index, segment in enumerate(segments):
+        normalized_segment = normalize_for_spec_match(segment)
+        if index == 0 or any(marker in normalized_segment for marker in security_markers):
+            security_segments.append(segment)
+        else:
+            feature_segments.append(segment)
+    return ", ".join(security_segments).strip(), ", ".join(feature_segments).strip()
+
+
+def _expand_compound_technical_display_entries(
+    entries: list[str],
+    *,
+    product_type: str | None = None,
+) -> list[str]:
+    expanded_entries: list[str] = []
+    normalized_product_type = normalize_for_spec_match(product_type or "")
+
+    for entry in entries:
+        bullet_prefix, cleaned = _split_technical_spec_bullet_prefix(entry)
+        normalized_entry = normalize_for_spec_match(cleaned)
+        if not cleaned:
+            continue
+
+        if normalized_product_type == "computer":
+            split_entries = _split_computer_display_entry(cleaned)
+            if len(split_entries) > 1:
+                expanded_entries.extend(
+                    f"{bullet_prefix}{part}".strip() if bullet_prefix else part
+                    for part in split_entries
+                )
+                continue
+
+            if ":" not in cleaned and normalized_entry.startswith("nguon ") and "w" in normalized_entry:
+                synthetic_entry = _build_direct_display_entry(
+                    label="Nguồn:",
+                    value=re.sub(r"^(?:nguồn|nguon)\s*", "", cleaned, count=1, flags=re.IGNORECASE).strip(" -,:;."),
+                    bullet_prefix=bullet_prefix,
+                )
+                if synthetic_entry:
+                    expanded_entries.append(synthetic_entry)
+                    continue
+
+            if normalized_entry.startswith("bao mat/ tinh nang khac:") or normalized_entry.startswith("bao mat / tinh nang khac:"):
+                security_value, features_value = _extract_computer_security_and_features_values(cleaned)
+                synthetic_items = [
+                    _build_direct_display_entry(
+                        label="Bảo mật:",
+                        value=security_value,
+                        bullet_prefix=bullet_prefix,
+                    ),
+                    _build_direct_display_entry(
+                        label="Tính năng khác:",
+                        value=features_value,
+                        bullet_prefix=bullet_prefix,
+                    ),
+                ]
+                synthetic_items = [item for item in synthetic_items if item]
+                if synthetic_items:
+                    expanded_entries.extend(synthetic_items)
+                    continue
+
+            if ":" not in cleaned and any(token in normalized_entry for token in ("tpm", "chassis intrusion")):
+                synthetic_entry = _build_direct_display_entry(
+                    label="Bảo mật:",
+                    value=cleaned,
+                    bullet_prefix=bullet_prefix,
+                )
+                if synthetic_entry:
+                    expanded_entries.append(synthetic_entry)
+                    continue
+
+            if ":" not in cleaned and normalized_entry.startswith("cong nghe phat hien"):
+                synthetic_entry = _build_direct_display_entry(
+                    label="Tính năng khác:",
+                    value=cleaned,
+                    bullet_prefix=bullet_prefix,
+                )
+                if synthetic_entry:
+                    expanded_entries.append(synthetic_entry)
+                    continue
+
+        camera_sensor_like = (
+            normalized_product_type == "camera"
+            or "cam bien" in normalized_entry
+            or "image sensor" in normalized_entry
+            or "cmos" in normalized_entry
+        )
+        if camera_sensor_like and (
+            CAMERA_DISPLAY_SENSOR_RATIO_PATTERN.search(cleaned)
+            or CAMERA_DISPLAY_MEGAPIXEL_PATTERN.search(cleaned)
+            or CAMERA_DISPLAY_FPS_PATTERN.search(cleaned)
+        ):
+            synthetic_items = [
+                _build_synthetic_display_entry(
+                    field_key="image_sensor",
+                    value=_extract_camera_display_sensor_value(cleaned),
+                    source_text=cleaned,
+                    bullet_prefix=bullet_prefix,
+                ),
+                _build_synthetic_display_entry(
+                    field_key="resolution",
+                    value=_extract_camera_display_resolution_value(cleaned),
+                    source_text=cleaned,
+                    bullet_prefix=bullet_prefix,
+                ),
+                _build_synthetic_display_entry(
+                    field_key="frame_rate",
+                    value=_extract_camera_display_frame_rate_value(cleaned),
+                    source_text=cleaned,
+                    bullet_prefix=bullet_prefix,
+                ),
+            ]
+            synthetic_items = [item for item in synthetic_items if item]
+            if synthetic_items:
+                expanded_entries.extend(synthetic_items)
+                continue
+
+        if (
+            normalized_product_type == "camera"
+            or "fixed lens" in normalized_entry
+            or "tieu cu" in normalized_entry
+        ) and ("hong ngoai" in normalized_entry or "dai ir" in normalized_entry or "infrared" in normalized_entry or " ir " in normalized_entry):
+            synthetic_items = [
+                _build_synthetic_display_entry(
+                    field_key="lens_fov",
+                    value=_extract_camera_display_lens_value(cleaned),
+                    source_text=cleaned,
+                    bullet_prefix=bullet_prefix,
+                ),
+                _build_synthetic_display_entry(
+                    field_key="ir_range",
+                    value=_extract_camera_display_ir_value(cleaned),
+                    source_text=cleaned,
+                    bullet_prefix=bullet_prefix,
+                ),
+            ]
+            synthetic_items = [item for item in synthetic_items if item]
+            if synthetic_items:
+                expanded_entries.extend(synthetic_items)
+                continue
+
+        if normalized_product_type == "camera" and (
+            "alarm i/o" in normalized_entry or "audio i/o" in normalized_entry
+        ):
+            synthetic_items = [
+                _build_direct_display_entry(
+                    label="Alarm I/O:",
+                    value=_extract_camera_display_alarm_io_value(cleaned),
+                    bullet_prefix=bullet_prefix,
+                ),
+                _build_direct_display_entry(
+                    label="Audio I/O:",
+                    value=_extract_camera_display_audio_io_value(cleaned),
+                    bullet_prefix=bullet_prefix,
+                ),
+            ]
+            synthetic_items = [item for item in synthetic_items if item]
+            if synthetic_items:
+                expanded_entries.extend(synthetic_items)
+                continue
+
+        if normalized_product_type == "camera" and any(term in normalized_entry for term in ("wdr", "3d nr", "hlc", "blc")):
+            synthetic_entry = _build_direct_display_entry(
+                label="Chống ngược sáng:",
+                value=_extract_display_technical_spec_value(cleaned, "wdr"),
+                bullet_prefix=bullet_prefix,
+            )
+            if synthetic_entry:
+                expanded_entries.append(synthetic_entry)
+                continue
+
+        if normalized_product_type == "camera" and any(term in normalized_entry for term in CAMERA_DISPLAY_PROTOCOL_HINTS):
+            synthetic_entry = _build_direct_display_entry(
+                label="Giao thức:",
+                value=_extract_camera_display_protocols_value(cleaned),
+                bullet_prefix=bullet_prefix,
+            )
+            if synthetic_entry:
+                expanded_entries.append(synthetic_entry)
+                continue
+
+        if normalized_product_type == "camera" and "bao hanh" in normalized_entry:
+            synthetic_entry = _build_direct_display_entry(
+                label="Bảo hành:",
+                value=_extract_display_technical_spec_value(cleaned, "warranty"),
+                bullet_prefix=bullet_prefix,
+            )
+            if synthetic_entry:
+                expanded_entries.append(synthetic_entry)
+                continue
+
+        if normalized_entry.startswith("alarm event"):
+            colon_index = cleaned.find(":")
+            body = cleaned[colon_index + 1 :].strip() if 0 < colon_index <= 80 else cleaned
+            synthetic_entry = _build_synthetic_display_entry(
+                field_key="analytics",
+                value=body,
+                source_text=cleaned,
+                bullet_prefix=bullet_prefix,
+            )
+            if synthetic_entry:
+                expanded_entries.append(synthetic_entry)
+                continue
+
+        expanded_entries.append(entry)
+
+    return expanded_entries
+
+
 def format_technical_spec_text_for_display(
     technical_spec_text: str,
     *,
@@ -2358,6 +2863,7 @@ def format_technical_spec_text_for_display(
     if is_monitor:
         technical_spec_text = strip_monitor_tv_noise_from_display_text(technical_spec_text)
     entries = split_technical_spec_entries(technical_spec_text)
+    entries = _expand_compound_technical_display_entries(entries, product_type=product_type)
     if not entries:
         return (technical_spec_text or "").strip()
 
@@ -2369,12 +2875,29 @@ def format_technical_spec_text_for_display(
         if not cleaned_entry:
             continue
 
+        bullet_prefix, content = _split_technical_spec_bullet_prefix(cleaned_entry)
         field_key = _identify_technical_spec_field(cleaned_entry)
         if field_key and field_key in seen_fields:
             continue
         if not field_key:
-            display_entry = strip_trailing_procurement_unit(cleaned_entry)
+            display_value = strip_trailing_procurement_unit(content or cleaned_entry)
+            display_entry = f"{bullet_prefix}{display_value}".strip() if bullet_prefix else display_value
         else:
+            normalized_content = normalize_for_spec_match(content or cleaned_entry)
+            preserve_hard_disk_heading = (
+                field_key == "hard_disks"
+                and ":" not in content
+                and not re.match(r"^\d+(?:[.,]\d+)?\s*(?:tb|gb|mb|kb)\b", normalized_content)
+            )
+            if preserve_hard_disk_heading:
+                display_value = strip_trailing_procurement_unit(content or cleaned_entry)
+                display_entry = f"{bullet_prefix}{display_value}".strip() if bullet_prefix else display_value
+                normalized_entry = normalize_for_spec_match(display_entry)
+                if not normalized_entry or normalized_entry in seen_entries:
+                    continue
+                seen_entries.add(normalized_entry)
+                formatted_entries.append(display_entry)
+                continue
             seen_fields.add(field_key)
             display_label = _format_technical_spec_label(cleaned_entry) or cleaned_entry
             display_value = _extract_display_technical_spec_value(cleaned_entry, field_key)
@@ -2838,6 +3361,16 @@ def _identify_technical_spec_field(entry: str) -> str:
     if not label:
         return ""
     label_core = label.rstrip(":").strip()
+    if label_core.startswith(("bo mach chu", "motherboard", "mainboard")):
+        return ""
+    if "tan so lam viec" in label_core or label_core == "operating frequency":
+        return "operating_frequency"
+    if "pham vi phat hien" in label_core or label_core == "detection range":
+        return "detection_range"
+    if "goc phat hien" in label_core or label_core == "detection angle":
+        return "detection_angle"
+    if "man hinh cam ung" in label_core or label_core == "touchscreen":
+        return "touchscreen"
     if "dung luong o cung" in label_core or (
         label_core in {"dung luong", "capacity"} and any(term in normalized_entry for term in ("hdd", "o cung", "storage"))
     ):
@@ -2875,9 +3408,9 @@ def _identify_technical_spec_field(entry: str) -> str:
         and not any(term in label_core for term in ("hard disk", "storage", "hdd", "ssd", "o cung", "sata", "sas", "nvme"))
     ):
         return "raid_support"
-    if "tinh nang khac" in label_core or (
-        label_core in {"feature", "features", "other features"}
-        and any(term in normalized_entry for term in ("allframe", "24/7", "camera", "dvr", "nvr", "stb"))
+    if (
+        ("tinh nang khac" in label_core or label_core in {"feature", "features", "other features"})
+        and any(term in normalized_entry for term in ("allframe", "24/7", "camera", "dvr", "nvr", "stb", "surveillance"))
     ):
         return "storage_features"
     if label_core.startswith("do phan giai") or label_core in {"resolution", "max resolution"}:
@@ -3150,8 +3683,12 @@ def _identify_technical_spec_field(entry: str) -> str:
     if "window" in label or "operating system" in label or label == "os":
         return "window"
     if "memory" in label or "ram" in label:
+        if not (raw_label.endswith(":") or label_core.startswith(("memory", "ram"))):
+            return ""
         return "memory"
     if "cpu" in label or "processor" in label:
+        if not (raw_label.endswith(":") or label_core.startswith(("cpu", "processor"))):
+            return ""
         return "cpu"
     if "form factor" in label or "chassis" in label:
         return "form_factor"

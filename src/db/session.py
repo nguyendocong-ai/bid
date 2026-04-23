@@ -8,6 +8,9 @@ from sqlalchemy.orm import Session, sessionmaker
 from src.db.models import Base
 
 _TBMT_HARDWARE_REQUIRED_COLUMNS = frozenset({"suppliers", "raw_extracted_text", "spec_extractor_version"})
+_DATASHEET_METADATA_REQUIRED_COLUMNS = frozenset(
+    {"product_subtype", "capabilities_json", "secondary_product_types_json"}
+)
 
 
 def build_engine(database_url: str):
@@ -43,6 +46,7 @@ def build_session_factory(engine) -> sessionmaker[Session]:
 def init_db(engine) -> None:
     Base.metadata.create_all(bind=engine)
     _ensure_tbmt_hardware_columns(engine)
+    _ensure_datasheet_metadata_columns(engine)
 
 
 def init_db_for_web_server(engine) -> dict[str, object]:
@@ -85,11 +89,25 @@ def _inspect_sqlite_web_schema(engine) -> dict[str, object]:
     required_tables = set(Base.metadata.tables.keys())
     missing_tables = sorted(required_tables - existing_tables)
 
-    existing_columns: set[str] = set()
-    missing_columns: list[str] = sorted(_TBMT_HARDWARE_REQUIRED_COLUMNS)
+    missing_columns: list[str] = []
     if "tbmt_hardware" in existing_tables:
         existing_columns = {column["name"] for column in inspector.get_columns("tbmt_hardware")}
-        missing_columns = sorted(_TBMT_HARDWARE_REQUIRED_COLUMNS - existing_columns)
+        missing_columns.extend(sorted(_TBMT_HARDWARE_REQUIRED_COLUMNS - existing_columns))
+    else:
+        missing_columns.extend(sorted(f"tbmt_hardware.{value}" for value in _TBMT_HARDWARE_REQUIRED_COLUMNS))
+
+    if "datasheet_metadata" in existing_tables:
+        metadata_columns = {column["name"] for column in inspector.get_columns("datasheet_metadata")}
+        missing_columns.extend(
+            sorted(
+                f"datasheet_metadata.{value}"
+                for value in (_DATASHEET_METADATA_REQUIRED_COLUMNS - metadata_columns)
+            )
+        )
+    else:
+        missing_columns.extend(
+            sorted(f"datasheet_metadata.{value}" for value in _DATASHEET_METADATA_REQUIRED_COLUMNS)
+        )
 
     return {
         "is_ready": not missing_tables and not missing_columns,
@@ -117,6 +135,29 @@ def _ensure_tbmt_hardware_columns(engine) -> None:
         alter_statements.append(
             "ALTER TABLE tbmt_hardware ADD COLUMN spec_extractor_version INTEGER NOT NULL DEFAULT 0"
         )
+
+    if not alter_statements:
+        return
+
+    with engine.begin() as connection:
+        for statement in alter_statements:
+            connection.execute(text(statement))
+
+
+def _ensure_datasheet_metadata_columns(engine) -> None:
+    inspector = inspect(engine)
+    if "datasheet_metadata" not in inspector.get_table_names():
+        return
+
+    existing_columns = {column["name"] for column in inspector.get_columns("datasheet_metadata")}
+    alter_statements: list[str] = []
+
+    if "product_subtype" not in existing_columns:
+        alter_statements.append("ALTER TABLE datasheet_metadata ADD COLUMN product_subtype VARCHAR(255)")
+    if "capabilities_json" not in existing_columns:
+        alter_statements.append("ALTER TABLE datasheet_metadata ADD COLUMN capabilities_json TEXT")
+    if "secondary_product_types_json" not in existing_columns:
+        alter_statements.append("ALTER TABLE datasheet_metadata ADD COLUMN secondary_product_types_json TEXT")
 
     if not alter_statements:
         return

@@ -679,6 +679,77 @@ def test_technical_requirement_parser_local_safe_mode_only_targets_blocks_with_m
     assert must_have["dimensions"] == "600 x 450 x 350"
 
 
+def test_technical_requirement_parser_local_safe_mode_targets_camera_field_gaps_without_missing_info() -> None:
+    llm_parser, client = _build_llm_parser(
+        {
+            "confidence": 0.91,
+            "blocks": [
+                {
+                    "index": 1,
+                    "confidence": 0.91,
+                    "must_have": [
+                        {"field": "focal_length_mm", "op": "eq", "value": 3.6, "unit": "mm"},
+                        {"field": "video_compression", "op": "contains", "value": "H.265, H.264"},
+                        {"field": "ir_range_m", "op": "gte", "value": 30, "unit": "m"},
+                        {"field": "wdr_support", "op": "eq", "value": True},
+                    ],
+                }
+            ],
+        }
+    )
+    parser = TechnicalRequirementParser(
+        llm_parser=LlmRequirementParser(
+            llm_client=client,
+            existing_block_local_safe_mode=True,
+            allowed_existing_block_fields=(
+                "sensor_format",
+                "resolution",
+                "frame_rate_fps",
+                "focal_length_mm",
+                "ir_range_m",
+                "video_compression",
+                "wdr_support",
+                "poe_support",
+                "protection_rating",
+            ),
+        ),
+        llm_fallback_min_confidence=1.0,
+        llm_enrichment_missing_info_only=True,
+    )
+
+    result = parser.parse_text(
+        request_id="req-llm-camera-field-gaps",
+        raw_text="""
+        1 Camera giám sát
+        - Cảm biến tối thiểu 1/2.9" 4MP PS CMOS, 4 MP (2688 x 1520) @25/30 fps
+        - Hỗ trợ chuẩn H.265, H.264 encoding
+        - WDR (≥120dB), Day/Night (ICR), 3D NR
+        - Hỗ trợ tối thiểu Dual stream, 3.6 mm Fixed Lens và dải IR tối thiểu 30 Mtr
+        - 12 VDC/PoE (802.3af), IP67
+        """,
+        requested_product_type="Camera",
+    )
+
+    assert client.calls
+    prompt_payload = json.loads(client.calls[0]["user_prompt"])
+    assert prompt_payload["existing_blocks"][0]["missing_info"] == []
+    assert prompt_payload["existing_blocks"][0]["target_fields"] == [
+        "focal_length_mm",
+        "ir_range_m",
+        "video_compression",
+        "wdr_support",
+    ]
+
+    block = result.blocks[0]
+    assert block.schema.metadata["parser_backend"] == "rule+llm"
+    must_have = {item.field: item.value for item in block.schema.must_have}
+    should_have = {item.field: item.value for item in block.schema.should_have}
+    assert must_have["focal_length_mm"] == 3.6
+    assert must_have["ir_range_m"] == 30
+    assert should_have["video_compression"] == "H.265, H.264"
+    assert should_have["wdr_support"] is True
+
+
 def test_technical_requirement_parser_hybrid_runs_secondary_only_on_remaining_missing_blocks() -> None:
     primary_llm_parser, primary_client = _build_llm_parser(
         {

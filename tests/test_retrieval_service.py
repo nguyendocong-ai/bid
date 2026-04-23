@@ -15,7 +15,11 @@ from src.db.repository import (
     TbmtHardwareRepository,
 )
 from src.db.session import build_engine, build_session_factory, init_db
-from src.services.datasheet_match_policy import select_pre_rerank_candidates
+from src.services.datasheet_match_policy import (
+    rerank_matches_by_datasheet_relevance,
+    select_pre_rerank_candidates,
+)
+from src.services.datasheet_schema_alignment import score_normalized_schema_alignment
 from src.services.retrieval_service import DatasheetRetrievalService
 
 
@@ -142,3 +146,220 @@ def test_select_pre_rerank_candidates_keeps_wider_pool_for_video_recorders() -> 
     )
 
     assert len(selected) == 16
+
+
+def test_select_pre_rerank_candidates_keeps_negative_compatibility_candidates_as_penalty() -> None:
+    matches = [
+        SimpleNamespace(
+            product_name="Server A",
+            supplier="ACME",
+            datasheet_url="https://example.com/server-a.pdf",
+            score=0.9,
+        ),
+        SimpleNamespace(
+            product_name="Server B",
+            supplier="ACME",
+            datasheet_url="https://example.com/server-b.pdf",
+            score=0.8,
+        ),
+        SimpleNamespace(
+            product_name="Server C",
+            supplier="ACME",
+            datasheet_url="https://example.com/server-c.pdf",
+            score=0.7,
+        ),
+    ]
+
+    scores_by_url = {
+        "https://example.com/server-a.pdf": -2,
+        "https://example.com/server-b.pdf": 0,
+        "https://example.com/server-c.pdf": 2,
+    }
+
+    selected = select_pre_rerank_candidates(
+        matches=matches,
+        technical_spec_text="Server rack 2U",
+        product_type="Server",
+        limit=3,
+        normalize_match_text_fn=lambda value: str(value or "").strip().lower(),
+        within_type_score_fn=lambda **kwargs: scores_by_url[kwargs["match"].datasheet_url],
+        camera_subtype_score_fn=lambda **kwargs: 0,
+        url_quality_fn=lambda **kwargs: 0.0,
+    )
+
+    assert [item.datasheet_url for item in selected] == [
+        "https://example.com/server-c.pdf",
+        "https://example.com/server-b.pdf",
+        "https://example.com/server-a.pdf",
+    ]
+
+
+def test_rerank_matches_by_datasheet_relevance_applies_schema_penalty_without_rejecting_candidate() -> None:
+    matches = [
+        SimpleNamespace(
+            product_name="Monitor Match",
+            supplier="ACME",
+            product_type="Monitor",
+            datasheet_url="https://example.com/match.pdf",
+            score=0.6,
+        ),
+        SimpleNamespace(
+            product_name="Monitor Mismatch",
+            supplier="ACME",
+            product_type="Monitor",
+            datasheet_url="https://example.com/mismatch.pdf",
+            score=0.95,
+        ),
+    ]
+    normalized_specs = [
+        {
+            "field_name": "resolution",
+            "value": "3840 x 2160",
+            "normalized_value": "3840 x 2160",
+            "comparator": "exact",
+            "required": True,
+        },
+        {
+            "field_name": "screen_size_inch",
+            "value": '55"',
+            "normalized_value": '55"',
+            "comparator": "numeric_exactish",
+            "required": True,
+        },
+    ]
+
+    class _Repository:
+        def get_datasheet_content_map(self, urls, max_chars=6000):
+            return {url: "" for url in urls}
+
+        def get_datasheet_raw_text_map(self, urls, max_chars=12000):
+            return {}
+
+        def get_datasheet_structured_spec_map(self, urls):
+            return {}
+
+        def get_datasheet_normalized_spec_map(self, urls):
+            return {
+                "https://example.com/match.pdf": [
+                    {
+                        "field_name": "resolution",
+                        "value": "3840 x 2160",
+                        "normalized_value": "3840 x 2160",
+                        "comparator": "exact",
+                    },
+                    {
+                        "field_name": "screen_size_inch",
+                        "value": '55"',
+                        "normalized_value": '55"',
+                        "comparator": "numeric_exactish",
+                    },
+                ],
+                "https://example.com/mismatch.pdf": [
+                    {
+                        "field_name": "resolution",
+                        "value": "1920 x 1080",
+                        "normalized_value": "1920 x 1080",
+                        "comparator": "exact",
+                    }
+                ],
+            }
+
+    reranked = rerank_matches_by_datasheet_relevance(
+        repository=_Repository(),
+        technical_spec_text='Man hinh 55" 4K',
+        product_type="Monitor",
+        matches=matches,
+        normalized_specs=normalized_specs,
+        normalize_datasheet_url_fn=lambda url: str(url or "").strip().lower(),
+        build_relevance_corpus_fn=lambda **kwargs: "",
+        within_type_score_fn=lambda **kwargs: 0,
+        camera_subtype_score_fn=lambda **kwargs: 0,
+        schema_alignment_fn=lambda **kwargs: score_normalized_schema_alignment(
+            normalize_text_fn=lambda value: str(value or "").strip().lower(),
+            **kwargs,
+        ),
+        relevance_score_fn=lambda **kwargs: 0,
+        url_quality_fn=lambda **kwargs: 0.0,
+    )
+
+    assert [item.datasheet_url for item in reranked] == [
+        "https://example.com/match.pdf",
+        "https://example.com/mismatch.pdf",
+    ]
+
+
+def test_rerank_matches_by_datasheet_relevance_uses_external_reranker_signal() -> None:
+    matches = [
+        SimpleNamespace(
+            product_name="Monitor Base Winner",
+            supplier="ACME",
+            product_type="Monitor",
+            datasheet_url="https://example.com/base-winner.pdf",
+            score=0.95,
+        ),
+        SimpleNamespace(
+            product_name="Monitor Rerank Winner",
+            supplier="ACME",
+            product_type="Monitor",
+            datasheet_url="https://example.com/rerank-winner.pdf",
+            score=0.70,
+        ),
+    ]
+
+    class _Repository:
+        def get_datasheet_content_map(self, urls, max_chars=6000):
+            return {url: f"preview for {url}" for url in urls}
+
+        def get_datasheet_raw_text_map(self, urls, max_chars=12000):
+            return {}
+
+        def get_datasheet_structured_spec_map(self, urls):
+            return {}
+
+        def get_datasheet_normalized_spec_map(self, urls):
+            return {}
+
+    class _Reranker:
+        def __init__(self) -> None:
+            self.calls: list[dict[str, object]] = []
+
+        def score_candidates(self, **kwargs):
+            self.calls.append(kwargs)
+            return {
+                "https://example.com/base-winner.pdf": 0.10,
+                "https://example.com/rerank-winner.pdf": 0.95,
+            }
+
+    reranker = _Reranker()
+    reranked = rerank_matches_by_datasheet_relevance(
+        repository=_Repository(),
+        technical_spec_text='Man hinh 55" 4K',
+        product_type="Monitor",
+        matches=matches,
+        normalized_specs=[],
+        normalize_datasheet_url_fn=lambda url: str(url or "").strip().lower(),
+        build_relevance_corpus_fn=lambda **kwargs: str(kwargs.get("datasheet_content") or ""),
+        within_type_score_fn=lambda **kwargs: 0,
+        camera_subtype_score_fn=lambda **kwargs: 0,
+        schema_alignment_fn=lambda **kwargs: (0, 0, 0, False),
+        relevance_score_fn=lambda **kwargs: 0,
+        url_quality_fn=lambda **kwargs: 0.0,
+        datasheet_reranker=reranker,
+        reranker_top_n=2,
+        reranker_weight=20.0,
+        schema_score_weight=1.0,
+        relevance_score_weight=1.0,
+        quality_score_weight=2.0,
+        vector_score_weight=3.0,
+    )
+
+    assert [item.datasheet_url for item in reranked] == [
+        "https://example.com/rerank-winner.pdf",
+        "https://example.com/base-winner.pdf",
+    ]
+    assert len(reranker.calls) == 1
+    candidates = reranker.calls[0]["candidates"]
+    assert [item.datasheet_url for item in candidates] == [
+        "https://example.com/base-winner.pdf",
+        "https://example.com/rerank-winner.pdf",
+    ]

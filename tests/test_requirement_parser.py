@@ -78,6 +78,67 @@ def test_technical_requirement_parser_splits_multiple_device_blocks() -> None:
     assert second_constraints["resolution"] == "3840 x 2160"
 
 
+def test_technical_requirement_parser_splits_computer_bundle_with_monitor_component() -> None:
+    parser = TechnicalRequirementParser()
+
+    result = parser.parse_text(
+        request_id="req-computer-bundle",
+        raw_text="""
+        1 Bộ máy tính để bàn
+        - Bộ vi xử lý: Intel Core i7-14700
+        - Bộ nhớ: 16GB DDR5
+        - 512 GB SSD
+        - Monitor 23.8 inches: 1920 x 1080 100Hz, Anti-glare, 1 x HDMI
+        """,
+    )
+
+    assert [block.index for block in result.blocks] == [1, 2]
+    assert [block.product_type for block in result.blocks] == ["Computer", "Monitor"]
+    assert result.blocks[0].label == "Bộ máy tính để bàn"
+    assert result.blocks[1].label in {"Màn hình", "Monitor"}
+
+    computer_fields = {item.field for item in result.blocks[0].schema.must_have}
+    monitor_fields = {item.field for item in result.blocks[1].schema.must_have}
+
+    assert "cpu_model" in computer_fields
+    assert "screen_size_inch" not in computer_fields
+    assert "screen_size_inch" in monitor_fields
+    assert "resolution" in monitor_fields
+    assert result.blocks[0].schema.request_id == "req-computer-bundle#device-1"
+    assert result.blocks[1].schema.request_id == "req-computer-bundle#device-2"
+
+
+def test_technical_requirement_parser_enriches_unlabeled_computer_block_from_display_text() -> None:
+    parser = TechnicalRequirementParser()
+
+    result = parser.parse_text(
+        request_id="req-computer-monitoring",
+        raw_text="""
+        1 Bộ máy tính theo dõi hệ thống
+        - Bộ xử lý AMD RyzenTM 5 Pro 8600G (4.35 GHz up to 5.00GHz) hoặc core i5 thế hệ 14 trở lên (tối thiểu 14 core và 20 luồng, 5.00GHz)
+        - Nguồn tối thiểu 300W
+        - Windows 11 Pro 64bit, English
+        - 1x16 GB DDR5-5200MHz
+        - 256 GB SSD M.2 PCIe Gen3x4
+        - Video Card AMD/ Gigabyte Radeon RX6400 4GB GDDR6
+        - Ports: 1 x displayport to HDMI adapter
+        - 2.4GHz Wireless Combo Keyboard & Mouse
+        """,
+    )
+
+    assert len(result.blocks) == 1
+    block = result.blocks[0]
+    must_have = {item.field: item for item in block.schema.must_have}
+
+    assert block.product_type == "Computer"
+    assert must_have["cpu_model"].value.startswith("AMD RyzenTM 5 Pro 8600G")
+    assert must_have["memory_ram_gb"].value == 16
+    assert must_have["storage_capacity_gb"].value == 256
+    assert must_have["graphics_model"].value == "AMD/ Gigabyte Radeon RX6400 4GB GDDR6"
+    assert must_have["operating_system"].value == "11 Pro 64bit, English"
+    assert must_have["power_supply_w"].value == 300
+
+
 def test_technical_requirement_parser_builds_multiple_camera_constraints_from_unlabeled_lines() -> None:
     parser = TechnicalRequirementParser()
 

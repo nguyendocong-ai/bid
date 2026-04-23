@@ -32,6 +32,36 @@ _LABEL_REJECT_TERMS: dict[str, tuple[str, ...]] = {
     "form factor": ("processor", "cpu", "ghz", "windows", "graphics", "ssd", "hdd", "storage"),
     "power": ("processor", "cpu", "windows", "graphics", "ssd", "hdd", "storage"),
 }
+_PREFERRED_CONSTRAINT_DISPLAY_LABELS: dict[str, str] = {
+    "sensor_format": "Cảm biến",
+    "resolution": "Độ phân giải",
+    "focal_length_mm": "Tiêu cự",
+    "focal_length": "Tiêu cự",
+    "ir_range_m": "Hồng ngoại (IR)",
+    "ir_range": "Hồng ngoại (IR)",
+    "frame_rate_fps": "Tốc độ khung hình",
+    "frame_rate": "Tốc độ khung hình",
+    "video_compression": "Chuẩn nén",
+    "wdr_support": "Chống ngược sáng",
+    "audio_function": "Chức năng thu âm",
+    "protocols": "Giao thức",
+    "supported_network_protocols": "Giao thức",
+    "poe_support": "PoE",
+    "protection_rating": "Tiêu chuẩn bảo vệ",
+}
+_CAMERA_CONSTRAINT_SEMANTIC_KEYS = {
+    "sensor_format",
+    "resolution",
+    "focal_length",
+    "video_compression",
+    "wdr_support",
+    "audio_function",
+    "ir_range",
+    "frame_rate",
+    "protocols",
+    "poe_support",
+    "protection_rating",
+}
 
 
 def render_normalized_datasheet_specs(normalized_specs: Any) -> str:
@@ -101,6 +131,15 @@ def dedupe_datasheet_spec_labels(value: str) -> str:
             cleaned_fragment = _clean_fragment(fragment)
             if not cleaned_fragment:
                 continue
+            nested_labeled_match = _LABELED_LINE_PATTERN.match(cleaned_fragment)
+            if nested_labeled_match and label_key in {"video_compression"}:
+                nested_label = nested_labeled_match.group("label").strip()
+                nested_value = nested_labeled_match.group("value").strip()
+                nested_label_key = _semantic_label_key(nested_label, value_text=nested_value)
+                if nested_label_key == label_key:
+                    cleaned_fragment = _clean_fragment(nested_value)
+                    if not cleaned_fragment:
+                        continue
             if not _fragment_is_allowed_for_label(label_key, cleaned_fragment):
                 continue
             _append_unique_fragment(entry["fragments"], cleaned_fragment)
@@ -138,11 +177,18 @@ def build_preferred_datasheet_spec_text(
         datasheet_raw_text=datasheet_raw_text,
         datasheet_content=datasheet_content,
     )
+    effective_normalized_specs = normalized_specs
+    if _looks_like_low_quality_candidate_specs(
+        structured_specs=effective_structured_specs,
+        normalized_specs=normalized_specs,
+    ):
+        effective_structured_specs = None
+        effective_normalized_specs = None
     evidence_sources = _collect_evidence_sources(
         datasheet_content=datasheet_content,
         datasheet_raw_text=datasheet_raw_text,
         structured_specs=effective_structured_specs,
-        normalized_specs=normalized_specs,
+        normalized_specs=effective_normalized_specs,
     )
     if not evidence_sources:
         return ""
@@ -151,7 +197,7 @@ def build_preferred_datasheet_spec_text(
     if normalized_technical_spec:
         primary_sources = _collect_primary_evidence_sources(
             structured_specs=effective_structured_specs,
-            normalized_specs=normalized_specs,
+            normalized_specs=effective_normalized_specs,
         )
         primary_extracted = _extract_datasheet_spec_lines(
             technical_spec_text=normalized_technical_spec,
@@ -160,7 +206,7 @@ def build_preferred_datasheet_spec_text(
                 datasheet_content="",
                 datasheet_raw_text="",
                 structured_specs=effective_structured_specs,
-                normalized_specs=normalized_specs,
+                normalized_specs=effective_normalized_specs,
                 max_total_chars=16000,
                 max_raw_chars=12000,
                 max_content_chars=6000,
@@ -182,7 +228,7 @@ def build_preferred_datasheet_spec_text(
                 datasheet_content=datasheet_content,
                 datasheet_raw_text=datasheet_raw_text,
                 structured_specs=effective_structured_specs,
-                normalized_specs=normalized_specs,
+                normalized_specs=effective_normalized_specs,
                 max_total_chars=16000,
                 max_raw_chars=12000,
                 max_content_chars=6000,
@@ -214,20 +260,167 @@ def build_candidate_datasheet_spec_text(
     normalized_specs: Any = None,
     requirement_schema: Any = None,
 ) -> str:
+    effective_normalized_specs = normalized_specs
+    if _looks_like_low_quality_candidate_specs(
+        structured_specs=structured_specs,
+        normalized_specs=normalized_specs,
+    ):
+        effective_normalized_specs = None
     value = build_preferred_datasheet_spec_text(
         technical_spec_text=technical_spec_text,
         datasheet_content=datasheet_content,
         datasheet_raw_text=datasheet_raw_text,
         structured_specs=structured_specs,
-        normalized_specs=normalized_specs,
+        normalized_specs=effective_normalized_specs,
     )
     if requirement_schema is None:
         return value
-    return _append_missing_constraint_spec_lines(
+    if not _should_apply_camera_schema_pruning(requirement_schema):
+        with_missing_constraints = _append_missing_constraint_spec_lines(
+            spec_text=value,
+            schema=requirement_schema,
+            candidate_normalized_specs=effective_normalized_specs,
+        )
+        return with_missing_constraints or value
+    pruned_value = _prune_low_signal_camera_candidate_lines(
         spec_text=value,
         schema=requirement_schema,
-        candidate_normalized_specs=normalized_specs,
+        candidate_normalized_specs=effective_normalized_specs,
     )
+    with_missing_constraints = _append_missing_constraint_spec_lines(
+        spec_text=pruned_value,
+        schema=requirement_schema,
+        candidate_normalized_specs=effective_normalized_specs,
+    )
+    pruned_to_schema = _prune_camera_candidate_lines_to_schema(
+        spec_text=with_missing_constraints,
+        schema=requirement_schema,
+    )
+    return pruned_to_schema or with_missing_constraints or pruned_value or value
+
+
+def _normalize_constraint_field_semantic_key(field_name: str) -> str:
+    normalized = str(field_name or "").strip().lower()
+    if normalized in {"ir_range_m", "ir_range"}:
+        return "ir_range"
+    if normalized in {"frame_rate_fps", "frame_rate"}:
+        return "frame_rate"
+    if normalized in {"focal_length_mm", "focal_length"}:
+        return "focal_length"
+    if normalized in {"protocols", "supported_network_protocols"}:
+        return "protocols"
+    return normalized
+
+
+def _schema_camera_constraint_semantic_keys(schema: Any) -> set[str]:
+    output: set[str] = set()
+    for constraint in (
+        *(getattr(schema, "must_have", ()) or ()),
+        *(getattr(schema, "should_have", ()) or ()),
+    ):
+        field_name = _normalize_constraint_field_semantic_key(getattr(constraint, "field", "") or "")
+        if field_name in _CAMERA_CONSTRAINT_SEMANTIC_KEYS:
+            output.add(field_name)
+    return output
+
+
+def _should_apply_camera_schema_pruning(schema: Any) -> bool:
+    constraint_keys: set[str] = set()
+    for constraint in (
+        *(getattr(schema, "must_have", ()) or ()),
+        *(getattr(schema, "should_have", ()) or ()),
+    ):
+        field_name = _normalize_constraint_field_semantic_key(getattr(constraint, "field", "") or "")
+        if field_name:
+            constraint_keys.add(field_name)
+    return bool(constraint_keys) and constraint_keys <= _CAMERA_CONSTRAINT_SEMANTIC_KEYS
+
+
+def _prune_low_signal_camera_candidate_lines(
+    *,
+    spec_text: str,
+    schema: Any,
+    candidate_normalized_specs: Any,
+) -> str:
+    lines = [line.rstrip() for line in str(spec_text or "").splitlines() if str(line or "").strip()]
+    if not lines:
+        return ""
+
+    schema_camera_keys = _schema_camera_constraint_semantic_keys(schema)
+    if not schema_camera_keys:
+        return "\n".join(lines).strip()
+
+    available_keys = {
+        _normalize_constraint_field_semantic_key(str(item.get("field_name") or "").strip())
+        for item in (candidate_normalized_specs or [])
+        if isinstance(item, dict) and str(item.get("field_name") or "").strip()
+    }
+    cleanable_keys = schema_camera_keys & available_keys
+    if not cleanable_keys:
+        return "\n".join(lines).strip()
+
+    output: list[str] = []
+    for line in lines:
+        line_keys = _collect_existing_constraint_semantic_keys(line) & cleanable_keys
+        if line_keys and any(_is_low_signal_camera_schema_line(line, semantic_key=key) for key in line_keys):
+            continue
+        output.append(line)
+    return "\n".join(output).strip()
+
+
+def _prune_camera_candidate_lines_to_schema(*, spec_text: str, schema: Any) -> str:
+    lines = [line.rstrip() for line in str(spec_text or "").splitlines() if str(line or "").strip()]
+    if not lines:
+        return ""
+
+    allowed_keys = _schema_camera_constraint_semantic_keys(schema)
+    if not allowed_keys:
+        return "\n".join(lines).strip()
+
+    output: list[str] = []
+    for line in lines:
+        semantic_keys = _collect_existing_constraint_semantic_keys(line)
+        camera_keys = semantic_keys & _CAMERA_CONSTRAINT_SEMANTIC_KEYS
+        if camera_keys:
+            if any(_is_low_signal_camera_schema_line(line, semantic_key=key) for key in camera_keys):
+                continue
+            if camera_keys & allowed_keys:
+                output.append(line)
+            continue
+
+        if _LABELED_LINE_PATTERN.match(str(line or "").strip()) is not None:
+            continue
+        if _infer_constraint_semantic_keys_from_text(line) & allowed_keys:
+            output.append(line)
+    return dedupe_datasheet_spec_labels("\n".join(output).strip())
+
+
+def _is_low_signal_camera_schema_line(line: str, *, semantic_key: str) -> bool:
+    candidate = str(line or "").strip()
+    if not candidate:
+        return False
+
+    normalized = normalize_for_spec_match(candidate)
+    match = _LABELED_LINE_PATTERN.match(candidate)
+    if semantic_key == "sensor_format":
+        return (
+            normalized.startswith("1/")
+            and (
+                "sensor:" in normalized
+                or "optical sensor size:" in normalized
+                or "progressive cmos" in normalized
+            )
+        )
+    if semantic_key == "audio_function":
+        return "audio i/o:" in normalized or "audio system:" in normalized
+    if semantic_key == "poe_support":
+        if "ethernet lan" in normalized and "poe" in normalized:
+            return True
+        if "power source type" in normalized and match is not None:
+            normalized_label = normalize_for_spec_match(match.group("label") or "")
+            if normalized_label not in {"power", "poe", "power source type", "power over ethernet (poe)"}:
+                return True
+    return False
 
 
 def _ensure_runtime_structured_specs(
@@ -269,6 +462,68 @@ def _looks_like_catalog_preview_text(value: str) -> bool:
         "source:",
     )
     return any(prefix in normalized for prefix in preview_prefixes)
+
+
+def _looks_like_low_quality_candidate_specs(
+    *,
+    structured_specs: list[dict[str, str]] | None,
+    normalized_specs: Any,
+) -> bool:
+    entries = [item for item in (structured_specs or []) if isinstance(item, dict)]
+    if not entries:
+        return False
+
+    for item in entries:
+        label = str(item.get("label") or item.get("normalized_label") or "").strip().lower()
+        value = str(item.get("value") or item.get("normalized_value") or "").strip().lower()
+        if label.startswith('{"name"') or '"groupid":' in value or '"rawvalue":' in value or '"value":' in value:
+            return True
+
+    suspicious_markers = (
+        "max. resolution",
+        "main stream",
+        "video compression",
+        "protocols",
+        "security",
+        "wide dynamic range",
+        "motion detection",
+    )
+    embedded_field_markers = (
+        "processor family:",
+        "processor frequency:",
+        "processor model:",
+        "internal memory",
+        "total storage capacity:",
+        "hdd size:",
+        "hdd interface:",
+        "chassis type:",
+        "source:",
+    )
+    for item in entries:
+        value = str(item.get("value") or item.get("normalized_value") or "").strip()
+        normalized_value = value.lower()
+        if len(value) < 180:
+            continue
+        marker_count = sum(1 for marker in suspicious_markers if marker in normalized_value)
+        if marker_count >= 2:
+            return True
+    embedded_marker_hits = 0
+    for item in entries:
+        value = str(item.get("value") or item.get("normalized_value") or "").strip().lower()
+        if any(marker in value for marker in embedded_field_markers):
+            embedded_marker_hits += 1
+    if embedded_marker_hits >= 2:
+        return True
+
+    normalized_pairs = _iter_normalized_spec_pairs(normalized_specs)
+    if not normalized_pairs:
+        return False
+    suspicious_value_count = 0
+    for _label, value in normalized_pairs:
+        lowered = str(value or "").lower()
+        if '"groupid":' in lowered or '"rawvalue":' in lowered or '"value":' in lowered:
+            suspicious_value_count += 1
+    return suspicious_value_count > 0 and suspicious_value_count >= max(1, len(normalized_pairs) // 2)
 
 
 def build_datasheet_relevance_corpus(
@@ -453,7 +708,9 @@ def _append_missing_constraint_spec_lines(
     candidate_normalized_specs: Any,
 ) -> str:
     lines = [line.rstrip() for line in str(spec_text or "").splitlines() if str(line or "").strip()]
-    normalized_existing = {_normalize_constraint_label_for_display(line) for line in lines}
+    normalized_existing: set[str] = set()
+    for line in lines:
+        normalized_existing.update(_collect_existing_constraint_semantic_keys(line))
     by_field: dict[str, dict[str, Any]] = {}
     for item in candidate_normalized_specs or []:
         if not isinstance(item, dict):
@@ -472,7 +729,11 @@ def _append_missing_constraint_spec_lines(
         candidate = by_field.get(field_name)
         if candidate is None:
             continue
-        display_label = str(candidate.get("display_label") or getattr(constraint, "description", "") or field_name).strip()
+        display_label = _preferred_constraint_display_label(
+            field_name=field_name,
+            constraint_description=getattr(constraint, "description", ""),
+            candidate_display_label=candidate.get("display_label"),
+        )
         display_value = str(
             candidate.get("display_value")
             or candidate.get("value")
@@ -481,7 +742,7 @@ def _append_missing_constraint_spec_lines(
         ).strip()
         if not display_label or not display_value:
             continue
-        normalized_label = _normalize_constraint_label_for_display(display_label)
+        normalized_label = _normalize_constraint_label_for_display(display_label, value_text=display_value)
         if normalized_label in normalized_existing:
             continue
         lines.append(f"- {display_label}: {display_value}")
@@ -489,14 +750,116 @@ def _append_missing_constraint_spec_lines(
     return dedupe_datasheet_spec_labels("\n".join(lines).strip())
 
 
-def _normalize_constraint_label_for_display(value: str) -> str:
+def _normalize_constraint_label_for_display(value: str, *, value_text: str = "") -> str:
     candidate = str(value or "").strip()
     if not candidate:
         return ""
     candidate = re.sub(r"^\s*[-+•●◦▪‣*]+\s*", "", candidate)
     candidate = candidate.split(":", 1)[0]
-    candidate = re.sub(r"\s+", " ", candidate).strip().lower()
-    return candidate
+    candidate = re.sub(r"\s+", " ", candidate).strip()
+    semantic_key = _semantic_label_key(candidate, value_text=value_text)
+    return semantic_key or candidate.lower()
+
+
+def _preferred_constraint_display_label(
+    *,
+    field_name: str,
+    constraint_description: Any,
+    candidate_display_label: Any,
+) -> str:
+    description = str(constraint_description or "").strip()
+    mapped_label = _PREFERRED_CONSTRAINT_DISPLAY_LABELS.get(str(field_name or "").strip(), "")
+    if description and normalize_for_spec_match(description) != normalize_for_spec_match(candidate_display_label or ""):
+        return description
+    if mapped_label:
+        return mapped_label
+    if description:
+        return description
+    candidate = str(candidate_display_label or "").strip()
+    return candidate or str(field_name or "").strip()
+
+
+def _collect_existing_constraint_semantic_keys(line: str) -> set[str]:
+    candidate = str(line or "").strip()
+    if not candidate:
+        return set()
+
+    output: set[str] = set()
+    labeled_match = _LABELED_LINE_PATTERN.match(candidate)
+    analysis_text = candidate
+    if labeled_match:
+        label = labeled_match.group("label")
+        value_text = labeled_match.group("value")
+        output.add(_normalize_constraint_label_for_display(label, value_text=value_text))
+        analysis_text = f"{label}: {value_text}"
+    else:
+        normalized_label = _normalize_constraint_label_for_display(candidate)
+        if normalized_label:
+            output.add(normalized_label)
+
+    output.update(_infer_constraint_semantic_keys_from_text(analysis_text))
+    output.discard("")
+    return output
+
+
+def _infer_constraint_semantic_keys_from_text(value: str) -> set[str]:
+    normalized = normalize_for_spec_match(value)
+    if not normalized:
+        return set()
+
+    output: set[str] = set()
+    if (
+        "resolution" in normalized
+        or "do phan giai" in normalized
+        or re.search(r"\b\d{3,5}\s*[x×]\s*\d{3,5}\b", normalized)
+        or re.search(r"\b\d+(?:[.,]\d+)?\s*mp\b", normalized)
+    ):
+        output.add("resolution")
+    if (
+        "cam bien" in normalized
+        or "sensor" in normalized
+        or "cmos" in normalized
+        or re.search(r"\b1\s*/\s*\d(?:[.,]\d+)?\s*\"", value)
+    ):
+        output.add("sensor_format")
+    if "focal length" in normalized or "tieu cu" in normalized or "lens/fov" in normalized or "fov" in normalized:
+        output.add("focal_length")
+    if (
+        "video compression" in normalized
+        or "compression formats" in normalized
+        or "chuan nen" in normalized
+        or "h 264" in normalized
+        or "h 265" in normalized
+    ):
+        output.add("video_compression")
+    if "wdr" in normalized or "wide dynamic range" in normalized or "chong nguoc sang" in normalized:
+        output.add("wdr_support")
+    if "microphone" in normalized or "thu am" in normalized or "tich hop mic" in normalized:
+        output.add("audio_function")
+    if (
+        "ir range" in normalized
+        or "hong ngoai" in normalized
+        or "night vision distance" in normalized
+        or "detect distance" in normalized
+        or ("ir" in normalized and re.search(r"\b\d+(?:[.,]\d+)?\s*m\b", normalized))
+    ):
+        output.add("ir_range")
+    if "frame rate" in normalized or "toc do khung hinh" in normalized or "fps" in normalized:
+        output.add("frame_rate")
+    if (
+        "giao thuc" in normalized
+        or "protocol" in normalized
+        or "tcp/ip" in normalized
+        or "rtsp" in normalized
+        or "http" in normalized
+        or "onvif" in normalized
+    ):
+        output.add("protocols")
+    if "poe" in normalized or "802.3af" in normalized or "802.3at" in normalized or "power source type" in normalized:
+        output.add("poe_support")
+    if "protection" in normalized or "ip67" in normalized or "ik10" in normalized or "ik08" in normalized:
+        output.add("protection_rating")
+    return output
 
 
 def _finalize_datasheet_spec_text(*, technical_spec_text: str, value: str) -> str:
@@ -635,13 +998,19 @@ def _semantic_label_key(label: str, *, value_text: str = "") -> str:
     normalized_value = normalize_for_spec_match(value_text)
     if not normalized_label:
         return raw_key
+    label_core = normalized_label.rstrip(":").strip()
 
-    if "dung luong o cung" in normalized_label or normalized_label == "storage capacity":
+    if "dung luong o cung" in label_core or label_core == "storage capacity":
         return "storage_capacity"
     if (
-        normalized_label in {"drive form factor", "drive size", "display size", "screen size"}
+        label_core in {
+            "drive form factor",
+            "drive size",
+            "display size",
+            "screen size",
+        }
         or (
-            normalized_label in {"kich thuoc", "kich co", "size"}
+            label_core in {"kich thuoc", "kich co", "size"}
             and (
                 '"' in value_text
                 or "inch" in normalized_value
@@ -650,14 +1019,109 @@ def _semantic_label_key(label: str, *, value_text: str = "") -> str:
         )
     ):
         return "size"
-    if "toc do quay" in normalized_label or normalized_label in {"spindle speed", "rotation speed"}:
+    if "toc do quay" in label_core or label_core in {"spindle speed", "rotation speed"}:
         return "spindle_speed"
-    if "bo nho cache" in normalized_label or normalized_label in {"cache", "buffer size", "buffer"}:
+    if "bo nho cache" in label_core or label_core in {"cache", "buffer size", "buffer"}:
         return "cache"
-    if "chuan giao tiep" in normalized_label or normalized_label in {"interface", "hdd interface", "storage drive interface"}:
+    if "chuan giao tiep" in label_core or label_core in {"interface", "hdd interface", "storage drive interface"}:
         return "interface"
-    if "tinh nang khac" in normalized_label or normalized_label in {"other features", "features"}:
+    if "tinh nang khac" in label_core or label_core in {"other features", "features"}:
         return "storage_features"
+    if label_core.startswith("do phan giai") or label_core in {
+        "resolution",
+        "maximum resolution",
+        "max resolution",
+        "max. resolution",
+        "display resolution",
+    }:
+        return "resolution"
+    if (
+        "cam bien" in label_core
+        or "optical sensor size" in label_core
+        or label_core in {
+            "image sensor",
+            "sensor",
+            "sensor type",
+            "sensor size",
+            "optical sensor size",
+        }
+    ):
+        return "sensor_format"
+    if (
+        label_core.startswith("hong ngoai")
+        or label_core in {
+            "ir",
+            "ir range",
+            "night vision distance",
+            "detect distance",
+        }
+    ):
+        return "ir_range"
+    if "toc do khung hinh" in label_core or label_core == "frame rate" or "fps" in label_core:
+        return "frame_rate"
+    if (
+        "loai ong kinh" in label_core
+        or "tieu cu" in label_core
+        or "fov" in label_core
+        or "focal length" in label_core
+        or label_core in {
+            "lens",
+            "lens/fov",
+            "focal length",
+            "fixed focal length",
+            "focal length & fov",
+        }
+    ):
+        return "focal_length"
+    if (
+        "chuan nen" in label_core
+        or label_core in {
+            "video compression",
+            "video compression formats",
+        }
+        or "h 264" in label_core
+        or "h 265" in label_core
+    ):
+        return "video_compression"
+    if (
+        "chong nguoc sang" in label_core
+        or label_core == "wdr"
+        or "wide dynamic range" in label_core
+    ):
+        return "wdr_support"
+    if (
+        "thu am" in label_core
+        or "microphone" in label_core
+        or "audio system" in label_core
+        or "audio i/o" in label_core
+        or label_core in {"audio", "built in microphone", "built-in microphone"}
+    ):
+        return "audio_function"
+    if (
+        "giao thuc" in label_core
+        or label_core in {
+            "protocol",
+            "protocols",
+            "network protocols",
+            "supported network protocols",
+        }
+    ):
+        return "protocols"
+    if "power source type" in label_core and "poe" in normalized_value:
+        return "poe_support"
+    if label_core in {"poe", "power over ethernet", "power over ethernet (poe)"}:
+        return "poe_support"
+    if label_core == "power" and "poe" in normalized_value:
+        return "poe_support"
+    if (
+        "chuan bao ve" in label_core
+        or "protection" in label_core
+        or label_core in {"ip code", "international protection (ip) code"}
+        or "ip67" in normalized_value
+        or "ik10" in normalized_value
+        or "ik08" in normalized_value
+    ):
+        return "protection_rating"
     return raw_key
 
 
@@ -703,7 +1167,11 @@ def _append_unique_fragment(fragments: list[str], candidate: str) -> None:
 
 
 def _postprocess_fragments_for_label(label_key: str, fragments: list[str]) -> list[str]:
-    processed = list(fragments or [])
+    processed = [
+        cleaned
+        for fragment in (fragments or [])
+        if (cleaned := _sanitize_fragment_for_label(label_key, fragment))
+    ]
     if not processed:
         return []
 
@@ -721,8 +1189,88 @@ def _postprocess_fragments_for_label(label_key: str, fragments: list[str]) -> li
         processed = _dedupe_interface_fragments(processed)
     elif label_key == "storage_features":
         processed = _drop_boolean_only_fragments(processed)
+    elif label_key in {"wdr_support", "poe_support", "audio_function"}:
+        processed = _drop_boolean_only_fragments_when_descriptive_present(processed)
+    if label_key == "audio_function":
+        processed = _drop_low_signal_audio_fragments_when_microphone_present(processed)
 
     return processed
+
+
+def _sanitize_fragment_for_label(label_key: str, fragment: str) -> str:
+    candidate = _clean_fragment(fragment)
+    if not candidate:
+        return ""
+
+    nested_labeled_match = _LABELED_LINE_PATTERN.match(candidate)
+    if nested_labeled_match and label_key in {"video_compression", "poe_support"}:
+        nested_label = nested_labeled_match.group("label").strip()
+        nested_value = nested_labeled_match.group("value").strip()
+        nested_label_key = _semantic_label_key(nested_label, value_text=nested_value)
+        if nested_label_key == label_key:
+            candidate = _clean_fragment(nested_value)
+            if not candidate:
+                return ""
+
+    if label_key == "poe_support":
+        return _sanitize_poe_fragment(candidate)
+    if label_key == "audio_function":
+        return _sanitize_audio_fragment(candidate)
+    return candidate
+
+
+def _sanitize_poe_fragment(fragment: str) -> str:
+    candidate = _clean_fragment(fragment)
+    if not candidate:
+        return ""
+
+    repeated_match = re.match(
+        r"^(?P<prefix>.+?)\s+(?P<label>power source type|power over ethernet(?:\s*\(poe\))?):\s*(?P<value>.+)$",
+        candidate,
+        re.IGNORECASE,
+    )
+    if repeated_match is None:
+        return candidate
+
+    prefix = _clean_fragment(repeated_match.group("prefix") or "")
+    nested_value = _clean_fragment(repeated_match.group("value") or "")
+    if not prefix:
+        return nested_value
+    if not nested_value:
+        return prefix
+
+    prefix_normalized = _normalize_poe_fragment(prefix)
+    value_normalized = _normalize_poe_fragment(nested_value)
+    if prefix_normalized and prefix_normalized == value_normalized:
+        return nested_value if len(nested_value) <= len(prefix) else prefix
+
+    nested_boolean = normalize_for_spec_match(nested_value) in {"yes", "true", "co"}
+    prefix_boolean = normalize_for_spec_match(prefix) in {"yes", "true", "co"}
+    if nested_boolean and not prefix_boolean:
+        return prefix
+    if prefix_boolean and not nested_boolean:
+        return nested_value
+    return candidate
+
+
+def _normalize_poe_fragment(value: str) -> str:
+    normalized = normalize_for_spec_match(value)
+    normalized = normalized.replace("12vdc", "dc").replace("24vdc", "dc")
+    normalized = re.sub(r"\s+", " ", normalized).strip()
+    return normalized
+
+
+def _sanitize_audio_fragment(fragment: str) -> str:
+    candidate = _clean_fragment(fragment)
+    if not candidate:
+        return ""
+
+    repeated_match = re.match(r"^audio i/o:\s*(?P<value>.+)$", candidate, re.IGNORECASE)
+    if repeated_match is not None:
+        candidate = _clean_fragment(repeated_match.group("value") or "")
+        if not candidate:
+            return ""
+    return candidate
 
 
 def _drop_unitless_numeric_fragments_when_unit_present(
@@ -750,6 +1298,40 @@ def _drop_boolean_only_fragments(fragments: list[str]) -> list[str]:
         if normalize_for_spec_match(fragment) not in {"yes", "no", "true", "false"}
     ]
     return output
+
+
+def _drop_boolean_only_fragments_when_descriptive_present(fragments: list[str]) -> list[str]:
+    boolean_tokens = {"yes", "no", "true", "false"}
+    normalized_fragments = [normalize_for_spec_match(fragment) for fragment in fragments]
+    has_descriptive_fragment = any(normalized not in boolean_tokens for normalized in normalized_fragments)
+    if not has_descriptive_fragment:
+        return fragments
+    return [
+        fragment
+        for fragment, normalized in zip(fragments, normalized_fragments)
+        if normalized not in boolean_tokens
+    ]
+
+
+def _drop_low_signal_audio_fragments_when_microphone_present(fragments: list[str]) -> list[str]:
+    normalized_fragments = [normalize_for_spec_match(fragment) for fragment in fragments]
+    has_microphone_fragment = any(
+        "microphone" in normalized or "thu am" in normalized
+        for normalized in normalized_fragments
+    )
+    if not has_microphone_fragment:
+        return fragments
+
+    output: list[str] = []
+    for fragment, normalized in zip(fragments, normalized_fragments):
+        if normalized.startswith("audio system:"):
+            continue
+        if re.fullmatch(r"\d+(?:[.,]\d+)?\s*channels?", normalized):
+            continue
+        if re.fullmatch(r"\d+(?:[.,]\d+)?(?:\s*|-)way", normalized):
+            continue
+        output.append(fragment)
+    return output or fragments
 
 
 def _dedupe_interface_fragments(fragments: list[str]) -> list[str]:

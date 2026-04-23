@@ -7,6 +7,8 @@ from pathlib import Path
 
 from src.db.repository import ProductVectorMatch
 from src.files.structured_document import StructuredDocument, StructuredRow
+from src.services.requirement_parser import ParsedRequirementBlock, RequirementParseResult
+from src.services.requirement_schema import RequirementSchema
 from src.services.retrieval_service import DatasheetRetrievalResult
 from src.use_cases.upload_requirement_search import UploadRequirementSearchUseCase
 
@@ -1643,6 +1645,413 @@ def test_upload_requirement_search_keeps_thin_camera_candidate_when_no_richer_op
     datasheets = result.device_rows[0]["datasheets"]
     assert len(datasheets) == 1
     assert datasheets[0]["url"] == "https://example.com/netatmo.pdf"
+
+
+def test_upload_requirement_search_filters_cable_tray_and_usb_c_charger_for_network_cable_block() -> None:
+    settings = SimpleNamespace(
+        max_attachment_size_bytes=1024 * 1024,
+        max_attachment_size_mb=1,
+        vector_retrieval_min_score=0.12,
+        vector_retrieval_top_k=5,
+    )
+
+    class _FakeParser:
+        def parse_text(self, **kwargs):
+            block = ParsedRequirementBlock(
+                index=1,
+                label="Cap mang cat6 cuon 305m",
+                product_type="Cable",
+                technical_spec_text=kwargs["raw_text"],
+                display_technical_spec_text=kwargs["raw_text"],
+                normalized_specs=(),
+                schema=RequirementSchema(
+                    request_id=kwargs["request_id"],
+                    device_type="Cable",
+                    context="network cable",
+                    confidence=0.0,
+                ),
+            )
+            return RequirementParseResult(
+                request_id=kwargs["request_id"],
+                raw_text=kwargs["raw_text"],
+                technical_spec_text=kwargs["raw_text"],
+                display_technical_spec_text=kwargs["raw_text"],
+                product_type="Cable",
+                source_file=kwargs.get("source_file"),
+                confidence=0.9,
+                blocks=(block,),
+            )
+
+    def fake_extract_text(*, filename: str, content: bytes) -> str:
+        return content.decode("utf-8")
+
+    def fake_search_fn(**kwargs) -> DatasheetRetrievalResult:
+        return DatasheetRetrievalResult(
+            technical_spec=kwargs["technical_spec"],
+            effective_technical_spec=kwargs["technical_spec"],
+            product_type=kwargs["product_type"],
+            requested_product_type=kwargs["product_type"],
+            supplier=kwargs["supplier"],
+            min_score=kwargs["min_score"],
+            top_k=kwargs["top_k"],
+            normalized_specs=list(kwargs["normalized_specs"]),
+            matches=[
+                ProductVectorMatch(
+                    vector_key="vec-tray",
+                    product_type="Cable",
+                    supplier="Legrand",
+                    product_name="Legrand 487443 cable tray",
+                    datasheet_url="https://example.com/cable-tray.pdf",
+                    score=0.99,
+                ),
+                ProductVectorMatch(
+                    vector_key="vec-charger",
+                    product_type="Cable",
+                    supplier="j5create",
+                    product_name="j5create 65W GaN USB-C 3-Port Traveler Charger with changeable AC plugs and USB-C cable",
+                    datasheet_url="https://example.com/charger.pdf",
+                    score=0.98,
+                ),
+                ProductVectorMatch(
+                    vector_key="vec-network",
+                    product_type="Cable",
+                    supplier="Dahua Technology",
+                    product_name="Dahua Technology PFM922I-6UN-C networking cable White 305 m Cat6 U/UTP (UTP)",
+                    datasheet_url="https://example.com/cat6.pdf",
+                    score=0.83,
+                ),
+            ],
+            datasheet_content_map={
+                "https://example.com/cable-tray.pdf": "Cable tray for rack wire management and installation accessory.",
+                "https://example.com/charger.pdf": "65W travel charger with replaceable AC plugs and USB-C charging cable.",
+                "https://example.com/cat6.pdf": "Category 6 installation networking cable, 23 AWG, U/UTP, 305 m box.",
+            },
+            datasheet_raw_text_map={},
+            datasheet_structured_spec_map={
+                "https://example.com/cat6.pdf": [
+                    {"label": "Cable category", "value": "Cat6", "normalized_label": "cable_category"},
+                    {"label": "AWG wire size", "value": "23 AWG", "normalized_label": "awg_wire_size"},
+                    {"label": "Cable shielding", "value": "U/UTP", "normalized_label": "cable_shielding"},
+                    {"label": "Cable length", "value": "305 m", "normalized_label": "cable_length"},
+                ],
+            },
+            datasheet_normalized_spec_map={},
+        )
+
+    use_case = UploadRequirementSearchUseCase(
+        settings=settings,
+        parser=_FakeParser(),
+        extract_text_fn=fake_extract_text,
+        search_fn=fake_search_fn,
+    )
+
+    result = use_case.execute(
+        filename="cable.txt",
+        content=(
+            "1 Cap mang cat6 cuon 305m\n"
+            "- Cau truc U/UTP\n"
+            "- 23 AWG\n"
+            "- Chieu dai 305m\n"
+        ).encode("utf-8"),
+        requested_product_type="Cable",
+        supplier="ACME",
+    )
+
+    datasheets = result.device_rows[0]["datasheets"]
+    assert [item["url"] for item in datasheets] == ["https://example.com/cat6.pdf"]
+
+
+def test_upload_requirement_search_classifies_noisy_network_cable_payload_as_network_cable() -> None:
+    metadata = UploadRequirementSearchUseCase._build_cable_candidate_quality_metadata(
+        candidate_product_type="Cable",
+        product_name="Dahua Technology PFM923I-6UN-C networking cable White 305 m Cat6 U/UTP (UTP)",
+        datasheet_url="https://example.com/cat6.pdf",
+        datasheet_content="Category 6 installation networking cable, 24 AWG, U/UTP, 305 m box.",
+        raw_text=(
+            '{"props":{"pageprops":{"initialData":{"dictionary":{"lang_specs":"Specs","score":"100"}}}}}'
+            " marketing payload with many words like specs, score, description, pageprops"
+        ),
+        retrieval_spec_text="AWG wire size: 24\nCable shielding: U/UTP (UTP)\nCable standard: Cat6",
+        structured_specs=[
+            {"label": "AWG wire size", "value": "24", "normalized_label": "awg_wire_size"},
+            {"label": "Cable shielding", "value": "U/UTP (UTP)", "normalized_label": "cable_shielding"},
+            {"label": "Cable standard", "value": "Cat6", "normalized_label": "cable_standard"},
+        ],
+        normalized_specs=[
+            _normalized_entry(field_name="awg_wire_size", value="24 AWG", normalized_value="24"),
+            _normalized_entry(field_name="cable_shielding", value="U/UTP (UTP)", normalized_value="U/UTP"),
+            _normalized_entry(field_name="cable_standard", value="Cat6", normalized_value="Cat6"),
+        ],
+    )
+
+    assert metadata["_cable_candidate_class"] == "network_cable"
+
+
+def test_upload_requirement_search_classifies_noisy_fiber_payload_as_fiber_cable() -> None:
+    metadata = UploadRequirementSearchUseCase._build_cable_candidate_quality_metadata(
+        candidate_product_type="Cable",
+        product_name=(
+            "StarTech.com 10m (32.8ft) LC to SC (UPC) OS2 Single Mode Simplex Fiber Optic Cable, "
+            "9/125µm, 40G/100G, Bend Insensitive, Low Insertion Loss, LSZH Fiber Jumper Cord"
+        ),
+        datasheet_url="https://example.com/fiber.pdf",
+        datasheet_content="OS2 single mode simplex fiber optic cable, LC to SC, LSZH.",
+        raw_text=(
+            '{"props":{"pageprops":{"initialData":{"dictionary":{"lang_specs":"Specs","description":"Example"}}}}}'
+            " pageprops score description initialdata"
+        ),
+        retrieval_spec_text="Cable length: 10 m\nConnector 1: LC\nConnector 2: SC\nType: Fiber optic cable",
+        structured_specs=[
+            {"label": "Cable length", "value": "10 m", "normalized_label": "cable_length"},
+            {"label": "Connector 1", "value": "LC", "normalized_label": "connector_1"},
+            {"label": "Connector 2", "value": "SC", "normalized_label": "connector_2"},
+        ],
+        normalized_specs=[
+            _normalized_entry(field_name="connector_1", value="LC", normalized_value="LC"),
+            _normalized_entry(field_name="connector_2", value="SC", normalized_value="SC"),
+            _normalized_entry(field_name="cable_length_m", value="10 m", normalized_value="10"),
+        ],
+    )
+
+    assert metadata["_cable_candidate_class"] == "fiber_cable"
+
+
+def test_upload_requirement_search_filters_network_cable_for_power_source_block() -> None:
+    settings = SimpleNamespace(
+        max_attachment_size_bytes=1024 * 1024,
+        max_attachment_size_mb=1,
+        vector_retrieval_min_score=0.12,
+        vector_retrieval_top_k=5,
+    )
+
+    class _FakeParser:
+        def parse_text(self, **kwargs):
+            block = ParsedRequirementBlock(
+                index=1,
+                label="Dây nguồn",
+                product_type="Cable",
+                technical_spec_text=kwargs["raw_text"],
+                display_technical_spec_text=kwargs["raw_text"],
+                normalized_specs=(),
+                schema=RequirementSchema(
+                    request_id=kwargs["request_id"],
+                    device_type="Cable",
+                    context="power cable",
+                    confidence=0.0,
+                ),
+            )
+            return RequirementParseResult(
+                request_id=kwargs["request_id"],
+                raw_text=kwargs["raw_text"],
+                technical_spec_text=kwargs["raw_text"],
+                display_technical_spec_text=kwargs["raw_text"],
+                product_type="Cable",
+                source_file=kwargs.get("source_file"),
+                confidence=0.9,
+                blocks=(block,),
+            )
+
+    def fake_extract_text(*, filename: str, content: bytes) -> str:
+        return content.decode("utf-8")
+
+    def fake_search_fn(**kwargs) -> DatasheetRetrievalResult:
+        return DatasheetRetrievalResult(
+            technical_spec=kwargs["technical_spec"],
+            effective_technical_spec=kwargs["technical_spec"],
+            product_type=kwargs["product_type"],
+            requested_product_type=kwargs["product_type"],
+            supplier=kwargs["supplier"],
+            min_score=kwargs["min_score"],
+            top_k=kwargs["top_k"],
+            normalized_specs=list(kwargs["normalized_specs"]),
+            matches=[
+                ProductVectorMatch(
+                    vector_key="vec-network",
+                    product_type="Cable",
+                    supplier="ACT",
+                    product_name="ACT FB8102 networking cable Black 2 m Cat8 U/FTP (STP)",
+                    datasheet_url="https://example.com/network.pdf",
+                    score=0.93,
+                ),
+                ProductVectorMatch(
+                    vector_key="vec-power",
+                    product_type="Cable",
+                    supplier="ACT",
+                    product_name="ACT Powercord C14 - C15 (angled left) IEC60320 black 2 m",
+                    datasheet_url="https://example.com/power.pdf",
+                    score=0.89,
+                ),
+            ],
+            datasheet_content_map={
+                "https://example.com/network.pdf": "Cat8 networking cable with RJ45 connectors.",
+                "https://example.com/power.pdf": "IEC60320 powercord C14 to C15, 250V, black 2 m.",
+            },
+            datasheet_raw_text_map={},
+            datasheet_structured_spec_map={},
+            datasheet_normalized_spec_map={},
+        )
+
+    use_case = UploadRequirementSearchUseCase(
+        settings=settings,
+        parser=_FakeParser(),
+        extract_text_fn=fake_extract_text,
+        search_fn=fake_search_fn,
+    )
+
+    result = use_case.execute(
+        filename="power.txt",
+        content=("1 Dây nguồn\n- C14 sang C15\n- Chiều dài 2m\n").encode("utf-8"),
+        requested_product_type="Cable",
+        supplier="ACT",
+    )
+
+    datasheets = result.device_rows[0]["datasheets"]
+    assert [item["url"] for item in datasheets] == ["https://example.com/power.pdf"]
+
+
+def test_upload_requirement_search_classifies_installation_wire_payload_as_installation_wire() -> None:
+    metadata = UploadRequirementSearchUseCase._build_cable_candidate_quality_metadata(
+        candidate_product_type="Cable",
+        product_name="Electrical cable 300/500V copper conductor PVC insulated PVC sheathed cable 2 x 1.5 mm2",
+        datasheet_url="https://example.com/install-wire.pdf",
+        datasheet_content="Building wire, copper conductor, PVC insulated, PVC sheathed, 300/500V.",
+        raw_text="Electrical wire 2 x 1.5 mm2, IEC 60227, IEC 60228, PVC insulation, PVC sheath.",
+        retrieval_spec_text="Voltage: 300/500V\nConductor: Copper\nInsulation: PVC\nSheath: PVC",
+        structured_specs=[
+            {"label": "Voltage", "value": "300/500V", "normalized_label": "voltage"},
+            {"label": "Conductor", "value": "Copper", "normalized_label": "conductor"},
+            {"label": "Insulation", "value": "PVC", "normalized_label": "insulation"},
+        ],
+        normalized_specs=[],
+    )
+
+    assert metadata["_cable_candidate_class"] == "electrical_installation_cable"
+
+
+def test_upload_requirement_search_classifies_m12_power_cable_as_power_cord() -> None:
+    metadata = UploadRequirementSearchUseCase._build_cable_candidate_quality_metadata(
+        candidate_product_type="Cable",
+        product_name="Zebra CBL-PWRD035-M12M12 power cable Black 3.5 m M12",
+        datasheet_url="https://example.com/power-m12.pdf",
+        datasheet_content="Connectorized power cable assembly with M12 connectors, black, 3.5 m.",
+        raw_text="Industrial power cable, M12 male to M12 female, 3.5 m cable assembly.",
+        retrieval_spec_text="Cable type: power cable\nConnector 1: M12\nConnector 2: M12\nLength: 3.5 m",
+        structured_specs=[
+            {"label": "Cable type", "value": "Power cable", "normalized_label": "cable_type"},
+            {"label": "Connector 1", "value": "M12", "normalized_label": "connector_1"},
+            {"label": "Connector 2", "value": "M12", "normalized_label": "connector_2"},
+        ],
+        normalized_specs=[],
+    )
+
+    assert metadata["_cable_candidate_class"] == "power_cord"
+
+
+def test_upload_requirement_search_filters_powercord_for_installation_wire_block() -> None:
+    settings = SimpleNamespace(
+        max_attachment_size_bytes=1024 * 1024,
+        max_attachment_size_mb=1,
+        vector_retrieval_min_score=0.12,
+        vector_retrieval_top_k=5,
+    )
+
+    class _FakeParser:
+        def parse_text(self, **kwargs):
+            block = ParsedRequirementBlock(
+                index=1,
+                label="Dây điện 2x1.5 - 300/500V",
+                product_type="Cable",
+                technical_spec_text=kwargs["raw_text"],
+                display_technical_spec_text=kwargs["raw_text"],
+                normalized_specs=(),
+                schema=RequirementSchema(
+                    request_id=kwargs["request_id"],
+                    device_type="Cable",
+                    context="electrical installation wire",
+                    confidence=0.0,
+                ),
+            )
+            return RequirementParseResult(
+                request_id=kwargs["request_id"],
+                raw_text=kwargs["raw_text"],
+                technical_spec_text=kwargs["raw_text"],
+                display_technical_spec_text=kwargs["raw_text"],
+                product_type="Cable",
+                source_file=kwargs.get("source_file"),
+                confidence=0.9,
+                blocks=(block,),
+            )
+
+    def fake_extract_text(*, filename: str, content: bytes) -> str:
+        return content.decode("utf-8")
+
+    def fake_search_fn(**kwargs) -> DatasheetRetrievalResult:
+        return DatasheetRetrievalResult(
+            technical_spec=kwargs["technical_spec"],
+            effective_technical_spec=kwargs["technical_spec"],
+            product_type=kwargs["product_type"],
+            requested_product_type=kwargs["product_type"],
+            supplier=kwargs["supplier"],
+            min_score=kwargs["min_score"],
+            top_k=kwargs["top_k"],
+            normalized_specs=list(kwargs["normalized_specs"]),
+            matches=[
+                ProductVectorMatch(
+                    vector_key="vec-powercord",
+                    product_type="Cable",
+                    supplier="ACT",
+                    product_name="ACT Powercord C14 - C15 (angled left) IEC60320 black 2 m",
+                    datasheet_url="https://example.com/powercord.pdf",
+                    score=0.94,
+                ),
+                ProductVectorMatch(
+                    vector_key="vec-power-m12",
+                    product_type="Cable",
+                    supplier="Zebra",
+                    product_name="Zebra CBL-PWRD035-M12M12 power cable Black 3.5 m M12",
+                    datasheet_url="https://example.com/power-m12.pdf",
+                    score=0.92,
+                ),
+                ProductVectorMatch(
+                    vector_key="vec-install",
+                    product_type="Cable",
+                    supplier="Cadivi",
+                    product_name="Electrical cable 300/500V copper conductor PVC insulated PVC sheathed cable 2 x 1.5 mm2",
+                    datasheet_url="https://example.com/install-wire.pdf",
+                    score=0.88,
+                ),
+            ],
+            datasheet_content_map={
+                "https://example.com/powercord.pdf": "IEC60320 powercord C14 to C15, black 2 m.",
+                "https://example.com/power-m12.pdf": "Connectorized power cable assembly with M12 connectors, black, 3.5 m.",
+                "https://example.com/install-wire.pdf": "Building wire 300/500V, copper conductor, PVC insulated, PVC sheathed.",
+            },
+            datasheet_raw_text_map={},
+            datasheet_structured_spec_map={},
+            datasheet_normalized_spec_map={},
+        )
+
+    use_case = UploadRequirementSearchUseCase(
+        settings=settings,
+        parser=_FakeParser(),
+        extract_text_fn=fake_extract_text,
+        search_fn=fake_search_fn,
+    )
+
+    result = use_case.execute(
+        filename="wire.txt",
+        content=(
+            "1 Dây điện 2x1.5 - 300/500V\n"
+            "- Tiết diện: 2 x 1.5 mm2\n"
+            "- Vật liệu: Ruột đồng, cách điện PVC, vỏ ngoài PVC\n"
+            "- Tiêu chuẩn: IEC 60227, IEC 60228\n"
+        ).encode("utf-8"),
+        requested_product_type="Cable",
+        supplier="Cadivi",
+    )
+
+    datasheets = result.device_rows[0]["datasheets"]
+    assert [item["url"] for item in datasheets] == ["https://example.com/install-wire.pdf"]
 
 
 def test_upload_requirement_search_sanitizes_fragment_like_product_names() -> None:

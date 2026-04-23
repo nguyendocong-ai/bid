@@ -37,6 +37,8 @@ ELECTRICAL_CABLE_REQUEST_TERMS = (
     "cv",
     "electrical cable",
     "power cable",
+    "day nguon",
+    "cap nguon",
     "day dien",
     "cap dien",
     "copper wire",

@@ -29,7 +29,7 @@ from src.services.datasheet_evidence import (
     render_normalized_datasheet_specs,
     render_structured_datasheet_specs,
 )
-from src.services.datasheet_url_utils import canonicalize_icecat_html_page_url
+from src.services.datasheet_url_utils import canonicalize_icecat_html_page_url, normalize_datasheet_url
 from src.services.datasheet_relevance import (
     extract_relevant_datasheet_specs,
     format_technical_spec_text_for_display,
@@ -520,7 +520,7 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
         datasheet_raw_text_map: dict[str, str] | None = None,
         datasheet_structured_spec_map: dict[str, list[dict[str, str]]] | None = None,
         datasheet_normalized_spec_map: dict[str, list[dict[str, str]]] | None = None,
-        datasheet_metadata_map: dict[str, dict[str, str]] | None = None,
+        datasheet_metadata_map: dict[str, dict[str, Any]] | None = None,
     ) -> list[dict[str, Any]]:
         # Đây là lõi hiển thị của trang detail:
         # tách spec theo device block, ghép datasheet vào từng block,
@@ -607,12 +607,30 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
                         ),
                         datasheet_metadata_map=datasheet_metadata_map,
                     )
+                    metadata_signals = " ".join(
+                        value
+                        for value in (
+                            str(datasheet_metadata.get("product_name") or ""),
+                            str(datasheet_metadata.get("supplier") or ""),
+                            str(datasheet_metadata.get("product_subtype") or ""),
+                            " ".join(
+                                str(item or "").strip()
+                                for item in (datasheet_metadata.get("capabilities") or [])
+                                if str(item or "").strip()
+                            ),
+                            " ".join(
+                                str(item or "").strip()
+                                for item in (datasheet_metadata.get("secondary_product_types") or [])
+                                if str(item or "").strip()
+                            ),
+                        )
+                        if value
+                    )
                     compatibility_content = (
                         datasheet_spec_text
                         or self._render_normalized_datasheet_specs(candidate_context.normalized_specs)
                         or self._render_structured_datasheet_specs(candidate_context.structured_specs)
-                        or str(datasheet_metadata.get("product_name") or "")
-                        or str(datasheet_metadata.get("supplier") or "")
+                        or metadata_signals
                         or candidate_context.raw_text
                         or candidate_context.preview_text
                     )
@@ -795,7 +813,7 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
         datasheet_raw_text_map: dict[str, str] | None = None,
         datasheet_structured_spec_map: dict[str, list[dict[str, str]]] | None = None,
         datasheet_normalized_spec_map: dict[str, list[dict[str, str]]] | None = None,
-        datasheet_metadata_map: dict[str, dict[str, str]] | None = None,
+        datasheet_metadata_map: dict[str, dict[str, Any]] | None = None,
     ) -> dict[str, Any]:
         # Nếu datasheet không khớp block nào, vẫn render nó như "orphan row"
         # để người dùng không bị mất dữ liệu tham chiếu.
@@ -985,6 +1003,10 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
             technical_spec_text=technical_spec_text,
             fallback_product_type=(fallback_label or "Device").strip() or "Device",
         )
+        parser = self._get_requirement_parser()
+        split_blocks = []
+        for block in blocks:
+            split_blocks.extend(parser._split_bundle_device_block_if_needed(block=block))
         return [
             {
                 "index": block.index,
@@ -992,12 +1014,11 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
                 "technical_spec_text": block.text,
                 "product_type": block.product_type,
             }
-            for block in blocks
+            for block in split_blocks
         ]
 
     def _build_requirement_block_for_spec_row(self, *, spec_row: dict[str, Any]):
         from src.ai.device_matcher import DeviceSpecBlock
-        from src.services.requirement_parser import TechnicalRequirementParser
 
         technical_spec = str(spec_row.get("technical_spec_text") or "").strip()
         product_type = str(spec_row.get("product_type") or "").strip()
@@ -1005,12 +1026,8 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
         if not technical_spec or not product_type:
             return None
 
-        parser = getattr(self, "_rule_based_requirement_parser", None)
-        if parser is None:
-            parser = TechnicalRequirementParser()
-            self._rule_based_requirement_parser = parser
-
-        return parser._build_parsed_block(
+        parser = self._get_requirement_parser()
+        return parser.build_parsed_block_with_enrichment(
             block=DeviceSpecBlock(
                 index=int(spec_row.get("index") or 0),
                 label=device_name or product_type,
@@ -1022,6 +1039,28 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
             source_file=None,
             requested_product_type=None,
         )
+
+    def _get_requirement_parser(self):
+        parser = getattr(self, "_requirement_parser", None)
+        if parser is not None:
+            return parser
+
+        server = getattr(self, "server", None)
+        if server is None or not hasattr(server, "settings"):
+            from src.services.requirement_parser import TechnicalRequirementParser
+
+            parser = TechnicalRequirementParser()
+            self._requirement_parser = parser
+            return parser
+
+        from src.use_cases.upload_requirement_search import UploadRequirementSearchUseCase
+
+        parser = UploadRequirementSearchUseCase._build_default_parser(
+            settings=server.settings,
+            logger=getattr(server, "logger", None),
+        )
+        self._requirement_parser = parser
+        return parser
 
     @staticmethod
     def _requirement_schema_has_constraints(schema: Any | None) -> bool:
@@ -1158,10 +1197,7 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
 
     @staticmethod
     def _normalize_datasheet_url(value: str | None) -> str:
-        candidate = (value or "").strip()
-        if not candidate:
-            return ""
-        return candidate.rstrip("/").lower()
+        return normalize_datasheet_url(value)
 
     @staticmethod
     def _is_icecat_product_pdf_url(value: str | None) -> bool:
@@ -1246,14 +1282,25 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
         *,
         url: str,
         datasheet_content: str,
-        datasheet_metadata_map: dict[str, dict[str, str]],
-    ) -> dict[str, str]:
+        datasheet_metadata_map: dict[str, dict[str, Any]],
+    ) -> dict[str, Any]:
         from src.services.datasheet_metadata import resolve_datasheet_display_product_name
 
         normalized_url = self._normalize_datasheet_url(url)
         stored_metadata = datasheet_metadata_map.get(normalized_url, {})
         product_name = str(stored_metadata.get("product_name") or "").strip()
         supplier = str(stored_metadata.get("supplier") or "").strip()
+        product_subtype = str(stored_metadata.get("product_subtype") or "").strip() or None
+        capabilities = [
+            str(value or "").strip()
+            for value in (stored_metadata.get("capabilities") or [])
+            if str(value or "").strip()
+        ]
+        secondary_product_types = [
+            str(value or "").strip()
+            for value in (stored_metadata.get("secondary_product_types") or [])
+            if str(value or "").strip()
+        ]
         product_name = resolve_datasheet_display_product_name(
             product_name=product_name,
             supplier=supplier,
@@ -1263,6 +1310,9 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
         return {
             "product_name": product_name,
             "supplier": supplier,
+            "product_subtype": product_subtype,
+            "capabilities": capabilities,
+            "secondary_product_types": secondary_product_types,
         }
 
     def _is_datasheet_compatible_for_spec_row(
@@ -1653,10 +1703,19 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
         with self.server.session_factory() as session:
             repository = TbmtHardwareRepository(session)
             item = repository.get_by_id(item_id)
-        if item is None:
+            if item is None:
+                payload = None
+            else:
+                serialized_item = self._serialize_tbmt_record(item)
+                attached_items = self._attach_device_rows(
+                    [serialized_item],
+                    repository=repository,
+                )
+                payload = attached_items[0] if attached_items else serialized_item
+        if payload is None:
             self._send_json(HTTPStatus.NOT_FOUND, {"error": f"TBMT id {item_id} not found"})
             return
-        self._send_json(HTTPStatus.OK, item.to_dict())
+        self._send_json(HTTPStatus.OK, payload)
 
     def _serve_datasheet_search(self, query: str) -> None:
         params = parse_qs(query)
@@ -2078,7 +2137,7 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
 
         # Search datasheet không đi thẳng qua repository:
         # server dựng retrieval service, rồi lấy cả matches lẫn các map phụ trợ cho UI.
-        vector_indexer = SimpleVectorIndexer(dimensions=self.server.settings.vector_embedding_dimensions)
+        vector_indexer = SimpleVectorIndexer.from_settings(self.server.settings)
 
         with self.server.session_factory() as session:
             repository = TbmtHardwareRepository(session)

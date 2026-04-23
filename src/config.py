@@ -134,6 +134,24 @@ class Settings:
     vector_url_quality_weight: float
     vector_index_enabled: bool
     vector_embedding_dimensions: int
+    vector_embedding_provider: str
+    vector_embedding_model: str | None
+    vector_embedding_base_url: str
+    vector_embedding_timeout_seconds: float
+    vector_rerank_enabled: bool
+    vector_rerank_provider: str
+    vector_rerank_model: str | None
+    vector_rerank_base_url: str
+    vector_rerank_timeout_seconds: float
+    vector_rerank_max_tokens: int | None
+    vector_rerank_num_ctx: int | None
+    vector_rerank_top_n: int
+    vector_rerank_weight: float
+    vector_schema_score_weight: float
+    vector_relevance_score_weight: float
+    vector_quality_score_weight: float
+    vector_similarity_score_weight: float
+    vector_rerank_max_content_chars: int
     xnk_vector_index_enabled: bool
     xnk_retrieval_enabled: bool
     xnk_spec_enrichment_enabled: bool
@@ -141,6 +159,10 @@ class Settings:
     xnk_spec_enrichment_min_chars: int
     llm_openrouter_enabled: bool
     llm_ollama_enabled: bool
+    datasheet_ollama_enabled: bool
+    datasheet_ollama_min_confidence: float
+    datasheet_structured_specs_ollama_enabled: bool
+    datasheet_structured_specs_ollama_min_rule_entries: int
     llm_fallback_min_confidence: float
     ollama_model: str | None
     ollama_base_url: str
@@ -265,6 +287,55 @@ class Settings:
             vector_url_quality_weight=_as_float(os.getenv("TBMT_VECTOR_URL_QUALITY_WEIGHT"), 0.35),
             vector_index_enabled=_as_bool(os.getenv("TBMT_VECTOR_INDEX_ENABLED"), True),
             vector_embedding_dimensions=_as_int(os.getenv("TBMT_VECTOR_EMBEDDING_DIMENSIONS"), 192),
+            vector_embedding_provider=(os.getenv("TBMT_VECTOR_EMBEDDING_PROVIDER") or "hash").strip().lower() or "hash",
+            vector_embedding_model=(os.getenv("TBMT_VECTOR_EMBEDDING_MODEL") or "embeddinggemma").strip()
+            or "embeddinggemma",
+            vector_embedding_base_url=(
+                os.getenv("TBMT_VECTOR_EMBEDDING_BASE_URL")
+                or os.getenv("TBMT_OLLAMA_BASE_URL")
+                or "http://127.0.0.1:11434"
+            ).strip()
+            or "http://127.0.0.1:11434",
+            vector_embedding_timeout_seconds=_as_float(
+                os.getenv("TBMT_VECTOR_EMBEDDING_TIMEOUT_SECONDS"),
+                _as_float(os.getenv("TBMT_OLLAMA_TIMEOUT_SECONDS"), 45.0),
+            ),
+            vector_rerank_enabled=_as_bool(os.getenv("TBMT_VECTOR_RERANK_ENABLED"), False),
+            vector_rerank_provider=(os.getenv("TBMT_VECTOR_RERANK_PROVIDER") or "ollama").strip().lower() or "ollama",
+            vector_rerank_model=(
+                os.getenv("TBMT_VECTOR_RERANK_MODEL")
+                or os.getenv("TBMT_OLLAMA_MODEL")
+                or ""
+            ).strip()
+            or None,
+            vector_rerank_base_url=(
+                os.getenv("TBMT_VECTOR_RERANK_BASE_URL")
+                or os.getenv("TBMT_OLLAMA_BASE_URL")
+                or "http://127.0.0.1:11434"
+            ).strip()
+            or "http://127.0.0.1:11434",
+            vector_rerank_timeout_seconds=_as_float(
+                os.getenv("TBMT_VECTOR_RERANK_TIMEOUT_SECONDS"),
+                _as_float(os.getenv("TBMT_OLLAMA_TIMEOUT_SECONDS"), 45.0),
+            ),
+            vector_rerank_max_tokens=_as_optional_positive_int(
+                os.getenv("TBMT_VECTOR_RERANK_MAX_TOKENS"),
+                _as_optional_positive_int(os.getenv("TBMT_OLLAMA_MAX_TOKENS"), 256),
+            ),
+            vector_rerank_num_ctx=_as_optional_positive_int(
+                os.getenv("TBMT_VECTOR_RERANK_NUM_CTX"),
+                _as_optional_positive_int(os.getenv("TBMT_OLLAMA_NUM_CTX"), 4096),
+            ),
+            vector_rerank_top_n=max(1, _as_int(os.getenv("TBMT_VECTOR_RERANK_TOP_N"), 6)),
+            vector_rerank_weight=_as_float(os.getenv("TBMT_VECTOR_RERANK_WEIGHT"), 20.0),
+            vector_schema_score_weight=_as_float(os.getenv("TBMT_VECTOR_SCHEMA_SCORE_WEIGHT"), 1.0),
+            vector_relevance_score_weight=_as_float(os.getenv("TBMT_VECTOR_RELEVANCE_SCORE_WEIGHT"), 1.0),
+            vector_quality_score_weight=_as_float(os.getenv("TBMT_VECTOR_QUALITY_SCORE_WEIGHT"), 2.0),
+            vector_similarity_score_weight=_as_float(os.getenv("TBMT_VECTOR_SIMILARITY_SCORE_WEIGHT"), 3.0),
+            vector_rerank_max_content_chars=max(
+                500,
+                _as_int(os.getenv("TBMT_VECTOR_RERANK_MAX_CONTENT_CHARS"), 4000),
+            ),
 
             # XNK enrichment / XNK vector hint
             xnk_vector_index_enabled=_as_bool(os.getenv("TBMT_XNK_VECTOR_INDEX_ENABLED"), True),
@@ -283,6 +354,19 @@ class Settings:
                 os.getenv("TBMT_LLM_OLLAMA_ENABLED"),
                 bool((os.getenv("TBMT_OLLAMA_MODEL") or "").strip()),
             ),
+            datasheet_ollama_enabled=_as_bool(
+                os.getenv("TBMT_DATASHEET_OLLAMA_ENABLED"),
+                False,
+            ),
+            datasheet_ollama_min_confidence=_as_float(os.getenv("TBMT_DATASHEET_OLLAMA_MIN_CONFIDENCE"), 0.8),
+            datasheet_structured_specs_ollama_enabled=_as_bool(
+                os.getenv("TBMT_DATASHEET_STRUCTURED_SPECS_OLLAMA_ENABLED"),
+                False,
+            ),
+            datasheet_structured_specs_ollama_min_rule_entries=max(
+                1,
+                _as_int(os.getenv("TBMT_DATASHEET_STRUCTURED_SPECS_OLLAMA_MIN_RULE_ENTRIES"), 3),
+            ),
             llm_fallback_min_confidence=_as_float(os.getenv("TBMT_LLM_FALLBACK_MIN_CONFIDENCE"), 0.6),
             ollama_model=(os.getenv("TBMT_OLLAMA_MODEL") or "").strip() or None,
             ollama_base_url=(os.getenv("TBMT_OLLAMA_BASE_URL") or "http://127.0.0.1:11434").strip()
@@ -292,7 +376,22 @@ class Settings:
             ollama_num_ctx=max(1, _as_int(os.getenv("TBMT_OLLAMA_NUM_CTX"), 4096)),
             llm_ollama_allowed_fields=_as_csv_tuple(
                 os.getenv("TBMT_LLM_OLLAMA_ALLOWED_FIELDS"),
-                ("resolution", "screen_size_inch", "focal_length_mm", "port_count", "dimensions"),
+                (
+                    "sensor_format",
+                    "resolution",
+                    "frame_rate_fps",
+                    "focal_length_mm",
+                    "ir_range_m",
+                    "video_compression",
+                    "wdr_support",
+                    "audio_function",
+                    "protocols",
+                    "poe_support",
+                    "protection_rating",
+                    "screen_size_inch",
+                    "port_count",
+                    "dimensions",
+                ),
             ),
             openrouter_api_key=(os.getenv("TBMT_OPENROUTER_API_KEY") or "").strip() or None,
             openrouter_model=(os.getenv("TBMT_OPENROUTER_MODEL") or "").strip() or None,

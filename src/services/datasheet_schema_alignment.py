@@ -83,6 +83,7 @@ def score_normalized_schema_alignment(
     candidate_specs: list[Any] | None,
     product_type: str | None = None,
     normalize_text_fn: Callable[[str | None], str],
+    allow_reject: bool = False,
 ) -> tuple[int, int, int, bool]:
     required_items = [item for item in (required_specs or []) if item is not None]
     candidate_items = [item for item in (candidate_specs or []) if item is not None]
@@ -154,10 +155,10 @@ def score_normalized_schema_alignment(
     if matched == 0 and (mismatched > 0 or missing_required > 0):
         score -= 2
     required_failures = missing_required + mismatched_required
-    should_reject = required_failures >= 2
+    should_reject = bool(allow_reject and required_failures >= 2)
 
     normalized_product_type = normalize_text_fn(product_type)
-    if normalized_product_type == "monitor":
+    if allow_reject and normalized_product_type == "monitor":
         if {
             "resolution",
             "screen_size_inch",

@@ -472,11 +472,15 @@ If a detail is unclear, leave the constraint out and record it in missing_info f
 
     def _build_existing_block_enrichment_system_prompt(self) -> str:
         if not self._allowed_existing_block_fields:
-            return self.ENRICH_EXISTING_BLOCKS_SYSTEM_PROMPT
+            return (
+                f"{self.ENRICH_EXISTING_BLOCKS_SYSTEM_PROMPT}\n"
+                "If a block provides target_fields, prioritize extracting those fields first."
+            )
         allowed_fields = ", ".join(self._allowed_existing_block_fields)
         return (
             f"{self.ENRICH_EXISTING_BLOCKS_SYSTEM_PROMPT}\n"
             f"Only return constraints for these allowed fields: {allowed_fields}.\n"
+            "If a block provides target_fields, prioritize extracting those fields first.\n"
             "If a block does not explicitly mention one of those fields, return empty constraint arrays for that block."
         )
 
@@ -686,6 +690,7 @@ If a detail is unclear, leave the constraint out and record it in missing_info f
                     "existing_constraint_fields": self._coerce_field_names(
                         raw_block.get("existing_constraint_fields")
                     ),
+                    "target_fields": self._coerce_field_names(raw_block.get("target_fields")),
                 }
             )
         return normalized_blocks

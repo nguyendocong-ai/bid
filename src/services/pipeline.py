@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import os
 import re
 from dataclasses import dataclass
@@ -23,6 +24,10 @@ from src.crawler.guard import CrawlBlockedError
 from src.crawler.popup import PopupCloseError
 from src.crawler.search import SearchResult, TbmtSearchCrawler
 from src.db.repository import (
+    DatasheetMetadataInsertData,
+    DatasheetNormalizedSpecInsertData,
+    DatasheetStructuredSpecInsertData,
+    DatasheetTextCacheInsertData,
     ProductVectorInsertData,
     TbmtHardwareRepository,
     TbmtInsertData,
@@ -32,6 +37,21 @@ from src.files.downloader import FileDownloadError, FileDownloader
 from src.files.extractor import DocumentTextExtractor, UnsupportedFormatError
 from src.crawler.anti_detection import random_delay_ms
 from src.services.datasheet_evidence import build_datasheet_relevance_corpus
+from src.services.datasheet_metadata import infer_datasheet_metadata_enrichment
+from src.services.datasheet_normalized_specs import (
+    build_normalized_specs_content_hash,
+    extract_normalized_structured_specs,
+    serialize_normalized_datasheet_specs,
+    supports_normalized_specs as supports_datasheet_normalized_specs,
+)
+from src.services.datasheet_structured_specs import (
+    build_structured_specs_content_hash,
+    serialize_structured_datasheet_specs,
+)
+from src.services.datasheet_structured_specs_ollama import (
+    build_ollama_datasheet_structured_specs_extractor,
+    extract_structured_datasheet_specs_with_fallback,
+)
 from src.services.datasheet_compatibility_runtime import (
     build_pipeline_datasheet_compatibility_runtime,
 )
@@ -377,6 +397,17 @@ _SERVER_FALSE_TERMS = (
     "scanner",
     "ppm",
     "ipm",
+    "console server",
+    "power supply unit",
+    "20+4 pin atx",
+    "atx power supply",
+    "power cord",
+    "power cable",
+    "motherboard",
+    "mainboard",
+    "micro atx",
+    "micro-atx",
+    "mini-itx",
 )
 _STORAGE_TERMS = (
     "storage",
@@ -441,6 +472,10 @@ _VIDEO_RECORDER_FALSE_TERMS = (
 _STORAGE_DRIVE_FALSE_TERMS = (
     "enclosure",
     "external box",
+    "external hard drive",
+    "portable hard drive",
+    "external portable hard drive",
+    "usb hard drive",
     "drive tray",
     "caddy",
     "adapter bracket",
@@ -668,6 +703,7 @@ _ELECTRICAL_CABLE_FALSE_TERMS = (
 _ELECTRICAL_CABLE_DETACHABLE_CORD_TERMS = (
     "power plug",
     "power cord",
+    "powercord",
     "iec60320",
     "cee7",
     "schuko",
@@ -676,6 +712,7 @@ _ELECTRICAL_CABLE_DETACHABLE_CORD_TERMS = (
     "c14",
     "c15",
     "c19",
+    "c20",
     "coupler",
 )
 _ELECTRICAL_INSTALLATION_WIRE_REQUEST_TERMS = (
@@ -1496,6 +1533,10 @@ class TbmtPipeline:
         self._extractor = DocumentTextExtractor(logger=self._logger, enable_ocr_fallback=True)
         self._classifier = HardwareClassifier()
         self._spec_extractor = TechnicalSpecExtractor()
+        self._datasheet_structured_specs_ollama_extractor = build_ollama_datasheet_structured_specs_extractor(
+            settings=self._settings,
+            logger=self._logger,
+        )
         self._product_matcher = ProductMatcher(
             enable_web_search=self._settings.web_search_enabled,
             enable_supplier_discovery_web_search=self._settings.web_search_supplier_discovery_enabled,
@@ -1525,7 +1566,7 @@ class TbmtPipeline:
             spec_extractor=self._spec_extractor,
             product_matcher=self._product_matcher,
         )
-        self._vector_indexer = SimpleVectorIndexer(dimensions=self._settings.vector_embedding_dimensions)
+        self._vector_indexer = SimpleVectorIndexer.from_settings(self._settings)
 
         # XNK hint được nạp 1 lần khi khởi tạo runtime để có thể:
         # 1) bổ sung technical spec cho TBMT, 2) đưa vào vector index như nguồn retrieval phụ.
@@ -2037,6 +2078,10 @@ class TbmtPipeline:
             unique_product_types.append(product_type)
 
         vector_rows: list[ProductVectorInsertData] = []
+        raw_text_rows: list[DatasheetTextCacheInsertData] = []
+        metadata_rows: list[DatasheetMetadataInsertData] = []
+        structured_rows: list[DatasheetStructuredSpecInsertData] = []
+        normalized_rows: list[DatasheetNormalizedSpecInsertData] = []
         for index, product_type in enumerate(unique_product_types, start=1):
             supplier_hints = self._product_matcher.supplier_hints_for_product_type(product_type)
             datasheet_url = self._product_matcher.search_datasheet_by_product_type(
@@ -2052,11 +2097,12 @@ class TbmtPipeline:
             )
             if not datasheet_text:
                 continue
+            profile_datasheet_text = datasheet_text[:12000] if len(datasheet_text) > 12000 else datasheet_text
             profile = self._product_matcher.build_product_profile(
                 product_type=product_type,
                 matched_product_name=None,
                 datasheet_url=datasheet_url,
-                datasheet_text=datasheet_text,
+                datasheet_text=profile_datasheet_text,
                 supplier_hints=supplier_hints,
             )
             document = self._vector_indexer.build_document(
@@ -2082,10 +2128,98 @@ class TbmtPipeline:
                     embedding=document.embedding_json,
                 )
             )
+            storage_datasheet_url = profile.datasheet_url or datasheet_url
+            raw_text_rows.append(
+                DatasheetTextCacheInsertData(
+                    datasheet_url=storage_datasheet_url,
+                    raw_text=datasheet_text,
+                )
+            )
+            metadata_enrichment = infer_datasheet_metadata_enrichment(
+                product_type=profile.product_type,
+                product_name=profile.product_name,
+                datasheet_content=datasheet_text,
+            )
+            metadata_rows.append(
+                DatasheetMetadataInsertData(
+                    datasheet_url=storage_datasheet_url,
+                    product_type=profile.product_type,
+                    product_subtype=metadata_enrichment.product_subtype,
+                    supplier=profile.supplier,
+                    product_name=profile.product_name,
+                    model_hint=profile.model_hint,
+                    capabilities=metadata_enrichment.capabilities,
+                    secondary_product_types=metadata_enrichment.secondary_product_types,
+                    source_kind="tbmt_pipeline",
+                    content_hash=hashlib.sha256(datasheet_text.encode("utf-8")).hexdigest(),
+                )
+            )
+            structured_outcome = extract_structured_datasheet_specs_with_fallback(
+                datasheet_text,
+                ollama_extractor=self._datasheet_structured_specs_ollama_extractor,
+            )
+            if structured_outcome.ollama_error:
+                self._logger.warning(
+                    "datasheet_structured_specs_ollama_extraction_failed",
+                    extra={
+                        "event": "datasheet_structured_specs_ollama_extraction_failed",
+                        "datasheet_url": storage_datasheet_url,
+                        "product_name": profile.product_name,
+                        "product_type": profile.product_type,
+                        "error": structured_outcome.ollama_error,
+                    },
+                )
+            structured_specs = list(structured_outcome.entries)
+            if structured_specs:
+                structured_spec_dicts = [entry.to_dict() for entry in structured_specs]
+                structured_rows.append(
+                    DatasheetStructuredSpecInsertData(
+                        datasheet_url=storage_datasheet_url,
+                        product_type=profile.product_type,
+                        entry_count=len(structured_specs),
+                        specs_json=serialize_structured_datasheet_specs(structured_specs),
+                        source_kind="tbmt_pipeline",
+                        content_hash=build_structured_specs_content_hash(
+                            datasheet_text,
+                            extraction_profile=(
+                                self._datasheet_structured_specs_ollama_extractor.content_hash_profile
+                                if self._datasheet_structured_specs_ollama_extractor is not None
+                                else "rule"
+                            ),
+                        ),
+                    )
+                )
+                if supports_datasheet_normalized_specs(profile.product_type):
+                    normalized_specs = extract_normalized_structured_specs(
+                        product_type=profile.product_type,
+                        product_subtype=metadata_enrichment.product_subtype,
+                        structured_specs=structured_spec_dicts,
+                    )
+                    if normalized_specs:
+                        normalized_rows.append(
+                            DatasheetNormalizedSpecInsertData(
+                                datasheet_url=storage_datasheet_url,
+                                product_type=profile.product_type,
+                                entry_count=len(normalized_specs),
+                                specs_json=serialize_normalized_datasheet_specs(normalized_specs),
+                                source_kind="tbmt_pipeline",
+                                content_hash=build_normalized_specs_content_hash(
+                                    product_type=profile.product_type,
+                                    product_subtype=metadata_enrichment.product_subtype,
+                                    structured_specs=structured_spec_dicts,
+                                ),
+                            )
+                        )
 
         if not vector_rows:
             return 0
-        upserted_count = self._repository.upsert_product_vectors(vector_rows, commit=commit)
+        upserted_count = self._repository.upsert_product_vectors(vector_rows, commit=False)
+        self._repository.upsert_datasheet_text_cache(raw_text_rows, commit=False)
+        self._repository.upsert_datasheet_metadata(metadata_rows, commit=False)
+        self._repository.upsert_datasheet_structured_specs(structured_rows, commit=False)
+        self._repository.upsert_datasheet_normalized_specs(normalized_rows, commit=False)
+        if commit and not self._repository.commit():
+            return 0
         self._logger.info(
             "product_vector_indexed",
             extra={
@@ -2251,7 +2385,6 @@ class TbmtPipeline:
         block_label: str,
         block_text: str,
         min_score: float,
-        top_k: int,
         xnk_retrieval_enabled: bool,
         candidate_pool_k: int,
         max_candidate_pool_k: int,
@@ -2459,6 +2592,13 @@ class TbmtPipeline:
         product_type: str | None,
         matches,
         normalized_specs: list[Any] | None = None,
+        datasheet_reranker=None,
+        reranker_top_n: int = 0,
+        reranker_weight: float = 0.0,
+        schema_score_weight: float = 1.0,
+        relevance_score_weight: float = 1.0,
+        quality_score_weight: float = 2.0,
+        vector_score_weight: float = 3.0,
     ):
         return rerank_matches_by_datasheet_relevance(
             repository=repository,
@@ -2473,6 +2613,13 @@ class TbmtPipeline:
             schema_alignment_fn=cls._score_normalized_schema_alignment,
             relevance_score_fn=score_datasheet_relevance,
             url_quality_fn=cls._score_datasheet_url_quality,
+            datasheet_reranker=datasheet_reranker,
+            reranker_top_n=reranker_top_n,
+            reranker_weight=reranker_weight,
+            schema_score_weight=schema_score_weight,
+            relevance_score_weight=relevance_score_weight,
+            quality_score_weight=quality_score_weight,
+            vector_score_weight=vector_score_weight,
         )
 
     @staticmethod
@@ -3414,7 +3561,17 @@ class TbmtPipeline:
     def _electrical_cable_candidate_is_detachable_power_cord(candidate_text: str) -> bool:
         if not candidate_text:
             return False
-        return any(token in candidate_text for token in _ELECTRICAL_CABLE_DETACHABLE_CORD_TERMS)
+        if any(token in candidate_text for token in _ELECTRICAL_CABLE_DETACHABLE_CORD_TERMS):
+            return True
+        has_power_cable_signal = any(
+            token in candidate_text
+            for token in ("power cable", "power cord", "powercord", "power plug")
+        )
+        has_connectorized_signal = any(
+            token in candidate_text
+            for token in ("m12", "m8", "m23", "7/8", "cordset", "cord set", "connectorized", "cable assembly")
+        )
+        return has_power_cable_signal and has_connectorized_signal
 
     @staticmethod
     def _cable_candidate_is_connector(candidate_text: str) -> bool:
@@ -3815,6 +3972,4 @@ class TbmtPipeline:
         normalized = (text or "").strip()
         if not normalized:
             return None
-        if len(normalized) > 12000:
-            return normalized[:12000]
         return normalized

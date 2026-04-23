@@ -2251,6 +2251,58 @@ def test_pipeline_retrieve_vector_matches_filters_camera_lens_within_camera_type
     assert "dome-camera.pdf" in (matches[0].datasheet_url or "")
 
 
+def test_pipeline_retrieve_vector_matches_filters_console_server_for_server_type() -> None:
+    pipeline = object.__new__(TbmtPipeline)
+    pipeline._settings = SimpleNamespace(
+        vector_retrieval_top_k=3,
+        vector_retrieval_min_score=0.12,
+        vector_url_quality_min_score=0.35,
+        vector_url_quality_weight=0.35,
+    )
+    pipeline._vector_indexer = SimpleNamespace(embed_text=lambda text: [0.2, 0.1])
+
+    class _RepositoryStub:
+        @staticmethod
+        def search_product_vector_matches(**kwargs):
+            return [
+                ProductVectorMatch(
+                    vector_key="srv-bad",
+                    product_type="Server",
+                    supplier="ATEN",
+                    product_name="ATEN SN0116CO-AXA-U console server RJ-45/Mini-USB",
+                    datasheet_url="https://example.com/console-server.pdf",
+                    score=0.93,
+                ),
+                ProductVectorMatch(
+                    vector_key="srv-good",
+                    product_type="Server",
+                    supplier="Dell",
+                    product_name="Dell PowerEdge R360 server",
+                    datasheet_url="https://example.com/r360.pdf",
+                    score=0.82,
+                ),
+            ]
+
+        @staticmethod
+        def get_datasheet_content_map(urls, max_chars=6000):
+            return {
+                "https://example.com/console-server.pdf": "Console server appliance with RJ-45 serial ports.",
+                "https://example.com/r360.pdf": "Rack server with Xeon CPU and ECC memory.",
+            }
+
+    pipeline._repository = _RepositoryStub()
+
+    block = SimpleNamespace(
+        index=1,
+        label="May chu rack",
+        product_type="Server",
+        text="May chu rack 1U, CPU Xeon, RAM ECC",
+    )
+    matches = pipeline._retrieve_vector_matches([block])
+    assert len(matches) == 1
+    assert matches[0].matched_product_name == "Dell PowerEdge R360 server"
+
+
 def test_pipeline_retrieve_vector_matches_keeps_monitoring_pc_empty_when_only_wrong_generic_candidates_exist() -> None:
     pipeline = object.__new__(TbmtPipeline)
     pipeline._settings = SimpleNamespace(
@@ -2715,6 +2767,26 @@ def test_pipeline_storage_compatibility_rejects_2_5_adapter_for_3_5_drive_reques
     assert is_compatible is False
 
 
+def test_pipeline_storage_compatibility_rejects_external_portable_drive_for_internal_hard_drive_request() -> None:
+    match = ProductVectorMatch(
+        vector_key="portable1",
+        product_type="Storage device",
+        supplier="Seagate",
+        product_name="EXTERNAL PORTABLE HARD DRIVE",
+        datasheet_url="https://example.com/portable-drive.pdf",
+        score=0.74,
+    )
+
+    is_compatible = TbmtPipeline._is_vector_match_compatible(
+        match=match,
+        block_label="O cung HDD",
+        block_text="Dung luong: 8TB",
+        product_type="Storage device",
+    )
+
+    assert is_compatible is False
+
+
 def test_pipeline_rerank_prefers_hard_drive_over_dvr_for_storage_request() -> None:
     class _RepositoryStub:
         @staticmethod
@@ -3037,7 +3109,7 @@ def test_pipeline_rerank_penalizes_missing_required_normalized_fields() -> None:
     assert [match.vector_key for match in matches][:1] == ["monitor-complete"]
 
 
-def test_pipeline_rerank_rejects_candidate_with_two_required_schema_failures() -> None:
+def test_pipeline_rerank_demotes_candidate_with_two_required_schema_failures() -> None:
     class _RepositoryStub:
         @staticmethod
         def get_datasheet_content_map(urls, max_chars=6000):
@@ -3134,7 +3206,7 @@ def test_pipeline_rerank_rejects_candidate_with_two_required_schema_failures() -
         ],
     )
 
-    assert [match.vector_key for match in matches] == ["monitor-good"]
+    assert [match.vector_key for match in matches] == ["monitor-good", "monitor-bad"]
 
 
 def test_pipeline_retrieve_vector_matches_prefers_datasheet_with_better_spec_relevance() -> None:
@@ -3671,6 +3743,29 @@ def test_pipeline_electrical_cable_block_rejects_detachable_power_cord_candidate
     ) is False
 
 
+def test_pipeline_electrical_cable_block_rejects_m12_power_cable_candidate() -> None:
+    candidate = ProductVectorMatch(
+        vector_key="power-cable-bad-m12",
+        product_type="Cable",
+        supplier="Zebra",
+        product_name="Zebra CBL-PWRD035-M12M12 power cable Black 3.5 m M12",
+        datasheet_url="https://example.com/power-m12.pdf",
+        score=0.63,
+    )
+
+    assert TbmtPipeline._is_vector_match_compatible(
+        match=candidate,
+        block_label="Day dien",
+        block_text=(
+            "- Day dien 2x1,5\n"
+            "- Ruot dan: Gom nhieu soi dong mem duoc xoan lai voi nhau\n"
+            "- Dien ap dinh danh: 450/750V hoac 300/500V\n"
+            "- Mat cat dinh danh cua day dan: Tu 0.75 len den 10mm2"
+        ),
+        product_type="Cable",
+    ) is False
+
+
 def test_pipeline_electrical_cable_block_rejects_usb_c_dock_candidate_with_accented_vietnamese_text() -> None:
     candidate = ProductVectorMatch(
         vector_key="power-cable-bad-dock-accented",
@@ -4129,3 +4224,115 @@ def test_pipeline_upsert_xnk_spec_hint_vectors_includes_hs6_profiles() -> None:
     hs6_rows = [row for row in pipeline._repository.rows if row.ma_tbmt == "XNK-HS6-SPEC-HINTS"]
     assert len(hs6_rows) == 1
     assert "/hs6/851762/" in (hs6_rows[0].datasheet_url or "")
+
+
+def test_pipeline_upsert_product_vectors_persists_datasheet_artifacts() -> None:
+    class _RepositoryStub:
+        def __init__(self) -> None:
+            self.vector_rows = []
+            self.raw_text_rows = []
+            self.metadata_rows = []
+            self.structured_rows = []
+            self.normalized_rows = []
+            self.commit_calls = 0
+
+        def upsert_product_vectors(self, rows, *, commit=True):
+            assert commit is False
+            self.vector_rows.extend(rows)
+            return len(rows)
+
+        def upsert_datasheet_text_cache(self, rows, *, commit=True):
+            assert commit is False
+            self.raw_text_rows.extend(rows)
+            return len(rows)
+
+        def upsert_datasheet_metadata(self, rows, *, commit=True):
+            assert commit is False
+            self.metadata_rows.extend(rows)
+            return len(rows)
+
+        def upsert_datasheet_structured_specs(self, rows, *, commit=True):
+            assert commit is False
+            self.structured_rows.extend(rows)
+            return len(rows)
+
+        def upsert_datasheet_normalized_specs(self, rows, *, commit=True):
+            assert commit is False
+            self.normalized_rows.extend(rows)
+            return len(rows)
+
+        def commit(self):
+            self.commit_calls += 1
+            return True
+
+    class _ProductMatcherStub:
+        @staticmethod
+        def supplier_hints_for_product_type(product_type):
+            return ("Sony",)
+
+        @staticmethod
+        def search_datasheet_by_product_type(**kwargs):
+            return "https://example.com/spec-real.pdf"
+
+        @staticmethod
+        def build_product_profile(**kwargs):
+            return SimpleNamespace(
+                product_type="Monitor",
+                supplier="Sony",
+                product_name="Sony 27 inch Office Monitor",
+                datasheet_url=kwargs["datasheet_url"],
+                summary_text="Sony 27 inch office monitor",
+                model_hint="OFFICE-27",
+            )
+
+    class _VectorIndexerStub:
+        @staticmethod
+        def build_document(
+            *,
+            ma_tbmt,
+            device_index,
+            device_label,
+            product_type,
+            supplier,
+            product_name,
+            datasheet_url,
+            product_profile_text=None,
+        ):
+            return SimpleNamespace(
+                vector_key=f"{ma_tbmt}:{device_index}",
+                device_index=device_index,
+                product_type=product_type,
+                supplier=supplier,
+                product_name=product_name,
+                datasheet_url=datasheet_url,
+                content=f"{device_label}\n{product_profile_text or ''}",
+                embedding_json="[]",
+            )
+
+    pipeline = object.__new__(TbmtPipeline)
+    pipeline._settings = SimpleNamespace(vector_index_enabled=True)
+    pipeline._repository = _RepositoryStub()
+    pipeline._product_matcher = _ProductMatcherStub()
+    pipeline._vector_indexer = _VectorIndexerStub()
+    pipeline._logger = SimpleNamespace(info=lambda *args, **kwargs: None)
+    pipeline._extract_datasheet_text = lambda **kwargs: (
+        "Display diagonal: 27 inch\n"
+        "Display resolution: 3840 x 2160\n"
+        "Panel type: IPS\n"
+    )
+
+    upserted = pipeline._upsert_product_vectors(
+        "TBMT-TEST",
+        [SimpleNamespace(product_type="Monitor")],
+    )
+
+    assert upserted == 1
+    assert len(pipeline._repository.vector_rows) == 1
+    assert len(pipeline._repository.raw_text_rows) == 1
+    assert len(pipeline._repository.metadata_rows) == 1
+    assert len(pipeline._repository.structured_rows) == 1
+    assert len(pipeline._repository.normalized_rows) == 1
+    assert pipeline._repository.raw_text_rows[0].datasheet_url == "https://example.com/spec-real.pdf"
+    assert pipeline._repository.metadata_rows[0].source_kind == "tbmt_pipeline"
+    assert pipeline._repository.metadata_rows[0].product_type == "Monitor"
+    assert pipeline._repository.commit_calls == 1

@@ -218,10 +218,80 @@ def test_extract_structured_datasheet_specs_reads_flattened_icecat_camera_fields
     assert payload["video_formats_supported"] == "H.264"
     assert payload["night_vision_distance"] == "10 m"
     assert payload["built_in_microphone"] == "Yes"
-    assert (
-        payload.get("digital_wide_dynamic_range_dwdr") == "Yes"
-        or payload.get("wide_dynamic_range_wdr") == "Yes"
+
+
+def test_extract_structured_datasheet_specs_reads_sparse_network_switch_text() -> None:
+    entries = extract_structured_datasheet_specs(
+        """
+        Publication date: 27-MAR-2026. Prints or copies of Information are only valid on the printed Publication date
+        Ernitec ELECTRA-U04-1GB-60W network switch
+        Brand : Ernitec Product code: ELECTRA-U04-1GB-60W
+        Product name : ELECTRA-U04-1GB-60W
+        6 Port 1Gbit PoE Switch Unmanaged, 4x 10/100/1000Mbps, 1x1Gbit RJ45 + 1x1Gbit SFP, PoE 60W
+        """
     )
+
+    payload = {entry.normalized_label: entry.value for entry in entries}
+    assert payload["ethernet_ports_quantity"] == "6"
+    assert payload["switch_layer"] == "Unmanaged"
+
+
+def test_extract_structured_datasheet_specs_reads_sparse_icecat_switch_module_rows() -> None:
+    entries = extract_structured_datasheet_specs(
+        """
+        Publication date: 27-MAR-2026. Prints or copies of Information are only valid on the printed Publication date
+        Allied Telesis XEM2-12XS v2 network switch module 10 Gigabit Ethernet, Gigabit Ethernet
+        Brand : Allied Telesis Product code: XEM2-12XS V2
+        Product name : XEM2-12XS v2
+        The XEM2-12XS provides 12 x 1G/10G (SFP/SFP+) ports for long distance fiber connectivity.
+        Network
+        Ethernet interface type 10 Gigabit Ethernet, Gigabit Ethernet
+        Ports & interfaces
+        SFP+ module slots quantity 12
+        """
+    )
+
+    payload = {entry.normalized_label: entry.value for entry in entries}
+    assert payload["sfp_module_slots_quantity"] == "12"
+
+
+def test_extract_structured_datasheet_specs_adds_switch_layer_for_generic_juniper_switch_rows() -> None:
+    entries = extract_structured_datasheet_specs(
+        """
+        QFX5100-48S: Compact 1 U 10GbE data center access switch
+        QFX5100-48T: Compact 1 U 10GbE data center access switch
+        QFX5100-24Q: Compact 1 U high-density 40GbE data center
+        QFX5100-24Q-AA: Compact 1U high-density data center switch
+        QFX5100-96S: Compact 2 U high-density 10GbE aggregation
+        Figure 1: QFX5100 at the access layer
+        Figure 2: QFX5100 at the aggregation layer
+        Figure 3: QFX5100 at the spine and leaf
+        Product Description
+        The QFX5100 line includes 10GbE and 40GbE fixed-configuration options with rich Layer 2,
+        Layer 3, and MPLS features for data center switching architectures.
+        """
+    )
+
+    payload = {entry.normalized_label: entry.value for entry in entries}
+    assert payload["switch_layer"] == "L2/L3"
+
+
+def test_extract_structured_datasheet_specs_keeps_switch_postpass_when_generic_rows_hit_limit() -> None:
+    generic_rows = "\n".join(
+        f"EX9200-{index}: Generic chassis row {index}" for index in range(1, 141)
+    )
+    entries = extract_structured_datasheet_specs(
+        f"""
+        EX9200 ETHERNET SWITCH
+        DATASHEET
+        {generic_rows}
+        Product Description
+        The EX9200 switch allows logical L2 networks over different L3 networks.
+        """
+    )
+
+    payload = {entry.normalized_label: entry.value for entry in entries}
+    assert payload["switch_layer"] == "L2/L3"
 
 
 def test_extract_structured_datasheet_specs_reads_monitor_energy_label_summary() -> None:

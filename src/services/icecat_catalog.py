@@ -32,6 +32,20 @@ ICECAT_PROGRESS_ITEMS_CHECKPOINT = 5000
 _PRODUCT_TYPE_KEYWORDS: tuple[tuple[tuple[str, ...], str], ...] = (
     (
         (
+            "security camera accessory",
+            "surveillance camera accessory",
+            "camera accessory",
+            "camera junction box",
+            "junction box",
+            "pendant bracket",
+            "mount adapter",
+            "housing & mount",
+            "housing and mount",
+        ),
+        "Camera accessory",
+    ),
+    (
+        (
             "face recognition",
             "facial recognition",
             "biometric terminal",
@@ -81,11 +95,23 @@ _PRODUCT_TYPE_KEYWORDS: tuple[tuple[tuple[str, ...], str], ...] = (
         "Computer accessory",
     ),
     (
+        (
+            "network video recorder",
+            "digital video recorder",
+            "video recorder",
+            "ip video input",
+            "nvr",
+            "dvr",
+            "xvr",
+        ),
+        "Video recorder",
+    ),
+    (
         ("workstation", "desktop pc", "desktop", "mini pc", "thin client", "all-in-one", "all in one", "aio", "sff pc", "tower pc"),
         "Computer",
     ),
     (("monitor", "display", "lcd", "oled", "screen"), "Monitor"),
-    (("nas", "storage array", "storage drive", "hard drive", "hdd", "ssd", "tape cartridge", "nvr", "dvr"), "Storage device"),
+    (("nas", "storage array", "storage drive", "hard drive", "hdd", "ssd", "tape cartridge"), "Storage device"),
     (("hdpe conduit", "corrugated conduit", "corrugated pipe", "cable trunking", "electrical conduit"), "Conduit"),
     (("optical distribution frame", "fiber distribution frame", "fibre distribution frame", "fiber patch panel", "odf"), "Fiber enclosure"),
     (("fiber optic", "fibre", "cat6", "cat6a", "patch cord", "cable"), "Cable"),
@@ -195,6 +221,18 @@ _CAMERA_ACCESSORY_FALSE_POSITIVE_KEYWORDS: tuple[str, ...] = (
     "telephoto lens",
     "wide lens",
     "stereoscopic lens",
+)
+_CAMERA_ACCESSORY_TARGET_KEYWORDS: tuple[str, ...] = (
+    "security camera accessory",
+    "surveillance camera accessory",
+    "camera accessory",
+    "camera junction box",
+    "junction box",
+    "pendant bracket",
+    "mount adapter",
+    "housing & mount",
+    "housing and mount",
+    "camera mount",
 )
 _CABLE_FALSE_POSITIVE_KEYWORDS: tuple[str, ...] = (
     "keyboard",
@@ -323,6 +361,36 @@ _COMPUTER_NON_DEVICE_KEYWORDS: tuple[str, ...] = (
     "support for mini pc",
     "mini pc support",
 )
+_SERVER_STRONG_KEYWORDS: tuple[str, ...] = (
+    "rack server",
+    "blade server",
+    "tower server",
+    "server node",
+    "server system",
+    "proliant",
+    "poweredge",
+    "thinksystem",
+    "rackmount server",
+    "xeon",
+    "ecc memory",
+    "idrac",
+    "ilo",
+)
+_SERVER_FALSE_POSITIVE_KEYWORDS: tuple[str, ...] = (
+    "usb hub",
+    "usb-c hub",
+    "usb c hub",
+    "docking station",
+    "usb-c dock",
+    "usb c dock",
+    "thunderbolt dock",
+    "port replicator",
+    "travel adapter",
+    "universal travel adapter",
+    "power strip",
+    "socket strip",
+    "headset",
+)
 _VIDEO_CONVERTER_AV_KEYWORDS: tuple[str, ...] = (
     "hdmi",
     "displayport",
@@ -376,12 +444,16 @@ _CABLE_NAME_KEYWORDS: tuple[str, ...] = (
 )
 _SERVER_NON_DEVICE_KEYWORDS: tuple[str, ...] = (
     "print server",
+    "console server",
     "jetdirect",
     "server adapter",
     "adapter card",
     "interface card",
     "service processor",
     "management module",
+    "power supply unit",
+    "20+4 pin atx",
+    "atx power supply",
 )
 
 _SPEC_MAX_SUMMARY_CHARS = 1600
@@ -1265,6 +1337,13 @@ def _infer_product_type(
             keyword in normalized for keyword in keywords
         )
         if matched:
+            if product_type == "Camera accessory":
+                if any(keyword in matched_scope for keyword in _CAMERA_ACCESSORY_TARGET_KEYWORDS) or any(
+                    keyword in normalized for keyword in _CAMERA_ACCESSORY_TARGET_KEYWORDS
+                ):
+                    if "camera" in matched_scope or "camera" in normalized:
+                        return product_type
+                continue
             if product_type == "Camera":
                 if any(keyword in matched_scope for keyword in _CAMERA_FALSE_POSITIVE_KEYWORDS):
                     continue
@@ -1281,6 +1360,16 @@ def _infer_product_type(
                 if not has_camera_device_signal:
                     continue
                 return product_type
+            if product_type == "Video recorder":
+                if has_compute_profile:
+                    continue
+                if any(keyword in normalized for keyword in _STORAGE_FALSE_POSITIVE_KEYWORDS):
+                    continue
+                if any(keyword in matched_scope for keyword in ("nvr", "dvr", "xvr", "video recorder")) or any(
+                    keyword in normalized for keyword in ("network video recorder", "digital video recorder", "ip video input")
+                ):
+                    return product_type
+                continue
             if product_type == "Monitor":
                 if any(keyword in normalized for keyword in _MONITOR_FALSE_POSITIVE_KEYWORDS):
                     continue
@@ -1292,9 +1381,17 @@ def _infer_product_type(
                     return product_type
                 continue
             if product_type == "Server":
-                if "server" in matched_scope:
+                if any(keyword in matched_scope for keyword in _SERVER_FALSE_POSITIVE_KEYWORDS) or any(
+                    keyword in normalized for keyword in _SERVER_FALSE_POSITIVE_KEYWORDS
+                ):
+                    continue
+                if any(keyword in normalized_product_name for keyword in _SERVER_STRONG_KEYWORDS) or any(
+                    keyword in normalized for keyword in _SERVER_STRONG_KEYWORDS
+                ):
                     return product_type
-                return product_type
+                if "server" in normalized_product_name:
+                    return product_type
+                continue
             if product_type == "Computer":
                 if any(keyword in matched_scope for keyword in _COMPUTER_FALSE_POSITIVE_KEYWORDS):
                     continue
@@ -1429,6 +1526,19 @@ def _infer_product_type(
                 continue
             return product_type
     return None
+
+
+def infer_datasheet_product_type(
+    text: str,
+    *,
+    product_name: str = "",
+    category: str | None = None,
+) -> str | None:
+    return _infer_product_type(
+        text,
+        product_name=product_name,
+        category=category,
+    )
 
 
 def _parse_index_entries(raw_bytes: bytes, *, max_entries: int | None = None) -> list[_IndexEntry]:
@@ -2046,6 +2156,9 @@ def _is_supported_datasheet_candidate(url: str) -> bool:
             ".png",
             ".gif",
             ".webp",
+            ".bmp",
+            ".svg",
+            ".zip",
         )
     ):
         return False

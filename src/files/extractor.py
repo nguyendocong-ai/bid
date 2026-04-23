@@ -26,6 +26,10 @@ class UnsupportedFormatError(RuntimeError):
 
 
 INLINE_PDF_HIERARCHICAL_ITEM_PATTERN = re.compile(r"(?<=\S)\s+(\d{1,2}(?:\.\d{1,2}){1,2})(?=\s+[^\W\d_])", re.UNICODE)
+BROKEN_VIETNAMESE_SYLLABLE_PATTERN = re.compile(
+    r"\b(?P<head>[BCDGHKLMNPQRSTVXĐYbcdghklmnpqrstvxđy])\s+(?P<tail>[A-Za-zÀ-ỹ]{1,5})\b",
+    re.UNICODE,
+)
 BLOCK_HEADER_NOISE_PHRASES: tuple[str, ...] = (
     "stt danh muc hang hoa thiet bi",
     "mo ta thong so ky thuat don vi tinh so luong",
@@ -601,7 +605,28 @@ class DocumentTextExtractor:
         text = re.sub(r"\r\n?", "\n", text)
         text = re.sub(r"[ \t]+", " ", text)
         text = re.sub(r"\n{3,}", "\n\n", text)
+        text = DocumentTextExtractor._repair_broken_vietnamese_syllables(text)
         return text.strip()
+
+    @staticmethod
+    def _repair_broken_vietnamese_syllables(text: str) -> str:
+        # Ghép lại các âm tiết tiếng Việt bị tách kiểu "v à", "y êu" khi trích PDF.
+        repaired = str(text or "")
+        if not repaired:
+            return ""
+
+        def _join_if_broken(match: re.Match[str]) -> str:
+            head = str(match.group("head") or "")
+            tail = str(match.group("tail") or "")
+            if not any(ord(char) > 127 for char in tail):
+                return match.group(0)
+            return f"{head}{tail}"
+
+        while True:
+            updated = BROKEN_VIETNAMESE_SYLLABLE_PATTERN.sub(_join_if_broken, repaired)
+            if updated == repaired:
+                return updated
+            repaired = updated
 
     @staticmethod
     def _repair_pdf_text(text: str) -> str:

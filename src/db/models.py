@@ -85,9 +85,12 @@ class DatasheetMetadata(Base):
     normalized_url: Mapped[str] = mapped_column(String(2048), unique=True, nullable=False, index=True)
     datasheet_url: Mapped[str] = mapped_column(Text, nullable=False)
     product_type: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    product_subtype: Mapped[str | None] = mapped_column(String(255), nullable=True)
     supplier: Mapped[str | None] = mapped_column(String(255), nullable=True)
     product_name: Mapped[str | None] = mapped_column(Text, nullable=True)
     model_hint: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    capabilities_json: Mapped[str | None] = mapped_column(Text, nullable=True)
+    secondary_product_types_json: Mapped[str | None] = mapped_column(Text, nullable=True)
     source_kind: Mapped[str | None] = mapped_column(String(64), nullable=True)
     content_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)
     created_at: Mapped[datetime] = mapped_column(

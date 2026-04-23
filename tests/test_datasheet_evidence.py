@@ -1,9 +1,11 @@
 from src.services import datasheet_evidence
 from src.services.datasheet_evidence import (
+    build_candidate_datasheet_spec_text,
     build_datasheet_relevance_corpus,
     build_preferred_datasheet_spec_text,
     dedupe_datasheet_spec_labels,
 )
+from src.services.requirement_schema import RequirementConstraint, RequirementSchema
 
 
 def test_build_preferred_datasheet_spec_text_falls_back_from_normalized_to_structured_and_raw() -> None:
@@ -124,7 +126,267 @@ def test_build_preferred_datasheet_spec_text_does_not_append_graphic_card_for_ca
     assert 'Optical sensor size: 25.4 / 2.7 mm (1 / 2.7")' in datasheet_spec_text
     assert "Built-in microphone: Yes" in datasheet_spec_text
     assert "50 m" in datasheet_spec_text
-    assert "Power: DC, PoE" in datasheet_spec_text
+    assert "Power source type: DC, PoE" in datasheet_spec_text
+
+
+def test_build_candidate_datasheet_spec_text_dedupes_semantic_camera_constraint_aliases() -> None:
+    datasheet_spec_text = build_candidate_datasheet_spec_text(
+        technical_spec_text="""
+        Camera giám sát
+        - Cảm biến:
+        - Độ phân giải:
+        - Tầm xa hồng ngoại:
+        - Tốc độ khung hình:
+        - Power:
+        - PoE:
+        - Tiêu chuẩn bảo vệ:
+        """,
+        datasheet_raw_text="""
+        Optical sensor size: 25.4 / 2.7 mm (1 / 2.7")
+        Maximum resolution: 2880 x 1620 pixels
+        Detect distance: 120 m
+        Frame rate: 30 fps
+        Power consumption (max): 10.7 W
+        Power source type: DC, PoE
+        International Protection (IP) code: IP67
+        """,
+        normalized_specs=[
+            {"field_name": "sensor_format", "display_label": "Sensor", "display_value": '25.4 / 2.7 mm (1 / 2.7")'},
+            {"field_name": "resolution", "display_label": "Resolution", "display_value": "2880 x 1620 pixels"},
+            {"field_name": "ir_range_m", "display_label": "IR Range", "display_value": "120 m"},
+            {"field_name": "frame_rate_fps", "display_label": "Frame Rate", "display_value": "30 fps"},
+            {"field_name": "poe_support", "display_label": "PoE", "display_value": "DC, PoE"},
+            {"field_name": "protection_rating", "display_label": "Protection", "display_value": "IP67"},
+        ],
+        requirement_schema=RequirementSchema(
+            request_id="camera-1",
+            confidence=1,
+            must_have=(
+                RequirementConstraint(field="sensor_format", op="contains", value='1/2.7"', description="Cảm biến"),
+                RequirementConstraint(field="resolution", op="eq", value="2880 x 1620", description="Độ phân giải"),
+                RequirementConstraint(field="ir_range_m", op="gte", value="120", description="Tầm xa hồng ngoại"),
+                RequirementConstraint(field="frame_rate_fps", op="gte", value="30", description="Tốc độ khung hình"),
+                RequirementConstraint(field="poe_support", op="eq", value="true", description="PoE"),
+                RequirementConstraint(field="protection_rating", op="contains", value="IP67", description="Tiêu chuẩn bảo vệ"),
+            ),
+        ),
+    )
+
+    assert '- Cảm biến: Optical sensor size: 25.4 / 2.7 mm (1 / 2.7")' in datasheet_spec_text
+    assert "- Độ phân giải: Max. Resolution 2880 x 1620 pixels" in datasheet_spec_text
+    assert "- Tốc độ khung hình: Frame Rate: 30 fps" in datasheet_spec_text
+    assert "- Power: 10.7 W; DC, PoE" in datasheet_spec_text
+    assert "- Tầm xa hồng ngoại: 120 m" in datasheet_spec_text
+    assert "- Tiêu chuẩn bảo vệ: IP67" in datasheet_spec_text
+    assert "- Sensor:" not in datasheet_spec_text
+    assert "- Resolution:" not in datasheet_spec_text
+    assert "- Frame Rate:" not in datasheet_spec_text
+    assert "- PoE:" not in datasheet_spec_text
+    assert "- Protection:" not in datasheet_spec_text
+
+
+def test_build_candidate_datasheet_spec_text_dedupes_camera_focal_length_and_media_aliases() -> None:
+    datasheet_spec_text = build_candidate_datasheet_spec_text(
+        technical_spec_text="""
+        Camera giám sát
+        - Cảm biến hình ảnh:
+        - Độ phân giải tối đa:
+        - Loại ống kính:
+        - Tiêu cự & FOV:
+        - Chuẩn nén:
+        - Chống ngược sáng:
+        - Chức năng thu âm:
+        """,
+        datasheet_raw_text="""
+        Optical sensor size: 25.4 / 2.8 mm (1 / 2.8")
+        Maximum resolution: 1920 x 1080 pixels
+        Fixed focal length: 2.8 mm
+        Video compression formats: H.264H, H.265
+        Wide Dynamic Range (WDR): Yes
+        Built-in microphone: Yes
+        """,
+        normalized_specs=[
+            {"field_name": "sensor_format", "display_label": "Sensor", "display_value": '25.4 / 2.8 mm (1 / 2.8")'},
+            {"field_name": "resolution", "display_label": "Resolution", "display_value": "1920 x 1080 pixels"},
+            {"field_name": "focal_length_mm", "display_label": "Focal Length", "display_value": "2.8 mm"},
+            {"field_name": "video_compression", "display_label": "Video Compression", "display_value": "H.264H, H.265"},
+            {"field_name": "wdr_support", "display_label": "WDR", "display_value": "Yes"},
+            {"field_name": "audio_function", "display_label": "Audio", "display_value": "Built-in microphone: Yes"},
+        ],
+        requirement_schema=RequirementSchema(
+            request_id="camera-2",
+            confidence=1,
+            must_have=(
+                RequirementConstraint(field="sensor_format", op="contains", value='1/2.8"', description="Cảm biến hình ảnh"),
+                RequirementConstraint(field="resolution", op="eq", value="1920 x 1080", description="Độ phân giải tối đa"),
+                RequirementConstraint(field="focal_length_mm", op="gte", value="2.8", description="Tiêu cự & FOV"),
+                RequirementConstraint(field="video_compression", op="contains", value="H.265", description="Chuẩn nén"),
+                RequirementConstraint(field="wdr_support", op="eq", value="true", description="Chống ngược sáng"),
+                RequirementConstraint(field="audio_function", op="contains", value="microphone", description="Chức năng thu âm"),
+            ),
+        ),
+    )
+
+    assert '- Cảm biến hình ảnh: Optical sensor size: 25.4 / 2.8 mm (1 / 2.8")' in datasheet_spec_text
+    assert "- Độ phân giải tối đa: Max. Resolution 1920 x 1080 pixels" in datasheet_spec_text
+    assert "- Loại ống kính: Fixed focal length: 2.8 mm" in datasheet_spec_text
+    assert "- Chuẩn nén: Video compression formats H.264H, H.265" in datasheet_spec_text
+    assert "- Chống ngược sáng: Wide Dynamic Range (WDR)" in datasheet_spec_text
+    assert "- Chức năng thu âm: Built-in microphone: Yes" in datasheet_spec_text
+    assert "- Sensor:" not in datasheet_spec_text
+    assert "- Resolution:" not in datasheet_spec_text
+    assert "- Focal Length:" not in datasheet_spec_text
+    assert "- Video Compression:" not in datasheet_spec_text
+    assert "- WDR:" not in datasheet_spec_text
+    assert "- Audio:" not in datasheet_spec_text
+    assert "- Tiêu cự & FOV:" not in datasheet_spec_text
+
+
+def test_build_candidate_datasheet_spec_text_dedupes_when_existing_lines_embed_multiple_camera_semantics() -> None:
+    datasheet_spec_text = build_candidate_datasheet_spec_text(
+        technical_spec_text="""
+        - Độ phân giải: 4MP @1/2.9" CMOS cảm biến hình ảnh
+        - Tốc độ khung hình: 30 fps
+        12VDC, PoE
+        - Tiêu chuẩn bảo vệ: IP67
+        """,
+        datasheet_raw_text="""
+        Optical sensor size: 25.4 / 2.7 mm (1 / 2.7")
+        Maximum resolution: 2880 x 1620 pixels
+        Detect distance: 120 m
+        Frame rate: 30 fps
+        Power source type: DC, PoE
+        International Protection (IP) code: IP67
+        """,
+        normalized_specs=[
+            {"field_name": "sensor_format", "display_label": "Sensor", "display_value": '25.4 / 2.7 mm (1 / 2.7")'},
+            {"field_name": "resolution", "display_label": "Resolution", "display_value": "2880 x 1620 pixels"},
+            {"field_name": "ir_range_m", "display_label": "IR Range", "display_value": "120 m"},
+            {"field_name": "frame_rate_fps", "display_label": "Frame Rate", "display_value": "30 fps"},
+            {"field_name": "poe_support", "display_label": "PoE", "display_value": "DC, PoE"},
+            {"field_name": "protection_rating", "display_label": "Protection", "display_value": "IP67"},
+        ],
+        requirement_schema=RequirementSchema(
+            request_id="camera-3",
+            confidence=1,
+            must_have=(
+                RequirementConstraint(field="sensor_format", op="contains", value='1/2.7"', description="Cảm biến"),
+                RequirementConstraint(field="resolution", op="eq", value="2880 x 1620", description="Độ phân giải"),
+                RequirementConstraint(field="ir_range_m", op="gte", value="120", description="Hồng ngoại (IR)"),
+                RequirementConstraint(field="frame_rate_fps", op="gte", value="30", description="Tốc độ khung hình"),
+                RequirementConstraint(field="poe_support", op="eq", value="true", description="PoE"),
+                RequirementConstraint(field="protection_rating", op="contains", value="IP67", description="Tiêu chuẩn bảo vệ"),
+            ),
+        ),
+    )
+
+    assert "- Độ phân giải: Max. Resolution 2880 x 1620 pixels" in datasheet_spec_text
+    assert "- Tốc độ khung hình: Frame Rate: 30 fps" in datasheet_spec_text
+    assert "- PoE: DC, PoE" in datasheet_spec_text
+    assert "- Tiêu chuẩn bảo vệ: IP67" in datasheet_spec_text
+    assert '- Cảm biến: 25.4 / 2.7 mm (1 / 2.7")' in datasheet_spec_text
+    assert "- Hồng ngoại (IR): 120 m" in datasheet_spec_text
+    assert "12VDC, PoE Power source type: DC, PoE" not in datasheet_spec_text
+    assert "- Sensor:" not in datasheet_spec_text
+    assert "- Resolution:" not in datasheet_spec_text
+    assert "- Frame Rate:" not in datasheet_spec_text
+    assert "- Protection:" not in datasheet_spec_text
+
+
+def test_build_candidate_datasheet_spec_text_dedupes_resolution_when_existing_image_line_already_mentions_it() -> None:
+    datasheet_spec_text = build_candidate_datasheet_spec_text(
+        technical_spec_text="""
+        Hình ảnh: Độ phân giải 5MP
+        - Tốc độ khung hình: 30 fps
+        - Cảm biến: Tích hợp cảm biến Hình ảnh chất lượng cao
+        - Tiêu chuẩn bảo vệ: IP67
+        - Power: Điện áp 12VDC, PoE, công suất 12W
+        """,
+        datasheet_raw_text="""
+        Optical sensor size: 25.4 / 2.7 mm (1 / 2.7")
+        Maximum resolution: 2880 x 1620 pixels
+        Frame rate: 30 fps
+        Power consumption (max): 10.7 W
+        Power source type: DC, PoE
+        International Protection (IP) code: IP67
+        """,
+        normalized_specs=[
+            {"field_name": "sensor_format", "display_label": "Sensor", "display_value": '25.4 / 2.7 mm (1 / 2.7")'},
+            {"field_name": "resolution", "display_label": "Resolution", "display_value": "2880 x 1620 pixels"},
+            {"field_name": "frame_rate_fps", "display_label": "Frame Rate", "display_value": "30 fps"},
+            {"field_name": "poe_support", "display_label": "PoE", "display_value": "DC, PoE"},
+            {"field_name": "protection_rating", "display_label": "Protection", "display_value": "IP67"},
+        ],
+        requirement_schema=RequirementSchema(
+            request_id="camera-4",
+            confidence=1,
+            must_have=(
+                RequirementConstraint(field="sensor_format", op="contains", value='1/2.7"', description="Cảm biến"),
+                RequirementConstraint(field="resolution", op="eq", value="2880 x 1620", description="Độ phân giải"),
+                RequirementConstraint(field="frame_rate_fps", op="gte", value="30", description="Tốc độ khung hình"),
+                RequirementConstraint(field="poe_support", op="eq", value="true", description="PoE"),
+                RequirementConstraint(field="protection_rating", op="contains", value="IP67", description="Tiêu chuẩn bảo vệ"),
+            ),
+        ),
+    )
+
+    assert "Hình ảnh:" in datasheet_spec_text
+    assert "- Cảm biến: Optical sensor size: 25.4 / 2.7 mm (1 / 2.7\")" in datasheet_spec_text
+    assert "- Resolution:" not in datasheet_spec_text
+    assert "- Sensor:" not in datasheet_spec_text
+    assert "- PoE:" not in datasheet_spec_text
+    assert "- Protection:" not in datasheet_spec_text
+
+
+def test_build_candidate_datasheet_spec_text_prunes_low_signal_camera_noise_and_rebuilds_clean_lines() -> None:
+    datasheet_spec_text = build_candidate_datasheet_spec_text(
+        technical_spec_text="""
+        Camera giám sát
+        - Cảm biến:
+        - Độ phân giải:
+        - Chức năng thu âm:
+        - PoE:
+        """,
+        datasheet_raw_text="""
+        1/1.8" Progressive CMOS Sensor: 25.4 / 1.8 mm (1 / 1.8")
+        1/1.8" Progressive CMOS Optical sensor size: 25.4 / 1.8 mm (1 / 1.8")
+        Max. Resolution 2688 x 1520 pixels
+        Built-in microphone: Yes
+        Audio I/O: Audio system: 2-way
+        12VDC, PoE Power source type: DC, PoE
+        Min Illumination: 0.0005 lx
+        Browser supported: Yes
+        """,
+        normalized_specs=[
+            {"field_name": "sensor_format", "display_label": "Sensor", "display_value": '25.4 / 1.8 mm (1 / 1.8")'},
+            {"field_name": "resolution", "display_label": "Resolution", "display_value": "2688 x 1520 pixels"},
+            {"field_name": "audio_function", "display_label": "Audio", "display_value": "Built-in microphone: Yes; 2-way"},
+            {"field_name": "poe_support", "display_label": "PoE", "display_value": "DC, PoE"},
+        ],
+        requirement_schema=RequirementSchema(
+            request_id="camera-noise-cleanup",
+            confidence=1,
+            must_have=(
+                RequirementConstraint(field="sensor_format", op="contains", value='1/1.8"', description="Cảm biến"),
+                RequirementConstraint(field="resolution", op="eq", value="2688 x 1520", description="Độ phân giải"),
+                RequirementConstraint(field="audio_function", op="eq", value="true", description="Chức năng thu âm"),
+                RequirementConstraint(field="poe_support", op="eq", value="true", description="PoE"),
+            ),
+        ),
+    )
+
+    assert '- Cảm biến: 25.4 / 1.8 mm (1 / 1.8")' in datasheet_spec_text
+    assert "- Độ phân giải: 2688 x 1520 pixels" in datasheet_spec_text
+    assert "- Chức năng thu âm: Built-in microphone: Yes" in datasheet_spec_text
+    assert "- PoE: DC, PoE" in datasheet_spec_text
+    assert 'Progressive CMOS Sensor:' not in datasheet_spec_text
+    assert 'Progressive CMOS Optical sensor size:' not in datasheet_spec_text
+    assert "Audio I/O:" not in datasheet_spec_text
+    assert "Audio system:" not in datasheet_spec_text
+    assert "2-way" not in datasheet_spec_text
+    assert "12VDC, PoE Power source type: DC, PoE" not in datasheet_spec_text
+    assert "Min Illumination:" not in datasheet_spec_text
+    assert "Browser supported:" not in datasheet_spec_text
 
 
 def test_build_preferred_datasheet_spec_text_strips_icecat_app_shell_tail() -> None:

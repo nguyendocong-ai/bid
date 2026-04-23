@@ -11,7 +11,7 @@ from src.services.datasheet_relevance import normalize_for_spec_match
 
 # Version của schema chuẩn hóa để hash và dữ liệu lưu DB có thể đổi theo từng lần
 # nâng cấp bộ quy tắc.
-NORMALIZED_SPECS_VERSION = 2
+NORMALIZED_SPECS_VERSION = 10
 
 
 # Mỗi datasheet được chuẩn hóa theo một schema riêng cho từng nhóm sản phẩm.
@@ -200,6 +200,33 @@ CAMERA_NORMALIZED_SPEC_FIELDS: tuple[NormalizedSpecFieldDefinition, ...] = (
         description="Lens focal length when clearly exposed as a millimeter value.",
     ),
     NormalizedSpecFieldDefinition(
+        field_name="horizontal_fov_deg",
+        display_label="Horizontal FOV",
+        value_kind="number",
+        canonical_unit="deg",
+        comparator="numeric_min",
+        aliases=("horizontal fov", "horizontal field of view", "h fov"),
+        description="Horizontal field of view normalized to degrees.",
+    ),
+    NormalizedSpecFieldDefinition(
+        field_name="vertical_fov_deg",
+        display_label="Vertical FOV",
+        value_kind="number",
+        canonical_unit="deg",
+        comparator="numeric_min",
+        aliases=("vertical fov", "vertical field of view", "v fov"),
+        description="Vertical field of view normalized to degrees.",
+    ),
+    NormalizedSpecFieldDefinition(
+        field_name="diagonal_fov_deg",
+        display_label="Diagonal FOV",
+        value_kind="number",
+        canonical_unit="deg",
+        comparator="numeric_min",
+        aliases=("diagonal fov", "diagonal field of view", "d fov"),
+        description="Diagonal field of view normalized to degrees.",
+    ),
+    NormalizedSpecFieldDefinition(
         field_name="ir_range_m",
         display_label="IR Range",
         value_kind="number",
@@ -207,6 +234,15 @@ CAMERA_NORMALIZED_SPEC_FIELDS: tuple[NormalizedSpecFieldDefinition, ...] = (
         comparator="numeric_min",
         aliases=("ir range", "infrared", "hong ngoai", "smart ir"),
         description="Infrared illumination distance in meters.",
+    ),
+    NormalizedSpecFieldDefinition(
+        field_name="storage_capacity_gb",
+        display_label="Storage",
+        value_kind="number",
+        canonical_unit="GB",
+        comparator="numeric_min",
+        aliases=("memory", "storage", "memory card", "sd card", "micro sd"),
+        description="Built-in or supported storage capacity normalized to gigabytes.",
     ),
     NormalizedSpecFieldDefinition(
         field_name="frame_rate_fps",
@@ -218,12 +254,36 @@ CAMERA_NORMALIZED_SPEC_FIELDS: tuple[NormalizedSpecFieldDefinition, ...] = (
         description="Maximum supported frame rate.",
     ),
     NormalizedSpecFieldDefinition(
+        field_name="video_compression",
+        display_label="Video Compression",
+        value_kind="text",
+        comparator="contains",
+        aliases=("video compression", "video compression formats", "compression", "encoding", "h.264", "h.265"),
+        description="Supported compression codecs such as H.264/H.265.",
+    ),
+    NormalizedSpecFieldDefinition(
         field_name="wdr_support",
         display_label="WDR",
         value_kind="boolean",
         comparator="exact",
         aliases=("wdr", "wide dynamic range", "chong nguoc sang"),
         description="Whether the camera advertises WDR support.",
+    ),
+    NormalizedSpecFieldDefinition(
+        field_name="audio_function",
+        display_label="Audio",
+        value_kind="boolean",
+        comparator="exact",
+        aliases=("audio", "audio i/o", "microphone", "built-in microphone", "mic"),
+        description="Whether the camera exposes audio or microphone capability.",
+    ),
+    NormalizedSpecFieldDefinition(
+        field_name="protocols",
+        display_label="Protocols",
+        value_kind="text",
+        comparator="contains",
+        aliases=("protocols", "network protocols", "supported network protocols", "onvif", "rtsp", "http"),
+        description="Supported network and interoperability protocols.",
     ),
     NormalizedSpecFieldDefinition(
         field_name="poe_support",
@@ -461,6 +521,41 @@ STORAGE_DEVICE_NORMALIZED_SPEC_FIELDS: tuple[NormalizedSpecFieldDefinition, ...]
         description="Supported IP camera input channels for NVR/DVR devices.",
     ),
     NormalizedSpecFieldDefinition(
+        field_name="incoming_bandwidth_mbps",
+        display_label="Incoming Bandwidth",
+        value_kind="number",
+        canonical_unit="Mbit/s",
+        comparator="numeric_min",
+        aliases=("incoming bandwidth", "incoming"),
+        description="Recorder ingest bandwidth normalized to Mbit/s.",
+    ),
+    NormalizedSpecFieldDefinition(
+        field_name="outgoing_bandwidth_mbps",
+        display_label="Outgoing Bandwidth",
+        value_kind="number",
+        canonical_unit="Mbit/s",
+        comparator="numeric_min",
+        aliases=("outgoing bandwidth", "outgoing"),
+        description="Recorder egress bandwidth normalized to Mbit/s.",
+    ),
+    NormalizedSpecFieldDefinition(
+        field_name="frame_rate_fps",
+        display_label="Frame Rate",
+        value_kind="number",
+        canonical_unit="fps",
+        comparator="numeric_min",
+        aliases=("frame rate", "frame rate ntsc", "pal", "ntsc", "recording frame rate"),
+        description="Primary recorder frame rate normalized to FPS.",
+    ),
+    NormalizedSpecFieldDefinition(
+        field_name="max_output_resolution",
+        display_label="Max Output Resolution",
+        value_kind="enum",
+        comparator="exact",
+        aliases=("hdmi", "vga", "main output", "aux output", "display resolution"),
+        description="Highest advertised local display output resolution.",
+    ),
+    NormalizedSpecFieldDefinition(
         field_name="raid_support",
         display_label="RAID",
         value_kind="text",
@@ -653,9 +748,14 @@ _MEGAPIXEL_PATTERN = re.compile(r"\b\d+(?:[.,]\d+)?\s*mp\b", re.IGNORECASE)
 _LUX_PATTERN = re.compile(r"(\d+(?:[.,]\d+)?)\s*(?:lux|lx)\b", re.IGNORECASE)
 _MM_PATTERN = re.compile(r"(\d+(?:[.,]\d+)?)\s*mm\b", re.IGNORECASE)
 _METER_PATTERN = re.compile(r"(\d+(?:[.,]\d+)?)\s*(?:m|meter|met)\b", re.IGNORECASE)
+_DEGREE_PATTERN = re.compile(r"(\d+(?:[.,]\d+)?)\s*(?:°|deg(?:ree)?s?)", re.IGNORECASE)
 _FPS_PATTERN = re.compile(r"(\d+(?:[.,]\d+)?)\s*fps\b", re.IGNORECASE)
 _DB_PATTERN = re.compile(r"\b\d+(?:[.,]\d+)?\s*d[bB]\b")
 _PROTECTION_TOKEN_PATTERN = re.compile(r"\b(?:IP\d{2,3}|IK\d{2})\b", re.IGNORECASE)
+_VIDEO_COMPRESSION_TOKEN_PATTERN = re.compile(
+    r"(?<![A-Za-z0-9])(?:H\.?\s*265\+?|H\.?\s*264\+?|M-?JPEG|MJPEG|HEVC|AVC)(?![A-Za-z0-9])",
+    re.IGNORECASE,
+)
 _CAPACITY_PATTERN = re.compile(r"(\d+(?:[.,]\d+)?)\s*(tb|gb|mb)\b", re.IGNORECASE)
 _MULTIPLIED_CAPACITY_PATTERN = re.compile(r"(\d+)\s*x\s*(\d+(?:[.,]\d+)?)\s*(tb|gb|mb)\b", re.IGNORECASE)
 _POWER_PATTERN = re.compile(r"(\d+(?:[.,]\d+)?)\s*w\b", re.IGNORECASE)
@@ -685,6 +785,29 @@ _RESOLUTION_NAME_MAP = {
 }
 _TRUE_TOKENS = ("yes", "supported", "true", "touch", "touchscreen", "pcap", "multi touch", "multi-touch")
 _FALSE_TOKENS = ("no", "unsupported", "false", "non-touch", "non touch")
+_MONITOR_COMPOSITE_SUBTYPES_SKIP_GENERIC_NORMALIZATION = frozenset({"baby_monitor", "video_intercom"})
+_CAMERA_PROTOCOL_HINTS = (
+    "tcp/ip",
+    "http",
+    "https",
+    "rtsp",
+    "rtp",
+    "rtcp",
+    "dhcp",
+    "dns",
+    "ntp",
+    "ipv4",
+    "ipv6",
+    "udp",
+    "onvif",
+    "pppoe",
+    "smtp",
+    "ssl",
+    "ftp",
+    "nfs",
+    "sdk",
+    "api",
+)
 
 
 # Các helper public này là lớp API mỏng để những service khác lấy schema,
@@ -698,6 +821,19 @@ def get_normalized_spec_fields(product_type: str | None) -> tuple[NormalizedSpec
 
 def supports_normalized_specs(product_type: str | None) -> bool:
     return bool(get_normalized_spec_fields(product_type))
+
+
+def blocks_normalized_specs(
+    *,
+    product_type: str | None,
+    product_subtype: str | None = None,
+) -> bool:
+    normalized_type = str(product_type or "").strip()
+    normalized_subtype = str(product_subtype or "").strip().lower()
+    return (
+        normalized_type == "Monitor"
+        and normalized_subtype in _MONITOR_COMPOSITE_SUBTYPES_SKIP_GENERIC_NORMALIZATION
+    )
 
 
 def list_normalized_field_names(product_type: str | None) -> tuple[str, ...]:
@@ -753,6 +889,7 @@ def deserialize_normalized_datasheet_specs(payload: str | None) -> list[dict[str
 def build_normalized_specs_content_hash(
     *,
     product_type: str | None,
+    product_subtype: str | None = None,
     structured_specs: list[dict[str, str]] | None,
 ) -> str:
     # Hash này giúp phát hiện khi nội dung chuẩn hóa đổi mà không cần so sánh
@@ -760,6 +897,7 @@ def build_normalized_specs_content_hash(
     payload = {
         "version": NORMALIZED_SPECS_VERSION,
         "product_type": str(product_type or "").strip(),
+        "product_subtype": str(product_subtype or "").strip(),
         "structured_specs": [
             {
                 "label": str(item.get("label") or "").strip(),
@@ -779,12 +917,15 @@ def build_normalized_specs_content_hash(
 def extract_normalized_structured_specs(
     *,
     product_type: str | None,
+    product_subtype: str | None = None,
     structured_specs: list[dict[str, str]] | None,
 ) -> list[NormalizedDatasheetSpecEntry]:
     # Từ structured specs, chọn bộ extractor phù hợp với product_type.
     normalized_type = str(product_type or "").strip()
     entries = [item for item in (structured_specs or []) if isinstance(item, dict)]
     if not normalized_type or not entries or not supports_normalized_specs(normalized_type):
+        return []
+    if blocks_normalized_specs(product_type=normalized_type, product_subtype=product_subtype):
         return []
     if normalized_type == "Monitor":
         return _extract_monitor_normalized_specs(entries)
@@ -808,12 +949,14 @@ def extract_normalized_structured_specs(
 def extract_normalized_datasheet_specs(
     *,
     product_type: str | None,
+    product_subtype: str | None = None,
     structured_specs: list[dict[str, str]] | None,
 ) -> list[NormalizedDatasheetSpecEntry]:
     # Datasheet đã ở dạng label/value có cấu trúc nên đi thẳng vào tầng
     # structured -> normalized dùng chung.
     return extract_normalized_structured_specs(
         product_type=product_type,
+        product_subtype=product_subtype,
         structured_specs=structured_specs,
     )
 
@@ -959,49 +1102,140 @@ def _extract_camera_normalized_specs(structured_specs: list[dict[str, str]]) -> 
             continue
         normalized_value = normalize_for_spec_match(value)
         normalized_label_text = normalize_for_spec_match(label).replace("_", " ")
+        normalized_label_hint_text = normalize_for_spec_match(normalized_label).replace("_", " ")
+        combined_label_text = normalized_label_text
+        if normalized_label_hint_text and normalized_label_hint_text not in combined_label_text:
+            combined_label_text = f"{combined_label_text} {normalized_label_hint_text}".strip()
+        stream_profile_signal = (
+            "stream" in combined_label_text
+            or normalized_label.endswith("_60hz")
+            or normalized_label.endswith("_50hz")
+            or normalized_label in {"mainstream_60hz", "sub_stream_60hz", "third_stream_60hz"}
+        )
 
-        if normalized_label in {"image_sensor", "sensor", "optical_sensor_size", "sensor_size", "sensor_type"} or "image sensor" in normalized_label_text or normalized_label_text == "cam bien":
+        if normalized_label in {"image_sensor", "sensor", "optical_sensor_size", "sensor_size", "sensor_type"} or "image sensor" in combined_label_text or combined_label_text == "cam bien":
             parsed = _parse_sensor_format(value)
             if parsed:
                 priority = 100 if normalized_label in {"image_sensor", "sensor"} else 80
                 add("sensor_format", value, parsed, source_label=label, priority=priority)
 
-        if normalized_label in {"resolution", "max_resolution"} or "resolution" in normalized_label_text or "do phan giai" in normalized_label_text:
+        if (
+            normalized_label in {"resolution", "max_resolution"}
+            or "resolution" in combined_label_text
+            or "do phan giai" in combined_label_text
+            or any(token in normalized_value for token in ("front camera resolution", "rear camera resolution", "camera resolution"))
+            or (stream_profile_signal and any(token in normalized_value for token in ("mp", "1080p", "720p", "4k", "2k", "uhd", "qhd")))
+        ):
             parsed = _parse_camera_resolution(value)
             if parsed:
-                add("resolution", value, parsed, source_label=label, priority=100)
+                priority = 100 if "resolution" in combined_label_text or normalized_label in {"resolution", "max_resolution"} else 70
+                add("resolution", value, parsed, source_label=label, priority=priority)
 
-        if normalized_label in {"min_illumination", "minimum_illumination", "min_illumination_color", "color", "b_w"} or "illumination" in normalized_label_text or "do nhay sang" in normalized_label_text:
+        if (
+            normalized_label in {"min_illumination", "minimum_illumination", "min_illumination_color", "color", "b_w", "color_night_vision"}
+            or "illumination" in combined_label_text
+            or "do nhay sang" in combined_label_text
+            or "night vision" in combined_label_text
+        ):
             parsed = _parse_lux_value(value)
             if parsed:
                 priority = 100 if normalized_label in {"min_illumination", "minimum_illumination"} else 80
                 add("min_illumination_lux", value, parsed, unit="lux", source_label=label, priority=priority)
 
-        if normalized_label in {"lens_fov", "focal_length"} or "focal" in normalized_label_text or "tieu cu" in normalized_label_text or "lens" in normalized_label_text:
+        if normalized_label in {"lens_fov", "focal_length", "fixed_focal_length"} or "focal" in combined_label_text or "tieu cu" in combined_label_text or "lens" in combined_label_text:
             parsed = _parse_millimeter_value(value)
             if parsed:
                 add("focal_length_mm", value, parsed, unit="mm", source_label=label, priority=90)
 
-        if normalized_label in {"ir_range", "detect_distance", "night_vision_distance"} or normalized_label_text.startswith("ir") or "hong ngoai" in normalized_label_text or "detect distance" in normalized_label_text or "night vision distance" in normalized_label_text:
+        if normalized_label in {"ir_range", "range_ir", "detect_distance", "night_vision_distance", "built_in_ir_led_max_ir_distance"} or combined_label_text.startswith("ir") or "hong ngoai" in combined_label_text or "detect distance" in combined_label_text or "night vision distance" in combined_label_text or "max ir distance" in combined_label_text:
             parsed = _parse_meter_value(value)
             if parsed:
-                priority = 100 if normalized_label == "ir_range" else 75
+                priority = 100 if normalized_label in {"ir_range", "range_ir", "built_in_ir_led_max_ir_distance"} else 75
                 add("ir_range_m", value, parsed, unit="m", source_label=label, priority=priority)
 
-        if normalized_label in {"frame_rate"} or "frame rate" in normalized_label_text or "toc do khung hinh" in normalized_label_text:
+        if normalized_label in {"horizontal_fov", "horizontal_field_of_view", "h_fov"} or "horizontal fov" in combined_label_text or "horizontal field of view" in combined_label_text:
+            parsed = _parse_degree_value(value)
+            if parsed:
+                add("horizontal_fov_deg", value, parsed, unit="deg", source_label=label, priority=95)
+
+        if normalized_label in {"vertical_fov", "vertical_field_of_view", "v_fov"} or "vertical fov" in combined_label_text or "vertical field of view" in combined_label_text:
+            parsed = _parse_degree_value(value)
+            if parsed:
+                add("vertical_fov_deg", value, parsed, unit="deg", source_label=label, priority=95)
+
+        if normalized_label in {"diagonal_fov", "diagonal_field_of_view", "d_fov"} or "diagonal fov" in combined_label_text or "diagonal field of view" in combined_label_text:
+            parsed = _parse_degree_value(value)
+            if parsed:
+                add("diagonal_fov_deg", value, parsed, unit="deg", source_label=label, priority=95)
+
+        if (
+            normalized_label in {"memory", "internal_memory", "storage", "card_size", "memory_card_size"}
+            or "memory" in combined_label_text
+            or "sd card" in normalized_value
+            or "micro sd" in normalized_value
+            or "microsd" in normalized_value
+        ):
+            parsed = _parse_capacity_gb(value)
+            if parsed:
+                priority = 100 if normalized_label in {"memory", "card_size", "memory_card_size"} or "card size" in combined_label_text else 75
+                add("storage_capacity_gb", value, parsed, unit="GB", source_label=label, priority=priority)
+
+        if (
+            normalized_label in {"frame_rate"}
+            or "frame rate" in combined_label_text
+            or "toc do khung hinh" in combined_label_text
+            or (stream_profile_signal and "fps" in normalized_value)
+        ):
             parsed = _parse_fps_value(value)
             if parsed:
-                add("frame_rate_fps", value, parsed, unit="fps", source_label=label, priority=100)
+                priority = 100 if "frame rate" in combined_label_text or normalized_label == "frame_rate" else 70
+                add("frame_rate_fps", value, parsed, unit="fps", source_label=label, priority=priority)
 
-        if normalized_label == "wdr" or "wdr" in normalized_label_text or "wide dynamic range" in normalized_value or "chong nguoc sang" in normalized_label_text:
+        if (
+            normalized_label in {"video_compression", "compression", "video_compression_formats", "video_formats_supported"}
+            or "compression" in combined_label_text
+            or "encoding" in combined_label_text
+            or "chuan nen" in combined_label_text
+            or any(token in normalized_value for token in ("h 265", "h 264", "mjpeg", "hevc", "avc"))
+        ):
+            parsed = _parse_camera_video_compression(value)
+            if parsed:
+                priority = 100 if normalized_label in {"video_compression", "video_compression_formats"} else 80
+                add("video_compression", value, parsed, source_label=label, priority=priority)
+
+        if normalized_label == "wdr" or "wdr" in combined_label_text or "wide dynamic range" in normalized_value or "chong nguoc sang" in combined_label_text:
             parsed = _parse_camera_boolean(value, truthy_tokens=("wdr", "digital wdr", "true", "yes"))
             if parsed is not None:
                 add("wdr_support", value, parsed, source_label=label, priority=100 if parsed == "true" else 70)
 
         if (
+            normalized_label in {"audio", "audio_i_o", "built_in_microphone", "built_in_mic", "microphone", "micro", "audio_system"}
+            or "audio" in combined_label_text
+            or "microphone" in combined_label_text
+            or "thu am" in combined_label_text
+        ):
+            parsed = _parse_camera_boolean(
+                value,
+                truthy_tokens=("audio", "microphone", "micro", "mic", "built-in microphone", "two-way"),
+            )
+            if parsed is not None:
+                add("audio_function", value, parsed, source_label=label, priority=100 if parsed == "true" else 70)
+
+        if (
+            normalized_label in {"protocols", "supported_network_protocols", "network_protocols", "management_protocols"}
+            or "protocol" in combined_label_text
+            or "giao thuc" in combined_label_text
+            or any(normalize_for_spec_match(token) in normalized_value for token in _CAMERA_PROTOCOL_HINTS)
+        ):
+            parsed = _parse_camera_protocols(value)
+            if parsed:
+                priority = 100 if normalized_label in {"protocols", "supported_network_protocols"} else 80
+                add("protocols", value, parsed, source_label=label, priority=priority)
+
+        if (
             normalized_label in {"poe_standard", "power_source_type", "networking_standards"}
-            or "poe" in normalized_label_text
-            or "power source" in normalized_label_text
+            or "poe" in combined_label_text
+            or "power source" in combined_label_text
             or "power over ethernet" in normalized_value
             or "802 3af" in normalized_value
             or "802 3at" in normalized_value
@@ -1011,7 +1245,7 @@ def _extract_camera_normalized_specs(structured_specs: list[dict[str, str]]) -> 
             if parsed is not None:
                 add("poe_support", value, parsed, source_label=label, priority=100 if parsed == "true" else 70)
 
-        if normalized_label in {"protection_rating"} or "protection" in normalized_label_text or "ip67" in normalized_value or "ik10" in normalized_value:
+        if normalized_label in {"protection_rating", "international_protection_ip_code"} or "protection" in combined_label_text or "ip67" in normalized_value or "ik10" in normalized_value:
             parsed = _parse_protection_rating(value)
             if parsed:
                 add("protection_rating", value, parsed, source_label=label, priority=100)
@@ -1323,6 +1557,34 @@ def _extract_storage_device_normalized_specs(structured_specs: list[dict[str, st
                 priority = 100 if "video input channels" in normalized_label_text or normalized_label == "video_input_channels" else 85
                 add("ip_camera_input_channels", value, parsed, unit="channels", source_label=label, priority=priority)
 
+        if normalized_label in {"incoming", "incoming_bandwidth"} or "incoming bandwidth" in normalized_label_text or normalized_label_text == "incoming":
+            parsed = _parse_data_rate_mbps(value)
+            if parsed:
+                add("incoming_bandwidth_mbps", value, parsed, unit="Mbit/s", source_label=label, priority=100)
+
+        if normalized_label in {"outgoing", "outgoing_bandwidth"} or "outgoing bandwidth" in normalized_label_text or normalized_label_text == "outgoing":
+            parsed = _parse_data_rate_mbps(value)
+            if parsed:
+                add("outgoing_bandwidth_mbps", value, parsed, unit="Mbit/s", source_label=label, priority=100)
+
+        if normalized_label in {"frame_rate_ntsc", "frame_rate", "pal", "ntsc"} or "frame rate" in normalized_label_text or normalized_label_text in {"pal", "ntsc"}:
+            parsed = _parse_fps_value(value)
+            if parsed:
+                priority = 100 if normalized_label in {"frame_rate_ntsc", "frame_rate"} else 90
+                add("frame_rate_fps", value, parsed, unit="fps", source_label=label, priority=priority)
+
+        if (
+            normalized_label in {"hdmi", "hdmi_1", "hdmi2", "hdmi3", "hdmi4", "vga", "vga_1", "main_output"}
+            or normalized_label_text.startswith("hdmi")
+            or normalized_label_text.startswith("vga")
+            or "main output" in normalized_label_text
+            or "aux output" in normalized_label_text
+        ):
+            parsed = _parse_resolution(value)
+            if parsed:
+                priority = 100 if normalized_label in {"hdmi", "hdmi_1", "hdmi2", "hdmi3", "hdmi4"} else 90 if normalized_label in {"vga", "vga_1"} else 70
+                add("max_output_resolution", value, parsed, source_label=label, priority=priority)
+
         if normalized_label in {"raid", "raid_levels", "raid_support"} or "raid" in normalized_label_text:
             parsed = _parse_raid_support(value)
             if parsed:
@@ -1503,14 +1765,35 @@ def _extract_network_switch_normalized_specs(structured_specs: list[dict[str, st
         if not label or not value:
             continue
         normalized_label_text = normalize_for_spec_match(label).replace("_", " ")
+        normalized_value = normalize_for_spec_match(value)
 
-        if normalized_label in {"ethernet_ports_quantity", "basic_switching_rj_45_ethernet_ports_quantity"} or "ethernet ports quantity" in normalized_label_text:
-            parsed = _parse_port_count_value(value)
+        if (
+            normalized_label in {
+                "ethernet_ports_quantity",
+                "basic_switching_rj_45_ethernet_ports_quantity",
+                "serial_ports_quantity",
+                "sfp_module_slots_quantity",
+                "sfp_module_slots_quantity",
+                "installed_sfp_modules_quantity",
+                "installed_sfp_module_quantity",
+            }
+            or "ethernet ports quantity" in normalized_label_text
+            or "serial ports quantity" in normalized_label_text
+            or "ethernet ports quantity" in normalized_value
+        ):
+            parsed = _parse_switch_port_count(value)
             if parsed:
-                priority = 100 if normalized_label == "basic_switching_rj_45_ethernet_ports_quantity" else 90
+                priority = 100 if normalized_label == "basic_switching_rj_45_ethernet_ports_quantity" else 85
+                if normalized_label in {"sfp_module_slots_quantity", "sfp_module_slots_quantity", "installed_sfp_modules_quantity", "installed_sfp_module_quantity"}:
+                    priority = 60
                 add("port_count", value, parsed, unit="ports", source_label=label, priority=priority)
 
-        if normalized_label == "switching_capacity" or "switching capacity" in normalized_label_text:
+        if (
+            normalized_label in {"switching_capacity", "capacity"}
+            or "switching capacity" in normalized_label_text
+            or ("switching" in normalized_label_text and "capacity" in normalized_value)
+            or (normalized_label == "capacity" and any(token in normalized_value for token in ("gbit/s", "gbps", "mbit/s", "mbps", "tbit/s", "tbps")))
+        ):
             parsed = _parse_data_rate_mbps(value)
             if parsed:
                 add("switching_capacity_mbps", value, parsed, unit="Mbit/s", source_label=label, priority=100)
@@ -1520,10 +1803,27 @@ def _extract_network_switch_normalized_specs(structured_specs: list[dict[str, st
             if parsed:
                 add("mac_table_entries", value, parsed, unit="entries", source_label=label, priority=100)
 
-        if normalized_label == "switch_layer" or normalized_label_text == "switch layer":
-            parsed = _parse_switch_layer(value)
+        if (
+            normalized_label in {"switch_layer", "switch_type"}
+            or normalized_label_text == "switch layer"
+            or normalized_label_text == "switch type"
+            or "switch type" in normalized_value
+            or "layer 3 routing" in normalized_value
+            or "virtual chassis" in normalized_value
+            or "managed l2" in normalized_value
+            or "managed l3" in normalized_value
+            or "unmanaged" in normalized_value
+        ):
+            parsed = _parse_switch_layer(f"{label} {value}")
             if parsed:
-                add("switch_layer", value, parsed, source_label=label, priority=100)
+                priority = 80
+                if normalized_label == "switch_layer" or normalized_label_text == "switch layer":
+                    priority = 100
+                elif "layer 3 routing" in normalized_value or parsed == "L3":
+                    priority = 95
+                elif parsed == "L2/L3":
+                    priority = 90
+                add("switch_layer", value, parsed, source_label=label, priority=priority)
 
     ordered = [field_defs[field].field_name for field in field_defs]
     return [best[field][1] for field in ordered if field in best]
@@ -1563,12 +1863,14 @@ def _parse_resolution(value: str) -> str:
 def _parse_camera_resolution(value: str) -> str:
     parsed = _parse_resolution(value)
     if parsed:
+        if _MEGAPIXEL_PATTERN.fullmatch(parsed):
+            return re.sub(r"(?P<number>\d)(?P<unit>MP)\b", r"\g<number> \g<unit>", parsed.upper().replace(" ", ""))
         return parsed
     compact = re.sub(r"\s+", " ", value or "").strip()
     match = _MEGAPIXEL_PATTERN.search(compact)
     if not match:
         return ""
-    return match.group(0).upper().replace(" ", "")
+    return re.sub(r"(?P<number>\d)(?P<unit>MP)\b", r"\g<number> \g<unit>", match.group(0).upper().replace(" ", ""))
 
 
 def _parse_numeric_value(value: str, *, unit_tokens: tuple[str, ...]) -> str:
@@ -1646,11 +1948,50 @@ def _parse_meter_value(value: str) -> str:
     return _normalize_decimal(str(max(numeric_values)))
 
 
+def _parse_degree_value(value: str) -> str:
+    match = _DEGREE_PATTERN.search(value or "")
+    if match:
+        return _normalize_decimal(match.group(1))
+    return _parse_numeric_value(value, unit_tokens=())
+
+
 def _parse_fps_value(value: str) -> str:
     match = _FPS_PATTERN.search(value or "")
     if match:
         return _normalize_decimal(match.group(1))
     return _parse_numeric_value(value, unit_tokens=())
+
+
+def _parse_camera_video_compression(value: str) -> str:
+    tokens: list[str] = []
+    seen: set[str] = set()
+    for match in _VIDEO_COMPRESSION_TOKEN_PATTERN.finditer(value or ""):
+        raw_token = re.sub(r"\s+", "", match.group(0).upper())
+        canonical = {
+            "H265": "H.265",
+            "H265+": "H.265+",
+            "H264": "H.264",
+            "H264+": "H.264+",
+            "MJPEG": "MJPEG",
+            "M-JPEG": "M-JPEG",
+            "HEVC": "HEVC",
+            "AVC": "AVC",
+        }.get(raw_token, raw_token)
+        if canonical in seen:
+            continue
+        seen.add(canonical)
+        tokens.append(canonical)
+    return ", ".join(tokens)
+
+
+def _parse_camera_protocols(value: str) -> str:
+    compact = re.sub(r"\s+", " ", value or "").strip(" ,;.")
+    if not compact:
+        return ""
+    normalized = normalize_for_spec_match(compact)
+    if not any(normalize_for_spec_match(token) in normalized for token in _CAMERA_PROTOCOL_HINTS):
+        return ""
+    return compact
 
 
 def _parse_ratio(value: str) -> str:
@@ -1998,20 +2339,51 @@ def _parse_port_count_value(value: str) -> str:
     return _normalize_decimal(match.group(1))
 
 
+def _parse_switch_port_count(value: str) -> str:
+    compact = str(value or "")
+    leading_match = re.match(r"^\s*(\d{1,3})\b", compact)
+    if leading_match:
+        return _normalize_decimal(leading_match.group(1))
+    scoped_match = re.search(r"(?:ports quantity|serial ports quantity)[^0-9]{0,12}(\d{1,3})", compact, re.IGNORECASE)
+    if scoped_match:
+        return _normalize_decimal(scoped_match.group(1))
+    dashed_match = re.search(r"\b(\d{1,3})\s*-\s*port\b", compact, re.IGNORECASE)
+    if dashed_match:
+        return _normalize_decimal(dashed_match.group(1))
+    return _parse_port_count_value(compact)
+
+
 def _parse_plain_integer(value: str) -> str:
-    match = re.search(r"\b(\d{1,9})\b", str(value or "").replace(",", ""))
+    compact = str(value or "").strip()
+    match = re.search(r"\b(\d+(?:[.,]\d+)?)\s*([kKmM])?\b", compact)
     if not match:
         return ""
-    return _normalize_decimal(match.group(1))
+    numeric_text = str(match.group(1) or "").strip()
+    suffix = str(match.group(2) or "").strip().lower()
+    if re.fullmatch(r"\d{1,3}(?:,\d{3})+", numeric_text):
+        numeric = float(numeric_text.replace(",", ""))
+    elif re.fullmatch(r"\d{1,3}(?:\.\d{3})+", numeric_text):
+        numeric = float(numeric_text.replace(".", ""))
+    else:
+        numeric = float(numeric_text.replace(",", "."))
+    if suffix == "k":
+        numeric *= 1000.0
+    elif suffix == "m":
+        numeric *= 1_000_000.0
+    return _normalize_decimal(str(numeric))
 
 
 def _parse_switch_layer(value: str) -> str:
     lowered = normalize_for_spec_match(value)
-    if "l2/l3" in lowered:
+    if "l2/l3" in lowered or ("layer 2" in lowered and "layer 3" in lowered):
         return "L2/L3"
-    if "l3" in lowered:
+    if "l2+" in lowered or "layer 2+" in lowered:
+        return "L2+"
+    if "l3" in lowered or "layer 3" in lowered:
         return "L3"
-    if "l2" in lowered:
+    if "managed" in lowered or "unmanaged" in lowered or "virtual chassis" in lowered:
+        return "L2"
+    if "l2" in lowered or "layer 2" in lowered:
         return "L2"
     return ""
 

@@ -92,6 +92,48 @@ def test_extract_normalized_tbmt_specs_storage_device_maps_vietnamese_drive_spec
     assert fields["interface_type"].normalized_value == "SATA"
 
 
+def test_extract_normalized_tbmt_specs_network_switch_maps_vietnamese_labels_and_unlabeled_port_line() -> None:
+    entries = extract_normalized_tbmt_specs(
+        technical_spec_text=(
+            "Switch 8 cổng\n"
+            "- 8 cổng 10/100/1000 PoE+ ports with 67W power budget\n"
+            "- 2x Gigabit copper/SFP combo ports\n"
+            "- Khả năng chuyển mạch: 20 Gbps\n"
+            "- Bảng địa chỉ MAC: 16 K\n"
+            "- Switch managed L2\n"
+        ),
+        product_type="Network switch",
+        device_label="Switch 8 cổng",
+    )
+
+    fields = {entry.field_name: entry for entry in entries}
+    assert fields["port_count"].normalized_value == "8"
+    assert fields["switching_capacity_mbps"].normalized_value == "20480"
+    assert fields["mac_table_entries"].normalized_value == "16000"
+    assert fields["switch_layer"].normalized_value == "L2"
+
+
+def test_extract_normalized_tbmt_specs_cable_maps_vietnamese_cat6_fields() -> None:
+    entries = extract_normalized_tbmt_specs(
+        technical_spec_text=(
+            "Cáp mạng Cat6 cuộn 305m\n"
+            "- Chuẩn cáp: Category 6A\n"
+            "- Cấu trúc: F/UTP (có lớp bọc chống nhiễu tổng)\n"
+            "- Tiết diện lõi: 23AWG\n"
+            "- Vỏ cáp: LSZH\n"
+        ),
+        product_type="Cable",
+        device_label="Cáp mạng",
+    )
+
+    fields = {entry.field_name: entry for entry in entries}
+    assert fields["cable_standard"].normalized_value == "Cat6A"
+    assert fields["cable_shielding"].normalized_value == "F/UTP"
+    assert fields["awg_wire_size"].normalized_value == "23"
+    assert fields["cable_length_m"].normalized_value == "305"
+    assert fields["cable_type"].normalized_value == "Copper"
+
+
 def test_extract_normalized_tbmt_specs_camera_maps_unlabeled_core_lines() -> None:
     entries = extract_normalized_tbmt_specs(
         technical_spec_text=(
@@ -129,6 +171,32 @@ def test_extract_normalized_tbmt_specs_camera_splits_compound_sensor_line() -> N
     assert fields["sensor_format"].normalized_value == '1/2.9"'
     assert fields["resolution"].normalized_value == "4 MP"
     assert fields["frame_rate_fps"].normalized_value == "30"
+
+
+def test_extract_normalized_tbmt_specs_computer_maps_desktop_bundle_fields() -> None:
+    entries = extract_normalized_tbmt_specs(
+        technical_spec_text=(
+            "Bộ máy tính để bàn\n"
+            "- Kiểu dáng: SLIM case nhỏ gọn, có quạt làm mát thùng máy.\n"
+            "- Nguồn 250W công suất thực, AC input 145 -240V, 50/60 Hz\n"
+            "- Bộ vi xử lý: Intel Pentium Gold G7400 bộ nhớ đệm 6M, 3,70 GHz\n"
+            "- Bộ nhớ: 8GB DDR4; Ổ cứng: 512 GB SSD\n"
+            "- Đồ hoạ: Tích hợp Intel UHD Graphics Kết nối mạng: Gigabit LAN Controller Bàn phím, chuột: CMS Kết nối USB\n"
+            "- Hệ điều hành: Windows 11 bản quyền\n"
+        ),
+        product_type="Computer",
+        device_label="Bộ máy tính để bàn",
+    )
+
+    fields = {entry.field_name: entry for entry in entries}
+    assert fields["cpu_model"].normalized_value == "Intel Pentium Gold G7400 bộ nhớ đệm 6M, 3,70 GHz"
+    assert fields["memory_ram_gb"].normalized_value == "8"
+    assert fields["storage_capacity_gb"].normalized_value == "512"
+    assert fields["storage_type"].normalized_value == "SSD"
+    assert fields["graphics_model"].normalized_value == "Tích hợp Intel UHD Graphics"
+    assert fields["operating_system"].normalized_value == "Windows 11 bản quyền"
+    assert fields["form_factor"].normalized_value.startswith("SLIM case")
+    assert fields["power_supply_w"].normalized_value == "250"
 
 
 def test_build_tbmt_structured_specs_strips_trailing_table_header_noise() -> None:

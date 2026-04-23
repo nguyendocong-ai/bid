@@ -8,7 +8,11 @@ from src.ai.device_matcher import GENERIC_PRODUCT_TYPE, DeviceSpecBlock, TbmtDev
 from src.ai.spec_extractor import TechnicalSpecExtractor
 from src.files.structured_document import StructuredDocument, StructuredRow
 from src.services.datasheet_normalized_specs import NormalizedDatasheetSpecEntry
-from src.services.datasheet_relevance import format_technical_spec_text_for_display, normalize_for_spec_match
+from src.services.datasheet_relevance import (
+    format_technical_spec_text_for_display,
+    normalize_for_spec_match,
+    split_technical_spec_entries,
+)
 from src.services.llm_requirement_parser import (
     LlmRequirementBlockDraft,
     LlmRequirementParseDraft,
@@ -21,7 +25,55 @@ from src.services.requirement_schema import (
 )
 from src.services.tbmt_normalized_specs import extract_normalized_tbmt_specs
 
-TECHNICAL_REQUIREMENT_PARSER_VERSION = 5
+TECHNICAL_REQUIREMENT_PARSER_VERSION = 6
+_MONITOR_BUNDLE_ENTRY_TERMS = ("monitor", "man hinh")
+_MONITOR_BUNDLE_FIELD_TERMS = (
+    "do phan giai",
+    "resolution",
+    "tan so quet",
+    "refresh rate",
+    "do sang",
+    "brightness",
+    "ty le man hinh",
+    "aspect ratio",
+    "anti glare",
+    "anti-glare",
+    "display diagonal",
+    "kich co man hinh",
+    "kich thuoc man hinh",
+    "panel",
+    "vesa",
+    "hdmi",
+    "displayport",
+)
+_MONITOR_BUNDLE_COMPUTER_TERMS = (
+    "bo vi xu ly",
+    "bo xu ly",
+    "cpu",
+    "memory",
+    "bo nho",
+    "ram",
+    "o cung",
+    "storage",
+    "ssd",
+    "graphics",
+    "do hoa",
+    "he dieu hanh",
+    "nguon",
+    "bo mach chu",
+    "mainboard",
+    "motherboard",
+    "tpm",
+    "pcie",
+    "ps/2",
+    "d-sub",
+    "dvi-d",
+    "com port",
+    "parallel connector",
+)
+_MONITOR_BUNDLE_INCH_PATTERN = re.compile(r"\b\d{1,2}(?:[.,]\d+)?\s*(?:inch|inches|in)\b", re.IGNORECASE)
+_MONITOR_BUNDLE_RESOLUTION_PATTERN = re.compile(r"\b\d{3,5}\s*x\s*\d{3,5}\b", re.IGNORECASE)
+_MONITOR_BUNDLE_HZ_PATTERN = re.compile(r"\b\d+(?:[.,]\d+)?\s*hz\b", re.IGNORECASE)
 
 _COMPARATOR_TO_OPERATOR = {
     "contains": "contains",
@@ -131,8 +183,43 @@ _DEFAULT_SOFT_FIELD_WEIGHTS_BY_PRODUCT_TYPE: dict[str, dict[str, float]] = {
     },
 }
 
+_LLM_ENRICHMENT_FIELD_PRIORITY_BY_PRODUCT_TYPE: dict[str, tuple[str, ...]] = {
+    "camera": (
+        "sensor_format",
+        "resolution",
+        "focal_length_mm",
+        "ir_range_m",
+        "frame_rate_fps",
+        "video_compression",
+        "wdr_support",
+        "audio_function",
+        "protocols",
+        "poe_support",
+        "protection_rating",
+    ),
+}
+
+_DISPLAY_LABEL_TO_CONSTRAINT_FIELD_BY_PRODUCT_TYPE: dict[str, dict[str, str]] = {
+    "camera": {
+        normalize_for_spec_match("Cảm biến"): "sensor_format",
+        normalize_for_spec_match("Độ phân giải"): "resolution",
+        normalize_for_spec_match("Độ nhạy sáng"): "min_illumination_lux",
+        normalize_for_spec_match("Độ dài tiêu cự"): "focal_length_mm",
+        normalize_for_spec_match("Hồng ngoại (IR)"): "ir_range_m",
+        normalize_for_spec_match("Tốc độ khung hình"): "frame_rate_fps",
+        normalize_for_spec_match("Chuẩn nén"): "video_compression",
+        normalize_for_spec_match("Chuẩn nén video"): "video_compression",
+        normalize_for_spec_match("Chống ngược sáng"): "wdr_support",
+        normalize_for_spec_match("Chức năng thu âm"): "audio_function",
+        normalize_for_spec_match("Giao thức"): "protocols",
+        normalize_for_spec_match("PoE"): "poe_support",
+        normalize_for_spec_match("Tiêu chuẩn bảo vệ"): "protection_rating",
+    },
+}
+
 _LLM_FIELD_GROUNDING_ALIASES: dict[str, tuple[str, ...]] = {
     "accessories": ("phu kien",),
+    "audio_function": ("thu am", "micro", "microphone", "audio", "audio input", "audio output"),
     "brightness_nits": ("do sang",),
     "color": ("mau sac", "mau"),
     "color_options": ("lua chon mau sac", "mau sac"),
@@ -142,18 +229,25 @@ _LLM_FIELD_GROUNDING_ALIASES: dict[str, tuple[str, ...]] = {
     "focal_length_mm": ("tieu cu", "do dai tieu cu"),
     "form_factor": ("thiet ke", "dang rack", "rack"),
     "installation_support": ("lap dat", "ho tro lap dat", "noi lap dat"),
+    "ir_range_m": ("hong ngoai", "hồng ngoại", "ir", "night vision", "tam nhin ban dem"),
     "material": ("chat lieu", "vat lieu", "vo"),
     "operating_system": ("he dieu hanh",),
     "panel_type": ("loai man hinh", "tam nen", "den nen"),
     "port_count": ("so cong", "cong"),
     "port_speed": ("toc do", "gigabit", "mbps"),
+    "poe_support": ("poe", "802.3af", "802.3at", "802.3bt"),
     "processor": ("bo xu ly", "chip", "processor"),
+    "protocols": ("giao thuc", "giao thức", "protocol", "onvif", "rtsp", "http", "https"),
+    "protection_rating": ("tieu chuan bao ve", "tiêu chuẩn bảo vệ", "protection", "ip67", "ik10", "ik08"),
     "refresh_rate_hz": ("tan so quet",),
     "resolution": ("do phan giai",),
     "screen_size_inch": ("kich co man hinh", "kich thuoc man hinh", "man hinh"),
+    "sensor_format": ("cam bien", "cảm biến", "sensor", "image sensor", "cmos"),
     "use_case": ("nhu cau su dung", "chuyen cho"),
+    "video_compression": ("chuan nen", "chuẩn nén", "video compression", "encoding", "h.265", "h.264"),
     "warranty": ("bao hanh",),
     "warranty_period": ("bao hanh",),
+    "wdr_support": ("wdr", "chong nguoc sang", "chống ngược sáng", "wide dynamic range"),
 }
 
 _SPECULATIVE_LLM_METADATA_KEYS = (
@@ -471,6 +565,7 @@ class TechnicalRequirementParser:
         target_blocks = self._select_rule_blocks_for_llm_enrichment(
             rule_result.blocks,
             missing_info_only=missing_info_only,
+            llm_parser=active_llm_parser,
         )
         if not target_blocks:
             return rule_result
@@ -508,6 +603,7 @@ class TechnicalRequirementParser:
     ) -> RequirementParseResult:
         if llm_parser is None or not self._should_try_llm(
             rule_result=base_result,
+            llm_parser=llm_parser,
             missing_info_only=missing_info_only,
         ):
             return base_result
@@ -770,6 +866,56 @@ class TechnicalRequirementParser:
             structured_document=structured_document,
         )
 
+    def build_parsed_block_with_enrichment(
+        self,
+        *,
+        block: DeviceSpecBlock,
+        request_id: str,
+        total_blocks: int,
+        source_file: RequirementSourceFile | None,
+        requested_product_type: str | None,
+    ) -> ParsedRequirementBlock:
+        rule_block = self._build_parsed_block(
+            block=block,
+            request_id=request_id,
+            total_blocks=total_blocks,
+            source_file=source_file,
+            requested_product_type=requested_product_type,
+        )
+        rule_result = RequirementParseResult(
+            request_id=str(request_id or "").strip(),
+            raw_text=rule_block.technical_spec_text,
+            technical_spec_text=rule_block.technical_spec_text,
+            display_technical_spec_text=rule_block.display_technical_spec_text,
+            product_type=rule_block.product_type,
+            source_file=source_file,
+            confidence=self._estimate_parse_confidence((rule_block,)),
+            blocks=(rule_block,),
+        )
+        current_result = self._apply_llm_enrichment_stage(
+            request_id=request_id,
+            raw_text=rule_block.technical_spec_text,
+            base_result=rule_result,
+            source_file=source_file,
+            requested_product_type=requested_product_type,
+            structured_document=None,
+            llm_parser=self._llm_parser,
+            missing_info_only=self._llm_enrichment_missing_info_only,
+            stage_name="primary",
+        )
+        current_result = self._apply_llm_enrichment_stage(
+            request_id=request_id,
+            raw_text=rule_block.technical_spec_text,
+            base_result=current_result,
+            source_file=source_file,
+            requested_product_type=requested_product_type,
+            structured_document=None,
+            llm_parser=self._llm_secondary_parser,
+            missing_info_only=self._secondary_llm_enrichment_missing_info_only,
+            stage_name="secondary",
+        )
+        return current_result.blocks[0] if current_result.blocks else rule_block
+
     def _build_parsed_block(
         self,
         *,
@@ -783,6 +929,10 @@ class TechnicalRequirementParser:
             block_product_type=block.product_type,
             requested_product_type=requested_product_type,
         )
+        display_technical_spec_text = format_technical_spec_text_for_display(
+            block.text,
+            product_type=resolved_product_type,
+        )
         normalized_specs = tuple(
             extract_normalized_tbmt_specs(
                 technical_spec_text=block.text,
@@ -790,10 +940,18 @@ class TechnicalRequirementParser:
                 device_label=block.label,
             )
         )
-        display_technical_spec_text = format_technical_spec_text_for_display(
-            block.text,
-            product_type=resolved_product_type,
-        )
+        if normalize_for_spec_match(resolved_product_type) == "computer" and display_technical_spec_text:
+            display_normalized_specs = tuple(
+                extract_normalized_tbmt_specs(
+                    technical_spec_text=display_technical_spec_text,
+                    product_type=resolved_product_type,
+                    device_label=block.label,
+                )
+            )
+            normalized_specs = self._merge_normalized_spec_entries(
+                primary=normalized_specs,
+                secondary=display_normalized_specs,
+            )
         must_have, should_have, exclusions, classification_details = self._classify_constraints(
             normalized_specs=normalized_specs,
             technical_spec_text=block.text,
@@ -860,6 +1018,7 @@ class TechnicalRequirementParser:
                     *(block.schema.exclusions or ()),
                 )
             ],
+            "target_fields": list(TechnicalRequirementParser._target_fields_for_llm_enrichment(block=block)),
         }
 
     def _select_rule_blocks_for_llm_enrichment(
@@ -867,6 +1026,7 @@ class TechnicalRequirementParser:
         blocks: tuple[ParsedRequirementBlock, ...],
         *,
         missing_info_only: bool | None = None,
+        llm_parser: LlmRequirementParser | None = None,
     ) -> tuple[ParsedRequirementBlock, ...]:
         use_missing_info_only = (
             self._llm_enrichment_missing_info_only
@@ -875,7 +1035,12 @@ class TechnicalRequirementParser:
         )
         if not use_missing_info_only:
             return blocks
-        return tuple(block for block in blocks if block.schema.missing_info)
+        return tuple(
+            block
+            for block in blocks
+            if block.schema.missing_info
+            or self._target_fields_for_llm_enrichment(block=block, llm_parser=llm_parser)
+        )
 
     def _build_device_blocks_from_structured_document(
         self,
@@ -1219,8 +1384,9 @@ class TechnicalRequirementParser:
             has_field = any(token and token in normalized_line for token in field_tokens)
             has_value = any(token and token in normalized_line for token in value_tokens)
             has_numeric = any(token and token in normalized_line for token in numeric_tokens)
+            supports_field_only_grounding = self._can_ground_llm_constraint_by_field_presence(constraint)
 
-            if has_field and (has_value or has_numeric):
+            if has_field and (has_value or has_numeric or supports_field_only_grounding):
                 strong_matches.append(line)
                 continue
             if has_value:
@@ -1270,6 +1436,20 @@ class TechnicalRequirementParser:
                     value_tokens.append(token)
 
         return value_tokens, numeric_tokens
+
+    @staticmethod
+    def _can_ground_llm_constraint_by_field_presence(constraint: RequirementConstraint) -> bool:
+        if str(constraint.op or "").strip().lower() == "exists":
+            return True
+
+        if isinstance(constraint.value, bool):
+            return constraint.value
+
+        normalized_values = [
+            normalize_for_spec_match(raw_value)
+            for raw_value in TechnicalRequirementParser._flatten_constraint_value_tokens(constraint.value)
+        ]
+        return any(token in {"true", "yes", "supported", "support"} for token in normalized_values if token)
 
     @staticmethod
     def _flatten_constraint_value_tokens(value: Any) -> list[str]:
@@ -1499,6 +1679,40 @@ class TechnicalRequirementParser:
         return value
 
     @staticmethod
+    def _merge_normalized_spec_entries(
+        *,
+        primary: tuple[NormalizedDatasheetSpecEntry, ...],
+        secondary: tuple[NormalizedDatasheetSpecEntry, ...],
+    ) -> tuple[NormalizedDatasheetSpecEntry, ...]:
+        if not primary:
+            return secondary
+        if not secondary:
+            return primary
+
+        merged = list(primary)
+        seen_fields = {str(item.field_name or "").strip().lower() for item in primary if item.field_name}
+        seen_signatures = {
+            (
+                str(item.field_name or "").strip().lower(),
+                str(item.normalized_value or item.value or "").strip().lower(),
+            )
+            for item in primary
+        }
+        for item in secondary:
+            field_name = str(item.field_name or "").strip().lower()
+            signature = (
+                field_name,
+                str(item.normalized_value or item.value or "").strip().lower(),
+            )
+            if signature in seen_signatures or (field_name and field_name in seen_fields):
+                continue
+            merged.append(item)
+            seen_signatures.add(signature)
+            if field_name:
+                seen_fields.add(field_name)
+        return tuple(merged)
+
+    @staticmethod
     def _estimate_parse_confidence(blocks: tuple[ParsedRequirementBlock, ...]) -> float:
         if not blocks:
             return 0.0
@@ -1584,6 +1798,8 @@ class TechnicalRequirementParser:
             return True
         if has_llm_constraints and rule_block.schema.quantity is None and llm_block.quantity is not None:
             return True
+        if has_llm_constraints and int((getattr(llm_block, "metadata", {}) or {}).get("grounding_dropped_constraint_count", 0) or 0) > 0:
+            return True
         return False
 
     @staticmethod
@@ -1632,10 +1848,71 @@ class TechnicalRequirementParser:
             items.append(cleaned)
         return tuple(items)
 
+    @staticmethod
+    def _target_fields_for_llm_enrichment(
+        *,
+        block: ParsedRequirementBlock,
+        llm_parser: LlmRequirementParser | None = None,
+    ) -> tuple[str, ...]:
+        normalized_product_type = normalize_for_spec_match(block.product_type or "")
+        display_field_map = _DISPLAY_LABEL_TO_CONSTRAINT_FIELD_BY_PRODUCT_TYPE.get(normalized_product_type, {})
+        if not display_field_map:
+            return ()
+
+        display_text = str(block.display_technical_spec_text or block.technical_spec_text or "").strip()
+        if not display_text:
+            return ()
+
+        signaled_fields: set[str] = set()
+        for entry in split_technical_spec_entries(display_text):
+            cleaned_entry = str(entry or "").strip()
+            if not cleaned_entry:
+                continue
+            match = re.match(r"^(?:[-+•●◦▪‣*]\s*)?(?P<label>[^:\n]{2,80}):", cleaned_entry)
+            if match is None:
+                continue
+            normalized_label = normalize_for_spec_match(match.group("label") or "")
+            field_name = display_field_map.get(normalized_label)
+            if field_name:
+                signaled_fields.add(field_name)
+        if not signaled_fields:
+            return ()
+
+        existing_fields = {
+            str(item.field or "").strip().lower()
+            for item in (
+                *(block.schema.must_have or ()),
+                *(block.schema.should_have or ()),
+                *(block.schema.exclusions or ()),
+            )
+            if str(item.field or "").strip()
+        }
+        existing_fields.update(
+            str(item.field_name or "").strip().lower()
+            for item in (block.normalized_specs or ())
+            if str(item.field_name or "").strip()
+        )
+
+        allowed_fields_raw = getattr(llm_parser, "_allowed_existing_block_fields", ()) if llm_parser is not None else ()
+        allowed_fields = {
+            str(field or "").strip().lower()
+            for field in (allowed_fields_raw or ())
+            if str(field or "").strip()
+        }
+        ordered_fields = _LLM_ENRICHMENT_FIELD_PRIORITY_BY_PRODUCT_TYPE.get(normalized_product_type, ())
+        return tuple(
+            field_name
+            for field_name in ordered_fields
+            if field_name in signaled_fields
+            and field_name not in existing_fields
+            and (not allowed_fields or field_name in allowed_fields)
+        )
+
     def _should_try_llm(
         self,
         *,
         rule_result: RequirementParseResult,
+        llm_parser: LlmRequirementParser | None = None,
         missing_info_only: bool | None = None,
     ) -> bool:
         use_missing_info_only = (
@@ -1644,10 +1921,19 @@ class TechnicalRequirementParser:
             else bool(missing_info_only)
         )
         if use_missing_info_only:
-            return any(block.schema.missing_info for block in rule_result.blocks)
+            return any(
+                block.schema.missing_info
+                or self._target_fields_for_llm_enrichment(block=block, llm_parser=llm_parser)
+                for block in rule_result.blocks
+            )
         if rule_result.confidence < self._llm_fallback_min_confidence:
             return True
         if any(block.schema.missing_info for block in rule_result.blocks):
+            return True
+        if any(
+            self._target_fields_for_llm_enrichment(block=block, llm_parser=llm_parser)
+            for block in rule_result.blocks
+        ):
             return True
         if any(block.product_type == GENERIC_PRODUCT_TYPE for block in rule_result.blocks):
             return True
@@ -1662,7 +1948,22 @@ class TechnicalRequirementParser:
         epsilon = 1e-6
         rule_missing = sum(len(block.schema.missing_info) for block in rule_result.blocks)
         llm_missing = sum(len(block.schema.missing_info) for block in llm_result.blocks)
+        rule_enriched_blocks = sum(
+            1
+            for block in rule_result.blocks
+            if str(block.schema.metadata.get("parser_backend") or "").strip().lower() == "rule+llm"
+        )
+        llm_enriched_blocks = sum(
+            1
+            for block in llm_result.blocks
+            if str(block.schema.metadata.get("parser_backend") or "").strip().lower() == "rule+llm"
+        )
         if llm_result.confidence + epsilon >= rule_result.confidence + 0.05:
+            return True
+        if (
+            llm_enriched_blocks > rule_enriched_blocks
+            and llm_result.confidence + epsilon >= max(0.0, rule_result.confidence - 0.05)
+        ):
             return True
         if llm_missing < rule_missing and llm_result.confidence + epsilon >= max(0.0, rule_result.confidence - 0.05):
             return True
@@ -1747,14 +2048,111 @@ class TechnicalRequirementParser:
             fallback_product_type=fallback_product_type,
         )
         if len(reparsed) <= 1:
-            return [block]
+            return self._split_bundle_device_block_if_needed(block=block)
 
         reparsed = sorted(reparsed, key=lambda item: int(getattr(item, "index", 0) or 0))
         distinct_indexes = {int(getattr(item, "index", 0) or 0) for item in reparsed}
         if len(distinct_indexes) <= 1:
-            return [block]
+            return self._split_bundle_device_block_if_needed(block=block)
 
         return reparsed
+
+    def _split_bundle_device_block_if_needed(self, *, block: DeviceSpecBlock) -> list[DeviceSpecBlock]:
+        normalized_type = normalize_for_spec_match(block.product_type or "")
+        normalized_label = normalize_for_spec_match(block.label or "")
+        if normalized_type != "computer" and not any(
+            token in normalized_label for token in ("may tinh", "desktop", "computer", "workstation")
+        ):
+            return [block]
+
+        entries = [entry.strip() for entry in split_technical_spec_entries(block.text) if str(entry or "").strip()]
+        if len(entries) < 2:
+            return [block]
+
+        computer_entries: list[str] = []
+        monitor_entries: list[str] = []
+        in_monitor_section = False
+        for entry in entries:
+            if self._is_explicit_monitor_bundle_entry(entry):
+                in_monitor_section = True
+                monitor_entries.append(entry)
+                continue
+            if in_monitor_section and self._looks_like_monitor_bundle_follow_up_entry(entry):
+                monitor_entries.append(entry)
+                continue
+            in_monitor_section = False
+            computer_entries.append(entry)
+
+        if not computer_entries or not monitor_entries:
+            return [block]
+
+        computer_index = int(block.index or 0)
+        monitor_index = computer_index + 1 if computer_index > 0 else 2
+
+        return [
+            DeviceSpecBlock(
+                index=computer_index,
+                label=str(block.label or "").strip() or "Computer",
+                text="\n".join(computer_entries).strip(),
+                product_type="Computer",
+            ),
+            DeviceSpecBlock(
+                index=monitor_index,
+                label=self._build_bundle_monitor_label(block),
+                text="\n".join(monitor_entries).strip(),
+                product_type="Monitor",
+            ),
+        ]
+
+    @staticmethod
+    def _build_bundle_monitor_label(block: DeviceSpecBlock) -> str:
+        source_label = str(getattr(block, "label", "") or "").strip()
+        if any(ord(char) > 127 for char in source_label):
+            return "Màn hình"
+        return "Monitor"
+
+    @staticmethod
+    def _is_explicit_monitor_bundle_entry(entry: str) -> bool:
+        normalized = normalize_for_spec_match(entry or "")
+        return any(term in normalized for term in _MONITOR_BUNDLE_ENTRY_TERMS)
+
+    @staticmethod
+    def _looks_like_monitor_bundle_follow_up_entry(entry: str) -> bool:
+        normalized = normalize_for_spec_match(entry or "")
+        if not normalized:
+            return False
+        if any(term in normalized for term in _MONITOR_BUNDLE_COMPUTER_TERMS):
+            return False
+        if any(term in normalized for term in _MONITOR_BUNDLE_ENTRY_TERMS):
+            return True
+        has_size = _MONITOR_BUNDLE_INCH_PATTERN.search(normalized) is not None
+        has_resolution = _MONITOR_BUNDLE_RESOLUTION_PATTERN.search(normalized) is not None
+        has_refresh = _MONITOR_BUNDLE_HZ_PATTERN.search(normalized) is not None
+        has_display_field = any(term in normalized for term in _MONITOR_BUNDLE_FIELD_TERMS)
+        return bool((has_size and (has_resolution or has_refresh or has_display_field)) or ((has_resolution or has_refresh) and has_display_field))
+
+    @staticmethod
+    def _ensure_strictly_increasing_block_indexes(blocks: list[DeviceSpecBlock]) -> list[DeviceSpecBlock]:
+        if not blocks:
+            return []
+        normalized_blocks: list[DeviceSpecBlock] = []
+        previous_index = 0
+        for position, block in enumerate(blocks, start=1):
+            candidate_index = int(getattr(block, "index", 0) or 0)
+            if candidate_index <= previous_index:
+                candidate_index = previous_index + 1
+            if candidate_index <= 0:
+                candidate_index = max(1, position)
+            if candidate_index != int(getattr(block, "index", 0) or 0):
+                block = DeviceSpecBlock(
+                    index=candidate_index,
+                    label=str(getattr(block, "label", "") or "").strip(),
+                    text=str(getattr(block, "text", "") or "").strip(),
+                    product_type=str(getattr(block, "product_type", "") or "").strip() or GENERIC_PRODUCT_TYPE,
+                )
+            normalized_blocks.append(block)
+            previous_index = candidate_index
+        return normalized_blocks
 
     @staticmethod
     def _should_merge_block_with_previous(*, previous: DeviceSpecBlock, candidate: DeviceSpecBlock) -> bool:

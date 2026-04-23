@@ -130,6 +130,85 @@ def test_serialize_tbmt_record_rederives_display_technical_spec_text_from_existi
     assert payload["display_technical_spec_text"] == "CLEAN::25 Bo may tinh de ban"
 
 
+def test_serve_tbmt_detail_uses_serialized_payload_and_attached_device_rows(monkeypatch) -> None:
+    handler = object.__new__(TbmtRequestHandler)
+    record = TbmtRecord(
+        id=3,
+        ma_tbmt="TBMT-003",
+        title="Camera",
+        product_type="Camera",
+        technical_spec_text='2 Camera giám sát\n- Độ phân giải 4MP @1/2.9" CMOS cảm biến hình ảnh',
+        raw_extracted_text=None,
+        spec_extractor_version=0,
+        matched_product_name=None,
+        datasheet_url=None,
+        suppliers=None,
+        source_url="https://example.com/tbmt-003",
+        created_at=datetime(2026, 4, 21, 10, 0, 0),
+    )
+
+    class _DummySessionContext:
+        def __enter__(self):
+            return object()
+
+        def __exit__(self, exc_type, exc, tb):
+            return False
+
+    class _FakeRepository:
+        def __init__(self, _session):
+            pass
+
+        def get_by_id(self, item_id: int):
+            return record if item_id == 3 else None
+
+    monkeypatch.setattr("src.db.repository.TbmtHardwareRepository", _FakeRepository)
+
+    handler.server = SimpleNamespace(session_factory=lambda: _DummySessionContext())
+
+    serialized_calls: list[int] = []
+    attached_calls: list[int] = []
+    sent: dict[str, object] = {}
+
+    def _fake_serialize(item):
+        serialized_calls.append(int(item.id))
+        return {
+            "id": item.id,
+            "technical_spec_text": item.technical_spec_text,
+            "display_technical_spec_text": "- Cảm biến: 1/2.9\" CMOS\n- Độ phân giải: 4 MP",
+            "product_type": item.product_type,
+        }
+
+    def _fake_attach(items, *, repository):
+        attached_calls.append(len(items))
+        assert repository is not None
+        return [
+            {
+                **items[0],
+                "device_rows": [
+                    {
+                        "index": 2,
+                        "device_name": "Camera giám sát",
+                        "technical_spec_text": record.technical_spec_text,
+                        "display_technical_spec_text": "- Cảm biến: 1/2.9\" CMOS\n- Độ phân giải: 4 MP",
+                        "product_type": "Camera",
+                        "datasheets": [],
+                    }
+                ],
+            }
+        ]
+
+    handler._serialize_tbmt_record = _fake_serialize
+    handler._attach_device_rows = _fake_attach
+    handler._send_json = lambda _status, payload: sent.update(payload)
+
+    handler._serve_tbmt_detail(3)
+
+    assert serialized_calls == [3]
+    assert attached_calls == [1]
+    assert sent["display_technical_spec_text"] == "- Cảm biến: 1/2.9\" CMOS\n- Độ phân giải: 4 MP"
+    assert sent["device_rows"][0]["display_technical_spec_text"] == "- Cảm biến: 1/2.9\" CMOS\n- Độ phân giải: 4 MP"
+
+
 def test_assign_display_indexes_renumbers_rows_sequentially_without_overwriting_index() -> None:
     handler = object.__new__(TbmtRequestHandler)
 
@@ -1554,13 +1633,83 @@ def test_format_technical_spec_text_for_display_renders_short_labels_with_requir
 
     formatted = format_technical_spec_text_for_display(technical_spec)
 
-    assert "C\u1ea3m bi\u1ebfn: 1/2.9" in formatted
+    assert 'C\u1ea3m bi\u1ebfn: 1/2.9" Progressive Scan CMOS' in formatted
+    assert "\u0110\u1ed9 ph\u00e2n gi\u1ea3i: 4 MP (2688 \u00d71520)" in formatted
+    assert "T\u1ed1c \u0111\u1ed9 khung h\u00ecnh: 25/30 fps" in formatted
     assert "Chu\u1ea9n n\u00e9n: H.265, H.264 encoding" in formatted
     assert "Ch\u1ee9c n\u0103ng thu \u00e2m: t\u1ed1i thi\u1ec3u 1 k\u00eanh Audio input" in formatted
     assert "Giao th\u1ee9c: IPv6, IPv4, RTP, HTTP" in formatted
     assert "Tinh nang phan tich: Network disconnection, IP conflict, illegal access" in formatted
-    assert "Ti\u00eau chu\u1ea9n b\u1ea3o v\u1ec7: IP67 & IK10, 12 VDC/PoE (802.3af)" in formatted
+    assert "Ti\u00eau chu\u1ea9n b\u1ea3o v\u1ec7: IP67; IK10" in formatted
     assert formatted.count("Giao th\u1ee9c:") == 1
+
+
+def test_format_technical_spec_text_for_display_splits_compound_camera_sensor_line() -> None:
+    technical_spec = (
+        'Camera gi\u00e1m s\u00e1t\n'
+        '- C\u1ea3m bi\u1ebfn h\u00ecnh \u1ea3nh: 1/2.7" Progressive Scan CMOS, 2 megapixel, 1920 x 1080 @25/30 fps\n'
+    )
+
+    formatted = format_technical_spec_text_for_display(technical_spec, product_type="Camera")
+
+    assert 'C\u1ea3m bi\u1ebfn: 1/2.7" Progressive Scan CMOS' in formatted
+    assert "\u0110\u1ed9 ph\u00e2n gi\u1ea3i: 2 MP (1920 x 1080)" in formatted
+    assert "T\u1ed1c \u0111\u1ed9 khung h\u00ecnh: 25/30 fps" in formatted
+
+
+def test_format_technical_spec_text_for_display_splits_compound_camera_lens_ir_line() -> None:
+    technical_spec = (
+        "Camera gi\u00e1m s\u00e1t\n"
+        "H\u1ed7 tr\u1ee3 t\u1ed1i thi\u1ec3u Dual stream, 3.6 mm Fixed Lens v\u00e0 d\u1ea3i IR t\u1ed1i thi\u1ec3u 30 Mtr\n"
+    )
+
+    formatted = format_technical_spec_text_for_display(technical_spec, product_type="Camera")
+
+    assert "\u0110\u1ed9 d\u00e0i ti\u00eau c\u1ef1: 3.6 mm Fixed Lens" in formatted
+    assert "H\u1ed3ng ngo\u1ea1i (IR): 30 m" in formatted
+
+
+def test_format_technical_spec_text_for_display_skips_inline_table_header_noise_between_camera_lines() -> None:
+    technical_spec = (
+        "Camera gi\u00e1m s\u00e1t\n"
+        "- Kim lo\u1ea1i, IP67\n"
+        "141 TT T\u00ean h\u00e0ng h\u00f3a/d\u1ecbch v\u1ee5 Y\u00eau c\u1ea7u k\u1ef9 thu\u1eadt\n"
+        "- Dolynk Care, SmartDDNS, Auto Register, ONVIF,...\n"
+    )
+
+    formatted = format_technical_spec_text_for_display(technical_spec, product_type="Camera")
+
+    assert "141 TT T\u00ean h\u00e0ng h\u00f3a/d\u1ecbch v\u1ee5 Y\u00eau c\u1ea7u k\u1ef9 thu\u1eadt" not in formatted
+    assert "Ti\u00eau chu\u1ea9n b\u1ea3o v\u1ec7: IP67" in formatted
+    assert "Giao th\u1ee9c: Dolynk Care, SmartDDNS, Auto Register, ONVIF" in formatted
+
+
+def test_format_technical_spec_text_for_display_maps_camera_alarm_audio_wdr_and_warranty_lines() -> None:
+    technical_spec = (
+        "Camera gi\u00e1m s\u00e1t\n"
+        "- WDR, 3D NR, HLC, BLC\n"
+        "- Alarm I/O: 1 v\u00e0o, 1 ra; Audio I/O: 1 v\u00e0o, 1 ra\n"
+        "- B\u1ea3o h\u00e0nh 1 \u0111\u1ed5i 1 trong 12 th\u00e1ng t\u1ea1i n\u01a1i l\u1eafp \u0111\u1eb7t\n"
+    )
+
+    formatted = format_technical_spec_text_for_display(technical_spec, product_type="Camera")
+
+    assert "Ch\u1ed1ng ng\u01b0\u1ee3c s\u00e1ng: WDR, 3D NR, HLC, BLC" in formatted
+    assert "Alarm I/O: 1 v\u00e0o, 1 ra" in formatted
+    assert "Audio I/O: 1 v\u00e0o, 1 ra" in formatted
+    assert "B\u1ea3o h\u00e0nh: 1 \u0111\u1ed5i 1 trong 12 th\u00e1ng t\u1ea1i n\u01a1i l\u1eafp \u0111\u1eb7t" in formatted
+
+
+def test_format_technical_spec_text_for_display_repairs_broken_vietnamese_syllables() -> None:
+    technical_spec = (
+        "Camera gi\u00e1m s\u00e1t\n"
+        "- SMD 4.0, Ph\u00e2n bi\u1ec7t chuy\u1ec3n \u0111\u1ed9ng c\u1ee7a Ng\u01b0\u1eddi v \u00e0 Ph\u01b0\u01a1ng ti\u1ec7n\n"
+    )
+
+    formatted = format_technical_spec_text_for_display(technical_spec, product_type="Camera")
+
+    assert "Ng\u01b0\u1eddi v\u00e0 Ph\u01b0\u01a1ng ti\u1ec7n" in formatted
+    assert "v \u00e0" not in formatted
 
 
 def test_format_technical_spec_text_for_display_splits_desktop_requirements_into_correct_labels() -> None:
@@ -1587,6 +1736,39 @@ def test_format_technical_spec_text_for_display_splits_desktop_requirements_into
     assert "Ports: 1 x displayport to HDMI adapter" in formatted
     assert "Power: B\u1ed9 x\u1eed l\u00fd AMD" not in formatted
     assert "Window: s 11 Pro" not in formatted
+
+
+def test_format_technical_spec_text_for_display_formats_desktop_bundle_from_chuong5() -> None:
+    technical_spec = (
+        "B\u1ed9 m\u00e1y t\u00ednh \u0111\u1ec3 b\u00e0n\n"
+        "- Ki\u1ec3u d\u00e1ng: SLIM case nh\u1ecf g\u1ecdn, c\u00f3 qu\u1ea1t l\u00e0m m\u00e1t th\u00f9ng m\u00e1y.\n"
+        "- Ngu\u1ed3n 250W c\u00f4ng su\u1ea5t th\u1ef1c, AC input 145 -240V, 50/60 Hz\n"
+        "- Bo mach chu: Chipset Intel H610; H\u1ed7 tr\u1ee3 Intel\n"
+        "Core i7 + i5 + i3, 4 x DDR4 DIMM t\u1ed1i \u0111a \u0111\u1ebfn 128GB.\n"
+        "- 2 x TPM (1 x TPM2.0 IC onboard, 1 x TPM module connector) 1 x Chassis intrusion header; 4x EZ Debug LED onboard.\n"
+        "- C\u00f4ng ngh\u1ec7 ph\u00e1t hi\u1ec7n c\u00e1c h\u01b0 h\u1ecfng CPU, RAM, VGA, BOOT tr\u00ean bo m\u1ea1ch ch\u1ee7 b\u1eb1ng \u0111\u00e8n led tr\u1ef1c quan.\n"
+        "- B\u1ea3o m\u1eadt/ T\u00ednh n\u0103ng kh\u00e1c: T\u0103ng c\u01b0\u1eddng b\u1ea3o m\u1eadt v\u1edbi TPM2.0, T\u0103ng t\u1ed1c \u1ed5 c\u1ee9ng, usb, \u1ee9ng d\u1ee5ng v\u0103n ph\u00f2ng.\n"
+        "- B\u1ed9 vi x\u1eed l\u00fd: Intel Pentium Gold G7400 b\u1ed9 nh\u1edb \u0111\u1ec7m 6M, 3,70 GHz\n"
+        "- B\u1ed9 nh\u1edb: 8GB DDR4; \u1ed4 c\u1ee9ng: 512 GB SSD\n"
+        "- \u0110\u1ed3 ho\u1ea1: T\u00edch h\u1ee3p Intel UHD Graphics K\u1ebft n\u1ed1i m\u1ea1ng: Gigabit LAN Controller B\u00e0n ph\u00edm, chu\u1ed9t: CMS K\u1ebft n\u1ed1i USB\n"
+        "- H\u1ec7 \u0111i\u1ec1u h\u00e0nh: Windows 11 b\u1ea3n quy\u1ec1n\n"
+        "B\u1ea3o h\u00e0nh: 12 th\u00e1ng t\u1ea1i \u0111\u01a1n v\u1ecb s\u1eed d\u1ee5ng\n"
+    )
+
+    formatted = format_technical_spec_text_for_display(technical_spec, product_type="Computer")
+
+    assert "- Ki\u1ec3u d\u00e1ng: SLIM case nh\u1ecf g\u1ecdn, c\u00f3 qu\u1ea1t l\u00e0m m\u00e1t th\u00f9ng m\u00e1y" in formatted
+    assert "- Ngu\u1ed3n: 250W c\u00f4ng su\u1ea5t th\u1ef1c, AC input 145 -240V, 50/60 Hz" in formatted
+    assert "- Bo mach chu: Chipset Intel H610; H\u1ed7 tr\u1ee3 Intel Core i7 + i5 + i3, 4 x DDR4 DIMM t\u1ed1i \u0111a \u0111\u1ebfn 128GB" in formatted
+    assert "CPU: Core i7 + i5 + i3" not in formatted
+    assert "- B\u1ea3o m\u1eadt: 2 x TPM (1 x TPM2.0 IC onboard, 1 x TPM module connector) 1 x Chassis intrusion header; 4x EZ Debug LED onboard" in formatted
+    assert "- T\u00ednh n\u0103ng kh\u00e1c: C\u00f4ng ngh\u1ec7 ph\u00e1t hi\u1ec7n c\u00e1c h\u01b0 h\u1ecfng CPU, RAM, VGA, BOOT tr\u00ean bo m\u1ea1ch ch\u1ee7 b\u1eb1ng \u0111\u00e8n led tr\u1ef1c quan" in formatted
+    assert "- T\u00ednh n\u0103ng kh\u00e1c: T\u0103ng c\u01b0\u1eddng b\u1ea3o m\u1eadt v\u1edbi TPM2.0, T\u0103ng t\u1ed1c \u1ed5 c\u1ee9ng, usb, \u1ee9ng d\u1ee5ng v\u0103n ph\u00f2ng" in formatted
+    assert "- \u0110\u1ed3 ho\u1ea1: T\u00edch h\u1ee3p Intel UHD Graphics" in formatted
+    assert "- K\u1ebft n\u1ed1i m\u1ea1ng: Gigabit LAN Controller" in formatted
+    assert "- B\u00e0n ph\u00edm, chu\u1ed9t: CMS K\u1ebft n\u1ed1i USB" in formatted
+    assert "Memory: C\u00f4ng ngh\u1ec7 ph\u00e1t hi\u1ec7n" not in formatted
+    assert "Tinh nang phan tich: 2 x TPM" not in formatted
 
 
 def test_format_technical_spec_text_for_display_splits_storage_requirements_into_correct_labels() -> None:
@@ -2382,6 +2564,28 @@ def test_build_device_rows_attaches_datasheet_product_name_and_supplier_metadata
 
     assert rows[0]["datasheets"][0]["product_name"] == "AXIS P3265-LVE Outdoor Dome Camera"
     assert rows[0]["datasheets"][0]["supplier"] == "Axis"
+
+
+def test_build_datasheet_entry_metadata_attaches_composite_metadata() -> None:
+    handler = object.__new__(TbmtRequestHandler)
+
+    metadata = handler._build_datasheet_entry_metadata(
+        url="https://example.com/baby-monitor.pdf",
+        datasheet_content="summary: video baby monitor",
+        datasheet_metadata_map={
+            "https://example.com/baby-monitor.pdf": {
+                "product_name": "VTech DM1211 video baby monitor",
+                "supplier": "VTech",
+                "product_subtype": "baby_monitor",
+                "capabilities": ["video_monitoring", "two_way_audio"],
+                "secondary_product_types": ["Camera"],
+            }
+        },
+    )
+
+    assert metadata["product_subtype"] == "baby_monitor"
+    assert metadata["capabilities"] == ["video_monitoring", "two_way_audio"]
+    assert metadata["secondary_product_types"] == ["Camera"]
 
 
 def test_build_device_rows_carries_inferred_product_type_for_debug_display() -> None:
@@ -5396,6 +5600,28 @@ def test_parse_device_spec_rows_returns_empty_for_heading_only_text() -> None:
     assert rows == []
 
 
+def test_parse_device_spec_rows_splits_computer_bundle_with_monitor_component() -> None:
+    handler = object.__new__(TbmtRequestHandler)
+
+    rows = handler._parse_device_spec_rows(
+        technical_spec_text="""
+        1 Bộ máy tính để bàn
+        - Bộ vi xử lý: Intel Core i7-14700
+        - Bộ nhớ: 16GB DDR5
+        - 512 GB SSD
+        - Monitor 23.8 inches: 1920 x 1080 100Hz, Anti-glare, 1 x HDMI
+        """,
+        fallback_label="Computer",
+    )
+
+    assert len(rows) == 2
+    assert [row["product_type"] for row in rows] == ["Computer", "Monitor"]
+    assert rows[0]["device_name"] == "Bộ máy tính để bàn"
+    assert rows[1]["device_name"] in {"Màn hình", "Monitor"}
+    assert "Bộ vi xử lý" in rows[0]["technical_spec_text"]
+    assert "23.8 inches" in rows[1]["technical_spec_text"]
+
+
 def test_search_datasheets_by_technical_spec_uses_candidate_normalized_specs_for_retrieval_text(monkeypatch) -> None:
     from src.services.retrieval_service import DatasheetRetrievalResult
 
@@ -5413,6 +5639,10 @@ def test_search_datasheets_by_technical_spec_uses_candidate_normalized_specs_for
     class _DummyVectorIndexer:
         def __init__(self, dimensions: int) -> None:
             self.dimensions = dimensions
+
+        @classmethod
+        def from_settings(cls, settings: object) -> "_DummyVectorIndexer":
+            return cls(dimensions=int(getattr(settings, "vector_embedding_dimensions", 1536)))
 
     class _FakeRetrievalService:
         def __init__(self, *, settings: object, repository: object, vector_indexer: object) -> None:

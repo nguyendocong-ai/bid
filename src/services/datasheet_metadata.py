@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 import unicodedata
+from dataclasses import dataclass
 
 
 # Các giá trị kiểu "best fit applications" không phải tên model thật nên cần
@@ -52,6 +53,13 @@ SPEC_FRAGMENT_TOKENS: tuple[str, ...] = (
     "mounting bracket",
     "vesa mount",
 )
+
+
+@dataclass(frozen=True)
+class DatasheetMetadataEnrichment:
+    product_subtype: str | None = None
+    capabilities: tuple[str, ...] = ()
+    secondary_product_types: tuple[str, ...] = ()
 
 
 def normalize_datasheet_title_for_match(value: str | None) -> str:
@@ -136,3 +144,233 @@ def resolve_datasheet_display_product_name(
         return " ".join(value for value in (cleaned_supplier, model_hint) if value).strip()
 
     return ""
+
+
+def infer_datasheet_metadata_enrichment(
+    *,
+    product_type: str | None,
+    product_name: str | None,
+    datasheet_content: str | None = None,
+) -> DatasheetMetadataEnrichment:
+    normalized_type = normalize_datasheet_title_for_match(product_type)
+    normalized_name = normalize_datasheet_title_for_match(product_name)
+    signal_text = normalize_datasheet_title_for_match(" ".join(value for value in (product_name or "", datasheet_content or "") if value))
+
+    capabilities: list[str] = []
+    secondary_product_types: list[str] = []
+
+    def _has_any_signal(*tokens: str) -> bool:
+        return any(token in signal_text for token in tokens)
+
+    def _has_word(token: str, *, text: str | None = None) -> bool:
+        haystack = text if text is not None else signal_text
+        return re.search(rf"\b{re.escape(token)}\b", haystack) is not None
+
+    def _add_capability(value: str) -> None:
+        cleaned = str(value or "").strip()
+        if cleaned and cleaned not in capabilities:
+            capabilities.append(cleaned)
+
+    def _add_secondary_type(value: str) -> None:
+        cleaned = str(value or "").strip()
+        if cleaned and cleaned not in secondary_product_types:
+            secondary_product_types.append(cleaned)
+
+    if normalized_type == "monitor":
+        is_baby_monitor = _has_any_signal(
+            "baby monitor",
+            "baby unit",
+            "parent unit",
+            "nursery unit",
+            "radio monitor",
+        ) or (
+            _has_word("baby")
+            and _has_any_signal(
+                "sound detection",
+                "cry detection",
+                "room temperature",
+                "temperature sensor",
+                "soothing sounds",
+                "lullabies",
+                "night light",
+            )
+        )
+        if is_baby_monitor:
+            if _has_any_signal(
+                "video baby monitor",
+                "built in camera",
+                "front camera resolution",
+                "camera resolution",
+                "night vision",
+                "infrared vision",
+                "infrared night vision",
+                "pan tilt",
+                "pan and tilt",
+                "remote zoom",
+                "1080p",
+                "720p",
+            ) or _has_word("camera"):
+                _add_capability("video_monitoring")
+                _add_secondary_type("Camera")
+            if _has_any_signal(
+                "audio baby monitor",
+                "audio transmission",
+                "clear audio",
+                "dect",
+                "sound activation",
+                "sound detection",
+                "cry detection",
+                "radio monitor",
+                "baby unit",
+                "soothing sounds",
+                "lullabies",
+                "white noise",
+                "microphone",
+                "speaker",
+            ):
+                _add_capability("audio_monitoring")
+            if _has_any_signal(
+                "two way",
+                "two way talk",
+                "two way communication",
+                "talk back",
+                "talk to your baby",
+                "talk to baby",
+                "speaker and microphone",
+                "microphone and speaker",
+                "intercom",
+            ):
+                _add_capability("two_way_audio")
+            return DatasheetMetadataEnrichment(
+                product_subtype="baby_monitor",
+                capabilities=tuple(capabilities),
+                secondary_product_types=tuple(secondary_product_types),
+            )
+
+        has_intercom_station_pair = _has_any_signal(
+            "outdoor station",
+            "outdoor unit",
+            "outdoor panel",
+        ) and _has_any_signal(
+            "indoor station",
+            "indoor unit",
+            "indoor panel",
+            "indoor monitor",
+            "indoor monitor display",
+        )
+        is_video_intercom = _has_any_signal(
+            "video intercom",
+            "door station",
+            "villa door station",
+            "door phone",
+            "indoor monitor",
+            "indoor monitor display",
+        ) or has_intercom_station_pair or (
+            _has_word("intercom")
+            and _has_any_signal(
+                "doorbell",
+                "door release",
+                "access control",
+                "outdoor station",
+                "indoor station",
+            )
+        )
+        if is_video_intercom:
+            _add_capability("video_intercom")
+            if _has_any_signal(
+                "access control",
+                "unlock",
+                "locks",
+                "door release",
+                "card reader",
+                "rfid",
+                "ic card",
+                "nfc",
+                "relay",
+                "door opening",
+            ):
+                _add_capability("access_control")
+            if _has_any_signal(
+                "cmos",
+                "fisheye",
+                "image sensor",
+                "low illumination",
+                "2mp",
+                "5mp",
+                "megapixel",
+                "lens",
+                "wdr",
+                "wide dynamic range",
+                "night vision",
+            ) or _has_word("camera") or _has_word("camera", text=normalized_name):
+                _add_capability("camera_capture")
+                _add_secondary_type("Camera")
+            if _has_any_signal(
+                "touch screen",
+                "touchscreen",
+                "capacitive touch screen",
+                "touch panel",
+                "capacitive touch",
+            ):
+                _add_capability("touch_display")
+            if _has_any_signal(
+                "two way audio",
+                "two way talk",
+                "microphone",
+                "speaker",
+                "echo cancellation",
+                "noise suppression",
+            ) or _has_word("intercom"):
+                _add_capability("two_way_audio")
+            return DatasheetMetadataEnrichment(
+                product_subtype="video_intercom",
+                capabilities=tuple(capabilities),
+                secondary_product_types=tuple(secondary_product_types),
+            )
+
+    if normalized_type == "camera":
+        is_surveillance_camera = _has_any_signal(
+            "ip camera",
+            "network camera",
+            "surveillance camera",
+            "security camera",
+            "cctv",
+            "bullet camera",
+            "dome camera",
+            "turret camera",
+            "ptz camera",
+            "fisheye camera",
+            "pan tilt zoom",
+        )
+        if is_surveillance_camera:
+            _add_capability("camera_capture")
+            if _has_any_signal(
+                "night vision",
+                "color night vision",
+                "infrared",
+                "ir led",
+                "ir distance",
+                "0 lux",
+                "low illumination",
+                "starlight",
+                "day night",
+            ):
+                _add_capability("night_vision")
+            if _has_any_signal(
+                "two way audio",
+                "two way talk",
+                "built in microphone",
+                "built in speaker",
+                "audio input",
+                "audio output",
+                "microphone",
+                "speaker",
+            ):
+                _add_capability("two_way_audio")
+            return DatasheetMetadataEnrichment(
+                product_subtype="surveillance_camera",
+                capabilities=tuple(capabilities),
+                secondary_product_types=tuple(secondary_product_types),
+            )
+
+    return DatasheetMetadataEnrichment()

@@ -180,6 +180,13 @@ def resolve_candidate_datasheet_context(
             )
             or ""
         ).strip()
+        if raw_text:
+            structured_specs, normalized_specs = resolve_candidate_runtime_specs(
+                product_type=product_type,
+                raw_text=raw_text,
+                structured_specs=stored_structured_specs,
+                stored_specs=stored_normalized_specs,
+            )
 
     return CandidateDatasheetContext(
         normalized_url=normalized_key,

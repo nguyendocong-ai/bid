@@ -329,3 +329,44 @@ def test_parse_args_supports_requirement_parser_audit_flags(monkeypatch) -> None
     assert args.requirement_request_id == "req-001"
     assert args.requirement_block_index == 2
     assert args.parser_report_top_fields == 7
+
+
+def test_parse_args_supports_datasheet_metadata_audit_flags(monkeypatch) -> None:
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "prog",
+            "--backfill-datasheet-metadata",
+            "--backfill-datasheet-metadata-audit",
+            "--backfill-datasheet-metadata-audit-dir",
+            "./tmp/custom-audit",
+        ],
+    )
+
+    args = parse_args()
+
+    assert args.backfill_datasheet_metadata is True
+    assert args.backfill_datasheet_metadata_audit is True
+    assert args.backfill_datasheet_metadata_audit_dir == "./tmp/custom-audit"
+
+
+def test_parse_args_supports_reindex_product_vectors_flag(monkeypatch) -> None:
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "prog",
+            "--reindex-product-vectors",
+            "--catalog-product-type",
+            "Monitor,Camera",
+            "--catalog-supplier",
+            "Dell,Axis",
+        ],
+    )
+
+    args = parse_args()
+
+    assert args.reindex_product_vectors is True
+    assert args.catalog_product_type == "Monitor,Camera"
+    assert args.catalog_supplier == "Dell,Axis"

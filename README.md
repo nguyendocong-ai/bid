@@ -69,6 +69,7 @@ trích xuất thông số kỹ thuật phần cứng, và lưu kết quả hợp
 - `TBMT_VECTOR_STRICT_PRODUCT_TYPE_MATCHING=true|false`: khi `true`, retrieval chỉ lấy candidate cùng `product_type`; không fallback sang loại khác nếu scoped result rỗng.
 - `TBMT_VECTOR_RETRIEVAL_TOP_K`: số kết quả datasheet trả về mỗi thiết bị (mặc định: `5`).
 - `TBMT_VECTOR_RETRIEVAL_MIN_SCORE`: ngưỡng điểm retrieval (mặc định: `0.12`).
+- Sau khi đổi `TBMT_VECTOR_EMBEDDING_PROVIDER` / `TBMT_VECTOR_EMBEDDING_MODEL`, có thể re-embed trực tiếp các row hiện có trong `product_vector_index` bằng `python -m src.main --reindex-product-vectors` thay vì crawl lại catalog.
 - `TBMT_XNK_VECTOR_INDEX_ENABLED=true|false`: bật/tắt index XNK spec vào `product_vector_index`.
 - `TBMT_XNK_SPEC_HINTS_FILE`: đường dẫn file XNK spec JSON (mặc định: `./tmp/xnk_spec_hints.json`).
 - `TBMT_XNK_SPEC_ENRICHMENT_ENABLED=true|false`: bật/tắt append/fallback XNK vào `technical_spec_text` TBMT (mặc định: `false`).
@@ -211,6 +212,18 @@ python -m src.main --backfill-product-types
 python -m src.main --build-datasheet-catalog
 ```
 
+6a. Neu chi muon doi embedding cho row da co san trong `product_vector_index` ma khong crawl lai catalog:
+
+```bash
+python -m src.main --reindex-product-vectors
+```
+
+Co the scope hep hon bang filter hien co:
+
+```bash
+python -m src.main --reindex-product-vectors --catalog-product-type Monitor --catalog-supplier Dell
+```
+
 6a. Backfill raw datasheet text cache cho UI spec extraction, tach biet voi retrieval content:
 
 ```bash
@@ -249,11 +262,46 @@ Neu muon chia nho thanh nhieu dot de tranh run qua dai, co the chay theo batch x
 .\bidding-env\Scripts\python -m src.main --backfill-datasheet-metadata
 ```
 
+Neu muon dung Ollama de tie-break cac datasheet dang de phan loai sai khi backfill metadata:
+
+```env
+TBMT_DATASHEET_OLLAMA_ENABLED=true
+TBMT_DATASHEET_OLLAMA_MIN_CONFIDENCE=0.8
+TBMT_OLLAMA_MODEL=qwen3:4b
+TBMT_OLLAMA_BASE_URL=http://127.0.0.1:11435
+```
+
+Luong nay van giu rule-based classification lam lop chinh; Ollama chi chen vao cac row co xung dot tin hieu hoac rule chua du chac chan.
+
+Neu muon xuat audit de review tung quyet dinh `current -> rule -> ollama -> final` sau moi lan backfill metadata:
+
+```bash
+.\bidding-env\Scripts\python -m src.main --backfill-datasheet-metadata --backfill-datasheet-metadata-audit
+```
+
+Mac dinh file audit duoc ghi vao `./tmp/audit/` duoi dang `.jsonl` va `.csv`. Co the doi thu muc dich bang env `TBMT_DATASHEET_METADATA_AUDIT_DIR`.
+
 6ab. Backfill datasheet structured specs tu raw text cache de UI co the dung spec da parse san:
 
 ```bash
 .\bidding-env\Scripts\python -m src.main --backfill-datasheet-structured-specs
 ```
+
+Neu muon bat Ollama de bo sung them `label/value` khi rule extractor ra qua it field, bat them:
+
+```env
+TBMT_DATASHEET_STRUCTURED_SPECS_OLLAMA_ENABLED=true
+TBMT_DATASHEET_STRUCTURED_SPECS_OLLAMA_MIN_RULE_ENTRIES=3
+TBMT_OLLAMA_MODEL=qwen3:4b
+TBMT_OLLAMA_BASE_URL=http://127.0.0.1:11435
+```
+
+Luong nay van giu rule extractor lam nguon chinh. Ollama chi duoc goi khi datasheet dang `low coverage`, va chi bo sung them cac cap `label/value` hop le sau khi qua validator. Log/result se co them:
+
+- `ollama_candidate_urls`
+- `ollama_requests`
+- `ollama_applied`
+- `ollama_failures`
 
 6ac. Backfill datasheet normalized specs tu structured specs da luu san:
 

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import csv
 import hashlib
 import json
 import os
@@ -115,6 +116,40 @@ def _write_url_cache_file(path_value: str | None, urls: set[str]) -> int:
     return len(normalized_urls)
 
 
+def _write_jsonl_records(path: Path, rows: list[dict[str, object]]) -> int:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("w", encoding="utf-8") as handle:
+        for row in rows:
+            handle.write(json.dumps(row, ensure_ascii=True))
+            handle.write("\n")
+    return len(rows)
+
+
+def _stringify_csv_value(value: object) -> str:
+    if value is None:
+        return ""
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    if isinstance(value, (dict, list, tuple)):
+        return json.dumps(value, ensure_ascii=True)
+    return str(value)
+
+
+def _write_csv_records(
+    path: Path,
+    *,
+    fieldnames: tuple[str, ...],
+    rows: list[dict[str, object]],
+) -> int:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("w", encoding="utf-8", newline="") as handle:
+        writer = csv.DictWriter(handle, fieldnames=list(fieldnames), extrasaction="ignore")
+        writer.writeheader()
+        for row in rows:
+            writer.writerow({field: _stringify_csv_value(row.get(field)) for field in fieldnames})
+    return len(rows)
+
+
 def _extract_json_result_from_output(raw_output: str) -> dict | None:
     for raw_line in reversed((raw_output or "").splitlines()):
         line = raw_line.strip()
@@ -135,6 +170,7 @@ ICECAT_NEXT_DATA_SCRIPT_PATTERN = re.compile(
 )
 XNK_SPEC_URL_PREFIX = "https://xnk.local/spec/"
 ICECAT_MEDIA_ASSET_SUFFIXES = {".mp4", ".mov", ".avi", ".wmv", ".m4v", ".webm"}
+ICECAT_NON_TEXT_ASSET_SUFFIXES = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp", ".svg", ".zip"}
 
 
 def _should_stream_parallel_batch_line(line: str) -> bool:
@@ -201,8 +237,23 @@ def _is_icecat_media_asset_url(value: str | None) -> bool:
     return host == "objects.icecat.biz" and suffix in ICECAT_MEDIA_ASSET_SUFFIXES
 
 
+def _is_icecat_non_text_asset_url(value: str | None) -> bool:
+    candidate = (value or "").strip()
+    if not candidate:
+        return False
+    parsed = urlparse(candidate)
+    host = (parsed.netloc or "").strip().lower()
+    path = (parsed.path or "").strip().lower()
+    suffix = Path(path).suffix.lower()
+    return host == "objects.icecat.biz" and suffix in ICECAT_NON_TEXT_ASSET_SUFFIXES
+
+
 def _should_skip_datasheet_text_backfill_url(value: str | None) -> bool:
-    return _is_synthetic_xnk_datasheet_url(value) or _is_icecat_media_asset_url(value)
+    return (
+        _is_synthetic_xnk_datasheet_url(value)
+        or _is_icecat_media_asset_url(value)
+        or _is_icecat_non_text_asset_url(value)
+    )
 
 
 def _should_retry_failed_backfill_url(value: str | None) -> bool:
@@ -320,6 +371,7 @@ def backfill_derived_fields(logger=None, *, only_outdated: bool = True) -> dict:
     from src.db.repository import TbmtHardwareRepository, TbmtNormalizedSpecInsertData
     from src.db.session import build_engine, build_session_factory, init_db
     from src.services.pipeline import TbmtPipeline
+    from src.services.datasheet_reranker import build_datasheet_reranker
     from src.services.tbmt_normalized_specs import (
         build_normalized_tbmt_query_text,
         build_tbmt_normalized_specs_content_hash,
@@ -354,7 +406,8 @@ def backfill_derived_fields(logger=None, *, only_outdated: bool = True) -> dict:
         spec_extractor=spec_extractor,
         product_matcher=product_matcher,
     )
-    vector_indexer = SimpleVectorIndexer(dimensions=settings.vector_embedding_dimensions)
+    vector_indexer = SimpleVectorIndexer.from_settings(settings)
+    datasheet_reranker = build_datasheet_reranker(settings=settings, logger=backfill_logger)
 
     total = 0
     updated = 0
@@ -536,6 +589,13 @@ def backfill_derived_fields(logger=None, *, only_outdated: bool = True) -> dict:
                         product_type=block.product_type,
                         matches=matches,
                         normalized_specs=normalized_specs,
+                        datasheet_reranker=datasheet_reranker,
+                        reranker_top_n=int(getattr(settings, "vector_rerank_top_n", 0) or 0),
+                        reranker_weight=float(getattr(settings, "vector_rerank_weight", 0.0) or 0.0),
+                        schema_score_weight=float(getattr(settings, "vector_schema_score_weight", 1.0) or 1.0),
+                        relevance_score_weight=float(getattr(settings, "vector_relevance_score_weight", 1.0) or 1.0),
+                        quality_score_weight=float(getattr(settings, "vector_quality_score_weight", 2.0) or 2.0),
+                        vector_score_weight=float(getattr(settings, "vector_similarity_score_weight", 3.0) or 3.0),
                     )
                     display_matches = matches[:retrieval_top_k]
                     matched = display_matches[0] if display_matches else None
@@ -1164,12 +1224,245 @@ def backfill_datasheet_text_cache_parallel(
     return result
 
 
-def backfill_datasheet_metadata(logger=None) -> dict:
+def reindex_product_vectors(
+    logger=None,
+    *,
+    product_types_filter: tuple[str, ...] | None = None,
+    suppliers_filter: tuple[str, ...] | None = None,
+) -> dict:
+    started_at = time.perf_counter()
+    from sqlalchemy import func, or_, select
+
+    from src.ai.vector_index import SimpleVectorIndexer
+    from src.config import Settings
+    from src.db.models import ProductVectorIndex
+    from src.db.session import build_engine, build_session_factory, init_db
+
+    settings = Settings.from_env()
+    backfill_logger = logger
+    engine = build_engine(settings.database_url)
+    init_db(engine)
+    session_factory = build_session_factory(engine)
+    vector_indexer = SimpleVectorIndexer.from_settings(settings)
+
+    normalized_product_types = tuple(
+        str(value or "").strip()
+        for value in (product_types_filter or ())
+        if str(value or "").strip()
+    )
+    normalized_suppliers = tuple(
+        str(value or "").strip()
+        for value in (suppliers_filter or ())
+        if str(value or "").strip()
+    )
+
+    total_rows = 0
+    selected_rows = 0
+    reindexed_rows = 0
+    unchanged_rows = 0
+    skipped_empty_content = 0
+    failed_rows = 0
+    failed_vector_keys: list[str] = []
+    batch_size = 128
+    progress_log_interval = 500
+
+    with session_factory() as session:
+        total_rows = int(session.execute(select(func.count()).select_from(ProductVectorIndex)).scalar_one() or 0)
+
+        stmt = select(ProductVectorIndex).order_by(ProductVectorIndex.id.asc())
+        if normalized_product_types:
+            if len(normalized_product_types) == 1:
+                stmt = stmt.where(ProductVectorIndex.product_type == normalized_product_types[0])
+            else:
+                stmt = stmt.where(ProductVectorIndex.product_type.in_(normalized_product_types))
+        if normalized_suppliers:
+            supplier_clauses = [
+                ProductVectorIndex.supplier.ilike(f"%{supplier}%")
+                for supplier in normalized_suppliers
+            ]
+            stmt = stmt.where(or_(*supplier_clauses))
+
+        rows = session.execute(stmt).scalars().all()
+        selected_rows = len(rows)
+        if backfill_logger is not None:
+            backfill_logger.info(
+                "product_vector_reindex_started",
+                extra={
+                    "event": "product_vector_reindex_started",
+                    "total_rows": total_rows,
+                    "selected_rows": selected_rows,
+                    "product_types_filter": list(normalized_product_types),
+                    "suppliers_filter": list(normalized_suppliers),
+                    "embedding_provider": getattr(settings, "vector_embedding_provider", "hash"),
+                    "embedding_model": getattr(settings, "vector_embedding_model", None),
+                },
+            )
+
+        pending_rows: list[ProductVectorIndex] = []
+        pending_texts: list[str] = []
+        target_embedding_dimensions = 0
+        try:
+            probe_embedding = vector_indexer.embed_text("__tbmt_reindex_probe__")
+            target_embedding_dimensions = len(probe_embedding)
+        except Exception:
+            target_embedding_dimensions = 0
+
+        def _record_failure(row: ProductVectorIndex, exc: Exception) -> None:
+            nonlocal failed_rows
+            failed_rows += 1
+            if len(failed_vector_keys) < 5:
+                failed_vector_keys.append(str(getattr(row, "vector_key", "") or ""))
+            if backfill_logger is not None:
+                backfill_logger.warning(
+                    "product_vector_reindex_failed",
+                    extra={
+                        "event": "product_vector_reindex_failed",
+                        "vector_key": getattr(row, "vector_key", None),
+                        "product_type": getattr(row, "product_type", None),
+                        "supplier": getattr(row, "supplier", None),
+                        "error": str(exc),
+                    },
+                )
+
+        def _apply_embedding(row: ProductVectorIndex, embedding: list[float]) -> None:
+            nonlocal unchanged_rows, reindexed_rows
+            if not embedding:
+                raise ValueError("Embedding provider returned an empty vector")
+            embedding_json = SimpleVectorIndexer._to_embedding_json(list(embedding))
+            if str(getattr(row, "embedding", "") or "").strip() == embedding_json:
+                unchanged_rows += 1
+                return
+            row.embedding = embedding_json
+            reindexed_rows += 1
+
+        def _flush_batch() -> None:
+            if not pending_rows:
+                return
+            try:
+                embeddings = vector_indexer.embed_texts(pending_texts)
+                if len(embeddings) != len(pending_rows):
+                    raise ValueError(
+                        f"Embedding provider returned {len(embeddings)} vectors for {len(pending_rows)} rows"
+                    )
+                for row, embedding in zip(pending_rows, embeddings):
+                    try:
+                        _apply_embedding(row, embedding)
+                    except Exception as exc:
+                        _record_failure(row, exc)
+            except Exception:
+                for row, text in zip(pending_rows, pending_texts):
+                    try:
+                        _apply_embedding(row, vector_indexer.embed_text(text))
+                    except Exception as exc:
+                        _record_failure(row, exc)
+            finally:
+                pending_rows.clear()
+                pending_texts.clear()
+                session.commit()
+
+        for index, row in enumerate(rows, start=1):
+            content = str(getattr(row, "content", "") or "")
+            if not content.strip():
+                skipped_empty_content += 1
+            else:
+                if target_embedding_dimensions > 0:
+                    try:
+                        current_embedding_dimensions = len(json.loads(str(getattr(row, "embedding", "") or "[]")))
+                    except (TypeError, ValueError):
+                        current_embedding_dimensions = 0
+                    if current_embedding_dimensions == target_embedding_dimensions:
+                        unchanged_rows += 1
+                        if index % progress_log_interval == 0:
+                            _flush_batch()
+                            if backfill_logger is not None:
+                                backfill_logger.info(
+                                    "product_vector_reindex_progress",
+                                    extra={
+                                        "event": "product_vector_reindex_progress",
+                                        "processed_rows": index,
+                                        "selected_rows": selected_rows,
+                                        "reindexed_rows": reindexed_rows,
+                                        "unchanged_rows": unchanged_rows,
+                                        "skipped_empty_content": skipped_empty_content,
+                                        "failed_rows": failed_rows,
+                                    },
+                                )
+                        continue
+                pending_rows.append(row)
+                pending_texts.append(content)
+                if len(pending_rows) >= batch_size:
+                    _flush_batch()
+
+            if index % progress_log_interval == 0:
+                _flush_batch()
+                if backfill_logger is not None:
+                    backfill_logger.info(
+                        "product_vector_reindex_progress",
+                        extra={
+                            "event": "product_vector_reindex_progress",
+                            "processed_rows": index,
+                            "selected_rows": selected_rows,
+                            "reindexed_rows": reindexed_rows,
+                            "unchanged_rows": unchanged_rows,
+                            "skipped_empty_content": skipped_empty_content,
+                            "failed_rows": failed_rows,
+                        },
+                    )
+
+        _flush_batch()
+        if backfill_logger is not None:
+            backfill_logger.info(
+                "product_vector_reindex_progress",
+                extra={
+                    "event": "product_vector_reindex_progress",
+                    "processed_rows": selected_rows,
+                    "selected_rows": selected_rows,
+                    "reindexed_rows": reindexed_rows,
+                    "unchanged_rows": unchanged_rows,
+                    "skipped_empty_content": skipped_empty_content,
+                    "failed_rows": failed_rows,
+                },
+            )
+
+    elapsed_seconds = round(time.perf_counter() - started_at, 2)
+    result = {
+        "total_rows": total_rows,
+        "selected_rows": selected_rows,
+        "reindexed_rows": reindexed_rows,
+        "unchanged_rows": unchanged_rows,
+        "skipped_empty_content": skipped_empty_content,
+        "failed_rows": failed_rows,
+        "failed_vector_keys": failed_vector_keys,
+        "product_types_filter": list(normalized_product_types),
+        "suppliers_filter": list(normalized_suppliers),
+        "embedding_provider": str(getattr(settings, "vector_embedding_provider", "hash") or "hash"),
+        "embedding_model": getattr(settings, "vector_embedding_model", None),
+        "elapsed_seconds": elapsed_seconds,
+    }
+    if backfill_logger is not None:
+        backfill_logger.info(
+            "product_vector_reindex_completed",
+            extra={"event": "product_vector_reindex_completed", **result},
+        )
+    return result
+
+
+def backfill_datasheet_metadata(
+    logger=None,
+    *,
+    audit_output_dir: str | Path | None = None,
+) -> dict:
     started_at = time.perf_counter()
     from src.ai.product_matcher import ProductMatcher
     from src.config import Settings
+    from src.db.models import DatasheetNormalizedSpec, DatasheetStructuredSpec, ProductVectorIndex
     from src.db.repository import DatasheetMetadataInsertData, TbmtHardwareRepository
     from src.db.session import build_engine, build_session_factory, init_db
+    from src.services.datasheet_metadata import infer_datasheet_metadata_enrichment
+    from src.services.datasheet_metadata_ollama import build_ollama_datasheet_metadata_classifier
+    from src.services.datasheet_normalized_specs import supports_normalized_specs
+    from src.services.datasheet_url_utils import normalize_datasheet_url, normalize_match_text
+    from sqlalchemy import select
 
     settings = Settings.from_env()
     backfill_logger = logger
@@ -1183,15 +1476,56 @@ def backfill_datasheet_metadata(logger=None) -> dict:
         supplier_site_search_enabled=False,
         logger=backfill_logger,
     )
+    ollama_classifier = build_ollama_datasheet_metadata_classifier(
+        settings=settings,
+        logger=backfill_logger,
+    )
 
     total_urls = 0
     with_raw_text = 0
     without_raw_text = 0
     metadata_written = 0
+    reclassified_urls = 0
+    vector_rows_synced = 0
+    structured_rows_synced = 0
+    normalized_rows_synced = 0
+    ollama_candidate_urls = 0
+    ollama_requests = 0
+    ollama_applied = 0
+    ollama_failures = 0
+    audit_record_count = 0
+    audit_jsonl_path: str | None = None
+    audit_csv_path: str | None = None
+    audit_write_error: str | None = None
+    audit_fieldnames = (
+        "datasheet_url",
+        "normalized_url",
+        "supplier",
+        "product_name",
+        "current_product_type",
+        "rule_product_type",
+        "ollama_candidate",
+        "ollama_allowed_product_types",
+        "ollama_product_type",
+        "ollama_confidence",
+        "ollama_reason",
+        "ollama_applied",
+        "decision_source",
+        "final_product_type",
+        "stored_product_type",
+        "reclassified",
+        "raw_text_excerpt",
+    )
+    audit_rows: list[dict[str, object]] = []
 
     with session_factory() as session:
         repository = TbmtHardwareRepository(session)
         seed_items = repository.list_datasheet_metadata_seed_items()
+        existing_metadata_by_url = {
+            normalize_datasheet_url(item.datasheet_url): item
+            for item in repository.list_datasheet_metadata_items()
+            if normalize_datasheet_url(item.datasheet_url)
+        }
         total_urls = len(seed_items)
         raw_text_map = repository.get_datasheet_raw_text_map(
             [item.datasheet_url for item in seed_items],
@@ -1209,41 +1543,1125 @@ def backfill_datasheet_metadata(logger=None) -> dict:
             )
 
         metadata_rows: list[DatasheetMetadataInsertData] = []
+        vector_rows_by_url: dict[str, list[ProductVectorIndex]] = {}
+        structured_rows_by_url: dict[str, list[DatasheetStructuredSpec]] = {}
+        normalized_rows_by_url: dict[str, list[DatasheetNormalizedSpec]] = {}
+        for row in session.execute(select(ProductVectorIndex)).scalars().all():
+            normalized = normalize_datasheet_url(getattr(row, "datasheet_url", None))
+            if normalized:
+                vector_rows_by_url.setdefault(normalized, []).append(row)
+        for row in session.execute(select(DatasheetStructuredSpec)).scalars().all():
+            normalized = normalize_datasheet_url(getattr(row, "datasheet_url", None))
+            if normalized:
+                structured_rows_by_url.setdefault(normalized, []).append(row)
+        for row in session.execute(select(DatasheetNormalizedSpec)).scalars().all():
+            normalized = normalize_datasheet_url(getattr(row, "datasheet_url", None))
+            if normalized:
+                normalized_rows_by_url.setdefault(normalized, []).append(row)
+
+        def _build_inference_text(raw_text: str) -> str:
+            lines = [line.strip() for line in str(raw_text or "").splitlines() if line.strip()]
+            if not lines:
+                return ""
+            return "\n".join(lines[:40])[:2400]
+
+        def _build_ollama_candidate_product_types(
+            *,
+            current_product_type: str | None,
+            rule_product_type: str | None,
+        ) -> tuple[str, ...]:
+            normalized_current = normalize_match_text(current_product_type)
+            normalized_rule = normalize_match_text(rule_product_type)
+            candidate_groups = {
+                "server": (
+                    "Server",
+                    "Computer accessory",
+                    "Electrical equipment",
+                    "Cable",
+                    "Monitor",
+                    "Camera",
+                    "Storage device",
+                    "Network switch",
+                    "Service",
+                ),
+                "monitor": (
+                    "Monitor",
+                    "Camera",
+                    "Camera accessory",
+                    "Computer accessory",
+                    "Computer",
+                    "Service",
+                ),
+                "camera": (
+                    "Camera",
+                    "Camera accessory",
+                    "Video recorder",
+                    "Monitor",
+                    "Storage device",
+                    "Computer accessory",
+                    "Cable",
+                ),
+                "storage device": (
+                    "Storage device",
+                    "Video recorder",
+                    "Server",
+                    "Network appliance",
+                    "Computer accessory",
+                ),
+                "network switch": (
+                    "Network switch",
+                    "Network appliance",
+                    "Service",
+                    "Computer accessory",
+                    "Media converter",
+                    "Cable",
+                ),
+                "service": (
+                    "Service",
+                    "Network switch",
+                    "Network appliance",
+                    "Computer accessory",
+                    "Monitor",
+                    "Camera",
+                    "Storage device",
+                ),
+            }
+            candidates: list[str] = []
+            for value in (rule_product_type, current_product_type):
+                cleaned = str(value or "").strip()
+                if cleaned and cleaned not in candidates:
+                    candidates.append(cleaned)
+            for group_key in (normalized_current, normalized_rule):
+                for value in candidate_groups.get(group_key, ()):
+                    if value not in candidates:
+                        candidates.append(value)
+            return tuple(candidates)
+
+        def _should_try_ollama_datasheet_reclassification(
+            *,
+            current_product_type: str | None,
+            rule_product_type: str | None,
+            product_name: str | None,
+            raw_text: str,
+        ) -> bool:
+            if ollama_classifier is None:
+                return False
+            normalized_current = normalize_match_text(current_product_type)
+            normalized_rule = normalize_match_text(rule_product_type)
+            compact_text = _build_inference_text(raw_text)
+            signal_text = normalize_match_text(" ".join(value for value in (product_name or "", compact_text) if value))
+            if not signal_text:
+                return False
+            if normalized_current in {"", "device", "hardware equipment"}:
+                return True
+            if normalized_rule and normalized_rule != normalized_current:
+                return True
+
+            conflict_terms_by_type: dict[str, tuple[str, ...]] = {
+                "server": (
+                    "usb hub",
+                    "usb-c hub",
+                    "usb c hub",
+                    "multiport adapter",
+                    "adapter",
+                    "port expander",
+                    "dock",
+                    "docking station",
+                    "port replicator",
+                    "travel adapter",
+                    "power strip",
+                    "socket strip",
+                    "camera",
+                    "image sensor",
+                    "monitor",
+                    "display",
+                    "headset",
+                ),
+                "monitor": (
+                    "camera",
+                    "image sensor",
+                    "lens",
+                    "progressive scan",
+                    "network camera",
+                    "surveillance camera",
+                    "video fusion camera",
+                ),
+                "camera": (
+                    "commercial display",
+                    "digital signage",
+                    "power strip",
+                    "travel adapter",
+                    "usb hub",
+                    "dock",
+                    "network video recorder",
+                    "video recorder",
+                    "nvr",
+                    "dvr",
+                    "xvr",
+                ),
+                "storage device": (
+                    "video recorder",
+                    "network video recorder",
+                    "ip camera inputs",
+                    "simultaneous playback",
+                    "nvr",
+                    "dvr",
+                    "xvr",
+                ),
+                "network switch": (
+                    "subscription",
+                    "software",
+                    "service",
+                    "router",
+                    "firewall",
+                ),
+            }
+            return any(
+                token in signal_text
+                for token in conflict_terms_by_type.get(normalized_current, ())
+            )
+
+        def _merge_rule_and_ollama_product_type(
+            *,
+            current_product_type: str | None,
+            rule_product_type: str | None,
+            llm_product_type: str | None,
+        ) -> str | None:
+            normalized_current = normalize_match_text(current_product_type)
+            normalized_rule = normalize_match_text(rule_product_type)
+            normalized_llm = normalize_match_text(llm_product_type)
+            if not normalized_llm:
+                return rule_product_type
+            if normalized_rule and normalized_llm == normalized_rule:
+                return rule_product_type
+            if normalized_rule and normalized_rule != normalized_current:
+                return rule_product_type
+            return llm_product_type or rule_product_type
+
+        def _refine_product_type_from_raw_text(
+            *,
+            current_product_type: str | None,
+            product_name: str | None,
+            raw_text: str,
+        ) -> str | None:
+            normalized_current = normalize_match_text(current_product_type)
+            compact_text = _build_inference_text(raw_text)
+            compact_lines = [line.strip() for line in compact_text.splitlines() if line.strip()]
+            normalized_compact_lines = [normalize_match_text(line) for line in compact_lines[:12]]
+            header_text = normalize_match_text(
+                " ".join(value for value in ((product_name or "").strip(), " ".join(compact_lines[:4])) if value)
+            )
+            signal_text = normalize_match_text(" ".join(value for value in (product_name or "", compact_text) if value))
+
+            if not signal_text:
+                return current_product_type
+
+            camera_accessory_tokens = (
+                "security camera accessory",
+                "surveillance camera accessory",
+                "camera accessory",
+                "camera junction box",
+                "junction box",
+                "pendant bracket",
+                "mount adapter",
+                "camera mount",
+                "mounting box",
+                "back box",
+                "ceiling mount",
+                "wall mount",
+            )
+            camera_accessory_signal = any(
+                token in header_text
+                for token in camera_accessory_tokens
+            )
+            camera_specific_signal = any(
+                token in header_text
+                for token in (
+                    "digital camera",
+                    "children's digital camera",
+                    "childrens digital camera",
+                    "ip camera",
+                    "network camera",
+                    "security camera",
+                    "surveillance camera",
+                    "dome camera",
+                    "bullet camera",
+                    "turret camera",
+                    "ptz camera",
+                    "license plate camera",
+                    "panoramic camera",
+                    "fisheye camera",
+                    "multidirectional camera",
+                    "thermal camera",
+                    "box camera",
+                )
+            )
+            camera_input_signal = any(
+                token in signal_text
+                for token in (
+                    "ip camera input",
+                    "ip camera inputs",
+                    "network camera input",
+                    "network camera inputs",
+                )
+            )
+            camera_spec_signal = any(
+                token in signal_text
+                for token in (
+                    "built-in camera",
+                    "built in camera",
+                    "front camera resolution",
+                    "rear camera resolution",
+                    "camera resolution",
+                    "image sensor",
+                    "minimum illumination",
+                    "day/night",
+                    "forensic wdr",
+                    "lightfinder",
+                    "varifocal",
+                    "focal length",
+                    "lens",
+                )
+            )
+            camera_section_signal = "camera" in normalized_compact_lines and camera_spec_signal
+            camera_device_signal = (
+                (camera_specific_signal and not camera_input_signal)
+                or ("camera" in header_text and camera_spec_signal)
+                or camera_section_signal
+            )
+            application_brochure_signal = "best-fit applications" in header_text or "best fit applications" in header_text
+            recorder_model_signal = bool(re.search(r"\b(?:nvr|dvr|xvr)[a-z0-9-]{0,}\b", header_text))
+            recorder_header_phrase_signal = any(
+                token in header_text
+                for token in (
+                    "network video recorder",
+                    "digital video recorder",
+                    "video recorder",
+                    "ip video input",
+                )
+            )
+            strong_video_recorder_signal = recorder_model_signal or (
+                recorder_header_phrase_signal and not application_brochure_signal
+            )
+            recorder_capability_signal = any(
+                token in signal_text
+                for token in (
+                    "simultaneous playback",
+                    "incoming bandwidth",
+                    "recording bandwidth",
+                    "outgoing bandwidth",
+                    "video input channels",
+                    "ip camera inputs",
+                    "supports ip cameras",
+                    "ai by recorder",
+                    "playback of up to",
+                    "supports hdcvi",
+                )
+            )
+            video_recorder_signal = strong_video_recorder_signal or any(
+                token in signal_text
+                for token in (
+                    "network video recorder",
+                    "digital video recorder",
+                    "video recorder",
+                    "ip video input",
+                    "nvr",
+                    "dvr",
+                    "xvr",
+                )
+            )
+            surveillance_kit_signal = any(
+                token in signal_text
+                for token in (
+                    "video surveillance kit",
+                    "surveillance kit",
+                )
+            )
+            strong_storage_drive_signal = any(
+                token in header_text
+                for token in (
+                    "internal hard drive",
+                    "hard drive",
+                    "hdd",
+                    "ssd",
+                    "storage drive",
+                    "enterprise hard drives",
+                    "surveillance drive",
+                    "skyhawk",
+                    "exos",
+                    "ironwolf",
+                    "wd purple",
+                    "ultrastar",
+                    "serial ata",
+                    "nvme",
+                )
+            )
+            storage_appliance_signal = any(
+                token in signal_text
+                for token in (
+                    "network attached storage",
+                    "media player",
+                    "network folder",
+                    "free disk space",
+                    "dlna",
+                )
+            ) or bool(re.search(r"\bnas\b", header_text))
+            storage_drive_signal = any(
+                token in signal_text
+                for token in (
+                    "hard drive",
+                    "hdd",
+                    "ssd",
+                    "storage drive",
+                    "storage array",
+                    "diskstation",
+                    "rackstation",
+                    "enterprise hard drives",
+                    "surveillance drive",
+                    "skyhawk",
+                    "ultrastar",
+                    "wd purple",
+                    "network attached storage",
+                    "media player",
+                    "network folder",
+                    "free disk space",
+                    "dlna",
+                )
+            ) or bool(re.search(r"\bnas\b", header_text))
+            network_card_signal = any(
+                token in header_text
+                for token in (
+                    "network card",
+                    "network adapter",
+                    "ethernet adapter",
+                    "nic",
+                    "pcie x8",
+                    "pcie x4",
+                    "pcie x16",
+                )
+            )
+            cable_signal = any(
+                token in header_text
+                for token in (
+                    "networking cable",
+                    "powercord",
+                    "power cord",
+                    "power cable",
+                    "patch cable",
+                    "ethernet cable",
+                    "network cable",
+                    "ac power cable",
+                    "computer power cord",
+                    "monitor power cable",
+                    "iec c13",
+                    "iec c14",
+                    "nema 5-15p",
+                    "cat6",
+                    "cat6a",
+                    "cat7",
+                    "s/ftp",
+                    "s-stp",
+                    "rj45",
+                    "hdmi",
+                    "displayport",
+                    "usb cable",
+                    "fibre optic connector",
+                    "fiber optic connector",
+                    "pendant cord",
+                )
+            ) and not network_card_signal
+            webcam_signal = "webcam" in header_text
+            camera_power_accessory_signal = any(
+                token in header_text
+                for token in (
+                    "camera/camcorder battery",
+                    "camera battery",
+                    "camcorder battery",
+                    "battery grip",
+                    "camera flash",
+                    "camcorder flash",
+                )
+            )
+            camera_integration_accessory_signal = any(
+                token in header_text
+                for token in (
+                    "reader with keypad",
+                    "relay module",
+                    "relay expansion module",
+                    "i/o relay",
+                    "io relay",
+                    "network audio amplifier",
+                    "audio amplifier",
+                    "microphone",
+                    "power adapter",
+                    "adapter/inverter",
+                )
+            )
+            security_sensor_signal = any(
+                token in signal_text
+                for token in (
+                    "detection method",
+                    "detection range",
+                    "transmission frequency",
+                    "transmission range free space",
+                    "enrolling method",
+                    "anti-rf interference",
+                    "anti rf interference",
+                    "anti-electromagnetic interference",
+                    "anti electromagnetic interference",
+                    "alarm output",
+                    "pir detector",
+                    "wireless detector",
+                )
+            )
+            computer_component_signal = any(
+                token in header_text
+                for token in (
+                    "power supply unit",
+                    "redundant power supply",
+                    "power supply",
+                    "psu",
+                    "motherboard",
+                    "mainboard",
+                    "micro atx",
+                    "micro-atx",
+                    "mini-itx",
+                    "atx motherboard",
+                    "lga 1700",
+                    "socket am5",
+                    "socket am4",
+                )
+            )
+            computer_accessory_signal = any(
+                token in header_text
+                for token in (
+                    "usb hub",
+                    "usb-c hub",
+                    "usb c hub",
+                    "docking station",
+                    "usb-c dock",
+                    "usb c dock",
+                    "thunderbolt dock",
+                    "port replicator",
+                )
+            )
+            electrical_equipment_signal = any(
+                token in header_text
+                for token in (
+                    "travel adapter",
+                    "universal travel adapter",
+                    "power strip",
+                    "socket strip",
+                    "extension lead",
+                    "extension cord",
+                )
+            )
+            monitor_signal = bool(re.search(r"\bmonitor\b", header_text)) or any(
+                token in signal_text
+                for token in (
+                    "computer monitor",
+                    "commercial display",
+                    "digital signage",
+                    "interactive display",
+                    "signage display",
+                    "display diagonal",
+                    "professional display",
+                )
+            )
+            video_intercom_signal = any(
+                token in signal_text
+                for token in (
+                    "video intercom",
+                    "door station",
+                    "villa door station",
+                    "door phone",
+                    "indoor monitor",
+                    "indoor monitor display",
+                    "access control",
+                )
+            )
+            network_switch_signal = any(
+                token in signal_text
+                for token in (
+                    "network switch",
+                    "ethernet switch",
+                    "switches datasheet",
+                    "wired assurance",
+                    "virtual chassis",
+                    "layer 2",
+                    "layer 3",
+                    "poe++",
+                )
+            )
+            network_appliance_signal = any(
+                token in signal_text
+                for token in (
+                    "console server",
+                    "serial console",
+                    "out-of-band management",
+                )
+            )
+            wireless_access_point_signal = any(
+                token in header_text
+                for token in (
+                    "access point",
+                    "wireless access point",
+                    "wifi access point",
+                    "wi-fi access point",
+                )
+            )
+            router_signal = any(
+                token in header_text
+                for token in (
+                    "wireless router",
+                    "vpn router",
+                    "router",
+                    "routers datasheet",
+                    "line of routers",
+                    "metro routers",
+                    "routing platform",
+                    "routing engine",
+                )
+            )
+            firewall_signal = any(
+                token in header_text
+                for token in (
+                    "firewall",
+                    "threat prevention",
+                    "security gateway",
+                    "security appliance",
+                    "utm appliance",
+                )
+            )
+            media_converter_signal = any(
+                token in signal_text
+                for token in (
+                    "media converter",
+                    "network transceiver module",
+                    "transceiver module",
+                    "transceiver",
+                    "sfp",
+                    "sfp+",
+                    "qsfp",
+                    "qsfp+",
+                    "gbic",
+                )
+            ) and not network_switch_signal
+            service_header_signal = any(
+                token in header_text
+                for token in (
+                    "ai data center",
+                    "campus and branch",
+                    "contrail service",
+                    "service overview",
+                    "care services",
+                    "care service",
+                    "deployment service",
+                    "premium onboarding",
+                    "onboarding service",
+                    "new customer onboarding",
+                    "training credits",
+                    "training",
+                    "resident consultant",
+                    "network services",
+                    "resident engineer service",
+                    "active assurance",
+                    "cloud enablement",
+                    "service management",
+                    "healthbot",
+                    "paragon",
+                    "sky enterprise",
+                    "application aware",
+                    "subscriber aware",
+                    "vpn site secure",
+                    "containerized routing",
+                    "routing protocol daemon",
+                    "mist ",
+                    "software",
+                )
+            )
+            service_override_signal = any(
+                token in signal_text
+                for token in (
+                    "application aware",
+                    "subscriber aware",
+                    "vpn site secure",
+                    "network services",
+                    "sky enterprise",
+                    "containerized routing",
+                    "routing protocol daemon",
+                )
+            )
+            service_software_signal = (
+                service_header_signal
+                or service_override_signal
+                or (
+                    any(
+                        token in signal_text
+                        for token in (
+                            "contrail service",
+                            "service orchestration",
+                            "orchestration",
+                            "healthbot",
+                            "software advantage",
+                            "care software",
+                            "active assurance",
+                            "junos space",
+                            "authorization service",
+                            "assessment",
+                            "return material",
+                            "software",
+                            "subscription",
+                        )
+                    )
+                    and not network_switch_signal
+                )
+            )
+            computer_signal = any(
+                token in signal_text
+                for token in (
+                    "desktop pc",
+                    "all-in-one pc",
+                    "all in one pc",
+                    "thin client",
+                    "mini pc",
+                    "workstation",
+                    "intel core",
+                    "windows 11",
+                    "windows 10",
+                    "ryzen",
+                )
+            )
+            server_false_signal = any(
+                token in signal_text
+                for token in (
+                    "console server",
+                    "power supply unit",
+                    "20+4 pin atx",
+                    "atx power supply",
+                    "power cord",
+                    "power cable",
+                    "motherboard",
+                    "mainboard",
+                    "micro atx",
+                    "micro-atx",
+                    "mini-itx",
+                )
+            )
+            server_signal = any(
+                token in signal_text
+                for token in (
+                    "rack server",
+                    "tower server",
+                    "blade server",
+                    "poweredge",
+                    "proliant",
+                    "thinksystem",
+                    "xeon",
+                    "ecc memory",
+                )
+            )
+
+            if normalized_current in {"", "device", "hardware equipment"}:
+                if video_intercom_signal:
+                    return "Monitor"
+                if camera_accessory_signal:
+                    return "Camera accessory"
+                if camera_device_signal:
+                    return "Camera"
+                if cable_signal:
+                    return "Cable"
+                if application_brochure_signal and storage_drive_signal:
+                    return "Storage device"
+                if strong_video_recorder_signal and not strong_storage_drive_signal:
+                    return "Video recorder"
+                if strong_storage_drive_signal:
+                    return "Storage device"
+                if electrical_equipment_signal:
+                    return "Electrical equipment"
+                if monitor_signal:
+                    return "Monitor"
+                if network_switch_signal or network_appliance_signal:
+                    return "Network switch"
+                if storage_drive_signal:
+                    return "Storage device"
+                if computer_accessory_signal or computer_component_signal:
+                    return "Computer accessory"
+                if computer_signal:
+                    return "Computer"
+                if server_signal and not server_false_signal:
+                    return "Server"
+                return current_product_type
+
+            if normalized_current == "storage device":
+                if camera_accessory_signal:
+                    return "Camera accessory"
+                if camera_device_signal:
+                    return "Camera"
+                if application_brochure_signal and (storage_drive_signal or storage_appliance_signal):
+                    return current_product_type
+                if strong_storage_drive_signal or storage_drive_signal or storage_appliance_signal:
+                    return current_product_type
+                if strong_video_recorder_signal and not strong_storage_drive_signal:
+                    return "Video recorder"
+                return current_product_type
+            if normalized_current == "video recorder":
+                if application_brochure_signal and storage_drive_signal:
+                    return "Storage device"
+                if strong_storage_drive_signal and not strong_video_recorder_signal:
+                    return "Storage device"
+                return current_product_type
+            if normalized_current == "monitor":
+                if video_intercom_signal:
+                    return current_product_type
+                if camera_accessory_signal:
+                    return "Camera accessory"
+                if camera_device_signal:
+                    return "Camera"
+                return current_product_type
+            if normalized_current == "camera":
+                if camera_accessory_signal and not camera_device_signal:
+                    return "Camera accessory"
+                if cable_signal:
+                    return "Cable"
+                if application_brochure_signal and (storage_drive_signal or storage_appliance_signal):
+                    return "Storage device"
+                if strong_storage_drive_signal or storage_drive_signal or storage_appliance_signal:
+                    return "Storage device"
+                if monitor_signal and not camera_device_signal:
+                    return "Monitor"
+                if webcam_signal:
+                    return "Computer accessory"
+                if camera_power_accessory_signal:
+                    return "Camera accessory"
+                if camera_integration_accessory_signal:
+                    return "Camera accessory"
+                if security_sensor_signal and not camera_device_signal:
+                    return "Camera accessory"
+                if network_switch_signal or network_appliance_signal:
+                    return "Network switch"
+                if computer_component_signal:
+                    return "Computer accessory"
+                if computer_signal:
+                    return "Computer"
+                if (
+                    not surveillance_kit_signal
+                    and not camera_device_signal
+                    and (
+                        recorder_header_phrase_signal
+                        or (recorder_model_signal and recorder_capability_signal)
+                    )
+                ):
+                    return "Video recorder"
+                return current_product_type
+            if normalized_current == "camera accessory":
+                if (
+                    camera_accessory_signal
+                    or camera_power_accessory_signal
+                    or camera_integration_accessory_signal
+                ):
+                    return current_product_type
+                if camera_device_signal and not camera_accessory_signal:
+                    return "Camera"
+                return current_product_type
+            if normalized_current == "server":
+                if server_false_signal or not server_signal:
+                    if service_header_signal or service_software_signal:
+                        return "Service"
+                    if cable_signal:
+                        return "Cable"
+                    if electrical_equipment_signal:
+                        return "Electrical equipment"
+                    if computer_accessory_signal or computer_component_signal:
+                        return "Computer accessory"
+                    if monitor_signal:
+                        return "Monitor"
+                    if media_converter_signal:
+                        return "Media converter"
+                    if router_signal or firewall_signal or wireless_access_point_signal:
+                        return "Network appliance"
+                    if network_switch_signal or network_appliance_signal:
+                        return "Network switch"
+                    if camera_accessory_signal:
+                        return "Camera accessory"
+                    if camera_device_signal:
+                        return "Camera"
+                    if strong_video_recorder_signal and not strong_storage_drive_signal:
+                        return "Video recorder"
+                    if application_brochure_signal and storage_drive_signal:
+                        return "Storage device"
+                    if storage_drive_signal:
+                        return "Storage device"
+                    if computer_signal:
+                        return "Computer"
+                return current_product_type
+            if normalized_current == "network switch":
+                if cable_signal:
+                    return "Cable"
+                if network_card_signal or computer_component_signal:
+                    return "Computer accessory"
+                if service_header_signal or service_software_signal:
+                    return "Service"
+                if router_signal or firewall_signal:
+                    return "Network appliance"
+                return current_product_type
+            if normalized_current == "service":
+                if service_header_signal or service_software_signal:
+                    return current_product_type
+                if cable_signal:
+                    return "Cable"
+                if router_signal or firewall_signal:
+                    return "Network appliance"
+                if network_switch_signal:
+                    return "Network switch"
+                if media_converter_signal:
+                    return "Media converter"
+                if camera_accessory_signal:
+                    return "Camera accessory"
+                if camera_device_signal:
+                    return "Camera"
+                if monitor_signal:
+                    return "Monitor"
+                if network_card_signal or computer_component_signal:
+                    return "Computer accessory"
+                if computer_signal:
+                    return "Computer"
+                if storage_drive_signal:
+                    return "Storage device"
+                if strong_video_recorder_signal:
+                    return "Video recorder"
+                return current_product_type
+            if normalized_current == "network appliance":
+                if router_signal or firewall_signal:
+                    return current_product_type
+                if service_header_signal or service_software_signal:
+                    return "Service"
+                if network_switch_signal:
+                    return "Network switch"
+                if cable_signal:
+                    return "Cable"
+                if media_converter_signal:
+                    return "Media converter"
+                if network_card_signal or computer_component_signal:
+                    return "Computer accessory"
+                return current_product_type
+            if normalized_current == "cable":
+                if cable_signal:
+                    return current_product_type
+                if media_converter_signal:
+                    return "Media converter"
+                if network_switch_signal:
+                    return "Network switch"
+                if camera_accessory_signal:
+                    return "Camera accessory"
+                if camera_device_signal:
+                    return "Camera"
+                if monitor_signal:
+                    return "Monitor"
+                if network_card_signal or computer_component_signal:
+                    return "Computer accessory"
+                if computer_signal:
+                    return "Computer"
+                return current_product_type
+            return current_product_type
+
         for item in seed_items:
             normalized_url = repository._normalize_datasheet_url(item.datasheet_url)
+            existing_item = existing_metadata_by_url.get(normalized_url)
+            current_product_type = (
+                str(item.product_type or "").strip()
+                or str(getattr(existing_item, "product_type", "") or "").strip()
+                or None
+            )
+            current_supplier = (
+                str(getattr(existing_item, "supplier", "") or "").strip()
+                or str(item.supplier or "").strip()
+                or None
+            )
+            current_product_name = (
+                str(getattr(existing_item, "product_name", "") or "").strip()
+                or str(item.product_name or "").strip()
+                or None
+            )
+            current_model_hint = (
+                str(getattr(existing_item, "model_hint", "") or "").strip()
+                or str(item.model_hint or "").strip()
+                or None
+            )
             raw_text = raw_text_map.get(normalized_url, "")
             if raw_text:
                 with_raw_text += 1
+                rule_product_type = _refine_product_type_from_raw_text(
+                    current_product_type=current_product_type,
+                    product_name=current_product_name,
+                    raw_text=raw_text,
+                )
+                effective_product_type = rule_product_type
+                ollama_candidate = _should_try_ollama_datasheet_reclassification(
+                    current_product_type=current_product_type,
+                    rule_product_type=rule_product_type,
+                    product_name=current_product_name,
+                    raw_text=raw_text,
+                )
+                allowed_product_types: tuple[str, ...] = ()
+                llm_result = None
+                ollama_applied_this_item = False
+                if ollama_candidate:
+                    ollama_candidate_urls += 1
+                    allowed_product_types = _build_ollama_candidate_product_types(
+                        current_product_type=current_product_type,
+                        rule_product_type=rule_product_type,
+                    )
+                    try:
+                        ollama_requests += 1
+                        llm_result = ollama_classifier.classify(
+                            current_product_type=current_product_type,
+                            rule_product_type=rule_product_type,
+                            product_name=current_product_name,
+                            supplier=current_supplier,
+                            raw_text=raw_text,
+                            allowed_product_types=allowed_product_types,
+                        ) if ollama_classifier is not None else None
+                    except Exception as exc:
+                        ollama_failures += 1
+                        if backfill_logger is not None:
+                            backfill_logger.warning(
+                                "datasheet_metadata_ollama_classification_failed",
+                                extra={
+                                    "event": "datasheet_metadata_ollama_classification_failed",
+                                    "datasheet_url": item.datasheet_url,
+                                    "product_name": current_product_name,
+                                    "current_product_type": current_product_type,
+                                    "rule_product_type": rule_product_type,
+                                    "error": str(exc),
+                                },
+                            )
+                        llm_result = None
+                    merged_product_type = _merge_rule_and_ollama_product_type(
+                        current_product_type=current_product_type,
+                        rule_product_type=rule_product_type,
+                        llm_product_type=(llm_result.product_type if llm_result is not None else None),
+                    )
+                    if normalize_match_text(merged_product_type) != normalize_match_text(rule_product_type):
+                        ollama_applied += 1
+                        ollama_applied_this_item = True
+                    effective_product_type = merged_product_type
                 profile = product_matcher.build_product_profile(
-                    product_type=item.product_type or "Device",
-                    matched_product_name=item.product_name,
+                    product_type=effective_product_type or current_product_type or "Device",
+                    matched_product_name=current_product_name,
                     datasheet_url=item.datasheet_url,
                     datasheet_text=raw_text,
-                    supplier_hints=(item.supplier,) if item.supplier else None,
+                    supplier_hints=(current_supplier,) if current_supplier else None,
                 )
+                stored_product_type = effective_product_type or profile.product_type or current_product_type
+                stored_supplier = profile.supplier or current_supplier
+                stored_product_name = profile.product_name or current_product_name
+                stored_model_hint = profile.model_hint or current_model_hint
+                metadata_enrichment = infer_datasheet_metadata_enrichment(
+                    product_type=stored_product_type,
+                    product_name=stored_product_name,
+                    datasheet_content=raw_text,
+                )
+                reclassified_this_item = bool(
+                    stored_product_type
+                    and str(stored_product_type or "").strip().lower()
+                    != str(current_product_type or "").strip().lower()
+                )
+                if reclassified_this_item:
+                    reclassified_urls += 1
                 metadata_rows.append(
                     DatasheetMetadataInsertData(
                         datasheet_url=item.datasheet_url,
-                        product_type=profile.product_type or item.product_type,
-                        supplier=profile.supplier or item.supplier,
-                        product_name=profile.product_name or item.product_name,
-                        model_hint=profile.model_hint or item.model_hint,
+                        product_type=stored_product_type,
+                        product_subtype=metadata_enrichment.product_subtype,
+                        supplier=stored_supplier,
+                        product_name=stored_product_name,
+                        model_hint=stored_model_hint,
+                        capabilities=metadata_enrichment.capabilities,
+                        secondary_product_types=metadata_enrichment.secondary_product_types,
                         source_kind="backfill_raw_text",
                         content_hash=hashlib.sha256(raw_text.encode("utf-8")).hexdigest(),
                     )
                 )
+                if audit_output_dir is not None and (
+                    ollama_candidate
+                    or normalize_match_text(rule_product_type) != normalize_match_text(current_product_type)
+                    or normalize_match_text(stored_product_type) != normalize_match_text(current_product_type)
+                ):
+                    decision_source = "existing"
+                    if normalize_match_text(rule_product_type) != normalize_match_text(current_product_type):
+                        decision_source = "rule"
+                    if ollama_applied_this_item:
+                        decision_source = "ollama"
+                    audit_rows.append(
+                        {
+                            "datasheet_url": item.datasheet_url,
+                            "normalized_url": normalized_url,
+                            "supplier": current_supplier,
+                            "product_name": current_product_name,
+                            "current_product_type": current_product_type,
+                            "rule_product_type": rule_product_type,
+                            "ollama_candidate": ollama_candidate,
+                            "ollama_allowed_product_types": list(allowed_product_types),
+                            "ollama_product_type": (
+                                llm_result.product_type
+                                if llm_result is not None
+                                else None
+                            ),
+                            "ollama_confidence": (
+                                round(float(llm_result.confidence), 4)
+                                if llm_result is not None
+                                else None
+                            ),
+                            "ollama_reason": (
+                                llm_result.reason
+                                if llm_result is not None
+                                else None
+                            ),
+                            "ollama_applied": ollama_applied_this_item,
+                            "decision_source": decision_source,
+                            "final_product_type": effective_product_type,
+                            "stored_product_type": stored_product_type,
+                            "reclassified": reclassified_this_item,
+                            "raw_text_excerpt": _build_inference_text(raw_text)[:1200],
+                        }
+                    )
                 continue
 
             without_raw_text += 1
+            fallback_enrichment = infer_datasheet_metadata_enrichment(
+                product_type=current_product_type,
+                product_name=current_product_name,
+                datasheet_content="",
+            )
             metadata_rows.append(
                 DatasheetMetadataInsertData(
                     datasheet_url=item.datasheet_url,
-                    product_type=item.product_type,
-                    supplier=item.supplier,
-                    product_name=item.product_name,
-                    model_hint=item.model_hint,
-                    source_kind=item.source_kind or "vector_index",
-                    content_hash=item.content_hash,
+                    product_type=current_product_type,
+                    product_subtype=(
+                        getattr(existing_item, "product_subtype", None)
+                        or fallback_enrichment.product_subtype
+                    ),
+                    supplier=current_supplier,
+                    product_name=current_product_name,
+                    model_hint=current_model_hint,
+                    capabilities=(
+                        getattr(existing_item, "capabilities", ())
+                        or fallback_enrichment.capabilities
+                    ),
+                    secondary_product_types=(
+                        getattr(existing_item, "secondary_product_types", ())
+                        or fallback_enrichment.secondary_product_types
+                    ),
+                    source_kind=(
+                        str(getattr(existing_item, "source_kind", "") or "").strip()
+                        or item.source_kind
+                        or "vector_index"
+                    ),
+                    content_hash=(
+                        str(getattr(existing_item, "content_hash", "") or "").strip()
+                        or item.content_hash
+                    ),
                 )
             )
 
@@ -1251,6 +2669,75 @@ def backfill_datasheet_metadata(logger=None) -> dict:
             session.rollback()
             with session.begin():
                 metadata_written = repository.upsert_datasheet_metadata(metadata_rows, commit=False)
+                metadata_by_url = {
+                    normalize_datasheet_url(item.datasheet_url): item
+                    for item in metadata_rows
+                    if normalize_datasheet_url(item.datasheet_url)
+                }
+                for normalized_url, item in metadata_by_url.items():
+                    supports_item_normalized_specs = supports_normalized_specs(item.product_type)
+                    for row in structured_rows_by_url.get(normalized_url, []):
+                        if row.product_type != item.product_type:
+                            row.product_type = item.product_type
+                            structured_rows_synced += 1
+                    for row in normalized_rows_by_url.get(normalized_url, []):
+                        if not supports_item_normalized_specs:
+                            session.delete(row)
+                            continue
+                        if row.product_type != item.product_type:
+                            row.product_type = item.product_type
+                            normalized_rows_synced += 1
+                    for row in vector_rows_by_url.get(normalized_url, []):
+                        row_changed = False
+                        if item.product_type and row.product_type != item.product_type:
+                            row.product_type = item.product_type
+                            row_changed = True
+                        if item.supplier and row.supplier != item.supplier:
+                            row.supplier = item.supplier
+                            row_changed = True
+                        if item.product_name and row.product_name != item.product_name:
+                            row.product_name = item.product_name
+                            row_changed = True
+                        if row_changed:
+                            vector_rows_synced += 1
+
+    if audit_output_dir is not None:
+        audit_record_count = len(audit_rows)
+        audit_dir = Path(audit_output_dir)
+        timestamp_suffix = f"{time.strftime('%Y%m%d-%H%M%S')}-{os.getpid()}"
+        jsonl_file = audit_dir / f"datasheet_metadata_backfill_audit-{timestamp_suffix}.jsonl"
+        csv_file = audit_dir / f"datasheet_metadata_backfill_audit-{timestamp_suffix}.csv"
+        try:
+            _write_jsonl_records(jsonl_file, audit_rows)
+            _write_csv_records(
+                csv_file,
+                fieldnames=audit_fieldnames,
+                rows=audit_rows,
+            )
+            audit_jsonl_path = str(jsonl_file.resolve())
+            audit_csv_path = str(csv_file.resolve())
+            if backfill_logger is not None:
+                backfill_logger.info(
+                    "datasheet_metadata_backfill_audit_written",
+                    extra={
+                        "event": "datasheet_metadata_backfill_audit_written",
+                        "audit_record_count": audit_record_count,
+                        "audit_jsonl_path": audit_jsonl_path,
+                        "audit_csv_path": audit_csv_path,
+                    },
+                )
+        except OSError as exc:
+            audit_write_error = str(exc)
+            if backfill_logger is not None:
+                backfill_logger.warning(
+                    "datasheet_metadata_backfill_audit_write_failed",
+                    extra={
+                        "event": "datasheet_metadata_backfill_audit_write_failed",
+                        "audit_record_count": audit_record_count,
+                        "audit_output_dir": str(audit_dir),
+                        "error": audit_write_error,
+                    },
+                )
 
     elapsed_seconds = round(time.perf_counter() - started_at, 2)
     result = {
@@ -1258,6 +2745,18 @@ def backfill_datasheet_metadata(logger=None) -> dict:
         "urls_with_raw_text": with_raw_text,
         "urls_without_raw_text": without_raw_text,
         "metadata_written": metadata_written,
+        "reclassified_urls": reclassified_urls,
+        "vector_rows_synced": vector_rows_synced,
+        "structured_rows_synced": structured_rows_synced,
+        "normalized_rows_synced": normalized_rows_synced,
+        "ollama_candidate_urls": ollama_candidate_urls,
+        "ollama_requests": ollama_requests,
+        "ollama_applied": ollama_applied,
+        "ollama_failures": ollama_failures,
+        "audit_record_count": audit_record_count,
+        "audit_jsonl_path": audit_jsonl_path,
+        "audit_csv_path": audit_csv_path,
+        "audit_write_error": audit_write_error,
         "elapsed_seconds": elapsed_seconds,
     }
     if backfill_logger is not None:
@@ -1274,9 +2773,12 @@ def backfill_datasheet_structured_specs(logger=None) -> dict:
     from src.config import Settings
     from src.db.repository import DatasheetStructuredSpecInsertData, TbmtHardwareRepository
     from src.db.session import build_engine, build_session_factory, init_db
+    from src.services.datasheet_structured_specs_ollama import (
+        build_ollama_datasheet_structured_specs_extractor,
+        extract_structured_datasheet_specs_with_fallback,
+    )
     from src.services.datasheet_structured_specs import (
         build_structured_specs_content_hash,
-        extract_structured_datasheet_specs,
         serialize_structured_datasheet_specs,
     )
 
@@ -1290,9 +2792,22 @@ def backfill_datasheet_structured_specs(logger=None) -> dict:
     processed_urls = 0
     skipped_missing_raw_text = 0
     skipped_unchanged = 0
+    ollama_candidate_urls = 0
+    ollama_requests = 0
+    ollama_applied = 0
+    ollama_failures = 0
     structured_written = 0
     empty_specs = 0
     progress_log_interval = 25
+    ollama_extractor = build_ollama_datasheet_structured_specs_extractor(
+        settings=settings,
+        logger=backfill_logger,
+    )
+    extraction_profile = (
+        ollama_extractor.content_hash_profile
+        if ollama_extractor is not None
+        else "rule"
+    )
 
     with session_factory() as session:
         repository = TbmtHardwareRepository(session)
@@ -1329,13 +2844,38 @@ def backfill_datasheet_structured_specs(logger=None) -> dict:
                     skipped_missing_raw_text += 1
                     continue
 
-                content_hash = build_structured_specs_content_hash(raw_text)
+                content_hash = build_structured_specs_content_hash(
+                    raw_text,
+                    extraction_profile=extraction_profile,
+                )
                 if existing_hashes.get(normalized_url) == content_hash:
                     skipped_unchanged += 1
                     processed_urls += 1
                     continue
 
-                specs = extract_structured_datasheet_specs(raw_text)
+                outcome = extract_structured_datasheet_specs_with_fallback(
+                    raw_text,
+                    ollama_extractor=ollama_extractor,
+                )
+                if outcome.ollama_attempted:
+                    ollama_candidate_urls += 1
+                    ollama_requests += 1
+                if outcome.ollama_applied:
+                    ollama_applied += 1
+                if outcome.ollama_error:
+                    ollama_failures += 1
+                    if backfill_logger is not None:
+                        backfill_logger.warning(
+                            "datasheet_structured_specs_ollama_extraction_failed",
+                            extra={
+                                "event": "datasheet_structured_specs_ollama_extraction_failed",
+                                "datasheet_url": item.datasheet_url,
+                                "product_name": getattr(item, "product_name", None),
+                                "product_type": item.product_type,
+                                "error": outcome.ollama_error,
+                            },
+                        )
+                specs = list(outcome.entries)
                 processed_urls += 1
                 if not specs:
                     empty_specs += 1
@@ -1372,6 +2912,10 @@ def backfill_datasheet_structured_specs(logger=None) -> dict:
                             "progress_pct": progress_pct,
                             "skipped_missing_raw_text": skipped_missing_raw_text,
                             "skipped_unchanged": skipped_unchanged,
+                            "ollama_candidate_urls": ollama_candidate_urls,
+                            "ollama_requests": ollama_requests,
+                            "ollama_applied": ollama_applied,
+                            "ollama_failures": ollama_failures,
                             "empty_specs": empty_specs,
                             "structured_written": structured_written,
                             "urls_per_second": rate,
@@ -1388,6 +2932,10 @@ def backfill_datasheet_structured_specs(logger=None) -> dict:
         "processed_urls": processed_urls,
         "skipped_missing_raw_text": skipped_missing_raw_text,
         "skipped_unchanged": skipped_unchanged,
+        "ollama_candidate_urls": ollama_candidate_urls,
+        "ollama_requests": ollama_requests,
+        "ollama_applied": ollama_applied,
+        "ollama_failures": ollama_failures,
         "empty_specs": empty_specs,
         "structured_written": structured_written,
         "elapsed_seconds": elapsed_seconds,
@@ -1404,14 +2952,17 @@ def backfill_datasheet_structured_specs(logger=None) -> dict:
 def backfill_datasheet_normalized_specs(logger=None) -> dict:
     started_at = time.perf_counter()
     from src.config import Settings
+    from src.db.models import DatasheetNormalizedSpec
     from src.db.repository import DatasheetNormalizedSpecInsertData, TbmtHardwareRepository
     from src.db.session import build_engine, build_session_factory, init_db
     from src.services.datasheet_normalized_specs import (
+        blocks_normalized_specs,
         build_normalized_specs_content_hash,
         extract_normalized_structured_specs,
         serialize_normalized_datasheet_specs,
         supports_normalized_specs,
     )
+    from sqlalchemy import select
 
     settings = Settings.from_env()
     backfill_logger = logger
@@ -1425,8 +2976,10 @@ def backfill_datasheet_normalized_specs(logger=None) -> dict:
     skipped_missing_schema = 0
     skipped_missing_structured = 0
     skipped_unchanged = 0
+    skipped_composite_subtype = 0
     normalized_written = 0
     empty_normalized = 0
+    stale_deleted = 0
     progress_log_interval = 500
     last_logged_processed = 0
     last_logged_elapsed = 0.0
@@ -1460,9 +3013,17 @@ def backfill_datasheet_normalized_specs(logger=None) -> dict:
                 normalized_url = repository._normalize_datasheet_url(item.datasheet_url)
                 if not normalized_url:
                     continue
+                product_subtype = getattr(item, "product_subtype", None)
 
                 if not supports_normalized_specs(item.product_type):
                     skipped_missing_schema += 1
+                    existing_row = session.execute(
+                        select(DatasheetNormalizedSpec).where(DatasheetNormalizedSpec.normalized_url == normalized_url)
+                    ).scalar_one_or_none()
+                    if existing_row is not None:
+                        session.delete(existing_row)
+                        stale_deleted += 1
+                        existing_hashes.pop(normalized_url, None)
                     continue
                 candidate_urls += 1
 
@@ -1473,6 +3034,7 @@ def backfill_datasheet_normalized_specs(logger=None) -> dict:
 
                 content_hash = build_normalized_specs_content_hash(
                     product_type=item.product_type,
+                    product_subtype=product_subtype,
                     structured_specs=structured_specs,
                 )
                 if existing_hashes.get(normalized_url) == content_hash:
@@ -1480,13 +3042,36 @@ def backfill_datasheet_normalized_specs(logger=None) -> dict:
                     processed_urls += 1
                     continue
 
+                if blocks_normalized_specs(
+                    product_type=item.product_type,
+                    product_subtype=product_subtype,
+                ):
+                    skipped_composite_subtype += 1
+                    processed_urls += 1
+                    existing_row = session.execute(
+                        select(DatasheetNormalizedSpec).where(DatasheetNormalizedSpec.normalized_url == normalized_url)
+                    ).scalar_one_or_none()
+                    if existing_row is not None:
+                        session.delete(existing_row)
+                        stale_deleted += 1
+                        existing_hashes.pop(normalized_url, None)
+                    continue
+
                 normalized_specs = extract_normalized_structured_specs(
                     product_type=item.product_type,
+                    product_subtype=product_subtype,
                     structured_specs=structured_specs,
                 )
                 processed_urls += 1
                 if not normalized_specs:
                     empty_normalized += 1
+                    existing_row = session.execute(
+                        select(DatasheetNormalizedSpec).where(DatasheetNormalizedSpec.normalized_url == normalized_url)
+                    ).scalar_one_or_none()
+                    if existing_row is not None:
+                        session.delete(existing_row)
+                        stale_deleted += 1
+                        existing_hashes.pop(normalized_url, None)
                 else:
                     buffer.append(
                         DatasheetNormalizedSpecInsertData(
@@ -1524,8 +3109,10 @@ def backfill_datasheet_normalized_specs(logger=None) -> dict:
                             "skipped_missing_schema": skipped_missing_schema,
                             "skipped_missing_structured": skipped_missing_structured,
                             "skipped_unchanged": skipped_unchanged,
+                            "skipped_composite_subtype": skipped_composite_subtype,
                             "empty_normalized": empty_normalized,
                             "normalized_written": normalized_written,
+                            "stale_deleted": stale_deleted,
                             "urls_per_second": rate,
                             "elapsed_seconds": round(elapsed, 2),
                         },
@@ -1544,8 +3131,10 @@ def backfill_datasheet_normalized_specs(logger=None) -> dict:
         "skipped_missing_schema": skipped_missing_schema,
         "skipped_missing_structured": skipped_missing_structured,
         "skipped_unchanged": skipped_unchanged,
+        "skipped_composite_subtype": skipped_composite_subtype,
         "empty_normalized": empty_normalized,
         "normalized_written": normalized_written,
+        "stale_deleted": stale_deleted,
         "elapsed_seconds": elapsed_seconds,
     }
     if backfill_logger is not None:

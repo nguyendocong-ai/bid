@@ -54,7 +54,25 @@ def normalize_datasheet_url(value: str | None) -> str:
     candidate = (value or "").strip()
     if not candidate:
         return ""
-    return candidate.rstrip("/").lower()
+    normalized = candidate.rstrip("/").lower()
+    parsed = urlparse(normalized)
+    if (parsed.netloc or "").strip().lower() != "coc.icecat.biz":
+        return normalized
+
+    path_segments = [segment for segment in (parsed.path or "").split("/") if segment]
+    if len(path_segments) >= 2 and ICECAT_HTML_LOCALE_PATTERN.fullmatch(path_segments[0]):
+        stripped_path = "/" + "/".join(path_segments[1:])
+        return urlunparse(
+            (
+                parsed.scheme or "https",
+                parsed.netloc,
+                stripped_path,
+                parsed.params,
+                parsed.query,
+                parsed.fragment,
+            )
+        ).rstrip("/")
+    return normalized
 
 
 def canonicalize_icecat_html_page_url(value: str | None, *, preferred_language: str = "en") -> str:

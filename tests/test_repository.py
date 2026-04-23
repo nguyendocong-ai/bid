@@ -7,6 +7,7 @@ pytest.importorskip("sqlalchemy")
 from sqlalchemy import inspect, text
 
 from src.db.models import (
+    Base,
     DatasheetMetadata,
     DatasheetNormalizedSpec,
     DatasheetStructuredSpec,
@@ -123,9 +124,41 @@ def test_init_db_auto_adds_raw_source_and_spec_version_columns() -> None:
     assert "suppliers" in columns
     assert "datasheet_text_cache" in inspect(engine).get_table_names()
     assert "datasheet_metadata" in inspect(engine).get_table_names()
+    metadata_columns = {column["name"] for column in inspect(engine).get_columns("datasheet_metadata")}
+    assert "product_subtype" in metadata_columns
+    assert "capabilities_json" in metadata_columns
+    assert "secondary_product_types_json" in metadata_columns
     assert "datasheet_structured_specs" in inspect(engine).get_table_names()
     assert "datasheet_normalized_specs" in inspect(engine).get_table_names()
     assert "tbmt_normalized_specs" in inspect(engine).get_table_names()
+
+
+def test_init_db_auto_adds_datasheet_metadata_composite_columns() -> None:
+    engine = build_engine("sqlite+pysqlite:///:memory:")
+    with engine.begin() as connection:
+        connection.execute(
+            text(
+                """
+                CREATE TABLE datasheet_metadata (
+                  id INTEGER PRIMARY KEY AUTOINCREMENT,
+                  normalized_url VARCHAR(2048) UNIQUE NOT NULL,
+                  datasheet_url TEXT NOT NULL,
+                  product_type VARCHAR(255) NULL,
+                  supplier VARCHAR(255) NULL,
+                  product_name TEXT NULL,
+                  model_hint VARCHAR(255) NULL,
+                  source_kind VARCHAR(64) NULL,
+                  content_hash VARCHAR(64) NULL,
+                  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+                )
+                """
+            )
+        )
+    init_db(engine)
+    metadata_columns = {column["name"] for column in inspect(engine).get_columns("datasheet_metadata")}
+    assert "product_subtype" in metadata_columns
+    assert "capabilities_json" in metadata_columns
+    assert "secondary_product_types_json" in metadata_columns
 
 
 def test_init_db_for_web_server_skips_create_all_when_schema_is_ready(monkeypatch) -> None:
@@ -280,6 +313,87 @@ def test_repository_reads_datasheet_raw_text_cache_in_batches() -> None:
     assert raw_map["https://example.com/spec-1104.pdf"] == "RAW 1104"
 
 
+def test_repository_dedupes_localized_icecat_html_urls_in_datasheet_cache() -> None:
+    engine = build_engine("sqlite+pysqlite:///:memory:")
+    init_db(engine)
+    session_factory = build_session_factory(engine)
+
+    with session_factory() as session:
+        repo = TbmtHardwareRepository(session)
+        inserted = repo.upsert_datasheet_text_cache(
+            [
+                DatasheetTextCacheInsertData(
+                    datasheet_url="https://coc.icecat.biz/4b15e8e4-6077-4550-b85d-2ebd6d8cbb08",
+                    raw_text="RAW TEXT A",
+                )
+            ]
+        )
+        assert inserted == 1
+
+        updated = repo.upsert_datasheet_text_cache(
+            [
+                DatasheetTextCacheInsertData(
+                    datasheet_url="https://coc.icecat.biz/en/4b15e8e4-6077-4550-b85d-2ebd6d8cbb08/",
+                    raw_text="RAW TEXT B",
+                )
+            ]
+        )
+        assert updated == 1
+
+        rows = session.query(DatasheetTextCache).all()
+        assert len(rows) == 1
+        assert rows[0].normalized_url == "https://coc.icecat.biz/4b15e8e4-6077-4550-b85d-2ebd6d8cbb08"
+
+        raw_map = repo.get_datasheet_raw_text_map(
+            ["https://coc.icecat.biz/vi/4b15e8e4-6077-4550-b85d-2ebd6d8cbb08"],
+            max_chars=12000,
+        )
+
+    assert raw_map == {"https://coc.icecat.biz/4b15e8e4-6077-4550-b85d-2ebd6d8cbb08": "RAW TEXT B"}
+
+
+def test_repository_reads_normalized_specs_for_localized_icecat_html_url() -> None:
+    engine = build_engine("sqlite+pysqlite:///:memory:")
+    init_db(engine)
+    session_factory = build_session_factory(engine)
+
+    with session_factory() as session:
+        repo = TbmtHardwareRepository(session)
+        inserted = repo.upsert_datasheet_normalized_specs(
+            [
+                DatasheetNormalizedSpecInsertData(
+                    datasheet_url="https://coc.icecat.biz/4b15e8e4-6077-4550-b85d-2ebd6d8cbb08",
+                    specs_json=(
+                        '[{"field_name":"resolution","display_label":"Resolution","value":"2880 x 1620 pixels",'
+                        '"normalized_value":"2880 x 1620 pixels","value_kind":"enum","comparator":"exact"}]'
+                    ),
+                    product_type="Camera",
+                    entry_count=1,
+                    source_kind="backfill_structured_specs",
+                    content_hash="norm-hash-4b15",
+                )
+            ]
+        )
+        assert inserted == 1
+
+        spec_map = repo.get_datasheet_normalized_spec_map(
+            ["https://coc.icecat.biz/en/4b15e8e4-6077-4550-b85d-2ebd6d8cbb08/"]
+        )
+
+    assert spec_map == {
+        "https://coc.icecat.biz/4b15e8e4-6077-4550-b85d-2ebd6d8cbb08": [
+            {
+                "field_name": "resolution",
+                "display_label": "Resolution",
+                "value": "2880 x 1620 pixels",
+                "normalized_value": "2880 x 1620 pixels",
+                "value_kind": "enum",
+                "comparator": "exact",
+            }
+        ]
+    }
+
+
 def test_repository_expands_video_recorder_scope_to_storage_device() -> None:
     assert TbmtHardwareRepository._expand_product_type_scope("Video recorder") == (
         "Video recorder",
@@ -330,9 +444,12 @@ def test_repository_upserts_and_prefers_datasheet_metadata_table() -> None:
                 DatasheetMetadataInsertData(
                     datasheet_url="https://example.com/camera.pdf",
                     product_type="Camera",
+                    product_subtype="surveillance_camera",
                     supplier="Axis Communications",
                     product_name="AXIS P3265-LVE Outdoor Dome Camera",
                     model_hint="P3265-LVE",
+                    capabilities=("camera_capture", "night_vision"),
+                    secondary_product_types=("Camera accessory",),
                     source_kind="vendor_catalog",
                     content_hash="abc123",
                 )
@@ -342,7 +459,10 @@ def test_repository_upserts_and_prefers_datasheet_metadata_table() -> None:
 
         rows = session.query(DatasheetMetadata).all()
         assert len(rows) == 1
+        assert rows[0].product_subtype == "surveillance_camera"
         assert rows[0].model_hint == "P3265-LVE"
+        assert rows[0].capabilities_json == '["camera_capture", "night_vision"]'
+        assert rows[0].secondary_product_types_json == '["Camera accessory"]'
         assert rows[0].source_kind == "vendor_catalog"
         assert rows[0].content_hash == "abc123"
 
@@ -352,6 +472,9 @@ def test_repository_upserts_and_prefers_datasheet_metadata_table() -> None:
         "https://example.com/camera.pdf": {
             "product_name": "AXIS P3265-LVE Outdoor Dome Camera",
             "supplier": "Axis Communications",
+            "product_subtype": "surveillance_camera",
+            "capabilities": ["camera_capture", "night_vision"],
+            "secondary_product_types": ["Camera accessory"],
         }
     }
 
@@ -722,6 +845,40 @@ def test_repository_get_datasheet_metadata_map_returns_product_name_and_supplier
         "https://example.com/camera.pdf": {
             "product_name": "AXIS P3265-LVE Outdoor Dome Camera",
             "supplier": "Axis",
+        }
+    }
+
+
+def test_repository_get_datasheet_metadata_map_returns_composite_metadata_fields() -> None:
+    engine = build_engine("sqlite+pysqlite:///:memory:")
+    init_db(engine)
+    session_factory = build_session_factory(engine)
+
+    with session_factory() as session:
+        repo = TbmtHardwareRepository(session)
+        repo.upsert_datasheet_metadata(
+            [
+                DatasheetMetadataInsertData(
+                    datasheet_url="https://example.com/baby-monitor.pdf",
+                    product_type="Monitor",
+                    product_subtype="baby_monitor",
+                    supplier="VTech",
+                    product_name="VTech DM1211 video baby monitor",
+                    capabilities=("video_monitoring", "two_way_audio"),
+                    secondary_product_types=("Camera",),
+                )
+            ]
+        )
+
+        metadata_map = repo.get_datasheet_metadata_map(["https://example.com/baby-monitor.pdf"])
+
+    assert metadata_map == {
+        "https://example.com/baby-monitor.pdf": {
+            "product_name": "VTech DM1211 video baby monitor",
+            "supplier": "VTech",
+            "product_subtype": "baby_monitor",
+            "capabilities": ["video_monitoring", "two_way_audio"],
+            "secondary_product_types": ["Camera"],
         }
     }
 
