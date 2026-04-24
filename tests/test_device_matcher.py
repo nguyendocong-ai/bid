@@ -280,6 +280,84 @@ def test_device_matcher_does_not_split_inline_measurement_value_as_hierarchical_
     assert blocks[1].label == "Thiet bi chuyen mach"
 
 
+def test_device_matcher_does_not_split_usb_versions_audio_channels_or_color_depth() -> None:
+    matcher = TbmtDeviceMatcher(spec_extractor=_AlwaysGenericSpecExtractor(), product_matcher=_FakeProductMatcher())
+    text = """
+    2 May vi tinh de ban
+    Audio High Definition 7.1 Channel Audio
+    Co cong nghe khu on khi hop truc tuyen
+    2x USB 3.2 Gen 1 Type-A
+    1x USB 3.2 Gen 2*2 Type-C
+    3 Man hinh
+    Mau sac hien thi 16.7 trieu mau
+    Cong ket noi HDMI
+    """.strip()
+
+    blocks = matcher.extract_device_blocks(
+        technical_spec_text=text,
+        fallback_product_type="Hardware equipment",
+    )
+
+    assert [block.index for block in blocks] == [2, 3]
+    assert [block.label for block in blocks] == ["May vi tinh de ban", "Man hinh"]
+    assert "7.1 Channel Audio" in blocks[0].text
+    assert "USB 3.2 Gen 1 Type-A" in blocks[0].text
+    assert "16.7 trieu mau" in blocks[1].text
+
+
+def test_device_matcher_does_not_split_scanner_usb_gen1x1_line_as_new_item() -> None:
+    matcher = TbmtDeviceMatcher(spec_extractor=_AlwaysGenericSpecExtractor(), product_matcher=_FakeProductMatcher())
+    text = """
+    6 May Scan tai lieu
+    Cong giao tiep: USB
+    3.2 Gen1x1 / USB
+    2.0, EEE802.11b/g/n, 10Base-T/100Base-TX/1000Base-T
+    7 May photocopy
+    Toc do in 55 trang/phut
+    """.strip()
+
+    blocks = matcher.extract_device_blocks(
+        technical_spec_text=text,
+        fallback_product_type="Hardware equipment",
+    )
+
+    assert [block.index for block in blocks] == [6, 7]
+    assert [block.label for block in blocks] == ["May Scan tai lieu", "May photocopy"]
+    assert "3.2 Gen1x1 / USB" in blocks[0].text
+
+
+def test_device_matcher_compacts_laptop_label_before_embedded_spec_fields() -> None:
+    candidate = TbmtDeviceMatcher._parse_item_row_candidate(
+        "3 May tinh xach tay loai 1 May tinh xach tay Bo xu ly 10 cores Man hinh 15.6 inch Chiec 4",
+        next_implicit_index=3,
+    )
+
+    assert candidate is not None
+    assert candidate.label == "May tinh xach tay loai 1 May tinh xach tay"
+
+
+def test_device_matcher_does_not_split_security_bullets_or_misclassify_mat_cap_as_cable() -> None:
+    matcher = TbmtDeviceMatcher(spec_extractor=_AlwaysGenericSpecExtractor(), product_matcher=_FakeProductMatcher())
+    text = """
+    2 May vi tinh de ban
+    Bao Mat:
+    + Chong mat cap phan cung voi khe khoa Kensington Lock va Loop Lock
+    + Tao mat khau BIOS phan cap Admin va User
+    3 Man hinh
+    Kich thuoc 27 inch
+    """.strip()
+
+    blocks = matcher.extract_device_blocks(
+        technical_spec_text=text,
+        fallback_product_type="Hardware equipment",
+    )
+
+    assert [block.index for block in blocks] == [2, 3]
+    assert [block.label for block in blocks] == ["May vi tinh de ban", "Man hinh"]
+    assert "Kensington Lock" in blocks[0].text
+    assert "Tao mat khau BIOS" in blocks[0].text
+
+
 def test_device_matcher_merges_wrapped_uppercase_hierarchical_item_labels() -> None:
     matcher = TbmtDeviceMatcher(spec_extractor=_AlwaysGenericSpecExtractor(), product_matcher=_FakeProductMatcher())
     text = """
@@ -950,6 +1028,13 @@ def test_infer_product_type_from_label_treats_swing_barrier_as_generic_hardware(
 
 def test_infer_product_type_from_label_treats_ai_face_processing_label_as_computer() -> None:
     assert TbmtDeviceMatcher._infer_product_type_from_label("Thiet bi xu ly AI Khuon mat") == "Computer"
+
+
+def test_infer_product_type_from_label_treats_laptop_printer_scanner_and_photocopier_as_office_devices() -> None:
+    assert TbmtDeviceMatcher._infer_product_type_from_label("May tinh xach tay loai 1") == "Computer"
+    assert TbmtDeviceMatcher._infer_product_type_from_label("May in den trang") == "Printer"
+    assert TbmtDeviceMatcher._infer_product_type_from_label("May Scan tai lieu") == "Scanner"
+    assert TbmtDeviceMatcher._infer_product_type_from_label("May photocopy") == "Photocopier"
 
 
 def test_infer_product_type_from_label_treats_dau_ghi_as_video_recorder() -> None:

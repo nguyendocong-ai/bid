@@ -201,7 +201,12 @@ def build_vector_query_aliases(
 
     inferred_type = infer_target_type_from_block_context_fn(block_context)
     inferred_type_normalized = normalize_text_fn(inferred_type)
-    if inferred_type and inferred_type_normalized and inferred_type_normalized != normalized_type:
+    if (
+        inferred_type
+        and inferred_type_normalized
+        and inferred_type_normalized != normalized_type
+        and not (normalized_type == "computer" and inferred_type_normalized == "computer accessory")
+    ):
         aliases.append(inferred_type)
     return aliases
 

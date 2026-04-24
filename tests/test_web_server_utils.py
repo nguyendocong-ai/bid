@@ -1054,6 +1054,35 @@ def test_server_upload_pdf_extractor_supports_hybrid_backend(monkeypatch, tmp_pa
     assert handler._last_upload_extract_metadata["used_backend"] == "surya"
 
 
+def test_server_upload_pdf_extractor_raises_clear_error_for_scan_pdf_without_ocr(monkeypatch, tmp_path) -> None:
+    handler = object.__new__(TbmtRequestHandler)
+    handler.server = SimpleNamespace(
+        settings=SimpleNamespace(download_dir=tmp_path),
+        logger=_FakeLogger(),
+    )
+
+    class _FakeExtractor:
+        def __init__(self, **kwargs) -> None:
+            self.last_extraction_details = {
+                "used_backend": None,
+                "attempted_backends": ["opendataloader", "pypdf", "ocr"],
+                "backend_failures": {"ocr": "OCR is unavailable"},
+                "text_length": 0,
+            }
+
+        def extract_text(self, file_path) -> str:
+            return ""
+
+    monkeypatch.setattr("src.files.extractor.DocumentTextExtractor", _FakeExtractor)
+
+    with pytest.raises(ValueError, match="image-only/scanned.*OCR is unavailable"):
+        handler._extract_uploaded_file_text(
+            filename="scan.pdf",
+            content=b"%PDF-1.7 fake",
+            pdf_backend="opendataloader",
+        )
+
+
 def test_server_upload_docx_extractor_stores_structured_document_metadata(monkeypatch, tmp_path) -> None:
     from src.files.structured_document import StructuredDocument, StructuredRow
 

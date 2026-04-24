@@ -321,7 +321,15 @@ class RequirementMatcher:
 
         if op == "regex":
             pattern = str(expected or "").strip()
-            return bool(pattern and re.search(pattern, str(actual_value or ""), re.IGNORECASE))
+            if not pattern:
+                return False
+            actual_text = str(actual_value or "")
+            if re.search(pattern, actual_text, re.IGNORECASE):
+                return True
+            normalized_actual_text = cls._normalize_value_for_match(actual_value)
+            if normalized_actual_text and normalized_actual_text != actual_text:
+                return re.search(pattern, normalized_actual_text, re.IGNORECASE) is not None
+            return False
 
         if op == "starts_with":
             return cls._normalize_value_for_match(actual_value).startswith(cls._normalize_value_for_match(expected))

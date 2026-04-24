@@ -11,7 +11,58 @@ from src.services.datasheet_relevance import normalize_for_spec_match
 
 # Version của schema chuẩn hóa để hash và dữ liệu lưu DB có thể đổi theo từng lần
 # nâng cấp bộ quy tắc.
-NORMALIZED_SPECS_VERSION = 10
+NORMALIZED_SPECS_VERSION = 11
+_CPU_FREQUENCY_ONLY_PATTERN = re.compile(r"^\d+(?:[.,]\d+)?\s*(?:ghz|mhz)\b", re.IGNORECASE)
+_CPU_MODEL_TOKEN_PATTERN = re.compile(
+    r"\b(?:i[3579]-\d{4,5}[a-z]{0,2}|[a-z]+-\d{4,5}[a-z]{0,2}|[1-9]\d{3,4}[a-z]{0,2})\b",
+    re.IGNORECASE,
+)
+_CPU_SIGNAL_PATTERN = re.compile(
+    r"\b(?:intel|amd|xeon|epyc|ryzen|threadripper|core\s*i[3579]|core\s+ultra|celeron|pentium|atom|athlon)\b",
+    re.IGNORECASE,
+)
+_CPU_FAMILY_LINE_PATTERN = re.compile(
+    r"processor family\s*\*?\s*:?\s*(?P<value>.+?)(?=\s+processor model\b|\s+processor generation\b|\s+processor cores\b|\s+processor threads\b|\s+processor boost\b|\s+memory\b|\s+storage\b|$)",
+    re.IGNORECASE,
+)
+_CPU_MODEL_LINE_PATTERN = re.compile(r"processor model\s*\*?\s*:?\s*(?P<value>[a-z0-9\-]+)", re.IGNORECASE)
+_CPU_BLOB_PATTERN = re.compile(
+    r"((?:Intel(?:®)?\s+(?:Core(?:™)?\s+(?:i[3579]|Ultra(?:\s+\d+)?)|Xeon(?:\s+\w+)?|Celeron(?:®)?|Pentium(?:®)?|Atom)"
+    r"|AMD\s+(?:Ryzen(?:\s+\w+)?|Ryzen\s+Threadripper(?:\s+\w+)?|EPYC|Athlon(?:\s+\w+)?))[^\n]{0,120})",
+    re.IGNORECASE,
+)
+_CPU_BLOB_STOP_PATTERN = re.compile(
+    r"\b(?:\d+\s*gb\b|ddr\d|ssd\b|hdd\b|windows\b|graphics\b|lan\b|wifi\b|bluetooth\b|mini pc\b|desktop\b|tower\b|sff\b|mff\b|all[- ]in[- ]one\b|product type\b)\b",
+    re.IGNORECASE,
+)
+_CPU_TRAILING_STOP_PATTERN = re.compile(
+    r"[\s,.;:]+(?:internal(?:\s+\w+)?|memory\b|storage\b|operating system\b|os\b|network\b|lan\b|wifi\b|bluetooth\b|audio\b|motherboard chipset\b|chipset\b).*$",
+    re.IGNORECASE,
+)
+_CPU_LEADING_BULLET_PATTERN = re.compile(r"^[•▪◦·*\-]+\s*")
+_COMPUTER_CPU_LABEL_EXCLUDE_TERMS = (
+    "frequency",
+    "generation",
+    "cores",
+    "threads",
+    "cache",
+    "power",
+    "manufacturer",
+    "socket",
+    "turbo",
+    "base",
+)
+_COMPUTER_CPU_GENERIC_LINE_TERMS = (
+    "chipset",
+    "selected intel",
+    "generation processors",
+    "processors mini",
+    "all hp",
+    "models featuring",
+    "technology include",
+    "technical specifications - processors",
+    "processors section",
+)
 
 
 # Mỗi datasheet được chuẩn hóa theo một schema riêng cho từng nhóm sản phẩm.
@@ -1349,6 +1400,10 @@ def _extract_server_normalized_specs(structured_specs: list[dict[str, str]]) -> 
 def _extract_computer_normalized_specs(structured_specs: list[dict[str, str]]) -> list[NormalizedDatasheetSpecEntry]:
     field_defs = {item.field_name: item for item in COMPUTER_NORMALIZED_SPEC_FIELDS}
     best: dict[str, tuple[int, NormalizedDatasheetSpecEntry]] = {}
+    cpu_family_value = ""
+    cpu_family_source_label: str | None = None
+    cpu_model_value = ""
+    cpu_model_source_label: str | None = None
 
     def add(field_name: str, raw_value: str, normalized_value: str, *, unit: str | None = None, source_label: str | None = None, priority: int = 10) -> None:
         definition = field_defs[field_name]
@@ -1376,9 +1431,22 @@ def _extract_computer_normalized_specs(structured_specs: list[dict[str, str]]) -
         normalized_label_text = normalize_for_spec_match(label).replace("_", " ")
         normalized_value = normalize_for_spec_match(value)
 
-        if normalized_label in {"cpu", "processor_model", "processor_family"} or "processor" in normalized_label_text or normalized_label_text == "cpu":
-            parsed = _parse_cpu_model(value)
+        if _is_computer_cpu_label(
+            normalized_label=normalized_label,
+            normalized_label_text=normalized_label_text,
+        ):
+            parsed = _parse_computer_cpu_value(
+                value,
+                normalized_label=normalized_label,
+                normalized_label_text=normalized_label_text,
+            )
             if parsed:
+                if normalized_label == "processor_family" or "family" in normalized_label_text:
+                    cpu_family_value = parsed
+                    cpu_family_source_label = label
+                if normalized_label in {"processor_model", "cpu"} or "model" in normalized_label_text:
+                    cpu_model_value = parsed
+                    cpu_model_source_label = label
                 priority = 100 if normalized_label in {"processor_model", "cpu"} or "model" in normalized_label_text else 80
                 add("cpu_model", value, parsed, source_label=label, priority=priority)
 
@@ -1440,8 +1508,33 @@ def _extract_computer_normalized_specs(structured_specs: list[dict[str, str]]) -
             if parsed:
                 add("power_supply_w", value, parsed, unit="W", source_label=label, priority=100)
 
+    combined_cpu = _combine_cpu_family_and_model(
+        family_value=cpu_family_value,
+        model_value=cpu_model_value,
+    )
+    if cpu_family_value and cpu_model_value and combined_cpu:
+        add(
+            "cpu_model",
+            combined_cpu,
+            combined_cpu,
+            source_label=cpu_model_source_label or cpu_family_source_label,
+            priority=110,
+        )
+
     ordered = [field_defs[field].field_name for field in field_defs]
     return [best[field][1] for field in ordered if field in best]
+
+
+def extract_cpu_model_from_datasheet_text(*, product_type: str | None, raw_text: str | None) -> str:
+    normalized_type = normalize_for_spec_match(product_type or "")
+    payload = str(raw_text or "").strip()
+    if not payload:
+        return ""
+    if normalized_type == "computer":
+        return _parse_computer_cpu_from_blob(payload)
+    if normalized_type == "server":
+        return _parse_server_cpu_from_blob(payload)
+    return ""
 
 
 def _extract_video_converter_normalized_specs(structured_specs: list[dict[str, str]]) -> list[NormalizedDatasheetSpecEntry]:
@@ -2069,8 +2162,153 @@ def _parse_protection_rating(value: str) -> str:
 
 
 def _parse_cpu_model(value: str) -> str:
-    compact = re.sub(r"\s+", " ", value or "").strip()
+    compact = _clean_cpu_candidate_text(value)
+    if not compact:
+        return ""
+    normalized = normalize_for_spec_match(compact)
+    if not normalized:
+        return ""
+    if _CPU_FREQUENCY_ONLY_PATTERN.fullmatch(normalized):
+        return ""
+    if not (_CPU_SIGNAL_PATTERN.search(normalized) or _CPU_MODEL_TOKEN_PATTERN.search(normalized)):
+        return ""
     return compact
+
+
+def _parse_computer_cpu_from_blob(value: str) -> str:
+    source_text = str(value or "")
+    compact = re.sub(r"\s+", " ", source_text).strip()
+    if not compact:
+        return ""
+
+    family_match = _CPU_FAMILY_LINE_PATTERN.search(compact)
+    model_match = _CPU_MODEL_LINE_PATTERN.search(compact)
+    family_value = _parse_cpu_model(family_match.group("value")) if family_match else ""
+    model_value = _parse_cpu_model(model_match.group("value")) if model_match else ""
+    combined = _combine_cpu_family_and_model(family_value=family_value, model_value=model_value)
+    if combined:
+        return combined
+
+    distinct_model_tokens = _extract_distinct_cpu_model_tokens(source_text)
+    ambiguous_catalog_sheet = len(distinct_model_tokens) >= 4
+
+    line_candidate = _extract_computer_cpu_from_lines(
+        source_text,
+        max_nonempty_lines=2 if ambiguous_catalog_sheet else None,
+    )
+    if line_candidate:
+        return line_candidate
+    if ambiguous_catalog_sheet:
+        return ""
+
+    blob_match = _CPU_BLOB_PATTERN.search(compact)
+    if not blob_match:
+        return ""
+    output = blob_match.group(1).strip(" ,.;:")
+    output = _CPU_BLOB_STOP_PATTERN.split(output, maxsplit=1)[0].strip(" ,.;:")
+    return _parse_cpu_model(output)
+
+
+def _is_computer_cpu_label(*, normalized_label: str, normalized_label_text: str) -> bool:
+    if normalized_label in {"cpu", "processor_model", "processor_family"} or normalized_label_text == "cpu":
+        return True
+    if "processor" not in normalized_label_text:
+        return False
+    return not any(term in normalized_label_text for term in _COMPUTER_CPU_LABEL_EXCLUDE_TERMS)
+
+
+def _parse_computer_cpu_value(
+    value: str,
+    *,
+    normalized_label: str,
+    normalized_label_text: str,
+) -> str:
+    if normalized_label in {"processor_model", "processor_family"} or "model" in normalized_label_text or "family" in normalized_label_text:
+        parsed = _parse_cpu_model(value)
+        if parsed:
+            return parsed
+    return _parse_computer_cpu_from_blob(value) or _parse_cpu_model(value)
+
+
+def _combine_cpu_family_and_model(*, family_value: str, model_value: str) -> str:
+    family = str(family_value or "").strip()
+    model = str(model_value or "").strip()
+    if family and model:
+        normalized_family = normalize_for_spec_match(family)
+        normalized_model = normalize_for_spec_match(model)
+        if normalized_model and normalized_model in normalized_family:
+            return family
+        return f"{family} {model}".strip()
+    return family or model
+
+
+def _clean_cpu_candidate_text(value: str) -> str:
+    compact = re.sub(r"\s+", " ", value or "").strip()
+    if not compact:
+        return ""
+    compact = _CPU_LEADING_BULLET_PATTERN.sub("", compact).strip()
+    compact = _CPU_TRAILING_STOP_PATTERN.sub("", compact).strip(" ,.;:")
+    compact = re.sub(r"\bprocessor\d*\b$", "", compact, flags=re.IGNORECASE).strip(" ,.;:")
+    compact = re.sub(r"\bwith\b$", "", compact, flags=re.IGNORECASE).strip(" ,.;:")
+    return compact
+
+
+def _extract_distinct_cpu_model_tokens(value: str) -> tuple[str, ...]:
+    normalized = normalize_for_spec_match(value)
+    if not normalized:
+        return ()
+    tokens: list[str] = []
+    seen: set[str] = set()
+    for match in _CPU_MODEL_TOKEN_PATTERN.finditer(normalized):
+        token = match.group(0).lower()
+        if token in seen:
+            continue
+        seen.add(token)
+        tokens.append(token)
+    return tuple(tokens)
+
+
+def _extract_computer_cpu_from_lines(value: str, *, max_nonempty_lines: int | None = None) -> str:
+    fallback_family = ""
+    nonempty_line_count = 0
+    for raw_line in str(value or "").splitlines():
+        line = re.sub(r"\s+", " ", raw_line or "").strip()
+        if not line:
+            continue
+        nonempty_line_count += 1
+        if max_nonempty_lines is not None and nonempty_line_count > max_nonempty_lines:
+            break
+        normalized_line = normalize_for_spec_match(line)
+        if not normalized_line:
+            continue
+
+        if normalized_line.startswith("processor family"):
+            family_match = _CPU_FAMILY_LINE_PATTERN.search(line)
+            parsed_family = _parse_cpu_model(family_match.group("value")) if family_match else ""
+            if parsed_family and not fallback_family:
+                fallback_family = parsed_family
+            continue
+
+        if normalized_line.startswith("processor model"):
+            model_match = _CPU_MODEL_LINE_PATTERN.search(line)
+            parsed_model = _parse_cpu_model(model_match.group("value")) if model_match else ""
+            if parsed_model:
+                return _combine_cpu_family_and_model(family_value=fallback_family, model_value=parsed_model)
+            continue
+
+        if any(term in normalized_line for term in _COMPUTER_CPU_GENERIC_LINE_TERMS):
+            continue
+        if not (_CPU_SIGNAL_PATTERN.search(normalized_line) and _CPU_MODEL_TOKEN_PATTERN.search(normalized_line)):
+            continue
+
+        blob_match = _CPU_BLOB_PATTERN.search(line)
+        candidate = blob_match.group(1) if blob_match else line
+        candidate = _CPU_BLOB_STOP_PATTERN.split(candidate, maxsplit=1)[0].strip(" ,.;:")
+        parsed_candidate = _parse_cpu_model(candidate)
+        if parsed_candidate and _CPU_MODEL_TOKEN_PATTERN.search(normalize_for_spec_match(parsed_candidate)):
+            return parsed_candidate
+
+    return fallback_family
 
 
 def _parse_server_cpu_from_blob(value: str) -> str:

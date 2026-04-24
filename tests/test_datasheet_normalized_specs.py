@@ -313,6 +313,43 @@ def test_extract_normalized_datasheet_specs_computer_supports_graphics_and_stora
     assert payload["storage_type"].normalized_value == "SATA"
 
 
+def test_extract_normalized_datasheet_specs_computer_ignores_processor_frequency_and_keeps_family() -> None:
+    entries = extract_normalized_datasheet_specs(
+        product_type="Computer",
+        structured_specs=[
+            {
+                "label": "ASUS PN52-S7128AD. Processor frequency",
+                "value": "3.2 GHz",
+                "normalized_label": "asus_pn52_s7128ad_processor_frequency",
+            },
+            {
+                "label": "Processor family",
+                "value": "AMD Ryzen™ 7",
+                "normalized_label": "processor_family",
+            },
+            {"label": "Internal memory", "value": "16 GB", "normalized_label": "internal_memory"},
+        ],
+    )
+
+    payload = {entry.field_name: entry for entry in entries}
+    assert payload["cpu_model"].normalized_value == "AMD Ryzen™ 7"
+    assert payload["cpu_model"].source_label == "Processor family"
+
+
+def test_extract_normalized_datasheet_specs_computer_sanitizes_processor_model_trailing_internal() -> None:
+    entries = extract_normalized_datasheet_specs(
+        product_type="Computer",
+        structured_specs=[
+            {"label": "Processor family", "value": "Intel® Core™ i7", "normalized_label": "processor_family"},
+            {"label": "Processor model", "value": "i7-14700. Internal", "normalized_label": "processor_model"},
+        ],
+    )
+
+    payload = {entry.field_name: entry for entry in entries}
+    assert payload["cpu_model"].normalized_value == "Intel® Core™ i7 i7-14700"
+    assert payload["cpu_model"].source_label == "Processor model"
+
+
 def test_extract_normalized_datasheet_specs_video_converter_maps_core_fields() -> None:
     entries = extract_normalized_datasheet_specs(
         product_type="Video converter",

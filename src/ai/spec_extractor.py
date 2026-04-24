@@ -7,7 +7,7 @@ import unicodedata
 from dataclasses import dataclass
 
 # Bộ trích xuất dựa trên rule này biến văn bản thô lộn xộn thành thông số kỹ thuật có cấu trúc.
-TECHNICAL_SPEC_EXTRACTOR_VERSION = 8
+TECHNICAL_SPEC_EXTRACTOR_VERSION = 12
 
 
 # Các mẫu rác pháp lý/hành chính cần loại khỏi phần thông số kỹ thuật.
@@ -62,6 +62,114 @@ NON_TECH_LINE_PATTERNS = [
     re.compile(r"^\s*dich\s*vu\s*phai\b", re.IGNORECASE),
     re.compile(r"^\s*nha\s*thau\s*phai\b", re.IGNORECASE),
 ]
+SECTION_MARKER_PREFIX_PATTERN = re.compile(
+    r"^\s*(?:muc\s+\d+|[a-z](?:\.\d+)?|\d{1,2}(?:\.\d+){0,2})\s*[\.\)]?\s*",
+    re.IGNORECASE,
+)
+NON_TECH_SECTION_KEYWORD_TERMS = (
+    "gioi thieu",
+    "thong tin chung",
+    "tong quan",
+    "tong quat",
+    "muc tieu",
+    "pham vi",
+    "can cu",
+    "su can thiet",
+    "du toan",
+    "mua sam",
+    "goi thau",
+    "thong tin goi thau",
+    "gia goi thau",
+    "tong muc dau tu",
+    "co cau chi phi",
+    "chi phi",
+    "phuong phap tinh",
+    "danh gia",
+    "tong ket",
+    "ket luan",
+    "hien trang",
+    "thuc trang",
+    "co so lap",
+    "thoi gian",
+    "tien do",
+    "dia diem",
+    "hinh thuc lua chon",
+    "phuong thuc lua chon",
+    "nang luc",
+    "kinh nghiem",
+    "tai chinh",
+    "nhan su",
+    "hop dong",
+    "tam ung",
+    "thanh toan",
+    "nghiem thu",
+    "bao hanh",
+    "bao tri",
+    "dao tao",
+    "van chuyen",
+    "lap dat",
+    "to chuc thuc hien",
+    "yeu cau chung",
+    "yeu cau khac",
+)
+TECH_SECTION_KEYWORD_TERMS = (
+    "yeu cau ky thuat",
+    "thong so ky thuat",
+    "dac tinh ky thuat",
+    "tieu chuan ky thuat",
+    "yeu cau ve ky thuat",
+    "yeu cau cu the",
+    "thong so toi thieu",
+    "cau hinh",
+)
+ITEM_SECTION_KEYWORD_TERMS = (
+    "danh muc hang hoa",
+    "danh muc thiet bi",
+    "ten hang hoa",
+    "ten vat tu",
+    "mo ta hang hoa",
+    "hang muc so",
+    "quy cach",
+    "thong so ky thuat va cac tieu chuan",
+)
+REPORT_SECTION_KEYWORD_TERMS = (
+    "danh gia hien trang",
+    "danh gia",
+    "hien trang",
+    "ten dang nhap",
+    "dang nhap",
+    "mat khau",
+    "quan tri he thong",
+    "quy hoach mang",
+)
+REPORT_ADMIN_LINE_TERMS = (
+    "danh gia hien trang",
+    "hien trang",
+    "ten dang nhap",
+    "dang nhap",
+    "mat khau",
+    "admin/",
+    "quan tri he thong",
+)
+IP_ADDRESS_PATTERN = re.compile(r"\b\d{1,3}(?:\.\d{1,3}){3}\b")
+NON_TECH_CONTEXT_TERMS = (
+    "gioi thieu",
+    "muc tieu",
+    "pham vi",
+    "can cu",
+    "du toan",
+    "mua sam",
+    "goi thau",
+    "danh gia",
+    "hien trang",
+    "thuc trang",
+    "thoi gian",
+    "tien do",
+    "dia diem",
+    "hop dong",
+    "thanh toan",
+    "nha thau",
+)
 MATERIAL_SECTION_PATTERN = re.compile(
     r"(chi\s*phi|danh\s*muc|bang\s*ke).*(vat\s*tu|phu\s*tung|hang\s*hoa)|vat\s*tu\s*phu\s*tung",
     re.IGNORECASE,
@@ -72,6 +180,7 @@ SECTION_BREAK_PATTERN = re.compile(
 )
 NUMBERED_ITEM_LINE_PATTERN = re.compile(r"^\s*\d{1,3}\s*(?:[\.\)]\s+|\s+).+")
 MODEL_HINT_PATTERN = re.compile(r"\b[a-z]{1,8}[-_ ]?\d[a-z0-9-]{2,}\b", re.IGNORECASE)
+ROMAN_OUTLINE_ITEM_HEADER_PATTERN = re.compile(r"^\s*([ivxlcdm]{1,6})\.?\s+(.+?)\s*$", re.IGNORECASE)
 
 # Nhóm pattern cho tín hiệu kỹ thuật mạnh và bảng item/dòng index đi kèm.
 SPEC_SIGNAL_PATTERN = re.compile(
@@ -104,6 +213,10 @@ NON_HARDWARE_ITEM_TERMS = (
     "cong kiem tra",
     "cong chay day",
     "thuc hien lap dat",
+    "lap dat",
+    "cai dat",
+    "keo rai",
+    "keo day",
     "thi cong",
     "khac phuc he thong",
     "cau hinh",
@@ -112,9 +225,81 @@ NON_HARDWARE_ITEM_TERMS = (
     "dao tao",
     "ban giao",
     "bao tri",
+    "van chuyen",
+    "chay thu",
     "vat tu phu",
     "goi vat tu phu",
 )
+ROMAN_OUTLINE_ITEM_SIGNAL_TERMS = (
+    "case",
+    "chuot",
+    "ban phim",
+    "may tinh",
+    "man hinh",
+    "monitor",
+    "tivi",
+    "hdmi",
+    "vga",
+    "bo gop",
+    "gia treo",
+    "o cam",
+    "cap mang",
+    "hat mang",
+    "rj45",
+    "switch",
+    "camera",
+    "server",
+    "odf",
+    "cap quang",
+    "day dien",
+)
+ROMAN_OUTLINE_FALSE_START_TERMS = (
+    "hang san xuat",
+    "xuat xu",
+    "ma hieu",
+    "nhan cong",
+    "lap dat",
+    "cai dat",
+    "hieu chinh",
+    "tong quan",
+    "loai san pham",
+    "hien thi",
+    "video engine",
+    "am thanh",
+    "smart service",
+    "smart feature",
+    "ket noi",
+    "kha nang truy cap",
+    "power",
+    "phu kien",
+    "he dieu hanh",
+    "cpu",
+    "chip xu ly",
+    "bo nho",
+    "ram",
+    "o cung",
+    "do hoa",
+    "toc do",
+    "tan so",
+    "dung luong",
+    "nguon",
+    "cong giao tiep",
+)
+ITEM_LABEL_MATCH_IGNORE_TOKENS = {
+    "cai",
+    "chiec",
+    "bo",
+    "goi",
+    "met",
+    "m",
+    "inch",
+    "inches",
+    "kg",
+    "w",
+    "kw",
+    "v",
+    "a",
+}
 NUMBERED_ITEM_COMPLIANCE_START_PATTERNS = (
     re.compile(r"^\s*-?\s*he\s*thong\s*quan\s*ly\b", re.IGNORECASE),
     re.compile(r"^\s*-?\s*duoc\s*cong\s*bo\s*hop\s*quy\b", re.IGNORECASE),
@@ -196,7 +381,26 @@ PRODUCT_TYPE_RULES = [
     ("Biometric terminal", {"cham cong", "khuon mat", "van tay", "biometric", "attendance", "access control"}),
     ("Camera", {"camera", "do phan giai", "fps", "ong kinh"}),
     ("Server", {"server", "cpu", "ram", "rack"}),
-    ("Computer", {"desktop", "workstation", "mini pc", "thin client", "all-in-one", "all in one"}),
+    (
+        "Computer",
+        {
+            "desktop",
+            "workstation",
+            "mini pc",
+            "thin client",
+            "all-in-one",
+            "all in one",
+            "may tinh xach tay",
+            "xach tay",
+            "laptop",
+            "notebook",
+            "may vi tinh",
+            "may tinh de ban",
+        },
+    ),
+    ("Photocopier", {"may photocopy", "photocopy", "photocopier", "copier", "toc do copy"}),
+    ("Printer", {"may in", "printer", "in den trang", "in mau", "toc do in"}),
+    ("Scanner", {"may scan", "may quet", "scanner", "toc do quet"}),
     ("Network switch", {"switch", "port", "uplink"}),
     ("Monitor", {"monitor", "inch", "display"}),
     ("Storage device", {"ssd", "hdd", "storage", "tb", "nvme"}),
@@ -213,40 +417,39 @@ class SpecExtractionResult:
     technical_spec_text: str
 
 
+@dataclass(frozen=True)
+class CandidateSection:
+    # Section ứng viên sau khi tách tài liệu, kèm nhãn phân loại và điểm dùng để route.
+    kind: str
+    lines: tuple[str, ...]
+    heading_score: int
+    specificity_score: int
+    retain: bool
+
+
+@dataclass(frozen=True)
+class SectionAnalysisResult:
+    # Ảnh chụp nhanh kết quả phân tích section để extractor/router tái sử dụng.
+    sections: tuple[CandidateSection, ...]
+    retained_lines: tuple[str, ...]
+    preferred_archetype: str
+
+
 class TechnicalSpecExtractor:
     """Bộ rule chính để tách, lọc và chuẩn hóa phần thông số kỹ thuật từ text thô."""
 
-    # Tách phần thông số kỹ thuật chính từ raw text bằng bộ rule nhiều lớp.
-    def extract(self, raw_text: str) -> SpecExtractionResult:
+    def analyze_sections(self, raw_text: str) -> SectionAnalysisResult:
+        # Chuẩn hóa text đầu vào rồi phân tích section trước khi route sang extractor cụ thể.
         lines = [line.strip() for line in (raw_text or "").splitlines() if line.strip()]
-
-        # Bước 1: lọc rác rõ ràng trước, rồi mới thử tìm section kỹ thuật thật.
         lines = [line for line in lines if not self._is_marketing_text(line)]
         lines = [line for line in lines if not self._is_redundant_spec(line)]
-
         filtered = [line for line in lines if not self._is_legal_noise(line)]
-        technical_section = self._extract_explicit_technical_section(filtered)
-        item_section = self._extract_item_section(filtered)
-        material_item_section = self._extract_material_item_section(filtered)
-        numbered_item_section = self._extract_numbered_item_section(filtered)
-        best_item_section = self._select_best_item_section(item_section, material_item_section, numbered_item_section)
-        if self._should_prefer_item_section(
-            technical_section=technical_section,
-            item_section=best_item_section,
-        ):
-            # Nếu section item rõ ràng hơn section kỹ thuật, ưu tiên item.
-            candidate_lines = best_item_section
-        elif self._is_meaningful_section(technical_section):
-            # Nếu section kỹ thuật đủ chất lượng, dùng section đó làm đầu ra chính.
-            candidate_lines = technical_section
-        elif best_item_section:
-            # Fallback sang item section tốt nhất nếu section kỹ thuật không đủ tốt.
-            candidate_lines = best_item_section
-        else:
-            # Nếu không có section rõ ràng, lấy các dòng mang tín hiệu mạnh quanh spec.
-            candidate_lines = self._extract_signal_lines_with_context(filtered)
-            if not candidate_lines:
-                candidate_lines = filtered[:15]
+        return self._analyze_candidate_sections(filtered)
+
+    # Tách phần thông số kỹ thuật chính từ raw text bằng bộ rule nhiều lớp.
+    def extract(self, raw_text: str) -> SpecExtractionResult:
+        section_analysis = self.analyze_sections(raw_text)
+        candidate_lines = self._extract_candidate_lines(section_analysis=section_analysis)
 
         # Chuẩn hóa lại các dòng cuối cùng: merge header bị gãy, bỏ block service, gộp wrap.
         candidate_lines = self._merge_multiline_numbered_item_headers(candidate_lines)
@@ -262,6 +465,448 @@ class TechnicalSpecExtractor:
             product_type=product_type,
             technical_spec_text=technical_spec_text,
         )
+
+    def _extract_candidate_lines(self, *, section_analysis: SectionAnalysisResult) -> list[str]:
+        filtered = list(section_analysis.retained_lines)
+        if not filtered:
+            return []
+
+        preferred_archetype = str(section_analysis.preferred_archetype or "").strip()
+        if preferred_archetype == "item_table":
+            candidate_lines = self._extract_item_table_candidate(
+                self._collect_section_lines_for_kinds(
+                    section_analysis=section_analysis,
+                    kinds={"item_table", "item_section", "technical_section", "mixed_technical"},
+                )
+            )
+            if candidate_lines:
+                return candidate_lines
+
+        if preferred_archetype == "numbered_items":
+            candidate_lines = self._extract_numbered_items_candidate(
+                self._collect_section_lines_for_kinds(
+                    section_analysis=section_analysis,
+                    kinds={"numbered_items", "mixed_items"},
+                )
+            )
+            if candidate_lines:
+                return candidate_lines
+
+        if preferred_archetype == "material_items":
+            candidate_lines = self._extract_material_items_candidate(
+                self._collect_section_lines_for_kinds(
+                    section_analysis=section_analysis,
+                    kinds={"material_items", "mixed_items"},
+                )
+            )
+            if candidate_lines:
+                return candidate_lines
+
+        if preferred_archetype in {"technical_section", "mixed_technical"}:
+            candidate_lines = self._extract_technical_section_candidate(
+                self._collect_section_lines_for_kinds(
+                    section_analysis=section_analysis,
+                    kinds={"technical_section", "mixed_technical"},
+                )
+            )
+            if candidate_lines:
+                return candidate_lines
+
+        return self._extract_default_candidate_lines(filtered, preferred_archetype=preferred_archetype)
+
+    def _collect_section_lines_for_kinds(
+        self,
+        *,
+        section_analysis: SectionAnalysisResult,
+        kinds: set[str],
+    ) -> list[str]:
+        lines: list[str] = []
+        for section in section_analysis.sections:
+            if not section.retain or section.kind not in kinds:
+                continue
+            lines.extend(section.lines)
+        return lines or list(section_analysis.retained_lines)
+
+    def _extract_item_table_candidate(self, lines: list[str]) -> list[str]:
+        item_section = self._extract_item_section(lines)
+        if not item_section:
+            return []
+        embedded_technical_lines = self._extract_embedded_technical_subsection(item_section)
+        if embedded_technical_lines:
+            return self._trim_item_candidate_tail(embedded_technical_lines)
+        return self._trim_item_candidate_tail(item_section)
+
+    def _extract_numbered_items_candidate(self, lines: list[str]) -> list[str]:
+        prepared_lines = self._merge_multiline_numbered_item_headers(lines)
+        numbered_section = self._trim_item_candidate_tail(self._extract_numbered_item_section(prepared_lines))
+        roman_outline_blocks = self._extract_roman_outline_item_blocks(prepared_lines)
+        merged_candidate = self._merge_numbered_summary_with_roman_detail(
+            summary_lines=numbered_section,
+            roman_outline_blocks=roman_outline_blocks,
+        )
+        if merged_candidate:
+            return self._trim_item_candidate_tail(merged_candidate)
+        roman_outline_candidate = self._serialize_roman_outline_item_blocks(roman_outline_blocks)
+        return self._select_best_numbered_item_candidate(numbered_section, roman_outline_candidate)
+
+    def _extract_material_items_candidate(self, lines: list[str]) -> list[str]:
+        prepared_lines = self._merge_multiline_numbered_item_headers(lines)
+        material_section = self._extract_material_item_section(prepared_lines)
+        if material_section:
+            return self._trim_item_candidate_tail(material_section)
+        numbered_section = self._extract_numbered_item_section(prepared_lines)
+        return self._trim_item_candidate_tail(numbered_section)
+
+    def _extract_technical_section_candidate(self, lines: list[str]) -> list[str]:
+        return self._extract_explicit_technical_section(lines)
+
+    def _trim_item_candidate_tail(self, lines: list[str]) -> list[str]:
+        if not lines:
+            return []
+
+        output: list[str] = []
+        for idx, line in enumerate(lines):
+            normalized = self._normalize_for_match(line)
+            if idx > 0 and (
+                NOTE_START_PATTERN.search(normalized)
+                or DEPLOYMENT_TABLE_HEADER_PATTERN.search(normalized)
+                or (
+                    SECTION_BREAK_PATTERN.search(normalized)
+                    and not TECH_SECTION_START_PATTERN.search(normalized)
+                )
+                or self._is_non_tech_section_heading(normalized)
+            ):
+                break
+            output.append(line)
+        return output
+
+    def _extract_default_candidate_lines(
+        self,
+        filtered: list[str],
+        *,
+        preferred_archetype: str,
+    ) -> list[str]:
+        technical_section = self._extract_explicit_technical_section(filtered)
+        item_section = self._extract_item_section(filtered)
+        material_item_section = self._extract_material_item_section(filtered)
+        numbered_item_section = self._extract_numbered_item_section(filtered)
+        best_item_section = self._select_best_item_section(item_section, material_item_section, numbered_item_section)
+        if self._should_route_to_item_section(
+            technical_section=technical_section,
+            item_section=best_item_section,
+            preferred_archetype=preferred_archetype,
+        ):
+            return best_item_section
+        if self._is_meaningful_section(technical_section):
+            return technical_section
+        if best_item_section:
+            return best_item_section
+        candidate_lines = self._extract_signal_lines_with_context(filtered)
+        if candidate_lines:
+            return candidate_lines
+        return filtered[:15]
+
+    def _prune_non_technical_sections(self, lines: list[str]) -> list[str]:
+        # Tách tài liệu thành các khối section/intro/item để loại cả đoạn không phải technical spec.
+        return list(self._analyze_candidate_sections(lines).retained_lines)
+
+    def _analyze_candidate_sections(self, lines: list[str]) -> SectionAnalysisResult:
+        if not lines:
+            return SectionAnalysisResult(sections=(), retained_lines=(), preferred_archetype="empty")
+
+        if len(lines) < 3:
+            section = self._build_candidate_section(lines, force_retain=True)
+            return SectionAnalysisResult(
+                sections=(section,),
+                retained_lines=tuple(lines),
+                preferred_archetype=self._select_preferred_section_archetype([section]),
+            )
+
+        split_sections = self._split_candidate_sections(lines)
+        if not split_sections:
+            split_sections = [lines]
+
+        force_retain = len(split_sections) <= 1
+        analyzed_sections = [
+            self._build_candidate_section(section, force_retain=force_retain)
+            for section in split_sections
+        ]
+        retained: list[str] = []
+        for section in analyzed_sections:
+            if section.retain:
+                retained.extend(section.lines)
+        if not retained:
+            retained = list(lines)
+
+        return SectionAnalysisResult(
+            sections=tuple(analyzed_sections),
+            retained_lines=tuple(retained),
+            preferred_archetype=self._select_preferred_section_archetype(analyzed_sections),
+        )
+
+    def _build_candidate_section(
+        self,
+        section: list[str],
+        *,
+        force_retain: bool = False,
+    ) -> CandidateSection:
+        heading_score = self._classify_candidate_section_heading(self._normalize_for_match(section[0])) if section else 0
+        specificity_score = self._score_section_specificity(section)
+        retain = force_retain or not self._should_exclude_candidate_section(section)
+        kind = self._classify_candidate_section_kind(
+            section,
+            heading_score=heading_score,
+            specificity_score=specificity_score,
+        )
+        return CandidateSection(
+            kind=kind,
+            lines=tuple(section),
+            heading_score=heading_score,
+            specificity_score=specificity_score,
+            retain=retain,
+        )
+
+    def _classify_candidate_section_kind(
+        self,
+        section: list[str],
+        *,
+        heading_score: int,
+        specificity_score: int,
+    ) -> str:
+        if not section:
+            return "empty"
+
+        normalized_lines = [self._normalize_for_match(line) for line in section]
+        report_hits = sum(1 for line in section if self._looks_like_report_or_admin_line(line))
+        numbered_headers = sum(
+            1 for line in section if self._parse_numbered_item_header(line, next_expected_index=None) is not None
+        )
+        roman_headers = sum(
+            1 for line in section if self._parse_roman_outline_item_header(line, next_expected_index=None) is not None
+        )
+
+        if any(TABLE_ITEM_HEADER_PATTERN.search(line) for line in normalized_lines):
+            return "item_table"
+        if any(TABLE_ITEM_ROW_PATTERN.search(line) for line in normalized_lines):
+            return "item_table" if self._section_has_item_signals(section) else "table"
+        if numbered_headers + roman_headers >= 2:
+            return "numbered_items"
+        if any(self._looks_like_material_item_line(line) for line in section):
+            return "material_items"
+        if report_hits >= 2:
+            return "report_admin"
+        if heading_score >= 2:
+            return "technical_section"
+        if heading_score == 1:
+            return "item_section"
+        if heading_score <= -2:
+            return "non_technical"
+        if self._section_has_item_signals(section):
+            return "mixed_items"
+        if specificity_score >= 6:
+            return "mixed_technical"
+        return "plain_text"
+
+    def _select_preferred_section_archetype(self, sections: list[CandidateSection]) -> str:
+        archetype_weights = {
+            "item_table": 60,
+            "numbered_items": 50,
+            "material_items": 45,
+            "item_section": 35,
+            "technical_section": 30,
+            "mixed_items": 25,
+            "mixed_technical": 20,
+            "table": 10,
+            "plain_text": 5,
+            "non_technical": -40,
+            "report_admin": -60,
+            "empty": -100,
+        }
+        best_kind = "plain_text"
+        best_score: int | None = None
+        for section in sections:
+            score = archetype_weights.get(section.kind, 0) + section.specificity_score
+            if not section.retain:
+                score -= 15
+            if best_score is None or score > best_score:
+                best_kind = section.kind
+                best_score = score
+        return best_kind
+
+    def _split_candidate_sections(self, lines: list[str]) -> list[list[str]]:
+        sections: list[list[str]] = []
+        current: list[str] = []
+
+        for line in lines:
+            if current and self._should_start_new_section_before_line(current=current, line=line):
+                sections.append(current)
+                current = []
+            current.append(line)
+
+        if current:
+            sections.append(current)
+        return sections
+
+    def _should_start_new_section_before_line(self, *, current: list[str], line: str) -> bool:
+        if self._is_candidate_section_heading_line(line):
+            return True
+        if not self._is_candidate_item_section_start(line):
+            return False
+        if self._section_has_item_signals(current):
+            return False
+
+        heading_class = self._classify_candidate_section_heading(self._normalize_for_match(current[0]))
+        return heading_class <= 0
+
+    def _is_candidate_section_heading_line(self, line: str) -> bool:
+        stripped = str(line or "").strip()
+        if not stripped or stripped.startswith(("-", "+", "*", "•", "|")):
+            return False
+
+        normalized = self._normalize_for_match(stripped)
+        if not normalized or len(normalized.split()) > 20:
+            return False
+        if TABLE_ITEM_HEADER_PATTERN.search(normalized) or TABLE_ITEM_ROW_PATTERN.search(normalized):
+            return False
+        if self._parse_numbered_item_header(stripped, next_expected_index=None) is not None:
+            return False
+        if self._looks_like_material_item_line(stripped):
+            return False
+        if SPEC_SIGNAL_PATTERN.search(normalized) or MODEL_HINT_PATTERN.search(normalized):
+            return False
+        return self._classify_candidate_section_heading(normalized) != 0
+
+    def _is_candidate_item_section_start(self, line: str) -> bool:
+        normalized = self._normalize_for_match(line)
+        if not normalized:
+            return False
+        if TABLE_ITEM_HEADER_PATTERN.search(normalized) or TABLE_ITEM_ROW_PATTERN.search(normalized):
+            return True
+        if self._looks_like_candidate_numbered_item_start(line):
+            return True
+        return self._looks_like_material_item_line(line)
+
+    def _section_has_item_signals(self, lines: list[str]) -> bool:
+        for line in lines:
+            normalized = self._normalize_for_match(line)
+            if TABLE_ITEM_HEADER_PATTERN.search(normalized) or TABLE_ITEM_ROW_PATTERN.search(normalized):
+                return True
+            if self._parse_numbered_item_header(line, next_expected_index=None) is not None:
+                return True
+            if self._parse_roman_outline_item_header(line, next_expected_index=None) is not None:
+                return True
+            if self._looks_like_material_item_line(line):
+                return True
+        return False
+
+    def _should_exclude_candidate_section(self, section: list[str]) -> bool:
+        if not section:
+            return False
+
+        heading_class = self._classify_candidate_section_heading(self._normalize_for_match(section[0]))
+        specificity = self._score_section_specificity(section)
+        if heading_class > 0:
+            return False
+        if heading_class <= -3:
+            return True
+
+        report_hits = sum(1 for line in section if self._looks_like_report_or_admin_line(line))
+        if report_hits >= 2:
+            return True
+        if report_hits >= 1 and self._looks_like_numbered_narrative_line(section[0]):
+            return True
+        if self._section_has_item_signals(section):
+            return False
+        if specificity >= 10:
+            return False
+        if heading_class < 0:
+            return True
+
+        non_tech_context_hits = sum(
+            1
+            for line in section[: min(4, len(section))]
+            if self._looks_like_non_technical_context_line(line)
+        )
+        return specificity <= 0 and non_tech_context_hits >= min(2, len(section))
+
+    def _classify_candidate_section_heading(self, normalized_line: str) -> int:
+        heading = self._strip_section_marker_prefix(normalized_line)
+        if not heading:
+            return 0
+        if SPECIFIC_TECH_SECTION_START_PATTERN.search(heading) or TECH_SECTION_STRICT_START_PATTERN.search(heading):
+            return 3
+        if TECH_SECTION_START_PATTERN.search(heading) and "yeu cau chung" not in heading:
+            return 3
+        if any(term in heading for term in TECH_SECTION_KEYWORD_TERMS):
+            return 2
+        if any(term in heading for term in REPORT_SECTION_KEYWORD_TERMS):
+            return -3
+        if any(term in heading for term in ITEM_SECTION_KEYWORD_TERMS):
+            return 1
+        if self._is_non_tech_section_heading(heading):
+            return -3
+        if any(term in heading for term in NON_TECH_SECTION_KEYWORD_TERMS):
+            return -2
+        return 0
+
+    def _looks_like_candidate_numbered_item_start(self, line: str) -> bool:
+        parsed = self._parse_numbered_item_header(line, next_expected_index=None)
+        if parsed is None:
+            parsed = self._parse_roman_outline_item_header(line, next_expected_index=None)
+        if parsed is None:
+            return False
+
+        _, label = parsed
+        cleaned = re.sub(r"\s+", " ", label or "").strip(" -:+*")
+        if not cleaned:
+            return False
+
+        normalized = self._normalize_for_match(cleaned)
+        if not normalized:
+            return False
+        if any(char in cleaned for char in ",;") or cleaned.endswith("."):
+            return False
+        if len(cleaned.split()) > 10:
+            return False
+        if normalized.startswith(("nha ", "phong ", "toa nha ", "khu vuc ", "tang ")):
+            return False
+        if any(term in normalized for term in NUMBERED_ITEM_REPORT_PENALTY_TERMS):
+            return False
+        return True
+
+    def _looks_like_numbered_narrative_line(self, line: str) -> bool:
+        parsed = self._parse_numbered_item_header(line, next_expected_index=None)
+        if parsed is None:
+            return False
+        _, label = parsed
+        cleaned = re.sub(r"\s+", " ", label or "").strip(" -:+*")
+        if not cleaned:
+            return False
+        return any(char in cleaned for char in ",;") or cleaned.endswith(".") or len(cleaned.split()) > 10
+
+    @staticmethod
+    def _strip_section_marker_prefix(normalized_line: str) -> str:
+        return SECTION_MARKER_PREFIX_PATTERN.sub("", normalized_line or "").strip()
+
+    def _looks_like_non_technical_context_line(self, line: str) -> bool:
+        normalized = self._normalize_for_match(line)
+        if not normalized:
+            return False
+        if self._is_non_tech_line(line):
+            return True
+        if TECH_SECTION_START_PATTERN.search(normalized):
+            return False
+        if SPEC_SIGNAL_PATTERN.search(normalized) or MODEL_HINT_PATTERN.search(normalized):
+            return False
+        return any(term in normalized for term in NON_TECH_CONTEXT_TERMS)
+
+    def _looks_like_report_or_admin_line(self, line: str) -> bool:
+        normalized = self._normalize_for_match(line)
+        if not normalized:
+            return False
+        if any(term in normalized for term in REPORT_ADMIN_LINE_TERMS):
+            return True
+        return bool(IP_ADDRESS_PATTERN.search(line or ""))
 
     @staticmethod
     def _is_legal_noise(line: str) -> bool:
@@ -444,6 +1089,7 @@ class TechnicalSpecExtractor:
                     TABLE_ITEM_HEADER_PATTERN.search(normalized)
                     or DEPLOYMENT_TABLE_HEADER_PATTERN.search(normalized)
                     or SECTION_BREAK_PATTERN.search(normalized)
+                    or ROMAN_OUTLINE_ITEM_HEADER_PATTERN.match(line or "")
                 ):
                     break
 
@@ -483,6 +1129,177 @@ class TechnicalSpecExtractor:
             return []
         candidates.sort(key=self._score_numbered_item_candidate, reverse=True)
         return candidates[0]
+
+    def _extract_roman_outline_item_blocks(self, lines: list[str]) -> list[list[str]]:
+        if not lines:
+            return []
+
+        groups: list[list[list[str]]] = []
+        current_group: list[list[str]] = []
+        current_block: list[str] | None = None
+        current_index: int | None = None
+
+        def flush_block() -> None:
+            nonlocal current_block
+            if current_block:
+                current_group.append(current_block)
+                current_block = None
+
+        def flush_group() -> None:
+            nonlocal current_group
+            if len(current_group) >= 2:
+                groups.append(current_group)
+            current_group = []
+
+        for line in lines:
+            normalized = self._normalize_for_match(line)
+            parsed = self._parse_roman_outline_item_header(
+                line,
+                next_expected_index=None if current_index is None else current_index + 1,
+            )
+            if parsed is not None:
+                parsed_index, parsed_label = parsed
+                if current_index is not None and parsed_index <= current_index:
+                    flush_block()
+                    flush_group()
+                else:
+                    flush_block()
+                current_index = parsed_index
+                current_block = [f"{parsed_index} {parsed_label}".strip()]
+                continue
+
+            if current_block is None:
+                continue
+
+            if self._is_page_number_line(line):
+                continue
+            if (
+                DEPLOYMENT_TABLE_HEADER_PATTERN.search(normalized)
+                or NOTE_START_PATTERN.search(normalized)
+                or (
+                    SECTION_BREAK_PATTERN.search(normalized)
+                    and not TECH_SECTION_START_PATTERN.search(normalized)
+                )
+            ):
+                flush_block()
+                flush_group()
+                current_index = None
+                continue
+
+            current_block.append(line)
+
+        flush_block()
+        flush_group()
+        if not groups:
+            return []
+        groups.sort(key=self._score_roman_outline_group, reverse=True)
+        return groups[0]
+
+    def _merge_numbered_summary_with_roman_detail(
+        self,
+        *,
+        summary_lines: list[str],
+        roman_outline_blocks: list[list[str]],
+    ) -> list[str]:
+        if not summary_lines or not roman_outline_blocks:
+            return []
+
+        summary_blocks = self._split_numbered_item_blocks(summary_lines)
+        if not summary_blocks:
+            return []
+
+        filtered_summary_blocks = [
+            block
+            for block in summary_blocks
+            if block and not self._should_exclude_numbered_item_block(block[0])
+        ]
+        if not filtered_summary_blocks:
+            return []
+
+        used_roman_indexes: set[int] = set()
+        merged_lines: list[str] = []
+        matched_count = 0
+
+        for block in filtered_summary_blocks:
+            merged_lines.extend(block)
+            summary_label = block[0]
+            best_score = 0
+            best_index = -1
+            for idx, roman_block in enumerate(roman_outline_blocks):
+                if idx in used_roman_indexes:
+                    continue
+                roman_label = roman_block[0] if roman_block else ""
+                score = self._score_item_label_match(summary_label, roman_label)
+                if score > best_score:
+                    best_score = score
+                    best_index = idx
+            if best_index < 0 or best_score < 3:
+                continue
+            used_roman_indexes.add(best_index)
+            roman_lines = self._build_roman_detail_lines(
+                summary_label=summary_label,
+                roman_block=roman_outline_blocks[best_index],
+            )
+            if roman_lines:
+                merged_lines.extend(roman_lines)
+            matched_count += 1
+
+        if matched_count < 2:
+            return []
+        if len(merged_lines) <= len(summary_lines):
+            return []
+        return merged_lines
+
+    def _select_best_numbered_item_candidate(self, *candidates: list[str]) -> list[str]:
+        best_candidate: list[str] = []
+        best_score: int | None = None
+        for candidate in candidates:
+            if not candidate:
+                continue
+            score = self._score_numbered_item_candidate(candidate)
+            score += sum(1 for line in candidate if SPEC_SIGNAL_PATTERN.search(self._normalize_for_match(line)))
+            if best_score is None or score > best_score:
+                best_candidate = candidate
+                best_score = score
+        return best_candidate
+
+    def _split_numbered_item_blocks(self, lines: list[str]) -> list[list[str]]:
+        blocks: list[list[str]] = []
+        current: list[str] = []
+        current_index: int | None = None
+
+        for line in lines:
+            parsed = self._parse_numbered_item_header(
+                line,
+                next_expected_index=None if current_index is None else current_index + 1,
+            )
+            if parsed is not None:
+                if current:
+                    blocks.append(current)
+                current = [line]
+                current_index = parsed[0]
+                continue
+            if current:
+                current.append(line)
+        if current:
+            blocks.append(current)
+        return blocks
+
+    @staticmethod
+    def _serialize_roman_outline_item_blocks(blocks: list[list[str]]) -> list[str]:
+        output: list[str] = []
+        for block in blocks:
+            output.extend(block)
+        return output
+
+    def _score_roman_outline_group(self, blocks: list[list[str]]) -> int:
+        if not blocks:
+            return 0
+        score = len(blocks) * 12
+        for block in blocks:
+            score += self._score_section_specificity(block)
+            score += sum(1 for line in block[1:] if ":" in line or SPEC_SIGNAL_PATTERN.search(self._normalize_for_match(line)))
+        return score
 
     def _extract_signal_lines_with_context(self, lines: list[str]) -> list[str]:
         # Lấy vài dòng xung quanh các tín hiệu kỹ thuật mạnh khi không có section rõ ràng.
@@ -629,6 +1446,28 @@ class TechnicalSpecExtractor:
             return True
         return len(normalized_lines) > 1
 
+    def _should_route_to_item_section(
+        self,
+        *,
+        technical_section: list[str],
+        item_section: list[str],
+        preferred_archetype: str,
+    ) -> bool:
+        if self._should_prefer_item_section(
+            technical_section=technical_section,
+            item_section=item_section,
+        ):
+            return True
+        if preferred_archetype not in {"item_table", "numbered_items", "material_items", "mixed_items"}:
+            return False
+        if not self._is_meaningful_section(item_section):
+            return False
+        technical_score = self._score_section_specificity(technical_section)
+        item_score = self._score_section_specificity(item_section)
+        if not self._is_meaningful_section(technical_section):
+            return True
+        return item_score >= technical_score
+
     def _should_prefer_item_section(self, *, technical_section: list[str], item_section: list[str]) -> bool:
         # Chọn item section khi nó có tín hiệu kỹ thuật mạnh hơn technical section.
         if not item_section:
@@ -714,6 +1553,15 @@ class TechnicalSpecExtractor:
             if any(term in self._normalize_for_match(label) for term in NUMBERED_ITEM_HEADER_PRIORITY_TERMS)
         )
         score += header_bonus
+
+        service_header_hits = sum(
+            1
+            for _, label in parsed_headers[:8]
+            if self._should_exclude_numbered_item_block(label)
+        )
+        score -= min(120, service_header_hits * 35)
+        if service_header_hits >= max(2, len(parsed_headers) // 2):
+            score -= 40
 
         report_hits = sum(
             1
@@ -814,6 +1662,26 @@ class TechnicalSpecExtractor:
         return None
 
     @staticmethod
+    def _parse_roman_outline_item_header(
+        line: str,
+        *,
+        next_expected_index: int | None = None,
+    ) -> tuple[int, str] | None:
+        match = ROMAN_OUTLINE_ITEM_HEADER_PATTERN.match(line or "")
+        if match is None:
+            return None
+        index = TechnicalSpecExtractor._roman_numeral_to_int((match.group(1) or "").strip())
+        label = re.sub(r"\s+", " ", match.group(2) or "").strip()
+        compacted_label = TechnicalSpecExtractor._compact_roman_outline_label(label)
+        if TechnicalSpecExtractor._is_probable_roman_outline_item_label(
+            index,
+            compacted_label,
+            next_expected_index=next_expected_index,
+        ):
+            return index, label
+        return None
+
+    @staticmethod
     def _is_probable_numbered_item_label(index: int, label: str, *, next_expected_index: int | None = None) -> bool:
         # Chỉ giữ label đánh số khi nó đủ giống một hạng mục kỹ thuật/hardware.
         if index <= 0 or index > 99:
@@ -839,12 +1707,122 @@ class TechnicalSpecExtractor:
         return True
 
     @staticmethod
+    def _is_probable_roman_outline_item_label(
+        index: int,
+        label: str,
+        *,
+        next_expected_index: int | None = None,
+    ) -> bool:
+        if index <= 0 or index > 30:
+            return False
+        cleaned = re.sub(r"\s+", " ", label or "").strip(" -:+*")
+        if not cleaned or len(cleaned) < 3:
+            return False
+        if len(cleaned.split()) > 12 or any(char in cleaned for char in ";,"):
+            return False
+        normalized = TechnicalSpecExtractor._normalize_for_match(cleaned)
+        if next_expected_index is not None and index > next_expected_index + 3 and not any(
+            term in normalized for term in ROMAN_OUTLINE_ITEM_SIGNAL_TERMS
+        ):
+            return False
+        if not re.search(r"[a-z]", normalized):
+            return False
+        if TECH_SECTION_START_PATTERN.search(normalized):
+            return False
+        if any(normalized.startswith(term) for term in ROMAN_OUTLINE_FALSE_START_TERMS):
+            return False
+        if any(term in normalized for term in ROMAN_OUTLINE_ITEM_SIGNAL_TERMS):
+            return True
+        return len(cleaned.split()) <= 6 and ":" not in cleaned and not cleaned.endswith(".")
+
+    @staticmethod
+    def _roman_numeral_to_int(value: str) -> int:
+        cleaned = str(value or "").strip().upper()
+        if not cleaned:
+            return 0
+
+        roman_values = {
+            "I": 1,
+            "V": 5,
+            "X": 10,
+            "L": 50,
+            "C": 100,
+            "D": 500,
+            "M": 1000,
+        }
+        total = 0
+        previous = 0
+        for char in reversed(cleaned):
+            current = roman_values.get(char, 0)
+            if current < previous:
+                total -= current
+            else:
+                total += current
+                previous = current
+        return total
+
+    @staticmethod
+    def _compact_roman_outline_label(label: str) -> str:
+        cleaned = re.sub(r"\s+", " ", label or "").strip(" -:+*")
+        if not cleaned:
+            return cleaned
+
+        words = cleaned.split()
+        normalized_words = [TechnicalSpecExtractor._normalize_for_match(word) for word in words]
+        cut_marker_sequences = (
+            ("ket", "noi"),
+            ("ho", "tro"),
+            ("do", "phan", "giai"),
+            ("input",),
+            ("output",),
+            ("nguon",),
+            ("hinh", "anh"),
+        )
+        for idx in range(1, len(normalized_words)):
+            suffix = tuple(normalized_words[idx : idx + 3])
+            if any(suffix[: len(marker)] == marker for marker in cut_marker_sequences):
+                candidate = " ".join(words[:idx]).strip(" -:+*")
+                if len(candidate.split()) >= 2:
+                    return candidate
+        return cleaned
+
+    @staticmethod
     def _should_exclude_numbered_item_block(label: str) -> bool:
         # Loại block numbered item nếu nhãn cho thấy đó là dịch vụ/hành chính.
         normalized = TechnicalSpecExtractor._normalize_for_match(label)
         if not normalized:
             return False
-        return any(term in normalized for term in NON_HARDWARE_ITEM_TERMS)
+        strong_prefix_terms = (
+            "cong kiem tra",
+            "cong chay day",
+            "thuc hien lap dat",
+            "lap dat",
+            "cai dat",
+            "keo rai",
+            "keo day",
+            "thi cong",
+            "ban giao",
+            "dao tao",
+            "van chuyen",
+            "chay thu",
+        )
+        strong_service_terms = (
+            "nhan cong",
+            "khac phuc he thong",
+            "cau hinh",
+            "tich hop",
+            "phan mem",
+            "bao tri",
+            "vat tu phu",
+            "goi vat tu phu",
+        )
+        if any(normalized.startswith(term) for term in strong_prefix_terms):
+            return True
+        if any(term in normalized for term in strong_service_terms):
+            return True
+        return any(term in normalized for term in NON_HARDWARE_ITEM_TERMS) and not any(
+            signal in normalized for signal in (*NUMBERED_ITEM_SIGNAL_TERMS, *ROMAN_OUTLINE_ITEM_SIGNAL_TERMS)
+        )
 
     def _clean_numbered_item_block(self, lines: list[str]) -> list[str]:
         # Dọn block numbered item: bỏ phần compliance/boilerplate và giữ phần kỹ thuật.
@@ -876,6 +1854,85 @@ class TechnicalSpecExtractor:
             cleaned.append(line)
 
         return cleaned
+
+    def _score_item_label_match(self, left_label: str, right_label: str) -> int:
+        left_tokens = self._tokenize_item_label_for_match(left_label)
+        right_tokens = self._tokenize_item_label_for_match(right_label)
+        if not left_tokens or not right_tokens:
+            return 0
+
+        left_text = " ".join(left_tokens)
+        right_text = " ".join(right_tokens)
+        shared_tokens = set(left_tokens).intersection(right_tokens)
+        score = len(shared_tokens)
+        if left_text == right_text:
+            score += 8
+        elif left_text in right_text or right_text in left_text:
+            score += 5
+        if left_tokens[:2] == right_tokens[:2]:
+            score += 2
+        return score
+
+    def _build_roman_detail_lines(self, *, summary_label: str, roman_block: list[str]) -> list[str]:
+        if not roman_block:
+            return []
+
+        detail_lines: list[str] = []
+        roman_header = re.sub(r"^\d+\s+", "", roman_block[0]).strip()
+        summary_header = re.sub(r"^\d+\s+", "", summary_label).strip()
+        if roman_header:
+            normalized_roman = self._normalize_for_match(roman_header)
+            normalized_summary = self._normalize_for_match(summary_header)
+            roman_tokens = set(self._tokenize_item_label_for_match(roman_header))
+            summary_tokens = set(self._tokenize_item_label_for_match(summary_header))
+            if (
+                normalized_roman
+                and normalized_roman != normalized_summary
+                and not (roman_tokens and summary_tokens and roman_tokens.issubset(summary_tokens))
+            ):
+                detail_lines.append(roman_header)
+        detail_lines.extend(
+            cleaned_line
+            for line in roman_block[1:]
+            if (cleaned_line := self._normalize_roman_detail_line(line))
+        )
+        return detail_lines
+
+    @staticmethod
+    def _normalize_roman_detail_line(line: str) -> str:
+        stripped = str(line or "").strip()
+        if not stripped or TechnicalSpecExtractor._is_page_number_line(stripped):
+            return ""
+        if stripped.startswith("+"):
+            return f"- {stripped.lstrip('+').strip()}".strip()
+        if stripped.startswith(("-", "*", "•")):
+            return stripped
+        if re.match(r"^\d{1,2}(?:\.\d+){1,2}\s+.+$", stripped):
+            return f"- {stripped}".strip()
+
+        numbered_match = re.match(r"^\d{1,2}\s+(.+)$", stripped)
+        if numbered_match is not None:
+            return f"- {numbered_match.group(1).strip()}".strip()
+
+        section_match = re.match(r"^[A-Za-z]\s+(.+)$", stripped)
+        if section_match is not None and ":" in section_match.group(1):
+            return f"- {section_match.group(1).strip()}".strip()
+        if section_match is not None and len(section_match.group(1).split()) <= 12:
+            return f"- {section_match.group(1).strip()}".strip()
+        return stripped
+
+    def _tokenize_item_label_for_match(self, value: str) -> list[str]:
+        normalized = self._normalize_for_match(value)
+        if not normalized:
+            return []
+        normalized = re.sub(r"^\d+\s+", "", normalized)
+        return [
+            token
+            for token in re.split(r"\s+", normalized)
+            if token
+            and not token.isdigit()
+            and token not in ITEM_LABEL_MATCH_IGNORE_TOKENS
+        ]
 
     def _extract_embedded_technical_subsection(self, lines: list[str]) -> list[str]:
         # Một số block item chứa cả subsection kỹ thuật bên trong, cần tách ra riêng.
@@ -1026,9 +2083,13 @@ class TechnicalSpecExtractor:
             return False
         if TechnicalSpecExtractor._is_non_tech_section_heading(normalized):
             return False
+        if any(term in normalized for term in NON_HARDWARE_ITEM_TERMS):
+            return False
         if SECTION_HEADING_PATTERN.search(normalized):
             return False
         if TechnicalSpecExtractor._parse_numbered_item_header(stripped, next_expected_index=None) is not None:
+            return False
+        if TechnicalSpecExtractor._parse_roman_outline_item_header(stripped, next_expected_index=None) is not None:
             return False
         if TechnicalSpecExtractor._parse_standalone_numbered_index(stripped) is not None:
             return False
@@ -1076,6 +2137,8 @@ class TechnicalSpecExtractor:
             return False
         if TABLE_ITEM_HEADER_PATTERN.search(normalized_current):
             return False
+        if current.startswith("- ") and re.match(r"^-\s*\d", current):
+            return True
 
         if current[:1].islower():
             return True
@@ -1264,6 +2327,8 @@ class TechnicalSpecExtractor:
     def _infer_product_type(text: str) -> str:
         # Suy ra `product_type` bằng cách đếm số tín hiệu phù hợp trong text đã chuẩn hóa.
         lowered = TechnicalSpecExtractor._normalize_for_match(text)
+        if any(token in lowered for token in ("may tinh xach tay", "laptop", "notebook", "ultrabook", "macbook")):
+            return "Computer"
         best_type = "Hardware equipment"
         best_score = 0
         for candidate, tokens in PRODUCT_TYPE_RULES:

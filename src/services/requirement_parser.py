@@ -25,8 +25,12 @@ from src.services.requirement_schema import (
 )
 from src.services.tbmt_normalized_specs import extract_normalized_tbmt_specs
 
-TECHNICAL_REQUIREMENT_PARSER_VERSION = 6
+TECHNICAL_REQUIREMENT_PARSER_VERSION = 8
 _MONITOR_BUNDLE_ENTRY_TERMS = ("monitor", "man hinh")
+_CPU_ALTERNATIVE_SPLIT_PATTERN = re.compile(r"\s+(?:hoac|or)\s+", re.IGNORECASE)
+_CPU_MODEL_IDENTIFIER_PATTERN = re.compile(r"\b[a-z]?\d{4,5}[a-z]{0,3}\b", re.IGNORECASE)
+_CPU_INTEL_FAMILY_PATTERN = re.compile(r"\bcore\s*i(?P<family>[3579])\b", re.IGNORECASE)
+_CPU_INTEL_GENERATION_PATTERN = re.compile(r"\b(?:the he|generation|gen)\s*(?P<generation>\d{1,2})\b", re.IGNORECASE)
 _MONITOR_BUNDLE_FIELD_TERMS = (
     "do phan giai",
     "resolution",
@@ -100,6 +104,63 @@ _NOISY_LABEL_TERMS = (
     "nat",
     "psu",
     "mt/s",
+)
+_NON_TECHNICAL_BLOCK_LABEL_TERMS = (
+    "chuong",
+    "muc",
+    "ghi chu",
+    "gioi thieu",
+    "gioi thieu chung",
+    "du toan",
+    "mua sam",
+    "goi thau",
+    "thong tin goi thau",
+    "chu dau tu",
+    "dia diem thuc hien",
+)
+_RULE_CANDIDATE_FIELD_LABEL_TERMS = (
+    "tong quan",
+    "loai san pham",
+    "video engine",
+    "am thanh",
+    "smart service",
+    "smart feature",
+    "ket noi",
+    "kha nang truy cap",
+    "power",
+    "phu kien",
+    "hien thi",
+    "he dieu hanh",
+)
+_RULE_CANDIDATE_ITEM_SIGNAL_TERMS = (
+    "case",
+    "printer",
+    "scanner",
+    "photocopy",
+    "copier",
+    "cable",
+    "camera",
+    "switch",
+    "server",
+    "may chu",
+    "may tinh",
+    "man hinh",
+    "monitor",
+    "tivi",
+    "chuot",
+    "ban phim",
+    "day hdmi",
+    "hdmi",
+    "vga",
+    "bo gop",
+    "gia treo",
+    "o cam",
+    "cap mang",
+    "hat mang",
+    "rj45",
+    "odf",
+    "cap quang",
+    "day dien",
 )
 
 _STRONG_SOFT_CONSTRAINT_TERMS = (
@@ -331,6 +392,19 @@ class RequirementParseResult:
         }
 
 
+@dataclass(frozen=True)
+class RuleParseCandidate:
+    source: str
+    priority: int
+    result: RequirementParseResult
+
+
+@dataclass(frozen=True)
+class PostProcessState:
+    blocks: tuple[DeviceSpecBlock, ...]
+    score: float
+
+
 class TechnicalRequirementParser:
     def __init__(
         self,
@@ -438,54 +512,173 @@ class TechnicalRequirementParser:
             extracted_product_type=extracted_spec.product_type,
         )
 
-        device_blocks: list[DeviceSpecBlock] = []
+        candidates = self._build_rule_parse_candidates(
+            request_id=cleaned_request_id,
+            source_text=source_text,
+            technical_spec_text=technical_spec_text,
+            source_file=normalized_source_file,
+            requested_product_type=requested_product_type,
+            structured_document=structured_document,
+            fallback_product_type=fallback_product_type,
+        )
+        if not candidates:
+            raise ValueError("Could not extract meaningful technical requirements from text")
+        selected_candidate = self._select_best_rule_parse_candidate(candidates=candidates)
+        if len(candidates) > 1 and self._logger is not None and hasattr(self._logger, "info"):
+            self._logger.info(
+                "technical_requirement_parser_rule_candidates_scored",
+                extra={
+                    "event": "technical_requirement_parser_rule_candidates_scored",
+                    "request_id": cleaned_request_id,
+                    "selected_source": selected_candidate.source,
+                    "candidate_scores": [
+                        {
+                            "source": candidate.source,
+                            "score": round(self._score_rule_parse_candidate(candidate), 4),
+                        }
+                        for candidate in candidates
+                    ],
+                },
+            )
+        return selected_candidate.result
+
+    def _build_rule_parse_candidates(
+        self,
+        *,
+        request_id: str,
+        source_text: str,
+        technical_spec_text: str,
+        source_file: RequirementSourceFile | None,
+        requested_product_type: str | None,
+        structured_document: StructuredDocument | None,
+        fallback_product_type: str,
+    ) -> list[RuleParseCandidate]:
+        candidates: list[RuleParseCandidate] = []
+
         if structured_document is not None:
-            device_blocks = self._build_device_blocks_from_structured_document(
+            structured_blocks = self._build_device_blocks_from_structured_document(
                 structured_document=structured_document,
                 fallback_product_type=fallback_product_type,
             )
-            if device_blocks:
-                technical_spec_text = self._build_technical_spec_text_from_device_blocks(device_blocks)
-
-        if not device_blocks:
-            device_blocks = self._device_matcher.extract_device_blocks(
-                technical_spec_text=technical_spec_text,
+            structured_blocks = self._post_process_device_blocks(
+                device_blocks=structured_blocks,
                 fallback_product_type=fallback_product_type,
             )
-            if source_text != technical_spec_text:
-                fallback_blocks = self._device_matcher.extract_device_blocks(
-                    technical_spec_text=source_text,
-                    fallback_product_type=fallback_product_type,
+            if structured_blocks:
+                structured_text = self._build_technical_spec_text_from_device_blocks(
+                    structured_blocks,
+                    canonicalize=True,
                 )
-                device_blocks = self._merge_device_blocks(
-                    primary_blocks=device_blocks,
-                    fallback_blocks=fallback_blocks,
+                candidates.append(
+                    self._build_rule_parse_candidate(
+                        source="structured_document",
+                        priority=3,
+                        request_id=request_id,
+                        raw_text=source_text,
+                        technical_spec_text=structured_text,
+                        source_file=source_file,
+                        requested_product_type=requested_product_type,
+                        fallback_product_type=fallback_product_type,
+                        device_blocks=structured_blocks,
+                    )
                 )
-            if not device_blocks and source_text != technical_spec_text:
-                technical_spec_text = source_text
-                device_blocks = self._device_matcher.extract_device_blocks(
-                    technical_spec_text=technical_spec_text,
-                    fallback_product_type=fallback_product_type,
-                )
-        device_blocks = self._post_process_device_blocks(
-            device_blocks=device_blocks,
+
+        filtered_blocks = self._device_matcher.extract_device_blocks(
+            technical_spec_text=technical_spec_text,
             fallback_product_type=fallback_product_type,
         )
-        if not device_blocks:
-            raise ValueError("Could not extract meaningful technical requirements from text")
+        filtered_blocks = self._post_process_device_blocks(
+            device_blocks=filtered_blocks,
+            fallback_product_type=fallback_product_type,
+        )
+        if filtered_blocks:
+            candidates.append(
+                self._build_rule_parse_candidate(
+                    source="filtered_text",
+                    priority=2,
+                    request_id=request_id,
+                    raw_text=source_text,
+                    technical_spec_text=technical_spec_text,
+                    source_file=source_file,
+                    requested_product_type=requested_product_type,
+                    fallback_product_type=fallback_product_type,
+                    device_blocks=filtered_blocks,
+                )
+            )
 
+        if source_text != technical_spec_text:
+            source_blocks = self._device_matcher.extract_device_blocks(
+                technical_spec_text=source_text,
+                fallback_product_type=fallback_product_type,
+            )
+            source_blocks = self._post_process_device_blocks(
+                device_blocks=source_blocks,
+                fallback_product_type=fallback_product_type,
+            )
+            if source_blocks:
+                source_candidate_text = self._build_technical_spec_text_from_device_blocks(source_blocks)
+                candidates.append(
+                    self._build_rule_parse_candidate(
+                        source="source_text",
+                        priority=1,
+                        request_id=request_id,
+                        raw_text=source_text,
+                        technical_spec_text=source_candidate_text,
+                        source_file=source_file,
+                        requested_product_type=requested_product_type,
+                        fallback_product_type=fallback_product_type,
+                        device_blocks=source_blocks,
+                    )
+                )
+
+        return candidates
+
+    def _build_rule_parse_candidate(
+        self,
+        *,
+        source: str,
+        priority: int,
+        request_id: str,
+        raw_text: str,
+        technical_spec_text: str,
+        source_file: RequirementSourceFile | None,
+        requested_product_type: str | None,
+        fallback_product_type: str,
+        device_blocks: list[DeviceSpecBlock],
+    ) -> RuleParseCandidate:
+        result = self._build_rule_parse_result(
+            request_id=request_id,
+            raw_text=raw_text,
+            technical_spec_text=technical_spec_text,
+            source_file=source_file,
+            requested_product_type=requested_product_type,
+            fallback_product_type=fallback_product_type,
+            device_blocks=device_blocks,
+        )
+        return RuleParseCandidate(source=source, priority=int(priority or 0), result=result)
+
+    def _build_rule_parse_result(
+        self,
+        *,
+        request_id: str,
+        raw_text: str,
+        technical_spec_text: str,
+        source_file: RequirementSourceFile | None,
+        requested_product_type: str | None,
+        fallback_product_type: str,
+        device_blocks: list[DeviceSpecBlock],
+    ) -> RequirementParseResult:
         total_blocks = len(device_blocks)
         parsed_blocks = tuple(
             self._build_parsed_block(
                 block=block,
-                request_id=cleaned_request_id,
+                request_id=request_id,
                 total_blocks=total_blocks,
-                source_file=normalized_source_file,
+                source_file=source_file,
                 requested_product_type=requested_product_type,
             )
             for block in device_blocks
         )
-
         summarized_product_type = TbmtDeviceMatcher.summarize_product_types(
             [block.product_type for block in parsed_blocks],
             fallback_product_type=fallback_product_type,
@@ -497,15 +690,90 @@ class TechnicalRequirementParser:
         confidence = self._estimate_parse_confidence(parsed_blocks)
 
         return RequirementParseResult(
-            request_id=cleaned_request_id,
-            raw_text=source_text,
+            request_id=request_id,
+            raw_text=raw_text,
             technical_spec_text=technical_spec_text,
             display_technical_spec_text=display_technical_spec_text,
             product_type=summarized_product_type,
-            source_file=normalized_source_file,
+            source_file=source_file,
             confidence=confidence,
             blocks=parsed_blocks,
         )
+
+    def _select_best_rule_parse_candidate(
+        self,
+        *,
+        candidates: list[RuleParseCandidate],
+    ) -> RuleParseCandidate:
+        best_candidate: RuleParseCandidate | None = None
+        best_score: float | None = None
+
+        for candidate in candidates:
+            score = self._score_rule_parse_candidate(candidate)
+            if best_candidate is None or best_score is None:
+                best_candidate = candidate
+                best_score = score
+                continue
+            if score > best_score + 1e-6:
+                best_candidate = candidate
+                best_score = score
+                continue
+            if abs(score - best_score) <= 1e-6 and candidate.priority > best_candidate.priority:
+                best_candidate = candidate
+                best_score = score
+
+        if best_candidate is None:
+            raise ValueError("Could not extract meaningful technical requirements from text")
+        return best_candidate
+
+    def _score_rule_parse_candidate(self, candidate: RuleParseCandidate) -> float:
+        result = candidate.result
+        blocks = tuple(result.blocks)
+        high_quality_blocks = tuple(
+            block
+            for block in blocks
+            if not self._is_low_quality_rule_candidate_block(block)
+        )
+        low_quality_block_count = max(0, len(blocks) - len(high_quality_blocks))
+
+        score = float(result.confidence or 0.0) * 20.0
+        score += min(len(high_quality_blocks), 12) * 8.0
+
+        non_generic_count = sum(
+            1
+            for block in high_quality_blocks
+            if str(block.product_type or "").strip() and str(block.product_type or "").strip() != GENERIC_PRODUCT_TYPE
+        )
+        score += min(non_generic_count, 12) * 3.0
+
+        distinct_labels = {
+            normalize_for_spec_match(str(block.label or ""))
+            for block in high_quality_blocks
+            if normalize_for_spec_match(str(block.label or ""))
+        }
+        score += min(len(distinct_labels), 12) * 2.0
+
+        concise_labels = sum(
+            1
+            for block in high_quality_blocks
+            if self._is_concise_technical_block_label(block.label)
+        )
+        score += min(concise_labels, 12) * 1.5
+        score -= low_quality_block_count * 10.0
+        if low_quality_block_count >= max(2, len(blocks) // 3):
+            score -= 20.0
+
+        if self._parse_result_has_non_technical_heading_block(result):
+            score -= 80.0
+        if blocks and self._is_non_technical_block_label(blocks[0].label):
+            score -= 50.0
+        if len(blocks) <= 2 and self._text_looks_like_table_payload(result.technical_spec_text):
+            score -= 30.0
+        if len(blocks) >= 3 and self._text_looks_like_table_payload(result.technical_spec_text):
+            score += 10.0
+
+        score += float(candidate.priority or 0) * 0.1
+        return score
 
     def _parse_text_with_llm(
         self,
@@ -858,9 +1126,30 @@ class TechnicalRequirementParser:
         source_file: RequirementSourceFile | Mapping[str, Any] | None = None,
         requested_product_type: str | None = None,
     ) -> RequirementParseResult:
+        fallback_product_type = self._resolve_fallback_product_type(
+            requested_product_type=requested_product_type,
+            extracted_product_type=None,
+        )
+        structured_blocks = self._build_device_blocks_from_structured_document(
+            structured_document=structured_document,
+            fallback_product_type=fallback_product_type,
+        )
+        structured_blocks = self._post_process_device_blocks(
+            device_blocks=structured_blocks,
+            fallback_product_type=fallback_product_type,
+        )
+        canonical_raw_text = structured_document.to_text()
+        if structured_blocks:
+            canonical_raw_text = (
+                self._build_technical_spec_text_from_device_blocks(
+                    structured_blocks,
+                    canonicalize=True,
+                )
+                or canonical_raw_text
+            )
         return self.parse_text(
             request_id=request_id,
-            raw_text=structured_document.to_text(),
+            raw_text=canonical_raw_text,
             source_file=source_file,
             requested_product_type=requested_product_type,
             structured_document=structured_document,
@@ -1074,16 +1363,53 @@ class TechnicalRequirementParser:
         return blocks
 
     @staticmethod
-    def _build_technical_spec_text_from_device_blocks(blocks: list[DeviceSpecBlock]) -> str:
+    def _build_technical_spec_text_from_device_blocks(
+        blocks: list[DeviceSpecBlock],
+        *,
+        canonicalize: bool = False,
+    ) -> str:
         parts: list[str] = []
         seen_parts: set[str] = set()
         for block in blocks:
-            text = str(block.text or "").strip()
+            if canonicalize:
+                text = TechnicalRequirementParser._canonicalize_device_block_text(block)
+            else:
+                text = str(block.text or "").strip()
             if not text or text in seen_parts:
                 continue
             seen_parts.add(text)
             parts.append(text)
         return "\n\n".join(parts).strip()
+
+    @staticmethod
+    def _canonicalize_device_block_text(block: DeviceSpecBlock) -> str:
+        label = str(block.label or "").strip()
+        lines = [str(line or "").strip() for line in str(block.text or "").splitlines() if str(line or "").strip()]
+        if not lines:
+            return label
+
+        normalized_label = normalize_for_spec_match(label)
+        canonical_lines: list[str] = [label] if label else []
+        for line_index, raw_line in enumerate(lines):
+            cleaned_line = re.sub(r"^\s*[-+*•●◦▪‣]+\s*", "", raw_line).strip()
+            if not cleaned_line:
+                continue
+            if line_index == 0:
+                cleaned_first_line = re.sub(r"^\s*\d{1,3}(?:\.\d{1,3}){0,3}\s+", "", cleaned_line).strip()
+                if not cleaned_first_line:
+                    continue
+                if normalize_for_spec_match(cleaned_first_line) == normalized_label:
+                    continue
+                if not canonical_lines:
+                    canonical_lines.append(cleaned_first_line)
+                continue
+            if normalize_for_spec_match(cleaned_line) == normalized_label:
+                continue
+            canonical_lines.append(cleaned_line)
+
+        if canonical_lines:
+            return "\n".join(canonical_lines).strip()
+        return "\n".join(lines).strip()
 
     def _device_block_from_structured_row(
         self,
@@ -1199,6 +1525,16 @@ class TechnicalRequirementParser:
 
     @staticmethod
     def _constraint_from_entry(entry: NormalizedDatasheetSpecEntry) -> RequirementConstraint:
+        cpu_model_pattern = TechnicalRequirementParser._build_cpu_model_alternative_pattern(entry)
+        if cpu_model_pattern:
+            return RequirementConstraint(
+                field=entry.field_name,
+                op="regex",
+                value=cpu_model_pattern,
+                unit=entry.unit,
+                source=entry.source_label or "technical_requirement",
+                description=entry.display_label,
+            )
         return RequirementConstraint(
             field=entry.field_name,
             op=TechnicalRequirementParser._map_operator(entry.comparator),
@@ -1228,6 +1564,84 @@ class TechnicalRequirementParser:
             confidence=constraint.confidence,
             description=constraint.description,
         )
+
+    @staticmethod
+    def _build_cpu_model_alternative_pattern(entry: NormalizedDatasheetSpecEntry) -> str | None:
+        if str(entry.field_name or "").strip().lower() != "cpu_model":
+            return None
+
+        normalized_value = normalize_for_spec_match(str(entry.value or entry.normalized_value or ""))
+        if not normalized_value or not _CPU_ALTERNATIVE_SPLIT_PATTERN.search(normalized_value):
+            return None
+
+        alternatives = [
+            part.strip(" ,;.")
+            for part in _CPU_ALTERNATIVE_SPLIT_PATTERN.split(normalized_value)
+            if part.strip(" ,;.")
+        ]
+        if len(alternatives) <= 1:
+            return None
+
+        patterns: list[str] = []
+        seen_patterns: set[str] = set()
+        for alternative in alternatives:
+            for candidate in TechnicalRequirementParser._build_cpu_model_patterns_for_alternative(alternative):
+                if not candidate or candidate in seen_patterns:
+                    continue
+                seen_patterns.add(candidate)
+                patterns.append(candidate)
+
+        if len(patterns) <= 1:
+            return None
+        return "(?:" + "|".join(patterns) + ")"
+
+    @staticmethod
+    def _build_cpu_model_patterns_for_alternative(alternative: str) -> tuple[str, ...]:
+        normalized_alternative = normalize_for_spec_match(alternative)
+        if not normalized_alternative:
+            return ()
+
+        patterns: list[str] = []
+        for identifier in _CPU_MODEL_IDENTIFIER_PATTERN.findall(normalized_alternative):
+            patterns.append(rf"\b{re.escape(identifier.lower())}\b")
+
+        intel_family_match = _CPU_INTEL_FAMILY_PATTERN.search(normalized_alternative)
+        intel_generation_match = _CPU_INTEL_GENERATION_PATTERN.search(normalized_alternative)
+        if intel_family_match is not None and intel_generation_match is not None:
+            family = str(intel_family_match.group("family") or "").strip()
+            try:
+                generation = int(intel_generation_match.group("generation"))
+            except (TypeError, ValueError):
+                generation = 0
+            generation_prefix_pattern = TechnicalRequirementParser._build_min_generation_prefix_pattern(generation)
+            if family and generation_prefix_pattern:
+                patterns.append(
+                    rf"\b(?:core\s*i{family}\b.*\bi{family}[- ]?(?:{generation_prefix_pattern})\d{{3}}[a-z]{{0,2}}"
+                    rf"|\bi{family}[- ]?(?:{generation_prefix_pattern})\d{{3}}[a-z]{{0,2}})\b"
+                )
+
+        if not patterns:
+            patterns.append(re.escape(normalized_alternative))
+        return tuple(patterns)
+
+    @staticmethod
+    def _build_min_generation_prefix_pattern(generation: int) -> str:
+        if generation < 10:
+            return ""
+        if generation >= 20:
+            return rf"(?:[{generation // 10}-9]\d)"
+
+        prefixes: list[str] = []
+        if generation <= 19:
+            ones = generation % 10
+            if ones == 0:
+                prefixes.append(r"1\d")
+            elif ones == 9:
+                prefixes.append("19")
+            else:
+                prefixes.append(rf"1[{ones}-9]")
+        prefixes.append(r"[2-9]\d")
+        return "(?:" + "|".join(prefixes) + ")"
 
     def _sanitize_llm_enrichment_for_rule_block(
         self,
@@ -2019,25 +2433,209 @@ class TechnicalRequirementParser:
         if not device_blocks:
             return []
 
-        split_blocks: list[DeviceSpecBlock] = []
+        states: list[PostProcessState] = [PostProcessState(blocks=(), score=0.0)]
         for block in sorted(device_blocks, key=lambda item: int(getattr(item, "index", 0) or 0)):
-            split_blocks.extend(
-                self._split_device_block_if_needed(
-                    block=block,
-                    fallback_product_type=fallback_product_type,
-                )
+            option_sets = self._generate_post_process_block_options(
+                block=block,
+                fallback_product_type=fallback_product_type,
             )
+            next_states: list[PostProcessState] = []
+            for state in states:
+                for option_blocks in option_sets:
+                    next_states.extend(
+                        self._expand_post_process_state(
+                            state=state,
+                            option_blocks=option_blocks,
+                        )
+                    )
+            states = self._prune_post_process_states(next_states)
 
-        merged: list[DeviceSpecBlock] = []
-        for block in split_blocks:
-            if merged and self._should_merge_block_with_previous(previous=merged[-1], candidate=block):
-                merged[-1] = self._merge_block_into_previous(previous=merged[-1], candidate=block)
+        if not states:
+            return self._ensure_strictly_increasing_block_indexes(list(device_blocks))
+
+        best_state = max(
+            states,
+            key=lambda state: (state.score, len(state.blocks)),
+        )
+        return self._ensure_strictly_increasing_block_indexes(list(best_state.blocks))
+
+    def _generate_post_process_block_options(
+        self,
+        *,
+        block: DeviceSpecBlock,
+        fallback_product_type: str,
+    ) -> list[list[DeviceSpecBlock]]:
+        options: list[list[DeviceSpecBlock]] = [[block]]
+
+        reparsed_option = self._reparse_device_block_option(
+            block=block,
+            fallback_product_type=fallback_product_type,
+        )
+        if reparsed_option:
+            options.append(reparsed_option)
+
+        late_header_split = self._split_device_block_on_late_item_header(
+            block=block,
+            fallback_product_type=fallback_product_type,
+        )
+        if late_header_split:
+            options.append(late_header_split)
+
+        bundle_split = self._split_bundle_device_block_if_needed(block=block)
+        if len(bundle_split) > 1:
+            options.append(bundle_split)
+
+        deduped: list[list[DeviceSpecBlock]] = []
+        seen_signatures: set[tuple[tuple[int, str, str, str], ...]] = set()
+        for option in options:
+            signature = self._post_process_option_signature(option)
+            if signature in seen_signatures:
                 continue
-            merged.append(block)
+            seen_signatures.add(signature)
+            deduped.append(option)
+        return deduped or [[block]]
 
-        return merged
+    def _expand_post_process_state(
+        self,
+        *,
+        state: PostProcessState,
+        option_blocks: list[DeviceSpecBlock],
+    ) -> list[PostProcessState]:
+        branches: list[list[DeviceSpecBlock]] = [list(state.blocks)]
+        for block in option_blocks:
+            next_branches: list[list[DeviceSpecBlock]] = []
+            for branch in branches:
+                kept_branch = list(branch)
+                kept_branch.append(block)
+                next_branches.append(kept_branch)
+                if branch and self._should_merge_block_with_previous(previous=branch[-1], candidate=block):
+                    merged_branch = list(branch)
+                    merged_branch[-1] = self._merge_block_into_previous(previous=merged_branch[-1], candidate=block)
+                    next_branches.append(merged_branch)
+            branches = self._prune_post_process_branch_lists(next_branches)
 
-    def _split_device_block_if_needed(
+        return [
+            PostProcessState(
+                blocks=tuple(branch),
+                score=self._score_post_process_blocks(branch),
+            )
+            for branch in branches
+        ]
+
+    def _prune_post_process_branch_lists(
+        self,
+        branches: list[list[DeviceSpecBlock]],
+        *,
+        beam_width: int = 4,
+    ) -> list[list[DeviceSpecBlock]]:
+        states = [
+            PostProcessState(
+                blocks=tuple(branch),
+                score=self._score_post_process_blocks(branch),
+            )
+            for branch in branches
+        ]
+        return [list(state.blocks) for state in self._prune_post_process_states(states, beam_width=beam_width)]
+
+    def _prune_post_process_states(
+        self,
+        states: list[PostProcessState],
+        *,
+        beam_width: int = 8,
+    ) -> list[PostProcessState]:
+        best_by_signature: dict[tuple[tuple[int, str, str, str], ...], PostProcessState] = {}
+        for state in states:
+            signature = self._post_process_option_signature(list(state.blocks))
+            current_best = best_by_signature.get(signature)
+            if current_best is None or state.score > current_best.score:
+                best_by_signature[signature] = state
+        ordered = sorted(
+            best_by_signature.values(),
+            key=lambda state: (state.score, len(state.blocks)),
+            reverse=True,
+        )
+        return ordered[: max(1, int(beam_width or 1))]
+
+    def _score_post_process_blocks(self, blocks: list[DeviceSpecBlock] | tuple[DeviceSpecBlock, ...]) -> float:
+        ordered_blocks = tuple(blocks)
+        if not ordered_blocks:
+            return 0.0
+
+        score = min(len(ordered_blocks), 12) * 2.0
+        for position, block in enumerate(ordered_blocks):
+            score += self._score_post_process_block(block)
+            if position > 0:
+                score += self._score_post_process_transition(
+                    previous=ordered_blocks[position - 1],
+                    candidate=block,
+                )
+        return score
+
+    def _score_post_process_block(self, block: DeviceSpecBlock) -> float:
+        label = str(getattr(block, "label", "") or "").strip()
+        product_type = str(getattr(block, "product_type", "") or "").strip()
+        lines = [line.strip() for line in str(getattr(block, "text", "") or "").splitlines() if line.strip()]
+
+        score = 0.0
+        if not label:
+            return -20.0
+        if self._is_non_technical_block_label(label):
+            score -= 18.0
+        if self._is_low_quality_block(block):
+            score -= 8.0
+        else:
+            score += 8.0
+        if product_type and product_type != GENERIC_PRODUCT_TYPE:
+            score += 4.0
+        if self._is_concise_technical_block_label(label):
+            score += 3.0
+        if TbmtDeviceMatcher._looks_like_spec_continuation_label(label):
+            score -= 16.0
+        if self._find_late_item_header_position(
+            lines=lines,
+            current_index=int(getattr(block, "index", 0) or 0),
+            current_label=label,
+        ) is not None:
+            score -= 14.0
+        if self._block_has_type_conflict(block):
+            score -= 8.0
+        if self._block_matches_product_type_signals(block):
+            score += 3.0
+        if len(lines) <= 1:
+            score -= 1.0
+        return score
+
+    def _score_post_process_transition(self, *, previous: DeviceSpecBlock, candidate: DeviceSpecBlock) -> float:
+        previous_index = int(getattr(previous, "index", 0) or 0)
+        candidate_index = int(getattr(candidate, "index", 0) or 0)
+        candidate_label = str(getattr(candidate, "label", "") or "").strip()
+        score = 0.0
+
+        if candidate_index < previous_index:
+            score -= 24.0
+        elif candidate_index == previous_index:
+            if TbmtDeviceMatcher._looks_like_spec_continuation_label(candidate_label):
+                score += 1.5
+            else:
+                score -= 12.0
+        elif candidate_index == previous_index + 1:
+            score += 2.0
+        elif candidate_index <= previous_index + 3:
+            score += 0.5
+        else:
+            score -= 1.5
+
+        previous_type = normalize_for_spec_match(getattr(previous, "product_type", "") or "")
+        candidate_type = normalize_for_spec_match(getattr(candidate, "product_type", "") or "")
+        candidate_label_normalized = normalize_for_spec_match(candidate_label)
+        if previous_type == "computer" and candidate_type == "monitor":
+            score += 2.0
+        if previous_type == "monitor" and candidate_type == "computer":
+            if any(token in candidate_label_normalized for token in ("xach tay", "laptop", "notebook", "may tinh")):
+                score += 2.0
+        return score
+
+    def _reparse_device_block_option(
         self,
         *,
         block: DeviceSpecBlock,
@@ -2048,18 +2646,154 @@ class TechnicalRequirementParser:
             fallback_product_type=fallback_product_type,
         )
         if len(reparsed) <= 1:
-            return self._split_bundle_device_block_if_needed(block=block)
+            return []
 
         reparsed = sorted(reparsed, key=lambda item: int(getattr(item, "index", 0) or 0))
         distinct_indexes = {int(getattr(item, "index", 0) or 0) for item in reparsed}
         if len(distinct_indexes) <= 1:
-            return self._split_bundle_device_block_if_needed(block=block)
+            return []
 
         return reparsed
+
+    def _split_device_block_if_needed(
+        self,
+        *,
+        block: DeviceSpecBlock,
+        fallback_product_type: str,
+    ) -> list[DeviceSpecBlock]:
+        options = self._generate_post_process_block_options(
+            block=block,
+            fallback_product_type=fallback_product_type,
+        )
+        best_option = max(
+            options,
+            key=self._score_post_process_blocks,
+        )
+        return best_option or [block]
+
+    def _split_device_block_on_late_item_header(
+        self,
+        *,
+        block: DeviceSpecBlock,
+        fallback_product_type: str,
+    ) -> list[DeviceSpecBlock]:
+        lines = [line.strip() for line in str(block.text or "").splitlines() if line.strip()]
+        if len(lines) < 3:
+            return []
+
+        current_index = int(getattr(block, "index", 0) or 0)
+        current_label = str(getattr(block, "label", "") or "").strip()
+        header_position = self._find_late_item_header_position(
+            lines=lines,
+            current_index=current_index,
+            current_label=current_label,
+        )
+
+        if header_position is None:
+            return []
+
+        prefix_lines = lines[:header_position]
+        suffix_lines = lines[header_position:]
+        split_blocks: list[DeviceSpecBlock] = []
+
+        if prefix_lines:
+            split_blocks.append(
+                DeviceSpecBlock(
+                    index=current_index,
+                    label=str(getattr(block, "label", "") or "").strip(),
+                    text="\n".join(prefix_lines).strip(),
+                    product_type=str(getattr(block, "product_type", "") or "").strip() or fallback_product_type,
+                )
+            )
+
+        suffix_text = "\n".join(suffix_lines).strip()
+        if suffix_text:
+            reparsed_suffix = self._device_matcher.extract_device_blocks(
+                technical_spec_text=suffix_text,
+                fallback_product_type=fallback_product_type,
+            )
+            if reparsed_suffix:
+                start_index = current_index + (1 if prefix_lines else 0)
+                split_blocks.extend(
+                    self._rebase_split_block_indexes(
+                        blocks=reparsed_suffix,
+                        start_index=max(1, start_index),
+                    )
+                )
+            else:
+                split_blocks.append(
+                    DeviceSpecBlock(
+                        index=current_index + (1 if prefix_lines else 0),
+                        label=str(getattr(block, "label", "") or "").strip() or f"Item {current_index}",
+                        text=suffix_text,
+                        product_type=str(getattr(block, "product_type", "") or "").strip() or fallback_product_type,
+                    )
+                )
+
+        return split_blocks if len(split_blocks) > 1 else []
+
+    def _find_late_item_header_position(
+        self,
+        *,
+        lines: list[str],
+        current_index: int,
+        current_label: str,
+    ) -> int | None:
+        if len(lines) < 2:
+            return None
+
+        current_label_is_continuation = TbmtDeviceMatcher._looks_like_spec_continuation_label(current_label)
+        for position, line in enumerate(lines[1:], start=1):
+            candidate = self._device_matcher._parse_item_row_candidate(line, next_implicit_index=None)
+            if candidate is None or not bool(getattr(candidate, "explicit_index", False)):
+                continue
+            candidate_label = str(getattr(candidate, "label", "") or "").strip()
+            if TbmtDeviceMatcher._looks_like_spec_continuation_label(candidate_label):
+                continue
+            candidate_index = int(getattr(candidate, "index", 0) or 0)
+            if candidate_index < current_index:
+                continue
+            if candidate_index == current_index:
+                if not current_label_is_continuation:
+                    continue
+            else:
+                next_line = lines[position + 1] if position + 1 < len(lines) else ""
+                scored = self._device_matcher._score_row_candidate(
+                    candidate=candidate,
+                    current_index=current_index,
+                    current_lines=lines[:position],
+                    next_line=next_line,
+                )
+                if float(getattr(scored, "score", 0.0) or 0.0) <= 0.0:
+                    continue
+            return position
+        return None
+
+    @staticmethod
+    def _rebase_split_block_indexes(
+        *,
+        blocks: list[DeviceSpecBlock],
+        start_index: int,
+    ) -> list[DeviceSpecBlock]:
+        rebased: list[DeviceSpecBlock] = []
+        next_index = max(1, int(start_index or 1))
+        for block in blocks:
+            rebased.append(
+                DeviceSpecBlock(
+                    index=next_index,
+                    label=str(getattr(block, "label", "") or "").strip(),
+                    text=str(getattr(block, "text", "") or "").strip(),
+                    product_type=str(getattr(block, "product_type", "") or "").strip() or GENERIC_PRODUCT_TYPE,
+                )
+            )
+            next_index += 1
+        return rebased
 
     def _split_bundle_device_block_if_needed(self, *, block: DeviceSpecBlock) -> list[DeviceSpecBlock]:
         normalized_type = normalize_for_spec_match(block.product_type or "")
         normalized_label = normalize_for_spec_match(block.label or "")
+        if any(token in normalized_label for token in ("xach tay", "laptop", "notebook")):
+            return [block]
         if normalized_type != "computer" and not any(
             token in normalized_label for token in ("may tinh", "desktop", "computer", "workstation")
         ):
@@ -2158,7 +2892,7 @@ class TechnicalRequirementParser:
     def _should_merge_block_with_previous(*, previous: DeviceSpecBlock, candidate: DeviceSpecBlock) -> bool:
         candidate_index = int(getattr(candidate, "index", 0) or 0)
         previous_index = int(getattr(previous, "index", 0) or 0)
-        if candidate_index <= previous_index:
+        if candidate_index < previous_index:
             return False
 
         candidate_label = str(getattr(candidate, "label", "") or "").strip()
@@ -2168,6 +2902,8 @@ class TechnicalRequirementParser:
             return True
 
         looks_like_continuation = TbmtDeviceMatcher._looks_like_spec_continuation_label(candidate_label)
+        if candidate_index == previous_index:
+            return looks_like_continuation
         if looks_like_continuation:
             return True
 
@@ -2190,7 +2926,12 @@ class TechnicalRequirementParser:
     @staticmethod
     def _merge_block_into_previous(*, previous: DeviceSpecBlock, candidate: DeviceSpecBlock) -> DeviceSpecBlock:
         candidate_lines = [line.strip() for line in str(getattr(candidate, "text", "") or "").splitlines() if line.strip()]
-        if candidate_lines and re.match(r"^\s*\d{1,2}(?:\.\d{1,2}){0,2}\s+", candidate_lines[0]):
+        candidate_label = str(getattr(candidate, "label", "") or "").strip()
+        if (
+            candidate_lines
+            and re.match(r"^\s*\d{1,2}(?:\.\d{1,2}){0,2}\s+", candidate_lines[0])
+            and not TbmtDeviceMatcher._looks_like_spec_continuation_label(candidate_label)
+        ):
             candidate_lines = candidate_lines[1:] or candidate_lines
 
         merged_text = str(getattr(previous, "text", "") or "").strip()
@@ -2205,6 +2946,53 @@ class TechnicalRequirementParser:
             or str(getattr(candidate, "product_type", "") or "").strip()
             or GENERIC_PRODUCT_TYPE,
         )
+
+    @staticmethod
+    def _post_process_option_signature(blocks: list[DeviceSpecBlock] | tuple[DeviceSpecBlock, ...]) -> tuple[tuple[int, str, str, str], ...]:
+        return tuple(
+            (
+                int(getattr(block, "index", 0) or 0),
+                normalize_for_spec_match(str(getattr(block, "label", "") or "")),
+                normalize_for_spec_match(str(getattr(block, "product_type", "") or "")),
+                normalize_for_spec_match(str(getattr(block, "text", "") or ""))[:240],
+            )
+            for block in blocks
+        )
+
+    def _block_has_type_conflict(self, block: DeviceSpecBlock) -> bool:
+        normalized_type = normalize_for_spec_match(getattr(block, "product_type", "") or "")
+        normalized_text = normalize_for_spec_match(getattr(block, "text", "") or "")
+        if not normalized_text or not normalized_type:
+            return False
+
+        monitor_hits = sum(
+            1
+            for term in (*_MONITOR_BUNDLE_ENTRY_TERMS, *_MONITOR_BUNDLE_FIELD_TERMS)
+            if term in normalized_text
+        )
+        computer_hits = sum(1 for term in _MONITOR_BUNDLE_COMPUTER_TERMS if term in normalized_text)
+        if normalized_type == "monitor":
+            return computer_hits >= 2 and monitor_hits <= max(1, computer_hits // 2)
+        if normalized_type == "computer":
+            label = str(getattr(block, "label", "") or "").strip()
+            if TbmtDeviceMatcher._looks_like_spec_continuation_label(label):
+                return True
+            return monitor_hits >= 3 and computer_hits == 0
+        return False
+
+    def _block_matches_product_type_signals(self, block: DeviceSpecBlock) -> bool:
+        normalized_type = normalize_for_spec_match(getattr(block, "product_type", "") or "")
+        normalized_text = normalize_for_spec_match(getattr(block, "text", "") or "")
+        normalized_label = normalize_for_spec_match(getattr(block, "label", "") or "")
+        if not normalized_type:
+            return False
+        if normalized_type == "monitor":
+            return any(term in normalized_text for term in _MONITOR_BUNDLE_ENTRY_TERMS) or any(
+                term in normalized_text for term in _MONITOR_BUNDLE_FIELD_TERMS
+            )
+        if normalized_type == "computer":
+            return any(term in normalized_text or term in normalized_label for term in ("may tinh", "desktop", "workstation", "xach tay", "laptop", "notebook", "cpu", "ram", "ssd"))
+        return normalized_type != normalize_for_spec_match(GENERIC_PRODUCT_TYPE)
 
     @staticmethod
     def _merge_device_blocks(
@@ -2250,6 +3038,8 @@ class TechnicalRequirementParser:
         current_label = str(getattr(current, "label", "") or "").strip()
         if not candidate_label:
             return False
+        if TbmtDeviceMatcher._looks_like_spec_continuation_label(candidate_label):
+            return False
 
         candidate_type = str(getattr(candidate, "product_type", "") or "").strip()
         current_type = str(getattr(current, "product_type", "") or "").strip()
@@ -2277,6 +3067,78 @@ class TechnicalRequirementParser:
         if len(label.split()) > 14:
             return True
         return TechnicalRequirementParser._is_noisy_label(label)
+
+    @staticmethod
+    def _is_low_quality_rule_candidate_block(block: ParsedRequirementBlock) -> bool:
+        label = str(getattr(block, "label", "") or "").strip()
+        if not label:
+            return True
+        if TechnicalRequirementParser._is_non_technical_block_label(label):
+            return True
+        if TbmtDeviceMatcher._looks_like_spec_continuation_label(label):
+            return True
+        if TechnicalRequirementParser._is_noisy_label(label):
+            return True
+
+        normalized_label = normalize_for_spec_match(label)
+        if not normalized_label:
+            return True
+        if any(normalized_label.startswith(term) for term in _RULE_CANDIDATE_FIELD_LABEL_TERMS):
+            return True
+        if label[:1].isdigit():
+            return True
+        if ":" in label and not TechnicalRequirementParser._label_has_item_signal(normalized_label):
+            return True
+        if len(normalized_label.split()) <= 3 and not TechnicalRequirementParser._label_has_item_signal(normalized_label):
+            return True
+        return False
+
+    @staticmethod
+    def _label_has_item_signal(normalized_label: str) -> bool:
+        return any(term in normalized_label for term in _RULE_CANDIDATE_ITEM_SIGNAL_TERMS)
+
+    @staticmethod
+    def _parse_result_has_non_technical_heading_block(parse_result: RequirementParseResult) -> bool:
+        for block in parse_result.blocks:
+            if TechnicalRequirementParser._is_non_technical_block_label(block.label):
+                return True
+            block_text = str(block.display_technical_spec_text or block.technical_spec_text or "")[:600]
+            if TechnicalRequirementParser._contains_non_technical_block_terms(block_text):
+                return True
+        return False
+
+    @staticmethod
+    def _contains_non_technical_block_terms(value: str | None) -> bool:
+        normalized = normalize_for_spec_match(value or "")
+        if not normalized:
+            return False
+        return any(term in normalized for term in _NON_TECHNICAL_BLOCK_LABEL_TERMS)
+
+    @staticmethod
+    def _is_non_technical_block_label(value: str | None) -> bool:
+        label = str(value or "").strip()
+        if not label:
+            return True
+        if label.lstrip().startswith("#"):
+            return True
+        return TechnicalRequirementParser._contains_non_technical_block_terms(label)
+
+    @staticmethod
+    def _is_concise_technical_block_label(value: str | None) -> bool:
+        label = str(value or "").strip()
+        if not label or TechnicalRequirementParser._is_non_technical_block_label(label):
+            return False
+        return 1 <= len(label.split()) <= 8
+
+    @staticmethod
+    def _text_looks_like_table_payload(value: str | None) -> bool:
+        text = str(value or "").strip()
+        if not text:
+            return False
+        table_line_count = sum(
+            1 for line in text.splitlines() if str(line or "").strip().startswith("|") and str(line or "").strip().endswith("|")
+        )
+        return table_line_count >= 3
 
     @staticmethod
     def _is_noisy_label(label: str) -> bool:

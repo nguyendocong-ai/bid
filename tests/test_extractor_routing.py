@@ -271,6 +271,41 @@ def test_extractor_pdf_stores_structured_document_from_opendataloader(monkeypatc
     assert extractor.last_structured_document.archetype == "technical_spec_table"
 
 
+def test_extractor_pdf_falls_back_after_empty_opendataloader_output(monkeypatch) -> None:
+    extractor = DocumentTextExtractor(
+        logger=_FakeLogger(),
+        enable_ocr_fallback=False,
+        try_opendataloader_pdf=True,
+    )
+
+    class _FakeOpenDataLoaderExtractor:
+        def extract_text(self, _path: Path) -> str:
+            return ""
+
+    monkeypatch.setattr(extractor, "_build_opendataloader_pdf_extractor", lambda: _FakeOpenDataLoaderExtractor())
+    monkeypatch.setattr(extractor, "_extract_pdf_text", lambda _path: "pypdf text")
+
+    text = extractor.extract_text(Path("sample.pdf"))
+
+    assert text == "pypdf text"
+    assert extractor.last_extraction_details["used_backend"] == "pypdf"
+
+
+def test_extractor_builds_scan_pdf_error_when_ocr_is_unavailable() -> None:
+    message = DocumentTextExtractor.build_empty_extraction_error_message(
+        file_suffix=".pdf",
+        extraction_details={
+            "used_backend": None,
+            "attempted_backends": ["opendataloader", "pypdf", "ocr"],
+            "backend_failures": {"ocr": "OCR is unavailable"},
+        },
+    )
+
+    assert message is not None
+    assert "image-only/scanned" in message
+    assert "OCR is unavailable" in message
+
+
 def test_extractor_pdf_uses_pdfplumber_when_enabled(monkeypatch) -> None:
     logger = _FakeLogger()
     extractor = DocumentTextExtractor(

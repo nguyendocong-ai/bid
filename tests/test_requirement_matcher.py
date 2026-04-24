@@ -126,6 +126,33 @@ def test_requirement_matcher_supports_between_regex_and_exists() -> None:
     assert result.mismatched_constraints == 0
 
 
+def test_requirement_matcher_applies_regex_to_normalized_candidate_text() -> None:
+    matcher = RequirementMatcher()
+    schema = RequirementSchema(
+        request_id="req-cpu-regex",
+        device_type="Computer",
+        must_have=(
+            RequirementConstraint(
+                field="cpu_model",
+                op="regex",
+                value=r"(?:\b8600g\b|\b(?:core\s*i5\b.*\bi5[- ]?(?:1[4-9]|[2-9]\d)\d{3}[a-z]{0,2}|\bi5[- ]?(?:1[4-9]|[2-9]\d)\d{3}[a-z]{0,2})\b)",
+            ),
+        ),
+    )
+
+    result = matcher.evaluate(
+        schema=schema,
+        candidate_normalized_specs=[
+            _candidate_entry(field_name="cpu_model", value="Intel® Core™ i5 i5-14500"),
+        ],
+    )
+
+    assert result.passed is True
+    assert result.fully_matched is True
+    assert result.matched_constraints == 1
+    assert result.mismatched_constraints == 0
+
+
 def test_requirement_matcher_treats_missing_as_unknown_instead_of_immediate_failure() -> None:
     matcher = RequirementMatcher()
     schema = RequirementSchema(

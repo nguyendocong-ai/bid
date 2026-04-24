@@ -1,10 +1,25 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+import re
 from typing import Any, Callable, Mapping, Sequence
 
-from src.services.datasheet_normalized_specs import extract_normalized_datasheet_specs
+from src.services.datasheet_normalized_specs import (
+    extract_cpu_model_from_datasheet_text,
+    extract_normalized_datasheet_specs,
+)
+from src.services.datasheet_relevance import normalize_for_spec_match
 from src.services.datasheet_structured_specs import extract_structured_datasheet_specs
+
+_CPU_FREQUENCY_ONLY_PATTERN = re.compile(r"^\d+(?:[.,]\d+)?\s*(?:ghz|mhz)\b", re.IGNORECASE)
+_CPU_SIGNAL_PATTERN = re.compile(
+    r"\b(?:intel|amd|xeon|epyc|ryzen|threadripper|core\s*i[3579]|core\s+ultra|celeron|pentium|atom|athlon)\b",
+    re.IGNORECASE,
+)
+_CPU_MODEL_TOKEN_PATTERN = re.compile(
+    r"\b(?:i[3579]-\d{4,5}[a-z]{0,2}|[a-z]+-\d{4,5}[a-z]{0,2}|[1-9]\d{3,4}[a-z]{0,2})\b",
+    re.IGNORECASE,
+)
 
 
 @dataclass(frozen=True)
@@ -143,6 +158,11 @@ def resolve_candidate_runtime_specs(
         live_specs=best_live_specs,
         stored_specs=stored_specs,
     )
+    merged_specs = _apply_cpu_model_raw_text_fallback(
+        product_type=product_type,
+        raw_text=raw_payload,
+        normalized_specs=merged_specs,
+    )
     return best_structured_specs, merged_specs
 
 
@@ -195,3 +215,73 @@ def resolve_candidate_datasheet_context(
         structured_specs=structured_specs,
         normalized_specs=normalized_specs,
     )
+
+
+def _apply_cpu_model_raw_text_fallback(
+    *,
+    product_type: str | None,
+    raw_text: str | None,
+    normalized_specs: Sequence[dict[str, Any]] | None,
+) -> list[dict[str, Any]]:
+    output = [dict(item) for item in (normalized_specs or []) if isinstance(item, dict)]
+    fallback_cpu = extract_cpu_model_from_datasheet_text(
+        product_type=product_type,
+        raw_text=raw_text,
+    )
+    if not fallback_cpu:
+        return output
+
+    existing_index: int | None = None
+    for index, item in enumerate(output):
+        if str(item.get("field_name") or "").strip() != "cpu_model":
+            continue
+        existing_index = index
+        if not _should_upgrade_cpu_model_spec(item=item, fallback_cpu=fallback_cpu):
+            return output
+        break
+
+    payload = {
+        "field_name": "cpu_model",
+        "display_label": "CPU",
+        "value": fallback_cpu,
+        "normalized_value": fallback_cpu,
+        "value_kind": "text",
+        "comparator": "contains",
+        "source_label": "raw_text_fallback",
+        "required": True,
+    }
+    if existing_index is None:
+        output.insert(0, payload)
+    else:
+        output[existing_index] = payload
+    return output
+
+
+def _is_weak_cpu_model_spec(item: Mapping[str, Any]) -> bool:
+    value = str(item.get("normalized_value") or item.get("value") or "").strip()
+    normalized = normalize_for_spec_match(value)
+    if not normalized:
+        return True
+    if _CPU_FREQUENCY_ONLY_PATTERN.fullmatch(normalized):
+        return True
+    return not (_CPU_SIGNAL_PATTERN.search(normalized) or _CPU_MODEL_TOKEN_PATTERN.search(normalized))
+
+
+def _should_upgrade_cpu_model_spec(*, item: Mapping[str, Any], fallback_cpu: str) -> bool:
+    if _is_weak_cpu_model_spec(item):
+        return True
+
+    existing_value = str(item.get("normalized_value") or item.get("value") or "").strip()
+    normalized_existing = normalize_for_spec_match(existing_value)
+    normalized_fallback = normalize_for_spec_match(fallback_cpu)
+    if not normalized_existing or not normalized_fallback:
+        return False
+    if normalized_existing == normalized_fallback:
+        return False
+    if (
+        normalized_existing in normalized_fallback
+        and not _CPU_MODEL_TOKEN_PATTERN.search(normalized_existing)
+        and _CPU_MODEL_TOKEN_PATTERN.search(normalized_fallback)
+    ):
+        return True
+    return False

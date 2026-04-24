@@ -8,7 +8,7 @@ import unicodedata
 import zipfile
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from typing import Any
+from typing import Any, Mapping
 
 from src.files.camelot_pdf_extractor import CamelotPdfExtractor
 from src.files.docx_structured_extractor import DocxStructuredExtractor
@@ -43,6 +43,45 @@ INLINE_TABLE_HEADER_TOKEN_SEQUENCES: tuple[tuple[str, ...], ...] = (
     tuple("stt ten hang hoa yeu cau ve ky thuat toi thieu dvt so luong".split()),
     tuple("stt ten hang hoa thong so ky thuat don vi tinh so luong".split()),
 )
+
+
+def build_empty_extraction_error_message(
+    *,
+    file_suffix: str,
+    extraction_details: Mapping[str, Any] | None,
+) -> str | None:
+    suffix = str(file_suffix or "").strip().lower()
+    if suffix != ".pdf":
+        return None
+
+    details = dict(extraction_details or {})
+    attempted_backends = [
+        str(item or "").strip().lower()
+        for item in (details.get("attempted_backends") or [])
+        if str(item or "").strip()
+    ]
+    backend_failures = {
+        str(key or "").strip().lower(): str(value or "").strip()
+        for key, value in dict(details.get("backend_failures") or {}).items()
+        if str(key or "").strip()
+    }
+    used_backend = str(details.get("used_backend") or "").strip().lower()
+
+    ocr_failure = backend_failures.get("ocr", "")
+    if "ocr" in attempted_backends and "unavailable" in ocr_failure.lower():
+        return (
+            "Could not extract text from uploaded file: "
+            "PDF appears to be image-only/scanned or has no text layer, but OCR is unavailable. "
+            "Install `pytesseract`, `pdf2image`, and system packages "
+            "`tesseract-ocr`, `tesseract-ocr-vie`, `poppler-utils`."
+        )
+
+    if not used_backend and attempted_backends:
+        return (
+            "Could not extract text from uploaded file: "
+            "PDF may be image-only/scanned or use an unsupported layout."
+        )
+    return None
 
 
 class DocumentTextExtractor:
@@ -280,6 +319,17 @@ class DocumentTextExtractor:
             self.last_extraction_details["text_length"] = len(text)
             return text
         raise UnsupportedFormatError(f"Unsupported extension: {suffix}")
+
+    @staticmethod
+    def build_empty_extraction_error_message(
+        *,
+        file_suffix: str,
+        extraction_details: Mapping[str, Any] | None,
+    ) -> str | None:
+        return build_empty_extraction_error_message(
+            file_suffix=file_suffix,
+            extraction_details=extraction_details,
+        )
 
     def _extract_pdf_text(self, file_path: Path) -> str:
         # PDF có nhiều backend nên chọn theo cấu hình trước khi rơi về pypdf.

@@ -1,7 +1,11 @@
 from __future__ import annotations
 
+import re
+
 from src.ai.device_matcher import DeviceSpecBlock
+from src.ai.spec_extractor import SpecExtractionResult
 from src.files.structured_document import StructuredDocument, StructuredRow
+from src.services.datasheet_relevance import normalize_for_spec_match
 from src.services.datasheet_normalized_specs import NormalizedDatasheetSpecEntry
 from src.services.requirement_parser import TechnicalRequirementParser
 from src.services.requirement_schema import RequirementSourceFile
@@ -108,6 +112,256 @@ def test_technical_requirement_parser_splits_computer_bundle_with_monitor_compon
     assert result.blocks[1].schema.request_id == "req-computer-bundle#device-2"
 
 
+def test_technical_requirement_parser_does_not_split_laptop_into_separate_monitor_bundle() -> None:
+    parser = TechnicalRequirementParser()
+
+    result = parser.parse_text(
+        request_id="req-laptop",
+        raw_text="""
+        1 Máy tính xách tay loại 1 Máy tính xách tay
+        - Bộ xử lý: 10 cores
+        - Màn hình 15.6 inch FHD
+        - Bộ nhớ trong 16GB DDR5
+        - Ổ cứng 512GB SSD
+        """,
+    )
+
+    assert [block.index for block in result.blocks] == [1]
+    assert result.blocks[0].product_type == "Computer"
+
+
+def test_technical_requirement_parser_ignores_introductory_procurement_sections() -> None:
+    parser = TechnicalRequirementParser()
+
+    result = parser.parse_text(
+        request_id="req-procurement-intro",
+        raw_text="""
+        1. Gioi thieu chung ve du toan mua sam goi thau
+        Noi dung nay mo ta thong tin chung va pham vi mua sam.
+        2. Thong tin goi thau
+        Goi thau duoc thuc hien tai Ha Noi.
+        3. Yeu cau ky thuat
+        1 May in den trang
+        - Toc do in 40 trang/phut
+        - Kho giay A4
+        """,
+    )
+
+    assert [block.index for block in result.blocks] == [1]
+    assert result.blocks[0].label == "May in den trang"
+    assert result.blocks[0].product_type == "Printer"
+
+
+def test_requirement_parser_prefers_filtered_parse_candidate_over_noisy_source_candidate(monkeypatch) -> None:
+    parser = TechnicalRequirementParser()
+    raw_text = """
+    CHUONG V. YEU CAU VE KY THUAT
+    1.1. Gioi thieu chung ve du toan mua sam goi thau
+    1 May in den trang
+    - Toc do in 40 trang/phut
+    """.strip()
+    filtered_text = """
+    1 May in den trang
+    - Toc do in 40 trang/phut
+    """.strip()
+
+    monkeypatch.setattr(
+        parser._spec_extractor,
+        "extract",
+        lambda text: SpecExtractionResult(product_type="Printer", technical_spec_text=filtered_text),
+    )
+
+    def _normalize_multiline(value: str) -> str:
+        return "\n".join(line.strip() for line in str(value or "").splitlines() if line.strip())
+
+    def fake_extract_device_blocks(*, technical_spec_text: str, fallback_product_type: str):
+        normalized_text = _normalize_multiline(technical_spec_text)
+        if normalized_text == _normalize_multiline(filtered_text):
+            return [
+                DeviceSpecBlock(
+                    index=1,
+                    label="May in den trang",
+                    text=filtered_text,
+                    product_type="Printer",
+                )
+            ]
+        if normalized_text == _normalize_multiline(raw_text):
+            return [
+                DeviceSpecBlock(
+                    index=1,
+                    label="# CHUONG V. YEU CAU VE KY THUAT",
+                    text=raw_text,
+                    product_type="Printer",
+                )
+            ]
+        raise AssertionError(f"unexpected technical_spec_text: {technical_spec_text}")
+
+    monkeypatch.setattr(parser._device_matcher, "extract_device_blocks", fake_extract_device_blocks)
+
+    result = parser.parse_text(
+        request_id="req-candidate-filtered",
+        raw_text=raw_text,
+    )
+
+    assert result.technical_spec_text == filtered_text
+    assert [block.label for block in result.blocks] == ["May in den trang"]
+
+
+def test_requirement_parser_prefers_filtered_candidate_when_source_has_fragmented_spec_labels(monkeypatch) -> None:
+    parser = TechnicalRequirementParser()
+    raw_text = """
+    1 Case may tinh dong bo May 20
+    + 4Tb: loai sata (chuyen camera)
+    3 Tong quan
+    Video Engine Hinh anh: Crystal Processor 4K
+    10 Hat mang RJ45 cai 126
+    """.strip()
+    filtered_text = """
+    1 Case may tinh dong bo May 20
+    - CPU: Intel Core i5
+    3 Man hinh Tivi Cai 20
+    - Do phan giai: 4K
+    10 Hat mang RJ45 cai 126
+    - Dau noi ma vang 24K
+    """.strip()
+
+    monkeypatch.setattr(
+        parser._spec_extractor,
+        "extract",
+        lambda text: SpecExtractionResult(product_type="Computer", technical_spec_text=filtered_text),
+    )
+    monkeypatch.setattr(
+        parser,
+        "_post_process_device_blocks",
+        lambda *, device_blocks, fallback_product_type: device_blocks,
+    )
+
+    def _normalize_multiline(value: str) -> str:
+        return "\n".join(line.strip() for line in str(value or "").splitlines() if line.strip())
+
+    filtered_blocks = [
+        DeviceSpecBlock(
+            index=1,
+            label="Case may tinh dong bo May 20",
+            text="""
+            1 Case may tinh dong bo May 20
+            - CPU: Intel Core i5
+            """.strip(),
+            product_type="Computer",
+        ),
+        DeviceSpecBlock(
+            index=3,
+            label="Man hinh Tivi Cai 20",
+            text="""
+            3 Man hinh Tivi Cai 20
+            - Do phan giai: 4K
+            """.strip(),
+            product_type="Monitor",
+        ),
+        DeviceSpecBlock(
+            index=10,
+            label="Hat mang RJ45 cai 126",
+            text="""
+            10 Hat mang RJ45 cai 126
+            - Dau noi ma vang 24K
+            """.strip(),
+            product_type="Cable",
+        ),
+    ]
+    noisy_source_blocks = [
+        *filtered_blocks,
+        DeviceSpecBlock(
+            index=2,
+            label="4Tb: loai sata (chuyen camera)",
+            text="+ 4Tb: loai sata (chuyen camera)",
+            product_type="Camera",
+        ),
+        DeviceSpecBlock(
+            index=4,
+            label="Tong quan",
+            text="3 Tong quan\nVideo Engine Hinh anh: Crystal Processor 4K",
+            product_type="Hardware equipment",
+        ),
+        DeviceSpecBlock(
+            index=5,
+            label="Video Engine Hinh anh: Crystal Processor 4K",
+            text="Video Engine Hinh anh: Crystal Processor 4K",
+            product_type="Monitor",
+        ),
+    ]
+
+    def fake_extract_device_blocks(*, technical_spec_text: str, fallback_product_type: str):
+        normalized_text = _normalize_multiline(technical_spec_text)
+        if normalized_text == _normalize_multiline(filtered_text):
+            return list(filtered_blocks)
+        if normalized_text == _normalize_multiline(raw_text):
+            return list(noisy_source_blocks)
+        raise AssertionError(f"unexpected technical_spec_text: {technical_spec_text}")
+
+    monkeypatch.setattr(parser._device_matcher, "extract_device_blocks", fake_extract_device_blocks)
+
+    result = parser.parse_text(
+        request_id="req-candidate-fragmented-source",
+        raw_text=raw_text,
+    )
+
+    assert result.technical_spec_text == filtered_text
+    assert [block.label for block in result.blocks] == [
+        "Case may tinh dong bo May 20",
+        "Man hinh Tivi Cai 20",
+        "Hat mang RJ45 cai 126",
+    ]
+
+
+def test_requirement_parser_prefers_structured_document_candidate_over_noisy_text_candidates(monkeypatch) -> None:
+    parser = TechnicalRequirementParser()
+    raw_text = """
+    CHUONG V. YEU CAU VE KY THUAT
+    1.1. Gioi thieu chung ve du toan mua sam goi thau
+    1 May in den trang
+    - Toc do in 40 trang/phut
+    """.strip()
+    structured_document = StructuredDocument(
+        source_format="docx",
+        archetype="technical_spec_table",
+        rows=(
+            StructuredRow(
+                row_type="device_item",
+                index="1",
+                label="May in den trang",
+                spec_lines=("Toc do in 40 trang/phut",),
+            ),
+        ),
+    )
+
+    monkeypatch.setattr(
+        parser._spec_extractor,
+        "extract",
+        lambda text: SpecExtractionResult(product_type="Printer", technical_spec_text=raw_text),
+    )
+    monkeypatch.setattr(
+        parser._device_matcher,
+        "extract_device_blocks",
+        lambda **kwargs: [
+            DeviceSpecBlock(
+                index=1,
+                label="# CHUONG V. YEU CAU VE KY THUAT",
+                text=raw_text,
+                product_type="Printer",
+            )
+        ],
+    )
+
+    result = parser.parse_text(
+        request_id="req-candidate-structured",
+        raw_text=raw_text,
+        structured_document=structured_document,
+    )
+
+    assert [block.label for block in result.blocks] == ["May in den trang"]
+    assert result.technical_spec_text == "May in den trang\nToc do in 40 trang/phut"
+
+
 def test_technical_requirement_parser_enriches_unlabeled_computer_block_from_display_text() -> None:
     parser = TechnicalRequirementParser()
 
@@ -131,7 +385,14 @@ def test_technical_requirement_parser_enriches_unlabeled_computer_block_from_dis
     must_have = {item.field: item for item in block.schema.must_have}
 
     assert block.product_type == "Computer"
-    assert must_have["cpu_model"].value.startswith("AMD RyzenTM 5 Pro 8600G")
+    assert must_have["cpu_model"].op == "regex"
+    assert "8600g" in must_have["cpu_model"].value.lower()
+    assert "i5" in must_have["cpu_model"].value.lower()
+    assert re.search(
+        must_have["cpu_model"].value,
+        normalize_for_spec_match("Intel® Core™ i5 i5-14500"),
+        re.IGNORECASE,
+    )
     assert must_have["memory_ram_gb"].value == 16
     assert must_have["storage_capacity_gb"].value == 256
     assert must_have["graphics_model"].value == "AMD/ Gigabyte Radeon RX6400 4GB GDDR6"
@@ -427,6 +688,30 @@ def test_requirement_parser_post_process_merges_low_quality_continuation_block()
     assert "- Toc do chuyen mach: 52 Gbps" in blocks[0].text
 
 
+def test_requirement_parser_merge_device_blocks_does_not_prefer_spec_continuation_fallback() -> None:
+    merged = TechnicalRequirementParser._merge_device_blocks(
+        primary_blocks=[
+            DeviceSpecBlock(
+                index=3,
+                label="Chay phu de va phien dich ngoai ngu tren man hinh",
+                text="3 Chay phu de va phien dich ngoai ngu tren man hinh",
+                product_type="Monitor",
+            )
+        ],
+        fallback_blocks=[
+            DeviceSpecBlock(
+                index=3,
+                label="trieu mau",
+                text="3 trieu mau",
+                product_type="Monitor",
+            )
+        ],
+    )
+
+    assert len(merged) == 1
+    assert merged[0].label == "Chay phu de va phien dich ngoai ngu tren man hinh"
+
+
 def test_requirement_parser_post_process_keeps_frequency_range_with_previous_block() -> None:
     parser = TechnicalRequirementParser()
 
@@ -450,6 +735,102 @@ def test_requirement_parser_post_process_keeps_frequency_range_with_previous_blo
     assert blocks[0].label == "Thiet bi ban toc do (gom radar + den tro sang)"
     assert "24.05 den 24.25 GHz" in blocks[0].text
     assert blocks[1].label == "Bo phan Radar do toc do dung cho Camera do toc do DAS-LPR393-RAD-IR8Z"
+
+
+def test_requirement_parser_post_process_splits_late_item_header_and_merges_fragment_to_previous_block() -> None:
+    parser = TechnicalRequirementParser()
+
+    blocks = parser._post_process_device_blocks(
+        device_blocks=[
+            DeviceSpecBlock(
+                index=2,
+                label="May vi tinh de ban",
+                text="""
+                2 May vi tinh de ban
+                Vi xu ly: Intel Core i5
+                Man hinh ASUS VY249HGR
+                Kich thuoc man hinh 23.8 inch
+                Do phan giai Full HD
+                Mau sac hien thi
+                """.strip(),
+                product_type="Computer",
+            ),
+            DeviceSpecBlock(
+                index=3,
+                label="trieu mau",
+                text="""
+                16.7 trieu mau
+                Do tuong phan max 3000 : 1
+                Tan so quet 120Hz
+                3 May tinh xach tay loai 1
+                May tinh xach tay
+                Bo xu ly (10 cores, up to 5.00 GHz)
+                Man hinh 15.6 inch FHD
+                Bo nho trong 16GB DDR5
+                """.strip(),
+                product_type="Computer",
+            ),
+            DeviceSpecBlock(
+                index=4,
+                label="May tinh xach tay loai 2",
+                text="""
+                4 May tinh xach tay loai 2
+                Bo xu ly (10 cores, up to 4.6 GHz)
+                Bo nho trong 16GB DDR5
+                Man hinh 15.6 inch FHD
+                """.strip(),
+                product_type="Computer",
+            ),
+        ],
+        fallback_product_type="Computer",
+    )
+
+    assert [block.label for block in blocks] == [
+        "May vi tinh de ban",
+        "Monitor",
+        "May tinh xach tay loai 1",
+        "May tinh xach tay loai 2",
+    ]
+    assert [block.product_type for block in blocks] == [
+        "Computer",
+        "Monitor",
+        "Computer",
+        "Computer",
+    ]
+    assert "16.7 trieu mau" in blocks[1].text
+    assert "3 May tinh xach tay loai 1" not in blocks[1].text
+    assert "3 May tinh xach tay loai 1" in blocks[2].text
+
+
+def test_requirement_parser_post_process_prefers_monitor_split_over_false_parallel_port_split() -> None:
+    parser = TechnicalRequirementParser()
+
+    blocks = parser._post_process_device_blocks(
+        device_blocks=[
+            DeviceSpecBlock(
+                index=2,
+                label="May vi tinh de ban",
+                text="""
+                2 May vi tinh de ban
+                Vi xu ly: Intel Core i5
+                Cong ket noi Mat truoc: 1 x Headphone
+                1 x Parallel port
+                Man hinh ASUS VY249HGR
+                Kich thuoc man hinh 23.8 inch
+                Do phan giai Full HD
+                Tan so quet 120Hz
+                """.strip(),
+                product_type="Computer",
+            )
+        ],
+        fallback_product_type="Computer",
+    )
+
+    assert [block.label for block in blocks] == [
+        "May vi tinh de ban",
+        "Monitor",
+    ]
+    assert all(block.label != "x Parallel port" for block in blocks)
 
 
 def test_requirement_parser_can_parse_structured_document_directly() -> None:

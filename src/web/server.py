@@ -1520,7 +1520,11 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
 
     def _fetch_live_datasheet_text(self, url: str) -> str:
         from src.files.downloader import FileDownloadError, FileDownloader
-        from src.files.extractor import DocumentTextExtractor, UnsupportedFormatError
+        from src.files.extractor import (
+            DocumentTextExtractor,
+            UnsupportedFormatError,
+            build_empty_extraction_error_message,
+        )
 
         # Fallback cuối cùng cho UI: tải live datasheet, extract text,
         # rồi cache lại vào memory và DB nếu lấy được nội dung hợp lệ.
@@ -2219,7 +2223,11 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
         content: bytes,
         pdf_backend: str | None = None,
     ) -> str:
-        from src.files.extractor import DocumentTextExtractor, UnsupportedFormatError
+        from src.files.extractor import (
+            DocumentTextExtractor,
+            UnsupportedFormatError,
+            build_empty_extraction_error_message,
+        )
         from src.files.structured_document import StructuredDocument
 
         # Upload cần đi qua extractor như pipeline thật,
@@ -2271,6 +2279,12 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
                 "structured_archetype": getattr(self._last_upload_structured_document, "archetype", None),
                 "structured_row_count": len(getattr(self._last_upload_structured_document, "rows", ()) or ()),
             }
+            if not extracted_text.strip():
+                empty_error = build_empty_extraction_error_message(
+                    file_suffix=suffix,
+                    extraction_details=extraction_details,
+                )
+                raise ValueError(empty_error or "Could not extract text from uploaded file")
             return extracted_text
         except (UnsupportedFormatError, RuntimeError) as exc:
             raise ValueError(f"Could not extract text from uploaded file: {exc}") from exc

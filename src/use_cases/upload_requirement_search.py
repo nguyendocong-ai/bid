@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Any, Callable
 from urllib.parse import urlparse
 
+from src.ai.device_matcher import GENERIC_PRODUCT_TYPE
 from src.files.structured_document import StructuredDocument
 from src.services.datasheet_candidate_specs import resolve_candidate_datasheet_context
 from src.services.datasheet_evidence import build_candidate_datasheet_spec_text
@@ -32,6 +33,15 @@ from src.services.retrieval_service import DatasheetRetrievalResult
 SUPPORTED_UPLOAD_SUFFIXES = {".pdf", ".doc", ".docx", ".xls", ".xlsx", ".zip"}
 UPLOAD_REQUIREMENT_BLOCK_MAX_WORKERS = 4
 XNK_SPEC_URL_PREFIX = "https://xnk.local/spec/"
+_UPLOAD_NON_TECH_BLOCK_TERMS = (
+    "chuong",
+    "muc",
+    "gioi thieu chung",
+    "du toan mua sam",
+    "goi thau",
+    "chu dau tu",
+)
+_UPLOAD_MARKDOWN_TABLE_LINE_PATTERN = re.compile(r"^\s*\|.*\|\s*$")
 SUPPORTED_UPLOAD_PDF_BACKENDS = {
     "pypdf",
     "pdfplumber",
@@ -92,6 +102,14 @@ class UploadRequirementSearchResult:
         }
 
 
+@dataclass(frozen=True)
+class UploadParseCandidate:
+    backend: str
+    parse_result: RequirementParseResult
+    structured_document: StructuredDocument | None
+    extraction_metadata: dict[str, Any]
+
+
 class UploadRequirementSearchUseCase:
     def __init__(
         self,
@@ -116,6 +134,7 @@ class UploadRequirementSearchUseCase:
         self._search_fn = search_fn
         self._prefetch_datasheet_contents_fn = prefetch_datasheet_contents_fn
         self._last_extracted_structured_document: StructuredDocument | None = None
+        self._last_upload_extract_metadata: dict[str, Any] = {}
 
     @staticmethod
     def _build_default_parser(*, settings: Any, logger: Any | None) -> TechnicalRequirementParser:
@@ -174,24 +193,17 @@ class UploadRequirementSearchUseCase:
             size_bytes=len(file_bytes),
         )
         resolved_pdf_backend = self._resolve_pdf_backend(pdf_backend)
-        extracted_text = self._extract_uploaded_file_text(
-            filename=cleaned_name,
-            content=file_bytes,
-            pdf_backend=resolved_pdf_backend,
-        )
-        if not extracted_text.strip():
-            raise ValueError("Could not extract text from uploaded file")
-
         effective_request_id = (request_id or "").strip() or self._build_request_id(
             filename=cleaned_name,
             content=file_bytes,
         )
-        parse_result = self._parser.parse_text(
-            request_id=effective_request_id,
-            raw_text=extracted_text,
+        parse_result = self._extract_and_parse_upload(
+            filename=cleaned_name,
+            content=file_bytes,
             source_file=source_file,
             requested_product_type=requested_product_type,
-            structured_document=self._last_extracted_structured_document,
+            request_id=effective_request_id,
+            resolved_pdf_backend=resolved_pdf_backend,
         )
 
         effective_min_score = float(
@@ -239,6 +251,137 @@ class UploadRequirementSearchUseCase:
         )
         return result
 
+    def _extract_and_parse_upload(
+        self,
+        *,
+        filename: str,
+        content: bytes,
+        source_file: RequirementSourceFile,
+        requested_product_type: str | None,
+        request_id: str,
+        resolved_pdf_backend: str,
+    ) -> RequirementParseResult:
+        candidate_backends = self._build_pdf_candidate_backends(
+            source_file=source_file,
+            resolved_pdf_backend=resolved_pdf_backend,
+        )
+        candidates = [
+            self._extract_and_parse_candidate(
+                filename=filename,
+                content=content,
+                source_file=source_file,
+                requested_product_type=requested_product_type,
+                request_id=request_id,
+                backend=backend,
+            )
+            for backend in candidate_backends
+        ]
+        selected = self._select_best_parse_candidate(
+            candidates=candidates,
+            preferred_backend=resolved_pdf_backend,
+        )
+        self._apply_selected_parse_candidate(
+            selected=selected,
+            all_candidates=candidates,
+            requested_backend=resolved_pdf_backend,
+        )
+        return selected.parse_result
+
+    def _extract_and_parse_candidate(
+        self,
+        *,
+        filename: str,
+        content: bytes,
+        source_file: RequirementSourceFile,
+        requested_product_type: str | None,
+        request_id: str,
+        backend: str,
+    ) -> UploadParseCandidate:
+        extracted_text = self._extract_uploaded_file_text(
+            filename=filename,
+            content=content,
+            pdf_backend=backend,
+        )
+        if not extracted_text.strip():
+            raise ValueError("Could not extract text from uploaded file")
+        structured_document = self._last_extracted_structured_document
+        extraction_metadata = dict(self._last_upload_extract_metadata)
+        extraction_metadata["file_type"] = extraction_metadata.get("file_type") or source_file.type
+        extraction_metadata["used_backend"] = extraction_metadata.get("used_backend") or backend
+        extraction_metadata["attempted_backends"] = list(
+            extraction_metadata.get("attempted_backends") or [backend]
+        )
+        extraction_metadata["backend_failures"] = dict(extraction_metadata.get("backend_failures") or {})
+        extraction_metadata["text_length"] = int(extraction_metadata.get("text_length") or len(extracted_text))
+        extraction_metadata["structured_archetype"] = getattr(structured_document, "archetype", None)
+        extraction_metadata["structured_row_count"] = len(getattr(structured_document, "rows", ()) or ())
+        parse_result = self._parser.parse_text(
+            request_id=request_id,
+            raw_text=extracted_text,
+            source_file=source_file,
+            requested_product_type=requested_product_type,
+            structured_document=structured_document,
+        )
+        return UploadParseCandidate(
+            backend=backend,
+            parse_result=parse_result,
+            structured_document=structured_document,
+            extraction_metadata=extraction_metadata,
+        )
+
+    @staticmethod
+    def _build_pdf_candidate_backends(
+        *,
+        source_file: RequirementSourceFile,
+        resolved_pdf_backend: str,
+    ) -> tuple[str, ...]:
+        if source_file.type != "pdf":
+            return (resolved_pdf_backend,)
+        if resolved_pdf_backend == "opendataloader":
+            return ("opendataloader", "pypdf")
+        return (resolved_pdf_backend,)
+
+    def _select_best_parse_candidate(
+        self,
+        *,
+        candidates: list[UploadParseCandidate],
+        preferred_backend: str,
+    ) -> UploadParseCandidate:
+        best_candidate: UploadParseCandidate | None = None
+        best_score: float | None = None
+        candidate_scores: list[tuple[str, float]] = []
+        for candidate in candidates:
+            score = self._score_parse_candidate(candidate)
+            candidate_scores.append((candidate.backend, score))
+            if best_candidate is None or best_score is None:
+                best_candidate = candidate
+                best_score = score
+                continue
+            if score > best_score + 1e-6:
+                best_candidate = candidate
+                best_score = score
+                continue
+            if abs(score - best_score) <= 1e-6 and candidate.backend == preferred_backend:
+                best_candidate = candidate
+                best_score = score
+
+        if len(candidate_scores) > 1 and self._logger is not None and hasattr(self._logger, "info"):
+            self._logger.info(
+                "upload_requirement_search_pdf_backend_scored",
+                extra={
+                    "event": "upload_requirement_search_pdf_backend_scored",
+                    "preferred_backend": preferred_backend,
+                    "candidate_scores": [
+                        {"backend": backend, "score": round(score, 4)}
+                        for backend, score in candidate_scores
+                    ],
+                    "selected_backend": getattr(best_candidate, "backend", preferred_backend),
+                },
+            )
+        if best_candidate is None:
+            raise ValueError("Could not extract text from uploaded file")
+        return best_candidate
+
     def _extract_uploaded_file_text(
         self,
         *,
@@ -247,6 +390,7 @@ class UploadRequirementSearchUseCase:
         pdf_backend: str | None = None,
     ) -> str:
         self._last_extracted_structured_document = None
+        self._last_upload_extract_metadata = {}
         if self._extract_text_fn is not None:
             return str(
                 self._call_extract_text_fn(
@@ -257,7 +401,11 @@ class UploadRequirementSearchUseCase:
                 or ""
             )
 
-        from src.files.extractor import DocumentTextExtractor, UnsupportedFormatError
+        from src.files.extractor import (
+            DocumentTextExtractor,
+            UnsupportedFormatError,
+            build_empty_extraction_error_message,
+        )
 
         suffix = Path(filename).suffix.lower()
         if suffix not in SUPPORTED_UPLOAD_SUFFIXES:
@@ -289,7 +437,23 @@ class UploadRequirementSearchUseCase:
                 try_surya_pdf=resolved_pdf_backend in {"surya", "hybrid"},
             )
             text = extractor.extract_text(temp_path)
+            extraction_details = dict(getattr(extractor, "last_extraction_details", {}) or {})
             self._last_extracted_structured_document = getattr(extractor, "last_structured_document", None)
+            self._last_upload_extract_metadata = {
+                "file_type": suffix.lstrip("."),
+                "used_backend": extraction_details.get("used_backend") or resolved_pdf_backend,
+                "attempted_backends": list(extraction_details.get("attempted_backends") or [resolved_pdf_backend]),
+                "backend_failures": dict(extraction_details.get("backend_failures") or {}),
+                "text_length": int(extraction_details.get("text_length") or len(text)),
+                "structured_archetype": getattr(self._last_extracted_structured_document, "archetype", None),
+                "structured_row_count": len(getattr(self._last_extracted_structured_document, "rows", ()) or ()),
+            }
+            if not text.strip():
+                empty_error = build_empty_extraction_error_message(
+                    file_suffix=suffix,
+                    extraction_details=extraction_details,
+                )
+                raise ValueError(empty_error or "Could not extract text from uploaded file")
             return text
         except (UnsupportedFormatError, RuntimeError) as exc:
             raise ValueError(f"Could not extract text from uploaded file: {exc}") from exc
@@ -309,6 +473,128 @@ class UploadRequirementSearchUseCase:
                 "pdf_backend must be one of: pypdf, pdfplumber, camelot, docling, opendataloader, surya, hybrid, procurement"
             )
         return normalized
+
+    @staticmethod
+    def _score_parse_candidate(candidate: UploadParseCandidate) -> float:
+        result = candidate.parse_result
+        blocks = tuple(result.blocks)
+        score = float(result.confidence or 0.0) * 20.0
+        score += min(len(blocks), 12) * 8.0
+
+        non_generic_count = sum(
+            1 for block in blocks if str(block.product_type or "").strip() and str(block.product_type or "").strip() != GENERIC_PRODUCT_TYPE
+        )
+        score += min(non_generic_count, len(blocks)) * 3.0
+
+        distinct_labels = {
+            normalize_match_text(str(block.label or ""))
+            for block in blocks
+            if normalize_match_text(str(block.label or ""))
+        }
+        score += min(len(distinct_labels), len(blocks)) * 2.0
+
+        concise_labels = sum(
+            1
+            for block in blocks
+            if UploadRequirementSearchUseCase._is_concise_technical_block_label(block.label)
+        )
+        score += concise_labels * 1.5
+
+        if UploadRequirementSearchUseCase._parse_result_has_non_technical_heading_block(result):
+            score -= 80.0
+        if blocks and UploadRequirementSearchUseCase._is_non_technical_block_label(blocks[0].label):
+            score -= 50.0
+        if len(blocks) <= 2 and UploadRequirementSearchUseCase._text_looks_like_markdown_table(result.raw_text):
+            score -= 35.0
+        if len(blocks) >= 3 and UploadRequirementSearchUseCase._text_looks_like_markdown_table(result.raw_text):
+            score += 10.0
+
+        return score
+
+    def _apply_selected_parse_candidate(
+        self,
+        *,
+        selected: UploadParseCandidate,
+        all_candidates: list[UploadParseCandidate],
+        requested_backend: str,
+    ) -> None:
+        attempted_backends: list[str] = []
+        backend_failures: dict[str, Any] = {}
+        for candidate in all_candidates:
+            metadata = dict(candidate.extraction_metadata or {})
+            attempts = list(metadata.get("attempted_backends") or [candidate.backend])
+            for backend in attempts:
+                backend_text = str(backend or "").strip()
+                if backend_text and backend_text not in attempted_backends:
+                    attempted_backends.append(backend_text)
+            for backend, error in dict(metadata.get("backend_failures") or {}).items():
+                backend_key = str(backend or "").strip()
+                if backend_key and backend_key not in backend_failures:
+                    backend_failures[backend_key] = error
+
+        merged_metadata = dict(selected.extraction_metadata or {})
+        merged_metadata["file_type"] = merged_metadata.get("file_type") or "pdf"
+        merged_metadata["used_backend"] = merged_metadata.get("used_backend") or selected.backend
+        merged_metadata["attempted_backends"] = attempted_backends or [selected.backend]
+        merged_metadata["backend_failures"] = backend_failures
+        merged_metadata["evaluated_backends"] = [candidate.backend for candidate in all_candidates]
+        merged_metadata["selected_backend"] = selected.backend
+        if len(all_candidates) > 1:
+            merged_metadata["backend_selection_mode"] = "score_and_pick"
+            merged_metadata["requested_backend"] = requested_backend
+        merged_metadata["text_length"] = int(
+            merged_metadata.get("text_length") or len(selected.parse_result.raw_text or "")
+        )
+        merged_metadata["structured_archetype"] = getattr(selected.structured_document, "archetype", None)
+        merged_metadata["structured_row_count"] = len(getattr(selected.structured_document, "rows", ()) or ())
+
+        self._last_extracted_structured_document = selected.structured_document
+        self._last_upload_extract_metadata = merged_metadata
+        callback_owner = getattr(self._extract_text_fn, "__self__", None)
+        if callback_owner is not None:
+            setattr(callback_owner, "_last_upload_structured_document", selected.structured_document)
+            setattr(callback_owner, "_last_upload_extract_metadata", dict(merged_metadata))
+
+    @staticmethod
+    def _parse_result_has_non_technical_heading_block(parse_result: RequirementParseResult) -> bool:
+        for block in parse_result.blocks:
+            text = str(block.display_technical_spec_text or block.technical_spec_text or "")[:600]
+            if UploadRequirementSearchUseCase._is_non_technical_block_label(block.label):
+                return True
+            if UploadRequirementSearchUseCase._contains_non_technical_heading_terms(text):
+                return True
+        return False
+
+    @staticmethod
+    def _contains_non_technical_heading_terms(value: str | None) -> bool:
+        normalized = normalize_match_text(str(value or ""))
+        if not normalized:
+            return False
+        return any(term in normalized for term in _UPLOAD_NON_TECH_BLOCK_TERMS)
+
+    @staticmethod
+    def _is_non_technical_block_label(value: str | None) -> bool:
+        label = str(value or "").strip()
+        if not label:
+            return True
+        if label.lstrip().startswith("#"):
+            return True
+        return UploadRequirementSearchUseCase._contains_non_technical_heading_terms(label)
+
+    @staticmethod
+    def _is_concise_technical_block_label(value: str | None) -> bool:
+        label = str(value or "").strip()
+        if not label or UploadRequirementSearchUseCase._is_non_technical_block_label(label):
+            return False
+        return 1 <= len(label.split()) <= 8
+
+    @staticmethod
+    def _text_looks_like_markdown_table(value: str | None) -> bool:
+        text = str(value or "").strip()
+        if not text:
+            return False
+        line_count = sum(1 for line in text.splitlines() if _UPLOAD_MARKDOWN_TABLE_LINE_PATTERN.match(line))
+        return line_count >= 4
 
     def _call_extract_text_fn(
         self,
@@ -331,14 +617,15 @@ class UploadRequirementSearchUseCase:
             )
         if supports_pdf_backend:
             result = self._extract_text_fn(
-                    filename=filename,
-                    content=content,
-                    pdf_backend=pdf_backend,
-                )
+                filename=filename,
+                content=content,
+                pdf_backend=pdf_backend,
+            )
         else:
             result = self._extract_text_fn(filename=filename, content=content)
 
         self._capture_structured_document_from_extract_result(result=result)
+        self._capture_extract_metadata_from_extract_result(result=result, pdf_backend=pdf_backend)
         return str(result or "")
 
     def _capture_structured_document_from_extract_result(self, *, result: Any) -> None:
@@ -352,6 +639,27 @@ class UploadRequirementSearchUseCase:
         candidate = getattr(callback_owner, "_last_upload_structured_document", None)
         if isinstance(candidate, StructuredDocument):
             self._last_extracted_structured_document = candidate
+
+    def _capture_extract_metadata_from_extract_result(self, *, result: Any, pdf_backend: str | None) -> None:
+        if isinstance(result, dict):
+            metadata = dict(result.get("extraction_metadata") or {})
+            if metadata:
+                self._last_upload_extract_metadata = metadata
+                return
+
+        callback_owner = getattr(self._extract_text_fn, "__self__", None)
+        metadata = dict(getattr(callback_owner, "_last_upload_extract_metadata", {}) or {})
+        if metadata:
+            self._last_upload_extract_metadata = metadata
+            return
+
+        backend = str(pdf_backend or "").strip()
+        if backend:
+            self._last_upload_extract_metadata = {
+                "used_backend": backend,
+                "attempted_backends": [backend],
+                "backend_failures": {},
+            }
 
     def _search_requirement_blocks(
         self,

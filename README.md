@@ -84,6 +84,15 @@ pip install -e ".[dev]"
 playwright install chromium
 ```
 
+Nếu cần OCR cho PDF scan/image-only:
+
+```bash
+pip install -e ".[dev,ocr]"
+sudo apt-get install -y tesseract-ocr tesseract-ocr-vie poppler-utils
+```
+
+Nếu thiếu OCR, các PDF scan sẽ không trích xuất được text và API/UI upload sẽ trả lỗi chỉ rõ là `OCR is unavailable`.
+
 2. Cấu hình môi trường:
 
 ```bash

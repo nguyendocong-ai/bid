@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from src.ai.spec_extractor import TechnicalSpecExtractor
+from src.ai.spec_extractor import CandidateSection, SectionAnalysisResult, TechnicalSpecExtractor
 
 
 def test_spec_extractor_prefers_item_table_section_and_drops_deployment_rows() -> None:
@@ -81,6 +81,150 @@ def test_spec_extractor_keeps_only_technical_requirement_section() -> None:
     assert "Muc tieu cong viec" not in result.technical_spec_text
     assert "a. Yeu cau chung" not in result.technical_spec_text
     assert "c. Yeu cau khac" not in result.technical_spec_text
+
+
+def test_spec_extractor_drops_introductory_procurement_sections_before_numbered_items() -> None:
+    raw_text = """
+    1. Gioi thieu chung ve du toan mua sam goi thau
+    Goi thau nay phuc vu nhu cau mua sam tai don vi.
+    2. Pham vi va thong tin goi thau
+    Dia diem thuc hien tai Ha Noi.
+    1 May in den trang
+    - Toc do in 40 trang/phut
+    - Kho giay A4
+    2 May photocopy
+    - Toc do copy 30 trang/phut
+    - Kho giay A3
+    """.strip()
+
+    result = TechnicalSpecExtractor().extract(raw_text)
+
+    assert "Gioi thieu chung ve du toan mua sam goi thau" not in result.technical_spec_text
+    assert "Pham vi va thong tin goi thau" not in result.technical_spec_text
+    assert "1 May in den trang" in result.technical_spec_text
+    assert "2 May photocopy" in result.technical_spec_text
+
+
+def test_spec_extractor_analyzes_procurement_intro_as_non_technical_before_numbered_items() -> None:
+    raw_text = """
+    1. Gioi thieu chung ve du toan mua sam goi thau
+    Goi thau nay phuc vu nhu cau mua sam tai don vi.
+    2. Pham vi va thong tin goi thau
+    Dia diem thuc hien tai Ha Noi.
+    1 May in den trang
+    - Toc do in 40 trang/phut
+    - Kho giay A4
+    2 May photocopy
+    - Toc do copy 30 trang/phut
+    - Kho giay A3
+    """.strip()
+
+    analysis = TechnicalSpecExtractor().analyze_sections(raw_text)
+
+    assert analysis.preferred_archetype == "numbered_items"
+    assert [section.kind for section in analysis.sections[:2]] == ["non_technical", "non_technical"]
+    assert any(section.kind == "numbered_items" for section in analysis.sections)
+
+
+def test_spec_extractor_drops_standalone_intro_heading_before_explicit_technical_section() -> None:
+    raw_text = """
+    Gioi thieu chung ve du toan mua sam goi thau
+    Noi dung nay chi mo ta thong tin hanh chinh.
+    Yeu cau ky thuat
+    1 May scan tai lieu
+    - Toc do quet 40 ppm
+    - Kho giay A4
+    """.strip()
+
+    result = TechnicalSpecExtractor().extract(raw_text)
+
+    assert "Gioi thieu chung ve du toan mua sam goi thau" not in result.technical_spec_text
+    assert "Noi dung nay chi mo ta thong tin hanh chinh." not in result.technical_spec_text
+    assert "1 May scan tai lieu" in result.technical_spec_text
+    assert "- Toc do quet 40 ppm" in result.technical_spec_text
+
+
+def test_spec_extractor_reports_item_table_as_preferred_archetype() -> None:
+    raw_text = """
+    Muc 1. Yeu cau ky thuat
+    STT | Mo ta hang hoa | DVT | So luong
+    1 | Camera IP Dome (lap dat trong nha) | Chiec | 74
+    Camera IP Dome 4MP
+    -Do phan giai: 4MP (2560x1440)
+    -AI thong minh: phan loai nguoi va phuong tien
+    -Chung chi: CE
+    2 | Dau ghi hinh 32 kenh | Bo | 3
+    -Bang thong: In/Out >= 320 Mbps
+    """.strip()
+
+    analysis = TechnicalSpecExtractor().analyze_sections(raw_text)
+
+    assert analysis.preferred_archetype == "item_table"
+    assert any(section.kind == "item_table" for section in analysis.sections)
+
+
+def test_spec_extractor_routes_item_table_archetype_to_item_table_parser(monkeypatch) -> None:
+    extractor = TechnicalSpecExtractor()
+    analysis = SectionAnalysisResult(
+        sections=(
+            CandidateSection(
+                kind="item_table",
+                lines=("STT | Mo ta hang hoa | DVT | So luong", "1 | Camera IP Dome | Chiec | 74"),
+                heading_score=1,
+                specificity_score=30,
+                retain=True,
+            ),
+        ),
+        retained_lines=("STT | Mo ta hang hoa | DVT | So luong", "1 | Camera IP Dome | Chiec | 74"),
+        preferred_archetype="item_table",
+    )
+
+    monkeypatch.setattr(
+        extractor,
+        "_extract_item_table_candidate",
+        lambda lines: ["1 | Camera IP Dome | Chiec | 74"],
+    )
+    monkeypatch.setattr(
+        extractor,
+        "_extract_default_candidate_lines",
+        lambda filtered, *, preferred_archetype: (_ for _ in ()).throw(AssertionError("unexpected fallback")),
+    )
+
+    candidate_lines = extractor._extract_candidate_lines(section_analysis=analysis)
+
+    assert candidate_lines == ["1 | Camera IP Dome | Chiec | 74"]
+
+
+def test_spec_extractor_routes_numbered_archetype_to_numbered_parser(monkeypatch) -> None:
+    extractor = TechnicalSpecExtractor()
+    analysis = SectionAnalysisResult(
+        sections=(
+            CandidateSection(
+                kind="numbered_items",
+                lines=("1 May in den trang", "- Toc do in 40 trang/phut", "2 May photocopy"),
+                heading_score=0,
+                specificity_score=24,
+                retain=True,
+            ),
+        ),
+        retained_lines=("1 May in den trang", "- Toc do in 40 trang/phut", "2 May photocopy"),
+        preferred_archetype="numbered_items",
+    )
+
+    monkeypatch.setattr(
+        extractor,
+        "_extract_numbered_items_candidate",
+        lambda lines: ["1 May in den trang", "- Toc do in 40 trang/phut"],
+    )
+    monkeypatch.setattr(
+        extractor,
+        "_extract_default_candidate_lines",
+        lambda filtered, *, preferred_archetype: (_ for _ in ()).throw(AssertionError("unexpected fallback")),
+    )
+
+    candidate_lines = extractor._extract_candidate_lines(section_analysis=analysis)
+
+    assert candidate_lines == ["1 May in den trang", "- Toc do in 40 trang/phut"]
 
 
 def test_spec_extractor_keeps_only_embedded_technical_subsection_inside_single_item_block() -> None:
@@ -432,6 +576,56 @@ def test_spec_extractor_prefers_hardware_spec_table_over_service_and_deployment_
     assert "2- Nút giao thông Võ Nguyên Giáp - Lê Thanh Nghị" not in result.technical_spec_text
 
 
+def test_spec_extractor_merges_summary_item_rows_with_roman_outline_detail_blocks() -> None:
+    raw_text = """
+    STT Ten vat tu thiet bi, quy cach Don vi Khoi luong
+    I Vat tu thiet bi
+    1 Case may tinh dong bo May 20
+    2 Chuot, ban phim Bo 20
+    3 Man hinh Tivi Cai 20
+    4 Day HDMI Chiec 32
+    5 Cap chuyen doi VGA sang HDMI Chiec 13
+    6 Bo gop man hinh HDMI 1-3 Chiec 26
+    7 Gia treo Tivi Chiec 20
+    8 O cam 04 lo 3 chau Chiec 44
+    9 Cap mang CAT6 m 570
+    10 Hat mang RJ45 cai 126
+    II Nhan cong, cai dat, hieu chinh
+    11 Lap dat cai dat bo may tinh Bo 20
+    12 Lap dat tivi, kem gia treo Cai 20
+    16 Cai dat, khai bao phan mem chia se camera TBA 20
+    Bang thong so ky thuat:
+    TT Hang muc yeu cau Yeu cau ky thuat toi thieu hoac tuong duong
+    I. Case may tinh dong bo
+    A CPU + Chip xu ly: Intel Core i5 (Alder Lake)
+    + Toc do CPU: 3.0 Ghz
+    H Phu kien
+    a Chuot, ban phim khong day
+    I He dieu hanh Windows 11 Pro
+    II Man hinh Tivi 50 inch
+    4 Tong quan Do phan giai: 4K (3840 x 2160)
+    11 Ket noi HDMI: 3
+    III. Day HDMI 2.0 dai 30m
+    Do phan giai ho tro: 4K UHD (3840x2160)@60Hz.
+    IX. Hat mang RJ45 Hat mang RJ45 lam tu nhua trong deo.
+    Chan tiep xuc tu dong nguyen chat, dau noi ma vang 24K.
+    1.3. Cac yeu cau khac
+    """.strip()
+
+    result = TechnicalSpecExtractor().extract(raw_text)
+
+    assert "1 Case may tinh dong bo May 20" in result.technical_spec_text
+    assert "Toc do CPU: 3.0 Ghz" in result.technical_spec_text
+    assert "2 Chuot, ban phim Bo 20" in result.technical_spec_text
+    assert "3 Man hinh Tivi Cai 20" in result.technical_spec_text
+    assert "Tong quan Do phan giai: 4K (3840 x 2160)" in result.technical_spec_text
+    assert "10 Hat mang RJ45 cai 126" in result.technical_spec_text
+    assert "Hat mang RJ45 lam tu nhua trong deo." in result.technical_spec_text
+    assert "11 Lap dat cai dat bo may tinh Bo 20" not in result.technical_spec_text
+    assert "16 Cai dat, khai bao phan mem chia se camera TBA 20" not in result.technical_spec_text
+    assert "1.3. Cac yeu cau khac" not in result.technical_spec_text
+
+
 def test_spec_extractor_prefers_specific_technical_section_over_false_24_awg_header() -> None:
     raw_text = """
     Muc 2. Yeu cau ve ky thuat:
@@ -539,3 +733,45 @@ def test_spec_extractor_preserves_wrapped_specs_and_repeated_values_per_item_blo
     assert "- 4 x Fiber optic connector, SC duplex SM" in result.technical_spec_text
     assert "- 4 x Fiber Pigtail SC-SC 0.9mm OS2, 2M" in result.technical_spec_text
     assert "- 1 x Khay han quang 24 FO Splice Tray kit" in result.technical_spec_text
+
+
+def test_spec_extractor_treats_laptop_text_as_computer_even_with_display_and_ssd_specs() -> None:
+    raw_text = """
+    1 May tinh xach tay loai 1
+    - Bo xu ly: 10 cores
+    - Man hinh 15.6 inch FHD
+    - Bo nho trong 16GB DDR5
+    - O cung 512GB SSD
+    """.strip()
+
+    result = TechnicalSpecExtractor().extract(raw_text)
+
+    assert result.product_type == "Computer"
+
+
+def test_spec_extractor_infers_printer_scanner_and_photocopier_from_vietnamese_labels() -> None:
+    printer = TechnicalSpecExtractor().extract(
+        """
+        May in den trang
+        - Toc do in 40 trang/phut
+        - Kho giay A4
+        """.strip()
+    )
+    scanner = TechnicalSpecExtractor().extract(
+        """
+        May Scan tai lieu
+        - Toc do quet 40 ppm
+        - Kho giay A4
+        """.strip()
+    )
+    photocopier = TechnicalSpecExtractor().extract(
+        """
+        May photocopy
+        - Toc do copy 30 trang/phut
+        - Kho giay A3
+        """.strip()
+    )
+
+    assert printer.product_type == "Printer"
+    assert scanner.product_type == "Scanner"
+    assert photocopier.product_type == "Photocopier"

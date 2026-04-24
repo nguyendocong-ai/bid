@@ -57,3 +57,19 @@ def test_markdown_pdf_structured_extractor_keeps_pure_middle_continuation_block(
         "Bao hanh 24 thang",
     )
     assert device_rows[1].spec_lines == ("16 cong toc do 10/100/1000 Mbps",)
+
+
+def test_markdown_pdf_structured_extractor_ignores_standalone_markdown_images() -> None:
+    extractor = MarkdownPdfStructuredExtractor()
+
+    document = extractor.extract_document(
+        """
+        ![image 1](sample_images/image1.png)
+
+        ![image 2](sample_images/image2.png)
+        """.strip()
+    )
+
+    assert document.archetype == "plain_text"
+    assert document.rows == ()
+    assert document.to_text() == ""

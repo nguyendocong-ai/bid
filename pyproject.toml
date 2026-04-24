@@ -27,6 +27,7 @@ dev = [
 camelot = ["camelot-py[cv]"]
 docling = ["docling"]
 opendataloader = ["opendataloader-pdf"]
+ocr = ["pytesseract", "pdf2image"]
 pdfplumber = ["pdfplumber"]
 surya = ["surya-ocr"]
 

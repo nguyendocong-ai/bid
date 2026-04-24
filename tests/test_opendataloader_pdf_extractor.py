@@ -194,3 +194,24 @@ def test_opendataloader_pdf_extractor_exposes_structured_document(monkeypatch, t
     assert isinstance(document, StructuredDocument)
     assert document.archetype == "technical_spec_table"
     assert [row.label for row in document.rows if row.row_type == "device_item"] == ["Camera IP", "Switch PoE"]
+
+
+def test_opendataloader_pdf_extractor_returns_empty_for_image_only_markdown(monkeypatch, tmp_path: Path) -> None:
+    extractor = OpenDataLoaderPdfExtractor(logger=_FakeLogger())
+    source_pdf = tmp_path / "scan.pdf"
+    source_pdf.write_bytes(b"%PDF-1.7 fake")
+
+    def fake_convert(*, output_dir: str, **kwargs) -> None:
+        Path(output_dir, "scan.md").write_text(
+            """
+            ![image 1](scan_images/image1.png)
+            ![image 2](scan_images/image2.png)
+            """.strip(),
+            encoding="utf-8",
+        )
+
+    monkeypatch.setitem(sys.modules, "opendataloader_pdf", SimpleNamespace(convert=fake_convert))
+
+    text = extractor.extract_text(source_pdf)
+
+    assert text == ""

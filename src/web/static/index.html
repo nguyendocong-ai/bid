@@ -639,7 +639,7 @@
         </details>
 
         <details id="uploadRawTextDetails" class="details-block" hidden>
-          <summary>Nội dung trích xuất gốc</summary>
+          <summary>Nội dung trích xuất gốc (debug, chưa lọc)</summary>
           <div id="uploadRawText" class="spec"></div>
         </details>
 
@@ -737,6 +737,7 @@
       const themeToggle = document.getElementById("themeToggle");
       const themeToggleText = document.getElementById("themeToggleText");
       const themeStorageKey = "tbmt-ui-theme";
+      const showUploadRawText = new URLSearchParams(window.location.search).get("debug") === "1";
 
       document.getElementById("page_size").value = String(state.pageSize);
 
@@ -1488,6 +1489,7 @@
         const displayTitle = resolveDatasheetTitle(entry);
         const url = (entry.url || "").trim();
         const linkLabel = displayTitle || `Tài liệu ${entryIndex + 1}`;
+        const match = getMatchObject(entry);
         return `
           <div class="datasheet-badge">Tài liệu ${entryIndex + 1}</div>
           ${
@@ -1500,7 +1502,7 @@
           ${renderEntryMeta(entry, displayTitle)}
           ${
             specText
-              ? specCell(specText, { match: getMatchObject(entry) })
+              ? specCell(specText, { match })
               : '<div class="datasheet-empty">Không tìm thấy thông số tương ứng với yêu cầu kỹ thuật</div>'
           }
         `;
@@ -1814,7 +1816,7 @@
         }
 
         const rawText = (data.raw_text || "").trim();
-        if (rawText && rawText !== technicalSpecText) {
+        if (showUploadRawText && rawText && rawText !== technicalSpecText) {
           uploadRawTextDetails.hidden = false;
           uploadRawText.innerHTML = escapeHtml(rawText);
         } else {

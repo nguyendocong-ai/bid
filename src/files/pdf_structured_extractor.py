@@ -12,6 +12,7 @@ from src.files.structured_document import StructuredDocument, StructuredRow
 MARKDOWN_TABLE_DELIMITER_PATTERN = re.compile(
     r"^\s*\|?(?:\s*:?-{3,}:?\s*\|)+\s*:?-{3,}:?\s*\|?\s*$"
 )
+MARKDOWN_IMAGE_PATTERN = re.compile(r"!\[[^\]]*\]\([^)]*\)")
 
 
 class MarkdownPdfStructuredExtractor:
@@ -24,12 +25,12 @@ class MarkdownPdfStructuredExtractor:
         index = 0
 
         while index < len(raw_lines):
-            line = raw_lines[index].strip()
-            if not line:
+            raw_line = raw_lines[index].strip()
+            if not raw_line:
                 index += 1
                 continue
 
-            if self._looks_like_markdown_table_line(line) or self._is_markdown_table_delimiter_line(line):
+            if self._looks_like_markdown_table_line(raw_line) or self._is_markdown_table_delimiter_line(raw_line):
                 table_lines: list[str] = []
                 while index < len(raw_lines):
                     candidate = raw_lines[index].strip()
@@ -52,6 +53,10 @@ class MarkdownPdfStructuredExtractor:
                     detected_archetypes.add(table_document.archetype)
                     continue
 
+            line = self._strip_markdown_images(raw_line)
+            if not line:
+                index += 1
+                continue
             rows.append(StructuredRow(row_type="paragraph", text=line))
             index += 1
 
@@ -139,6 +144,11 @@ class MarkdownPdfStructuredExtractor:
         if not stripped:
             return []
         return [MarkdownPdfStructuredExtractor._normalize_cell_text(cell) for cell in stripped.split("|")]
+
+    @staticmethod
+    def _strip_markdown_images(value: str) -> str:
+        without_images = MARKDOWN_IMAGE_PATTERN.sub(" ", str(value or ""))
+        return re.sub(r"\s+", " ", without_images).strip()
 
     @classmethod
     def _detect_structured_table(cls, rows: list[list[str]]) -> tuple[str | None, dict[str, int] | None]:
@@ -417,4 +427,4 @@ class MarkdownPdfStructuredExtractor:
 
     @staticmethod
     def _normalize_cell_text(value: str) -> str:
-        return re.sub(r"\s+", " ", str(value or "").replace("\n", " ").strip())
+        return MarkdownPdfStructuredExtractor._strip_markdown_images(str(value or "").replace("\n", " "))

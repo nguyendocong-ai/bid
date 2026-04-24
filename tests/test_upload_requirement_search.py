@@ -5,6 +5,8 @@ import time
 from types import SimpleNamespace
 from pathlib import Path
 
+import pytest
+
 from src.db.repository import ProductVectorMatch
 from src.files.structured_document import StructuredDocument, StructuredRow
 from src.services.requirement_parser import ParsedRequirementBlock, RequirementParseResult
@@ -34,6 +36,65 @@ def _normalized_entry(
     if unit is not None:
         payload["unit"] = unit
     return payload
+
+
+def _parsed_block(
+    *,
+    index: int,
+    label: str,
+    product_type: str,
+    technical_spec_text: str,
+    display_technical_spec_text: str | None = None,
+) -> ParsedRequirementBlock:
+    return ParsedRequirementBlock(
+        index=index,
+        label=label,
+        product_type=product_type,
+        technical_spec_text=technical_spec_text,
+        display_technical_spec_text=display_technical_spec_text or technical_spec_text,
+        normalized_specs=(),
+        schema=RequirementSchema(request_id=f"req-{index}", device_type=product_type, confidence=0.9),
+    )
+
+
+def _parse_result(
+    *,
+    request_id: str,
+    raw_text: str,
+    technical_spec_text: str,
+    display_technical_spec_text: str,
+    product_type: str,
+    blocks: tuple[ParsedRequirementBlock, ...],
+    confidence: float = 0.9,
+) -> RequirementParseResult:
+    return RequirementParseResult(
+        request_id=request_id,
+        raw_text=raw_text,
+        technical_spec_text=technical_spec_text,
+        display_technical_spec_text=display_technical_spec_text,
+        product_type=product_type,
+        source_file=None,
+        confidence=confidence,
+        blocks=blocks,
+    )
+
+
+def _empty_retrieval_result(**kwargs) -> DatasheetRetrievalResult:
+    return DatasheetRetrievalResult(
+        technical_spec=kwargs["technical_spec"],
+        effective_technical_spec=kwargs["technical_spec"],
+        product_type=kwargs["product_type"],
+        requested_product_type=kwargs["product_type"],
+        supplier=kwargs["supplier"],
+        min_score=kwargs["min_score"],
+        top_k=kwargs["top_k"],
+        normalized_specs=list(kwargs["normalized_specs"]),
+        matches=[],
+        datasheet_content_map={},
+        datasheet_raw_text_map={},
+        datasheet_structured_spec_map={},
+        datasheet_normalized_spec_map={},
+    )
 
 
 def test_upload_requirement_search_builds_hybrid_parser_when_local_and_openrouter_enabled() -> None:
@@ -838,6 +899,40 @@ def test_upload_requirement_search_pdf_extractor_supports_hybrid_backend(monkeyp
     assert captured["try_pdfplumber_pdf"] is False
     assert captured["try_docling_pdf"] is True
     assert captured["try_surya_pdf"] is True
+
+
+def test_upload_requirement_search_pdf_extractor_raises_clear_error_for_scan_pdf_without_ocr(
+    monkeypatch,
+    tmp_path,
+) -> None:
+    settings = SimpleNamespace(
+        download_dir=tmp_path,
+        max_attachment_size_bytes=1024 * 1024,
+        max_attachment_size_mb=1,
+    )
+
+    class _FakeExtractor:
+        def __init__(self, **kwargs) -> None:
+            self.last_extraction_details = {
+                "used_backend": None,
+                "attempted_backends": ["opendataloader", "pypdf", "ocr"],
+                "backend_failures": {"ocr": "OCR is unavailable"},
+                "text_length": 0,
+            }
+
+        def extract_text(self, file_path: Path) -> str:
+            return ""
+
+    monkeypatch.setattr("src.files.extractor.DocumentTextExtractor", _FakeExtractor)
+
+    use_case = UploadRequirementSearchUseCase(settings=settings, logger=None)
+
+    with pytest.raises(ValueError, match="image-only/scanned.*OCR is unavailable"):
+        use_case._extract_uploaded_file_text(
+            filename="scan.pdf",
+            content=b"%PDF-1.7 fake",
+            pdf_backend="opendataloader",
+        )
 
 
 def test_upload_requirement_search_prefers_better_evidence_quality_before_vector_score() -> None:
@@ -2184,3 +2279,295 @@ def test_upload_requirement_search_passes_structured_document_from_bound_extract
     )
 
     assert captured["structured_document"] is structured_document
+
+
+def test_upload_requirement_search_score_and_pick_prefers_pypdf_when_opendataloader_parse_is_noisy() -> None:
+    settings = SimpleNamespace(
+        max_attachment_size_bytes=1024 * 1024,
+        max_attachment_size_mb=1,
+        vector_retrieval_min_score=0.12,
+        vector_retrieval_top_k=5,
+    )
+    extract_calls: list[str | None] = []
+    opendataloader_text = "\n".join(
+        [
+            "# CHƯƠNG V. YÊU CẦU VỀ KỸ THUẬT",
+            "1.1. Giới thiệu chung về dự toán mua sắm, gói thầu",
+            "|STT|Tên loại thiết bị|Thông số kỹ thuật|Đơn vị tính|Số lượng|",
+            "| | |Thông số 1| | |",
+            "| | |Thông số 2| | |",
+            "| | |Thông số 3| | |",
+        ]
+    )
+    pypdf_text = "\n".join(
+        [
+            "1 Máy in đen trắng",
+            "- Tốc độ in: 40 trang/phút",
+            "2 Màn hình",
+            "- Kích thước: 23.8 inch",
+        ]
+    )
+
+    class _CallbackOwner:
+        def extract_text(self, *, filename: str, content: bytes, pdf_backend: str | None = None) -> str:
+            extract_calls.append(pdf_backend)
+            if pdf_backend == "opendataloader":
+                return opendataloader_text
+            if pdf_backend == "pypdf":
+                return pypdf_text
+            raise AssertionError(f"unexpected backend: {pdf_backend}")
+
+    class _FakeParser:
+        def parse_text(self, **kwargs):
+            raw_text = kwargs["raw_text"]
+            if raw_text == opendataloader_text:
+                return _parse_result(
+                    request_id=kwargs["request_id"],
+                    raw_text=raw_text,
+                    technical_spec_text="Thông số kỹ thuật đã lọc",
+                    display_technical_spec_text="Thông số kỹ thuật đã lọc",
+                    product_type="Computer",
+                    blocks=(
+                        _parsed_block(
+                            index=1,
+                            label="# CHƯƠNG V. YÊU CẦU VỀ KỸ THUẬT",
+                            product_type="Computer",
+                            technical_spec_text=raw_text,
+                        ),
+                    ),
+                    confidence=0.92,
+                )
+            if raw_text == pypdf_text:
+                return _parse_result(
+                    request_id=kwargs["request_id"],
+                    raw_text=raw_text,
+                    technical_spec_text=pypdf_text,
+                    display_technical_spec_text=pypdf_text,
+                    product_type="Printer, Monitor",
+                    blocks=(
+                        _parsed_block(
+                            index=1,
+                            label="Máy in đen trắng",
+                            product_type="Printer",
+                            technical_spec_text="Tốc độ in: 40 trang/phút",
+                        ),
+                        _parsed_block(
+                            index=2,
+                            label="Màn hình",
+                            product_type="Monitor",
+                            technical_spec_text="Kích thước: 23.8 inch",
+                        ),
+                    ),
+                    confidence=0.92,
+                )
+            raise AssertionError(f"unexpected raw_text: {raw_text}")
+
+    use_case = UploadRequirementSearchUseCase(
+        settings=settings,
+        logger=None,
+        parser=_FakeParser(),
+        matcher=None,
+        extract_text_fn=_CallbackOwner().extract_text,
+        search_fn=_empty_retrieval_result,
+    )
+
+    result = use_case.execute(
+        filename="spec.pdf",
+        content=b"%PDF-1.7 fake",
+        pdf_backend="opendataloader",
+    )
+
+    assert extract_calls == ["opendataloader", "pypdf"]
+    assert result.raw_text == pypdf_text
+    assert result.display_technical_spec_text == pypdf_text
+    assert [row["device_name"] for row in result.device_rows] == ["Máy in đen trắng", "Màn hình"]
+
+
+def test_upload_requirement_search_score_and_pick_keeps_opendataloader_when_it_scores_best() -> None:
+    settings = SimpleNamespace(
+        max_attachment_size_bytes=1024 * 1024,
+        max_attachment_size_mb=1,
+        vector_retrieval_min_score=0.12,
+        vector_retrieval_top_k=5,
+    )
+    extract_calls: list[str | None] = []
+    opendataloader_text = "\n".join(
+        [
+            "1 Máy in đen trắng",
+            "- Tốc độ in: 40 trang/phút",
+            "2 Màn hình",
+            "- Kích thước: 23.8 inch",
+        ]
+    )
+
+    pypdf_text = "\n".join(
+        [
+            "# CHƯƠNG V. YÊU CẦU VỀ KỸ THUẬT",
+            "1.1. Giới thiệu chung về dự toán mua sắm, gói thầu",
+            "|STT|Tên loại thiết bị|Thông số kỹ thuật|Đơn vị tính|Số lượng|",
+            "| | |Thông số 1| | |",
+            "| | |Thông số 2| | |",
+        ]
+    )
+
+    class _CallbackOwner:
+        def extract_text(self, *, filename: str, content: bytes, pdf_backend: str | None = None) -> str:
+            extract_calls.append(pdf_backend)
+            if pdf_backend == "opendataloader":
+                return opendataloader_text
+            if pdf_backend == "pypdf":
+                return pypdf_text
+            raise AssertionError(f"unexpected backend: {pdf_backend}")
+
+    class _FakeParser:
+        def parse_text(self, **kwargs):
+            raw_text = kwargs["raw_text"]
+            if raw_text == opendataloader_text:
+                return _parse_result(
+                    request_id=kwargs["request_id"],
+                    raw_text=raw_text,
+                    technical_spec_text=raw_text,
+                    display_technical_spec_text=raw_text,
+                    product_type="Printer, Monitor",
+                    blocks=(
+                        _parsed_block(
+                            index=1,
+                            label="Máy in đen trắng",
+                            product_type="Printer",
+                            technical_spec_text="Tốc độ in: 40 trang/phút",
+                        ),
+                        _parsed_block(
+                            index=2,
+                            label="Màn hình",
+                            product_type="Monitor",
+                            technical_spec_text="Kích thước: 23.8 inch",
+                        ),
+                    ),
+                    confidence=0.92,
+                )
+            if raw_text == pypdf_text:
+                return _parse_result(
+                    request_id=kwargs["request_id"],
+                    raw_text=raw_text,
+                    technical_spec_text="Thông số kỹ thuật đã lọc",
+                    display_technical_spec_text="Thông số kỹ thuật đã lọc",
+                    product_type="Computer",
+                    blocks=(
+                        _parsed_block(
+                            index=1,
+                            label="# CHƯƠNG V. YÊU CẦU VỀ KỸ THUẬT",
+                            product_type="Computer",
+                            technical_spec_text=raw_text,
+                        ),
+                    ),
+                    confidence=0.92,
+                )
+            raise AssertionError(f"unexpected raw_text: {raw_text}")
+
+    use_case = UploadRequirementSearchUseCase(
+        settings=settings,
+        logger=None,
+        parser=_FakeParser(),
+        matcher=None,
+        extract_text_fn=_CallbackOwner().extract_text,
+        search_fn=_empty_retrieval_result,
+    )
+
+    result = use_case.execute(
+        filename="spec.pdf",
+        content=b"%PDF-1.7 fake",
+        pdf_backend="opendataloader",
+    )
+
+    assert extract_calls == ["opendataloader", "pypdf"]
+    assert result.raw_text == opendataloader_text
+    assert [row["device_name"] for row in result.device_rows] == ["Máy in đen trắng", "Màn hình"]
+
+
+def test_upload_requirement_search_updates_bound_extract_metadata_to_selected_backend() -> None:
+    settings = SimpleNamespace(
+        max_attachment_size_bytes=1024 * 1024,
+        max_attachment_size_mb=1,
+        vector_retrieval_min_score=0.12,
+        vector_retrieval_top_k=5,
+    )
+    opendataloader_text = "# CHƯƠNG V. YÊU CẦU VỀ KỸ THUẬT\n1.1. Giới thiệu chung về dự toán mua sắm, gói thầu"
+    pypdf_text = "1 Máy in đen trắng\n- Tốc độ in: 40 trang/phút"
+
+    class _CallbackOwner:
+        def __init__(self) -> None:
+            self._last_upload_extract_metadata = {}
+            self._last_upload_structured_document = None
+
+        def extract_text(self, *, filename: str, content: bytes, pdf_backend: str | None = None) -> str:
+            if pdf_backend == "opendataloader":
+                self._last_upload_extract_metadata = {
+                    "used_backend": "opendataloader",
+                    "attempted_backends": ["opendataloader"],
+                    "backend_failures": {},
+                }
+                return opendataloader_text
+            if pdf_backend == "pypdf":
+                self._last_upload_extract_metadata = {
+                    "used_backend": "pypdf",
+                    "attempted_backends": ["pypdf"],
+                    "backend_failures": {},
+                }
+                return pypdf_text
+            raise AssertionError(f"unexpected backend: {pdf_backend}")
+
+    class _FakeParser:
+        def parse_text(self, **kwargs):
+            raw_text = kwargs["raw_text"]
+            if raw_text == opendataloader_text:
+                return _parse_result(
+                    request_id=kwargs["request_id"],
+                    raw_text=raw_text,
+                    technical_spec_text="Thông số kỹ thuật đã lọc",
+                    display_technical_spec_text="Thông số kỹ thuật đã lọc",
+                    product_type="Computer",
+                    blocks=(
+                        _parsed_block(
+                            index=1,
+                            label="# CHƯƠNG V. YÊU CẦU VỀ KỸ THUẬT",
+                            product_type="Computer",
+                            technical_spec_text=raw_text,
+                        ),
+                    ),
+                    confidence=0.92,
+                )
+            return _parse_result(
+                request_id=kwargs["request_id"],
+                raw_text=raw_text,
+                technical_spec_text=raw_text,
+                display_technical_spec_text=raw_text,
+                product_type="Printer",
+                blocks=(
+                    _parsed_block(
+                        index=1,
+                        label="Máy in đen trắng",
+                        product_type="Printer",
+                        technical_spec_text="Tốc độ in: 40 trang/phút",
+                    ),
+                ),
+                confidence=0.92,
+            )
+
+    callback_owner = _CallbackOwner()
+    use_case = UploadRequirementSearchUseCase(
+        settings=settings,
+        logger=None,
+        parser=_FakeParser(),
+        matcher=None,
+        extract_text_fn=callback_owner.extract_text,
+        search_fn=_empty_retrieval_result,
+    )
+
+    use_case.execute(
+        filename="spec.pdf",
+        content=b"%PDF-1.7 fake",
+        pdf_backend="opendataloader",
+    )
+
+    assert callback_owner._last_upload_extract_metadata["used_backend"] == "pypdf"
+    assert callback_owner._last_upload_extract_metadata["attempted_backends"] == ["opendataloader", "pypdf"]
