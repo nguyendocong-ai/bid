@@ -16,6 +16,7 @@ from src.files.docling_pdf_extractor import DoclingPdfExtractor
 from src.files.opendataloader_pdf_extractor import OpenDataLoaderPdfExtractor
 from src.files.ocr import OcrExtractor, OcrUnavailableError
 from src.files.pdfplumber_pdf_extractor import PdfPlumberPdfExtractor
+from src.files.pdftotext_layout_extractor import PdfToTextLayoutExtractor
 from src.files.procurement_table_extractor import ProcurementTablePdfExtractor
 from src.files.structured_document import StructuredDocument
 from src.files.surya_pdf_extractor import SuryaPdfExtractor
@@ -101,6 +102,7 @@ class DocumentTextExtractor:
         try_docling_pdf: bool = False,
         try_opendataloader_pdf: bool = False,
         try_surya_pdf: bool = False,
+        try_pdftotext_layout_pdf: bool = False,
         docling_do_ocr: bool = False,
         docling_do_table_structure: bool = True,
         docling_document_timeout_seconds: float = 90.0,
@@ -123,6 +125,7 @@ class DocumentTextExtractor:
         self._try_docling_pdf = bool(try_docling_pdf)
         self._try_opendataloader_pdf = bool(try_opendataloader_pdf)
         self._try_surya_pdf = bool(try_surya_pdf)
+        self._try_pdftotext_layout_pdf = bool(try_pdftotext_layout_pdf)
         self._docling_do_ocr = bool(docling_do_ocr)
         self._docling_do_table_structure = bool(docling_do_table_structure)
         self._docling_document_timeout_seconds = max(1.0, float(docling_document_timeout_seconds or 90.0))
@@ -205,6 +208,31 @@ class DocumentTextExtractor:
                             self.last_extraction_details["structured_archetype"] = self.last_structured_document.archetype
                             self.last_extraction_details["structured_row_count"] = len(self.last_structured_document.rows)
                         return self._normalize_text(camelot_text)
+            if self._try_pdftotext_layout_pdf:
+                self.last_extraction_details["attempted_backends"].append("pdftotext_layout")
+                pdftotext_extractor = self._build_pdftotext_layout_extractor()
+                try:
+                    pdftotext_layout_text = pdftotext_extractor.extract_text(file_path)
+                except Exception as exc:
+                    self.last_extraction_details["backend_failures"]["pdftotext_layout"] = str(exc)
+                    if hasattr(self._logger, "warning"):
+                        self._logger.warning(
+                            "pdftotext_layout_pdf_extraction_failed",
+                            extra={
+                                "event": "pdftotext_layout_pdf_extraction_failed",
+                                "file_path": str(file_path),
+                                "error": str(exc),
+                            },
+                        )
+                else:
+                    if pdftotext_layout_text:
+                        self.last_structured_document = getattr(pdftotext_extractor, "last_structured_document", None)
+                        self.last_extraction_details["used_backend"] = "pdftotext_layout"
+                        self.last_extraction_details["text_length"] = len(pdftotext_layout_text)
+                        if self.last_structured_document is not None:
+                            self.last_extraction_details["structured_archetype"] = self.last_structured_document.archetype
+                            self.last_extraction_details["structured_row_count"] = len(self.last_structured_document.rows)
+                        return self._normalize_text(pdftotext_layout_text)
             if self._try_docling_pdf:
                 self.last_extraction_details["attempted_backends"].append("docling")
                 try:
@@ -280,8 +308,12 @@ class DocumentTextExtractor:
                 self.last_extraction_details["attempted_backends"].append("ocr")
                 try:
                     ocr_text = self._repair_pdf_text(self._ocr_extractor.extract_pdf(file_path))
+                    self.last_structured_document = getattr(self._ocr_extractor, "last_structured_document", None)
                     self.last_extraction_details["used_backend"] = "ocr"
                     self.last_extraction_details["text_length"] = len(ocr_text)
+                    if self.last_structured_document is not None:
+                        self.last_extraction_details["structured_archetype"] = self.last_structured_document.archetype
+                        self.last_extraction_details["structured_row_count"] = len(self.last_structured_document.rows)
                     return self._normalize_text(ocr_text)
                 except OcrUnavailableError:
                     self.last_extraction_details["backend_failures"]["ocr"] = "OCR is unavailable"
@@ -358,6 +390,9 @@ class DocumentTextExtractor:
             logger=self._logger,
             prefer_layout=self._pdfplumber_prefer_layout,
         )
+
+    def _build_pdftotext_layout_extractor(self) -> PdfToTextLayoutExtractor:
+        return PdfToTextLayoutExtractor(logger=self._logger)
 
     def _build_procurement_table_pdf_extractor(self) -> ProcurementTablePdfExtractor:
         return ProcurementTablePdfExtractor(logger=self._logger)

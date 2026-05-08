@@ -30,6 +30,7 @@ MARKETING_TEXT_PATTERNS = [
 REDUNDANT_SPEC_PATTERNS = [
     re.compile(r"^\s*\d+\s+GB\s+memory;\s*(memory\s+|discrete|storage)", re.IGNORECASE),
     re.compile(r"hp\s+z2\s+mini.*(?:i7|ryzen|xeon).*(?:windows|pro)", re.IGNORECASE),
+    re.compile(r"nút\s+nhấn\s+chuột,?\s+Số\s+nút\s+đa\s+phương\s+tiện", re.IGNORECASE),
 ]
 
 TECH_SECTION_STRICT_START_PATTERN = re.compile(
@@ -1011,12 +1012,19 @@ class TechnicalSpecExtractor:
                     continue
                 section.append(line)
             if section:
-                candidates.append((self._score_item_table_candidate(lines[header_index], section), section))
+                # Chấm điểm để lọc bỏ các bảng rác, nhưng giữ lại tất cả bảng có điểm dương.
+                score = self._score_item_table_candidate(lines[header_index], section)
+                if score > 0:
+                    candidates.append((score, section))
 
         if not candidates:
             return []
-        candidates.sort(key=lambda item: item[0], reverse=True)
-        return candidates[0][1]
+        
+        # Thay vì chọn cái tốt nhất, ta gộp tất cả các bảng có ý nghĩa theo thứ tự xuất hiện.
+        all_lines: list[str] = []
+        for _, section in candidates:
+            all_lines.extend(section)
+        return all_lines
 
     def _extract_material_item_section(self, lines: list[str]) -> list[str]:
         # Xử lý các section vật tư/phụ tùng, thường là danh sách item có tín hiệu kỹ thuật.
@@ -1127,8 +1135,12 @@ class TechnicalSpecExtractor:
 
         if not candidates:
             return []
-        candidates.sort(key=self._score_numbered_item_candidate, reverse=True)
-        return candidates[0]
+        
+        # Gộp tất cả các chuỗi đánh số có ý nghĩa.
+        all_lines: list[str] = []
+        for section in candidates:
+            all_lines.extend(section)
+        return all_lines
 
     def _extract_roman_outline_item_blocks(self, lines: list[str]) -> list[list[str]]:
         if not lines:
@@ -1251,17 +1263,15 @@ class TechnicalSpecExtractor:
         return merged_lines
 
     def _select_best_numbered_item_candidate(self, *candidates: list[str]) -> list[str]:
-        best_candidate: list[str] = []
-        best_score: int | None = None
+        # Gộp tất cả các ứng viên có tín hiệu kỹ thuật thay vì chỉ chọn một.
+        merged: list[str] = []
         for candidate in candidates:
             if not candidate:
                 continue
             score = self._score_numbered_item_candidate(candidate)
-            score += sum(1 for line in candidate if SPEC_SIGNAL_PATTERN.search(self._normalize_for_match(line)))
-            if best_score is None or score > best_score:
-                best_candidate = candidate
-                best_score = score
-        return best_candidate
+            if score > 5:
+                merged.extend(candidate)
+        return merged or (candidates[0] if candidates and candidates[0] else [])
 
     def _split_numbered_item_blocks(self, lines: list[str]) -> list[list[str]]:
         blocks: list[list[str]] = []
@@ -1607,15 +1617,15 @@ class TechnicalSpecExtractor:
         return score
 
     def _select_best_item_section(self, *sections: list[str]) -> list[str]:
-        # Chọn section item có score cao nhất trong các ứng viên.
-        best_section: list[str] = []
-        best_score = -1
+        # Thay vì chọn 1, ta gộp tất cả các section có nội dung kỹ thuật đáng kể.
+        merged: list[str] = []
         for section in sections:
+            if not section:
+                continue
             score = self._score_section_specificity(section)
-            if score > best_score:
-                best_section = section
-                best_score = score
-        return best_section
+            if score > 5:  # Chỉ gộp nếu section có độ dày kỹ thuật nhất định
+                merged.extend(section)
+        return merged or (sections[0] if sections and sections[0] else [])
 
     @staticmethod
     def _is_table_index_guide_row(line: str) -> bool:
@@ -2103,13 +2113,55 @@ class TechnicalSpecExtractor:
 
     @staticmethod
     def _looks_like_wrapped_spec_continuation(previous_line: str, current_line: str) -> bool:
-        # Xác định dòng hiện tại có phải phần wrap nối tiếp của dòng trước hay không.
+        # Xác định dòng hiện tại có phải là phần nối tiếp của dòng trước hay không.
         previous = (previous_line or "").strip()
         current = (current_line or "").strip()
         if not previous or not current:
             return False
-        if current.startswith(("-", "+", "*", "â€¢")):
+
+        # Dấu hiệu mạnh: Dòng trước kết thúc bằng các ký tự nối tiếp
+        if previous.endswith((",", ":", ";", "(", "[", "/", "-", "+")):
+            # Trừ trường hợp dòng sau là một mục đánh số mới (ví dụ "1. ", "2) ")
+            if re.match(r"^\d{1,2}[\.\)]\s", current):
+                return False
+            return True
+            
+        # Dấu hiệu mạnh: Dòng trước có dấu ngoặc đơn chưa đóng
+        if "(" in previous and ")" not in previous[previous.rfind("("):]:
+            return True
+
+        # Kiểm tra nội dung dòng hiện tại (bỏ qua bullet)
+        content_no_bullet = re.sub(r"^[\s\-\+\*•]+", "", current).strip()
+        if not content_no_bullet:
             return False
+
+        # Nếu dòng trước kết thúc bằng dấu kết thúc câu, tuyệt đối không gộp
+        if previous.endswith((".", "!", "?")):
+            return False
+
+        # Nếu dòng hiện tại bắt đầu bằng chữ thường, số, hoặc dấu mở ngoặc, khả năng cao là nối tiếp
+        if content_no_bullet[0].islower() or content_no_bullet[0].isdigit() or content_no_bullet[0] in "([":
+            # Tránh gộp nếu dòng hiện tại chứa từ khóa chỉ phía (sau/trước) cho cổng kết nối
+            normalized_current = TechnicalSpecExtractor._normalize_for_match(content_no_bullet)
+            if any(term in normalized_current for term in (
+                "phia sau", "mat sau", "sau man hinh", "phia truoc", "mat truoc", "truoc man hinh",
+                "cong ket noi", "ket noi phia", "ket noi mat",
+                "phan tich", "analytics", "phat hien", "bao ve vanh dai", "hang rao ao", "tripwire", "intrusion"
+            )):
+                return False
+            return True
+
+        # Trường hợp chữ Viết Hoa (như RJ45, RS485, HDMI): 
+        # Chỉ gộp nếu dòng hiện tại KHÔNG có dấu hai chấm ":" ở gần đầu (dấu hiệu của nhãn mới)
+        if content_no_bullet[0].isupper():
+            # Nếu có dấu hai chấm trong 40 ký tự đầu, khả năng cao là nhãn mới (ví dụ "Nguồn: 12V")
+            # Tăng từ 20 lên 40 để bắt được các nhãn dài như "Cổng ra tín hiệu video HDMI/VGA:"
+            first_part = content_no_bullet[:40]
+            if ":" in first_part:
+                return False
+            return True
+
+        return False
 
         normalized_current = TechnicalSpecExtractor._normalize_for_match(current)
         normalized_previous = TechnicalSpecExtractor._normalize_for_match(previous)
@@ -2147,6 +2199,9 @@ class TechnicalSpecExtractor:
         if re.search(r"\b\d+\s*$", previous):
             return True
         if len(current.split()) <= 10 and ":" not in current:
+            # If the current line starts with an accessory-related term, it's likely a new field, not a continuation.
+            if any(term in normalized_current for term in ("nut nhan chuot", "ban phim", "chuot", "mouse", "keyboard")):
+                return False
             return True
         return any(
             normalized_current.startswith(prefix)
@@ -2179,6 +2234,16 @@ class TechnicalSpecExtractor:
             return current
         if not current:
             return previous
+
+        # Loại bỏ bullet/dấu gạch nối ở đầu dòng nối (do wrap line sinh ra)
+        # Chỉ xóa nếu nội dung phía sau bắt đầu bằng chữ thường hoặc số (dấu hiệu nối tiếp câu)
+        line_content = current.lstrip("-+*• ").strip()
+        if line_content and (line_content[0].islower() or line_content[0].isdigit()) and not previous.endswith("-"):
+            current = line_content
+        elif "(" in previous and ")" not in previous[previous.rfind("("):]:
+            # Trường hợp đặc biệt: đang trong ngoặc đơn thì cũng xóa bullet dư thừa
+            current = line_content
+
         if previous.endswith(("-", "/", "(")):
             separator = ""
         else:
@@ -2203,6 +2268,8 @@ class TechnicalSpecExtractor:
 
             # Dọn từng dòng để bỏ phần lặp nội bộ trong cùng một spec.
             item = TechnicalSpecExtractor._clean_spec_line(item)
+            item = TechnicalSpecExtractor._fix_duplicate_leading_chars(item)
+            item = TechnicalSpecExtractor._cleanup_merged_labels(item)
 
             normalized = re.sub(r"\s+", " ", item.lower()).strip()
 
@@ -2253,7 +2320,7 @@ class TechnicalSpecExtractor:
         # Các dòng quá dài và nhiều dấu chấm phẩy thường là mô tả copy từ nơi khác.
         word_count = len(line.split())
         semicolon_count = line.count(";")
-        if word_count > 30 and semicolon_count > 3:
+        if word_count > 80 and semicolon_count > 5:
             return True
         
         return any(pattern.search(lowered) for pattern in REDUNDANT_SPEC_PATTERNS)
@@ -2304,6 +2371,109 @@ class TechnicalSpecExtractor:
         if cleaned_parts:
             return "; ".join(cleaned_parts)
 
+        return line
+
+    @staticmethod
+    def _cleanup_merged_labels(line: str) -> str:
+        """
+        Tách các nhãn bị dính vào nhau hoặc dính vào giá trị.
+        Ví dụ: "18Mb Cache Bộ nhớ trong (RAM)" -> "18Mb Cache; Bộ nhớ trong (RAM)"
+        """
+        if not line:
+            return line
+        
+        # Danh sách các nhãn quan trọng. Sắp xếp từ dài đến ngắn để tránh khớp nhầm nhãn con.
+        sticky_labels = sorted([
+            "Bộ nhớ trong", "Dung lượng RAM", "Loại RAM", "Tốc độ Bus", "Hỗ trợ RAM",
+            "Bộ nhớ RAM", "Vi xử lý",
+            "Ổ cứng", "Dung lượng ổ cứng", "Loại ổ cứng", "Đồ họa", "Kết nối",
+            "Cổng giao tiếp", "Hệ điều hành", "Kích thước", "Trọng lượng",
+            "Tốc độ CPU", "Số lõi CPU", "Số luồng", "Bộ nhớ đệm", "Tần số turbo",
+            "Màn hình", "Độ phân giải", "Tần số quét", "Độ sáng", "Tỉ lệ tương phản",
+            "Công suất", "Điện áp", "Cường độ dòng điện", "Chuẩn kết nối",
+        ], key=len, reverse=True)
+        
+        current = line
+        # Bản đồ lưu trữ các nhãn đã xử lý để khôi phục sau.
+        placeholders = {}
+        
+        # Nhãn dính vào các ký tự phân cách cần tránh (không nên tách nếu đã có dấu này).
+        # Ví dụ: ": Bộ nhớ" hoặc "; Bộ nhớ"
+        
+        for i, label in enumerate(sticky_labels):
+            ci_label = "".join(f"[{c.lower()}{c.upper()}]" if c.isalpha() else re.escape(c) for c in label)
+            
+            # Tạo placeholder duy nhất cho nhãn này.
+            placeholder = f"__LB_{i}__"
+            
+            # 1. Tìm và tách nhãn dính vào ký tự thường/số/ngoặc đóng phía trước.
+            # Ta dùng regex để tìm và thay thế bằng placeholder kèm dấu phân cách.
+            def _sub_with_sep(match):
+                prefix = match.group(1)
+                placeholders[placeholder] = label # Lưu đúng case của label gốc hoặc label tìm được
+                # Ta giữ lại nội dung gốc của label từ match để không làm thay đổi hoa thường nguyên bản quá nhiều
+                placeholders[placeholder] = match.group(2)
+                return f"{prefix}; {placeholder}"
+
+            # Tách dính vào ký tự thường/số
+            pattern = re.compile(rf"([^\s\:\;\-\+\*\(\/])\s*({ci_label})")
+            current = pattern.sub(_sub_with_sep, current)
+            
+            # Tách dính vào dấu đóng ngoặc
+            pattern_paren = re.compile(rf"(\))\s*({ci_label})")
+            current = pattern_paren.sub(_sub_with_sep, current)
+            
+            # 2. Khóa các nhãn đã có sẵn phân cách hoặc ở đầu dòng để không bị nhãn ngắn hơn chiếm dụng.
+            if placeholder not in placeholders:
+                # Nếu chưa được tách ở bước trên, ta vẫn cần "khóa" nó nếu nó xuất hiện bình thường.
+                def _lock_label(match):
+                    placeholders[placeholder] = match.group(0)
+                    return placeholder
+                current = re.sub(rf"(?i){re.escape(label)}", _lock_label, current)
+
+        # Khôi phục các nhãn từ placeholder.
+        for placeholder, original in placeholders.items():
+            current = current.replace(placeholder, original)
+
+        return current
+
+    @staticmethod
+    def _fix_duplicate_leading_chars(line: str) -> str:
+        """
+        Sửa lỗi lặp chữ cái đầu do PDF merge (BBộ -> Bộ, DĐồ -> Đồ).
+        """
+        if not line:
+            return line
+        
+        import unicodedata
+
+        def _is_base_char(base: str, marked: str) -> bool:
+            """Kiểm tra xem base có phải là ký tự gốc của marked không (A vs À)."""
+            if not marked or not base:
+                return False
+            # Khử dấu của marked để so sánh với base
+            norm_marked = unicodedata.normalize("NFKD", marked)
+            return norm_marked.startswith(base)
+
+        def _fix_match(match):
+            prefix = match.group(1)
+            c1 = match.group(2)
+            c2 = match.group(3)
+            
+            # Chỉ xóa c1 nếu nó là base char của c2 (DĐồ -> Đồ) 
+            # hoặc nếu c1 == c2 (BBộ -> Bộ)
+            if c1 == c2 or _is_base_char(c1, c2):
+                return prefix + c2
+            return match.group(0)
+
+        # Chữ cái in hoa có dấu trong tiếng Việt.
+        v_marked = "ÀÁÂÃÈÉÊÌÍÒÓÔÕÙÚÝĂĐĨŨƠƯẠẢẤẦẨẪẬẮẰẲẴẶẸẺẼẾỀỂỄỆỊỌỎỐỒỔỖỘỚỜỞỠỢỤỦỨỪỬỮỰỲỴỶỸ"
+        
+        # Xử lý cả hai trường hợp: lặp chính xác (BB) hoặc lặp base (DĐ)
+        # Sử dụng lookahead (?![A-Z]) để tránh SSD, CPU...
+        pattern = rf"(^|;|\s+)([A-Z])([A-Z{v_marked}])(?![A-Z])"
+        return re.sub(pattern, _fix_match, line)
+        
         return line
 
     @staticmethod

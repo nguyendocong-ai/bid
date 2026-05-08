@@ -31,6 +31,7 @@ trích xuất thông số kỹ thuật phần cứng, và lưu kết quả hợp
 
 ## Tương thích tải tệp
 
+- `TBMT_AUTO_DOCUMENT_EXTRACTION_ENABLED=false`: tắt luồng tự động vào chi tiết TBMT để tải và trích xuất file kỹ thuật trong pipeline crawl. Luồng upload file thủ công trên UI/API không bị ảnh hưởng.
 - `TBMT_DOWNLOAD_PROXY_BASE_URL` (tùy chọn): cho phép downloader tải tệp thông qua proxy host nội bộ, giữ nguyên path/query.
 - Nếu URL tải tệp có `fileId`, downloader sẽ thử thêm endpoint fallback:
   `/api/download/file/browser/public?fileId=...` trên cả proxy host và source host.
@@ -91,6 +92,13 @@ pip install -e ".[dev,ocr]"
 sudo apt-get install -y tesseract-ocr tesseract-ocr-vie poppler-utils
 ```
 
+Với PDF text có bảng kỹ thuật dạng Word/procurement, hệ thống ưu tiên `pdftotext -layout`
+để giữ hàng/cột trước khi rơi về các backend khác. Trên Ubuntu/Debian, công cụ này nằm
+trong gói `poppler-utils`.
+
+Luồng upload UI/API mặc định dùng backend `hybrid` để ưu tiên đọc các file PDF khó
+(Docling -> pdftotext layout -> Surya -> pypdf -> OCR fallback).
+
 Nếu thiếu OCR, các PDF scan sẽ không trích xuất được text và API/UI upload sẽ trả lỗi chỉ rõ là `OCR is unavailable`.
 
 2. Cấu hình môi trường:
@@ -121,7 +129,7 @@ Project đã có sẵn lớp `src/services/llm_requirement_parser.py` để gắ
 - `TechnicalRequirementParser` vẫn ưu tiên flow rule-based hiện tại.
 - Nếu truyền thêm `llm_parser=...`, parser sẽ fallback sang LLM khi parse fail hoặc `confidence` thấp.
 - Repo chưa khóa cứng vào một provider; chỉ cần cung cấp object có method `generate_json(...)`.
-- Repo đã có sẵn client OpenRouter tại `src/services/openrouter_client.py`.
+- Repo đã có sẵn client OpenRouter tại `src/services/openrouter_client.py` và client Codex CLI tại `src/services/codex_cli_client.py`.
 - Auto-wiring OpenRouter hiện chỉ áp dụng cho luồng upload file người dùng qua `UploadRequirementSearchUseCase`.
 
 Ví dụ tích hợp:
@@ -149,7 +157,7 @@ Nếu muốn bật OpenRouter trực tiếp trong upload flow của UI/API, ch�
 ```env
 TBMT_LLM_OPENROUTER_ENABLED=true
 TBMT_OPENROUTER_API_KEY=sk-or-v1-...
-TBMT_OPENROUTER_MODEL=openrouter/free
+TBMT_OPENROUTER_MODEL=tencent/hy3-preview:free
 TBMT_OPENROUTER_BASE_URL=https://openrouter.ai/api/v1
 TBMT_OPENROUTER_SITE_URL=http://127.0.0.1:8080
 TBMT_OPENROUTER_APP_NAME=TBMT Hardware Crawler
@@ -161,6 +169,28 @@ TBMT_LLM_FALLBACK_MIN_CONFIDENCE=0.75
 
 Khi có `TBMT_OPENROUTER_API_KEY`, `UploadRequirementSearchUseCase` sẽ tự dựng parser hybrid và gọi OpenRouter khi cần fallback.
 
+Nếu muốn dùng Codex CLI thay cho OpenRouter trong upload flow, đăng nhập Codex CLI trước:
+
+```bash
+codex login
+```
+
+Sau đó cấu hình env:
+
+```env
+TBMT_LLM_CODEX_ENABLED=true
+TBMT_LLM_OPENROUTER_ENABLED=false
+TBMT_CODEX_COMMAND=codex
+TBMT_CODEX_MODEL=gpt-5.2
+TBMT_CODEX_CWD=/home/mq/data_disk2T/cong/projects/bidding
+TBMT_CODEX_SANDBOX=read-only
+TBMT_CODEX_TIMEOUT_SECONDS=180
+TBMT_CODEX_MAX_EXISTING_BLOCKS_PER_CALL=6
+TBMT_LLM_FALLBACK_MIN_CONFIDENCE=0.75
+```
+
+Khi `TBMT_LLM_CODEX_ENABLED=true`, `UploadRequirementSearchUseCase` sẽ dùng `codex exec` làm remote LLM parser. Nếu bật cả Ollama local, Ollama vẫn chạy trước và Codex chỉ xử lý các block còn thiếu thông tin; nếu không bật Ollama, Codex là parser chính. OpenRouter chỉ được dùng khi Codex không bật.
+
 Nếu muốn so sánh nhiều model trên cùng một input trước khi đổi `TBMT_OPENROUTER_MODEL`, dùng benchmark:
 
 ```bash
@@ -170,7 +200,7 @@ python3 scripts/benchmark_openrouter_models.py ./tmp/sample_spec.txt \
   --timeout-seconds 45 \
   --max-tokens 2048 \
   --max-existing-blocks-per-call 3 \
-  --models openrouter/free,openai/gpt-4o-mini,anthropic/claude-3.5-haiku \
+  --models tencent/hy3-preview:free,openai/gpt-4o-mini,anthropic/claude-3.5-haiku \
   --output ./tmp/openrouter-benchmark.json
 ```
 
@@ -190,7 +220,7 @@ python3 scripts/benchmark_openrouter_models.py ./tmp/sample_spec.txt \
   --max-tokens 128 \
   --ollama-num-ctx 8192 \
   --max-existing-blocks-per-call 1 \
-  --models ollama/qwen3:4b,openai/gpt-oss-120b:free \
+  --models ollama/qwen3:4b,tencent/hy3-preview:free \
   --output ./tmp/llm-benchmark.json
 ```
 

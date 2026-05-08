@@ -14,14 +14,15 @@ from src.services.datasheet_normalized_specs import (
     supports_normalized_specs,
 )
 from src.services.datasheet_relevance import normalize_for_spec_match, strip_trailing_table_header_noise
+from src.services.datasheet_structured_specs_codex import CodexDatasheetStructuredSpecsExtractor
 
-TBMT_NORMALIZED_SPECS_VERSION = 4
+TBMT_NORMALIZED_SPECS_VERSION = 6
 
 # Các pattern bên dưới giúp bóc nhanh thông số quan trọng từ technical_spec_text.
 
 _BULLET_PREFIX_PATTERN = re.compile(r"^\s*[-+•●◦▪‣*]+\s*")
 _NUMBERED_PREFIX_PATTERN = re.compile(r"^\s*\d{1,2}(?:[.)]|\s+)")
-_INLINE_SEPARATOR_PATTERN = re.compile(r"\s*[;|]\s*")
+_INLINE_SEPARATOR_PATTERN = re.compile(r"\s*[;|–—]\s*")
 _LABELED_LINE_PATTERN = re.compile(r"^(?P<label>[^:\n]{2,80}):\s*(?P<value>.+)$")
 _RESOLUTION_PATTERN = re.compile(r"\b\d{3,5}\s*[x×]\s*\d{3,5}\b", re.IGNORECASE)
 _INCH_PATTERN = re.compile(r'\b\d{1,3}(?:[.,]\d+)?\s*(?:inches|inch|in|["”″])\b', re.IGNORECASE)
@@ -58,15 +59,26 @@ _CAMERA_FPS_PATTERN = re.compile(
     re.IGNORECASE,
 )
 _CAMERA_PROTECTION_PATTERN = re.compile(r"\b(?:IP\d{2,3}|IK\d{2})\b", re.IGNORECASE)
+_CAMERA_COMPRESSION_PATTERN = re.compile(r"\b(?:h\.265[+]?|h\.264[+]?|mjpeg)\b", re.IGNORECASE)
+_CAMERA_WDR_PATTERN = re.compile(r"\b(?:wdr|dwdr|chong nguoc sang|chống ngược sáng)\b", re.IGNORECASE)
+_CAMERA_LENS_PATTERN = re.compile(r"\b(?:\d+(?:\.\d+)?\s*mm|ong kinh|ống kính)\b", re.IGNORECASE)
+_CAMERA_ANALYTICS_PATTERN = re.compile(
+    r"\b(?:phat hien con nguoi|phát hiện con người|phat hien khuon mat|phát hiện khuôn mặt|smd|tripwire|intrusion|analytics)\b",
+    re.IGNORECASE,
+)
 _CABLE_STANDARD_PATTERN = re.compile(r"\bcat(?:egory)?\s*(5e|6a?|7)\b", re.IGNORECASE)
 _CABLE_SHIELDING_PATTERN = re.compile(r"\b(?:u/utp|f/utp|s/ftp|sf/utp|u/ftp|ftp|utp|stp)\b", re.IGNORECASE)
 _CABLE_AWG_PATTERN = re.compile(r"\b\d{1,2}(?:/\d{1,2})?\s*awg\b", re.IGNORECASE)
 _CABLE_LENGTH_PATTERN = re.compile(r"\b\d+(?:[.,]\d+)?\s*(?:km|m)\b", re.IGNORECASE)
-_SWITCH_PORT_LINE_PATTERN = re.compile(r"\b(?P<count>\d{1,3})\s*(?:x\s*)?(?:cong|port(?:s)?)\b", re.IGNORECASE)
+_SWITCH_PORT_LINE_PATTERN = re.compile(
+    r"\b(?P<count>\d{1,3})\s*(?:x\s*)?(?:cong|ceng|port(?:s)?)\b",
+    re.IGNORECASE,
+)
 _SWITCH_RATE_PATTERN = re.compile(
     r"\b\d+(?:[.,]\d+)?\s*(?:tbps|tbit/s|gbps|gbit/s|mbps|mbit/s)\b",
     re.IGNORECASE,
 )
+_SWITCH_POWER_W_PATTERN = re.compile(r"\b\d+(?:[.,]\d+)?\s*w\b", re.IGNORECASE)
 _SWITCH_MAC_TABLE_PATTERN = re.compile(r"\b\d+(?:[.,]\d+)?\s*(?:k|m|entries?)?\b", re.IGNORECASE)
 _TRUE_TOUCH_TERMS = ("touch", "touchscreen", "cam ung", "cảm ứng", "multi-touch", "multi touch")
 _FALSE_TOUCH_TERMS = ("khong cam ung", "không cảm ứng", "non-touch", "non touch")
@@ -102,6 +114,7 @@ def extract_normalized_tbmt_specs(
     technical_spec_text: str | None,
     product_type: str | None,
     device_label: str | None = None,
+    codex_extractor: CodexDatasheetStructuredSpecsExtractor | None = None,
 ) -> list[NormalizedDatasheetSpecEntry]:
     # TBMT không có structured specs sẵn, nên phải dựng pseudo-structured specs.
     normalized_type = str(product_type or "").strip()
@@ -111,6 +124,7 @@ def extract_normalized_tbmt_specs(
         technical_spec_text=technical_spec_text,
         product_type=normalized_type,
         device_label=device_label,
+        codex_extractor=codex_extractor,
     )
     if not pseudo_structured_specs:
         return []
@@ -149,6 +163,7 @@ def build_tbmt_structured_specs(
     technical_spec_text: str | None,
     product_type: str | None,
     device_label: str | None = None,
+    codex_extractor: CodexDatasheetStructuredSpecsExtractor | None = None,
 ) -> list[dict[str, str]]:
     # Bước này dựng lại danh sách label/value đơn giản để dùng chung với
     # extractor chuẩn hóa datasheet.
@@ -194,8 +209,29 @@ def build_tbmt_structured_specs(
                 continue
             add(match.group("label"), match.group("value"))
 
+    # Nếu có Codex, trích xuất thêm các thông số mà regex có thể bỏ sót
+    if codex_extractor is not None and (source_text or source_label):
+        try:
+            combined_raw = f"{source_label}\n{source_text}".strip()
+            codex_outcome = codex_extractor.extract(
+                datasheet_content=combined_raw,
+                rule_entries=[],  # Ta muốn Codex trích xuất độc lập để bổ sung
+                max_items=32,
+            )
+            for entry in codex_outcome.entries:
+                add(entry.label, entry.value)
+        except Exception:
+            # Fallback im lặng nếu Codex lỗi ở bước này
+            pass
+
     combined_context = "\n".join(value for value in (source_label, source_text) if value).strip()
     normalized_context = normalize_for_spec_match(combined_context)
+
+    _add_common_labeled_alias_specs(
+        add=add,
+        entries=entries,
+        product_type=normalized_product_type,
+    )
 
     if normalized_product_type == "Video recorder":
         existing_normalized_labels = {item["normalized_label"] for item in entries}
@@ -257,12 +293,12 @@ def build_tbmt_structured_specs(
         )
 
     # Nếu technical_spec không ghi rõ thì suy từ ngữ cảnh xung quanh.
-    if not any(item["normalized_label"] in {"display_diagonal", "screen_size"} for item in entries):
+    if not any(item["normalized_label"] in {"display_diagonal", "screen_size", "kich_co_man_hinh", "kich_thuoc_man_hinh"} for item in entries):
         if size_value := _extract_first_pattern(combined_context, _INCH_PATTERN):
             add("Display diagonal", size_value)
 
-    if not any(item["normalized_label"] in {"display_resolution", "resolution", "native_resolution", "hd_type"} for item in entries):
-        resolution_value = _extract_first_pattern(combined_context, _RESOLUTION_PATTERN) or _extract_resolution_name(normalized_context)
+    if not any(item["normalized_label"] in {"display_resolution", "resolution", "native_resolution", "hd_type", "do_phan_giai"} for item in entries):
+        resolution_value = _extract_contextual_resolution_value(combined_context) or _extract_resolution_name(normalized_context)
         if resolution_value:
             add("Resolution", resolution_value)
 
@@ -378,6 +414,56 @@ def _extract_resolution_name(normalized_text: str) -> str:
     return ""
 
 
+def _add_common_labeled_alias_specs(
+    *,
+    add: Any,
+    entries: list[dict[str, str]],
+    product_type: str | None,
+) -> None:
+    existing_normalized_labels = {item["normalized_label"] for item in entries}
+    normalized_product_type = normalize_for_spec_match(product_type or "")
+    for item in list(entries):
+        label = str(item.get("label") or "").strip()
+        value = str(item.get("value") or "").strip()
+        normalized_label = str(item.get("normalized_label") or "").strip()
+        if not label or not value:
+            continue
+        label_text = normalize_for_spec_match(label).replace("_", " ")
+        if (
+            normalized_product_type == "monitor"
+            and normalized_label in {"kich_co_man_hinh", "kich_thuoc_man_hinh", "display_diagonal"}
+            and "display_diagonal" not in existing_normalized_labels
+        ):
+            add("Display diagonal", value)
+            existing_normalized_labels.add("display_diagonal")
+            continue
+        if (
+            label_text.startswith("do phan giai")
+            or normalized_label in {"do_phan_giai", "do_phan_giai_toi_da", "resolution"}
+        ) and "resolution" not in existing_normalized_labels:
+            add("Resolution", value)
+            existing_normalized_labels.add("resolution")
+
+
+def _extract_contextual_resolution_value(source_text: str) -> str:
+    candidate_lines = [
+        str(line or "").strip()
+        for line in str(source_text or "").splitlines()
+        if str(line or "").strip()
+    ]
+    for line in candidate_lines:
+        normalized_line = normalize_for_spec_match(line)
+        if any(token in normalized_line for token in ("do phan giai", "resolution", "native resolution", "hd type")):
+            return _extract_first_pattern(line, _RESOLUTION_PATTERN) or _extract_resolution_name(normalized_line)
+    for line in candidate_lines:
+        normalized_line = normalize_for_spec_match(line)
+        if any(token in normalized_line for token in ("kich thuoc co chan", "kich thuoc khong chan", "dat ban", "treo tuong")):
+            continue
+        if resolution_value := _extract_first_pattern(line, _RESOLUTION_PATTERN):
+            return resolution_value
+    return ""
+
+
 def _add_synthetic_storage_device_specs(
     *,
     add: Any,
@@ -444,6 +530,10 @@ def _add_synthetic_camera_specs(
     has_frame_rate = any(label in {"frame_rate"} or "fps" in label for label in existing_normalized_labels)
     has_poe = any(label in {"poe_standard", "power_source_type", "networking_standards"} for label in existing_normalized_labels)
     has_protection = any(label == "protection_rating" for label in existing_normalized_labels)
+    has_compression = any(label in {"video_compression", "compression_format"} for label in existing_normalized_labels)
+    has_wdr = any(label in {"wide_dynamic_range", "wdr", "dwdr"} for label in existing_normalized_labels)
+    has_lens = any(label in {"lens", "focal_length", "lens_type"} for label in existing_normalized_labels)
+    has_analytics = any(label in {"analytics", "smart_features", "intelligent_features"} for label in existing_normalized_labels)
 
     candidate_lines = []
     for raw_line in combined_context.splitlines():
@@ -500,7 +590,34 @@ def _add_synthetic_camera_specs(
             add("Protection", line)
             has_protection = True
 
-        if has_resolution and has_sensor and has_ir_range and has_frame_rate and has_poe and has_protection:
+        if not has_compression and _CAMERA_COMPRESSION_PATTERN.search(line):
+            add("Video compression", line)
+            has_compression = True
+
+        if not has_wdr and _CAMERA_WDR_PATTERN.search(line):
+            add("Wide Dynamic Range (WDR)", line)
+            has_wdr = True
+
+        if not has_lens and _CAMERA_LENS_PATTERN.search(line):
+            add("Lens", line)
+            has_lens = True
+
+        if not has_analytics and _CAMERA_ANALYTICS_PATTERN.search(line):
+            add("Analytics", line)
+            has_analytics = True
+
+        if (
+            has_resolution
+            and has_sensor
+            and has_ir_range
+            and has_frame_rate
+            and has_poe
+            and has_protection
+            and has_compression
+            and has_wdr
+            and has_lens
+            and has_analytics
+        ):
             break
 
     if not has_resolution:
@@ -528,6 +645,12 @@ def _add_synthetic_camera_specs(
 
     if not has_protection and _CAMERA_PROTECTION_PATTERN.search(combined_context):
         add("Protection", " ".join(match.group(0) for match in _CAMERA_PROTECTION_PATTERN.finditer(combined_context)))
+
+    if not has_compression and _CAMERA_COMPRESSION_PATTERN.search(combined_context):
+        add("Video compression", _extract_first_pattern(combined_context, _CAMERA_COMPRESSION_PATTERN))
+
+    if not has_wdr and _CAMERA_WDR_PATTERN.search(combined_context):
+        add("Wide Dynamic Range (WDR)", "Yes")
 
 
 def _add_synthetic_computer_specs(
@@ -669,6 +792,23 @@ def _add_synthetic_network_switch_specs(
         label in {"switch layer", "switch type", "switch_layer", "switch_type"}
         for label in existing_normalized_labels
     )
+    has_poe_support = any(label in {"poe", "poe support", "poe_support"} for label in existing_normalized_labels)
+    has_poe_standard = any(
+        label in {"poe standard", "networking standards", "poe_standard", "networking_standards"}
+        for label in existing_normalized_labels
+    )
+    has_uplink_port_count = any(
+        label in {"uplink ports", "uplink ports quantity", "uplink_port_count", "uplink_ports_quantity"}
+        for label in existing_normalized_labels
+    )
+    has_uplink_speed = any(
+        label in {"uplink speed", "uplink rate", "sfp speed", "uplink_speed", "uplink_rate", "sfp_speed"}
+        for label in existing_normalized_labels
+    )
+    has_poe_power_budget = any(
+        label in {"poe power budget", "power budget", "poe budget", "poe_power_budget", "power_budget", "poe_budget"}
+        for label in existing_normalized_labels
+    )
 
     candidate_lines = []
     for raw_line in combined_context.splitlines():
@@ -729,6 +869,37 @@ def _add_synthetic_network_switch_specs(
             if switch_layer := _extract_switch_layer_value(value):
                 add("Switch layer", switch_layer)
                 has_switch_layer = True
+        if not has_poe_support and (
+            "poe" in normalized_label
+            or "power over ethernet" in normalized_label
+            or any(token in normalized_value for token in ("poe", "802 3af", "802 3at", "802 3bt"))
+        ):
+            add("PoE", "PoE")
+            has_poe_support = True
+        if not has_poe_standard and (
+            "poe" in normalized_label
+            or normalized_label == "networking standards"
+            or any(token in normalized_value for token in ("802 3af", "802 3at", "802 3bt"))
+        ):
+            if poe_standard := _extract_switch_poe_standard_value(value):
+                add("PoE standard", poe_standard)
+                has_poe_standard = True
+        if not has_uplink_port_count and any(token in normalized_label for token in ("uplink", "combo", "sfp")):
+            if uplink_ports := _extract_switch_port_count_value(value):
+                add("Uplink ports", uplink_ports)
+                has_uplink_port_count = True
+        if not has_uplink_speed and any(token in normalized_label for token in ("uplink", "sfp")):
+            if uplink_speed := _extract_switch_uplink_speed_value(value):
+                add("Uplink speed", uplink_speed)
+                has_uplink_speed = True
+        if not has_poe_power_budget and (
+            "power budget" in normalized_label
+            or "poe budget" in normalized_label
+            or ("poe" in normalized_label and "power" in normalized_label)
+        ):
+            if power_budget := _extract_switch_power_budget_value(value):
+                add("PoE power budget", power_budget)
+                has_poe_power_budget = True
 
     if not has_port_count:
         port_context = "\n".join(candidate_lines) or combined_context or source_label
@@ -736,8 +907,8 @@ def _add_synthetic_network_switch_specs(
             add("Basic switching RJ-45 Ethernet ports quantity", port_count)
 
     if not has_switching_capacity:
-        capacity_context = _extract_switch_capacity_context(candidate_lines) or combined_context
-        if switching_capacity := _extract_switch_rate_value(capacity_context):
+        capacity_context = _extract_switch_capacity_context(candidate_lines)
+        if capacity_context and (switching_capacity := _extract_switch_rate_value(capacity_context)):
             add("Switching capacity", switching_capacity)
 
     if not has_mac_table:
@@ -749,6 +920,36 @@ def _add_synthetic_network_switch_specs(
         switch_layer_context = "\n".join(candidate_lines) or combined_context or source_label
         if switch_layer := _extract_switch_layer_value(switch_layer_context):
             add("Switch layer", switch_layer)
+
+    if not has_poe_support and "poe" in normalize_for_spec_match(combined_context):
+        add("PoE", "PoE")
+        has_poe_support = True
+
+    if not has_poe_standard:
+        poe_context = _extract_switch_poe_context(candidate_lines) or combined_context
+        if poe_standard := _extract_switch_poe_standard_value(poe_context):
+            add("PoE standard", poe_standard)
+            has_poe_standard = True
+
+    if not has_uplink_port_count:
+        uplink_context = _extract_switch_uplink_context(candidate_lines)
+        if uplink_context and (uplink_ports := _extract_switch_uplink_port_count_value(uplink_context)):
+            add("Uplink ports", uplink_ports)
+            has_uplink_port_count = True
+
+    if not has_uplink_speed:
+        uplink_context = _extract_switch_uplink_context(candidate_lines)
+        if uplink_context and (uplink_speed := _extract_switch_uplink_speed_value(uplink_context)):
+            add("Uplink speed", uplink_speed)
+            has_uplink_speed = True
+
+    if not has_poe_power_budget:
+        power_context = _extract_switch_power_budget_context(candidate_lines) or combined_context
+        power_budget = _extract_switch_power_budget_value(power_context)
+        if not power_budget and power_context != combined_context:
+            power_budget = _extract_switch_power_budget_value(combined_context)
+        if power_budget:
+            add("PoE power budget", power_budget)
 
 
 def _add_synthetic_cable_specs(
@@ -880,14 +1081,16 @@ def _extract_tbmt_video_input_channels(source_text: str) -> str:
     compact = normalize_for_spec_match(source_text)
     if not compact:
         return ""
-    match = re.search(
+    patterns = (
         r"\b(\d{1,3})\s*(?:-\s*)?(?:ch|channels?|kenh)\b(?:(?!\n).){0,32}\b(?:ip|camera|video)\b",
-        compact,
-        re.IGNORECASE,
+        r"\b(?:ip\s+camera|camera\s+ip|video|dau\s+ghi\s+hinh|so\s+kenh)\b(?:(?!\n).){0,32}\b(\d{1,3})\s*(?:ch|channels?|kenh)\b",
+        r"\b(?:so\s+kenh)\s*(\d{1,3})\s*(?:ch|channels?|kenh)?\b",
     )
-    if not match:
-        return ""
-    return f"{int(match.group(1))} channels"
+    for pattern in patterns:
+        match = re.search(pattern, compact, re.IGNORECASE)
+        if match:
+            return f"{int(match.group(1))} channels"
+    return ""
 
 
 def _normalize_decimal_token(value: str) -> str:
@@ -960,13 +1163,13 @@ def _extract_switch_port_count_value(source_text: str) -> str:
         for pattern, haystack in (
             (
                 re.compile(
-                    r"\b(\d{1,3})\s*(?:x|×)\s*(?=10/100|10/100/1000|1000base|gbe|gigabit|poe)",
+                    r"\b(\d{1,3})\s*(?:x|×|-)\s*(?=10/100|10/100/1000|1000base|gbe|gigabit|poe)",
                     re.IGNORECASE,
                 ),
                 line,
             ),
-            (re.compile(r"\b(\d{1,3})\s*(?:cong|ports?)\b", re.IGNORECASE), normalized_line),
-            (re.compile(r"\b(\d{1,3})\s*(?:x|×)\s*(?=[0-9a-z])", re.IGNORECASE), line),
+            (re.compile(r"\b(\d{1,3})\s*(?:-|\s)*(?:cong|ceng|ports?)\b", re.IGNORECASE), normalized_line),
+            (re.compile(r"\b(\d{1,3})\s*(?:x|×|-)\s*(?=[0-9a-z])", re.IGNORECASE), line),
         ):
             for match in pattern.finditer(haystack):
                 try:
@@ -991,6 +1194,137 @@ def _extract_switch_port_count_value(source_text: str) -> str:
                 best_score = score
                 best_value = candidate
     return best_value
+
+
+def _extract_switch_poe_standard_value(source_text: str) -> str:
+    compact = str(source_text or "")
+    if not compact:
+        return ""
+    normalized = normalize_for_spec_match(compact)
+    standards: list[str] = []
+    for suffix in re.findall(r"\b802[.\s]*3\s*(af|at|bt)\b", normalized, flags=re.IGNORECASE):
+        standard = f"IEEE 802.3{suffix.lower()}"
+        if standard not in standards:
+            standards.append(standard)
+    slash_match = re.search(r"\b802\s*[.]?\s*3\s*(af|at|bt)\s*/\s*(af|at|bt)\b", compact, flags=re.IGNORECASE)
+    if slash_match:
+        for suffix in (slash_match.group(1), slash_match.group(2)):
+            standard = f"IEEE 802.3{suffix.lower()}"
+            if standard not in standards:
+                standards.append(standard)
+    return ", ".join(standards)
+
+
+def _extract_switch_uplink_port_count_value(source_text: str) -> str:
+    best_value = ""
+    best_score = -10**9
+    for line in str(source_text or "").splitlines():
+        normalized_line = normalize_for_spec_match(line)
+        if not any(token in normalized_line for token in ("uplink", "sfp", "combo", "mo rong")):
+            continue
+        candidate = _extract_switch_port_count_value(line)
+        if not candidate:
+            continue
+        try:
+            count = int(candidate)
+        except ValueError:
+            continue
+        score = 0
+        if "uplink" in normalized_line:
+            score += 8
+        if any(token in normalized_line for token in ("sfp", "combo", "mo rong")):
+            score += 4
+        score += min(count, 32)
+        if score > best_score:
+            best_score = score
+            best_value = candidate
+    return best_value
+
+
+def _extract_switch_uplink_speed_value(source_text: str) -> str:
+    best_rate = ""
+    best_score = -10**9
+    for line in str(source_text or "").splitlines():
+        normalized_line = normalize_for_spec_match(line)
+        if not any(token in normalized_line for token in ("uplink", "sfp", "combo", "mo rong")):
+            continue
+        rate = _extract_switch_rate_value(line) or _extract_switch_base_rate_value(line)
+        if not rate:
+            continue
+        parsed_rate = _switch_rate_to_mbps(rate)
+        try:
+            numeric_rate = float(parsed_rate) if parsed_rate else 0.0
+        except ValueError:
+            numeric_rate = 0.0
+        score = int(numeric_rate)
+        if "uplink" in normalized_line:
+            score += 8
+        if "sfp" in normalized_line:
+            score += 6
+        if score > best_score:
+            best_score = score
+            best_rate = rate
+    return best_rate
+
+
+def _extract_switch_base_rate_value(source_text: str) -> str:
+    match = re.search(r"\b(\d{3,5})\s*base\s*[- ]?[a-z0-9]*\b", str(source_text or ""), re.IGNORECASE)
+    if match:
+        return f"{match.group(1)}Mbps"
+    match = re.search(r"\b10\s*g(?:be|bps|bit/s)?\b", str(source_text or ""), re.IGNORECASE)
+    if match:
+        return "10Gbps"
+    return ""
+
+
+def _switch_rate_to_mbps(rate: str) -> str:
+    match = re.search(r"\b(\d+(?:[.,]\d+)?)\s*(tbps|tbit/s|gbps|gbit/s|mbps|mbit/s)\b", rate, re.IGNORECASE)
+    if not match:
+        return ""
+    try:
+        numeric = float(match.group(1).replace(",", "."))
+    except ValueError:
+        return ""
+    unit = match.group(2).lower()
+    if unit in {"tbps", "tbit/s"}:
+        numeric *= 1024.0 * 1024.0
+    elif unit in {"gbps", "gbit/s"}:
+        numeric *= 1024.0
+    return _normalize_decimal_token(str(numeric))
+
+
+def _extract_switch_power_budget_value(source_text: str) -> str:
+    values: list[float] = []
+    for match in _SWITCH_POWER_W_PATTERN.finditer(str(source_text or "")):
+        try:
+            values.append(float(match.group(0)[:-1].strip().replace(",", ".")))
+        except ValueError:
+            continue
+    if not values:
+        return ""
+    return f"{_normalize_decimal_token(str(max(values)))}W"
+
+
+def _extract_switch_poe_context(candidate_lines: list[str]) -> str:
+    return "\n".join(line for line in candidate_lines if "poe" in normalize_for_spec_match(line))
+
+
+def _extract_switch_uplink_context(candidate_lines: list[str]) -> str:
+    lines = [
+        line
+        for line in candidate_lines
+        if any(token in normalize_for_spec_match(line) for token in ("uplink", "sfp", "combo", "mo rong"))
+    ]
+    return "\n".join(lines)
+
+
+def _extract_switch_power_budget_context(candidate_lines: list[str]) -> str:
+    lines = [
+        line
+        for line in candidate_lines
+        if any(token in normalize_for_spec_match(line) for token in ("power", "nguon", "poe budget", "power budget"))
+    ]
+    return "\n".join(lines)
 
 
 def _extract_switch_capacity_context(candidate_lines: list[str]) -> str:

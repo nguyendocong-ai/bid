@@ -665,7 +665,7 @@ def test_serve_datasheet_search_upload_uses_upload_requirement_use_case_and_merg
                 }
             )
 
-    handler._build_upload_requirement_search_use_case = lambda: _FakeUseCase()
+    handler._build_upload_requirement_search_use_case = lambda **_kwargs: _FakeUseCase()
     handler._send_json = lambda _status, payload: sent_payload.update(payload)
 
     handler._serve_datasheet_search_upload()
@@ -676,6 +676,7 @@ def test_serve_datasheet_search_upload_uses_upload_requirement_use_case_and_merg
     assert captured_call["pdf_backend"] == "docling"
     assert captured_call["requested_product_type"] == "Monitor"
     assert captured_call["supplier"] == "ACME"
+    assert captured_call["extract_only"] is True
     assert sent_payload["request_id"] == "upload-001"
     assert sent_payload["total_devices"] == 1
     assert sent_payload["total_items"] == 1
@@ -864,8 +865,10 @@ def test_server_upload_pdf_extractor_enables_optional_pdfplumber(monkeypatch, tm
     assert captured["enable_ocr_fallback"] is True
     assert captured["pdf_extraction_strategy"] == "auto"
     assert captured["try_pdfplumber_pdf"] is False
-    assert captured["try_docling_pdf"] is False
-    assert captured["try_opendataloader_pdf"] is True
+    assert captured["try_docling_pdf"] is True
+    assert captured["try_surya_pdf"] is True
+    assert captured["try_pdftotext_layout_pdf"] is True
+    assert captured["try_opendataloader_pdf"] is False
 
 
 def test_server_upload_pdf_extractor_supports_docling_backend(monkeypatch, tmp_path) -> None:
@@ -1927,6 +1930,21 @@ def test_format_technical_spec_text_for_display_keeps_only_core_monitor_fields_f
     assert "Cong nghe phan chieu hinh anh" not in formatted
     assert "Nguon dien: AC 100 - 240 V ~, 50 / 60 Hz" in formatted
     assert "Loa tich hop 20w" in formatted
+
+
+def test_format_technical_spec_text_for_display_merges_monitor_connector_fragments() -> None:
+    technical_spec = (
+        "Cổng kết nối của màn hình: cổng kết nối - phía sau màn hình: RJ45x1, "
+        "USB type A x 2, - HDMI x 1, Audio out. - Cổng kết nối phía trước màn hình: "
+        "TOUCH - USB, TYPE-C, HDMI, USB type A"
+    )
+
+    formatted = format_technical_spec_text_for_display(technical_spec, product_type="Monitor")
+
+    assert "Cổng kết nối phía sau màn hình: RJ45 x 1, USB type A x 2, HDMI x 1, Audio out" in formatted
+    assert "Cổng kết nối phía trước màn hình: TOUCH USB, TYPE-C, HDMI, USB type A" in formatted
+    assert "\nCổng\n" not in f"\n{formatted}\n"
+    assert "\nmàn hình: TOUCH\n" not in f"\n{formatted}\n"
 
 
 def test_format_technical_spec_text_for_display_uses_network_connector_label_for_rj45_entries() -> None:

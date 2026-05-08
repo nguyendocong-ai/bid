@@ -582,6 +582,8 @@ class TechnicalRequirementParser:
                         device_blocks=structured_blocks,
                     )
                 )
+                if str(structured_document.metadata.get("extractor") or "").strip() == "pdftotext_layout":
+                    return candidates
 
         filtered_blocks = self._device_matcher.extract_device_blocks(
             technical_spec_text=technical_spec_text,
@@ -838,6 +840,20 @@ class TechnicalRequirementParser:
         if not target_blocks:
             return rule_result
 
+        # Sử dụng cửa sổ ngữ cảnh để giảm tải cho LLM local
+        full_spec_text = rule_result.technical_spec_text or ""
+        windowed_hint = full_spec_text
+        if full_spec_text and len(full_spec_text) > 4000:
+            # Lấy block đầu tiên làm tâm điểm cho cửa sổ
+            first_block_text = target_blocks[0].technical_spec_text or ""
+            pos = full_spec_text.find(first_block_text[:50]) if first_block_text else -1
+            if pos != -1:
+                start = max(0, pos - 1500)
+                end = min(len(full_spec_text), pos + len(first_block_text) + 2000)
+                windowed_hint = f"... {full_spec_text[start:end]} ..."
+            else:
+                windowed_hint = full_spec_text[:4000]
+
         draft = active_llm_parser.enrich_existing_blocks(
             request_id=request_id,
             raw_text=raw_text,
@@ -848,7 +864,7 @@ class TechnicalRequirementParser:
             source_file=normalized_source_file,
             requested_product_type=requested_product_type,
             structured_document=structured_document,
-            technical_spec_hint=rule_result.technical_spec_text,
+            technical_spec_hint=windowed_hint,
         )
         return self._build_result_from_rule_result_and_llm_draft(
             rule_result=rule_result,
@@ -931,6 +947,25 @@ class TechnicalRequirementParser:
                 block.technical_spec_text,
                 product_type=resolved_product_type,
             )
+            schema_metadata = {
+                "parser_version": TECHNICAL_REQUIREMENT_PARSER_VERSION,
+                "parser_backend": "llm",
+                "block_index": block.index,
+                "block_label": block.label,
+                "technical_spec_text": block.technical_spec_text,
+                "display_technical_spec_text": display_technical_spec_text,
+                "requested_product_type": (requested_product_type or "").strip() or None,
+                "normalized_specs": [],
+                "constraint_classification": self._serialize_llm_constraint_classification(block),
+                "llm_parse_metadata": dict(block.metadata),
+                "llm_response_metadata": dict(draft.metadata),
+            }
+            schema_metadata.update(
+                self._extract_llm_provider_metadata(
+                    block_metadata=block.metadata,
+                    response_metadata=draft.metadata,
+                )
+            )
             schema = RequirementSchema(
                 request_id=self._build_block_request_id(
                     base_request_id=cleaned_request_id,
@@ -946,19 +981,7 @@ class TechnicalRequirementParser:
                 exclusions=block.exclusions,
                 missing_info=block.missing_info,
                 confidence=block_confidence,
-                metadata={
-                    "parser_version": TECHNICAL_REQUIREMENT_PARSER_VERSION,
-                    "parser_backend": "llm",
-                    "block_index": block.index,
-                    "block_label": block.label,
-                    "technical_spec_text": block.technical_spec_text,
-                    "display_technical_spec_text": display_technical_spec_text,
-                    "requested_product_type": (requested_product_type or "").strip() or None,
-                    "normalized_specs": [],
-                    "constraint_classification": self._serialize_llm_constraint_classification(block),
-                    "llm_parse_metadata": dict(block.metadata),
-                    "llm_response_metadata": dict(draft.metadata),
-                },
+                metadata=schema_metadata,
             )
             parsed_blocks.append(
                 ParsedRequirementBlock(
@@ -1063,6 +1086,12 @@ class TechnicalRequirementParser:
             metadata["llm_enrichment_applied"] = True
             metadata["llm_parse_metadata"] = self._sanitize_llm_metadata(getattr(llm_block, "metadata", {}) or {})
             metadata["llm_response_metadata"] = self._sanitize_llm_metadata(draft.metadata)
+            metadata.update(
+                self._extract_llm_provider_metadata(
+                    block_metadata=getattr(llm_block, "metadata", {}) or {},
+                    response_metadata=draft.metadata,
+                )
+            )
 
             schema = RequirementSchema(
                 request_id=rule_block.schema.request_id,
@@ -1081,13 +1110,26 @@ class TechnicalRequirementParser:
                 ),
                 metadata=metadata,
             )
+            technical_spec_text = rule_block.technical_spec_text
+            display_technical_spec_text = rule_block.display_technical_spec_text
+
+            if llm_block is not None and str(llm_block.technical_spec_text or "").strip():
+                llm_spec_text = str(llm_block.technical_spec_text).strip()
+                # Nếu LLM trả về text khác với rule-based (đã được làm sạch), dùng của LLM
+                if llm_spec_text != technical_spec_text.strip():
+                    technical_spec_text = llm_spec_text
+                    display_technical_spec_text = format_technical_spec_text_for_display(
+                        technical_spec_text,
+                        product_type=resolved_product_type,
+                    )
+
             merged_blocks.append(
                 ParsedRequirementBlock(
                     index=rule_block.index,
                     label=rule_block.label,
                     product_type=resolved_product_type,
-                    technical_spec_text=rule_block.technical_spec_text,
-                    display_technical_spec_text=rule_block.display_technical_spec_text,
+                    technical_spec_text=technical_spec_text,
+                    display_technical_spec_text=display_technical_spec_text,
                     normalized_specs=rule_block.normalized_specs,
                     schema=schema,
                 )
@@ -1250,6 +1292,8 @@ class TechnicalRequirementParser:
         if not any((must_have, should_have, exclusions)):
             missing_info = ("Could not extract structured technical constraints",)
 
+        block_metadata = dict(getattr(block, "metadata", {}) or {})
+        quantity = self._coerce_block_quantity(block_metadata.get("quantity"))
         schema = RequirementSchema(
             request_id=self._build_block_request_id(
                 base_request_id=request_id,
@@ -1258,6 +1302,7 @@ class TechnicalRequirementParser:
             ),
             source_file=source_file,
             device_type=resolved_product_type,
+            quantity=quantity,
             must_have=must_have,
             should_have=should_have,
             exclusions=exclusions,
@@ -1276,6 +1321,7 @@ class TechnicalRequirementParser:
                 "requested_product_type": (requested_product_type or "").strip() or None,
                 "normalized_specs": [item.to_dict() for item in normalized_specs],
                 "constraint_classification": classification_details,
+                "source_metadata": block_metadata,
             },
         )
 
@@ -1290,7 +1336,27 @@ class TechnicalRequirementParser:
         )
 
     @staticmethod
+    def _coerce_block_quantity(value: Any) -> int | None:
+        text = str(value or "").strip()
+        if not text:
+            return None
+        cleaned = text.replace(",", "")
+        if re.fullmatch(r"\d+", cleaned):
+            parsed = int(cleaned)
+            return parsed if parsed > 0 else None
+        return None
+
+    @staticmethod
     def _serialize_rule_block_for_llm_enrichment(block: ParsedRequirementBlock) -> dict[str, Any]:
+        normalized_product_type = normalize_for_spec_match(block.product_type or "")
+        is_complex_device = any(term in normalized_product_type for term in (
+            "camera", "dau ghi", "nvr", "dvr", "monitor", "man hinh", "screen", "tivi", "tv"
+        ))
+        
+        target_fields = []
+        if not is_complex_device:
+             target_fields = list(TechnicalRequirementParser._target_fields_for_llm_enrichment(block=block))
+
         return {
             "index": block.index,
             "label": block.label,
@@ -1307,7 +1373,7 @@ class TechnicalRequirementParser:
                     *(block.schema.exclusions or ()),
                 )
             ],
-            "target_fields": list(TechnicalRequirementParser._target_fields_for_llm_enrichment(block=block)),
+            "target_fields": target_fields,
         }
 
     def _select_rule_blocks_for_llm_enrichment(
@@ -1329,6 +1395,7 @@ class TechnicalRequirementParser:
             for block in blocks
             if block.schema.missing_info
             or self._target_fields_for_llm_enrichment(block=block, llm_parser=llm_parser)
+            or normalize_for_spec_match(block.product_type or "") in ("camera", "dau ghi", "nvr", "dvr", "dau ghi hinh")
         )
 
     def _build_device_blocks_from_structured_document(
@@ -1420,6 +1487,13 @@ class TechnicalRequirementParser:
     ) -> DeviceSpecBlock | None:
         index = self._coerce_structured_row_index(row.index, fallback_index=fallback_index)
         label = str(row.label or "").strip() or f"Item {index}"
+
+        if row.spec_lines:
+            import dataclasses
+            merged_lines = self._spec_extractor._merge_wrapped_spec_lines(list(row.spec_lines))
+            deduped_lines = self._spec_extractor._dedupe_preserve_order(merged_lines)
+            row = dataclasses.replace(row, spec_lines=tuple(deduped_lines))
+
         block_text = row.to_text()
         product_type = self._device_matcher._resolve_product_type(
             block_text,
@@ -1438,7 +1512,18 @@ class TechnicalRequirementParser:
             label=label,
             text=block_text,
             product_type=product_type,
+            metadata={
+                **dict(row.metadata or {}),
+                "unit": str(row.unit or "").strip() or None,
+                "quantity": str(row.quantity or "").strip() or None,
+                "structured_row_type": row.row_type,
+            },
         )
+
+    @staticmethod
+    def _should_preserve_item_boundary(block: DeviceSpecBlock) -> bool:
+        metadata = getattr(block, "metadata", {}) or {}
+        return bool(metadata.get("preserve_item_boundary"))
 
     def _classify_constraints(
         self,
@@ -1914,6 +1999,27 @@ class TechnicalRequirementParser:
         sanitized = self._sanitize_llm_metadata_value(value)
         return sanitized if isinstance(sanitized, dict) else {}
 
+    def _extract_llm_provider_metadata(
+        self,
+        *,
+        block_metadata: Mapping[str, Any] | None,
+        response_metadata: Mapping[str, Any] | None,
+    ) -> dict[str, Any]:
+        output: dict[str, Any] = {}
+        for source in (block_metadata, response_metadata):
+            if not isinstance(source, Mapping):
+                continue
+            for output_key, source_key in (
+                ("llm_provider", "llm_provider"),
+                ("llm_model", "llm_model"),
+            ):
+                if output_key in output:
+                    continue
+                value = str(source.get(source_key) or "").strip()
+                if value:
+                    output[output_key] = value
+        return output
+
     def _sanitize_llm_metadata_value(self, value: Any) -> Any:
         if value is None or isinstance(value, (bool, int, float)):
             return value
@@ -2329,32 +2435,60 @@ class TechnicalRequirementParser:
         llm_parser: LlmRequirementParser | None = None,
         missing_info_only: bool | None = None,
     ) -> bool:
+        if self._logger:
+            self._logger.warning(
+                f"Checking LLM trigger: confidence={rule_result.confidence}, blocks={len(rule_result.blocks)}, missing_info_only={missing_info_only}"
+            )
+
         use_missing_info_only = (
             self._llm_enrichment_missing_info_only
             if missing_info_only is None
             else bool(missing_info_only)
         )
+        # Nếu chỉ enrichment những block thiếu thông tin:
         if use_missing_info_only:
+            # Luôn kích hoạt nếu có block bị xé lẻ (fragment) dù ở chế độ missing_info_only
+            if any(self._is_low_quality_rule_candidate_block(block) for block in rule_result.blocks):
+                return True
             return any(
                 block.schema.missing_info
                 or self._target_fields_for_llm_enrichment(block=block, llm_parser=llm_parser)
                 for block in rule_result.blocks
             )
-        if rule_result.confidence < self._llm_fallback_min_confidence:
-            return True
-        if any(block.schema.missing_info for block in rule_result.blocks):
-            return True
-        if any(
-            self._target_fields_for_llm_enrichment(block=block, llm_parser=llm_parser)
-            for block in rule_result.blocks
-        ):
-            return True
-        if any(block.product_type == GENERIC_PRODUCT_TYPE for block in rule_result.blocks):
-            return True
-        return False
 
-    @staticmethod
+        # Ép buộc chạy LLM cho luồng Upload (request_id thường bắt đầu bằng 'upload-')
+        if str(rule_result.request_id or "").startswith("upload-"):
+            if self._logger:
+                self._logger.warning(
+                    "technical_requirement_parser_llm_trigger_forced",
+                    extra={"event": "llm_trigger_forced", "request_id": rule_result.request_id}
+                )
+            return True
+
+        # Ưu tiên kích hoạt Codex CLI nếu kết quả Rule-based không đạt độ tin cậy tuyệt đối:
+        # Tăng ngưỡng lên 1.0 để ép chạy LLM rộng hơn cho Upload Flow
+        if rule_result.confidence < 1.0:
+            if self._logger:
+                self._logger.warning(f"LLM TRIGGER: Confidence {rule_result.confidence} is less than 1.0")
+            return True
+        
+        # Nếu rule-based tìm thấy quá ít block (ví dụ < 5) trong khi đoạn text dài (> 1000 ký tự)
+        # thì chắc chắn là đã bỏ sót cấu trúc.
+        if len(rule_result.blocks) < 5 and len(rule_result.raw_text) > 1000:
+            if self._logger:
+                self._logger.warning(f"LLM TRIGGER: Too few blocks ({len(rule_result.blocks)}) for long text")
+            return True
+
+        for i, block in enumerate(rule_result.blocks):
+            if self._is_low_quality_rule_candidate_block(block):
+                if self._logger:
+                    self._logger.warning(
+                        f"!!! LLM TRIGGER: Detected fragment block at index {i}. Label: '{block.label}', Text: '{block.technical_spec_text}'"
+                    )
+                return True
+
     def _should_prefer_llm_result(
+        self,
         *,
         rule_result: RequirementParseResult,
         llm_result: RequirementParseResult,
@@ -2362,6 +2496,24 @@ class TechnicalRequirementParser:
         epsilon = 1e-6
         rule_missing = sum(len(block.schema.missing_info) for block in rule_result.blocks)
         llm_missing = sum(len(block.schema.missing_info) for block in llm_result.blocks)
+        
+        rule_constraints = sum(
+            len(block.schema.must_have) + len(block.schema.should_have) 
+            for block in rule_result.blocks
+        )
+        llm_constraints = sum(
+            len(block.schema.must_have) + len(block.schema.should_have) 
+            for block in llm_result.blocks
+        )
+
+        # Nếu LLM tìm thấy nhiều thiết bị hơn đáng kể (ví dụ nhiều hơn 2 block)
+        if len(llm_result.blocks) >= len(rule_result.blocks) + 2 and llm_result.confidence > 0.4:
+            return True
+
+        # Nếu LLM trích xuất được nhiều ràng buộc kỹ thuật (constraints) hơn hẳn
+        if llm_constraints > rule_constraints + 5 and llm_result.confidence + 0.1 >= rule_result.confidence:
+            return True
+
         rule_enriched_blocks = sum(
             1
             for block in rule_result.blocks
@@ -2372,13 +2524,22 @@ class TechnicalRequirementParser:
             for block in llm_result.blocks
             if str(block.schema.metadata.get("parser_backend") or "").strip().lower() == "rule+llm"
         )
+        rule_low_quality = sum(1 for block in rule_result.blocks if self._is_low_quality_rule_candidate_block(block))
+        llm_low_quality = sum(1 for block in llm_result.blocks if self._is_low_quality_rule_candidate_block(block))
+
+        # Nếu LLM giúp giảm số lượng block "rác/mảnh vỡ", hãy ưu tiên LLM
+        if llm_low_quality < rule_low_quality:
+            return True
+
         if llm_result.confidence + epsilon >= rule_result.confidence + 0.05:
             return True
+            
         if (
             llm_enriched_blocks > rule_enriched_blocks
             and llm_result.confidence + epsilon >= max(0.0, rule_result.confidence - 0.05)
         ):
             return True
+        return False
         if llm_missing < rule_missing and llm_result.confidence + epsilon >= max(0.0, rule_result.confidence - 0.05):
             return True
         rule_generic = sum(1 for block in rule_result.blocks if block.product_type == GENERIC_PRODUCT_TYPE)
@@ -2465,6 +2626,9 @@ class TechnicalRequirementParser:
         block: DeviceSpecBlock,
         fallback_product_type: str,
     ) -> list[list[DeviceSpecBlock]]:
+        if self._should_preserve_item_boundary(block):
+            return [[block]]
+
         options: list[list[DeviceSpecBlock]] = [[block]]
 
         reparsed_option = self._reparse_device_block_option(
@@ -2883,6 +3047,7 @@ class TechnicalRequirementParser:
                     label=str(getattr(block, "label", "") or "").strip(),
                     text=str(getattr(block, "text", "") or "").strip(),
                     product_type=str(getattr(block, "product_type", "") or "").strip() or GENERIC_PRODUCT_TYPE,
+                    metadata=dict(getattr(block, "metadata", {}) or {}),
                 )
             normalized_blocks.append(block)
             previous_index = candidate_index
@@ -2905,6 +3070,10 @@ class TechnicalRequirementParser:
         if candidate_index == previous_index:
             return looks_like_continuation
         if looks_like_continuation:
+            return True
+
+        # Gộp các thông số phần cứng (CPU, RAM, HDD) nếu candidate_label là thông số phụ.
+        if TechnicalSpecExtractor._looks_like_wrapped_spec_continuation(previous.text, candidate_label):
             return True
 
         if TechnicalRequirementParser._is_low_quality_block(candidate) and len(candidate_lines) <= 3:
@@ -2945,6 +3114,10 @@ class TechnicalRequirementParser:
             product_type=str(getattr(previous, "product_type", "") or "").strip()
             or str(getattr(candidate, "product_type", "") or "").strip()
             or GENERIC_PRODUCT_TYPE,
+            metadata={
+                **dict(getattr(candidate, "metadata", {}) or {}),
+                **dict(getattr(previous, "metadata", {}) or {}),
+            },
         )
 
     @staticmethod
@@ -3091,6 +3264,30 @@ class TechnicalRequirementParser:
             return True
         if len(normalized_label.split()) <= 3 and not TechnicalRequirementParser._label_has_item_signal(normalized_label):
             return True
+            
+        # MỚI: Nhận diện các nhãn bị xé lẻ (fragments)
+        # Nếu nhãn kết thúc bằng các từ nối hoặc giới từ, khả năng cao là bị ngắt câu sai.
+        if any(normalized_label.endswith(f" {term}") for term in ("cua", "phia", "va", "voi", "tai", "cho", "la", "theo")):
+            return True
+            
+        if normalized_label in ("ket noi cua", "man hinh cong", "ket noi phia"):
+            return True
+
+        # MỚI: Kiểm tra cả nội dung spec text và label
+        spec_text = str(block.technical_spec_text or "").strip()
+        label_text = str(block.label or "").strip()
+        
+        # Nếu cả nhãn và nội dung đều quá ngắn (dưới 50 ký tự) và KHÔNG CÓ SỐ
+        # thì 99% đây là một phần của câu bị xé lẻ từ PDF layout.
+        combined_text = f"{label_text} {spec_text}".strip()
+        if len(combined_text) < 50 and not any(char.isdigit() for char in combined_text):
+             return True
+        
+        # Kiểm tra nếu kết thúc bằng các từ lửng lơ
+        normalized_combined = normalize_for_spec_match(combined_text)
+        if any(normalized_combined.endswith(f" {term}") for term in ("cua", "phia", "va", "voi", "tai", "cho", "la", "theo", "gom")):
+            return True
+
         return False
 
     @staticmethod

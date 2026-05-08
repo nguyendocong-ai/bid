@@ -50,7 +50,11 @@ from src.services.datasheet_structured_specs import (
 )
 from src.services.datasheet_structured_specs_ollama import (
     build_ollama_datasheet_structured_specs_extractor,
-    extract_structured_datasheet_specs_with_fallback,
+    extract_structured_datasheet_specs_with_fallback as extract_structured_datasheet_specs_with_ollama_fallback,
+)
+from src.services.datasheet_structured_specs_codex import (
+    build_codex_datasheet_structured_specs_extractor,
+    extract_structured_datasheet_specs_with_codex_fallback,
 )
 from src.services.datasheet_compatibility_runtime import (
     build_pipeline_datasheet_compatibility_runtime,
@@ -1537,6 +1541,10 @@ class TbmtPipeline:
             settings=self._settings,
             logger=self._logger,
         )
+        self._datasheet_structured_specs_codex_extractor = build_codex_datasheet_structured_specs_extractor(
+            settings=self._settings,
+            logger=self._logger,
+        )
         self._product_matcher = ProductMatcher(
             enable_web_search=self._settings.web_search_enabled,
             enable_supplier_discovery_web_search=self._settings.web_search_supplier_discovery_enabled,
@@ -1657,6 +1665,18 @@ class TbmtPipeline:
         return metrics
 
     async def _process_one(self, result: SearchResult, metrics: RunMetrics) -> None:
+        if not getattr(self._settings, "tbmt_auto_document_extraction_enabled", True):
+            metrics.skipped_no_technical_spec += 1
+            self._logger.info(
+                "tbmt_auto_document_extraction_disabled",
+                extra={
+                    "event": "tbmt_auto_document_extraction_disabled",
+                    "ma_tbmt": result.ma_tbmt,
+                    "detail_url": result.detail_url,
+                },
+            )
+            return
+
         # Bu?c 1: v�o trang chi ti?t d? l?y danh s�ch t�i li?u k? thu?t c?a TBMT.
         try:
             detail = await self._detail_crawler.fetch_detail(
@@ -2154,21 +2174,39 @@ class TbmtPipeline:
                     content_hash=hashlib.sha256(datasheet_text.encode("utf-8")).hexdigest(),
                 )
             )
-            structured_outcome = extract_structured_datasheet_specs_with_fallback(
-                datasheet_text,
-                ollama_extractor=self._datasheet_structured_specs_ollama_extractor,
-            )
-            if structured_outcome.ollama_error:
-                self._logger.warning(
-                    "datasheet_structured_specs_ollama_extraction_failed",
-                    extra={
-                        "event": "datasheet_structured_specs_ollama_extraction_failed",
-                        "datasheet_url": storage_datasheet_url,
-                        "product_name": profile.product_name,
-                        "product_type": profile.product_type,
-                        "error": structured_outcome.ollama_error,
-                    },
+            # Ưu tiên sử dụng Codex nếu được bật, sau đó đến Ollama, cuối cùng là Regex
+            if self._datasheet_structured_specs_codex_extractor is not None:
+                structured_outcome = extract_structured_datasheet_specs_with_codex_fallback(
+                    datasheet_text,
+                    codex_extractor=self._datasheet_structured_specs_codex_extractor,
                 )
+                if structured_outcome.codex_error:
+                    self._logger.warning(
+                        "datasheet_structured_specs_codex_extraction_failed",
+                        extra={
+                            "event": "datasheet_structured_specs_codex_extraction_failed",
+                            "datasheet_url": storage_datasheet_url,
+                            "product_name": profile.product_name,
+                            "product_type": profile.product_type,
+                            "error": structured_outcome.codex_error,
+                        },
+                    )
+            else:
+                structured_outcome = extract_structured_datasheet_specs_with_ollama_fallback(
+                    datasheet_text,
+                    ollama_extractor=self._datasheet_structured_specs_ollama_extractor,
+                )
+                if getattr(structured_outcome, "ollama_error", None):
+                    self._logger.warning(
+                        "datasheet_structured_specs_ollama_extraction_failed",
+                        extra={
+                            "event": "datasheet_structured_specs_ollama_extraction_failed",
+                            "datasheet_url": storage_datasheet_url,
+                            "product_name": profile.product_name,
+                            "product_type": profile.product_type,
+                            "error": getattr(structured_outcome, "ollama_error"),
+                        },
+                    )
             structured_specs = list(structured_outcome.entries)
             if structured_specs:
                 structured_spec_dicts = [entry.to_dict() for entry in structured_specs]
@@ -2182,9 +2220,13 @@ class TbmtPipeline:
                         content_hash=build_structured_specs_content_hash(
                             datasheet_text,
                             extraction_profile=(
-                                self._datasheet_structured_specs_ollama_extractor.content_hash_profile
-                                if self._datasheet_structured_specs_ollama_extractor is not None
-                                else "rule"
+                                self._datasheet_structured_specs_codex_extractor.content_hash_profile
+                                if self._datasheet_structured_specs_codex_extractor is not None
+                                else (
+                                    self._datasheet_structured_specs_ollama_extractor.content_hash_profile
+                                    if self._datasheet_structured_specs_ollama_extractor is not None
+                                    else "rule"
+                                )
                             ),
                         ),
                     )
@@ -2239,10 +2281,12 @@ class TbmtPipeline:
                 continue
             if block_index <= 0:
                 continue
+            technical_spec_text = str(getattr(block, "text", "") or "").strip()
             normalized_specs = extract_normalized_tbmt_specs(
                 technical_spec_text=getattr(block, "text", ""),
                 product_type=getattr(block, "product_type", ""),
                 device_label=getattr(block, "label", ""),
+                codex_extractor=self._datasheet_structured_specs_codex_extractor,
             )
             if normalized_specs:
                 output[block_index] = normalized_specs

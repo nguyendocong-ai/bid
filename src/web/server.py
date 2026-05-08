@@ -37,7 +37,7 @@ from src.services.datasheet_relevance import (
 
 
 ID_ROUTE = re.compile(r"^/tbmt/(?P<id>\d+)$")
-SPEC_DEVICE_ROW_PIPE_PATTERN = re.compile(r"^\s*(\d+)\s*\|\s*([^|]+)\|")
+SPEC_DEVICE_ROW_PIPE_PATTERN = re.compile(r"^\s*(\d?\s*\d+)\s*\|\s*([^|]+)(?:\||$)")
 SPEC_DEVICE_ROW_TEXT_PATTERN = re.compile(r"^\s*(\d{1,2})\s+(.+?)\s*$")
 NON_ITEM_LABEL_PATTERN = re.compile(
     r"^(yeu\s*cau|cac\s*yeu\s*cau|chuc\s*nang|giai\s*phap|phuong\s*phap|dong\s*bo|bao\s*hanh)\b",
@@ -363,10 +363,7 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
             serialized_items = [self._serialize_tbmt_record(item) for item in items]
             serialize_elapsed = round(time.perf_counter() - serialize_started_at, 4)
             attach_started_at = time.perf_counter()
-            payload_items = self._attach_device_rows(
-                serialized_items,
-                repository=repository,
-            )
+            payload_items = serialized_items
             attach_elapsed = round(time.perf_counter() - attach_started_at, 4)
 
         total_pages = ceil(total_items / page_size) if total_items else 0
@@ -714,7 +711,8 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
                 str(row.get("display_technical_spec_text") or row.get("technical_spec_text") or "").strip(),
             )
             product_type = re.sub(r"\s+", " ", str(row.get("product_type") or "").strip())
-            merge_key = (display_spec, product_type)
+            device_name = re.sub(r"\s+", " ", str(row.get("device_name") or row.get("label") or "").strip())
+            merge_key = (display_spec, product_type, device_name)
 
             existing_position = position_by_key.get(merge_key)
             if existing_position is None:
@@ -1045,20 +1043,10 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
         if parser is not None:
             return parser
 
+        from src.services.requirement_parser import TechnicalRequirementParser
+
         server = getattr(self, "server", None)
-        if server is None or not hasattr(server, "settings"):
-            from src.services.requirement_parser import TechnicalRequirementParser
-
-            parser = TechnicalRequirementParser()
-            self._requirement_parser = parser
-            return parser
-
-        from src.use_cases.upload_requirement_search import UploadRequirementSearchUseCase
-
-        parser = UploadRequirementSearchUseCase._build_default_parser(
-            settings=server.settings,
-            logger=getattr(server, "logger", None),
-        )
+        parser = TechnicalRequirementParser(logger=getattr(server, "logger", None) if server else None)
         self._requirement_parser = parser
         return parser
 
@@ -1860,8 +1848,9 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
             minimum=1,
             maximum=20,
         )
+        extract_only = self._parse_bool_field(fields.get("extract_only"), default=True)
 
-        use_case = self._build_upload_requirement_search_use_case()
+        use_case = self._build_upload_requirement_search_use_case(extract_only=extract_only)
         self._last_upload_extract_metadata = {}
         result = use_case.execute(
             filename=str(uploaded.get("filename") or "upload"),
@@ -1872,6 +1861,7 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
             supplier=supplier,
             min_score=min_score,
             top_k=top_k,
+            extract_only=extract_only,
         )
         payload = result.to_dict()
         device_rows = self._merge_duplicate_device_rows(
@@ -1892,19 +1882,21 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
         )
         payload["upload_extraction"] = {
             "requested_backend": pdf_backend,
+            "extract_only": extract_only,
             **dict(getattr(self, "_last_upload_extract_metadata", {}) or {}),
         }
         self._send_json(HTTPStatus.OK, payload)
 
-    def _build_upload_requirement_search_use_case(self):
+    def _build_upload_requirement_search_use_case(self, *, extract_only: bool = False):
         from src.use_cases.upload_requirement_search import UploadRequirementSearchUseCase
 
-        # UI chỉ nên lo request/response.
-        # Phần orchestration upload/search được đẩy sang use case riêng.
+        # Luôn để Use Case tự xây dựng Parser (parser=None) để đảm bảo logic ưu tiên Gemini/Ollama
+        # được áp dụng đồng nhất từ hàm _build_default_parser của Use Case.
         return UploadRequirementSearchUseCase(
             settings=self.server.settings,
             session_factory=getattr(self.server, "session_factory", None),
             logger=getattr(self.server, "logger", None),
+            parser=None,
             extract_text_fn=self._extract_uploaded_file_text,
             prefetch_datasheet_contents_fn=self._prefetch_live_datasheet_contents,
         )
@@ -2263,6 +2255,17 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
                 try_docling_pdf=resolved_pdf_backend in {"docling", "hybrid"},
                 try_opendataloader_pdf=resolved_pdf_backend == "opendataloader",
                 try_surya_pdf=resolved_pdf_backend in {"surya", "hybrid"},
+                try_pdftotext_layout_pdf=(
+                    resolved_pdf_backend
+                    in {
+                        "opendataloader",
+                        "procurement",
+                        "pdfplumber",
+                        "pdftotext",
+                        "pdftotext_layout",
+                        "hybrid",
+                    }
+                ),
             )
             extracted_text = extractor.extract_text(temp_path)
             extraction_details = dict(getattr(extractor, "last_extraction_details", {}) or {})
@@ -2302,15 +2305,17 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
 
     @staticmethod
     def _resolve_upload_pdf_backend(value: str | None) -> str:
-        # Chuẩn hóa backend PDF upload về một trong ba lựa chọn hợp lệ.
+        # Chuẩn hóa backend PDF upload về một backend hợp lệ.
         normalized = str(value or "").strip().lower()
         if not normalized:
-            return "opendataloader"
+            return "hybrid"
         if normalized == "classic":
             return "pypdf"
-        if normalized not in {"pypdf", "pdfplumber", "camelot", "docling", "opendataloader", "surya", "hybrid", "procurement"}:
+        if normalized == "layout":
+            return "pdftotext_layout"
+        if normalized not in {"pypdf", "pdftotext", "pdftotext_layout", "pdfplumber", "camelot", "docling", "opendataloader", "surya", "hybrid", "procurement"}:
             raise ValueError(
-                "pdf_backend must be one of: pypdf, pdfplumber, camelot, docling, opendataloader, surya, hybrid, procurement"
+                "pdf_backend must be one of: pypdf, pdftotext_layout, pdfplumber, camelot, docling, opendataloader, surya, hybrid, procurement"
             )
         return normalized
 
@@ -2379,6 +2384,19 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
             return None
         cleaned = value.strip()
         return cleaned if cleaned else None
+
+    @staticmethod
+    def _parse_bool_field(value: str | None, *, default: bool = False) -> bool:
+        if value is None:
+            return bool(default)
+        normalized = str(value or "").strip().lower()
+        if not normalized:
+            return bool(default)
+        if normalized in {"1", "true", "yes", "y", "on"}:
+            return True
+        if normalized in {"0", "false", "no", "n", "off"}:
+            return False
+        return bool(default)
 
     @staticmethod
     def _parse_optional_positive_int(value: Any) -> int | None:

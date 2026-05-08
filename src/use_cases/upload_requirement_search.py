@@ -11,12 +11,16 @@ from pathlib import Path
 from typing import Any, Callable
 from urllib.parse import urlparse
 
-from src.ai.device_matcher import GENERIC_PRODUCT_TYPE
+from src.ai.device_matcher import GENERIC_PRODUCT_TYPE, TbmtDeviceMatcher
 from src.files.structured_document import StructuredDocument
+from src.services.codex_cli_client import build_codex_cli_requirement_llm_parser
+from src.services.gemini_client import build_gemini_requirement_llm_parser
+from src.services.openrouter_client import build_openrouter_requirement_llm_parser
 from src.services.datasheet_candidate_specs import resolve_candidate_datasheet_context
 from src.services.datasheet_evidence import build_candidate_datasheet_spec_text
 from src.services.datasheet_metadata import resolve_datasheet_display_product_name
 from src.services.datasheet_url_utils import normalize_datasheet_url, normalize_match_text
+from src.services.gemini_cli_client import build_gemini_cli_requirement_llm_parser
 from src.services.ollama_client import build_ollama_requirement_llm_parser
 from src.services.openrouter_client import build_openrouter_requirement_llm_parser
 from src.services.requirement_matcher import RequirementMatcher
@@ -41,9 +45,19 @@ _UPLOAD_NON_TECH_BLOCK_TERMS = (
     "goi thau",
     "chu dau tu",
 )
+_UPLOAD_SERVICE_BLOCK_TERMS = (
+    "lap dat",
+    "cai dat",
+    "keo rai",
+    "tich hop",
+    "thi cong",
+    "ban giao",
+)
 _UPLOAD_MARKDOWN_TABLE_LINE_PATTERN = re.compile(r"^\s*\|.*\|\s*$")
 SUPPORTED_UPLOAD_PDF_BACKENDS = {
     "pypdf",
+    "pdftotext",
+    "pdftotext_layout",
     "pdfplumber",
     "camelot",
     "docling",
@@ -138,10 +152,23 @@ class UploadRequirementSearchUseCase:
 
     @staticmethod
     def _build_default_parser(*, settings: Any, logger: Any | None) -> TechnicalRequirementParser:
-        # Upload flow can optionally run a hybrid parser:
-        # - local Ollama safe-mode first for cheap/fast grounded fills
-        # - OpenRouter second only on blocks that still have missing_info
+        # Upload flow parser priority:
+        # - Codex CLI làm primary (chất lượng cao nhất, xử lý tốt tiếng Việt và fragment)
+        # - Ollama làm secondary nếu có (fast local enrichment cho các block còn thiếu)
+        # - OpenRouter làm fallback nếu không có cả Codex lẫn Ollama
+        codex_llm_parser = build_codex_cli_requirement_llm_parser(
+            settings=settings,
+            logger=logger,
+        )
         local_llm_parser = build_ollama_requirement_llm_parser(
+            settings=settings,
+            logger=logger,
+        )
+        gemini_cli_llm_parser = build_gemini_cli_requirement_llm_parser(
+            settings=settings,
+            logger=logger,
+        )
+        gemini_api_llm_parser = build_gemini_requirement_llm_parser(
             settings=settings,
             logger=logger,
         )
@@ -149,18 +176,40 @@ class UploadRequirementSearchUseCase:
             settings=settings,
             logger=logger,
         )
-        primary_llm_parser = local_llm_parser or openrouter_llm_parser
+
+        if gemini_api_llm_parser:
+            gemini_api_llm_parser.max_existing_blocks_per_call = 4
+        if openrouter_llm_parser:
+            openrouter_llm_parser.max_existing_blocks_per_call = 2
+        if local_llm_parser:
+            local_llm_parser.max_existing_blocks_per_call = 1
+
+        # Upload flow parser priority:
+        # Ưu tiên Ollama (Local) làm primary để đảm bảo ổn định 100% không bị Rate Limit
+        primary_llm_parser = (
+            local_llm_parser
+            or gemini_api_llm_parser
+            or openrouter_llm_parser
+            or gemini_cli_llm_parser
+            or codex_llm_parser
+        )
+        
+        # Các parser khác làm secondary nếu cần bổ sung
         secondary_llm_parser = (
             openrouter_llm_parser
-            if local_llm_parser is not None and openrouter_llm_parser is not None
+            if primary_llm_parser is not openrouter_llm_parser and openrouter_llm_parser is not None
             else None
         )
+        # Khi Codex là primary, không giới hạn missing_info_only —
+        # cho phép Codex tự do làm sạch và tái cấu trúc toàn bộ spec text.
+        primary_missing_info_only = False
+        secondary_missing_info_only = secondary_llm_parser is not None
         return TechnicalRequirementParser(
             llm_parser=primary_llm_parser,
             llm_secondary_parser=secondary_llm_parser,
             llm_fallback_min_confidence=float(getattr(settings, "llm_fallback_min_confidence", 0.6) or 0.6),
-            llm_enrichment_missing_info_only=local_llm_parser is not None,
-            secondary_llm_enrichment_missing_info_only=secondary_llm_parser is not None,
+            llm_enrichment_missing_info_only=primary_missing_info_only,
+            secondary_llm_enrichment_missing_info_only=secondary_missing_info_only,
             logger=logger,
         )
 
@@ -176,6 +225,7 @@ class UploadRequirementSearchUseCase:
         min_score: float | None = None,
         top_k: int | None = None,
         request_id: str | None = None,
+        extract_only: bool = False,
     ) -> UploadRequirementSearchResult:
         cleaned_name = self._sanitize_upload_filename(filename)
         file_bytes = content or b""
@@ -216,12 +266,15 @@ class UploadRequirementSearchUseCase:
             int(top_k if top_k is not None else getattr(self._settings, "vector_retrieval_top_k", 5)),
         )
 
-        block_results = self._search_requirement_blocks(
-            parse_result=parse_result,
-            supplier=supplier,
-            min_score=effective_min_score,
-            top_k=effective_top_k,
-        )
+        if extract_only:
+            block_results = self._build_extract_only_block_results(parse_result=parse_result)
+        else:
+            block_results = self._search_requirement_blocks(
+                parse_result=parse_result,
+                supplier=supplier,
+                min_score=effective_min_score,
+                top_k=effective_top_k,
+            )
         device_rows = tuple(item["device_row"] for item in block_results)
         flat_items = tuple(candidate for item in block_results for candidate in item["items"])
 
@@ -243,12 +296,13 @@ class UploadRequirementSearchUseCase:
             device_rows=device_rows,
             items=flat_items,
         )
-        self._persist_requirement_search_audit(
-            result=result,
-            source_file=source_file,
-            requirement_blocks=requirement_blocks,
-            device_rows=device_rows,
-        )
+        if not extract_only:
+            self._persist_requirement_search_audit(
+                result=result,
+                source_file=source_file,
+                requirement_blocks=requirement_blocks,
+                device_rows=device_rows,
+            )
         return result
 
     def _extract_and_parse_upload(
@@ -337,6 +391,8 @@ class UploadRequirementSearchUseCase:
     ) -> tuple[str, ...]:
         if source_file.type != "pdf":
             return (resolved_pdf_backend,)
+        if resolved_pdf_backend == "hybrid":
+            return ("pdftotext_layout", "procurement", "camelot")
         if resolved_pdf_backend == "opendataloader":
             return ("opendataloader", "pypdf")
         return (resolved_pdf_backend,)
@@ -435,6 +491,17 @@ class UploadRequirementSearchUseCase:
                 try_docling_pdf=resolved_pdf_backend in {"docling", "hybrid"},
                 try_opendataloader_pdf=resolved_pdf_backend == "opendataloader",
                 try_surya_pdf=resolved_pdf_backend in {"surya", "hybrid"},
+                try_pdftotext_layout_pdf=(
+                    resolved_pdf_backend
+                    in {
+                        "opendataloader",
+                        "procurement",
+                        "pdfplumber",
+                        "pdftotext",
+                        "pdftotext_layout",
+                        "hybrid",
+                    }
+                ),
             )
             text = extractor.extract_text(temp_path)
             extraction_details = dict(getattr(extractor, "last_extraction_details", {}) or {})
@@ -465,12 +532,14 @@ class UploadRequirementSearchUseCase:
     def _resolve_pdf_backend(value: str | None) -> str:
         normalized = str(value or "").strip().lower()
         if not normalized:
-            return "opendataloader"
+            return "hybrid"
         if normalized == "classic":
             return "pypdf"
+        if normalized == "layout":
+            return "pdftotext_layout"
         if normalized not in SUPPORTED_UPLOAD_PDF_BACKENDS:
             raise ValueError(
-                "pdf_backend must be one of: pypdf, pdfplumber, camelot, docling, opendataloader, surya, hybrid, procurement"
+                "pdf_backend must be one of: pypdf, pdftotext_layout, pdfplumber, camelot, docling, opendataloader, surya, hybrid, procurement"
             )
         return normalized
 
@@ -479,26 +548,47 @@ class UploadRequirementSearchUseCase:
         result = candidate.parse_result
         blocks = tuple(result.blocks)
         score = float(result.confidence or 0.0) * 20.0
-        score += min(len(blocks), 12) * 8.0
+        high_quality_blocks = tuple(
+            block
+            for block in blocks
+            if not UploadRequirementSearchUseCase._is_low_quality_parse_candidate_block(block)
+        )
+        low_quality_block_count = max(0, len(blocks) - len(high_quality_blocks))
+
+        score += min(len(high_quality_blocks), 12) * 8.0
+        score -= low_quality_block_count * 10.0
 
         non_generic_count = sum(
-            1 for block in blocks if str(block.product_type or "").strip() and str(block.product_type or "").strip() != GENERIC_PRODUCT_TYPE
+            1
+            for block in high_quality_blocks
+            if str(block.product_type or "").strip() and str(block.product_type or "").strip() != GENERIC_PRODUCT_TYPE
         )
         score += min(non_generic_count, len(blocks)) * 3.0
 
         distinct_labels = {
             normalize_match_text(str(block.label or ""))
-            for block in blocks
+            for block in high_quality_blocks
             if normalize_match_text(str(block.label or ""))
         }
-        score += min(len(distinct_labels), len(blocks)) * 2.0
+        score += min(len(distinct_labels), len(high_quality_blocks)) * 2.0
 
         concise_labels = sum(
             1
-            for block in blocks
+            for block in high_quality_blocks
             if UploadRequirementSearchUseCase._is_concise_technical_block_label(block.label)
         )
         score += concise_labels * 1.5
+
+        structured_metadata = dict(getattr(candidate.structured_document, "metadata", {}) or {})
+        extraction_metadata = dict(candidate.extraction_metadata or {})
+        if (
+            str(structured_metadata.get("extractor") or "").strip() == "pdftotext_layout"
+            or str(extraction_metadata.get("used_backend") or "").strip() == "pdftotext_layout"
+        ):
+            row_count = len(getattr(candidate.structured_document, "rows", ()) or ())
+            if row_count >= 3:
+                # Ưu tiên cao hơn cho backend có khả năng giữ cấu trúc bảng (layout-aware).
+                score += min(row_count, 40) * 8.0
 
         if UploadRequirementSearchUseCase._parse_result_has_non_technical_heading_block(result):
             score -= 80.0
@@ -510,6 +600,31 @@ class UploadRequirementSearchUseCase:
             score += 10.0
 
         return score
+
+    @staticmethod
+    def _is_low_quality_parse_candidate_block(block: ParsedRequirementBlock) -> bool:
+        label = str(getattr(block, "label", "") or "").strip()
+        product_type = str(getattr(block, "product_type", "") or "").strip() or GENERIC_PRODUCT_TYPE
+        text = str(getattr(block, "display_technical_spec_text", "") or getattr(block, "technical_spec_text", "") or "").strip()
+        normalized_label = normalize_match_text(label)
+
+        if not label:
+            return True
+        if UploadRequirementSearchUseCase._is_non_technical_block_label(label):
+            return True
+        if TbmtDeviceMatcher._looks_like_spec_continuation_label(label):
+            return True
+        if TbmtDeviceMatcher.should_exclude_device_block(
+            label=label,
+            text=text,
+            product_type=product_type,
+        ):
+            return True
+        if any(term in normalized_label for term in _UPLOAD_SERVICE_BLOCK_TERMS):
+            return True
+        if product_type == GENERIC_PRODUCT_TYPE and len(label.split()) >= 14:
+            return True
+        return False
 
     def _apply_selected_parse_candidate(
         self,
@@ -695,6 +810,32 @@ class UploadRequirementSearchUseCase:
                 position, payload = future.result()
                 ordered_results[position] = payload
         return tuple(item for item in ordered_results if item is not None)
+
+    @staticmethod
+    def _build_extract_only_block_results(
+        *,
+        parse_result: RequirementParseResult,
+    ) -> tuple[dict[str, Any], ...]:
+        output: list[dict[str, Any]] = []
+        for block in parse_result.blocks:
+            output.append(
+                {
+                    "device_row": {
+                        "index": block.index,
+                        "device_name": block.label,
+                        "product_type": block.product_type,
+                        "technical_spec_text": block.technical_spec_text,
+                        "display_technical_spec_text": block.display_technical_spec_text,
+                        "requirement_schema": block.schema.to_dict(),
+                        **UploadRequirementSearchUseCase._build_block_llm_display_metadata(block),
+                        "requirement_match_count": 0,
+                        "datasheets": [],
+                        "extract_only": True,
+                    },
+                    "items": [],
+                }
+            )
+        return tuple(output)
 
     def _search_requirement_block(
         self,
@@ -888,6 +1029,7 @@ class UploadRequirementSearchUseCase:
                 "technical_spec_text": block.technical_spec_text,
                 "display_technical_spec_text": block.display_technical_spec_text,
                 "requirement_schema": block.schema.to_dict(),
+                **self._build_block_llm_display_metadata(block),
                 "requirement_match_count": matched_count,
                 "datasheets": datasheets,
             },
@@ -1928,3 +2070,31 @@ class UploadRequirementSearchUseCase:
             "normalized_specs": [item.to_dict() for item in block.normalized_specs],
             "schema": block.schema.to_dict(),
         }
+
+    @staticmethod
+    def _build_block_llm_display_metadata(block: ParsedRequirementBlock) -> dict[str, Any]:
+        schema_metadata = dict(getattr(block.schema, "metadata", {}) or {})
+        parse_metadata = dict(schema_metadata.get("llm_parse_metadata") or {})
+        response_metadata = dict(schema_metadata.get("llm_response_metadata") or {})
+
+        provider = (
+            str(schema_metadata.get("llm_provider") or "").strip()
+            or str(parse_metadata.get("llm_provider") or "").strip()
+            or str(response_metadata.get("llm_provider") or "").strip()
+        )
+        model = (
+            str(schema_metadata.get("llm_model") or "").strip()
+            or str(parse_metadata.get("llm_model") or "").strip()
+            or str(response_metadata.get("llm_model") or "").strip()
+        )
+        output: dict[str, Any] = {}
+        if provider:
+            output["llm_provider"] = provider
+        if model:
+            output["llm_model"] = model
+        if "llm_enrichment_applied" in schema_metadata:
+            output["llm_enrichment_applied"] = bool(schema_metadata.get("llm_enrichment_applied"))
+        parser_backend = str(schema_metadata.get("parser_backend") or "").strip()
+        if parser_backend:
+            output["parser_backend"] = parser_backend
+        return output

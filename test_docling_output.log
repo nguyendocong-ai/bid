@@ -1,0 +1,37 @@
+WARNING:test:docling_pdf_extraction_failed
+/home/mq/data_disk2T/cong/projects/bidding/bidding-env/lib/python3.11/site-packages/pypdf/_crypt_providers/_cryptography.py:32: CryptographyDeprecationWarning: ARC4 has been moved to cryptography.hazmat.decrepit.ciphers.algorithms.ARC4 and will be removed from cryptography.hazmat.primitives.ciphers.algorithms in 48.0.0.
+  from cryptography.hazmat.primitives.ciphers.algorithms import AES, ARC4
+/home/mq/data_disk2T/cong/projects/bidding/bidding-env/lib/python3.11/site-packages/camelot/parsers/base.py:124: UserWarning: page-1 is image-based, camelot only works on text-based pages.
+  warnings.warn(
+/home/mq/data_disk2T/cong/projects/bidding/bidding-env/lib/python3.11/site-packages/camelot/parsers/base.py:124: UserWarning: page-2 is image-based, camelot only works on text-based pages.
+  warnings.warn(
+/home/mq/data_disk2T/cong/projects/bidding/bidding-env/lib/python3.11/site-packages/camelot/parsers/base.py:124: UserWarning: page-3 is image-based, camelot only works on text-based pages.
+  warnings.warn(
+/home/mq/data_disk2T/cong/projects/bidding/bidding-env/lib/python3.11/site-packages/camelot/parsers/base.py:124: UserWarning: page-4 is image-based, camelot only works on text-based pages.
+  warnings.warn(
+/home/mq/data_disk2T/cong/projects/bidding/bidding-env/lib/python3.11/site-packages/camelot/parsers/base.py:124: UserWarning: page-5 is image-based, camelot only works on text-based pages.
+  warnings.warn(
+/home/mq/data_disk2T/cong/projects/bidding/bidding-env/lib/python3.11/site-packages/camelot/parsers/base.py:124: UserWarning: page-6 is image-based, camelot only works on text-based pages.
+  warnings.warn(
+/home/mq/data_disk2T/cong/projects/bidding/bidding-env/lib/python3.11/site-packages/camelot/parsers/base.py:124: UserWarning: page-7 is image-based, camelot only works on text-based pages.
+  warnings.warn(
+/home/mq/data_disk2T/cong/projects/bidding/bidding-env/lib/python3.11/site-packages/camelot/parsers/base.py:124: UserWarning: page-8 is image-based, camelot only works on text-based pages.
+  warnings.warn(
+/home/mq/data_disk2T/cong/projects/bidding/bidding-env/lib/python3.11/site-packages/camelot/parsers/base.py:124: UserWarning: page-1 is image-based, camelot only works on text-based pages.
+  warnings.warn(
+/home/mq/data_disk2T/cong/projects/bidding/bidding-env/lib/python3.11/site-packages/camelot/parsers/base.py:124: UserWarning: page-2 is image-based, camelot only works on text-based pages.
+  warnings.warn(
+/home/mq/data_disk2T/cong/projects/bidding/bidding-env/lib/python3.11/site-packages/camelot/parsers/base.py:124: UserWarning: page-3 is image-based, camelot only works on text-based pages.
+  warnings.warn(
+/home/mq/data_disk2T/cong/projects/bidding/bidding-env/lib/python3.11/site-packages/camelot/parsers/base.py:124: UserWarning: page-4 is image-based, camelot only works on text-based pages.
+  warnings.warn(
+/home/mq/data_disk2T/cong/projects/bidding/bidding-env/lib/python3.11/site-packages/camelot/parsers/base.py:124: UserWarning: page-5 is image-based, camelot only works on text-based pages.
+  warnings.warn(
+/home/mq/data_disk2T/cong/projects/bidding/bidding-env/lib/python3.11/site-packages/camelot/parsers/base.py:124: UserWarning: page-6 is image-based, camelot only works on text-based pages.
+  warnings.warn(
+/home/mq/data_disk2T/cong/projects/bidding/bidding-env/lib/python3.11/site-packages/camelot/parsers/base.py:124: UserWarning: page-7 is image-based, camelot only works on text-based pages.
+  warnings.warn(
+/home/mq/data_disk2T/cong/projects/bidding/bidding-env/lib/python3.11/site-packages/camelot/parsers/base.py:124: UserWarning: page-8 is image-based, camelot only works on text-based pages.
+  warnings.warn(
+INFO:test:camelot_pdf_extraction_finished
+Extraction complete. Used backend: paddle_ocr

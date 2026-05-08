@@ -106,31 +106,52 @@ class LlmRequirementParseDraft:
 
 class LlmRequirementParser:
     SYSTEM_PROMPT = """
-You extract structured technical requirements from Vietnamese procurement documents.
+You extract structured technical requirements from Vietnamese procurement documents (Hồ sơ mời thầu).
 Return one JSON object only.
 Never add markdown fences.
 Never invent requirements that are not grounded in the text.
-Split independent devices into separate blocks.
-Use must_have for explicit mandatory requirements.
-Use should_have only for explicit preference cues such as "uu tien", "khuyen nghi", "de xuat".
-Use exclusions only for explicit negative cues such as "khong chap nhan", "loai tru", "must not".
+Split independent devices into separate blocks. Independent devices are usually numbered (STT) or listed in a table (Bảng danh mục hàng hóa).
+IMPORTANT: PDF extraction often breaks sentences into multiple lines and adds redundant bullet points (•, -, *). You MUST reconstruct these into coherent, human-readable sentences and remove the redundant layout artifacts.
+For each device, identify its name (label), product type, and all technical specifications.
+Use must_have for explicit mandatory requirements (e.g., "Tối thiểu", "Ít nhất", ">= ", "phải có").
+Use should_have only for explicit preference cues such as "ưu tiên", "khuyến nghị", "đề xuất".
+Use exclusions only for explicit negative cues such as "không chấp nhận", "loại trừ", "must not".
 Use normalized operators such as eq, gte, lte, contains, not_contains, in, not_in, between, exists.
 If a detail is unclear, leave the constraint out and record it in missing_info.
+
+IMPORTANT: For hardware like Cameras, Servers, Switches, or Monitors, be very precise about units (GB, Mbps, MP, Inch).
+IMPORTANT: For any AI, smart, or video analytics features (e.g., ANPR, SMD, Face Detection, Intrusion, Perimeter Protection, ...):
+3. CHỈ VỚI thiết bị Camera/NVR: Gộp tất cả các tính năng phân tích/thông minh (VCA, AI, phát hiện chuyển động, ...) vào một mục duy nhất là "Tính năng phân tích".
+4. Với các thiết bị khác (Máy tính, Màn hình, ...): Sử dụng các nhãn kỹ thuật tiêu chuẩn (ví dụ: Màn hình, Cổng kết nối, Hiệu năng, ...). KHÔNG đưa thông số màn hình vào "Tính năng phân tích".
 """.strip()
 
     ENRICH_EXISTING_BLOCKS_SYSTEM_PROMPT = """
-You enrich already-segmented technical requirement blocks from Vietnamese procurement documents.
-Return one JSON object only.
-Never add markdown fences.
-Never invent requirements that are not grounded in the provided block text.
-You must preserve the provided block indexes exactly.
-Never merge, split, reorder, add, or remove blocks.
-Extract constraints independently for each provided block.
-Use must_have for explicit mandatory requirements.
-Use should_have only for explicit preference cues such as "uu tien", "khuyen nghi", "de xuat".
-Use exclusions only for explicit negative cues such as "khong chap nhan", "loai tru", "must not".
-Use normalized operators such as eq, gte, lte, contains, not_contains, in, not_in, between, exists.
-If a detail is unclear, leave the constraint out and record it in missing_info for that block.
+Bạn là chuyên gia xử lý dữ liệu Hồ sơ mời thầu Việt Nam.
+Nhiệm vụ: Làm giàu và chỉnh sửa các khối (blocks) kỹ thuật đã được phân đoạn.
+
+QUY TẮC BẮT BUỘC:
+1. Trả về DUY NHẤT một đối tượng JSON. Không giải thích, không dùng markdown fences, KHÔNG dùng comment (// hoặc /* */) bên trong JSON.
+2. KHÔNG tự chế ra yêu cầu không có trong văn bản gốc.
+3. BẮT BUỘC giữ nguyên chỉ số 'index' của các khối.
+4. KHÔNG gộp, tách, hoặc đổi thứ tự các khối.
+
+QUAN TRỌNG NHẤT (XỬ LÝ LAYOUT):
+Văn bản trích xuất từ PDF thường bị lỗi xuống dòng lung tung (ví dụ: "Cổng kết nối\ncủa màn hình").
+=> Bạn BẮT BUỘC phải ghép các dòng bị xé lẻ này thành một câu hoàn chỉnh, trơn tru trong trường 'technical_spec_text'. 
+=> Xóa bỏ các dấu đầu dòng dư thừa (•, -, *).
+
+Ví dụ làm sạch:
+Gốc: "Cổng kết nối\ncủa màn hình:\n- RJ45x1\n- HDMI x 2"
+Sạch: "Cổng kết nối của màn hình: RJ45x1, HDMI x 2"
+
+Trích xuất tiêu chí (constraints) cho từng khối:
+- must_have: Các yêu cầu bắt buộc (Tối thiểu, >=, phải có...).
+- should_have: Các yêu cầu ưu tiên (khuyến nghị, ưu tiên...).
+- exclusions: Các yêu cầu loại trừ (không chấp nhận, không bao gồm...).
+- Toán tử: eq, gte, lte, contains, not_contains, in, not_in, between, exists.
+- Nếu thiếu thông tin, hãy ghi chú vào 'missing_info'.
+
+LƯU Ý: Đối với các tính năng AI/Phân tích video (ANPR, SMD, Face Detection...), luôn dùng trường 'analytics' và nhãn tiếng Việt 'Tính năng phân tích:'.
 """.strip()
 
     def __init__(
@@ -149,7 +170,7 @@ If a detail is unclear, leave the constraint out and record it in missing_info f
         self._logger = logger
         self._max_raw_text_chars = max(2_000, int(max_raw_text_chars or 24_000))
         self._max_structured_rows = max(5, int(max_structured_rows or 40))
-        self._max_existing_blocks_per_call = max(1, int(max_existing_blocks_per_call or 6))
+        self._max_existing_blocks_per_call = max(1, int(max_existing_blocks_per_call or 2))
         self._existing_block_local_safe_mode = bool(existing_block_local_safe_mode)
         self._allowed_existing_block_fields = tuple(
             dict.fromkeys(
@@ -239,11 +260,20 @@ If a detail is unclear, leave the constraint out and record it in missing_info f
             self._chunk_blocks(normalized_blocks, chunk_size=self._max_existing_blocks_per_call),
             start=1,
         ):
+            # Rút gọn văn bản trong từng block để giảm tải cho LLM
+            blocks_to_send = []
+            for b in block_chunk:
+                b_copy = dict(b)
+                spec_text = str(b_copy.get("technical_spec_text") or "").strip()
+                if len(spec_text) > 3000:
+                    b_copy["technical_spec_text"] = spec_text[:2800] + "... [TRUNCATED]"
+                blocks_to_send.append(b_copy)
+
             try:
                 chunk_draft = self._enrich_existing_block_chunk(
                     request_id=cleaned_request_id,
                     raw_text=source_text,
-                    existing_blocks=block_chunk,
+                    existing_blocks=blocks_to_send,
                     source_file=normalized_source_file,
                     requested_product_type=requested_product_type,
                     structured_document=structured_document,
@@ -295,6 +325,7 @@ If a detail is unclear, leave the constraint out and record it in missing_info f
             "successful_chunk_count": len(chunk_metadata),
             "failed_chunk_count": len(chunk_failures),
         }
+        combined_metadata.update(self._llm_provider_metadata())
         if chunk_failures:
             combined_metadata["chunk_failures"] = chunk_failures
         if chunk_metadata:
@@ -303,9 +334,9 @@ If a detail is unclear, leave the constraint out and record it in missing_info f
         return LlmRequirementParseDraft(
             technical_spec_text=str(technical_spec_hint or "").strip()
             or "\n\n".join(
-                str(block.get("technical_spec_text") or "").strip()
-                for block in normalized_blocks
-                if str(block.get("technical_spec_text") or "").strip()
+                str(block.technical_spec_text or "").strip()
+                for block in all_blocks
+                if str(block.technical_spec_text or "").strip()
             ).strip(),
             product_type=str(requested_product_type or "").strip() or self._summarize_product_type(all_blocks),
             confidence=max(0.0, min(overall_confidence, 1.0)),
@@ -409,21 +440,22 @@ If a detail is unclear, leave the constraint out and record it in missing_info f
         if self._existing_block_local_safe_mode:
             prompt_payload = {
                 "request_id": request_id,
+                "instruction": "TUYỆT ĐỐI KHÔNG copy các chuỗi ví dụ như 'string' hay 'json scalar'. Hãy điền dữ liệu thực tế trích xuất được.",
                 "requested_product_type": str(requested_product_type or "").strip() or None,
                 "allowed_fields": list(self._allowed_existing_block_fields) or None,
                 "existing_blocks": existing_blocks,
                 "response_contract": {
-                    "confidence": "0..1",
                     "blocks": [
                         {
-                            "index": "existing block index only",
+                            "index": "Bắt buộc: index của block đang xử lý",
+                            "technical_spec_text": "văn bản đã được làm sạch và nối dòng hoàn chỉnh (merged lines)",
                             "must_have": [
                                 {
                                     "field": "allowed snake_case field name only",
                                     "op": "eq|gte|lte|contains|not_contains|in|not_in|between|exists",
                                     "value": "json scalar or array",
                                     "unit": "string|null",
-                                }
+                                },
                             ],
                             "missing_info": ["string"],
                         }
@@ -433,6 +465,7 @@ If a detail is unclear, leave the constraint out and record it in missing_info f
             return json.dumps(prompt_payload, ensure_ascii=False, indent=2)
 
         prompt_payload = {
+            "instruction": "Reconstruct sentences that were broken by PDF layout issues and remove redundant bullet points to produce a clean 'technical_spec_text' for each block.",
             "request_id": request_id,
             "requested_product_type": str(requested_product_type or "").strip() or None,
             "source_file": source_file.to_dict() if source_file is not None else None,
@@ -493,6 +526,7 @@ If a detail is unclear, leave the constraint out and record it in missing_info f
         if not isinstance(payload, Mapping):
             raise TypeError("LLM payload must be a mapping")
 
+        provider_metadata = self._llm_provider_metadata()
         requested = str(requested_product_type or "").strip()
         top_product_type = str(payload.get("product_type") or requested).strip()
         top_technical_spec_text = str(
@@ -526,6 +560,8 @@ If a detail is unclear, leave the constraint out and record it in missing_info f
             if not block_text:
                 block_text = top_technical_spec_text
 
+            block_metadata = self._coerce_metadata(raw_block.get("metadata"))
+            block_metadata.update(provider_metadata)
             block = LlmRequirementBlockDraft(
                 index=index,
                 label=label,
@@ -538,7 +574,7 @@ If a detail is unclear, leave the constraint out and record it in missing_info f
                 context=str(raw_block.get("context") or "").strip() or None,
                 quantity=self._coerce_optional_positive_int(raw_block.get("quantity")),
                 confidence=self._coerce_confidence(raw_block.get("confidence"), default=0.0),
-                metadata=self._coerce_metadata(raw_block.get("metadata")),
+                metadata=block_metadata,
             )
             blocks.append(block)
 
@@ -564,6 +600,7 @@ If a detail is unclear, leave the constraint out and record it in missing_info f
 
         metadata = self._coerce_metadata(payload.get("metadata"))
         metadata.setdefault("llm_parser_version", LLM_REQUIREMENT_PARSER_VERSION)
+        metadata.update(provider_metadata)
         return LlmRequirementParseDraft(
             technical_spec_text=top_technical_spec_text,
             product_type=top_product_type,
@@ -583,6 +620,7 @@ If a detail is unclear, leave the constraint out and record it in missing_info f
         if not isinstance(payload, Mapping):
             raise TypeError("LLM payload must be a mapping")
 
+        provider_metadata = self._llm_provider_metadata()
         requested = str(requested_product_type or "").strip()
         existing_by_index = {
             self._coerce_positive_int(block.get("index"), default=order): block
@@ -606,11 +644,17 @@ If a detail is unclear, leave the constraint out and record it in missing_info f
                 or requested
                 or ""
             ).strip()
+            block_metadata = self._coerce_metadata(raw_block.get("metadata"))
+            block_metadata.update(provider_metadata)
+            block_text = str(raw_block.get("technical_spec_text") or "").strip()
+            if not block_text:
+                block_text = str(base_block.get("technical_spec_text") or "").strip()
+
             block = LlmRequirementBlockDraft(
                 index=index,
                 label=str(base_block.get("label") or f"Item {index}").strip() or f"Item {index}",
                 product_type=block_product_type,
-                technical_spec_text=str(base_block.get("technical_spec_text") or "").strip(),
+                technical_spec_text=block_text,
                 must_have=self._filter_existing_block_constraints(
                     self._coerce_constraints(raw_block.get("must_have") or raw_block.get("constraints"))
                 ),
@@ -630,7 +674,7 @@ If a detail is unclear, leave the constraint out and record it in missing_info f
                     or self._coerce_optional_positive_int(base_block.get("quantity"))
                 ),
                 confidence=self._coerce_confidence(raw_block.get("confidence"), default=0.0),
-                metadata=self._coerce_metadata(raw_block.get("metadata")),
+                metadata=block_metadata,
             )
             blocks.append(block)
 
@@ -660,6 +704,7 @@ If a detail is unclear, leave the constraint out and record it in missing_info f
         metadata = self._coerce_metadata(payload.get("metadata"))
         metadata.setdefault("llm_parser_version", LLM_REQUIREMENT_PARSER_VERSION)
         metadata["enrichment_mode"] = "existing_blocks"
+        metadata.update(provider_metadata)
         return LlmRequirementParseDraft(
             technical_spec_text=top_technical_spec_text,
             product_type=top_product_type,
@@ -707,6 +752,22 @@ If a detail is unclear, leave the constraint out and record it in missing_info f
             for constraint in constraints
             if str(getattr(constraint, "field", "") or "").strip().lower() in allowed_fields
         )
+
+    def _llm_provider_metadata(self) -> dict[str, Any]:
+        metadata: dict[str, Any] = {}
+        provider = (
+            getattr(self._llm_client, "provider_name", None)
+            or getattr(self._llm_client, "provider", None)
+        )
+        model = (
+            getattr(self._llm_client, "model_name", None)
+            or getattr(self._llm_client, "_model", None)
+        )
+        if str(provider or "").strip():
+            metadata["llm_provider"] = str(provider).strip()
+        if str(model or "").strip():
+            metadata["llm_model"] = str(model).strip()
+        return metadata
 
     @staticmethod
     def _chunk_blocks(existing_blocks: list[dict[str, Any]], *, chunk_size: int) -> list[list[dict[str, Any]]]:

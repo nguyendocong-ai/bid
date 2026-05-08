@@ -73,7 +73,7 @@ def _parse_args() -> argparse.Namespace:
     parser.add_argument("--requested-product-type", default=None, help="Optional requested product type hint.")
     parser.add_argument(
         "--pdf-backend",
-        default="opendataloader",
+        default="hybrid",
         help="PDF backend for upload extraction: pypdf, pdfplumber, camelot, docling, opendataloader, surya, hybrid, procurement.",
     )
     parser.add_argument(

@@ -306,6 +306,35 @@ def test_extractor_builds_scan_pdf_error_when_ocr_is_unavailable() -> None:
     assert "OCR is unavailable" in message
 
 
+def test_extractor_pdf_stores_structured_document_from_ocr(monkeypatch) -> None:
+    extractor = DocumentTextExtractor(
+        logger=_FakeLogger(),
+        enable_ocr_fallback=True,
+        try_camelot_pdf=False,
+    )
+    structured_document = StructuredDocument(
+        source_format="pdf",
+        archetype="ocr_technical_spec_table",
+        rows=(StructuredRow(row_type="device_item", index="1", label="Camera"),),
+    )
+
+    class _FakeOcrExtractor:
+        last_structured_document = structured_document
+
+        def extract_pdf(self, _path: Path) -> str:
+            return "1 Camera\n- 4MP"
+
+    monkeypatch.setattr(extractor, "_extract_pdf_text", lambda _path: "")
+    extractor._ocr_extractor = _FakeOcrExtractor()
+
+    text = extractor.extract_text(Path("scan.pdf"))
+
+    assert text == "1 Camera\n- 4MP"
+    assert extractor.last_structured_document is structured_document
+    assert extractor.last_extraction_details["structured_archetype"] == "ocr_technical_spec_table"
+    assert extractor.last_extraction_details["structured_row_count"] == 1
+
+
 def test_extractor_pdf_uses_pdfplumber_when_enabled(monkeypatch) -> None:
     logger = _FakeLogger()
     extractor = DocumentTextExtractor(

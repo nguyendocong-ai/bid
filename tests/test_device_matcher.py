@@ -305,6 +305,27 @@ def test_device_matcher_does_not_split_usb_versions_audio_channels_or_color_dept
     assert "16.7 trieu mau" in blocks[1].text
 
 
+def test_device_matcher_keeps_hdmi_audio_detail_inside_current_block_before_next_item() -> None:
+    matcher = TbmtDeviceMatcher(spec_extractor=_AlwaysGenericSpecExtractor(), product_matcher=_FakeProductMatcher())
+    text = """
+    6 Bo gop man hinh HDMI 1-3 Chiec 26 Bo gop man hinh 1-3 Ket noi dung chung tat ca cac thiet bi dau vao HDMI voi cac thiet bi dau ra HDMI Hinh anh sac net do phan giai cao 4K x 2K Ho tro HDMI 1.4 Input: HDMI x 1 Output: HDMI x 3 Nguon: DC 5V/1A Ho tro trinh chieu 3D Ho tro HDCP 2.2 Ho tro am thanh - 7.1 va 5.1 192KHz 24bit. Ho tro cap HDMI dau vao co do dai toi da 15m, cap dau ra co do dai toi da 25m.
+    7 Gia treo Tivi Chiec 20
+    """.strip()
+
+    blocks = matcher.extract_device_blocks(
+        technical_spec_text=text,
+        fallback_product_type="Hardware equipment",
+    )
+
+    assert [block.index for block in blocks] == [6, 7]
+    assert blocks[0].label == "Bo gop"
+    assert "Input: HDMI x 1" in blocks[0].text
+    assert "Output: HDMI x 3" in blocks[0].text
+    assert "7.1 va" in blocks[0].text
+    assert "5.1 192KHz 24bit." in blocks[0].text
+    assert blocks[1].label == "Gia treo Tivi Chiec 20"
+
+
 def test_device_matcher_does_not_split_scanner_usb_gen1x1_line_as_new_item() -> None:
     matcher = TbmtDeviceMatcher(spec_extractor=_AlwaysGenericSpecExtractor(), product_matcher=_FakeProductMatcher())
     text = """

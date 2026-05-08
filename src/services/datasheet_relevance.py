@@ -5,6 +5,7 @@ import functools
 import json
 import re
 import unicodedata
+from src.ai.spec_extractor import TechnicalSpecExtractor
 
 
 SPEC_NUMERIC_PATTERN = re.compile(
@@ -210,6 +211,25 @@ CONTENT_METADATA_LABELS = {
 CONTENT_NON_SPEC_LABELS = {"summary", "hs6 evidence", "icecat product", "brand", "category"}
 CONTENT_STRIP_OUTPUT_LABELS = {"datasheet_spec", "datasheet_highlight"}
 DISPLAY_PORT_TERMS = ("hdmi", "displayport", "usb-c", "usb", "vga", "rj45")
+DISPLAY_CONNECTOR_VALUE_TERMS = (
+    "hdmi",
+    "displayport",
+    "display port",
+    "usb",
+    "usb c",
+    "usb-c",
+    "type c",
+    "type-c",
+    "vga",
+    "rj45",
+    "lan",
+    "audio out",
+    "audio output",
+    "touch",
+)
+DISPLAY_CONNECTOR_CONTEXT_TERMS = ("cong ket noi", "ket noi", "multiple inputs", "inputs", "ports")
+DISPLAY_CONNECTOR_REAR_TERMS = ("phia sau", "mat sau", "sau man hinh", "rear", "back")
+DISPLAY_CONNECTOR_FRONT_TERMS = ("phia truoc", "mat truoc", "truoc man hinh", "front")
 DISPLAY_RESOLUTION_TERMS = ("3840 x 2160", "3840x2160", "4k", "uhd", "qhd", "fhd", "full hd", "1920 x 1080", "1920x1080")
 NEGATIVE_CHUNK_PATTERN = re.compile(
     r"\b(?:no|without|lack(?:ing)?|not supported|unsupported|khong|khong co|khong ho tro)\b",
@@ -848,7 +868,7 @@ TECHNICAL_SPEC_LABEL_VARIANTS = {
     ),
 }
 EMBEDDED_TECHNICAL_LABEL_SPLIT_PATTERN = re.compile(
-    r"\s+(?=(?:"
+    r"\s*(?:[;|–—]|(?<=\s)[-](?=\s))\s*|\s+(?=(?:"
     r"Do\s+phan\s+giai(?:\s+toi\s+da|\s+toi\s+thieu)?|"
     r"Tan\s+so\s+quet|"
     r"Ty\s+le\s+man\s+hinh|"
@@ -866,7 +886,15 @@ EMBEDDED_TECHNICAL_LABEL_SPLIT_PATTERN = re.compile(
     r"(?:Tam\s+quan\s+sat|Tam\s+nhin)\s+hong\s+ngoai|"
     r"Hong\s+ngoai\s*\(IR\)|"
     r"Toc\s+do\s+khung\s+hinh|"
-    r"Chuan\s+nen|"
+    r"Chuan\s+nen(?:\s+hinh\s+anh)?|"
+    r"Chong\s+nguoc\s+sang(?:\s+WDR)?|"
+    r"WDR|"
+    r"Tinh\s+nang\s+phan\s+tich|"
+    r"Phat\s+hien\s+con\s+nguoi|"
+    r"Tieu\s+chuan\s+bao\s+ve|"
+    r"Tieu\s+chuan\s+chong\s+nuoc|"
+    r"IP\s*\d{2}|"
+    r"Tich\s+hop\s+MIC|"
     r"Giao\s+thuc|"
     r"Alarm\s+event|"
     r"Canh\s+bao\s+bat\s+thuong|"
@@ -1742,21 +1770,41 @@ def split_technical_spec_entries(technical_spec_text: str) -> list[str]:
         cleaned = re.sub(r"\s+", " ", line).strip()
         if not cleaned:
             continue
-        if SPEC_BULLET_PATTERN.match(cleaned):
+            
+        # Kiểm tra xem dòng này có thực sự là một bullet mới không, hay là phần nối tiếp
+        is_bullet = bool(SPEC_BULLET_PATTERN.match(cleaned))
+        is_continuation = False
+        
+        if current:
+            # Nếu dòng trước chưa kết thúc câu (không có dấu chấm/hai chấm) 
+            # HOẶC dòng hiện tại bắt đầu bằng chữ thường/số/ngoặc đơn
+            # thì ta coi là phần nối tiếp (ngay cả khi có dấu bullet dư thừa)
+            prev_content = current.strip()
+            curr_content = cleaned.lstrip("-+*• ").strip()
+            
+            if not prev_content.endswith((".", ":", "!", "?")):
+                if not curr_content or curr_content[0].islower() or curr_content[0].isdigit() or curr_content[0] == "(":
+                    # Tránh gộp nếu dòng hiện tại chứa từ khóa chỉ phía (sau/trước) cho cổng kết nối
+                    if any(term in normalize_for_spec_match(curr_content) for term in DISPLAY_CONNECTOR_REAR_TERMS + DISPLAY_CONNECTOR_FRONT_TERMS):
+                        is_continuation = False
+                    else:
+                        is_continuation = True
+            elif "(" in prev_content and ")" not in prev_content[prev_content.rfind("("):]:
+                is_continuation = True
+
+        if is_bullet and not is_continuation:
             if current:
                 entries.append(current.strip())
             current = cleaned
             continue
-        if current and _looks_like_previous_spec_continuation(current, cleaned):
-            current = f"{current}\n{cleaned}"
-            continue
-        if current and _looks_like_standalone_spec_line(cleaned):
-            entries.append(current.strip())
-            current = cleaned
-            continue
+            
         if current:
-            current = f"{current}\n{cleaned}"
+            # Nối dòng, dọn dẹp bullet dư thừa nếu là continuation
+            if is_continuation:
+                cleaned = cleaned.lstrip("-+*• ").strip()
+            current = f"{current} {cleaned}"
             continue
+            
         current = cleaned
 
     if current:
@@ -1851,7 +1899,11 @@ def _split_technical_spec_bullet_prefix(entry: str) -> tuple[str, str]:
 def _split_embedded_technical_spec_entry(entry: str) -> list[str]:
     # Một entry đôi khi chứa nhiều field gộp lại, nên tách thêm trước khi dedupe.
     bullet_prefix, cleaned = _split_technical_spec_bullet_prefix(entry)
-    if not cleaned or ":" not in cleaned:
+    if not cleaned:
+        return [entry.strip()]
+    
+    # Tách kể cả khi không có dấu hai chấm, nếu có dấu gạch ngang phân tách đặc thù.
+    if ":" not in cleaned and " – " not in cleaned and " — " not in cleaned and " - " not in cleaned:
         return [entry.strip()]
 
     protected_cleaned = cleaned
@@ -1910,7 +1962,12 @@ def _extract_raw_technical_spec_label(entry: str) -> tuple[str, str]:
     colon_index = cleaned.find(":")
     if 0 < colon_index <= 80:
         return bullet_prefix, cleaned[: colon_index + 1].strip()
-    return bullet_prefix, cleaned
+    
+    # Nếu không có dấu hai chấm, kiểm tra xem có phải là label tiếng Anh đã biết không
+    if _looks_like_english_technical_label(normalize_for_spec_match(cleaned)):
+        return bullet_prefix, cleaned
+        
+    return bullet_prefix, ""
 
 
 def _looks_like_english_technical_label(normalized_label: str) -> bool:
@@ -1966,6 +2023,9 @@ def _preferred_technical_spec_label(field_key: str, raw_label: str) -> str | Non
     # Chọn label hiển thị tốt nhất cho field: ưu tiên canonical, rồi label Việt/Anh phù hợp.
     variants = TECHNICAL_SPEC_LABEL_VARIANTS.get(field_key)
     normalized_label = normalize_for_spec_match(raw_label)
+    if variants and field_key == "analytics":
+        return variants[0]
+
     if raw_label.endswith(":") and _should_preserve_raw_technical_label(field_key, raw_label):
         return raw_label
 
@@ -1988,18 +2048,18 @@ def _preferred_technical_spec_label(field_key: str, raw_label: str) -> str | Non
 def _format_technical_spec_label(entry: str) -> str:
     # Ghép bullet prefix + label đã chuẩn hóa để render lại technical spec cho UI.
     bullet_prefix, raw_label = _extract_raw_technical_spec_label(entry)
-    if not raw_label:
+    field_key = _identify_technical_spec_field(entry)
+    
+    if field_key:
+        # Nếu đã nhận diện được field_key, ưu tiên dùng nhãn chuẩn (canonical)
+        label_text = _preferred_technical_spec_label(field_key, raw_label) or raw_label
+        if not label_text.endswith(":"):
+            label_text = f"{label_text}:"
+    elif raw_label:
+        label_text = raw_label if raw_label.endswith(":") else f"{raw_label}:"
+    else:
         return ""
 
-    field_key = _identify_technical_spec_field(entry)
-    if field_key:
-        label_text = _preferred_technical_spec_label(field_key, raw_label) or (
-            raw_label if raw_label.endswith(":") else f"{raw_label}:"
-        )
-    elif raw_label.endswith(":"):
-        label_text = raw_label
-    else:
-        label_text = raw_label
     if field_key in _DISPLAY_FIELDS_WITHOUT_BULLET_PREFIX:
         return label_text.strip()
     return f"{bullet_prefix}{label_text}".strip()
@@ -2764,6 +2824,7 @@ def _expand_compound_technical_display_entries(
             normalized_product_type == "camera"
             or "fixed lens" in normalized_entry
             or "tieu cu" in normalized_entry
+            or "ong kinh" in normalized_entry
         ) and ("hong ngoai" in normalized_entry or "dai ir" in normalized_entry or "infrared" in normalized_entry or " ir " in normalized_entry):
             synthetic_items = [
                 _build_synthetic_display_entry(
@@ -2782,6 +2843,24 @@ def _expand_compound_technical_display_entries(
             synthetic_items = [item for item in synthetic_items if item]
             if synthetic_items:
                 expanded_entries.extend(synthetic_items)
+                continue
+
+        if normalized_product_type == "camera" and ":" not in cleaned:
+            if any(term in normalized_entry for term in ("mm", "ong kinh", "lens")) and not any(term in normalized_entry for term in ("ir ", "hong ngoai")):
+                expanded_entries.append(_build_synthetic_display_entry(
+                    field_key="lens_fov",
+                    value=cleaned,
+                    source_text=cleaned,
+                    bullet_prefix=bullet_prefix,
+                ))
+                continue
+            if any(term in normalized_entry for term in ("hong ngoai", "ir ", "tam xa")) and not any(term in normalized_entry for term in ("mm", "ong kinh", "lens")):
+                expanded_entries.append(_build_synthetic_display_entry(
+                    field_key="ir_range",
+                    value=cleaned,
+                    source_text=cleaned,
+                    bullet_prefix=bullet_prefix,
+                ))
                 continue
 
         if normalized_product_type == "camera" and (
@@ -2824,7 +2903,7 @@ def _expand_compound_technical_display_entries(
                 expanded_entries.append(synthetic_entry)
                 continue
 
-        if normalized_product_type == "camera" and "bao hanh" in normalized_entry:
+        if normalized_product_type == "camera" and any(term in normalized_entry for term in ("bao hanh", "warranty")):
             synthetic_entry = _build_direct_display_entry(
                 label="Bảo hành:",
                 value=_extract_display_technical_spec_value(cleaned, "warranty"),
@@ -2832,6 +2911,51 @@ def _expand_compound_technical_display_entries(
             )
             if synthetic_entry:
                 expanded_entries.append(synthetic_entry)
+                continue
+
+        if normalized_product_type == "camera" and any(term in normalized_entry for term in ("chuan nen", "compression", "h.265", "h.264")):
+            # Fix mislabeled focal length: "Độ dài tiêu cự: H.264"
+            target_value = _extract_display_technical_spec_value(cleaned, "video_compression")
+            expanded_entries.append(_build_synthetic_display_entry(
+                field_key="video_compression",
+                value=target_value,
+                source_text=cleaned,
+                bullet_prefix=bullet_prefix,
+            ))
+            if ":" in cleaned and any(term in normalized_entry for term in ("tieu cu", "lens", "focal")):
+                # Nếu có cả hai, không continue để còn xử lý phần lens phía dưới
+                pass
+            else:
+                continue
+
+        if normalized_product_type == "camera" and any(term in normalized_entry for term in ("ip67", "ip66", "protection", "bao ve", "chong nuoc")):
+            expanded_entries.append(_build_synthetic_display_entry(
+                field_key="protection_rating",
+                value=_extract_display_technical_spec_value(cleaned, "protection_rating"),
+                source_text=cleaned,
+                bullet_prefix=bullet_prefix,
+            ))
+            # Không continue để tránh mất các spec khác cùng dòng
+            if ":" not in cleaned:
+                continue
+
+        if normalized_product_type == "camera" and any(term in normalized_entry for term in ("analytics", "smart", "intelligent", "phan tich", "phat hien")):
+            expanded_entries.append(_build_synthetic_display_entry(
+                field_key="analytics",
+                value=_extract_display_technical_spec_value(cleaned, "analytics"),
+                source_text=cleaned,
+                bullet_prefix=bullet_prefix,
+            ))
+            if ":" not in cleaned:
+                continue
+
+        if normalized_product_type == "camera" and "mic" in normalized_entry:
+            expanded_entries.append(_build_direct_display_entry(
+                label="Tích hợp MIC:",
+                value="Có",
+                bullet_prefix=bullet_prefix,
+            ))
+            if ":" not in cleaned:
                 continue
 
         if normalized_entry.startswith("alarm event"):
@@ -2852,6 +2976,274 @@ def _expand_compound_technical_display_entries(
     return expanded_entries
 
 
+def _group_analytics_entries(entries: list[str]) -> list[str]:
+    # Gom nhóm các tính năng phân tích (AI/Smart) vào một dòng duy nhất cho gọn UI.
+    analytics_values: list[str] = []
+    other_entries: list[str] = []
+    seen_analytics: set[str] = set()
+
+    for entry in entries:
+        cleaned = re.sub(r"\s+", " ", entry or "").strip()
+        if not cleaned:
+            continue
+        
+        normalized = normalize_for_spec_match(cleaned)
+        field_key = _identify_technical_spec_field(cleaned)
+        
+        if field_key == "analytics" or any(term in normalized for term in (
+            "phan tich video", "smd plus", "bao ve vanh dai", "hang rao ao", "tripwire", "intrusion",
+            "phan tich khuon mat", "nhan dien khuon mat", "phat hien con nguoi", "phat hien phuong tien"
+        )):
+            value = _extract_display_technical_spec_value(cleaned, "analytics")
+            if not value or value.lower() in ("co", "yes", "support", "ho tro"):
+                # Nếu chỉ là label rỗng hoặc "có", thử lấy chính label làm giá trị nếu nó cụ thể
+                if "phan tich" not in normalized and "analytics" not in normalized:
+                    value = cleaned.lstrip("-+*• ").strip(": ")
+                else:
+                    continue
+            
+            norm_val = normalize_for_spec_match(value)
+            if norm_val and norm_val not in seen_analytics:
+                seen_analytics.add(norm_val)
+                analytics_values.append(value)
+            continue
+        
+        other_entries.append(entry)
+
+    if not analytics_values:
+        return entries
+    
+    # Tạo entry tổng hợp
+    joined_analytics = ", ".join(analytics_values)
+    synthetic_analytics = f"Tính năng phân tích: {joined_analytics}"
+    
+    # Chèn vào vị trí đầu tiên hoặc giữ nguyên thứ tự? 
+    # Thường thì cho lên gần đầu hoặc giữ chỗ cũ. Ở đây ta cho lên đầu danh sách trả về.
+    return [synthetic_analytics] + other_entries
+
+
+def _merge_display_connector_entries(entries: list[str], *, product_type: str | None = None) -> list[str]:
+    # Gộp các fragment cổng kết nối bị tách bởi layout PDF/bullet giả.
+    is_monitor = normalize_for_spec_match(product_type or "") == "monitor"
+    if not is_monitor and not any(
+        "man hinh" in normalize_for_spec_match(entry)
+        and any(term in normalize_for_spec_match(entry) for term in DISPLAY_CONNECTOR_CONTEXT_TERMS)
+        for entry in entries
+    ):
+        return entries
+
+    output: list[str] = []
+    active_side: str | None = None
+    active_values: list[str] = []
+    in_connector_context = False
+
+    def _flush_active() -> None:
+        nonlocal active_side, active_values
+        if active_side is None:
+            return
+        value = _join_display_connector_values(active_values)
+        if value:
+            output.append(f"Cổng kết nối {active_side} màn hình: {value}")
+        active_side = None
+        active_values = []
+
+    expanded_entries: list[str] = []
+    for entry in entries:
+        cleaned = re.sub(r"\s+", " ", entry or "").strip()
+        if not cleaned:
+            continue
+        
+        # Nếu một dòng chứa cả phía sau và phía trước, ta chủ động tách chúng ra
+        rear_match = re.search(r"\b(?:phía\s+sau|phia\s+sau|mặt\s+sau|mat\s+sau)\b", cleaned, re.IGNORECASE)
+        front_match = re.search(r"\b(?:phía\s+trước|phia\s+truoc|mặt\s+trước|mat\s+truoc)\b", cleaned, re.IGNORECASE)
+        
+        if rear_match and front_match:
+            first_idx = min(rear_match.start(), front_match.start())
+            second_idx = max(rear_match.start(), front_match.start())
+            if first_idx > 0:
+                expanded_entries.append(cleaned[:first_idx].strip())
+            expanded_entries.append(cleaned[first_idx:second_idx].strip())
+            expanded_entries.append(cleaned[second_idx:].strip())
+        else:
+            expanded_entries.append(cleaned)
+
+    for entry in expanded_entries:
+        cleaned = entry.strip()
+        if not cleaned:
+            continue
+
+        normalized = normalize_for_spec_match(cleaned)
+        side = _extract_display_connector_side(normalized)
+        is_context_heading = _is_display_connector_context_heading(cleaned)
+
+        if side is not None and (in_connector_context or _has_display_connector_token(cleaned)):
+            _flush_active()
+            active_side = side
+            active_values = []
+            side_value = _extract_display_connector_side_value(cleaned)
+            if _is_useful_display_connector_value(side_value):
+                active_values.append(_normalize_display_connector_value(side_value))
+            in_connector_context = True
+            continue
+
+        if active_side is not None and _looks_like_display_connector_continuation(cleaned):
+            continuation_value = _extract_display_connector_side_value(cleaned)
+            active_values.append(_normalize_display_connector_value(continuation_value or cleaned))
+            continue
+
+        if is_context_heading:
+            _flush_active()
+            in_connector_context = True
+            continue
+
+        _flush_active()
+        in_connector_context = False
+        output.append(entry)
+
+    _flush_active()
+    return output
+
+
+def _extract_display_connector_side(normalized_entry: str) -> str | None:
+    if any(term in normalized_entry for term in DISPLAY_CONNECTOR_REAR_TERMS):
+        return "phía sau"
+    if any(term in normalized_entry for term in DISPLAY_CONNECTOR_FRONT_TERMS):
+        return "phía trước"
+    return None
+
+
+def _is_display_connector_context_heading(entry: str) -> bool:
+    normalized = normalize_for_spec_match(entry)
+    if not normalized:
+        return False
+    if normalized in {
+        "cong", "ket noi", "ket noi cua", "man hinh cong", "man hinh: cong",
+        "ket noi cua man hinh", "ket noi cua man hinh: cong", "cong ket noi cua"
+    }:
+        return True
+    if not any(term in normalized for term in DISPLAY_CONNECTOR_CONTEXT_TERMS):
+        return False
+    if _extract_display_connector_side(normalized) is not None:
+        return False
+    without_context = normalized
+    for term in DISPLAY_CONNECTOR_CONTEXT_TERMS:
+        without_context = without_context.replace(term, " ")
+    without_context = re.sub(r"\b(?:cua|man hinh|display|monitor)\b", " ", without_context)
+    without_context = re.sub(r"\s+", " ", without_context).strip()
+    return not _has_display_connector_token(without_context)
+
+
+def _has_display_connector_token(value: str) -> bool:
+    normalized = normalize_for_spec_match(value)
+    return any(term in normalized for term in DISPLAY_CONNECTOR_VALUE_TERMS)
+
+
+def _looks_like_display_connector_continuation(entry: str) -> bool:
+    if not _has_display_connector_token(entry):
+        return False
+    label, _value = _split_display_connector_label(entry)
+    if not label:
+        return True
+    normalized_label = normalize_for_spec_match(label)
+    if normalized_label in {"man hinh", "display", "monitor"}:
+        return True
+    if _extract_display_connector_side(normalized_label) is not None:
+        return False
+    return any(term in normalized_label for term in DISPLAY_CONNECTOR_CONTEXT_TERMS)
+
+
+def _split_display_connector_label(entry: str) -> tuple[str, str]:
+    cleaned = re.sub(r"\s+", " ", entry or "").strip()
+    colon_index = cleaned.find(":")
+    if 0 < colon_index <= 80:
+        return cleaned[:colon_index].strip(), cleaned[colon_index + 1 :].strip()
+    return "", cleaned
+
+
+def _extract_display_connector_side_value(entry: str) -> str:
+    # Bóc phần giá trị thật, loại bỏ các label thừa lặp lại do layout.
+    label, value = _split_display_connector_label(entry)
+    cleaned = re.sub(r"\s+", " ", value or entry or "").strip()
+    
+    # Xử lý các tiền tố lặp lại (ví dụ "màn hình: HDMI" -> "HDMI")
+    if ":" in cleaned:
+        potential_label, potential_value = _split_display_connector_label(cleaned)
+        if potential_label and potential_value:
+            cleaned = potential_value
+
+    # Cắt bỏ phần bắt đầu của "phía" tiếp theo nếu có (do gộp dòng lỗi)
+    next_side_match = re.search(
+        r"\b(?:phía\s+sau|phia\s+sau|mặt\s+sau|mat\s+sau|phía\s+trước|phia\s+truoc|mặt\s+trước|mat\s+truoc|cổng|cong)\b",
+        cleaned,
+        re.IGNORECASE,
+    )
+    # Chỉ cắt nếu nó KHÔNG phải ở ngay đầu chuỗi (vì đó là label ta đã nhận diện)
+    if next_side_match and next_side_match.start() > 5:
+        cleaned = cleaned[: next_side_match.start()].strip()
+
+    cleaned = re.sub(
+        r"\b(?:cổng\s+kết\s+nối|cong\s+ket\s+noi|kết\s+nối|ket\s+noi)\b",
+        " ",
+        cleaned,
+        flags=re.IGNORECASE,
+    )
+    cleaned = re.sub(
+        r"\b(?:phía\s+sau|phia\s+sau|mặt\s+sau|mat\s+sau|phía\s+trước|phia\s+truoc|mặt\s+trước|mat\s+truoc|màn\s+hình|man\s+hinh|của)\b",
+        " ",
+        cleaned,
+        flags=re.IGNORECASE,
+    )
+    cleaned = re.sub(r"\s+", " ", cleaned).strip(" -,:;.")
+    normalized = normalize_for_spec_match(cleaned)
+    if normalized in {
+        "phia sau",
+        "mat sau",
+        "phia truoc",
+        "mat truoc",
+        "ket noi phia sau",
+        "ket noi mat sau",
+        "ket noi phia truoc",
+        "ket noi mat truoc",
+    }:
+        return ""
+    return cleaned
+
+
+def _is_useful_display_connector_value(value: str) -> bool:
+    normalized = normalize_for_spec_match(value)
+    if not normalized:
+        return False
+    return normalized not in {"cong ket noi", "ket noi", "man hinh"}
+
+
+def _normalize_display_connector_value(value: str) -> str:
+    cleaned = re.sub(r"\s+", " ", value or "").strip(" -,:;.")
+    cleaned = re.sub(
+        r"\b(RJ-?45|HDMI|VGA|LAN|USB|DisplayPort)\s*[x×]\s*(\d+)\b",
+        lambda match: f"{match.group(1).replace('-', '').upper()} x {match.group(2)}",
+        cleaned,
+        flags=re.IGNORECASE,
+    )
+    return cleaned.strip(" -,:;.")
+
+
+def _join_display_connector_values(values: list[str]) -> str:
+    cleaned_values: list[str] = []
+    seen_values: set[str] = set()
+    for value in values:
+        cleaned = _normalize_display_connector_value(value)
+        normalized = normalize_for_spec_match(cleaned)
+        if not normalized or normalized in seen_values:
+            continue
+        seen_values.add(normalized)
+        cleaned_values.append(cleaned)
+    if not cleaned_values:
+        return ""
+    if len(cleaned_values) >= 2 and normalize_for_spec_match(cleaned_values[0]) == "touch":
+        return f"{cleaned_values[0]} {', '.join(cleaned_values[1:])}".strip()
+    return ", ".join(cleaned_values)
+
+
 def format_technical_spec_text_for_display(
     technical_spec_text: str,
     *,
@@ -2863,13 +3255,17 @@ def format_technical_spec_text_for_display(
     if is_monitor:
         technical_spec_text = strip_monitor_tv_noise_from_display_text(technical_spec_text)
     entries = split_technical_spec_entries(technical_spec_text)
+    entries = _group_analytics_entries(entries)
+    entries = _merge_display_connector_entries(entries, product_type=product_type)
     entries = _expand_compound_technical_display_entries(entries, product_type=product_type)
     if not entries:
         return (technical_spec_text or "").strip()
 
-    formatted_entries: list[str] = []
+    grouped_entries: dict[str, list[str]] = {}
+    entry_order: list[str] = []
     seen_entries: set[str] = set()
     seen_fields: set[str] = set()
+    
     for entry in entries:
         cleaned_entry = (entry or "").strip()
         if not cleaned_entry:
@@ -2877,42 +3273,61 @@ def format_technical_spec_text_for_display(
 
         bullet_prefix, content = _split_technical_spec_bullet_prefix(cleaned_entry)
         field_key = _identify_technical_spec_field(cleaned_entry)
-        if field_key and field_key in seen_fields:
-            continue
+        
         if not field_key:
             display_value = strip_trailing_procurement_unit(content or cleaned_entry)
             display_entry = f"{bullet_prefix}{display_value}".strip() if bullet_prefix else display_value
-        else:
-            normalized_content = normalize_for_spec_match(content or cleaned_entry)
-            preserve_hard_disk_heading = (
-                field_key == "hard_disks"
-                and ":" not in content
-                and not re.match(r"^\d+(?:[.,]\d+)?\s*(?:tb|gb|mb|kb)\b", normalized_content)
-            )
-            if preserve_hard_disk_heading:
-                display_value = strip_trailing_procurement_unit(content or cleaned_entry)
-                display_entry = f"{bullet_prefix}{display_value}".strip() if bullet_prefix else display_value
-                normalized_entry = normalize_for_spec_match(display_entry)
-                if not normalized_entry or normalized_entry in seen_entries:
-                    continue
-                seen_entries.add(normalized_entry)
-                formatted_entries.append(display_entry)
+            normalized_entry = normalize_for_spec_match(display_entry)
+            if not normalized_entry or normalized_entry in seen_entries:
                 continue
-            seen_fields.add(field_key)
+            seen_entries.add(normalized_entry)
+            
+            # For unlabeled entries, use the whole thing as label to keep them separate
+            label = display_entry
+            if label not in grouped_entries:
+                grouped_entries[label] = []
+                entry_order.append(label)
+        else:
             display_label = _format_technical_spec_label(cleaned_entry) or cleaned_entry
+            if not display_label.endswith(":"):
+                display_label = f"{display_label}:"
+            
             display_value = _extract_display_technical_spec_value(cleaned_entry, field_key)
             if is_monitor:
                 display_value = _trim_monitor_display_value(field_key, display_value)
-            display_entry = f"{display_label} {display_value}".strip() if display_value else display_label
+            
+            if not display_value:
+                continue
+                
+            display_entry = f"{display_label} {display_value}".strip()
+            if is_monitor and not _should_keep_monitor_display_entry(display_entry, field_key):
+                continue
 
-        if is_monitor and not _should_keep_monitor_display_entry(display_entry, field_key):
-            continue
+            normalized_entry = normalize_for_spec_match(display_entry)
+            if not normalized_entry or normalized_entry in seen_entries:
+                continue
+            seen_entries.add(normalized_entry)
+            seen_fields.add(field_key)
 
-        normalized_entry = normalize_for_spec_match(display_entry)
-        if not normalized_entry or normalized_entry in seen_entries:
-            continue
-        seen_entries.add(normalized_entry)
-        formatted_entries.append(display_entry)
+            if display_label not in grouped_entries:
+                grouped_entries[display_label] = []
+                entry_order.append(display_label)
+            
+            if display_value not in grouped_entries[display_label]:
+                grouped_entries[display_label].append(display_value)
+
+    formatted_entries: list[str] = []
+    for label in entry_order:
+        values = grouped_entries[label]
+        if not values:
+            formatted_entries.append(label)
+        else:
+            # Group multiple values with comma
+            joined_values = ", ".join(values)
+            if label.endswith(":"):
+                formatted_entries.append(f"{label} {joined_values}")
+            else:
+                formatted_entries.append(joined_values)
 
     if normalized_product_type == "video recorder" and "ip_camera_input_channels" not in seen_fields:
         parsed_channel_count = _extract_ip_camera_input_channel_count((technical_spec_text or "").splitlines()[0])
@@ -2924,7 +3339,8 @@ def format_technical_spec_text_for_display(
             if normalized_synthetic_entry and normalized_synthetic_entry not in seen_entries:
                 formatted_entries.append(synthetic_entry)
 
-    return "\n".join(formatted_entries) if formatted_entries else (technical_spec_text or "").strip()
+    formatted_text = "\n".join(formatted_entries) if formatted_entries else (technical_spec_text or "").strip()
+    return TechnicalSpecExtractor._fix_duplicate_leading_chars(formatted_text)
 
 
 def _parse_content_label(chunk: str) -> tuple[str | None, str]:
@@ -3359,6 +3775,19 @@ def _identify_technical_spec_field(entry: str) -> str:
     label = normalize_for_spec_match(raw_label)
     normalized_entry = normalize_for_spec_match(re.sub(r"\s+", " ", entry or "").strip())
     if not label:
+        # Fallback: nhận diện theo từ khóa trong toàn bộ dòng cho các trường quan trọng của Camera/NVR
+        if any(term in normalized_entry for term in (
+            "analytics", "phan tich video", "smd plus", "anpr", "heat map", "stereo analysis", 
+            "phan tich khuon mat", "intrusion", "tripwire", "face detection", "bao ve vanh dai", 
+            "mat do phuong tien", "hang rao ao", "phat hien con nguoi", "phat hien phuong tien",
+            "dam dong", "dem nguoi", "biens o xe", "ai boi camera", "ai boi dau ghi",
+            "phat hien khuon mat", "nhan dien khuon mat"
+        )):
+            return "analytics"
+        if any(term in normalized_entry for term in ("h.265", "h.264", "chuan nen", "compression")):
+            return "video_compression"
+        if any(term in normalized_entry for term in ("ip67", "ip66", "chong nuoc", "protection")):
+            return "protection_rating"
         return ""
     label_core = label.rstrip(":").strip()
     if label_core.startswith(("bo mach chu", "motherboard", "mainboard")):
@@ -3582,13 +4011,8 @@ def _identify_technical_spec_field(entry: str) -> str:
     if (
         "phan tich" in label_core
         or label_core == "smart event"
-        or label_core.startswith("alarm event")
-        or "tripwire" in label_core
-        or "intrusion" in label_core
-        or "motion detection" in label_core
-        or "scene changing" in label_core
-        or "audio detection" in label_core
-        or "smd" in label_core
+        or label_core.startswith(("alarm event", "ho tro ai", "smart", "phat hien khuon mat", "nhan dien khuon mat"))
+        or any(term in label_core for term in ("tripwire", "intrusion", "motion detection", "scene changing", "audio detection", "smd", "bao ve vanh dai", "mat do phuong tien"))
     ):
         return "analytics"
     if "sdk" in label_core or "isapi" in label_core or ("api" in label_core and "giao thuc" not in label_core):
@@ -3616,6 +4040,12 @@ def _identify_technical_spec_field(entry: str) -> str:
         return "display_size"
     if label_core in {"hd type"}:
         return "display_resolution"
+    if "cong ket noi" in label_core and (
+        "man hinh" in label_core
+        or any(term in label_core for term in DISPLAY_CONNECTOR_REAR_TERMS)
+        or any(term in label_core for term in DISPLAY_CONNECTOR_FRONT_TERMS)
+    ):
+        return "display_ports"
     if label_core in {"multiple inputs", "multiple input", "inputs", "input", "ket noi", "kết nối"}:
         return "display_ports"
     if label_core == "ports":

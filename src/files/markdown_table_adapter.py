@@ -28,14 +28,53 @@ class ProcurementMarkdownTableAdapter:
         normalized = re.sub(r"\n{3,}", "\n\n", normalized)
         return normalized.strip()
 
+    @staticmethod
+    def clean_markdown_layout(text: str) -> str:
+        """Merge split markdown tables and fix misplaced <br> tags while keeping table structure."""
+        if not text:
+            return ""
+        
+        # 1. Nối các bảng bị ngắt trang (Merge split tables)
+        # Tìm kiếm dải phân cách trang (---) theo sau là dòng tiêu đề bảng và dòng định dạng (|---|---|)
+        table_divider_pattern = re.compile(
+            r'\n{2,}---\n{2,}\|[^|\n]+\|[^|\n]+\|.*?\n\|(?:[\s:-]+\|)+\n',
+            re.IGNORECASE
+        )
+        cleaned = table_divider_pattern.sub('\n', text)
+        
+        # 2. Sửa lỗi thẻ <br> sai chỗ trong bảng
+        # Nếu theo sau <br> là bullet point (- hoặc + hoặc *) thì giữ nguyên, ngược lại thay bằng khoảng trắng
+        def fix_br(match):
+            next_char = match.group(1)
+            if next_char in ['-', '+', '*']:
+                return '<br>' + next_char
+            else:
+                return ' ' + next_char
+
+        cleaned = re.sub(r'(?i)<br\s*/?>\s*(.)', fix_br, cleaned)
+        
+        # 3. Nối văn bản (Un-wrap text) bị gãy dòng bên ngoài bảng
+        lines = cleaned.split('\n')
+        new_lines = []
+        for line in lines:
+            if new_lines and len(line) > 0 and line[0].islower() and new_lines[-1].strip() and new_lines[-1].strip()[-1] not in ['.', ':', ';', '!', '?']:
+                new_lines[-1] = new_lines[-1] + ' ' + line.strip()
+            else:
+                new_lines.append(line)
+                
+        return '\n'.join(new_lines)
+
     @classmethod
     def adapt(cls, text: str) -> str:
         if not text:
             return ""
 
+        # Tiền xử lý để nối các bảng và dọn dẹp các ký tự ngắt dòng thừa
+        cleaned_text = cls.clean_markdown_layout(text)
+
         output_lines: list[str] = []
         blank_pending = False
-        raw_lines = str(text).replace("\r\n", "\n").replace("\r", "\n").splitlines()
+        raw_lines = str(cleaned_text).replace("\r\n", "\n").replace("\r", "\n").splitlines()
         index = 0
         while index < len(raw_lines):
             stripped = raw_lines[index].strip()

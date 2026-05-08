@@ -142,6 +142,45 @@ def test_upload_requirement_search_builds_hybrid_parser_when_local_and_openroute
     assert getattr(getattr(secondary_parser, "_llm_client"), "_model") == "openai/gpt-oss-120b:free"
 
 
+def test_upload_requirement_search_uses_codex_as_remote_parser_when_enabled(tmp_path: Path) -> None:
+    settings = SimpleNamespace(
+        max_attachment_size_bytes=1024 * 1024,
+        max_attachment_size_mb=1,
+        vector_retrieval_min_score=0.12,
+        vector_retrieval_top_k=5,
+        llm_ollama_enabled=True,
+        ollama_model="qwen2.5:7b",
+        ollama_base_url="http://127.0.0.1:11435",
+        ollama_timeout_seconds=30,
+        ollama_max_tokens=256,
+        ollama_num_ctx=2048,
+        llm_ollama_allowed_fields=("resolution", "screen_size_inch"),
+        llm_codex_enabled=True,
+        codex_command="codex",
+        codex_model="gpt-5.2",
+        codex_cwd=str(tmp_path),
+        codex_sandbox="read-only",
+        codex_timeout_seconds=120,
+        codex_max_existing_blocks_per_call=2,
+        codex_max_failed_existing_block_chunks=1,
+        llm_openrouter_enabled=True,
+        openrouter_api_key="or-key",
+        llm_fallback_min_confidence=0.6,
+    )
+
+    use_case = UploadRequirementSearchUseCase(settings=settings, logger=None)
+
+    parser = use_case._parser
+    primary_parser = getattr(parser, "_llm_parser")
+    secondary_parser = getattr(parser, "_llm_secondary_parser")
+    assert getattr(getattr(primary_parser, "_llm_client"), "_model") == "qwen2.5:7b"
+    secondary_client = getattr(secondary_parser, "_llm_client")
+    assert getattr(secondary_client, "_command") == "codex"
+    assert getattr(secondary_client, "_model") == "gpt-5.2"
+    assert getattr(secondary_client, "_cwd") == tmp_path.resolve()
+    assert getattr(secondary_parser, "_max_existing_blocks_per_call") == 2
+
+
 def test_upload_requirement_search_orchestrates_parse_retrieve_and_match() -> None:
     settings = SimpleNamespace(
         max_attachment_size_bytes=1024 * 1024,
@@ -282,6 +321,46 @@ def test_upload_requirement_search_orchestrates_parse_retrieve_and_match() -> No
     assert device_row["datasheets"][0]["url"] == "https://example.com/pass.pdf"
     assert device_row["datasheets"][0]["match"]["passed"] is True
     assert device_row["datasheets"][1]["match"]["passed"] is False
+
+
+def test_upload_requirement_search_extract_only_skips_retrieval() -> None:
+    settings = SimpleNamespace(
+        max_attachment_size_bytes=1024 * 1024,
+        max_attachment_size_mb=1,
+        vector_retrieval_min_score=0.12,
+        vector_retrieval_top_k=5,
+    )
+
+    def fake_extract_text(*, filename: str, content: bytes) -> str:
+        assert filename == "spec.pdf"
+        return content.decode("utf-8")
+
+    def fail_search_fn(**_kwargs) -> DatasheetRetrievalResult:
+        raise AssertionError("extract_only must not call datasheet retrieval")
+
+    use_case = UploadRequirementSearchUseCase(
+        settings=settings,
+        extract_text_fn=fake_extract_text,
+        search_fn=fail_search_fn,
+    )
+
+    result = use_case.execute(
+        filename="spec.pdf",
+        content=(
+            "YEU CAU KY THUAT\n"
+            "1 Man hinh giam sat 27 inch\n"
+            "- Do phan giai: 3840 x 2160\n"
+        ).encode("utf-8"),
+        requested_product_type="Monitor",
+        extract_only=True,
+    )
+
+    assert result.total_devices == 1
+    assert result.total_items == 0
+    assert result.items == ()
+    assert result.device_rows[0]["device_name"] == "Man hinh giam sat 27 inch"
+    assert result.device_rows[0]["datasheets"] == []
+    assert result.device_rows[0]["extract_only"] is True
 
 
 def test_upload_requirement_search_uses_camera_should_have_to_break_ties() -> None:
@@ -736,8 +815,10 @@ def test_upload_requirement_search_pdf_extractor_enables_optional_pdfplumber(mon
     assert captured["enable_ocr_fallback"] is True
     assert captured["pdf_extraction_strategy"] == "auto"
     assert captured["try_pdfplumber_pdf"] is False
-    assert captured["try_docling_pdf"] is False
-    assert captured["try_opendataloader_pdf"] is True
+    assert captured["try_docling_pdf"] is True
+    assert captured["try_surya_pdf"] is True
+    assert captured["try_pdftotext_layout_pdf"] is True
+    assert captured["try_opendataloader_pdf"] is False
 
 
 def test_upload_requirement_search_pdf_extractor_supports_docling_backend(monkeypatch, tmp_path) -> None:
@@ -2482,6 +2563,139 @@ def test_upload_requirement_search_score_and_pick_keeps_opendataloader_when_it_s
     assert extract_calls == ["opendataloader", "pypdf"]
     assert result.raw_text == opendataloader_text
     assert [row["device_name"] for row in result.device_rows] == ["Máy in đen trắng", "Màn hình"]
+
+
+def test_upload_requirement_search_score_and_pick_penalizes_service_like_installation_blocks() -> None:
+    settings = SimpleNamespace(
+        max_attachment_size_bytes=1024 * 1024,
+        max_attachment_size_mb=1,
+        vector_retrieval_min_score=0.12,
+        vector_retrieval_top_k=5,
+    )
+    extract_calls: list[str | None] = []
+    opendataloader_text = "\n".join(
+        [
+            "1 Case máy tính đồng bộ",
+            "2 Chuột, bàn phím",
+            "3 Màn hình Tivi",
+            "4 Lắp đặt cài đặt bộ máy tính",
+            "5 Kéo rải, lắp đặt dây HDMI",
+        ]
+    )
+    pypdf_text = "\n".join(
+        [
+            "1 Case máy tính đồng bộ",
+            "2 Chuột, bàn phím",
+            "3 Màn hình Tivi",
+        ]
+    )
+
+    class _CallbackOwner:
+        def extract_text(self, *, filename: str, content: bytes, pdf_backend: str | None = None) -> str:
+            extract_calls.append(pdf_backend)
+            if pdf_backend == "opendataloader":
+                return opendataloader_text
+            if pdf_backend == "pypdf":
+                return pypdf_text
+            raise AssertionError(f"unexpected backend: {pdf_backend}")
+
+    class _FakeParser:
+        def parse_text(self, **kwargs):
+            raw_text = kwargs["raw_text"]
+            if raw_text == opendataloader_text:
+                return _parse_result(
+                    request_id=kwargs["request_id"],
+                    raw_text=raw_text,
+                    technical_spec_text=raw_text,
+                    display_technical_spec_text=raw_text,
+                    product_type="Computer, Monitor",
+                    blocks=(
+                        _parsed_block(
+                            index=1,
+                            label="Case máy tính đồng bộ",
+                            product_type="Computer",
+                            technical_spec_text="CPU: Intel Core i5",
+                        ),
+                        _parsed_block(
+                            index=2,
+                            label="Chuột, bàn phím",
+                            product_type="Hardware equipment",
+                            technical_spec_text="Chuột quang + bàn phím USB",
+                        ),
+                        _parsed_block(
+                            index=3,
+                            label="Màn hình Tivi",
+                            product_type="Monitor",
+                            technical_spec_text="Kích thước: 55 inch",
+                        ),
+                        _parsed_block(
+                            index=4,
+                            label="Lắp đặt cài đặt bộ máy tính",
+                            product_type="Computer",
+                            technical_spec_text="Thi công và cài đặt",
+                        ),
+                        _parsed_block(
+                            index=5,
+                            label="Kéo rải, lắp đặt dây HDMI",
+                            product_type="Hardware equipment",
+                            technical_spec_text="Thi công kéo rải",
+                        ),
+                    ),
+                    confidence=0.92,
+                )
+            if raw_text == pypdf_text:
+                return _parse_result(
+                    request_id=kwargs["request_id"],
+                    raw_text=raw_text,
+                    technical_spec_text=raw_text,
+                    display_technical_spec_text=raw_text,
+                    product_type="Computer, Monitor",
+                    blocks=(
+                        _parsed_block(
+                            index=1,
+                            label="Case máy tính đồng bộ",
+                            product_type="Computer",
+                            technical_spec_text="CPU: Intel Core i5",
+                        ),
+                        _parsed_block(
+                            index=2,
+                            label="Chuột, bàn phím",
+                            product_type="Hardware equipment",
+                            technical_spec_text="Chuột quang + bàn phím USB",
+                        ),
+                        _parsed_block(
+                            index=3,
+                            label="Màn hình Tivi",
+                            product_type="Monitor",
+                            technical_spec_text="Kích thước: 55 inch",
+                        ),
+                    ),
+                    confidence=0.78,
+                )
+            raise AssertionError(f"unexpected raw_text: {raw_text}")
+
+    use_case = UploadRequirementSearchUseCase(
+        settings=settings,
+        logger=None,
+        parser=_FakeParser(),
+        matcher=None,
+        extract_text_fn=_CallbackOwner().extract_text,
+        search_fn=_empty_retrieval_result,
+    )
+
+    result = use_case.execute(
+        filename="spec.pdf",
+        content=b"%PDF-1.7 fake",
+        pdf_backend="opendataloader",
+    )
+
+    assert extract_calls == ["opendataloader", "pypdf"]
+    assert result.raw_text == pypdf_text
+    assert [row["device_name"] for row in result.device_rows] == [
+        "Case máy tính đồng bộ",
+        "Chuột, bàn phím",
+        "Màn hình Tivi",
+    ]
 
 
 def test_upload_requirement_search_updates_bound_extract_metadata_to_selected_backend() -> None:

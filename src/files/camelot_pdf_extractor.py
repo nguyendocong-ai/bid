@@ -54,14 +54,36 @@ class CamelotPdfExtractor:
     def extract_document(self, file_path: Path) -> StructuredDocument:
         try:
             import camelot
+            from pypdf import PdfReader
         except ImportError as exc:  # pragma: no cover - optional dependency at runtime
-            raise RuntimeError("camelot-py is not installed; run: pip install camelot-py[cv]") from exc
+            raise RuntimeError("Required dependencies (camelot-py, pypdf) are not installed") from exc
 
-        tables = self._read_tables(camelot, file_path)
-        plain_rows = self._extract_plain_paragraph_rows(file_path)
-        table_rows, detected_archetypes = self._tables_to_structured_rows(tables)
+        reader = PdfReader(str(file_path))
+        page_count = len(reader.pages)
+        
+        all_rows: list[StructuredRow] = []
+        detected_archetypes: set[str] = set()
+        
+        # Persistent state for table parsing across pages
+        parsing_state = {
+            "current_item": None,
+            "next_order": 1,
+            "last_spec_col_map": None,
+            "last_spec_col_count": None,
+        }
 
-        all_rows = plain_rows + table_rows
+        for page_idx in range(1, page_count + 1):
+            # 1. Extract paragraphs for this page
+            page_paragraphs = self._extract_page_paragraphs(reader, page_idx)
+            all_rows.extend(page_paragraphs)
+            
+            # 2. Extract tables for this page
+            tables = self._read_page_tables(camelot, file_path, page_idx)
+            page_table_rows, page_archetypes = self._tables_to_structured_rows(tables, parsing_state)
+            
+            all_rows.extend(page_table_rows)
+            detected_archetypes.update(page_archetypes)
+
         archetype = "plain_text"
         if "technical_spec_table" in detected_archetypes:
             archetype = "technical_spec_table"
@@ -85,7 +107,7 @@ class CamelotPdfExtractor:
                     "event": "camelot_pdf_extraction_finished",
                     "file_path": str(file_path),
                     "text_length": len(exported),
-                    "table_count": len(tables),
+                    "page_count": page_count,
                     "flavor_used": self._flavor,
                     "structured_archetype": archetype,
                     "structured_row_count": len(all_rows),
@@ -97,24 +119,25 @@ class CamelotPdfExtractor:
     # Camelot I/O
     # ------------------------------------------------------------------
 
-    def _read_tables(self, camelot, file_path: Path) -> list:
+    def _read_page_tables(self, camelot, file_path: Path, page_idx: int) -> list:
+        pages_str = str(page_idx)
         if self._flavor == "lattice":
-            return self._read_with_flavor(camelot, file_path, "lattice")
+            return self._read_with_flavor(camelot, file_path, "lattice", pages_str)
         if self._flavor == "stream":
-            return self._read_with_flavor(camelot, file_path, "stream")
+            return self._read_with_flavor(camelot, file_path, "stream", pages_str)
 
-        lattice_tables = self._read_with_flavor(camelot, file_path, "lattice")
+        lattice_tables = self._read_with_flavor(camelot, file_path, "lattice", pages_str)
         good_lattice = [t for t in lattice_tables if t.accuracy >= self._min_accuracy]
         if good_lattice:
             return good_lattice
 
-        stream_tables = self._read_with_flavor(camelot, file_path, "stream")
+        stream_tables = self._read_with_flavor(camelot, file_path, "stream", pages_str)
         good_stream = [t for t in stream_tables if t.accuracy >= self._min_accuracy]
         return good_stream or lattice_tables or stream_tables
 
-    def _read_with_flavor(self, camelot, file_path: Path, flavor: str) -> list:
+    def _read_with_flavor(self, camelot, file_path: Path, flavor: str, pages: str = "all") -> list:
         try:
-            return list(camelot.read_pdf(str(file_path), flavor=flavor, pages="all"))
+            return list(camelot.read_pdf(str(file_path), flavor=flavor, pages=pages))
         except Exception as exc:
             if hasattr(self._logger, "warning"):
                 self._logger.warning(
@@ -123,6 +146,7 @@ class CamelotPdfExtractor:
                         "event": "camelot_read_failed",
                         "file_path": str(file_path),
                         "flavor": flavor,
+                        "pages": pages,
                         "error": str(exc),
                     },
                 )
@@ -133,7 +157,7 @@ class CamelotPdfExtractor:
     # ------------------------------------------------------------------
 
     def _tables_to_structured_rows(
-        self, tables: list
+        self, tables: list, state: dict
     ) -> tuple[list[StructuredRow], set[str]]:
         all_rows: list[StructuredRow] = []
         archetypes: set[str] = set()
@@ -146,7 +170,16 @@ class CamelotPdfExtractor:
                 continue
 
             str_rows = [[str(cell or "").strip() for cell in row] for row in raw_rows]
+            col_count = len(str_rows[0])
+            
             table_kind, col_map = self._detect_table_kind(str_rows)
+            
+            # Nếu không tìm thấy header nhưng cấu trúc cột khớp với bảng spec trước đó, dùng lại col_map
+            if table_kind is None and state.get("last_spec_col_map") and col_count == state.get("last_spec_col_count"):
+                table_kind = "technical_spec"
+                col_map = state["last_spec_col_map"].copy()
+                col_map["header_idx"] = -1 # Không có header, bắt đầu từ dòng đầu
+
             if table_kind is None or col_map is None:
                 # Bảng không có header nhận biết được — render dạng paragraph
                 for row in str_rows:
@@ -156,10 +189,12 @@ class CamelotPdfExtractor:
                 continue
 
             if table_kind == "technical_spec":
-                rows = self._parse_spec_table(str_rows, col_map)
+                state["last_spec_col_map"] = col_map
+                state["last_spec_col_count"] = col_count
+                rows = self._parse_spec_table(str_rows, col_map, state)
                 archetypes.add("technical_spec_table")
             else:
-                rows = self._parse_boq_table(str_rows, col_map)
+                rows = self._parse_boq_table(str_rows, col_map, state)
                 archetypes.add("boq_table")
             all_rows.extend(rows)
 
@@ -210,7 +245,7 @@ class CamelotPdfExtractor:
         }
 
     def _parse_spec_table(
-        self, rows: list[list[str]], col_map: dict[str, int]
+        self, rows: list[list[str]], col_map: dict[str, int], state: dict
     ) -> list[StructuredRow]:
         tt_col = col_map["tt"]
         label_col = col_map["label"]
@@ -218,8 +253,8 @@ class CamelotPdfExtractor:
         header_idx = col_map["header_idx"]
 
         items: list[StructuredRow] = []
-        current: dict | None = None
-        next_order = 1
+        current = state.get("current_item")
+        next_order = state.get("next_order", 1)
 
         for raw_row in rows[header_idx + 1:]:
             values = [str(c or "").strip() for c in raw_row]
@@ -247,19 +282,19 @@ class CamelotPdfExtractor:
                     self._extract_spec_lines(values, spec_col, tt_col, label_col)
                 )
 
-        if current is not None:
-            items.append(self._build_spec_row(current, next_order))
+        state["current_item"] = current
+        state["next_order"] = next_order
         return items
 
     def _parse_boq_table(
-        self, rows: list[list[str]], col_map: dict[str, int]
+        self, rows: list[list[str]], col_map: dict[str, int], state: dict
     ) -> list[StructuredRow]:
         tt_col = col_map["tt"]
         label_col = col_map["label"]
         header_idx = col_map["header_idx"]
 
         items: list[StructuredRow] = []
-        next_order = 1
+        next_order = state.get("next_order", 1)
 
         for raw_row in rows[header_idx + 1:]:
             values = [str(c or "").strip() for c in raw_row]
@@ -279,6 +314,8 @@ class CamelotPdfExtractor:
                 )
             )
             next_order += 1
+            
+        state["next_order"] = next_order
         return items
 
     def _extract_spec_lines(
@@ -315,17 +352,18 @@ class CamelotPdfExtractor:
     # ------------------------------------------------------------------
 
     @staticmethod
-    def _extract_plain_paragraph_rows(file_path: Path) -> list[StructuredRow]:
-        """Dùng pypdf lấy đoạn văn ngắn (tiêu đề, context) ngoài bảng."""
+    def _extract_page_paragraphs(reader, page_idx: int) -> list[StructuredRow]:
+        """Lấy các đoạn văn từ một trang cụ thể."""
         try:
-            from pypdf import PdfReader
-            reader = PdfReader(str(file_path))
+            if page_idx < 1 or page_idx > len(reader.pages):
+                return []
+            page = reader.pages[page_idx - 1]
             rows: list[StructuredRow] = []
-            for page in reader.pages:
-                for line in (page.extract_text() or "").splitlines():
-                    stripped = re.sub(r"\s+", " ", line).strip()
-                    if stripped and len(stripped) <= 200:
-                        rows.append(StructuredRow(row_type="paragraph", text=stripped))
+            for line in (page.extract_text() or "").splitlines():
+                stripped = re.sub(r"\s+", " ", line).strip()
+                # Tăng giới hạn lên 400 để tránh bỏ lỡ các thông số kỹ thuật dài không nằm trong bảng
+                if stripped and len(stripped) <= 400:
+                    rows.append(StructuredRow(row_type="paragraph", text=stripped))
             return rows
         except Exception:
             return []

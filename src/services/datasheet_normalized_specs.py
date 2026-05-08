@@ -11,7 +11,7 @@ from src.services.datasheet_relevance import normalize_for_spec_match
 
 # Version của schema chuẩn hóa để hash và dữ liệu lưu DB có thể đổi theo từng lần
 # nâng cấp bộ quy tắc.
-NORMALIZED_SPECS_VERSION = 11
+NORMALIZED_SPECS_VERSION = 12
 _CPU_FREQUENCY_ONLY_PATTERN = re.compile(r"^\d+(?:[.,]\d+)?\s*(?:ghz|mhz)\b", re.IGNORECASE)
 _CPU_MODEL_TOKEN_PATTERN = re.compile(
     r"\b(?:i[3579]-\d{4,5}[a-z]{0,2}|[a-z]+-\d{4,5}[a-z]{0,2}|[1-9]\d{3,4}[a-z]{0,2})\b",
@@ -745,6 +745,49 @@ NETWORK_SWITCH_NORMALIZED_SPEC_FIELDS: tuple[NormalizedSpecFieldDefinition, ...]
         comparator="numeric_min",
         aliases=("ethernet ports quantity", "basic switching rj-45 ethernet ports quantity", "ports"),
         description="Primary Ethernet port count.",
+    ),
+    NormalizedSpecFieldDefinition(
+        field_name="poe_support",
+        display_label="PoE",
+        value_kind="boolean",
+        comparator="exact",
+        aliases=("poe", "power over ethernet", "802.3af", "802.3at", "802.3bt"),
+        description="Whether the switch supports Power over Ethernet.",
+    ),
+    NormalizedSpecFieldDefinition(
+        field_name="poe_standard",
+        display_label="PoE Standard",
+        value_kind="text",
+        comparator="contains",
+        aliases=("poe standard", "networking standards", "802.3af", "802.3at", "802.3bt"),
+        description="PoE standards such as IEEE 802.3af or IEEE 802.3at.",
+    ),
+    NormalizedSpecFieldDefinition(
+        field_name="uplink_port_count",
+        display_label="Uplink Ports",
+        value_kind="number",
+        canonical_unit="ports",
+        comparator="numeric_min",
+        aliases=("uplink ports", "uplink ports quantity", "sfp ports", "combo ports"),
+        description="Dedicated uplink or expansion port count.",
+    ),
+    NormalizedSpecFieldDefinition(
+        field_name="uplink_speed_mbps",
+        display_label="Uplink Speed",
+        value_kind="number",
+        canonical_unit="Mbit/s",
+        comparator="numeric_min",
+        aliases=("uplink speed", "uplink rate", "sfp speed", "1000base-x", "10g uplink"),
+        description="Uplink interface speed normalized to Mbit/s.",
+    ),
+    NormalizedSpecFieldDefinition(
+        field_name="poe_power_budget_w",
+        display_label="PoE Power Budget",
+        value_kind="number",
+        canonical_unit="W",
+        comparator="numeric_min",
+        aliases=("poe power budget", "power budget", "poe budget", "power"),
+        description="Total PoE power budget in watts.",
     ),
     NormalizedSpecFieldDefinition(
         field_name="switching_capacity_mbps",
@@ -1891,6 +1934,45 @@ def _extract_network_switch_normalized_specs(structured_specs: list[dict[str, st
             if parsed:
                 add("switching_capacity_mbps", value, parsed, unit="Mbit/s", source_label=label, priority=100)
 
+        if (
+            normalized_label in {"poe", "poe_standard", "power_over_ethernet", "networking_standards"}
+            or "poe" in normalized_label_text
+            or "power over ethernet" in normalized_label_text
+            or any(token in normalized_value for token in ("poe", "802 3af", "802 3at", "802 3bt"))
+        ):
+            parsed = _parse_camera_boolean(value, truthy_tokens=("poe", "802.3af", "802.3at", "802.3bt", "true", "yes"))
+            if parsed:
+                add("poe_support", value, parsed, source_label=label, priority=100 if parsed == "true" else 70)
+            if poe_standard := _parse_poe_standard(value):
+                add("poe_standard", value, poe_standard, source_label=label, priority=100)
+
+        if (
+            normalized_label in {"uplink_ports", "uplink_ports_quantity", "uplink_port_count"}
+            or "uplink port" in normalized_label_text
+            or "combo port" in normalized_label_text
+        ):
+            parsed = _parse_switch_port_count(value)
+            if parsed:
+                add("uplink_port_count", value, parsed, unit="ports", source_label=label, priority=100)
+
+        if (
+            normalized_label in {"uplink_speed", "uplink_rate", "sfp_speed", "uplink_port_speed"}
+            or "uplink speed" in normalized_label_text
+            or "sfp speed" in normalized_label_text
+        ):
+            parsed = _parse_network_rate_mbps(value)
+            if parsed:
+                add("uplink_speed_mbps", value, parsed, unit="Mbit/s", source_label=label, priority=100)
+
+        if (
+            normalized_label in {"poe_power_budget", "power_budget", "poe_budget"}
+            or "power budget" in normalized_label_text
+            or "poe budget" in normalized_label_text
+        ):
+            parsed = _parse_power_watts(value)
+            if parsed:
+                add("poe_power_budget_w", value, parsed, unit="W", source_label=label, priority=100)
+
         if normalized_label in {"mac_address_table", "mac_addresses_per_system"} or "mac address table" in normalized_label_text:
             parsed = _parse_plain_integer(value)
             if parsed:
@@ -2418,6 +2500,37 @@ def _parse_raid_support(value: str) -> str:
 def _parse_form_factor(value: str) -> str:
     compact = re.sub(r"\s+", " ", value or "").strip()
     return compact
+
+
+def _parse_poe_standard(value: str) -> str:
+    compact = str(value or "")
+    if not compact:
+        return ""
+    normalized = normalize_for_spec_match(compact)
+    standards: list[str] = []
+    for suffix in re.findall(r"\b802[.\s]*3\s*(af|at|bt)\b", normalized, flags=re.IGNORECASE):
+        standard = f"IEEE 802.3{suffix.lower()}"
+        if standard not in standards:
+            standards.append(standard)
+    for first, second in re.findall(r"\b802\s*[.]?\s*3\s*(af|at|bt)\s*/\s*(af|at|bt)\b", compact, flags=re.IGNORECASE):
+        for suffix in (first, second):
+            standard = f"IEEE 802.3{suffix.lower()}"
+            if standard not in standards:
+                standards.append(standard)
+    return ", ".join(standards)
+
+
+def _parse_network_rate_mbps(value: str) -> str:
+    parsed = _parse_data_rate_mbps(value)
+    if parsed:
+        return parsed
+    base_match = re.search(r"\b(\d{3,5})\s*base\s*[- ]?[a-z0-9]*\b", value or "", re.IGNORECASE)
+    if base_match:
+        return _normalize_decimal(base_match.group(1))
+    ten_g_match = re.search(r"\b10\s*g(?:be|bps|bit/s)?\b", value or "", re.IGNORECASE)
+    if ten_g_match:
+        return "10240"
+    return ""
 
 
 def _parse_power_watts(value: str) -> str:

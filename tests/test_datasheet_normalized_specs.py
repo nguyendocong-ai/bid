@@ -604,6 +604,25 @@ def test_extract_normalized_datasheet_specs_network_switch_prefers_leading_port_
     assert payload["port_count"].normalized_value == "24"
 
 
+def test_extract_normalized_datasheet_specs_network_switch_maps_poe_uplink_and_power_budget() -> None:
+    entries = extract_normalized_datasheet_specs(
+        product_type="Network switch",
+        structured_specs=[
+            {"label": "PoE standard", "value": "IEEE 802.3af/802.3at", "normalized_label": "poe_standard"},
+            {"label": "Uplink ports", "value": "2 cổng", "normalized_label": "uplink_ports"},
+            {"label": "Uplink speed", "value": "1000Base-X", "normalized_label": "uplink_speed"},
+            {"label": "PoE power budget", "value": "420W", "normalized_label": "poe_power_budget"},
+        ],
+    )
+
+    payload = {entry.field_name: entry for entry in entries}
+    assert payload["poe_support"].normalized_value == "true"
+    assert payload["poe_standard"].normalized_value == "IEEE 802.3af, IEEE 802.3at"
+    assert payload["uplink_port_count"].normalized_value == "2"
+    assert payload["uplink_speed_mbps"].normalized_value == "1000"
+    assert payload["poe_power_budget_w"].normalized_value == "420"
+
+
 def test_extract_normalized_structured_specs_matches_datasheet_wrapper() -> None:
     structured_specs = [
         {"label": "Display diagonal", "value": '68.6 cm (27")', "normalized_label": "display_diagonal"},

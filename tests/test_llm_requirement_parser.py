@@ -627,6 +627,54 @@ def test_technical_requirement_parser_keeps_rule_result_when_llm_enrichment_has_
     assert block.schema.missing_info == ("Could not extract structured technical constraints",)
 
 
+def test_technical_requirement_parser_marks_codex_enriched_blocks() -> None:
+    llm_parser, client = _build_llm_parser(
+        {
+            "technical_spec_text": "1 Man hinh 27 inch\n- Do phan giai: 3840 x 2160\n- He dieu hanh: webOS 25",
+            "product_type": "Monitor",
+            "confidence": 0.97,
+            "blocks": [
+                {
+                    "index": 1,
+                    "label": "Man hinh 27 inch",
+                    "product_type": "Monitor",
+                    "technical_spec_text": "1 Man hinh 27 inch\n- Do phan giai: 3840 x 2160\n- He dieu hanh: webOS 25",
+                    "confidence": 0.97,
+                    "must_have": [
+                        {"field": "screen_size_inch", "op": "eq", "value": 27, "unit": "inch"},
+                        {"field": "resolution", "op": "eq", "value": "3840 x 2160"},
+                        {"field": "operating_system", "op": "eq", "value": "webOS 25"},
+                    ],
+                }
+            ],
+        }
+    )
+    client.provider_name = "codex"
+    client._model = "gpt-5.2"
+    parser = TechnicalRequirementParser(
+        llm_parser=llm_parser,
+        llm_fallback_min_confidence=1.0,
+    )
+
+    result = parser.parse_text(
+        request_id="req-llm-codex-provider",
+        raw_text="""
+        1 Man hinh 27 inch
+        - Do phan giai: 3840 x 2160
+        - He dieu hanh: webOS 25
+        """,
+        requested_product_type="Monitor",
+    )
+
+    metadata = result.blocks[0].schema.metadata
+    assert metadata["parser_backend"] == "rule+llm"
+    assert metadata["llm_enrichment_applied"] is True
+    assert metadata["llm_provider"] == "codex"
+    assert metadata["llm_model"] == "gpt-5.2"
+    assert metadata["llm_parse_metadata"]["llm_provider"] == "codex"
+    assert metadata["llm_response_metadata"]["llm_provider"] == "codex"
+
+
 def test_technical_requirement_parser_local_safe_mode_only_targets_blocks_with_missing_info() -> None:
     llm_parser, client = _build_llm_parser(
         {

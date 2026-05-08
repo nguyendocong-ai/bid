@@ -92,6 +92,7 @@ class Settings:
     download_dir: Path
     download_proxy_base_url: str | None
     keep_downloaded_files: bool
+    tbmt_auto_document_extraction_enabled: bool
     headless: bool
     timeout_ms: int
     max_attachment_size_mb: int
@@ -157,13 +158,23 @@ class Settings:
     xnk_spec_enrichment_enabled: bool
     xnk_spec_hints_file: str
     xnk_spec_enrichment_min_chars: int
+    gemini_api_key: str | None
+    gemini_model: str
     llm_openrouter_enabled: bool
+    llm_codex_enabled: bool
+    llm_gemini_cli_enabled: bool
+    gemini_cli_command: str
+    gemini_cli_model: str | None
     llm_ollama_enabled: bool
     datasheet_ollama_enabled: bool
     datasheet_ollama_min_confidence: float
     datasheet_structured_specs_ollama_enabled: bool
     datasheet_structured_specs_ollama_min_rule_entries: int
     llm_fallback_min_confidence: float
+    codex_cli_enabled: bool
+    codex_prompt_script_path: str
+    codex_model_override: str | None
+    codex_min_rule_entries: int
     ollama_model: str | None
     ollama_base_url: str
     ollama_timeout_seconds: float
@@ -180,6 +191,13 @@ class Settings:
     openrouter_max_existing_blocks_per_call: int
     openrouter_max_failed_existing_block_chunks: int | None
     openrouter_enable_response_healing: bool
+    codex_command: str
+    codex_model: str | None
+    codex_cwd: str | None
+    codex_sandbox: str
+    codex_timeout_seconds: float
+    codex_max_existing_blocks_per_call: int
+    codex_max_failed_existing_block_chunks: int | None
     api_host: str
     api_port: int
     api_default_page_size: int
@@ -194,6 +212,13 @@ class Settings:
         _load_dotenv_file()
         max_results = _as_int(os.getenv("TBMT_MAX_RESULTS"), 200)
         web_search_enabled = _as_bool(os.getenv("TBMT_WEB_SEARCH_ENABLED"), True)
+        # Debug active providers
+        print(f"--- [DEBUG] ACTIVE LLM PROVIDERS ---")
+        print(f"Gemini API: {'ACTIVE' if os.getenv('TBMT_LLM_GEMINI_API_KEY') else 'DISABLED'}")
+        print(f"OpenRouter: {'ACTIVE' if os.getenv('TBMT_OPENROUTER_API_KEY') else 'DISABLED'}")
+        print(f"Gemini CLI: {'ACTIVE' if os.getenv('TBMT_LLM_GEMINI_CLI_ENABLED') == 'true' else 'DISABLED'}")
+        print(f"--- [DEBUG] END ---\n")
+
         return cls(
             # Crawl / runtime chung
             base_url=os.getenv("TBMT_BASE_URL", "https://muasamcong.mpi.gov.vn"),
@@ -202,6 +227,10 @@ class Settings:
             download_dir=Path(os.getenv("TBMT_DOWNLOAD_DIR", "./tmp/downloads")),
             download_proxy_base_url=(os.getenv("TBMT_DOWNLOAD_PROXY_BASE_URL") or "").strip() or None,
             keep_downloaded_files=_as_bool(os.getenv("TBMT_KEEP_DOWNLOADED_FILES"), False),
+            tbmt_auto_document_extraction_enabled=_as_bool(
+                os.getenv("TBMT_AUTO_DOCUMENT_EXTRACTION_ENABLED"),
+                True,
+            ),
             headless=_as_bool(os.getenv("TBMT_HEADLESS"), True),
             timeout_ms=_as_int(os.getenv("TBMT_TIMEOUT_MS"), 30000),
             max_attachment_size_mb=_as_int(os.getenv("TBMT_MAX_ATTACHMENT_SIZE_MB"), 30),
@@ -345,11 +374,16 @@ class Settings:
             or "./tmp/xnk_spec_hints.json",
             xnk_spec_enrichment_min_chars=_as_int(os.getenv("TBMT_XNK_SPEC_ENRICHMENT_MIN_CHARS"), 220),
 
+            # Google Gemini API
+            gemini_api_key=os.getenv("TBMT_LLM_GEMINI_API_KEY"),
+            gemini_model=os.getenv("TBMT_LLM_GEMINI_MODEL", "gemini-1.5-flash"),
+
             # Optional LLM parser via OpenRouter
             llm_openrouter_enabled=_as_bool(
                 os.getenv("TBMT_LLM_OPENROUTER_ENABLED"),
                 bool((os.getenv("TBMT_OPENROUTER_API_KEY") or "").strip()),
             ),
+            llm_codex_enabled=_as_bool(os.getenv("TBMT_LLM_CODEX_ENABLED"), False),
             llm_ollama_enabled=_as_bool(
                 os.getenv("TBMT_LLM_OLLAMA_ENABLED"),
                 bool((os.getenv("TBMT_OLLAMA_MODEL") or "").strip()),
@@ -358,6 +392,9 @@ class Settings:
                 os.getenv("TBMT_DATASHEET_OLLAMA_ENABLED"),
                 False,
             ),
+            llm_gemini_cli_enabled=_as_bool(os.getenv("TBMT_LLM_GEMINI_CLI_ENABLED"), False),
+            gemini_cli_command=(os.getenv("TBMT_GEMINI_CLI_COMMAND") or "gemini").strip(),
+            gemini_cli_model=(os.getenv("TBMT_GEMINI_CLI_MODEL") or "").strip() or None,
             datasheet_ollama_min_confidence=_as_float(os.getenv("TBMT_DATASHEET_OLLAMA_MIN_CONFIDENCE"), 0.8),
             datasheet_structured_specs_ollama_enabled=_as_bool(
                 os.getenv("TBMT_DATASHEET_STRUCTURED_SPECS_OLLAMA_ENABLED"),
@@ -368,12 +405,16 @@ class Settings:
                 _as_int(os.getenv("TBMT_DATASHEET_STRUCTURED_SPECS_OLLAMA_MIN_RULE_ENTRIES"), 3),
             ),
             llm_fallback_min_confidence=_as_float(os.getenv("TBMT_LLM_FALLBACK_MIN_CONFIDENCE"), 0.6),
+            codex_cli_enabled=_as_bool(os.getenv("TBMT_CODEX_CLI_ENABLED"), False),
+            codex_prompt_script_path=(os.getenv("TBMT_CODEX_PROMPT_SCRIPT_PATH") or "./codex-docker/codex_prompt.py").strip(),
+            codex_model_override=(os.getenv("TBMT_CODEX_MODEL_OVERRIDE") or "").strip() or None,
+            codex_min_rule_entries=_as_int(os.getenv("TBMT_CODEX_MIN_RULE_ENTRIES"), 3),
             ollama_model=(os.getenv("TBMT_OLLAMA_MODEL") or "").strip() or None,
             ollama_base_url=(os.getenv("TBMT_OLLAMA_BASE_URL") or "http://127.0.0.1:11434").strip()
             or "http://127.0.0.1:11434",
             ollama_timeout_seconds=_as_float(os.getenv("TBMT_OLLAMA_TIMEOUT_SECONDS"), 45.0),
-            ollama_max_tokens=max(1, _as_int(os.getenv("TBMT_OLLAMA_MAX_TOKENS"), 512)),
-            ollama_num_ctx=max(1, _as_int(os.getenv("TBMT_OLLAMA_NUM_CTX"), 4096)),
+            ollama_max_tokens=max(1, _as_int(os.getenv("TBMT_OLLAMA_MAX_TOKENS"), 4096)),
+            ollama_num_ctx=max(1, _as_int(os.getenv("TBMT_OLLAMA_NUM_CTX"), 16384)),
             llm_ollama_allowed_fields=_as_csv_tuple(
                 os.getenv("TBMT_LLM_OLLAMA_ALLOWED_FIELDS"),
                 (
@@ -412,6 +453,19 @@ class Settings:
             openrouter_enable_response_healing=_as_bool(
                 os.getenv("TBMT_OPENROUTER_ENABLE_RESPONSE_HEALING"),
                 True,
+            ),
+            codex_command=(os.getenv("TBMT_CODEX_COMMAND") or "codex").strip() or "codex",
+            codex_model=(os.getenv("TBMT_CODEX_MODEL") or "").strip() or None,
+            codex_cwd=(os.getenv("TBMT_CODEX_CWD") or "").strip() or None,
+            codex_sandbox=(os.getenv("TBMT_CODEX_SANDBOX") or "read-only").strip() or "read-only",
+            codex_timeout_seconds=_as_float(os.getenv("TBMT_CODEX_TIMEOUT_SECONDS"), 180.0),
+            codex_max_existing_blocks_per_call=max(
+                1,
+                _as_int(os.getenv("TBMT_CODEX_MAX_EXISTING_BLOCKS_PER_CALL"), 6),
+            ),
+            codex_max_failed_existing_block_chunks=_as_optional_positive_int(
+                os.getenv("TBMT_CODEX_MAX_FAILED_EXISTING_BLOCK_CHUNKS"),
+                1,
             ),
 
             # Web API / UI

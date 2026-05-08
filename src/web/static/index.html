@@ -245,7 +245,7 @@
       }
       form.upload-search {
         display: grid;
-        grid-template-columns: minmax(220px, 2fr) repeat(4, minmax(120px, 1fr)) auto;
+        grid-template-columns: minmax(220px, 2fr) repeat(5, minmax(120px, 1fr)) auto;
         gap: 10px;
         align-items: end;
         margin-top: 14px;
@@ -285,6 +285,26 @@
         opacity: 0.64;
         cursor: not-allowed;
         transform: none;
+      }
+      .check-field {
+        min-height: 39px;
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        padding: 8px 10px;
+        background: var(--field-bg);
+        color: var(--field-ink);
+        cursor: pointer;
+      }
+      .check-field input {
+        width: 16px;
+        height: 16px;
+        flex: 0 0 auto;
+      }
+      .check-field span {
+        white-space: nowrap;
       }
       button.primary {
         background: var(--accent);
@@ -456,6 +476,20 @@
         text-transform: uppercase;
         letter-spacing: 0.03em;
       }
+      .device-llm-badge {
+        display: inline-flex;
+        align-items: center;
+        width: fit-content;
+        max-width: 100%;
+        margin-bottom: 6px;
+        border: 1px solid var(--table-line);
+        border-radius: 6px;
+        padding: 3px 6px;
+        color: var(--badge);
+        font-size: 0.78rem;
+        line-height: 1.25;
+        overflow-wrap: anywhere;
+      }
       .datasheet-list {
         display: flex;
         flex-direction: column;
@@ -603,7 +637,7 @@
       <section class="panel">
         <h2 class="section-title">Truy xuất từ tệp kỹ thuật tải lên</h2>
         <p class="section-note">
-          Tải lên `PDF`, `DOC`, `DOCX`, `XLS`, `XLSX` hoặc `ZIP` để trích xuất yêu cầu kỹ thuật và tìm tài liệu kỹ thuật phù hợp.
+          Tải lên `PDF`, `DOC`, `DOCX`, `XLS`, `XLSX` hoặc `ZIP` để debug phần trích xuất yêu cầu kỹ thuật từ file.
         </p>
 
         <form id="uploadSearchForm" class="upload-search">
@@ -611,15 +645,20 @@
           <input id="upload_product_type" placeholder="loại sản phẩm (tùy chọn)" />
           <input id="upload_supplier" placeholder="nhà cung cấp (tùy chọn)" />
           <select id="upload_pdf_backend">
+            <option value="pdftotext_layout">PDF backend: pdftotext layout</option>
             <option value="pdfplumber">PDF backend: pdfplumber</option>
             <option value="pypdf">PDF backend: pypdf</option>
             <option value="procurement">PDF backend: Procurement table</option>
             <option value="camelot">PDF backend: Camelot</option>
             <option value="docling">PDF backend: Docling</option>
-            <option value="opendataloader" selected>PDF backend: OpenDataLoader</option>
+            <option value="opendataloader">PDF backend: OpenDataLoader</option>
             <option value="surya">PDF backend: Surya</option>
-            <option value="hybrid">PDF backend: Hybrid (Docling - Surya - pypdf)</option>
+            <option value="hybrid" selected>PDF backend: Hybrid (Docling - Surya - pypdf)</option>
           </select>
+          <label class="check-field" title="Bỏ qua retrieval/matching datasheet để debug phần trích xuất từ file">
+            <input id="upload_extract_only" type="checkbox" checked />
+            <span>Chỉ trích xuất spec</span>
+          </label>
           <select id="upload_top_k">
             <option value="3">top_k = 3</option>
             <option value="5" selected>top_k = 5</option>
@@ -724,6 +763,7 @@
       const uploadProductTypeInput = document.getElementById("upload_product_type");
       const uploadSupplierInput = document.getElementById("upload_supplier");
       const uploadPdfBackendInput = document.getElementById("upload_pdf_backend");
+      const uploadExtractOnlyInput = document.getElementById("upload_extract_only");
       const uploadTopKInput = document.getElementById("upload_top_k");
       const uploadSubmitBtn = document.getElementById("uploadSubmitBtn");
       const uploadStatus = document.getElementById("uploadStatus");
@@ -737,7 +777,7 @@
       const themeToggle = document.getElementById("themeToggle");
       const themeToggleText = document.getElementById("themeToggleText");
       const themeStorageKey = "tbmt-ui-theme";
-      const showUploadRawText = new URLSearchParams(window.location.search).get("debug") === "1";
+      const showUploadRawText = true;
 
       document.getElementById("page_size").value = String(state.pageSize);
 
@@ -767,6 +807,13 @@
         if (persist) {
           storeTheme(normalizedTheme);
         }
+      }
+
+      function updateUploadMode() {
+        const extractOnly = Boolean(uploadExtractOnlyInput && uploadExtractOnlyInput.checked);
+        uploadSupplierInput.disabled = extractOnly;
+        uploadTopKInput.disabled = extractOnly;
+        uploadSubmitBtn.textContent = extractOnly ? "Trích xuất" : "Truy xuất";
       }
 
       function escapeHtml(value) {
@@ -1439,6 +1486,42 @@
         return Math.max(1, Number(fallbackIndex || 1));
       }
 
+      function getRequirementMetadata(row) {
+        const schema = row && typeof row.requirement_schema === "object" ? row.requirement_schema : {};
+        return schema && typeof schema.metadata === "object" ? schema.metadata : {};
+      }
+
+      function getLlmProviderInfo(row) {
+        const metadata = getRequirementMetadata(row);
+        const parseMetadata =
+          metadata.llm_parse_metadata && typeof metadata.llm_parse_metadata === "object" ? metadata.llm_parse_metadata : {};
+        const responseMetadata =
+          metadata.llm_response_metadata && typeof metadata.llm_response_metadata === "object"
+            ? metadata.llm_response_metadata
+            : {};
+        const provider = String(
+          row.llm_provider ||
+            metadata.llm_provider ||
+            parseMetadata.llm_provider ||
+            responseMetadata.llm_provider ||
+            ""
+        ).trim();
+        const model = String(
+          row.llm_model || metadata.llm_model || parseMetadata.llm_model || responseMetadata.llm_model || ""
+        ).trim();
+        return { provider, model };
+      }
+
+      function renderLlmBadge(row) {
+        const { provider, model } = getLlmProviderInfo(row);
+        if (!provider) {
+          return "";
+        }
+        const label = provider.toLowerCase() === "codex" ? "Codex" : provider;
+        const suffix = model ? ` (${model})` : "";
+        return `<div class="device-llm-badge">LLM: ${escapeHtml(label)}${escapeHtml(suffix)}</div>`;
+      }
+
       function renderDeviceHeader(row, { includeProductType = false } = {}) {
         const mergedNames = getMergedDeviceNames(row);
         const mergedCount = Math.max(Number(row.merged_count || 0), mergedNames.length || 1);
@@ -1453,6 +1536,7 @@
           <div class="device-index">Mục ${escapeHtml(String(displayIndex))}</div>
           <div class="device-name">${escapeHtml(summaryName)}</div>
           ${productType ? `<div class="device-type">Loại suy luận: ${escapeHtml(productType)}</div>` : ""}
+          ${renderLlmBadge(row)}
           ${
             mergedCount > 1
               ? `<div class="device-merge-note">Đã gộp ${mergedCount} mục có cùng thông số kỹ thuật</div>`
@@ -1785,8 +1869,14 @@
         const deviceCount = Number(data.total_devices || 0);
         const itemCount = Number(data.total_items || 0);
         const productType = (data.product_type || "").trim();
-        const summaryParts = [`${fileName}`, `${deviceCount} thiết bị`, `${itemCount} kết quả`];
         const extraction = data.upload_extraction || {};
+        const extractOnly = Boolean(extraction.extract_only);
+        const summaryParts = [`${fileName}`, `${deviceCount} thiết bị`];
+        if (extractOnly) {
+          summaryParts.push("debug: chỉ trích xuất spec");
+        } else {
+          summaryParts.push(`${itemCount} kết quả`);
+        }
         const extractionFileType = String(extraction.file_type || "").trim().toLowerCase();
         const requestedBackend = String(extraction.requested_backend || "").trim();
         const usedBackend = String(extraction.used_backend || "").trim();
@@ -1802,7 +1892,7 @@
             summaryParts.push(`backend PDF: ${requestedBackend}`);
           }
         }
-        uploadStatus.textContent = "Đã truy xuất xong";
+        uploadStatus.textContent = extractOnly ? "Đã trích xuất xong" : "Đã truy xuất xong";
         uploadStatus.className = "";
         uploadSummary.textContent = summaryParts.join(" | ");
 
@@ -1848,18 +1938,21 @@
         if (uploadProductTypeInput.value.trim()) {
           formData.append("product_type", uploadProductTypeInput.value.trim());
         }
-        if (uploadSupplierInput.value.trim()) {
+        if (!uploadExtractOnlyInput.checked && uploadSupplierInput.value.trim()) {
           formData.append("supplier", uploadSupplierInput.value.trim());
         }
         if (uploadPdfBackendInput.value.trim()) {
           formData.append("pdf_backend", uploadPdfBackendInput.value.trim());
         }
-        if (uploadTopKInput.value.trim()) {
+        formData.append("extract_only", uploadExtractOnlyInput.checked ? "1" : "0");
+        if (!uploadExtractOnlyInput.checked && uploadTopKInput.value.trim()) {
           formData.append("top_k", uploadTopKInput.value.trim());
         }
 
         uploadSubmitBtn.disabled = true;
-        uploadStatus.textContent = "Đang trích xuất tệp và chạy truy xuất...";
+        uploadStatus.textContent = uploadExtractOnlyInput.checked
+          ? "Đang trích xuất thông số từ tệp..."
+          : "Đang trích xuất tệp và chạy truy xuất...";
         uploadStatus.className = "";
         uploadSummary.textContent = "";
         uploadResultsWrap.hidden = true;
@@ -1910,12 +2003,15 @@
         fetchRows();
       });
 
+      uploadExtractOnlyInput.addEventListener("change", updateUploadMode);
+
       themeToggle.addEventListener("click", () => {
         const currentTheme = document.documentElement.dataset.theme === "light" ? "light" : "dark";
         applyTheme(currentTheme === "dark" ? "light" : "dark");
       });
 
       applyTheme(document.documentElement.dataset.theme === "light" ? "light" : "dark", { persist: false });
+      updateUploadMode();
       fetchRows();
     </script>
   </body>

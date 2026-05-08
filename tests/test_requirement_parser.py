@@ -53,6 +53,25 @@ def test_technical_requirement_parser_builds_schema_from_single_monitor_block() 
     assert block.schema.metadata["normalized_specs"]
 
 
+def test_technical_requirement_parser_keeps_monitor_connector_display_text_together() -> None:
+    parser = TechnicalRequirementParser()
+
+    result = parser.parse_text(
+        request_id="req-monitor-connectors",
+        raw_text=(
+            "Cổng kết nối của màn hình: cổng kết nối - phía sau màn hình: RJ45x1, "
+            "USB type A x 2, - HDMI x 1, Audio out. - Cổng kết nối phía trước màn hình: "
+            "TOUCH - USB, TYPE-C, HDMI, USB type A"
+        ),
+    )
+
+    assert result.product_type == "Monitor"
+    assert "Cổng kết nối phía sau màn hình: RJ45 x 1, USB type A x 2, HDMI x 1, Audio out" in result.display_technical_spec_text
+    assert "Cổng kết nối phía trước màn hình: TOUCH USB, TYPE-C, HDMI, USB type A" in result.display_technical_spec_text
+    assert "\nCổng\n" not in f"\n{result.display_technical_spec_text}\n"
+    assert "\nkết nối của\n" not in f"\n{result.display_technical_spec_text}\n"
+
+
 def test_technical_requirement_parser_splits_multiple_device_blocks() -> None:
     parser = TechnicalRequirementParser()
 

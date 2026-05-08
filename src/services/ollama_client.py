@@ -30,6 +30,8 @@ class OllamaApiError(RuntimeError):
 
 
 class OllamaRequirementLLMClient:
+    provider_name = "ollama"
+
     def __init__(
         self,
         *,
@@ -63,30 +65,22 @@ class OllamaRequirementLLMClient:
         user_prompt: str,
         schema_hint: Mapping[str, Any] | None = None,
     ) -> Mapping[str, Any]:
-        use_json_schema = schema_hint is not None and self._json_schema_supported is not False
-        primary_payload = self._build_payload(
-            system_prompt=system_prompt,
-            user_prompt=user_prompt,
-            schema_hint=schema_hint,
-            use_json_schema=use_json_schema,
-        )
-        try:
-            payload = self._execute_request(primary_payload)
-        except OllamaApiError:
-            if schema_hint is None or not use_json_schema:
-                raise
-            self._json_schema_supported = False
-            fallback_payload = self._build_payload(
-                system_prompt=system_prompt,
-                user_prompt=user_prompt,
-                schema_hint=None,
-                use_json_schema=False,
-            )
-            self._log_retry_without_json_schema()
-            return self._execute_request(fallback_payload)
-        if use_json_schema:
-            self._json_schema_supported = True
-        return payload
+        primary_payload = {
+            "model": self._model,
+            "prompt": str(user_prompt or "").strip(),
+            "stream": False,
+            "options": {
+                "temperature": 0,
+                "num_predict": -1,
+                "num_ctx": self._num_ctx,
+            },
+        }
+        if self._should_disable_thinking():
+            primary_payload["think"] = False
+        if str(system_prompt or "").strip():
+            primary_payload["system"] = str(system_prompt).strip()
+
+        return self._execute_request(primary_payload)
 
     def _build_payload(
         self,
@@ -164,7 +158,20 @@ class OllamaRequirementLLMClient:
     @staticmethod
     def _parse_json_content(content: str) -> Mapping[str, Any]:
         cleaned = str(content or "").strip()
-        if cleaned.startswith("```"):
+        
+        # Loại bỏ các thẻ suy nghĩ <think>...</think> nếu có
+        import re
+        cleaned = re.sub(r'<think>.*?</think>', '', cleaned, flags=re.DOTALL).strip()
+
+        # Loại bỏ các comment kiểu C (// hoặc /* */) mà AI hay tự ý thêm vào
+        cleaned = re.sub(r'//.*?\n', '\n', cleaned)
+        cleaned = re.sub(r'/\*.*?\*/', '', cleaned, flags=re.DOTALL)
+
+        # Tìm kiếm khối JSON bằng Regex (đề phòng AI nói leo)
+        json_match = re.search(r'(\{.*\}|\[.*\])', cleaned, re.DOTALL)
+        if json_match:
+            cleaned = json_match.group(0)
+        elif cleaned.startswith("```"):
             lines = cleaned.splitlines()
             if lines and lines[0].startswith("```"):
                 lines = lines[1:]
@@ -175,9 +182,26 @@ class OllamaRequirementLLMClient:
         try:
             parsed = json.loads(cleaned)
         except json.JSONDecodeError as exc:
-            raise OllamaApiError("Ollama model response was not valid JSON") from exc
+            # Fallback cuối cùng: thử tìm cặp ngoặc nhọn
+            try:
+                start = cleaned.find('{')
+                end = cleaned.rfind('}')
+                if start != -1 and end != -1:
+                    parsed = json.loads(cleaned[start:end+1])
+                else:
+                    raise exc
+            except Exception:
+                # Hiện nhiều hơn để debug
+                raise OllamaApiError(f"Ollama model response was not valid JSON. Content: {cleaned[:1000]}...") from exc
+        
+        # Nếu AI bao bọc kết quả trong một key (ví dụ "response_contract" hoặc "result")
+        if isinstance(parsed, Mapping) and len(parsed) == 1:
+            key = list(parsed.keys())[0]
+            if isinstance(parsed[key], Mapping) and "blocks" in parsed[key]:
+                parsed = parsed[key]
+
         if not isinstance(parsed, Mapping):
-            raise OllamaApiError("Ollama model response JSON must be an object")
+            raise OllamaApiError(f"Ollama model response JSON must be an object. Got: {type(parsed)}")
         return parsed
 
     def _log_retry_without_json_schema(self) -> None:
@@ -214,15 +238,14 @@ def build_ollama_requirement_llm_parser(
     client = OllamaRequirementLLMClient(
         model=model,
         base_url=str(getattr(settings, "ollama_base_url", "http://127.0.0.1:11434") or "http://127.0.0.1:11434"),
-        timeout_seconds=float(getattr(settings, "ollama_timeout_seconds", 45.0) or 45.0),
-        max_tokens=int(getattr(settings, "ollama_max_tokens", 512) or 512),
-        num_ctx=getattr(settings, "ollama_num_ctx", 4096),
+        timeout_seconds=float(getattr(settings, "ollama_timeout_seconds", 60.0) or 60.0),
+        max_tokens=int(getattr(settings, "ollama_max_tokens", 4096) or 4096),
+        num_ctx=getattr(settings, "ollama_num_ctx", 8192),
         logger=logger,
     )
     return LlmRequirementParser(
         llm_client=client,
         logger=logger,
         max_existing_blocks_per_call=1,
-        existing_block_local_safe_mode=True,
-        allowed_existing_block_fields=allowed_fields,
+        existing_block_local_safe_mode=False, # Tắt safe mode để prompt gọn nhẹ hơn
     )

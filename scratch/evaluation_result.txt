@@ -1,0 +1,449 @@
+File: Chương V.pdf
+Used Backend (Default): camelot
+Product Type (Default): Computer
+--------------------------------------------------
+Technical Specs (Default):
+1 | Máy in đen trắng | Máy in đen trắng Tốc độ in 43 trang/phút, in khổ A4, 2 mặt tự động; Độ phân giải 600 x 600dpi, 1200 x 1200dpi, 2400 x 600 dpi Bảng điều khiển; Màn hình LCD 5'', + bàn phím số cơ học Bộ nhớ 1 GB Thời gian in bản đầu tiên FPOT ~ 5,7 giây Giấy vào Khay giấy cassette 550 tờ, khay tay 100 tờ
+Khay giấy cassette PF-C1: 550 tờ x 3 (chọn thêm) Lượng giấy tối đa 2,300 tờ tối đa Ngôn ngữ in PCL6, UFR I, PostScript 3, PDF, XPS; Kết nối USB 2.0 tốc độ cao, Network, SD Card Slot, Mobile chức năng in qua các thiết bị di động, cloud…; Hệ điều hành Windows, Mac OS | Cái | 48 Mực Cartridge 056 (10,000 trang), 056H: 21,000 trang; Công Suất 150,000 trang / tháng
+Kích thước (W x D x H) 417 x 376 x 275 mm
+Bảo hành: 12 tháng
+Năm sản xuất: 2024 Có chứng nhận ISO 9001; 14001 (đính kèm cùng E-HSDT)
+2 Máy vi tính để bàn Máy tính để bàn Dạng case Máy dạng form nhỏ gọn Small form factor; Hệ điều hành Windows 11 Home bản quyền
+Vi xử lý: Intel® Core™ i5-14500 Processor 2.6GHz (24MB Cache, up to 5.0GHz, 14 cores, 20 Threads)
+Chipset: Intel® B760 Chipset, đồng bộ thương hiệu; Bộ nhớ RAM Bộ nhớ RAM 16GB, có khả năng nâng cấp RAM lên đến 128GB
+Ổ cứng: Ổ cứng 512GB M.2 2280 NVMe™ PCIe® 4.0 SSD Có khả năng nâng cấp tối đa 1 x 3.5” HDD + 1 x 2.5' HDD, up to 3TB 7200 rpm; 2 x M.2 SSD, up to 2TB PCIe® 4.0 SSD
+Đồ họa: Đồ họa Intel® UHD Graphics
+770 Audio High Definition 7.1 Channel Audio Có công nghệ khử ồn khi họp trực tuyến
+Cổng; kết nối Mặt sau: 1x RJ45 Gigabit Ethernet 1x HDMI 1.4 1x VGA Port 1x Displayport 1.4 1x 7.1 channel audio (microphone, line-out, Line-in) 1x Kensington lock 1x Padlock loop 3x USB 2.0 Type-A 2x USB 3.2 Gen 1 Type-A 1x FLEX I/O port (HDMI 2.1 TMDS)
+Cổng; kết nối Mặt trước: 1x Headphone 1x 3.5 mm combo audio jack (Mic in or Headphone out) 2x USB 2.0 Type-A 2x USB 3.2 Gen 2 Type-A 1x USB 3.2 Gen 2*2 Type-C 1x 2 in 1 card reader SD / MMC (đầu đọc thẻ thông minh) Khe cắm mở rộng 1x PCIe® 4.0 x 16 Bộ 43 Mực Cartridge 056 (10,000 trang), 056H: 21,000 trang; Công Suất 150,000 trang / tháng
+Kích thước (W x D x H) 417 x 376 x 275 mm
+Bảo hành: 12 tháng
+Năm sản xuất: 2024 Có chứng nhận ISO 9001; 14001 (đính kèm cùng E-HSDT)
+2 | Máy vi tính để bàn | Máy tính để bàn Dạng case Máy dạng form nhỏ gọn Small form factor; Hệ điều hành Windows 11 Home bản quyền
+Vi xử lý: Intel® Core™ i5-14500 Processor 2.6GHz (24MB Cache, up to 5.0GHz, 14 cores, 20 Threads)
+Chipset: Intel® B760 Chipset, đồng bộ thương hiệu; Bộ nhớ RAM Bộ nhớ RAM 16GB, có khả năng nâng cấp RAM lên đến 128GB
+Ổ cứng: Ổ cứng 512GB M.2 2280 NVMe™ PCIe® 4.0 SSD Có khả năng nâng cấp tối đa 1 x 3.5” HDD + 1 x 2.5' HDD, up to 3TB 7200 rpm; 2 x M.2 SSD, up to 2TB PCIe® 4.0 SSD
+Đồ họa: Đồ họa Intel® UHD Graphics
+770 Audio High Definition 7.1 Channel Audio Có công nghệ khử ồn khi họp trực tuyến
+Cổng; kết nối Mặt sau: 1x RJ45 Gigabit Ethernet 1x HDMI 1.4 1x VGA Port 1x Displayport 1.4 1x 7.1 channel audio (microphone, line-out, Line-in) 1x Kensington lock 1x Padlock loop 3x USB 2.0 Type-A 2x USB 3.2 Gen 1 Type-A 1x FLEX I/O port (HDMI 2.1 TMDS)
+Cổng; kết nối Mặt trước: 1x Headphone 1x 3.5 mm combo audio jack (Mic in or Headphone out) 2x USB 2.0 Type-A 2x USB 3.2 Gen 2 Type-A 1x USB 3.2 Gen 2*2 Type-C 1x 2 in 1 card reader SD / MMC (đầu đọc thẻ thông minh)
+Khe cắm mở rộng 1x PCIe® 4.0 x 16 | Bộ | 43 2x PCIe® 3.0 x 1 1x M.2 2230 connector for storage 1x M.2 2280 connector for storage 1x M.2 connector for WiFi 4x DDR5 U-DIMM slot; Kết nối mạng Intel WGI219V 10/100/1000 Mbps, non-vPro Phụ kiện 1 x COM port
+1 x Parallel port 3.5" HDD assembly kit SATA 4 xcổng SATA 6,0Gb/sNguồn 330W power supply (80+ Platinum, peak 660W), hiệu quả năng lượng lên tới 92% giúp tối ưu hiệu quả
+3 | Máy tính xách tay loại 1 | Máy tính xách tay Bộ xử lý (10 cores, up to 5.00 GHz),; Màn hình 15.6 inch FHD, | Chiếc | 4; Bộ nhớ trong 16GB DDR5,; Ổ cứng 512GB SSD, 4 Cell-54Whr, Win 11, OfficeHome24, OS365, BH 12 tháng, DC5I7952W1-Silve Có chứng nhận ISO 9001; 14001; 27001 (đính kèm cùng E-HSDT)
+4 Máy tính xách tay loại 2 Máy tính xách tay Bộ xử lý (10 cores, up to 4.6 GHz); Bộ nhớ trong16GB DDR5,; Ổ cứng 512GB SSD, Intel Graphics,; Màn hình 15.6" FHD, 3C 41Wh, ax+BT, OfficeHS24+365, McAfee LS, Win 11 Home, Bạc (Platinum Silver), 1Y WTY
+KM: chuột không dây và cặp Bảo hành 12 tháng Có chứng nhận ISO 9001; 14001; 27001 (đính kèm cùng E-HSDT) Chiếc 12
+5 Máy hủy tài liệu Máy hủy tài liệu
+- Kiểu huỷ: vụn
+- Công nghệ mới lần đầu xuất hiện tại
+Việt Nam : điều khiển bằng; màn hình cảm ứng LCD
+- Công suất hủy (70g tờ): 18 tờ/ 1 lần
+- Tự khởi động và dừng khi huỷ tài liệu xong: có
+- Chức năng trả ngược khi kẹt giấy: có
+- Nhiệt / bảo vệ quá tải: có
+- Tự động dừng lại khi bị mắc kẹt: có
+- Kích thước huỷ (mm): 4*40
+- Độ rộng để cho vật vào huỷ (mm) /(inch): 310mm ( khổ A3 )
+- Dung tích bình chứa (Gal/L): 34 L
+- Huỷ thẻ tín dụng: có
+- Huỷ đĩa CD / DVD: có
+- Độ ồn (db): <56
+- Dòng điện định mức: 2.0A
+- Công suất tiêu thụ: 445W
+- Màn hình hiển thị : LED
+- Bảo hành :12 tháng Chiếc 10
+6 Máy Scan tài liệu Máy quét
+Tốc độ Scan: Trắng đen/Xám: 200 dpi /300 dpi: 45 ppm (1 mặt), 90 ipm (2 mặt), Mặt quét: 1 mặt/ 2 mặt Cảm biến quét ảnh Cảm biến hình ảnh tiếp xúc (Contact image sensor)
+Khay nạp tài liệu: 60 tờ
+Độ phân giải: 100 x 100 dpi / 150 x 150 dpi / 200 x 200 dpi / 240 x 240 dpi /300 x
+300 dpi / 400 x 400 dpi / 600 x 600 dpi
+Công nghệ quét: LED
+Phương thức nạp tài liệu : Tự động Chế độ quét Chiếc 3; Bộ nhớ trong 16GB DDR5,; Ổ cứng 512GB SSD, 4 Cell-54Whr, Win 11, OfficeHome24, OS365, BH 12 tháng, DC5I7952W1-Silve Có chứng nhận ISO 9001; 14001; 27001 (đính kèm cùng E-HSDT)
+4 | Máy tính xách tay loại 2 | Máy tính xách tay Bộ xử lý (10 cores, up to 4.6 GHz); Bộ nhớ trong16GB DDR5,; Ổ cứng 512GB SSD, Intel Graphics,; Màn hình 15.6" FHD, 3C 41Wh, ax+BT, OfficeHS24+365, McAfee LS, Win 11 Home, Bạc (Platinum Silver), 1Y WTY
+KM: chuột không dây và cặp Bảo hành 12 tháng Có chứng nhận ISO 9001; 14001; 27001 (đính kèm cùng E-HSDT) | Chiếc | 12
+5 | Máy hủy tài liệu | Máy hủy tài liệu
+- Kiểu huỷ: vụn
+- Công nghệ mới lần đầu xuất hiện tại
+Việt Nam : điều khiển bằng; màn hình cảm ứng LCD
+- Công suất hủy (70g tờ): 18 tờ/ 1 lần
+- Tự khởi động và dừng khi huỷ tài liệu xong: có
+- Chức năng trả ngược khi kẹt giấy: có
+- Nhiệt / bảo vệ quá tải: có
+- Tự động dừng lại khi bị mắc kẹt: có
+- Kích thước huỷ (mm): 4*40
+- Độ rộng để cho vật vào huỷ (mm) /(inch): 310mm ( khổ A3 )
+- Dung tích bình chứa (Gal/L): 34 L
+- Huỷ thẻ tín dụng: có
+- Huỷ đĩa CD / DVD: có
+- Độ ồn (db): <56
+- Dòng điện định mức: 2.0A
+- Công suất tiêu thụ: 445W
+- Màn hình hiển thị : LED
+- Bảo hành :12 tháng | Chiếc | 10
+6 | Máy Scan tài liệu | Máy quét
+Tốc độ Scan: Trắng đen/Xám: 200 dpi /300 dpi: 45 ppm (1 mặt), 90 ipm (2 mặt), Mặt quét: 1 mặt/ 2 mặt Cảm biến quét ảnh Cảm biến hình ảnh tiếp xúc (Contact image sensor)
+Khay nạp tài liệu: 60 tờ
+Độ phân giải: 100 x 100 dpi / 150 x 150 dpi / 200 x 200 dpi / 240 x 240 dpi /300 x
+300 dpi / 400 x 400 dpi / 600 x 600 dpi
+Công nghệ quét: LED
+Phương thức nạp tài liệu : Tự động Chế độ quét | Chiếc | 3 Trắng đen (Black and White), Giảm lỗi (Error Diffusion), 256 cấp độ xám (Grayscale), Tùy chọn; độ phân giải (Active Threshold), Nâng cao chất lượng văn bản (Advanced Text Enhancement), Advanced Text Enhancement I. Quét tài liệu dài (Folio scanning), Phát hiện giấy đúp (Double feed detection ignore) Phần mềm/ driver máy quét ISIS / TWAIN Driver
+Cổng giao tiếp: USB 3.2 Gen1x1 / USB 2.0, EEE802.11b/g/n, 10Base-
+7 | Máy photocopy | Máy photocopy
+Chức năng chính : In, Copy, Quét
+Vi xử lý: 1.8 GHz
+Bảng điều khiển Tiêu chuẩn: 10.1" TFT LCD WSVGA
+Bộ nhớ Tiêu chuẩn: 5 GB Bao gồm (2 GB RAM CPU Chính + 2GB + 1 GB CPU xử lý hình ảnh
+Ổ đĩa cứng: Tiêu chuẩn ( SSD) 256 GB
++ (1TB Chọn thêm) Thống số sao chụp
+Tốc độ sao chụp: 55 trang/1 phút khổ (A4 ); 29 trang/1 phút khổ (A3)
+Thời gian bản sao chụp đầu tiên (A4): xấp xỉ 2.9 giây hoặc ít hơn
+Độ phân giải sao chụp (dpi):600 x 600 Sao chụp liên tục: từ 1 - 9.999 bản
+Độ đậm nhạt sao chụp:Tự động hoặc chỉnh tay (9 cấp độ)
+Độ thu phóng: 25% - 400% (tăng giảm 1%)
+Khả năng chứa giấy (A4, 80gsm): 1,200 tờ Bao gồm (550 tờ khay cassete x 2 khay) + 100 tờ khay tay Thời gian khởi động Từ lúc khởi động 6 giây
+Thông số in ấn: Tốc độ in: 55 trang/1 phút khổ (A4); 29 trang/1 phút khổ (A3); Giao thức; kết nối "Mạng tiêu chuẩn: 1000Base-T/100Base-TX/10Base-T, Wireless LAN (IEEE 802.11 b/g/n)
+Tiêu chuẩn : USB 2.0 (Host) x1, USB 3.0 (Host) x1, USB 2.0 (Thiết bị) x1; Độ phân giải in (dpi): 1,200 x 1,200 | Chiếc | 2 In trực tiếp Đinh dạng tập tin hỗ trợ: PDF, EPS, TIFF/JPEG và XPS
+Chức năng in : In mạng, in qua mobile, in không dây (wifi), in hai mặt
+In từ điện thoại di động và đám mây : Air Print, Mopria, Canon print Business và uniFLOW online
+Hệ điều hành UFRII: Windows® 8.1/10/Server2012/Server2012 R2/Server2016/Server2019, Mac OS X (10.11 trở lên)
+PCL:Windows® 8.1/10/Server2012/Server2012 R2/Server2016/Server2019
+PS: Windows® 8.1/10/Server2012/Server2012 R2/Server2016/Server2019, Mac OS X (10.11 trở lên)
+PPD: Windows® 8.1/10, Mac OS X (10.11 trở lên) Thống số quét
+Quét một mặt: 135 trang /phút
+Quét hai mặt: 270 trang/ phút; Độ phân giải quét (dpi) 600 x 600 Thông số quét kéo Colour Network ScanGear2. cho cả 2 chuẩn TWAIN và WIA
+Hệ điều hành hỗ trợ: TWAIN và WIA Windows® 8.1/10/Server2012/Server2012 R2/Server 2016/ Server 2019/ Server 2022 Mực in (độ phủ mực 5%): Mực NPG-85 (71.000 trang)
+Bảo hành: 12 tháng
+Năm sản xuất: 2024 Có chứng nhận ISO 9001; 14001 (đính kèm cùng E-HSDT) I Trang thiết bị CNTT
+1 Thiết bị chuyển mạch (Switch) Network Essentials ,4x1G Uplink đã bao gồm DNA-E (nguồnđi kèm PWR-C1-350WAC-P) Kiểu dáng 1U Rack "Giao diện; kết nối và cấu hình phần cứng" 48 Ports 1GE RJ45, 4x 1G fixed uplinks Hỗ trợ tính năng Stack thông qua các module stack, cable stack chuyên dụng, tối đa lên tới 8 thiết bị Năng lực của thiết bị Băng thông
+Stacking: ≥320 Gbps
+Băng thông chuyển mạch với Stacking: ≥376 Gbps
+Băng thông chuyển mạch:≥ 104 Gbps Chiếc 1 In trực tiếp Đinh dạng tập tin hỗ trợ: PDF, EPS, TIFF/JPEG và XPS
+Chức năng in : In mạng, in qua mobile, in không dây (wifi), in hai mặt
+In từ điện thoại di động và đám mây : Air Print, Mopria, Canon print Business và uniFLOW online
+Hệ điều hành UFRII: Windows® 8.1/10/Server2012/Server2012 R2/Server2016/Server2019, Mac OS X (10.11 trở lên)
+PCL:Windows® 8.1/10/Server2012/Server2012 R2/Server2016/Server2019
+PS: Windows® 8.1/10/Server2012/Server2012 R2/Server2016/Server2019, Mac OS X (10.11 trở lên)
+PPD: Windows® 8.1/10, Mac OS X (10.11 trở lên) Thống số quét
+Quét một mặt: 135 trang /phút
+Quét hai mặt: 270 trang/ phút; Độ phân giải quét (dpi) 600 x 600 Thông số quét kéo Colour Network ScanGear2. cho cả 2 chuẩn TWAIN và WIA
+Hệ điều hành hỗ trợ: TWAIN và WIA Windows® 8.1/10/Server2012/Server2012 R2/Server 2016/ Server 2019/ Server 2022 Mực in (độ phủ mực 5%): Mực NPG-85 (71.000 trang)
+Bảo hành: 12 tháng
+Năm sản xuất: 2024 Có chứng nhận ISO 9001; 14001 (đính kèm cùng E-HSDT) I | Trang thiết bị CNTT
+1 | Thiết bị chuyển mạch (Switch) | Network Essentials ,4x1G Uplink đã bao gồm DNA-E (nguồnđi kèm PWR-C1-350WAC-P) Kiểu dáng 1U Rack "Giao diện; kết nối và cấu hình phần cứng" 48 Ports 1GE RJ45, 4x 1G fixed uplinks Hỗ trợ tính năng Stack thông qua các module stack, cable stack chuyên dụng, tối đa lên tới 8 thiết bị Năng lực của thiết bị Băng thông
+Stacking: ≥320 Gbps
+Băng thông chuyển mạch với Stacking: ≥376 Gbps
+Băng thông chuyển mạch:≥ 104 Gbps | Chiếc | 1 Tốc độ chuyển mạch: ≥ 77.38 Mpps
+Tốc độ chuyển mạch với Stacking: ≥ 424 Gbps
+Total number of MAC addresses: ≥ 32,000 Total number of IPv4 routes (ARP plus learned routes): 32,000 (24,000 direct routes and 8000 indirect routes)
+IPv4 routing entries: 32,000 IPv6 routing entries: 16000 QoS scale entries: 5120 Multicast routing scale: 8000 ACL scale entries:5120 Packet buffer per SKU: 16Mb buffer
+FNF entries: 64,000 flow
+VLAN IDs: 4094 Total Switched Virtual Interfaces (SVIs):
+1000 RAM: ≥ 8 GB
+FLASH: ≥ 16 GB
+Jumbo frames: ≥ 9198 Bytes Các tính năng Các tính năng layer 2 Access Control Lists (ACLs) IEEE 802.1p CoS Prioritization IEEE 802.1Q Virtual LAN (VLAN) bridges VLAN Access Control List (ACLs) IEEE 802.1w Per-VLAN Rapid Spanning Tree Protocol (PVRST+) Hỗ trợ tính năng static, PagP and LACP IEEE 802.3ad Static and dynamic link aggregation Có sẵn giao thức Virtual Trunking Protocol VTP Quality of Service (QoS) Model-driven telemetry, sampled NetFlow, SPAN, RSPAN IEEE 802.3u 100BASE-X IEEE 802.3z 1000BASE-X IEEE 802.3ab 1000BASE-T IEEE 802.3x Các tính năng layer 3 Routed Access (RIP, EIGRP Stub, OSPF 1000 routes), PBR, PIM Stub Multicast (1000 routes), PVLAN, VRRP, PBR, CDP, QoS, FHS, 802.1X, MACsec-128, CoPP, SXP, IP SLA Responder,SSO Các tính năng tự động hóa "Đã bao gồm NETCONF, RESTCONF, gRPC, YANG, PnP Agent, ZTP/Open PnP, GuestShell (On-Box Python)" Telemetry and visibility Model-driven telemetry, sampled NetFlow, SPAN, RSPAN Các tính năng quản trị Console ports RJ-45-to-DB9 Device management with web UI Simple Network Management Protocol (SNMP). Có đèn Beacon để xác định switch đang truy cập. Yêu câu về NguồnCó sẵn nguồn xoay chiều 100-240V, 50-60 Hz Có 2 khe cắm nguồn, có thể thay thế
+2 | Thiết bị tường lửa (Fire wall) | Advanced Threat Prevention,1 year (12 months) term., Advanced URL Filtering subscription, 1 year (12 months) term., Partner enabled premium support, 1 year (12 months) term. PAN-PWR-150W-12V-AC-A - 150W AC Spare Power Adapter for PA-560, PA-550 (compatible with PA-540, PA-520) Thông lượng Firewall (Appmix hoặc Enterprise Mix) ≥ 8 Gbps Thông lượng Threat Prevention/Protection (Appmix hoặc Enterprise Mix) ≥ 6 Gbps Thông lượng IPSec VPN ≥ 5 Gbps Số lượng; kết nối đồng thời (Concurrent sessions/connections) ≥ 500,000 Số lượng; kết nối mới/giây (New sessions/connections per second) ≥ 100,000 Số lượng Firewall ảo hóa (Virtual
+System) có sẵn/tối đa: 1/5; Dung lượng ổ cứng lưu trữ ≥ 240 GB Nguồnđiện ≥ 02 Cổng Data đồng 1Gbps RJ4 ≥ 16 Cổng SFP≥ 4 (Chưa có module) Cổng SFP+ ≥ 4 (Chưa có module) Cổng Console USB-C ≥ 01 Cổng Console RJ45 ≥ 01 Tính năng Tính năng của thiết bị Mô hình triển khai L2, L3, Tap, Transparent
+Hỗ trợ các giao thức Multicast: PIM-SM, PIM-SSM, IGMP v1, v2, and v3
+Hỗ trợ các giao thức định tuyến: OSPFv2/v3, BGP, RIP, Static routing
+Hỗ trợ cấp phát địa chỉ IP qua các giao | Chiếc | 3 thức DHCP, SLAAC Bản quyền 2 năm tính năng Advanced Threat Prevention Bản quyền 2 năm tính năng Advanced URL Filtering Có chứng nhận ISO 27001; 42001 (đính kèm cùng E-HSDT)
+3 Module quang Module quang Cisco 10GBASE -SR SFP Module Form factor SFP+ Loại transceiver Quang 10GbE (Optical Transceiver) Chuẩn Ethernet IEEE 802.3ae 10GBASE-SR Tầm xa (reach) Short Reach (SR), tối đa 300 mLoại sợi quang MMF (Multimode Fiber) Chuẩn sợi khuyến nghị OM3 MMF Kiểu đầu nối Duplex LC Tốc độ 10 Gbps Giao diện; kết nối và cấu hình phần cứng
+24 Ports 10/100/1000, 4 cổng uplink 1/10G uplink cố định
+RFID tags: để thuận tiện cho việc quản lý thiết bị bằng RFID readers
+Blue beacon: đèn báo hiệu giúp quản trị viên dễ dàng xác định Switch đang truy cập để cấu hình, đèn LED hiển thị ở cả mặt trước và mặt sau của thiết bị. Có sẵn tính năng Stack hỗ trợ thông qua các module stack và cable stack chuyên dụng riêng, nên không phải sử dụng các cổng mạng để tối đa hóa băng thông stack và không chiếm dụng cổng trên thiết bị, hỗ trợ Stack tối đa lên tới 8 thiết bị Năng lực của thiết bị Băng thông
+Stacking: ≥ 80 Gbps
+Băng thông chuyển mạch với Stacking: ≥ 208 Gbps
+Băng thông chuyển mạch: ≥ 128 Gbps
+Tốc độ chuyển mạch: ≥ 95.23 Mpps
+Tốc độ chuyển mạch với Stacking: ≥ 155 Mpps
+Tổng số lượng địa chỉ MAC: ≥ 16,000 Chiếc 3 thức DHCP, SLAAC Bản quyền 2 năm tính năng Advanced Threat Prevention Bản quyền 2 năm tính năng Advanced URL Filtering Có chứng nhận ISO 27001; 42001 (đính kèm cùng E-HSDT)
+3 | Module quang | Module quang Cisco 10GBASE-SR SFP Module Form factor SFP+ Loại transceiver Quang 10GbE (Optical Transceiver) Chuẩn Ethernet IEEE 802.3ae 10GBASE-SR Tầm xa (reach) Short Reach (SR), tối đa 300 mLoại sợi quang MMF (Multimode Fiber) Chuẩn sợi khuyến nghị OM3 MMF Kiểu đầu nối Duplex LC Tốc độ 10 Gbps
+4 | Switch phân tầng | Cisco Catalyst 9200L 24-port Data 4x10G uplink Switch, Network Essentials, đã bao gồm DNA-E (nguồnđi kèm PWR-C5-125WAC) Kiểu dáng 1U Rack Giao diện; kết nối và cấu hình phần cứng
+24 Ports 10/100/1000, 4 cổng uplink 1/10G uplink cố định
+RFID tags: để thuận tiện cho việc quản lý thiết bị bằng RFID readers
+Blue beacon: đèn báo hiệu giúp quản trị viên dễ dàng xác định Switch đang truy cập để cấu hình, đèn LED hiển thị ở cả mặt trước và mặt sau của thiết bị. Có sẵn tính năng Stack hỗ trợ thông qua các module stack và cable stack chuyên dụng riêng, nên không phải sử dụng các cổng mạng để tối đa hóa băng thông stack và không chiếm dụng cổng trên thiết bị, hỗ trợ Stack tối đa lên tới 8 thiết bị Năng lực của thiết bị Băng thông
+Stacking: ≥ 80 Gbps
+Băng thông chuyển mạch với Stacking: ≥ 208 Gbps
+Băng thông chuyển mạch: ≥ 128 Gbps
+Tốc độ chuyển mạch: ≥ 95.23 Mpps
+Tốc độ chuyển mạch với Stacking: ≥ 155 Mpps
+Tổng số lượng địa chỉ MAC: ≥ 16,000 | Chiếc | 3 Tổng số lượng IPv4 routes: 11,000 (8,000 direct routes và 3,000 indirect routes)
+IPv4 routing entries: 3,000 IPv6 routing entries: 1,500 QoS scale entries: 1,000 Multicast routing scale: 1,000 ACL scale entries: 1,500 Packet buffer per SKU: 6Mb buffer
+FNF entries: 16,000 flow
+VLAN IDs: 4096 Tổng số lượng Switched Virtual
+Interfaces (SVIs): 512 RAM: ≥ 2 GB
+FLASH: ≥ 4 GB
+Jumbo frames: ≥ 9198 Bytes Các tính năng IEEE 802.1Q Virtual LAN (VLAN), Private VLAN Bao gồm giao thức IEEE 802.1s MSTP, IEEE 802.1w RSTP
+Giao thức định tuyến: Static Routing, RIP v1/v2, RIPng, OSPF (1000 routes), PBR
+Multicast routing: PIM-SM, PIM-DM, PIM Stub Multicast, Source-Specific Multicast
+Dự phòng & chuyển đổi dự phòng: VRRP, SSO (Stateful Switchover), LACP (IEEE 802.3ad)
+Chất lượng dịch vụ: QoS, QoE, DSCP, CIR, IEEE 802.1p CoS Prioritizationm
+Tính năng bảo mật: ACL, FHS, 802.1X, MACsec-128, SXP
+Quản lý & giám sát mạng: Modeldriven telemetry, sampled NetFlow, SPAN, RSPAN
+Các tính năng tự động hóa: NETCONF, RESTCONF, YANG, PnP Agent, PnP Hỗ trợ IS-IS, BSR, MSDP, OSPF thông qua giấy phép Hỗ trợ VRF, VXLAN, LISP thông qua giấy phép Có các giải pháp trọn gói như Plug and Play và Preboot Execution Environment (PXE) Các tính năng quản trị Console ports RJ-45-to-DB hoặc mini USB Có sẵn Telnet, SSH Web UI Có cổng (Port) quản trị riêng Hỗ trợ; kết nối quản trị thông qua Bluetooth Software-Defined Networking (SDN) Simple Network Management Protocol (SNMP) Yêu cầu về nguồnvà quạt Có sẵn 1 nguồn xoay chiều 100-240V, 50-60 Hz Có 2 khe cắm nguồn, có thể thay thế nóng Có sẵn 2 quạt làm mát cố định III | Thiết bị Camera
+1 | Camera thân trụ |; Độ phân giải tối đa 6MP • Thu phóng 5~125mm(25x) (thu phóng kỹ thuật số 32x, tổng thu phóng 800x) • Ngày & Đêm (ICR), WDR cực cao, DIS (Cảm biến con quay hồi chuyển tích hợp) • Phân tích thông minh, Theo dõi tự động đối tượng (Người/Xe), Theo dõi khóa mục tiêu • Bộ giải mã H.264, H.265, MJPEG, WiseStream I • IP66, IK10, NEMA4X, NEMA-TS 2 (2.2.8, 2.2.9) Chân đế gắn tường
+Bảo hành: 18 tháng Có chứng nhận ISO 9001; 27001 (đính kèm cùng E-HSDT) | Chiếc | 1
+2 | Camera thân trụ | Cảm biến hình ảnh1/2.8” CMOS; Độ phân giải 5MP
+Độ sáng tối thiểu Màu: 0.07Lux, Đen trắng: 0.007Lux, 0Lux khi bật đèn IR Tấ?m xa hố?ng ngoại30m Ống kínhZoom động 3.2~10.2mm (Tỷ lệ zoom 3.2x), khẩu độ F1.6 ~ F3.1 Góc nhìnH: 95° (Rộng) ~ 29° (Tele), V: 69° (Rộng) ~ 21° (Tele) Công nghệ hình ảnhBLC, WDR, SSDR, SSNR V, WiseNR I, phát hiện chuyển động, che vuùng riêng tư Âm thanhHỗ trợ mic vào/line in; Kết nối mạngCổng RJ-45 (10/100BASE-T); hỗ trợ ONVIF Chế độ nén videoH.265/H.264, MJPEG
+Kết nối videoUSB: Micro USB Type B, 1280x720 cho cài đặt
+Bảo hành: 18 tháng Có chứng nhận ISO 9001; 27001 (đính kèm cùng E-HSDT) | Chiếc | 3
+3 | Camera bán cầu | • Màu: 0,07Lux(F1.6, 1/30 giây), Đen trắng: 0,007Lux(F1.6, 1/30 giây, 30IRE)
+• Ống kính có khả năng thay đổi tiêu cự : 3,2~10,2mm(3,2x) | Chiếc | 2 • Hỗ trợ codec H.265, H.264, MJPEG • Nhiều luồng (tối đa 5 cấu hình) • Ngày & Đêm (ICR), WDR (120dB) • Micro SD/SDHC/SDXC 1 khe cắm 256GB • IP66, IK10
+• PoE: Tối đa 12,95W
+Bảo hành: 18 tháng Có chứng nhận ISO 9001; 27001 (đính kèm cùng E-HSDT) DỊCH VỤ LIÊN QUAN STT Mô tả dịch vụ Đơn vị tính Số lượng
+1 Nhân công lắp đặt Trang thiết bị CNTT Hệ thống 1
+2 Nhân công lắp đặt Thiết bị Camera Hệ thống 1
+* Ghi chú: Nhà thầu dự thầu hàng hóa theo yêu cầu có đặc tính thông số kỹ thuật quy định hoặc tương đương hoặc tốt hơn so với E-HSMT (tên và mã hiệu nếu có chỉ mang tính chất tham khảo), trường hợp hàng hóa tương đương hoặc tốt hơn thì nhà thầu phải có tài liệu chứng minh và đảm bảo hàng hóa dự thầu có đặc tính kỹ thuật, có tính năng sử dụng tương đương với các hàng hóa yêu cầu. “Tương đương” có nghĩa là có đặc tính kỹ thuật tương tự, có tính năng sử dụng là tương đương với các hàng hóa đã nêu trên.
+1 | Nhân công lắp đặt Trang thiết bị CNTT | Hệ thống | 1
+2 | Nhân công lắp đặt Thiết bị Camera | Hệ thống | 1
+- Lập biên bản nghiệm thu: + Ghi nhận các thông số, tình trạng hoạt động và ký xác nhận nghiệm thu.
++ Bàn giao cho chủ đầu tư hoặc đơn vị vận hành.
+- Cách thức tiến hành kiểm tra, thử nghiệm: Chủ đầu tư sẽ trực tiếp kiểm tra, thử nghiệm hàng hóa với sự chứng kiến của nhà thầu
+==================================================
+Product Type (Docling): Computer
+Technical Specs (Docling):
+1 Máy in đen trắng Máy in đen trắng Tốc độ in 43 trang/phút, in khổ A4, 2 mặt tự động; Độ phân giải 600 x 600dpi, 1200 x 1200dpi, 2400 x 600 dpi Bảng điều khiển; Màn hình LCD 5'', + bàn phím số cơ học Bộ nhớ 1 GB Thời gian in bản đầu tiên FPOT ~ 5,7 giây Giấy vào Khay giấy cassette 550 tờ, khay tay 100 tờ
+Khay giấy cassette PF-C1: 550 tờ x 3 (chọn thêm) Lượng giấy tối đa 2,300 tờ tối đa Ngôn ngữ in PCL6, UFR I, PostScript 3, PDF, XPS; Kết nối USB 2.0 tốc độ cao, Network, SD Card Slot, Mobile chức năng in qua các thiết bị di động, cloud…; Hệ điều hành Windows, Mac OS Cái 48 Mực Cartridge 056 (10,000 trang), 056H: 21,000 trang; Công Suất 150,000 trang / tháng
+Kích thước (W x D x H) 417 x 376 x 275 mm
+Bảo hành: 12 tháng
+Năm sản xuất: 2024 Có chứng nhận ISO 9001; 14001 (đính kèm cùng E-HSDT)
+2 Máy vi tính để bàn Máy tính để bàn Dạng case Máy dạng form nhỏ gọn Small form factor; Hệ điều hành Windows 11 Home bản quyền
+1 x Parallel port 3.5" HDD assembly kit SATA 4 xcổng SATA 6,0Gb/sNguồn 330W power supply (80+ Platinum, peak 660W), hiệu quả năng lượng lên tới 92% giúp tối ưu hiệu quả
+3 Máy tính xách tay loại 1 Máy tính xách tay Bộ xử lý (10 cores, up to 5.00 GHz),; Màn hình 15.6 inch FHD, Chiếc 4; Bộ nhớ trong 16GB DDR5,; Ổ cứng 512GB SSD, 4 Cell-54Whr, Win 11, OfficeHome24, OS365, BH 12 tháng, DC5I7952W1-Silve Có chứng nhận ISO 9001; 14001; 27001 (đính kèm cùng E-HSDT)
+4 Máy tính xách tay loại 2 Máy tính xách tay Bộ xử lý (10 cores, up to 4.6 GHz); Bộ nhớ trong16GB DDR5,; Ổ cứng 512GB SSD, Intel Graphics,; Màn hình 15.6" FHD, 3C 41Wh, ax+BT, OfficeHS24+365, McAfee LS, Win 11 Home, Bạc (Platinum Silver), 1Y WTY
+KM: chuột không dây và cặp Bảo hành 12 tháng Có chứng nhận ISO 9001; 14001; 27001 (đính kèm cùng E-HSDT) Chiếc 12
+5 Máy hủy tài liệu Máy hủy tài liệu
+- Kiểu huỷ: vụn
+- Công nghệ mới lần đầu xuất hiện tại
+Việt Nam : điều khiển bằng; màn hình cảm ứng LCD
+- Công suất hủy (70g tờ): 18 tờ/ 1 lần
+- Tự khởi động và dừng khi huỷ tài liệu xong: có
+- Chức năng trả ngược khi kẹt giấy: có
+- Nhiệt / bảo vệ quá tải: có
+- Tự động dừng lại khi bị mắc kẹt: có
+- Kích thước huỷ (mm): 4*40
+- Độ rộng để cho vật vào huỷ (mm) /(inch): 310mm ( khổ A3 )
+- Dung tích bình chứa (Gal/L): 34 L
+- Huỷ thẻ tín dụng: có
+- Huỷ đĩa CD / DVD: có
+- Độ ồn (db): <56
+- Dòng điện định mức: 2.0A
+- Công suất tiêu thụ: 445W
+- Màn hình hiển thị : LED
+- Bảo hành :12 tháng Chiếc 10
+6 Máy Scan tài liệu Máy quét
+Tốc độ Scan: Trắng đen/Xám: 200 dpi /300 dpi: 45 ppm (1 mặt), 90 ipm (2 mặt), Mặt quét: 1 mặt/ 2 mặt Cảm biến quét ảnh Cảm biến hình ảnh tiếp xúc (Contact image sensor)
+Khay nạp tài liệu: 60 tờ
+Độ phân giải: 100 x 100 dpi / 150 x 150 dpi / 200 x 200 dpi / 240 x 240 dpi /300 x
+300 dpi / 400 x 400 dpi / 600 x 600 dpi
+Công nghệ quét: LED
+Phương thức nạp tài liệu : Tự động Chế độ quét Chiếc 3 Trắng đen (Black and White), Giảm lỗi (Error Diffusion), 256 cấp độ xám (Grayscale), Tùy chọn; độ phân giải (Active Threshold), Nâng cao chất lượng văn bản (Advanced Text Enhancement), Advanced Text Enhancement I. Quét tài liệu dài (Folio scanning), Phát hiện giấy đúp (Double feed detection ignore) Phần mềm/ driver máy quét ISIS / TWAIN Driver
+Cổng giao tiếp: USB 3.2 Gen1x1 / USB 2.0, EEE802.11b/g/n, 10Base-
+7 Máy photocopy Máy photocopy
+Chức năng chính : In, Copy, Quét
+1 Thiết bị chuyển mạch (Switch) Network Essentials ,4x1G Uplink đã bao gồm DNA-E (nguồnđi kèm PWR-C1-350WAC-P) Kiểu dáng 1U Rack
+2 Thiết bị tường lửa (Fire wall) Advanced Threat Prevention,1 year (12 months) term., Advanced URL Filtering subscription, 1 year (12 months) term., Partner enabled premium support, 1 year (12 months) term. PAN-PWR-150W-12V-AC-A - 150W AC Spare Power Adapter for PA-560, PA-550 (compatible with PA-540, PA-520) Thông lượng Firewall (Appmix hoặc Enterprise Mix) ≥ 8 Gbps Thông lượng Threat Prevention/Protection (Appmix hoặc Enterprise Mix) ≥ 6 Gbps Thông lượng IPSec VPN ≥ 5 Gbps Số lượng; kết nối đồng thời (Concurrent sessions/connections) ≥ 500,000 Số lượng; kết nối mới/giây (New sessions/connections per second) ≥ 100,000 Số lượng Firewall ảo hóa (Virtual
+System) có sẵn/tối đa: 1/5; Dung lượng ổ cứng lưu trữ ≥ 240 GB Nguồnđiện ≥ 02 Cổng Data đồng 1Gbps RJ4 ≥ 16 Cổng SFP≥ 4 (Chưa có module) Cổng SFP+ ≥ 4 (Chưa có module) Cổng Console USB-C ≥ 01 Cổng Console RJ45 ≥ 01 Tính năng Tính năng của thiết bị Mô hình triển khai L2, L3, Tap, Transparent
+Hỗ trợ các giao thức Multicast: PIM-SM, PIM-SSM, IGMP v1, v2, and v3
+Hỗ trợ các giao thức định tuyến: OSPFv2/v3, BGP, RIP, Static routing Hỗ trợ cấp phát địa chỉ IP qua các giao Chiếc 3 thức DHCP, SLAAC Bản quyền 2 năm tính năng Advanced Threat Prevention Bản quyền 2 năm tính năng Advanced URL Filtering Có chứng nhận ISO 27001; 42001 (đính kèm cùng E-HSDT)
+3 Module quang Module quang Cisco 10GBASE -SR SFP Module Form factor SFP+ Loại transceiver Quang 10GbE (Optical Transceiver) Chuẩn Ethernet IEEE 802.3ae 10GBASE-SR Tầm xa (reach) Short Reach (SR), tối đa 300 mLoại sợi quang MMF (Multimode Fiber) Chuẩn sợi khuyến nghị OM3 MMF Kiểu đầu nối Duplex LC Tốc độ 10 Gbps
+1 TRANG THIẾT BỊ MÁY VĂN PHÒNG
+1 Máy in đen trắng Máy in đen trắng Tốc độ in 43 trang/phút, in khổ A4, 2 mặt tự động; Độ phân giải 600 x 600dpi, 1200 x 1200dpi, 2400 x 600 dpi Bảng điều khiển; Màn hình LCD 5'', + bàn phím số cơ học Bộ nhớ 1 GB Thời gian in bản đầu tiên FPOT ~ 5,7 giây Giấy vào Khay giấy cassette 550 tờ, khay tay 100 tờ
+Khay giấy cassette PF-C1: 550 tờ x 3 (chọn thêm) Lượng giấy tối đa 2,300 tờ tối đa Ngôn ngữ in PCL6, UFR I, PostScript 3, PDF, XPS; Kết nối USB 2.0 tốc độ cao, Network, SD Card Slot, Mobile chức năng in qua các thiết bị di động, cloud…; Hệ điều hành Windows, Mac OS Cái 48 Mực Cartridge 056 (10,000 trang), 056H: 21,000 trang; Công Suất 150,000 trang / tháng
+Kích thước (W x D x H) 417 x 376 x 275 mm
+Bảo hành: 12 tháng
+Năm sản xuất: 2024 Có chứng nhận ISO 9001; 14001 (đính kèm cùng E-HSDT)
+2 Máy vi tính để bàn Máy tính để bàn Dạng case Máy dạng form nhỏ gọn Small form factor; Hệ điều hành Windows 11 Home bản quyền
+Vi xử lý: Intel® Core™ i5-14500 Processor 2.6GHz (24MB Cache, up to 5.0GHz, 14 cores, 20 Threads)
+Chipset: Intel® B760 Chipset, đồng bộ thương hiệu; Bộ nhớ RAM Bộ nhớ RAM 16GB, có khả năng nâng cấp RAM lên đến 128GB
+Ổ cứng: Ổ cứng 512GB M.2 2280 NVMe™ PCIe® 4.0 SSD Có khả năng nâng cấp tối đa 1 x 3.5” HDD + 1 x 2.5' HDD, up to 3TB 7200 rpm; 2 x M.2 SSD, up to 2TB PCIe® 4.0 SSD
+Đồ họa: Đồ họa Intel® UHD Graphics Audio High Definition 7.1 Channel Audio Có công nghệ khử ồn khi họp trực tuyến
+Cổng; kết nối Mặt sau: 1x RJ45 Gigabit Ethernet 1x HDMI 1.4 1x VGA Port 1x Displayport 1.4 1x 7.1 channel audio (microphone, line-out, Line-in) 1x Kensington lock 1x Padlock loop 3x USB 2.0 Type-A 2x USB 3.2 Gen 1 Type-A 1x FLEX I/O port (HDMI 2.1 TMDS)
+Cổng; Kết nối Mặt trước: 1x Headphone 1x 3.5 mm combo audio jack (Mic in or Headphone out) 2x USB 2.0 Type-A 2x USB 3.2 Gen 2 Type-A 1x USB 3.2 Gen 2*2 Type-C 1x 2 in 1 card reader SD / MMC (đầu đọc thẻ thông minh) Khe cắm mở rộng 1x PCIe® 4.0 x 16 Bộ 43 2x PCIe® 3.0 x 1 1x M.2 2230 connector for storage 1x M.2 2280 connector for storage 1x M.2 connector for WiFi 4x DDR5 U-DIMM slot; Kết nối mạng Intel WGI219V 10/100/1000 Mbps, non-vPro Phụ kiện 1 x COM port
+1 x Parallel port 3.5" HDD assembly kit SATA 4 xcổng SATA 6,0Gb/sNguồn 330W power supply (80+ Platinum, peak 660W), hiệu quả năng lượng lên tới 92% giúp tối ưu hiệu quả
+3 Máy tính xách tay loại 1 Máy tính xách tay Bộ xử lý (10 cores, up to 5.00 GHz),; Màn hình 15.6 inch FHD, Chiếc 4; Bộ nhớ trong 16GB DDR5,; Ổ cứng 512GB SSD, 4 Cell-54Whr, Win 11, OfficeHome24, OS365, BH 12 tháng, DC5I7952W1-Silve Có chứng nhận ISO 9001; 14001; 27001 (đính kèm cùng E-HSDT)
+4 Máy tính xách tay loại 2 Máy tính xách tay Bộ xử lý (10 cores, up to 4.6 GHz); Bộ nhớ trong16GB DDR5,; Ổ cứng 512GB SSD, Intel Graphics,; Màn hình 15.6" FHD, 3C 41Wh, ax+BT, OfficeHS24+365, McAfee LS, Win 11 Home, Bạc (Platinum Silver), 1Y WTY
+KM: chuột không dây và cặp Bảo hành 12 tháng Có chứng nhận ISO 9001; 14001; 27001 (đính kèm cùng E-HSDT) Chiếc 12
+5 Máy hủy tài liệu Máy hủy tài liệu
+- Kiểu huỷ: vụn
+- Công nghệ mới lần đầu xuất hiện tại
+Việt Nam : điều khiển bằng; màn hình cảm ứng LCD
+- Công suất hủy (70g tờ): 18 tờ/ 1 lần
+- Tự khởi động và dừng khi huỷ tài liệu xong: có
+- Chức năng trả ngược khi kẹt giấy: có
+- Nhiệt / bảo vệ quá tải: có
+- Tự động dừng lại khi bị mắc kẹt: có
+- Kích thước huỷ (mm): 4*40
+- Độ rộng để cho vật vào huỷ (mm) /(inch): 310mm ( khổ A3 )
+- Dung tích bình chứa (Gal/L): 34 L
+- Huỷ thẻ tín dụng: có
+- Huỷ đĩa CD / DVD: có
+- Độ ồn (db): <56
+- Dòng điện định mức: 2.0A
+- Công suất tiêu thụ: 445W
+- Màn hình hiển thị : LED
+- Bảo hành :12 tháng Chiếc 10
+6 Máy Scan tài liệu Máy quét
+Tốc độ Scan: Trắng đen/Xám: 200 dpi /300 dpi: 45 ppm (1 mặt), 90 ipm (2 mặt), Mặt quét: 1 mặt/ 2 mặt Cảm biến quét ảnh Cảm biến hình ảnh tiếp xúc (Contact image sensor)
+Khay nạp tài liệu: 60 tờ
+Độ phân giải: 100 x 100 dpi / 150 x 150 dpi / 200 x 200 dpi / 240 x 240 dpi /300 x
+300 dpi / 400 x 400 dpi / 600 x 600 dpi
+Công nghệ quét: LED
+Phương thức nạp tài liệu : Tự động Chế độ quét Chiếc 3 Trắng đen (Black and White), Giảm lỗi (Error Diffusion), 256 cấp độ xám (Grayscale), Tùy chọn; độ phân giải (Active Threshold), Nâng cao chất lượng văn bản (Advanced Text Enhancement), Advanced Text Enhancement I. Quét tài liệu dài (Folio scanning), Phát hiện giấy đúp (Double feed detection ignore) Phần mềm/ driver máy quét ISIS / TWAIN Driver
+Cổng giao tiếp: USB 3.2 Gen1x1 / USB 2.0, EEE802.11b/g/n, 10Base-
+7 Máy photocopy Máy photocopy
+Chức năng chính : In, Copy, Quét
+Vi xử lý: 1.8 GHz
+Bảng điều khiển Tiêu chuẩn: 10.1" TFT LCD WSVGA
+Bộ nhớ Tiêu chuẩn: 5 GB Bao gồm (2 GB RAM CPU Chính + 2GB + 1 GB CPU xử lý hình ảnh
+Ổ đĩa cứng: Tiêu chuẩn ( SSD) 256 GB
++ (1TB Chọn thêm) Thống số sao chụp
+Tốc độ sao chụp: 55 trang/1 phút khổ (A4 ); 29 trang/1 phút khổ (A3)
+Thời gian bản sao chụp đầu tiên (A4): xấp xỉ 2.9 giây hoặc ít hơn
+Độ phân giải sao chụp (dpi):600 x 600 Sao chụp liên tục: từ 1 - 9.999 bản
+Độ đậm nhạt sao chụp:Tự động hoặc chỉnh tay (9 cấp độ)
+Độ thu phóng: 25% - 400% (tăng giảm 1%)
+Khả năng chứa giấy (A4, 80gsm): 1,200 tờ Bao gồm (550 tờ khay cassete x 2 khay) + 100 tờ khay tay Thời gian khởi động Từ lúc khởi động 6 giây
+Thông số in ấn: Tốc độ in: 55 trang/1 phút khổ (A4); 29 trang/1 phút khổ (A3); Giao thức; kết nối "Mạng tiêu chuẩn: 1000Base-T/100Base-TX/10Base-T, Wireless LAN (IEEE 802.11 b/g/n)
+Tiêu chuẩn : USB 2.0 (Host) x1, USB 3.0 (Host) x1, USB 2.0 (Thiết bị) x1; Độ phân giải in (dpi): 1,200 x 1,200 Chiếc 2 In trực tiếp Đinh dạng tập tin hỗ trợ: PDF, EPS, TIFF/JPEG và XPS
+Chức năng in : In mạng, in qua mobile, in không dây (wifi), in hai mặt
+In từ điện thoại di động và đám mây : Air Print, Mopria, Canon print Business và uniFLOW online
+Hệ điều hành UFRII: Windows® 8.1/10/Server2012/Server2012 R2/Server2016/Server2019, Mac OS X (10.11 trở lên)
+PCL:Windows® 8.1/10/Server2012/Server2012 R2/Server2016/Server2019
+PS: Windows® 8.1/10/Server2012/Server2012 R2/Server2016/Server2019, Mac OS X (10.11 trở lên)
+PPD: Windows® 8.1/10, Mac OS X (10.11 trở lên) Thống số quét
+Quét một mặt: 135 trang /phút
+Quét hai mặt: 270 trang/ phút; Độ phân giải quét (dpi) 600 x 600 Thông số quét kéo Colour Network ScanGear2. cho cả 2 chuẩn TWAIN và WIA
+Hệ điều hành hỗ trợ: TWAIN và WIA Windows® 8.1/10/Server2012/Server2012 R2/Server 2016/ Server 2019/ Server 2022 Mực in (độ phủ mực 5%): Mực NPG-85 (71.000 trang)
+Bảo hành: 12 tháng
+Năm sản xuất: 2024 Có chứng nhận ISO 9001; 14001 (đính kèm cùng E-HSDT)
+2 Trang thiết bị CNTT
+1 Thiết bị chuyển mạch (Switch) Network Essentials ,4x1G Uplink đã bao gồm DNA-E (nguồnđi kèm PWR-C1-350WAC-P) Kiểu dáng 1U Rack
+2 Thiết bị tường lửa (Fire wall) Advanced Threat Prevention,1 year (12 months) term., Advanced URL Filtering subscription, 1 year (12 months) term., Partner enabled premium support, 1 year (12 months) term. PAN-PWR-150W-12V-AC-A - 150W AC Spare Power Adapter for PA-560, PA-550 (compatible with PA-540, PA-520) Thông lượng Firewall (Appmix hoặc Enterprise Mix) ≥ 8 Gbps Thông lượng Threat Prevention/Protection (Appmix hoặc Enterprise Mix) ≥ 6 Gbps Thông lượng IPSec VPN ≥ 5 Gbps Số lượng; kết nối đồng thời (Concurrent sessions/connections) ≥ 500,000 Số lượng; kết nối mới/giây (New sessions/connections per second) ≥ 100,000 Số lượng Firewall ảo hóa (Virtual
+System) có sẵn/tối đa: 1/5; Dung lượng ổ cứng lưu trữ ≥ 240 GB Nguồnđiện ≥ 02 Cổng Data đồng 1Gbps RJ4 ≥ 16 Cổng SFP≥ 4 (Chưa có module) Cổng SFP+ ≥ 4 (Chưa có module) Cổng Console USB-C ≥ 01 Cổng Console RJ45 ≥ 01 Tính năng Tính năng của thiết bị Mô hình triển khai L2, L3, Tap, Transparent
+Hỗ trợ các giao thức Multicast: PIM-SM, PIM-SSM, IGMP v1, v2, and v3
+Hỗ trợ các giao thức định tuyến: OSPFv2/v3, BGP, RIP, Static routing Hỗ trợ cấp phát địa chỉ IP qua các giao Chiếc 3 thức DHCP, SLAAC Bản quyền 2 năm tính năng Advanced Threat Prevention Bản quyền 2 năm tính năng Advanced URL Filtering Có chứng nhận ISO 27001; 42001 (đính kèm cùng E-HSDT)
+3 Module quang Module quang Cisco 10GBASE -SR SFP Module Form factor SFP+ Loại transceiver Quang 10GbE (Optical Transceiver) Chuẩn Ethernet IEEE 802.3ae 10GBASE-SR Tầm xa (reach) Short Reach (SR), tối đa 300 mLoại sợi quang MMF (Multimode Fiber) Chuẩn sợi khuyến nghị OM3 MMF Kiểu đầu nối Duplex LC Tốc độ 10 Gbps
+3 Thiết bị Camera
+1 Camera thân trụ; Độ phân giải tối đa 6MP • Thu phóng 5~125mm(25x) (thu phóng kỹ thuật số 32x, tổng thu phóng 800x) • Ngày & Đêm (ICR), WDR cực cao, DIS (Cảm biến con quay hồi chuyển tích hợp) • Phân tích thông minh, Theo dõi tự động đối tượng (Người/Xe), Theo dõi khóa mục tiêu • Bộ giải mã H.264, H.265, MJPEG, WiseStream I • IP66, IK10, NEMA4X, NEMA-TS 2 (2.2.8, 2.2.9) Chân đế gắn tường
+Bảo hành: 18 tháng Có chứng nhận ISO 9001; 27001 (đính kèm cùng E-HSDT) Chiếc 1
+2 Camera thân trụ Cảm biến hình ảnh1/2.8” CMOS; Độ phân giải 5MP
+Độ sáng tối thiểu Màu: 0.07Lux, Đen trắng: 0.007Lux, 0Lux khi bật đèn IR Tấ?m xa hố?ng ngoại30m Ống kínhZoom động 3.2~10.2mm (Tỷ lệ zoom 3.2x), khẩu độ F1.6 ~ F3.1 Góc nhìnH: 95° (Rộng) ~ 29° (Tele), V: 69° (Rộng) ~ 21° (Tele) Công nghệ hình ảnhBLC, WDR, SSDR, SSNR V, WiseNR I, phát hiện chuyển động, che vuùng riêng tư Âm thanhHỗ trợ mic vào/line in; Kết nối mạngCổng RJ-45 (10/100BASE-T); hỗ trợ ONVIF Chế độ nén videoH.265/H.264, MJPEG
+Kết nối videoUSB: Micro USB Type B, 1280x720 cho cài đặt
+Bảo hành: 18 tháng Có chứng nhận ISO 9001; 27001 (đính kèm cùng E-HSDT) Chiếc 3
+3 Camera bán cầu
+• Màu: 0,07Lux(F1.6, 1/30 giây), Đen trắng: 0,007Lux(F1.6, 1/30 giây, 30IRE)
+• Ống kính có khả năng thay đổi tiêu cự : 3,2~10,2mm(3,2x) Chiếc 2 • Hỗ trợ codec H.265, H.264, MJPEG • Nhiều luồng (tối đa 5 cấu hình) • Ngày & Đêm (ICR), WDR (120dB) • Micro SD/SDHC/SDXC 1 khe cắm 256GB • IP66, IK10
+• PoE: Tối đa 12,95W
+Bảo hành: 18 tháng Có chứng nhận ISO 9001; 27001 (đính kèm cùng E-HSDT) DỊCH VỤ LIÊN QUAN STT Mô tả dịch vụ Đơn vị tính Số lượng
+1 Nhân công lắp đặt Trang thiết bị CNTT Hệ thống 1
+2 Nhân công lắp đặt Thiết bị Camera Hệ thống 1
+* Ghi chú: Nhà thầu dự thầu hàng hóa theo yêu cầu có đặc tính thông số kỹ thuật quy định hoặc tương đương hoặc tốt hơn so với E-HSMT (tên và mã hiệu nếu có chỉ mang tính chất tham khảo), trường hợp hàng hóa tương đương hoặc tốt hơn thì nhà thầu phải có tài liệu chứng minh và đảm bảo hàng hóa dự thầu có đặc tính kỹ thuật, có tính năng sử dụng tương đương với các hàng hóa yêu cầu. “Tương đương”
+==================================================
+Raw Text Sample (Default - first 2000 chars):
+CHƯƠNG V. YÊU CẦU VỀ KỸ THUẬT
+
+Mục 1. Yêu cầu về kỹ thuật
+
+1.1. Giới thiệu chung về dự toán mua sắm, gói thầu
+
+- Tên dự toán mua sắm: Mua sắm trang thiết bị công nghệ thông tin, nâng cấp hệ
+
+thống mạng và hệ thống camera an ninh tại Văn phòng UBND tỉnh;
+
+- Tên gói thầu: Mua sắm trang thiết bị công nghệ thông tin, nâng cấp hệ thống
+
+mạng và hệ thống camera an ninh tại Văn phòng UBND tỉnh.
+
+- Chủ đầu tư: Văn phòng UBND tỉnh Quảng Ninh
+
+- Địa điểm thực hiện: Số 219, Nguyễn Văn Cừ, Phường Hạ Long, tỉnh Quảng
+
+Ninh
+
+- Nguồnvốn: Nguồn kinh phí không thực hiện tự chủ của Văn phòng UND
+
+tỉnh được cấp theo Quyết định số 4869/QĐ -UBND ngày 22/12/2025 của Ủy ban
+
+nhân dân tỉnh Quảng Ninh.
+
+- Loại hợp đồng: Trọn gói;
+
+- Thời gian thực hiện gói thầu: 45 ngày
+
+1.2. Yêu cầu về kỹ thuật
+
+Yêu cầu về kỹ thuật bao gồmyêu cầu về kỹ thuật chung và yêu cầu về kỹ thuật
+
+chi tiết đối với hàng hóa thuộc phạm vi cung cấp của gói thầu, cụ thể:
+
+STT Tên loại thiết bị Thông số kỹ thuật Đơn vị
+
+tính Số lượng
+
+I TRANG THIẾT BỊ MÁY VĂN PHÒNG
+
+1 Máy in đen trắng
+
+Máy in đen trắng
+
+Tốc độ in 43 trang/phút, in khổ A4, 2
+
+mặt tự động
+
+Độ phân giải 600 x 600dpi, 1200 x
+
+1200dpi, 2400 x 600 dpi
+
+Bảng điều khiển Màn hình LCD 5'', +
+
+bàn phím số cơ học
+
+Bộ nhớ 1 GB
+
+Thời gian in bản đầu tiên FPOT ~ 5,7
+
+giây
+
+Giấy vào Khay giấy cassette 550 tờ, khay
+
+tay 100 tờ
+
+Khay giấy cassette PF-C1: 550 tờ x 3
+
+(chọn thêm)
+
+Lượng giấy tối đa 2,300 tờ tối đa
+
+Ngôn ngữ in PCL6, UFR II, PostScript 3,
+
+PDF, XPS
+
+Kết nối USB 2.0 tốc độ cao, Network,
+
+SD Card Slot, Mobile
+
+chức năng in qua các thiết bị di động,
+
+cloud…
+
+Hệ điều hành Windows, Mac OS
+
+Cái 48
+
+STT | Đơn vị 
+Tên loại thiết bị 
+Thông số kỹ thuật 
+Số lượng 
+tính
+
+I | TRANG THIẾT BỊ MÁY VĂN PHÒNG
+
+1 | Máy in đen trắng | Máy in đen trắng 
+Tốc độ in 43 trang/phút, in khổ A4, 2 
+mặt tự động 
+Độ phân giải 600 x 600dpi, 1200 x 
+1200dpi, 2400 x 600 dpi 
+Bảng điều khiển Màn hình LCD 5'', + 
+bàn phím số cơ học 
+Bộ nhớ 1 GB 
+Thời gian in bản đầu tiên FPOT ~ 5,7 
+giây 

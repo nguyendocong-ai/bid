@@ -1,0 +1,77 @@
+7 Camera
+- Cäm bién 1/2.8" Progressive Scan CMOS;
+- Chuan nén H.265+/H.265/H.264+/H.264
+- H tro 3 lung du liéu
+- D6 nhay sang Mau: 0.005 Lux @ (F1.6, AGC ON), 0
+- lux v6i IR
+- D phan giai tói da 3840 x 2160@20fps
+- Ong kinh c6 thé thay dói 2.812mm
+- Höng ngoai 60m
+- Tinh nang Chóng nguac säng WDR 120dB; 3D DNR;
+- ICR; BLC; HLC
+- Tinh náng phát hién chuyén dng phan biét ngui va
+- phuong tién
+- Tinh nang Phat hién vuot hang rao äo, phat hién xam
+- nhap. Phät hién khuön mat
+- H tro dich vu Hik-Connect, H tro tén mién
+- Cameraddns
+- Hδ tro thé nh6 SD/SDHC/SDXC t6i da 512GB
+- Tieu chuan IP67, IK10
+- + S: Két ni Audio/Alarm IO
+- + Z: Them Motorized VF lens, zoom qua phan mém.
+- Ngun cap: 12 VDC,POE.
+- Bao hanh: 24 thäng
+
+2 Dau ghi hinh
+Camera Ip 16
+kénh
+- Däu ghi hinh
+- Ché dö bäo hanh 24 thäng
+- S6 kénh 16 kénh
+- Chuän nén hinh änh H.265+/H265/H.264/MJPEG
+- H tro - H tro tim kiém vá phán loai theo muc tiéu
+- (Ngui, Phuong tién)
+- Hö tro Nhan dién khun mat
+
+3 Cung Hdd
+- WD HDD Purple Pro 12TB WD121PURP
+- Thich hop trong hé thöng camera
+- Chuan két n6i: SATA 3 (6Gb/s)
+- Vong quay : 7200RPM
+- B nh6 dém: 256MB
+- Kich thu6c : 3.5 inch
+
+8 Switch POE
+- Switch PoE 24-cng 10/100Mbps IEEE 802.3af/802.3at
+- PoE Switch, mó röng 2 cng 1-port 10/100/1000Mbps
+- UPLINK RJ-45 hoac tuy chon c6ng SFP 1000Base-X
+- dé truyén dan khoáng cách xa , Tich hop ngun cap
+- 420W, day dién chau Au.
+
+9 Switch 8 cöng
+- Trang bi 08 cng 10 Gbps hiéu suat cao
+- Két nói nhanh nhu chóp. Cung cap cäc két nói nhanh
+- nhu ch6p t6i 10G NAS, Mäy chü, Bdiéu hop/NIC
+- 10G PCIe, mäy tinh choi game, 2.5G/5G/10G WiFi 6
+- AP, video 8K, v.v.
+- Ly tuöng cho cäc muc dich su dung khac nhau. Duoc
+- xay dung dé két nói nhanh nhu chóp trong van phong,
+- may tram, giai tri gia dinh cao cap... cac nhu cau ve tc
+- d cao
+- Két nói 5 tóc dtói uu. Tu dng diu chinh két nói 5
+- t6c d6 (100Mbps/1G/2.5G/5G/10G) mang lai hiéu suat
+- toi uu.
+- Hoat döng it tiéng n. Diêu chinh tóc dö quat thöng
+- minh dám báo giám thiéu tiéng ndé khöng gáy mát
+- tap trung khi s'r dung.
+- Nhiet dö hoat dng rng. Vó kim loai bén va thit ké
+- tán nhiét dám báo nhiét d hoat dng rng (050 "C)
+
+12 Man hinh Tivi
+43 Inch l + gia
+treo tivi
+- 1. Tivi
+- Kich c man hinh: 43 inch
+- D phan giái: 4K
+- Loai man hinh: LCD
+- Loai dén nén: LED nén

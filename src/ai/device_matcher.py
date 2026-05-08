@@ -2,7 +2,8 @@ from __future__ import annotations
 
 import re
 import unicodedata
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from typing import Any
 
 from src.ai.product_matcher import ProductMatchResult
 
@@ -29,8 +30,11 @@ SUPPLIER_HINTS_BY_PRODUCT_TYPE: dict[str, tuple[str, ...]] = {
     "Transceiver module": ("Cisco", "HPE Aruba", "Juniper", "TP-Link", "MikroTik"),
     "Media converter": ("WINTOP", "TP-Link", "Planet", "D-Link", "Allied Telesis"),
     "Video converter": ("Kramer", "ATEN", "Crestron", "WyreStorm", "Aurora Multimedia"),
+    "Audio equipment": ("TOA", "Bosch", "Shure", "JBL", "Yamaha"),
+    "Mounting hardware": ("Ergotron", "StarTech.com", "Legrand", "Chief", "Peerless-AV"),
+    "Electrical equipment": ("Schneider Electric", "Legrand", "Panasonic", "Simon", "Sino"),
 }
-ITEM_ROW_PIPE_PATTERN = re.compile(r"^\s*((?:\d{1,2}(?:\.\d{1,2}){0,2}))\s*\|\s*([^|]+)\|")
+ITEM_ROW_PIPE_PATTERN = re.compile(r"^\s*(\d?\s*\d{1,2}(?:\.\d{1,2}){0,2})\s*\|\s*([^|]+)(?:\||$)")
 ITEM_ROW_TEXT_PATTERN = re.compile(r"^\s*(\d{1,2})\s+(.+?)\s*$")
 HIERARCHICAL_ITEM_ROW_PATTERN = re.compile(r"^\s*(\d{1,2}(?:\.\d{1,2}){1,2})\s+(.+?)\s*$")
 HIERARCHICAL_ITEM_MARKER_ONLY_PATTERN = re.compile(r"^\s*(\d{1,2}(?:\.\d{1,2}){1,2})\s*$")
@@ -237,6 +241,12 @@ SECTION_HEADING_START_PATTERNS = (
     re.compile(r"^\s*[a-z]\s*/\s+\S", re.IGNORECASE),
     re.compile(r"^\s*[a-z]\.(?:\d+)?(?:\s+\S.*)?$", re.IGNORECASE),
     re.compile(r"^\s*[a-z]\s+he\s*thong\b", re.IGNORECASE),
+    re.compile(r"^\s*[ivxlcdm]{1,6}\b[.\)|]?\s+\S", re.IGNORECASE),
+    re.compile(r"^\s*[a-z]\b[.\)|]\s+\S", re.IGNORECASE),
+    re.compile(
+        r"^\s*(?:muc|chuong|phan|section|item|trang\s*thiet\s*bi|hang\s*muc)\s+([ivxlcdm]+|\d+|[a-z])\b",
+        re.IGNORECASE,
+    ),
 )
 HARDWARE_SIGNAL_TERMS = (
     "camera",
@@ -341,6 +351,12 @@ CAMERA_ACCESSORY_LABEL_TERMS = (
     "phu kien camera",
 )
 COMPUTER_ACCESSORY_LABEL_TERMS = (
+    "chuot",
+    "ban phim",
+    "mouse",
+    "keyboard",
+    "wireless keyboard",
+    "wireless mouse",
     "docking station",
     "dock mo rong",
     "dock",
@@ -355,6 +371,25 @@ COMPUTER_ACCESSORY_LABEL_TERMS = (
     "display mount",
     "vesa mount",
     "back-to-back screen mount",
+)
+VIDEO_CONVERTER_LABEL_TERMS = (
+    "cap chuyen doi vga sang hdmi",
+    "vga sang hdmi",
+    "bo chuyen doi vga hdmi",
+    "bo chuyen doi vga sang hdmi",
+    "bo gop man hinh",
+    "bo gop hdmi",
+    "bo chia hdmi",
+    "hdmi splitter",
+    "hdmi switch",
+    "hdmi selector",
+)
+MOUNTING_HARDWARE_LABEL_TERMS = (
+    "gia treo tivi",
+    "gia treo tv",
+    "gia treo man hinh",
+    "tv mount",
+    "monitor mount",
 )
 ELECTRICAL_CABLE_LABEL_TERMS = (
     "day dien",
@@ -412,10 +447,16 @@ FIBER_ENCLOSURE_STRONG_TERMS = (
     "fibre distribution frame",
 )
 STRONG_CONDUIT_LABEL_TERMS = (
+    "ong sun",
+    "ong sun mem",
     "ong nhua gan xoan",
     "ong nhua xoan",
     "ong nhua hdpe",
     "ong hdpe",
+    "mang ghen",
+    "mang gen",
+    "ghen vuong",
+    "gen vuong",
     "conduit",
     "trunking",
     "corrugated pipe",
@@ -548,6 +589,7 @@ class DeviceSpecBlock:
     label: str
     text: str
     product_type: str
+    metadata: dict[str, Any] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -570,6 +612,16 @@ class RowCandidate:
     explicit_index: bool
     score: int = 0
     reasons: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
+class SegmentationState:
+    # Giữ nhiều phương án tách block song song để tránh split sai quá sớm.
+    blocks: tuple[DeviceSpecBlock, ...] = ()
+    current_index: int | None = None
+    current_label: str = ""
+    current_lines: tuple[str, ...] = ()
+    score: float = 0.0
 
 
 class TbmtDeviceMatcher:
@@ -619,92 +671,33 @@ class TbmtDeviceMatcher:
             return []
         lines = self._split_inline_hierarchical_item_rows(lines)
         lines = self._merge_standalone_hierarchical_item_markers(lines)
-
-        blocks: list[DeviceSpecBlock] = []
-        current_index: int | None = None
-        current_label = ""
-        current_lines: list[str] = []
-
-        def flush_current() -> None:
-            nonlocal current_index, current_label, current_lines
-            if current_index is None or not current_lines:
-                return
-            cleaned_lines = self._clean_block_lines(current_lines)
-            if not cleaned_lines:
-                current_index = None
-                current_label = ""
-                current_lines = []
-                return
-            block_text = "\n".join(cleaned_lines).strip()
-            product_type = self._resolve_product_type(
-                block_text,
-                current_label,
-                fallback_product_type,
-                use_global_fallback=False,
-            )
-            if self.should_exclude_device_block(
-                label=current_label,
-                text=block_text,
-                product_type=product_type,
-            ):
-                current_index = None
-                current_label = ""
-                current_lines = []
-                return
-            blocks.append(
-                DeviceSpecBlock(
-                    index=current_index,
-                    label=current_label or f"Item {current_index}",
-                    text=block_text,
-                    product_type=product_type,
-                )
-            )
-            current_index = None
-            current_label = ""
-            current_lines = []
-
+        states: list[SegmentationState] = [SegmentationState()]
         for position, line in enumerate(lines):
             next_line = lines[position + 1] if position + 1 < len(lines) else ""
-            if self._is_section_heading_line(line):
-                flush_current()
-                continue
-
-            candidate = self._parse_item_row_candidate(
-                line,
-                next_implicit_index=1 if current_index is None else current_index + 1,
-            )
-            should_start = self._should_start_new_block(
-                candidate=candidate,
-                current_index=current_index,
-                current_lines=current_lines,
-                next_line=next_line,
-            )
-            if candidate is not None and should_start:
-                flush_current()
-                current_index = candidate.index
-                current_label = candidate.label
-                current_lines = [self._normalize_block_header_line(line=line, parsed_label=current_label)]
-                continue
-            if current_lines:
-                if (
-                    current_index is not None
-                    and len(current_lines) == 1
-                    and self._looks_like_duplicate_wrapped_item_label(
-                        current_lines=current_lines,
-                        continuation=line,
+            next_states: list[SegmentationState] = []
+            for state in states:
+                next_states.extend(
+                    self._expand_segmentation_state_for_line(
+                        state=state,
+                        line=line,
+                        next_line=next_line,
+                        fallback_product_type=fallback_product_type,
                     )
-                ):
-                    continue
-                if current_index is not None and self._should_merge_wrapped_item_label(
-                    current_lines=current_lines,
-                    line=line,
-                ):
-                    current_label = self._merge_wrapped_item_label(current_label, line)
-                    current_lines[0] = f"{current_index} {current_label}".strip()
-                    continue
-                current_lines.append(line)
+                )
+            states = self._prune_segmentation_states(next_states)
 
-        flush_current()
+        finalized_states = [
+            self._finalize_segmentation_state(
+                state=state,
+                fallback_product_type=fallback_product_type,
+            )
+            for state in states
+        ]
+        best_state = max(
+            finalized_states or [SegmentationState()],
+            key=lambda state: (state.score, len(state.blocks)),
+        )
+        blocks = list(best_state.blocks)
         if blocks:
             return blocks
 
@@ -724,6 +717,434 @@ class TbmtDeviceMatcher:
                 ),
             )
         ]
+
+    def _expand_segmentation_state_for_line(
+        self,
+        *,
+        state: SegmentationState,
+        line: str,
+        next_line: str,
+        fallback_product_type: str,
+    ) -> list[SegmentationState]:
+        if self._is_section_heading_line(line):
+            return [
+                self._score_segmentation_state(
+                    self._flush_segmentation_state(
+                        state=state,
+                        fallback_product_type=fallback_product_type,
+                    )
+                )
+            ]
+
+        current_lines = list(state.current_lines)
+        current_index = state.current_index
+        current_label = state.current_label
+
+        if (
+            current_index is not None
+            and len(current_lines) == 1
+            and self._looks_like_duplicate_wrapped_item_label(
+                current_lines=current_lines,
+                continuation=line,
+            )
+        ):
+            return [self._score_segmentation_state(state)]
+
+        if current_index is not None and self._should_merge_wrapped_item_label(
+            current_lines=current_lines,
+            line=line,
+        ):
+            merged_label = self._merge_wrapped_item_label(current_label, line)
+            merged_lines = list(current_lines)
+            merged_lines[0] = f"{current_index} {merged_label}".strip()
+            return [
+                self._score_segmentation_state(
+                    SegmentationState(
+                        blocks=state.blocks,
+                        current_index=current_index,
+                        current_label=merged_label,
+                        current_lines=tuple(merged_lines),
+                    )
+                )
+            ]
+
+        candidate = self._parse_item_row_candidate(
+            line,
+            next_implicit_index=1 if current_index is None else current_index + 1,
+        )
+        scored_candidate = None
+        should_start = False
+        if candidate is not None:
+            scored_candidate = self._score_row_candidate(
+                candidate=candidate,
+                current_index=current_index,
+                current_lines=current_lines,
+                next_line=next_line,
+            )
+            should_start = scored_candidate.score > 0 and not self._is_probable_spec_fragment_label(
+                scored_candidate.label
+            )
+
+        options: list[SegmentationState] = []
+
+        if current_index is not None and current_lines:
+            appended_lines = tuple([*current_lines, line])
+            options.append(
+                self._score_segmentation_state(
+                    SegmentationState(
+                        blocks=state.blocks,
+                        current_index=current_index,
+                        current_label=current_label,
+                        current_lines=appended_lines,
+                    )
+                )
+            )
+
+        if candidate is not None and should_start:
+            options.append(
+                self._score_segmentation_state(
+                    self._start_new_segmentation_block(
+                        state=state,
+                        candidate=scored_candidate,
+                        raw_line=line,
+                        fallback_product_type=fallback_product_type,
+                    )
+                )
+            )
+
+        if options:
+            return options
+
+        if current_index is None:
+            return [self._score_segmentation_state(state)]
+
+        return [
+            self._score_segmentation_state(
+                SegmentationState(
+                    blocks=state.blocks,
+                    current_index=current_index,
+                    current_label=current_label,
+                    current_lines=tuple([*current_lines, line]),
+                )
+            )
+        ]
+
+    def _start_new_segmentation_block(
+        self,
+        *,
+        state: SegmentationState,
+        candidate: RowCandidate,
+        raw_line: str,
+        fallback_product_type: str,
+    ) -> SegmentationState:
+        flushed_state = self._flush_segmentation_state(
+            state=state,
+            fallback_product_type=fallback_product_type,
+        )
+        return SegmentationState(
+            blocks=flushed_state.blocks,
+            current_index=candidate.index,
+            current_label=candidate.label,
+            current_lines=self._build_initial_block_lines(line=raw_line, parsed_label=candidate.label),
+        )
+
+    def _flush_segmentation_state(
+        self,
+        *,
+        state: SegmentationState,
+        fallback_product_type: str,
+    ) -> SegmentationState:
+        if state.current_index is None or not state.current_lines:
+            return state
+
+        block = self._build_device_block_from_lines(
+            index=state.current_index,
+            label=state.current_label,
+            lines=list(state.current_lines),
+            fallback_product_type=fallback_product_type,
+        )
+        if block is None:
+            return SegmentationState(
+                blocks=state.blocks,
+                current_index=None,
+                current_label="",
+                current_lines=(),
+            )
+        return SegmentationState(
+            blocks=tuple([*state.blocks, block]),
+            current_index=None,
+            current_label="",
+            current_lines=(),
+        )
+
+    def _finalize_segmentation_state(
+        self,
+        *,
+        state: SegmentationState,
+        fallback_product_type: str,
+    ) -> SegmentationState:
+        flushed_state = self._flush_segmentation_state(
+            state=state,
+            fallback_product_type=fallback_product_type,
+        )
+        return self._score_segmentation_state(flushed_state)
+
+    def _build_device_block_from_lines(
+        self,
+        *,
+        index: int,
+        label: str,
+        lines: list[str],
+        fallback_product_type: str,
+    ) -> DeviceSpecBlock | None:
+        cleaned_lines = self._clean_block_lines(lines)
+        if not cleaned_lines:
+            return None
+        block_text = "\n".join(cleaned_lines).strip()
+        product_type = self._resolve_product_type(
+            block_text,
+            label,
+            fallback_product_type,
+            use_global_fallback=False,
+        )
+        if self.should_exclude_device_block(
+            label=label,
+            text=block_text,
+            product_type=product_type,
+        ):
+            return None
+        return DeviceSpecBlock(
+            index=index,
+            label=label or f"Item {index}",
+            text=block_text,
+            product_type=product_type,
+        )
+
+    def _score_segmentation_state(self, state: SegmentationState) -> SegmentationState:
+        score = 0.0
+        ordered_blocks = list(state.blocks)
+        if ordered_blocks:
+            score += min(len(ordered_blocks), 12) * 2.5
+        for position, block in enumerate(ordered_blocks):
+            score += self._score_segmentation_block(block)
+            if position > 0:
+                score += self._score_segmentation_transition(
+                    previous=ordered_blocks[position - 1],
+                    candidate=block,
+                )
+
+        preview_block = self._build_preview_block(state=state)
+        if preview_block is not None:
+            score += self._score_segmentation_block(preview_block, preview=True)
+            previous_block = ordered_blocks[-1] if ordered_blocks else None
+            if previous_block is not None:
+                score += self._score_segmentation_transition(
+                    previous=previous_block,
+                    candidate=preview_block,
+                )
+
+        return SegmentationState(
+            blocks=state.blocks,
+            current_index=state.current_index,
+            current_label=state.current_label,
+            current_lines=state.current_lines,
+            score=score,
+        )
+
+    def _build_preview_block(self, *, state: SegmentationState) -> DeviceSpecBlock | None:
+        if state.current_index is None or not state.current_lines:
+            return None
+        preview_text = "\n".join(line.strip() for line in state.current_lines if line.strip()).strip()
+        if not preview_text:
+            return None
+        inferred_type = self._infer_product_type_from_label(state.current_label) or GENERIC_PRODUCT_TYPE
+        return DeviceSpecBlock(
+            index=state.current_index,
+            label=state.current_label or f"Item {state.current_index}",
+            text=preview_text,
+            product_type=inferred_type,
+        )
+
+    def _score_segmentation_block(self, block: DeviceSpecBlock, *, preview: bool = False) -> float:
+        label = str(getattr(block, "label", "") or "").strip()
+        text = str(getattr(block, "text", "") or "").strip()
+        product_type = str(getattr(block, "product_type", "") or "").strip()
+        index = int(getattr(block, "index", 0) or 0)
+        lines = [line.strip() for line in text.splitlines() if line.strip()]
+
+        if not label:
+            return -24.0
+
+        score = 0.0
+        if self._is_probable_item_label(max(1, index), label):
+            score += 7.0
+        else:
+            score -= 7.0
+
+        if product_type and product_type != GENERIC_PRODUCT_TYPE:
+            score += 4.0
+        if self._looks_like_spec_continuation_label(label):
+            score -= 18.0
+        if self._is_probable_spec_fragment_label(label):
+            score -= 18.0
+        if self.should_exclude_device_block(
+            label=label,
+            text=text,
+            product_type=product_type or GENERIC_PRODUCT_TYPE,
+        ):
+            score -= 20.0
+
+        late_header_position = self._find_late_item_header_position(
+            lines=lines,
+            current_index=index,
+            current_label=label,
+        )
+        if late_header_position is not None:
+            score -= 16.0
+
+        word_count = len(label.split())
+        if 1 <= word_count <= 10:
+            score += 2.0
+        elif word_count >= 18:
+            score -= 4.0
+
+        if len(lines) > 1:
+            score += 1.5
+        elif not preview:
+            score -= 1.0
+
+        return score
+
+    def _score_segmentation_transition(self, *, previous: DeviceSpecBlock, candidate: DeviceSpecBlock) -> float:
+        previous_index = int(getattr(previous, "index", 0) or 0)
+        candidate_index = int(getattr(candidate, "index", 0) or 0)
+        candidate_label = str(getattr(candidate, "label", "") or "").strip()
+
+        if candidate_index < previous_index:
+            return -18.0
+        if candidate_index == previous_index:
+            if self._looks_like_spec_continuation_label(candidate_label) or self._is_probable_spec_fragment_label(
+                candidate_label
+            ):
+                return -2.0
+            return -10.0
+        if candidate_index == previous_index + 1:
+            return 2.5
+        if candidate_index <= previous_index + 3:
+            return 1.0
+        return -2.0
+
+    @staticmethod
+    def _segmentation_block_signature(block: DeviceSpecBlock) -> tuple[int, str, str, str]:
+        return (
+            int(getattr(block, "index", 0) or 0),
+            TbmtDeviceMatcher._normalize_text(str(getattr(block, "label", "") or ""))[:120],
+            TbmtDeviceMatcher._normalize_text(str(getattr(block, "product_type", "") or ""))[:80],
+            TbmtDeviceMatcher._normalize_text(str(getattr(block, "text", "") or ""))[:200],
+        )
+
+    @staticmethod
+    def _segmentation_state_signature(state: SegmentationState) -> tuple[tuple[int, str, str, str], ...] | tuple:
+        return (
+            *[TbmtDeviceMatcher._segmentation_block_signature(block) for block in state.blocks],
+            (
+                int(state.current_index or 0),
+                TbmtDeviceMatcher._normalize_text(state.current_label)[:120],
+                "",
+                "\n".join(
+                    TbmtDeviceMatcher._normalize_text(line)[:80]
+                    for line in state.current_lines[-3:]
+                ),
+            ),
+        )
+
+    def _prune_segmentation_states(
+        self,
+        states: list[SegmentationState],
+        *,
+        beam_width: int = 8,
+    ) -> list[SegmentationState]:
+        if not states:
+            return [SegmentationState()]
+
+        best_by_signature: dict[tuple[tuple[int, str, str, str], ...] | tuple, SegmentationState] = {}
+        for state in states:
+            signature = self._segmentation_state_signature(state)
+            current_best = best_by_signature.get(signature)
+            if current_best is None or state.score > current_best.score:
+                best_by_signature[signature] = state
+
+        ordered = sorted(
+            best_by_signature.values(),
+            key=lambda item: (item.score, len(item.blocks), len(item.current_lines)),
+            reverse=True,
+        )
+        return ordered[: max(1, int(beam_width or 1))]
+
+    @staticmethod
+    def _is_probable_spec_fragment_label(label: str) -> bool:
+        normalized = TbmtDeviceMatcher._normalize_text(label)
+        if not normalized:
+            return False
+
+        inferred_type = TbmtDeviceMatcher._infer_product_type_from_label(label)
+        if inferred_type and inferred_type != GENERIC_PRODUCT_TYPE:
+            return False
+        has_hardware_signal = any(term in normalized for term in HARDWARE_SIGNAL_TERMS)
+
+        compact_first_token = re.sub(r"[^a-z0-9.]+", "", normalized.split()[0]) if normalized.split() else ""
+        if compact_first_token:
+            if compact_first_token in {"input", "output", "nguon", "audio", "video", "hdcp"}:
+                return True
+            if re.fullmatch(
+                r"\d+(?:[.,]\d+)?(?:khz|mhz|ghz|hz|tb|gb|mb|kb|w|kw|v|a|ma|mm|cm|m|inch|in|bit)?",
+                compact_first_token,
+            ):
+                return True
+        if not has_hardware_signal and DEVICE_BLOCK_RESUME_FIELD_PATTERN.match(str(label or "").strip()):
+            return True
+        if not has_hardware_signal and LABEL_FIELD_START_PATTERN.search(normalized) and len(normalized.split()) <= 8:
+            return True
+        if not has_hardware_signal and LABEL_TECHNICAL_SIGNAL_PATTERN.search(str(label or "")) and len(normalized.split()) <= 6:
+            return True
+        return False
+
+    def _find_late_item_header_position(
+        self,
+        *,
+        lines: list[str],
+        current_index: int,
+        current_label: str,
+    ) -> int | None:
+        if len(lines) < 2:
+            return None
+
+        current_label_is_continuation = self._looks_like_spec_continuation_label(current_label)
+        for position, line in enumerate(lines[1:], start=1):
+            candidate = self._parse_item_row_candidate(line, next_implicit_index=None)
+            if candidate is None or not bool(getattr(candidate, "explicit_index", False)):
+                continue
+            candidate_label = str(getattr(candidate, "label", "") or "").strip()
+            if self._looks_like_spec_continuation_label(candidate_label):
+                continue
+            candidate_index = int(getattr(candidate, "index", 0) or 0)
+            if candidate_index < current_index:
+                continue
+            if candidate_index == current_index:
+                if not current_label_is_continuation:
+                    continue
+            else:
+                next_line = lines[position + 1] if position + 1 < len(lines) else ""
+                scored = self._score_row_candidate(
+                    candidate=candidate,
+                    current_index=current_index,
+                    current_lines=lines[:position],
+                    next_line=next_line,
+                )
+                if float(getattr(scored, "score", 0.0) or 0.0) <= 0.0:
+                    continue
+            return position
+        return None
 
     def _should_start_new_block(
         self,
@@ -772,8 +1193,14 @@ class TbmtDeviceMatcher:
                 reasons.append("initial_index_too_large")
         else:
             if candidate.index <= current_index:
-                score -= 6
-                reasons.append("non_increasing_index")
+                # Nếu index nhỏ hơn hoặc bằng hiện tại (ví dụ quay về 1), 
+                # ta chỉ trừ điểm nặng nếu label KHÔNG giống label phần cứng.
+                if self._is_probable_item_label(candidate.index, candidate.label):
+                    score -= 1  # Giảm trừ điểm nếu trông rất giống item mới (có thể sang section mới)
+                    reasons.append("possible_section_restart")
+                else:
+                    score -= 6
+                    reasons.append("non_increasing_index")
             elif candidate.index == current_index + 1:
                 score += 2
                 reasons.append("sequential_index")
@@ -1819,6 +2246,87 @@ class TbmtDeviceMatcher:
         return original
 
     @staticmethod
+    def _build_initial_block_lines(*, line: str, parsed_label: str) -> tuple[str, ...]:
+        header_line = TbmtDeviceMatcher._normalize_block_header_line(line=line, parsed_label=parsed_label)
+        continuation = TbmtDeviceMatcher._extract_inline_header_continuation(line=line, parsed_label=parsed_label)
+        if continuation and continuation != header_line:
+            return (header_line, continuation)
+        return (header_line,)
+
+    @staticmethod
+    def _extract_inline_header_continuation(*, line: str, parsed_label: str) -> str:
+        original = str(line or "").strip()
+        if not original or not parsed_label:
+            return ""
+
+        original_label = ""
+        for pattern in (ITEM_ROW_PIPE_PATTERN, HIERARCHICAL_ITEM_ROW_PATTERN, ITEM_ROW_TEXT_PATTERN):
+            match = pattern.match(original)
+            if match is None:
+                continue
+            original_label = re.sub(r"\s+", " ", match.group(2)).strip()
+            break
+        if not original_label:
+            return ""
+
+        original_words = original_label.split()
+        parsed_words = re.sub(r"\s+", " ", parsed_label or "").strip().split()
+        normalized_original_words = [TbmtDeviceMatcher._normalize_text(word) for word in original_words]
+        normalized_parsed_words = [TbmtDeviceMatcher._normalize_text(word) for word in parsed_words]
+        if not normalized_original_words or not normalized_parsed_words:
+            return ""
+
+        shared_prefix_length = 0
+        for original_word, parsed_word in zip(normalized_original_words, normalized_parsed_words):
+            if original_word != parsed_word:
+                break
+            shared_prefix_length += 1
+        if shared_prefix_length < len(normalized_parsed_words):
+            return ""
+
+        tail_words = original_words[shared_prefix_length:]
+        if not tail_words:
+            return ""
+
+        tail_words = TbmtDeviceMatcher._strip_leading_quantity_words(tail_words)
+        tail_words = TbmtDeviceMatcher._strip_leading_header_noise_words(tail_words)
+        continuation = " ".join(tail_words).strip(" -,:;|")
+        return re.sub(r"\s+", " ", continuation)
+
+    @staticmethod
+    def _strip_leading_quantity_words(words: list[str]) -> list[str]:
+        if len(words) < 2:
+            return words
+        if TbmtDeviceMatcher._normalize_text(words[0]) not in {"chiec", "cai", "bo", "goi", "met", "soi", "cuon", "thung", "license"}:
+            return words
+        if not re.fullmatch(r"\d+(?:[.,]\d+)?", TbmtDeviceMatcher._normalize_text(words[1])):
+            return words
+        return words[2:]
+
+    @staticmethod
+    def _strip_leading_header_noise_words(words: list[str]) -> list[str]:
+        if not words:
+            return words
+
+        remaining_words = list(words)
+        while remaining_words:
+            normalized_words = [TbmtDeviceMatcher._normalize_text(word) for word in remaining_words]
+            matched_phrase = False
+            for phrase in ITEM_LABEL_HEADER_NOISE_PHRASES:
+                phrase_len = len(phrase)
+                if phrase_len <= 0 or len(normalized_words) < phrase_len:
+                    continue
+                if tuple(normalized_words[:phrase_len]) != phrase:
+                    continue
+                remaining_words = remaining_words[phrase_len:]
+                matched_phrase = True
+                break
+            if matched_phrase:
+                continue
+            break
+        return remaining_words
+
+    @staticmethod
     def _split_pipe_row_cells(line: str) -> list[str]:
         # Tách từng cột trong dòng bảng pipe-delimited.
         stripped = str(line or "").strip().strip("|")
@@ -2046,6 +2554,10 @@ class TbmtDeviceMatcher:
             return GENERIC_PRODUCT_TYPE
         if any(token in normalized for token in COMPUTER_ACCESSORY_LABEL_TERMS):
             return "Computer accessory"
+        if any(token in normalized for token in VIDEO_CONVERTER_LABEL_TERMS):
+            return "Video converter"
+        if any(token in normalized for token in MOUNTING_HARDWARE_LABEL_TERMS):
+            return "Mounting hardware"
         if any(token in normalized for token in CAMERA_ACCESSORY_LABEL_TERMS) and (
             "camera" in normalized
             or any(
@@ -2078,6 +2590,10 @@ class TbmtDeviceMatcher:
             return "Conduit"
         if any(token in normalized for token in PROTECTIVE_CABLE_LABEL_TERMS):
             return "Cable"
+        if any(token in normalized for token in ("bang phan", "bang viet", "bang truot")):
+            return GENERIC_PRODUCT_TYPE
+        if re.search(r"\b(?:loa|am ly|amply|micro khong day|microphone)\b", normalized):
+            return "Audio equipment"
         has_fiber_cable_signal = any(token in normalized for token in FIBER_CABLE_LABEL_TERMS)
         has_fiber_installation_signal = any(token in normalized for token in FIBER_INSTALLATION_TERMS)
         if any(token in normalized for token in FIBER_ENCLOSURE_LABEL_TERMS):
@@ -2154,6 +2670,8 @@ class TbmtDeviceMatcher:
                 "hdmi sang ip",
                 "hdmi over ip",
                 "bo chuyen doi hdmi",
+                "bo chuyen doi vga",
+                "vga sang hdmi",
                 "video encoder",
                 "video decoder",
             )
@@ -2203,6 +2721,10 @@ class TbmtDeviceMatcher:
                 "hat mang",
                 "nhan mang",
                 "dau mang",
+                "cap mang",
+                "day cap mang",
+                "day hdmi",
+                "cap hdmi",
                 "keystone",
                 "modular plug",
                 "module plug",

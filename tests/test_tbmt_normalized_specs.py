@@ -38,6 +38,24 @@ def test_extract_normalized_tbmt_specs_monitor_adds_synthetic_screen_size_and_re
     assert fields["touch_support"] == "true"
 
 
+def test_extract_normalized_tbmt_specs_monitor_prefers_labeled_resolution_over_physical_dimensions() -> None:
+    entries = extract_normalized_tbmt_specs(
+        technical_spec_text=(
+            "Màn hình Tivi 43 Inch + giá treo tivi\n"
+            "- Kích cỡ màn hình: 43 inch\n"
+            "- Độ phân giải: 4K\n"
+            "- Kích thước có chân, đặt bàn: 964 x 629 x 266mm\n"
+            "- Kích thước không chân, treo tường: 964 x 563 x 69mm\n"
+        ),
+        product_type="Monitor",
+        device_label="Màn hình Tivi 43 Inch",
+    )
+
+    fields = {entry.field_name: entry.normalized_value for entry in entries}
+    assert fields["screen_size_inch"] == "43"
+    assert fields["resolution"] == "3840 x 2160"
+
+
 def test_build_normalized_tbmt_query_text_appends_rendered_normalized_specs() -> None:
     entries = extract_normalized_tbmt_specs(
         technical_spec_text="Monitor 27 inch\nDo sang: 500 nits",
@@ -68,6 +86,21 @@ def test_extract_normalized_tbmt_specs_video_recorder_infers_ip_camera_input_cha
     fields = {entry.field_name: entry for entry in entries}
     assert fields["ip_camera_input_channels"].normalized_value == "64"
     assert fields["raid_support"].normalized_value == "0/1/5/6/10"
+
+
+def test_extract_normalized_tbmt_specs_video_recorder_infers_channels_from_ocr_label_order() -> None:
+    entries = extract_normalized_tbmt_specs(
+        technical_spec_text=(
+            "Đầu ghi hình Camera IP 16 kênh\n"
+            "- Số kênh 16 kênh\n"
+            "- Chuẩn nén hình ảnh H.265+/H265/H.264/MJPEG\n"
+        ),
+        product_type="Video recorder",
+        device_label="Đầu ghi hình Camera IP 16 kênh",
+    )
+
+    fields = {entry.field_name: entry.normalized_value for entry in entries}
+    assert fields["ip_camera_input_channels"] == "16"
 
 
 def test_extract_normalized_tbmt_specs_storage_device_maps_vietnamese_drive_specs() -> None:
@@ -111,6 +144,32 @@ def test_extract_normalized_tbmt_specs_network_switch_maps_vietnamese_labels_and
     assert fields["switching_capacity_mbps"].normalized_value == "20480"
     assert fields["mac_table_entries"].normalized_value == "16000"
     assert fields["switch_layer"].normalized_value == "L2"
+
+
+def test_extract_normalized_tbmt_specs_network_switch_prefers_main_port_count_over_uplink_expansion() -> None:
+    entries = extract_normalized_tbmt_specs(
+        technical_spec_text=(
+            "Switch POE\n"
+            "- Switch PoE 24-cong 10/100Mbps IEEE 802.3af/802.3at\n"
+            "- PoE Switch, mở rộng 2 cổng 1-port 10/100/1000Mbps\n"
+            "- UPLINK RJ-45 hoặc tùy chọn cổng SFP 1000Base-X\n"
+            "- để truyền dẫn khoảng cách Tích hợp nguồn cấp\n"
+            "- xa\n"
+            "- ,\n"
+            "- 420W, dây điện châu Âu.\n"
+        ),
+        product_type="Network switch",
+        device_label="Switch POE",
+    )
+
+    fields = {entry.field_name: entry.normalized_value for entry in entries}
+    assert fields["port_count"] == "24"
+    assert fields["poe_support"] == "true"
+    assert fields["poe_standard"] == "IEEE 802.3af, IEEE 802.3at"
+    assert fields["uplink_port_count"] == "2"
+    assert fields["uplink_speed_mbps"] == "1000"
+    assert fields["poe_power_budget_w"] == "420"
+    assert "switching_capacity_mbps" not in fields
 
 
 def test_extract_normalized_tbmt_specs_cable_maps_vietnamese_cat6_fields() -> None:
