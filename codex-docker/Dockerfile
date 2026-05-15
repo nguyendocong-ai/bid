@@ -11,7 +11,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     unzip \
     && rm -rf /var/lib/apt/lists/*
 
-RUN npm install -g @openai/codex \
+RUN npm install -g @openai/codex @anthropic-ai/claude-code \
     && rm -rf /root/.npm
 
 COPY codex_service.js /opt/codex-docker/codex_service.js

@@ -3,80 +3,98 @@
 set -euo pipefail
 
 BASE_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-CALLER_PWD="${CODEX_DOCKER_WORKSPACE_DIR:-$PWD}"
 HOST_UID="$(id -u)"
 HOST_GID="$(id -g)"
 
-IMAGE_NAME="${CODEX_DOCKER_IMAGE:-codex-cli-local:latest}"
-ENV_FILE="${CODEX_DOCKER_ENV_FILE:-$BASE_DIR/.env.codex}"
-CODEX_HOME_DIR="${CODEX_DOCKER_HOME_DIR:-$BASE_DIR/.codex-home}"
-SERVICE_NAME="${CODEX_DOCKER_SERVICE_NAME:-codex-cli-local-service}"
-SERVICE_PORT="${CODEX_DOCKER_PORT:-8765}"
-WORKSPACE_DIR="$CALLER_PWD"
+# Shell env overrides — not read from .env
+IMAGE_NAME="${AI_IMAGE:-codex-cli-local:latest}"
+ENV_FILE="${AI_ENV_FILE:-$BASE_DIR/.env}"
+CODEX_HOME_DIR="${AI_CODEX_HOME:-$BASE_DIR/.codex-home}"
+CLAUDE_HOME_DIR="${AI_CLAUDE_HOME:-$BASE_DIR/.claude-home}"
+SERVICE_NAME="${AI_SERVICE_NAME:-ai-sandbox-service}"
+SERVICE_PORT="${AI_SERVICE_PORT:-8765}"
+WORKSPACE_DIR="${AI_WORKSPACE_DIR:-$PWD}"
 CONTAINER_WORKDIR="/workspace"
 
 info() { printf '%s\n' "[info] $*"; }
-ok() { printf '%s\n' "[ok] $*"; }
-err() { printf '%s\n' "[err] $*" >&2; }
+ok()   { printf '%s\n' "[ok] $*"; }
+err()  { printf '%s\n' "[err] $*" >&2; }
 
 usage() {
   cat <<EOF
-Codex Docker wrapper
+AI Sandbox Docker wrapper
 
 Usage:
-  ./codex-docker/codex-docker.sh build
-  ./codex-docker/codex-docker.sh version
-  ./codex-docker/codex-docker.sh login
-  ./codex-docker/codex-docker.sh login-api-key
-  ./codex-docker/codex-docker.sh status
-  ./codex-docker/codex-docker.sh serve
-  ./codex-docker/codex-docker.sh stop
-  ./codex-docker/codex-docker.sh run [codex-exec-args...] <prompt>
-  ./codex-docker/codex-docker.sh tui [codex-args...]
+  $(basename "$0") build
+  $(basename "$0") version
+  $(basename "$0") serve
+  $(basename "$0") stop
+
+Codex:
+  $(basename "$0") login
+  $(basename "$0") login-api-key
+  $(basename "$0") status
+  $(basename "$0") run [codex-exec-args...] <prompt>
+  $(basename "$0") tui [codex-args...]
+
+Claude Code:
+  $(basename "$0") claude-run [claude-args...] <prompt>
+  $(basename "$0") claude-tui [claude-args...]
+  $(basename "$0") claude-shell
+
+Codex shell:
+  $(basename "$0") codex-shell
+
+Shell env overrides:
+  AI_IMAGE, AI_ENV_FILE, AI_CODEX_HOME, AI_CLAUDE_HOME
+  AI_SERVICE_NAME, AI_SERVICE_PORT, AI_WORKSPACE_DIR
 EOF
 }
 
 require_env_file() {
   if [[ ! -f "$ENV_FILE" ]]; then
     err "Missing env file: $ENV_FILE"
-    echo "Create it with:"
-    echo "  OPENAI_API_KEY=sk-..."
-    echo "  CODEX_HOME=/root/.codex"
+    echo "Copy .env.example to .env and fill in your keys."
     return 1
   fi
 }
 
-collect_env_args() {
-  ENV_ARGS=()
+# Sets DOCKER_ARGS to common docker run flags for the given provider.
+#   provider     — codex | claude
+#   with_workspace — yes | no  (mount WORKSPACE_DIR as /workspace)
+prepare_docker() {
+  local provider="${1:-codex}"
+  local with_workspace="${2:-no}"
+
+  DOCKER_ARGS=()
+
   if [[ -f "$ENV_FILE" ]]; then
-    ENV_ARGS=(--env-file "$ENV_FILE")
+    DOCKER_ARGS+=(--env-file "$ENV_FILE")
+  fi
+
+  DOCKER_ARGS+=(--user "$HOST_UID:$HOST_GID")
+
+  if [[ "$provider" == "claude" ]]; then
+    mkdir -p "$CLAUDE_HOME_DIR"
+    DOCKER_ARGS+=(-e CLAUDE_CONFIG_DIR=/claude-home)
+    DOCKER_ARGS+=(-v "$CLAUDE_HOME_DIR:/claude-home")
+  else
+    mkdir -p "$CODEX_HOME_DIR"
+    DOCKER_ARGS+=(-e CODEX_HOME=/codex-home)
+    DOCKER_ARGS+=(-v "$CODEX_HOME_DIR:/codex-home")
+  fi
+
+  if [[ "$with_workspace" == "yes" ]]; then
+    DOCKER_ARGS+=(-v "$WORKSPACE_DIR:$CONTAINER_WORKDIR")
+    DOCKER_ARGS+=(-w "$CONTAINER_WORKDIR")
   fi
 }
 
-ensure_codex_home() {
-  mkdir -p "$CODEX_HOME_DIR"
-}
-
-has_sandbox_flag() {
+has_flag() {
+  local target="$1"; shift
   local arg
   for arg in "$@"; do
-    case "$arg" in
-      --sandbox|--sandbox=*|--yolo|--dangerously-bypass-approvals-and-sandbox)
-        return 0
-        ;;
-    esac
-  done
-  return 1
-}
-
-has_repo_check_flag() {
-  local arg
-  for arg in "$@"; do
-    case "$arg" in
-      --skip-git-repo-check)
-        return 0
-        ;;
-    esac
+    [[ "$arg" == "$target" || "$arg" == "$target="* ]] && return 0
   done
   return 1
 }
@@ -92,60 +110,36 @@ cmd_version() {
 }
 
 cmd_login() {
-  collect_env_args
-  ensure_codex_home
+  prepare_docker codex
   info "Starting Codex login using device auth..."
-  docker run --rm -it \
-    "${ENV_ARGS[@]}" \
-    --user "$HOST_UID:$HOST_GID" \
-    -e CODEX_HOME=/codex-home \
-    -v "$CODEX_HOME_DIR:/codex-home" \
-    "$IMAGE_NAME" \
-    codex login --device-auth
+  docker run --rm -it "${DOCKER_ARGS[@]}" "$IMAGE_NAME" codex login --device-auth
 }
 
 cmd_login_api_key() {
   require_env_file || return 1
-  collect_env_args
-  ensure_codex_home
+  prepare_docker codex
   info "Logging into Codex using OPENAI_API_KEY from $ENV_FILE..."
-  docker run --rm -it \
-    "${ENV_ARGS[@]}" \
-    --user "$HOST_UID:$HOST_GID" \
-    -e CODEX_HOME=/codex-home \
-    -v "$CODEX_HOME_DIR:/codex-home" \
-    "$IMAGE_NAME" \
+  docker run --rm -it "${DOCKER_ARGS[@]}" "$IMAGE_NAME" \
     sh -lc 'printenv OPENAI_API_KEY | codex login --with-api-key'
 }
 
 cmd_status() {
-  collect_env_args
-  ensure_codex_home
-  docker run --rm \
-    "${ENV_ARGS[@]}" \
-    --user "$HOST_UID:$HOST_GID" \
-    -e CODEX_HOME=/codex-home \
-    -v "$CODEX_HOME_DIR:/codex-home" \
-    "$IMAGE_NAME" \
-    codex login status
+  prepare_docker codex
+  docker run --rm "${DOCKER_ARGS[@]}" "$IMAGE_NAME" codex login status
 }
 
 cmd_serve() {
-  collect_env_args
-  ensure_codex_home
-  info "Starting local Codex service on http://127.0.0.1:$SERVICE_PORT ..."
+  prepare_docker codex
+  info "Starting AI sandbox service on http://127.0.0.1:$SERVICE_PORT ..."
   docker rm -f "$SERVICE_NAME" >/dev/null 2>&1 || true
   docker run -d \
     --name "$SERVICE_NAME" \
     --restart unless-stopped \
-    "${ENV_ARGS[@]}" \
-    --user "$HOST_UID:$HOST_GID" \
-    -e CODEX_HOME=/codex-home \
-    -e CODEX_SERVICE_PORT=8765 \
+    "${DOCKER_ARGS[@]}" \
+    -e CODEX_SERVICE_PORT="$SERVICE_PORT" \
     -e CODEX_SERVICE_HOST_ROOT=/host \
-    -v "$CODEX_HOME_DIR:/codex-home" \
     -v /:/host \
-    -p "$SERVICE_PORT:8765" \
+    -p "$SERVICE_PORT:$SERVICE_PORT" \
     "$IMAGE_NAME" \
     node /opt/codex-docker/codex_service.js >/dev/null
   ok "Service started."
@@ -162,40 +156,46 @@ cmd_run() {
     return 1
   fi
 
-  collect_env_args
-  ensure_codex_home
+  prepare_docker codex yes
 
   local extra_args=()
-  if ! has_repo_check_flag "$@"; then
-    extra_args+=(--skip-git-repo-check)
-  fi
-  if ! has_sandbox_flag "$@"; then
-    extra_args+=(--sandbox workspace-write)
-  fi
+  has_flag --skip-git-repo-check "$@" || extra_args+=(--skip-git-repo-check)
+  has_flag --sandbox "$@" || has_flag --yolo "$@" || has_flag --dangerously-bypass-approvals-and-sandbox "$@" \
+    || extra_args+=(--sandbox workspace-write)
 
-  docker run --rm -it \
-    "${ENV_ARGS[@]}" \
-    --user "$HOST_UID:$HOST_GID" \
-    -e CODEX_HOME=/codex-home \
-    -v "$WORKSPACE_DIR:$CONTAINER_WORKDIR" \
-    -v "$CODEX_HOME_DIR:/codex-home" \
-    -w "$CONTAINER_WORKDIR" \
-    "$IMAGE_NAME" \
+  docker run --rm -it "${DOCKER_ARGS[@]}" "$IMAGE_NAME" \
     codex exec "${extra_args[@]}" "$@"
 }
 
 cmd_tui() {
-  collect_env_args
-  ensure_codex_home
-  docker run --rm -it \
-    "${ENV_ARGS[@]}" \
-    --user "$HOST_UID:$HOST_GID" \
-    -e CODEX_HOME=/codex-home \
-    -v "$WORKSPACE_DIR:$CONTAINER_WORKDIR" \
-    -v "$CODEX_HOME_DIR:/codex-home" \
-    -w "$CONTAINER_WORKDIR" \
-    "$IMAGE_NAME" \
-    codex "$@"
+  prepare_docker codex yes
+  docker run --rm -it "${DOCKER_ARGS[@]}" "$IMAGE_NAME" codex "$@"
+}
+
+cmd_claude_run() {
+  if [[ $# -eq 0 ]]; then
+    err "Missing prompt."
+    return 1
+  fi
+  prepare_docker claude yes
+  docker run --rm -it "${DOCKER_ARGS[@]}" "$IMAGE_NAME" claude --print "$@"
+}
+
+cmd_claude_tui() {
+  prepare_docker claude yes
+  docker run --rm -it "${DOCKER_ARGS[@]}" "$IMAGE_NAME" claude "$@"
+}
+
+cmd_claude_shell() {
+  prepare_docker claude yes
+  info "Opening shell in Claude container (changes to /claude-home persist)..."
+  docker run --rm -it "${DOCKER_ARGS[@]}" "$IMAGE_NAME" bash
+}
+
+cmd_codex_shell() {
+  prepare_docker codex yes
+  info "Opening shell in Codex container (changes to /codex-home persist)..."
+  docker run --rm -it "${DOCKER_ARGS[@]}" "$IMAGE_NAME" bash
 }
 
 main() {
@@ -203,15 +203,19 @@ main() {
   shift || true
 
   case "$cmd" in
-    build) cmd_build "$@" ;;
-    version) cmd_version "$@" ;;
-    login) cmd_login "$@" ;;
+    build)         cmd_build "$@" ;;
+    version)       cmd_version "$@" ;;
+    login)         cmd_login "$@" ;;
     login-api-key) cmd_login_api_key "$@" ;;
-    status) cmd_status "$@" ;;
-    serve) cmd_serve "$@" ;;
-    stop) cmd_stop "$@" ;;
-    run|exec) cmd_run "$@" ;;
-    tui) cmd_tui "$@" ;;
+    status)        cmd_status "$@" ;;
+    serve)         cmd_serve "$@" ;;
+    stop)          cmd_stop "$@" ;;
+    run|exec)      cmd_run "$@" ;;
+    tui)           cmd_tui "$@" ;;
+    claude-run)    cmd_claude_run "$@" ;;
+    claude-tui)    cmd_claude_tui "$@" ;;
+    claude-shell)  cmd_claude_shell "$@" ;;
+    codex-shell)   cmd_codex_shell "$@" ;;
     help|-h|--help) usage ;;
     *)
       err "Unknown command: $cmd"

@@ -1,0 +1,48 @@
+{
+  "customApiKeyResponses": {
+    "approved": [],
+    "rejected": [
+      "sk-ant-..."
+    ]
+  },
+  "firstStartTime": "2026-05-11T04:58:11.592Z",
+  "opusProMigrationComplete": true,
+  "sonnet1m45MigrationComplete": true,
+  "seenNotifications": {},
+  "migrationVersion": 13,
+  "userID": "0291ae3d2712746438ca9d6cbd24548a2d899d5aa380f5b6b12034c2622449aa",
+  "changelogLastFetched": 1778475491883,
+  "oauthAccount": {
+    "accountUuid": "acbe21f0-7909-40aa-8d93-c339b88c4c6e",
+    "emailAddress": "3percentnro@gmail.com",
+    "organizationUuid": "5412b834-fe75-40db-8c10-cadab0f752be",
+    "hasExtraUsageEnabled": false,
+    "billingType": "stripe_subscription",
+    "accountCreatedAt": "2025-11-17T10:24:33.015956Z",
+    "subscriptionCreatedAt": "2026-05-07T01:58:13.239805Z",
+    "ccOnboardingFlags": {},
+    "claudeCodeTrialEndsAt": null,
+    "claudeCodeTrialDurationDays": null,
+    "seatTier": "team_standard",
+    "displayName": "hi",
+    "organizationRole": "user",
+    "workspaceRole": null,
+    "organizationName": "Jamimakkah"
+  },
+  "claudeCodeFirstTokenDate": "2026-05-07T08:17:13.910371Z",
+  "hasCompletedOnboarding": true,
+  "lastOnboardingVersion": "2.1.138",
+  "projects": {
+    "/workspace": {
+      "allowedTools": [],
+      "mcpContextUris": [],
+      "mcpServers": {},
+      "enabledMcpjsonServers": [],
+      "disabledMcpjsonServers": [],
+      "hasTrustDialogAccepted": true,
+      "projectOnboardingSeenCount": 0,
+      "hasClaudeMdExternalIncludesApproved": false,
+      "hasClaudeMdExternalIncludesWarningShown": false
+    }
+  }
+}
