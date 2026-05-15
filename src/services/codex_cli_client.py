@@ -26,6 +26,7 @@ def build_codex_cli_requirement_llm_parser(
     client = CodexLLMClient(
         prompt_script_path=str(getattr(settings, "codex_prompt_script_path", "./codex-docker/codex_prompt.py")),
         model=str(getattr(settings, "codex_model_override", "") or "").strip() or None,
+        timeout_seconds=int(getattr(settings, "codex_timeout_seconds", 120) or 120),
         logger=logger,
     )
     return LlmRequirementParser(

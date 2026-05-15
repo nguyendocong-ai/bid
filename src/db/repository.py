@@ -14,6 +14,9 @@ from sqlalchemy.orm import Session
 from src.db.models import (
     DatasheetMetadata,
     DatasheetNormalizedSpec,
+    DatasheetPdfExport,
+    DatasheetSpecOverride,
+    DatasheetSpecOverrideEvent,
     RequirementSearchAudit,
     RequirementSearchAuditBlock,
     RequirementSearchAuditCandidate,
@@ -171,6 +174,126 @@ class RequirementSearchRelevantCandidateInsertData:
     request_id: str
     block_index: int
     datasheet_url: str
+
+
+@dataclass(frozen=True)
+class DatasheetSpecOverrideInsertData:
+    datasheet_url: str
+    field_name: str
+    display_label: str | None = None
+    value: str | None = None
+    normalized_value: str | None = None
+    unit: str | None = None
+    value_kind: str | None = None
+    comparator: str | None = None
+    source_label: str | None = None
+    source_text: str | None = None
+    old_value: str | None = None
+    old_normalized_value: str | None = None
+    note: str | None = None
+    is_deleted: bool = False
+    revision: int = 1
+    source_kind: str | None = None
+    confidence: float | None = None
+    page_number: int | None = None
+    text_anchor: str | None = None
+    rects_json: str | None = None
+
+
+@dataclass(frozen=True)
+class DatasheetSpecOverrideRecord:
+    id: int
+    normalized_url: str
+    datasheet_url: str
+    field_name: str
+    display_label: str | None
+    value: str | None
+    normalized_value: str | None
+    unit: str | None
+    value_kind: str | None
+    comparator: str | None
+    source_label: str | None
+    source_text: str | None
+    old_value: str | None
+    old_normalized_value: str | None
+    note: str | None
+    is_deleted: bool
+    revision: int
+    source_kind: str | None
+    confidence: float | None
+    page_number: int | None
+    text_anchor: str | None
+    rects_json: str | None
+    created_at: datetime
+    updated_at: datetime
+
+
+@dataclass(frozen=True)
+class DatasheetSpecOverrideEventInsertData:
+    datasheet_url: str
+    field_name: str
+    action: str
+    revision: int
+    previous_payload_json: str | None = None
+    new_payload_json: str | None = None
+    source_kind: str | None = None
+    confidence: float | None = None
+    actor: str | None = None
+    request_id: str | None = None
+
+
+@dataclass(frozen=True)
+class DatasheetSpecOverrideEventRecord:
+    id: int
+    normalized_url: str
+    datasheet_url: str
+    field_name: str
+    action: str
+    revision: int
+    previous_payload_json: str | None
+    new_payload_json: str | None
+    source_kind: str | None
+    confidence: float | None
+    actor: str | None
+    request_id: str | None
+    created_at: datetime
+
+
+@dataclass(frozen=True)
+class DatasheetPdfExportInsertData:
+    datasheet_url: str
+    override_revision: int
+    exported_file_name: str
+    source_pdf_url: str | None = None
+    source_pdf_hash: str | None = None
+    exported_file_path: str | None = None
+    pdf_bytes: bytes | None = None
+    pdf_size_bytes: int | None = None
+    pdf_mime_type: str | None = None
+    patch_manifest_json: str | None = None
+    filename_mutation_strategy: str | None = None
+
+
+@dataclass(frozen=True)
+class DatasheetPdfExportRecord:
+    id: int
+    normalized_url: str
+    datasheet_url: str
+    source_pdf_url: str | None
+    source_pdf_hash: str | None
+    override_revision: int
+    exported_file_name: str
+    exported_file_path: str | None
+    pdf_size_bytes: int | None
+    pdf_mime_type: str | None
+    patch_manifest_json: str | None
+    filename_mutation_strategy: str | None
+    created_at: datetime
+
+
+@dataclass(frozen=True)
+class DatasheetPdfExportBlobRecord(DatasheetPdfExportRecord):
+    pdf_bytes: bytes | None = None
 
 
 @dataclass(frozen=True)
@@ -2118,6 +2241,7 @@ class TbmtHardwareRepository:
         product_types: Sequence[str] | None = None,
         supplier: str | None = None,
         keywords: Sequence[str] | None = None,
+        exclude_ma_tbmt: str | None = None,
     ) -> list[ProductVectorIndex]:
         stmt = select(ProductVectorIndex).order_by(ProductVectorIndex.id.asc())
 
@@ -2135,6 +2259,9 @@ class TbmtHardwareRepository:
         normalized_supplier = (supplier or "").strip()
         if normalized_supplier:
             stmt = stmt.where(ProductVectorIndex.supplier.ilike(f"%{normalized_supplier}%"))
+
+        if exclude_ma_tbmt:
+            stmt = stmt.where(ProductVectorIndex.ma_tbmt != exclude_ma_tbmt)
 
         normalized_keywords = [
             str(keyword or "").strip()
@@ -2170,6 +2297,7 @@ class TbmtHardwareRepository:
         product_type: str | None = None,
         min_score: float = 0.12,
         fallback_without_product_type: bool = True,
+        exclude_icecat: bool = False,
     ) -> ProductVectorMatch | None:
         from src.services.product_vector_search import ProductVectorSearchService
 
@@ -2178,6 +2306,7 @@ class TbmtHardwareRepository:
             product_type=product_type,
             min_score=min_score,
             fallback_without_product_type=fallback_without_product_type,
+            exclude_icecat=exclude_icecat,
         )
 
     def search_product_vector_matches(
@@ -2188,6 +2317,7 @@ class TbmtHardwareRepository:
         supplier: str | None = None,
         min_score: float = 0.12,
         top_k: int = 5,
+        exclude_icecat: bool = False,
     ) -> list[ProductVectorMatch]:
         from src.services.product_vector_search import ProductVectorSearchService
 
@@ -2197,6 +2327,7 @@ class TbmtHardwareRepository:
             supplier=supplier,
             min_score=min_score,
             top_k=top_k,
+            exclude_icecat=exclude_icecat,
         )
 
     def search_product_vector_matches_by_keyword(
@@ -2206,6 +2337,7 @@ class TbmtHardwareRepository:
         product_type: str | None = None,
         supplier: str | None = None,
         top_k: int = 5,
+        exclude_icecat: bool = False,
     ) -> list[ProductVectorMatch]:
         from src.services.product_vector_search import ProductVectorSearchService
 
@@ -2214,6 +2346,7 @@ class TbmtHardwareRepository:
             product_type=product_type,
             supplier=supplier,
             top_k=top_k,
+            exclude_icecat=exclude_icecat,
         )
 
     @staticmethod
@@ -2311,3 +2444,359 @@ class TbmtHardwareRepository:
             source_url=row.source_url,
             created_at=row.created_at,
         )
+    def get_datasheet_spec_override_map(self, urls: list[str]) -> dict[str, list[DatasheetSpecOverrideRecord]]:
+        normalized_urls = [self._normalize_datasheet_url(u) for u in urls if u]
+        if not normalized_urls:
+            return {}
+        stmt = select(DatasheetSpecOverride).where(DatasheetSpecOverride.normalized_url.in_(normalized_urls))
+        rows = self._execute_scalars_all_with_retry(stmt)
+        result: dict[str, list[DatasheetSpecOverrideRecord]] = {}
+        for row in rows:
+            record = DatasheetSpecOverrideRecord(
+                id=row.id,
+                normalized_url=row.normalized_url,
+                datasheet_url=row.datasheet_url,
+                field_name=row.field_name,
+                display_label=row.display_label,
+                value=row.value,
+                normalized_value=row.normalized_value,
+                unit=row.unit,
+                value_kind=row.value_kind,
+                comparator=row.comparator,
+                source_label=row.source_label,
+                source_text=row.source_text,
+                old_value=row.old_value,
+                old_normalized_value=row.old_normalized_value,
+                note=row.note,
+                is_deleted=row.is_deleted,
+                revision=row.revision,
+                source_kind=row.source_kind,
+                confidence=row.confidence,
+                page_number=row.page_number,
+                text_anchor=row.text_anchor,
+                rects_json=row.rects_json,
+                created_at=row.created_at,
+                updated_at=row.updated_at,
+            )
+            if record.normalized_url not in result:
+                result[record.normalized_url] = []
+            result[record.normalized_url].append(record)
+        return result
+
+    def upsert_datasheet_spec_overrides(
+        self, items: list[DatasheetSpecOverrideInsertData], *, commit: bool = True
+    ) -> int:
+        if not items:
+            return 0
+        count = 0
+        for item in items:
+            normalized_url = self._normalize_datasheet_url(item.datasheet_url)
+            if not normalized_url or not item.field_name:
+                continue
+            stmt = select(DatasheetSpecOverride).where(
+                DatasheetSpecOverride.normalized_url == normalized_url,
+                DatasheetSpecOverride.field_name == item.field_name,
+            )
+            row = self._session.execute(stmt).scalar_one_or_none()
+            if row is None:
+                row = DatasheetSpecOverride(
+                    normalized_url=normalized_url,
+                    datasheet_url=item.datasheet_url,
+                    field_name=item.field_name,
+                )
+                self._session.add(row)
+
+            row.display_label = item.display_label
+            row.value = item.value
+            row.normalized_value = item.normalized_value
+            row.unit = item.unit
+            row.value_kind = item.value_kind
+            row.comparator = item.comparator
+            row.source_label = item.source_label
+            row.source_text = item.source_text
+            row.old_value = item.old_value
+            row.old_normalized_value = item.old_normalized_value
+            row.note = item.note
+            row.is_deleted = item.is_deleted
+            row.revision = item.revision
+            row.source_kind = item.source_kind
+            row.confidence = item.confidence
+            row.page_number = item.page_number
+            row.text_anchor = item.text_anchor
+            row.rects_json = item.rects_json
+            count += 1
+
+        if commit:
+            try:
+                self._session.commit()
+            except IntegrityError:
+                self._session.rollback()
+                return 0
+        else:
+            self._session.flush()
+        return count
+
+    def insert_datasheet_spec_override_events(
+        self, items: list[DatasheetSpecOverrideEventInsertData], *, commit: bool = True
+    ) -> int:
+        if not items:
+            return 0
+        count = 0
+        for item in items:
+            normalized_url = self._normalize_datasheet_url(item.datasheet_url)
+            if not normalized_url or not item.field_name:
+                continue
+            row = DatasheetSpecOverrideEvent(
+                normalized_url=normalized_url,
+                datasheet_url=item.datasheet_url,
+                field_name=item.field_name,
+                action=item.action,
+                revision=item.revision,
+                previous_payload_json=item.previous_payload_json,
+                new_payload_json=item.new_payload_json,
+                source_kind=item.source_kind,
+                confidence=item.confidence,
+                actor=item.actor,
+                request_id=item.request_id,
+            )
+            self._session.add(row)
+            count += 1
+        if commit:
+            try:
+                self._session.commit()
+            except IntegrityError:
+                self._session.rollback()
+                return 0
+        else:
+            self._session.flush()
+        return count
+
+    def list_datasheet_spec_override_events(
+        self, datasheet_url: str
+    ) -> list[DatasheetSpecOverrideEventRecord]:
+        normalized_url = self._normalize_datasheet_url(datasheet_url)
+        if not normalized_url:
+            return []
+        stmt = (
+            select(DatasheetSpecOverrideEvent)
+            .where(DatasheetSpecOverrideEvent.normalized_url == normalized_url)
+            .order_by(desc(DatasheetSpecOverrideEvent.created_at), desc(DatasheetSpecOverrideEvent.id))
+        )
+        rows = self._execute_scalars_all_with_retry(stmt)
+        return [
+            DatasheetSpecOverrideEventRecord(
+                id=row.id,
+                normalized_url=row.normalized_url,
+                datasheet_url=row.datasheet_url,
+                field_name=row.field_name,
+                action=row.action,
+                revision=row.revision,
+                previous_payload_json=row.previous_payload_json,
+                new_payload_json=row.new_payload_json,
+                source_kind=row.source_kind,
+                confidence=row.confidence,
+                actor=row.actor,
+                request_id=row.request_id,
+                created_at=row.created_at,
+            )
+            for row in rows
+        ]
+
+    def insert_datasheet_pdf_export(self, item: DatasheetPdfExportInsertData, *, commit: bool = True) -> int:
+        normalized_url = self._normalize_datasheet_url(item.datasheet_url)
+        if not normalized_url:
+            return 0
+        row = DatasheetPdfExport(
+            normalized_url=normalized_url,
+            datasheet_url=item.datasheet_url,
+            source_pdf_url=item.source_pdf_url,
+            source_pdf_hash=item.source_pdf_hash,
+            override_revision=item.override_revision,
+            exported_file_name=item.exported_file_name,
+            exported_file_path=item.exported_file_path,
+            pdf_bytes=item.pdf_bytes,
+            pdf_size_bytes=item.pdf_size_bytes,
+            pdf_mime_type=item.pdf_mime_type,
+            patch_manifest_json=item.patch_manifest_json,
+            filename_mutation_strategy=item.filename_mutation_strategy,
+        )
+        self._session.add(row)
+        if commit:
+            try:
+                self._session.commit()
+                return row.id
+            except IntegrityError:
+                self._session.rollback()
+                return 0
+        else:
+            self._session.flush()
+            return row.id
+
+    def list_datasheet_pdf_exports(self, datasheet_url: str) -> list[DatasheetPdfExportRecord]:
+        normalized_url = self._normalize_datasheet_url(datasheet_url)
+        if not normalized_url:
+            return []
+        # Không load pdf_bytes để tiết kiệm memory
+        stmt = (
+            select(
+                DatasheetPdfExport.id,
+                DatasheetPdfExport.normalized_url,
+                DatasheetPdfExport.datasheet_url,
+                DatasheetPdfExport.source_pdf_url,
+                DatasheetPdfExport.source_pdf_hash,
+                DatasheetPdfExport.override_revision,
+                DatasheetPdfExport.exported_file_name,
+                DatasheetPdfExport.exported_file_path,
+                DatasheetPdfExport.pdf_size_bytes,
+                DatasheetPdfExport.pdf_mime_type,
+                DatasheetPdfExport.patch_manifest_json,
+                DatasheetPdfExport.filename_mutation_strategy,
+                DatasheetPdfExport.created_at,
+            )
+            .where(DatasheetPdfExport.normalized_url == normalized_url)
+            .order_by(desc(DatasheetPdfExport.created_at), desc(DatasheetPdfExport.id))
+        )
+        rows = self._execute_all_with_retry(stmt)
+        return [
+            DatasheetPdfExportRecord(
+                id=r.id,
+                normalized_url=r.normalized_url,
+                datasheet_url=r.datasheet_url,
+                source_pdf_url=r.source_pdf_url,
+                source_pdf_hash=r.source_pdf_hash,
+                override_revision=r.override_revision,
+                exported_file_name=r.exported_file_name,
+                exported_file_path=r.exported_file_path,
+                pdf_size_bytes=r.pdf_size_bytes,
+                pdf_mime_type=r.pdf_mime_type,
+                patch_manifest_json=r.patch_manifest_json,
+                filename_mutation_strategy=r.filename_mutation_strategy,
+                created_at=r.created_at,
+            )
+            for r in rows
+        ]
+
+    def get_datasheet_pdf_export(self, export_id: int) -> DatasheetPdfExportBlobRecord | None:
+        stmt = select(DatasheetPdfExport).where(DatasheetPdfExport.id == export_id)
+        row = self._session.execute(stmt).scalar_one_or_none()
+        if row is None:
+            return None
+        return DatasheetPdfExportBlobRecord(
+            id=row.id,
+            normalized_url=row.normalized_url,
+            datasheet_url=row.datasheet_url,
+            source_pdf_url=row.source_pdf_url,
+            source_pdf_hash=row.source_pdf_hash,
+            override_revision=row.override_revision,
+            exported_file_name=row.exported_file_name,
+            exported_file_path=row.exported_file_path,
+            pdf_size_bytes=row.pdf_size_bytes,
+            pdf_mime_type=row.pdf_mime_type,
+            patch_manifest_json=row.patch_manifest_json,
+            filename_mutation_strategy=row.filename_mutation_strategy,
+            created_at=row.created_at,
+            pdf_bytes=row.pdf_bytes,
+        )
+
+    def get_latest_datasheet_pdf_export(self, datasheet_url: str) -> DatasheetPdfExportBlobRecord | None:
+        normalized_url = self._normalize_datasheet_url(datasheet_url)
+        if not normalized_url:
+            return None
+        stmt = (
+            select(DatasheetPdfExport)
+            .where(DatasheetPdfExport.normalized_url == normalized_url)
+            .order_by(desc(DatasheetPdfExport.created_at))
+            .limit(1)
+        )
+        row = self._session.execute(stmt).scalar_one_or_none()
+        if row is None:
+            return None
+        return DatasheetPdfExportBlobRecord(
+            id=row.id,
+            normalized_url=row.normalized_url,
+            datasheet_url=row.datasheet_url,
+            source_pdf_url=row.source_pdf_url,
+            source_pdf_hash=row.source_pdf_hash,
+            override_revision=row.override_revision,
+            exported_file_name=row.exported_file_name,
+            exported_file_path=row.exported_file_path,
+            pdf_size_bytes=row.pdf_size_bytes,
+            pdf_mime_type=row.pdf_mime_type,
+            patch_manifest_json=row.patch_manifest_json,
+            filename_mutation_strategy=row.filename_mutation_strategy,
+            created_at=row.created_at,
+            pdf_bytes=row.pdf_bytes,
+        )
+
+    def get_next_datasheet_spec_revision(self, datasheet_url: str) -> int:
+        normalized_url = self._normalize_datasheet_url(datasheet_url)
+        if not normalized_url:
+            return 1
+        stmt = select(func.max(DatasheetSpecOverride.revision)).where(
+            DatasheetSpecOverride.normalized_url == normalized_url
+        )
+        current_max = self._session.execute(stmt).scalar() or 0
+        return current_max + 1
+
+    def get_generated_datasheet_normalized_spec_map(self, urls: list[str]) -> dict[str, dict[str, Any]]:
+        normalized_urls = [self._normalize_datasheet_url(u) for u in urls if u]
+        if not normalized_urls:
+            return {}
+        stmt = select(DatasheetNormalizedSpec).where(
+            DatasheetNormalizedSpec.normalized_url.in_(normalized_urls)
+        )
+        rows = self._execute_scalars_all_with_retry(stmt)
+        result: dict[str, dict[str, Any]] = {}
+        for row in rows:
+            specs_list = self._decode_json_payload(row.specs_json, default=[])
+            if not isinstance(specs_list, list):
+                specs_list = []
+            specs_dict = {
+                str(s.get("field_name") or "").strip(): s
+                for s in specs_list
+                if isinstance(s, dict) and s.get("field_name")
+            }
+            result[row.normalized_url] = specs_dict
+        return result
+
+    def get_effective_datasheet_normalized_spec_map(self, urls: list[str]) -> dict[str, dict[str, Any]]:
+        # 1. Đọc generated specs
+        generated_map = self.get_generated_datasheet_normalized_spec_map(urls)
+        # 2. Đọc overrides
+        override_map = self.get_datasheet_spec_override_map(urls)
+
+        result: dict[str, dict[str, Any]] = {}
+        # Kết hợp urls để đảm bảo xử lý hết
+        all_urls = {self._normalize_datasheet_url(u) for u in urls if u}
+
+        for n_url in all_urls:
+            specs = dict(generated_map.get(n_url) or {})
+            overrides = override_map.get(n_url) or []
+
+            # 3. Apply overrides
+            for ovr in overrides:
+                if ovr.is_deleted:
+                    # 4. Tombstone xóa generated field
+                    if ovr.field_name in specs:
+                        del specs[ovr.field_name]
+                else:
+                    # 5. Override thắng generated hoặc append field mới
+                    specs[ovr.field_name] = {
+                        "field_name": ovr.field_name,
+                        "display_label": ovr.display_label,
+                        "value": ovr.value,
+                        "normalized_value": ovr.normalized_value,
+                        "unit": ovr.unit,
+                        "value_kind": ovr.value_kind,
+                        "comparator": ovr.comparator,
+                        "source_label": ovr.source_label,
+                        "source_text": ovr.source_text,
+                        "note": ovr.note,
+                        "page_number": ovr.page_number,
+                        "text_anchor": ovr.text_anchor,
+                        "rects_json": ovr.rects_json,
+                        "revision": ovr.revision,
+                        "is_override": True,
+                    }
+            result[n_url] = specs
+        return result

@@ -2777,6 +2777,10 @@ def backfill_datasheet_structured_specs(logger=None) -> dict:
         build_ollama_datasheet_structured_specs_extractor,
         extract_structured_datasheet_specs_with_fallback,
     )
+    from src.services.datasheet_structured_specs_deepseek import (
+        build_deepseek_cli_datasheet_structured_specs_extractor,
+        extract_structured_datasheet_specs_with_deepseek_fallback,
+    )
     from src.services.datasheet_structured_specs import (
         build_structured_specs_content_hash,
         serialize_structured_datasheet_specs,
@@ -2796,17 +2800,29 @@ def backfill_datasheet_structured_specs(logger=None) -> dict:
     ollama_requests = 0
     ollama_applied = 0
     ollama_failures = 0
+    deepseek_candidate_urls = 0
+    deepseek_requests = 0
+    deepseek_applied = 0
+    deepseek_failures = 0
     structured_written = 0
     empty_specs = 0
     progress_log_interval = 25
+    deepseek_extractor = build_deepseek_cli_datasheet_structured_specs_extractor(
+        settings=settings,
+        logger=backfill_logger,
+    )
     ollama_extractor = build_ollama_datasheet_structured_specs_extractor(
         settings=settings,
         logger=backfill_logger,
     )
     extraction_profile = (
-        ollama_extractor.content_hash_profile
-        if ollama_extractor is not None
-        else "rule"
+        deepseek_extractor.content_hash_profile
+        if deepseek_extractor is not None
+        else (
+            ollama_extractor.content_hash_profile
+            if ollama_extractor is not None
+            else "rule"
+        )
     )
 
     with session_factory() as session:
@@ -2853,28 +2869,52 @@ def backfill_datasheet_structured_specs(logger=None) -> dict:
                     processed_urls += 1
                     continue
 
-                outcome = extract_structured_datasheet_specs_with_fallback(
-                    raw_text,
-                    ollama_extractor=ollama_extractor,
-                )
-                if outcome.ollama_attempted:
-                    ollama_candidate_urls += 1
-                    ollama_requests += 1
-                if outcome.ollama_applied:
-                    ollama_applied += 1
-                if outcome.ollama_error:
-                    ollama_failures += 1
-                    if backfill_logger is not None:
-                        backfill_logger.warning(
-                            "datasheet_structured_specs_ollama_extraction_failed",
-                            extra={
-                                "event": "datasheet_structured_specs_ollama_extraction_failed",
-                                "datasheet_url": item.datasheet_url,
-                                "product_name": getattr(item, "product_name", None),
-                                "product_type": item.product_type,
-                                "error": outcome.ollama_error,
-                            },
-                        )
+                if deepseek_extractor is not None:
+                    outcome = extract_structured_datasheet_specs_with_deepseek_fallback(
+                        raw_text,
+                        deepseek_extractor=deepseek_extractor,
+                    )
+                    if outcome.deepseek_attempted:
+                        deepseek_candidate_urls += 1
+                        deepseek_requests += 1
+                    if outcome.deepseek_applied:
+                        deepseek_applied += 1
+                    if outcome.deepseek_error:
+                        deepseek_failures += 1
+                        if backfill_logger is not None:
+                            backfill_logger.warning(
+                                "datasheet_structured_specs_deepseek_cli_extraction_failed",
+                                extra={
+                                    "event": "datasheet_structured_specs_deepseek_cli_extraction_failed",
+                                    "datasheet_url": item.datasheet_url,
+                                    "product_name": getattr(item, "product_name", None),
+                                    "product_type": item.product_type,
+                                    "error": outcome.deepseek_error,
+                                },
+                            )
+                else:
+                    outcome = extract_structured_datasheet_specs_with_fallback(
+                        raw_text,
+                        ollama_extractor=ollama_extractor,
+                    )
+                    if outcome.ollama_attempted:
+                        ollama_candidate_urls += 1
+                        ollama_requests += 1
+                    if outcome.ollama_applied:
+                        ollama_applied += 1
+                    if outcome.ollama_error:
+                        ollama_failures += 1
+                        if backfill_logger is not None:
+                            backfill_logger.warning(
+                                "datasheet_structured_specs_ollama_extraction_failed",
+                                extra={
+                                    "event": "datasheet_structured_specs_ollama_extraction_failed",
+                                    "datasheet_url": item.datasheet_url,
+                                    "product_name": getattr(item, "product_name", None),
+                                    "product_type": item.product_type,
+                                    "error": outcome.ollama_error,
+                                },
+                            )
                 specs = list(outcome.entries)
                 processed_urls += 1
                 if not specs:
@@ -2916,6 +2956,10 @@ def backfill_datasheet_structured_specs(logger=None) -> dict:
                             "ollama_requests": ollama_requests,
                             "ollama_applied": ollama_applied,
                             "ollama_failures": ollama_failures,
+                            "deepseek_candidate_urls": deepseek_candidate_urls,
+                            "deepseek_requests": deepseek_requests,
+                            "deepseek_applied": deepseek_applied,
+                            "deepseek_failures": deepseek_failures,
                             "empty_specs": empty_specs,
                             "structured_written": structured_written,
                             "urls_per_second": rate,
@@ -2936,6 +2980,10 @@ def backfill_datasheet_structured_specs(logger=None) -> dict:
         "ollama_requests": ollama_requests,
         "ollama_applied": ollama_applied,
         "ollama_failures": ollama_failures,
+        "deepseek_candidate_urls": deepseek_candidate_urls,
+        "deepseek_requests": deepseek_requests,
+        "deepseek_applied": deepseek_applied,
+        "deepseek_failures": deepseek_failures,
         "empty_specs": empty_specs,
         "structured_written": structured_written,
         "elapsed_seconds": elapsed_seconds,

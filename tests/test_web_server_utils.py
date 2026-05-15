@@ -649,7 +649,7 @@ def test_serve_datasheet_search_upload_uses_upload_requirement_use_case_and_merg
                         },
                         {
                             "index": 1,
-                            "device_name": "Man hinh A",
+                            "device_name": "Man hinh B",
                             "product_type": "Monitor",
                             "technical_spec_text": "Spec A",
                             "display_technical_spec_text": "Spec A",
@@ -676,7 +676,7 @@ def test_serve_datasheet_search_upload_uses_upload_requirement_use_case_and_merg
     assert captured_call["pdf_backend"] == "docling"
     assert captured_call["requested_product_type"] == "Monitor"
     assert captured_call["supplier"] == "ACME"
-    assert captured_call["extract_only"] is True
+    assert captured_call["extract_only"] is False
     assert sent_payload["request_id"] == "upload-001"
     assert sent_payload["total_devices"] == 1
     assert sent_payload["total_items"] == 1

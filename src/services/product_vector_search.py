@@ -22,6 +22,7 @@ class ProductVectorSearchService:
         product_type: str | None = None,
         min_score: float = 0.12,
         fallback_without_product_type: bool = True,
+        exclude_icecat: bool = False,
     ) -> ProductVectorMatch | None:
         # Thử match theo product_type trước, rồi mới rơi về scope rộng hơn nếu cần.
         scoped = self.search_product_vector_matches(
@@ -30,6 +31,7 @@ class ProductVectorSearchService:
             supplier=None,
             min_score=min_score,
             top_k=1,
+            exclude_icecat=exclude_icecat,
         )
         if scoped:
             return scoped[0]
@@ -41,6 +43,7 @@ class ProductVectorSearchService:
                 supplier=None,
                 min_score=min_score,
                 top_k=1,
+                exclude_icecat=exclude_icecat,
             )
             if fallback:
                 return fallback[0]
@@ -54,6 +57,7 @@ class ProductVectorSearchService:
         supplier: str | None = None,
         min_score: float = 0.12,
         top_k: int = 5,
+        exclude_icecat: bool = False,
     ) -> list[ProductVectorMatch]:
         # Đây là đường search vector thuần: lấy embedding từ DB rồi chấm cosine.
         if not query_embedding:
@@ -65,6 +69,7 @@ class ProductVectorSearchService:
         rows = self._repository.list_product_vector_rows(
             product_types=product_types,
             supplier=normalized_supplier,
+            exclude_ma_tbmt="ICECAT-CATALOG" if exclude_icecat else None,
         )
         if not rows:
             return []
@@ -101,6 +106,7 @@ class ProductVectorSearchService:
         product_type: str | None = None,
         supplier: str | None = None,
         top_k: int = 5,
+        exclude_icecat: bool = False,
     ) -> list[ProductVectorMatch]:
         # Khi embedding không đủ mạnh, dùng keyword để giữ lại tín hiệu dự phòng.
         normalized_keywords = [str(keyword or "").strip() for keyword in keywords if str(keyword or "").strip()]
@@ -114,6 +120,7 @@ class ProductVectorSearchService:
             product_types=product_types,
             supplier=normalized_supplier,
             keywords=normalized_keywords,
+            exclude_ma_tbmt="ICECAT-CATALOG" if exclude_icecat else None,
         )
         if not rows:
             return []

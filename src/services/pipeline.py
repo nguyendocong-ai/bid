@@ -52,6 +52,10 @@ from src.services.datasheet_structured_specs_ollama import (
     build_ollama_datasheet_structured_specs_extractor,
     extract_structured_datasheet_specs_with_fallback as extract_structured_datasheet_specs_with_ollama_fallback,
 )
+from src.services.datasheet_structured_specs_deepseek import (
+    build_deepseek_cli_datasheet_structured_specs_extractor,
+    extract_structured_datasheet_specs_with_deepseek_fallback,
+)
 from src.services.datasheet_structured_specs_codex import (
     build_codex_datasheet_structured_specs_extractor,
     extract_structured_datasheet_specs_with_codex_fallback,
@@ -1541,6 +1545,10 @@ class TbmtPipeline:
             settings=self._settings,
             logger=self._logger,
         )
+        self._datasheet_structured_specs_deepseek_extractor = build_deepseek_cli_datasheet_structured_specs_extractor(
+            settings=self._settings,
+            logger=self._logger,
+        )
         self._datasheet_structured_specs_codex_extractor = build_codex_datasheet_structured_specs_extractor(
             settings=self._settings,
             logger=self._logger,
@@ -2174,7 +2182,7 @@ class TbmtPipeline:
                     content_hash=hashlib.sha256(datasheet_text.encode("utf-8")).hexdigest(),
                 )
             )
-            # Ưu tiên sử dụng Codex nếu được bật, sau đó đến Ollama, cuối cùng là Regex
+            # Ưu tiên sử dụng Codex nếu được bật, sau đó đến DeepSeek CLI, Ollama, cuối cùng là Regex
             if self._datasheet_structured_specs_codex_extractor is not None:
                 structured_outcome = extract_structured_datasheet_specs_with_codex_fallback(
                     datasheet_text,
@@ -2189,6 +2197,22 @@ class TbmtPipeline:
                             "product_name": profile.product_name,
                             "product_type": profile.product_type,
                             "error": structured_outcome.codex_error,
+                        },
+                    )
+            elif self._datasheet_structured_specs_deepseek_extractor is not None:
+                structured_outcome = extract_structured_datasheet_specs_with_deepseek_fallback(
+                    datasheet_text,
+                    deepseek_extractor=self._datasheet_structured_specs_deepseek_extractor,
+                )
+                if getattr(structured_outcome, "deepseek_error", None):
+                    self._logger.warning(
+                        "datasheet_structured_specs_deepseek_cli_extraction_failed",
+                        extra={
+                            "event": "datasheet_structured_specs_deepseek_cli_extraction_failed",
+                            "datasheet_url": storage_datasheet_url,
+                            "product_name": profile.product_name,
+                            "product_type": profile.product_type,
+                            "error": getattr(structured_outcome, "deepseek_error"),
                         },
                     )
             else:
@@ -2223,9 +2247,13 @@ class TbmtPipeline:
                                 self._datasheet_structured_specs_codex_extractor.content_hash_profile
                                 if self._datasheet_structured_specs_codex_extractor is not None
                                 else (
-                                    self._datasheet_structured_specs_ollama_extractor.content_hash_profile
-                                    if self._datasheet_structured_specs_ollama_extractor is not None
-                                    else "rule"
+                                    self._datasheet_structured_specs_deepseek_extractor.content_hash_profile
+                                    if self._datasheet_structured_specs_deepseek_extractor is not None
+                                    else (
+                                        self._datasheet_structured_specs_ollama_extractor.content_hash_profile
+                                        if self._datasheet_structured_specs_ollama_extractor is not None
+                                        else "rule"
+                                    )
                                 )
                             ),
                         ),

@@ -9,6 +9,7 @@ import unicodedata
 import urllib.request
 import requests
 from concurrent.futures import ThreadPoolExecutor, as_completed
+from dataclasses import asdict
 from datetime import datetime
 from email.parser import BytesParser
 from email.policy import default as EMAIL_POLICY
@@ -242,6 +243,12 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
             if parsed.path == "/requirement/parser-metrics/ui":
                 self._serve_requirement_parser_metrics(parsed.query, as_html=True)
                 return
+            if parsed.path == "/datasheet/specs":
+                self._serve_datasheet_specs(parsed.query)
+                return
+            if parsed.path == "/datasheet/pdf-export/download":
+                self._serve_datasheet_pdf_export_download(parsed.query)
+                return
             detail_match = ID_ROUTE.match(parsed.path)
             if detail_match:
                 self._serve_tbmt_detail(int(detail_match.group("id")))
@@ -273,6 +280,32 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
                 return
             if parsed.path == "/requirement/parser-labels":
                 self._serve_requirement_parser_labels()
+                return
+            if parsed.path == "/datasheet/specs/auto-draft":
+                self._serve_datasheet_specs_auto_draft()
+                return
+            self._send_json_handling_disconnect(HTTPStatus.NOT_FOUND, {"error": "Not found"}, path=parsed.path)
+        except ValueError as exc:
+            self._send_json_handling_disconnect(HTTPStatus.BAD_REQUEST, {"error": str(exc)}, path=parsed.path)
+        except Exception as exc:  # pragma: no cover
+            if self._is_client_disconnect_error(exc):
+                self._log_client_disconnect(parsed.path, exc)
+                return
+            self.server.logger.exception(
+                "api_request_failed",
+                extra={"event": "api_request_failed", "path": parsed.path, "error": str(exc)},
+            )
+            self._send_json_handling_disconnect(
+                HTTPStatus.INTERNAL_SERVER_ERROR,
+                {"error": "Internal server error"},
+                path=parsed.path,
+            )
+
+    def do_PATCH(self) -> None:  # noqa: N802
+        parsed = urlparse(self.path)
+        try:
+            if parsed.path == "/datasheet/specs":
+                self._serve_datasheet_specs_patch()
                 return
             self._send_json_handling_disconnect(HTTPStatus.NOT_FOUND, {"error": "Not found"}, path=parsed.path)
         except ValueError as exc:
@@ -428,7 +461,7 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
     ) -> str:
         return format_technical_spec_text_for_display(technical_spec_text, product_type=product_type)
 
-    def _attach_device_rows(self, items: list[dict[str, Any]], repository) -> list[dict[str, Any]]:
+    def _attach_device_rows(self, items: list[dict[str, Any]], repository, *, is_debug: bool = False) -> list[dict[str, Any]]:
         if not items:
             return items
 
@@ -556,6 +589,7 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
                 while next_group_position < group_match_position:
                     rows.append(
                         self._build_orphan_datasheet_row(
+                            is_debug=is_debug,
                             group=datasheet_groups[next_group_position],
                             datasheet_content_map=datasheet_content_map,
                             datasheet_raw_text_map=datasheet_raw_text_map,
@@ -595,6 +629,8 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
                         requirement_schema=requirement_schema,
                     )
                     datasheet_metadata = self._build_datasheet_entry_metadata(
+                        is_debug=is_debug,
+                        detector=dahua_detector,
                         url=url,
                         datasheet_content=(
                             candidate_context.raw_text
@@ -665,6 +701,7 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
         while next_group_position < len(datasheet_groups):
             rows.append(
                 self._build_orphan_datasheet_row(
+                            is_debug=is_debug,
                     group=datasheet_groups[next_group_position],
                     datasheet_content_map=datasheet_content_map,
                     datasheet_raw_text_map=datasheet_raw_text_map,
@@ -806,6 +843,7 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
     def _build_orphan_datasheet_row(
         self,
         *,
+        is_debug: bool = False,
         group: dict[str, Any],
         datasheet_content_map: dict[str, str],
         datasheet_raw_text_map: dict[str, str] | None = None,
@@ -843,6 +881,8 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
                 normalized_specs=candidate_context.normalized_specs,
             )
             datasheet_metadata = self._build_datasheet_entry_metadata(
+                        is_debug=is_debug,
+                        detector=dahua_detector,
                 url=url,
                 datasheet_content=(
                     candidate_context.raw_text
@@ -1271,6 +1311,8 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
         url: str,
         datasheet_content: str,
         datasheet_metadata_map: dict[str, dict[str, Any]],
+        detector: Any = None,
+        is_debug: bool = False,
     ) -> dict[str, Any]:
         from src.services.datasheet_metadata import resolve_datasheet_display_product_name
 
@@ -1295,12 +1337,21 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
             datasheet_content=datasheet_content,
         )
 
+        from src.services.catalog_authority import CatalogAuthority
+        authority = CatalogAuthority()
+        is_editable = authority.is_editable(
+            datasheet_url=url,
+            supplier=supplier,
+            is_debug=is_debug
+        )
+
         return {
             "product_name": product_name,
             "supplier": supplier,
             "product_subtype": product_subtype,
             "capabilities": capabilities,
             "secondary_product_types": secondary_product_types,
+            "editable": is_editable and self.server.settings.datasheet_spec_editing_enabled,
         }
 
     def _is_datasheet_compatible_for_spec_row(
@@ -1689,8 +1740,315 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
         lowered = re.sub(r"[^a-z0-9\.\+\-:/% ]+", " ", lowered)
         return re.sub(r"\s+", " ", lowered).strip()
 
+    def _serve_datasheet_specs(self, query: str) -> None:
+        from src.db.repository import TbmtHardwareRepository
+        from src.services.dahua_datasheet_detection import DahuaDatasheetDetector
+
+        params = parse_qs(query)
+        url = self._clean_param(params.get("url", [None])[0])
+        if not url:
+            raise ValueError("url is required")
+
+        from src.services.dahua_datasheet_detection import DahuaDatasheetDetector
+        dahua_detector = DahuaDatasheetDetector()
+        
+        with self.server.session_factory() as session:
+            repo = TbmtHardwareRepository(session)
+            n_url = repo._normalize_datasheet_url(url)
+            
+            # 1. Effective specs
+            effective_map = repo.get_effective_datasheet_normalized_spec_map([url])
+            effective_specs = effective_map.get(n_url, {})
+
+            # 2. Raw overrides
+            override_map = repo.get_datasheet_spec_override_map([url])
+            overrides = override_map.get(n_url, [])
+
+            # 3. PDF Exports
+            pdf_exports = repo.list_datasheet_pdf_exports(url)
+
+            # 4. Dahua Detection
+            metadata_map = repo.get_datasheet_metadata_map([n_url])
+            metadata = metadata_map.get(n_url, {})
+            
+            content_map = repo.get_datasheet_content_map([n_url], max_chars=2000)
+            content = content_map.get(n_url, "")
+
+            from src.services.catalog_authority import CatalogAuthority
+            authority = CatalogAuthority()
+            is_debug = "1" in params.get("debug", [])
+            is_editable = authority.is_editable(
+                datasheet_url=url,
+                supplier=metadata.get("supplier"),
+                is_debug=is_debug
+            )
+
+            if "product_name" not in effective_specs and metadata.get("product_name"):
+                effective_specs["product_name"] = {
+                    "field_name": "product_name",
+                    "display_label": "Product Name",
+                    "value": metadata["product_name"],
+                    "normalized_value": metadata["product_name"],
+                    "value_kind": "text",
+                    "comparator": "contains",
+                    "source_label": "Model",
+                    "old_value": metadata["product_name"],
+                }
+
+            payload = {
+                "url": url,
+                "normalized_url": n_url,
+                "effective_specs": effective_specs,
+                "overrides": [self._record_to_json_payload(o) for o in overrides],
+                "has_overrides": bool(overrides),
+                "pdf_exports": [self._record_to_json_payload(e) for e in pdf_exports],
+                "detection": {
+                    "is_dahua": is_editable,
+                },
+                "editable": is_editable and self.server.settings.datasheet_spec_editing_enabled
+            }
+            self._send_json(HTTPStatus.OK, payload)
+
+    def _serve_datasheet_specs_auto_draft(self) -> None:
+        from src.services.dahua_datasheet_auto_draft import DahuaDatasheetAutoDraftService
+        
+        payload = self._parse_json_request_body()
+        if not isinstance(payload, dict):
+            raise ValueError("Invalid request body")
+            
+        url = self._clean_param(payload.get("url"))
+        generated_specs = payload.get("generated_specs", {})
+        
+        if not url:
+            raise ValueError("url is required")
+            
+        service = DahuaDatasheetAutoDraftService(settings=self.server.settings)
+        result = service.generate_draft(generated_specs=generated_specs)
+        
+        self._send_json(HTTPStatus.OK, {
+            "proposed_changes": [
+                {
+                    "field_name": c.field_name,
+                    "display_label": c.display_label,
+                    "old_value": c.old_value,
+                    "new_value": c.new_value,
+                    "confidence": c.confidence,
+                    "note": c.note,
+                }
+                for c in result.proposed_changes
+            ],
+            "delete_fields": result.delete_fields,
+            "effective_draft": result.effective_draft,
+            "patch_candidates": result.patch_candidates,
+            "warnings": result.warnings,
+            "confidence": result.confidence
+        })
+
+    def _serve_datasheet_specs_patch(self) -> None:
+        from src.db.repository import (
+            TbmtHardwareRepository,
+            DatasheetSpecOverrideInsertData,
+            DatasheetSpecOverrideEventInsertData,
+        )
+
+        payload = self._parse_json_request_body()
+        if not isinstance(payload, dict):
+            raise ValueError("Invalid request body")
+
+        url = self._clean_param(payload.get("url"))
+        changes = payload.get("changes", [])
+        token = self._clean_param(self.headers.get("X-TBMT-Edit-Token") or payload.get("token"))
+        auto_export_pdf = bool(payload.get("auto_export_pdf", True))
+
+        if not url:
+            raise ValueError("url is required")
+
+        # Security: token check
+        expected_token = self.server.settings.datasheet_edit_token
+        if expected_token and token != expected_token:
+            self._send_json(HTTPStatus.FORBIDDEN, {"error": "Invalid edit token"})
+            return
+
+        from src.services.dahua_datasheet_detection import DahuaDatasheetDetector
+        dahua_detector = DahuaDatasheetDetector()
+        
+        with self.server.session_factory() as session:
+            repo = TbmtHardwareRepository(session)
+            n_url = repo._normalize_datasheet_url(url)
+
+            # Critical Fix 1: Dahua detection gate — reject non-Dahua edits
+            metadata_map = repo.get_datasheet_metadata_map([n_url])
+            metadata = metadata_map.get(n_url, {})
+            content_map = repo.get_datasheet_content_map([n_url], max_chars=2000)
+            content = content_map.get(n_url, "")
+
+            from src.services.catalog_authority import CatalogAuthority
+            authority = CatalogAuthority()
+            is_debug = str(payload.get("debug", "")) == "1"
+            is_editable = authority.is_editable(
+                datasheet_url=url,
+                supplier=metadata.get("supplier"),
+                is_debug=is_debug
+            )
+            if not is_editable:
+                self._send_json(
+                    HTTPStatus.FORBIDDEN,
+                    {
+                        "error": "Datasheet is not recognized as editable. Edit not permitted.",
+                    },
+                )
+                return
+
+            # Build override / event items
+            revision = repo.get_next_datasheet_spec_revision(url)
+            override_items: list[DatasheetSpecOverrideInsertData] = []
+            event_items: list[DatasheetSpecOverrideEventInsertData] = []
+
+            for chg in changes:
+                if not isinstance(chg, dict):
+                    continue
+                field_name = self._clean_param(chg.get("field_name"))
+                if not field_name:
+                    continue
+
+                override_items.append(DatasheetSpecOverrideInsertData(
+                    datasheet_url=url,
+                    field_name=field_name,
+                    display_label=self._clean_param(chg.get("display_label")),
+                    value=self._clean_param(chg.get("value")),
+                    normalized_value=self._clean_param(chg.get("normalized_value")),
+                    unit=self._clean_param(chg.get("unit")),
+                    value_kind=self._clean_param(chg.get("value_kind")),
+                    comparator=self._clean_param(chg.get("comparator")),
+                    source_label=self._clean_param(chg.get("source_label")),
+                    source_text=self._clean_param(chg.get("source_text")),
+                    old_value=self._clean_param(chg.get("old_value")),
+                    old_normalized_value=self._clean_param(chg.get("old_normalized_value")),
+                    note=self._clean_param(chg.get("note")),
+                    is_deleted=bool(chg.get("is_deleted")),
+                    revision=revision,
+                    source_kind=self._clean_param(chg.get("source_kind") or "manual"),
+                    confidence=parse_float(chg.get("confidence"), 1.0),
+                    page_number=self._parse_optional_positive_int(chg.get("page_number")),
+                    text_anchor=self._clean_param(chg.get("text_anchor")),
+                    rects_json=self._clean_param(chg.get("rects_json")),
+                ))
+
+                event_items.append(DatasheetSpecOverrideEventInsertData(
+                    datasheet_url=url,
+                    field_name=field_name,
+                    action="delete" if chg.get("is_deleted") else "upsert",
+                    revision=revision,
+                    previous_payload_json=None,
+                    new_payload_json=json.dumps(chg),
+                    source_kind=self._clean_param(chg.get("source_kind") or "manual"),
+                    confidence=parse_float(chg.get("confidence"), 1.0),
+                ))
+
+            # Critical Fix 2: Generate PDF BEFORE any DB write.
+            # If PDF generation fails, return error and no DB changes are committed.
+            export_result = None
+            if auto_export_pdf and self.server.settings.datasheet_pdf_export_enabled:
+                from src.services.datasheet_pdf_export import (
+                    DatasheetPdfExportService,
+                    PdfPatchError,
+                )
+                exporter = DatasheetPdfExportService(
+                    settings=self.server.settings,
+                    repository=repo,
+                    logger=self.server.logger,
+                )
+                current_overrides_map = repo.get_datasheet_spec_override_map([url])
+                current_overrides = list(current_overrides_map.get(n_url, []))
+                
+                # Merge current DB state with the new requested changes for PDF generation.
+                # Older rows may not have patch anchors because they were saved before
+                # PDF patch metadata was enforced; do not let those stale rows block
+                # a new export unless the user is editing that field again.
+                requested_fields = {ovr.field_name for ovr in override_items}
+                merged_overrides = {
+                    ovr.field_name: ovr
+                    for ovr in current_overrides
+                    if ovr.field_name not in requested_fields and (ovr.is_deleted or ovr.old_value or ovr.rects_json)
+                }
+                for ovr in override_items:
+                    merged_overrides[ovr.field_name] = ovr
+
+                try:
+                    # export_pdf uses commit=False internally — no DB write yet
+                    export_result_data = exporter.export_pdf(
+                        datasheet_url=url,
+                        overrides=list(merged_overrides.values()),
+                        revision=revision,
+                    )
+                except PdfPatchError as exc:
+                    self._send_json(
+                        HTTPStatus.UNPROCESSABLE_ENTITY,
+                        {"error": exc.message, "code": exc.code},
+                    )
+                    return
+                except Exception as exc:
+                    self.server.logger.exception(f"PDF export unexpected error: {exc}")
+                    self._send_json(
+                        HTTPStatus.INTERNAL_SERVER_ERROR,
+                        {"error": "PDF export failed unexpectedly. Override not saved."},
+                    )
+                    return
+
+                if export_result_data:
+                    export_result = {
+                        "export_id": export_result_data.export_id,
+                        "file_name": export_result_data.file_name,
+                        "file_size": export_result_data.file_size,
+                    }
+
+            # Critical Fix 3: Single atomic commit — overrides + events + PDF in one shot.
+            # PDF row was staged with commit=False inside export_pdf(), so it is included here.
+            if override_items:
+                repo.upsert_datasheet_spec_overrides(override_items, commit=False)
+            if event_items:
+                repo.insert_datasheet_spec_override_events(event_items, commit=False)
+            session.commit()
+
+        self._send_json(HTTPStatus.OK, {
+            "status": "ok",
+            "revision": revision,
+            "export": export_result,
+        })
+
+    def _serve_datasheet_pdf_export_download(self, query: str) -> None:
+        from src.db.repository import TbmtHardwareRepository
+
+        params = parse_qs(query)
+        export_id_str = self._clean_param(params.get("id", [None])[0])
+        if not export_id_str:
+            raise ValueError("id is required")
+        
+        export_id = int(export_id_str)
+
+        from src.services.dahua_datasheet_detection import DahuaDatasheetDetector
+        dahua_detector = DahuaDatasheetDetector()
+        
+        with self.server.session_factory() as session:
+            repo = TbmtHardwareRepository(session)
+            export = repo.get_datasheet_pdf_export(export_id)
+            if export is None or not export.pdf_bytes:
+                self._send_json(HTTPStatus.NOT_FOUND, {"error": "Export or PDF blob not found"})
+                return
+
+            self.send_response(HTTPStatus.OK)
+            self.send_header("Content-Type", export.pdf_mime_type or "application/pdf")
+            self.send_header("Content-Disposition", f'attachment; filename="{export.exported_file_name or "datasheet.pdf"}"')
+            self.send_header("Content-Length", str(len(export.pdf_bytes)))
+            self.end_headers()
+            self.wfile.write(export.pdf_bytes)
+
     def _serve_tbmt_detail(self, item_id: int) -> None:
         from src.db.repository import TbmtHardwareRepository
+        from urllib.parse import urlparse, parse_qs
+        parsed_path = urlparse(self.path)
+        query_params = parse_qs(parsed_path.query)
+        is_debug = "1" in query_params.get("debug", [])
 
         with self.server.session_factory() as session:
             repository = TbmtHardwareRepository(session)
@@ -1702,6 +2060,7 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
                 attached_items = self._attach_device_rows(
                     [serialized_item],
                     repository=repository,
+                    is_debug=is_debug,
                 )
                 payload = attached_items[0] if attached_items else serialized_item
         if payload is None:
@@ -1736,6 +2095,19 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
             min_score=min_score,
             top_k=top_k,
         )
+                # Inject editable flag for UI
+        from src.services.catalog_authority import CatalogAuthority
+        authority = CatalogAuthority()
+        is_debug = "1" in params.get("debug", [])
+        for item in payload.get("items", []):
+            ds_url = item.get("datasheet_url")
+            if ds_url:
+                is_editable = authority.is_editable(
+                    datasheet_url=ds_url,
+                    supplier=item.get("supplier"),
+                    is_debug=is_debug
+                )
+                item["editable"] = is_editable and self.server.settings.datasheet_spec_editing_enabled
         self._send_json(HTTPStatus.OK, payload)
 
     def _serve_requirement_parser_metrics(self, query: str, *, as_html: bool = False) -> None:
@@ -1848,7 +2220,7 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
             minimum=1,
             maximum=20,
         )
-        extract_only = self._parse_bool_field(fields.get("extract_only"), default=True)
+        extract_only = self._parse_bool_field(fields.get("extract_only"), default=False)
 
         use_case = self._build_upload_requirement_search_use_case(extract_only=extract_only)
         self._last_upload_extract_metadata = {}
@@ -1885,6 +2257,20 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
             "extract_only": extract_only,
             **dict(getattr(self, "_last_upload_extract_metadata", {}) or {}),
         }
+                # Inject editable flag for UI
+        from src.services.catalog_authority import CatalogAuthority
+        authority = CatalogAuthority()
+        is_debug = str(fields.get("debug") or "") == "1"
+        for row in payload.get("device_rows", []):
+            for ds in row.get("datasheets", []):
+                ds_url = ds.get("url") or ds.get("datasheet_url")
+                if ds_url:
+                    is_editable = authority.is_editable(
+                        datasheet_url=ds_url,
+                        supplier=ds.get("supplier"),
+                        is_debug=is_debug
+                    )
+                    ds["editable"] = is_editable and self.server.settings.datasheet_spec_editing_enabled
         self._send_json(HTTPStatus.OK, payload)
 
     def _build_upload_requirement_search_use_case(self, *, extract_only: bool = False):
@@ -2508,6 +2894,25 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
         self.send_header("Cache-Control", "no-store")
         self.end_headers()
         self.wfile.write(content)
+
+    @staticmethod
+    def _record_to_json_payload(record: Any) -> dict[str, Any]:
+        if hasattr(record, "__dataclass_fields__"):
+            payload = asdict(record)
+        elif isinstance(record, dict):
+            payload = dict(record)
+        else:
+            return {}
+
+        output: dict[str, Any] = {}
+        for key, value in payload.items():
+            if key == "pdf_bytes":
+                continue
+            if isinstance(value, datetime):
+                output[key] = value.isoformat()
+            else:
+                output[key] = value
+        return output
 
     def _send_json_handling_disconnect(self, status_code: HTTPStatus, payload: dict, *, path: str) -> bool:
         try:

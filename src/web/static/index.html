@@ -618,6 +618,121 @@
           align-items: flex-start;
         }
       }
+      /* Editor Modal Styles */
+      .modal-backdrop {
+        position: fixed;
+        top: 0; left: 0; right: 0; bottom: 0;
+        background: rgba(0, 0, 0, 0.7);
+        backdrop-filter: blur(8px);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        z-index: 1000;
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity 0.3s ease;
+      }
+      .modal-backdrop.active {
+        opacity: 1;
+        pointer-events: auto;
+      }
+      .modal-panel {
+        background: var(--panel-solid);
+        width: 94%;
+        max-width: 1200px;
+        max-height: 90vh;
+        border-radius: 20px;
+        border: 1px solid var(--line-strong);
+        box-shadow: var(--shadow);
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+        transform: translateY(20px);
+        transition: transform 0.3s ease;
+      }
+      .modal-backdrop.active .modal-panel {
+        transform: translateY(0);
+      }
+      .modal-header {
+        padding: 20px 24px;
+        border-bottom: 1px solid var(--line);
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+      }
+      .modal-title {
+        margin: 0;
+        font-size: 1.25rem;
+        color: var(--section-title);
+      }
+      .modal-body {
+        padding: 24px;
+        overflow-y: auto;
+        flex: 1;
+      }
+      .modal-footer {
+        padding: 16px 24px;
+        border-top: 1px solid var(--line);
+        display: flex;
+        justify-content: flex-end;
+        gap: 12px;
+        background: rgba(0, 0, 0, 0.1);
+      }
+      .edit-btn {
+        margin-top: 8px;
+        font-size: 0.8rem;
+        padding: 4px 10px;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        cursor: pointer;
+      }
+      .editor-table {
+        width: 100%;
+        border-collapse: collapse;
+      }
+      .editor-table th {
+        font-size: 0.85rem;
+        padding: 12px;
+      }
+      .editor-table td {
+        padding: 8px 12px;
+        border-bottom: 1px solid var(--table-line);
+      }
+      .field-label-cell { width: 20%; font-weight: 700; color: var(--muted); }
+      .field-original-cell { width: 35%; color: var(--muted); font-size: 0.85rem; }
+      .field-edit-cell { width: 45%; }
+      .field-edit-cell input { width: 100%; }
+      .field-deleted-row td { opacity: 0.5; background: rgba(255, 0, 0, 0.05); }
+      .field-overridden { border-left: 3px solid var(--line-strong) !important; }
+      .field-modified { border-left: 3px solid var(--accent) !important; }
+      
+      .export-list {
+        margin-top: 20px;
+        border-top: 2px solid var(--line);
+        padding-top: 16px;
+      }
+      .export-item {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 8px 12px;
+        background: rgba(255, 255, 255, 0.03);
+        border-radius: 8px;
+        margin-bottom: 6px;
+      }
+      .export-info { font-size: 0.85rem; }
+      .export-date { color: var(--muted); margin-left: 10px; }
+      .btn-close {
+        background: transparent;
+        border: none;
+        font-size: 1.5rem;
+        line-height: 1;
+        padding: 0;
+        cursor: pointer;
+        color: var(--muted);
+      }
+      .btn-close:hover { color: var(--ink); }
     </style>
   </head>
   <body>
@@ -656,7 +771,7 @@
             <option value="hybrid" selected>PDF backend: Hybrid (Docling - Surya - pypdf)</option>
           </select>
           <label class="check-field" title="Bỏ qua retrieval/matching datasheet để debug phần trích xuất từ file">
-            <input id="upload_extract_only" type="checkbox" checked />
+            <input id="upload_extract_only" type="checkbox" />
             <span>Chỉ trích xuất spec</span>
           </label>
           <select id="upload_top_k">
@@ -743,6 +858,44 @@
       </section>
     </main>
 
+    <div id="editorModal" class="modal-backdrop">
+      <div class="modal-panel">
+        <div class="modal-header">
+          <h3 class="modal-title" id="editorTitle">Chỉnh sửa thông số tài liệu</h3>
+          <button class="btn-close" type="button" onclick="closeEditor()">&times;</button>
+        </div>
+        <div class="modal-body">
+          <div id="editorMeta" style="margin-bottom: 20px; font-size: 0.9rem; color: var(--muted);"></div>
+          
+          <div id="editorAlert" hidden style="padding: 12px; border-radius: 10px; margin-bottom: 16px; background: var(--accent-soft); color: var(--accent-soft-ink); font-size: 0.9rem;"></div>
+
+          <div class="table-wrap">
+            <table class="editor-table">
+              <thead>
+                <tr>
+                  <th class="field-label-cell">Trường dữ liệu</th>
+                  <th class="field-original-cell">Nguyên bản / Hiện tại</th>
+                  <th class="field-edit-cell">Chỉnh sửa</th>
+                </tr>
+              </thead>
+              <tbody id="editorFields"></tbody>
+            </table>
+          </div>
+
+          <div id="exportSection" class="export-list" hidden>
+            <h4 style="margin: 0 0 12px; font-size: 0.95rem;">Lịch sử các bản PDF đã xuất</h4>
+            <div id="exportList"></div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <div id="editorStatus" style="flex: 1; font-size: 0.85rem; color: var(--muted); align-self: center;"></div>
+          <button class="secondary" type="button" onclick="autoDraft()" id="autoDraftBtn">Gợi ý tự động (Dahua)</button>
+          <button class="secondary" type="button" onclick="closeEditor()">Hủy</button>
+          <button class="primary" type="button" onclick="saveEditor()" id="saveEditorBtn">Lưu & Xuất PDF</button>
+        </div>
+      </div>
+    </div>
+
     <script>
       const state = {
         page: 1,
@@ -817,11 +970,11 @@
       }
 
       function escapeHtml(value) {
-        return (value || "")
-          .replaceAll("&", "&amp;")
-          .replaceAll("<", "&lt;")
-          .replaceAll(">", "&gt;")
-          .replaceAll('"', "&quot;");
+        return String(value || "")
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;");
       }
 
       function startsWithUppercaseLetter(value) {
@@ -913,10 +1066,10 @@
         return String(value || "")
           .normalize("NFD")
           .replace(/[\u0300-\u036f]/g, "")
-          .replaceAll("đ", "d")
-          .replaceAll("Đ", "D")
-          .replaceAll("×", "x")
-          .replaceAll("_", " ")
+          .replace(/đ/g, "d")
+          .replace(/Đ/g, "D")
+          .replace(/×/g, "x")
+          .replace(/_/g, " ")
           .toLowerCase()
           .replace(/[^a-z0-9]+/g, " ")
           .replace(/\s+/g, " ")
@@ -960,9 +1113,9 @@
       function getMatchDetailLabelCandidates(detail) {
         return collectNormalizedCandidates(
           [
-            String(detail?.actual_display_label || "").replaceAll("_", " "),
-            String(detail?.field || "").replaceAll("_", " "),
-            String(detail?.description || "").replaceAll("_", " "),
+            String(detail?.actual_display_label || "").replace(/_/g, " "),
+            String(detail?.field || "").replace(/_/g, " "),
+            String(detail?.description || "").replace(/_/g, " "),
           ],
           { minLength: 2 }
         );
@@ -1589,6 +1742,11 @@
               ? specCell(specText, { match })
               : '<div class="datasheet-empty">Không tìm thấy thông số tương ứng với yêu cầu kỹ thuật</div>'
           }
+          ${
+            entry.editable && (url || "").toLowerCase().split('?')[0].endsWith(".pdf")
+              ? `<div><button class="secondary edit-btn" type="button" onclick="openEditor('${escapeHtml(url)}')">✎ Chỉnh sửa PDF</button></div>`
+              : ""
+          }
         `;
       }
 
@@ -2013,6 +2171,319 @@
       applyTheme(document.documentElement.dataset.theme === "light" ? "light" : "dark", { persist: false });
       updateUploadMode();
       fetchRows();
+
+      // Editor Logic
+      let currentEditorData = null;
+
+      async function openEditor(url) {
+        const modal = document.getElementById("editorModal");
+        const fieldsTbody = document.getElementById("editorFields");
+        const editorMeta = document.getElementById("editorMeta");
+        const exportSection = document.getElementById("exportSection");
+        const exportList = document.getElementById("exportList");
+        const status = document.getElementById("editorStatus");
+        const alert = document.getElementById("editorAlert");
+
+        modal.classList.add("active");
+        fieldsTbody.innerHTML = '<tr><td colspan="3" style="text-align:center; padding:40px;">Đang tải dữ liệu...</td></tr>';
+        editorMeta.textContent = url;
+        exportSection.hidden = true;
+        status.textContent = "";
+        alert.hidden = true;
+
+        try {
+          const res = await fetch(`/datasheet/specs?url=${encodeURIComponent(url)}`);
+          const data = await readApiPayload(res);
+          currentEditorData = data;
+          renderEditor(data);
+          
+          // Auto-draft if it hasn't been edited before (no overrides)
+          if (!data.has_overrides) {
+            await autoDraft(true); // silent auto-draft
+          }
+        } catch (error) {
+          fieldsTbody.innerHTML = `<tr><td colspan="3" style="text-align:center; padding:40px; color:var(--danger);">Lỗi: ${error.message}</td></tr>`;
+        }
+      }
+
+      function closeEditor() {
+        document.getElementById("editorModal").classList.remove("active");
+        currentEditorData = null;
+      }
+
+      function specValue(spec) {
+        if (spec && typeof spec === "object") {
+          return spec.value ?? spec.normalized_value ?? spec.display_value ?? "";
+        }
+        return spec ?? "";
+      }
+
+      function specMeta(spec, key) {
+        if (spec && typeof spec === "object") {
+          return spec[key] ?? "";
+        }
+        return "";
+      }
+
+      function protectionTokens(value) {
+        const matches = String(value || "").match(/\b(?:IP|IK)\s*[-:]?\s*\d{2}\b/gi) || [];
+        const seen = new Set();
+        const tokens = [];
+        matches.forEach(match => {
+          const token = match.toUpperCase().replace(/[^A-Z0-9]+/g, "");
+          if (!seen.has(token)) {
+            seen.add(token);
+            tokens.push(token);
+          }
+        });
+        return tokens;
+      }
+
+      function patchOldValueForField(fieldName, override, spec, currentVal, normalizedValue) {
+        const explicitOldValue = (override && override.old_value) || specMeta(spec, "old_value");
+        if (fieldName === "protection_rating") {
+          const normalizedTokens = protectionTokens(normalizedValue);
+          const explicitTokens = protectionTokens(explicitOldValue);
+          if (normalizedTokens.length && normalizedTokens.every(token => explicitTokens.includes(token))) {
+            return normalizedTokens.join(", ");
+          }
+          const currentTokens = protectionTokens(currentVal);
+          if (normalizedTokens.length && normalizedTokens.every(token => currentTokens.includes(token))) {
+            return normalizedTokens.join(", ");
+          }
+          if (!explicitOldValue && currentTokens.length) {
+            return currentTokens.join(", ");
+          }
+        }
+        return explicitOldValue || currentVal;
+      }
+
+      function rowAttr(value) {
+        return escapeHtml(value == null ? "" : String(value));
+      }
+
+      function applyPatchCandidateToRow(candidate) {
+        if (!candidate || !candidate.field_name) return;
+        const row = document.getElementById(`row_${candidate.field_name}`);
+        if (!row) return;
+        if (candidate.old_value) row.setAttribute("data-patch-old-value", candidate.old_value);
+        if (candidate.page_number) row.setAttribute("data-page-number", String(candidate.page_number));
+        if (candidate.text_anchor) row.setAttribute("data-text-anchor", candidate.text_anchor);
+        if (candidate.rects_json) row.setAttribute("data-rects-json", candidate.rects_json);
+      }
+
+      function renderEditor(data) {
+        const fieldsTbody = document.getElementById("editorFields");
+        const exportSection = document.getElementById("exportSection");
+        const exportList = document.getElementById("exportList");
+
+        // Merge generated_specs and overrides to show all fields
+        const allFields = new Set();
+        Object.keys(data.effective_specs || {}).forEach(f => allFields.add(f));
+        data.overrides.forEach(o => allFields.add(o.field_name));
+
+        const rowsHtml = Array.from(allFields).map(fieldName => {
+          const override = data.overrides.find(o => o.field_name === fieldName);
+          const spec = data.effective_specs[fieldName] || {};
+          const currentVal = specValue(spec);
+          const editVal = override ? specValue(override) : currentVal;
+          const isDeleted = override ? override.is_deleted : false;
+          const displayLabel = (override && override.display_label) || specMeta(spec, "display_label") || fieldName;
+          const normalizedValue = (override && override.normalized_value) || specMeta(spec, "normalized_value") || editVal;
+          const patchOldValue = patchOldValueForField(fieldName, override, spec, currentVal, normalizedValue);
+          const pageNumber = (override && override.page_number) || specMeta(spec, "page_number");
+          const textAnchor = (override && override.text_anchor) || specMeta(spec, "text_anchor") || specMeta(spec, "source_label") || displayLabel;
+          const rectsJson = (override && override.rects_json) || specMeta(spec, "rects_json");
+          
+          return `
+            <tr id="row_${fieldName}" 
+                class="${isDeleted ? 'field-deleted-row' : ''} ${override ? 'field-overridden' : ''}"
+                data-original-value="${rowAttr(currentVal)}"
+                data-patch-old-value="${rowAttr(patchOldValue)}"
+                data-display-label="${rowAttr(displayLabel)}"
+                data-normalized-value="${rowAttr(normalizedValue)}"
+                data-unit="${rowAttr((override && override.unit) || specMeta(spec, "unit"))}"
+                data-value-kind="${rowAttr((override && override.value_kind) || specMeta(spec, "value_kind"))}"
+                data-comparator="${rowAttr((override && override.comparator) || specMeta(spec, "comparator"))}"
+                data-source-label="${rowAttr((override && override.source_label) || specMeta(spec, "source_label"))}"
+                data-source-text="${rowAttr((override && override.source_text) || specMeta(spec, "source_text"))}"
+                data-page-number="${rowAttr(pageNumber)}"
+                data-text-anchor="${rowAttr(textAnchor)}"
+                data-rects-json="${rowAttr(rectsJson)}">
+              <td class="field-label-cell">${escapeHtml(fieldName)}</td>
+              <td class="field-original-cell">${escapeHtml(currentVal)}</td>
+              <td class="field-edit-cell">
+                <div style="display:flex; gap:8px; align-items:center;">
+                  <input type="text" id="input_${fieldName}" value="${escapeHtml(editVal)}" 
+                    oninput="markDirty('${fieldName}')" ${isDeleted ? 'disabled' : ''}>
+                  <label style="font-size:0.75rem; white-space:nowrap; cursor:pointer; color:var(--danger);">
+                    <input type="checkbox" id="del_${fieldName}" ${isDeleted ? 'checked' : ''} 
+                      onchange="toggleDelete('${fieldName}')"> Xóa
+                  </label>
+                </div>
+              </td>
+            </tr>
+          `;
+        }).join("");
+
+        fieldsTbody.innerHTML = rowsHtml || '<tr><td colspan="3" style="text-align:center; padding:20px;">Không có thông số nào.</td></tr>';
+
+        if (data.pdf_exports && data.pdf_exports.length > 0) {
+          exportSection.hidden = false;
+          exportList.innerHTML = data.pdf_exports.map(exp => `
+            <div class="export-item">
+              <div class="export-info">
+                <strong>${escapeHtml(exp.exported_file_name)}</strong>
+                <span class="export-date">v${exp.override_revision} - ${new Date(exp.created_at).toLocaleString()}</span>
+              </div>
+              <a class="secondary edit-btn" style="text-decoration:none;" 
+                href="/datasheet/pdf-export/download?id=${exp.id}" target="_blank">Tải xuống PDF</a>
+            </div>
+          `).join("");
+        } else {
+          exportSection.hidden = true;
+        }
+      }
+
+      function markDirty(fieldName) {
+        const row = document.getElementById(`row_${fieldName}`);
+        row.classList.add("field-modified");
+        row.setAttribute("data-dirty", "1");
+      }
+
+      function toggleDelete(fieldName) {
+        const row = document.getElementById(`row_${fieldName}`);
+        const input = document.getElementById(`input_${fieldName}`);
+        const checkbox = document.getElementById(`del_${fieldName}`);
+        if (checkbox.checked) {
+          row.classList.add("field-deleted-row");
+          input.disabled = true;
+        } else {
+          row.classList.remove("field-deleted-row");
+          input.disabled = false;
+        }
+        markDirty(fieldName);
+      }
+
+      async function autoDraft(silent = false) {
+        if (!currentEditorData) return;
+        const btn = document.getElementById("autoDraftBtn");
+        const alert = document.getElementById("editorAlert");
+        if (!silent) btn.disabled = true;
+
+        try {
+          const res = await fetch("/datasheet/specs/auto-draft", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              url: currentEditorData.url,
+              generated_specs: currentEditorData.effective_specs
+            })
+          });
+          const result = await readApiPayload(res);
+          (result.patch_candidates || []).forEach(applyPatchCandidateToRow);
+          
+          if (result.proposed_changes.length === 0) {
+            if (!silent) {
+              alert.textContent = "Không tìm thấy gợi ý chuẩn hóa nào phù hợp.";
+              alert.hidden = false;
+            }
+          } else {
+            result.proposed_changes.forEach(change => {
+              const input = document.getElementById(`input_${change.field_name}`);
+              if (input) {
+                input.value = change.new_value;
+                markDirty(change.field_name);
+              }
+            });
+            if (!silent) {
+              alert.textContent = `Đã áp dụng ${result.proposed_changes.length} gợi ý chuẩn hóa. Hãy kiểm tra lại trước khi lưu.`;
+            } else {
+              alert.textContent = `Tự động áp dụng ${result.proposed_changes.length} gợi ý (chưa lưu).`;
+            }
+            alert.hidden = false;
+          }
+        } catch (error) {
+          if (!silent) {
+            alert.textContent = `Lỗi auto-draft: ${error.message}`;
+            alert.hidden = false;
+          }
+        } finally {
+          if (!silent) btn.disabled = false;
+        }
+      }
+
+      async function saveEditor() {
+        if (!currentEditorData) return;
+        const btn = document.getElementById("saveEditorBtn");
+        const status = document.getElementById("editorStatus");
+        btn.disabled = true;
+        status.textContent = "Đang lưu và xuất PDF...";
+
+        const changes = [];
+        const rows = document.querySelectorAll('[data-dirty="1"]');
+        rows.forEach(row => {
+          const fieldName = row.id.replace("row_", "");
+          const value = document.getElementById(`input_${fieldName}`).value;
+          const isDeleted = document.getElementById(`del_${fieldName}`).checked;
+          const oldValue = row.getAttribute("data-patch-old-value") || row.getAttribute("data-original-value");
+          const change = {
+            field_name: fieldName,
+            display_label: row.getAttribute("data-display-label") || fieldName,
+            old_value: oldValue,
+            value: value,
+            normalized_value: value,
+            unit: row.getAttribute("data-unit") || undefined,
+            value_kind: row.getAttribute("data-value-kind") || undefined,
+            comparator: row.getAttribute("data-comparator") || undefined,
+            source_label: row.getAttribute("data-source-label") || undefined,
+            source_text: row.getAttribute("data-source-text") || undefined,
+            text_anchor: row.getAttribute("data-text-anchor") || undefined,
+            rects_json: row.getAttribute("data-rects-json") || undefined,
+            is_deleted: isDeleted
+          };
+          const pageNumber = Number(row.getAttribute("data-page-number") || 0);
+          if (pageNumber > 0) {
+            change.page_number = pageNumber;
+          }
+          changes.push(change);
+        });
+
+        if (changes.length === 0) {
+          status.textContent = "Không có thay đổi nào để lưu.";
+          btn.disabled = false;
+          return;
+        }
+
+        try {
+          const token = prompt("Nhập mã bảo mật (nếu có):", "") || "";
+          const headers = { "Content-Type": "application/json" };
+          if (token) {
+            headers["X-TBMT-Edit-Token"] = token;
+          }
+          const urlParams = new URLSearchParams(window.location.search);
+          const isDebug = urlParams.get('debug') === '1' ? '1' : '';
+
+          const res = await fetch("/datasheet/specs", {
+            method: "PATCH",
+            headers: headers,
+            body: JSON.stringify({
+              url: currentEditorData.url,
+              changes: changes,
+              debug: isDebug
+            })
+          });
+          const result = await readApiPayload(res);
+          status.textContent = `Đã lưu thành công (Revision ${result.revision})`;
+          // Reload editor data to show new export
+          setTimeout(() => openEditor(currentEditorData.url), 1000);
+          // Refresh main view to show updated specs
+          fetchRows();
+        } catch (error) {
+          status.textContent = `Lỗi: ${error.message}`;
+          btn.disabled = false;
+        }
+      }
     </script>
   </body>
 </html>

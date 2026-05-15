@@ -210,6 +210,7 @@ def build_codex_datasheet_structured_specs_extractor(
         prompt_script_path=script_path,
         model=getattr(settings, "codex_model_override", None),
         cwd=getattr(settings, "project_root", None),
+        timeout_seconds=int(getattr(settings, "codex_timeout_seconds", 120) or 120),
         logger=logger,
     )
     

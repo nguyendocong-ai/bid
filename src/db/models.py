@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from sqlalchemy import DateTime, Float, Integer, String, Text, func
+from sqlalchemy import Boolean, DateTime, Float, Index, Integer, LargeBinary, String, Text, UniqueConstraint, func
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 
@@ -227,4 +227,92 @@ class RequirementSearchAuditParserLabel(Base):
     constraint_payload_json: Mapped[str] = mapped_column(Text, nullable=False, default="{}", server_default="{}")
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=False), nullable=False, server_default=func.now()
+    )
+
+
+class DatasheetSpecOverride(Base):
+    __tablename__ = "datasheet_spec_overrides"
+
+    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
+    normalized_url: Mapped[str] = mapped_column(String(2048), nullable=False, index=True)
+    datasheet_url: Mapped[str] = mapped_column(Text, nullable=False)
+    field_name: Mapped[str] = mapped_column(String(255), nullable=False, index=True)
+    display_label: Mapped[str | None] = mapped_column(Text, nullable=True)
+    value: Mapped[str | None] = mapped_column(Text, nullable=True)
+    normalized_value: Mapped[str | None] = mapped_column(Text, nullable=True)
+    unit: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    value_kind: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    comparator: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    source_label: Mapped[str | None] = mapped_column(Text, nullable=True)
+    source_text: Mapped[str | None] = mapped_column(Text, nullable=True)
+    old_value: Mapped[str | None] = mapped_column(Text, nullable=True)
+    old_normalized_value: Mapped[str | None] = mapped_column(Text, nullable=True)
+    note: Mapped[str | None] = mapped_column(Text, nullable=True)
+    is_deleted: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
+    revision: Mapped[int] = mapped_column(Integer, nullable=False, default=1, server_default="1")
+    source_kind: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    confidence: Mapped[float | None] = mapped_column(Float, nullable=True)
+    page_number: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    text_anchor: Mapped[str | None] = mapped_column(Text, nullable=True)
+    rects_json: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=False), nullable=False, server_default=func.now()
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=False), nullable=False, server_default=func.now(), onupdate=func.now()
+    )
+
+    __table_args__ = (
+        UniqueConstraint("normalized_url", "field_name", name="uq_datasheet_spec_overrides_url_field"),
+        Index("idx_datasheet_spec_overrides_url_rev", "normalized_url", "revision"),
+    )
+
+
+class DatasheetSpecOverrideEvent(Base):
+    __tablename__ = "datasheet_spec_override_events"
+
+    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
+    normalized_url: Mapped[str] = mapped_column(String(2048), nullable=False, index=True)
+    datasheet_url: Mapped[str] = mapped_column(Text, nullable=False)
+    field_name: Mapped[str] = mapped_column(String(255), nullable=False, index=True)
+    action: Mapped[str] = mapped_column(String(32), nullable=False)  # upsert, delete
+    revision: Mapped[int] = mapped_column(Integer, nullable=False)
+    previous_payload_json: Mapped[str | None] = mapped_column(Text, nullable=True)
+    new_payload_json: Mapped[str | None] = mapped_column(Text, nullable=True)
+    source_kind: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    confidence: Mapped[float | None] = mapped_column(Float, nullable=True)
+    actor: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    request_id: Mapped[str | None] = mapped_column(String(255), nullable=True, index=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=False), nullable=False, server_default=func.now()
+    )
+
+    __table_args__ = (
+        Index("idx_datasheet_spec_override_events_url_rev", "normalized_url", "revision"),
+        Index("idx_datasheet_spec_override_events_url_field", "normalized_url", "field_name"),
+    )
+
+
+class DatasheetPdfExport(Base):
+    __tablename__ = "datasheet_pdf_exports"
+
+    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
+    normalized_url: Mapped[str] = mapped_column(String(2048), nullable=False, index=True)
+    datasheet_url: Mapped[str] = mapped_column(Text, nullable=False)
+    source_pdf_url: Mapped[str | None] = mapped_column(Text, nullable=True)
+    source_pdf_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    override_revision: Mapped[int] = mapped_column(Integer, nullable=False)
+    exported_file_name: Mapped[str] = mapped_column(String(255), nullable=False)
+    exported_file_path: Mapped[str | None] = mapped_column(Text, nullable=True)
+    pdf_bytes: Mapped[bytes | None] = mapped_column(LargeBinary, nullable=True)
+    pdf_size_bytes: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    pdf_mime_type: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    patch_manifest_json: Mapped[str | None] = mapped_column(Text, nullable=True)
+    filename_mutation_strategy: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=False), nullable=False, server_default=func.now()
+    )
+
+    __table_args__ = (
+        Index("idx_datasheet_pdf_exports_url_rev", "normalized_url", "override_revision"),
     )

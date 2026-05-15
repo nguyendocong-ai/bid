@@ -39,6 +39,10 @@ def build_datasheet_catalog(
         build_ollama_datasheet_structured_specs_extractor,
         extract_structured_datasheet_specs_with_fallback,
     )
+    from src.services.datasheet_structured_specs_deepseek import (
+        build_deepseek_cli_datasheet_structured_specs_extractor,
+        extract_structured_datasheet_specs_with_deepseek_fallback,
+    )
     from src.services.datasheet_structured_specs import (
         build_structured_specs_content_hash,
         serialize_structured_datasheet_specs,
@@ -96,10 +100,18 @@ def build_datasheet_catalog(
         settings=settings,
         logger=catalog_logger,
     )
+    structured_specs_deepseek_extractor = build_deepseek_cli_datasheet_structured_specs_extractor(
+        settings=settings,
+        logger=catalog_logger,
+    )
     structured_specs_hash_profile = (
-        structured_specs_ollama_extractor.content_hash_profile
-        if structured_specs_ollama_extractor is not None
-        else "rule"
+        structured_specs_deepseek_extractor.content_hash_profile
+        if structured_specs_deepseek_extractor is not None
+        else (
+            structured_specs_ollama_extractor.content_hash_profile
+            if structured_specs_ollama_extractor is not None
+            else "rule"
+        )
     )
 
     def extract_datasheet_text(datasheet_url: str) -> str | None:
@@ -340,21 +352,38 @@ def build_datasheet_catalog(
                             content_hash=hashlib.sha256(datasheet_text.encode("utf-8")).hexdigest(),
                         )
                     )
-                    structured_outcome = extract_structured_datasheet_specs_with_fallback(
-                        datasheet_text,
-                        ollama_extractor=structured_specs_ollama_extractor,
-                    )
-                    if structured_outcome.ollama_error and catalog_logger is not None:
-                        catalog_logger.warning(
-                            "datasheet_structured_specs_ollama_extraction_failed",
-                            extra={
-                                "event": "datasheet_structured_specs_ollama_extraction_failed",
-                                "datasheet_url": profile.datasheet_url or datasheet_url,
-                                "product_name": profile.product_name,
-                                "product_type": profile.product_type,
-                                "error": structured_outcome.ollama_error,
-                            },
+                    if structured_specs_deepseek_extractor is not None:
+                        structured_outcome = extract_structured_datasheet_specs_with_deepseek_fallback(
+                            datasheet_text,
+                            deepseek_extractor=structured_specs_deepseek_extractor,
                         )
+                        if structured_outcome.deepseek_error and catalog_logger is not None:
+                            catalog_logger.warning(
+                                "datasheet_structured_specs_deepseek_cli_extraction_failed",
+                                extra={
+                                    "event": "datasheet_structured_specs_deepseek_cli_extraction_failed",
+                                    "datasheet_url": profile.datasheet_url or datasheet_url,
+                                    "product_name": profile.product_name,
+                                    "product_type": profile.product_type,
+                                    "error": structured_outcome.deepseek_error,
+                                },
+                            )
+                    else:
+                        structured_outcome = extract_structured_datasheet_specs_with_fallback(
+                            datasheet_text,
+                            ollama_extractor=structured_specs_ollama_extractor,
+                        )
+                        if structured_outcome.ollama_error and catalog_logger is not None:
+                            catalog_logger.warning(
+                                "datasheet_structured_specs_ollama_extraction_failed",
+                                extra={
+                                    "event": "datasheet_structured_specs_ollama_extraction_failed",
+                                    "datasheet_url": profile.datasheet_url or datasheet_url,
+                                    "product_name": profile.product_name,
+                                    "product_type": profile.product_type,
+                                    "error": structured_outcome.ollama_error,
+                                },
+                            )
                     structured_specs = list(structured_outcome.entries)
                     if structured_specs:
                         structured_spec_dicts = [entry.to_dict() for entry in structured_specs]

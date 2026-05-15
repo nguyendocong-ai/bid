@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+import shlex
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -162,7 +163,17 @@ class Settings:
     gemini_model: str
     llm_openrouter_enabled: bool
     llm_codex_enabled: bool
+    llm_deepseek_cli_enabled: bool
     llm_gemini_cli_enabled: bool
+    deepseek_cli_command: str
+    deepseek_cli_model: str | None
+    deepseek_cli_cwd: str | None
+    deepseek_cli_timeout_seconds: float
+    deepseek_cli_prompt_mode: str
+    deepseek_cli_model_arg: str | None
+    deepseek_cli_extra_args: tuple[str, ...]
+    deepseek_cli_max_existing_blocks_per_call: int
+    deepseek_cli_max_failed_existing_block_chunks: int | None
     gemini_cli_command: str
     gemini_cli_model: str | None
     llm_ollama_enabled: bool
@@ -170,6 +181,8 @@ class Settings:
     datasheet_ollama_min_confidence: float
     datasheet_structured_specs_ollama_enabled: bool
     datasheet_structured_specs_ollama_min_rule_entries: int
+    datasheet_structured_specs_deepseek_cli_enabled: bool
+    datasheet_structured_specs_deepseek_cli_min_rule_entries: int
     llm_fallback_min_confidence: float
     codex_cli_enabled: bool
     codex_prompt_script_path: str
@@ -202,6 +215,13 @@ class Settings:
     api_port: int
     api_default_page_size: int
     api_max_page_size: int
+    datasheet_spec_editing_enabled: bool
+    datasheet_pdf_export_enabled: bool
+    datasheet_edit_token: str | None
+    datasheet_pdf_export_dir: Path
+    datasheet_pdf_export_store_file: bool
+    datasheet_pdf_export_max_bytes: int
+    datasheet_auto_draft_min_confidence: float
 
     @classmethod
     def from_env(cls) -> "Settings":
@@ -213,10 +233,13 @@ class Settings:
         max_results = _as_int(os.getenv("TBMT_MAX_RESULTS"), 200)
         web_search_enabled = _as_bool(os.getenv("TBMT_WEB_SEARCH_ENABLED"), True)
         # Debug active providers
-        print(f"--- [DEBUG] ACTIVE LLM PROVIDERS ---")
+        print(f"--- [DEBUG] ACTIVE PROVIDERS ---")
         print(f"Gemini API: {'ACTIVE' if os.getenv('TBMT_LLM_GEMINI_API_KEY') else 'DISABLED'}")
         print(f"OpenRouter: {'ACTIVE' if os.getenv('TBMT_OPENROUTER_API_KEY') else 'DISABLED'}")
+        print(f"DeepSeek CLI: {'ACTIVE' if os.getenv('TBMT_LLM_DEEPSEEK_CLI_ENABLED') == 'true' else 'DISABLED'}")
         print(f"Gemini CLI: {'ACTIVE' if os.getenv('TBMT_LLM_GEMINI_CLI_ENABLED') == 'true' else 'DISABLED'}")
+        print(f"Ollama LLM: {'ACTIVE' if _as_bool(os.getenv('TBMT_LLM_OLLAMA_ENABLED'), False) else 'DISABLED'}")
+        print(f"Ollama Vector: {'ACTIVE' if (os.getenv('TBMT_VECTOR_EMBEDDING_PROVIDER') or 'hash') == 'ollama' else 'DISABLED'}")
         print(f"--- [DEBUG] END ---\n")
 
         return cls(
@@ -384,6 +407,7 @@ class Settings:
                 bool((os.getenv("TBMT_OPENROUTER_API_KEY") or "").strip()),
             ),
             llm_codex_enabled=_as_bool(os.getenv("TBMT_LLM_CODEX_ENABLED"), False),
+            llm_deepseek_cli_enabled=_as_bool(os.getenv("TBMT_LLM_DEEPSEEK_CLI_ENABLED"), False),
             llm_ollama_enabled=_as_bool(
                 os.getenv("TBMT_LLM_OLLAMA_ENABLED"),
                 bool((os.getenv("TBMT_OLLAMA_MODEL") or "").strip()),
@@ -393,6 +417,22 @@ class Settings:
                 False,
             ),
             llm_gemini_cli_enabled=_as_bool(os.getenv("TBMT_LLM_GEMINI_CLI_ENABLED"), False),
+            deepseek_cli_command=(os.getenv("TBMT_DEEPSEEK_CLI_COMMAND") or "deepseek").strip() or "deepseek",
+            deepseek_cli_model=(os.getenv("TBMT_DEEPSEEK_CLI_MODEL") or "").strip() or None,
+            deepseek_cli_cwd=(os.getenv("TBMT_DEEPSEEK_CLI_CWD") or "").strip() or None,
+            deepseek_cli_timeout_seconds=_as_float(os.getenv("TBMT_DEEPSEEK_CLI_TIMEOUT_SECONDS"), 90.0),
+            deepseek_cli_prompt_mode=(os.getenv("TBMT_DEEPSEEK_CLI_PROMPT_MODE") or "stdin").strip().lower()
+            or "stdin",
+            deepseek_cli_model_arg=(os.getenv("TBMT_DEEPSEEK_CLI_MODEL_ARG") or "--model").strip() or None,
+            deepseek_cli_extra_args=tuple(shlex.split(os.getenv("TBMT_DEEPSEEK_CLI_EXTRA_ARGS") or "")),
+            deepseek_cli_max_existing_blocks_per_call=max(
+                1,
+                _as_int(os.getenv("TBMT_DEEPSEEK_CLI_MAX_EXISTING_BLOCKS_PER_CALL"), 2),
+            ),
+            deepseek_cli_max_failed_existing_block_chunks=_as_optional_positive_int(
+                os.getenv("TBMT_DEEPSEEK_CLI_MAX_FAILED_EXISTING_BLOCK_CHUNKS"),
+                1,
+            ),
             gemini_cli_command=(os.getenv("TBMT_GEMINI_CLI_COMMAND") or "gemini").strip(),
             gemini_cli_model=(os.getenv("TBMT_GEMINI_CLI_MODEL") or "").strip() or None,
             datasheet_ollama_min_confidence=_as_float(os.getenv("TBMT_DATASHEET_OLLAMA_MIN_CONFIDENCE"), 0.8),
@@ -403,6 +443,14 @@ class Settings:
             datasheet_structured_specs_ollama_min_rule_entries=max(
                 1,
                 _as_int(os.getenv("TBMT_DATASHEET_STRUCTURED_SPECS_OLLAMA_MIN_RULE_ENTRIES"), 3),
+            ),
+            datasheet_structured_specs_deepseek_cli_enabled=_as_bool(
+                os.getenv("TBMT_DATASHEET_STRUCTURED_SPECS_DEEPSEEK_CLI_ENABLED"),
+                False,
+            ),
+            datasheet_structured_specs_deepseek_cli_min_rule_entries=max(
+                1,
+                _as_int(os.getenv("TBMT_DATASHEET_STRUCTURED_SPECS_DEEPSEEK_CLI_MIN_RULE_ENTRIES"), 3),
             ),
             llm_fallback_min_confidence=_as_float(os.getenv("TBMT_LLM_FALLBACK_MIN_CONFIDENCE"), 0.6),
             codex_cli_enabled=_as_bool(os.getenv("TBMT_CODEX_CLI_ENABLED"), False),
@@ -473,6 +521,13 @@ class Settings:
             api_port=_as_int(os.getenv("TBMT_API_PORT"), 8080),
             api_default_page_size=_as_int(os.getenv("TBMT_API_DEFAULT_PAGE_SIZE"), 20),
             api_max_page_size=_as_int(os.getenv("TBMT_API_MAX_PAGE_SIZE"), 100),
+            datasheet_spec_editing_enabled=_as_bool(os.getenv("TBMT_DATASHEET_SPEC_EDITING_ENABLED"), True),
+            datasheet_pdf_export_enabled=_as_bool(os.getenv("TBMT_DATASHEET_PDF_EXPORT_ENABLED"), True),
+            datasheet_edit_token=(os.getenv("TBMT_DATASHEET_EDIT_TOKEN") or "").strip() or None,
+            datasheet_pdf_export_dir=Path(os.getenv("TBMT_DATASHEET_PDF_EXPORT_DIR", "./tmp/datasheet_pdf_exports")),
+            datasheet_pdf_export_store_file=_as_bool(os.getenv("TBMT_DATASHEET_PDF_EXPORT_STORE_FILE"), True),
+            datasheet_pdf_export_max_bytes=_as_int(os.getenv("TBMT_DATASHEET_PDF_EXPORT_MAX_BYTES"), 26214400),
+            datasheet_auto_draft_min_confidence=_as_float(os.getenv("TBMT_DATASHEET_AUTO_DRAFT_MIN_CONFIDENCE"), 0.90),
         )
 
     @property

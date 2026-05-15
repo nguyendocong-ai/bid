@@ -275,7 +275,6 @@ STRUCTURED_SPEC_SKIP_LABELS = {
     "device_label",
     "product_type",
     "supplier",
-    "product_name",
     "model_hint",
     "datasheet_url",
     "datasheet_domain",

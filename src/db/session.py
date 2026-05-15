@@ -36,7 +36,13 @@ def build_engine(database_url: str):
 
         return engine
 
-    return create_engine(database_url, future=True)
+    return create_engine(
+        database_url,
+        future=True,
+        pool_size=15,
+        max_overflow=25,
+        pool_timeout=60,
+    )
 
 
 def build_session_factory(engine) -> sessionmaker[Session]:

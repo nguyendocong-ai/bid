@@ -1606,6 +1606,9 @@ class SupplierDatasheetCrawler:
                 continue
             seen.add(key)
             output.append(normalized)
+
+        return tuple(output)
+
         return tuple(output)
 
     def _scan_page_links(
@@ -1809,7 +1812,15 @@ class SupplierDatasheetCrawler:
         output: list[str] = []
         seen: set[str] = set()
         for entrypoint in entrypoints:
-            for raw_url in self._collect_candidate_urls_from_repo_entrypoint(entrypoint=entrypoint):
+            body = self._safe_request_text_url(url=entrypoint)
+            # Nếu request thông thường không có nội dung hoặc quá ngắn, thử dùng Playwright
+            if not body or len(body) < 1000:
+                body = self._safe_fetch_page_html_with_playwright(url=entrypoint)
+
+            if not body:
+                continue
+
+            for raw_url in self._extract_candidate_urls_from_html(body=body, base_url=entrypoint):
                 normalized = self._normalize_url(base_url=entrypoint, raw_url=raw_url)
                 if not normalized:
                     continue
@@ -2518,12 +2529,29 @@ class SupplierDatasheetCrawler:
         normalized_product_type = " ".join((product_type or "").split()).strip()
         normalized_supplier = " ".join((supplier or "").split()).strip()
         output: list[str] = []
-        seen: set[str] = set()
+        seen: set[str] = {homepage.lower().strip("/")}
+
+        # Thêm các entrypoint chuyên sâu cho Dahua Việt Nam
+        if normalized_supplier == "Dahua":
+            dahua_entrypoints = [
+                "https://dahuavietnam.com.vn/dau-ghi-hinh-nvr/",
+                "https://dahuavietnam.com.vn/dau-ghi-hinh-xvr/",
+                "https://dahuavietnam.com.vn/camera-quan-sat-ip/",
+                "https://dahuavietnam.com.vn/camera-quan-sat-hdcvi/",
+                "https://dahua.vn/category/san-pham/dau-ghi-hinh/",
+                "https://dahua.vn/category/san-pham/camera-quan-sat/",
+            ]
+            for ep in dahua_entrypoints:
+                ep_norm = ep.lower().strip("/")
+                if ep_norm not in seen:
+                    output.append(ep)
+                    seen.add(ep_norm)
+
         for value in SUPPLIER_PRODUCT_TYPE_REPO_ENTRYPOINTS.get((normalized_product_type, normalized_supplier), ()):
             normalized = " ".join((value or "").split()).strip()
             if not normalized:
                 continue
-            key = normalized.lower()
+            key = normalized.lower().strip("/")
             if key in seen:
                 continue
             seen.add(key)

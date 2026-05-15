@@ -19,6 +19,9 @@ from src.db.models import (
 from src.db.repository import (
     DatasheetMetadataInsertData,
     DatasheetNormalizedSpecInsertData,
+    DatasheetPdfExportInsertData,
+    DatasheetSpecOverrideEventInsertData,
+    DatasheetSpecOverrideInsertData,
     DatasheetStructuredSpecInsertData,
     DatasheetTextCacheInsertData,
     ProductVectorInsertData,
@@ -1071,3 +1074,189 @@ def test_repository_list_known_datasheet_urls_reads_vector_and_tbmt_sources() ->
 
         assert "https://www.axis.com/dam/public/1a/2b/a.pdf" in urls
         assert "https://www.hikvision.com/data/b.pdf" in urls
+def test_repository_upserts_and_reads_datasheet_spec_overrides() -> None:
+    engine = build_engine("sqlite+pysqlite:///:memory:")
+    init_db(engine)
+    session_factory = build_session_factory(engine)
+
+    url = "https://example.com/camera.pdf"
+    with session_factory() as session:
+        repo = TbmtHardwareRepository(session)
+        inserted = repo.upsert_datasheet_spec_overrides(
+            [
+                DatasheetSpecOverrideInsertData(
+                    datasheet_url=url,
+                    field_name="resolution",
+                    display_label="Resolution",
+                    value="4MP",
+                    normalized_value="4MP",
+                    revision=1,
+                    source_kind="manual",
+                )
+            ]
+        )
+        assert inserted == 1
+
+        override_map = repo.get_datasheet_spec_override_map([url])
+        assert "https://example.com/camera.pdf" in override_map
+        overrides = override_map["https://example.com/camera.pdf"]
+        assert len(overrides) == 1
+        assert overrides[0].field_name == "resolution"
+        assert overrides[0].value == "4MP"
+
+
+def test_repository_merges_effective_datasheet_normalized_specs() -> None:
+    engine = build_engine("sqlite+pysqlite:///:memory:")
+    init_db(engine)
+    session_factory = build_session_factory(engine)
+
+    url = "https://example.com/camera.pdf"
+    with session_factory() as session:
+        repo = TbmtHardwareRepository(session)
+
+        # 1. Thêm generated spec
+        repo.upsert_datasheet_normalized_specs(
+            [
+                DatasheetNormalizedSpecInsertData(
+                    datasheet_url=url,
+                    specs_json='[{"field_name":"resolution","display_label":"Resolution","value":"2MP"}]',
+                )
+            ]
+        )
+
+        # 2. Thêm override cho resolution và thêm field mới
+        repo.upsert_datasheet_spec_overrides(
+            [
+                DatasheetSpecOverrideInsertData(
+                    datasheet_url=url,
+                    field_name="resolution",
+                    display_label="Resolution",
+                    value="4MP",
+                    normalized_value="4MP",
+                ),
+                DatasheetSpecOverrideInsertData(
+                    datasheet_url=url,
+                    field_name="new_field",
+                    display_label="New Field",
+                    value="New Value",
+                ),
+            ]
+        )
+
+        # 3. Thêm tombstone xóa một generated spec khác (giả sử có)
+        repo.upsert_datasheet_normalized_specs(
+            [
+                DatasheetNormalizedSpecInsertData(
+                    datasheet_url=url,
+                    specs_json='[{"field_name":"resolution","display_label":"Resolution","value":"2MP"},{"field_name":"to_delete","display_label":"To Delete","value":"Old"}]',
+                )
+            ]
+        )
+        repo.upsert_datasheet_spec_overrides(
+            [
+                DatasheetSpecOverrideInsertData(
+                    datasheet_url=url,
+                    field_name="to_delete",
+                    is_deleted=True,
+                )
+            ]
+        )
+
+        effective_map = repo.get_effective_datasheet_normalized_spec_map([url])
+        specs = effective_map["https://example.com/camera.pdf"]
+
+        assert specs["resolution"]["value"] == "4MP"
+        assert specs["new_field"]["value"] == "New Value"
+        assert "to_delete" not in specs
+
+
+def test_repository_inserts_and_lists_datasheet_spec_override_events() -> None:
+    engine = build_engine("sqlite+pysqlite:///:memory:")
+    init_db(engine)
+    session_factory = build_session_factory(engine)
+
+    url = "https://example.com/camera.pdf"
+    with session_factory() as session:
+        repo = TbmtHardwareRepository(session)
+        inserted = repo.insert_datasheet_spec_override_events(
+            [
+                DatasheetSpecOverrideEventInsertData(
+                    datasheet_url=url,
+                    field_name="resolution",
+                    action="upsert",
+                    revision=1,
+                    new_payload_json='{"value":"4MP"}',
+                ),
+                DatasheetSpecOverrideEventInsertData(
+                    datasheet_url=url,
+                    field_name="resolution",
+                    action="upsert",
+                    revision=2,
+                    previous_payload_json='{"value":"4MP"}',
+                    new_payload_json='{"value":"8MP"}',
+                ),
+            ]
+        )
+        assert inserted == 2
+
+        events = repo.list_datasheet_spec_override_events(url)
+        assert len(events) == 2
+        assert events[0].revision == 2
+        assert events[1].revision == 1
+
+
+def test_repository_manages_datasheet_pdf_exports() -> None:
+    engine = build_engine("sqlite+pysqlite:///:memory:")
+    init_db(engine)
+    session_factory = build_session_factory(engine)
+
+    url = "https://example.com/camera.pdf"
+    with session_factory() as session:
+        repo = TbmtHardwareRepository(session)
+        export_id = repo.insert_datasheet_pdf_export(
+            DatasheetPdfExportInsertData(
+                datasheet_url=url,
+                override_revision=1,
+                exported_file_name="camera_v1.pdf",
+                pdf_bytes=b"PDF CONTENT",
+                pdf_size_bytes=11,
+                pdf_mime_type="application/pdf",
+            )
+        )
+        assert export_id > 0
+
+        exports = repo.list_datasheet_pdf_exports(url)
+        assert len(exports) == 1
+        assert exports[0].exported_file_name == "camera_v1.pdf"
+        # list_datasheet_pdf_exports không nên có pdf_bytes
+        assert not hasattr(exports[0], "pdf_bytes")
+
+        blob_record = repo.get_datasheet_pdf_export(export_id)
+        assert blob_record is not None
+        assert blob_record.pdf_bytes == b"PDF CONTENT"
+
+        latest = repo.get_latest_datasheet_pdf_export(url)
+        assert latest is not None
+        assert latest.id == export_id
+
+
+def test_repository_gets_next_datasheet_spec_revision() -> None:
+    engine = build_engine("sqlite+pysqlite:///:memory:")
+    init_db(engine)
+    session_factory = build_session_factory(engine)
+
+    url = "https://example.com/camera.pdf"
+    with session_factory() as session:
+        repo = TbmtHardwareRepository(session)
+        assert repo.get_next_datasheet_spec_revision(url) == 1
+
+        repo.upsert_datasheet_spec_overrides(
+            [
+                DatasheetSpecOverrideInsertData(
+                    datasheet_url=url,
+                    field_name="f1",
+                    revision=5,
+                )
+            ]
+        )
+        assert repo.get_next_datasheet_spec_revision(url) == 6

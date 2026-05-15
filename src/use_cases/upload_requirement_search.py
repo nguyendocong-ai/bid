@@ -14,8 +14,8 @@ from urllib.parse import urlparse
 from src.ai.device_matcher import GENERIC_PRODUCT_TYPE, TbmtDeviceMatcher
 from src.files.structured_document import StructuredDocument
 from src.services.codex_cli_client import build_codex_cli_requirement_llm_parser
+from src.services.deepseek_cli_client import build_deepseek_cli_requirement_llm_parser
 from src.services.gemini_client import build_gemini_requirement_llm_parser
-from src.services.openrouter_client import build_openrouter_requirement_llm_parser
 from src.services.datasheet_candidate_specs import resolve_candidate_datasheet_context
 from src.services.datasheet_evidence import build_candidate_datasheet_spec_text
 from src.services.datasheet_metadata import resolve_datasheet_display_product_name
@@ -153,9 +153,9 @@ class UploadRequirementSearchUseCase:
     @staticmethod
     def _build_default_parser(*, settings: Any, logger: Any | None) -> TechnicalRequirementParser:
         # Upload flow parser priority:
-        # - Codex CLI làm primary (chất lượng cao nhất, xử lý tốt tiếng Việt và fragment)
-        # - Ollama làm secondary nếu có (fast local enrichment cho các block còn thiếu)
-        # - OpenRouter làm fallback nếu không có cả Codex lẫn Ollama
+        # - Ollama local nếu có để tránh rate limit.
+        # - DeepSeek CLI là provider CLI tùy chọn trước các remote API.
+        # - Các provider còn lại dùng làm fallback/secondary khi được bật.
         codex_llm_parser = build_codex_cli_requirement_llm_parser(
             settings=settings,
             logger=logger,
@@ -165,6 +165,10 @@ class UploadRequirementSearchUseCase:
             logger=logger,
         )
         gemini_cli_llm_parser = build_gemini_cli_requirement_llm_parser(
+            settings=settings,
+            logger=logger,
+        )
+        deepseek_cli_llm_parser = build_deepseek_cli_requirement_llm_parser(
             settings=settings,
             logger=logger,
         )
@@ -184,10 +188,9 @@ class UploadRequirementSearchUseCase:
         if local_llm_parser:
             local_llm_parser.max_existing_blocks_per_call = 1
 
-        # Upload flow parser priority:
-        # Ưu tiên Ollama (Local) làm primary để đảm bảo ổn định 100% không bị Rate Limit
         primary_llm_parser = (
             local_llm_parser
+            or deepseek_cli_llm_parser
             or gemini_api_llm_parser
             or openrouter_llm_parser
             or gemini_cli_llm_parser
@@ -195,10 +198,19 @@ class UploadRequirementSearchUseCase:
         )
         
         # Các parser khác làm secondary nếu cần bổ sung
-        secondary_llm_parser = (
-            openrouter_llm_parser
-            if primary_llm_parser is not openrouter_llm_parser and openrouter_llm_parser is not None
-            else None
+        secondary_llm_parser = next(
+            (
+                parser
+                for parser in (
+                    deepseek_cli_llm_parser,
+                    openrouter_llm_parser,
+                    gemini_api_llm_parser,
+                    gemini_cli_llm_parser,
+                    codex_llm_parser,
+                )
+                if parser is not None and parser is not primary_llm_parser
+            ),
+            None,
         )
         # Khi Codex là primary, không giới hạn missing_info_only —
         # cho phép Codex tự do làm sạch và tái cấu trúc toàn bộ spec text.

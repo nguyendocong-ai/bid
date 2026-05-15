@@ -253,6 +253,7 @@ def collect_keyword_fallback_matches(
     filter_disabled_sources_fn: Callable[..., list[Any]],
     dedupe_ranked_matches_fn: Callable[[Sequence[Any]], list[Any]],
     select_pre_rerank_candidates_fn: Callable[..., list[Any]],
+    exclude_icecat: bool = False,
 ) -> list[Any]:
     if not force and not block_has_sparse_specs_fn(block_label=block_label, block_text=block_text):
         return []
@@ -277,6 +278,7 @@ def collect_keyword_fallback_matches(
             keywords=keywords,
             product_type=product_type,
             top_k=effective_top_k,
+            exclude_icecat=exclude_icecat,
         )
     )
     if not keyword_matches and (product_type or "").strip():
@@ -285,6 +287,7 @@ def collect_keyword_fallback_matches(
                 keywords=keywords,
                 product_type=None,
                 top_k=effective_top_k,
+                exclude_icecat=exclude_icecat,
             )
         )
     if not keyword_matches:
@@ -328,6 +331,7 @@ def collect_server_workstation_fallback_matches(
     filter_disabled_sources_fn: Callable[..., list[Any]],
     dedupe_ranked_matches_fn: Callable[[Sequence[Any]], list[Any]],
     select_pre_rerank_candidates_fn: Callable[..., list[Any]],
+    exclude_icecat: bool = False,
 ) -> list[Any]:
     normalized_type = normalize_text_fn(product_type)
     block_context = normalize_text_fn(" ".join(value for value in (block_label, block_text) if value))
@@ -342,6 +346,7 @@ def collect_server_workstation_fallback_matches(
                 product_type="Computer",
                 min_score=min_score,
                 top_k=pool_size,
+                exclude_icecat=exclude_icecat,
             )
         )
         fallback_filtered = filter_incompatible_matches_fn(
@@ -388,6 +393,7 @@ def collect_compatible_vector_matches(
     filter_disabled_sources_fn: Callable[..., list[Any]],
     dedupe_ranked_matches_fn: Callable[[Sequence[Any]], list[Any]],
     select_pre_rerank_candidates_fn: Callable[..., list[Any]],
+    exclude_icecat: bool = False,
 ) -> list[Any]:
     candidate_pool_k = max(max(1, int(top_k)), 25)
     rerank_candidate_target = estimate_rerank_candidate_target_fn(
@@ -411,6 +417,7 @@ def collect_compatible_vector_matches(
                 product_type=product_type,
                 min_score=min_score,
                 top_k=pool_size,
+                exclude_icecat=exclude_icecat,
             )
         )
         filtered = filter_incompatible_matches_fn(
@@ -454,6 +461,7 @@ def collect_compatible_vector_matches(
             xnk_retrieval_enabled=xnk_retrieval_enabled,
             limit=rerank_candidate_target,
             force=True,
+            exclude_icecat=exclude_icecat,
         )
         if keyword_fallback:
             merged = dedupe_ranked_matches_fn([*filtered, *keyword_fallback])
@@ -490,6 +498,7 @@ def collect_compatible_vector_matches(
             top_k=top_k,
             xnk_retrieval_enabled=xnk_retrieval_enabled,
             limit=rerank_candidate_target,
+            exclude_icecat=exclude_icecat,
         )
         if keyword_fallback:
             return keyword_fallback
@@ -505,6 +514,7 @@ def collect_compatible_vector_matches(
             candidate_pool_k=candidate_pool_k,
             max_candidate_pool_k=max_candidate_pool_k,
             rerank_candidate_target=rerank_candidate_target,
+            exclude_icecat=exclude_icecat,
         )
         if workstation_fallback:
             return workstation_fallback
@@ -521,6 +531,7 @@ def collect_compatible_vector_matches(
                 product_type=None,
                 min_score=min_score,
                 top_k=pool_size,
+                exclude_icecat=exclude_icecat,
             )
         )
         deduped: list[Any] = []

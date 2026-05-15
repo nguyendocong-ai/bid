@@ -219,6 +219,16 @@ def parse_args() -> argparse.Namespace:
         default=None,
         help="Optional supplier filter (comma-separated) for catalog build, e.g. Axis",
     )
+    parser.add_argument(
+        "--build-local-catalog",
+        action="store_true",
+        help="Build product catalog from local files in a directory",
+    )
+    parser.add_argument(
+        "--local-catalog-dir",
+        default=None,
+        help="Directory path containing PDF datasheets for local catalog build",
+    )
 
     # Các option `icecat-*` là tham số cấu hình cho flow Open Icecat:
     # auth, input/output file, cache, giới hạn crawl và chế độ incremental/full rebuild.
@@ -467,6 +477,18 @@ def main() -> None:
             logger=logger,
             product_types_filter=catalog_product_types,
             suppliers_filter=catalog_suppliers,
+        )
+        print(json.dumps(result, ensure_ascii=True))
+        return
+    if args.build_local_catalog:
+        if not args.local_catalog_dir:
+            raise SystemExit("--local-catalog-dir is required with --build-local-catalog")
+        from src.use_cases.local_catalog import build_local_catalog
+
+        result = build_local_catalog(
+            directory_path=args.local_catalog_dir,
+            logger=logger,
+            incremental_mode=args.icecat_incremental_mode,  # Reuse icecat flag for consistency
         )
         print(json.dumps(result, ensure_ascii=True))
         return

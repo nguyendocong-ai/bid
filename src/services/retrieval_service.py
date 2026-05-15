@@ -19,6 +19,7 @@ from src.services.datasheet_match_policy import (
 from src.services.datasheet_reranker import build_datasheet_reranker
 from src.services.datasheet_relevance import score_datasheet_relevance
 from src.services.datasheet_schema_alignment import score_normalized_schema_alignment
+from src.services.dahua_datasheet_detection import DahuaDatasheetDetector
 from src.services.retrieval_domain_context import (
     CABLE_FIBER_TERMS,
     cable_block_prefers_electrical_cable,
@@ -228,6 +229,15 @@ class DatasheetRetrievalService:
     ) -> list[ProductVectorMatch]:
         # Có supplier thì search hẹp hơn, không có thì dùng luồng compatible
         # match rộng hơn của pipeline.
+        # Detect if this is likely a Dahua product to enforce "no Icecat" policy for Dahua.
+        detector = DahuaDatasheetDetector()
+        detection = detector.detect(
+            supplier=supplier,
+            product_name=block_label or block_text,
+            datasheet_spec_text=block_text,
+        )
+        exclude_icecat = detection.is_dahua_datasheet
+
         runtime = build_pipeline_retrieval_runtime()
         xnk_retrieval_enabled = bool(getattr(self._settings, "xnk_retrieval_enabled", True))
         strict_product_type_matching = bool(getattr(self._settings, "vector_strict_product_type_matching", True))
@@ -241,6 +251,7 @@ class DatasheetRetrievalService:
                     supplier=supplier,
                     min_score=min_score,
                     top_k=search_top_k,
+                    exclude_icecat=exclude_icecat,
                 )
             )
             matches = runtime.filter_incompatible_matches_fn(
@@ -292,6 +303,7 @@ class DatasheetRetrievalService:
                 filter_disabled_sources_fn=runtime.filter_disabled_sources_fn,
                 dedupe_ranked_matches_fn=runtime.dedupe_ranked_matches_fn,
                 select_pre_rerank_candidates_fn=runtime.select_pre_rerank_candidates_fn,
+                exclude_icecat=exclude_icecat,
             )
 
         matches = rerank_matches_by_datasheet_relevance(

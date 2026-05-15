@@ -211,6 +211,14 @@ MONITOR_NORMALIZED_SPEC_FIELDS: tuple[NormalizedSpecFieldDefinition, ...] = (
         aliases=("touch", "touchscreen", "touch support", "pcap", "multi-touch"),
         description="Boolean-friendly field for touch displays and kiosks.",
     ),
+    NormalizedSpecFieldDefinition(
+        field_name="product_name",
+        display_label="Product Name",
+        value_kind="text",
+        comparator="contains",
+        aliases=("product name", "model", "model name"),
+        description="The primary product model name used for identification and PDF patching.",
+    ),
 )
 
 CAMERA_NORMALIZED_SPEC_FIELDS: tuple[NormalizedSpecFieldDefinition, ...] = (
@@ -352,6 +360,14 @@ CAMERA_NORMALIZED_SPEC_FIELDS: tuple[NormalizedSpecFieldDefinition, ...] = (
         aliases=("protection", "ip66", "ip67", "ik10", "ik08"),
         description="Ingress and vandal ratings such as IP67 / IK10.",
     ),
+    NormalizedSpecFieldDefinition(
+        field_name="product_name",
+        display_label="Product Name",
+        value_kind="text",
+        comparator="contains",
+        aliases=("product name", "model", "model name"),
+        description="The primary product model name used for identification and PDF patching.",
+    ),
 )
 
 SERVER_NORMALIZED_SPEC_FIELDS: tuple[NormalizedSpecFieldDefinition, ...] = (
@@ -425,6 +441,14 @@ SERVER_NORMALIZED_SPEC_FIELDS: tuple[NormalizedSpecFieldDefinition, ...] = (
         aliases=("warranty", "warranty period", "bao hanh"),
         description="Warranty duration normalized to months.",
     ),
+    NormalizedSpecFieldDefinition(
+        field_name="product_name",
+        display_label="Product Name",
+        value_kind="text",
+        comparator="contains",
+        aliases=("product name", "model", "model name"),
+        description="The primary product model name used for identification and PDF patching.",
+    ),
 )
 
 COMPUTER_NORMALIZED_SPEC_FIELDS: tuple[NormalizedSpecFieldDefinition, ...] = (
@@ -497,6 +521,14 @@ COMPUTER_NORMALIZED_SPEC_FIELDS: tuple[NormalizedSpecFieldDefinition, ...] = (
         aliases=("power supply", "power", "watt"),
         description="Nominal power supply capacity in watts when stated clearly.",
     ),
+    NormalizedSpecFieldDefinition(
+        field_name="product_name",
+        display_label="Product Name",
+        value_kind="text",
+        comparator="contains",
+        aliases=("product name", "model", "model name"),
+        description="The primary product model name used for identification and PDF patching.",
+    ),
 )
 
 VIDEO_CONVERTER_NORMALIZED_SPEC_FIELDS: tuple[NormalizedSpecFieldDefinition, ...] = (
@@ -558,6 +590,14 @@ VIDEO_CONVERTER_NORMALIZED_SPEC_FIELDS: tuple[NormalizedSpecFieldDefinition, ...
         comparator="contains",
         aliases=("sfp transceiver type", "transceiver type", "copper", "fiber"),
         description="Media/transceiver family like Copper or Fiber.",
+    ),
+    NormalizedSpecFieldDefinition(
+        field_name="product_name",
+        display_label="Product Name",
+        value_kind="text",
+        comparator="contains",
+        aliases=("product name", "model", "model name"),
+        description="The primary product model name used for identification and PDF patching.",
     ),
 )
 
@@ -657,6 +697,14 @@ STORAGE_DEVICE_NORMALIZED_SPEC_FIELDS: tuple[NormalizedSpecFieldDefinition, ...]
         aliases=("data transfer rate", "transfer rate", "gbit/s", "gbps", "mbit/s"),
         description="Advertised transfer rate normalized to Mbit/s.",
     ),
+    NormalizedSpecFieldDefinition(
+        field_name="product_name",
+        display_label="Product Name",
+        value_kind="text",
+        comparator="contains",
+        aliases=("product name", "model", "model name"),
+        description="The primary product model name used for identification and PDF patching.",
+    ),
 )
 
 CABLE_NORMALIZED_SPEC_FIELDS: tuple[NormalizedSpecFieldDefinition, ...] = (
@@ -733,6 +781,14 @@ CABLE_NORMALIZED_SPEC_FIELDS: tuple[NormalizedSpecFieldDefinition, ...] = (
         comparator="contains",
         aliases=("cable shielding", "utp", "ftp", "s/ftp", "u/utp"),
         description="Shielding construction of the cable.",
+    ),
+    NormalizedSpecFieldDefinition(
+        field_name="product_name",
+        display_label="Product Name",
+        value_kind="text",
+        comparator="contains",
+        aliases=("product name", "model", "model name"),
+        description="The primary product model name used for identification and PDF patching.",
     ),
 )
 
@@ -814,6 +870,14 @@ NETWORK_SWITCH_NORMALIZED_SPEC_FIELDS: tuple[NormalizedSpecFieldDefinition, ...]
         comparator="contains",
         aliases=("switch layer", "l2", "l3", "l2/l3"),
         description="Layer capability such as L2, L3, or L2/L3.",
+    ),
+    NormalizedSpecFieldDefinition(
+        field_name="product_name",
+        display_label="Product Name",
+        value_kind="text",
+        comparator="contains",
+        aliases=("product name", "model", "model name"),
+        description="The primary product model name used for identification and PDF patching.",
     ),
 )
 
