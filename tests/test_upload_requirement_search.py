@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import threading
 import time
 from types import SimpleNamespace
 from pathlib import Path
@@ -786,6 +787,107 @@ def test_upload_requirement_search_preserves_block_order_when_search_runs_in_par
     assert result.total_items == 0
 
 
+def test_upload_requirement_search_builds_final_spec_texts_in_parallel(monkeypatch) -> None:
+    settings = SimpleNamespace(
+        max_attachment_size_bytes=1024 * 1024,
+        max_attachment_size_mb=1,
+        vector_retrieval_min_score=0.12,
+        vector_retrieval_top_k=3,
+        upload_requirement_block_max_workers=1,
+        upload_requirement_final_spec_max_workers=3,
+    )
+    active = 0
+    max_active = 0
+    lock = threading.Lock()
+
+    class _FakeParser:
+        def parse_text(self, **kwargs):
+            raw_text = kwargs["raw_text"]
+            return _parse_result(
+                request_id=kwargs["request_id"],
+                raw_text=raw_text,
+                technical_spec_text=raw_text,
+                display_technical_spec_text=raw_text,
+                product_type="Monitor",
+                blocks=(
+                    _parsed_block(
+                        index=1,
+                        label="Monitor",
+                        product_type="Monitor",
+                        technical_spec_text="Do phan giai: 4K",
+                    ),
+                ),
+                confidence=0.9,
+            )
+
+    def fake_extract_text(*, filename: str, content: bytes) -> str:
+        return content.decode("utf-8")
+
+    def fake_search_fn(**kwargs) -> DatasheetRetrievalResult:
+        matches = [
+            ProductVectorMatch(
+                vector_key=f"vec-{index}",
+                product_type="Monitor",
+                supplier="ACME",
+                product_name=f"Monitor {index}",
+                datasheet_url=f"https://example.com/monitor-{index}.pdf",
+                score=1.0 - index / 10,
+            )
+            for index in range(1, 4)
+        ]
+        return DatasheetRetrievalResult(
+            technical_spec=kwargs["technical_spec"],
+            effective_technical_spec=kwargs["technical_spec"],
+            product_type=kwargs["product_type"],
+            requested_product_type=kwargs["product_type"],
+            supplier=kwargs["supplier"],
+            min_score=kwargs["min_score"],
+            top_k=kwargs["top_k"],
+            normalized_specs=list(kwargs["normalized_specs"]),
+            matches=matches,
+            datasheet_content_map={
+                f"https://example.com/monitor-{index}.pdf": f"content {index}"
+                for index in range(1, 4)
+            },
+            datasheet_raw_text_map={},
+            datasheet_structured_spec_map={},
+            datasheet_normalized_spec_map={},
+        )
+
+    def fake_build_candidate_datasheet_spec_text(**kwargs) -> str:
+        nonlocal active, max_active
+        with lock:
+            active += 1
+            max_active = max(max_active, active)
+        try:
+            time.sleep(0.05)
+            return f"built {kwargs['datasheet_content']}"
+        finally:
+            with lock:
+                active -= 1
+
+    monkeypatch.setattr(
+        "src.use_cases.upload_requirement_search.build_candidate_datasheet_spec_text",
+        fake_build_candidate_datasheet_spec_text,
+    )
+    use_case = UploadRequirementSearchUseCase(
+        settings=settings,
+        parser=_FakeParser(),
+        extract_text_fn=fake_extract_text,
+        search_fn=fake_search_fn,
+    )
+
+    result = use_case.execute(filename="spec.pdf", content=b"1 Monitor\n- 4K")
+
+    datasheets = result.device_rows[0]["datasheets"]
+    assert [item["datasheet_spec_text"] for item in datasheets] == [
+        "built content 1",
+        "built content 2",
+        "built content 3",
+    ]
+    assert max_active > 1
+
+
 def test_upload_requirement_search_pdf_extractor_enables_optional_pdfplumber(monkeypatch, tmp_path) -> None:
     settings = SimpleNamespace(
         download_dir=tmp_path,
@@ -816,7 +918,7 @@ def test_upload_requirement_search_pdf_extractor_enables_optional_pdfplumber(mon
     assert captured["pdf_extraction_strategy"] == "auto"
     assert captured["try_pdfplumber_pdf"] is False
     assert captured["try_docling_pdf"] is True
-    assert captured["try_surya_pdf"] is True
+    assert captured["try_surya_pdf"] is False
     assert captured["try_pdftotext_layout_pdf"] is True
     assert captured["try_opendataloader_pdf"] is False
 
@@ -884,6 +986,38 @@ def test_upload_requirement_search_pdf_extractor_supports_opendataloader_backend
     assert captured["try_pdfplumber_pdf"] is False
     assert captured["try_docling_pdf"] is False
     assert captured["try_opendataloader_pdf"] is True
+
+
+def test_upload_requirement_search_pdf_extractor_supports_mineru_backend(monkeypatch, tmp_path) -> None:
+    settings = SimpleNamespace(
+        download_dir=tmp_path,
+        max_attachment_size_bytes=1024 * 1024,
+        max_attachment_size_mb=1,
+    )
+    captured: dict[str, object] = {}
+
+    class _FakeExtractor:
+        def __init__(self, **kwargs) -> None:
+            captured.update(kwargs)
+
+        def extract_text(self, file_path: Path) -> str:
+            captured["file_path"] = file_path
+            return "mineru spec text"
+
+    monkeypatch.setattr("src.files.extractor.DocumentTextExtractor", _FakeExtractor)
+
+    use_case = UploadRequirementSearchUseCase(settings=settings, logger=None)
+
+    extracted = use_case._extract_uploaded_file_text(
+        filename="spec.pdf",
+        content=b"%PDF-1.7 fake",
+        pdf_backend="mineru",
+    )
+
+    assert extracted == "mineru spec text"
+    assert captured["try_docling_pdf"] is False
+    assert captured["try_mineru_pdf"] is True
+    assert captured["try_opendataloader_pdf"] is False
 
 
 def test_upload_requirement_search_pdf_extractor_supports_camelot_backend(monkeypatch, tmp_path) -> None:
@@ -979,7 +1113,314 @@ def test_upload_requirement_search_pdf_extractor_supports_hybrid_backend(monkeyp
     assert extracted == "hybrid spec text"
     assert captured["try_pdfplumber_pdf"] is False
     assert captured["try_docling_pdf"] is True
-    assert captured["try_surya_pdf"] is True
+    assert captured["try_surya_pdf"] is False
+
+
+def test_upload_requirement_search_runs_hybrid_pdf_candidates_in_parallel(monkeypatch, tmp_path) -> None:
+    settings = SimpleNamespace(
+        download_dir=tmp_path,
+        max_attachment_size_bytes=1024 * 1024,
+        max_attachment_size_mb=1,
+        vector_retrieval_min_score=0.12,
+        vector_retrieval_top_k=5,
+        upload_pdf_candidate_parallel_enabled=True,
+    )
+    candidate_backends = {
+        "pypdf",
+        "pdftotext_layout",
+        "pdfplumber",
+        "procurement",
+        "camelot",
+        "docling",
+        "opendataloader",
+    }
+    barrier = threading.Barrier(len(candidate_backends))
+    lock = threading.Lock()
+    started_backends: list[str] = []
+
+    class _FakeExtractor:
+        def __init__(self, **kwargs) -> None:
+            strict_backend = str(kwargs.get("strict_pdf_backend") or "").strip()
+            if strict_backend:
+                self.backend = strict_backend
+            elif kwargs.get("try_camelot_pdf"):
+                self.backend = "camelot"
+            elif kwargs.get("try_procurement_table_pdf"):
+                self.backend = "procurement"
+            elif kwargs.get("try_pdfplumber_pdf"):
+                self.backend = "pdfplumber"
+            elif kwargs.get("try_docling_pdf"):
+                self.backend = "docling"
+            elif kwargs.get("try_opendataloader_pdf"):
+                self.backend = "opendataloader"
+            elif kwargs.get("try_pdftotext_layout_pdf"):
+                self.backend = "pdftotext_layout"
+            else:
+                self.backend = "pypdf"
+            self.last_extraction_details: dict[str, object] = {}
+            self.last_structured_document = None
+
+        def extract_text(self, file_path: Path) -> str:
+            text = f"1 {self.backend} device\n- Do phan giai: 4MP"
+            with lock:
+                started_backends.append(self.backend)
+            barrier.wait(timeout=1.0)
+            self.last_extraction_details = {
+                "used_backend": self.backend,
+                "attempted_backends": [self.backend],
+                "backend_failures": {},
+                "text_length": len(text),
+            }
+            return text
+
+    class _FakeParser:
+        def parse_text(self, **kwargs):
+            raw_text = kwargs["raw_text"]
+            backend = raw_text.split()[1]
+            return _parse_result(
+                request_id=kwargs["request_id"],
+                raw_text=raw_text,
+                technical_spec_text=raw_text,
+                display_technical_spec_text=raw_text,
+                product_type="Camera",
+                blocks=(
+                    _parsed_block(
+                        index=1,
+                        label=f"{backend} device",
+                        product_type="Camera",
+                        technical_spec_text="Do phan giai: 4MP",
+                    ),
+                ),
+                confidence=0.9,
+            )
+
+    monkeypatch.setattr("src.files.extractor.DocumentTextExtractor", _FakeExtractor)
+    use_case = UploadRequirementSearchUseCase(
+        settings=settings,
+        logger=None,
+        parser=_FakeParser(),
+        matcher=None,
+        search_fn=_empty_retrieval_result,
+    )
+
+    result = use_case.execute(
+        filename="spec.pdf",
+        content=b"%PDF-1.7 fake",
+        pdf_backend="hybrid",
+    )
+
+    assert set(started_backends) == candidate_backends
+    assert result.raw_text.startswith("1 pypdf device")
+    metadata = getattr(use_case, "_last_upload_extract_metadata", {})
+    assert metadata["attempted_backends"] == [
+        "pypdf",
+        "pdftotext_layout",
+        "pdfplumber",
+        "procurement",
+        "camelot",
+        "docling",
+        "opendataloader",
+    ]
+    assert metadata["backend_selection_mode"] == "score_and_pick"
+
+
+def test_upload_requirement_search_shares_ocr_cache_across_hybrid_pdf_candidates(monkeypatch, tmp_path) -> None:
+    settings = SimpleNamespace(
+        download_dir=tmp_path,
+        max_attachment_size_bytes=1024 * 1024,
+        max_attachment_size_mb=1,
+        vector_retrieval_min_score=0.12,
+        vector_retrieval_top_k=3,
+        upload_pdf_candidate_parallel_enabled=True,
+    )
+    ocr_calls = 0
+    ocr_lock = threading.Lock()
+    cache_keys: list[str | None] = []
+
+    class _FakeExtractor:
+        def __init__(self, **kwargs) -> None:
+            self.ocr_cache = kwargs.get("ocr_cache")
+            self.ocr_cache_key = kwargs.get("ocr_cache_key")
+            cache_keys.append(self.ocr_cache_key)
+            self.last_extraction_details: dict[str, object] = {}
+            self.last_structured_document = None
+
+        def extract_text(self, _file_path: Path) -> str:
+            from src.files.extractor import OcrExtractionResult
+
+            def run_ocr() -> OcrExtractionResult:
+                nonlocal ocr_calls
+                with ocr_lock:
+                    ocr_calls += 1
+                time.sleep(0.02)
+                return OcrExtractionResult(text="1 Camera\n- Do phan giai: 4MP", structured_document=None)
+
+            result = self.ocr_cache.get_or_extract(key=self.ocr_cache_key, extract_fn=run_ocr)
+            self.last_extraction_details = {
+                "used_backend": "ocr",
+                "attempted_backends": ["pypdf", "ocr"],
+                "backend_failures": {},
+                "text_length": len(result.text),
+            }
+            return result.text
+
+    class _FakeParser:
+        def parse_text(self, **kwargs):
+            raw_text = kwargs["raw_text"]
+            return _parse_result(
+                request_id=kwargs["request_id"],
+                raw_text=raw_text,
+                technical_spec_text=raw_text,
+                display_technical_spec_text=raw_text,
+                product_type="Camera",
+                blocks=(
+                    _parsed_block(
+                        index=1,
+                        label="Camera",
+                        product_type="Camera",
+                        technical_spec_text="Do phan giai: 4MP",
+                    ),
+                ),
+                confidence=0.9,
+            )
+
+    monkeypatch.setattr("src.files.extractor.DocumentTextExtractor", _FakeExtractor)
+    use_case = UploadRequirementSearchUseCase(
+        settings=settings,
+        logger=None,
+        parser=_FakeParser(),
+        matcher=None,
+        search_fn=_empty_retrieval_result,
+    )
+
+    result = use_case.execute(filename="scan.pdf", content=b"%PDF-1.7 scan", pdf_backend="hybrid")
+
+    assert result.total_devices == 1
+    assert ocr_calls == 1
+    assert len(cache_keys) == 7
+    assert len(set(cache_keys)) == 1
+
+
+def test_upload_requirement_search_keeps_successful_parallel_pdf_candidate_when_one_backend_fails(
+    monkeypatch,
+    tmp_path,
+) -> None:
+    settings = SimpleNamespace(
+        download_dir=tmp_path,
+        max_attachment_size_bytes=1024 * 1024,
+        max_attachment_size_mb=1,
+        vector_retrieval_min_score=0.12,
+        vector_retrieval_top_k=5,
+        upload_pdf_candidate_parallel_enabled=True,
+    )
+    started_backends: list[str] = []
+
+    class _FakeExtractor:
+        def __init__(self, **kwargs) -> None:
+            strict_backend = str(kwargs.get("strict_pdf_backend") or "").strip()
+            if strict_backend:
+                self.backend = strict_backend
+            elif kwargs.get("try_camelot_pdf"):
+                self.backend = "camelot"
+            elif kwargs.get("try_procurement_table_pdf"):
+                self.backend = "procurement"
+            elif kwargs.get("try_pdfplumber_pdf"):
+                self.backend = "pdfplumber"
+            elif kwargs.get("try_docling_pdf"):
+                self.backend = "docling"
+            elif kwargs.get("try_opendataloader_pdf"):
+                self.backend = "opendataloader"
+            elif kwargs.get("try_pdftotext_layout_pdf"):
+                self.backend = "pdftotext_layout"
+            else:
+                self.backend = "pypdf"
+            self.last_extraction_details: dict[str, object] = {}
+            self.last_structured_document = None
+
+        def extract_text(self, file_path: Path) -> str:
+            started_backends.append(self.backend)
+            if self.backend == "pdftotext_layout":
+                raise RuntimeError("deadlock detected by _ModuleLock('pypdf._utils')")
+            text = f"1 {self.backend} device\n- Do phan giai: 4MP"
+            if self.backend == "procurement":
+                text += "\n\n2 procurement device 2\n- Ong kinh: 2.8mm"
+            self.last_extraction_details = {
+                "used_backend": self.backend,
+                "attempted_backends": [self.backend],
+                "backend_failures": {},
+                "text_length": len(text),
+            }
+            return text
+
+    class _FakeParser:
+        def parse_text(self, **kwargs):
+            raw_text = kwargs["raw_text"]
+            backend = raw_text.split()[1]
+            blocks = [
+                _parsed_block(
+                    index=1,
+                    label=f"{backend} device",
+                    product_type="Camera",
+                    technical_spec_text="Do phan giai: 4MP",
+                )
+            ]
+            if backend == "procurement":
+                blocks.append(
+                    _parsed_block(
+                        index=2,
+                        label="procurement device 2",
+                        product_type="Camera",
+                        technical_spec_text="Ong kinh: 2.8mm",
+                    )
+                )
+            return _parse_result(
+                request_id=kwargs["request_id"],
+                raw_text=raw_text,
+                technical_spec_text=raw_text,
+                display_technical_spec_text=raw_text,
+                product_type="Camera",
+                blocks=tuple(blocks),
+                confidence=0.9,
+            )
+
+    monkeypatch.setattr("src.files.extractor.DocumentTextExtractor", _FakeExtractor)
+    use_case = UploadRequirementSearchUseCase(
+        settings=settings,
+        logger=None,
+        parser=_FakeParser(),
+        matcher=None,
+        search_fn=_empty_retrieval_result,
+    )
+
+    result = use_case.execute(
+        filename="spec.pdf",
+        content=b"%PDF-1.7 fake",
+        pdf_backend="hybrid",
+    )
+
+    assert set(started_backends) == {
+        "pypdf",
+        "pdftotext_layout",
+        "pdfplumber",
+        "procurement",
+        "camelot",
+        "docling",
+        "opendataloader",
+    }
+    assert result.raw_text.startswith("1 procurement device")
+    metadata = getattr(use_case, "_last_upload_extract_metadata", {})
+    assert metadata["used_backend"] == "procurement"
+    assert metadata["selected_backend"] == "procurement"
+    assert metadata["evaluated_backends"] == [
+        "pypdf",
+        "pdftotext_layout",
+        "pdfplumber",
+        "procurement",
+        "camelot",
+        "docling",
+        "opendataloader",
+    ]
+    assert "deadlock detected" in metadata["backend_failures"]["pdftotext_layout"]
 
 
 def test_upload_requirement_search_pdf_extractor_raises_clear_error_for_scan_pdf_without_ocr(
@@ -1106,6 +1547,144 @@ def test_upload_requirement_search_prefers_better_evidence_quality_before_vector
     ]
     assert datasheets[0]["match"]["evidence_quality"] > datasheets[1]["match"]["evidence_quality"]
     assert datasheets[0]["score"] < datasheets[1]["score"]
+
+
+def test_upload_requirement_search_prioritizes_dahua_datasheets_in_returned_results() -> None:
+    settings = SimpleNamespace(
+        max_attachment_size_bytes=1024 * 1024,
+        max_attachment_size_mb=1,
+        vector_retrieval_min_score=0.12,
+        vector_retrieval_top_k=5,
+    )
+
+    def fake_search_fn(**kwargs) -> DatasheetRetrievalResult:
+        return DatasheetRetrievalResult(
+            technical_spec=kwargs["technical_spec"],
+            effective_technical_spec=kwargs["technical_spec"],
+            product_type=kwargs["product_type"],
+            requested_product_type=kwargs["product_type"],
+            supplier=kwargs["supplier"],
+            min_score=kwargs["min_score"],
+            top_k=kwargs["top_k"],
+            normalized_specs=list(kwargs["normalized_specs"]),
+            matches=[
+                ProductVectorMatch(
+                    vector_key="vec-acme",
+                    product_type="Camera",
+                    supplier="ACME",
+                    product_name="ACME Camera 4MP",
+                    datasheet_url="https://example.com/acme-camera.pdf",
+                    score=0.99,
+                ),
+                ProductVectorMatch(
+                    vector_key="vec-dahua",
+                    product_type="Camera",
+                    supplier="Dahua Technology",
+                    product_name="Dahua DH-IPC-HFW1230S-S5 Camera",
+                    datasheet_url="https://example.com/dahua-camera.pdf",
+                    score=0.55,
+                ),
+            ],
+            datasheet_content_map={
+                "https://example.com/acme-camera.pdf": "IP camera 4MP PoE",
+                "https://example.com/dahua-camera.pdf": "Dahua Technology IP camera 4MP PoE",
+            },
+            datasheet_raw_text_map={},
+            datasheet_structured_spec_map={},
+            datasheet_normalized_spec_map={},
+        )
+
+    use_case = UploadRequirementSearchUseCase(
+        settings=settings,
+        search_fn=fake_search_fn,
+        persist_audit=False,
+    )
+
+    result = use_case._search_requirement_block(
+        block=_parsed_block(
+            index=1,
+            label="Camera IP",
+            product_type="Camera",
+            technical_spec_text="Camera IP 4MP PoE",
+        ),
+        supplier=None,
+        min_score=0.12,
+        top_k=2,
+    )
+
+    assert [item["supplier"] for item in result["device_row"]["datasheets"]] == [
+        "Dahua Technology",
+        "ACME",
+    ]
+
+
+def test_upload_requirement_search_does_not_prioritize_non_pdf_dahua_sources() -> None:
+    settings = SimpleNamespace(
+        max_attachment_size_bytes=1024 * 1024,
+        max_attachment_size_mb=1,
+        vector_retrieval_min_score=0.12,
+        vector_retrieval_top_k=5,
+    )
+
+    def fake_search_fn(**kwargs) -> DatasheetRetrievalResult:
+        return DatasheetRetrievalResult(
+            technical_spec=kwargs["technical_spec"],
+            effective_technical_spec=kwargs["technical_spec"],
+            product_type=kwargs["product_type"],
+            requested_product_type=kwargs["product_type"],
+            supplier=kwargs["supplier"],
+            min_score=kwargs["min_score"],
+            top_k=kwargs["top_k"],
+            normalized_specs=list(kwargs["normalized_specs"]),
+            matches=[
+                ProductVectorMatch(
+                    vector_key="vec-acme",
+                    product_type="Camera",
+                    supplier="ACME",
+                    product_name="ACME Camera 4MP",
+                    datasheet_url="https://example.com/acme-camera.pdf",
+                    score=0.99,
+                ),
+                ProductVectorMatch(
+                    vector_key="vec-dahua-html",
+                    product_type="Camera",
+                    supplier="Dahua Technology",
+                    product_name="Dahua DH-IPC-HFW1230S-S5 Camera",
+                    datasheet_url="https://example.com/dahua-camera.html",
+                    score=0.55,
+                ),
+            ],
+            datasheet_content_map={
+                "https://example.com/acme-camera.pdf": "IP camera 4MP PoE",
+                "https://example.com/dahua-camera.html": "Dahua Technology IP camera 4MP PoE",
+            },
+            datasheet_raw_text_map={},
+            datasheet_structured_spec_map={},
+            datasheet_normalized_spec_map={},
+        )
+
+    use_case = UploadRequirementSearchUseCase(
+        settings=settings,
+        search_fn=fake_search_fn,
+        persist_audit=False,
+    )
+
+    result = use_case._search_requirement_block(
+        block=_parsed_block(
+            index=1,
+            label="Camera IP",
+            product_type="Camera",
+            technical_spec_text="Camera IP 4MP PoE",
+        ),
+        supplier=None,
+        min_score=0.12,
+        top_k=2,
+    )
+
+    assert [item["url"] for item in result["device_row"]["datasheets"]] == [
+        "https://example.com/acme-camera.pdf",
+        "https://example.com/dahua-camera.html",
+    ]
 
 
 def test_upload_requirement_search_recomputes_video_recorder_channels_from_structured_specs() -> None:
@@ -2695,6 +3274,142 @@ def test_upload_requirement_search_score_and_pick_penalizes_service_like_install
         "Case máy tính đồng bộ",
         "Chuột, bàn phím",
         "Màn hình Tivi",
+    ]
+
+
+def test_upload_requirement_search_score_and_pick_rejects_quantity_only_supply_rows() -> None:
+    settings = SimpleNamespace(
+        max_attachment_size_bytes=1024 * 1024,
+        max_attachment_size_mb=1,
+        vector_retrieval_min_score=0.12,
+        vector_retrieval_top_k=5,
+    )
+    extract_calls: list[str | None] = []
+    opendataloader_text = "\n".join(
+        [
+            "Bảng thông số kỹ thuật:",
+            "I. Case máy tính đồng bộ",
+            "II Màn hình Tivi 50 inch",
+            "III. Dây HDMI 2.0 dài 30m",
+            "1 Case máy tính đồng bộ",
+            "- Máy 20",
+            "2 Màn hình Tivi",
+            "- Cái 20",
+            "3 Dây HDMI",
+            "- Chiếc 32",
+        ]
+    )
+    pypdf_text = "\n".join(
+        [
+            "Bảng thông số kỹ thuật:",
+            "I. Case máy tính đồng bộ",
+            "- CPU: Intel Core i5",
+            "- RAM: 16GB DDR5",
+            "II Màn hình Tivi 50 inch",
+            "- Độ phân giải: 4K",
+            "- HDMI: 3",
+            "III. Dây HDMI 2.0 dài 30m",
+            "- Độ phân giải hỗ trợ: 4K@60Hz",
+            "- Băng thông: 18Gbps",
+        ]
+    )
+
+    class _CallbackOwner:
+        def extract_text(self, *, filename: str, content: bytes, pdf_backend: str | None = None) -> str:
+            extract_calls.append(pdf_backend)
+            if pdf_backend == "opendataloader":
+                return opendataloader_text
+            if pdf_backend == "pypdf":
+                return pypdf_text
+            raise AssertionError(f"unexpected backend: {pdf_backend}")
+
+    class _FakeParser:
+        def parse_text(self, **kwargs):
+            raw_text = kwargs["raw_text"]
+            if raw_text == opendataloader_text:
+                return _parse_result(
+                    request_id=kwargs["request_id"],
+                    raw_text=raw_text,
+                    technical_spec_text=raw_text,
+                    display_technical_spec_text=raw_text,
+                    product_type="Computer, Monitor, Cable",
+                    blocks=(
+                        _parsed_block(
+                            index=1,
+                            label="Case máy tính đồng bộ",
+                            product_type="Computer",
+                            technical_spec_text="1 Case máy tính đồng bộ\n- Máy 20",
+                            display_technical_spec_text="- Máy 20",
+                        ),
+                        _parsed_block(
+                            index=2,
+                            label="Màn hình Tivi",
+                            product_type="Monitor",
+                            technical_spec_text="2 Màn hình Tivi\n- Cái 20",
+                            display_technical_spec_text="- Cái 20",
+                        ),
+                        _parsed_block(
+                            index=3,
+                            label="Dây HDMI",
+                            product_type="Cable",
+                            technical_spec_text="3 Dây HDMI\n- Chiếc 32",
+                            display_technical_spec_text="- Chiếc 32",
+                        ),
+                    ),
+                    confidence=0.95,
+                )
+            if raw_text == pypdf_text:
+                return _parse_result(
+                    request_id=kwargs["request_id"],
+                    raw_text=raw_text,
+                    technical_spec_text=pypdf_text,
+                    display_technical_spec_text=pypdf_text,
+                    product_type="Computer, Monitor, Cable",
+                    blocks=(
+                        _parsed_block(
+                            index=1,
+                            label="Case máy tính đồng bộ",
+                            product_type="Computer",
+                            technical_spec_text="CPU: Intel Core i5\nRAM: 16GB DDR5",
+                        ),
+                        _parsed_block(
+                            index=2,
+                            label="Màn hình Tivi 50 inch",
+                            product_type="Monitor",
+                            technical_spec_text="Độ phân giải: 4K\nHDMI: 3",
+                        ),
+                        _parsed_block(
+                            index=3,
+                            label="Dây HDMI 2.0 dài 30m",
+                            product_type="Cable",
+                            technical_spec_text="Độ phân giải hỗ trợ: 4K@60Hz\nBăng thông: 18Gbps",
+                        ),
+                    ),
+                    confidence=0.8,
+                )
+            raise AssertionError(f"unexpected raw_text: {raw_text}")
+
+    use_case = UploadRequirementSearchUseCase(
+        settings=settings,
+        logger=None,
+        parser=_FakeParser(),
+        matcher=None,
+        extract_text_fn=_CallbackOwner().extract_text,
+        search_fn=_empty_retrieval_result,
+    )
+
+    result = use_case.execute(
+        filename="spec.pdf",
+        content=b"%PDF-1.7 fake",
+        pdf_backend="opendataloader",
+    )
+
+    assert extract_calls == ["opendataloader", "pypdf"]
+    assert result.raw_text == pypdf_text
+    assert [row["device_name"] for row in result.device_rows] == [
+        "Case máy tính đồng bộ",
+        "Màn hình Tivi 50 inch",
+        "Dây HDMI 2.0 dài 30m",
     ]
 
 

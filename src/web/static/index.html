@@ -639,7 +639,7 @@
       .modal-panel {
         background: var(--panel-solid);
         width: 94%;
-        max-width: 1200px;
+        max-width: 1500px;
         max-height: 90vh;
         border-radius: 20px;
         border: 1px solid var(--line-strong);
@@ -706,6 +706,133 @@
       .field-deleted-row td { opacity: 0.5; background: rgba(255, 0, 0, 0.05); }
       .field-overridden { border-left: 3px solid var(--line-strong) !important; }
       .field-modified { border-left: 3px solid var(--accent) !important; }
+      .anchor-status-row {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin-top: 8px;
+        flex-wrap: wrap;
+      }
+      .anchor-status-pill {
+        display: inline-flex;
+        align-items: center;
+        max-width: 100%;
+        min-height: 24px;
+        border: 1px solid var(--line);
+        border-radius: 999px;
+        padding: 3px 8px;
+        color: var(--muted);
+        font-size: 0.76rem;
+        line-height: 1.25;
+      }
+      .anchor-status-pill.ok {
+        border-color: var(--accent-soft-border);
+        background: var(--accent-soft);
+        color: var(--accent-soft-ink);
+      }
+      .anchor-status-pill.warn {
+        border-color: rgba(255, 190, 95, 0.45);
+        background: rgba(255, 190, 95, 0.13);
+        color: #ffd18c;
+      }
+      html[data-theme="light"] .anchor-status-pill.warn {
+        color: #8a4b00;
+      }
+      .anchor-picker-btn {
+        margin-top: 0;
+        border-color: rgba(255, 190, 95, 0.5);
+        color: var(--ink);
+        background: rgba(255, 190, 95, 0.11);
+      }
+      .anchor-picker-backdrop {
+        z-index: 1100;
+      }
+      .anchor-picker-panel {
+        width: min(920px, 94%);
+        max-width: 920px;
+      }
+      .anchor-picker-panel .modal-body {
+        padding: 16px;
+      }
+      .anchor-picker-summary {
+        margin-bottom: 12px;
+        color: var(--muted);
+        font-size: 0.86rem;
+      }
+      .anchor-candidate-list {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        max-height: min(58vh, 560px);
+        overflow: auto;
+      }
+      .anchor-candidate {
+        width: 100%;
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr);
+        gap: 10px;
+        align-items: flex-start;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        padding: 11px;
+        background: var(--field-bg);
+        color: var(--ink);
+        text-align: left;
+      }
+      .anchor-candidate.selected {
+        border-color: var(--accent);
+        box-shadow: 0 0 0 3px var(--accent-soft);
+      }
+      .anchor-radio {
+        width: 16px;
+        height: 16px;
+        margin-top: 2px;
+        border: 2px solid var(--line-strong);
+        border-radius: 999px;
+      }
+      .anchor-candidate.selected .anchor-radio {
+        border: 5px solid var(--accent);
+      }
+      .anchor-candidate-main {
+        min-width: 0;
+      }
+      .anchor-candidate-top {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: wrap;
+        margin-bottom: 5px;
+      }
+      .anchor-page-pill {
+        display: inline-flex;
+        align-items: center;
+        border: 1px solid var(--line);
+        border-radius: 999px;
+        padding: 2px 7px;
+        color: var(--muted);
+        font-size: 0.76rem;
+      }
+      .anchor-score {
+        color: var(--muted);
+        font-size: 0.76rem;
+      }
+      .anchor-snippet {
+        line-height: 1.45;
+        overflow-wrap: anywhere;
+      }
+      .anchor-snippet mark {
+        border-radius: 4px;
+        padding: 1px 3px;
+        background: rgba(255, 190, 95, 0.28);
+        color: var(--ink);
+      }
+      .anchor-bbox {
+        margin-top: 5px;
+        color: var(--muted);
+        font-family: Consolas, "Courier New", monospace;
+        font-size: 0.74rem;
+        overflow-wrap: anywhere;
+      }
       
       .export-list {
         margin-top: 20px;
@@ -723,6 +850,65 @@
       }
       .export-info { font-size: 0.85rem; }
       .export-date { color: var(--muted); margin-left: 10px; }
+      .editor-layout {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(360px, 42%);
+        gap: 16px;
+        align-items: start;
+      }
+      .editor-fields-panel {
+        min-width: 0;
+      }
+      .pdf-preview-panel {
+        min-width: 0;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        background: var(--field-bg);
+        overflow: hidden;
+      }
+      .pdf-preview-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 12px;
+        padding: 10px 12px;
+        border-bottom: 1px solid var(--line);
+      }
+      .pdf-preview-title {
+        min-width: 0;
+        color: var(--section-title);
+        font-size: 0.9rem;
+        font-weight: 700;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .pdf-preview-actions {
+        display: inline-flex;
+        gap: 8px;
+        flex: 0 0 auto;
+      }
+      .pdf-preview-actions a {
+        margin-top: 0;
+        text-decoration: none;
+      }
+      .pdf-preview-frame {
+        display: block;
+        width: 100%;
+        height: min(66vh, 760px);
+        min-height: 520px;
+        border: 0;
+        background: #fff;
+      }
+      @media (max-width: 1100px) {
+        .editor-layout {
+          grid-template-columns: 1fr;
+        }
+        .pdf-preview-frame {
+          min-height: 420px;
+          height: 60vh;
+        }
+      }
       .btn-close {
         background: transparent;
         border: none;
@@ -766,17 +952,18 @@
             <option value="procurement">PDF backend: Procurement table</option>
             <option value="camelot">PDF backend: Camelot</option>
             <option value="docling">PDF backend: Docling</option>
+            <option value="mineru">PDF backend: MinerU</option>
             <option value="opendataloader">PDF backend: OpenDataLoader</option>
             <option value="surya">PDF backend: Surya</option>
-            <option value="hybrid" selected>PDF backend: Hybrid (Docling - Surya - pypdf)</option>
+            <option value="hybrid" selected>PDF backend: Hybrid (no Surya)</option>
           </select>
           <label class="check-field" title="Bỏ qua retrieval/matching datasheet để debug phần trích xuất từ file">
             <input id="upload_extract_only" type="checkbox" />
             <span>Chỉ trích xuất spec</span>
           </label>
           <select id="upload_top_k">
-            <option value="3">top_k = 3</option>
-            <option value="5" selected>top_k = 5</option>
+            <option value="3" selected>top_k = 3</option>
+            <option value="5">top_k = 5</option>
             <option value="10">top_k = 10</option>
           </select>
           <button class="primary" type="submit" id="uploadSubmitBtn">Truy xuất</button>
@@ -811,7 +998,7 @@
         </div>
       </section>
 
-      <section class="panel">
+      <section class="panel" id="tbmtListPanel" hidden>
         <form id="filters" class="filters">
           <input id="ma_tbmt" placeholder="ma_tbmt" />
           <select id="sort_dir">
@@ -869,29 +1056,66 @@
           
           <div id="editorAlert" hidden style="padding: 12px; border-radius: 10px; margin-bottom: 16px; background: var(--accent-soft); color: var(--accent-soft-ink); font-size: 0.9rem;"></div>
 
-          <div class="table-wrap">
-            <table class="editor-table">
-              <thead>
-                <tr>
-                  <th class="field-label-cell">Trường dữ liệu</th>
-                  <th class="field-original-cell">Nguyên bản / Hiện tại</th>
-                  <th class="field-edit-cell">Chỉnh sửa</th>
-                </tr>
-              </thead>
-              <tbody id="editorFields"></tbody>
-            </table>
-          </div>
+          <div class="editor-layout">
+            <div class="editor-fields-panel">
+              <div class="table-wrap">
+                <table class="editor-table">
+                  <thead>
+                    <tr>
+                      <th class="field-label-cell">Trường dữ liệu</th>
+                      <th class="field-original-cell">Nguyên bản / Hiện tại</th>
+                      <th class="field-edit-cell">Chỉnh sửa</th>
+                    </tr>
+                  </thead>
+                  <tbody id="editorFields"></tbody>
+                </table>
+              </div>
 
-          <div id="exportSection" class="export-list" hidden>
-            <h4 style="margin: 0 0 12px; font-size: 0.95rem;">Lịch sử các bản PDF đã xuất</h4>
-            <div id="exportList"></div>
+              <div id="exportSection" class="export-list" hidden>
+                <h4 style="margin: 0 0 12px; font-size: 0.95rem;">Lịch sử các bản PDF đã xuất</h4>
+                <div id="exportList"></div>
+              </div>
+            </div>
+
+            <aside id="pdfPreviewSection" class="pdf-preview-panel" hidden>
+              <div class="pdf-preview-header">
+                <div id="pdfPreviewTitle" class="pdf-preview-title">PDF preview</div>
+                <div class="pdf-preview-actions">
+                  <a id="pdfPreviewOpen" class="secondary edit-btn" href="#" target="_blank" rel="noreferrer noopener">Open</a>
+                  <a id="pdfPreviewDownload" class="secondary edit-btn" href="#" target="_blank" rel="noreferrer noopener">Download</a>
+                </div>
+              </div>
+              <iframe id="pdfPreviewFrame" class="pdf-preview-frame" title="PDF preview"></iframe>
+            </aside>
           </div>
         </div>
         <div class="modal-footer">
           <div id="editorStatus" style="flex: 1; font-size: 0.85rem; color: var(--muted); align-self: center;"></div>
           <button class="secondary" type="button" onclick="autoDraft()" id="autoDraftBtn">Gợi ý tự động (Dahua)</button>
+          <button class="secondary" type="button" onclick="previewDraftPdf()" id="previewEditorBtn">Preview PDF</button>
           <button class="secondary" type="button" onclick="closeEditor()">Hủy</button>
           <button class="primary" type="button" onclick="saveEditor()" id="saveEditorBtn">Lưu & Xuất PDF</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="pdfAnchorPickerModal" class="modal-backdrop anchor-picker-backdrop">
+      <div class="modal-panel anchor-picker-panel">
+        <div class="modal-header">
+          <div>
+            <h3 class="modal-title" style="margin-bottom: 6px;">Chon vi tri PDF</h3>
+            <div id="anchorPickerSubtitle" style="font-size: 0.86rem; color: var(--muted);"></div>
+          </div>
+          <button class="btn-close" type="button" onclick="closePdfAnchorPicker()">&times;</button>
+        </div>
+        <div class="modal-body">
+          <div id="anchorPickerSummary" class="anchor-picker-summary"></div>
+          <div id="anchorCandidateList" class="anchor-candidate-list"></div>
+        </div>
+        <div class="modal-footer">
+          <div id="anchorPickerStatus" style="flex: 1; font-size: 0.85rem; color: var(--muted); align-self: center;"></div>
+          <button class="secondary" type="button" onclick="closePdfAnchorPicker()">Huy</button>
+          <button class="primary" type="button" onclick="applySelectedPdfAnchor()">Dung vi tri nay</button>
         </div>
       </div>
     </div>
@@ -903,6 +1127,7 @@
         totalItems: 0,
         pageSize: Number("__DEFAULT_PAGE_SIZE__"),
       };
+      const tbmtListEnabled = false;
 
       const filtersForm = document.getElementById("filters");
       const summary = document.getElementById("summary");
@@ -2076,11 +2301,13 @@
         uploadResultsWrap.hidden = false;
       }
 
-      filtersForm.addEventListener("submit", (event) => {
-        event.preventDefault();
-        state.page = 1;
-        fetchRows();
-      });
+      if (tbmtListEnabled) {
+        filtersForm.addEventListener("submit", (event) => {
+          event.preventDefault();
+          state.page = 1;
+          fetchRows();
+        });
+      }
 
       uploadForm.addEventListener("submit", async (event) => {
         event.preventDefault();
@@ -2141,25 +2368,27 @@
         }
       });
 
-      prevBtn.addEventListener("click", () => {
-        if (state.page <= 1) return;
-        state.page -= 1;
-        fetchRows();
-      });
+      if (tbmtListEnabled) {
+        prevBtn.addEventListener("click", () => {
+          if (state.page <= 1) return;
+          state.page -= 1;
+          fetchRows();
+        });
 
-      nextBtn.addEventListener("click", () => {
-        if (state.totalPages > 0 && state.page >= state.totalPages) return;
-        state.page += 1;
-        fetchRows();
-      });
+        nextBtn.addEventListener("click", () => {
+          if (state.totalPages > 0 && state.page >= state.totalPages) return;
+          state.page += 1;
+          fetchRows();
+        });
 
-      resetBtn.addEventListener("click", () => {
-        filtersForm.reset();
-        document.getElementById("page_size").value = String(state.pageSize);
-        document.getElementById("sort_dir").value = "desc";
-        state.page = 1;
-        fetchRows();
-      });
+        resetBtn.addEventListener("click", () => {
+          filtersForm.reset();
+          document.getElementById("page_size").value = String(state.pageSize);
+          document.getElementById("sort_dir").value = "desc";
+          state.page = 1;
+          fetchRows();
+        });
+      }
 
       uploadExtractOnlyInput.addEventListener("change", updateUploadMode);
 
@@ -2170,10 +2399,131 @@
 
       applyTheme(document.documentElement.dataset.theme === "light" ? "light" : "dark", { persist: false });
       updateUploadMode();
-      fetchRows();
+      if (tbmtListEnabled) {
+        fetchRows();
+      }
 
       // Editor Logic
       let currentEditorData = null;
+      let currentEditorToken = "";
+      let currentDraftPreviewObjectUrl = null;
+      let currentAnchorPickerField = "";
+      let currentAnchorPickerCandidates = [];
+      let currentAnchorPickerIndex = 0;
+
+      function pdfPreviewUrl(exportId) {
+        return `/datasheet/pdf-export/preview?id=${encodeURIComponent(exportId)}`;
+      }
+
+      function pdfDownloadUrl(exportId) {
+        return `/datasheet/pdf-export/download?id=${encodeURIComponent(exportId)}`;
+      }
+
+      function releaseDraftPreviewObjectUrl() {
+        if (currentDraftPreviewObjectUrl) {
+          URL.revokeObjectURL(currentDraftPreviewObjectUrl);
+          currentDraftPreviewObjectUrl = null;
+        }
+      }
+
+      function clearPdfPreview() {
+        releaseDraftPreviewObjectUrl();
+        const section = document.getElementById("pdfPreviewSection");
+        const frame = document.getElementById("pdfPreviewFrame");
+        const title = document.getElementById("pdfPreviewTitle");
+        const openLink = document.getElementById("pdfPreviewOpen");
+        const downloadLink = document.getElementById("pdfPreviewDownload");
+        if (frame) frame.removeAttribute("src");
+        if (title) title.textContent = "PDF preview";
+        if (openLink) openLink.href = "#";
+        if (downloadLink) {
+          downloadLink.href = "#";
+          downloadLink.removeAttribute("download");
+        }
+        if (section) section.hidden = true;
+      }
+
+      function showPdfPreviewById(exportId, fileName = "") {
+        if (!exportId) return;
+        releaseDraftPreviewObjectUrl();
+        const section = document.getElementById("pdfPreviewSection");
+        const frame = document.getElementById("pdfPreviewFrame");
+        const title = document.getElementById("pdfPreviewTitle");
+        const openLink = document.getElementById("pdfPreviewOpen");
+        const downloadLink = document.getElementById("pdfPreviewDownload");
+        const previewUrl = pdfPreviewUrl(exportId);
+        const downloadUrl = pdfDownloadUrl(exportId);
+        if (title) title.textContent = fileName ? `PDF preview: ${fileName}` : "PDF preview";
+        if (frame) frame.src = previewUrl;
+        if (openLink) openLink.href = previewUrl;
+        if (downloadLink) {
+          downloadLink.href = downloadUrl;
+          downloadLink.removeAttribute("download");
+        }
+        if (section) {
+          section.hidden = false;
+          section.scrollIntoView({ block: "nearest", behavior: "smooth" });
+        }
+      }
+
+      function showDraftPdfPreview(blob, fileName = "preview.pdf") {
+        releaseDraftPreviewObjectUrl();
+        currentDraftPreviewObjectUrl = URL.createObjectURL(blob);
+        const section = document.getElementById("pdfPreviewSection");
+        const frame = document.getElementById("pdfPreviewFrame");
+        const title = document.getElementById("pdfPreviewTitle");
+        const openLink = document.getElementById("pdfPreviewOpen");
+        const downloadLink = document.getElementById("pdfPreviewDownload");
+        if (title) title.textContent = `PDF preview chưa lưu: ${fileName}`;
+        if (frame) frame.src = currentDraftPreviewObjectUrl;
+        if (openLink) openLink.href = currentDraftPreviewObjectUrl;
+        if (downloadLink) {
+          downloadLink.href = currentDraftPreviewObjectUrl;
+          downloadLink.setAttribute("download", fileName);
+        }
+        if (section) {
+          section.hidden = false;
+          section.scrollIntoView({ block: "nearest", behavior: "smooth" });
+        }
+      }
+
+      function promptEditorToken() {
+        const token = prompt("Nhập mã bảo mật (nếu có):", currentEditorToken || "") || "";
+        currentEditorToken = token;
+        return token;
+      }
+
+      function editorDebugFlag() {
+        const urlParams = new URLSearchParams(window.location.search);
+        return urlParams.get("debug") === "1" ? "1" : "";
+      }
+
+      document.addEventListener("click", (event) => {
+        const previewButton = event.target && event.target.closest
+          ? event.target.closest("[data-pdf-preview-id]")
+          : null;
+        if (!previewButton) return;
+        showPdfPreviewById(
+          previewButton.getAttribute("data-pdf-preview-id"),
+          previewButton.getAttribute("data-pdf-preview-name") || ""
+        );
+      });
+
+      document.addEventListener("click", (event) => {
+        const anchorButton = event.target && event.target.closest
+          ? event.target.closest("[data-anchor-picker-field]")
+          : null;
+        if (anchorButton) {
+          openPdfAnchorPicker(anchorButton.getAttribute("data-anchor-picker-field") || "");
+          return;
+        }
+        const candidateButton = event.target && event.target.closest
+          ? event.target.closest("[data-anchor-candidate-index]")
+          : null;
+        if (candidateButton) {
+          selectPdfAnchorCandidate(candidateButton.getAttribute("data-anchor-candidate-index"));
+        }
+      });
 
       async function openEditor(url) {
         const modal = document.getElementById("editorModal");
@@ -2190,6 +2540,7 @@
         exportSection.hidden = true;
         status.textContent = "";
         alert.hidden = true;
+        clearPdfPreview();
 
         try {
           const res = await fetch(`/datasheet/specs?url=${encodeURIComponent(url)}`);
@@ -2198,7 +2549,7 @@
           renderEditor(data);
           
           // Auto-draft if it hasn't been edited before (no overrides)
-          if (!data.has_overrides) {
+          if (!data.has_overrides && data.detection && data.detection.is_dahua) {
             await autoDraft(true); // silent auto-draft
           }
         } catch (error) {
@@ -2207,8 +2558,11 @@
       }
 
       function closeEditor() {
+        closePdfAnchorPicker();
         document.getElementById("editorModal").classList.remove("active");
+        clearPdfPreview();
         currentEditorData = null;
+        currentEditorToken = "";
       }
 
       function specValue(spec) {
@@ -2262,20 +2616,190 @@
         return escapeHtml(value == null ? "" : String(value));
       }
 
+      function parseJsonList(value) {
+        if (Array.isArray(value)) return value;
+        if (!value || typeof value !== "string") return [];
+        try {
+          const parsed = JSON.parse(value);
+          return Array.isArray(parsed) ? parsed : [];
+        } catch (error) {
+          return [];
+        }
+      }
+
+      function anchorCandidatesForSpec(override, spec) {
+        return parseJsonList(
+          (override && override.pdf_anchor_candidates) || specMeta(spec, "pdf_anchor_candidates")
+        ).filter(candidate => candidate && candidate.rects_json);
+      }
+
+      function anchorStatusHtml(fieldName, candidates, pdfAnchorStatus, rectsJson) {
+        if (candidates.length > 1) {
+          const hasRect = Boolean(rectsJson);
+          const pillClass = hasRect ? "ok" : "warn";
+          const label = hasRect ? "PDF: da co toa do, co the doi" : "Can chon vi tri PDF";
+          const buttonLabel = hasRect ? "Doi vi tri PDF" : "Chon vi tri PDF";
+          return `
+            <div class="anchor-status-row">
+              <span class="anchor-status-pill ${pillClass}" data-anchor-status-text>${escapeHtml(label)}</span>
+              <button class="secondary edit-btn anchor-picker-btn" type="button"
+                data-anchor-picker-field="${rowAttr(fieldName)}">${escapeHtml(buttonLabel)}</button>
+            </div>
+          `;
+        }
+        if (pdfAnchorStatus === "unresolved") {
+          return `
+            <div class="anchor-status-row">
+              <span class="anchor-status-pill warn" data-anchor-status-text>PDF: chua co toa do</span>
+            </div>
+          `;
+        }
+        if (rectsJson) {
+          return `
+            <div class="anchor-status-row">
+              <span class="anchor-status-pill ok" data-anchor-status-text>PDF: da co toa do</span>
+            </div>
+          `;
+        }
+        return "";
+      }
+
       function applyPatchCandidateToRow(candidate) {
         if (!candidate || !candidate.field_name) return;
         const row = document.getElementById(`row_${candidate.field_name}`);
         if (!row) return;
         if (candidate.old_value) row.setAttribute("data-patch-old-value", candidate.old_value);
+        row.setAttribute("data-pdf-anchor-status", "unique");
+        row.removeAttribute("data-pdf-patch-disabled");
         if (candidate.page_number) row.setAttribute("data-page-number", String(candidate.page_number));
         if (candidate.text_anchor) row.setAttribute("data-text-anchor", candidate.text_anchor);
         if (candidate.rects_json) row.setAttribute("data-rects-json", candidate.rects_json);
+        const statusText = row.querySelector("[data-anchor-status-text]");
+        if (statusText) {
+          statusText.textContent = "PDF: da co toa do";
+          statusText.classList.remove("warn");
+          statusText.classList.add("ok");
+        }
+      }
+
+      function candidateBboxLabel(candidate) {
+        const rects = parseJsonList(candidate && candidate.rects_json);
+        const rect = rects[0];
+        if (!Array.isArray(rect) || rect.length < 4) return "";
+        return rect.map(value => Number(value).toFixed(1)).join(", ");
+      }
+
+      function highlightCandidateSnippet(snippet, anchor) {
+        const raw = String(snippet || anchor || "");
+        const needle = String(anchor || "").trim();
+        if (!raw || !needle) return escapeHtml(raw);
+        const index = raw.toLowerCase().indexOf(needle.toLowerCase());
+        if (index < 0) return escapeHtml(raw);
+        return [
+          escapeHtml(raw.slice(0, index)),
+          `<mark>${escapeHtml(raw.slice(index, index + needle.length))}</mark>`,
+          escapeHtml(raw.slice(index + needle.length)),
+        ].join("");
+      }
+
+      function renderPdfAnchorCandidates() {
+        const list = document.getElementById("anchorCandidateList");
+        if (!list) return;
+        list.innerHTML = currentAnchorPickerCandidates.map((candidate, index) => {
+          const score = candidate.match_score === null || candidate.match_score === undefined
+            ? "text match"
+            : `score ${candidate.match_score}`;
+          const bbox = candidateBboxLabel(candidate);
+          return `
+            <button class="anchor-candidate ${index === currentAnchorPickerIndex ? "selected" : ""}"
+              type="button" data-anchor-candidate-index="${index}">
+              <span class="anchor-radio" aria-hidden="true"></span>
+              <span class="anchor-candidate-main">
+                <span class="anchor-candidate-top">
+                  <span class="anchor-page-pill">Page ${escapeHtml(candidate.page_number || "")}</span>
+                  <strong>${escapeHtml(candidate.text_anchor || "")}</strong>
+                  <span class="anchor-score">${escapeHtml(score)}</span>
+                </span>
+                <span class="anchor-snippet">${highlightCandidateSnippet(candidate.snippet, candidate.text_anchor)}</span>
+                ${bbox ? `<span class="anchor-bbox">bbox [${escapeHtml(bbox)}]</span>` : ""}
+              </span>
+            </button>
+          `;
+        }).join("");
+      }
+
+      function selectPdfAnchorCandidate(index) {
+        const nextIndex = Number(index);
+        if (!Number.isInteger(nextIndex) || nextIndex < 0 || nextIndex >= currentAnchorPickerCandidates.length) {
+          return;
+        }
+        currentAnchorPickerIndex = nextIndex;
+        renderPdfAnchorCandidates();
+      }
+
+      function openPdfAnchorPicker(fieldName) {
+        const row = document.getElementById(`row_${fieldName}`);
+        const modal = document.getElementById("pdfAnchorPickerModal");
+        if (!row || !modal) return;
+        const candidates = parseJsonList(row.getAttribute("data-pdf-anchor-candidates"));
+        if (!candidates.length) return;
+        currentAnchorPickerField = fieldName;
+        currentAnchorPickerCandidates = candidates;
+        currentAnchorPickerIndex = Math.max(
+          0,
+          candidates.findIndex(candidate => candidate.rects_json && candidate.rects_json === row.getAttribute("data-rects-json"))
+        );
+        const subtitle = document.getElementById("anchorPickerSubtitle");
+        const summary = document.getElementById("anchorPickerSummary");
+        const status = document.getElementById("anchorPickerStatus");
+        if (subtitle) subtitle.textContent = `${fieldName}: ${row.getAttribute("data-patch-old-value") || row.getAttribute("data-original-value") || ""}`;
+        if (summary) summary.textContent = `Value nay co ${candidates.length} vi tri trong PDF. Chon dung dong can patch.`;
+        if (status) status.textContent = "";
+        renderPdfAnchorCandidates();
+        modal.classList.add("active");
+      }
+
+      function closePdfAnchorPicker() {
+        const modal = document.getElementById("pdfAnchorPickerModal");
+        if (modal) modal.classList.remove("active");
+        currentAnchorPickerField = "";
+        currentAnchorPickerCandidates = [];
+        currentAnchorPickerIndex = 0;
+      }
+
+      function applySelectedPdfAnchor() {
+        const row = document.getElementById(`row_${currentAnchorPickerField}`);
+        const candidate = currentAnchorPickerCandidates[currentAnchorPickerIndex];
+        if (!row || !candidate) return;
+        if (candidate.page_number) row.setAttribute("data-page-number", String(candidate.page_number));
+        if (candidate.text_anchor) {
+          row.setAttribute("data-text-anchor", candidate.text_anchor);
+          row.setAttribute("data-patch-old-value", candidate.text_anchor);
+        }
+        if (candidate.rects_json) row.setAttribute("data-rects-json", candidate.rects_json);
+        row.setAttribute("data-pdf-anchor-status", "unique");
+        row.removeAttribute("data-pdf-patch-disabled");
+        const statusText = row.querySelector("[data-anchor-status-text]");
+        if (statusText) {
+          statusText.textContent = "PDF: da chon vi tri";
+          statusText.classList.remove("warn");
+          statusText.classList.add("ok");
+        }
+        const pickerBtn = row.querySelector("[data-anchor-picker-field]");
+        if (pickerBtn) pickerBtn.textContent = "Doi vi tri PDF";
+        markDirty(currentAnchorPickerField);
+        closePdfAnchorPicker();
       }
 
       function renderEditor(data) {
         const fieldsTbody = document.getElementById("editorFields");
         const exportSection = document.getElementById("exportSection");
         const exportList = document.getElementById("exportList");
+        const autoDraftBtn = document.getElementById("autoDraftBtn");
+        const pdfAnchorUiEnabled = data.pdf_anchor_ui_enabled !== false;
+        if (autoDraftBtn) {
+          autoDraftBtn.hidden = !(data.detection && data.detection.is_dahua);
+        }
 
         // Merge generated_specs and overrides to show all fields
         const allFields = new Set();
@@ -2294,12 +2818,20 @@
           const pageNumber = (override && override.page_number) || specMeta(spec, "page_number");
           const textAnchor = (override && override.text_anchor) || specMeta(spec, "text_anchor") || specMeta(spec, "source_label") || displayLabel;
           const rectsJson = (override && override.rects_json) || specMeta(spec, "rects_json");
+          const pdfAnchorStatus = (override && override.pdf_anchor_status) || specMeta(spec, "pdf_anchor_status");
+          const pdfAnchorCandidates = anchorCandidatesForSpec(override, spec);
+          const pdfPatchDisabled = pdfAnchorUiEnabled && pdfAnchorStatus === "unresolved" ? "1" : "";
+          const anchorStatus = pdfAnchorUiEnabled
+            ? anchorStatusHtml(fieldName, pdfAnchorCandidates, pdfAnchorStatus, rectsJson)
+            : "";
           
           return `
             <tr id="row_${fieldName}" 
                 class="${isDeleted ? 'field-deleted-row' : ''} ${override ? 'field-overridden' : ''}"
                 data-original-value="${rowAttr(currentVal)}"
                 data-patch-old-value="${rowAttr(patchOldValue)}"
+                data-pdf-anchor-status="${rowAttr(pdfAnchorStatus)}"
+                data-pdf-patch-disabled="${rowAttr(pdfPatchDisabled)}"
                 data-display-label="${rowAttr(displayLabel)}"
                 data-normalized-value="${rowAttr(normalizedValue)}"
                 data-unit="${rowAttr((override && override.unit) || specMeta(spec, "unit"))}"
@@ -2309,17 +2841,21 @@
                 data-source-text="${rowAttr((override && override.source_text) || specMeta(spec, "source_text"))}"
                 data-page-number="${rowAttr(pageNumber)}"
                 data-text-anchor="${rowAttr(textAnchor)}"
-                data-rects-json="${rowAttr(rectsJson)}">
+                data-rects-json="${rowAttr(rectsJson)}"
+                data-pdf-anchor-candidates="${rowAttr(JSON.stringify(pdfAnchorCandidates))}">
               <td class="field-label-cell">${escapeHtml(fieldName)}</td>
               <td class="field-original-cell">${escapeHtml(currentVal)}</td>
               <td class="field-edit-cell">
-                <div style="display:flex; gap:8px; align-items:center;">
+                <div>
+                  <div style="display:flex; gap:8px; align-items:center;">
                   <input type="text" id="input_${fieldName}" value="${escapeHtml(editVal)}" 
                     oninput="markDirty('${fieldName}')" ${isDeleted ? 'disabled' : ''}>
                   <label style="font-size:0.75rem; white-space:nowrap; cursor:pointer; color:var(--danger);">
                     <input type="checkbox" id="del_${fieldName}" ${isDeleted ? 'checked' : ''} 
                       onchange="toggleDelete('${fieldName}')"> Xóa
                   </label>
+                  </div>
+                  ${anchorStatus}
                 </div>
               </td>
             </tr>
@@ -2336,8 +2872,11 @@
                 <strong>${escapeHtml(exp.exported_file_name)}</strong>
                 <span class="export-date">v${exp.override_revision} - ${new Date(exp.created_at).toLocaleString()}</span>
               </div>
-              <a class="secondary edit-btn" style="text-decoration:none;" 
-                href="/datasheet/pdf-export/download?id=${exp.id}" target="_blank">Tải xuống PDF</a>
+              <div style="display:flex; gap:8px; flex-wrap:wrap; justify-content:flex-end;">
+                <button class="secondary edit-btn" type="button" data-pdf-preview-id="${Number(exp.id)}" data-pdf-preview-name="${escapeHtml(exp.exported_file_name)}">Preview PDF</button>
+                <a class="secondary edit-btn" style="text-decoration:none;"
+                  href="${pdfDownloadUrl(exp.id)}" target="_blank">Tải xuống PDF</a>
+              </div>
             </div>
           `).join("");
         } else {
@@ -2365,68 +2904,16 @@
         markDirty(fieldName);
       }
 
-      async function autoDraft(silent = false) {
-        if (!currentEditorData) return;
-        const btn = document.getElementById("autoDraftBtn");
-        const alert = document.getElementById("editorAlert");
-        if (!silent) btn.disabled = true;
-
-        try {
-          const res = await fetch("/datasheet/specs/auto-draft", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              url: currentEditorData.url,
-              generated_specs: currentEditorData.effective_specs
-            })
-          });
-          const result = await readApiPayload(res);
-          (result.patch_candidates || []).forEach(applyPatchCandidateToRow);
-          
-          if (result.proposed_changes.length === 0) {
-            if (!silent) {
-              alert.textContent = "Không tìm thấy gợi ý chuẩn hóa nào phù hợp.";
-              alert.hidden = false;
-            }
-          } else {
-            result.proposed_changes.forEach(change => {
-              const input = document.getElementById(`input_${change.field_name}`);
-              if (input) {
-                input.value = change.new_value;
-                markDirty(change.field_name);
-              }
-            });
-            if (!silent) {
-              alert.textContent = `Đã áp dụng ${result.proposed_changes.length} gợi ý chuẩn hóa. Hãy kiểm tra lại trước khi lưu.`;
-            } else {
-              alert.textContent = `Tự động áp dụng ${result.proposed_changes.length} gợi ý (chưa lưu).`;
-            }
-            alert.hidden = false;
-          }
-        } catch (error) {
-          if (!silent) {
-            alert.textContent = `Lỗi auto-draft: ${error.message}`;
-            alert.hidden = false;
-          }
-        } finally {
-          if (!silent) btn.disabled = false;
-        }
-      }
-
-      async function saveEditor() {
-        if (!currentEditorData) return;
-        const btn = document.getElementById("saveEditorBtn");
-        const status = document.getElementById("editorStatus");
-        btn.disabled = true;
-        status.textContent = "Đang lưu và xuất PDF...";
-
+      function collectEditorChanges() {
         const changes = [];
         const rows = document.querySelectorAll('[data-dirty="1"]');
         rows.forEach(row => {
           const fieldName = row.id.replace("row_", "");
           const value = document.getElementById(`input_${fieldName}`).value;
           const isDeleted = document.getElementById(`del_${fieldName}`).checked;
-          const oldValue = row.getAttribute("data-patch-old-value") || row.getAttribute("data-original-value");
+          const oldValue = row.getAttribute("data-pdf-patch-disabled") === "1"
+            ? ""
+            : (row.getAttribute("data-patch-old-value") || row.getAttribute("data-original-value"));
           const change = {
             field_name: fieldName,
             display_label: row.getAttribute("data-display-label") || fieldName,
@@ -2448,6 +2935,138 @@
           }
           changes.push(change);
         });
+        return changes;
+      }
+
+      async function readPdfBlobResponse(res) {
+        if (res.ok) {
+          return res.blob();
+        }
+        const text = await res.text();
+        let payload = {};
+        if (text) {
+          try {
+            payload = JSON.parse(text);
+          } catch (error) {
+            payload = {};
+          }
+        }
+        throw new Error(payload.error || `Yêu cầu thất bại (${res.status})`);
+      }
+
+      async function autoDraft(silent = false) {
+        if (!currentEditorData) return;
+        const btn = document.getElementById("autoDraftBtn");
+        const alert = document.getElementById("editorAlert");
+        if (!silent) btn.disabled = true;
+
+        try {
+          const res = await fetch("/datasheet/specs/auto-draft", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              url: currentEditorData.url,
+              generated_specs: currentEditorData.effective_specs
+            })
+          });
+          const result = await readApiPayload(res);
+          if (result.effective_draft && typeof result.effective_draft === "object") {
+            currentEditorData.effective_specs = currentEditorData.effective_specs || {};
+            Object.entries(result.effective_draft).forEach(([fieldName, spec]) => {
+              if (!currentEditorData.effective_specs[fieldName]) {
+                currentEditorData.effective_specs[fieldName] = spec;
+              }
+            });
+            renderEditor(currentEditorData);
+          }
+
+          const patchCandidateFields = new Set(
+            (result.patch_candidates || []).map(candidate => candidate.field_name)
+          );
+          (result.patch_candidates || []).forEach(applyPatchCandidateToRow);
+          
+          if (result.proposed_changes.length === 0) {
+            if (!silent) {
+              alert.textContent = "Không tìm thấy gợi ý chuẩn hóa nào phù hợp.";
+              alert.hidden = false;
+            }
+          } else {
+            result.proposed_changes.forEach(change => {
+              const input = document.getElementById(`input_${change.field_name}`);
+              if (input) {
+                input.value = change.new_value;
+                const row = document.getElementById(`row_${change.field_name}`);
+                if (row && !patchCandidateFields.has(change.field_name)) {
+                  row.setAttribute("data-pdf-patch-disabled", "1");
+                  row.setAttribute("data-patch-old-value", "");
+                }
+                markDirty(change.field_name);
+              }
+            });
+            if (!silent) {
+              alert.textContent = `Đã áp dụng ${result.proposed_changes.length} gợi ý chuẩn hóa. Hãy kiểm tra lại trước khi lưu.`;
+            } else {
+              alert.textContent = `Tự động áp dụng ${result.proposed_changes.length} gợi ý (chưa lưu).`;
+            }
+            alert.hidden = false;
+          }
+        } catch (error) {
+          if (!silent) {
+            alert.textContent = `Lỗi auto-draft: ${error.message}`;
+            alert.hidden = false;
+          }
+        } finally {
+          if (!silent) btn.disabled = false;
+        }
+      }
+
+      async function previewDraftPdf() {
+        if (!currentEditorData) return;
+        const btn = document.getElementById("previewEditorBtn");
+        const status = document.getElementById("editorStatus");
+        const changes = collectEditorChanges();
+
+        if (changes.length === 0) {
+          status.textContent = "Không có thay đổi nào để preview.";
+          return;
+        }
+
+        btn.disabled = true;
+        status.textContent = "Đang tạo preview PDF chưa lưu...";
+
+        try {
+          const token = promptEditorToken();
+          const headers = { "Content-Type": "application/json" };
+          if (token) {
+            headers["X-TBMT-Edit-Token"] = token;
+          }
+          const res = await fetch("/datasheet/pdf-export/preview", {
+            method: "POST",
+            headers: headers,
+            body: JSON.stringify({
+              url: currentEditorData.url,
+              changes: changes,
+              debug: editorDebugFlag()
+            })
+          });
+          const blob = await readPdfBlobResponse(res);
+          showDraftPdfPreview(blob, "preview-unsaved.pdf");
+          status.textContent = "Đã tạo preview PDF chưa lưu. Kiểm tra bản preview trước khi lưu.";
+        } catch (error) {
+          status.textContent = `Lỗi preview: ${error.message}`;
+        } finally {
+          btn.disabled = false;
+        }
+      }
+
+      async function saveEditor() {
+        if (!currentEditorData) return;
+        const btn = document.getElementById("saveEditorBtn");
+        const status = document.getElementById("editorStatus");
+        btn.disabled = true;
+        status.textContent = "Đang lưu và xuất PDF...";
+
+        const changes = collectEditorChanges();
 
         if (changes.length === 0) {
           status.textContent = "Không có thay đổi nào để lưu.";
@@ -2456,13 +3075,11 @@
         }
 
         try {
-          const token = prompt("Nhập mã bảo mật (nếu có):", "") || "";
+          const token = promptEditorToken();
           const headers = { "Content-Type": "application/json" };
           if (token) {
             headers["X-TBMT-Edit-Token"] = token;
           }
-          const urlParams = new URLSearchParams(window.location.search);
-          const isDebug = urlParams.get('debug') === '1' ? '1' : '';
 
           const res = await fetch("/datasheet/specs", {
             method: "PATCH",
@@ -2470,15 +3087,33 @@
             body: JSON.stringify({
               url: currentEditorData.url,
               changes: changes,
-              debug: isDebug
+              debug: editorDebugFlag()
             })
           });
           const result = await readApiPayload(res);
-          status.textContent = `Đã lưu thành công (Revision ${result.revision})`;
-          // Reload editor data to show new export
-          setTimeout(() => openEditor(currentEditorData.url), 1000);
-          // Refresh main view to show updated specs
-          fetchRows();
+          const savedUrl = currentEditorData.url;
+          const exportInfo = result.export || null;
+          status.textContent = exportInfo
+            ? `Đã lưu thành công (Revision ${result.revision}). Đang mở preview PDF.`
+            : `Đã lưu thành công (Revision ${result.revision}).`;
+
+          try {
+            const refreshedRes = await fetch(`/datasheet/specs?url=${encodeURIComponent(savedUrl)}`);
+            const refreshedData = await readApiPayload(refreshedRes);
+            currentEditorData = refreshedData;
+            renderEditor(refreshedData);
+          } catch (refreshError) {
+            status.textContent += ` Không tải lại được lịch sử PDF: ${refreshError.message}`;
+          }
+
+          if (exportInfo && exportInfo.export_id) {
+            showPdfPreviewById(exportInfo.export_id, exportInfo.file_name || "");
+          }
+
+          if (tbmtListEnabled) {
+            fetchRows();
+          }
+          btn.disabled = false;
         } catch (error) {
           status.textContent = `Lỗi: ${error.message}`;
           btn.disabled = false;

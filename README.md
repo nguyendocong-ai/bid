@@ -70,7 +70,11 @@ trích xuất thông số kỹ thuật phần cứng, và lưu kết quả hợp
 - `TBMT_VECTOR_STRICT_PRODUCT_TYPE_MATCHING=true|false`: khi `true`, retrieval chỉ lấy candidate cùng `product_type`; không fallback sang loại khác nếu scoped result rỗng.
 - `TBMT_VECTOR_RETRIEVAL_TOP_K`: số kết quả datasheet trả về mỗi thiết bị (mặc định: `5`).
 - `TBMT_VECTOR_RETRIEVAL_MIN_SCORE`: ngưỡng điểm retrieval (mặc định: `0.12`).
+- `TBMT_VECTOR_SEARCH_BACKEND=sqlite|qdrant`: backend search vector. Default is `sqlite`. When set to `qdrant`, repository search falls back to SQLite if Qdrant raises an error.
+- `TBMT_QDRANT_URL`, `TBMT_QDRANT_COLLECTION`, `TBMT_QDRANT_TIMEOUT_SECONDS`: Qdrant connection settings. Defaults are `http://127.0.0.1:6333`, `product_vectors`, and `10`.
+- `TBMT_VECTOR_PRE_RERANK_LIMIT`: giới hạn cứng số candidate đưa vào rerank evidence/schema (mặc định: `10`; `0` để tắt).
 - Sau khi đổi `TBMT_VECTOR_EMBEDDING_PROVIDER` / `TBMT_VECTOR_EMBEDDING_MODEL`, có thể re-embed trực tiếp các row hiện có trong `product_vector_index` bằng `python -m src.main --reindex-product-vectors` thay vì crawl lại catalog.
+- Sync existing SQLite vectors into Qdrant with `python -m src.main --sync-qdrant-vectors`.
 - `TBMT_XNK_VECTOR_INDEX_ENABLED=true|false`: bật/tắt index XNK spec vào `product_vector_index`.
 - `TBMT_XNK_SPEC_HINTS_FILE`: đường dẫn file XNK spec JSON (mặc định: `./tmp/xnk_spec_hints.json`).
 - `TBMT_XNK_SPEC_ENRICHMENT_ENABLED=true|false`: bật/tắt append/fallback XNK vào `technical_spec_text` TBMT (mặc định: `false`).
@@ -97,7 +101,9 @@ Với PDF text có bảng kỹ thuật dạng Word/procurement, hệ thống ưu
 trong gói `poppler-utils`.
 
 Luồng upload UI/API mặc định dùng backend `hybrid` để ưu tiên đọc các file PDF khó
-(Docling -> pdftotext layout -> Surya -> pypdf -> OCR fallback).
+(pdftotext layout/Docling -> pypdf -> OCR fallback). Surya là backend tùy chọn và chỉ chạy khi chọn trực tiếp `pdf_backend=surya`.
+MinerU cũng là backend tùy chọn, chạy trực tiếp với `pdf_backend=mineru` sau khi cài `mineru[all]`;
+backend này không nằm trong `hybrid` mặc định vì có thể tải model và chạy rất nặng trên CPU.
 
 Nếu thiếu OCR, các PDF scan sẽ không trích xuất được text và API/UI upload sẽ trả lỗi chỉ rõ là `OCR is unavailable`.
 

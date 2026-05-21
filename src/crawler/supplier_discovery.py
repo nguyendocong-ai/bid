@@ -140,6 +140,26 @@ class SonyMonitorCategoryPdfStrategy(SupplierDiscoveryStrategy):
         )
 
 
+class DahuaProductSitemapDatasheetStrategy(SupplierDiscoveryStrategy):
+    name = "dahua_product_sitemap_datasheets"
+
+    def discover(
+        self,
+        *,
+        crawler: "SupplierDatasheetCrawler",
+        request: SupplierDiscoveryRequest,
+    ) -> SupplierDiscoveryResult:
+        # Dahua exposes product detail pages in its public sitemap; those pages include direct
+        # materialfile PDF datasheet links in the HTML, so this path avoids Playwright/search APIs.
+        return crawler._discover_dahua_product_sitemap_datasheets(
+            product_type=request.product_type,
+            query=request.query,
+            excluded_urls=request.excluded_urls,
+            max_results=request.max_results,
+            allowed_document_domains=request.allowed_document_domains,
+        )
+
+
 def build_supplier_discovery_strategy_registry() -> dict[tuple[str, str] | str, tuple[SupplierDiscoveryStrategy, ...]]:
     # Registry ánh xạ theo supplier/product_type để chọn đúng chiến lược.
     return {
@@ -150,5 +170,21 @@ def build_supplier_discovery_strategy_registry() -> dict[tuple[str, str] | str, 
         ),
         ("Monitor", "Sony"): (
             SonyMonitorCategoryPdfStrategy(),
+        ),
+        ("Camera", "Dahua"): (
+            DahuaProductSitemapDatasheetStrategy(),
+            DirectPdfSeedStrategy(),
+        ),
+        ("Network switch", "Dahua"): (
+            DahuaProductSitemapDatasheetStrategy(),
+            DirectPdfSeedStrategy(),
+        ),
+        ("Monitor", "Dahua"): (
+            DahuaProductSitemapDatasheetStrategy(),
+            DirectPdfSeedStrategy(),
+        ),
+        ("Storage device", "Dahua"): (
+            DahuaProductSitemapDatasheetStrategy(),
+            DirectPdfSeedStrategy(),
         ),
     }

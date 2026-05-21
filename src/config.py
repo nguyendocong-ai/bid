@@ -83,6 +83,14 @@ def _as_optional_positive_int(value: str | None, default: int | None) -> int | N
     return parsed if parsed > 0 else None
 
 
+def _as_optional_path(value: str | None, default: str | None) -> Path | None:
+    raw = default if value is None else value
+    cleaned = str(raw or "").strip()
+    if not cleaned or cleaned.lower() in {"0", "false", "no", "none", "off"}:
+        return None
+    return Path(cleaned)
+
+
 @dataclass(frozen=True)
 class Settings:
     # ��y l� object c?u h�nh trung t�m c?a project.
@@ -107,6 +115,9 @@ class Settings:
     max_tbmt_page_delay_ms: int
     log_level: str
     log_format: str
+    log_file: Path | None
+    log_file_max_bytes: int
+    log_file_backup_count: int
     web_search_enabled: bool
     web_search_supplier_discovery_enabled: bool
     web_search_datasheet_enabled: bool
@@ -132,6 +143,10 @@ class Settings:
     vector_strict_product_type_matching: bool
     vector_retrieval_top_k: int
     vector_retrieval_min_score: float
+    vector_search_backend: str
+    qdrant_url: str
+    qdrant_collection: str
+    qdrant_timeout_seconds: float
     vector_url_quality_min_score: float
     vector_url_quality_weight: float
     vector_index_enabled: bool
@@ -148,12 +163,15 @@ class Settings:
     vector_rerank_max_tokens: int | None
     vector_rerank_num_ctx: int | None
     vector_rerank_top_n: int
+    vector_pre_rerank_limit: int
     vector_rerank_weight: float
     vector_schema_score_weight: float
     vector_relevance_score_weight: float
     vector_quality_score_weight: float
     vector_similarity_score_weight: float
     vector_rerank_max_content_chars: int
+    upload_requirement_block_max_workers: int
+    upload_requirement_final_spec_max_workers: int
     xnk_vector_index_enabled: bool
     xnk_retrieval_enabled: bool
     xnk_spec_enrichment_enabled: bool
@@ -221,6 +239,14 @@ class Settings:
     datasheet_pdf_export_dir: Path
     datasheet_pdf_export_store_file: bool
     datasheet_pdf_export_max_bytes: int
+    mineru_datasheet_template_export_enabled: bool
+    mineru_datasheet_output_roots: tuple[str, ...]
+    mineru_datasheet_auto_extract_enabled: bool
+    mineru_datasheet_auto_extract_output_dir: Path
+    mineru_command: tuple[str, ...]
+    mineru_backend: str
+    mineru_timeout_seconds: float
+    dahua_datasheet_template_export_enabled: bool
     datasheet_auto_draft_min_confidence: float
 
     @classmethod
@@ -267,6 +293,9 @@ class Settings:
             max_tbmt_page_delay_ms=_as_int(os.getenv("TBMT_MAX_PAGE_DELAY_MS"), 2500),
             log_level=os.getenv("TBMT_LOG_LEVEL", "INFO").upper(),
             log_format=os.getenv("TBMT_LOG_FORMAT", "auto").lower(),
+            log_file=_as_optional_path(os.getenv("TBMT_LOG_FILE"), "./tmp/logs/tbmt-server.log"),
+            log_file_max_bytes=_as_int(os.getenv("TBMT_LOG_FILE_MAX_BYTES"), 10 * 1024 * 1024),
+            log_file_backup_count=_as_int(os.getenv("TBMT_LOG_FILE_BACKUP_COUNT"), 5),
 
             # Web search / supplier search
             web_search_enabled=web_search_enabled,
@@ -335,6 +364,12 @@ class Settings:
             ),
             vector_retrieval_top_k=_as_int(os.getenv("TBMT_VECTOR_RETRIEVAL_TOP_K"), 5),
             vector_retrieval_min_score=_as_float(os.getenv("TBMT_VECTOR_RETRIEVAL_MIN_SCORE"), 0.12),
+            vector_search_backend=(os.getenv("TBMT_VECTOR_SEARCH_BACKEND") or "sqlite").strip().lower() or "sqlite",
+            qdrant_url=(os.getenv("TBMT_QDRANT_URL") or "http://127.0.0.1:6333").strip()
+            or "http://127.0.0.1:6333",
+            qdrant_collection=(os.getenv("TBMT_QDRANT_COLLECTION") or "product_vectors").strip()
+            or "product_vectors",
+            qdrant_timeout_seconds=_as_float(os.getenv("TBMT_QDRANT_TIMEOUT_SECONDS"), 10.0),
             vector_url_quality_min_score=_as_float(os.getenv("TBMT_VECTOR_URL_QUALITY_MIN_SCORE"), 0.35),
             vector_url_quality_weight=_as_float(os.getenv("TBMT_VECTOR_URL_QUALITY_WEIGHT"), 0.35),
             vector_index_enabled=_as_bool(os.getenv("TBMT_VECTOR_INDEX_ENABLED"), True),
@@ -379,6 +414,7 @@ class Settings:
                 _as_optional_positive_int(os.getenv("TBMT_OLLAMA_NUM_CTX"), 4096),
             ),
             vector_rerank_top_n=max(1, _as_int(os.getenv("TBMT_VECTOR_RERANK_TOP_N"), 6)),
+            vector_pre_rerank_limit=max(0, _as_int(os.getenv("TBMT_VECTOR_PRE_RERANK_LIMIT"), 10)),
             vector_rerank_weight=_as_float(os.getenv("TBMT_VECTOR_RERANK_WEIGHT"), 20.0),
             vector_schema_score_weight=_as_float(os.getenv("TBMT_VECTOR_SCHEMA_SCORE_WEIGHT"), 1.0),
             vector_relevance_score_weight=_as_float(os.getenv("TBMT_VECTOR_RELEVANCE_SCORE_WEIGHT"), 1.0),
@@ -387,6 +423,14 @@ class Settings:
             vector_rerank_max_content_chars=max(
                 500,
                 _as_int(os.getenv("TBMT_VECTOR_RERANK_MAX_CONTENT_CHARS"), 4000),
+            ),
+            upload_requirement_block_max_workers=max(
+                1,
+                _as_int(os.getenv("TBMT_UPLOAD_REQUIREMENT_BLOCK_MAX_WORKERS"), 4),
+            ),
+            upload_requirement_final_spec_max_workers=max(
+                1,
+                _as_int(os.getenv("TBMT_UPLOAD_REQUIREMENT_FINAL_SPEC_MAX_WORKERS"), 4),
             ),
 
             # XNK enrichment / XNK vector hint
@@ -527,6 +571,28 @@ class Settings:
             datasheet_pdf_export_dir=Path(os.getenv("TBMT_DATASHEET_PDF_EXPORT_DIR", "./tmp/datasheet_pdf_exports")),
             datasheet_pdf_export_store_file=_as_bool(os.getenv("TBMT_DATASHEET_PDF_EXPORT_STORE_FILE"), True),
             datasheet_pdf_export_max_bytes=_as_int(os.getenv("TBMT_DATASHEET_PDF_EXPORT_MAX_BYTES"), 26214400),
+            mineru_datasheet_template_export_enabled=_as_bool(
+                os.getenv("TBMT_MINERU_DATASHEET_TEMPLATE_EXPORT_ENABLED"),
+                True,
+            ),
+            mineru_datasheet_output_roots=_as_csv_tuple(
+                os.getenv("TBMT_MINERU_DATASHEET_OUTPUT_ROOTS"),
+                ("./tmp/mineru_output_direct", "./tmp/mineru_output_g", "./tmp/mineru_output"),
+            ),
+            mineru_datasheet_auto_extract_enabled=_as_bool(
+                os.getenv("TBMT_MINERU_DATASHEET_AUTO_EXTRACT_ENABLED"),
+                False,
+            ),
+            mineru_datasheet_auto_extract_output_dir=Path(
+                os.getenv("TBMT_MINERU_DATASHEET_AUTO_EXTRACT_OUTPUT_DIR", "./tmp/mineru_output")
+            ),
+            mineru_command=tuple(shlex.split(os.getenv("TBMT_MINERU_COMMAND") or "mineru")) or ("mineru",),
+            mineru_backend=(os.getenv("TBMT_MINERU_BACKEND") or "pipeline").strip() or "pipeline",
+            mineru_timeout_seconds=_as_float(os.getenv("TBMT_MINERU_TIMEOUT_SECONDS"), 300.0),
+            dahua_datasheet_template_export_enabled=_as_bool(
+                os.getenv("TBMT_DAHUA_DATASHEET_TEMPLATE_EXPORT_ENABLED"),
+                True,
+            ),
             datasheet_auto_draft_min_confidence=_as_float(os.getenv("TBMT_DATASHEET_AUTO_DRAFT_MIN_CONFIDENCE"), 0.90),
         )
 

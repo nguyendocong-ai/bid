@@ -84,6 +84,34 @@ def test_build_datasheet_relevance_corpus_combines_sparse_layers_in_priority_ord
     assert "summary: Preview only" in corpus
 
 
+def test_build_candidate_datasheet_spec_text_bounds_large_raw_evidence(monkeypatch) -> None:
+    captured_lengths: list[int] = []
+
+    def fake_extract_relevant(technical_spec_text: str, datasheet_content: str, *, max_chunks: int = 8) -> str:
+        captured_lengths.append(len(datasheet_content))
+        return ""
+
+    monkeypatch.setattr(datasheet_evidence, "extract_relevant_datasheet_specs", fake_extract_relevant)
+    raw_text = "\n".join(
+        [f"Marketing catalogue page {index} generic product information" for index in range(2500)]
+        + ["Maximum resolution: 2688 x 1520 pixels", "Built-in IR LED, max. IR distance: 50 m"]
+    )
+
+    build_candidate_datasheet_spec_text(
+        technical_spec_text="""
+        Camera
+        - Resolution: 2688 x 1520
+        - IR range: 50 m
+        """,
+        datasheet_raw_text=raw_text,
+        structured_specs=[{"label": "Maximum resolution", "value": "2688 x 1520 pixels"}],
+    )
+
+    assert captured_lengths
+    assert max(captured_lengths) < len(raw_text)
+    assert max(captured_lengths) <= 12000
+
+
 def test_build_preferred_datasheet_spec_text_does_not_append_graphic_card_for_camera_power_lines() -> None:
     datasheet_spec_text = build_preferred_datasheet_spec_text(
         technical_spec_text="""

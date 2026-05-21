@@ -11,6 +11,7 @@ from src.db.repository import (
     DatasheetNormalizedSpecInsertData,
     DatasheetStructuredSpecInsertData,
     DatasheetTextCacheInsertData,
+    ProductVectorMatch,
     ProductVectorInsertData,
     TbmtHardwareRepository,
 )
@@ -123,6 +124,297 @@ def test_retrieval_service_searches_and_loads_datasheet_maps() -> None:
     assert datasheet_url in (device_match.datasheet_url or "")
 
 
+def test_retrieval_service_merges_preferred_dahua_supplier_pool() -> None:
+    class _Repository:
+        def __init__(self) -> None:
+            self.suppliers: list[str | None] = []
+
+        def search_product_vector_matches(
+            self,
+            *,
+            query_embedding,
+            product_type=None,
+            supplier=None,
+            min_score=0.0,
+            top_k=5,
+            exclude_icecat=False,
+        ):
+            self.suppliers.append(supplier)
+            if supplier == "Dahua":
+                return [
+                    ProductVectorMatch(
+                        vector_key="vec-dahua-html",
+                        product_type="Camera",
+                        supplier="Dahua Technology",
+                        product_name="Dahua Product Page",
+                        datasheet_url="https://example.com/dahua-camera.html",
+                        score=0.99,
+                    ),
+                    ProductVectorMatch(
+                        vector_key="vec-dahua",
+                        product_type="Camera",
+                        supplier="Dahua Technology",
+                        product_name="Dahua DH-IPC-HFW1230S-S5 Camera",
+                        datasheet_url="https://example.com/dahua-camera.pdf",
+                        score=0.45,
+                    )
+                ]
+            return [
+                ProductVectorMatch(
+                    vector_key="vec-acme",
+                    product_type="Camera",
+                    supplier="ACME",
+                    product_name="ACME Camera 4MP",
+                    datasheet_url="https://example.com/acme-camera.pdf",
+                    score=0.99,
+                )
+            ]
+
+        def get_datasheet_content_map(self, urls, max_chars=6000):
+            return {url: "IP camera 4MP PoE" for url in urls}
+
+        def get_datasheet_raw_text_map(self, urls, max_chars=12000):
+            return {}
+
+        def get_datasheet_structured_spec_map(self, urls):
+            return {}
+
+        def get_datasheet_normalized_spec_map(self, urls):
+            return {}
+
+    class _Indexer:
+        @staticmethod
+        def embed_text(text: str) -> list[float]:
+            return [1.0, 0.0]
+
+    repository = _Repository()
+    service = DatasheetRetrievalService(
+        settings=SimpleNamespace(
+            vector_retrieval_top_k=5,
+            vector_retrieval_min_score=0.0,
+            vector_url_quality_min_score=0.35,
+            vector_url_quality_weight=0.35,
+            vector_strict_product_type_matching=True,
+            xnk_retrieval_enabled=True,
+        ),
+        repository=repository,
+        vector_indexer=_Indexer(),
+    )
+
+    result = service.search_datasheets_by_technical_spec(
+        technical_spec="Camera IP 4MP PoE",
+        product_type="Camera",
+        supplier=None,
+        min_score=0.0,
+        top_k=1,
+    )
+
+    assert "Dahua" in repository.suppliers
+    assert [item.supplier for item in result.matches] == ["Dahua Technology"]
+    assert [item.datasheet_url for item in result.matches] == ["https://example.com/dahua-camera.pdf"]
+
+
+def test_retrieval_service_logs_detailed_retrieval_stages() -> None:
+    class _Repository:
+        def search_product_vector_matches(
+            self,
+            *,
+            query_embedding,
+            product_type=None,
+            supplier=None,
+            min_score=0.0,
+            top_k=5,
+            exclude_icecat=False,
+        ):
+            if supplier == "Dahua":
+                return []
+            return [
+                ProductVectorMatch(
+                    vector_key="vec-camera",
+                    product_type="Camera",
+                    supplier="ACME",
+                    product_name="ACME Network Camera 4MP",
+                    datasheet_url="https://example.com/acme-camera.pdf",
+                    score=0.98,
+                )
+            ]
+
+        def get_datasheet_content_map(self, urls, max_chars=6000):
+            return {url: "Camera IP 4MP PoE datasheet" for url in urls}
+
+        def get_datasheet_raw_text_map(self, urls, max_chars=12000):
+            return {}
+
+        def get_datasheet_structured_spec_map(self, urls):
+            return {}
+
+        def get_datasheet_normalized_spec_map(self, urls):
+            return {}
+
+    class _Indexer:
+        @staticmethod
+        def embed_text(text: str) -> list[float]:
+            return [1.0, 0.0]
+
+    class _Logger:
+        def __init__(self) -> None:
+            self.events: list[dict[str, object]] = []
+
+        def info(self, message: str, *, extra: dict[str, object]) -> None:
+            self.events.append(dict(extra))
+
+    logger = _Logger()
+    service = DatasheetRetrievalService(
+        settings=SimpleNamespace(
+            vector_retrieval_top_k=5,
+            vector_retrieval_min_score=0.0,
+            vector_url_quality_min_score=0.35,
+            vector_url_quality_weight=0.35,
+            vector_strict_product_type_matching=True,
+            xnk_retrieval_enabled=True,
+        ),
+        repository=_Repository(),
+        vector_indexer=_Indexer(),
+        logger=logger,
+    )
+
+    result = service.search_datasheets_by_technical_spec(
+        technical_spec="Camera IP 4MP PoE",
+        product_type="Camera",
+        supplier=None,
+        min_score=0.0,
+        top_k=1,
+        request_id="req-detail",
+        block_index=2,
+    )
+
+    assert result.matches
+    detail_events = [
+        event
+        for event in logger.events
+        if event.get("event") == "datasheet_retrieval_candidate_collect_detail"
+    ]
+    stages = {event.get("stage") for event in detail_events}
+    assert {
+        "compatible_start",
+        "scoped_vector_search",
+        "scoped_filter_incompatible",
+        "scoped_dedupe",
+        "pre_rerank_select",
+        "preferred_dahua_vector_search",
+    } <= stages
+    assert all(event.get("request_id") == "req-detail" for event in detail_events)
+    rerank_events = [
+        event
+        for event in logger.events
+        if event.get("event") == "datasheet_retrieval_rerank_timed"
+    ]
+    assert rerank_events
+    assert rerank_events[-1]["input_count"] >= 1
+    assert rerank_events[-1]["output_count"] >= 1
+    detail_timing_events = [
+        event
+        for event in logger.events
+        if event.get("event") == "datasheet_retrieval_rerank_detail_timed"
+    ]
+    assert detail_timing_events
+    assert "load_maps_elapsed_seconds" in detail_timing_events[-1]
+    assert "relevance_elapsed_seconds" in detail_timing_events[-1]
+
+
+def test_retrieval_service_applies_pre_rerank_limit() -> None:
+    class _Repository:
+        def search_product_vector_matches(
+            self,
+            *,
+            query_embedding,
+            product_type=None,
+            supplier=None,
+            min_score=0.0,
+            top_k=5,
+            exclude_icecat=False,
+        ):
+            return [
+                ProductVectorMatch(
+                    vector_key=f"vec-{index}",
+                    product_type="Monitor",
+                    supplier="ACME",
+                    product_name=f"ACME Monitor {index}",
+                    datasheet_url=f"https://example.com/monitor-{index}.pdf",
+                    score=1.0 - index * 0.01,
+                )
+                for index in range(15)
+            ]
+
+        def get_datasheet_content_map(self, urls, max_chars=6000):
+            return {url: "Monitor 4K HDMI datasheet" for url in urls}
+
+        def get_datasheet_raw_text_map(self, urls, max_chars=12000):
+            return {}
+
+        def get_datasheet_structured_spec_map(self, urls):
+            return {}
+
+        def get_datasheet_normalized_spec_map(self, urls):
+            return {}
+
+    class _Indexer:
+        @staticmethod
+        def embed_text(text: str) -> list[float]:
+            return [1.0, 0.0]
+
+    class _Logger:
+        def __init__(self) -> None:
+            self.events: list[dict[str, object]] = []
+
+        def info(self, message: str, *, extra: dict[str, object]) -> None:
+            self.events.append(dict(extra))
+
+    logger = _Logger()
+    service = DatasheetRetrievalService(
+        settings=SimpleNamespace(
+            vector_retrieval_top_k=10,
+            vector_retrieval_min_score=0.0,
+            vector_url_quality_min_score=0.35,
+            vector_url_quality_weight=0.35,
+            vector_strict_product_type_matching=True,
+            vector_pre_rerank_limit=4,
+            xnk_retrieval_enabled=True,
+        ),
+        repository=_Repository(),
+        vector_indexer=_Indexer(),
+        logger=logger,
+    )
+
+    result = service.search_datasheets_by_technical_spec(
+        technical_spec="Monitor 4K HDMI",
+        product_type="Monitor",
+        supplier="ACME",
+        min_score=0.0,
+        top_k=10,
+        request_id="req-limit",
+        block_index=3,
+    )
+
+    assert len(result.matches) == 4
+    limit_events = [
+        event
+        for event in logger.events
+        if event.get("event") == "datasheet_retrieval_candidate_collect_detail"
+        and event.get("stage") == "pre_rerank_hard_limit"
+    ]
+    assert limit_events
+    assert limit_events[-1]["input_count"] == 10
+    assert limit_events[-1]["output_count"] == 4
+    rerank_events = [
+        event
+        for event in logger.events
+        if event.get("event") == "datasheet_retrieval_rerank_timed"
+    ]
+    assert rerank_events[-1]["pre_limit_count"] == 10
+    assert rerank_events[-1]["input_count"] == 4
+
+
 def test_select_pre_rerank_candidates_keeps_wider_pool_for_video_recorders() -> None:
     matches = [
         SimpleNamespace(
@@ -191,6 +483,69 @@ def test_select_pre_rerank_candidates_keeps_negative_compatibility_candidates_as
         "https://example.com/server-c.pdf",
         "https://example.com/server-b.pdf",
         "https://example.com/server-a.pdf",
+    ]
+
+
+def test_select_pre_rerank_candidates_prioritizes_dahua_matches() -> None:
+    matches = [
+        SimpleNamespace(
+            product_name="ACME Camera 4MP",
+            supplier="ACME",
+            datasheet_url="https://example.com/acme-camera.pdf",
+            score=0.99,
+        ),
+        SimpleNamespace(
+            product_name="Dahua DH-IPC-HFW1230S-S5 Camera",
+            supplier="Dahua Technology",
+            datasheet_url="https://example.com/dahua-camera.pdf",
+            score=0.55,
+        ),
+    ]
+
+    selected = select_pre_rerank_candidates(
+        matches=matches,
+        technical_spec_text="Camera IP 4MP PoE",
+        product_type="Camera",
+        limit=5,
+        normalize_match_text_fn=lambda value: str(value or "").strip().lower(),
+        within_type_score_fn=lambda **kwargs: 0,
+        camera_subtype_score_fn=lambda **kwargs: 0,
+        url_quality_fn=lambda **kwargs: 0.0,
+    )
+
+    assert [item.supplier for item in selected] == ["Dahua Technology", "ACME"]
+
+
+def test_select_pre_rerank_candidates_does_not_prioritize_non_pdf_dahua_sources() -> None:
+    matches = [
+        SimpleNamespace(
+            product_name="ACME Camera 4MP",
+            supplier="ACME",
+            datasheet_url="https://example.com/acme-camera.pdf",
+            score=0.99,
+        ),
+        SimpleNamespace(
+            product_name="Dahua DH-IPC-HFW1230S-S5 Camera",
+            supplier="Dahua Technology",
+            datasheet_url="https://example.com/dahua-camera.html",
+            score=0.55,
+        ),
+    ]
+
+    selected = select_pre_rerank_candidates(
+        matches=matches,
+        technical_spec_text="Camera IP 4MP PoE",
+        product_type="Camera",
+        limit=5,
+        normalize_match_text_fn=lambda value: str(value or "").strip().lower(),
+        within_type_score_fn=lambda **kwargs: 0,
+        camera_subtype_score_fn=lambda **kwargs: 0,
+        url_quality_fn=lambda **kwargs: 0.0,
+    )
+
+    assert [item.datasheet_url for item in selected] == [
+        "https://example.com/acme-camera.pdf",
+        "https://example.com/dahua-camera.html",
     ]
 
 
@@ -285,6 +640,109 @@ def test_rerank_matches_by_datasheet_relevance_applies_schema_penalty_without_re
     assert [item.datasheet_url for item in reranked] == [
         "https://example.com/match.pdf",
         "https://example.com/mismatch.pdf",
+    ]
+
+
+def test_rerank_matches_by_datasheet_relevance_prioritizes_dahua_matches() -> None:
+    matches = [
+        SimpleNamespace(
+            product_name="ACME Camera 4MP",
+            supplier="ACME",
+            product_type="Camera",
+            datasheet_url="https://example.com/acme-camera.pdf",
+            score=0.99,
+        ),
+        SimpleNamespace(
+            product_name="Dahua DH-IPC-HFW1230S-S5 Camera",
+            supplier="Dahua Technology",
+            product_type="Camera",
+            datasheet_url="https://example.com/dahua-camera.pdf",
+            score=0.55,
+        ),
+    ]
+
+    class _Repository:
+        def get_datasheet_content_map(self, urls, max_chars=6000):
+            return {url: "IP camera 4MP PoE" for url in urls}
+
+        def get_datasheet_raw_text_map(self, urls, max_chars=12000):
+            return {}
+
+        def get_datasheet_structured_spec_map(self, urls):
+            return {}
+
+        def get_datasheet_normalized_spec_map(self, urls):
+            return {}
+
+    reranked = rerank_matches_by_datasheet_relevance(
+        repository=_Repository(),
+        technical_spec_text="Camera IP 4MP PoE",
+        product_type="Camera",
+        matches=matches,
+        normalized_specs=[],
+        normalize_datasheet_url_fn=lambda url: str(url or "").strip().lower(),
+        build_relevance_corpus_fn=lambda **kwargs: str(kwargs.get("datasheet_content") or ""),
+        within_type_score_fn=lambda **kwargs: 0,
+        camera_subtype_score_fn=lambda **kwargs: 0,
+        schema_alignment_fn=lambda **kwargs: (0, 0, 0, False),
+        relevance_score_fn=lambda **kwargs: 0,
+        url_quality_fn=lambda **kwargs: 0.0,
+        vector_score_weight=3.0,
+    )
+
+    assert [item.supplier for item in reranked] == ["Dahua Technology", "ACME"]
+
+
+def test_rerank_matches_by_datasheet_relevance_does_not_prioritize_non_pdf_dahua_sources() -> None:
+    matches = [
+        SimpleNamespace(
+            product_name="ACME Camera 4MP",
+            supplier="ACME",
+            product_type="Camera",
+            datasheet_url="https://example.com/acme-camera.pdf",
+            score=0.99,
+        ),
+        SimpleNamespace(
+            product_name="Dahua DH-IPC-HFW1230S-S5 Camera",
+            supplier="Dahua Technology",
+            product_type="Camera",
+            datasheet_url="https://example.com/dahua-camera.html",
+            score=0.55,
+        ),
+    ]
+
+    class _Repository:
+        def get_datasheet_content_map(self, urls, max_chars=6000):
+            return {url: "IP camera 4MP PoE" for url in urls}
+
+        def get_datasheet_raw_text_map(self, urls, max_chars=12000):
+            return {}
+
+        def get_datasheet_structured_spec_map(self, urls):
+            return {}
+
+        def get_datasheet_normalized_spec_map(self, urls):
+            return {}
+
+    reranked = rerank_matches_by_datasheet_relevance(
+        repository=_Repository(),
+        technical_spec_text="Camera IP 4MP PoE",
+        product_type="Camera",
+        matches=matches,
+        normalized_specs=[],
+        normalize_datasheet_url_fn=lambda url: str(url or "").strip().lower(),
+        build_relevance_corpus_fn=lambda **kwargs: str(kwargs.get("datasheet_content") or ""),
+        within_type_score_fn=lambda **kwargs: 0,
+        camera_subtype_score_fn=lambda **kwargs: 0,
+        schema_alignment_fn=lambda **kwargs: (0, 0, 0, False),
+        relevance_score_fn=lambda **kwargs: 0,
+        url_quality_fn=lambda **kwargs: 0.0,
+        vector_score_weight=3.0,
+    )
+
+    assert [item.datasheet_url for item in reranked] == [
+        "https://example.com/acme-camera.pdf",
+        "https://example.com/dahua-camera.html",
     ]
 
 

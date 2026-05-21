@@ -54,7 +54,9 @@ def _install_fake_pytesseract(monkeypatch, image_to_string):
 
 def test_ocr_uses_virtualenv_tesseract_and_tessdata(monkeypatch, tmp_path) -> None:
     fake_venv = tmp_path / "venv"
-    fake_tesseract = fake_venv / "bin" / "tesseract"
+    executable_name = "tesseract.exe" if os.name == "nt" else "tesseract"
+    executable_dir = "Scripts" if os.name == "nt" else "bin"
+    fake_tesseract = fake_venv / executable_dir / executable_name
     fake_tesseract.parent.mkdir(parents=True)
     fake_tesseract.touch()
     fake_tessdata = fake_venv / "share" / "tessdata"

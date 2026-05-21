@@ -1447,6 +1447,156 @@ def reindex_product_vectors(
     return result
 
 
+def sync_qdrant_product_vectors(logger=None, *, batch_size: int = 256) -> dict:
+    started_at = time.perf_counter()
+    from sqlalchemy import func, select
+
+    from src.config import Settings
+    from src.db.models import ProductVectorIndex
+    from src.db.session import build_engine, build_session_factory, init_db
+    from src.services.product_vector_qdrant import product_vector_payload, product_vector_point_id
+    from src.services.product_vector_search import ProductVectorSearchService
+
+    try:
+        from qdrant_client import QdrantClient, models
+    except ModuleNotFoundError as exc:
+        raise RuntimeError("Missing dependency `qdrant-client`; install project dependencies first.") from exc
+
+    settings = Settings.from_env()
+    sync_logger = logger
+    engine = build_engine(settings.database_url)
+    init_db(engine)
+    session_factory = build_session_factory(engine)
+    client = QdrantClient(url=settings.qdrant_url, timeout=settings.qdrant_timeout_seconds)
+    resolved_batch_size = max(1, int(batch_size))
+
+    total_rows = 0
+    selected_rows = 0
+    upserted_rows = 0
+    skipped_empty_embedding = 0
+    skipped_bad_embedding = 0
+    failed_rows = 0
+    failed_vector_keys: list[str] = []
+    dimension = 0
+
+    def _ensure_collection(vector_size: int) -> bool:
+        try:
+            exists = bool(client.collection_exists(settings.qdrant_collection))
+        except AttributeError:
+            try:
+                client.get_collection(settings.qdrant_collection)
+                exists = True
+            except Exception:
+                exists = False
+        if exists:
+            return False
+        client.create_collection(
+            collection_name=settings.qdrant_collection,
+            vectors_config=models.VectorParams(size=vector_size, distance=models.Distance.COSINE),
+        )
+        return True
+
+    def _flush(points: list) -> None:
+        if not points:
+            return
+        client.upsert(collection_name=settings.qdrant_collection, points=points)
+        points.clear()
+
+    collection_created = False
+    pending_points: list = []
+    with session_factory() as session:
+        total_rows = int(session.execute(select(func.count()).select_from(ProductVectorIndex)).scalar_one() or 0)
+        rows = session.execute(select(ProductVectorIndex).order_by(ProductVectorIndex.id.asc())).scalars().all()
+        selected_rows = len(rows)
+        if sync_logger is not None:
+            sync_logger.info(
+                "qdrant_product_vector_sync_started",
+                extra={
+                    "event": "qdrant_product_vector_sync_started",
+                    "total_rows": total_rows,
+                    "selected_rows": selected_rows,
+                    "qdrant_url": settings.qdrant_url,
+                    "qdrant_collection": settings.qdrant_collection,
+                },
+            )
+
+        for index, row in enumerate(rows, start=1):
+            embedding = ProductVectorSearchService._parse_embedding(str(getattr(row, "embedding", "") or ""))
+            if not embedding:
+                skipped_empty_embedding += 1
+                continue
+            if dimension <= 0:
+                dimension = len(embedding)
+                collection_created = _ensure_collection(dimension)
+            if len(embedding) != dimension:
+                skipped_bad_embedding += 1
+                if len(failed_vector_keys) < 5:
+                    failed_vector_keys.append(str(getattr(row, "vector_key", "") or ""))
+                continue
+            vector_key = str(getattr(row, "vector_key", "") or "")
+            if not vector_key:
+                skipped_bad_embedding += 1
+                continue
+            try:
+                pending_points.append(
+                    models.PointStruct(
+                        id=product_vector_point_id(vector_key),
+                        vector=embedding,
+                        payload=product_vector_payload(row),
+                    )
+                )
+                upserted_rows += 1
+                if len(pending_points) >= resolved_batch_size:
+                    _flush(pending_points)
+            except Exception as exc:
+                failed_rows += 1
+                if len(failed_vector_keys) < 5:
+                    failed_vector_keys.append(vector_key)
+                if sync_logger is not None:
+                    sync_logger.warning(
+                        "qdrant_product_vector_sync_row_failed",
+                        extra={
+                            "event": "qdrant_product_vector_sync_row_failed",
+                            "vector_key": vector_key,
+                            "error": str(exc),
+                        },
+                    )
+
+            if index % 1000 == 0 and sync_logger is not None:
+                sync_logger.info(
+                    "qdrant_product_vector_sync_progress",
+                    extra={
+                        "event": "qdrant_product_vector_sync_progress",
+                        "processed_rows": index,
+                        "selected_rows": selected_rows,
+                        "upserted_rows": upserted_rows,
+                        "skipped_empty_embedding": skipped_empty_embedding,
+                        "skipped_bad_embedding": skipped_bad_embedding,
+                        "failed_rows": failed_rows,
+                    },
+                )
+        _flush(pending_points)
+
+    elapsed_seconds = round(time.perf_counter() - started_at, 2)
+    result = {
+        "total_rows": total_rows,
+        "selected_rows": selected_rows,
+        "upserted_rows": upserted_rows,
+        "skipped_empty_embedding": skipped_empty_embedding,
+        "skipped_bad_embedding": skipped_bad_embedding,
+        "failed_rows": failed_rows,
+        "failed_vector_keys": failed_vector_keys,
+        "qdrant_url": settings.qdrant_url,
+        "qdrant_collection": settings.qdrant_collection,
+        "collection_created": collection_created,
+        "embedding_dimension": dimension,
+        "elapsed_seconds": elapsed_seconds,
+    }
+    if sync_logger is not None:
+        sync_logger.info("qdrant_product_vector_sync_completed", extra={"event": "qdrant_product_vector_sync_completed", **result})
+    return result
+
+
 def backfill_datasheet_metadata(
     logger=None,
     *,

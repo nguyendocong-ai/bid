@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 import time
 from dataclasses import dataclass
@@ -359,8 +360,10 @@ class TbmtRecord:
 
 
 class TbmtHardwareRepository:
-    def __init__(self, session: Session) -> None:
+    def __init__(self, session: Session, *, settings: Any | None = None, logger: Any | None = None) -> None:
         self._session = session
+        self._settings = settings
+        self._logger = logger
 
     @staticmethod
     def _is_sqlite_locked_error(exc: OperationalError) -> bool:
@@ -1692,6 +1695,7 @@ class TbmtHardwareRepository:
             metadata_stmt = (
                 select(
                     DatasheetMetadata.normalized_url,
+                    DatasheetMetadata.product_type,
                     DatasheetMetadata.product_name,
                     DatasheetMetadata.supplier,
                     DatasheetMetadata.product_subtype,
@@ -1703,6 +1707,7 @@ class TbmtHardwareRepository:
             metadata_rows = self._execute_all_with_retry(metadata_stmt)
             for (
                 normalized_url,
+                product_type,
                 product_name,
                 supplier,
                 product_subtype,
@@ -1713,6 +1718,7 @@ class TbmtHardwareRepository:
                 if normalized not in normalized_targets:
                     continue
                 output[normalized] = {
+                    "product_type": str(product_type or "").strip(),
                     "product_name": str(product_name or "").strip(),
                     "supplier": str(supplier or "").strip(),
                     "product_subtype": str(product_subtype or "").strip() or None,
@@ -2321,7 +2327,46 @@ class TbmtHardwareRepository:
     ) -> list[ProductVectorMatch]:
         from src.services.product_vector_search import ProductVectorSearchService
 
-        return ProductVectorSearchService(repository=self).search_product_vector_matches(
+        sqlite_service = ProductVectorSearchService(repository=self)
+        if self._vector_search_backend_name() != "qdrant":
+            return sqlite_service.search_product_vector_matches(
+                query_embedding=query_embedding,
+                product_type=product_type,
+                supplier=supplier,
+                min_score=min_score,
+                top_k=top_k,
+                exclude_icecat=exclude_icecat,
+            )
+
+        try:
+            from src.services.product_vector_qdrant import QdrantProductVectorSearchBackend
+
+            return QdrantProductVectorSearchBackend(
+                url=self._qdrant_url(),
+                collection=self._qdrant_collection(),
+                timeout_seconds=self._qdrant_timeout_seconds(),
+            ).search_product_vector_matches(
+                query_embedding=query_embedding,
+                product_type=product_type,
+                supplier=supplier,
+                min_score=min_score,
+                top_k=top_k,
+                exclude_icecat=exclude_icecat,
+            )
+        except Exception as exc:
+            logger = self._logger
+            if logger is not None:
+                logger.warning(
+                    "product_vector_qdrant_search_failed_fallback_sqlite",
+                    extra={
+                        "event": "product_vector_qdrant_search_failed_fallback_sqlite",
+                        "error": str(exc),
+                        "qdrant_url": self._qdrant_url(),
+                        "qdrant_collection": self._qdrant_collection(),
+                    },
+                )
+
+        return sqlite_service.search_product_vector_matches(
             query_embedding=query_embedding,
             product_type=product_type,
             supplier=supplier,
@@ -2329,6 +2374,33 @@ class TbmtHardwareRepository:
             top_k=top_k,
             exclude_icecat=exclude_icecat,
         )
+
+    def _vector_search_backend_name(self) -> str:
+        value = getattr(self._settings, "vector_search_backend", None)
+        if value is None:
+            value = os.getenv("TBMT_VECTOR_SEARCH_BACKEND", "sqlite")
+        return str(value or "sqlite").strip().lower() or "sqlite"
+
+    def _qdrant_url(self) -> str:
+        value = getattr(self._settings, "qdrant_url", None)
+        if value is None:
+            value = os.getenv("TBMT_QDRANT_URL", "http://127.0.0.1:6333")
+        return str(value or "http://127.0.0.1:6333").strip() or "http://127.0.0.1:6333"
+
+    def _qdrant_collection(self) -> str:
+        value = getattr(self._settings, "qdrant_collection", None)
+        if value is None:
+            value = os.getenv("TBMT_QDRANT_COLLECTION", "product_vectors")
+        return str(value or "product_vectors").strip() or "product_vectors"
+
+    def _qdrant_timeout_seconds(self) -> float:
+        value = getattr(self._settings, "qdrant_timeout_seconds", None)
+        if value is None:
+            value = os.getenv("TBMT_QDRANT_TIMEOUT_SECONDS", "10")
+        try:
+            return float(value)
+        except (TypeError, ValueError):
+            return 10.0
 
     def search_product_vector_matches_by_keyword(
         self,

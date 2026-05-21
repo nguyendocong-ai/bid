@@ -17,6 +17,10 @@ dependencies = [
   "python-docx>=1.1.0",
   "openpyxl>=3.1.0",
   "requests>=2.31.0",
+  "truststore>=0.10.0",
+  "pdf2docx>=0.5.8",
+  "docx2pdf>=0.1.8",
+  "qdrant-client>=1.12.0",
 ]
 
 [project.optional-dependencies]
@@ -26,6 +30,7 @@ dev = [
 ]
 camelot = ["camelot-py[cv]"]
 docling = ["docling"]
+mineru = ["mineru[all]"]
 opendataloader = ["opendataloader-pdf"]
 ocr = ["pytesseract", "pdf2image"]
 pdfplumber = ["pdfplumber"]

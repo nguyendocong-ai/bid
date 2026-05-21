@@ -12,13 +12,24 @@ Requires-Dist: pypdf>=4.2.0
 Requires-Dist: python-docx>=1.1.0
 Requires-Dist: openpyxl>=3.1.0
 Requires-Dist: requests>=2.31.0
+Requires-Dist: truststore>=0.10.0
+Requires-Dist: pdf2docx>=0.5.8
+Requires-Dist: docx2pdf>=0.1.8
+Requires-Dist: qdrant-client>=1.12.0
 Provides-Extra: dev
 Requires-Dist: pytest>=8.0.0; extra == "dev"
 Requires-Dist: pdfplumber; extra == "dev"
+Provides-Extra: camelot
+Requires-Dist: camelot-py[cv]; extra == "camelot"
 Provides-Extra: docling
 Requires-Dist: docling; extra == "docling"
+Provides-Extra: mineru
+Requires-Dist: mineru[all]; extra == "mineru"
 Provides-Extra: opendataloader
 Requires-Dist: opendataloader-pdf; extra == "opendataloader"
+Provides-Extra: ocr
+Requires-Dist: pytesseract; extra == "ocr"
+Requires-Dist: pdf2image; extra == "ocr"
 Provides-Extra: pdfplumber
 Requires-Dist: pdfplumber; extra == "pdfplumber"
 Provides-Extra: surya
@@ -46,6 +57,7 @@ trích xuất thông số kỹ thuật phần cứng, và lưu kết quả hợp
 - Ghi log có cấu trúc và thống kê tổng kết mỗi lần chạy
 - Có cơ chế giảm bị phát hiện bot (ngẫu nhiên profile, pacing, block detection)
 - Web UI + REST API để xem và lọc dữ liệu TBMT đã lưu
+- Hybrid LLM requirement parser tùy chọn: giữ rule-based parser làm mặc định, chỉ fallback sang LLM khi parse fail hoặc confidence thấp
 
 ## Ghi log
 
@@ -56,6 +68,7 @@ trích xuất thông số kỹ thuật phần cứng, và lưu kết quả hợp
 
 ## Tương thích tải tệp
 
+- `TBMT_AUTO_DOCUMENT_EXTRACTION_ENABLED=false`: tắt luồng tự động vào chi tiết TBMT để tải và trích xuất file kỹ thuật trong pipeline crawl. Luồng upload file thủ công trên UI/API không bị ảnh hưởng.
 - `TBMT_DOWNLOAD_PROXY_BASE_URL` (tùy chọn): cho phép downloader tải tệp thông qua proxy host nội bộ, giữ nguyên path/query.
 - Nếu URL tải tệp có `fileId`, downloader sẽ thử thêm endpoint fallback:
   `/api/download/file/browser/public?fileId=...` trên cả proxy host và source host.
@@ -94,6 +107,11 @@ trích xuất thông số kỹ thuật phần cứng, và lưu kết quả hợp
 - `TBMT_VECTOR_STRICT_PRODUCT_TYPE_MATCHING=true|false`: khi `true`, retrieval chỉ lấy candidate cùng `product_type`; không fallback sang loại khác nếu scoped result rỗng.
 - `TBMT_VECTOR_RETRIEVAL_TOP_K`: số kết quả datasheet trả về mỗi thiết bị (mặc định: `5`).
 - `TBMT_VECTOR_RETRIEVAL_MIN_SCORE`: ngưỡng điểm retrieval (mặc định: `0.12`).
+- `TBMT_VECTOR_SEARCH_BACKEND=sqlite|qdrant`: backend search vector. Default is `sqlite`. When set to `qdrant`, repository search falls back to SQLite if Qdrant raises an error.
+- `TBMT_QDRANT_URL`, `TBMT_QDRANT_COLLECTION`, `TBMT_QDRANT_TIMEOUT_SECONDS`: Qdrant connection settings. Defaults are `http://127.0.0.1:6333`, `product_vectors`, and `10`.
+- `TBMT_VECTOR_PRE_RERANK_LIMIT`: giới hạn cứng số candidate đưa vào rerank evidence/schema (mặc định: `10`; `0` để tắt).
+- Sau khi đổi `TBMT_VECTOR_EMBEDDING_PROVIDER` / `TBMT_VECTOR_EMBEDDING_MODEL`, có thể re-embed trực tiếp các row hiện có trong `product_vector_index` bằng `python -m src.main --reindex-product-vectors` thay vì crawl lại catalog.
+- Sync existing SQLite vectors into Qdrant with `python -m src.main --sync-qdrant-vectors`.
 - `TBMT_XNK_VECTOR_INDEX_ENABLED=true|false`: bật/tắt index XNK spec vào `product_vector_index`.
 - `TBMT_XNK_SPEC_HINTS_FILE`: đường dẫn file XNK spec JSON (mặc định: `./tmp/xnk_spec_hints.json`).
 - `TBMT_XNK_SPEC_ENRICHMENT_ENABLED=true|false`: bật/tắt append/fallback XNK vào `technical_spec_text` TBMT (mặc định: `false`).
@@ -107,6 +125,24 @@ trích xuất thông số kỹ thuật phần cứng, và lưu kết quả hợp
 pip install -e ".[dev]"
 playwright install chromium
 ```
+
+Nếu cần OCR cho PDF scan/image-only:
+
+```bash
+pip install -e ".[dev,ocr]"
+sudo apt-get install -y tesseract-ocr tesseract-ocr-vie poppler-utils
+```
+
+Với PDF text có bảng kỹ thuật dạng Word/procurement, hệ thống ưu tiên `pdftotext -layout`
+để giữ hàng/cột trước khi rơi về các backend khác. Trên Ubuntu/Debian, công cụ này nằm
+trong gói `poppler-utils`.
+
+Luồng upload UI/API mặc định dùng backend `hybrid` để ưu tiên đọc các file PDF khó
+(pdftotext layout/Docling -> pypdf -> OCR fallback). Surya là backend tùy chọn và chỉ chạy khi chọn trực tiếp `pdf_backend=surya`.
+MinerU cũng là backend tùy chọn, chạy trực tiếp với `pdf_backend=mineru` sau khi cài `mineru[all]`;
+backend này không nằm trong `hybrid` mặc định vì có thể tải model và chạy rất nặng trên CPU.
+
+Nếu thiếu OCR, các PDF scan sẽ không trích xuất được text và API/UI upload sẽ trả lỗi chỉ rõ là `OCR is unavailable`.
 
 2. Cấu hình môi trường:
 
@@ -126,7 +162,125 @@ python -m src.main
 python -m src.main --serve
 ```
 
-Mở trình duyệt tại: `http://127.0.0.1:8080`.
+Server bind mặc định tại `0.0.0.0:8080`.
+Truy cập local từ trình duyệt tại: `http://0.0.0.0:8080`.
+
+## Hybrid LLM Parser
+
+Project đã có sẵn lớp `src/services/llm_requirement_parser.py` để gắn thêm một semantic parser dùng LLM theo kiểu hybrid.
+
+- `TechnicalRequirementParser` vẫn ưu tiên flow rule-based hiện tại.
+- Nếu truyền thêm `llm_parser=...`, parser sẽ fallback sang LLM khi parse fail hoặc `confidence` thấp.
+- Repo chưa khóa cứng vào một provider; chỉ cần cung cấp object có method `generate_json(...)`.
+- Repo đã có sẵn client OpenRouter tại `src/services/openrouter_client.py` và client Codex CLI tại `src/services/codex_cli_client.py`.
+- Auto-wiring OpenRouter hiện chỉ áp dụng cho luồng upload file người dùng qua `UploadRequirementSearchUseCase`.
+
+Ví dụ tích hợp:
+
+```python
+from src.services.llm_requirement_parser import LlmRequirementParser
+from src.services.requirement_parser import TechnicalRequirementParser
+
+
+class MyRequirementLLMClient:
+    def generate_json(self, *, system_prompt: str, user_prompt: str, schema_hint=None):
+        # Goi provider thuc te o day va tra ve JSON dict
+        ...
+
+
+llm_parser = LlmRequirementParser(llm_client=MyRequirementLLMClient())
+parser = TechnicalRequirementParser(
+    llm_parser=llm_parser,
+    llm_fallback_min_confidence=0.75,
+)
+```
+
+Nếu muốn bật OpenRouter trực tiếp trong upload flow của UI/API, chỉ cần cấu hình env:
+
+```env
+TBMT_LLM_OPENROUTER_ENABLED=true
+TBMT_OPENROUTER_API_KEY=sk-or-v1-...
+TBMT_OPENROUTER_MODEL=tencent/hy3-preview:free
+TBMT_OPENROUTER_BASE_URL=https://openrouter.ai/api/v1
+TBMT_OPENROUTER_SITE_URL=http://127.0.0.1:8080
+TBMT_OPENROUTER_APP_NAME=TBMT Hardware Crawler
+TBMT_OPENROUTER_TIMEOUT_SECONDS=90
+TBMT_OPENROUTER_MAX_TOKENS=2048
+TBMT_OPENROUTER_ENABLE_RESPONSE_HEALING=true
+TBMT_LLM_FALLBACK_MIN_CONFIDENCE=0.75
+```
+
+Khi có `TBMT_OPENROUTER_API_KEY`, `UploadRequirementSearchUseCase` sẽ tự dựng parser hybrid và gọi OpenRouter khi cần fallback.
+
+Nếu muốn dùng Codex CLI thay cho OpenRouter trong upload flow, đăng nhập Codex CLI trước:
+
+```bash
+codex login
+```
+
+Sau đó cấu hình env:
+
+```env
+TBMT_LLM_CODEX_ENABLED=true
+TBMT_LLM_OPENROUTER_ENABLED=false
+TBMT_CODEX_COMMAND=codex
+TBMT_CODEX_MODEL=gpt-5.2
+TBMT_CODEX_CWD=/home/mq/data_disk2T/cong/projects/bidding
+TBMT_CODEX_SANDBOX=read-only
+TBMT_CODEX_TIMEOUT_SECONDS=180
+TBMT_CODEX_MAX_EXISTING_BLOCKS_PER_CALL=6
+TBMT_LLM_FALLBACK_MIN_CONFIDENCE=0.75
+```
+
+Khi `TBMT_LLM_CODEX_ENABLED=true`, `UploadRequirementSearchUseCase` sẽ dùng `codex exec` làm remote LLM parser. Nếu bật cả Ollama local, Ollama vẫn chạy trước và Codex chỉ xử lý các block còn thiếu thông tin; nếu không bật Ollama, Codex là parser chính. OpenRouter chỉ được dùng khi Codex không bật.
+
+Nếu muốn so sánh nhiều model trên cùng một input trước khi đổi `TBMT_OPENROUTER_MODEL`, dùng benchmark:
+
+```bash
+python3 scripts/benchmark_openrouter_models.py ./tmp/sample_spec.txt \
+  --requested-product-type Monitor \
+  --force-llm \
+  --timeout-seconds 45 \
+  --max-tokens 2048 \
+  --max-existing-blocks-per-call 3 \
+  --models tencent/hy3-preview:free,openai/gpt-4o-mini,anthropic/claude-3.5-haiku \
+  --output ./tmp/openrouter-benchmark.json
+```
+
+Script này giữ nguyên input/extractor/parser rule-based, chỉ thay backend/model LLM để so:
+- block count
+- must-have / should-have / exclusions
+- missing_info
+- parser backend
+- thời gian parse của từng model
+
+Model local Ollama có thể truyền bằng prefix `ollama/`, ví dụ:
+
+```bash
+python3 scripts/benchmark_openrouter_models.py ./tmp/sample_spec.txt \
+  --force-llm \
+  --timeout-seconds 20 \
+  --max-tokens 128 \
+  --ollama-num-ctx 8192 \
+  --max-existing-blocks-per-call 1 \
+  --models ollama/qwen3:4b,tencent/hy3-preview:free \
+  --output ./tmp/llm-benchmark.json
+```
+
+Lệnh chạy Ollama server local bằng bản `snap` đang dùng:
+
+```bash
+OLLAMA_HOST=127.0.0.1:11435 \
+OLLAMA_MODELS=/var/snap/ollama/common/models \
+OLLAMA_DEBUG=1 \
+OLLAMA_LLM_LIBRARY=cuda_v12 \
+LD_LIBRARY_PATH=/snap/ollama/112/lib/ollama:/snap/ollama/112/lib/ollama/cuda_v12:/usr/local/cuda/targets/x86_64-linux/lib:/lib/x86_64-linux-gnu \
+/snap/ollama/112/bin/ollama serve
+```
+
+Nếu bỏ `--force-llm`, parser sẽ giữ hành vi thật của hệ thống: chỉ gọi LLM khi rule parser chưa đủ tự tin hoặc còn thiếu thông tin.
+
+`--timeout-seconds` hữu ích khi benchmark các model free/chậm để fail sớm thay vì treo quá lâu trong một request. `--max-tokens` giúp tránh các lỗi credit/max_tokens trên một số model OpenRouter, hoặc giới hạn `num_predict` cho Ollama. `--ollama-num-ctx` hữu ích cho các model local cần context lớn hơn default của Ollama. `--max-existing-blocks-per-call` giúp giảm kích thước mỗi lần enrich block nếu muốn ưu tiên latency hơn throughput. Nếu benchmark bị `Ctrl+C`, script sẽ ghi partial report ra `--output` trước khi thoát.
 
 5. Backfill dữ liệu đã có (tính lại `product_type` và `suppliers`):
 
@@ -138,6 +292,18 @@ python -m src.main --backfill-product-types
 
 ```bash
 python -m src.main --build-datasheet-catalog
+```
+
+6a. Neu chi muon doi embedding cho row da co san trong `product_vector_index` ma khong crawl lai catalog:
+
+```bash
+python -m src.main --reindex-product-vectors
+```
+
+Co the scope hep hon bang filter hien co:
+
+```bash
+python -m src.main --reindex-product-vectors --catalog-product-type Monitor --catalog-supplier Dell
 ```
 
 6a. Backfill raw datasheet text cache cho UI spec extraction, tach biet voi retrieval content:
@@ -178,11 +344,46 @@ Neu muon chia nho thanh nhieu dot de tranh run qua dai, co the chay theo batch x
 .\bidding-env\Scripts\python -m src.main --backfill-datasheet-metadata
 ```
 
+Neu muon dung Ollama de tie-break cac datasheet dang de phan loai sai khi backfill metadata:
+
+```env
+TBMT_DATASHEET_OLLAMA_ENABLED=true
+TBMT_DATASHEET_OLLAMA_MIN_CONFIDENCE=0.8
+TBMT_OLLAMA_MODEL=qwen3:4b
+TBMT_OLLAMA_BASE_URL=http://127.0.0.1:11435
+```
+
+Luong nay van giu rule-based classification lam lop chinh; Ollama chi chen vao cac row co xung dot tin hieu hoac rule chua du chac chan.
+
+Neu muon xuat audit de review tung quyet dinh `current -> rule -> ollama -> final` sau moi lan backfill metadata:
+
+```bash
+.\bidding-env\Scripts\python -m src.main --backfill-datasheet-metadata --backfill-datasheet-metadata-audit
+```
+
+Mac dinh file audit duoc ghi vao `./tmp/audit/` duoi dang `.jsonl` va `.csv`. Co the doi thu muc dich bang env `TBMT_DATASHEET_METADATA_AUDIT_DIR`.
+
 6ab. Backfill datasheet structured specs tu raw text cache de UI co the dung spec da parse san:
 
 ```bash
 .\bidding-env\Scripts\python -m src.main --backfill-datasheet-structured-specs
 ```
+
+Neu muon bat Ollama de bo sung them `label/value` khi rule extractor ra qua it field, bat them:
+
+```env
+TBMT_DATASHEET_STRUCTURED_SPECS_OLLAMA_ENABLED=true
+TBMT_DATASHEET_STRUCTURED_SPECS_OLLAMA_MIN_RULE_ENTRIES=3
+TBMT_OLLAMA_MODEL=qwen3:4b
+TBMT_OLLAMA_BASE_URL=http://127.0.0.1:11435
+```
+
+Luong nay van giu rule extractor lam nguon chinh. Ollama chi duoc goi khi datasheet dang `low coverage`, va chi bo sung them cac cap `label/value` hop le sau khi qua validator. Log/result se co them:
+
+- `ollama_candidate_urls`
+- `ollama_requests`
+- `ollama_applied`
+- `ollama_failures`
 
 6ac. Backfill datasheet normalized specs tu structured specs da luu san:
 
@@ -386,7 +587,7 @@ Môi trường production nên dùng file migration:
 Ví dụ:
 
 ```bash
-curl "http://127.0.0.1:8080/datasheet/search?technical_spec=4mp%20poe%20camera&product_type=Camera&top_k=5"
+curl "http://0.0.0.0:8080/datasheet/search?technical_spec=4mp%20poe%20camera&product_type=Camera&top_k=5"
 ```
 
 ## Lập lịch (Cron)

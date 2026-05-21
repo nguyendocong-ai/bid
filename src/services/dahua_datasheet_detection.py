@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
+from urllib.parse import urlparse
 
 
 @dataclass(frozen=True)
@@ -19,6 +21,34 @@ class DahuaDatasheetDetector:
         "dahua-security",
         "dahuavietnam",
     }
+    COMPETITOR_HOST_KEYWORDS = (
+        "axis.com",
+        "hikvision.com",
+        "panasonic.com",
+        "juniper.net",
+        "seagate.com",
+        "lg.com",
+        "synology.com",
+        "fujitsu.com",
+        "lenovo.com",
+        "corning.com",
+        "legrand.com",
+        "westerndigital.com",
+        "boschsecurity.com",
+        "kramerav.com",
+        "panduit.com",
+        "toshiba.com",
+        "supermicro.com",
+    )
+    NON_DATASHEET_PATH_RE = re.compile(
+        r"(users?[-_\s]?manual|operation[-_\s]?manual|\bmanual\b|"
+        r"catalog[_-]|[_-]catalog|\bcatalog(?:ue)?\b|"
+        r"products?[-_\s]?selection|selection[-_\s]?guide|"
+        r"leaflet[_-]|[_-]leaflet|\bleaflet\b|"
+        r"brochure[_-]|[_-]brochure|\bbrochure\b|"
+        r"application[-_\s]?guide|quick[-_\s]?start|installation[-_\s]?guide|\bqsg\b)",
+        re.IGNORECASE,
+    )
 
     def detect(
         self,
@@ -31,6 +61,23 @@ class DahuaDatasheetDetector:
     ) -> DahuaDetectionResult:
         signals = []
         score = 0.0
+
+        if datasheet_url:
+            parsed = urlparse(datasheet_url)
+            host = parsed.netloc.lower()
+            path = parsed.path.lower()
+            if self.NON_DATASHEET_PATH_RE.search(path):
+                return DahuaDetectionResult(
+                    is_dahua_datasheet=False,
+                    confidence=0.0,
+                    signals=[f"non_datasheet_path: {parsed.path}"],
+                )
+            if any(keyword in host for keyword in self.COMPETITOR_HOST_KEYWORDS):
+                return DahuaDetectionResult(
+                    is_dahua_datasheet=False,
+                    confidence=0.0,
+                    signals=[f"competitor_host: {host}"],
+                )
 
         # 1. Check metadata supplier (highest priority)
         if metadata_supplier and any(k in metadata_supplier.lower() for k in self.DAHUA_KEYWORDS):

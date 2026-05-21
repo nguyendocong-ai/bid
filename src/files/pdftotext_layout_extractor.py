@@ -8,6 +8,7 @@ import re
 import subprocess
 import unicodedata
 
+from src.files.poppler import find_poppler_binary
 from src.files.structured_document import StructuredDocument, StructuredRow
 
 
@@ -586,7 +587,7 @@ class PdfToTextLayoutExtractor:
     def _run_pdftotext(self, file_path: Path) -> str:
         try:
             completed = subprocess.run(
-                ["pdftotext", "-layout", str(file_path), "-"],
+                [find_poppler_binary("pdftotext"), "-layout", str(file_path), "-"],
                 check=False,
                 stdout=subprocess.PIPE,
                 stderr=subprocess.PIPE,

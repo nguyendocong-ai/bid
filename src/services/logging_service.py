@@ -3,6 +3,8 @@ from __future__ import annotations
 import json
 import logging
 import os
+from logging.handlers import RotatingFileHandler
+from pathlib import Path
 from datetime import datetime, timezone
 from typing import Any, TextIO
 
@@ -126,7 +128,15 @@ class PrettyFormatter(logging.Formatter):
         return line
 
 
-def setup_logger(level: str, log_format: str = "auto", stream: TextIO | None = None) -> logging.Logger:
+def setup_logger(
+    level: str,
+    log_format: str = "auto",
+    stream: TextIO | None = None,
+    *,
+    log_file: str | os.PathLike[str] | None = None,
+    file_max_bytes: int = 10 * 1024 * 1024,
+    file_backup_count: int = 5,
+) -> logging.Logger:
     logger = logging.getLogger("tbmt_hardware")
     logger.setLevel(level.upper())
     logger.handlers.clear()
@@ -140,5 +150,16 @@ def setup_logger(level: str, log_format: str = "auto", stream: TextIO | None = N
     else:
         stream_handler.setFormatter(JsonFormatter())
     logger.addHandler(stream_handler)
+    if log_file is not None:
+        log_path = Path(log_file)
+        log_path.parent.mkdir(parents=True, exist_ok=True)
+        file_handler = RotatingFileHandler(
+            log_path,
+            maxBytes=max(1, int(file_max_bytes or 1)),
+            backupCount=max(0, int(file_backup_count or 0)),
+            encoding="utf-8",
+        )
+        file_handler.setFormatter(JsonFormatter())
+        logger.addHandler(file_handler)
     logger.propagate = False
     return logger

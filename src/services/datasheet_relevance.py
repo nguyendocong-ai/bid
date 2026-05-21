@@ -3495,6 +3495,10 @@ def _compact_chunk_for_display(field_key: str, chunk: str) -> str:
         unit_prefixed_distance = re.fullmatch(r"m\s*:\s*(\d+(?:\.\d+)?)", normalized_body)
         if unit_prefixed_distance:
             return f"{unit_prefixed_distance.group(1)} m"
+        if normalized_label in {normalize_for_spec_match("ir range m"), normalize_for_spec_match("ir_range_m")}:
+            numeric_distance = re.fullmatch(r"\d+(?:\.\d+)?", normalized_body)
+            if numeric_distance:
+                return f"{numeric_distance.group(0)} m"
 
     if field_key == "poe_standard" and normalized_label == normalize_for_spec_match("networking standards"):
         standards = re.findall(r"IEEE\s*802\.3(?:af|at)\b", cleaned, re.IGNORECASE)
@@ -3706,10 +3710,13 @@ def _clean_selected_chunk(field_key: str, chunk: str) -> str:
             return ""
         if normalized_body in {"yes", "no", "true", "false"}:
             return ""
-        if chunk_label == normalize_for_spec_match("ir range"):
-            unit_prefixed_distance = re.fullmatch(r"m\s*:\s*(\d+(?:\.\d+)?)", normalized_body)
-            if unit_prefixed_distance:
-                return f"IR Range: {unit_prefixed_distance.group(1)} m"
+        unit_prefixed_distance = re.fullmatch(r"m\s*:\s*(\d+(?:\.\d+)?)", normalized_body)
+        if unit_prefixed_distance:
+            return f"IR Range: {unit_prefixed_distance.group(1)} m"
+        if chunk_label in {normalize_for_spec_match("ir range m"), normalize_for_spec_match("ir_range_m")}:
+            numeric_distance = re.fullmatch(r"\d+(?:\.\d+)?", normalized_body)
+            if numeric_distance:
+                return f"IR Range: {numeric_distance.group(0)} m"
     if (
         field_key == "video_compression"
         and (
@@ -3788,6 +3795,8 @@ def _identify_technical_spec_field(entry: str) -> str:
             return "video_compression"
         if any(term in normalized_entry for term in ("ip67", "ip66", "chong nuoc", "protection")):
             return "protection_rating"
+        if any(term in normalized_entry for term in ("tam nhin", "hong ngoai", "ir/warm", "warm light", "night vision")):
+            return "ir_range"
         return ""
     label_core = label.rstrip(":").strip()
     if label_core.startswith(("bo mach chu", "motherboard", "mainboard")):
@@ -3899,6 +3908,9 @@ def _identify_technical_spec_field(entry: str) -> str:
         label_core.startswith("hong ngoai")
         or label_core.startswith("ir")
         or label_core == "ir range"
+        or "tam nhin" in label_core
+        or "night vision" in label_core
+        or "warm light" in label_core
         or ("ir" in label_core and ("fixed lens" in label_core or "mtr" in label_core or re.search(r"\b\d+\s*m\b", label_core)))
     ):
         return "ir_range"

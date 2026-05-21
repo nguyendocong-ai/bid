@@ -4,6 +4,13 @@ pypdf>=4.2.0
 python-docx>=1.1.0
 openpyxl>=3.1.0
 requests>=2.31.0
+truststore>=0.10.0
+pdf2docx>=0.5.8
+docx2pdf>=0.1.8
+qdrant-client>=1.12.0
+
+[camelot]
+camelot-py[cv]
 
 [dev]
 pytest>=8.0.0
@@ -11,6 +18,13 @@ pdfplumber
 
 [docling]
 docling
+
+[mineru]
+mineru[all]
+
+[ocr]
+pytesseract
+pdf2image
 
 [opendataloader]
 opendataloader-pdf

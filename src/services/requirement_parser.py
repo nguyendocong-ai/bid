@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 import re
+import time
 from typing import Any, Mapping
 
 from src.ai.device_matcher import GENERIC_PRODUCT_TYPE, DeviceSpecBlock, TbmtDeviceMatcher
@@ -892,6 +893,20 @@ class TechnicalRequirementParser:
         ):
             return base_result
 
+        started_at = time.perf_counter()
+        if self._logger is not None and hasattr(self._logger, "info"):
+            self._logger.info(
+                "technical_requirement_parser_llm_enrichment_started",
+                extra={
+                    "event": "technical_requirement_parser_llm_enrichment_started",
+                    "request_id": request_id,
+                    "stage_name": stage_name,
+                    "parser_class": llm_parser.__class__.__name__,
+                    "missing_info_only": bool(missing_info_only),
+                    "base_block_count": len(base_result.blocks),
+                    "base_confidence": base_result.confidence,
+                },
+            )
         try:
             llm_result = self._enrich_rule_result_with_llm(
                 request_id=request_id,
@@ -904,6 +919,19 @@ class TechnicalRequirementParser:
                 missing_info_only=missing_info_only,
             )
         except Exception as exc:
+            if self._logger is not None and hasattr(self._logger, "info"):
+                self._logger.info(
+                    "technical_requirement_parser_llm_enrichment_timed",
+                    extra={
+                        "event": "technical_requirement_parser_llm_enrichment_timed",
+                        "request_id": request_id,
+                        "stage_name": stage_name,
+                        "parser_class": llm_parser.__class__.__name__,
+                        "status": "failed",
+                        "elapsed_seconds": round(time.perf_counter() - started_at, 4),
+                        "error": str(exc),
+                    },
+                )
             self._log_llm_fallback_failure(
                 request_id=request_id,
                 error=exc,
@@ -911,7 +939,24 @@ class TechnicalRequirementParser:
             )
             return base_result
 
-        if self._should_prefer_llm_result(rule_result=base_result, llm_result=llm_result):
+        preferred = self._should_prefer_llm_result(rule_result=base_result, llm_result=llm_result)
+        if self._logger is not None and hasattr(self._logger, "info"):
+            self._logger.info(
+                "technical_requirement_parser_llm_enrichment_timed",
+                extra={
+                    "event": "technical_requirement_parser_llm_enrichment_timed",
+                    "request_id": request_id,
+                    "stage_name": stage_name,
+                    "parser_class": llm_parser.__class__.__name__,
+                    "status": "preferred" if preferred else "discarded",
+                    "elapsed_seconds": round(time.perf_counter() - started_at, 4),
+                    "base_block_count": len(base_result.blocks),
+                    "llm_block_count": len(llm_result.blocks),
+                    "base_confidence": base_result.confidence,
+                    "llm_confidence": llm_result.confidence,
+                },
+            )
+        if preferred:
             return llm_result
         return base_result
 

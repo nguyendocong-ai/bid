@@ -1,0 +1,25 @@
+{
+  "permissions": {
+    "allow": [
+      "Read(//c/Users/Admin/**)",
+      "Read(//d//**)",
+      "Read(//e//**)",
+      "Bash(ssh *)",
+      "Bash(sshpass *)",
+      "Bash(python3 -c \"import paramiko; print\\('paramiko available'\\)\")",
+      "Bash(python -c \"import paramiko; print\\('paramiko available'\\)\")",
+      "PowerShell(Get-Command *)",
+      "Bash(git pull *)",
+      "Bash(Test-Path *)",
+      "Bash(Get-Item \"C:\\\\Users\\\\Admin\\\\tbmt_hardware.db\")",
+      "Bash(Select-Object Name, Length, LastWriteTime)",
+      "PowerShell(\\(Get-Item \"C:\\\\Users\\\\Admin\\\\tbmt_hardware.db\"\\).Length; \\(Get-Item \"C:\\\\Users\\\\Admin\\\\tbmt_hardware.db\"\\).LastWriteTime)",
+      "PowerShell(\\(Get-Item \"C:\\\\Users\\\\Admin\\\\Documents\\\\dev\\\\bidding\\\\tbmt_hardware.db\"\\).Length; \\(Get-Item \"C:\\\\Users\\\\Admin\\\\Documents\\\\dev\\\\bidding\\\\tbmt_hardware.db\"\\).LastWriteTime)",
+      "PowerShell(python check_db.py)",
+      "PowerShell(Get-Item *)",
+      "PowerShell(netstat *)",
+      "PowerShell(Get-Process *)",
+      "PowerShell(Get-WmiObject *)"
+    ]
+  }
+}

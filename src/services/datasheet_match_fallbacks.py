@@ -1,7 +1,18 @@
 from __future__ import annotations
 
 import re
+import time
 from typing import Any, Callable, Sequence
+
+
+def _elapsed_seconds(started_at: float) -> float:
+    return round(time.perf_counter() - started_at, 4)
+
+
+def _log_retrieval_detail(log_fn: Callable[..., None] | None, *, stage: str, **extra: Any) -> None:
+    if log_fn is None:
+        return
+    log_fn("datasheet_retrieval_candidate_collect_detail", stage=stage, **extra)
 
 
 def candidate_pool_sizes(start: int, limit: int) -> list[int]:
@@ -254,14 +265,42 @@ def collect_keyword_fallback_matches(
     dedupe_ranked_matches_fn: Callable[[Sequence[Any]], list[Any]],
     select_pre_rerank_candidates_fn: Callable[..., list[Any]],
     exclude_icecat: bool = False,
+    log_fn: Callable[..., None] | None = None,
 ) -> list[Any]:
-    if not force and not block_has_sparse_specs_fn(block_label=block_label, block_text=block_text):
-        return []
+    if not force:
+        sparse_started_at = time.perf_counter()
+        is_sparse = block_has_sparse_specs_fn(block_label=block_label, block_text=block_text)
+        _log_retrieval_detail(
+            log_fn,
+            stage="keyword_sparse_check",
+            force=force,
+            is_sparse=bool(is_sparse),
+            elapsed_seconds=_elapsed_seconds(sparse_started_at),
+        )
+        if not is_sparse:
+            return []
 
+    _log_retrieval_detail(
+        log_fn,
+        stage="keyword_fallback_start",
+        force=force,
+        limit=limit,
+        requested_top_k=top_k,
+        exclude_icecat=bool(exclude_icecat),
+    )
+
+    search_lookup_started_at = time.perf_counter()
     search_by_keyword = getattr(repository, "search_product_vector_matches_by_keyword", None)
+    _log_retrieval_detail(
+        log_fn,
+        stage="keyword_search_lookup",
+        available=callable(search_by_keyword),
+        elapsed_seconds=_elapsed_seconds(search_lookup_started_at),
+    )
     if not callable(search_by_keyword):
         return []
 
+    keyword_started_at = time.perf_counter()
     keywords = extract_keyword_search_terms_fn(block_label=block_label, block_text=block_text)
     keywords = augment_monitor_keyword_terms_fn(
         keywords=keywords,
@@ -269,10 +308,18 @@ def collect_keyword_fallback_matches(
         block_label=block_label,
         block_text=block_text,
     )
+    _log_retrieval_detail(
+        log_fn,
+        stage="keyword_terms",
+        keyword_count=len(keywords),
+        keywords_preview=keywords[:6],
+        elapsed_seconds=_elapsed_seconds(keyword_started_at),
+    )
     if not keywords:
         return []
 
     effective_top_k = max(max(1, int(top_k)), int(limit))
+    search_started_at = time.perf_counter()
     keyword_matches = list(
         search_by_keyword(
             keywords=keywords,
@@ -281,7 +328,16 @@ def collect_keyword_fallback_matches(
             exclude_icecat=exclude_icecat,
         )
     )
+    _log_retrieval_detail(
+        log_fn,
+        stage="keyword_vector_search",
+        scoped=True,
+        effective_top_k=effective_top_k,
+        match_count=len(keyword_matches),
+        elapsed_seconds=_elapsed_seconds(search_started_at),
+    )
     if not keyword_matches and (product_type or "").strip():
+        search_started_at = time.perf_counter()
         keyword_matches = list(
             search_by_keyword(
                 keywords=keywords,
@@ -290,26 +346,68 @@ def collect_keyword_fallback_matches(
                 exclude_icecat=exclude_icecat,
             )
         )
+        _log_retrieval_detail(
+            log_fn,
+            stage="keyword_vector_search",
+            scoped=False,
+            effective_top_k=effective_top_k,
+            match_count=len(keyword_matches),
+            elapsed_seconds=_elapsed_seconds(search_started_at),
+        )
     if not keyword_matches:
         return []
 
+    filter_started_at = time.perf_counter()
     filtered = filter_incompatible_matches_fn(
         matches=keyword_matches,
         block_label=block_label,
         block_text=block_text,
         product_type=product_type,
     )
+    _log_retrieval_detail(
+        log_fn,
+        stage="keyword_filter_incompatible",
+        input_count=len(keyword_matches),
+        output_count=len(filtered),
+        elapsed_seconds=_elapsed_seconds(filter_started_at),
+    )
+    disabled_started_at = time.perf_counter()
     filtered = filter_disabled_sources_fn(
         matches=filtered,
         xnk_retrieval_enabled=xnk_retrieval_enabled,
     )
+    _log_retrieval_detail(
+        log_fn,
+        stage="keyword_filter_disabled",
+        output_count=len(filtered),
+        elapsed_seconds=_elapsed_seconds(disabled_started_at),
+    )
+    dedupe_started_at = time.perf_counter()
+    before_dedupe_count = len(filtered)
     filtered = dedupe_ranked_matches_fn(filtered)
-    return select_pre_rerank_candidates_fn(
+    _log_retrieval_detail(
+        log_fn,
+        stage="keyword_dedupe",
+        input_count=before_dedupe_count,
+        output_count=len(filtered),
+        elapsed_seconds=_elapsed_seconds(dedupe_started_at),
+    )
+    select_started_at = time.perf_counter()
+    selected = select_pre_rerank_candidates_fn(
         matches=filtered,
         technical_spec_text=" ".join(value for value in (block_label, block_text) if value),
         product_type=product_type,
         limit=limit,
     )
+    _log_retrieval_detail(
+        log_fn,
+        stage="keyword_pre_rerank_select",
+        input_count=len(filtered),
+        output_count=len(selected),
+        limit=limit,
+        elapsed_seconds=_elapsed_seconds(select_started_at),
+    )
+    return selected
 
 
 def collect_server_workstation_fallback_matches(
@@ -332,14 +430,32 @@ def collect_server_workstation_fallback_matches(
     dedupe_ranked_matches_fn: Callable[[Sequence[Any]], list[Any]],
     select_pre_rerank_candidates_fn: Callable[..., list[Any]],
     exclude_icecat: bool = False,
+    log_fn: Callable[..., None] | None = None,
 ) -> list[Any]:
     normalized_type = normalize_text_fn(product_type)
     block_context = normalize_text_fn(" ".join(value for value in (block_label, block_text) if value))
-    if normalized_type != "server" or not server_block_allows_workstation_fallback_fn(block_context):
+    workstation_allowed = normalized_type == "server" and server_block_allows_workstation_fallback_fn(block_context)
+    if not workstation_allowed:
+        _log_retrieval_detail(
+            log_fn,
+            stage="workstation_fallback_skip",
+            normalized_product_type=normalized_type,
+            allowed=workstation_allowed,
+        )
         return []
+
+    _log_retrieval_detail(
+        log_fn,
+        stage="workstation_fallback_start",
+        candidate_pool_k=candidate_pool_k,
+        max_candidate_pool_k=max_candidate_pool_k,
+        rerank_candidate_target=rerank_candidate_target,
+        exclude_icecat=bool(exclude_icecat),
+    )
 
     fallback_filtered: list[Any] = []
     for pool_size in candidate_pool_sizes_fn(candidate_pool_k, max_candidate_pool_k):
+        search_started_at = time.perf_counter()
         fallback_matches = list(
             repository.search_product_vector_matches(
                 query_embedding=query_embedding,
@@ -349,25 +465,79 @@ def collect_server_workstation_fallback_matches(
                 exclude_icecat=exclude_icecat,
             )
         )
+        _log_retrieval_detail(
+            log_fn,
+            stage="workstation_vector_search",
+            pool_size=pool_size,
+            match_count=len(fallback_matches),
+            elapsed_seconds=_elapsed_seconds(search_started_at),
+        )
+        filter_started_at = time.perf_counter()
         fallback_filtered = filter_incompatible_matches_fn(
             matches=fallback_matches,
             block_label=block_label,
             block_text=block_text,
             product_type=product_type,
         )
+        _log_retrieval_detail(
+            log_fn,
+            stage="workstation_filter_incompatible",
+            pool_size=pool_size,
+            input_count=len(fallback_matches),
+            output_count=len(fallback_filtered),
+            elapsed_seconds=_elapsed_seconds(filter_started_at),
+        )
+        disabled_started_at = time.perf_counter()
         fallback_filtered = filter_disabled_sources_fn(
             matches=fallback_filtered,
             xnk_retrieval_enabled=xnk_retrieval_enabled,
         )
+        _log_retrieval_detail(
+            log_fn,
+            stage="workstation_filter_disabled",
+            pool_size=pool_size,
+            output_count=len(fallback_filtered),
+            elapsed_seconds=_elapsed_seconds(disabled_started_at),
+        )
+        dedupe_started_at = time.perf_counter()
+        before_dedupe_count = len(fallback_filtered)
         fallback_filtered = dedupe_ranked_matches_fn(fallback_filtered)
-        if len(fallback_filtered) >= rerank_candidate_target or len(fallback_matches) < pool_size:
+        _log_retrieval_detail(
+            log_fn,
+            stage="workstation_dedupe",
+            pool_size=pool_size,
+            input_count=before_dedupe_count,
+            output_count=len(fallback_filtered),
+            elapsed_seconds=_elapsed_seconds(dedupe_started_at),
+        )
+        should_stop = len(fallback_filtered) >= rerank_candidate_target or len(fallback_matches) < pool_size
+        _log_retrieval_detail(
+            log_fn,
+            stage="workstation_pool_decision",
+            pool_size=pool_size,
+            filtered_count=len(fallback_filtered),
+            rerank_candidate_target=rerank_candidate_target,
+            exhausted=len(fallback_matches) < pool_size,
+            should_stop=should_stop,
+        )
+        if should_stop:
             break
-    return select_pre_rerank_candidates_fn(
+    select_started_at = time.perf_counter()
+    selected = select_pre_rerank_candidates_fn(
         matches=fallback_filtered,
         technical_spec_text=" ".join(value for value in (block_label, block_text) if value),
         product_type=product_type,
         limit=rerank_candidate_target,
     )
+    _log_retrieval_detail(
+        log_fn,
+        stage="workstation_pre_rerank_select",
+        input_count=len(fallback_filtered),
+        output_count=len(selected),
+        limit=rerank_candidate_target,
+        elapsed_seconds=_elapsed_seconds(select_started_at),
+    )
+    return selected
 
 
 def collect_compatible_vector_matches(
@@ -394,6 +564,7 @@ def collect_compatible_vector_matches(
     dedupe_ranked_matches_fn: Callable[[Sequence[Any]], list[Any]],
     select_pre_rerank_candidates_fn: Callable[..., list[Any]],
     exclude_icecat: bool = False,
+    log_fn: Callable[..., None] | None = None,
 ) -> list[Any]:
     candidate_pool_k = max(max(1, int(top_k)), 25)
     rerank_candidate_target = estimate_rerank_candidate_target_fn(
@@ -409,8 +580,19 @@ def collect_compatible_vector_matches(
         candidate_pool_k=candidate_pool_k,
     )
     filtered: list[Any] = []
+    _log_retrieval_detail(
+        log_fn,
+        stage="compatible_start",
+        candidate_pool_k=candidate_pool_k,
+        max_candidate_pool_k=max_candidate_pool_k,
+        rerank_candidate_target=rerank_candidate_target,
+        requested_top_k=top_k,
+        strict_product_type_matching=bool(strict_product_type_matching),
+        exclude_icecat=bool(exclude_icecat),
+    )
 
     for pool_size in candidate_pool_sizes_fn(candidate_pool_k, max_candidate_pool_k):
+        search_started_at = time.perf_counter()
         scoped_matches = list(
             repository.search_product_vector_matches(
                 query_embedding=query_embedding,
@@ -420,31 +602,88 @@ def collect_compatible_vector_matches(
                 exclude_icecat=exclude_icecat,
             )
         )
+        _log_retrieval_detail(
+            log_fn,
+            stage="scoped_vector_search",
+            pool_size=pool_size,
+            match_count=len(scoped_matches),
+            elapsed_seconds=_elapsed_seconds(search_started_at),
+        )
+        filter_started_at = time.perf_counter()
         filtered = filter_incompatible_matches_fn(
             matches=scoped_matches,
             block_label=block_label,
             block_text=block_text,
             product_type=product_type,
         )
+        _log_retrieval_detail(
+            log_fn,
+            stage="scoped_filter_incompatible",
+            pool_size=pool_size,
+            input_count=len(scoped_matches),
+            output_count=len(filtered),
+            elapsed_seconds=_elapsed_seconds(filter_started_at),
+        )
+        disabled_started_at = time.perf_counter()
         filtered = filter_disabled_sources_fn(
             matches=filtered,
             xnk_retrieval_enabled=xnk_retrieval_enabled,
         )
+        _log_retrieval_detail(
+            log_fn,
+            stage="scoped_filter_disabled",
+            pool_size=pool_size,
+            output_count=len(filtered),
+            elapsed_seconds=_elapsed_seconds(disabled_started_at),
+        )
+        dedupe_started_at = time.perf_counter()
+        before_dedupe_count = len(filtered)
         filtered = dedupe_ranked_matches_fn(filtered)
+        _log_retrieval_detail(
+            log_fn,
+            stage="scoped_dedupe",
+            pool_size=pool_size,
+            input_count=before_dedupe_count,
+            output_count=len(filtered),
+            elapsed_seconds=_elapsed_seconds(dedupe_started_at),
+        )
+        expansion_started_at = time.perf_counter()
         needs_deeper_scan = should_keep_expanding_scoped_monitor_pool_fn(
             product_type=product_type,
             block_label=block_label,
             block_text=block_text,
             matches=filtered,
         )
-        if (len(filtered) >= rerank_candidate_target and not needs_deeper_scan) or len(scoped_matches) < pool_size:
+        should_stop = (len(filtered) >= rerank_candidate_target and not needs_deeper_scan) or len(scoped_matches) < pool_size
+        _log_retrieval_detail(
+            log_fn,
+            stage="scoped_pool_decision",
+            pool_size=pool_size,
+            filtered_count=len(filtered),
+            rerank_candidate_target=rerank_candidate_target,
+            needs_deeper_scan=bool(needs_deeper_scan),
+            exhausted=len(scoped_matches) < pool_size,
+            should_stop=should_stop,
+            elapsed_seconds=_elapsed_seconds(expansion_started_at),
+        )
+        if should_stop:
             break
 
+    select_started_at = time.perf_counter()
+    preselect_input_count = len(filtered)
     filtered = select_pre_rerank_candidates_fn(
         matches=filtered,
         technical_spec_text=" ".join(value for value in (block_label, block_text) if value),
         product_type=product_type,
         limit=rerank_candidate_target,
+    )
+    _log_retrieval_detail(
+        log_fn,
+        stage="pre_rerank_select",
+        input_count=preselect_input_count,
+        output_count=len(filtered),
+        limit=rerank_candidate_target,
+        elapsed_seconds=_elapsed_seconds(select_started_at),
     )
     if _is_storage_drive_request(
         product_type=product_type,
@@ -452,6 +691,12 @@ def collect_compatible_vector_matches(
         block_text=block_text,
         normalize_text_fn=normalize_text_fn,
     ):
+        _log_retrieval_detail(
+            log_fn,
+            stage="storage_keyword_fallback_requested",
+            current_count=len(filtered),
+            limit=rerank_candidate_target,
+        )
         keyword_fallback = collect_keyword_fallback_matches_fn(
             repository=repository,
             product_type=product_type,
@@ -462,6 +707,7 @@ def collect_compatible_vector_matches(
             limit=rerank_candidate_target,
             force=True,
             exclude_icecat=exclude_icecat,
+            log_fn=log_fn,
         )
         if keyword_fallback:
             merged = dedupe_ranked_matches_fn([*filtered, *keyword_fallback])
@@ -471,12 +717,24 @@ def collect_compatible_vector_matches(
                 product_type=product_type,
                 limit=rerank_candidate_target,
             )
+        _log_retrieval_detail(
+            log_fn,
+            stage="storage_keyword_fallback_result",
+            fallback_count=len(keyword_fallback),
+            output_count=len(filtered),
+        )
     if should_force_keyword_fallback_for_large_monitor_fn(
         product_type=product_type,
         block_label=block_label,
         block_text=block_text,
         matches=filtered,
     ):
+        _log_retrieval_detail(
+            log_fn,
+            stage="large_monitor_keyword_fallback_requested",
+            current_count=len(filtered),
+            limit=rerank_candidate_target,
+        )
         keyword_fallback = collect_keyword_fallback_matches_fn(
             repository=repository,
             product_type=product_type,
@@ -486,10 +744,29 @@ def collect_compatible_vector_matches(
             xnk_retrieval_enabled=xnk_retrieval_enabled,
             limit=rerank_candidate_target,
             force=True,
+            exclude_icecat=exclude_icecat,
+            log_fn=log_fn,
         )
         if keyword_fallback:
+            _log_retrieval_detail(
+                log_fn,
+                stage="large_monitor_keyword_fallback_result",
+                fallback_count=len(keyword_fallback),
+                returned=True,
+            )
             return keyword_fallback
+        _log_retrieval_detail(
+            log_fn,
+            stage="large_monitor_keyword_fallback_result",
+            fallback_count=0,
+            returned=False,
+        )
     if not filtered:
+        _log_retrieval_detail(
+            log_fn,
+            stage="empty_keyword_fallback_requested",
+            limit=rerank_candidate_target,
+        )
         keyword_fallback = collect_keyword_fallback_matches_fn(
             repository=repository,
             product_type=product_type,
@@ -499,10 +776,28 @@ def collect_compatible_vector_matches(
             xnk_retrieval_enabled=xnk_retrieval_enabled,
             limit=rerank_candidate_target,
             exclude_icecat=exclude_icecat,
+            log_fn=log_fn,
         )
         if keyword_fallback:
+            _log_retrieval_detail(
+                log_fn,
+                stage="empty_keyword_fallback_result",
+                fallback_count=len(keyword_fallback),
+                returned=True,
+            )
             return keyword_fallback
+        _log_retrieval_detail(
+            log_fn,
+            stage="empty_keyword_fallback_result",
+            fallback_count=0,
+            returned=False,
+        )
     if not filtered:
+        _log_retrieval_detail(
+            log_fn,
+            stage="workstation_fallback_requested",
+            limit=rerank_candidate_target,
+        )
         workstation_fallback = collect_server_workstation_fallback_matches_fn(
             repository=repository,
             query_embedding=query_embedding,
@@ -515,16 +810,43 @@ def collect_compatible_vector_matches(
             max_candidate_pool_k=max_candidate_pool_k,
             rerank_candidate_target=rerank_candidate_target,
             exclude_icecat=exclude_icecat,
+            log_fn=log_fn,
         )
         if workstation_fallback:
+            _log_retrieval_detail(
+                log_fn,
+                stage="workstation_fallback_result",
+                fallback_count=len(workstation_fallback),
+                returned=True,
+            )
             return workstation_fallback
+        _log_retrieval_detail(
+            log_fn,
+            stage="workstation_fallback_result",
+            fallback_count=0,
+            returned=False,
+        )
     if filtered or not (product_type or "").strip() or strict_product_type_matching:
+        _log_retrieval_detail(
+            log_fn,
+            stage="compatible_return",
+            output_count=len(filtered),
+            strict_product_type_matching=bool(strict_product_type_matching),
+        )
         return filtered
 
     fallback_filtered: list[Any] = []
     fallback_pool_start = max(candidate_pool_k * 2, 40)
     fallback_pool_max = max(fallback_pool_start, 160)
+    _log_retrieval_detail(
+        log_fn,
+        stage="unscoped_fallback_start",
+        fallback_pool_start=fallback_pool_start,
+        fallback_pool_max=fallback_pool_max,
+        rerank_candidate_target=rerank_candidate_target,
+    )
     for pool_size in candidate_pool_sizes_fn(fallback_pool_start, fallback_pool_max):
+        search_started_at = time.perf_counter()
         fallback_matches = list(
             repository.search_product_vector_matches(
                 query_embedding=query_embedding,
@@ -534,6 +856,14 @@ def collect_compatible_vector_matches(
                 exclude_icecat=exclude_icecat,
             )
         )
+        _log_retrieval_detail(
+            log_fn,
+            stage="unscoped_vector_search",
+            pool_size=pool_size,
+            match_count=len(fallback_matches),
+            elapsed_seconds=_elapsed_seconds(search_started_at),
+        )
+        dedupe_started_at = time.perf_counter()
         deduped: list[Any] = []
         seen_keys: set[str] = set()
         for item in fallback_matches:
@@ -554,25 +884,80 @@ def collect_compatible_vector_matches(
                 continue
             seen_keys.add(key)
             deduped.append(item)
+        _log_retrieval_detail(
+            log_fn,
+            stage="unscoped_vector_key_dedupe",
+            pool_size=pool_size,
+            input_count=len(fallback_matches),
+            output_count=len(deduped),
+            elapsed_seconds=_elapsed_seconds(dedupe_started_at),
+        )
+        filter_started_at = time.perf_counter()
         fallback_filtered = filter_incompatible_matches_fn(
             matches=deduped,
             block_label=block_label,
             block_text=block_text,
             product_type=product_type,
         )
+        _log_retrieval_detail(
+            log_fn,
+            stage="unscoped_filter_incompatible",
+            pool_size=pool_size,
+            input_count=len(deduped),
+            output_count=len(fallback_filtered),
+            elapsed_seconds=_elapsed_seconds(filter_started_at),
+        )
+        disabled_started_at = time.perf_counter()
         fallback_filtered = filter_disabled_sources_fn(
             matches=fallback_filtered,
             xnk_retrieval_enabled=xnk_retrieval_enabled,
         )
+        _log_retrieval_detail(
+            log_fn,
+            stage="unscoped_filter_disabled",
+            pool_size=pool_size,
+            output_count=len(fallback_filtered),
+            elapsed_seconds=_elapsed_seconds(disabled_started_at),
+        )
+        ranked_dedupe_started_at = time.perf_counter()
+        before_dedupe_count = len(fallback_filtered)
         fallback_filtered = dedupe_ranked_matches_fn(fallback_filtered)
-        if len(fallback_filtered) >= rerank_candidate_target or len(fallback_matches) < pool_size:
+        _log_retrieval_detail(
+            log_fn,
+            stage="unscoped_dedupe",
+            pool_size=pool_size,
+            input_count=before_dedupe_count,
+            output_count=len(fallback_filtered),
+            elapsed_seconds=_elapsed_seconds(ranked_dedupe_started_at),
+        )
+        should_stop = len(fallback_filtered) >= rerank_candidate_target or len(fallback_matches) < pool_size
+        _log_retrieval_detail(
+            log_fn,
+            stage="unscoped_pool_decision",
+            pool_size=pool_size,
+            filtered_count=len(fallback_filtered),
+            rerank_candidate_target=rerank_candidate_target,
+            exhausted=len(fallback_matches) < pool_size,
+            should_stop=should_stop,
+        )
+        if should_stop:
             break
-    return select_pre_rerank_candidates_fn(
+    select_started_at = time.perf_counter()
+    selected = select_pre_rerank_candidates_fn(
         matches=fallback_filtered,
         technical_spec_text=" ".join(value for value in (block_label, block_text) if value),
         product_type=product_type,
         limit=rerank_candidate_target,
     )
+    _log_retrieval_detail(
+        log_fn,
+        stage="unscoped_pre_rerank_select",
+        input_count=len(fallback_filtered),
+        output_count=len(selected),
+        limit=rerank_candidate_target,
+        elapsed_seconds=_elapsed_seconds(select_started_at),
+    )
+    return selected
 
 
 def _is_storage_drive_request(

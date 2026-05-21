@@ -164,6 +164,68 @@ def test_init_db_auto_adds_datasheet_metadata_composite_columns() -> None:
     assert "secondary_product_types_json" in metadata_columns
 
 
+def test_init_db_auto_adds_datasheet_spec_override_pdf_anchor_columns() -> None:
+    engine = build_engine("sqlite+pysqlite:///:memory:")
+    with engine.begin() as connection:
+        connection.execute(
+            text(
+                """
+                CREATE TABLE datasheet_spec_overrides (
+                  id INTEGER PRIMARY KEY AUTOINCREMENT,
+                  normalized_url VARCHAR(2048) NOT NULL,
+                  datasheet_url TEXT NOT NULL,
+                  field_name VARCHAR(255) NOT NULL,
+                  display_label TEXT NULL,
+                  value TEXT NULL,
+                  normalized_value TEXT NULL,
+                  unit VARCHAR(64) NULL,
+                  value_kind VARCHAR(64) NULL,
+                  comparator VARCHAR(64) NULL,
+                  source_label TEXT NULL,
+                  source_text TEXT NULL,
+                  old_value TEXT NULL,
+                  old_normalized_value TEXT NULL,
+                  note TEXT NULL,
+                  is_deleted BOOLEAN NOT NULL DEFAULT 0,
+                  revision INTEGER NOT NULL DEFAULT 1,
+                  source_kind VARCHAR(64) NULL,
+                  confidence FLOAT NULL,
+                  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+                )
+                """
+            )
+        )
+
+    init_db(engine)
+    override_columns = {column["name"] for column in inspect(engine).get_columns("datasheet_spec_overrides")}
+    assert "page_number" in override_columns
+    assert "text_anchor" in override_columns
+    assert "rects_json" in override_columns
+
+    session_factory = build_session_factory(engine)
+    with session_factory() as session:
+        repo = TbmtHardwareRepository(session)
+        repo.upsert_datasheet_spec_overrides(
+            [
+                DatasheetSpecOverrideInsertData(
+                    datasheet_url="https://example.com/camera.pdf",
+                    field_name="resolution",
+                    value="4MP",
+                    page_number=2,
+                    text_anchor="Resolution",
+                    rects_json="[{}]",
+                )
+            ]
+        )
+
+        override_map = repo.get_datasheet_spec_override_map(["https://example.com/camera.pdf"])
+        override = override_map["https://example.com/camera.pdf"][0]
+        assert override.page_number == 2
+        assert override.text_anchor == "Resolution"
+        assert override.rects_json == "[{}]"
+
+
 def test_init_db_for_web_server_skips_create_all_when_schema_is_ready(monkeypatch) -> None:
     engine = build_engine("sqlite+pysqlite:///:memory:")
     init_db(engine)

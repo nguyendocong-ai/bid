@@ -1,7 +1,11 @@
 from __future__ import annotations
 
+import json
+from pathlib import Path
+
 import fitz
 import pytest
+import src.services.datasheet_pdf_export as pdf_export
 from src.services.datasheet_pdf_export import (
     DatasheetPdfExportService,
     PdfPatchError,
@@ -10,6 +14,7 @@ from src.services.datasheet_pdf_export import (
 from src.db.repository import TbmtHardwareRepository, DatasheetSpecOverrideRecord
 from src.config import Settings
 from src.db.session import build_engine, init_db, build_session_factory
+from src.services.mineru_datasheet_template_export import MinerUDatasheetTemplateRenderResult
 from datetime import datetime
 
 
@@ -74,6 +79,68 @@ class MockSettings:
     datasheet_pdf_export_max_bytes = 26_214_400
 
 
+def test_export_pdf_prefers_mineru_template_before_dahua(session, monkeypatch):
+    source_pdf = _make_pdf_with_text("Resolution: 2MP")
+    rendered_pdf = _make_pdf_with_text("MinerU rendered 4MP")
+    repo = TbmtHardwareRepository(session)
+    service = DatasheetPdfExportService(settings=MockSettings(), repository=repo)
+    monkeypatch.setattr(service, "_fetch_original_pdf", lambda _url: source_pdf)
+
+    def fake_mineru_render(**_kwargs):
+        return MinerUDatasheetTemplateRenderResult(
+            pdf_bytes=rendered_pdf,
+            variant="dahua_camera_markdown",
+            markdown_path=Path("tmp/mineru.md"),
+        )
+
+    monkeypatch.setattr(
+        "src.services.mineru_datasheet_template_export.render_mineru_datasheet_template_pdf",
+        fake_mineru_render,
+    )
+    monkeypatch.setattr(
+        service,
+        "_try_render_dahua_template_pdf",
+        lambda **_kwargs: pytest.fail("Dahua template should not run when MinerU renders"),
+    )
+
+    result = service.export_pdf(
+        datasheet_url="https://www.dahuasecurity.com/asset/upload/DH-SD49425XB-HNR-G_Datasheet.pdf",
+        overrides=[_make_override("resolution", "4MP", old_value="2MP")],
+        revision=1,
+    )
+
+    assert result is not None
+    exported = repo.get_datasheet_pdf_export(result.export_id)
+    assert exported is not None
+    assert exported.filename_mutation_strategy == "mineru_template:dahua_camera_markdown"
+    assert exported.pdf_bytes == rendered_pdf
+    manifest = json.loads(exported.patch_manifest_json)
+    assert manifest[0]["patch_status"] == "rendered_mineru_template:dahua_camera_markdown"
+
+
+def test_preview_pdf_prefers_mineru_template(session, monkeypatch):
+    source_pdf = _make_pdf_with_text("Resolution: 2MP")
+    rendered_pdf = _make_pdf_with_text("MinerU rendered preview")
+    repo = TbmtHardwareRepository(session)
+    service = DatasheetPdfExportService(settings=MockSettings(), repository=repo)
+    monkeypatch.setattr(service, "_fetch_original_pdf", lambda _url: source_pdf)
+    monkeypatch.setattr(
+        "src.services.mineru_datasheet_template_export.render_mineru_datasheet_template_pdf",
+        lambda **_kwargs: MinerUDatasheetTemplateRenderResult(
+            pdf_bytes=rendered_pdf,
+            variant="dahua_camera_markdown",
+            markdown_path=Path("tmp/mineru.md"),
+        ),
+    )
+
+    preview_bytes = service.preview_pdf(
+        datasheet_url="https://www.dahuasecurity.com/asset/upload/DH-SD49425XB-HNR-G_Datasheet.pdf",
+        overrides=[_make_override("resolution", "4MP", old_value="2MP")],
+    )
+
+    assert preview_bytes == rendered_pdf
+
+
 # ------------------------------------------------------------------
 # Test: unique old_value match patches correctly
 # ------------------------------------------------------------------
@@ -94,6 +161,25 @@ def test_pdf_patching_unique_anchor(session):
     doc.close()
     assert "4MP" in text
     assert "2MP" not in text
+
+
+def test_insert_patch_text_falls_back_when_font_insert_fails():
+    doc = fitz.open()
+    page = doc.new_page()
+
+    used_font = pdf_export._insert_text_with_font_fallback(
+        page=page,
+        point=fitz.Point(100, 100),
+        text="12MP",
+        fontname="BadEmbeddedFont",
+        fontsize=10,
+        color=(0, 0, 0),
+    )
+
+    text = doc[0].get_text()
+    doc.close()
+    assert used_font == "helv"
+    assert "12MP" in text
 
 
 # ------------------------------------------------------------------
@@ -117,6 +203,71 @@ def test_pdf_patching_ambiguous_anchor_raises(session):
         service._patch_pdf(pdf_bytes, overrides)
 
     assert exc_info.value.code == "PDF_PATCH_AMBIGUOUS_ANCHOR"
+
+
+def test_pdf_patching_disambiguates_ambiguous_value_by_text_anchor(session):
+    doc = fitz.open()
+    page = doc.new_page()
+    page.insert_text((100, 100), "Built-in IR LED, max IR distance: 30 m", fontsize=10)
+    page = doc.new_page()
+    page.insert_text((100, 100), "Min. Illumination", fontsize=10)
+    page.insert_text((240, 100), "0.005 Lux@F1.6", fontsize=10)
+    page.insert_text((100, 120), "IR Distance", fontsize=10)
+    page.insert_text((240, 120), "30 m (98.43 ft)", fontsize=10)
+    pdf_bytes = doc.tobytes()
+    doc.close()
+
+    repo = TbmtHardwareRepository(session)
+    service = DatasheetPdfExportService(settings=MockSettings(), repository=repo)
+
+    patched_bytes, manifest = service._patch_pdf(
+        pdf_bytes,
+        [_make_override("ir_range_m", "50 m", old_value="30 m", page_number=None)],
+    )
+
+    assert manifest[0].patch_status == "patched"
+    assert manifest[0].page_number == 2
+
+    patched_doc = fitz.open(stream=patched_bytes, filetype="pdf")
+    page_one_text = patched_doc[0].get_text()
+    page_two_text = patched_doc[1].get_text()
+    patched_doc.close()
+    assert "max IR distance: 30 m" in page_one_text
+    assert "50 m" in page_two_text
+    assert "30 m (98.43 ft)" not in page_two_text
+
+
+def test_pdf_patching_built_in_ir_distance_updates_feature_and_table(session):
+    doc = fitz.open()
+    page = doc.new_page()
+    page.insert_text((100, 100), "Built-in IR LED, max IR distance: 30 m", fontsize=10)
+    page.insert_text((100, 120), "IR Distance", fontsize=10)
+    page.insert_text((240, 120), "30 m (98.43 ft)", fontsize=10)
+    rect = page.search_for("30 m")[0]
+    pdf_bytes = doc.tobytes()
+    doc.close()
+
+    repo = TbmtHardwareRepository(session)
+    service = DatasheetPdfExportService(settings=MockSettings(), repository=repo)
+
+    patched_bytes, manifest = service._patch_pdf(
+        pdf_bytes,
+        [
+            _make_override(
+                "built_in_ir_led_max_ir_distance",
+                "40 m",
+                old_value="30 m",
+                rects_json=json.dumps([[rect.x0, rect.y0, rect.x1, rect.y1]]),
+            )
+        ],
+    )
+
+    patched_doc = fitz.open(stream=patched_bytes, filetype="pdf")
+    text = patched_doc[0].get_text()
+    patched_doc.close()
+    assert len(manifest) == 1
+    assert text.count("40 m") == 2
+    assert "30 m" not in text
 
 
 # ------------------------------------------------------------------
@@ -146,6 +297,19 @@ def test_pdf_export_returns_none_when_only_deleted_overrides(session):
     assert result is None
 
 
+def test_pdf_export_returns_none_for_unanchored_data_only_overrides(session):
+    repo = TbmtHardwareRepository(session)
+    service = DatasheetPdfExportService(settings=MockSettings(), repository=repo)
+
+    result = service.export_pdf(
+        datasheet_url="https://example.com/datasheet/test.pdf",
+        overrides=[_make_override("custom_field", "custom value", old_value=None)],
+        revision=2,
+    )
+
+    assert result is None
+
+
 # ------------------------------------------------------------------
 # Test: missing anchor fails instead of exporting an incomplete PDF
 # ------------------------------------------------------------------
@@ -160,6 +324,26 @@ def test_pdf_patching_missing_anchor_raises(session):
         service._patch_pdf(pdf_bytes, overrides)
 
     assert exc_info.value.code == "PDF_PATCH_ANCHOR_NOT_FOUND"
+
+
+def test_pdf_preview_skips_missing_anchor_instead_of_failing(session, monkeypatch):
+    pdf_bytes = _make_pdf_with_text("Resolution: 2MP")
+    repo = TbmtHardwareRepository(session)
+    service = DatasheetPdfExportService(settings=MockSettings(), repository=repo)
+    monkeypatch.setattr(service, "_fetch_original_pdf", lambda _url: pdf_bytes)
+
+    preview_bytes = service.preview_pdf(
+        datasheet_url="https://example.com/datasheet/test.pdf",
+        overrides=[
+            _make_override("resolution", "4MP", old_value="2MP"),
+            _make_override("ir_range_m", "50 m", old_value="30 m", page_number=None),
+        ],
+    )
+
+    doc = fitz.open(stream=preview_bytes, filetype="pdf")
+    text = doc[0].get_text()
+    doc.close()
+    assert "4MP" in text
 
 
 def test_pdf_patching_visual_noop_when_normalized_value_already_exists(session):
@@ -475,6 +659,50 @@ def test_pdf_patching_common_delta_uses_narrow_overlay(session):
     old_full_rect = original_doc[0].search_for(old_value)[0]
     original_doc.close()
     assert patched_rect.width < old_full_rect.width * 0.35
+
+
+def test_pdf_patching_common_delta_does_not_cover_following_digit(session, monkeypatch):
+    old_value = "110.0°"
+    new_value = "120.0°"
+    pdf_bytes = _make_pdf_with_text(f"Pan: {old_value}")
+    repo = TbmtHardwareRepository(session)
+    service = DatasheetPdfExportService(settings=MockSettings(), repository=repo)
+    monkeypatch.setattr(service, "_patch_same_length_text_streams", lambda *_args, **_kwargs: False)
+
+    original_doc = fitz.open(stream=pdf_bytes, filetype="pdf")
+    old_full_rect = original_doc[0].search_for(old_value)[0]
+    following_zero_rect = pdf_export._find_texttrace_subrect(
+        original_doc[0],
+        old_full_rect,
+        old_value,
+        2,
+        3,
+    )
+    assert following_zero_rect is not None
+    original_dark_pixels = _dark_pixel_count(original_doc[0], following_zero_rect)
+    original_doc.close()
+
+    patched_bytes, manifest = service._patch_pdf(
+        pdf_bytes,
+        [_make_override("pan_range", new_value, old_value=old_value)],
+    )
+
+    patched_doc = fitz.open(stream=patched_bytes, filetype="pdf")
+    patched_dark_pixels = _dark_pixel_count(patched_doc[0], following_zero_rect)
+    patched_doc.close()
+
+    assert manifest[0].patch_status == "patched"
+    assert patched_dark_pixels >= original_dark_pixels * 0.8
+
+
+def _dark_pixel_count(page: fitz.Page, rect: fitz.Rect) -> int:
+    pix = page.get_pixmap(matrix=fitz.Matrix(8, 8), clip=rect, alpha=False)
+    samples = pix.samples
+    return sum(
+        1
+        for idx in range(0, len(samples), 3)
+        if samples[idx] < 110 and samples[idx + 1] < 110 and samples[idx + 2] < 110
+    )
 
 
 def test_detect_text_style_prefers_target_line_overlap(session):

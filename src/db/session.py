@@ -11,6 +11,7 @@ _TBMT_HARDWARE_REQUIRED_COLUMNS = frozenset({"suppliers", "raw_extracted_text", 
 _DATASHEET_METADATA_REQUIRED_COLUMNS = frozenset(
     {"product_subtype", "capabilities_json", "secondary_product_types_json"}
 )
+_DATASHEET_SPEC_OVERRIDE_REQUIRED_COLUMNS = frozenset({"page_number", "text_anchor", "rects_json"})
 
 
 def build_engine(database_url: str):
@@ -53,6 +54,7 @@ def init_db(engine) -> None:
     Base.metadata.create_all(bind=engine)
     _ensure_tbmt_hardware_columns(engine)
     _ensure_datasheet_metadata_columns(engine)
+    _ensure_datasheet_spec_override_columns(engine)
 
 
 def init_db_for_web_server(engine) -> dict[str, object]:
@@ -115,6 +117,19 @@ def _inspect_sqlite_web_schema(engine) -> dict[str, object]:
             sorted(f"datasheet_metadata.{value}" for value in _DATASHEET_METADATA_REQUIRED_COLUMNS)
         )
 
+    if "datasheet_spec_overrides" in existing_tables:
+        override_columns = {column["name"] for column in inspector.get_columns("datasheet_spec_overrides")}
+        missing_columns.extend(
+            sorted(
+                f"datasheet_spec_overrides.{value}"
+                for value in (_DATASHEET_SPEC_OVERRIDE_REQUIRED_COLUMNS - override_columns)
+            )
+        )
+    else:
+        missing_columns.extend(
+            sorted(f"datasheet_spec_overrides.{value}" for value in _DATASHEET_SPEC_OVERRIDE_REQUIRED_COLUMNS)
+        )
+
     return {
         "is_ready": not missing_tables and not missing_columns,
         "existing_table_count": len(existing_tables),
@@ -164,6 +179,29 @@ def _ensure_datasheet_metadata_columns(engine) -> None:
         alter_statements.append("ALTER TABLE datasheet_metadata ADD COLUMN capabilities_json TEXT")
     if "secondary_product_types_json" not in existing_columns:
         alter_statements.append("ALTER TABLE datasheet_metadata ADD COLUMN secondary_product_types_json TEXT")
+
+    if not alter_statements:
+        return
+
+    with engine.begin() as connection:
+        for statement in alter_statements:
+            connection.execute(text(statement))
+
+
+def _ensure_datasheet_spec_override_columns(engine) -> None:
+    inspector = inspect(engine)
+    if "datasheet_spec_overrides" not in inspector.get_table_names():
+        return
+
+    existing_columns = {column["name"] for column in inspector.get_columns("datasheet_spec_overrides")}
+    alter_statements: list[str] = []
+
+    if "page_number" not in existing_columns:
+        alter_statements.append("ALTER TABLE datasheet_spec_overrides ADD COLUMN page_number INTEGER")
+    if "text_anchor" not in existing_columns:
+        alter_statements.append("ALTER TABLE datasheet_spec_overrides ADD COLUMN text_anchor TEXT")
+    if "rects_json" not in existing_columns:
+        alter_statements.append("ALTER TABLE datasheet_spec_overrides ADD COLUMN rects_json TEXT")
 
     if not alter_statements:
         return

@@ -641,6 +641,62 @@ def test_supplier_datasheet_resolves_strategy_chain_for_sony_monitor() -> None:
     ]
 
 
+def test_supplier_datasheet_resolves_strategy_chain_for_dahua_camera() -> None:
+    crawler = SupplierDatasheetCrawler(timeout_ms=5000, headless=True)
+
+    strategies = crawler._resolve_discovery_strategies(
+        product_type="Camera",
+        supplier="Dahua",
+    )
+
+    assert [strategy.name for strategy in strategies] == [
+        "dahua_product_sitemap_datasheets",
+        DIRECT_PDF_DISCOVERY_STRATEGY_NAME,
+    ]
+
+
+def test_supplier_datasheet_stops_after_terminal_strategy_with_candidates(monkeypatch) -> None:
+    crawler = SupplierDatasheetCrawler(timeout_ms=5000, headless=True)
+    called: list[str] = []
+
+    class _TerminalStrategy:
+        name = "terminal_strategy"
+
+        def discover(self, *, crawler, request):
+            called.append(self.name)
+            return SupplierDiscoveryResult(
+                strategy_name=self.name,
+                candidate_urls=["https://materialfile.dahuasecurity.com/example-datasheet.pdf"],
+                metadata={"terminal": True},
+            )
+
+    class _FallbackStrategy:
+        name = "fallback_strategy"
+
+        def discover(self, *, crawler, request):
+            called.append(self.name)
+            return SupplierDiscoveryResult(strategy_name=self.name)
+
+    monkeypatch.setattr(
+        crawler,
+        "_resolve_discovery_strategies",
+        lambda **_kwargs: (_TerminalStrategy(), _FallbackStrategy()),
+    )
+
+    results = crawler._run_discovery_strategies(
+        product_type="Camera",
+        supplier="Dahua",
+        homepage="https://www.dahuatech.com/",
+        query="Camera",
+        excluded_urls=set(),
+        max_results=800,
+        allowed_document_domains=("dahuasecurity.com", "materialfile.dahuasecurity.com"),
+    )
+
+    assert called == ["terminal_strategy"]
+    assert [result.strategy_name for result in results] == ["terminal_strategy"]
+
+
 def test_supplier_datasheet_uses_direct_pdf_seed_strategy_by_default() -> None:
     crawler = SupplierDatasheetCrawler(timeout_ms=5000, headless=True)
 
@@ -650,6 +706,43 @@ def test_supplier_datasheet_uses_direct_pdf_seed_strategy_by_default() -> None:
     )
 
     assert [strategy.name for strategy in strategies] == [DIRECT_PDF_DISCOVERY_STRATEGY_NAME]
+
+
+def test_supplier_datasheet_extracts_dahua_product_urls_from_sitemap() -> None:
+    crawler = SupplierDatasheetCrawler(timeout_ms=5000, headless=True)
+    body = """
+    <url><loc>https://www.dahuasecurity.com/products/network-products/network-cameras/WizSense-2-Series/Smart-Dual-Light/IPC-HFW2849T-AS-IL</loc></url>
+    <url><loc>https://www.dahuasecurity.com/products/All-Products/Discontinued-Products/Network-Cameras/IPC-HF8630F-E</loc></url>
+    <url><loc>https://www.dahuasecurity.com/products/network-products/network-recorders/nvr-series/DHI-NVR5216</loc></url>
+    """
+
+    urls = crawler._extract_dahua_product_urls_from_sitemap(
+        body=body,
+        product_type="Camera",
+        query="ip camera",
+    )
+
+    assert urls == [
+        "https://www.dahuasecurity.com/products/network-products/network-cameras/WizSense-2-Series/Smart-Dual-Light/IPC-HFW2849T-AS-IL"
+    ]
+
+
+def test_supplier_datasheet_extracts_dahua_datasheet_urls_from_product_html() -> None:
+    crawler = SupplierDatasheetCrawler(timeout_ms=5000, headless=True)
+    body = """
+    <a href="https://materialfile.dahuasecurity.com/uploads/cpq/prm-os-srv-res/smart/datasheetzipfiles/IPC-HFW2849T-AS-IL_S0_datasheet_20250219.pdf">Datasheet</a>
+    <a href="https://materialfile.dahuasecurity.com/uploads/cpq/52747/user_manual/Dahua_Bullet_Network_Camera_Quick_Start_Guide_V1.0.4.pdf">Manual</a>
+    """
+
+    urls = crawler._extract_dahua_datasheet_urls_from_product_html(
+        body=body,
+        base_url="https://www.dahuasecurity.com/products/network-products/network-cameras/WizSense-2-Series/Smart-Dual-Light/IPC-HFW2849T-AS-IL",
+        allowed_document_domains=("dahuasecurity.com", "materialfile.dahuasecurity.com"),
+    )
+
+    assert urls == [
+        "https://materialfile.dahuasecurity.com/uploads/cpq/prm-os-srv-res/smart/datasheetzipfiles/IPC-HFW2849T-AS-IL_S0_datasheet_20250219.pdf"
+    ]
 
 
 def test_supplier_datasheet_extracts_samsung_monitor_product_and_support_urls_from_category_html() -> None:

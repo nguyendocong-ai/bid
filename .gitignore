@@ -3,6 +3,7 @@
 bidding-env/
 bidding-env.windows-backup/
 .venv/
+.venv*/
 venv/
 .codex
 

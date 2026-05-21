@@ -3,9 +3,11 @@ from __future__ import annotations
 import hashlib
 import mimetypes
 import re
+import ssl
 import urllib.parse
 import urllib.request
 from dataclasses import dataclass
+from functools import lru_cache
 from ipaddress import ip_address
 from pathlib import Path
 
@@ -104,7 +106,19 @@ class FileDownloader:
         pdf_expected = False
 
         try:
-            with urllib.request.urlopen(request, timeout=self._timeout_seconds) as response:
+            ssl_context = _build_urlopen_ssl_context(download_url)
+            if ssl_context is None:
+                response_handle = urllib.request.urlopen(request, timeout=self._timeout_seconds)
+            else:
+                try:
+                    response_handle = urllib.request.urlopen(
+                        request,
+                        timeout=self._timeout_seconds,
+                        context=ssl_context,
+                    )
+                except RecursionError:
+                    response_handle = urllib.request.urlopen(request, timeout=self._timeout_seconds)
+            with response_handle as response:
                 content_length = response.headers.get("Content-Length")
                 if content_length:
                     try:
@@ -415,3 +429,22 @@ class FileDownloader:
         if not prefix:
             return ""
         return prefix.hex()
+
+
+def _build_urlopen_ssl_context(download_url: str) -> ssl.SSLContext | None:
+    parsed = urllib.parse.urlparse(download_url)
+    if parsed.scheme != "https":
+        return None
+    return _get_system_trust_ssl_context()
+
+
+@lru_cache(maxsize=1)
+def _get_system_trust_ssl_context() -> ssl.SSLContext | None:
+    try:
+        import truststore
+    except Exception:
+        return None
+    try:
+        return truststore.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+    except Exception:
+        return None

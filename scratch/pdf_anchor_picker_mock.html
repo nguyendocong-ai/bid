@@ -1,0 +1,850 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>PDF Anchor Picker Mock</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --bg: #eef3f7;
+        --panel: #ffffff;
+        --panel-2: #f7fafc;
+        --ink: #17212b;
+        --muted: #627180;
+        --line: #d9e2ea;
+        --line-strong: #b9c8d5;
+        --accent: #007a62;
+        --accent-ink: #ffffff;
+        --accent-soft: #e0f4ef;
+        --accent-line: #a9d9cc;
+        --warn: #b45f00;
+        --warn-soft: #fff3dd;
+        --danger: #b3323f;
+        --shadow: 0 18px 42px rgba(22, 42, 58, 0.18);
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        min-height: 100vh;
+        font-family: "Segoe UI", "Noto Sans", Arial, sans-serif;
+        color: var(--ink);
+        background: linear-gradient(135deg, #f7fbff 0%, var(--bg) 100%);
+      }
+
+      button,
+      input {
+        font: inherit;
+      }
+
+      button {
+        border: 1px solid var(--line-strong);
+        background: var(--panel);
+        color: var(--ink);
+        border-radius: 6px;
+        cursor: pointer;
+        min-height: 36px;
+      }
+
+      button:hover {
+        border-color: #8fb0c8;
+      }
+
+      .app {
+        width: min(1280px, calc(100vw - 32px));
+        margin: 22px auto;
+      }
+
+      .topbar {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 16px;
+        padding: 14px 16px;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        background: var(--panel);
+        box-shadow: 0 10px 24px rgba(34, 54, 72, 0.08);
+      }
+
+      .title {
+        display: grid;
+        gap: 3px;
+      }
+
+      .title strong {
+        font-size: 1.05rem;
+      }
+
+      .title span,
+      .meta {
+        color: var(--muted);
+        font-size: 0.86rem;
+      }
+
+      .actions {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        flex-wrap: wrap;
+      }
+
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 7px;
+        padding: 0 12px;
+        white-space: nowrap;
+      }
+
+      .btn.primary {
+        border-color: var(--accent);
+        background: var(--accent);
+        color: var(--accent-ink);
+      }
+
+      .btn.ghost {
+        background: var(--panel-2);
+      }
+
+      .editor {
+        margin-top: 14px;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        overflow: hidden;
+        background: var(--panel);
+      }
+
+      .editor-head {
+        display: flex;
+        justify-content: space-between;
+        gap: 16px;
+        align-items: center;
+        padding: 12px 14px;
+        border-bottom: 1px solid var(--line);
+        background: var(--panel-2);
+      }
+
+      .editor-head strong {
+        font-size: 0.96rem;
+      }
+
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        table-layout: fixed;
+      }
+
+      th,
+      td {
+        border-bottom: 1px solid var(--line);
+        padding: 11px 12px;
+        vertical-align: middle;
+        text-align: left;
+      }
+
+      th {
+        color: #395263;
+        font-size: 0.78rem;
+        text-transform: uppercase;
+        background: #fbfdff;
+      }
+
+      tr:last-child td {
+        border-bottom: 0;
+      }
+
+      .field-name {
+        font-weight: 650;
+        color: #173547;
+      }
+
+      .subtext {
+        margin-top: 3px;
+        color: var(--muted);
+        font-size: 0.78rem;
+        overflow-wrap: anywhere;
+      }
+
+      .edit-cell {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+      }
+
+      .edit-cell input {
+        width: 100%;
+        min-width: 0;
+        height: 36px;
+        border: 1px solid var(--line-strong);
+        border-radius: 6px;
+        padding: 0 10px;
+        color: var(--ink);
+        background: var(--panel);
+      }
+
+      .status {
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        width: fit-content;
+        min-height: 26px;
+        padding: 4px 9px;
+        border-radius: 999px;
+        border: 1px solid var(--line);
+        color: var(--muted);
+        font-size: 0.78rem;
+        white-space: nowrap;
+      }
+
+      .status.ok {
+        border-color: var(--accent-line);
+        background: var(--accent-soft);
+        color: #11604f;
+      }
+
+      .status.warn {
+        border-color: #efcf96;
+        background: var(--warn-soft);
+        color: var(--warn);
+      }
+
+      .anchor-btn {
+        padding: 0 10px;
+        border-color: #d9b36c;
+        background: #fff7e8;
+        color: #834800;
+      }
+
+      .modal-backdrop {
+        position: fixed;
+        inset: 0;
+        display: grid;
+        place-items: center;
+        padding: 18px;
+        background: rgba(12, 24, 35, 0.52);
+      }
+
+      .modal {
+        width: min(1120px, 100%);
+        max-height: min(820px, calc(100vh - 36px));
+        display: grid;
+        grid-template-rows: auto auto minmax(0, 1fr) auto;
+        border: 1px solid var(--line-strong);
+        border-radius: 8px;
+        background: var(--panel);
+        box-shadow: var(--shadow);
+        overflow: hidden;
+      }
+
+      .modal-head {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        gap: 16px;
+        padding: 14px 16px;
+        border-bottom: 1px solid var(--line);
+      }
+
+      .modal-title {
+        display: grid;
+        gap: 5px;
+      }
+
+      .modal-title strong {
+        font-size: 1rem;
+      }
+
+      .field-chip {
+        display: inline-flex;
+        align-items: center;
+        width: fit-content;
+        min-height: 26px;
+        padding: 3px 9px;
+        border: 1px solid var(--line);
+        border-radius: 999px;
+        background: var(--panel-2);
+        color: #385065;
+        font-family: Consolas, "Courier New", monospace;
+        font-size: 0.78rem;
+      }
+
+      .close {
+        width: 36px;
+        height: 36px;
+        padding: 0;
+        font-size: 1.15rem;
+      }
+
+      .tabs {
+        display: flex;
+        gap: 0;
+        padding: 0 16px;
+        border-bottom: 1px solid var(--line);
+        background: var(--panel-2);
+      }
+
+      .tab {
+        min-height: 42px;
+        padding: 0 14px;
+        border: 0;
+        border-radius: 0;
+        border-bottom: 3px solid transparent;
+        background: transparent;
+        color: var(--muted);
+      }
+
+      .tab.active {
+        border-bottom-color: var(--accent);
+        color: var(--ink);
+        font-weight: 650;
+      }
+
+      .modal-body {
+        min-height: 0;
+        overflow: hidden;
+      }
+
+      .tab-panel {
+        display: none;
+        height: 100%;
+        min-height: 430px;
+      }
+
+      .tab-panel.active {
+        display: block;
+      }
+
+      .candidate-list {
+        height: 100%;
+        overflow: auto;
+        padding: 14px 16px;
+        background: #fbfdff;
+      }
+
+      .candidate {
+        display: grid;
+        grid-template-columns: auto 1fr auto;
+        gap: 12px;
+        align-items: start;
+        padding: 13px;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        background: var(--panel);
+        margin-bottom: 10px;
+      }
+
+      .candidate.selected {
+        border-color: var(--accent);
+        box-shadow: 0 0 0 3px var(--accent-soft);
+      }
+
+      .radio-dot {
+        width: 18px;
+        height: 18px;
+        margin-top: 3px;
+        border: 2px solid var(--line-strong);
+        border-radius: 999px;
+      }
+
+      .candidate.selected .radio-dot {
+        border: 5px solid var(--accent);
+      }
+
+      .candidate-main {
+        display: grid;
+        gap: 6px;
+      }
+
+      .candidate-top {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        flex-wrap: wrap;
+      }
+
+      .page-pill {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 24px;
+        padding: 2px 8px;
+        border: 1px solid var(--line);
+        border-radius: 999px;
+        background: var(--panel-2);
+        color: #385065;
+        font-size: 0.78rem;
+        white-space: nowrap;
+      }
+
+      .score {
+        color: var(--muted);
+        font-size: 0.78rem;
+      }
+
+      .snippet {
+        color: #263746;
+        line-height: 1.5;
+      }
+
+      mark {
+        padding: 1px 3px;
+        border-radius: 4px;
+        background: #fff0b8;
+        color: #3b2d00;
+      }
+
+      .bbox {
+        color: var(--muted);
+        font-family: Consolas, "Courier New", monospace;
+        font-size: 0.76rem;
+      }
+
+      .mini-preview {
+        width: 74px;
+        height: 96px;
+        position: relative;
+        border: 1px solid var(--line);
+        border-radius: 4px;
+        background:
+          linear-gradient(#f9fbfd, #fff),
+          repeating-linear-gradient(0deg, transparent 0 9px, rgba(0, 0, 0, 0.04) 10px);
+      }
+
+      .mini-hit {
+        position: absolute;
+        left: 43px;
+        top: 47px;
+        width: 15px;
+        height: 8px;
+        border: 2px solid #e6a200;
+        background: rgba(255, 204, 64, 0.22);
+      }
+
+      .preview-layout {
+        display: grid;
+        grid-template-columns: 310px minmax(0, 1fr);
+        height: 100%;
+        min-height: 430px;
+      }
+
+      .preview-sidebar {
+        overflow: auto;
+        padding: 12px;
+        border-right: 1px solid var(--line);
+        background: #fbfdff;
+      }
+
+      .preview-candidate {
+        width: 100%;
+        display: grid;
+        gap: 4px;
+        text-align: left;
+        padding: 10px;
+        margin-bottom: 8px;
+        border-radius: 8px;
+        background: var(--panel);
+      }
+
+      .preview-candidate.active {
+        border-color: var(--accent);
+        box-shadow: 0 0 0 3px var(--accent-soft);
+      }
+
+      .pdf-stage {
+        min-width: 0;
+        overflow: auto;
+        padding: 18px;
+        background: #dce6ee;
+      }
+
+      .pdf-page {
+        width: min(620px, 100%);
+        aspect-ratio: 0.72;
+        position: relative;
+        margin: 0 auto;
+        border: 1px solid #c8d4df;
+        background: #ffffff;
+        box-shadow: 0 14px 28px rgba(38, 61, 78, 0.18);
+      }
+
+      .pdf-header {
+        position: absolute;
+        inset: 0 0 auto 0;
+        height: 16%;
+        background: #0069b4;
+      }
+
+      .pdf-title {
+        position: absolute;
+        left: 7%;
+        top: 5%;
+        color: #ffffff;
+        font-size: clamp(12px, 2vw, 20px);
+        font-weight: 650;
+      }
+
+      .pdf-line {
+        position: absolute;
+        height: 14px;
+        border-radius: 3px;
+        background: #dfe7ed;
+      }
+
+      .pdf-text {
+        position: absolute;
+        color: #253746;
+        font-size: clamp(10px, 1.45vw, 14px);
+        white-space: nowrap;
+      }
+
+      .pdf-label {
+        font-weight: 650;
+      }
+
+      .highlight {
+        position: absolute;
+        border: 2px solid #e6a200;
+        border-radius: 4px;
+        background: rgba(255, 208, 72, 0.28);
+        box-shadow: 0 0 0 3px rgba(230, 162, 0, 0.16);
+      }
+
+      .highlight.selected {
+        border-color: var(--accent);
+        background: rgba(0, 122, 98, 0.18);
+        box-shadow: 0 0 0 4px rgba(0, 122, 98, 0.16);
+      }
+
+      .modal-foot {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 12px;
+        padding: 12px 16px;
+        border-top: 1px solid var(--line);
+        background: var(--panel);
+      }
+
+      .selected-summary {
+        color: var(--muted);
+        font-size: 0.86rem;
+      }
+
+      .foot-actions {
+        display: flex;
+        gap: 8px;
+        justify-content: flex-end;
+      }
+
+      @media (max-width: 860px) {
+        .topbar,
+        .editor-head,
+        .modal-head,
+        .modal-foot {
+          align-items: stretch;
+          flex-direction: column;
+        }
+
+        th:nth-child(2),
+        td:nth-child(2) {
+          display: none;
+        }
+
+        .preview-layout {
+          grid-template-columns: 1fr;
+        }
+
+        .preview-sidebar {
+          max-height: 190px;
+          border-right: 0;
+          border-bottom: 1px solid var(--line);
+        }
+
+        .candidate {
+          grid-template-columns: auto 1fr;
+        }
+
+        .mini-preview {
+          display: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main class="app">
+      <header class="topbar">
+        <div class="title">
+          <strong>Datasheet editor</strong>
+          <span>DH-SD49425XB-HNR-G_Datasheet.pdf</span>
+        </div>
+        <div class="actions">
+          <button class="btn ghost" type="button">Preview PDF</button>
+          <button class="btn primary" type="button">Export patched PDF</button>
+        </div>
+      </header>
+
+      <section class="editor" aria-label="Editable datasheet fields">
+        <div class="editor-head">
+          <div>
+            <strong>Truong du lieu</strong>
+            <div class="meta">Cac field co anchor ro rang se duoc patch tu dong.</div>
+          </div>
+          <span class="status warn">2 field can chon vi tri PDF</span>
+        </div>
+
+        <table>
+          <thead>
+            <tr>
+              <th style="width: 26%;">Field</th>
+              <th style="width: 22%;">Gia tri goc</th>
+              <th>Sua thanh</th>
+              <th style="width: 190px;">PDF anchor</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>
+                <div class="field-name">resolution</div>
+                <div class="subtext">Max. Resolution</div>
+              </td>
+              <td>4MP</td>
+              <td>
+                <div class="edit-cell">
+                  <input value="4MP" />
+                </div>
+              </td>
+              <td><span class="status ok">Da co toa do</span></td>
+            </tr>
+            <tr>
+              <td>
+                <div class="field-name">min_illumination_lux</div>
+                <div class="subtext">Min. Illumination</div>
+              </td>
+              <td>0.005 Lux@F1.6</td>
+              <td>
+                <div class="edit-cell">
+                  <input value="0.005 Lux@F1.6" />
+                </div>
+              </td>
+              <td><span class="status ok">Da co toa do</span></td>
+            </tr>
+            <tr>
+              <td>
+                <div class="field-name">ir_range_m</div>
+                <div class="subtext">IR Distance</div>
+              </td>
+              <td>30 m</td>
+              <td>
+                <div class="edit-cell">
+                  <input value="50 m" />
+                </div>
+              </td>
+              <td>
+                <button class="btn anchor-btn" type="button" data-open-picker>
+                  Chon vi tri PDF
+                </button>
+              </td>
+            </tr>
+            <tr>
+              <td>
+                <div class="field-name">frame_rate_fps</div>
+                <div class="subtext">Main Stream</div>
+              </td>
+              <td>30 fps</td>
+              <td>
+                <div class="edit-cell">
+                  <input value="25 fps" />
+                </div>
+              </td>
+              <td>
+                <button class="btn anchor-btn" type="button" data-open-picker>
+                  Chon vi tri PDF
+                </button>
+              </td>
+            </tr>
+            <tr>
+              <td>
+                <div class="field-name">protection_rating</div>
+                <div class="subtext">Ingress Protection</div>
+              </td>
+              <td>IP66</td>
+              <td>
+                <div class="edit-cell">
+                  <input value="IP67" />
+                </div>
+              </td>
+              <td><span class="status ok">Da co toa do</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </section>
+    </main>
+
+    <div class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+      <section class="modal">
+        <header class="modal-head">
+          <div class="modal-title">
+            <strong id="modalTitle">Chon PDF anchor</strong>
+            <span class="field-chip">ir_range_m: 30 m -> 50 m</span>
+          </div>
+          <button class="close" type="button" aria-label="Close">x</button>
+        </header>
+
+        <nav class="tabs" aria-label="Anchor picker modes">
+          <button class="tab active" type="button" data-tab="list">Danh sach</button>
+          <button class="tab" type="button" data-tab="preview">Preview PDF</button>
+        </nav>
+
+        <div class="modal-body">
+          <section class="tab-panel active" id="panel-list">
+            <div class="candidate-list">
+              <article class="candidate" data-candidate="1">
+                <div class="radio-dot" aria-hidden="true"></div>
+                <div class="candidate-main">
+                  <div class="candidate-top">
+                    <span class="page-pill">Page 1</span>
+                    <strong>Feature paragraph</strong>
+                    <span class="score">score 0.62</span>
+                  </div>
+                  <div class="snippet">
+                    Built-in IR LED, max IR distance: <mark>30 m</mark>
+                  </div>
+                  <div class="bbox">bbox [257.1, 92.4, 281.8, 104.1]</div>
+                </div>
+                <div class="mini-preview"><span class="mini-hit"></span></div>
+              </article>
+
+              <article class="candidate selected" data-candidate="2">
+                <div class="radio-dot" aria-hidden="true"></div>
+                <div class="candidate-main">
+                  <div class="candidate-top">
+                    <span class="page-pill">Page 2</span>
+                    <strong>IR Distance row</strong>
+                    <span class="score">score 0.91</span>
+                  </div>
+                  <div class="snippet">
+                    IR Distance <mark>30 m</mark> (98.43 ft)
+                  </div>
+                  <div class="bbox">bbox [240.3, 164.8, 264.7, 176.5]</div>
+                </div>
+                <div class="mini-preview"><span class="mini-hit"></span></div>
+              </article>
+
+              <article class="candidate" data-candidate="3">
+                <div class="radio-dot" aria-hidden="true"></div>
+                <div class="candidate-main">
+                  <div class="candidate-top">
+                    <span class="page-pill">Page 2</span>
+                    <strong>DORI table</strong>
+                    <span class="score">score 0.38</span>
+                  </div>
+                  <div class="snippet">
+                    Detect 2540 m; Observe 1016 m; Identify <mark>30 m</mark>
+                  </div>
+                  <div class="bbox">bbox [402.8, 376.2, 426.9, 388.0]</div>
+                </div>
+                <div class="mini-preview"><span class="mini-hit"></span></div>
+              </article>
+            </div>
+          </section>
+
+          <section class="tab-panel" id="panel-preview">
+            <div class="preview-layout">
+              <aside class="preview-sidebar">
+                <button class="preview-candidate" type="button" data-candidate="1">
+                  <strong>Page 1 - Feature paragraph</strong>
+                  <span class="meta">Built-in IR LED ... 30 m</span>
+                </button>
+                <button class="preview-candidate active" type="button" data-candidate="2">
+                  <strong>Page 2 - IR Distance row</strong>
+                  <span class="meta">IR Distance 30 m (98.43 ft)</span>
+                </button>
+                <button class="preview-candidate" type="button" data-candidate="3">
+                  <strong>Page 2 - DORI table</strong>
+                  <span class="meta">Identify 30 m</span>
+                </button>
+              </aside>
+              <div class="pdf-stage">
+                <div class="pdf-page">
+                  <div class="pdf-header"></div>
+                  <div class="pdf-title">Lite AI Series | DH-SD49425XB-HNR-G</div>
+
+                  <div class="pdf-text" style="left:7%; top:21%;">Built-in IR LED, max IR distance:</div>
+                  <div class="pdf-text" style="left:53%; top:21%;">30 m</div>
+                  <div class="highlight" data-hit="1" style="left:52.5%; top:20.3%; width:7.2%; height:2.7%;"></div>
+
+                  <div class="pdf-line" style="left:7%; top:31%; width:86%;"></div>
+                  <div class="pdf-text pdf-label" style="left:7%; top:36%;">Camera</div>
+                  <div class="pdf-text pdf-label" style="left:10%; top:42%;">Min. Illumination</div>
+                  <div class="pdf-text" style="left:50%; top:42%;">0.005 Lux@F1.6</div>
+
+                  <div class="pdf-text pdf-label" style="left:10%; top:48%;">IR Distance</div>
+                  <div class="pdf-text" style="left:50%; top:48%;">30 m (98.43 ft)</div>
+                  <div class="highlight selected" data-hit="2" style="left:49.4%; top:47.3%; width:7.4%; height:2.8%;"></div>
+
+                  <div class="pdf-text pdf-label" style="left:10%; top:57%;">DORI Distance</div>
+                  <div class="pdf-text" style="left:39%; top:63%;">Detect</div>
+                  <div class="pdf-text" style="left:52%; top:63%;">Observe</div>
+                  <div class="pdf-text" style="left:67%; top:63%;">Identify</div>
+                  <div class="pdf-text" style="left:67%; top:69%;">30 m</div>
+                  <div class="highlight" data-hit="3" style="left:66.2%; top:68.3%; width:7.4%; height:2.8%;"></div>
+                </div>
+              </div>
+            </div>
+          </section>
+        </div>
+
+        <footer class="modal-foot">
+          <div class="selected-summary">Dang chon: Page 2, IR Distance row, bbox [240.3,164.8,264.7,176.5]</div>
+          <div class="foot-actions">
+            <button class="btn ghost" type="button">Cancel</button>
+            <button class="btn primary" type="button">Use selected anchor</button>
+          </div>
+        </footer>
+      </section>
+    </div>
+
+    <script>
+      const candidates = document.querySelectorAll("[data-candidate]");
+      const summary = document.querySelector(".selected-summary");
+      const labels = {
+        "1": "Dang chon: Page 1, Feature paragraph, bbox [257.1,92.4,281.8,104.1]",
+        "2": "Dang chon: Page 2, IR Distance row, bbox [240.3,164.8,264.7,176.5]",
+        "3": "Dang chon: Page 2, DORI table, bbox [402.8,376.2,426.9,388.0]",
+      };
+
+      function selectCandidate(id) {
+        document.querySelectorAll(".candidate").forEach((node) => {
+          node.classList.toggle("selected", node.dataset.candidate === id);
+        });
+        document.querySelectorAll(".preview-candidate").forEach((node) => {
+          node.classList.toggle("active", node.dataset.candidate === id);
+        });
+        document.querySelectorAll(".highlight").forEach((node) => {
+          node.classList.toggle("selected", node.dataset.hit === id);
+        });
+        summary.textContent = labels[id] || "";
+      }
+
+      candidates.forEach((node) => {
+        node.addEventListener("click", () => selectCandidate(node.dataset.candidate));
+      });
+
+      document.querySelectorAll(".tab").forEach((tab) => {
+        tab.addEventListener("click", () => {
+          const name = tab.dataset.tab;
+          document.querySelectorAll(".tab").forEach((node) => node.classList.toggle("active", node === tab));
+          document.querySelectorAll(".tab-panel").forEach((panel) => {
+            panel.classList.toggle("active", panel.id === `panel-${name}`);
+          });
+        });
+      });
+    </script>
+  </body>
+</html>

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import html as html_module
+import inspect
 import json
 import re
 import tempfile
@@ -18,7 +19,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from math import ceil
 from pathlib import Path
 from types import SimpleNamespace
-from typing import Any
+from typing import Any, Mapping
 from urllib.parse import parse_qs, urlparse
 
 from src.ai.device_matcher import GENERIC_PRODUCT_TYPE, TbmtDeviceMatcher
@@ -249,6 +250,9 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
             if parsed.path == "/datasheet/pdf-export/download":
                 self._serve_datasheet_pdf_export_download(parsed.query)
                 return
+            if parsed.path == "/datasheet/pdf-export/preview":
+                self._serve_datasheet_pdf_export_preview(parsed.query)
+                return
             detail_match = ID_ROUTE.match(parsed.path)
             if detail_match:
                 self._serve_tbmt_detail(int(detail_match.group("id")))
@@ -283,6 +287,9 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
                 return
             if parsed.path == "/datasheet/specs/auto-draft":
                 self._serve_datasheet_specs_auto_draft()
+                return
+            if parsed.path == "/datasheet/pdf-export/preview":
+                self._serve_datasheet_pdf_draft_preview()
                 return
             self._send_json_handling_disconnect(HTTPStatus.NOT_FOUND, {"error": "Not found"}, path=parsed.path)
         except ValueError as exc:
@@ -1342,7 +1349,9 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
         is_editable = authority.is_editable(
             datasheet_url=url,
             supplier=supplier,
-            is_debug=is_debug
+            product_name=product_name,
+            datasheet_spec_text=datasheet_content,
+            is_debug=is_debug,
         )
 
         return {
@@ -1464,6 +1473,8 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
         # chỉ fetch live với URL chưa có cache/raw text/spec, và có thể chạy song song.
         if not hasattr(self, "server") or not urls:
             return datasheet_content_map
+        started_at = time.perf_counter()
+        logger = getattr(self.server, "logger", None)
         datasheet_raw_text_map = datasheet_raw_text_map or {}
         datasheet_structured_spec_map = datasheet_structured_spec_map or {}
         datasheet_normalized_spec_map = datasheet_normalized_spec_map or {}
@@ -1479,33 +1490,81 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
             return datasheet_content_map
 
         candidates: list[tuple[str, str]] = []
+        cached_count = 0
+        skipped_raw_count = 0
+        skipped_structured_count = 0
+        skipped_normalized_count = 0
+        skipped_not_live_count = 0
         for normalized_url, url in urls_by_key.items():
             if datasheet_raw_text_map.get(normalized_url):
+                skipped_raw_count += 1
                 continue
             if datasheet_structured_spec_map.get(normalized_url):
+                skipped_structured_count += 1
                 continue
             if datasheet_normalized_spec_map.get(normalized_url):
+                skipped_normalized_count += 1
                 continue
             stored_content = datasheet_content_map.get(normalized_url, "")
             cached = self.server.live_datasheet_text_cache.get(normalized_url)
             if cached is not None:
+                cached_count += 1
                 datasheet_content_map[normalized_url] = cached
                 datasheet_raw_text_map[normalized_url] = cached
                 continue
             if not self._should_fetch_live_datasheet_text(url=url, datasheet_content=stored_content):
+                skipped_not_live_count += 1
                 continue
             candidates.append((normalized_url, url))
 
+        if logger is not None and hasattr(logger, "info"):
+            logger.info(
+                "live_datasheet_prefetch_planned",
+                extra={
+                    "event": "live_datasheet_prefetch_planned",
+                    "input_url_count": len(urls),
+                    "unique_url_count": len(urls_by_key),
+                    "candidate_count": len(candidates),
+                    "cached_count": cached_count,
+                    "skipped_raw_count": skipped_raw_count,
+                    "skipped_structured_count": skipped_structured_count,
+                    "skipped_normalized_count": skipped_normalized_count,
+                    "skipped_not_live_count": skipped_not_live_count,
+                },
+            )
         if not candidates:
+            if logger is not None and hasattr(logger, "info"):
+                logger.info(
+                    "live_datasheet_prefetch_finished",
+                    extra={
+                        "event": "live_datasheet_prefetch_finished",
+                        "candidate_count": 0,
+                        "fetched_count": 0,
+                        "elapsed_seconds": round(time.perf_counter() - started_at, 4),
+                    },
+                )
             return datasheet_content_map
 
         max_workers = min(LIVE_DATASHEET_FETCH_MAX_WORKERS, len(candidates))
+        fetched_count = 0
         if max_workers <= 1:
             for normalized_url, url in candidates:
                 live_text = self._fetch_live_datasheet_text(url)
                 if live_text:
+                    fetched_count += 1
                     datasheet_content_map[normalized_url] = live_text
                     datasheet_raw_text_map[normalized_url] = live_text
+            if logger is not None and hasattr(logger, "info"):
+                logger.info(
+                    "live_datasheet_prefetch_finished",
+                    extra={
+                        "event": "live_datasheet_prefetch_finished",
+                        "candidate_count": len(candidates),
+                        "fetched_count": fetched_count,
+                        "max_workers": max_workers,
+                        "elapsed_seconds": round(time.perf_counter() - started_at, 4),
+                    },
+                )
             return datasheet_content_map
 
         with ThreadPoolExecutor(max_workers=max_workers, thread_name_prefix="datasheet-live-fetch") as executor:
@@ -1528,8 +1587,20 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
                     )
                     continue
                 if live_text:
+                    fetched_count += 1
                     datasheet_content_map[normalized_url] = live_text
                     datasheet_raw_text_map[normalized_url] = live_text
+        if logger is not None and hasattr(logger, "info"):
+            logger.info(
+                "live_datasheet_prefetch_finished",
+                extra={
+                    "event": "live_datasheet_prefetch_finished",
+                    "candidate_count": len(candidates),
+                    "fetched_count": fetched_count,
+                    "max_workers": max_workers,
+                    "elapsed_seconds": round(time.perf_counter() - started_at, 4),
+                },
+            )
         return datasheet_content_map
 
     def _should_fetch_live_datasheet_text(self, *, url: str, datasheet_content: str) -> bool:
@@ -1567,9 +1638,23 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
 
         # Fallback cuối cùng cho UI: tải live datasheet, extract text,
         # rồi cache lại vào memory và DB nếu lấy được nội dung hợp lệ.
+        started_at = time.perf_counter()
+        logger = getattr(self.server, "logger", None)
         normalized_url = self._normalize_datasheet_url(url)
         cached = self.server.live_datasheet_text_cache.get(normalized_url)
         if cached is not None:
+            if logger is not None and hasattr(logger, "info"):
+                logger.info(
+                    "live_datasheet_fetch_timed",
+                    extra={
+                        "event": "live_datasheet_fetch_timed",
+                        "datasheet_url": url,
+                        "cache_hit": True,
+                        "success": bool(cached),
+                        "text_length": len(cached or ""),
+                        "elapsed_seconds": round(time.perf_counter() - started_at, 4),
+                    },
+                )
             return cached
 
         downloaded = None
@@ -1631,6 +1716,18 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
         self.server.live_datasheet_text_cache[normalized_url] = extracted_text
         if extracted_text:
             self._persist_live_datasheet_text(url=url, raw_text=extracted_text)
+        if logger is not None and hasattr(logger, "info"):
+            logger.info(
+                "live_datasheet_fetch_timed",
+                extra={
+                    "event": "live_datasheet_fetch_timed",
+                    "datasheet_url": url,
+                    "cache_hit": False,
+                    "success": bool(extracted_text),
+                    "text_length": len(extracted_text or ""),
+                    "elapsed_seconds": round(time.perf_counter() - started_at, 4),
+                },
+            )
         return extracted_text
 
     def _persist_live_datasheet_text(self, *, url: str, raw_text: str) -> None:
@@ -1749,7 +1846,6 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
         if not url:
             raise ValueError("url is required")
 
-        from src.services.dahua_datasheet_detection import DahuaDatasheetDetector
         dahua_detector = DahuaDatasheetDetector()
         
         with self.server.session_factory() as session:
@@ -1773,6 +1869,12 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
             
             content_map = repo.get_datasheet_content_map([n_url], max_chars=2000)
             content = content_map.get(n_url, "")
+            dahua_detection = dahua_detector.detect(
+                datasheet_url=url,
+                supplier=metadata.get("supplier"),
+                product_name=metadata.get("product_name"),
+                datasheet_spec_text=content,
+            )
 
             from src.services.catalog_authority import CatalogAuthority
             authority = CatalogAuthority()
@@ -1780,7 +1882,9 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
             is_editable = authority.is_editable(
                 datasheet_url=url,
                 supplier=metadata.get("supplier"),
-                is_debug=is_debug
+                product_name=metadata.get("product_name"),
+                datasheet_spec_text=content,
+                is_debug=is_debug,
             )
 
             if "product_name" not in effective_specs and metadata.get("product_name"):
@@ -1795,6 +1899,55 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
                     "old_value": metadata["product_name"],
                 }
 
+            if is_editable:
+                raw_text_map = repo.get_datasheet_raw_text_map([n_url], max_chars=0)
+                structured_spec_map = repo.get_datasheet_structured_spec_map([n_url])
+                pdf_bytes = None
+                editable_raw_text = raw_text_map.get(n_url, "")
+                if getattr(self.server.settings, "datasheet_pdf_export_enabled", False):
+                    try:
+                        from src.services.datasheet_pdf_export import DatasheetPdfExportService
+
+                        exporter = DatasheetPdfExportService(
+                            settings=self.server.settings,
+                            repository=repo,
+                            logger=self.server.logger,
+                        )
+                        pdf_bytes = exporter._fetch_original_pdf(url)
+                        pdf_text = self._extract_pdf_text_for_editable_specs(pdf_bytes)
+                        if pdf_text:
+                            editable_raw_text = pdf_text
+                    except Exception as exc:
+                        self.server.logger.warning(
+                            f"Editable field PDF anchor resolution skipped: {exc}"
+                        )
+
+                from src.services.datasheet_editable_fields import build_editable_datasheet_specs
+
+                deleted_field_names = {
+                    ovr.field_name
+                    for ovr in overrides
+                    if getattr(ovr, "is_deleted", False)
+                }
+                editable_existing_specs = {
+                    field_name: spec
+                    for field_name, spec in effective_specs.items()
+                    if not self._needs_editable_pdf_metadata_backfill(spec)
+                }
+                editable_specs = build_editable_datasheet_specs(
+                    structured_specs=structured_spec_map.get(n_url, []),
+                    raw_text=editable_raw_text,
+                    content_preview=content,
+                    existing_specs=editable_existing_specs,
+                    deleted_field_names=deleted_field_names,
+                    pdf_bytes=pdf_bytes,
+                )
+                for field_name, spec in editable_specs.items():
+                    if field_name in effective_specs:
+                        self._backfill_effective_spec_pdf_metadata(effective_specs[field_name], spec)
+                    else:
+                        effective_specs[field_name] = spec
+
             payload = {
                 "url": url,
                 "normalized_url": n_url,
@@ -1803,11 +1956,71 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
                 "has_overrides": bool(overrides),
                 "pdf_exports": [self._record_to_json_payload(e) for e in pdf_exports],
                 "detection": {
-                    "is_dahua": is_editable,
+                    "is_dahua": dahua_detection.is_dahua_datasheet,
+                    "confidence": dahua_detection.confidence,
+                    "signals": dahua_detection.signals,
                 },
-                "editable": is_editable and self.server.settings.datasheet_spec_editing_enabled
+                "editable": is_editable and self.server.settings.datasheet_spec_editing_enabled,
+                "pdf_edit_mode": self._datasheet_pdf_edit_mode(is_editable=is_editable),
             }
+            payload["pdf_anchor_ui_enabled"] = payload["pdf_edit_mode"] == "patch"
             self._send_json(HTTPStatus.OK, payload)
+
+    def _datasheet_pdf_edit_mode(self, *, is_editable: bool) -> str:
+        if not is_editable:
+            return "none"
+        settings = self.server.settings
+        if not getattr(settings, "datasheet_pdf_export_enabled", False):
+            return "none"
+        if (
+            getattr(settings, "mineru_datasheet_template_export_enabled", True)
+            or getattr(settings, "dahua_datasheet_template_export_enabled", True)
+        ):
+            return "template"
+        return "patch"
+
+    @staticmethod
+    def _extract_pdf_text_for_editable_specs(pdf_bytes: bytes | None) -> str:
+        if not pdf_bytes:
+            return ""
+        try:
+            import fitz
+
+            doc = fitz.open(stream=pdf_bytes, filetype="pdf")
+        except Exception:
+            return ""
+
+        try:
+            return "\n".join(page.get_text("text") for page in doc)
+        except Exception:
+            return ""
+        finally:
+            doc.close()
+
+    @staticmethod
+    def _needs_editable_pdf_metadata_backfill(spec: Any) -> bool:
+        return (
+            isinstance(spec, dict)
+            and bool(spec.get("is_override"))
+            and bool(spec.get("value"))
+            and not (spec.get("old_value") or spec.get("rects_json"))
+        )
+
+    @staticmethod
+    def _backfill_effective_spec_pdf_metadata(target: Any, source: Mapping[str, Any]) -> None:
+        if not isinstance(target, dict) or not isinstance(source, Mapping):
+            return
+        for key in (
+            "old_value",
+            "old_normalized_value",
+            "page_number",
+            "text_anchor",
+            "rects_json",
+            "pdf_anchor_status",
+            "pdf_anchor_candidates",
+        ):
+            if not target.get(key) and source.get(key):
+                target[key] = source[key]
 
     def _serve_datasheet_specs_auto_draft(self) -> None:
         from src.services.dahua_datasheet_auto_draft import DahuaDatasheetAutoDraftService
@@ -1844,10 +2057,356 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
             "confidence": result.confidence
         })
 
+    def _build_datasheet_spec_override_items_from_changes(
+        self,
+        *,
+        url: str,
+        changes: list[Any],
+        revision: int,
+    ) -> list[Any]:
+        from src.db.repository import DatasheetSpecOverrideInsertData
+
+        override_items: list[Any] = []
+        for chg in changes:
+            if not isinstance(chg, dict):
+                continue
+            field_name = self._clean_param(chg.get("field_name"))
+            if not field_name:
+                continue
+
+            override_items.append(DatasheetSpecOverrideInsertData(
+                datasheet_url=url,
+                field_name=field_name,
+                display_label=self._clean_param(chg.get("display_label")),
+                value=self._clean_param(chg.get("value")),
+                normalized_value=self._clean_param(chg.get("normalized_value")),
+                unit=self._clean_param(chg.get("unit")),
+                value_kind=self._clean_param(chg.get("value_kind")),
+                comparator=self._clean_param(chg.get("comparator")),
+                source_label=self._clean_param(chg.get("source_label")),
+                source_text=self._clean_param(chg.get("source_text")),
+                old_value=self._clean_param(chg.get("old_value")),
+                old_normalized_value=self._clean_param(chg.get("old_normalized_value")),
+                note=self._clean_param(chg.get("note")),
+                is_deleted=bool(chg.get("is_deleted")),
+                revision=revision,
+                source_kind=self._clean_param(chg.get("source_kind") or "manual"),
+                confidence=parse_float(chg.get("confidence"), 1.0),
+                page_number=self._parse_optional_positive_int(chg.get("page_number")),
+                text_anchor=self._clean_param(chg.get("text_anchor")),
+                rects_json=self._clean_param(chg.get("rects_json")),
+            ))
+        return override_items
+
+    def _merge_datasheet_pdf_overrides(
+        self,
+        *,
+        repo: Any,
+        url: str,
+        normalized_url: str,
+        override_items: list[Any],
+    ) -> list[Any]:
+        current_overrides_map = repo.get_datasheet_spec_override_map([url])
+        current_overrides = list(current_overrides_map.get(normalized_url, []))
+
+        # Older rows may not have patch anchors because they were saved before
+        # PDF patch metadata was enforced; do not let those stale rows block
+        # a new preview/export unless the user is editing that field again.
+        needs_patch_metadata = any(
+            not getattr(ovr, "is_deleted", False)
+            and getattr(ovr, "value", None)
+            and not (getattr(ovr, "old_value", None) or getattr(ovr, "rects_json", None))
+            for ovr in [*current_overrides, *override_items]
+        ) or any(
+            str(getattr(ovr, "field_name", "") or "").strip() == "built_in_ir_led_max_ir_distance"
+            for ovr in [*current_overrides, *override_items]
+        )
+        patch_specs = (
+            self._build_datasheet_pdf_patch_spec_map(
+                repo=repo,
+                url=url,
+                normalized_url=normalized_url,
+            )
+            if needs_patch_metadata
+            else {}
+        )
+        requested_fields = {ovr.field_name for ovr in override_items}
+        merged_overrides = {
+            enriched.field_name: enriched
+            for ovr in current_overrides
+            if ovr.field_name not in requested_fields
+            for enriched in [self._enrich_pdf_override_metadata(ovr, patch_specs)]
+            if enriched.is_deleted or enriched.old_value or enriched.rects_json
+        }
+        for ovr in override_items:
+            enriched = self._enrich_pdf_override_metadata(ovr, patch_specs)
+            merged_overrides[enriched.field_name] = enriched
+        return self._expand_pdf_override_aliases(list(merged_overrides.values()), patch_specs)
+
+    def _build_datasheet_pdf_patch_spec_map(
+        self,
+        *,
+        repo: Any,
+        url: str,
+        normalized_url: str,
+    ) -> dict[str, dict[str, Any]]:
+        if not getattr(self.server.settings, "datasheet_pdf_export_enabled", False):
+            return {}
+        try:
+            from src.services.datasheet_pdf_export import DatasheetPdfExportService
+            from src.services.datasheet_editable_fields import build_editable_datasheet_specs
+
+            exporter = DatasheetPdfExportService(
+                settings=self.server.settings,
+                repository=repo,
+                logger=self.server.logger,
+            )
+            pdf_bytes = exporter._fetch_original_pdf(url)
+            pdf_text = self._extract_pdf_text_for_editable_specs(pdf_bytes)
+            raw_text = pdf_text or repo.get_datasheet_raw_text_map([normalized_url], max_chars=0).get(normalized_url, "")
+            structured_specs = repo.get_datasheet_structured_spec_map([normalized_url]).get(normalized_url, [])
+            return build_editable_datasheet_specs(
+                structured_specs=structured_specs,
+                raw_text=raw_text,
+                pdf_bytes=pdf_bytes,
+            )
+        except Exception as exc:
+            self.server.logger.warning(f"PDF patch metadata enrichment skipped: {exc}")
+            return {}
+
+    def _enrich_pdf_override_metadata(self, override: Any, patch_specs: dict[str, dict[str, Any]]) -> Any:
+        if (
+            getattr(override, "is_deleted", False)
+            or getattr(override, "old_value", None)
+            or getattr(override, "rects_json", None)
+            or not getattr(override, "value", None)
+        ):
+            return override
+
+        spec = self._patch_spec_for_override(override, patch_specs)
+        if not spec:
+            return override
+
+        old_value = self._clean_param(spec.get("old_value") or spec.get("value"))
+        if not old_value or old_value == getattr(override, "value", None):
+            return override
+
+        data = {
+            name: getattr(override, name, None)
+            for name in (
+                "field_name",
+                "display_label",
+                "value",
+                "normalized_value",
+                "unit",
+                "value_kind",
+                "comparator",
+                "source_label",
+                "source_text",
+                "old_value",
+                "old_normalized_value",
+                "note",
+                "is_deleted",
+                "revision",
+                "source_kind",
+                "confidence",
+                "page_number",
+                "text_anchor",
+                "rects_json",
+            )
+        }
+        data["old_value"] = old_value
+        data["old_normalized_value"] = self._clean_param(
+            spec.get("old_normalized_value") or spec.get("normalized_value") or old_value
+        )
+        data["page_number"] = data["page_number"] or self._parse_optional_positive_int(spec.get("page_number"))
+        data["text_anchor"] = data["text_anchor"] or self._clean_param(
+            spec.get("text_anchor") or spec.get("source_label") or spec.get("display_label")
+        )
+        data["rects_json"] = data["rects_json"] or self._clean_param(spec.get("rects_json"))
+        return SimpleNamespace(**data)
+
+    @staticmethod
+    def _patch_spec_for_override(override: Any, patch_specs: dict[str, dict[str, Any]]) -> dict[str, Any] | None:
+        field_name = str(getattr(override, "field_name", "") or "").strip()
+        if field_name in patch_specs:
+            return patch_specs[field_name]
+        aliases = {
+            "built_in_ir_led_max_ir_distance": (
+                "built_in_ir_led_max_ir_distance",
+                "camera_ir_distance",
+                "ir_distance",
+                "ir_range_m",
+            ),
+        }
+        for alias in aliases.get(field_name, ()):
+            if alias in patch_specs:
+                return patch_specs[alias]
+        return None
+
+    def _expand_pdf_override_aliases(
+        self,
+        overrides: list[Any],
+        patch_specs: dict[str, dict[str, Any]],
+    ) -> list[Any]:
+        field_names = {str(getattr(ovr, "field_name", "") or "").strip() for ovr in overrides}
+        output = list(overrides)
+        for override in overrides:
+            if str(getattr(override, "field_name", "") or "").strip() != "built_in_ir_led_max_ir_distance":
+                continue
+            if getattr(override, "is_deleted", False) or not getattr(override, "value", None):
+                continue
+            if "camera_ir_distance" in field_names:
+                continue
+            spec = patch_specs.get("camera_ir_distance") or patch_specs.get("ir_distance")
+            if not spec:
+                continue
+            old_value = self._clean_param(spec.get("old_value") or spec.get("value"))
+            if not old_value or old_value == getattr(override, "value", None):
+                continue
+            output.append(SimpleNamespace(
+                field_name="camera_ir_distance",
+                display_label=spec.get("display_label") or "Camera - IR Distance",
+                value=getattr(override, "value", None),
+                normalized_value=getattr(override, "normalized_value", None) or getattr(override, "value", None),
+                unit=getattr(override, "unit", None),
+                value_kind=getattr(override, "value_kind", None) or "text",
+                comparator=getattr(override, "comparator", None),
+                source_label=spec.get("source_label") or spec.get("display_label") or "IR Distance",
+                source_text=spec.get("source_text"),
+                old_value=old_value,
+                old_normalized_value=spec.get("old_normalized_value") or spec.get("normalized_value") or old_value,
+                note=None,
+                is_deleted=False,
+                revision=getattr(override, "revision", None),
+                source_kind="alias_pdf_patch",
+                confidence=getattr(override, "confidence", None) or 1.0,
+                page_number=self._parse_optional_positive_int(spec.get("page_number")),
+                text_anchor=spec.get("text_anchor") or spec.get("source_label") or "IR Distance",
+                rects_json=spec.get("rects_json"),
+            ))
+        return output
+
+    def _ensure_datasheet_edit_allowed(
+        self,
+        *,
+        repo: Any,
+        url: str,
+        normalized_url: str,
+        is_debug: bool,
+    ) -> bool:
+        metadata_map = repo.get_datasheet_metadata_map([normalized_url])
+        metadata = metadata_map.get(normalized_url, {})
+        content_map = repo.get_datasheet_content_map([normalized_url], max_chars=2000)
+        content = content_map.get(normalized_url, "")
+
+        from src.services.catalog_authority import CatalogAuthority
+        authority = CatalogAuthority()
+        return authority.is_editable(
+            datasheet_url=url,
+            supplier=metadata.get("supplier"),
+            product_name=metadata.get("product_name"),
+            datasheet_spec_text=content,
+            is_debug=is_debug,
+        )
+
+    def _serve_datasheet_pdf_draft_preview(self) -> None:
+        from src.db.repository import TbmtHardwareRepository
+        from src.services.datasheet_pdf_export import (
+            DatasheetPdfExportService,
+            PdfPatchError,
+        )
+
+        payload = self._parse_json_request_body()
+        if not isinstance(payload, dict):
+            raise ValueError("Invalid request body")
+
+        url = self._clean_param(payload.get("url"))
+        changes = payload.get("changes", [])
+        token = self._clean_param(self.headers.get("X-TBMT-Edit-Token") or payload.get("token"))
+        if not url:
+            raise ValueError("url is required")
+        if not isinstance(changes, list):
+            raise ValueError("changes must be a list")
+
+        expected_token = self.server.settings.datasheet_edit_token
+        if expected_token and token != expected_token:
+            self._send_json(HTTPStatus.FORBIDDEN, {"error": "Invalid edit token"})
+            return
+
+        with self.server.session_factory() as session:
+            repo = TbmtHardwareRepository(session)
+            normalized_url = repo._normalize_datasheet_url(url)
+            is_debug = str(payload.get("debug", "")) == "1"
+            if not self._ensure_datasheet_edit_allowed(
+                repo=repo,
+                url=url,
+                normalized_url=normalized_url,
+                is_debug=is_debug,
+            ):
+                self._send_json(
+                    HTTPStatus.FORBIDDEN,
+                    {"error": "Datasheet is not recognized as editable. Preview not permitted."},
+                )
+                return
+
+            revision = repo.get_next_datasheet_spec_revision(url)
+            override_items = self._build_datasheet_spec_override_items_from_changes(
+                url=url,
+                changes=changes,
+                revision=revision,
+            )
+            if not override_items:
+                self._send_json(HTTPStatus.UNPROCESSABLE_ENTITY, {"error": "No changes to preview", "code": "NO_CHANGES"})
+                return
+
+            merged_overrides = self._merge_datasheet_pdf_overrides(
+                repo=repo,
+                url=url,
+                normalized_url=normalized_url,
+                override_items=override_items,
+            )
+            exporter = DatasheetPdfExportService(
+                settings=self.server.settings,
+                repository=repo,
+                logger=self.server.logger,
+            )
+            try:
+                pdf_bytes = exporter.preview_pdf(
+                    datasheet_url=url,
+                    overrides=merged_overrides,
+                )
+            except PdfPatchError as exc:
+                self._send_json(
+                    HTTPStatus.UNPROCESSABLE_ENTITY,
+                    {"error": exc.message, "code": exc.code},
+                )
+                return
+            except Exception as exc:
+                self.server.logger.exception(f"PDF preview unexpected error: {exc}")
+                self._send_json(
+                    HTTPStatus.INTERNAL_SERVER_ERROR,
+                    {"error": "PDF preview failed unexpectedly."},
+                )
+                return
+
+        self.send_response(HTTPStatus.OK)
+        self.send_header("Content-Type", "application/pdf")
+        self.send_header(
+            "Content-Disposition",
+            self._build_pdf_content_disposition(
+                disposition="inline",
+                file_name=f"preview-{Path(urlparse(url).path).name or 'datasheet.pdf'}",
+            ),
+        )
+        self.send_header("Content-Length", str(len(pdf_bytes)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(pdf_bytes)
+
     def _serve_datasheet_specs_patch(self) -> None:
         from src.db.repository import (
             TbmtHardwareRepository,
-            DatasheetSpecOverrideInsertData,
             DatasheetSpecOverrideEventInsertData,
         )
 
@@ -1862,6 +2421,8 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
 
         if not url:
             raise ValueError("url is required")
+        if not isinstance(changes, list):
+            raise ValueError("changes must be a list")
 
         # Security: token check
         expected_token = self.server.settings.datasheet_edit_token
@@ -1869,28 +2430,18 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
             self._send_json(HTTPStatus.FORBIDDEN, {"error": "Invalid edit token"})
             return
 
-        from src.services.dahua_datasheet_detection import DahuaDatasheetDetector
-        dahua_detector = DahuaDatasheetDetector()
-        
         with self.server.session_factory() as session:
             repo = TbmtHardwareRepository(session)
             n_url = repo._normalize_datasheet_url(url)
 
-            # Critical Fix 1: Dahua detection gate — reject non-Dahua edits
-            metadata_map = repo.get_datasheet_metadata_map([n_url])
-            metadata = metadata_map.get(n_url, {})
-            content_map = repo.get_datasheet_content_map([n_url], max_chars=2000)
-            content = content_map.get(n_url, "")
-
-            from src.services.catalog_authority import CatalogAuthority
-            authority = CatalogAuthority()
+            # Critical Fix 1: authority gate rejects non-editable datasheets.
             is_debug = str(payload.get("debug", "")) == "1"
-            is_editable = authority.is_editable(
-                datasheet_url=url,
-                supplier=metadata.get("supplier"),
-                is_debug=is_debug
-            )
-            if not is_editable:
+            if not self._ensure_datasheet_edit_allowed(
+                repo=repo,
+                url=url,
+                normalized_url=n_url,
+                is_debug=is_debug,
+            ):
                 self._send_json(
                     HTTPStatus.FORBIDDEN,
                     {
@@ -1901,7 +2452,11 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
 
             # Build override / event items
             revision = repo.get_next_datasheet_spec_revision(url)
-            override_items: list[DatasheetSpecOverrideInsertData] = []
+            override_items = self._build_datasheet_spec_override_items_from_changes(
+                url=url,
+                changes=changes,
+                revision=revision,
+            )
             event_items: list[DatasheetSpecOverrideEventInsertData] = []
 
             for chg in changes:
@@ -1910,29 +2465,6 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
                 field_name = self._clean_param(chg.get("field_name"))
                 if not field_name:
                     continue
-
-                override_items.append(DatasheetSpecOverrideInsertData(
-                    datasheet_url=url,
-                    field_name=field_name,
-                    display_label=self._clean_param(chg.get("display_label")),
-                    value=self._clean_param(chg.get("value")),
-                    normalized_value=self._clean_param(chg.get("normalized_value")),
-                    unit=self._clean_param(chg.get("unit")),
-                    value_kind=self._clean_param(chg.get("value_kind")),
-                    comparator=self._clean_param(chg.get("comparator")),
-                    source_label=self._clean_param(chg.get("source_label")),
-                    source_text=self._clean_param(chg.get("source_text")),
-                    old_value=self._clean_param(chg.get("old_value")),
-                    old_normalized_value=self._clean_param(chg.get("old_normalized_value")),
-                    note=self._clean_param(chg.get("note")),
-                    is_deleted=bool(chg.get("is_deleted")),
-                    revision=revision,
-                    source_kind=self._clean_param(chg.get("source_kind") or "manual"),
-                    confidence=parse_float(chg.get("confidence"), 1.0),
-                    page_number=self._parse_optional_positive_int(chg.get("page_number")),
-                    text_anchor=self._clean_param(chg.get("text_anchor")),
-                    rects_json=self._clean_param(chg.get("rects_json")),
-                ))
 
                 event_items.append(DatasheetSpecOverrideEventInsertData(
                     datasheet_url=url,
@@ -1958,27 +2490,18 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
                     repository=repo,
                     logger=self.server.logger,
                 )
-                current_overrides_map = repo.get_datasheet_spec_override_map([url])
-                current_overrides = list(current_overrides_map.get(n_url, []))
-                
-                # Merge current DB state with the new requested changes for PDF generation.
-                # Older rows may not have patch anchors because they were saved before
-                # PDF patch metadata was enforced; do not let those stale rows block
-                # a new export unless the user is editing that field again.
-                requested_fields = {ovr.field_name for ovr in override_items}
-                merged_overrides = {
-                    ovr.field_name: ovr
-                    for ovr in current_overrides
-                    if ovr.field_name not in requested_fields and (ovr.is_deleted or ovr.old_value or ovr.rects_json)
-                }
-                for ovr in override_items:
-                    merged_overrides[ovr.field_name] = ovr
+                merged_overrides = self._merge_datasheet_pdf_overrides(
+                    repo=repo,
+                    url=url,
+                    normalized_url=n_url,
+                    override_items=override_items,
+                )
 
                 try:
                     # export_pdf uses commit=False internally — no DB write yet
                     export_result_data = exporter.export_pdf(
                         datasheet_url=url,
-                        overrides=list(merged_overrides.values()),
+                        overrides=merged_overrides,
                         revision=revision,
                     )
                 except PdfPatchError as exc:
@@ -2017,6 +2540,12 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
         })
 
     def _serve_datasheet_pdf_export_download(self, query: str) -> None:
+        self._serve_datasheet_pdf_export_blob(query, disposition="attachment")
+
+    def _serve_datasheet_pdf_export_preview(self, query: str) -> None:
+        self._serve_datasheet_pdf_export_blob(query, disposition="inline")
+
+    def _serve_datasheet_pdf_export_blob(self, query: str, *, disposition: str) -> None:
         from src.db.repository import TbmtHardwareRepository
 
         params = parse_qs(query)
@@ -2025,9 +2554,6 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
             raise ValueError("id is required")
         
         export_id = int(export_id_str)
-
-        from src.services.dahua_datasheet_detection import DahuaDatasheetDetector
-        dahua_detector = DahuaDatasheetDetector()
         
         with self.server.session_factory() as session:
             repo = TbmtHardwareRepository(session)
@@ -2038,10 +2564,23 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
 
             self.send_response(HTTPStatus.OK)
             self.send_header("Content-Type", export.pdf_mime_type or "application/pdf")
-            self.send_header("Content-Disposition", f'attachment; filename="{export.exported_file_name or "datasheet.pdf"}"')
+            self.send_header(
+                "Content-Disposition",
+                self._build_pdf_content_disposition(
+                    disposition=disposition,
+                    file_name=export.exported_file_name or "datasheet.pdf",
+                ),
+            )
             self.send_header("Content-Length", str(len(export.pdf_bytes)))
+            self.send_header("Cache-Control", "no-store")
             self.end_headers()
             self.wfile.write(export.pdf_bytes)
+
+    @staticmethod
+    def _build_pdf_content_disposition(*, disposition: str, file_name: str) -> str:
+        safe_disposition = "inline" if disposition == "inline" else "attachment"
+        safe_name = re.sub(r'[\r\n"]+', "_", str(file_name or "datasheet.pdf")).strip() or "datasheet.pdf"
+        return f'{safe_disposition}; filename="{safe_name}"'
 
     def _serve_tbmt_detail(self, item_id: int) -> None:
         from src.db.repository import TbmtHardwareRepository
@@ -2105,7 +2644,9 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
                 is_editable = authority.is_editable(
                     datasheet_url=ds_url,
                     supplier=item.get("supplier"),
-                    is_debug=is_debug
+                    product_name=item.get("product_name") or item.get("matched_product_name"),
+                    datasheet_spec_text=item.get("datasheet_spec_text") or item.get("content"),
+                    is_debug=is_debug,
                 )
                 item["editable"] = is_editable and self.server.settings.datasheet_spec_editing_enabled
         self._send_json(HTTPStatus.OK, payload)
@@ -2170,6 +2711,7 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
     def _serve_datasheet_search_upload(self) -> None:
         # Upload requirement/datasheet là luồng nặng nhất của UI:
         # đọc multipart, validate kích thước, rồi gọi use case riêng để làm phần nghiệp vụ.
+        request_started_at = time.perf_counter()
         content_length = parse_positive_int(
             self.headers.get("Content-Length"),
             default=0,
@@ -2223,7 +2765,9 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
         extract_only = self._parse_bool_field(fields.get("extract_only"), default=False)
 
         use_case = self._build_upload_requirement_search_use_case(extract_only=extract_only)
+        self._last_upload_structured_document = None
         self._last_upload_extract_metadata = {}
+        use_case_started_at = time.perf_counter()
         result = use_case.execute(
             filename=str(uploaded.get("filename") or "upload"),
             content=file_bytes,
@@ -2235,6 +2779,9 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
             top_k=top_k,
             extract_only=extract_only,
         )
+        self._last_upload_structured_document = getattr(use_case, "_last_extracted_structured_document", None)
+        self._last_upload_extract_metadata = dict(getattr(use_case, "_last_upload_extract_metadata", {}) or {})
+        use_case_elapsed_seconds = round(time.perf_counter() - use_case_started_at, 4)
         payload = result.to_dict()
         device_rows = self._merge_duplicate_device_rows(
             [dict(row) for row in payload.get("device_rows", [])]
@@ -2268,9 +2815,31 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
                     is_editable = authority.is_editable(
                         datasheet_url=ds_url,
                         supplier=ds.get("supplier"),
-                        is_debug=is_debug
+                        product_name=ds.get("product_name") or ds.get("matched_product_name"),
+                        datasheet_spec_text=ds.get("datasheet_spec_text") or ds.get("content"),
+                        is_debug=is_debug,
                     )
                     ds["editable"] = is_editable and self.server.settings.datasheet_spec_editing_enabled
+        logger = getattr(self.server, "logger", None)
+        if logger is not None and hasattr(logger, "info"):
+            logger.info(
+                "datasheet_search_upload_request_timed",
+                extra={
+                    "event": "datasheet_search_upload_request_timed",
+                    "request_id": getattr(result, "request_id", None) or payload.get("request_id"),
+                    "file_name": getattr(result, "file_name", None) or payload.get("file_name"),
+                    "file_size_bytes": (
+                        getattr(result, "file_size_bytes", None)
+                        if getattr(result, "file_size_bytes", None) is not None
+                        else payload.get("file_size_bytes")
+                    ),
+                    "extract_only": bool(extract_only),
+                    "device_count": len(payload.get("device_rows") or []),
+                    "item_count": len(payload.get("items") or []),
+                    "use_case_elapsed_seconds": use_case_elapsed_seconds,
+                    "elapsed_seconds": round(time.perf_counter() - request_started_at, 4),
+                },
+            )
         self._send_json(HTTPStatus.OK, payload)
 
     def _build_upload_requirement_search_use_case(self, *, extract_only: bool = False):
@@ -2283,7 +2852,6 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
             session_factory=getattr(self.server, "session_factory", None),
             logger=getattr(self.server, "logger", None),
             parser=None,
-            extract_text_fn=self._extract_uploaded_file_text,
             prefetch_datasheet_contents_fn=self._prefetch_live_datasheet_contents,
         )
 
@@ -2522,12 +3090,19 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
         vector_indexer = SimpleVectorIndexer.from_settings(self.server.settings)
 
         with self.server.session_factory() as session:
-            repository = TbmtHardwareRepository(session)
-            retrieval_service = DatasheetRetrievalService(
+            repository = TbmtHardwareRepository(
+                session,
                 settings=self.server.settings,
-                repository=repository,
-                vector_indexer=vector_indexer,
+                logger=getattr(self.server, "logger", None),
             )
+            retrieval_service_kwargs = {
+                "settings": self.server.settings,
+                "repository": repository,
+                "vector_indexer": vector_indexer,
+            }
+            if "logger" in inspect.signature(DatasheetRetrievalService).parameters:
+                retrieval_service_kwargs["logger"] = getattr(self.server, "logger", None)
+            retrieval_service = DatasheetRetrievalService(**retrieval_service_kwargs)
             result = retrieval_service.search_datasheets_by_technical_spec(
                 technical_spec=technical_spec,
                 product_type=product_type,
@@ -2636,11 +3211,12 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
                 enable_ocr_fallback=True,
                 pdf_extraction_strategy="auto",
                 try_procurement_table_pdf=resolved_pdf_backend == "procurement",
-                try_pdfplumber_pdf=resolved_pdf_backend == "pdfplumber",
+                try_pdfplumber_pdf=resolved_pdf_backend in {"procurement", "pdfplumber"},
                 try_camelot_pdf=resolved_pdf_backend == "camelot",
                 try_docling_pdf=resolved_pdf_backend in {"docling", "hybrid"},
+                try_mineru_pdf=resolved_pdf_backend == "mineru",
                 try_opendataloader_pdf=resolved_pdf_backend == "opendataloader",
-                try_surya_pdf=resolved_pdf_backend in {"surya", "hybrid"},
+                try_surya_pdf=resolved_pdf_backend == "surya",
                 try_pdftotext_layout_pdf=(
                     resolved_pdf_backend
                     in {
@@ -2699,9 +3275,9 @@ class TbmtRequestHandler(BaseHTTPRequestHandler):
             return "pypdf"
         if normalized == "layout":
             return "pdftotext_layout"
-        if normalized not in {"pypdf", "pdftotext", "pdftotext_layout", "pdfplumber", "camelot", "docling", "opendataloader", "surya", "hybrid", "procurement"}:
+        if normalized not in {"pypdf", "pdftotext", "pdftotext_layout", "pdfplumber", "camelot", "docling", "mineru", "opendataloader", "surya", "hybrid", "procurement"}:
             raise ValueError(
-                "pdf_backend must be one of: pypdf, pdftotext_layout, pdfplumber, camelot, docling, opendataloader, surya, hybrid, procurement"
+                "pdf_backend must be one of: pypdf, pdftotext_layout, pdfplumber, camelot, docling, mineru, opendataloader, surya, hybrid, procurement"
             )
         return normalized
 
@@ -3014,6 +3590,16 @@ def run_web_server(settings: Settings, logger, host: str | None = None, port: in
     )
     try:
         server.serve_forever()
+    except KeyboardInterrupt:
+        logger.info(
+            "web_server_stopped",
+            extra={
+                "event": "web_server_stopped",
+                "reason": "keyboard_interrupt",
+                "host": bind_host,
+                "port": bind_port,
+            },
+        )
     finally:
         server.server_close()
         engine.dispose()

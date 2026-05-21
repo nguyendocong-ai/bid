@@ -2422,6 +2422,8 @@ class TbmtPipeline:
         top_k: int,
         xnk_retrieval_enabled: bool,
         strict_product_type_matching: bool,
+        exclude_icecat: bool = False,
+        log_fn=None,
     ):
         return collect_compatible_vector_matches(
             repository=repository,
@@ -2445,6 +2447,8 @@ class TbmtPipeline:
             filter_disabled_sources_fn=cls._filter_disabled_sources,
             dedupe_ranked_matches_fn=cls._dedupe_ranked_matches,
             select_pre_rerank_candidates_fn=cls._select_pre_rerank_candidates,
+            exclude_icecat=exclude_icecat,
+            log_fn=log_fn,
         )
 
     @classmethod
@@ -2461,6 +2465,8 @@ class TbmtPipeline:
         candidate_pool_k: int,
         max_candidate_pool_k: int,
         rerank_candidate_target: int,
+        exclude_icecat: bool = False,
+        log_fn=None,
     ):
         return collect_server_workstation_fallback_matches(
             repository=repository,
@@ -2480,6 +2486,8 @@ class TbmtPipeline:
             filter_disabled_sources_fn=cls._filter_disabled_sources,
             dedupe_ranked_matches_fn=cls._dedupe_ranked_matches,
             select_pre_rerank_candidates_fn=cls._select_pre_rerank_candidates,
+            exclude_icecat=exclude_icecat,
+            log_fn=log_fn,
         )
 
     @classmethod
@@ -2494,6 +2502,8 @@ class TbmtPipeline:
         xnk_retrieval_enabled: bool,
         limit: int,
         force: bool = False,
+        exclude_icecat: bool = False,
+        log_fn=None,
     ):
         return collect_keyword_fallback_matches(
             repository=repository,
@@ -2511,6 +2521,8 @@ class TbmtPipeline:
             filter_disabled_sources_fn=cls._filter_disabled_sources,
             dedupe_ranked_matches_fn=cls._dedupe_ranked_matches,
             select_pre_rerank_candidates_fn=cls._select_pre_rerank_candidates,
+            exclude_icecat=exclude_icecat,
+            log_fn=log_fn,
         )
 
     @classmethod

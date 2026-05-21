@@ -2,18 +2,21 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 import re
+import shutil
 import subprocess
+import threading
 import unicodedata
 import zipfile
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from typing import Any, Mapping
+from typing import Any, Callable, Mapping
 
 from src.files.camelot_pdf_extractor import CamelotPdfExtractor
 from src.files.docx_structured_extractor import DocxStructuredExtractor
-from src.files.docling_pdf_extractor import DoclingPdfExtractor
-from src.files.opendataloader_pdf_extractor import OpenDataLoaderPdfExtractor
+from src.files.isolated_pdf_backend import IsolatedPdfBackendExtractor
+from src.files.mineru_pdf_extractor import MinerUPdfExtractor
 from src.files.ocr import OcrExtractor, OcrUnavailableError
 from src.files.pdfplumber_pdf_extractor import PdfPlumberPdfExtractor
 from src.files.pdftotext_layout_extractor import PdfToTextLayoutExtractor
@@ -24,6 +27,40 @@ from src.files.surya_pdf_extractor import SuryaPdfExtractor
 
 class UnsupportedFormatError(RuntimeError):
     """Bắn ra khi file đính kèm không thuộc định dạng đã hỗ trợ."""
+
+
+@dataclass(frozen=True)
+class OcrExtractionResult:
+    text: str
+    structured_document: StructuredDocument | None
+
+
+class OcrResultCache:
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+        self._results: dict[str, OcrExtractionResult] = {}
+        self._failures: dict[str, Exception] = {}
+
+    def get_or_extract(
+        self,
+        *,
+        key: str,
+        extract_fn: Callable[[], OcrExtractionResult],
+    ) -> OcrExtractionResult:
+        with self._lock:
+            cached_result = self._results.get(key)
+            if cached_result is not None:
+                return cached_result
+            cached_failure = self._failures.get(key)
+            if cached_failure is not None:
+                raise cached_failure
+            try:
+                result = extract_fn()
+            except Exception as exc:
+                self._failures[key] = exc
+                raise
+            self._results[key] = result
+            return result
 
 
 INLINE_PDF_HIERARCHICAL_ITEM_PATTERN = re.compile(r"(?<=\S)\s+(\d{1,2}(?:\.\d{1,2}){1,2})(?=\s+[^\W\d_])", re.UNICODE)
@@ -69,15 +106,30 @@ def build_empty_extraction_error_message(
     used_backend = str(details.get("used_backend") or "").strip().lower()
 
     ocr_failure = backend_failures.get("ocr", "")
-    if "ocr" in attempted_backends and "unavailable" in ocr_failure.lower():
+    if "ocr" in attempted_backends and ocr_failure:
+        detail = f" Detail: {ocr_failure}" if ocr_failure else ""
         return (
             "Could not extract text from uploaded file: "
             "PDF appears to be image-only/scanned or has no text layer, but OCR is unavailable. "
             "Install `pytesseract`, `pdf2image`, and system packages "
-            "`tesseract-ocr`, `tesseract-ocr-vie`, `poppler-utils`."
+            f"`tesseract-ocr`, `tesseract-ocr-vie`, `poppler-utils`.{detail}"
         )
 
     if not used_backend and attempted_backends:
+        failure_details = [
+            f"{backend}: {backend_failures[backend]}"
+            for backend in attempted_backends
+            if backend_failures.get(backend)
+        ]
+        if failure_details:
+            detail = "; ".join(failure_details)
+            if len(detail) > 1200:
+                detail = detail[-1200:]
+            return (
+                "Could not extract text from uploaded file: "
+                "PDF extraction backend failed. "
+                f"Detail: {detail}"
+            )
         return (
             "Could not extract text from uploaded file: "
             "PDF may be image-only/scanned or use an unsupported layout."
@@ -100,13 +152,19 @@ class DocumentTextExtractor:
         try_camelot_pdf: bool = True,
         camelot_flavor: str = "auto",
         try_docling_pdf: bool = False,
+        try_mineru_pdf: bool = False,
         try_opendataloader_pdf: bool = False,
         try_surya_pdf: bool = False,
         try_pdftotext_layout_pdf: bool = False,
         docling_do_ocr: bool = False,
         docling_do_table_structure: bool = True,
         docling_document_timeout_seconds: float = 90.0,
+        mineru_backend: str = "pipeline",
+        mineru_timeout_seconds: float = 300.0,
         surya_timeout_seconds: float = 180.0,
+        ocr_cache: OcrResultCache | None = None,
+        ocr_cache_key: str | None = None,
+        strict_pdf_backend: str | None = None,
     ) -> None:
         self._logger = logger
         self._enable_ocr_fallback = enable_ocr_fallback
@@ -123,13 +181,26 @@ class DocumentTextExtractor:
         self._try_camelot_pdf = bool(try_camelot_pdf)
         self._camelot_flavor = str(camelot_flavor or "auto").strip().lower()
         self._try_docling_pdf = bool(try_docling_pdf)
+        self._try_mineru_pdf = bool(try_mineru_pdf)
         self._try_opendataloader_pdf = bool(try_opendataloader_pdf)
         self._try_surya_pdf = bool(try_surya_pdf)
         self._try_pdftotext_layout_pdf = bool(try_pdftotext_layout_pdf)
         self._docling_do_ocr = bool(docling_do_ocr)
         self._docling_do_table_structure = bool(docling_do_table_structure)
         self._docling_document_timeout_seconds = max(1.0, float(docling_document_timeout_seconds or 90.0))
+        self._mineru_backend = str(mineru_backend or "pipeline").strip() or "pipeline"
+        self._mineru_timeout_seconds = max(1.0, float(mineru_timeout_seconds or 300.0))
         self._surya_timeout_seconds = max(1.0, float(surya_timeout_seconds or 180.0))
+        self._ocr_cache = ocr_cache
+        self._ocr_cache_key = str(ocr_cache_key or "").strip()
+        self._strict_pdf_backend = str(strict_pdf_backend or "").strip().lower() or None
+        if self._strict_pdf_backend in {"layout", "pdftotext"}:
+            self._strict_pdf_backend = "pdftotext_layout"
+        elif self._strict_pdf_backend == "classic":
+            self._strict_pdf_backend = "pypdf"
+
+    def _should_stop_after_pdf_backend(self, backend: str) -> bool:
+        return self._strict_pdf_backend == backend
 
     def extract_text(self, file_path: Path) -> str:
         # Luồng chính: nhận diện đuôi file, thử backend ưu tiên, rồi fallback dần.
@@ -163,6 +234,8 @@ class DocumentTextExtractor:
                         self.last_extraction_details["used_backend"] = "procurement"
                         self.last_extraction_details["text_length"] = len(procurement_text)
                         return self._normalize_text(procurement_text)
+                if self._should_stop_after_pdf_backend("procurement"):
+                    return ""
             if self._try_pdfplumber_pdf:
                 self.last_extraction_details["attempted_backends"].append("pdfplumber")
                 try:
@@ -183,6 +256,8 @@ class DocumentTextExtractor:
                         self.last_extraction_details["used_backend"] = "pdfplumber"
                         self.last_extraction_details["text_length"] = len(pdfplumber_text)
                         return self._normalize_text(self._repair_pdf_text(pdfplumber_text))
+                if self._should_stop_after_pdf_backend("pdfplumber"):
+                    return ""
             if self._try_camelot_pdf:
                 self.last_extraction_details["attempted_backends"].append("camelot")
                 camelot_extractor = self._build_camelot_pdf_extractor()
@@ -208,6 +283,8 @@ class DocumentTextExtractor:
                             self.last_extraction_details["structured_archetype"] = self.last_structured_document.archetype
                             self.last_extraction_details["structured_row_count"] = len(self.last_structured_document.rows)
                         return self._normalize_text(camelot_text)
+                if self._should_stop_after_pdf_backend("camelot"):
+                    return ""
             if self._try_pdftotext_layout_pdf:
                 self.last_extraction_details["attempted_backends"].append("pdftotext_layout")
                 pdftotext_extractor = self._build_pdftotext_layout_extractor()
@@ -233,6 +310,8 @@ class DocumentTextExtractor:
                             self.last_extraction_details["structured_archetype"] = self.last_structured_document.archetype
                             self.last_extraction_details["structured_row_count"] = len(self.last_structured_document.rows)
                         return self._normalize_text(pdftotext_layout_text)
+                if self._should_stop_after_pdf_backend("pdftotext_layout"):
+                    return ""
             if self._try_docling_pdf:
                 self.last_extraction_details["attempted_backends"].append("docling")
                 try:
@@ -253,6 +332,8 @@ class DocumentTextExtractor:
                         self.last_extraction_details["used_backend"] = "docling"
                         self.last_extraction_details["text_length"] = len(docling_text)
                         return self._normalize_text(docling_text)
+                if self._should_stop_after_pdf_backend("docling"):
+                    return ""
             if self._try_opendataloader_pdf:
                 self.last_extraction_details["attempted_backends"].append("opendataloader")
                 opendataloader_extractor = self._build_opendataloader_pdf_extractor()
@@ -278,6 +359,35 @@ class DocumentTextExtractor:
                             self.last_extraction_details["structured_archetype"] = self.last_structured_document.archetype
                             self.last_extraction_details["structured_row_count"] = len(self.last_structured_document.rows)
                         return self._normalize_text(opendataloader_text)
+                if self._should_stop_after_pdf_backend("opendataloader"):
+                    return ""
+            if self._try_mineru_pdf:
+                self.last_extraction_details["attempted_backends"].append("mineru")
+                mineru_extractor = self._build_mineru_pdf_extractor()
+                try:
+                    mineru_text = mineru_extractor.extract_text(file_path)
+                except Exception as exc:
+                    self.last_extraction_details["backend_failures"]["mineru"] = str(exc)
+                    if hasattr(self._logger, "warning"):
+                        self._logger.warning(
+                            "mineru_pdf_extraction_failed",
+                            extra={
+                                "event": "mineru_pdf_extraction_failed",
+                                "file_path": str(file_path),
+                                "error": str(exc),
+                            },
+                        )
+                else:
+                    if mineru_text:
+                        self.last_structured_document = getattr(mineru_extractor, "last_structured_document", None)
+                        self.last_extraction_details["used_backend"] = "mineru"
+                        self.last_extraction_details["text_length"] = len(mineru_text)
+                        if self.last_structured_document is not None:
+                            self.last_extraction_details["structured_archetype"] = self.last_structured_document.archetype
+                            self.last_extraction_details["structured_row_count"] = len(self.last_structured_document.rows)
+                        return self._normalize_text(mineru_text)
+                if self._should_stop_after_pdf_backend("mineru"):
+                    return ""
             if self._try_surya_pdf:
                 self.last_extraction_details["attempted_backends"].append("surya")
                 try:
@@ -298,28 +408,34 @@ class DocumentTextExtractor:
                         self.last_extraction_details["used_backend"] = "surya"
                         self.last_extraction_details["text_length"] = len(surya_text)
                         return self._normalize_text(self._repair_pdf_text(surya_text))
+                if self._should_stop_after_pdf_backend("surya"):
+                    return ""
             self.last_extraction_details["attempted_backends"].append("pypdf")
             text = self._extract_pdf_text(file_path)
             if text:
                 self.last_extraction_details["used_backend"] = "pypdf"
                 self.last_extraction_details["text_length"] = len(text)
                 return self._normalize_text(text)
+            if self._should_stop_after_pdf_backend("pypdf"):
+                return ""
             if self._ocr_extractor is not None:
                 self.last_extraction_details["attempted_backends"].append("ocr")
                 try:
-                    ocr_text = self._repair_pdf_text(self._ocr_extractor.extract_pdf(file_path))
-                    self.last_structured_document = getattr(self._ocr_extractor, "last_structured_document", None)
+                    ocr_result = self._extract_pdf_with_ocr(file_path)
+                    ocr_text = self._repair_pdf_text(ocr_result.text)
+                    self.last_structured_document = ocr_result.structured_document
                     self.last_extraction_details["used_backend"] = "ocr"
                     self.last_extraction_details["text_length"] = len(ocr_text)
                     if self.last_structured_document is not None:
                         self.last_extraction_details["structured_archetype"] = self.last_structured_document.archetype
                         self.last_extraction_details["structured_row_count"] = len(self.last_structured_document.rows)
                     return self._normalize_text(ocr_text)
-                except OcrUnavailableError:
-                    self.last_extraction_details["backend_failures"]["ocr"] = "OCR is unavailable"
+                except OcrUnavailableError as exc:
+                    ocr_error = str(exc) or "OCR is unavailable"
+                    self.last_extraction_details["backend_failures"]["ocr"] = ocr_error
                     self._logger.warning(
                         "ocr_unavailable",
-                        extra={"event": "ocr_unavailable", "file_path": str(file_path)},
+                        extra={"event": "ocr_unavailable", "file_path": str(file_path), "error": ocr_error},
                     )
             return ""
         if suffix == ".docx":
@@ -363,6 +479,21 @@ class DocumentTextExtractor:
             extraction_details=extraction_details,
         )
 
+    def _extract_pdf_with_ocr(self, file_path: Path) -> OcrExtractionResult:
+        if self._ocr_extractor is None:
+            return OcrExtractionResult(text="", structured_document=None)
+
+        def extract() -> OcrExtractionResult:
+            text = self._ocr_extractor.extract_pdf(file_path)
+            return OcrExtractionResult(
+                text=text,
+                structured_document=getattr(self._ocr_extractor, "last_structured_document", None),
+            )
+
+        if self._ocr_cache is not None and self._ocr_cache_key:
+            return self._ocr_cache.get_or_extract(key=self._ocr_cache_key, extract_fn=extract)
+        return extract()
+
     def _extract_pdf_text(self, file_path: Path) -> str:
         # PDF có nhiều backend nên chọn theo cấu hình trước khi rơi về pypdf.
         try:
@@ -403,17 +534,30 @@ class DocumentTextExtractor:
             flavor=self._camelot_flavor,
         )
 
-    def _build_docling_pdf_extractor(self) -> DoclingPdfExtractor:
+    def _build_docling_pdf_extractor(self) -> IsolatedPdfBackendExtractor:
         # Docling mạnh ở các file có bảng hoặc cấu trúc phức tạp.
-        return DoclingPdfExtractor(
+        return IsolatedPdfBackendExtractor(
             logger=self._logger,
-            do_ocr=self._docling_do_ocr,
-            do_table_structure=self._docling_do_table_structure,
-            document_timeout_seconds=self._docling_document_timeout_seconds,
+            backend="docling",
+            timeout_seconds=self._docling_document_timeout_seconds + 30.0,
+            docling_do_ocr=self._docling_do_ocr,
+            docling_do_table_structure=self._docling_do_table_structure,
+            docling_document_timeout_seconds=self._docling_document_timeout_seconds,
         )
 
-    def _build_opendataloader_pdf_extractor(self) -> OpenDataLoaderPdfExtractor:
-        return OpenDataLoaderPdfExtractor(logger=self._logger)
+    def _build_opendataloader_pdf_extractor(self) -> IsolatedPdfBackendExtractor:
+        return IsolatedPdfBackendExtractor(
+            logger=self._logger,
+            backend="opendataloader",
+            timeout_seconds=180.0,
+        )
+
+    def _build_mineru_pdf_extractor(self) -> MinerUPdfExtractor:
+        return MinerUPdfExtractor(
+            logger=self._logger,
+            backend=self._mineru_backend,
+            timeout_seconds=self._mineru_timeout_seconds,
+        )
 
     def _build_surya_pdf_extractor(self) -> SuryaPdfExtractor:
         # Surya là backend OCR/layout khác để cứu các PDF khó đọc.
@@ -618,9 +762,30 @@ class DocumentTextExtractor:
         return self.last_structured_document
 
     def _extract_doc_text(self, file_path: Path) -> str:
+        if zipfile.is_zipfile(file_path):
+            try:
+                return self._extract_docx_text(file_path)
+            except Exception as exc:
+                if hasattr(self._logger, "warning"):
+                    self._logger.warning(
+                        "docx_renamed_doc_extraction_failed",
+                        extra={
+                            "event": "docx_renamed_doc_extraction_failed",
+                            "file_path": str(file_path),
+                            "error": str(exc),
+                        },
+                    )
+
+        antiword_path = shutil.which("antiword")
+        if antiword_path is None:
+            raise RuntimeError(
+                "antiword is not installed or not available in PATH. "
+                "Install antiword to extract legacy .doc files, or convert the file to .docx/.pdf and upload again."
+            )
+
         # DOC cũ đi qua antiword vì đây là backend đơn giản và ổn định.
         result = subprocess.run(
-            ["antiword", str(file_path)],
+            [antiword_path, str(file_path)],
             capture_output=True,
             check=False,
             text=True,

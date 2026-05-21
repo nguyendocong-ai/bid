@@ -3,10 +3,12 @@ from __future__ import annotations
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass
 import hashlib
+import importlib
 import inspect
 import json
 import re
 import tempfile
+import time
 from pathlib import Path
 from typing import Any, Callable
 from urllib.parse import urlparse
@@ -54,6 +56,102 @@ _UPLOAD_SERVICE_BLOCK_TERMS = (
     "ban giao",
 )
 _UPLOAD_MARKDOWN_TABLE_LINE_PATTERN = re.compile(r"^\s*\|.*\|\s*$")
+_UPLOAD_QUANTITY_ONLY_UNITS = (
+    "may",
+    "bo",
+    "cai",
+    "chiec",
+    "m",
+    "met",
+    "tba",
+    "cuon",
+    "hop",
+    "lo",
+    "set",
+    "goi",
+)
+_UPLOAD_QUANTITY_ONLY_LINE_PATTERN = re.compile(
+    r"^(?:[-+*]\s*)?(?:(?:"
+    + "|".join(re.escape(unit) for unit in _UPLOAD_QUANTITY_ONLY_UNITS)
+    + r")\s*\d+(?:[.,]\d+)?|\d+(?:[.,]\d+)?\s*(?:"
+    + "|".join(re.escape(unit) for unit in _UPLOAD_QUANTITY_ONLY_UNITS)
+    + r"))$",
+    re.IGNORECASE,
+)
+_UPLOAD_TECHNICAL_DETAIL_TERMS = (
+    "ac",
+    "adapter",
+    "awg",
+    "bang thong",
+    "bluetooth",
+    "cache",
+    "cat5",
+    "cat6",
+    "chieu dai",
+    "chip",
+    "cong",
+    "cong suat",
+    "cpu",
+    "dc",
+    "ddr",
+    "do phan giai",
+    "do sang",
+    "duong kinh",
+    "ethernet",
+    "gb",
+    "gbps",
+    "ghz",
+    "hdcp",
+    "hdmi",
+    "hz",
+    "inch",
+    "input",
+    "lan",
+    "loi",
+    "mhz",
+    "nguon",
+    "nvme",
+    "output",
+    "pcie",
+    "pvc",
+    "ram",
+    "rj45",
+    "sata",
+    "ssd",
+    "tai trong",
+    "tan so",
+    "tieu chuan",
+    "toc do",
+    "type-c",
+    "usb",
+    "vga",
+    "w",
+    "wifi",
+)
+_UPLOAD_TECHNICAL_SECTION_DEVICE_TERMS = (
+    "bo gop",
+    "bo chuyen doi",
+    "camera",
+    "cap",
+    "case",
+    "day",
+    "gia treo",
+    "hat mang",
+    "may in",
+    "may tinh",
+    "man hinh",
+    "o cam",
+    "printer",
+    "rj45",
+    "scanner",
+    "server",
+    "switch",
+    "tivi",
+)
+_UPLOAD_ROMAN_HEADING_PATTERN = re.compile(
+    r"^\s*(?P<roman>IX|IV|VIII|VII|VI|V|III|II|I|X)\.?\s+(?P<label>\S.{2,140})$",
+    re.IGNORECASE,
+)
 SUPPORTED_UPLOAD_PDF_BACKENDS = {
     "pypdf",
     "pdftotext",
@@ -61,6 +159,7 @@ SUPPORTED_UPLOAD_PDF_BACKENDS = {
     "pdfplumber",
     "camelot",
     "docling",
+    "mineru",
     "opendataloader",
     "surya",
     "hybrid",
@@ -124,6 +223,13 @@ class UploadParseCandidate:
     extraction_metadata: dict[str, Any]
 
 
+@dataclass(frozen=True)
+class UploadExtractionPayload:
+    text: str
+    structured_document: StructuredDocument | None
+    extraction_metadata: dict[str, Any]
+
+
 class UploadRequirementSearchUseCase:
     def __init__(
         self,
@@ -149,6 +255,15 @@ class UploadRequirementSearchUseCase:
         self._prefetch_datasheet_contents_fn = prefetch_datasheet_contents_fn
         self._last_extracted_structured_document: StructuredDocument | None = None
         self._last_upload_extract_metadata: dict[str, Any] = {}
+
+    def _log_info(self, event: str, **extra: Any) -> None:
+        if self._logger is None or not hasattr(self._logger, "info"):
+            return
+        self._logger.info(event, extra={"event": event, **extra})
+
+    @staticmethod
+    def _elapsed_seconds(started_at: float) -> float:
+        return round(time.perf_counter() - started_at, 4)
 
     @staticmethod
     def _build_default_parser(*, settings: Any, logger: Any | None) -> TechnicalRequirementParser:
@@ -259,63 +374,124 @@ class UploadRequirementSearchUseCase:
             filename=cleaned_name,
             content=file_bytes,
         )
-        parse_result = self._extract_and_parse_upload(
-            filename=cleaned_name,
-            content=file_bytes,
-            source_file=source_file,
-            requested_product_type=requested_product_type,
-            request_id=effective_request_id,
-            resolved_pdf_backend=resolved_pdf_backend,
-        )
-
-        effective_min_score = float(
-            min_score
-            if min_score is not None
-            else getattr(self._settings, "vector_retrieval_min_score", 0.12)
-        )
-        effective_top_k = max(
-            1,
-            int(top_k if top_k is not None else getattr(self._settings, "vector_retrieval_top_k", 5)),
-        )
-
-        if extract_only:
-            block_results = self._build_extract_only_block_results(parse_result=parse_result)
-        else:
-            block_results = self._search_requirement_blocks(
-                parse_result=parse_result,
-                supplier=supplier,
-                min_score=effective_min_score,
-                top_k=effective_top_k,
-            )
-        device_rows = tuple(item["device_row"] for item in block_results)
-        flat_items = tuple(candidate for item in block_results for candidate in item["items"])
-
-        requirement_blocks = tuple(self._serialize_requirement_block(block) for block in parse_result.blocks)
-        result = UploadRequirementSearchResult(
+        total_started_at = time.perf_counter()
+        self._log_info(
+            "upload_requirement_search_started",
             request_id=effective_request_id,
             file_name=cleaned_name,
             file_size_bytes=len(file_bytes),
-            raw_text=parse_result.raw_text,
-            technical_spec_text=parse_result.technical_spec_text,
-            display_technical_spec_text=parse_result.display_technical_spec_text,
-            product_type=parse_result.product_type,
+            file_type=source_file.type,
+            requested_pdf_backend=resolved_pdf_backend,
+            extract_only=bool(extract_only),
             requested_product_type=requested_product_type,
-            supplier=supplier,
-            min_score=effective_min_score,
-            top_k=effective_top_k,
-            parse_confidence=parse_result.confidence,
-            requirement_blocks=requirement_blocks,
-            device_rows=device_rows,
-            items=flat_items,
+            supplier_present=bool(str(supplier or "").strip()),
         )
-        if not extract_only:
-            self._persist_requirement_search_audit(
-                result=result,
+        try:
+            parse_started_at = time.perf_counter()
+            parse_result = self._extract_and_parse_upload(
+                filename=cleaned_name,
+                content=file_bytes,
                 source_file=source_file,
+                requested_product_type=requested_product_type,
+                request_id=effective_request_id,
+                resolved_pdf_backend=resolved_pdf_backend,
+            )
+            self._log_info(
+                "upload_requirement_search_phase_timed",
+                request_id=effective_request_id,
+                phase="extract_parse",
+                elapsed_seconds=self._elapsed_seconds(parse_started_at),
+                block_count=len(parse_result.blocks),
+                parse_confidence=parse_result.confidence,
+                raw_text_chars=len(parse_result.raw_text or ""),
+                technical_spec_chars=len(parse_result.technical_spec_text or ""),
+            )
+
+            effective_min_score = float(
+                min_score
+                if min_score is not None
+                else getattr(self._settings, "vector_retrieval_min_score", 0.12)
+            )
+            effective_top_k = max(
+                1,
+                int(top_k if top_k is not None else getattr(self._settings, "vector_retrieval_top_k", 5)),
+            )
+
+            search_started_at = time.perf_counter()
+            if extract_only:
+                block_results = self._build_extract_only_block_results(parse_result=parse_result)
+            else:
+                block_results = self._search_requirement_blocks(
+                    parse_result=parse_result,
+                    supplier=supplier,
+                    min_score=effective_min_score,
+                    top_k=effective_top_k,
+                )
+            self._log_info(
+                "upload_requirement_search_phase_timed",
+                request_id=effective_request_id,
+                phase="build_block_results" if extract_only else "search_blocks",
+                elapsed_seconds=self._elapsed_seconds(search_started_at),
+                block_count=len(parse_result.blocks),
+                result_block_count=len(block_results),
+                item_count=sum(len(item.get("items") or ()) for item in block_results),
+                extract_only=bool(extract_only),
+            )
+            device_rows = tuple(item["device_row"] for item in block_results)
+            flat_items = tuple(candidate for item in block_results for candidate in item["items"])
+
+            requirement_blocks = tuple(self._serialize_requirement_block(block) for block in parse_result.blocks)
+            result = UploadRequirementSearchResult(
+                request_id=effective_request_id,
+                file_name=cleaned_name,
+                file_size_bytes=len(file_bytes),
+                raw_text=parse_result.raw_text,
+                technical_spec_text=parse_result.technical_spec_text,
+                display_technical_spec_text=parse_result.display_technical_spec_text,
+                product_type=parse_result.product_type,
+                requested_product_type=requested_product_type,
+                supplier=supplier,
+                min_score=effective_min_score,
+                top_k=effective_top_k,
+                parse_confidence=parse_result.confidence,
                 requirement_blocks=requirement_blocks,
                 device_rows=device_rows,
+                items=flat_items,
             )
-        return result
+            if not extract_only:
+                persist_started_at = time.perf_counter()
+                self._persist_requirement_search_audit(
+                    result=result,
+                    source_file=source_file,
+                    requirement_blocks=requirement_blocks,
+                    device_rows=device_rows,
+                )
+                self._log_info(
+                    "upload_requirement_search_phase_timed",
+                    request_id=effective_request_id,
+                    phase="persist_audit",
+                    elapsed_seconds=self._elapsed_seconds(persist_started_at),
+                    block_count=len(requirement_blocks),
+                    candidate_count=len(flat_items),
+                )
+            self._log_info(
+                "upload_requirement_search_finished",
+                request_id=effective_request_id,
+                elapsed_seconds=self._elapsed_seconds(total_started_at),
+                extract_only=bool(extract_only),
+                total_devices=len(device_rows),
+                total_items=len(flat_items),
+                parse_confidence=parse_result.confidence,
+            )
+            return result
+        except Exception as exc:
+            self._log_info(
+                "upload_requirement_search_failed",
+                request_id=effective_request_id,
+                elapsed_seconds=self._elapsed_seconds(total_started_at),
+                error=str(exc),
+            )
+            raise
 
     def _extract_and_parse_upload(
         self,
@@ -331,17 +507,59 @@ class UploadRequirementSearchUseCase:
             source_file=source_file,
             resolved_pdf_backend=resolved_pdf_backend,
         )
-        candidates = [
-            self._extract_and_parse_candidate(
-                filename=filename,
-                content=content,
+        ocr_cache, ocr_cache_key = self._build_upload_ocr_cache(
+            source_file=source_file,
+            content=content,
+            candidate_backends=candidate_backends,
+        )
+        try:
+            if self._should_parse_pdf_candidates_in_parallel(
                 source_file=source_file,
-                requested_product_type=requested_product_type,
+                candidate_backends=candidate_backends,
+            ):
+                candidates = self._extract_and_parse_candidates_parallel(
+                    filename=filename,
+                    content=content,
+                    source_file=source_file,
+                    requested_product_type=requested_product_type,
+                    request_id=request_id,
+                    candidate_backends=candidate_backends,
+                    ocr_cache=ocr_cache,
+                    ocr_cache_key=ocr_cache_key,
+                )
+            else:
+                candidates = self._extract_and_parse_candidates_sequential(
+                    filename=filename,
+                    content=content,
+                    source_file=source_file,
+                    requested_product_type=requested_product_type,
+                    request_id=request_id,
+                    candidate_backends=candidate_backends,
+                    ocr_cache=ocr_cache,
+                    ocr_cache_key=ocr_cache_key,
+                )
+        except Exception as exc:
+            if source_file.type != "pdf" or resolved_pdf_backend != "hybrid":
+                raise
+            self._log_info(
+                "upload_requirement_search_pdf_strict_candidates_failed_using_fallback",
                 request_id=request_id,
-                backend=backend,
+                candidate_backends=list(candidate_backends),
+                error=str(exc),
             )
-            for backend in candidate_backends
-        ]
+            candidates = [
+                self._extract_and_parse_candidate(
+                    filename=filename,
+                    content=content,
+                    source_file=source_file,
+                    requested_product_type=requested_product_type,
+                    request_id=request_id,
+                    backend="pypdf",
+                    strict_pdf=False,
+                    ocr_cache=ocr_cache,
+                    ocr_cache_key=ocr_cache_key,
+                )
+            ]
         selected = self._select_best_parse_candidate(
             candidates=candidates,
             preferred_backend=resolved_pdf_backend,
@@ -353,6 +571,294 @@ class UploadRequirementSearchUseCase:
         )
         return selected.parse_result
 
+    def _build_upload_ocr_cache(
+        self,
+        *,
+        source_file: RequirementSourceFile,
+        content: bytes,
+        candidate_backends: tuple[str, ...],
+    ) -> tuple[Any | None, str | None]:
+        if source_file.type != "pdf" or len(candidate_backends) <= 1 or self._extract_text_fn is not None:
+            return None, None
+        from src.files.extractor import OcrResultCache
+
+        content_hash = hashlib.sha256(content or b"").hexdigest()
+        return OcrResultCache(), f"{source_file.type}:{content_hash}"
+
+    def _extract_and_parse_candidates_sequential(
+        self,
+        *,
+        filename: str,
+        content: bytes,
+        source_file: RequirementSourceFile,
+        requested_product_type: str | None,
+        request_id: str,
+        candidate_backends: tuple[str, ...],
+        ocr_cache: Any | None = None,
+        ocr_cache_key: str | None = None,
+    ) -> list[UploadParseCandidate]:
+        candidates: list[UploadParseCandidate] = []
+        failures_by_backend: dict[str, BaseException] = {}
+        for backend in candidate_backends:
+            candidate_started_at = time.perf_counter()
+            try:
+                candidate = self._extract_and_parse_candidate(
+                    filename=filename,
+                    content=content,
+                    source_file=source_file,
+                    requested_product_type=requested_product_type,
+                    request_id=request_id,
+                    backend=backend,
+                    ocr_cache=ocr_cache,
+                    ocr_cache_key=ocr_cache_key,
+                )
+            except Exception as exc:
+                failures_by_backend[backend] = exc
+                self._log_parse_candidate_failed(
+                    request_id=request_id,
+                    backend=backend,
+                    started_at=candidate_started_at,
+                    error=exc,
+                )
+                continue
+            candidates.append(candidate)
+            self._log_parse_candidate_timed(
+                request_id=request_id,
+                backend=backend,
+                candidate=candidate,
+                started_at=candidate_started_at,
+            )
+        if candidates and failures_by_backend:
+            failure_payload = {
+                backend: str(failures_by_backend[backend])
+                for backend in candidate_backends
+                if backend in failures_by_backend
+            }
+            candidates = [
+                UploadParseCandidate(
+                    backend=candidate.backend,
+                    parse_result=candidate.parse_result,
+                    structured_document=candidate.structured_document,
+                    extraction_metadata={
+                        **dict(candidate.extraction_metadata or {}),
+                        "candidate_backend_failures": failure_payload,
+                        "all_candidate_backends": list(candidate_backends),
+                    },
+                )
+                for candidate in candidates
+            ]
+            self._log_info(
+                "upload_requirement_search_parse_candidate_failures_ignored",
+                request_id=request_id,
+                failed_backends=list(failure_payload),
+                successful_backends=[candidate.backend for candidate in candidates],
+            )
+        if candidates:
+            return candidates
+        for backend in candidate_backends:
+            if backend in failures_by_backend:
+                raise failures_by_backend[backend]
+        raise ValueError("Could not extract text from uploaded file")
+
+    def _extract_and_parse_candidates_parallel(
+        self,
+        *,
+        filename: str,
+        content: bytes,
+        source_file: RequirementSourceFile,
+        requested_product_type: str | None,
+        request_id: str,
+        candidate_backends: tuple[str, ...],
+        ocr_cache: Any | None = None,
+        ocr_cache_key: str | None = None,
+    ) -> list[UploadParseCandidate]:
+        max_workers = min(
+            len(candidate_backends),
+            max(
+                1,
+                int(
+                    getattr(
+                        self._settings,
+                        "upload_pdf_candidate_max_workers",
+                        len(candidate_backends),
+                    )
+                    or len(candidate_backends)
+                ),
+            ),
+        )
+        if max_workers <= 1:
+            return self._extract_and_parse_candidates_sequential(
+                filename=filename,
+                content=content,
+                source_file=source_file,
+                requested_product_type=requested_product_type,
+                request_id=request_id,
+                candidate_backends=candidate_backends,
+                ocr_cache=ocr_cache,
+                ocr_cache_key=ocr_cache_key,
+            )
+
+        self._warm_pdf_parallel_candidate_imports(
+            request_id=request_id,
+            candidate_backends=candidate_backends,
+        )
+
+        candidates_by_backend: dict[str, UploadParseCandidate] = {}
+        failures_by_backend: dict[str, BaseException] = {}
+        started_by_backend = {backend: time.perf_counter() for backend in candidate_backends}
+        with ThreadPoolExecutor(max_workers=max_workers, thread_name_prefix="upload-pdf-parse") as executor:
+            future_to_backend = {
+                executor.submit(
+                    self._extract_and_parse_candidate,
+                    filename=filename,
+                    content=content,
+                    source_file=source_file,
+                    requested_product_type=requested_product_type,
+                    request_id=request_id,
+                    backend=backend,
+                    ocr_cache=ocr_cache,
+                    ocr_cache_key=ocr_cache_key,
+                ): backend
+                for backend in candidate_backends
+            }
+            for future in as_completed(future_to_backend):
+                backend = future_to_backend[future]
+                candidate_started_at = started_by_backend[backend]
+                try:
+                    candidate = future.result()
+                except Exception as exc:
+                    failures_by_backend[backend] = exc
+                    self._log_parse_candidate_failed(
+                        request_id=request_id,
+                        backend=backend,
+                        started_at=candidate_started_at,
+                        error=exc,
+                    )
+                    continue
+                candidates_by_backend[backend] = candidate
+                self._log_parse_candidate_timed(
+                    request_id=request_id,
+                    backend=backend,
+                    candidate=candidate,
+                    started_at=candidate_started_at,
+                )
+
+        successful_candidates = [
+            candidates_by_backend[backend]
+            for backend in candidate_backends
+            if backend in candidates_by_backend
+        ]
+        if successful_candidates:
+            if failures_by_backend:
+                failure_payload = {
+                    backend: str(failures_by_backend[backend])
+                    for backend in candidate_backends
+                    if backend in failures_by_backend
+                }
+                successful_candidates = [
+                    UploadParseCandidate(
+                        backend=candidate.backend,
+                        parse_result=candidate.parse_result,
+                        structured_document=candidate.structured_document,
+                        extraction_metadata={
+                            **dict(candidate.extraction_metadata or {}),
+                            "candidate_backend_failures": failure_payload,
+                            "all_candidate_backends": list(candidate_backends),
+                        },
+                    )
+                    for candidate in successful_candidates
+                ]
+                self._log_info(
+                    "upload_requirement_search_parse_candidate_failures_ignored",
+                    request_id=request_id,
+                    failed_backends=list(failure_payload),
+                    successful_backends=[candidate.backend for candidate in successful_candidates],
+                )
+            return successful_candidates
+
+        for backend in candidate_backends:
+            if backend in failures_by_backend:
+                raise failures_by_backend[backend]
+        raise ValueError("Could not extract text from uploaded file")
+
+    def _warm_pdf_parallel_candidate_imports(
+        self,
+        *,
+        request_id: str,
+        candidate_backends: tuple[str, ...],
+    ) -> None:
+        modules: list[str] = ["pypdf", "pypdf._utils"]
+        backend_set = set(candidate_backends)
+        if backend_set & {"procurement", "pdfplumber"}:
+            modules.append("pdfplumber")
+        if "camelot" in backend_set:
+            modules.append("camelot")
+        if "opendataloader" in backend_set:
+            modules.append("opendataloader_pdf")
+
+        seen: set[str] = set()
+        for module_name in modules:
+            if module_name in seen:
+                continue
+            seen.add(module_name)
+            try:
+                importlib.import_module(module_name)
+            except Exception as exc:
+                self._log_info(
+                    "upload_requirement_search_pdf_parallel_import_warmup_failed",
+                    request_id=request_id,
+                    module=module_name,
+                    error=str(exc),
+                )
+
+    def _log_parse_candidate_timed(
+        self,
+        *,
+        request_id: str,
+        backend: str,
+        candidate: UploadParseCandidate,
+        started_at: float,
+    ) -> None:
+        self._log_info(
+            "upload_requirement_search_parse_candidate_timed",
+            request_id=request_id,
+            backend=backend,
+            elapsed_seconds=self._elapsed_seconds(started_at),
+            block_count=len(candidate.parse_result.blocks),
+            parse_confidence=candidate.parse_result.confidence,
+            text_length=int(candidate.extraction_metadata.get("text_length") or 0),
+            structured_archetype=getattr(candidate.structured_document, "archetype", None),
+            structured_row_count=len(getattr(candidate.structured_document, "rows", ()) or ()),
+        )
+
+    def _log_parse_candidate_failed(
+        self,
+        *,
+        request_id: str,
+        backend: str,
+        started_at: float,
+        error: BaseException,
+    ) -> None:
+        self._log_info(
+            "upload_requirement_search_parse_candidate_failed",
+            request_id=request_id,
+            backend=backend,
+            elapsed_seconds=self._elapsed_seconds(started_at),
+            error=str(error),
+        )
+
+    def _should_parse_pdf_candidates_in_parallel(
+        self,
+        *,
+        source_file: RequirementSourceFile,
+        candidate_backends: tuple[str, ...],
+    ) -> bool:
+        if source_file.type != "pdf" or len(candidate_backends) <= 1:
+            return False
+        if self._extract_text_fn is not None:
+            return False
+        return bool(getattr(self._settings, "upload_pdf_candidate_parallel_enabled", True))
+
     def _extract_and_parse_candidate(
         self,
         *,
@@ -362,16 +868,24 @@ class UploadRequirementSearchUseCase:
         requested_product_type: str | None,
         request_id: str,
         backend: str,
+        strict_pdf: bool = True,
+        ocr_cache: Any | None = None,
+        ocr_cache_key: str | None = None,
     ) -> UploadParseCandidate:
-        extracted_text = self._extract_uploaded_file_text(
+        extraction_payload = self._extract_uploaded_file_payload(
             filename=filename,
             content=content,
             pdf_backend=backend,
+            strict_pdf_backend=backend if source_file.type == "pdf" and strict_pdf else None,
+            capture_to_last=False,
+            ocr_cache=ocr_cache,
+            ocr_cache_key=ocr_cache_key,
         )
+        extracted_text = extraction_payload.text
         if not extracted_text.strip():
             raise ValueError("Could not extract text from uploaded file")
-        structured_document = self._last_extracted_structured_document
-        extraction_metadata = dict(self._last_upload_extract_metadata)
+        structured_document = extraction_payload.structured_document
+        extraction_metadata = dict(extraction_payload.extraction_metadata)
         extraction_metadata["file_type"] = extraction_metadata.get("file_type") or source_file.type
         extraction_metadata["used_backend"] = extraction_metadata.get("used_backend") or backend
         extraction_metadata["attempted_backends"] = list(
@@ -404,9 +918,19 @@ class UploadRequirementSearchUseCase:
         if source_file.type != "pdf":
             return (resolved_pdf_backend,)
         if resolved_pdf_backend == "hybrid":
-            return ("pdftotext_layout", "procurement", "camelot")
+            return (
+                "pypdf",
+                "pdftotext_layout",
+                "pdfplumber",
+                "procurement",
+                "camelot",
+                "docling",
+                "opendataloader",
+            )
         if resolved_pdf_backend == "opendataloader":
             return ("opendataloader", "pypdf")
+        if resolved_pdf_backend == "mineru":
+            return ("mineru", "pypdf")
         return (resolved_pdf_backend,)
 
     def _select_best_parse_candidate(
@@ -457,17 +981,47 @@ class UploadRequirementSearchUseCase:
         content: bytes,
         pdf_backend: str | None = None,
     ) -> str:
-        self._last_extracted_structured_document = None
-        self._last_upload_extract_metadata = {}
+        return self._extract_uploaded_file_payload(
+            filename=filename,
+            content=content,
+            pdf_backend=pdf_backend,
+            capture_to_last=True,
+        ).text
+
+    def _extract_uploaded_file_payload(
+        self,
+        *,
+        filename: str,
+        content: bytes,
+        pdf_backend: str | None = None,
+        strict_pdf_backend: str | None = None,
+        capture_to_last: bool = True,
+        ocr_cache: Any | None = None,
+        ocr_cache_key: str | None = None,
+    ) -> UploadExtractionPayload:
+        if capture_to_last or self._extract_text_fn is not None:
+            self._last_extracted_structured_document = None
+            self._last_upload_extract_metadata = {}
         if self._extract_text_fn is not None:
-            return str(
-                self._call_extract_text_fn(
-                    filename=filename,
-                    content=content,
-                    pdf_backend=pdf_backend,
-                )
-                or ""
+            text = self._call_extract_text_fn(
+                filename=filename,
+                content=content,
+                pdf_backend=pdf_backend,
             )
+            metadata = dict(self._last_upload_extract_metadata)
+            backend = str(pdf_backend or "").strip()
+            if backend and not metadata:
+                metadata = {"used_backend": backend, "attempted_backends": [backend], "backend_failures": {}}
+            structured_document = self._last_extracted_structured_document
+            payload = UploadExtractionPayload(
+                text=str(text or ""),
+                structured_document=structured_document,
+                extraction_metadata=metadata,
+            )
+            if capture_to_last:
+                self._last_extracted_structured_document = payload.structured_document
+                self._last_upload_extract_metadata = dict(payload.extraction_metadata)
+            return payload
 
         from src.files.extractor import (
             DocumentTextExtractor,
@@ -479,6 +1033,36 @@ class UploadRequirementSearchUseCase:
         if suffix not in SUPPORTED_UPLOAD_SUFFIXES:
             raise ValueError("Unsupported file type. Allowed: .pdf, .doc, .docx, .xls, .xlsx, .zip")
         resolved_pdf_backend = self._resolve_pdf_backend(pdf_backend)
+        strict_pdf_backend_name = self._resolve_strict_pdf_backend(strict_pdf_backend)
+        extractor_pdf_backend = strict_pdf_backend_name or resolved_pdf_backend
+        if strict_pdf_backend_name:
+            try_procurement_table_pdf = strict_pdf_backend_name == "procurement"
+            try_pdfplumber_pdf = strict_pdf_backend_name == "pdfplumber"
+            try_camelot_pdf = strict_pdf_backend_name == "camelot"
+            try_docling_pdf = strict_pdf_backend_name == "docling"
+            try_mineru_pdf = strict_pdf_backend_name == "mineru"
+            try_opendataloader_pdf = strict_pdf_backend_name == "opendataloader"
+            try_surya_pdf = strict_pdf_backend_name == "surya"
+            try_pdftotext_layout_pdf = strict_pdf_backend_name == "pdftotext_layout"
+        else:
+            try_procurement_table_pdf = resolved_pdf_backend in {"procurement", "pdfplumber"}
+            try_pdfplumber_pdf = resolved_pdf_backend in {"procurement", "pdfplumber"}
+            try_camelot_pdf = resolved_pdf_backend == "camelot"
+            try_docling_pdf = resolved_pdf_backend in {"docling", "hybrid"}
+            try_mineru_pdf = resolved_pdf_backend == "mineru"
+            try_opendataloader_pdf = resolved_pdf_backend == "opendataloader"
+            try_surya_pdf = resolved_pdf_backend == "surya"
+            try_pdftotext_layout_pdf = (
+                resolved_pdf_backend
+                in {
+                    "opendataloader",
+                    "procurement",
+                    "pdfplumber",
+                    "pdftotext",
+                    "pdftotext_layout",
+                    "hybrid",
+                }
+            )
 
         upload_dir = Path(getattr(self._settings, "download_dir", Path("."))) / "ui_uploads"
         upload_dir.mkdir(parents=True, exist_ok=True)
@@ -497,35 +1081,29 @@ class UploadRequirementSearchUseCase:
                 logger=self._logger,
                 enable_ocr_fallback=True,
                 pdf_extraction_strategy="auto",
-                try_procurement_table_pdf=resolved_pdf_backend in {"procurement", "pdfplumber"},
-                try_pdfplumber_pdf=resolved_pdf_backend in {"procurement", "pdfplumber"},
-                try_camelot_pdf=resolved_pdf_backend == "camelot",
-                try_docling_pdf=resolved_pdf_backend in {"docling", "hybrid"},
-                try_opendataloader_pdf=resolved_pdf_backend == "opendataloader",
-                try_surya_pdf=resolved_pdf_backend in {"surya", "hybrid"},
-                try_pdftotext_layout_pdf=(
-                    resolved_pdf_backend
-                    in {
-                        "opendataloader",
-                        "procurement",
-                        "pdfplumber",
-                        "pdftotext",
-                        "pdftotext_layout",
-                        "hybrid",
-                    }
-                ),
+                try_procurement_table_pdf=try_procurement_table_pdf,
+                try_pdfplumber_pdf=try_pdfplumber_pdf,
+                try_camelot_pdf=try_camelot_pdf,
+                try_docling_pdf=try_docling_pdf,
+                try_mineru_pdf=try_mineru_pdf,
+                try_opendataloader_pdf=try_opendataloader_pdf,
+                try_surya_pdf=try_surya_pdf,
+                try_pdftotext_layout_pdf=try_pdftotext_layout_pdf,
+                strict_pdf_backend=strict_pdf_backend_name,
+                ocr_cache=ocr_cache,
+                ocr_cache_key=ocr_cache_key,
             )
             text = extractor.extract_text(temp_path)
             extraction_details = dict(getattr(extractor, "last_extraction_details", {}) or {})
-            self._last_extracted_structured_document = getattr(extractor, "last_structured_document", None)
-            self._last_upload_extract_metadata = {
+            structured_document = getattr(extractor, "last_structured_document", None)
+            metadata = {
                 "file_type": suffix.lstrip("."),
-                "used_backend": extraction_details.get("used_backend") or resolved_pdf_backend,
-                "attempted_backends": list(extraction_details.get("attempted_backends") or [resolved_pdf_backend]),
+                "used_backend": extraction_details.get("used_backend") or extractor_pdf_backend,
+                "attempted_backends": list(extraction_details.get("attempted_backends") or [extractor_pdf_backend]),
                 "backend_failures": dict(extraction_details.get("backend_failures") or {}),
                 "text_length": int(extraction_details.get("text_length") or len(text)),
-                "structured_archetype": getattr(self._last_extracted_structured_document, "archetype", None),
-                "structured_row_count": len(getattr(self._last_extracted_structured_document, "rows", ()) or ()),
+                "structured_archetype": getattr(structured_document, "archetype", None),
+                "structured_row_count": len(getattr(structured_document, "rows", ()) or ()),
             }
             if not text.strip():
                 empty_error = build_empty_extraction_error_message(
@@ -533,12 +1111,37 @@ class UploadRequirementSearchUseCase:
                     extraction_details=extraction_details,
                 )
                 raise ValueError(empty_error or "Could not extract text from uploaded file")
-            return text
+            payload = UploadExtractionPayload(
+                text=text,
+                structured_document=structured_document,
+                extraction_metadata=metadata,
+            )
+            if capture_to_last:
+                self._last_extracted_structured_document = payload.structured_document
+                self._last_upload_extract_metadata = dict(payload.extraction_metadata)
+            return payload
         except (UnsupportedFormatError, RuntimeError) as exc:
             raise ValueError(f"Could not extract text from uploaded file: {exc}") from exc
         finally:
             if temp_path is not None:
                 temp_path.unlink(missing_ok=True)
+
+    @staticmethod
+    def _resolve_strict_pdf_backend(value: str | None) -> str | None:
+        normalized = str(value or "").strip().lower()
+        if not normalized:
+            return None
+        if normalized in {"classic", "pypdf"}:
+            return "pypdf"
+        if normalized in {"layout", "pdftotext"}:
+            return "pdftotext_layout"
+        if normalized not in SUPPORTED_UPLOAD_PDF_BACKENDS:
+            raise ValueError(
+                "strict_pdf_backend must be one of: pypdf, pdftotext_layout, pdfplumber, camelot, docling, mineru, opendataloader, surya, procurement"
+            )
+        if normalized == "hybrid":
+            return None
+        return normalized
 
     @staticmethod
     def _resolve_pdf_backend(value: str | None) -> str:
@@ -551,12 +1154,20 @@ class UploadRequirementSearchUseCase:
             return "pdftotext_layout"
         if normalized not in SUPPORTED_UPLOAD_PDF_BACKENDS:
             raise ValueError(
-                "pdf_backend must be one of: pypdf, pdftotext_layout, pdfplumber, camelot, docling, opendataloader, surya, hybrid, procurement"
+                "pdf_backend must be one of: pypdf, pdftotext_layout, pdfplumber, camelot, docling, mineru, opendataloader, surya, hybrid, procurement"
             )
         return normalized
 
     @staticmethod
     def _score_parse_candidate(candidate: UploadParseCandidate) -> float:
+        return float(
+            UploadRequirementSearchUseCase._score_parse_candidate_breakdown(candidate)[
+                "computed_total"
+            ]
+        )
+
+    @staticmethod
+    def _score_parse_candidate_legacy(candidate: UploadParseCandidate) -> float:
         result = candidate.parse_result
         blocks = tuple(result.blocks)
         score = float(result.confidence or 0.0) * 20.0
@@ -614,13 +1225,149 @@ class UploadRequirementSearchUseCase:
         return score
 
     @staticmethod
+    def _score_parse_candidate_breakdown(candidate: UploadParseCandidate) -> dict[str, float | int]:
+        result = candidate.parse_result
+        blocks = tuple(result.blocks)
+        high_quality_blocks = tuple(
+            block
+            for block in blocks
+            if not UploadRequirementSearchUseCase._is_low_quality_parse_candidate_block(block)
+        )
+        low_quality_block_count = max(0, len(blocks) - len(high_quality_blocks))
+
+        confidence_component = float(result.confidence or 0.0) * 20.0
+        high_quality_bonus = min(len(high_quality_blocks), 12) * 8.0
+        low_quality_penalty = -low_quality_block_count * 10.0
+
+        non_generic_count = sum(
+            1
+            for block in high_quality_blocks
+            if str(block.product_type or "").strip()
+            and str(block.product_type or "").strip() != GENERIC_PRODUCT_TYPE
+        )
+        product_type_bonus = min(non_generic_count, len(blocks)) * 3.0
+
+        distinct_labels = {
+            normalize_match_text(str(block.label or ""))
+            for block in high_quality_blocks
+            if normalize_match_text(str(block.label or ""))
+        }
+        distinct_label_bonus = min(len(distinct_labels), len(high_quality_blocks)) * 2.0
+
+        concise_label_count = sum(
+            1
+            for block in high_quality_blocks
+            if UploadRequirementSearchUseCase._is_concise_technical_block_label(block.label)
+        )
+        concise_label_bonus = concise_label_count * 1.5
+
+        technical_detail_blocks = tuple(
+            block
+            for block in high_quality_blocks
+            if UploadRequirementSearchUseCase._parse_candidate_block_has_technical_detail(block)
+        )
+        technical_detail_bonus = min(len(technical_detail_blocks), 12) * 4.0
+        sparse_detail_block_count = max(0, len(high_quality_blocks) - len(technical_detail_blocks))
+        sparse_detail_penalty = -sparse_detail_block_count * 6.0
+
+        technical_section_heading_count = UploadRequirementSearchUseCase._technical_spec_section_heading_count(
+            result.raw_text
+        )
+        section_count_alignment_penalty = 0.0
+        if technical_section_heading_count >= 3:
+            section_count_alignment_penalty = -min(
+                abs(len(high_quality_blocks) - technical_section_heading_count) * 6.0,
+                90.0,
+            )
+
+        structured_metadata = dict(getattr(candidate.structured_document, "metadata", {}) or {})
+        extraction_metadata = dict(candidate.extraction_metadata or {})
+        row_count = len(getattr(candidate.structured_document, "rows", ()) or ())
+        pdftotext_layout_bonus = 0.0
+        if (
+            str(structured_metadata.get("extractor") or "").strip() == "pdftotext_layout"
+            or str(extraction_metadata.get("used_backend") or "").strip() == "pdftotext_layout"
+        ) and row_count >= 3:
+            pdftotext_layout_bonus = min(row_count, 40) * 8.0
+
+        nontechnical_heading_penalty = (
+            -80.0
+            if UploadRequirementSearchUseCase._parse_result_has_non_technical_heading_block(result)
+            else 0.0
+        )
+        first_label_penalty = (
+            -50.0
+            if blocks and UploadRequirementSearchUseCase._is_non_technical_block_label(blocks[0].label)
+            else 0.0
+        )
+        markdown_low_penalty = (
+            -35.0
+            if len(blocks) <= 2 and UploadRequirementSearchUseCase._text_looks_like_markdown_table(result.raw_text)
+            else 0.0
+        )
+        markdown_many_bonus = (
+            10.0
+            if len(blocks) >= 3 and UploadRequirementSearchUseCase._text_looks_like_markdown_table(result.raw_text)
+            else 0.0
+        )
+
+        computed_total = sum(
+            (
+                confidence_component,
+                high_quality_bonus,
+                low_quality_penalty,
+                product_type_bonus,
+                distinct_label_bonus,
+                concise_label_bonus,
+                technical_detail_bonus,
+                sparse_detail_penalty,
+                section_count_alignment_penalty,
+                pdftotext_layout_bonus,
+                nontechnical_heading_penalty,
+                first_label_penalty,
+                markdown_low_penalty,
+                markdown_many_bonus,
+            )
+        )
+        return {
+            "confidence": float(result.confidence or 0.0),
+            "confidence_component": confidence_component,
+            "block_count": len(blocks),
+            "high_quality_block_count": len(high_quality_blocks),
+            "high_quality_bonus": high_quality_bonus,
+            "low_quality_block_count": low_quality_block_count,
+            "low_quality_penalty": low_quality_penalty,
+            "non_generic_block_count": non_generic_count,
+            "product_type_bonus": product_type_bonus,
+            "distinct_label_count": len(distinct_labels),
+            "distinct_label_bonus": distinct_label_bonus,
+            "concise_label_count": concise_label_count,
+            "concise_label_bonus": concise_label_bonus,
+            "technical_detail_block_count": len(technical_detail_blocks),
+            "technical_detail_bonus": technical_detail_bonus,
+            "sparse_detail_block_count": sparse_detail_block_count,
+            "sparse_detail_penalty": sparse_detail_penalty,
+            "technical_section_heading_count": technical_section_heading_count,
+            "section_count_alignment_penalty": section_count_alignment_penalty,
+            "structured_row_count": row_count,
+            "pdftotext_layout_bonus": pdftotext_layout_bonus,
+            "nontechnical_heading_penalty": nontechnical_heading_penalty,
+            "first_label_penalty": first_label_penalty,
+            "markdown_low_penalty": markdown_low_penalty,
+            "markdown_many_bonus": markdown_many_bonus,
+            "computed_total": computed_total,
+        }
+
+    @staticmethod
     def _is_low_quality_parse_candidate_block(block: ParsedRequirementBlock) -> bool:
         label = str(getattr(block, "label", "") or "").strip()
         product_type = str(getattr(block, "product_type", "") or "").strip() or GENERIC_PRODUCT_TYPE
         text = str(getattr(block, "display_technical_spec_text", "") or getattr(block, "technical_spec_text", "") or "").strip()
-        normalized_label = normalize_match_text(label)
+        normalized_label = UploadRequirementSearchUseCase._normalize_upload_score_text(label)
 
         if not label:
+            return True
+        if UploadRequirementSearchUseCase._is_quantity_only_parse_candidate_block(block):
             return True
         if UploadRequirementSearchUseCase._is_non_technical_block_label(label):
             return True
@@ -637,6 +1384,87 @@ class UploadRequirementSearchUseCase:
         if product_type == GENERIC_PRODUCT_TYPE and len(label.split()) >= 14:
             return True
         return False
+
+    @staticmethod
+    def _normalize_upload_score_text(value: object) -> str:
+        return normalize_match_text(str(value or "")).replace("đ", "d").replace("Đ", "d")
+
+    @staticmethod
+    def _is_quantity_only_parse_candidate_block(block: ParsedRequirementBlock) -> bool:
+        label = UploadRequirementSearchUseCase._normalize_upload_score_text(
+            getattr(block, "label", "") or ""
+        )
+        text = str(
+            getattr(block, "display_technical_spec_text", "")
+            or getattr(block, "technical_spec_text", "")
+            or ""
+        )
+        informative_lines: list[str] = []
+        for raw_line in text.splitlines():
+            normalized_line = UploadRequirementSearchUseCase._normalize_upload_score_text(raw_line)
+            normalized_line = re.sub(r"^[-+*]\s*", "", normalized_line).strip()
+            normalized_line = re.sub(r"^\d+\s+", "", normalized_line).strip()
+            if not normalized_line or normalized_line == label:
+                continue
+            informative_lines.append(normalized_line)
+        if not informative_lines:
+            return False
+        return all(
+            _UPLOAD_QUANTITY_ONLY_LINE_PATTERN.fullmatch(line) is not None
+            for line in informative_lines
+        )
+
+    @staticmethod
+    def _parse_candidate_block_has_technical_detail(block: ParsedRequirementBlock) -> bool:
+        if UploadRequirementSearchUseCase._is_quantity_only_parse_candidate_block(block):
+            return False
+        text = str(
+            getattr(block, "display_technical_spec_text", "")
+            or getattr(block, "technical_spec_text", "")
+            or ""
+        )
+        normalized_text = UploadRequirementSearchUseCase._normalize_upload_score_text(text)
+        normalized_lines = [
+            UploadRequirementSearchUseCase._normalize_upload_score_text(line)
+            for line in text.splitlines()
+            if str(line or "").strip()
+        ]
+        useful_lines = [
+            line
+            for line in normalized_lines
+            if line and _UPLOAD_QUANTITY_ONLY_LINE_PATTERN.fullmatch(line) is None
+        ]
+        useful_text = " ".join(useful_lines).strip() or normalized_text
+        if len(useful_text) >= 80:
+            return True
+        if any(term in useful_text for term in _UPLOAD_TECHNICAL_DETAIL_TERMS):
+            return True
+        if len(useful_lines) >= 2 and re.search(r"\d", useful_text):
+            return True
+        return False
+
+    @staticmethod
+    def _technical_spec_section_heading_count(raw_text: str | None) -> int:
+        headings: list[str] = []
+        in_technical_table = False
+        for raw_line in str(raw_text or "").splitlines():
+            normalized_line = UploadRequirementSearchUseCase._normalize_upload_score_text(raw_line)
+            if "bang thong so ky thuat" in normalized_line:
+                in_technical_table = True
+                continue
+            if not in_technical_table:
+                continue
+            if normalized_line.startswith("1.3") or "cac yeu cau khac" in normalized_line:
+                break
+            match = _UPLOAD_ROMAN_HEADING_PATTERN.match(normalized_line)
+            if not match:
+                continue
+            label = str(match.group("label") or "").strip()
+            if not any(term in label for term in _UPLOAD_TECHNICAL_SECTION_DEVICE_TERMS):
+                continue
+            if label not in headings:
+                headings.append(label)
+        return len(headings)
 
     def _apply_selected_parse_candidate(
         self,
@@ -658,13 +1486,21 @@ class UploadRequirementSearchUseCase:
                 backend_key = str(backend or "").strip()
                 if backend_key and backend_key not in backend_failures:
                     backend_failures[backend_key] = error
+            for backend, error in dict(metadata.get("candidate_backend_failures") or {}).items():
+                backend_key = str(backend or "").strip()
+                if backend_key and backend_key not in backend_failures:
+                    backend_failures[backend_key] = error
 
         merged_metadata = dict(selected.extraction_metadata or {})
         merged_metadata["file_type"] = merged_metadata.get("file_type") or "pdf"
         merged_metadata["used_backend"] = merged_metadata.get("used_backend") or selected.backend
         merged_metadata["attempted_backends"] = attempted_backends or [selected.backend]
         merged_metadata["backend_failures"] = backend_failures
-        merged_metadata["evaluated_backends"] = [candidate.backend for candidate in all_candidates]
+        merged_metadata["evaluated_backends"] = list(
+            merged_metadata.get("all_candidate_backends") or [candidate.backend for candidate in all_candidates]
+        )
+        merged_metadata.pop("all_candidate_backends", None)
+        merged_metadata.pop("candidate_backend_failures", None)
         merged_metadata["selected_backend"] = selected.backend
         if len(all_candidates) > 1:
             merged_metadata["backend_selection_mode"] = "score_and_pick"
@@ -753,6 +1589,8 @@ class UploadRequirementSearchUseCase:
 
         self._capture_structured_document_from_extract_result(result=result)
         self._capture_extract_metadata_from_extract_result(result=result, pdf_backend=pdf_backend)
+        if isinstance(result, dict):
+            return str(result.get("text") or result.get("raw_text") or result.get("content") or "")
         return str(result or "")
 
     def _capture_structured_document_from_extract_result(self, *, result: Any) -> None:
@@ -806,9 +1644,21 @@ class UploadRequirementSearchUseCase:
                 supplier=supplier,
                 min_score=min_score,
                 top_k=top_k,
+                request_id=parse_result.request_id,
             )
 
-        max_workers = min(UPLOAD_REQUIREMENT_BLOCK_MAX_WORKERS, len(blocks))
+        configured_max_workers = max(
+            1,
+            int(
+                getattr(
+                    self._settings,
+                    "upload_requirement_block_max_workers",
+                    UPLOAD_REQUIREMENT_BLOCK_MAX_WORKERS,
+                )
+                or UPLOAD_REQUIREMENT_BLOCK_MAX_WORKERS
+            ),
+        )
+        max_workers = min(configured_max_workers, len(blocks))
         if max_workers <= 1:
             return tuple(process_block(position, block)[1] for position, block in enumerate(blocks))
 
@@ -822,6 +1672,16 @@ class UploadRequirementSearchUseCase:
                 position, payload = future.result()
                 ordered_results[position] = payload
         return tuple(item for item in ordered_results if item is not None)
+
+    def _resolve_final_spec_text_max_workers(self, candidate_count: int) -> int:
+        if candidate_count <= 0:
+            return 1
+        configured = getattr(self._settings, "upload_requirement_final_spec_max_workers", 4)
+        try:
+            max_workers = int(configured or 1)
+        except (TypeError, ValueError):
+            max_workers = 1
+        return min(max(1, max_workers), candidate_count)
 
     @staticmethod
     def _build_extract_only_block_results(
@@ -856,18 +1716,23 @@ class UploadRequirementSearchUseCase:
         supplier: str | None,
         min_score: float,
         top_k: int,
+        request_id: str | None = None,
     ) -> dict[str, Any]:
+        block_started_at = time.perf_counter()
         retrieval_top_k = max(1, int(top_k))
         if str(block.product_type or "").strip() in {"Video recorder", "Storage device"}:
             retrieval_top_k = max(retrieval_top_k, 20)
         elif str(block.product_type or "").strip() == "Camera":
             retrieval_top_k = max(retrieval_top_k, 10)
+        retrieval_started_at = time.perf_counter()
         retrieval_result = self._search_datasheets_by_requirement_block(
             block=block,
             supplier=supplier,
             min_score=min_score,
             top_k=retrieval_top_k,
+            request_id=request_id,
         )
+        retrieval_elapsed_seconds = self._elapsed_seconds(retrieval_started_at)
         datasheet_content_map = dict(retrieval_result.datasheet_content_map)
         datasheet_raw_text_map = dict(retrieval_result.datasheet_raw_text_map)
         datasheet_structured_spec_map = dict(retrieval_result.datasheet_structured_spec_map)
@@ -879,7 +1744,9 @@ class UploadRequirementSearchUseCase:
             for item in retrieval_result.matches
             if self._normalize_datasheet_url(item.datasheet_url)
         ]
+        prefetch_elapsed_seconds = 0.0
         if self._prefetch_datasheet_contents_fn is not None:
+            prefetch_started_at = time.perf_counter()
             datasheet_content_map = self._prefetch_datasheet_contents_fn(
                 urls=datasheet_urls,
                 datasheet_content_map=datasheet_content_map,
@@ -887,81 +1754,212 @@ class UploadRequirementSearchUseCase:
                 datasheet_structured_spec_map=datasheet_structured_spec_map,
                 datasheet_normalized_spec_map=datasheet_normalized_spec_map,
             )
+            prefetch_elapsed_seconds = self._elapsed_seconds(prefetch_started_at)
 
         ranked_candidates: list[dict[str, Any]] = []
-        for match in retrieval_result.matches:
-            normalized_url = self._normalize_datasheet_url(match.datasheet_url)
-            candidate_context = resolve_candidate_datasheet_context(
-                datasheet_url=match.datasheet_url,
-                normalized_url=normalized_url,
-                product_type=(match.product_type or block.product_type or "").strip() or None,
-                datasheet_content_map=datasheet_content_map,
-                datasheet_raw_text_map=datasheet_raw_text_map,
-                datasheet_structured_spec_map=datasheet_structured_spec_map,
-                datasheet_normalized_spec_map=datasheet_normalized_spec_map,
-            )
-            evaluation = self._matcher.evaluate(
-                schema=block.schema,
-                candidate_normalized_specs=candidate_context.normalized_specs,
-            )
-            evaluation_payload = evaluation.to_dict()
-            evaluation_payload["explicit_required_evidence_count"] = sum(
-                1
-                for detail in (evaluation_payload.get("details") or [])
-                if str(detail.get("status") or "").strip() in {"matched", "mismatched"}
-            )
-            retrieval_spec_text = build_candidate_datasheet_spec_text(
-                technical_spec_text=block.display_technical_spec_text or block.technical_spec_text,
-                datasheet_content=candidate_context.preview_text,
-                datasheet_raw_text=candidate_context.raw_text,
-                structured_specs=candidate_context.structured_specs,
-                normalized_specs=candidate_context.normalized_specs,
-                requirement_schema=block.schema,
-            )
-            display_product_name = resolve_datasheet_display_product_name(
-                product_name=match.product_name,
-                supplier=match.supplier,
-                datasheet_content=candidate_context.preview_text,
-            )
-            candidate_payload = {
-                "vector_key": match.vector_key,
-                "product_type": match.product_type,
-                "supplier": match.supplier,
-                "product_name": display_product_name,
-                "datasheet_url": match.datasheet_url,
-                "source": "xnk" if self._is_xnk_spec_url(match.datasheet_url) else "datasheet",
-                "retrieval_spec_text": retrieval_spec_text,
-                "score": round(float(match.score or 0.0), 6),
-                "match": evaluation_payload,
-            }
-            if normalized_block_product_type == "camera":
-                candidate_payload.update(
-                    self._build_camera_candidate_quality_metadata(
-                        candidate_product_type=match.product_type,
-                        product_name=display_product_name,
-                        datasheet_url=match.datasheet_url,
-                        datasheet_content=candidate_context.preview_text,
-                        raw_text=candidate_context.raw_text,
-                        retrieval_spec_text=retrieval_spec_text,
-                        structured_specs=candidate_context.structured_specs,
-                        normalized_specs=candidate_context.normalized_specs,
-                    )
+        candidate_evidence_map: dict[int, dict[str, Any]] = {}
+        candidate_loop_started_at = time.perf_counter()
+        for candidate_rank, match in enumerate(retrieval_result.matches, start=1):
+            candidate_started_at = time.perf_counter()
+            active_candidate_step = "normalize_url"
+            step_started_at = time.perf_counter()
+            normalized_url = ""
+            context_elapsed_seconds = 0.0
+            evaluate_elapsed_seconds = 0.0
+            spec_text_elapsed_seconds = 0.0
+            display_name_elapsed_seconds = 0.0
+            quality_metadata_elapsed_seconds = 0.0
+            try:
+                normalized_url = self._normalize_datasheet_url(match.datasheet_url)
+                self._log_info(
+                    "upload_requirement_search_candidate_started",
+                    request_id=request_id,
+                    block_index=block.index,
+                    block_label=block.label,
+                    product_type=block.product_type,
+                    candidate_rank=candidate_rank,
+                    raw_match_count=len(retrieval_result.matches),
+                    datasheet_url=match.datasheet_url,
+                    normalized_url=normalized_url,
+                    vector_key=match.vector_key,
+                    candidate_product_type=match.product_type,
+                    product_name=match.product_name,
+                    supplier=match.supplier,
+                    score=round(float(match.score or 0.0), 6),
+                    stored_preview_text_chars=len(datasheet_content_map.get(normalized_url, "") or ""),
+                    stored_raw_text_chars=len(datasheet_raw_text_map.get(normalized_url, "") or ""),
+                    stored_structured_spec_count=len(datasheet_structured_spec_map.get(normalized_url, []) or []),
+                    stored_normalized_spec_count=len(datasheet_normalized_spec_map.get(normalized_url, []) or []),
                 )
-            elif normalized_block_product_type == "cable":
-                candidate_payload.update(
-                    self._build_cable_candidate_quality_metadata(
-                        candidate_product_type=match.product_type,
-                        product_name=display_product_name,
-                        datasheet_url=match.datasheet_url,
-                        datasheet_content=candidate_context.preview_text,
-                        raw_text=candidate_context.raw_text,
-                        retrieval_spec_text=retrieval_spec_text,
-                        structured_specs=candidate_context.structured_specs,
-                        normalized_specs=candidate_context.normalized_specs,
-                    )
+                active_candidate_step = "resolve_context"
+                step_started_at = time.perf_counter()
+                candidate_context = resolve_candidate_datasheet_context(
+                    datasheet_url=match.datasheet_url,
+                    normalized_url=normalized_url,
+                    product_type=(match.product_type or block.product_type or "").strip() or None,
+                    datasheet_content_map=datasheet_content_map,
+                    datasheet_raw_text_map=datasheet_raw_text_map,
+                    datasheet_structured_spec_map=datasheet_structured_spec_map,
+                    datasheet_normalized_spec_map=datasheet_normalized_spec_map,
                 )
-            ranked_candidates.append(candidate_payload)
+                context_elapsed_seconds = self._elapsed_seconds(step_started_at)
 
+                active_candidate_step = "evaluate_match"
+                step_started_at = time.perf_counter()
+                evaluation = self._matcher.evaluate(
+                    schema=block.schema,
+                    candidate_normalized_specs=candidate_context.normalized_specs,
+                )
+                evaluation_payload = evaluation.to_dict()
+                evaluation_payload["explicit_required_evidence_count"] = sum(
+                    1
+                    for detail in (evaluation_payload.get("details") or [])
+                    if str(detail.get("status") or "").strip() in {"matched", "mismatched"}
+                )
+                evaluate_elapsed_seconds = self._elapsed_seconds(step_started_at)
+
+                retrieval_spec_text = ""
+
+                active_candidate_step = "resolve_display_name"
+                step_started_at = time.perf_counter()
+                display_product_name = resolve_datasheet_display_product_name(
+                    product_name=match.product_name,
+                    supplier=match.supplier,
+                    datasheet_content=candidate_context.preview_text,
+                )
+                display_name_elapsed_seconds = self._elapsed_seconds(step_started_at)
+
+                candidate_evidence_key = len(candidate_evidence_map) + 1
+                candidate_evidence_map[candidate_evidence_key] = {
+                    "technical_spec_text": block.display_technical_spec_text or block.technical_spec_text,
+                    "datasheet_content": candidate_context.preview_text,
+                    "datasheet_raw_text": candidate_context.raw_text,
+                    "structured_specs": candidate_context.structured_specs,
+                    "normalized_specs": candidate_context.normalized_specs,
+                    "requirement_schema": block.schema,
+                    "preview_text_chars": len(candidate_context.preview_text or ""),
+                    "raw_text_chars": len(candidate_context.raw_text or ""),
+                    "structured_spec_count": len(candidate_context.structured_specs or []),
+                    "normalized_spec_count": len(candidate_context.normalized_specs or []),
+                }
+                candidate_payload = {
+                    "vector_key": match.vector_key,
+                    "product_type": match.product_type,
+                    "supplier": match.supplier,
+                    "product_name": display_product_name,
+                    "datasheet_url": match.datasheet_url,
+                    "source": "xnk" if self._is_xnk_spec_url(match.datasheet_url) else "datasheet",
+                    "retrieval_spec_text": retrieval_spec_text,
+                    "score": round(float(match.score or 0.0), 6),
+                    "match": evaluation_payload,
+                    "_candidate_evidence_key": candidate_evidence_key,
+                    "_dahua_priority": self._dahua_candidate_priority(
+                        datasheet_url=match.datasheet_url,
+                        supplier=match.supplier,
+                        product_name=display_product_name,
+                        datasheet_content=" ".join(
+                            value
+                            for value in (
+                                candidate_context.preview_text,
+                                candidate_context.raw_text[:1200] if candidate_context.raw_text else "",
+                            )
+                            if value
+                        ),
+                    ),
+                }
+                if normalized_block_product_type == "camera":
+                    active_candidate_step = "camera_quality_metadata"
+                    step_started_at = time.perf_counter()
+                    candidate_payload.update(
+                        self._build_camera_candidate_quality_metadata(
+                            candidate_product_type=match.product_type,
+                            product_name=display_product_name,
+                            datasheet_url=match.datasheet_url,
+                            datasheet_content=candidate_context.preview_text,
+                            raw_text=candidate_context.raw_text,
+                            retrieval_spec_text=retrieval_spec_text,
+                            structured_specs=candidate_context.structured_specs,
+                            normalized_specs=candidate_context.normalized_specs,
+                        )
+                    )
+                    quality_metadata_elapsed_seconds = self._elapsed_seconds(step_started_at)
+                elif normalized_block_product_type == "cable":
+                    active_candidate_step = "cable_quality_metadata"
+                    step_started_at = time.perf_counter()
+                    candidate_payload.update(
+                        self._build_cable_candidate_quality_metadata(
+                            candidate_product_type=match.product_type,
+                            product_name=display_product_name,
+                            datasheet_url=match.datasheet_url,
+                            datasheet_content=candidate_context.preview_text,
+                            raw_text=candidate_context.raw_text,
+                            retrieval_spec_text=retrieval_spec_text,
+                            structured_specs=candidate_context.structured_specs,
+                            normalized_specs=candidate_context.normalized_specs,
+                        )
+                    )
+                    quality_metadata_elapsed_seconds = self._elapsed_seconds(step_started_at)
+                ranked_candidates.append(candidate_payload)
+                self._log_info(
+                    "upload_requirement_search_candidate_timed",
+                    request_id=request_id,
+                    block_index=block.index,
+                    block_label=block.label,
+                    product_type=block.product_type,
+                    candidate_rank=candidate_rank,
+                    raw_match_count=len(retrieval_result.matches),
+                    datasheet_url=match.datasheet_url,
+                    normalized_url=normalized_url,
+                    vector_key=match.vector_key,
+                    candidate_product_type=match.product_type,
+                    product_name=display_product_name,
+                    supplier=match.supplier,
+                    score=round(float(match.score or 0.0), 6),
+                    preview_text_chars=len(candidate_context.preview_text or ""),
+                    raw_text_chars=len(candidate_context.raw_text or ""),
+                    structured_spec_count=len(candidate_context.structured_specs or []),
+                    normalized_spec_count=len(candidate_context.normalized_specs or []),
+                    retrieval_spec_chars=len(retrieval_spec_text or ""),
+                    spec_text_deferred=True,
+                    matched_constraints=int(evaluation_payload.get("matched_constraints") or 0),
+                    missing_constraints=int(evaluation_payload.get("missing_constraints") or 0),
+                    mismatched_constraints=int(evaluation_payload.get("mismatched_constraints") or 0),
+                    passed=bool(evaluation_payload.get("passed")),
+                    fully_matched=bool(evaluation_payload.get("fully_matched")),
+                    candidate_class=(
+                        candidate_payload.get("_camera_candidate_class")
+                        or candidate_payload.get("_cable_candidate_class")
+                    ),
+                    context_elapsed_seconds=context_elapsed_seconds,
+                    evaluate_elapsed_seconds=evaluate_elapsed_seconds,
+                    spec_text_elapsed_seconds=spec_text_elapsed_seconds,
+                    display_name_elapsed_seconds=display_name_elapsed_seconds,
+                    quality_metadata_elapsed_seconds=quality_metadata_elapsed_seconds,
+                    elapsed_seconds=self._elapsed_seconds(candidate_started_at),
+                )
+            except Exception as exc:
+                self._log_info(
+                    "upload_requirement_search_candidate_failed",
+                    request_id=request_id,
+                    block_index=block.index,
+                    block_label=block.label,
+                    product_type=block.product_type,
+                    candidate_rank=candidate_rank,
+                    raw_match_count=len(retrieval_result.matches),
+                    datasheet_url=match.datasheet_url,
+                    normalized_url=normalized_url,
+                    vector_key=match.vector_key,
+                    candidate_product_type=match.product_type,
+                    failed_step=active_candidate_step,
+                    failed_step_elapsed_seconds=self._elapsed_seconds(step_started_at),
+                    elapsed_seconds=self._elapsed_seconds(candidate_started_at),
+                    error=str(exc),
+                )
+                raise
+
+        candidate_loop_elapsed_seconds = self._elapsed_seconds(candidate_loop_started_at)
+        postprocess_started_at = time.perf_counter()
+        pre_filter_candidate_count = len(ranked_candidates)
         ranked_candidates.sort(
             key=lambda item: (
                 bool(item["match"].get("fully_matched")),
@@ -972,17 +1970,23 @@ class UploadRequirementSearchUseCase:
                 -int(item["match"]["missing_constraints"]),
                 -int(item["match"]["mismatched_constraints"]),
                 -int(item["match"]["exclusion_violations"]),
+                float(item.get("_dahua_priority") or 0.0),
                 float(item["match"]["soft_score"]),
                 float(item["match"].get("evidence_quality") or 0.0),
                 float(item["score"]),
             ),
             reverse=True,
         )
+        sort_elapsed_seconds = self._elapsed_seconds(postprocess_started_at)
+        document_filter_started_at = time.perf_counter()
         ranked_candidates = [
             item
             for item in ranked_candidates
             if self._is_document_like_datasheet_url(item.get("datasheet_url"))
         ]
+        document_filter_elapsed_seconds = self._elapsed_seconds(document_filter_started_at)
+        document_like_candidate_count = len(ranked_candidates)
+        type_filter_started_at = time.perf_counter()
         if normalized_block_product_type == "camera":
             ranked_candidates = self._filter_camera_ranked_candidates(ranked_candidates)
         elif normalized_block_product_type == "cable":
@@ -991,6 +1995,9 @@ class UploadRequirementSearchUseCase:
                 block_label=block.label,
                 block_text=block.display_technical_spec_text or block.technical_spec_text,
             )
+        type_filter_elapsed_seconds = self._elapsed_seconds(type_filter_started_at)
+        type_filtered_candidate_count = len(ranked_candidates)
+        alignment_filter_started_at = time.perf_counter()
         has_positive_constraint_alignment = any(
             max(0, int((item.get("match") or {}).get("matched_constraints") or 0)) > 0
             for item in ranked_candidates
@@ -1006,7 +2013,111 @@ class UploadRequirementSearchUseCase:
             ]
             if positive_candidates:
                 ranked_candidates = positive_candidates
+        alignment_filter_elapsed_seconds = self._elapsed_seconds(alignment_filter_started_at)
+        aligned_candidate_count = len(ranked_candidates)
         ranked_candidates = ranked_candidates[: max(1, int(top_k))]
+        postprocess_elapsed_seconds = self._elapsed_seconds(postprocess_started_at)
+
+        final_spec_text_started_at = time.perf_counter()
+        final_spec_max_workers = self._resolve_final_spec_text_max_workers(len(ranked_candidates))
+
+        def build_final_spec_payload(final_candidate_rank: int, item: dict[str, Any]) -> dict[str, Any]:
+            evidence_key = int(item.get("_candidate_evidence_key") or 0)
+            evidence_payload = candidate_evidence_map.get(evidence_key)
+            if evidence_payload is None:
+                return {
+                    "final_candidate_rank": final_candidate_rank,
+                    "item": item,
+                    "evidence_payload": None,
+                    "retrieval_spec_text": item.get("retrieval_spec_text") or "",
+                    "elapsed_seconds": 0.0,
+                    "error": None,
+                }
+            candidate_spec_started_at = time.perf_counter()
+            try:
+                retrieval_spec_text = build_candidate_datasheet_spec_text(
+                    technical_spec_text=str(evidence_payload.get("technical_spec_text") or ""),
+                    datasheet_content=str(evidence_payload.get("datasheet_content") or ""),
+                    datasheet_raw_text=str(evidence_payload.get("datasheet_raw_text") or ""),
+                    structured_specs=evidence_payload.get("structured_specs"),
+                    normalized_specs=evidence_payload.get("normalized_specs"),
+                    requirement_schema=evidence_payload.get("requirement_schema"),
+                )
+            except Exception as exc:
+                return {
+                    "final_candidate_rank": final_candidate_rank,
+                    "item": item,
+                    "evidence_payload": evidence_payload,
+                    "retrieval_spec_text": "",
+                    "elapsed_seconds": self._elapsed_seconds(candidate_spec_started_at),
+                    "error": exc,
+                }
+            return {
+                "final_candidate_rank": final_candidate_rank,
+                "item": item,
+                "evidence_payload": evidence_payload,
+                "retrieval_spec_text": retrieval_spec_text,
+                "elapsed_seconds": self._elapsed_seconds(candidate_spec_started_at),
+                "error": None,
+            }
+
+        def apply_final_spec_payload(payload: dict[str, Any]) -> None:
+            item = payload["item"]
+            evidence_payload = payload.get("evidence_payload")
+            if evidence_payload is None:
+                return
+            error = payload.get("error")
+            if error is not None:
+                self._log_info(
+                    "upload_requirement_search_candidate_spec_text_failed",
+                    request_id=request_id,
+                    block_index=block.index,
+                    block_label=block.label,
+                    product_type=block.product_type,
+                    final_candidate_rank=payload["final_candidate_rank"],
+                    datasheet_url=item.get("datasheet_url"),
+                    vector_key=item.get("vector_key"),
+                    product_name=item.get("product_name"),
+                    elapsed_seconds=payload["elapsed_seconds"],
+                    error=str(error),
+                )
+                raise error
+            retrieval_spec_text = str(payload.get("retrieval_spec_text") or "")
+            item["retrieval_spec_text"] = retrieval_spec_text
+            self._log_info(
+                "upload_requirement_search_candidate_spec_text_timed",
+                request_id=request_id,
+                block_index=block.index,
+                block_label=block.label,
+                product_type=block.product_type,
+                final_candidate_rank=payload["final_candidate_rank"],
+                datasheet_url=item.get("datasheet_url"),
+                vector_key=item.get("vector_key"),
+                product_name=item.get("product_name"),
+                score=item.get("score"),
+                preview_text_chars=int(evidence_payload.get("preview_text_chars") or 0),
+                raw_text_chars=int(evidence_payload.get("raw_text_chars") or 0),
+                structured_spec_count=int(evidence_payload.get("structured_spec_count") or 0),
+                normalized_spec_count=int(evidence_payload.get("normalized_spec_count") or 0),
+                retrieval_spec_chars=len(retrieval_spec_text),
+                elapsed_seconds=payload["elapsed_seconds"],
+            )
+
+        if final_spec_max_workers <= 1 or len(ranked_candidates) <= 1:
+            for final_candidate_rank, item in enumerate(ranked_candidates, start=1):
+                apply_final_spec_payload(build_final_spec_payload(final_candidate_rank, item))
+        else:
+            with ThreadPoolExecutor(
+                max_workers=final_spec_max_workers,
+                thread_name_prefix="upload-final-spec",
+            ) as executor:
+                future_to_rank = {
+                    executor.submit(build_final_spec_payload, final_candidate_rank, item): final_candidate_rank
+                    for final_candidate_rank, item in enumerate(ranked_candidates, start=1)
+                }
+                for future in as_completed(future_to_rank):
+                    apply_final_spec_payload(future.result())
+        final_spec_text_elapsed_seconds = self._elapsed_seconds(final_spec_text_started_at)
 
         datasheets = [
             {
@@ -1028,11 +2139,42 @@ class UploadRequirementSearchUseCase:
                 "technical_spec_text": block.technical_spec_text,
                 "display_technical_spec_text": block.display_technical_spec_text,
                 "product_type": block.product_type,
-                **item,
+                **{
+                    key: value
+                    for key, value in item.items()
+                    if key not in {"_candidate_evidence_key", "_dahua_priority"}
+                },
             }
             for item in ranked_candidates
         ]
         matched_count = sum(1 for item in ranked_candidates if item["match"]["passed"])
+        self._log_info(
+            "upload_requirement_search_block_timed",
+            request_id=request_id,
+            block_index=block.index,
+            block_label=block.label,
+            product_type=block.product_type,
+            requested_top_k=top_k,
+            effective_top_k=retrieval_top_k,
+            retrieval_elapsed_seconds=retrieval_elapsed_seconds,
+            live_prefetch_elapsed_seconds=prefetch_elapsed_seconds,
+            raw_match_count=len(retrieval_result.matches),
+            pre_filter_candidate_count=pre_filter_candidate_count,
+            document_like_candidate_count=document_like_candidate_count,
+            type_filtered_candidate_count=type_filtered_candidate_count,
+            aligned_candidate_count=aligned_candidate_count,
+            ranked_candidate_count=len(ranked_candidates),
+            matched_count=matched_count,
+            candidate_loop_elapsed_seconds=candidate_loop_elapsed_seconds,
+            postprocess_elapsed_seconds=postprocess_elapsed_seconds,
+            final_spec_text_elapsed_seconds=final_spec_text_elapsed_seconds,
+            sort_elapsed_seconds=sort_elapsed_seconds,
+            document_filter_elapsed_seconds=document_filter_elapsed_seconds,
+            type_filter_elapsed_seconds=type_filter_elapsed_seconds,
+            alignment_filter_elapsed_seconds=alignment_filter_elapsed_seconds,
+            final_spec_max_workers=final_spec_max_workers,
+            elapsed_seconds=self._elapsed_seconds(block_started_at),
+        )
         return {
             "device_row": {
                 "index": block.index,
@@ -1055,6 +2197,7 @@ class UploadRequirementSearchUseCase:
         supplier: str | None,
         min_score: float,
         top_k: int,
+        request_id: str | None = None,
     ) -> DatasheetRetrievalResult:
         if self._search_fn is not None:
             return self._search_fn(
@@ -1075,11 +2218,12 @@ class UploadRequirementSearchUseCase:
 
         vector_indexer = SimpleVectorIndexer.from_settings(self._settings)
         with self._session_factory() as session:
-            repository = TbmtHardwareRepository(session)
+            repository = TbmtHardwareRepository(session, settings=self._settings, logger=self._logger)
             retrieval_service = DatasheetRetrievalService(
                 settings=self._settings,
                 repository=repository,
                 vector_indexer=vector_indexer,
+                logger=self._logger,
             )
             return retrieval_service.search_datasheets_by_technical_spec(
                 technical_spec=block.technical_spec_text,
@@ -1088,6 +2232,8 @@ class UploadRequirementSearchUseCase:
                 min_score=min_score,
                 top_k=top_k,
                 normalized_specs=block.normalized_specs,
+                request_id=request_id,
+                block_index=block.index,
             )
 
     def _persist_requirement_search_audit(
@@ -1215,6 +2361,25 @@ class UploadRequirementSearchUseCase:
     @staticmethod
     def _is_xnk_spec_url(value: str | None) -> bool:
         return UploadRequirementSearchUseCase._normalize_datasheet_url(value).startswith(XNK_SPEC_URL_PREFIX)
+
+    @staticmethod
+    def _dahua_candidate_priority(
+        *,
+        datasheet_url: str | None,
+        supplier: str | None,
+        product_name: str | None,
+        datasheet_content: str | None = None,
+    ) -> float:
+        from src.services.catalog_authority import CatalogAuthority
+
+        if not CatalogAuthority().is_editable(
+            datasheet_url=datasheet_url,
+            supplier=supplier,
+            product_name=product_name,
+            datasheet_spec_text=datasheet_content,
+        ):
+            return 0.0
+        return 1.0
 
     @staticmethod
     def _build_camera_candidate_quality_metadata(

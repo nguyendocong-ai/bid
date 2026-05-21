@@ -132,6 +132,11 @@ SUPPLIER_ADDITIONAL_DOCUMENT_DOMAINS: dict[str, tuple[str, ...]] = {
     "LG": ("media.us.lg.com", "solutions.lg.com"),
     "Samsung": ("image-us.samsung.com", "org.downloadcenter.samsung.com"),
     "Sony": ("sony.com", "pro.sony"),
+    "Dahua": (
+        "dahuasecurity.com",
+        "materialfile.dahuasecurity.com",
+        "material.dahuasecurity.com",
+    ),
 }
 SUPPLIER_PRODUCT_TYPE_PRIMARY_QUERY_ONLY: set[tuple[str, str]] = {
     ("Server", "Lenovo"),
@@ -517,11 +522,24 @@ class SupplierDatasheetCrawler:
             )
             results.append(result)
             merged_candidates = self._merge_urls(merged_candidates, result.candidate_urls)
-            if len(self._select_output_urls(
+            selected_candidates = self._select_output_urls(
                 urls=merged_candidates,
                 excluded_urls=excluded_urls,
                 max_results=max_results,
-            )) >= max(1, int(max_results)):
+            )
+            if selected_candidates and bool((result.metadata or {}).get("terminal")):
+                self._log_info(
+                    "vendor_strategy_terminal_short_circuit",
+                    supplier=supplier,
+                    product_type=product_type,
+                    strategy_name=result.strategy_name,
+                    homepage=homepage,
+                    query=query,
+                    candidate_count=len(selected_candidates),
+                    max_results=max_results,
+                )
+                break
+            if len(selected_candidates) >= max(1, int(max_results)):
                 break
         return results
 
@@ -1812,15 +1830,21 @@ class SupplierDatasheetCrawler:
         output: list[str] = []
         seen: set[str] = set()
         for entrypoint in entrypoints:
-            body = self._safe_request_text_url(url=entrypoint)
+            raw_urls = self._collect_candidate_urls_from_repo_entrypoint(entrypoint=entrypoint)
+            body = ""
+            if not raw_urls:
+                body = self._safe_request_text_url(url=entrypoint)
             # Nếu request thông thường không có nội dung hoặc quá ngắn, thử dùng Playwright
-            if not body or len(body) < 1000:
+            if not raw_urls and (not body or len(body) < 1000):
                 body = self._safe_fetch_page_html_with_playwright(url=entrypoint)
 
-            if not body:
+            if not raw_urls and not body:
                 continue
 
-            for raw_url in self._extract_candidate_urls_from_html(body=body, base_url=entrypoint):
+            if not raw_urls:
+                raw_urls = self._extract_candidate_urls_from_html(body=body, base_url=entrypoint)
+
+            for raw_url in raw_urls:
                 normalized = self._normalize_url(base_url=entrypoint, raw_url=raw_url)
                 if not normalized:
                     continue
@@ -1842,6 +1866,20 @@ class SupplierDatasheetCrawler:
             product_type=product_type,
             supplier=supplier,
         )
+
+    def _extract_candidate_urls_from_html(self, *, body: str, base_url: str) -> list[str]:
+        output: list[str] = []
+        seen: set[str] = set()
+        for raw_url in self._extract_urls_from_html_document(body):
+            normalized = self._normalize_url(base_url=base_url, raw_url=html.unescape(raw_url or ""))
+            if not normalized:
+                continue
+            compare = self._normalize_compare_url(normalized)
+            if not compare or compare in seen:
+                continue
+            seen.add(compare)
+            output.append(normalized)
+        return output
 
     def _discover_datasheet_urls_for_supplier(
         self,
@@ -2147,6 +2185,139 @@ class SupplierDatasheetCrawler:
                 "category_url_count": len(category_urls),
             },
         )
+
+    def _discover_dahua_product_sitemap_datasheets(
+        self,
+        *,
+        product_type: str | None,
+        query: str,
+        excluded_urls: set[str],
+        max_results: int,
+        allowed_document_domains: tuple[str, ...],
+    ) -> SupplierDiscoveryResult:
+        # Dahua product pages are listed in the English sitemap and include direct datasheet
+        # PDF links in static HTML, avoiding Playwright and search provider rate limits.
+        sitemap_url = "https://www.dahuasecurity.com/en/sitemap.xml"
+        body = self._safe_request_text_url(url=sitemap_url)
+        product_urls = self._extract_dahua_product_urls_from_sitemap(
+            body=body,
+            product_type=product_type,
+            query=query,
+        )
+        candidate_urls: list[str] = []
+        seen_candidates: set[str] = set()
+        inspected_pages = 0
+        page_limit = max(10, min(len(product_urls), max(1, int(max_results)) * 8))
+        for product_url in product_urls[:page_limit]:
+            page_body = self._safe_request_text_url(url=product_url)
+            inspected_pages += 1
+            if not page_body:
+                continue
+            for datasheet_url in self._extract_dahua_datasheet_urls_from_product_html(
+                body=page_body,
+                base_url=product_url,
+                allowed_document_domains=allowed_document_domains,
+            ):
+                normalized = self._normalize_compare_url(datasheet_url)
+                if not normalized or normalized in seen_candidates or normalized in excluded_urls:
+                    continue
+                seen_candidates.add(normalized)
+                candidate_urls.append(datasheet_url)
+                if len(candidate_urls) >= max(1, int(max_results)):
+                    break
+            if len(candidate_urls) >= max(1, int(max_results)):
+                break
+        candidate_urls = self._sort_urls_by_query_relevance(urls=candidate_urls, query=query)
+        candidate_urls = self._select_output_urls(
+            urls=candidate_urls,
+            excluded_urls=excluded_urls,
+            max_results=max_results,
+        )
+        return SupplierDiscoveryResult(
+            strategy_name="dahua_product_sitemap_datasheets",
+            candidate_urls=candidate_urls,
+            product_urls=product_urls[:page_limit],
+            metadata={
+                "inspected_pages": inspected_pages,
+                "sitemap_url": sitemap_url,
+                "terminal": bool(candidate_urls),
+            },
+        )
+
+    def _extract_dahua_product_urls_from_sitemap(
+        self,
+        *,
+        body: str,
+        product_type: str | None,
+        query: str,
+    ) -> list[str]:
+        output: list[str] = []
+        seen: set[str] = set()
+        product_tokens = self._dahua_product_path_tokens(product_type=product_type, query=query)
+        for raw_url in re.findall(r"<loc>(.*?)</loc>", body or "", flags=re.IGNORECASE):
+            normalized = html.unescape(" ".join((raw_url or "").split()).strip())
+            if not normalized:
+                continue
+            parsed = urllib.parse.urlparse(normalized)
+            path = (parsed.path or "").lower()
+            if not self._url_matches_domain(normalized, "dahuasecurity.com"):
+                continue
+            if "/products/" not in path:
+                continue
+            if "discontinued-products" in path:
+                continue
+            if not any(token in path for token in product_tokens):
+                continue
+            key = self._normalize_compare_url(normalized)
+            if not key or key in seen:
+                continue
+            seen.add(key)
+            output.append(normalized)
+        return self._sort_urls_by_query_relevance(urls=output, query=query)
+
+    @staticmethod
+    def _dahua_product_path_tokens(*, product_type: str | None, query: str) -> tuple[str, ...]:
+        text = f"{product_type or ''} {query or ''}".lower()
+        if "switch" in text:
+            return ("switch", "transmission")
+        if "monitor" in text or "display" in text:
+            return ("monitor", "display", "digital-signage", "lcd-video-walls", "led-displays")
+        if any(token in text for token in ("storage", "nvr", "dvr", "xvr", "recorder")):
+            return ("network-recorders", "hdcvi-recorders", "wi-fi-nvr", "storage")
+        return (
+            "network-cameras",
+            "ptz-cameras",
+            "pt-cameras",
+            "hdcvi-cameras",
+            "thermal-cameras",
+            "indoor-cameras",
+            "outdoor-cameras",
+            "4g-cameras",
+        )
+
+    def _extract_dahua_datasheet_urls_from_product_html(
+        self,
+        *,
+        body: str,
+        base_url: str,
+        allowed_document_domains: tuple[str, ...],
+    ) -> list[str]:
+        output: list[str] = []
+        seen: set[str] = set()
+        for raw_url in self._extract_urls_from_html_document(body):
+            normalized = self._normalize_url(base_url=base_url, raw_url=html.unescape(raw_url or ""))
+            if not normalized:
+                continue
+            if not self._url_matches_any_domain(normalized, allowed_document_domains):
+                continue
+            if not self._is_primary_datasheet_url(normalized):
+                continue
+            key = self._normalize_compare_url(normalized)
+            if not key or key in seen:
+                continue
+            seen.add(key)
+            output.append(normalized)
+        return output
 
     @staticmethod
     def _sony_monitor_category_urls(*, homepage: str) -> tuple[str, ...]:

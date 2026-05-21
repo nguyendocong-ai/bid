@@ -54,7 +54,7 @@ def test_download_falls_back_to_public_endpoint_on_same_host(monkeypatch, tmp_pa
     fallback_url = "https://muasamcong.mpi.gov.vn/api/download/file/browser/public?fileId=abc123"
     called_urls: list[str] = []
 
-    def fake_urlopen(request, timeout):  # noqa: ANN001
+    def fake_urlopen(request, timeout, **_kwargs):  # noqa: ANN001
         called_urls.append(request.full_url)
         if request.full_url == fallback_url:
             return _FakeResponse(
@@ -89,7 +89,7 @@ def test_download_uses_proxy_public_endpoint_with_browser_headers(monkeypatch, t
     proxy_url = "http://localhost:1234/api/download/file/browser/public?fileId=xyz789"
     calls: list[tuple[str, dict[str, str]]] = []
 
-    def fake_urlopen(request, timeout):  # noqa: ANN001
+    def fake_urlopen(request, timeout, **_kwargs):  # noqa: ANN001
         headers = {key.lower(): value for key, value in request.header_items()}
         calls.append((request.full_url, headers))
         if request.full_url == proxy_url:
@@ -123,11 +123,42 @@ def test_download_uses_proxy_public_endpoint_with_browser_headers(monkeypatch, t
     assert downloaded.path.name == "chapter-v.doc"
 
 
+def test_download_uses_system_trust_context_for_https(monkeypatch, tmp_path) -> None:
+    source_url = "https://example.com/spec.pdf"
+    ssl_context = object()
+    contexts: list[object | None] = []
+
+    def fake_urlopen(request, timeout, context=None):  # noqa: ANN001
+        contexts.append(context)
+        return _FakeResponse(
+            body=b"%PDF-1.4",
+            headers={
+                "Content-Length": "8",
+                "Content-Type": "application/pdf",
+                "Content-Disposition": 'attachment; filename="spec.pdf"',
+            },
+        )
+
+    monkeypatch.setattr("src.files.downloader._build_urlopen_ssl_context", lambda _url: ssl_context)
+    monkeypatch.setattr("src.files.downloader.urllib.request.urlopen", fake_urlopen)
+    downloader = FileDownloader(
+        target_dir=tmp_path,
+        max_file_size_bytes=1024,
+        timeout_seconds=5,
+        logger=_FakeLogger(),
+    )
+
+    downloaded = downloader.download(source_url)
+
+    assert contexts == [ssl_context]
+    assert downloaded.path.name == "spec.pdf"
+
+
 def test_download_rejects_pdf_url_with_html_content_type(monkeypatch, tmp_path) -> None:
     source_url = "https://example.com/spec.pdf"
     logger = _CapturingLogger()
 
-    def fake_urlopen(request, timeout):  # noqa: ANN001
+    def fake_urlopen(request, timeout, **_kwargs):  # noqa: ANN001
         return _FakeResponse(
             body=b"<html><body>blocked</body></html>",
             headers={
@@ -156,7 +187,7 @@ def test_download_rejects_pdf_url_with_html_content_type(monkeypatch, tmp_path) 
 def test_download_rejects_pdf_url_with_invalid_signature(monkeypatch, tmp_path) -> None:
     source_url = "https://example.com/spec.pdf"
 
-    def fake_urlopen(request, timeout):  # noqa: ANN001
+    def fake_urlopen(request, timeout, **_kwargs):  # noqa: ANN001
         return _FakeResponse(
             body=b"NOT_A_PDF_CONTENT",
             headers={
@@ -182,7 +213,7 @@ def test_download_rejects_pdf_url_with_invalid_signature(monkeypatch, tmp_path) 
 def test_download_allows_missing_logger(monkeypatch, tmp_path) -> None:
     source_url = "https://example.com/spec.pdf"
 
-    def fake_urlopen(request, timeout):  # noqa: ANN001
+    def fake_urlopen(request, timeout, **_kwargs):  # noqa: ANN001
         return _FakeResponse(
             body=b"%PDF-1.4",
             headers={
@@ -209,7 +240,7 @@ def test_download_allows_missing_logger(monkeypatch, tmp_path) -> None:
 def test_download_scopes_generic_path_filenames_by_query_to_avoid_collisions(monkeypatch, tmp_path) -> None:
     calls: list[str] = []
 
-    def fake_urlopen(request, timeout):  # noqa: ANN001
+    def fake_urlopen(request, timeout, **_kwargs):  # noqa: ANN001
         calls.append(request.full_url)
         return _FakeResponse(
             body=b"%PDF-1.4",

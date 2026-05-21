@@ -6,6 +6,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
+from src.files.poppler import find_poppler_bin_dir
 from src.files.scanned_table_ocr import ScannedTableOcrExtractor
 from src.files.structured_document import StructuredDocument
 
@@ -31,7 +32,11 @@ class OcrExtractor:
         self._configure_tesseract(pytesseract)
 
         try:
-            images = convert_from_path(str(file_path), dpi=400)
+            poppler_bin_dir = find_poppler_bin_dir("pdfinfo")
+            convert_kwargs: dict[str, Any] = {"dpi": 400}
+            if poppler_bin_dir is not None:
+                convert_kwargs["poppler_path"] = str(poppler_bin_dir)
+            images = convert_from_path(str(file_path), **convert_kwargs)
         except PDFInfoNotInstalledError as exc:
             raise OcrUnavailableError("Poppler is not installed or not on PATH") from exc
 
@@ -91,9 +96,10 @@ class OcrExtractor:
         tesseract_cmd = os.environ.get("TBMT_TESSERACT_CMD") or shutil.which("tesseract")
         if not tesseract_cmd:
             executable_name = "tesseract.exe" if os.name == "nt" else "tesseract"
-            candidate = Path(sys.prefix) / ("Scripts" if os.name == "nt" else "bin") / executable_name
-            if candidate.exists():
-                tesseract_cmd = str(candidate)
+            for candidate in OcrExtractor._tesseract_binary_candidates(executable_name):
+                if candidate.exists():
+                    tesseract_cmd = str(candidate)
+                    break
         if tesseract_cmd and hasattr(pytesseract_module, "pytesseract"):
             pytesseract_module.pytesseract.tesseract_cmd = tesseract_cmd
 
@@ -104,13 +110,40 @@ class OcrExtractor:
         if os.environ.get("TESSDATA_PREFIX"):
             return
 
-        for candidate in (
-            Path(sys.prefix) / "share" / "tessdata",
-            Path(sys.prefix) / "share" / "tesseract-ocr" / "4.00" / "tessdata",
-        ):
+        for candidate in OcrExtractor._tessdata_candidates(tesseract_cmd):
             if (candidate / "vie.traineddata").exists() or (candidate / "eng.traineddata").exists():
                 os.environ["TESSDATA_PREFIX"] = str(candidate)
                 return
+
+    @staticmethod
+    def _tesseract_binary_candidates(executable_name: str) -> tuple[Path, ...]:
+        candidates = [
+            Path(sys.prefix) / ("Scripts" if os.name == "nt" else "bin") / executable_name,
+        ]
+        if os.name == "nt":
+            for env_name, fallback in (
+                ("ProgramFiles", r"C:\Program Files"),
+                ("ProgramFiles(x86)", r"C:\Program Files (x86)"),
+            ):
+                base_dir = os.environ.get(env_name) or fallback
+                candidates.append(Path(base_dir) / "Tesseract-OCR" / executable_name)
+            local_app_data = os.environ.get("LOCALAPPDATA")
+            if local_app_data:
+                candidates.append(Path(local_app_data) / "Programs" / "Tesseract-OCR" / executable_name)
+        return tuple(candidates)
+
+    @staticmethod
+    def _tessdata_candidates(tesseract_cmd: str | None) -> tuple[Path, ...]:
+        candidates: list[Path] = []
+        if tesseract_cmd:
+            candidates.append(Path(tesseract_cmd).parent / "tessdata")
+        candidates.extend(
+            (
+                Path(sys.prefix) / "share" / "tessdata",
+                Path(sys.prefix) / "share" / "tesseract-ocr" / "4.00" / "tessdata",
+            )
+        )
+        return tuple(candidates)
 
     @staticmethod
     def _is_tesseract_data_error(exc: Exception) -> bool:

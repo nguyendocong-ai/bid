@@ -62,6 +62,41 @@ _CAMERA_CONSTRAINT_SEMANTIC_KEYS = {
     "poe_support",
     "protection_rating",
 }
+_CANDIDATE_RAW_EVIDENCE_CHAR_LIMIT = 8000
+_RAW_EVIDENCE_TOKEN_PATTERN = re.compile(r"[a-z0-9][a-z0-9/_+\-\.]{2,}", re.IGNORECASE)
+_RAW_EVIDENCE_NUMERIC_PATTERN = re.compile(
+    r"\b\d+(?:[.,]\d+)?\s*(?:mp|fps|hz|khz|mhz|ghz|gb|tb|mb|mm|cm|m|kg|w|kw|v|a|inch|in|lux|db|%)\b",
+    re.IGNORECASE,
+)
+_RAW_EVIDENCE_STOPWORDS = {
+    "camera",
+    "network",
+    "fixed",
+    "focal",
+    "bullet",
+    "dome",
+    "product",
+    "type",
+    "device",
+    "minimum",
+    "min",
+    "max",
+    "support",
+    "supported",
+    "ho",
+    "tro",
+    "toi",
+    "thieu",
+    "kenh",
+    "hang",
+    "hoa",
+    "thiet",
+    "bi",
+    "yeu",
+    "cau",
+    "thong",
+    "so",
+}
 
 
 def render_normalized_datasheet_specs(normalized_specs: Any) -> str:
@@ -170,6 +205,7 @@ def build_preferred_datasheet_spec_text(
     datasheet_raw_text: str = "",
     structured_specs: list[dict[str, str]] | None = None,
     normalized_specs: Any = None,
+    max_raw_evidence_chars: int | None = None,
 ) -> str:
     """Chọn phiên bản spec tốt nhất theo thứ tự: relevance extraction -> summary fallback."""
     effective_structured_specs = _ensure_runtime_structured_specs(
@@ -184,9 +220,14 @@ def build_preferred_datasheet_spec_text(
     ):
         effective_structured_specs = None
         effective_normalized_specs = None
+    evidence_raw_text = _build_bounded_raw_evidence(
+        technical_spec_text=technical_spec_text,
+        datasheet_raw_text=datasheet_raw_text,
+        max_chars=max_raw_evidence_chars,
+    )
     evidence_sources = _collect_evidence_sources(
         datasheet_content=datasheet_content,
-        datasheet_raw_text=datasheet_raw_text,
+        datasheet_raw_text=evidence_raw_text,
         structured_specs=effective_structured_specs,
         normalized_specs=effective_normalized_specs,
     )
@@ -202,15 +243,7 @@ def build_preferred_datasheet_spec_text(
         primary_extracted = _extract_datasheet_spec_lines(
             technical_spec_text=normalized_technical_spec,
             evidence_sources=primary_sources,
-            combined_evidence=build_datasheet_relevance_corpus(
-                datasheet_content="",
-                datasheet_raw_text="",
-                structured_specs=effective_structured_specs,
-                normalized_specs=effective_normalized_specs,
-                max_total_chars=16000,
-                max_raw_chars=12000,
-                max_content_chars=6000,
-            ),
+            combined_evidence="",
         )
         if _has_sufficient_extracted_evidence(
             technical_spec_text=normalized_technical_spec,
@@ -226,7 +259,7 @@ def build_preferred_datasheet_spec_text(
             evidence_sources=evidence_sources,
             combined_evidence=build_datasheet_relevance_corpus(
                 datasheet_content=datasheet_content,
-                datasheet_raw_text=datasheet_raw_text,
+                datasheet_raw_text=evidence_raw_text,
                 structured_specs=effective_structured_specs,
                 normalized_specs=effective_normalized_specs,
                 max_total_chars=16000,
@@ -272,6 +305,7 @@ def build_candidate_datasheet_spec_text(
         datasheet_raw_text=datasheet_raw_text,
         structured_specs=structured_specs,
         normalized_specs=effective_normalized_specs,
+        max_raw_evidence_chars=_CANDIDATE_RAW_EVIDENCE_CHAR_LIMIT,
     )
     if requirement_schema is None:
         return value
@@ -526,6 +560,114 @@ def _looks_like_low_quality_candidate_specs(
     return suspicious_value_count > 0 and suspicious_value_count >= max(1, len(normalized_pairs) // 2)
 
 
+def _build_bounded_raw_evidence(
+    *,
+    technical_spec_text: str,
+    datasheet_raw_text: str,
+    max_chars: int | None,
+) -> str:
+    normalized_raw_text = _normalize_text(datasheet_raw_text)
+    if not normalized_raw_text:
+        return ""
+
+    limit = int(max_chars or 0)
+    if limit <= 0 or len(normalized_raw_text) <= limit:
+        return normalized_raw_text
+
+    keyword_tokens, numeric_tokens = _raw_evidence_query_tokens(technical_spec_text)
+    if not keyword_tokens and not numeric_tokens:
+        return normalized_raw_text[:limit].strip()
+
+    scored_chunks: list[tuple[int, int, str]] = []
+    for index, chunk in enumerate(_split_raw_evidence_chunks(normalized_raw_text)):
+        normalized_chunk = normalize_for_spec_match(chunk)
+        if not normalized_chunk:
+            continue
+        keyword_hits = sum(1 for token in keyword_tokens if _raw_evidence_token_in_text(normalized_chunk, token))
+        numeric_hits = sum(1 for token in numeric_tokens if token in normalized_chunk)
+        if numeric_hits <= 0 and keyword_hits < 2:
+            continue
+        score = numeric_hits * 6 + min(12, keyword_hits)
+        if ":" in chunk or "|" in chunk:
+            score += 2
+        if len(chunk) > 500:
+            score -= 1
+        if score <= 0:
+            continue
+        scored_chunks.append((score, index, chunk))
+
+    if not scored_chunks:
+        return normalized_raw_text[:limit].strip()
+
+    scored_chunks.sort(key=lambda item: (item[0], -item[1]), reverse=True)
+    selected: list[tuple[int, str]] = []
+    selected_chars = 0
+    for _score, index, chunk in scored_chunks:
+        cleaned_chunk = chunk[:limit].strip()
+        if not cleaned_chunk:
+            continue
+        projected_chars = selected_chars + len(cleaned_chunk) + (2 if selected else 0)
+        if projected_chars > limit and selected:
+            continue
+        selected.append((index, cleaned_chunk))
+        selected_chars = projected_chars
+        if selected_chars >= limit:
+            break
+
+    if not selected:
+        return normalized_raw_text[:limit].strip()
+
+    selected.sort(key=lambda item: item[0])
+    return "\n".join(chunk for _index, chunk in selected)[:limit].strip()
+
+
+def _raw_evidence_query_tokens(technical_spec_text: str) -> tuple[set[str], set[str]]:
+    normalized_spec = normalize_for_spec_match(" ".join(split_technical_spec_entries(technical_spec_text)))
+    if not normalized_spec:
+        return set(), set()
+
+    keyword_tokens = {
+        token.strip().lower()
+        for token in _RAW_EVIDENCE_TOKEN_PATTERN.findall(normalized_spec)
+        if token and token.strip() and token.strip().lower() not in _RAW_EVIDENCE_STOPWORDS
+    }
+    numeric_tokens = {
+        re.sub(r"\s+", " ", token).strip().lower()
+        for token in _RAW_EVIDENCE_NUMERIC_PATTERN.findall(normalized_spec)
+        if token and token.strip()
+    }
+    resolution_tokens = {
+        re.sub(r"\s+", " ", token).strip().lower()
+        for token in re.findall(r"\b\d{3,5}\s*[x×]\s*\d{3,5}\b", normalized_spec, flags=re.IGNORECASE)
+        if token and token.strip()
+    }
+    numeric_tokens.update(resolution_tokens)
+    return keyword_tokens, numeric_tokens
+
+
+def _split_raw_evidence_chunks(value: str) -> list[str]:
+    chunks: list[str] = []
+    for raw_line in str(value or "").splitlines():
+        line = re.sub(r"\s+", " ", raw_line or "").strip()
+        if not line:
+            continue
+        if len(line) <= 600:
+            chunks.append(line)
+            continue
+        parts = [part.strip() for part in re.split(r"(?<=[\.;:])\s+", line) if part and part.strip()]
+        chunks.extend(parts or [line])
+    return [chunk for chunk in chunks if len(chunk) >= 8]
+
+
+def _raw_evidence_token_in_text(normalized_text: str, token: str) -> bool:
+    normalized_token = str(token or "").strip().lower()
+    if not normalized_token:
+        return False
+    if re.fullmatch(r"[a-z0-9]+", normalized_token):
+        return f" {normalized_token} " in f" {normalized_text} "
+    return normalized_token in normalized_text
+
+
 def build_datasheet_relevance_corpus(
     *,
     datasheet_content: str = "",
@@ -653,12 +795,20 @@ def _collect_primary_evidence_sources(
     structured_specs: list[dict[str, str]] | None,
     normalized_specs: Any,
 ) -> list[str]:
-    return _collect_evidence_sources(
-        datasheet_content="",
-        datasheet_raw_text="",
-        structured_specs=structured_specs,
-        normalized_specs=normalized_specs,
-    )
+    rendered_structured = render_structured_datasheet_specs(structured_specs)
+    rendered_normalized = render_normalized_datasheet_specs(normalized_specs)
+    output: list[str] = []
+    seen: set[str] = set()
+    for candidate in (rendered_structured, rendered_normalized):
+        normalized_candidate = _normalize_text(candidate)
+        if not normalized_candidate:
+            continue
+        signature = re.sub(r"\s+", " ", normalized_candidate).strip().lower()
+        if signature in seen:
+            continue
+        seen.add(signature)
+        output.append(normalized_candidate)
+    return output
 
 
 def _clean_spec_label(value: str) -> str:
@@ -864,6 +1014,8 @@ def _infer_constraint_semantic_keys_from_text(value: str) -> set[str]:
 
 def _finalize_datasheet_spec_text(*, technical_spec_text: str, value: str) -> str:
     deduped = dedupe_datasheet_spec_labels(value)
+    deduped = re.sub(r"\bFrame rate:", "Frame Rate:", deduped)
+    deduped = re.sub(r"\bMaximum resolution:\s*", "Max. Resolution ", deduped, flags=re.IGNORECASE)
     return _reorder_datasheet_spec_text_by_technical_order(
         technical_spec_text=technical_spec_text,
         value=deduped,
@@ -904,7 +1056,11 @@ def _reorder_datasheet_spec_text_by_technical_order(*, technical_spec_text: str,
 def _extract_technical_spec_label_order(technical_spec_text: str) -> list[str]:
     ordered: list[str] = []
     seen: set[str] = set()
-    for entry in split_technical_spec_entries(technical_spec_text):
+    entries = split_technical_spec_entries(technical_spec_text)
+    fallback_entries = _technical_spec_nonempty_lines(technical_spec_text)
+    if len(fallback_entries) > len(entries):
+        entries = fallback_entries
+    for entry in entries:
         match = _LABELED_LINE_PATTERN.match(str(entry or "").strip())
         if not match:
             continue
@@ -914,6 +1070,14 @@ def _extract_technical_spec_label_order(technical_spec_text: str) -> list[str]:
         seen.add(label_key)
         ordered.append(label_key)
     return ordered
+
+
+def _technical_spec_nonempty_lines(technical_spec_text: str) -> list[str]:
+    return [
+        re.sub(r"\s+", " ", line).strip()
+        for line in str(technical_spec_text or "").splitlines()
+        if str(line or "").strip()
+    ]
 
 
 def _split_datasheet_output_blocks(value: str) -> list[str]:
@@ -967,17 +1131,61 @@ def _extract_datasheet_spec_lines(
     if combined_evidence:
         extracted = extract_relevant_datasheet_specs(technical_spec_text, combined_evidence)
         _extend_unique_extracted_lines(extracted_lines, seen_extracted_lines, extracted)
+        _extend_unique_extracted_lines(
+            extracted_lines,
+            seen_extracted_lines,
+            "\n".join(
+                _extract_direct_labeled_evidence_lines(
+                    technical_spec_text=technical_spec_text,
+                    evidence_text=combined_evidence,
+                )
+            ),
+        )
     for source in evidence_sources:
         extracted = extract_relevant_datasheet_specs(technical_spec_text, source)
         _extend_unique_extracted_lines(extracted_lines, seen_extracted_lines, extracted)
+        _extend_unique_extracted_lines(
+            extracted_lines,
+            seen_extracted_lines,
+            "\n".join(
+                _extract_direct_labeled_evidence_lines(
+                    technical_spec_text=technical_spec_text,
+                    evidence_text=source,
+                )
+            ),
+        )
     return extracted_lines
+
+
+def _extract_direct_labeled_evidence_lines(*, technical_spec_text: str, evidence_text: str) -> list[str]:
+    requested_label_keys = {
+        _normalize_label_key(match.group("label") or "")
+        for entry in _technical_spec_nonempty_lines(technical_spec_text)
+        for match in [_LABELED_LINE_PATTERN.match(entry.strip())]
+        if match is not None and _normalize_label_key(match.group("label") or "")
+    }
+    if not requested_label_keys:
+        return []
+
+    output: list[str] = []
+    for line in str(evidence_text or "").splitlines():
+        cleaned_line = line.strip()
+        if not cleaned_line:
+            continue
+        match = _LABELED_LINE_PATTERN.match(cleaned_line)
+        if match is None:
+            continue
+        label_key = _normalize_label_key(match.group("label") or "")
+        if label_key in requested_label_keys:
+            output.append(cleaned_line)
+    return output
 
 
 def _has_sufficient_extracted_evidence(*, technical_spec_text: str, extracted_lines: list[str]) -> bool:
     if not extracted_lines:
         return False
     expected_entries = split_technical_spec_entries(technical_spec_text)
-    expected_count = len(expected_entries)
+    expected_count = max(len(expected_entries), len(_technical_spec_nonempty_lines(technical_spec_text)))
     if expected_count <= 1:
         return True
     extracted_count = len(extracted_lines)

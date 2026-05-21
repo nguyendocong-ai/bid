@@ -92,6 +92,11 @@ def parse_args() -> argparse.Namespace:
         help="Recompute embeddings for existing product_vector_index rows using current vector embedding settings",
     )
     parser.add_argument(
+        "--sync-qdrant-vectors",
+        action="store_true",
+        help="Sync existing product_vector_index rows from SQLite into the configured Qdrant collection",
+    )
+    parser.add_argument(
         "--backfill-datasheet-text-cache",
         action="store_true",
         help="Download/extract raw datasheet text for existing datasheet URLs and persist it for UI reuse",
@@ -452,7 +457,13 @@ def main() -> None:
     # Nếu không rơi vào nhánh nào bên dưới, chương trình mới chạy pipeline mặc định.
     settings = Settings.from_env()
     args = parse_args()
-    logger = setup_logger(settings.log_level, settings.log_format)
+    logger = setup_logger(
+        settings.log_level,
+        settings.log_format,
+        log_file=settings.log_file,
+        file_max_bytes=settings.log_file_max_bytes,
+        file_backup_count=settings.log_file_backup_count,
+    )
     catalog_product_types = _parse_filter_values(args.catalog_product_type)
     catalog_suppliers = _parse_filter_values(args.catalog_supplier)
     icecat_category_keywords = _parse_filter_values(args.icecat_category_keyword)
@@ -500,6 +511,12 @@ def main() -> None:
             product_types_filter=catalog_product_types,
             suppliers_filter=catalog_suppliers,
         )
+        print(json.dumps(result, ensure_ascii=True))
+        return
+    if args.sync_qdrant_vectors:
+        from src.use_cases.workflows import sync_qdrant_product_vectors
+
+        result = sync_qdrant_product_vectors(logger=logger)
         print(json.dumps(result, ensure_ascii=True))
         return
 

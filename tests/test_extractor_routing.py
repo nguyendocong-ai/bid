@@ -2,7 +2,11 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from src.files.extractor import DocumentTextExtractor, UnsupportedFormatError
+import pytest
+
+import src.files.extractor as extractor_module
+from src.files.extractor import DocumentTextExtractor, OcrResultCache, UnsupportedFormatError
+from src.files.isolated_pdf_backend import IsolatedPdfBackendExtractor
 from src.files.structured_document import StructuredDocument, StructuredRow
 
 
@@ -71,6 +75,26 @@ def test_extractor_routing_docx(monkeypatch) -> None:
     text = extractor.extract_text(Path("sample.docx"))
     assert called["docx"] is True
     assert text == "docx content"
+
+
+def test_extractor_doc_falls_back_to_docx_when_renamed_zip(monkeypatch) -> None:
+    extractor = DocumentTextExtractor(logger=_FakeLogger(), enable_ocr_fallback=False)
+    monkeypatch.setattr(extractor_module.zipfile, "is_zipfile", lambda path: True)
+    monkeypatch.setattr(extractor, "_extract_docx_text", lambda path: "renamed docx content")
+
+    text = extractor.extract_text(Path("sample.doc"))
+
+    assert text == "renamed docx content"
+    assert extractor.last_extraction_details["used_backend"] == "doc"
+
+
+def test_extractor_doc_missing_antiword_reports_actionable_error(monkeypatch) -> None:
+    extractor = DocumentTextExtractor(logger=_FakeLogger(), enable_ocr_fallback=False)
+    monkeypatch.setattr(extractor_module.zipfile, "is_zipfile", lambda path: False)
+    monkeypatch.setattr(extractor_module.shutil, "which", lambda name: None)
+
+    with pytest.raises(RuntimeError, match="antiword is not installed"):
+        extractor.extract_text(Path("sample.doc"))
 
 
 def test_extractor_unsupported_extension() -> None:
@@ -214,6 +238,36 @@ def test_extractor_pdf_uses_docling_when_enabled(monkeypatch) -> None:
     assert text == "docling text"
 
 
+def test_extractor_pdf_strict_backend_does_not_fall_back_to_pypdf(monkeypatch) -> None:
+    logger = _FakeLogger()
+    extractor = DocumentTextExtractor(
+        logger=logger,
+        enable_ocr_fallback=False,
+        try_camelot_pdf=False,
+        try_pdftotext_layout_pdf=True,
+        strict_pdf_backend="pdftotext_layout",
+    )
+
+    class _FakePdfToTextLayoutExtractor:
+        def __init__(self) -> None:
+            self.last_structured_document = None
+
+        def extract_text(self, _path: Path) -> str:
+            return ""
+
+    monkeypatch.setattr(extractor, "_build_pdftotext_layout_extractor", lambda: _FakePdfToTextLayoutExtractor())
+    monkeypatch.setattr(
+        extractor,
+        "_extract_pdf_text",
+        lambda _path: (_ for _ in ()).throw(AssertionError("pypdf fallback should not run")),
+    )
+
+    text = extractor.extract_text(Path("sample.pdf"))
+
+    assert text == ""
+    assert extractor.last_extraction_details["attempted_backends"] == ["pdftotext_layout"]
+
+
 def test_extractor_pdf_uses_opendataloader_when_enabled(monkeypatch) -> None:
     logger = _FakeLogger()
     extractor = DocumentTextExtractor(
@@ -236,6 +290,33 @@ def test_extractor_pdf_uses_opendataloader_when_enabled(monkeypatch) -> None:
     text = extractor.extract_text(Path("sample.pdf"))
 
     assert text == "opendataloader text"
+
+
+def test_extractor_pdf_uses_mineru_when_enabled(monkeypatch) -> None:
+    logger = _FakeLogger()
+    extractor = DocumentTextExtractor(
+        logger=logger,
+        enable_ocr_fallback=False,
+        try_camelot_pdf=False,
+        try_mineru_pdf=True,
+    )
+
+    class _FakeMinerUExtractor:
+        last_structured_document = None
+
+        def extract_text(self, _path: Path) -> str:
+            return "mineru text"
+
+    monkeypatch.setattr(extractor, "_build_mineru_pdf_extractor", lambda: _FakeMinerUExtractor())
+    monkeypatch.setattr(
+        extractor,
+        "_extract_pdf_text",
+        lambda _path: (_ for _ in ()).throw(AssertionError("classic pdf extractor should not run")),
+    )
+
+    text = extractor.extract_text(Path("sample.pdf"))
+
+    assert text == "mineru text"
 
 
 def test_extractor_pdf_stores_structured_document_from_opendataloader(monkeypatch) -> None:
@@ -269,6 +350,28 @@ def test_extractor_pdf_stores_structured_document_from_opendataloader(monkeypatc
     assert text == "1 Camera IP"
     assert extractor.last_structured_document is not None
     assert extractor.last_structured_document.archetype == "technical_spec_table"
+
+
+def test_isolated_pdf_backend_reports_child_process_failure(monkeypatch, tmp_path: Path) -> None:
+    class _FailedProcess:
+        returncode = 3221225477
+        stdout = ""
+        stderr = "Stage preprocess failed for run 1, pages [10]: std::bad_alloc"
+
+    monkeypatch.setattr("src.files.isolated_pdf_backend.subprocess.run", lambda *_args, **_kwargs: _FailedProcess())
+
+    extractor = IsolatedPdfBackendExtractor(
+        logger=_FakeLogger(),
+        backend="opendataloader",
+        timeout_seconds=1,
+    )
+
+    with pytest.raises(RuntimeError) as exc_info:
+        extractor.extract_text(tmp_path / "sample.pdf")
+
+    message = str(exc_info.value)
+    assert "isolated process failed" in message
+    assert "std::bad_alloc" in message
 
 
 def test_extractor_pdf_falls_back_after_empty_opendataloader_output(monkeypatch) -> None:
@@ -333,6 +436,45 @@ def test_extractor_pdf_stores_structured_document_from_ocr(monkeypatch) -> None:
     assert extractor.last_structured_document is structured_document
     assert extractor.last_extraction_details["structured_archetype"] == "ocr_technical_spec_table"
     assert extractor.last_extraction_details["structured_row_count"] == 1
+
+
+def test_extractor_pdf_reuses_shared_ocr_cache(monkeypatch) -> None:
+    cache = OcrResultCache()
+    structured_document = StructuredDocument(
+        source_format="pdf",
+        archetype="ocr_technical_spec_table",
+        rows=(StructuredRow(row_type="device_item", index="1", label="Camera"),),
+    )
+    calls: list[Path] = []
+
+    class _FakeOcrExtractor:
+        last_structured_document = structured_document
+
+        def extract_pdf(self, path: Path) -> str:
+            calls.append(path)
+            return "1 Camera\n- 4MP"
+
+    first = DocumentTextExtractor(
+        logger=_FakeLogger(),
+        enable_ocr_fallback=True,
+        ocr_cache=cache,
+        ocr_cache_key="same-upload",
+    )
+    second = DocumentTextExtractor(
+        logger=_FakeLogger(),
+        enable_ocr_fallback=True,
+        ocr_cache=cache,
+        ocr_cache_key="same-upload",
+    )
+    monkeypatch.setattr(first, "_extract_pdf_text", lambda _path: "")
+    monkeypatch.setattr(second, "_extract_pdf_text", lambda _path: "")
+    first._ocr_extractor = _FakeOcrExtractor()
+    second._ocr_extractor = _FakeOcrExtractor()
+
+    assert first.extract_text(Path("first.pdf")) == "1 Camera\n- 4MP"
+    assert second.extract_text(Path("second.pdf")) == "1 Camera\n- 4MP"
+    assert calls == [Path("first.pdf")]
+    assert second.last_structured_document is structured_document
 
 
 def test_extractor_pdf_uses_pdfplumber_when_enabled(monkeypatch) -> None:

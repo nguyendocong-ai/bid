@@ -21,7 +21,13 @@ async def run_once(
     # `main()` sẽ gọi hàm này ở nhánh mặc định khi không có cờ CLI đặc biệt nào khác.
     settings = Settings.from_env()
     settings.download_dir.mkdir(parents=True, exist_ok=True)
-    run_logger = logger if logger is not None else setup_logger(settings.log_level, settings.log_format)
+    run_logger = logger if logger is not None else setup_logger(
+        settings.log_level,
+        settings.log_format,
+        log_file=settings.log_file,
+        file_max_bytes=settings.log_file_max_bytes,
+        file_backup_count=settings.log_file_backup_count,
+    )
 
     # Có thể chọn build catalog trước rồi mới crawl TBMT.
     # Cách này giúp retrieval dùng ngay vector catalog mới tạo trong cùng một lần chạy.

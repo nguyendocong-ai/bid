@@ -15,7 +15,7 @@ Nguyên tắc bắt buộc:
 - Manual edit phải nằm ở lớp override riêng và được merge khi đọc.
 - Hệ thống phải lưu audit/provenance trong DB: URL gốc, normalized URL, hash/nguồn file gốc nếu có, nội dung field đã sửa, thời điểm sửa, revision.
 - File PDF có thể không có dấu hiệu hiển thị trên trang PDF, nhưng trong hệ thống vẫn phải được gắn là bản sinh ra từ thao tác sửa, không phải datasheet gốc của nhà sản xuất.
-- Không patch PDF nếu không xác định được vị trí text cũ một cách duy nhất và an toàn.
+- Sử dụng cơ chế patch PDF trực tiếp in-place bằng PyMuPDF (xóa text layer cũ và vẽ đè text mới hoặc đổi byte stream) để đảm bảo giữ nguyên 100% layout, hình ảnh, và spacing gốc, thay vì convert qua DOCX.
 
 ## 1. Phạm Vi MVP
 
@@ -29,7 +29,7 @@ MVP sẽ hỗ trợ:
 - Chỉ bật nút sửa với datasheet được xác định là Dahua từ metadata, URL, supplier hoặc product name.
 - Khi bấm `Sửa thông số`, tự chạy auto-draft để điền sẵn thay đổi vào editor, nhưng chưa ghi DB cho tới khi bấm `Lưu`.
 - Khi bấm `Lưu`, ghi override, xuất PDF và lưu full PDF bytes vào DB trong cùng luồng thao tác.
-- Xuất PDF mới cho datasheet gốc là PDF và chỉ patch khi xác định được text anchor/toạ độ an toàn.
+- Xuất PDF mới cho datasheet bằng cách patch trực tiếp trên source PDF, tìm text anchor duy nhất (hoặc theo tọa độ) để redact và insert text.
 
 Ngoài phạm vi MVP:
 - Auth/phân quyền đầy đủ. MVP dùng feature flag + local/admin guard hoặc env token.
@@ -97,8 +97,7 @@ Unique/index:
 - index `(normalized_url, revision)`
 
 Ghi chú:
-- `page_number`, `text_anchor`, `rects_json`, `old_value` phục vụ patch PDF an toàn.
-- Nếu không có anchor/toạ độ đủ tin cậy thì vẫn có thể lưu override, nhưng không được export PDF trong cùng luồng.
+- `old_value`, `page_number`, `rects_json` phục vụ tìm và patch an toàn trên PDF bằng PyMuPDF.
 
 ### `datasheet_spec_override_events`
 
@@ -262,7 +261,7 @@ Response của auto-draft phải có:
 - `effective_draft`
 - `confidence`
 - `warnings`
-- `patch_candidates` gồm `field_name`, `old_value`, `new_value`, `page_number`, `text_anchor`, `rects_json`, `is_unique_match`
+- `patch_candidates` gồm `field_name`, `old_value`, `new_value`, `is_unique_match`
 
 ## 7. API
 
@@ -330,10 +329,7 @@ Input JSON:
       "unit": null,
       "old_value": "3840×2160",
       "source_label": "Display resolution",
-      "note": "manual correction",
-      "page_number": 2,
-      "text_anchor": "Display resolution",
-      "rects_json": "[[120.0, 340.0, 220.0, 352.0]]"
+      "note": "manual correction"
     }
   ],
   "delete_fields": ["old_field_name"]
@@ -351,7 +347,7 @@ Validate:
 - `field_name` không rỗng và chỉ gồm lowercase letters, digits, `_`.
 - Giới hạn số changes mỗi request.
 - Giới hạn kích thước body.
-- Nếu `auto_export_pdf=true`, mọi field cần patch PDF phải có `old_value` và patch candidate an toàn.
+- Nếu `auto_export_pdf=true`, mọi field cần patch PDF phải có `old_value` để thực hiện replace.
 
 ### `POST /datasheet/specs/export-pdf`
 
@@ -375,8 +371,7 @@ Response:
 Điều kiện:
 - Chỉ export nếu feature flag bật, token hợp lệ nếu cần, và datasheet được nhận diện là Dahua.
 - Chỉ export khi có PDF gốc hoặc source PDF có thể tải/lấy lại.
-- Chỉ export khi engine patch tìm được vị trí text cần thay duy nhất.
-- Nếu không patch được mà không đổi layout, trả lỗi rõ ràng thay vì tạo PDF render lại.
+- Sử dụng thư viện `PyMuPDF` (`fitz`) để patch PDF trong memory.
 - File PDF đã xuất phải được lưu trong DB (`pdf_bytes`) và có thể lưu thêm trên filesystem nếu cấu hình bật.
 
 ### `GET /datasheet/specs/export-pdf?id=...`
@@ -455,32 +450,23 @@ Thêm service mới:
 - `src/services/datasheet_pdf_export.py`
 
 Thư viện để xuất PDF:
-- Ưu tiên `PyMuPDF` (`fitz`) để patch PDF gốc tại tọa độ text cũ.
-- Có thể cần `pypdf` chỉ để đọc metadata/hash, không dùng để render lại layout.
+- Sử dụng `PyMuPDF` (`fitz`) để thực hiện patch trực tiếp trên PDF gốc nhằm giữ nguyên bố cục (layout), khoảng cách dòng (line spacing), bảng biểu và không làm mờ hình ảnh. Phương pháp DOCX đã bị loại bỏ do gây vỡ layout và tăng khoảng cách dòng.
 
 Flow:
 1. Nhận `datasheet_url`, revision và changes/effective specs.
 2. Normalize URL.
-3. Tìm source PDF:
-   - URL gốc nếu là `.pdf`.
-   - cache download nếu đã lưu file.
-   - tải lại PDF nếu cần.
-4. Tính hash PDF gốc.
-5. Với từng field cần patch, tìm `old_value` theo `text_anchor`, `page_number`, `rects_json`.
-6. Chỉ patch nếu match duy nhất hoặc `rects_json` đã xác định rõ vùng patch.
-7. Nếu cùng `old_value` xuất hiện nhiều lần mà không có rect rõ ràng, trả lỗi `PDF_PATCH_AMBIGUOUS_ANCHOR`.
-8. Patch đúng vùng text cũ bằng redaction + insert text mới.
-9. Nếu value mới dài hơn vùng cũ và có nguy cơ vỡ layout, trả lỗi `PDF_PATCH_LAYOUT_RISK`.
-10. Tạo tên file theo rule bắt buộc.
-11. Trả về PDF bytes + `patch_manifest_json`.
+3. Tìm source PDF: tải trực tiếp hoặc từ cache.
+4. Patch in-place trên memory bằng `PyMuPDF`:
+   - Ưu tiên thay thế byte trực tiếp trong encoded stream nếu `old_value` và `new_value` có cùng độ dài.
+   - Nếu độ dài khác nhau, vẽ vùng che (redact rectangle) với màu nền đồng bộ, xóa text cũ khỏi metadata để không thể bôi đen, sau đó chèn text mới lên trên.
+   - Nếu giá trị mới dài hơn vùng text cũ dẫn đến rủi ro tràn bố cục, báo lỗi hoặc dùng chữ nhỏ hơn.
+5. Tạo tên file theo rule bắt buộc.
+6. Trả về PDF bytes + `patch_manifest_json`.
 
 Patch manifest:
 - `field_name`
 - `old_value`
 - `new_value`
-- `page_number`
-- `text_anchor`
-- `rects`
 - `patch_status`
 
 Tên file:

@@ -20,7 +20,13 @@ def build_local_catalog(
     settings = Settings.from_env()
     
     if logger is None:
-        logger = setup_logger(settings.log_level, settings.log_format)
+        logger = setup_logger(
+            settings.log_level,
+            settings.log_format,
+            log_file=settings.log_file,
+            file_max_bytes=settings.log_file_max_bytes,
+            file_backup_count=settings.log_file_backup_count,
+        )
     
     engine = build_engine(settings.database_url)
     init_db(engine)

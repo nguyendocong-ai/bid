@@ -75,7 +75,7 @@ class DatasheetPdfExportService:
         patchable_overrides = [
             override
             for override in overrides
-            if not override.is_deleted and override.value
+            if _is_patchable_override(override)
         ]
         if not patchable_overrides:
             return None
@@ -115,17 +115,37 @@ class DatasheetPdfExportService:
             if synthetic_product_override is not None:
                 patchable_overrides = [synthetic_product_override, *patchable_overrides]
 
-        # 3. Patch source PDF only. A text-only fallback changes the datasheet
-        # layout too much, so fail explicitly when the source cannot be patched.
-        try:
-            patched_bytes, manifest = self._patch_pdf(pdf_bytes, patchable_overrides)
-        except PdfPatchError:
-            raise
-        except Exception as exc:
-            raise PdfPatchError(
-                "PDF_PATCH_FAILED",
-                f"PDF patch failed unexpectedly for '{datasheet_url}': {exc}",
-            ) from exc
+        # 3. Prefer the MinerU full-template renderer when a matching parse exists.
+        template_result = self._try_render_mineru_template_pdf(
+            datasheet_url=datasheet_url,
+            pdf_bytes=pdf_bytes,
+            overrides=patchable_overrides,
+        )
+        filename_mutation_strategy = None
+        if template_result is not None:
+            patched_bytes, manifest, variant = template_result
+            filename_mutation_strategy = f"mineru_template:{variant}"
+        else:
+            template_result = self._try_render_dahua_template_pdf(
+                datasheet_url=datasheet_url,
+                pdf_bytes=pdf_bytes,
+                overrides=patchable_overrides,
+            )
+            if template_result is not None:
+                patched_bytes, manifest, variant = template_result
+                filename_mutation_strategy = f"dahua_template:{variant}"
+            else:
+                # Patch source PDF only. A text-only fallback changes the datasheet
+                # layout too much, so fail explicitly when the source cannot be patched.
+                try:
+                    patched_bytes, manifest = self._patch_pdf(pdf_bytes, patchable_overrides, strict=False)
+                except PdfPatchError:
+                    raise
+                except Exception as exc:
+                    raise PdfPatchError(
+                        "PDF_PATCH_FAILED",
+                        f"PDF patch failed unexpectedly for '{datasheet_url}': {exc}",
+                    ) from exc
 
         # 4. Check size limit
         max_bytes = self.settings.datasheet_pdf_export_max_bytes
@@ -156,6 +176,7 @@ class DatasheetPdfExportService:
                     for m in manifest
                 ]
             ),
+            filename_mutation_strategy=filename_mutation_strategy,
         )
         export_id = self.repository.insert_datasheet_pdf_export(export_data, commit=False)
 
@@ -191,7 +212,7 @@ class DatasheetPdfExportService:
         patchable_overrides = [
             override
             for override in overrides
-            if not override.is_deleted and override.value
+            if _is_patchable_override(override)
         ]
         if not patchable_overrides:
             raise PdfPatchError("NO_PATCHES", "No valid patches provided for preview.")
@@ -225,9 +246,28 @@ class DatasheetPdfExportService:
             if synthetic_product_override is not None:
                 patchable_overrides = [synthetic_product_override, *patchable_overrides]
 
-        # 3. Patch source PDF
+        # 3. Prefer the MinerU full-template renderer when a matching parse exists.
+        template_result = self._try_render_mineru_template_pdf(
+            datasheet_url=datasheet_url,
+            pdf_bytes=pdf_bytes,
+            overrides=patchable_overrides,
+        )
+        if template_result is not None:
+            patched_bytes, _, _ = template_result
+            return patched_bytes
+
+        template_result = self._try_render_dahua_template_pdf(
+            datasheet_url=datasheet_url,
+            pdf_bytes=pdf_bytes,
+            overrides=patchable_overrides,
+        )
+        if template_result is not None:
+            patched_bytes, _, _ = template_result
+            return patched_bytes
+
+        # 4. Patch source PDF
         try:
-            patched_bytes, _ = self._patch_pdf(pdf_bytes, patchable_overrides)
+            patched_bytes, _ = self._patch_pdf(pdf_bytes, patchable_overrides, strict=False)
         except PdfPatchError:
             raise
         except Exception as exc:
@@ -237,6 +277,101 @@ class DatasheetPdfExportService:
             ) from exc
 
         return patched_bytes
+
+    def _try_render_mineru_template_pdf(
+        self,
+        *,
+        datasheet_url: str,
+        pdf_bytes: bytes,
+        overrides: list[DatasheetSpecOverrideRecord],
+    ) -> tuple[bytes, list[PdfPatchManifestEntry], str] | None:
+        if not getattr(self.settings, "mineru_datasheet_template_export_enabled", True):
+            return None
+        try:
+            from src.services.mineru_datasheet_template_export import (
+                default_mineru_output_roots,
+                render_mineru_datasheet_template_pdf,
+            )
+
+            normalized_url = self.repository._normalize_datasheet_url(datasheet_url)
+            metadata = self.repository.get_datasheet_metadata_map([datasheet_url]).get(normalized_url, {})
+            raw_text = self.repository.get_datasheet_raw_text_map([datasheet_url], max_chars=24000).get(normalized_url, "")
+            result = render_mineru_datasheet_template_pdf(
+                datasheet_url=datasheet_url,
+                source_pdf_bytes=pdf_bytes,
+                metadata=metadata,
+                raw_text=raw_text,
+                overrides=overrides,
+                search_roots=getattr(self.settings, "mineru_datasheet_output_roots", default_mineru_output_roots()),
+                auto_extract_enabled=getattr(self.settings, "mineru_datasheet_auto_extract_enabled", False),
+                auto_extract_command=getattr(self.settings, "mineru_command", ("mineru",)),
+                auto_extract_output_root=getattr(
+                    self.settings,
+                    "mineru_datasheet_auto_extract_output_dir",
+                    Path("./tmp/mineru_output"),
+                ),
+                auto_extract_backend=getattr(self.settings, "mineru_backend", "pipeline"),
+                auto_extract_timeout_seconds=getattr(self.settings, "mineru_timeout_seconds", 300.0),
+            )
+            if result is None:
+                return None
+            manifest = [
+                PdfPatchManifestEntry(
+                    field_name=override.field_name,
+                    old_value=override.old_value,
+                    new_value=override.value,
+                    page_number=1,
+                    rects=[],
+                    patch_status=f"rendered_mineru_template:{result.variant}",
+                )
+                for override in overrides
+                if not override.is_deleted and override.value
+            ]
+            return result.pdf_bytes, manifest, result.variant
+        except Exception as exc:
+            self.logger.warning(f"MinerU template PDF render skipped for {datasheet_url}: {exc}")
+            return None
+
+    def _try_render_dahua_template_pdf(
+        self,
+        *,
+        datasheet_url: str,
+        pdf_bytes: bytes,
+        overrides: list[DatasheetSpecOverrideRecord],
+    ) -> tuple[bytes, list[PdfPatchManifestEntry], str] | None:
+        if not getattr(self.settings, "dahua_datasheet_template_export_enabled", True):
+            return None
+        try:
+            from src.services.dahua_pdf_template_export import render_dahua_template_pdf
+
+            normalized_url = self.repository._normalize_datasheet_url(datasheet_url)
+            metadata = self.repository.get_datasheet_metadata_map([datasheet_url]).get(normalized_url, {})
+            raw_text = self.repository.get_datasheet_raw_text_map([datasheet_url], max_chars=16000).get(normalized_url, "")
+            result = render_dahua_template_pdf(
+                datasheet_url=datasheet_url,
+                source_pdf_bytes=pdf_bytes,
+                metadata=metadata,
+                raw_text=raw_text,
+                overrides=overrides,
+            )
+            if result is None:
+                return None
+            manifest = [
+                PdfPatchManifestEntry(
+                    field_name=override.field_name,
+                    old_value=override.old_value,
+                    new_value=override.value,
+                    page_number=1,
+                    rects=[],
+                    patch_status=f"rendered_dahua_template:{result.variant}",
+                )
+                for override in overrides
+                if not override.is_deleted and override.value
+            ]
+            return result.pdf_bytes, manifest, result.variant
+        except Exception as exc:
+            self.logger.warning(f"Dahua template PDF render skipped for {datasheet_url}: {exc}")
+            return None
 
     def _generate_fallback_pdf(
         self,
@@ -296,6 +431,8 @@ class DatasheetPdfExportService:
         self,
         pdf_bytes: bytes,
         overrides: list[DatasheetSpecOverrideRecord],
+        *,
+        strict: bool = True,
     ) -> tuple[bytes, list[PdfPatchManifestEntry]]:
         """
         Patch PDF in memory. Raises PdfPatchError if ambiguous match detected.
@@ -323,7 +460,7 @@ class DatasheetPdfExportService:
                 targets: list[tuple[int, list[fitz.Rect]]] = []
 
                 # Priority 1: Use explicit rects_json (most reliable)
-                if ovr.rects_json:
+                if ovr.rects_json and not _should_ignore_explicit_rects_for_patch_all(ovr):
                     try:
                         rects_data = json.loads(ovr.rects_json)
                         if isinstance(rects_data, list) and rects_data:
@@ -357,12 +494,20 @@ class DatasheetPdfExportService:
                                 targets = [(page_idx, found)]
                                 found = []
                             else:
-                                raise PdfPatchError(
-                                    "PDF_PATCH_AMBIGUOUS_ANCHOR",
-                                    f"Field '{ovr.field_name}': old_value '{ovr.old_value}' found "
-                                    f"{len(found)} times on page {page_idx + 1}. "
-                                    "Provide explicit rects_json to avoid ambiguity.",
-                                )
+                                anchored_targets = _select_targets_near_text_anchor(doc, ovr, [(page_idx, found)])
+                                if anchored_targets:
+                                    targets = anchored_targets
+                                    found = []
+                                else:
+                                    if not strict:
+                                        manifest.append(_skipped_manifest_entry(ovr, "skipped_ambiguous_anchor"))
+                                        continue
+                                    raise PdfPatchError(
+                                        "PDF_PATCH_AMBIGUOUS_ANCHOR",
+                                        f"Field '{ovr.field_name}': old_value '{ovr.old_value}' found "
+                                        f"{len(found)} times on page {page_idx + 1}. "
+                                        "Provide explicit rects_json to avoid ambiguity.",
+                                    )
                         if found:
                             targets = [(page_idx, found)]
                     else:
@@ -379,13 +524,18 @@ class DatasheetPdfExportService:
                             elif _should_patch_all_matching_anchors(ovr):
                                 targets = found_by_page
                             else:
-                                pages = ", ".join(str(idx + 1) for idx, _ in found_by_page)
-                                raise PdfPatchError(
-                                    "PDF_PATCH_AMBIGUOUS_ANCHOR",
-                                    f"Field '{ovr.field_name}': old_value '{ovr.old_value}' found "
-                                    f"{found_count} times on pages {pages}. "
-                                    "Provide page_number or explicit rects_json to avoid ambiguity.",
-                                )
+                                targets = _select_targets_near_text_anchor(doc, ovr, found_by_page)
+                                if not targets:
+                                    if not strict:
+                                        manifest.append(_skipped_manifest_entry(ovr, "skipped_ambiguous_anchor"))
+                                        continue
+                                    pages = ", ".join(str(idx + 1) for idx, _ in found_by_page)
+                                    raise PdfPatchError(
+                                        "PDF_PATCH_AMBIGUOUS_ANCHOR",
+                                        f"Field '{ovr.field_name}': old_value '{ovr.old_value}' found "
+                                        f"{found_count} times on pages {pages}. "
+                                        "Provide page_number or explicit rects_json to avoid ambiguity.",
+                                    )
                         else:
                             targets = found_by_page
 
@@ -395,6 +545,9 @@ class DatasheetPdfExportService:
                         manifest.extend(_already_present_manifest_entries(ovr, already_present_pages))
                         continue
 
+                    if not strict:
+                        manifest.append(_skipped_manifest_entry(ovr, "skipped_anchor_not_found"))
+                        continue
                     raise PdfPatchError(
                         "PDF_PATCH_ANCHOR_NOT_FOUND",
                         f"Field '{ovr.field_name}': no patch anchor found "
@@ -445,19 +598,26 @@ class DatasheetPdfExportService:
                         continue
 
                     # Check layout risk: new value significantly longer than rect width
+                    layout_risky = False
                     for rect in rects:
                         new_len = len(ovr.value)
                         old_len = len(ovr.old_value or "")
                         if old_len > 0 and new_len > old_len * 2.5 and rect.width < new_len * 5:
+                            if not strict:
+                                manifest.append(_skipped_manifest_entry(ovr, "skipped_layout_risk"))
+                                layout_risky = True
+                                break
                             raise PdfPatchError(
                                 "PDF_PATCH_LAYOUT_RISK",
                                 f"Field '{ovr.field_name}': new value is much longer than old value "
                                 f"and may overflow the text rect. Patch aborted.",
                             )
+                    if layout_risky:
+                        continue
 
                     detected_styles = [self._detect_text_style(page, rect) for rect in rects]
 
-                    # Resolve insert fonts – map detected font families to
+                    # Resolve insert fonts: map detected font families to
                     # Base-14 equivalents supported by insert_text.
                     resolved_fonts = [
                         self._resolve_insert_font(doc, page, style[3] or "")
@@ -554,7 +714,7 @@ class DatasheetPdfExportService:
             for _, rect, text, size, color, font, origin_y in page_items:
                 background = _detect_rect_background_color(page, rect)
                 page.draw_rect(
-                    _expand_rect(rect),
+                    _expand_delta_rect(rect),
                     color=background,
                     fill=background,
                     overlay=True,
@@ -810,7 +970,7 @@ def mutate_datasheet_pdf_filename(
     Produce a mutated filename by replacing the final char of the product
     model and appending 1 deterministic letter. Never uses '_edited' or '_rev'.
 
-    Example: DS-2CD1023G2-LIU.pdf  →  DS-2CD1023G2-LIAQ.pdf
+    Example: DS-2CD1023G2-LIU.pdf -> DS-2CD1023G2-LIAQ.pdf
     """
     p = Path(original_name)
     ext = p.suffix.lower() or ".pdf"
@@ -969,12 +1129,116 @@ def _url_basename(url: str) -> str:
     return name if name else "datasheet.pdf"
 
 
+def _is_patchable_override(override: DatasheetSpecOverrideRecord) -> bool:
+    if override.is_deleted or not override.value:
+        return False
+    return bool(override.old_value or override.rects_json)
+
+
+_FIELD_TEXT_ANCHOR_ALIASES = {
+    "built_in_ir_led_max_ir_distance": (
+        "Built-in IR LED",
+        "max IR distance",
+        "IR Distance",
+        "IR Range",
+    ),
+    "ir_range_m": (
+        "IR Distance",
+        "IR Range",
+        "Illumination Distance",
+        "Illuminator Distance",
+        "Night Vision Distance",
+    ),
+}
+
+
+def _select_targets_near_text_anchor(
+    doc: fitz.Document,
+    ovr: DatasheetSpecOverrideRecord,
+    found_by_page: list[tuple[int, list[fitz.Rect]]],
+) -> list[tuple[int, list[fitz.Rect]]]:
+    terms = _text_anchor_terms_for_override(ovr)
+    if not terms:
+        return []
+
+    best: tuple[float, int, fitz.Rect] | None = None
+    for page_idx, value_rects in found_by_page:
+        page = doc[page_idx]
+        label_rects: list[fitz.Rect] = []
+        for term in terms:
+            label_rects = _search_with_fallbacks(page, term)
+            if label_rects:
+                break
+        if not label_rects:
+            continue
+
+        for label_rect in label_rects:
+            for value_rect in value_rects:
+                score = _text_anchor_value_score(label_rect, value_rect)
+                if score is None:
+                    continue
+                if best is None or score < best[0]:
+                    best = (score, page_idx, value_rect)
+
+    if best is None:
+        return []
+    return [(best[1], [best[2]])]
+
+
+def _text_anchor_terms_for_override(ovr: DatasheetSpecOverrideRecord) -> list[str]:
+    terms: list[str] = []
+    old_value = str(getattr(ovr, "old_value", "") or "").strip().lower()
+    new_value = str(getattr(ovr, "value", "") or "").strip().lower()
+    for value in (
+        getattr(ovr, "text_anchor", None),
+        getattr(ovr, "source_label", None),
+        getattr(ovr, "display_label", None),
+    ):
+        term = str(value or "").strip()
+        if len(term) < 2:
+            continue
+        if term.lower() in {old_value, new_value}:
+            continue
+        if term not in terms:
+            terms.append(term)
+
+    for alias in _FIELD_TEXT_ANCHOR_ALIASES.get(str(getattr(ovr, "field_name", "") or "").strip().lower(), ()):
+        if alias not in terms:
+            terms.append(alias)
+    return terms
+
+
+def _text_anchor_value_score(label_rect: fitz.Rect, value_rect: fitz.Rect) -> float | None:
+    label_center_y = (label_rect.y0 + label_rect.y1) / 2
+    value_center_y = (value_rect.y0 + value_rect.y1) / 2
+    vertical_distance = abs(label_center_y - value_center_y)
+    max_row_height = max(label_rect.height, value_rect.height, 1.0)
+    vertical_gap = max(0.0, max(label_rect.y0, value_rect.y0) - min(label_rect.y1, value_rect.y1))
+    same_row = vertical_distance <= max_row_height * 1.8 or vertical_gap <= max_row_height * 0.35
+    if not same_row and vertical_distance > 36:
+        return None
+
+    horizontal_distance = max(0.0, value_rect.x0 - label_rect.x1)
+    right_side_penalty = 0.0 if value_rect.x0 >= label_rect.x0 else 25.0
+    prose_inline_penalty = 60.0 if horizontal_distance < 12.0 else 0.0
+    return vertical_distance * 4.0 + horizontal_distance * 0.03 + right_side_penalty + prose_inline_penalty
+
+
 def _expand_rect(rect: fitz.Rect) -> fitz.Rect:
     """Slightly expand a text bbox to cover antialiasing without eating neighbors."""
     expanded = fitz.Rect(rect)
     expanded.x0 -= 0.25
     expanded.y0 -= 0.35
     expanded.x1 += 0.25
+    expanded.y1 += 0.35
+    return expanded
+
+
+def _expand_delta_rect(rect: fitz.Rect) -> fitz.Rect:
+    """Expand a single-character delta patch without covering the next glyph."""
+    expanded = fitz.Rect(rect)
+    expanded.x0 -= 0.12
+    expanded.y0 -= 0.35
     expanded.y1 += 0.35
     return expanded
 
@@ -1066,16 +1330,59 @@ def _insert_patch_text(
 ) -> None:
     parts = _split_linklike_text(text)
     x = point.x
+    active_fontname = fontname
     for idx, part in enumerate(parts):
+        used_fontname = _insert_text_with_font_fallback(
+            page=page,
+            point=fitz.Point(x, point.y),
+            text=part,
+            fontname=active_fontname,
+            fontsize=fontsize,
+            color=color,
+        )
+        active_fontname = used_fontname
+        if idx < len(parts) - 1:
+            x += _safe_text_length(part, fontname=used_fontname, fontsize=fontsize)
+
+
+def _insert_text_with_font_fallback(
+    *,
+    page: fitz.Page,
+    point: fitz.Point,
+    text: str,
+    fontname: str,
+    fontsize: float,
+    color: tuple[float, float, float],
+) -> str:
+    try:
         page.insert_text(
-            fitz.Point(x, point.y),
-            part,
+            point,
+            text,
             fontname=fontname,
             fontsize=fontsize,
             color=color,
         )
-        if idx < len(parts) - 1:
-            x += _safe_text_length(part, fontname=fontname, fontsize=fontsize)
+        return fontname
+    except Exception as exc:
+        if fontname == "helv" or not _is_insert_font_unavailable_error(exc):
+            raise
+        page.insert_text(
+            point,
+            text,
+            fontname="helv",
+            fontsize=fontsize,
+            color=color,
+        )
+        return "helv"
+
+
+def _is_insert_font_unavailable_error(exc: Exception) -> bool:
+    message = str(exc).lower()
+    return (
+        "need font file or buffer" in message
+        or "cannot create font" in message
+        or "unknown font" in message
+    )
 
 
 def _split_linklike_text(text: str) -> list[str]:
@@ -1199,6 +1506,20 @@ def _already_present_manifest_entries(
     ]
 
 
+def _skipped_manifest_entry(
+    ovr: DatasheetSpecOverrideRecord,
+    patch_status: str,
+) -> PdfPatchManifestEntry:
+    return PdfPatchManifestEntry(
+        field_name=ovr.field_name,
+        old_value=ovr.old_value,
+        new_value=ovr.value,
+        page_number=int(ovr.page_number or 0),
+        rects=[],
+        patch_status=patch_status,
+    )
+
+
 def _compact_patch_value(value: str | None) -> str:
     normalized = str(value or "").strip().lower()
     normalized = normalized.replace("\u00d7", "x").replace("\u2013", "-").replace("\u2014", "-")
@@ -1279,6 +1600,13 @@ def _should_patch_all_matching_anchors(ovr: DatasheetSpecOverrideRecord) -> bool
     if _is_product_name_field(ovr.field_name):
         return bool(ovr.old_value and ovr.value and ovr.old_value != ovr.value)
 
+    if _is_built_in_ir_distance_field(ovr.field_name):
+        return (
+            bool(ovr.old_value and ovr.value and ovr.old_value != ovr.value)
+            and _looks_like_distance_value(ovr.old_value)
+            and _looks_like_distance_value(ovr.value)
+        )
+
     if _is_protection_rating_field(ovr.field_name):
         old_tokens = _protection_rating_tokens(ovr.old_value)
         new_tokens = _protection_rating_tokens(ovr.value)
@@ -1288,10 +1616,19 @@ def _should_patch_all_matching_anchors(ovr: DatasheetSpecOverrideRecord) -> bool
                 and _compact_protection_rating_value(ovr.value) == "".join(token.lower() for token in new_tokens)
             )
 
-    if ovr.old_value and len(ovr.old_value.strip()) >= 3:
-        return True
-
     return False
+
+
+def _should_ignore_explicit_rects_for_patch_all(ovr: DatasheetSpecOverrideRecord) -> bool:
+    return _is_built_in_ir_distance_field(getattr(ovr, "field_name", None)) and _should_patch_all_matching_anchors(ovr)
+
+
+def _is_built_in_ir_distance_field(field_name: str | None) -> bool:
+    return str(field_name or "").strip().lower() == "built_in_ir_led_max_ir_distance"
+
+
+def _looks_like_distance_value(value: str | None) -> bool:
+    return bool(re.search(r"\d+(?:\.\d+)?\s*(?:m|ft)\b", str(value or ""), flags=re.IGNORECASE))
 
 
 def _compact_protection_rating_value(value: str | None) -> str:
@@ -1467,7 +1804,7 @@ def _cids_to_ascii_hex(cids: list[int]) -> bytes:
 def _search_with_fallbacks(page: fitz.Page, text: str) -> list[fitz.Rect]:
     """Search for *text* on *page*, trying variant normalisations.
 
-    Common extraction→PDF mismatches (unit spacing, Unicode dashes) are
+    Common extraction-to-PDF mismatches (unit spacing, Unicode dashes) are
     tried before giving up, making anchor lookup more robust.
     """
     found = page.search_for(text)
@@ -1493,23 +1830,23 @@ def _search_variants(text: str) -> list[str]:
     if collapsed != text:
         result.append(collapsed)
 
-    # Remove space before/after unit-like tokens: 120 dB → 120dB
+    # Remove space before/after unit-like tokens: 120 dB -> 120dB
     unit_spaceless = re.sub(r"(\d)\s+(dB|fps|mm|m|lux|MP|kg|W|V|A|Hz|ms|ft|in)\b", r"\1\2", text, flags=re.IGNORECASE)
     if unit_spaceless != text:
         result.append(unit_spaceless)
 
-    # Add space before unit-like tokens: 120dB → 120 dB
+    # Add space before unit-like tokens: 120dB -> 120 dB
     unit_spaced = re.sub(r"(\d)(dB|fps|mm|m|lux|MP|kg|W|V|A|Hz|ms|ft|in)\b", r"\1 \2", text, flags=re.IGNORECASE)
     if unit_spaced != text:
         result.append(unit_spaced)
 
     # Normalise en-dash / em-dash to hyphen
-    dash_normalised = text.replace("–", "-").replace("—", "-")
+    dash_normalised = text.replace("\u2013", "-").replace("\u2014", "-")
     if dash_normalised != text:
         result.append(dash_normalised)
 
     # Normalise hyphen to en-dash (reverse direction)
-    dash_en = text.replace("-", "–")
+    dash_en = text.replace("-", "\u2013")
     if dash_en != text:
         result.append(dash_en)
 
@@ -1524,7 +1861,7 @@ def _extract_font_program(
     """Extract the raw font program buffer for a font referenced by *xref*.
 
     Handles both simple fonts (TrueType / Type1) and CID fonts (Type0) by
-    following the /DescendantFonts → CIDFont → /FontDescriptor chain.
+    following the /DescendantFonts -> CIDFont -> /FontDescriptor chain.
     """
     import re
 
@@ -1539,7 +1876,7 @@ def _extract_font_program(
             if font_data:
                 return font_data
 
-        # 2. Type0 font: follow /DescendantFonts array → CIDFont → FontDescriptor.
+        # 2. Type0 font: follow /DescendantFonts array -> CIDFont -> FontDescriptor.
         if "Type0" in ftype:
             desc_match = re.search(r"/DescendantFonts\s+(\d+)\s+0\s+R", obj)
             if desc_match:

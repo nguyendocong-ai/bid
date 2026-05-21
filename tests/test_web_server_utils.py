@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from http import HTTPStatus
 from io import BytesIO
 import json
 import threading
@@ -17,7 +18,7 @@ from src.services.datasheet_relevance import (
     format_technical_spec_text_for_display,
     split_technical_spec_entries,
 )
-from src.web.server import TbmtRequestHandler, parse_date, parse_float, parse_positive_int
+from src.web.server import TbmtRequestHandler, parse_date, parse_float, parse_positive_int, run_web_server
 from src.services.datasheet_relevance import summarize_datasheet_content
 
 
@@ -56,6 +57,236 @@ def test_parse_float_clamps_range() -> None:
     assert parse_float("-1", default=0.1, minimum=0.0, maximum=1.0) == 0.0
     assert parse_float("3", default=0.1, minimum=0.0, maximum=1.0) == 1.0
     assert parse_float("abc", default=0.25, minimum=0.0, maximum=1.0) == 0.25
+
+
+def test_run_web_server_handles_keyboard_interrupt(monkeypatch) -> None:
+    calls: list[str] = []
+
+    class _FakeEngine:
+        def dispose(self) -> None:
+            calls.append("dispose")
+
+    class _FakeServer:
+        def __init__(self, server_address, request_handler_class, **kwargs) -> None:
+            calls.append("server_init")
+            self.server_address = server_address
+            self.request_handler_class = request_handler_class
+            self.kwargs = kwargs
+
+        def serve_forever(self) -> None:
+            calls.append("serve_forever")
+            raise KeyboardInterrupt()
+
+        def server_close(self) -> None:
+            calls.append("server_close")
+
+    engine = _FakeEngine()
+    monkeypatch.setattr("src.db.session.build_engine", lambda _database_url: engine)
+    monkeypatch.setattr("src.db.session.init_db_for_web_server", lambda _engine: {})
+    monkeypatch.setattr("src.db.session.build_session_factory", lambda _engine: object())
+    monkeypatch.setattr("src.web.server.TbmtHttpServer", _FakeServer)
+
+    logger = _FakeLogger()
+    settings = SimpleNamespace(
+        database_url="sqlite+pysqlite:///:memory:",
+        api_host="127.0.0.1",
+        api_port=8765,
+    )
+
+    run_web_server(settings=settings, logger=logger)
+
+    assert calls == ["server_init", "serve_forever", "server_close", "dispose"]
+    assert logger.info_calls[-1] == (
+        "web_server_stopped",
+        {
+            "event": "web_server_stopped",
+            "reason": "keyboard_interrupt",
+            "host": "127.0.0.1",
+            "port": 8765,
+        },
+    )
+
+
+def test_do_get_routes_pdf_export_preview() -> None:
+    logger = _FakeLogger()
+    handler = object.__new__(TbmtRequestHandler)
+    handler.server = SimpleNamespace(logger=logger)
+    handler.client_address = ("127.0.0.1", 12345)
+    handler.path = "/datasheet/pdf-export/preview?id=42"
+    captured_queries: list[str] = []
+
+    handler._serve_datasheet_pdf_export_preview = lambda query: captured_queries.append(query)
+
+    handler.do_GET()
+
+    assert captured_queries == ["id=42"]
+
+
+def test_do_post_routes_pdf_export_draft_preview() -> None:
+    logger = _FakeLogger()
+    handler = object.__new__(TbmtRequestHandler)
+    handler.server = SimpleNamespace(logger=logger)
+    handler.client_address = ("127.0.0.1", 12345)
+    handler.path = "/datasheet/pdf-export/preview"
+    called: list[bool] = []
+
+    handler._serve_datasheet_pdf_draft_preview = lambda: called.append(True)
+
+    handler.do_POST()
+
+    assert called == [True]
+
+
+def test_pdf_export_preview_streams_pdf_inline(monkeypatch) -> None:
+    class _DummySessionContext:
+        def __enter__(self):
+            return object()
+
+        def __exit__(self, exc_type, exc, tb):
+            return False
+
+    class _FakeRepository:
+        def __init__(self, _session):
+            pass
+
+        def get_datasheet_pdf_export(self, export_id: int):
+            assert export_id == 7
+            return SimpleNamespace(
+                pdf_bytes=b"%PDF-1.4\npreview",
+                pdf_mime_type="application/pdf",
+                exported_file_name="edited.pdf",
+            )
+
+    monkeypatch.setattr("src.db.repository.TbmtHardwareRepository", _FakeRepository)
+
+    handler = object.__new__(TbmtRequestHandler)
+    handler.server = SimpleNamespace(session_factory=lambda: _DummySessionContext())
+    sent: dict[str, object] = {"headers": []}
+    handler.send_response = lambda status: sent.update(status=status)
+    handler.send_header = lambda key, value: sent["headers"].append((key, value))
+    handler.end_headers = lambda: sent.update(ended=True)
+    handler.wfile = BytesIO()
+
+    handler._serve_datasheet_pdf_export_preview("id=7")
+
+    headers = dict(sent["headers"])
+    assert sent["status"] == HTTPStatus.OK
+    assert headers["Content-Type"] == "application/pdf"
+    assert headers["Content-Disposition"] == 'inline; filename="edited.pdf"'
+    assert headers["Cache-Control"] == "no-store"
+    assert handler.wfile.getvalue() == b"%PDF-1.4\npreview"
+
+
+def test_pdf_export_download_streams_pdf_as_attachment(monkeypatch) -> None:
+    class _DummySessionContext:
+        def __enter__(self):
+            return object()
+
+        def __exit__(self, exc_type, exc, tb):
+            return False
+
+    class _FakeRepository:
+        def __init__(self, _session):
+            pass
+
+        def get_datasheet_pdf_export(self, export_id: int):
+            assert export_id == 8
+            return SimpleNamespace(
+                pdf_bytes=b"%PDF-1.4\ndownload",
+                pdf_mime_type="application/pdf",
+                exported_file_name='bad"name.pdf',
+            )
+
+    monkeypatch.setattr("src.db.repository.TbmtHardwareRepository", _FakeRepository)
+
+    handler = object.__new__(TbmtRequestHandler)
+    handler.server = SimpleNamespace(session_factory=lambda: _DummySessionContext())
+    sent: dict[str, object] = {"headers": []}
+    handler.send_response = lambda status: sent.update(status=status)
+    handler.send_header = lambda key, value: sent["headers"].append((key, value))
+    handler.end_headers = lambda: None
+    handler.wfile = BytesIO()
+
+    handler._serve_datasheet_pdf_export_download("id=8")
+
+    headers = dict(sent["headers"])
+    assert sent["status"] == HTTPStatus.OK
+    assert headers["Content-Disposition"] == 'attachment; filename="bad_name.pdf"'
+    assert handler.wfile.getvalue() == b"%PDF-1.4\ndownload"
+
+
+def test_pdf_export_draft_preview_streams_unsaved_pdf(monkeypatch) -> None:
+    class _DummySessionContext:
+        def __enter__(self):
+            return object()
+
+        def __exit__(self, exc_type, exc, tb):
+            return False
+
+    class _FakeRepository:
+        def __init__(self, _session):
+            pass
+
+        def _normalize_datasheet_url(self, url: str) -> str:
+            return url
+
+        def get_next_datasheet_spec_revision(self, _url: str) -> int:
+            return 3
+
+        def get_datasheet_spec_override_map(self, _urls: list[str]) -> dict[str, list[object]]:
+            return {}
+
+    captured: dict[str, object] = {}
+
+    class _FakePdfExportService:
+        def __init__(self, *, settings, repository, logger):
+            captured["service_args"] = (settings, repository, logger)
+
+        def preview_pdf(self, *, datasheet_url: str, overrides: list[object]) -> bytes:
+            captured["datasheet_url"] = datasheet_url
+            captured["overrides"] = overrides
+            return b"%PDF-1.4\nunsaved-preview"
+
+    monkeypatch.setattr("src.db.repository.TbmtHardwareRepository", _FakeRepository)
+    monkeypatch.setattr("src.services.datasheet_pdf_export.DatasheetPdfExportService", _FakePdfExportService)
+
+    handler = object.__new__(TbmtRequestHandler)
+    handler.server = SimpleNamespace(
+        session_factory=lambda: _DummySessionContext(),
+        settings=SimpleNamespace(datasheet_edit_token=None),
+        logger=_FakeLogger(),
+    )
+    handler._parse_json_request_body = lambda: {
+        "url": "https://example.com/camera.pdf",
+        "changes": [
+            {
+                "field_name": "resolution",
+                "display_label": "Resolution",
+                "old_value": "2MP",
+                "value": "4MP",
+            }
+        ],
+    }
+    handler._ensure_datasheet_edit_allowed = lambda **_kwargs: True
+    sent: dict[str, object] = {"headers": []}
+    handler.send_response = lambda status: sent.update(status=status)
+    handler.send_header = lambda key, value: sent["headers"].append((key, value))
+    handler.end_headers = lambda: sent.update(ended=True)
+    handler.wfile = BytesIO()
+    handler.headers = {}
+
+    handler._serve_datasheet_pdf_draft_preview()
+
+    headers = dict(sent["headers"])
+    overrides = captured["overrides"]
+    assert sent["status"] == HTTPStatus.OK
+    assert headers["Content-Type"] == "application/pdf"
+    assert headers["Content-Disposition"] == 'inline; filename="preview-camera.pdf"'
+    assert handler.wfile.getvalue() == b"%PDF-1.4\nunsaved-preview"
+    assert captured["datasheet_url"] == "https://example.com/camera.pdf"
+    assert len(overrides) == 1
+    assert overrides[0].field_name == "resolution"
+    assert overrides[0].value == "4MP"
 
 
 def test_serialize_tbmt_record_rederives_display_technical_spec_text_from_raw_source(monkeypatch) -> None:
@@ -866,7 +1097,7 @@ def test_server_upload_pdf_extractor_enables_optional_pdfplumber(monkeypatch, tm
     assert captured["pdf_extraction_strategy"] == "auto"
     assert captured["try_pdfplumber_pdf"] is False
     assert captured["try_docling_pdf"] is True
-    assert captured["try_surya_pdf"] is True
+    assert captured["try_surya_pdf"] is False
     assert captured["try_pdftotext_layout_pdf"] is True
     assert captured["try_opendataloader_pdf"] is False
 
@@ -1015,7 +1246,7 @@ def test_server_upload_pdf_extractor_supports_procurement_backend(monkeypatch, t
 
     assert extracted == "web procurement text"
     assert captured["try_procurement_table_pdf"] is True
-    assert captured["try_pdfplumber_pdf"] is False
+    assert captured["try_pdfplumber_pdf"] is True
     assert captured["try_docling_pdf"] is False
     assert handler._last_upload_extract_metadata["used_backend"] == "procurement"
 
@@ -1032,9 +1263,9 @@ def test_server_upload_pdf_extractor_supports_hybrid_backend(monkeypatch, tmp_pa
         def __init__(self, **kwargs) -> None:
             captured.update(kwargs)
             self.last_extraction_details = {
-                "used_backend": "surya",
-                "attempted_backends": ["docling", "surya"],
-                "backend_failures": {"docling": "docling failed"},
+                "used_backend": "docling",
+                "attempted_backends": ["docling"],
+                "backend_failures": {},
                 "text_length": 123,
             }
 
@@ -1053,8 +1284,8 @@ def test_server_upload_pdf_extractor_supports_hybrid_backend(monkeypatch, tmp_pa
     assert extracted == "web hybrid text"
     assert captured["try_pdfplumber_pdf"] is False
     assert captured["try_docling_pdf"] is True
-    assert captured["try_surya_pdf"] is True
-    assert handler._last_upload_extract_metadata["used_backend"] == "surya"
+    assert captured["try_surya_pdf"] is False
+    assert handler._last_upload_extract_metadata["used_backend"] == "docling"
 
 
 def test_server_upload_pdf_extractor_raises_clear_error_for_scan_pdf_without_ocr(monkeypatch, tmp_path) -> None:
